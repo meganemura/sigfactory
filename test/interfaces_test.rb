@@ -200,6 +200,20 @@ class InterfacesTest < Minitest::Test
     refute replaced.("class Q\n  store_accessor :settings, *names\nend", ["title"]).call(:raise)
   end
 
+  # A rest is an Array, which no class of the app's own stands in front of.
+  def test_a_name_that_the_app_gives_a_list
+    space = ->(name, kind) { Sigfactory::Facts::Namespace.new(name:, kind:, superclass: nil, includes: [], extends: [], self_type: nil, constants: [], defined_methods: [], generated_methods: [], record: nil, url_helpers: nil, mailer_actions: [], mailer_prefixes: [], prepends: [], gem_methods: []) }
+    listed = lambda do |text|
+      Interfaces.replaced_on_lists(Sigfactory::Redefined.definitions({ "q.rb" => text }), { "q.rb" => text }, [space.("Lines", "class"), space.("Loud", "module"), space.("Array", "class")]).call(:each)
+    end
+    refute listed.("class Lines\n  def each = yield(1)\nend")
+    refute listed.("class Lines\n  def self.each = yield(1)\nend")
+    assert listed.("module Loud\n  def each = yield(1)\nend")
+    assert listed.("class Array\n  def each = yield(1)\nend")
+    assert listed.("class Lines\n  Array.define_method(:each) { 1 }\nend")
+    assert listed.("def Array(list) = list.define_singleton_method(:each) { 1 }")
+  end
+
   def test_a_def_that_takes_a_block
     takes = ->(text) { Interfaces.takes_block?(Prism.parse(text).value.statements.body.fetch(0)) }
 

@@ -408,6 +408,19 @@ module Sigfactory
     # : (Array[Redefined::Definition], Hash[String, String], Set[String]) -> (^(Symbol) -> bool)
     def self.replaced: (Array[Redefined::Definition], Hash[String, String], Set[String]) -> ^(Symbol) -> bool
 
+    # The classes that an Array or a Hash is an object of, whatever the app
+    # defines.
+    LISTS: Array[String]
+
+    # The same as replaced, for a call on an Array or a Hash that Ruby made,
+    # as a rest is. A method of any other class is none of its methods. One
+    # of a module may be, since the app may mix the module in.
+    # @rbs definitions: Array[Redefined::Definition] -- those of all of the app's code
+    # @rbs texts: Hash[String, String] -- all of the app's code
+    # @rbs namespaces: Array[Facts::Namespace] -- the classes and modules of the booted app
+    # : (Array[Redefined::Definition], Hash[String, String], Array[Facts::Namespace]) -> (^(Symbol) -> bool)
+    def self.replaced_on_lists: (Array[Redefined::Definition], Hash[String, String], Array[Facts::Namespace]) -> ^(Symbol) -> bool
+
     # The classes of Ruby whose `==` takes any object and asks it nothing.
     COMPARED: Array[String]
 

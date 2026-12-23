@@ -49,21 +49,23 @@ module Sigfactory
 
     LITERALS: Array[Class]
 
-    @methods: Hash[String, Array[Needs::Method]]
+    @listed: ^(Symbol) -> bool
 
-    @targets: ^(String, Prism::CallNode) -> Array[String]
-
-    @everyone: ^(String) -> bool
-
-    @equals: ^(String, Prism::CallNode) -> bool
-
-    @narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool
-
-    @classes: ^(String) -> bool
+    @landed: ^(String, Prism::CallNode, String) -> Array[Needs::place?]
 
     @library: ^(String, Needs::place) -> LibraryPlaces::Place?
 
-    @landed: ^(String, Prism::CallNode, String) -> Array[Needs::place?]
+    @classes: ^(String) -> bool
+
+    @narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool
+
+    @equals: ^(String, Prism::CallNode) -> bool
+
+    @everyone: ^(String) -> bool
+
+    @targets: ^(String, Prism::CallNode) -> Array[String]
+
+    @methods: Hash[String, Array[Needs::Method]]
 
     @held: Hash[[ String, Needs::place ], bool]
 
@@ -89,8 +91,9 @@ module Sigfactory
     # @rbs classes: ^(String) -> bool -- whether a name is a class of the app with Ruby's own `===`
     # @rbs library: ^(String, Needs::place) -> LibraryPlaces::Place? -- what a method of Ruby or a library does with the value at a place
     # @rbs landed: ^(String, Prism::CallNode, String) -> Array[Needs::place?] -- the parameters that a splat fills (Needs#landed)
-    # : (Hash[String, Array[Needs::Method]] methods, ^(String, Prism::CallNode) -> Array[String] targets, everyone: ^(String) -> bool, ?equals: ^(String, Prism::CallNode) -> bool, ?narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool, ?classes: ^(String) -> bool, ?library: ^(String, Needs::place) -> LibraryPlaces::Place?, ?landed: ^(String, Prism::CallNode, String) -> Array[Needs::place?]) -> void
-    def initialize: (Hash[String, Array[Needs::Method]] methods, ^(String, Prism::CallNode) -> Array[String] targets, everyone: ^(String) -> bool, ?equals: ^(String, Prism::CallNode) -> bool, ?narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool, ?classes: ^(String) -> bool, ?library: ^(String, Needs::place) -> LibraryPlaces::Place?, ?landed: ^(String, Prism::CallNode, String) -> Array[Needs::place?]) -> void
+    # @rbs listed: ^(Symbol) -> bool -- whether the app may give a list of Ruby's own another method of the name (Interfaces.replaced_on_lists)
+    # : (Hash[String, Array[Needs::Method]] methods, ^(String, Prism::CallNode) -> Array[String] targets, everyone: ^(String) -> bool, ?equals: ^(String, Prism::CallNode) -> bool, ?narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool, ?classes: ^(String) -> bool, ?library: ^(String, Needs::place) -> LibraryPlaces::Place?, ?landed: ^(String, Prism::CallNode, String) -> Array[Needs::place?], ?listed: ^(Symbol) -> bool) -> void
+    def initialize: (Hash[String, Array[Needs::Method]] methods, ^(String, Prism::CallNode) -> Array[String] targets, everyone: ^(String) -> bool, ?equals: ^(String, Prism::CallNode) -> bool, ?narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool, ?classes: ^(String) -> bool, ?library: ^(String, Needs::place) -> LibraryPlaces::Place?, ?landed: ^(String, Prism::CallNode, String) -> Array[Needs::place?], ?listed: ^(Symbol) -> bool) -> void
 
     # Whether every def of the method takes any value at a place.
     # : (String key, Needs::place place) -> bool

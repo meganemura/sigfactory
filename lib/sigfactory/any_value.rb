@@ -68,6 +68,7 @@ module Sigfactory
     # @rbs @classes: ^(String) -> bool
     # @rbs @library: ^(String, Needs::place) -> LibraryPlaces::Place?
     # @rbs @landed: ^(String, Prism::CallNode, String) -> Array[Needs::place?]
+    # @rbs @listed: ^(Symbol) -> bool
     # @rbs @held: Hash[[String, Needs::place], bool]
     # @rbs @back: Set[[String, Needs::place]]
     # @rbs @names: Set[Symbol]
@@ -85,9 +86,11 @@ module Sigfactory
     # @rbs classes: ^(String) -> bool -- whether a name is a class of the app with Ruby's own `===`
     # @rbs library: ^(String, Needs::place) -> LibraryPlaces::Place? -- what a method of Ruby or a library does with the value at a place
     # @rbs landed: ^(String, Prism::CallNode, String) -> Array[Needs::place?] -- the parameters that a splat fills (Needs#landed)
-    #: (Hash[String, Array[Needs::Method]] methods, ^(String, Prism::CallNode) -> Array[String] targets, everyone: ^(String) -> bool, ?equals: ^(String, Prism::CallNode) -> bool, ?narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool, ?classes: ^(String) -> bool, ?library: ^(String, Needs::place) -> LibraryPlaces::Place?, ?landed: ^(String, Prism::CallNode, String) -> Array[Needs::place?]) -> void
-    def initialize(methods, targets, everyone:, equals: ->(_, _) { false }, narrowed: ->(_, _, _) { false }, classes: ->(_) { false }, library: ->(_, _) {}, landed: ->(_, _, _) { [nil] })
+    # @rbs listed: ^(Symbol) -> bool -- whether the app may give a list of Ruby's own another method of the name (Interfaces.replaced_on_lists)
+    #: (Hash[String, Array[Needs::Method]] methods, ^(String, Prism::CallNode) -> Array[String] targets, everyone: ^(String) -> bool, ?equals: ^(String, Prism::CallNode) -> bool, ?narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool, ?classes: ^(String) -> bool, ?library: ^(String, Needs::place) -> LibraryPlaces::Place?, ?landed: ^(String, Prism::CallNode, String) -> Array[Needs::place?], ?listed: ^(Symbol) -> bool) -> void
+    def initialize(methods, targets, everyone:, equals: ->(_, _) { false }, narrowed: ->(_, _, _) { false }, classes: ->(_) { false }, library: ->(_, _) {}, landed: ->(_, _, _) { [nil] }, listed: ->(_) { false })
       @landed = landed
+      @listed = listed
       @methods = methods
       @targets = targets
       @everyone = everyone
@@ -230,6 +233,8 @@ module Sigfactory
     #: (Rests::Uses uses, Prism::DefNode node, Symbol name, String place) -> [Set[Symbol], Set[[String, Needs::place]]]?
     def values(uses, node, name, place)
       return nil if uses.lost || !uses.asks.values.all? { @everyone.call(_1.to_s) }
+      return nil if [*uses.loops.keys, *uses.asks.keys].any? { @listed.call(_1.name) }
+
       # What the others give holds the values themselves, and _1 is no name
       # that a read below shows.
       return nil unless uses.loops.keys.all? { Rests::MADE.include?(_1.name) } && !uses.loops.value?(:_1)

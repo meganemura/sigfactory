@@ -483,6 +483,24 @@ module Sigfactory
       end
     end
 
+    # The classes that an Array or a Hash is an object of, whatever the app
+    # defines.
+    LISTS = %w[Array Hash Object BasicObject].freeze #: Array[String]
+
+    # The same as replaced, for a call on an Array or a Hash that Ruby made,
+    # as a rest is. A method of any other class is none of its methods. One
+    # of a module may be, since the app may mix the module in.
+    # @rbs definitions: Array[Redefined::Definition] -- those of all of the app's code
+    # @rbs texts: Hash[String, String] -- all of the app's code
+    # @rbs namespaces: Array[Facts::Namespace] -- the classes and modules of the booted app
+    #: (Array[Redefined::Definition], Hash[String, String], Array[Facts::Namespace]) -> (^(Symbol) -> bool)
+    def self.replaced_on_lists(definitions, texts, namespaces)
+      apart = namespaces.select { _1.kind == "class" && !LISTS.include?(_1.name) }
+      names = apart.to_set(&:name)
+      held = (namespaces - apart).flat_map { [*_1.defined_methods, *_1.generated_methods] }.to_set(&:name)
+      replaced(definitions.reject { |each| each.owners&.all? { |owner| names.include?(owner.delete_prefix("::")) } }, texts, held)
+    end
+
     # The classes of Ruby whose `==` takes any object and asks it nothing.
     COMPARED = %w[::String ::Symbol ::Integer ::Float ::NilClass ::TrueClass ::FalseClass].freeze #: Array[String]
 
