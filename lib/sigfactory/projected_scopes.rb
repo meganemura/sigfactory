@@ -30,6 +30,17 @@ module Sigfactory
     # The query methods that give the relation on, with its columns.
     KEEPS = (ScopeBodies::RELATION + ScopeBodies::CHAIN + %w[merge extending having group regroup rewhere spawn tap load reload load_async unscope unscoped with with_recursive]).to_set(&:to_sym).freeze #: Set[Symbol]
 
+    # The last names of the classes whose methods a class or a relation has
+    # beside those written for it.
+    SELVES = %w[Relation AssociationRelation CollectionProxy Class Module Object BasicObject].freeze #: Array[String]
+
+    # The calls that give a query as Arel holds it.
+    ARELS = %i[arel arel_table].freeze #: Array[Symbol]
+
+    # A text that may write a method of an object of Arel in place, or hands
+    # one of its classes on.
+    AREL_CHANGED = /\b(?:class|module)\s+(?:::)?Arel\b|\bArel\b[\w:]*\s*(?:&?\.\s*(?:class_eval|class_exec|module_eval|module_exec|define_method|send|public_send|__send__|instance_eval|instance_exec|tap|then)\b|[,)\]\n])/ #: Regexp
+
     # What a class or a relation answers without a record of its own query:
     # SQL, names, a value the database counts, or a row it writes.
     WITHOUT_RECORDS = %i[
@@ -107,6 +118,9 @@ module Sigfactory
     # @rbs @every: Set[String]
     # @rbs @associations: Hash[String, Set[String]]
     # @rbs @made: Hash[String, Set[Symbol]]
+    # @rbs @arel_changed: bool
+    # @rbs @tables: Hash[String, String?]
+    # @rbs @columns: Set[String]
     # @rbs @above: Hash[String, Set[String]]
     # @rbs @higher: Set[String]
     # @rbs @extended: Set[String]
@@ -119,6 +133,7 @@ module Sigfactory
     # @rbs @before: Hash[[Prism::Node, kind], Set[String]]
     # @rbs @reads: Hash[[String, Symbol], bool]
     # @rbs @unread: Set[Symbol]
+    # @rbs @direct: Hash[Integer, Set[Prism::Node]]
 
     # The models with some of whose columns a record may be loaded so, each
     # with the first path that does it.
@@ -147,6 +162,9 @@ module Sigfactory
       @associations = Hash.new { |all, name| all[name] = Set.new }
       models.each { |model| model.associations.each { |one| (held = one.model) && one.collection && @associations[one.name] << held } }
       @made = scopes.transform_values { |names| names.to_set(&:to_sym) }
+      @arel_changed = texts.each_value.any? { _1.scrub.match?(AREL_CHANGED) }
+      @tables = models.to_h { [_1.name, _1.table] }
+      @columns = models.flat_map { |model| [model.primary_key, *(model.attributes + model.virtual_attributes).map(&:name)].flatten.compact }.to_set
       @above = Hash.new { |all, name| all[name] = Set.new }
       @extended = Set.new
       @attributes = Set.new
@@ -158,6 +176,7 @@ module Sigfactory
       @before = {}
       @reads = {}
       @unread = Set.new
+      @direct = {}
       trees = texts.transform_values { Prism.parse(_1).value }
       trees.each_value { survey(_1) }
       @higher = above.each_value.map { line(last(_1)) }.reduce(Set.new) { |all, names| all | names }
@@ -376,6 +395,8 @@ module Sigfactory
       return held unless held.empty?
 
       if SELECTS.include?(node.name) && !given(node).empty? && !node.block.is_a?(Prism::BlockNode)
+        return value(receiver, part, kind) if beside_all?(node, part)
+
         from = kind == :many ? Set.new : relation(receiver, part) | projected(receiver, part)
         # No other object takes columns so but a form's builder, which
         # answers no class method of a model.
@@ -399,6 +420,38 @@ module Sigfactory
       ends |= relation(receiver, part) | projected(receiver, part) if kind == :chosen && @unread.include?(node.name)
       ends |= @held[[kind, :any, :"@#{node.name}"]] if @attributes.include?(node.name)
       union([ends, *reached(node, part).map { @held[[kind, _1.part.object_id, :gives]] }])
+    end
+
+    # Whether the call gives columns beside every one of the model's own, as
+    # `select(arel_table[Arel.star], votes.as("vote"))` does. An `as` that
+    # takes the name of a column of some model may hide it, and a `*` with no
+    # table may give a joined table's.
+    # @rbs node: Prism::CallNode
+    # @rbs part: Part
+    #: (Prism::CallNode, Part) -> bool
+    def beside_all?(node, part)
+      return false if node.name == :from || @methods.key?(:arel_table)
+
+      all, others = given(node).partition { every_column?(_1, node.receiver, part) }
+      !all.empty? && others.all? do |one|
+        one.is_a?(Prism::CallNode) && one.name == :as && one.receiver && (name = word(given(one).first)) && !@columns.include?(name.name)
+      end
+    end
+
+    # @rbs argument: Prism::Node
+    # @rbs receiver: Prism::Node?
+    # @rbs part: Part
+    #: (Prism::Node, Prism::Node?, Part) -> bool
+    def every_column?(argument, receiver, part)
+      own = receiver.nil? || receiver.is_a?(Prism::SelfNode)
+      if argument.is_a?(Prism::StringNode)
+        models = own ? part.models : relation(receiver, part)
+        return !models.empty? && models.all? { argument.unescaped == "#{@tables[_1]}.*" }
+      end
+      return false unless own && argument.is_a?(Prism::CallNode) && argument.name == :[] && given(argument).map(&:slice) == ["Arel.star"]
+
+      table = argument.receiver
+      table.is_a?(Prism::CallNode) && table.name == :arel_table && (table.receiver.nil? || table.receiver.is_a?(Prism::SelfNode))
     end
 
     # What the def or the scope gives: its last statement, or what a next or
@@ -530,13 +583,46 @@ module Sigfactory
     def reached(node, part)
       defs = @defs.fetch(node.name == :new ? :initialize : node.name, [])
       receiver = node.receiver
-      return defs if defs.empty? || receiver.nil? || receiver.is_a?(Prism::SelfNode)
+      return defs if defs.empty?
+      if receiver.nil? || receiver.is_a?(Prism::SelfNode)
+        return by_class?(node, part) ? defs.select { _1.on_class || _1.in_module || SELVES.include?(_1.owner || "Object") } : defs
+      end
+
+      # A module may be mixed into an object of Arel, but what it keeps for itself is not.
+      return defs.select { _1.in_module && !_1.on_class } if !@arel_changed && arel?(receiver)
 
       if constant?(receiver)
         above = line(last(receiver.slice))
         return defs.select { |one| one.in_module || (one.on_class != (node.name == :new) && above.include?(one.owner || "")) }
       end
       relation(receiver, part).empty? && projected(receiver, part).empty? ? defs : defs.select { _1.on_class || _1.in_module }
+    end
+
+    # Whether self at the call is the model's class or a relation of it: in
+    # a scope or a class method, outside each block, which may run on
+    # another object.
+    # @rbs node: Prism::CallNode
+    # @rbs part: Part
+    #: (Prism::CallNode, Part) -> bool
+    def by_class?(node, part)
+      return false if part.models.empty? || !(body = part.body)
+
+      nodes = (@direct[part.object_id] ||= begin
+        found = [body] #: Array[Prism::Node]
+        found.each { found.concat(_1.compact_child_nodes) unless _1.is_a?(Prism::BlockNode) || _1.is_a?(Prism::LambdaNode) || _1.is_a?(Prism::DefNode) }
+        Set.new.compare_by_identity.merge(found)
+      end)
+      nodes.include?(node)
+    end
+
+    # Whether the value is a part of a query as Arel holds it:
+    # `arel_table[:id]`, `votes.arel.as("vote")`.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def arel?(node)
+      return false unless node.is_a?(Prism::CallNode)
+
+      (ARELS.include?(node.name) && node.arguments.nil?) || (!YIELDS.include?(node.name) && !SENDS.include?(node.name) && arel?(node.receiver))
     end
 
     # @rbs node: Prism::CallNode

@@ -140,4 +140,44 @@ class ProjectedScopesTest < Minitest::Test
     end
     assert_empty found("Order.thin.latest\n", "class Order < ApplicationRecord\n  scope :thin, proc { where(id: 1) }\n  def self.latest = first!\nend\n# select\n")
   end
+
+  # Every column, and values beside them: a whole record.
+  def test_columns_beside_every_one_of_the_model
+    [
+      "scope :voted, -> { select(arel_table[Arel.star], Vote.arel.as(\"vote\")) }",
+      "scope :voted, -> { select(\"orders.*\") }",
+      "scope :voted, -> { select(\"orders.*\", Vote.arel.as(\"vote\")) }",
+      "def self.voted = select(self.arel_table[Arel.star])"
+    ].each { |scope| assert_empty(found("Order.voted.latest\n", READS.sub("end\n", "  #{scope}\nend\n")), scope) }
+    assert_empty found("Order.select(\"orders.*\").latest\n")
+    [
+      "scope :voted, -> { select(arel_table[Arel.star], Vote.arel.as(\"status\")) }",
+      "scope :voted, -> { select(arel_table[Arel.star], Vote.arel.as(\"id\")) }",
+      "scope :voted, -> { select(arel_table[Arel.star], Vote.arel.as(name)) }",
+      "scope :voted, -> { select(arel_table[Arel.star], :status) }",
+      "scope :voted, -> { select(\"customers.*\") }",
+      "scope :voted, -> { select(\"*\") }",
+      "scope :voted, -> { select(Customer.arel_table[Arel.star]) }",
+      "scope :voted, -> { from(\"orders.*\") }",
+      "def self.arel_table = Customer.arel_table\n  scope :voted, -> { select(arel_table[Arel.star]) }"
+    ].each { |scope| assert_equal({ "Order" => "a.rb" }, found("Order.voted.latest\n", READS.sub("end\n", "  #{scope}\nend\n")), scope) }
+    ["Order.select(:status).select(\"orders.*\").latest\n", "Customer.first.orders.select(\"customers.*\").latest\n", "Order.select(\"customers.*\").latest\n"].each { |text| assert_equal({ "Order" => "a.rb" }, found(text), text) }
+  end
+
+  # A call on the class in its own scope reaches no other object's method.
+  def test_a_call_that_reaches_no_method_of_another_object
+    other = "class Page\n  def all = Order.first!\n  def self.[](name) = Order.first!\n  def as(name) = Order.first!\nend\n"
+    ["scope :mine, -> { all }", "scope :mine, -> { where(arel_table[:id].as(\"n\")) }", "def self.mine = all"].each do |scope|
+      assert_empty(found("Order.select(:status).mine\n#{other}", READS.sub("end\n", "  #{scope}\nend\n")), scope)
+    end
+    [
+      ["scope :mine, -> { tap { all } }", other],
+      ["scope :mine, -> { all }", "module Page\n  def all = Order.first!\nend\n"],
+      ["scope :mine, -> { all }", "class ActiveRecord::Relation\n  def all = Order.first!\nend\n"],
+      ["scope :mine, -> { all }", "def all = Order.first!\n"],
+      ["scope :mine, -> { where(arel_table[:id].as(\"n\")) }", "module Page\n  def as(name) = Order.first!\nend\n"],
+      ["scope :mine, -> { where(arel_table[:id].as(\"n\")) }", "class Arel::Attributes::Attribute\n  def as(name) = Order.first!\nend\n"],
+      ["scope :mine, -> { where(arel_table[:id].tap { |id| id.as(\"n\") }) }", other]
+    ].each { |scope, text| assert_equal({ "Order" => "a.rb" }, found("Order.select(:status).mine\n#{text}", READS.sub("end\n", "  #{scope}\nend\n")), [scope, text].join("\n")) }
+  end
 end

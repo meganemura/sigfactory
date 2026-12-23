@@ -131,14 +131,18 @@ module Sigfactory
     end
 
     # The names of each association the two declare another way. A foreign
-    # key alone changes no type.
+    # key alone changes no type, and neither does an optional record that the
+    # upper reader may miss too. Where only the lower one may miss it, the
+    # writers take the same class still.
     # @rbs upper: Facts::Model
     # @rbs below: Facts::Model
     #: (Facts::Model, Facts::Model) -> Array[String]
     def associations(upper, below)
       below.associations.flat_map do |association|
         same = upper.associations.find { _1.name == association.name }
-        next [] if same && same.with(foreign_key: association.foreign_key) == association
+        if same && same.with(foreign_key: association.foreign_key, optional: association.optional, held: association.held) == association
+          next same.held && !association.held ? [association.name] : []
+        end
 
         spelled(:association, association.name) + [association, same].compact.filter_map(&:ids).flat_map { [_1, "#{_1}="] }
       end
