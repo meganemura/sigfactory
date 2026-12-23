@@ -13,7 +13,8 @@ module Sigfactory
   # arguments tells most of those calls apart: Ruby raises on a call that
   # passes more or fewer than the method takes. So a call is its arguments
   # by place, each the symbol that is written there or nil. A call by a name
-  # that the library computes in whole shows nothing here.
+  # that the library computes in whole shows nothing here. A name that a send
+  # hands to another send is written, so it counts as the call it makes.
   #
   # It knows Prism and nothing of gems, files, or the booted app.
   module LibraryCalls
@@ -22,8 +23,19 @@ module Sigfactory
     # Ruby's calls by a name, and Active Support's.
     SENDS: Array[Symbol]
 
+    # The macros that make a method which passes on what it gets to the
+    # method they name, and the calls that run the one they name on what
+    # they hold. No call of the name stands in the text for either.
+    PASSING: Array[Symbol]
+
     # A call by a name written in part.
     PARTLY: Regexp
+
+    # A second name for a send.
+    RENAMES: Regexp
+
+    # The calls of a callable.
+    CALLS: Array[Symbol]
 
     # The calls that run or name a file.
     REQUIRES: Array[Symbol]
@@ -51,11 +63,19 @@ module Sigfactory
     # one of them. selves are the last names of the classes and modules
     # whose methods a class answers for itself, as Object's and Class's: in
     # the methods of any other, self is no class of the app.
+    # sends are the names of a send, with the ones that the libraries give
+    # it (renames).
     # @rbs text: String
     # @rbs names: Hash[String, Array[String]]
     # @rbs selves: Set[String]
-    # : (String, Hash[String, Array[String]], Set[String]) -> Hash[String, Array[passed]]
-    def self.in: (String, Hash[String, Array[String]], Set[String]) -> Hash[String, Array[passed]]
+    # @rbs sends: Array[Symbol]
+    # : (String, Hash[String, Array[String]], Set[String], ?Array[Symbol]) -> Hash[String, Array[passed]]
+    def self.in: (String, Hash[String, Array[String]], Set[String], ?Array[Symbol]) -> Hash[String, Array[passed]]
+
+    # The names that a text gives to a send. Any other text may call by one.
+    # @rbs text: String
+    # : (String) -> Array[Symbol]
+    def self.renames: (String) -> Array[Symbol]
 
     # The files that a text runs by a path it writes, each with the call.
     # @rbs text: String
@@ -76,8 +96,40 @@ module Sigfactory
     # @rbs node: Prism::CallNode
     # @rbs names: Hash[String, Array[String]]
     # @rbs place: Place
-    # : (Prism::CallNode, Hash[String, Array[String]], Place) -> Hash[String, Array[passed]]
-    def self.called: (Prism::CallNode, Hash[String, Array[String]], Place) -> Hash[String, Array[passed]]
+    # @rbs sends: Array[Symbol]
+    # : (Prism::CallNode, Hash[String, Array[String]], Place, Array[Symbol]) -> Hash[String, Array[passed]]
+    def self.called: (Prism::CallNode, Hash[String, Array[String]], Place, Array[Symbol]) -> Hash[String, Array[passed]]
+
+    # The call that a node makes: `send(:public_send, :load, row)` calls load
+    # with row, as `public_send(:load, row)` does.
+    # @rbs node: Prism::CallNode
+    # @rbs sends: Array[Symbol]
+    # : (Prism::CallNode, Array[Symbol]) -> [Symbol, Array[Prism::Node]]
+    def self.sent: (Prism::CallNode, Array[Symbol]) -> [ Symbol, Array[Prism::Node] ]
+
+    # The calls by a name that a call hands out, to be called elsewhere:
+    # `each(&:send)`, `method(:public_send)`.
+    # @rbs node: Prism::CallNode
+    # @rbs sends: Array[Symbol]
+    # : (Prism::CallNode, Array[Symbol]) -> Array[Symbol]
+    def self.handed: (Prism::CallNode, Array[Symbol]) -> Array[Symbol]
+
+    # The call that a node spells, where that one runs what it is given.
+    # @rbs node: Prism::Node?
+    # @rbs sends: Array[Symbol]
+    # : (Prism::Node?, Array[Symbol]) -> Symbol?
+    def self.by_name: (Prism::Node?, Array[Symbol]) -> Symbol?
+
+    # The asked names that a node may spell.
+    # @rbs node: Prism::Node?
+    # @rbs names: Hash[String, Array[String]]
+    # : (Prism::Node?, Hash[String, Array[String]]) -> Array[String]
+    def self.named: (Prism::Node?, Hash[String, Array[String]]) -> Array[String]
+
+    # The arguments with each list that a splat writes out in its place.
+    # @rbs arguments: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> Array[Prism::Node]
+    def self.unpacked: (Array[Prism::Node]) -> Array[Prism::Node]
 
     # Whether a receiver may be a class of the app.
     # @rbs receiver: Prism::Node?

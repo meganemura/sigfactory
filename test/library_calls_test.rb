@@ -20,6 +20,25 @@ class LibraryCallsTest < Minitest::Test
      "def load(*all)\n  all << 1\n  x.load(*all)\nend", "def load(row, *all) = x.load(*all)", "def load(row, *all) = x.load(1, *all)", "def load(*all) = x.load(*all, by: 1)"].each { assert_equal [nil], passed(_1), _1 }
   end
 
+  # `send(:public_send, :load, row)` runs load with row.
+  def test_a_name_that_one_send_hands_to_another
+    { "x.send(:public_send, :load, rows, :last)" => [[nil, "last"]], "x.class.send(:__send__, :try, \"load\", :last)" => [["last"]], "x.send(*[:public_send, :load, rows])" => [[nil]],
+      "x.send(:method, :load)" => [nil], "x.send(:class_eval, \"load(1)\")" => [nil], "x.send(:public_send, name, :load)" => [], "x.send(:puts, :load)" => [] }.each { |text, found| assert_equal found, passed(text), text }
+  end
+
+  # A callable of a send, a macro, and a fold run the name where no call shows it.
+  def test_a_name_that_runs_where_no_call_stands
+    ["x.method(:public_send).call(:load, row)", "[[x, :load]].each(&:send)", "[x, :load].reduce(:public_send)", "Kernel.instance_method(:method).bind_call(x, :load)", "x.send(:method, :send).(\"load\")",
+     "delegate :load, to: :page", "def_delegators :@page, :size, :load", "[x, rows].inject(:load)", "x.to_enum(:load, rows)"].each { assert_equal [nil], passed(_1), _1 }
+    ["x.method(:public_send).call(name, row)", "x.respond_to?(:load)", "alias_method :read, :load", "Kernel.instance_method(:method).bind_call(x, name)\ngo([:load, row])", "rows.map(&:method)\ngo(:load)", "defaults :load, mode: 1", "delegate :size, to: :load"].each { assert_empty passed(_1), _1 }
+  end
+
+  # A gem may call a send by a name that another gem gives it.
+  def test_a_second_name_for_a_send
+    assert_equal %i[send_action hand run], Sigfactory::LibraryCalls.renames("alias send_action send\nalias_method :hand, :public_send\nalias_method(\"run\", \"__send__\")\nalias sent sender\nalias_method :send, :old_send")
+    assert_equal [[nil, "last"]], Sigfactory::LibraryCalls.in("x.hand(:load, rows, :last)", { "load" => ["Page"] }, Set["Object"], %i[send hand]).fetch("load")
+  end
+
   # The caller of such a def writes the arguments, and that call is read.
   def test_a_def_of_the_name_that_hands_on_what_it_takes
     ["def load(*all) = x.load(*all)", "def load(*) = x.load(*)", "def load(...) = x.load(...)", "def load(row, *all, **named) = x.load(row, *all, **named)"].each { assert_empty passed(_1), _1 }
@@ -44,11 +63,12 @@ class LibraryCallsTest < Minitest::Test
     Dir.mktmpdir do |outside|
       Dir.mktmpdir do |root|
         root = File.realpath(root)
-        Probe.write(outside, "entry.rb", "def go\n  require_relative \"late\"\nend\n")
+        Probe.write(outside, "entry.rb", "def go\n  require_relative \"late\"\n  require_relative \"nested\"\nend\n")
         Probe.write(outside, "late.rb", "def went(box) = box.class.pick_a_side(box, :left)\n")
+        Probe.write(outside, "nested.rb", "def goes(box) = box.class.send(:public_send, :pick_a_side, box, :nested)\n")
         Probe.write(outside, "other.rb", "def gone(box) = box.class.pick_a_side(box, :right)\n")
         Probe.write(root, "app/box.rb", "require #{File.join(outside, "entry").inspect}\nBox.pick_a_side(1, :own)\n")
-        assert_equal({ "Box.pick_a_side" => [[nil, "left"]] }, Sigfactory::Reflect.library_calls(["Box.pick_a_side"], root))
+        assert_equal({ "Box.pick_a_side" => [[nil, "left"], [nil, "nested"]] }, Sigfactory::Reflect.library_calls(["Box.pick_a_side"], root))
       end
     end
     assert_empty Sigfactory::Reflect.library_calls([], Dir.pwd)

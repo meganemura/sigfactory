@@ -4,6 +4,7 @@
 require "prism"
 require_relative "literal"
 require_relative "closed_world"
+require_relative "folds"
 
 module Sigfactory
   # Pure: a library's Ruby text and the names of class methods of the app
@@ -18,7 +19,8 @@ module Sigfactory
   # arguments tells most of those calls apart: Ruby raises on a call that
   # passes more or fewer than the method takes. So a call is its arguments
   # by place, each the symbol that is written there or nil. A call by a name
-  # that the library computes in whole shows nothing here.
+  # that the library computes in whole shows nothing here. A name that a send
+  # hands to another send is written, so it counts as the call it makes.
   #
   # It knows Prism and nothing of gems, files, or the booted app.
   module LibraryCalls
@@ -30,8 +32,19 @@ module Sigfactory
     # Ruby's calls by a name, and Active Support's.
     SENDS = [*ClosedWorld::SENDS, *ClosedWorld::TRIES].freeze #: Array[Symbol]
 
+    # The macros that make a method which passes on what it gets to the
+    # method they name, and the calls that run the one they name on what
+    # they hold. No call of the name stands in the text for either.
+    PASSING = (%i[delegate def_delegator def_delegators def_instance_delegator def_instance_delegators instance_delegate enum_for to_enum] + Folds::NAMES).freeze #: Array[Symbol]
+
     # A call by a name written in part.
-    PARTLY = /\b(?:#{Regexp.union((SENDS + ClosedWorld::METHOD_OBJECTS).map(&:to_s)).source})[ (]*:?"[^"\n]*#\{/n #: Regexp
+    PARTLY = /\b(?:#{Regexp.union((SENDS + ClosedWorld::METHOD_OBJECTS + PASSING).map(&:to_s)).source})[ (,]*:?"[^"\n]*#\{/n #: Regexp
+
+    # A second name for a send.
+    RENAMES = /\balias(?:_method)?[ (]+:?["']?(\w+[?!]?)["']?,?\s+:?["']?(?:#{SENDS.map { Regexp.escape(_1.to_s) }.join("|")})(?![\w?!])/n #: Regexp
+
+    # The calls of a callable.
+    CALLS = %i[call bind_call [] === yield curry].freeze #: Array[Symbol]
 
     # The calls that run or name a file.
     REQUIRES = %i[require require_relative load autoload].freeze #: Array[Symbol]
@@ -50,11 +63,14 @@ module Sigfactory
     # one of them. selves are the last names of the classes and modules
     # whose methods a class answers for itself, as Object's and Class's: in
     # the methods of any other, self is no class of the app.
+    # sends are the names of a send, with the ones that the libraries give
+    # it (renames).
     # @rbs text: String
     # @rbs names: Hash[String, Array[String]]
     # @rbs selves: Set[String]
-    #: (String, Hash[String, Array[String]], Set[String]) -> Hash[String, Array[passed]]
-    def self.in(text, names, selves)
+    # @rbs sends: Array[Symbol]
+    #: (String, Hash[String, Array[String]], Set[String], ?Array[Symbol]) -> Hash[String, Array[passed]]
+    def self.in(text, names, selves, sends = SENDS)
       found = {} #: Hash[String, Array[passed]]
       return found if names.empty? || !(text.b.match?(mentions(names.keys)) || text.b.match?(PARTLY))
 
@@ -62,6 +78,13 @@ module Sigfactory
       # A template of a generator, which no process runs as it is.
       return found unless result.success?
 
+      # Where the text hands out a send, each name that it writes may be
+      # what runs. A callable of `method` is common, as
+      # `Kernel.instance_method(:method)`, and takes the name where it is
+      # called.
+      handed = [] #: Array[Symbol]
+      written = Set.new #: Set[String]
+      calls = Set.new #: Set[String]
       queue = [[result.value, Place.new(method: nil, host: nil, open: true)]] #: Array[[Prism::Node, Place]]
       while (node, place = queue.shift)
         case node
@@ -73,13 +96,23 @@ module Sigfactory
         when Prism::DefNode then place = place.with(method: node, open: place.open || !(node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)))
         # A block may run with any object as self.
         when Prism::BlockNode, Prism::LambdaNode then place = Place.new(method: nil, host: nil, open: true)
+        when Prism::SymbolNode, Prism::StringNode, Prism::InterpolatedSymbolNode, Prism::InterpolatedStringNode then written.merge(named(node, names))
         when Prism::CallNode
-          called(node, names, place).each { |name, passed| (found[name] ||= []).concat(passed) }
+          handed.concat(handed(node, sends))
+          (node.arguments&.arguments || []).each { calls.merge(named(_1, names)) } if CALLS.include?(node.name)
+          called(node, names, place, sends).each { |name, passed| (found[name] ||= []).concat(passed) }
         end
         node.compact_child_nodes.each { queue << [_1, place] }
       end
+      open = handed.any? { sends.include?(_1) } ? written : calls
+      open.each { (found[_1] ||= []) << nil } unless handed.empty?
       found.transform_values(&:uniq)
     end
+
+    # The names that a text gives to a send. Any other text may call by one.
+    # @rbs text: String
+    #: (String) -> Array[Symbol]
+    def self.renames(text) = text.b.scan(RENAMES).flatten.filter_map { Literal.symbol(_1) }
 
     # The files that a text runs by a path it writes, each with the call.
     # @rbs text: String
@@ -120,34 +153,90 @@ module Sigfactory
     # @rbs node: Prism::CallNode
     # @rbs names: Hash[String, Array[String]]
     # @rbs place: Place
-    #: (Prism::CallNode, Hash[String, Array[String]], Place) -> Hash[String, Array[passed]]
-    def self.called(node, names, place)
-      arguments = node.arguments&.arguments || []
+    # @rbs sends: Array[Symbol]
+    #: (Prism::CallNode, Hash[String, Array[String]], Place, Array[Symbol]) -> Hash[String, Array[passed]]
+    def self.called(node, names, place, sends)
+      call, arguments = sent(node, sends)
       found = {} #: Hash[String, Array[passed]]
       # Each element of what the call yields, with the rest as arguments.
       block = node.block
-      if block.is_a?(Prism::BlockArgumentNode) && (name = literal(block.expression)) && names.key?(name)
-        found[name] = [nil]
-      end
-      name = node.name.to_s
-      if ClosedWorld::STRING_EVALS.include?(node.name)
+      named(block.expression, names).each { found[_1] = [nil] } if block.is_a?(Prism::BlockArgumentNode)
+      reached = ->(name) { reaches?(node.receiver, names.fetch(name), place) } #: ^(String) -> bool
+      if ClosedWorld::STRING_EVALS.include?(call)
         code = arguments.map(&:slice).join("\n").b
         names.each_key { found[_1] = [nil] if code.match?(mentions([_1])) }
-      elsif SENDS.include?(node.name) || ClosedWorld::METHOD_OBJECTS.include?(node.name)
-        first = arguments.first
-        name = literal(first)
-        (name ? names.keys & [name] : names.keys.select { partly?(first, _1) }).each do |each|
-          next unless reaches?(node.receiver, names.fetch(each), place)
-
-          found[each] = ClosedWorld::METHOD_OBJECTS.include?(node.name) ? [nil] : passed(arguments.drop(1), nil)
-        end
-      elsif names.key?(name) && reaches?(node.receiver, names.fetch(name), place)
+      elsif ClosedWorld::METHOD_OBJECTS.include?(call) then named(arguments.first, names).each { found[_1] = [nil] if reached.(_1) }
+      elsif sends.include?(call) then named(arguments.first, names).each { found[_1] = passed(arguments.drop(1), nil) if reached.(_1) }
+      elsif PASSING.include?(call) then arguments.flat_map { named(_1, names) }.each { found[_1] = [nil] }
+      elsif names.key?(name = call.to_s) && reached.(name)
         method = place.method
-        found[name] = passed(arguments, (method if method&.name == node.name))
+        found[name] = passed(arguments, (method if method&.name == call))
       end
       found
     end
     private_class_method :called
+
+    # The call that a node makes: `send(:public_send, :load, row)` calls load
+    # with row, as `public_send(:load, row)` does.
+    # @rbs node: Prism::CallNode
+    # @rbs sends: Array[Symbol]
+    #: (Prism::CallNode, Array[Symbol]) -> [Symbol, Array[Prism::Node]]
+    def self.sent(node, sends)
+      call = node.name
+      arguments = unpacked(node.arguments&.arguments || [])
+      while sends.include?(call) && (inner = by_name(arguments.first, sends))
+        call = inner
+        arguments = arguments.drop(1)
+      end
+      [call, arguments]
+    end
+    private_class_method :sent
+
+    # The calls by a name that a call hands out, to be called elsewhere:
+    # `each(&:send)`, `method(:public_send)`.
+    # @rbs node: Prism::CallNode
+    # @rbs sends: Array[Symbol]
+    #: (Prism::CallNode, Array[Symbol]) -> Array[Symbol]
+    def self.handed(node, sends)
+      block = node.block
+      call, arguments = sent(node, sends)
+      given = if ClosedWorld::METHOD_OBJECTS.include?(call) then arguments.first(1)
+              elsif PASSING.include?(call) then arguments
+              else []
+              end #: Array[Prism::Node?]
+      given += [block.expression] if block.is_a?(Prism::BlockArgumentNode)
+      given.filter_map { by_name(_1, sends) }
+    end
+    private_class_method :handed
+
+    # The call that a node spells, where that one runs what it is given.
+    # @rbs node: Prism::Node?
+    # @rbs sends: Array[Symbol]
+    #: (Prism::Node?, Array[Symbol]) -> Symbol?
+    def self.by_name(node, sends)
+      name = literal(node) or return
+      symbol = Literal.symbol(name)
+      symbol if sends.include?(symbol) || ClosedWorld::METHOD_OBJECTS.include?(symbol) || ClosedWorld::STRING_EVALS.include?(symbol)
+    end
+    private_class_method :by_name
+
+    # The asked names that a node may spell.
+    # @rbs node: Prism::Node?
+    # @rbs names: Hash[String, Array[String]]
+    #: (Prism::Node?, Hash[String, Array[String]]) -> Array[String]
+    def self.named(node, names)
+      name = literal(node)
+      name ? names.keys & [name] : names.keys.select { partly?(node, _1) }
+    end
+    private_class_method :named
+
+    # The arguments with each list that a splat writes out in its place.
+    # @rbs arguments: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> Array[Prism::Node]
+    def self.unpacked(arguments)
+      arguments.flat_map { |each| each.is_a?(Prism::SplatNode) && (list = each.expression).is_a?(Prism::ArrayNode) ? unpacked(list.elements) : [each] }
+    end
+    private_class_method :unpacked
 
     # Whether a receiver may be a class of the app.
     # @rbs receiver: Prism::Node?

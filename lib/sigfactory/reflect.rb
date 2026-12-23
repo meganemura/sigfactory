@@ -2953,10 +2953,12 @@ def self.grape_check_entities = @grape_check_entities
       names = asked.map { _1.split(".", 2) }.group_by(&:last).transform_values { |pairs| pairs.map(&:first) }
       selves = Class.ancestors.filter_map { Namespaces::MODULE_NAME.bind_call(_1)&.split("::")&.last }.to_set
       found = names.transform_values { Set.new } #: Hash[String, Set[Array[String?]?]]
-      add = ->(text) { LibraryCalls.in(text, names, selves).each { |name, passed| found.fetch(name).merge(passed) } } #: ^(String) -> void
       own = "#{File.realpath("../..", __dir__ || ".")}/"
       bundled = bundled(root).reject { |file, _| file.start_with?(own) }
-      bundled.each { |file, runs| add.(File.read(file, encoding: "UTF-8")) if runs }
+      run = bundled.select { |_, runs| runs }.keys
+      sends = LibraryCalls::SENDS | run.flat_map { LibraryCalls.renames(File.read(_1, encoding: "UTF-8")) }
+      add = ->(text) { LibraryCalls.in(text, names, selves, sends).each { |name, passed| found.fetch(name).merge(passed) } } #: ^(String) -> void
+      run.each { add.(File.read(_1, encoding: "UTF-8")) }
       queue = [*$LOADED_FEATURES.select { _1.end_with?(".rb") }, *Dir.glob("#{root}/**/*.rb")].filter_map { real(_1) }
       read = Set.new #: Set[String]
       while (file = queue.shift)
