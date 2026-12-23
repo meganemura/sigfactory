@@ -318,7 +318,7 @@ module Sigfactory
                                             expansions: (expanded unless expanded.empty?),
                                             test_libraries: ({ patches: patches, requires: helpers.map { |feature, helper| { feature: feature, helper: helper } }, modules: Specs::FRAMEWORKS.keys,
                                                                matcher_bodies: Contracts.asked(matchers).map(&:to_h), groups: groups.flat_map { _1.spec_groups.to_a }.to_h, shared: groups.flat_map(&:spec_shared), delegates: delegates, folders: groups.flat_map { _1.spec_folders.to_a }.to_h, group_bodies: Contracts.asked(groups + group_rules + lets).map(&:to_h) } if declared),
-                                            requires: requires, library_calls: sent, outside: sent.empty? ? sent : outside_requires,
+                                            requires: requires, library_calls: sent, unspelled: (true if @closed_world), outside: sent.empty? && !@closed_world ? sent : outside_requires,
                                             rake_files: ({ feature: RakeFiles::FEATURE } if declared && rake),
                                             library_files: (LibraryFiles.among(checked) if declared) }),
                    encoding: "UTF-8")
@@ -587,7 +587,7 @@ module Sigfactory
         outside: (empty if declared), referenced: referenced, indexed: {}, installations: {}, delegate_links: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
         patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, association_targets: {}, stand_ins: empty, answers: empty,
         infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_tasks: switches.fetch("check_tasks"), check_scripts: switches.fetch("check_scripts"), check_config: switches.fetch("check_config"), spec_constants: switches.fetch("spec_constants"),
-        untyped_constants: empty, constants: empty, held_constants: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}
+        untyped_constants: empty, constants: empty, held_constants: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}, unspelled: nil
       )
       write_facts(facts)
       facts
@@ -649,7 +649,8 @@ module Sigfactory
       unbrought = libraries && current && !(requires - current.required_constants.keys).empty?
       # And of the calls of the libraries that may reach a method of theirs.
       sent = libraries && current ? sent_by_parameter(checked) : [] #: Array[String]
-      uncalled = current && (!(sent - current.library_calls.keys).empty? || (!sent.empty? && !(outside_requires - current.inputs.files.keys).empty?))
+      unworded = libraries && current && @closed_world && current.unspelled.nil?
+      uncalled = current && (unworded || !(sent - current.library_calls.keys).empty? || (!sent.empty? && !(outside_requires - current.inputs.files.keys).empty?))
       # And of each file a library runs, which object it runs on.
       unrun = libraries && LibraryFiles.among(checked) != (current&.library_files&.files || []).map(&:path)
       return reflect(claims, names, referenced, reading, checked: checked, helpers: helpers, rake: rake, requires: requires) if current.nil? || unbrought || uncalled || other_ruby?(current) || (libraries && current.outside.nil?) || unasked || unread || unrequired || unraked || unrun || claims.unanswered(current.answers) || Contracts.unanswered?(@contracts, current.bodies, current.typed_methods, current.expansions)
@@ -3043,9 +3044,12 @@ module Sigfactory
       overrides = Overrides.new(sources, outlines, facts.namespaces.to_set(&:name), unread:, hooks: HOOKS)
       methods = writer.own_methods(overrides).reject { tag_element?(facts, outlines, _1) }
       takers = writer.own_parameters(templates: project.reads_templates?)
+      publics = @closed_world ? writer.own_publics(every: true, templates: project.reads_templates?) : [] #: Array[Parameters::Method]
+      literals = @closed_world ? Parameters.defaults(Needs.new(sources, ->(_, _) { [] }).methods) : {} #: Hash[[String, String, String], String]
       # Research: the premise on a private method's callers (Parameters::SPELLED_CALLERS).
       fitted = ENV["SIGFACTORY_SPELLED_CALLERS"] == "1" ? Parameters.fitted(checked.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }.merge(unread_code(project, checked, facts))) : nil
       unseen = unread_code(project, checked, facts)
+      unread_words = @closed_world ? Parameters.words(unseen) : {} #: Hash[String, String]
       unread_calls = Elsewhere.new(unseen) unless plain? && unseen.empty?
       names = checked.flat_map { |path| Parameters.names_in(path, File.read(File.join(@root, path), encoding: "UTF-8")) }
       modules = writer.own_modules
@@ -3436,8 +3440,8 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
                    CurrentAttributes.decide(current, reached, names, unchecked, read_only: hash_reads),
           variables: variables,
           parameters: Parameters.decide(takers, reached, private_names, elsewhere: unread_calls, unchecked: unchecked, arity: ENV["SIGFACTORY_SEND_ARITY"] == "1",
-                                                                     new_shape: strict_construction || ENV["SIGFACTORY_NEW_SHAPE"] == "1", fitted: fitted) +
-                      (@closed_world ? Parameters.decide_public(writer.own_publics, reached, names, closed_world_unread(checked).merge(unchecked)) : []) +
+                                                                     new_shape: strict_construction || ENV["SIGFACTORY_NEW_SHAPE"] == "1", fitted: fitted, defaults: (literals if @closed_world)) +
+                      (@closed_world ? Parameters.decide_public(publics, reached, names, unread_words.merge(unchecked), defaults: literals) : []) +
                       (mailer_parameters ? Parameters.carried(Parameters.decide_public(mailer_actions, reached, names, closed_world_unread(checked).merge(unchecked)), found_records) : []),
           interfaces: []
         )
@@ -4288,7 +4292,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     end
     
     KEYED_SWITCHES = %w[
-      SIGFACTORY_BARE_ENDS SIGFACTORY_BRANCH_ENDS SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CONTROLLER_RENDERS SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_ITERATOR_BLOCKS SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_EARLY_EXIT_RENDERS SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS SIGFACTORY_GENERIC_TAIL
+      SIGFACTORY_BARE_ENDS SIGFACTORY_BRANCH_ENDS SIGFACTORY_CALL_SHAPES SIGFACTORY_CLOSED_WORLD SIGFACTORY_CONTROLLER_RENDERS SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_ITERATOR_BLOCKS SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_EARLY_EXIT_RENDERS SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS SIGFACTORY_GENERIC_TAIL
       SIGFACTORY_CLEAR_EXITS SIGFACTORY_HANDED_ON SIGFACTORY_HELPER_RENDERS SIGFACTORY_HELPER_WRITE_CALLS SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_INITIALIZE_ARGUMENTS SIGFACTORY_INTERFACES SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LAST_STATEMENT SIGFACTORY_LEDGER SIGFACTORY_LITERAL_EXIT SIGFACTORY_MACRO_SENDS SIGFACTORY_MAILER_PARAMETERS SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_SUPER_RESULT SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_SHARED_VIEW_VARIABLES SIGFACTORY_CALLBACK_SYMBOLS SIGFACTORY_ACCESSOR_CALLERS SIGFACTORY_HELPER_VIEW_WRITES SIGFACTORY_TEMPLATE_WRITES
