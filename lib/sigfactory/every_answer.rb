@@ -157,7 +157,8 @@ module Sigfactory
     # classes of what they are called on: a class below one may answer with
     # something else. "File." is the class itself. And the bodies of them that
     # a person read, which give true or false too, or for `send` what the
-    # method gives.
+    # method gives. RubyGems holds a copy of Resolv under Gem, which its own
+    # installer loads.
     LEANED = {
       "empty?" => %w[String Array], "match?" => %w[Regexp], "all?" => %w[Array Set], "any?" => %w[Array Set], "include?" => %w[Array], "reduce" => %w[Array], "zero?" => %w[Integer], "exist?" => %w[File.],
       "==" => %w[Module], "send" => %w[BasicObject], "public_send" => %w[BasicObject], "__send__" => %w[BasicObject]
@@ -616,7 +617,7 @@ module Sigfactory
 
         own(mod, method_of(mod, name)).each do |method|
           path = method.source_location&.first
-          next if path.nil? || path.start_with?("<internal:") || (owners ? KNOWN.include?("#{called(method.owner)}#{name}") : !@own.call(path))
+          next if path.nil? || path.start_with?("<internal:") || (owners ? KNOWN.include?("#{called(method.owner)}#{name}".delete_prefix("Gem::")) : !@own.call(path))
 
           place ||= "#{named(method.owner) || "a class with no name"}##{name}#{place(method)}"
         end

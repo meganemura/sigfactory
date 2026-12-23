@@ -94,6 +94,14 @@ class EveryAnswerTest < Minitest::Test
     assert_nil Sigfactory::EveryAnswer.new(base + loaded("class Crate\n  def empty? = 3\nend")) { _1 }.send(:leaning, "empty?")
   end
 
+  def test_the_copy_of_resolv_in_rubygems_counts_as_resolv
+    require "resolv"
+    require "rubygems/vendor/resolv/lib/resolv"
+    senders = [Resolv, Gem::Resolv].map { _1::DNS::Requester::TCP::Sender }
+
+    assert_nil Sigfactory::EveryAnswer.new([BasicObject, Kernel, Object, *senders]) { _1 }.send(:leaning, "send")
+  end
+
   def test_a_form_that_does_not_show_its_value_is_not_read
     UNREAD.each do |body|
       assert_raises(Sigfactory::EveryAnswer::Unread, body) { Sigfactory::EveryAnswer.read(node("def nil?\n#{body}\nend"), "nil?") }
