@@ -1710,6 +1710,18 @@ module Sigfactory
     #: (Facts) -> Set[String]
     def booted_names(facts) = known_classes(facts).flat_map(&:keys).to_set { _1.split("::").last.to_s }
 
+    # What each class and module of the booted app mixes in, by its name:
+    # under true what it does into its own object.
+    # @rbs facts: Facts
+    #: (Facts) -> Hash[String, Hash[bool, Array[String]]]
+    def booted_mixins(facts)
+      [*known_classes(facts).first.values, *facts.patches].each_with_object({}) do |each, found| #$ Hash[String, Hash[bool, Array[String]]]
+        kept = found[each.name.delete_prefix("::")] ||= { false => [], true => [] }
+        kept.fetch(false).concat(each.includes + each.prepends)
+        kept.fetch(true).concat(each.extends)
+      end
+    end
+
     # The typed methods of a library, as "Owner#name", that a text gives
     # another body where the booted app cannot say so, each with the place:
     # on one object (`def response.headers`, `define_singleton_method`,
@@ -3947,7 +3959,7 @@ module Sigfactory
       blocks = BlockSelves.new(texts, apart, ->(method) { (with_types ||= typed_blocks(writer, declared)).include?(method) }, changers)
       shadows = ClosedWorld.shadowed_calls(texts, hierarchy) if plain?
       elsewhere = ReplacedCalls.new(apart.merge(texts), texts, hierarchy, ->(name) { declared.library?(name) },
-                                    booted: ({ ran: ran(facts), held: booted_names(facts), hooks: facts.load_hooks.to_h { [_1.name, _1.base] } } unless plain?),
+                                    booted: ({ ran: ran(facts), held: booted_names(facts), hooks: facts.load_hooks.to_h { [_1.name, _1.base] }, holds: booted_mixins(facts) } unless plain?),
                                     stops: Declarations.stopping(declaring), readers: declared.pure | RepeatedReads::KNOWN)
       # A type is written for every object that runs a module's method, so
       # where one that no text shows may hold the module, the rounds read it
