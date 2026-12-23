@@ -5,13 +5,14 @@
 #   ruby verification/metrics/keep_samples.rb <folder> <samples>
 # The samples' own artifacts expire after a week. The file is never
 # trimmed: one line for an app at a sigfactory commit, with the counts
-# with inference off and on. A sample of the same app and commit takes the
-# place of the line before it, since it measured the same code again.
+# with inference off, with it on, and with interfaces beside it. A sample
+# of the same app and commit takes the place of the line before it, since
+# it measured the same code again.
 #
 # The lines name the settings and not "default", which can change. A
-# sample whose second half failed has no "on", and an app with no sample
-# has no line: nothing is written as 0. It writes only into the folder and
-# never commits: keep_samples.sh does.
+# sample whose later part failed has no "on" or no "interfaces", and an
+# app with no sample has no line: nothing is written as 0. It writes only
+# into the folder and never commits: keep_samples.sh does.
 
 require "json"
 require "time"
@@ -20,7 +21,7 @@ module KeepSamples
   HISTORY = "generation.jsonl"
   APPS = %w[lobsters codetriage campfire writebook].freeze
   COUNTS = %w[results parameters ivars total calls].freeze
-  SETTINGS = { "off" => "default", "on" => "body" }.freeze
+  SETTINGS = { "off" => "default", "on" => "body", "interfaces" => "interfaces" }.freeze
 
   def self.keep(folder, samples)
     added = APPS.filter_map do |app|
