@@ -6,7 +6,7 @@ The type has two overloads: the first, for a render that passes only the options
 ## What the gem writes
 
 - `ActionController::Instrumentation#render`: `(?(::String | ::Symbol) template, ...) -> ::String`, whose keywords are `action:`, `template:`, `partial:`, `layout:`, `status:`, `formats:`, `content_type:`, `locals:`, `location:`, and `plain:` and `html:` with a `::String`, and `body:` with a `::String?`; and `(*untyped, **untyped) -> untyped`.
-- `%{controller}#render`, for each controller the booted app lists in `controller_renders` (only where some template does not end with its buffer; `SIGFACTORY_CONTROLLER_RENDERS=0` turns it off): the same two overloads, but the first takes a template, `action:`, and `partial:` only by the literals of the files right under the prefixes of the controller and its subclasses, takes no `template:`, and takes `layout:` only as a `::String`, `true`, `false`, `:default`, or `nil`.
+- `%{controller}#render`, for each controller the booted app lists in `controller_renders` (only where some template does not end with its buffer): the same two overloads, but the first takes a template, `action:`, and `partial:` only by the literals of the files right under the prefixes of the controller and its subclasses, takes no `template:`, and takes `layout:` only as a `::String`, `true`, `false`, `:default`, or `nil`.
 - `stream:`, `inline:` (whose text may end with another value), `json:`, `js:`, `xml:`, a `body:` of another value, a positional Hash, and a keyword splat reach only the second overload. Where an untyped argument could reach either, sigfactory keeps no type, since the two overloads disagree.
 
 ## What it stands on

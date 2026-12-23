@@ -29,8 +29,8 @@ class OverriddenCallsTest < Minitest::Test
   # The names and places found, where the objects of first answer the name.
   def found(call, first:, decided: Set.new)
     asked = []
-    answer = lambda do |owner, singleton, name, seen|
-      asked << [owner, singleton, name, seen]
+    answer = lambda do |owner, singleton, name, seen, any|
+      asked << [owner, singleton, name, seen, any]
       "#{owner}##{name} below" if first == [owner, singleton]
     end
     rows = [row("label", 2), row("tag", 3, singleton: true), row("all", 4), row("own", 5)]
@@ -38,10 +38,26 @@ class OverriddenCallsTest < Minitest::Test
   end
 
   def test_a_call_on_self_asks_for_the_owner_of_the_def
-    assert_equal [[["box.rb", 2, "to_s", "Box#to_s below"]], [["Box", false, "to_s", Set[["Kernel", false]]]]], found(call("to_s", 2, ["::Kernel#to_s"]), first: ["Box", false])
+    assert_equal [[["box.rb", 2, "to_s", "Box#to_s below"]], [["Box", false, "to_s", Set[["Kernel", false]], false]]], found(call("to_s", 2, ["::Kernel#to_s"]), first: ["Box", false])
     assert_equal [["Box", true]], found(call("to_s", 3, ["::Module#to_s"]), first: nil).last.map { _1.take(2) }
     # In the body of a class a block may run on the class or on an object.
     assert_equal [["Box", false], ["Box", true]], found(call("to_s", 6, ["::Module#to_s"]), first: nil).last.map { _1.take(2) }
+  end
+
+  # RSpec runs the block of a group on the group's class, and an example's on
+  # an instance of it.
+  def test_a_call_on_self_in_an_example_group_asks_for_the_class_of_the_group
+    text = "RSpec.describe Box do\n  it { size }\n  context \"in\" do\n    it { size }\n  end\n  it { size }\nend\nsize\n"
+    outer, inner = [1, 3].map { Sigfactory::Specs.name("spec/box_spec.rb", _1) }
+    asked = lambda do |line, groups|
+      seen = []
+      call = Sigfactory::Parameters::Call.new(path: "spec/box_spec.rb", line:, name: "size", kind: "typed", receiver: nil, receiver_type: nil, reached: ["::Kit#size"], arguments: [], keywords: {}, spread: nil)
+      Sigfactory::OverriddenCalls.new({ "spec/box_spec.rb" => text }, Set.new, ->(owner, *) { seen << owner && nil }, groups:).found([], [call])
+      seen.uniq
+    end
+    both = Set[outer, inner]
+    assert_equal [[outer], [inner], [outer], ["Object"]], [2, 4, 6, 8].map { asked.(_1, both) }
+    assert_equal [["Object"], ["Object"]], [asked.(1, both), asked.(2, Set.new)]
   end
 
   def test_a_receivers_type_names_the_classes_that_are_asked_for
@@ -51,6 +67,15 @@ class OverriddenCallsTest < Minitest::Test
     }.each do |type, owners|
       assert_equal owners, found(call("to_s", 2, ["::Object#to_s"], receiver: "lvar", type:), first: nil).last.map { _1.take(2) }, type
     end
+  end
+
+  # An interface says nothing of the class, unless a class stands beside it.
+  def test_an_object_that_an_interface_alone_types_may_be_of_any_class
+    { "::Order" => [false], "::Order::_Record" => [true], "(::Order | ::Box::_Record)" => [false, true], "(::Order & ::Order::_Record)" => [false],
+      "(::Box::_Record & ::_ToS)" => [true], "singleton(::Order)" => [false], "::Order::row" => [true] }.each do |type, any|
+      assert_equal any, found(call("to_s", 2, ["::Object#to_s"], receiver: "lvar", type:), first: nil).last.map(&:last), type
+    end
+    assert_equal [true], found(call("map", 4, ["::Array#map"], receiver: "lvar", type: "::Array[::Order]"), first: nil).last.select { _1[2] == "to_s" && _1[0] == "Order" }.map(&:last)
   end
 
   # What a block argument calls runs on what the list holds.

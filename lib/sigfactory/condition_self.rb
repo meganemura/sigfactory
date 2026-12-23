@@ -23,11 +23,18 @@ module Sigfactory
   # controller, and the checker says of that text what is left: a call that
   # neither answers stays refused.
   #
+  # Rails itself runs two more on the controller, whose type no signature of a
+  # lambda says: the one `layout` takes, and the one `rescue_from` takes as
+  # `with:`. Either may take a parameter.
+  #
   # It is pure: a text and the diagnostics in. It knows Prism and nothing of
   # Steep, files, or Rails.
   class ConditionSelf
     REFUSED = /\AType `singleton\((::[^`()]+)\)` does not have method `([^`]+)`/ #: Regexp
     CONDITIONS = %w[if unless].freeze #: Array[String]
+
+    # The names that Rails gives a lambda under, by the macro.
+    HANDLERS = { rescue_from: ["with"] }.freeze #: Hash[Symbol, Array[String]]
 
     # A lambda: where its body starts and ends.
     Condition = Data.define(
@@ -107,12 +114,18 @@ module Sigfactory
       return if node.is_a?(Prism::DefNode) && !node.receiver.is_a?(Prism::SelfNode)
 
       if (node.is_a?(Prism::CallNode) && node.receiver.nil?) || node.is_a?(Prism::SuperNode)
+        name = node.name if node.is_a?(Prism::CallNode)
+        first = node.arguments&.arguments&.first
+        layout = condition_of(first, true) if name == :layout && first
+        found << layout if layout
+        handlers = HANDLERS.fetch(name, []) if name
         options = node.arguments&.arguments&.last
         if options.is_a?(Prism::KeywordHashNode)
           options.elements.each do |pair|
-            next unless pair.is_a?(Prism::AssocNode) && (key = pair.key).is_a?(Prism::SymbolNode) && CONDITIONS.include?(key.unescaped)
+            next unless pair.is_a?(Prism::AssocNode) && (key = pair.key).is_a?(Prism::SymbolNode)
 
-            condition = condition_of(pair.value)
+            handler = handlers&.include?(key.unescaped) || false
+            condition = condition_of(pair.value, handler) if handler || CONDITIONS.include?(key.unescaped)
             found << condition if condition
           end
         end
@@ -121,10 +134,12 @@ module Sigfactory
     end
 
     # @rbs node: Prism::Node
-    #: (Prism::Node) -> Condition?
-    def condition_of(node)
+    # @rbs given: bool -- whether a lambda with a parameter counts
+    #: (Prism::Node, bool) -> Condition?
+    def condition_of(node, given)
       held = node.is_a?(Prism::CallNode) && node.receiver.nil? && %i[proc lambda].include?(node.name) ? node.block : node
-      return unless (held.is_a?(Prism::LambdaNode) || held.is_a?(Prism::BlockNode)) && held.parameters.nil? && held.body
+      return unless (held.is_a?(Prism::LambdaNode) || held.is_a?(Prism::BlockNode)) && held.body
+      return unless held.parameters.nil? || (given && held.is_a?(Prism::LambdaNode))
 
       Condition.new(from: held.opening_loc.end_offset, to: held.closing_loc.start_offset)
     end

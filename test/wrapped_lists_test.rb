@@ -74,6 +74,7 @@ class WrappedListsTest < Minitest::Test
 
   def test_only_an_element_that_the_text_shows_counts
     assert element?("Array(x).each { |one| one.to_s }")
+    assert element?("owner = 1; Array(x).map { |one| { id: owner.id, name: one.to_s } }")
     assert element?("Array(x).compact.each_slice(2) { |(one, two)| one.to_s }")
     refute element?("Array(x).each { |one| one.to_s }", argument: "nil")
     refute element?("Array(x).each { |one| one.to_s }", reached: "::Lists#Array")
@@ -83,6 +84,7 @@ class WrappedListsTest < Minitest::Test
      "def a(list) = (list = Array(x); list.each { |one| one.to_s })", "Array(x).each { def b(one) = one.to_s }", "self.Array(x).each { |one| one.to_s }", "[Array(x)].each { |one| one.to_s }",
      "list = Array(x); list.each { |one| one.to_s }", "Array(x).tap { _1.fill(1) }.each { |one| one.to_s }", "Array(x).zip(y).each { |one| one.to_s }", "Array(x).each_with_object([]) { |one, two| two.to_s }", "Array(x).each { |one| LISTS.clear; one.to_s }", "Array(x).each { |one| @list.clear; one.to_s }", "Array(x).each { |one| change; one.to_s }",
      "Array(x).sort_by { rand }.each { |one| one.to_s }", "Array(x).each { |one| one.each { list.clear }; one.to_s }", "Array(x).each { |one| one.name = 1; one.to_s }",
+     "owner = 1; Array(x).each { |one| owner.add(1); one.to_s }", "owner = 1; Array(x).each { |one| owner.pop; one.to_s }", "owner = 1; Array(x).each { |one| owner.fill!; one.to_s }",
      "Array(x).each { 1 }.each { |one| one.to_s }"].each { |code| refute element?(code), code }
   end
 
@@ -103,7 +105,7 @@ class WrappedListsTest < Minitest::Test
     code = "Array(x).compact.each { |one| one.to_s }"
     ["class Array\n  def compact = [1]\nend", "module Enumerable\n  def each = 1\nend", "Array.define_method(:each) { 1 }", "Array.prepend(Module.new { def compact = [1] })", "def ones(list) = list.define_singleton_method(:each) { 1 }",
      "module Kernel\n  def Array(value) = [1]\nend", "refine(Array) do\n  def compact = [1]\nend", "module Ones\n  def each = 1\nend",
-     "def Ones.change(code) = class_eval(code)", "def Ones.change = define_method(\"ea\" + \"ch\") { 1 }", "#{MACRO}Array.extend(Marks)\nArray.marks(:each)"].each { |text| refute element?(code, texts: { "a.rb" => text }), text }
-    ["class Basket\n  def total = 1\nend", "class Array\n  def second = self[1]\nend", "#{MACRO}class Page\n  extend Marks\n  marks :body\nend"].each { |text| assert element?(code, texts: { "a.rb" => text }), text }
+     "def Ones.change(name = :each) = define_method(name) { 1 }", "#{MACRO}Array.extend(Marks)\nArray.marks(:each)"].each { |text| refute element?(code, texts: { "a.rb" => text }), text }
+    ["def Ones.change(code) = class_eval(code)", "def Ones.change = define_method(\"to\" + \"tal\") { 1 }", "class Basket\n  def total = 1\nend", "class Array\n  def second = self[1]\nend", "#{MACRO}class Page\n  extend Marks\n  marks :body\nend"].each { |text| assert element?(code, texts: { "a.rb" => text }), text }
   end
 end

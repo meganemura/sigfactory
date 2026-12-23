@@ -46,7 +46,9 @@ class SettledLocalsTest < Minitest::Test
 
   def test_a_line_above_ran_a_process
     ["out = `git clone`\nraise unless $?.«success?»\n", "system(\"ls\")\n$?.«success?»\n",
+     "lines = `ls`.lines.map(&:chomp)\n$?.«success?»\n", "raise \"no\" unless system(\"ls\")\n$?.«success?»\n", "system(\"ls\") || go\n$?.«success?»\n",
      "def a\n  Process.waitpid(pid)\n  out.close\n  if $?.«success?»\n    1\n  end\nend\n"].each { assert settled?(_1, STATUS), _1 }
+    ["go || system(\"ls\")\n$?.«success?»\n", "list.each { `ls` }\n$?.«success?»\n"].each { refute settled?(_1, STATUS), _1 }
     ["raise unless $?.«success?»\n", "`ls` if go\n$?.«success?»\n", "Process.wait(pid, Process::WNOHANG)\n$?.«success?»\n", "box.system(1)\n$?.«success?»\n",
      "def system(*) = nil\nsystem(1)\n$?.«success?»\n", "`ls`\ndef a = $?.«success?»\n", "begin\n  `ls`\nrescue\n  $?.«success?»\nend\n"].each { refute settled?(_1, STATUS), _1 }
   end

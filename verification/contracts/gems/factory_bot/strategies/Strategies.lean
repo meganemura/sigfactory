@@ -97,11 +97,59 @@ theorem traits_that_change_nothing_keep_it (strategy : Strategy) (factory : Fact
     rw [ih _ (fun t m => h t (List.mem_cons_of_mem _ m))]
     simp [Trait.apply, hc, ht, ha]
 
+/-- How far a kind is from a saved record, a value of no known class
+    farthest. -/
+def rank : Option Kind → Nat
+  | some .saved => 0
+  | some .calledBack => 1
+  | some .unsaved => 2
+  | none => 3
+
+/-- The bound read off the three: a kind no farther than an unsaved
+    record needs FactoryBot's own constructor, one no farther than a
+    called back one also create with its own to_create, and a saved record
+    also no callback. -/
+theorem within (bound : Nat) (strategy : Strategy) (factory : Factory) :
+    rank (kind strategy factory) ≤ bound ↔
+      3 ≤ bound ∨ factory.ownConstructor = true ∧ (2 ≤ bound ∨ strategy = .create ∧ factory.ownToCreate = true ∧
+        (1 ≤ bound ∨ factory.afterCreate = false)) := by
+  rcases factory with ⟨c, t, a⟩
+  cases strategy <;> cases c <;> cases t <;> cases a <;> simp [kind, rank] <;> omega
+
+/-- One more trait keeps the bound where the factory alone and the
+    factory with this trait alone keep it. -/
+theorem one_more_trait_keeps_it (bound : Nat) (strategy : Strategy) (factory run : Factory) (trait : Trait)
+    (given : rank (kind strategy (trait.apply factory)) ≤ bound)
+    (before : rank (kind strategy run) ≤ bound) : rank (kind strategy (trait.apply run)) ≤ bound := by
+  rw [within] at *
+  rcases trait with ⟨tc, tt, ta⟩
+  cases tc <;> cases tt <;> cases ta <;> simp_all [Trait.apply] <;> grind
+
+/-- The overload that names traits: where the factory alone gives no kind
+    farther than the bound, and with each named trait alone neither, a
+    call with any of them, in any order and number, gives none either. So
+    `create` of a factory whose other trait takes the save away still
+    gives a saved record for the traits that leave it. -/
+theorem named_traits_keep_it (bound : Nat) (strategy : Strategy) (factory : Factory) (traits : List Trait)
+    (alone : rank (kind strategy factory) ≤ bound)
+    (each : ∀ trait ∈ traits, rank (kind strategy (trait.apply factory)) ≤ bound) :
+    rank (kind strategy (traits.foldl Trait.apply factory)) ≤ bound := by
+  have go : ∀ (rest : List Trait) (run : Factory), (∀ trait ∈ rest, rank (kind strategy (trait.apply factory)) ≤ bound) →
+      rank (kind strategy run) ≤ bound → rank (kind strategy (rest.foldl Trait.apply run)) ≤ bound := by
+    intro rest
+    induction rest with
+    | nil => intro run _ before; exact before
+    | cons trait rest ih =>
+      intro run given before
+      exact ih _ (fun t m => given t (List.mem_cons_of_mem _ m))
+        (one_more_trait_keeps_it bound strategy factory run trait (given trait (List.mem_cons_self ..)) before)
+  exact go traits factory each alone
+
 /-- The calls the conformance makes, each a strategy on one of its
-    factories, a trait of the first factory that skips the create, or a
-    trait it cannot name. -/
+    factories, a trait of the first factory that skips the create, two of
+    its traits that change none of the three, or a trait it cannot name. -/
 inductive Case where
-  | build | buildStubbed | create | createList | createPair | skipCreate | afterCreate | traited
+  | build | buildStubbed | create | createList | createPair | skipCreate | afterCreate | traited | plainTraits
   | untraitedOverrides | unregisteredTrait | initializeWith
   deriving DecidableEq, Repr
 
@@ -112,14 +160,14 @@ def plain : Factory := ⟨true, true, false⟩
 def call : Case → Option (Strategy × Factory)
   | .build => some (.build, plain)
   | .buildStubbed => some (.stub, plain)
-  | .create | .createList | .createPair => some (.create, plain)
+  | .create | .createList | .createPair | .plainTraits => some (.create, plain)
   | .skipCreate | .traited => some (.create, ⟨true, false, false⟩)
   | .afterCreate | .untraitedOverrides => some (.create, ⟨true, true, true⟩)
   | .unregisteredTrait => none
   | .initializeWith => some (.build, ⟨false, true, false⟩)
 
 def cases : List Case :=
-  [.build, .buildStubbed, .create, .createList, .createPair, .skipCreate, .afterCreate, .traited,
+  [.build, .buildStubbed, .create, .createList, .createPair, .skipCreate, .afterCreate, .traited, .plainTraits,
    .untraitedOverrides, .unregisteredTrait, .initializeWith]
 
 /-- The checker `certify` asks about one run: every case was seen, and

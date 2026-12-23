@@ -123,7 +123,8 @@ module Sigfactory
     # : (Prism::DefNode) -> Set[Symbol]
     def self.settled: (Prism::DefNode) -> Set[Symbol]
 
-    # The parameters of a block that its code writes.
+    # The parameters of a block that its code writes, or that a default gives
+    # a value: a note of the def names no local of the block.
     # @rbs block: Prism::BlockNode | Prism::LambdaNode
     # : (Prism::BlockNode | Prism::LambdaNode) -> Set[Symbol]
     def self.rewritten: (Prism::BlockNode | Prism::LambdaNode) -> Set[Symbol]

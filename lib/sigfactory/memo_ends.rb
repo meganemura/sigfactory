@@ -66,7 +66,7 @@ module Sigfactory
 
       tree = Prism.parse(text).value
       places = [] #: Array[[Prism::Node, Array[Prism::DefNode]]]
-      read(tree, false, [], places)
+      read(tree, false, [], places) { |node| WRITES.any? { node.is_a?(_1) } }
       return NextValues::NONE if places.empty?
 
       defs = {} #: Hash[Integer, String]
@@ -79,37 +79,39 @@ module Sigfactory
       NextValues::Found.new(defs:, lines:)
     end
 
+    # Adds each node the block names whose value something reads, with the
+    # defs around it.
     # @rbs node: Prism::Node?
     # @rbs used: bool
     # @rbs around: Array[Prism::DefNode]
     # @rbs places: Array[[Prism::Node, Array[Prism::DefNode]]]
-    #: (Prism::Node?, bool, Array[Prism::DefNode], Array[[Prism::Node, Array[Prism::DefNode]]]) -> void
-    def self.read(node, used, around, places)
+    #: (Prism::Node?, bool, Array[Prism::DefNode], Array[[Prism::Node, Array[Prism::DefNode]]]) { (Prism::Node) -> boolish } -> void
+    def self.read(node, used, around, places, &wanted)
       return if node.nil?
 
-      places << [node, around] if used && WRITES.any? { node.is_a?(_1) }
+      places << [node, around] if used && yield(node)
       children = node.compact_child_nodes
       case node
       when Prism::ProgramNode, Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode
-        children.each { read(_1, false, around, places) }
+        children.each { read(_1, false, around, places, &wanted) }
       when Prism::StatementsNode
-        children.each { read(_1, used && _1.equal?(children.last), around, places) }
+        children.each { read(_1, used && _1.equal?(children.last), around, places, &wanted) }
       when Prism::DefNode
-        children.each { read(_1, true, [*around, node], places) }
+        children.each { read(_1, true, [*around, node], places, &wanted) }
         ending = last_of(node.body)
         places.reject! { |write,| write.equal?(ending) }
       when Prism::IfNode, Prism::UnlessNode
-        children.each { read(_1, used || _1.equal?(node.predicate), around, places) }
+        children.each { read(_1, used || _1.equal?(node.predicate), around, places, &wanted) }
       when Prism::WhileNode, Prism::UntilNode
-        children.each { read(_1, _1.equal?(node.predicate), around, places) }
+        children.each { read(_1, _1.equal?(node.predicate), around, places, &wanted) }
       when Prism::CallNode
         # The result of such a method holds nothing of what its block gives.
         dropped = node.block if node.block.is_a?(Prism::BlockNode) && NextValues::IGNORED.include?(node.name)
-        children.each { read(_1, true, around, places) unless _1.equal?(dropped) }
-        dropped&.compact_child_nodes&.each { read(_1, !_1.is_a?(Prism::StatementsNode), around, places) }
+        children.each { read(_1, true, around, places, &wanted) unless _1.equal?(dropped) }
+        dropped&.compact_child_nodes&.each { read(_1, !_1.is_a?(Prism::StatementsNode), around, places, &wanted) }
       else
         passes = PASSING.any? { node.is_a?(_1) }
-        children.each { read(_1, passes ? used : true, around, places) }
+        children.each { read(_1, passes ? used : true, around, places, &wanted) }
       end
     end
 

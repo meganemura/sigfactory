@@ -110,14 +110,6 @@ class NoCollectionTest < Minitest::Test
   # in a folder of their own that comes before the rest of app/.
   ROUTE = "config/routes.rb:4:0: [warning] Cannot find the declaration of constant: `OrdersController`\n"
 
-  # What the shop's own code gets with the collection too: a method defined
-  # in a scope's block, and a concern's private method.
-  KNOWN = <<~TEXT
-    app/models/concerns/labelled.rb:12:8: [warning] Method `::Labelled#label_prefix` is not declared in RBS
-    app/models/order.rb:21:8: [warning] Method `::Order#newest_first` is not declared in RBS
-    app/models/order.rb:21:23: [error] Type `::Order` does not have method `order`
-  TEXT
-
   # A test of the shop's with two mistakes. Nothing but the helper names
   # the test case class, which the helper reopens, so the booted app is
   # asked for it: the test answers what Rails and the helper give it, and
@@ -154,7 +146,7 @@ class NoCollectionTest < Minitest::Test
       Probe.write(dir, "app/probe.rb", PROBE)
       Probe.write(dir, "test/models/probe_test.rb", TEST)
       status, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
-      lines = [ROUTE] + (MISTAKES + KNOWN + TEST_MISTAKES).lines.sort_by { |line| [line[/\A[^:]+/], line[/:(\d+):/, 1].to_i, line[/:\d+:(\d+):/, 1].to_i] }
+      lines = [ROUTE] + (MISTAKES + TEST_MISTAKES).lines.sort_by { |line| [line[/\A[^:]+/], line[/:(\d+):/, 1].to_i, line[/:\d+:(\d+):/, 1].to_i] }
       assert_equal [1, lines.join, "#{lines.size} diagnostics\n"], [status, out, err]
 
       # The facts were read with those libraries declared, and name them,
@@ -293,7 +285,7 @@ class NoCollectionTest < Minitest::Test
       Probe.write(dir, "config/application.rb", application)
       INSTANCE_RUN.each { |path, ruby| Probe.write(dir, path, ruby) }
       status, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
-      lines = [ROUTE] + (MISSPELLED + KNOWN).lines.sort_by { |line| [line[/\A[^:]+/], line[/:(\d+):/, 1].to_i, line[/:\d+:(\d+):/, 1].to_i] }
+      lines = [ROUTE] + MISSPELLED.lines.sort_by { |line| [line[/\A[^:]+/], line[/:(\d+):/, 1].to_i, line[/:\d+:(\d+):/, 1].to_i] }
       assert_equal [1, lines.join, "#{lines.size} diagnostics\n"], [status, out, err]
     end
   end
@@ -336,7 +328,7 @@ class NoCollectionTest < Minitest::Test
       Probe.write(dir, "Steepfile", STEEPFILE)
       REOPENED.each { |path, ruby| Probe.write(dir, path, ruby) }
       status, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
-      lines = [ROUTE] + (MISSPELLED_HELPERS + KNOWN).lines.sort_by { |line| [line[/\A[^:]+/], line[/:(\d+):/, 1].to_i, line[/:\d+:(\d+):/, 1].to_i] }
+      lines = [ROUTE] + MISSPELLED_HELPERS.lines.sort_by { |line| [line[/\A[^:]+/], line[/:(\d+):/, 1].to_i, line[/:\d+:(\d+):/, 1].to_i] }
       assert_equal [1, lines.join, "#{lines.size} diagnostics\n"], [status, out, err]
     end
   end

@@ -324,8 +324,7 @@ class BootedContractsTest < Minitest::Test
 
   # Where one template may end with another value, a controller whose
   # renders reach none of those templates still gets a render of its own
-  # (unless SIGFACTORY_CONTROLLER_RENDERS=0), which takes a template only by
-  # the names under its prefixes; a controller that reaches it, or whose
+  # which takes a template only by the names under its prefixes; a controller that reaches it, or whose
   # subclass does, gets none.
   def test_a_controller_whose_renders_reach_only_plain_templates_gets_a_render_of_its_own
     Shop.require!(self)
@@ -349,13 +348,6 @@ class BootedContractsTest < Minitest::Test
       boxes = File.read(File.join(dir, "sig/sigfactory/boxes_controller.rbs"))
       assert_includes boxes, 'def render: (?(:_row | "_row" | :show | "show") template, ?action: (:_row | "_row" | :show | "show"), ?partial: (:row | "row")'
       refute_includes File.read(File.join(dir, "sig/sigfactory/notes_controller.rbs")), "def render:"
-      begin
-        ENV["SIGFACTORY_CONTROLLER_RENDERS"] = "0"
-        assert_equal 0, Shop.sigfactory(dir, "rbs").first
-        refute_includes File.read(File.join(dir, "sig/sigfactory/boxes_controller.rbs")), "def render:"
-      ensure
-        ENV.delete("SIGFACTORY_CONTROLLER_RENDERS")
-      end
       # A callback that prepends a view path may hand any file of the name
       # to every render, so no controller is listed.
       Probe.write(dir, "app/controllers/crates_controller.rb", "class CratesController < ActionController::Base\n  before_action { prepend_view_path \"themes\" }\nend\n")
@@ -906,7 +898,7 @@ end
     # A member made for each value of an app is asked about once filled.
     # The shop holds no Devise, no delegated_type, no fixture file, and no
     # factory, so it fills none; its application is the one
-    # Rails.application returns,
+    # Rails.application returns, whose routes give the helpers it draws,
     # and each of its models with a table fills the members Active Record
     # makes for it. Its one database names SQLite, so a migration sends on
     # to that adapter's methods, which do not include the migration's own,
@@ -931,10 +923,12 @@ end
     assert_empty %w[div span table] - elements
     assert_empty %w[br img] - voids
     assert_empty %w[public_send content_tag_string attributes method_missing] & (elements + voids)
-    assert_equal({ "attachment_names" => [], "configured_application" => [], "controller_renders" => [], "current_time" => [{}], "default_time_zone" => [{}], "delegated_types" => [], "devise_mappings" => [], "factory_attributes" => [], "factory_called_back" => [], "factory_called_back_traited" => [], "factory_saved" => [], "factory_saved_traited" => [],
+    assert_equal({ "application_routes" => [{ "application" => "Shop::Application", "routes" => "ActionDispatch::Routing::RouteSet" }],
+                   "attachment_names" => [], "configured_application" => [], "controller_renders" => [], "current_time" => [{}], "default_time_zone" => [{}], "delegated_types" => [], "devise_mappings" => [], "factory_attributes" => [], "factory_called_back" => [], "factory_called_back_traited" => [], "factory_saved" => [], "factory_saved_traited" => [],
                    "factory_unsaved" => [], "factory_unsaved_traited" => [], "fixture_sets" => [], "models" => models, "sqlite_models" => models,
                    "migration_tables" => [{ "definition" => "ActiveRecord::ConnectionAdapters::SQLite3::TableDefinition", "table" => "ActiveRecord::ConnectionAdapters::Table" }],
-                   "plain_renders" => [{}], "rails_application" => [{ "application" => "Shop::Application" }], "unsettled_fixture_sets" => [], "whole_responses" => [{}], "zoned_times" => [{}] }, expansions.except("migration_statements", "forwarded_time_methods", "tag_elements", "void_tag_elements"))
+                   "library_base64" => [{}], "library_digests" => [{}], "library_json" => [{}], "library_plain_text" => [], "plain_lists" => [{}], "plain_strings" => [{}], "transliterated_strings" => [{}],
+                   "plain_renders" => [{}], "plain_verifiers" => [{}], "rails_application" => [{ "application" => "Shop::Application" }], "rails_environment" => [{}], "rails_root" => [{}], "retried_requests" => [], "token_models" => models, "unsettled_fixture_sets" => [], "whole_responses" => [{}], "zoned_times" => [{}] }, expansions.except("migration_statements", "forwarded_time_methods", "tag_elements", "void_tag_elements"))
     defined, ran = Shop.facts.typed_methods.partition { !Sigfactory::Facts::RUNS.include?(_1.defined_as) }.map { |rows| rows.map { [_1.owner, _1.name] }.sort }
     assert_equal C.typed(C.expand(C.shipped, Shop.facts.expansions)).map { _1.take(2) }, defined
     assert_equal C.core(C.shipped), ran
@@ -1542,6 +1536,106 @@ end
       # which its evaluator answers (FactoryNames).
       assert_equal ["test/factories/customers.rb:4:4: [error] Cannot find compatible overloading of method `caption` of type `::FactoryBot::DefinitionProxy`\n"],
                    out.lines.grep(/customers\.rb/)
+    end
+  end
+
+  TRAITS = <<~RUBY
+    FactoryBot.define do
+      trait(:named) { name { "Rin" } }
+      factory :customer do
+        name { "Aki" }
+        email { "aki@example.com" }
+        trait(:draft) { to_create { |customer| customer.save(validate: false) } }
+        trait(:quiet) { email { "quiet@example.com" } }
+        trait(:both) { quiet }
+        trait(:told) { after(:create) { |customer| customer.reload } }
+      end
+      factory :passing_customer, class: "Customer" do
+        skip_create
+        trait(:kept) { to_create(&:save!) }
+      end
+    end
+  RUBY
+
+  # Here :kept_on names :late, which only the second factory defines so that
+  # it skips the save: which one it finds depends on who ran first with it.
+  NAMING_TRAITS = <<~RUBY
+    FactoryBot.define do
+      trait(:kept_on) { late }
+      factory :customer do
+        name { "Aki" }
+        email { "aki@example.com" }
+        trait(:late) { name { "Rin" } }
+        trait(:quiet) { email { "quiet@example.com" } }
+      end
+      factory :kept_customer, class: "Customer", traits: [:kept_on] do
+        name { "Aki" }
+        email { "kept@example.com" }
+        trait(:late) { name { "Rin" } }
+      end
+      factory :unsaved_customer, class: "Customer" do
+        trait(:late) { skip_create }
+      end
+    end
+  RUBY
+
+  def test_a_trait_of_no_factory_that_names_another_gives_no_saved_record
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "test/factories/customers.rb", NAMING_TRAITS)
+      Probe.write(dir, "config/initializers/factories.rb", "Rails.application.config.after_initialize { FactoryBot.find_definitions }\n")
+      Probe.write(dir, "app/services/made_customers.rb", <<~RUBY)
+        class MadeCustomers
+          include FactoryBot::Syntax::Methods
+
+          def plain = create(:customer).nme
+          def quiet = create(:customer, :quiet).nme
+          def kept_on = create(:customer, :kept_on).nme
+          def base = create(:kept_customer).nme
+        end
+      RUBY
+      assert_equal 0, Shop.sigfactory(dir, "facts").first
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      _, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/services/made_customers.rb")
+      saved, unsaved = "::Customer", "(::Customer & ::Customer::_Unsaved)"
+      assert_equal({ 4 => saved, 5 => saved, 6 => unsaved, 7 => unsaved },
+                   out.scan(/made_customers\.rb:(\d+):\d+: \[error\] Type `(.*)` does not have method `nme`/).to_h { |line, type| [line.to_i, type] }, out)
+    end
+  end
+
+  # A trait that changes how a factory saves takes the saved record from the
+  # calls that name it, and from no other. A trait that names another trait
+  # is in no list, so a call with it keeps the farthest type.
+  def test_a_call_that_names_traits_gets_the_record_those_traits_leave
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "test/factories/customers.rb", TRAITS)
+      Probe.write(dir, "config/initializers/factories.rb", "Rails.application.config.after_initialize { FactoryBot.find_definitions }\n")
+      Probe.write(dir, "app/services/made_customers.rb", <<~RUBY)
+        class MadeCustomers
+          include FactoryBot::Syntax::Methods
+
+          def plain = create(:customer).nme
+          def quiet = create(:customer, :quiet, "named", name: "Rin").nme
+          def told = create(:customer, :quiet, :told).nme
+          def draft = create(:customer, :quiet, :draft).nme
+          def both = create(:customer, :both).nme
+          def any(name) = create(:customer, name).nme
+          def list = create_list(:customer, 2, :quiet).nme
+          def passing = create(:passing_customer).nme
+          def kept = create(:passing_customer, :kept).nme
+          def built = build(:customer, :quiet).nme
+        end
+      RUBY
+      assert_equal 0, Shop.sigfactory(dir, "facts").first
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      _, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/services/made_customers.rb")
+      saved, unsaved = "::Customer", "(::Customer & ::Customer::_Unsaved)"
+      # The line of `any` is missing: nothing says which trait it names.
+      assert_equal({ 4 => saved, 5 => saved, 6 => saved, 7 => unsaved, 8 => unsaved, 10 => "::Array[::Customer]", 11 => unsaved, 12 => unsaved, 13 => unsaved },
+                   out.scan(/made_customers\.rb:(\d+):\d+: \[error\] Type `(.*)` does not have method `nme`/).to_h { |line, type| [line.to_i, type] }, out)
     end
   end
 end

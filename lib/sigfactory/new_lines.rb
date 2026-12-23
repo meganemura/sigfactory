@@ -25,11 +25,14 @@ module Sigfactory
     )
 
     # A def, or the code around the defs of a text: the lines it spans, the
-    # names it calls, and whether it holds a `for` or an `ensure`, which
+    # names it calls or writes as a symbol, as `method(:same)` does, with
+    # those of each line, its own name (nil around the defs), and whether it holds a `for` or an `ensure`, which
     # writes a local again with no word from the checker.
     Scope = Data.define(
       :lines, #: Range[Integer]
       :names, #: Set[String]
+      :at, #: Hash[Integer, Set[String]]
+      :name, #: String?
       :silent #: bool
     )
 
@@ -46,7 +49,7 @@ module Sigfactory
       found = [] #: Array[Scope]
       tops = [root] #: Array[Prism::Node]
       while (top = tops.shift)
-        names = Set.new #: Set[String]
+        at = {} #: Hash[Integer, Set[String]]
         silent = false
         queue = top.compact_child_nodes
         while (node = queue.shift)
@@ -55,25 +58,34 @@ module Sigfactory
             next
           end
           queue.concat(node.compact_child_nodes)
-          names << node.name.to_s if node.is_a?(Prism::CallNode)
+          case node
+          when Prism::CallNode then (at[(node.message_loc || node.location).start_line] ||= Set.new) << node.name.to_s
+          when Prism::SymbolNode then (at[node.location.start_line] ||= Set.new) << node.unescaped
+          end
           silent ||= node.is_a?(Prism::ForNode) || node.is_a?(Prism::EnsureNode)
         end
-        found << Scope.new(lines: top.location.start_line..top.location.end_line, names: names, silent: silent)
+        found << Scope.new(lines: top.location.start_line..top.location.end_line, names: at.values.reduce(Set.new) { |all, each| all | each }, at: at, name: (top.name.to_s if top.is_a?(Prism::DefNode)), silent: silent)
       end
       found
     end
 
     # Those of the types left that a new line may come from: the ones of the
-    # methods that the def around the line calls, and of these the ones with
-    # a value that the line names, where there is one. A line in code that no
-    # scope holds, as in a template, may come from any.
+    # methods that the line itself names, else of those that the def around
+    # it calls, else that def's own, and of these the ones with a value that
+    # the message names, where there is one. Where the wrong ones went, the line is still there
+    # and is asked about again. A line in code that no scope holds, as in a
+    # template, may come from any.
     # @rbs message: String
+    # @rbs line: Integer
     # @rbs scope: Scope?
     # @rbs left: Array[Written]
-    #: (String, Scope?, Array[Written]) -> Array[Written]
-    def self.blamed(message, scope, left)
+    #: (String, Integer, Scope?, Array[Written]) -> Array[Written]
+    def self.blamed(message, line, scope, left)
       words = message.scan(/:?[\w?!-]+/)
-      called = scope ? left.select { scope.names.include?(_1.name) } : [] #: Array[Written]
+      here = scope&.at&.fetch(line, nil)
+      called = here ? left.select { here.include?(_1.name) } : [] #: Array[Written]
+      called = left.select { scope.names.include?(_1.name) } if scope && called.empty?
+      called = left.select { scope.name == _1.name } if scope && called.empty?
       called = left if called.empty?
       said = called.select { words.intersect?(_1.values) }
       said.empty? ? called : said

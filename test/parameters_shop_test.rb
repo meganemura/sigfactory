@@ -117,10 +117,12 @@ RBS
       assert_equal "def initialize: (::Integer base, ?::Integer step) ?{ (?) -> untyped } -> void", line_of(tally, "initialize")
       assert_equal "private def scaled: (::Integer | nil value, ::Integer by) ?{ (?) -> untyped } -> ::Integer", line_of(tally, "scaled")
       assert_equal "private def counted_by: (::Integer count) ?{ (?) -> untyped } -> ::Integer", line_of(tally, "counted_by")
-      %w[padded defaulted unused].each { assert_match(/\(\??untyped \w+\)/, line_of(tally, _1)) }
+      assert_equal "private def padded: [Value] (Value value) ?{ (?) -> untyped } -> Value", line_of(tally, "padded")
+      assert_equal "private def unused: [Value] (Value value) ?{ (?) -> untyped } -> Value", line_of(tally, "unused")
+      assert_match(/\(\?untyped \w+\)/, line_of(tally, "defaulted"))
       assert_includes tally, "  @base: ::Integer\n"
       hopper = File.read(File.join(dir, "sig/sigfactory/hopper.rbs"))
-      %w[hop hooked].each { assert_match(/\(untyped value\)/, line_of(hopper, _1)) }
+      %w[hop hooked].each { assert_equal "private def #{_1}: [Value] (Value value) ?{ (?) -> untyped } -> Value", line_of(hopper, _1) }
       assert_match(/\(untyped detail\)/, line_of(File.read(File.join(dir, "sig/sigfactory/fault.rbs")), "initialize"))
 
       kept = JSON.parse(File.read(File.join(dir, Sigfactory::Workspace::RESULTS))).fetch("parameters")
@@ -131,12 +133,10 @@ RBS
       left = "so sigfactory leaves its parameters untyped"
       [
         "Fault parameter detail of method initialize: Fault inherits from StandardError, whose code may build it, #{left}",
-        "Hopper parameter value of method hooked: :hooked at app/models/hopper.rb:2 names it, and something may call it by that name, #{left}",
-        "Hopper parameter value of method hop: a call at app/models/hopper.rb:4 names the method it calls at run time, #{left}",
-        "Tally parameter width of method defaulted: the call at app/models/tally.rb:15 leaves it to its default, so sigfactory leaves it untyped",
-        "Tally parameter value of method padded: the value passed at app/models/tally.rb:13 is untyped, so sigfactory leaves it untyped",
-        "Tally parameter value of method unused: no call the checker read reaches it, #{left}"
+        "Tally parameter width of method defaulted: the call at app/models/tally.rb:15 leaves it to its default, so sigfactory leaves it untyped"
       ].each { assert_includes out, _1 }
+      # `[Value] (Value) -> Value` says what these take, whoever calls them.
+      %w[hooked hop padded unused].each { refute_includes out, "parameter value of method #{_1}:" }
     end
   end
 

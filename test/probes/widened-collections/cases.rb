@@ -25,4 +25,7 @@ CASES = [
   # Some call is made on a String or a list, and a text that a call takes and
   # that `<<` changes is still a text.
   ["a text beside a list", "class Q\n  def size(f = false) = (f ? \"a\" : [1]).size\n  def id = \"a\".upcase\n  def go = [\"b\", id].join(\".\") << \"@\" << \"c\"\nend\n", "Q.new.go", "Q#go"],
+  # A list of a class of its own beside a plain one: only the union shows that
+  # the class is a list, and what `<<` puts in it changes its elements.
+  ["a class of its own beside a list", { "src.rb" => "class Ids < Array\nend\nclass Src\n  def ids = @ids ||= Ids.new([1])\n  def first_of(f = false) = (f ? ids : [1]).first\nend\n", "sig/src.rbs" => "class Ids < ::Array[::Integer]\nend\nclass Src\n  def ids: () -> Ids\nend\n", "probe.rb" => "require_relative \"src\"\nclass Q\n  def go(f = false)\n    x = Src.new.ids\n    y = f ? x : [1]\n    y.size\n    x << \"a\"\n    x.last\n  end\nend\n" }, "Q.new.go", "Q#go"],
 ].freeze

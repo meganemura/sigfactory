@@ -65,7 +65,8 @@ module Sigfactory
     # one, and variables that of each such write of an instance variable.
     # stores has the calls by line whose every store it accepted, and
     # refused the other stores in what it typed as a collection. handed has
-    # the calls that are given a tuple or a record, which they may change.
+    # the calls that are given a tuple or a record, which they may change, but
+    # for a new hash that nothing else holds.
     # places has where the checker typed a variable as one of those: a write
     # of a local by its column, one of an instance variable by its name, and
     # a call by its name, whose receiver is one. nested has the same of a
@@ -185,7 +186,9 @@ module Sigfactory
 
     # COLLECTION, with the classes that a call on one shows to be below an
     # Array, a Hash, or a Set: `class Ids < ::Array[::Integer]` in a signature
-    # gives its elements a type that its own name does not say.
+    # gives its elements a type that its own name does not say. A call
+    # on a union says so of each class in it but the ones of one value, since
+    # `(::Ids | ::Array[::Tag])#last` reaches the method of Array for both.
     # @rbs calls: Array[Parameters::Call]
     #: (Array[Parameters::Call]) -> Regexp
     def self.holding(calls)
@@ -203,8 +206,8 @@ module Sigfactory
     # @rbs writes: Array[Reassigned::LocalWrite]
     # @rbs assignments: Array[Results::Assignment]
     # @rbs calls: Array[Parameters::Call]
-    #: (Array[Reassigned::LocalWrite], Array[Results::Assignment], Array[Parameters::Call]) -> Typed
-    def self.typed(writes, assignments, calls)
+    #: (Array[Reassigned::LocalWrite], Array[Results::Assignment], Array[Parameters::Call]) ?{ (Parameters::Call, Integer | String, String) -> bool } -> Typed
+    def self.typed(writes, assignments, calls, &made)
       collection = holding(calls)
       stored = calls.select { STORES.include?(_1.name.to_sym) }.group_by { [_1.path, _1.line, _1.name] }
       accepted = Set.new #: Set[[String, Integer, String]]
@@ -229,7 +232,8 @@ module Sigfactory
         takes = TAKES.include?(row.name.to_sym) && (row.receiver_type.to_s.match?(TAKERS) || %w[transform_keys! tally].include?(row.name)) && (row.kind != "typed" || !row.spread.nil? || given.any? { _1.include?("untyped") })
         refused << [row.path, row.line, row.name] if asks || takes || (row.receiver_type.to_s.match?(PLACES) && (!read || given.include?("untyped")))
         loose << [row.path, row.line, row.name] if (row.kind != "typed" || row.receiver_type.to_s.include?("untyped")) && (!PLACE_READS.include?(row.name.to_sym) || given.any? { !_1.match?(HARMLESS) })
-        handed << [row.path, row.line, row.name] if !read && given.any? { _1.match?(PLACES) }
+        passed = [*row.arguments.each_with_index.map { |(_, type), index| [index, type] }, *row.keywords.to_a] #: Array[[Integer | String, String]]
+        handed << [row.path, row.line, row.name] if !read && passed.any? { |place, type| type.match?(PLACES) && !made&.call(row, place, type) }
       end
       # No call says what `set |= given` is given, so each such write counts,
       # under its operator.
@@ -734,6 +738,27 @@ module Sigfactory
             matched.each { matched.concat(_1.compact_child_nodes) }
             from = references(fn.name, value)
             matched.each { |part| from.each { edges << ["#{fn.name}:#{part.name}", _1] } if part.is_a?(Prism::LocalVariableTargetNode) }
+          when Prism::MultiWriteNode
+            # `key, list = pair` gives a name to a part of the value, which
+            # may be a collection that the value holds.
+            from = references(fn.name, node.value).select { holding.include?(_1) }
+            unless from.empty?
+              targets = [*node.lefts, node.rest, *node.rights].compact #: Array[Prism::Node]
+              targets.each { targets.concat(_1.compact_child_nodes) }
+              targets.each do |part|
+                case part
+                when Prism::LocalVariableTargetNode then from.each { edges << ["#{fn.name}:#{part.name}", _1] }
+                when Prism::InstanceVariableTargetNode then from.each { edges << [part.name.to_s, _1] }
+                when Prism::GlobalVariableTargetNode, Prism::ClassVariableTargetNode, Prism::ConstantTargetNode, Prism::ConstantPathTargetNode, Prism::CallTargetNode,
+                     Prism::IndexTargetNode
+                  # The text does not say who reads it there.
+                  changed.merge(from)
+                end
+              end
+            end
+          when Prism::ForwardingSuperNode
+            # A bare super hands on what each parameter holds by then.
+            changed.merge(parameter_names(fn).map { "#{fn.name}:#{_1}" })
           when Prism::ArrayNode, Prism::HashNode, Prism::KeywordHashNode, Prism::YieldNode, Prism::SuperNode, Prism::SplatNode
             # A collection held in another collection, or handed to a block
             # or a super method, changes where the checker does not follow it.
@@ -749,6 +774,12 @@ module Sigfactory
             # The collection may be one that a name further down holds, as
             # in `rows.first[0] ||= x`.
             changed.merge(references(fn.name, node.receiver))
+            changed.merge(kept_elsewhere(fn, node.value)) unless node.is_a?(Prism::IndexTargetNode) || node.is_a?(Prism::CallTargetNode)
+          when Prism::GlobalVariableWriteNode, Prism::GlobalVariableOrWriteNode, Prism::GlobalVariableAndWriteNode, Prism::ClassVariableWriteNode,
+               Prism::ClassVariableOrWriteNode, Prism::ClassVariableAndWriteNode, Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode,
+               Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode, Prism::OptionalParameterNode,
+               Prism::OptionalKeywordParameterNode
+            changed.merge(kept_elsewhere(fn, node.value))
           when Prism::CallNode
             formals = params[node.name]
             bound = Set.new #: Set[Prism::Node]
@@ -920,6 +951,30 @@ module Sigfactory
     def lines_of(row)
       at = row.entry.node.location
       (at.start_line..at.end_line).map { [row.entry.path, _1] }
+    end
+
+    # The names whose collection, or a part of it, a write puts where no name
+    # of this scan stands for it: a global, a constant, an attribute of
+    # another object, the default of a lambda's parameter.
+    # @rbs fn: Prism::DefNode
+    # @rbs value: Prism::Node
+    #: (Prism::DefNode, Prism::Node) -> Array[String]
+    def kept_elsewhere(fn, value)
+      value.is_a?(Prism::CallNode) && Places::COUNTS.include?(value.name) ? [] : references(fn.name, value)
+    end
+
+    # @rbs fn: Prism::DefNode
+    #: (Prism::DefNode) -> Array[Symbol]
+    def parameter_names(fn)
+      nodes = [fn.parameters].compact #: Array[Prism::Node]
+      nodes.each { nodes.concat(_1.compact_child_nodes) }
+      nodes.filter_map do |node|
+        case node
+        when Prism::RequiredParameterNode, Prism::OptionalParameterNode, Prism::RequiredKeywordParameterNode, Prism::OptionalKeywordParameterNode,
+             Prism::RestParameterNode, Prism::KeywordRestParameterNode
+          node.name
+        end
+      end
     end
 
     # @rbs names: Set[String]

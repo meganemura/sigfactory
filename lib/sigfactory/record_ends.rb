@@ -16,7 +16,7 @@ module Sigfactory
   # is untyped without this rule. Declared as `{ id: untyped, name: untyped }`,
   # the method has the checker read each value at its key.
   #
-  # The rule is an allowlist (SIGFACTORY_RECORD_RESULTS=1, off by default).
+  # The rule is an allowlist.
   # Every value the def ends with or returns is a hash literal written there,
   # with literal symbol keys and nothing else, the same keys at each exit, or
   # is nil, or the exit raises. Such a hash is a new one at each call, so
@@ -291,6 +291,11 @@ module Sigfactory
       writes.none? { held.call(_1.type) && !handed[_1.path]&.written&.include?([_1.line, _1.name]) } &&
         results.none? { |row| [row.body, *row.returns].any? { held.call(_1) } && !keyed.key?([row.path, row.line, row.name]) }
     end
+
+    # Whether each value of the type is a record, or nil.
+    # @rbs type: String
+    #: (String) -> bool
+    def self.record?(type) = (Results.spelled(type) - ["nil"]).then { |arms| arms.any? && arms.all? { _1.start_with?("{") } }
 
     # What the method is declared as while the checker reads the values.
     # @rbs keys: Array[Symbol]

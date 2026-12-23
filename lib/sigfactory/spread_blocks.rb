@@ -23,8 +23,9 @@ module Sigfactory
   # What a block is handed follows from the name of the call and the type of
   # its receiver. Where the name says nothing, a union with an Array in it
   # anywhere in the receiver's type is enough to give the def up, and so is
-  # one in the block of the method's signature, which the caller names. It
-  # knows Prism, RBS's types, and nothing of Steep, files, or Rails.
+  # one in the type of an argument, or in the block of the method's
+  # signature, which the caller names. It knows Prism, RBS's types, and
+  # nothing of Steep, files, or Rails.
   module SpreadBlocks
     # The calls that hand the block one element of the receiver.
     ONE = %i[
@@ -56,7 +57,7 @@ module Sigfactory
       return NextValues::NONE unless text.scrub.match?(/\||\b_2\b|\bfor\b/)
 
       # A call has no column, so each call of the name on the line counts.
-      types = calls.group_by { [_1.line, _1.name] }.transform_values { |rows| rows.filter_map(&:receiver_type).uniq }
+      by_name = calls.group_by { [_1.line, _1.name] }
       MisreadForms.found(text) do |node|
         case node
         when Prism::ForNode
@@ -66,11 +67,25 @@ module Sigfactory
           given = places(node.block)
           next if given.nil?
 
-          of = types[[(node.message_loc || node.location).start_line, node.name.to_s]] || types[[node.location.start_line, node.name.to_s]] || []
-          "the block of `#{node.name}` takes a value apart" if mixed.include?(node.name) || of.any? { !follows?(node.name, given, _1) }
+          rows = by_name[[(node.message_loc || node.location).start_line, node.name.to_s]] || by_name[[node.location.start_line, node.name.to_s]] || []
+          "the block of `#{node.name}` takes a value apart" if mixed.include?(node.name) || rows.any? { |row| hands_mixed?(row) || ((type = row.receiver_type) && !follows?(node.name, given, type)) }
         end
       end
     end
+
+    # Whether a call has an argument with such a union in it. What a method
+    # hands its block may come from an argument, as in `zip(rows)` and
+    # `each_with_object(row)`, and the name does not say so.
+    # @rbs call: Parameters::Call
+    #: (Parameters::Call) -> bool
+    def self.hands_mixed?(call)
+      [*call.arguments.map(&:last), *call.keywords.values, call.spread].compact.any? do |written|
+        (type = RBS::Parser.parse_type(written, require_eof: true)) && mixed?(type)
+      rescue RBS::ParsingError
+        written.include?("|") || written.include?("?")
+      end
+    end
+    private_class_method :hands_mixed?
 
     # Whether a type holds a union of an Array and something else, which may
     # be nil.
