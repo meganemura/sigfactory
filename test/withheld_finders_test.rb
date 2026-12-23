@@ -90,7 +90,6 @@ class WithheldFindersTest < Minitest::Test
       assert_includes proxy, "  def take: #{untyped}\n"
       assert_includes relation, "  def take: #{untyped}\n"
       names = %w[first first! last last! take take! find_by find_by! find_signed]
-      names << "sole" if ENV["SIGFACTORY_RELATION_READS"] == "1"
       names.each do |name|
         assert_equal 4, text.lines.grep(/^  def (?:self\.)?#{Regexp.escape(name)}: .* -> untyped$/).size, name
       end

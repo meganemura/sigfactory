@@ -104,8 +104,6 @@ module Sigfactory
   # : () -> bool?
   def self.check_db: () -> bool?
 
-  self.@check_tasks: bool
-
   self.@check_scripts: bool
 
   # Whether the checker reads the app's other Ruby too: config/ (the routes
@@ -123,104 +121,6 @@ module Sigfactory
 
   # : () -> bool
   def self.check_scripts: () -> bool
-
-  # A shop can check its tasks without reading boot scripts.
-  # @rbs on: bool
-  # : (bool) -> void
-  def self.check_tasks=: (bool) -> void
-
-  # : () -> bool
-  def self.check_tasks: () -> bool
-
-  self.@check_config: bool
-
-  # The routes have their own DSL. The rest of config can be checked
-  # without also asking the checker to read every script.
-  # @rbs on: bool
-  # : (bool) -> void
-  def self.check_config=: (bool) -> void
-
-  # : () -> bool
-  def self.check_config: () -> bool
-
-  self.@trace_delegates: bool
-
-  # @rbs on: bool
-  # : (bool) -> void
-  def self.trace_delegates=: (bool) -> void
-
-  # : () -> bool
-  def self.trace_delegates: () -> bool
-
-  self.@spec_constants: bool
-
-  # A checked spec may declare a root value for its own use. This
-  # switch never loads the spec or guesses the type of that value.
-  # @rbs on: bool
-  # : (bool) -> void
-  def self.spec_constants=: (bool) -> void
-
-  # : () -> bool
-  def self.spec_constants: () -> bool
-
-  self.@grape_type_inputs: bool
-
-  # Whether `params[:key]` in the block of a Grape endpoint has the type that
-  # the `params do` block declares, where sigfactory sees that no code writes
-  # the key after Grape converted it. config/sigfactory.rb turns it on:
-  #
-  #   Sigfactory.grape_type_inputs = true
-  #
-  # @rbs on: bool
-  # : (bool) -> void
-  def self.grape_type_inputs=: (bool) -> void
-
-  # : () -> bool
-  def self.grape_type_inputs: () -> bool
-
-  self.@grape_check_entities: bool
-
-  # Whether the check holds each object given to `present` to the names
-  # its Grape entity reads from it, and to the types its documentation
-  # gives. Off unless config/sigfactory.rb turns it on:
-  #   Sigfactory.grape_check_entities = true
-  # @rbs on: bool
-  # : (bool) -> void
-  def self.grape_check_entities=: (bool) -> void
-
-  # : () -> bool
-  def self.grape_check_entities: () -> bool
-
-  self.@active_model_type_attributes: bool
-
-  # Whether the reader of an attribute that a class declares with
-  # ActiveModel::Attributes, as a form object does, has the type that the
-  # attribute casts to, and its writer the values that the cast reads.
-  # config/sigfactory.rb turns it on:
-  #
-  #   Sigfactory.active_model_type_attributes = true
-  #
-  # @rbs on: bool
-  # : (bool) -> void
-  def self.active_model_type_attributes=: (bool) -> void
-
-  # : () -> bool
-  def self.active_model_type_attributes: () -> bool
-
-  self.@graphql_type_arguments: bool
-
-  # Whether a keyword of a GraphQL mutation's or resolver's `resolve`, and a
-  # reader of an input object, has the type that graphql-ruby hands it for
-  # the argument the app declares. config/sigfactory.rb turns it on:
-  #
-  #   Sigfactory.graphql_type_arguments = true
-  #
-  # @rbs on: bool
-  # : (bool) -> void
-  def self.graphql_type_arguments=: (bool) -> void
-
-  # : () -> bool
-  def self.graphql_type_arguments: () -> bool
 
   module Reflect
     # Each type class Rails ships, by exact class name, to what a read returns
@@ -552,6 +452,21 @@ module Sigfactory
     # through the pools or by establish_connection, raises.
     # : () -> void
     def self.refuse_databases: () -> void
+
+    # The class that Rails mixes the fixtures of the tests into.
+    FIXTURE_TEST: String
+
+    # What `rails/test_help` mixes into the class of the app's tests, so that
+    # `fixtures :all` and `self.use_transactional_tests = false` stand there.
+    # The file itself is not required, since it keeps the test database's
+    # schema; its line for the fixtures is run in this process instead, which
+    # ends after the requires. The modules the signatures do not declare are
+    # described; the class is read again with every row a require changed.
+    # @rbs reader: Namespaces
+    # @rbs declared: Set[String]
+    # @rbs seen: Set[String]
+    # : (Namespaces, Set[String], Set[String]) -> Array[Hash[Symbol, untyped]]
+    def self.fixture_tests: (Namespaces, Set[String], Set[String]) -> Array[Hash[Symbol, untyped]]
 
     # What the child writes back: each asked file, required where it may
     # be, with the modules that answer from then on.
@@ -1566,11 +1481,6 @@ module Sigfactory
     # @rbs path: String
     # : (String) -> String?
     def self.real: (String) -> String?
-
-    # The name a sentence gives a module, or what it is when it has none.
-    # @rbs value: untyped
-    # : (untyped) -> String
-    def self.module_text: (untyped) -> String
 
     # A class the app defines in its own files: under app/models, or
     # elsewhere under the root, such as a model in lib/ that extends a
@@ -2769,18 +2679,6 @@ module Sigfactory
       # @rbs mod: untyped
       # : (untyped) -> Array[Hash[Symbol, untyped]]
       def forwarded: (untyped) -> Array[Hash[Symbol, untyped]]
-
-      # deliver_later hands an action's arguments to the mailer's delivery
-      # job through Active Job's serializers, and the job calls the class
-      # method again with what they give back. That is the same class for a
-      # plain value, and the record the default Global ID locator finds for
-      # a record, only where the job is Action Mailer's own, the app
-      # registers no locator, and every serializer is Active Job's own,
-      # since a serializer of the app may claim a subclass of String.
-      # "exact" then, else why not; nil for a class that is not a mailer.
-      # @rbs mod: untyped
-      # : (untyped) -> String?
-      def delivered_later: (untyped) -> String?
 
       # Only Rails knows the lookup order, including inherited views.
       # : (untyped) -> Array[String]

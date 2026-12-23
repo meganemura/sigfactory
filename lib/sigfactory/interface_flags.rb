@@ -29,12 +29,13 @@ module Sigfactory
     # @rbs rows: Array[Interfaces::Row]
     # @rbs silent: Array[Interfaces::Row]
     # @rbs &given: (Needs::place, Needs::place, bool) -> [Hash[String, bool], Array[String]]?
-    #: (Prism::DefNode, Array[Interfaces::Row], Array[Interfaces::Row]) { (Needs::place, Needs::place, bool) -> [Hash[String, bool], Array[String]]? } -> [Array[Interfaces::Row], Array[Interfaces::Row]]
-    def self.told(definition, rows, silent, &given)
+    # @rbs hangs: ^(Interfaces::Row) -> bool -- whether a flag may say more of the parameter
+    #: (Prism::DefNode, Array[Interfaces::Row], Array[Interfaces::Row], ?hangs: ^(Interfaces::Row) -> bool) { (Needs::place, Needs::place, bool) -> [Hash[String, bool], Array[String]]? } -> [Array[Interfaces::Row], Array[Interfaces::Row]]
+    def self.told(definition, rows, silent, hangs: ->(_) { true }, &given)
       names = Needs.places(definition)
       best = (names.keys - rows.map(&:place)).filter_map do |flag|
         omitted = omitted(definition, names.fetch(flag)) or next
-        found = (rows + silent).reject { _1.place == flag }.filter_map { with(_1, flag, names.fetch(flag).to_s, omitted, &given) }
+        found = (rows + silent).select { _1.place != flag && hangs.call(_1) }.filter_map { with(_1, flag, names.fetch(flag).to_s, omitted, &given) }
         found unless found.empty?
       end.max_by(&:size) || [] #: Array[Interfaces::Row]
       told = best.map(&:place)
@@ -55,7 +56,11 @@ module Sigfactory
       return nil if found.all? { |truth, (_, passes)| asks[truth] == row.decision.asks && passes == row.decision.passes }
 
       cases = found.map { |truth, (_, passes)| Interfaces::Given.new(flag: name, truth:, omitted: truth == omitted, asks: asks.fetch(truth), passes:) }
-      decision = row.decision.with(asks: asks.values.flatten.uniq.sort, passes: cases.map(&:passes).reduce(:&) || [], body: Interfaces::BODIES.fetch(-1), given: cases, reason: nil)
+      # Where one truth takes any value, only the other one asks.
+      asked = asks.values.reject { _1.include?(Interfaces::TOP) }.flatten.uniq.sort
+      return nil if asked.empty?
+
+      decision = row.decision.with(asks: asked, passes: cases.map(&:passes).reduce(:&) || [], body: Interfaces::BODIES.fetch(-1), given: cases, reason: nil)
       row.with(decision:, first: [], flag:, cases: found.transform_values { |asked, _| asked.select { |_, first| first }.keys }, always: (row unless row.decision.asks.empty?))
     end
 

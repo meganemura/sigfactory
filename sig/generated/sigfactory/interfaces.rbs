@@ -60,7 +60,10 @@ module Sigfactory
     # reads it (BODIES). given is empty, or says what the body asks where a
     # flag is true and where it is not; asks then holds both, for a flag
     # that a call does not settle. block says that the method takes a block.
-    # path and line say where the def is.
+    # path and line say where the def is. kept says that no run of the method
+    # asks: an initialize keeps the value, and a public method of the object
+    # asks for it on every run (Stored). The call itself takes a value without
+    # the methods, so no caller is ever refused for such a one.
     class Decision < Data
       attr_reader owner(): String
 
@@ -84,16 +87,24 @@ module Sigfactory
 
       attr_reader reason(): String?
 
-      def self.new: (String owner, String method, String parameter, Array[String] asks, Array[String] passes, String body, Array[Given] given, bool block, String path, Integer line, String? reason) -> instance
-                  | (owner: String, method: String, parameter: String, asks: Array[String], passes: Array[String], body: String, given: Array[Given], block: bool, path: String, line: Integer, reason: String?) -> instance
+      attr_reader kept(): bool
 
-      def self.members: () -> [ :owner, :method, :parameter, :asks, :passes, :body, :given, :block, :path, :line, :reason ]
+      def self.new: (String owner, String method, String parameter, Array[String] asks, Array[String] passes, String body, Array[Given] given, bool block, String path, Integer line, String? reason, bool kept) -> instance
+                  | (owner: String, method: String, parameter: String, asks: Array[String], passes: Array[String], body: String, given: Array[Given], block: bool, path: String, line: Integer, reason: String?, kept: bool) -> instance
 
-      def members: () -> [ :owner, :method, :parameter, :asks, :passes, :body, :given, :block, :path, :line, :reason ]
+      def self.members: () -> [ :owner, :method, :parameter, :asks, :passes, :body, :given, :block, :path, :line, :reason, :kept ]
+
+      def members: () -> [ :owner, :method, :parameter, :asks, :passes, :body, :given, :block, :path, :line, :reason, :kept ]
     end
 
-    # The reason of a parameter that no type is missing for (AnyValue).
+    # The reason of a parameter that no type is missing for (AnyValue), and
+    # what stands for its type, `top`, among what a body asks. Beside it are
+    # the methods that some way through the body calls and every object
+    # answers, as `to_s`: a BasicObject lacks them, and a checker lets nothing
+    # be called on `top`, so such a parameter has their interface.
     ANY: String
+
+    TOP: String
 
     # How a body reads its parameter: by the interface; by that and Object,
     # where it also calls what every object answers; or untyped, where it asks
@@ -236,7 +247,8 @@ module Sigfactory
     # Whether a library says the class of the parameter at every call. Such
     # a parameter is counted with a class, one that has the type of the
     # places it is handed on to on its own (handed_on?), and any other one
-    # that has asks with an interface alone.
+    # that has asks with an interface alone. So is one that a library takes
+    # by an interface of its own, as `::String | ::_ToStr` does.
     # @rbs decision: Decision
     # : (Decision) -> bool
     def self.taken?: (Decision) -> bool
@@ -244,6 +256,11 @@ module Sigfactory
     # @rbs decision: Decision
     # : (Decision) -> bool
     def self.handed_on?: (Decision) -> bool
+
+    # Whether a type names classes and no interface.
+    # @rbs type: String
+    # : (String) -> bool
+    def self.classes?: (String) -> bool
 
     # @rbs decision: Decision
     # : (Decision) -> Array[Array[String]]
@@ -281,13 +298,19 @@ module Sigfactory
     # : (Prism::DefNode) -> bool
     def self.takes_block?: (Prism::DefNode) -> bool
 
-    # Whether a parameter takes any value. Its type stays untyped: top would
-    # hold for it, and refuse the calls of its own body. It is counted on its
-    # own, neither with the ones that have a type nor with the ones that
-    # nothing is known of.
+    # Whether a parameter takes any value. It is counted on its own, neither
+    # with the ones that have a type nor with the ones that nothing is known
+    # of.
     # @rbs decision: Decision
     # : (Decision) -> bool
     def self.any?: (Decision) -> bool
+
+    # Whether a type is written for it: `top`, or the interface of the
+    # methods that every object answers. It stays untyped where the checker
+    # reads a caller in another way with it.
+    # @rbs decision: Decision
+    # : (Decision) -> bool
+    def self.top?: (Decision) -> bool
 
     # @rbs asks: Array[String]
     # @rbs passes: Array[String]
@@ -474,6 +497,17 @@ module Sigfactory
     # : (Prism::node?, String, Array[String]) -> bool
     def self.fits?: (Prism::node?, String, Array[String]) -> bool
 
+    # What an object asks of a value that its initialize has kept: each
+    # method that every run of one of its public methods calls on it. An
+    # object with a value that has not all of them has a public method that
+    # no run of ends without an exception. A method that a class below
+    # answers itself has to ask there too, and one that the text does not
+    # settle says nothing.
+    # @rbs asked: Hash[String, Array[Hash[Symbol, Hash[String, bool]]?]] -- by the keys of the public methods, for each and those that may answer in its place
+    # @rbs known: Known
+    # : (Hash[String, Array[Hash[Symbol, Hash[String, bool]]?]], Known) -> [Array[String], Array[String]]
+    def self.kept: (Hash[String, Array[Hash[Symbol, Hash[String, bool]]?]], Known) -> [ Array[String], Array[String] ]
+
     # What the bodies ask, with one type at most of the places they hand the
     # value on to: the one that all the others take. There is none where a
     # body does another thing with the value, which the block says. Where a
@@ -578,7 +612,8 @@ module Sigfactory
     # and a value of a class without the methods is refused as before. The
     # body reads such a parameter untyped, since nil has none of them. The
     # type of a place that a value is handed on to does not take nil so: the
-    # callee refuses that nil too.
+    # callee refuses that nil too. An object that keeps its value may be made
+    # with nil and never be asked, so there a caller may also pass nil alone.
     # @rbs row: Row
     # @rbs type: String -- as the checker prints it
     # : (Row, String) -> bool

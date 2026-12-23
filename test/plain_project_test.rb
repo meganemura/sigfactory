@@ -273,8 +273,8 @@ end
   # The switches are read as they are written; anything else would take a
   # run of the file.
   def test_the_config_switches_are_read_not_run
-    assert_equal({ "infer_types" => false, "check_templates" => false, "check_tests" => false, "check_db" => false, "check_tasks" => false, "check_scripts" => false, "check_config" => false, "spec_constants" => false }, Sigfactory::Plain.switches(nil))
-    assert_equal({ "infer_types" => true, "check_templates" => false, "check_tests" => false, "check_db" => false, "check_tasks" => false, "check_scripts" => false, "check_config" => false, "spec_constants" => false },
+    assert_equal({ "infer_types" => false, "check_templates" => false, "check_tests" => false, "check_db" => false, "check_scripts" => false }, Sigfactory::Plain.switches(nil))
+    assert_equal({ "infer_types" => true, "check_templates" => false, "check_tests" => false, "check_db" => false, "check_scripts" => false },
                  Sigfactory::Plain.switches("Sigfactory.infer_types = true\nSigfactory.attribute_type \"X\", reads: X, writes: [X]\n"))
     old = "Sigfactory.types_from_bodies = true\n"
     assert Sigfactory::Plain.switches(old).fetch("infer_types"), "the old name still works"

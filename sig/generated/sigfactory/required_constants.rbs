@@ -1,7 +1,8 @@
 # Generated from lib/sigfactory/required_constants.rb with RBS::Inline
 
 module Sigfactory
-  # The constants a file gets by its own `require`. A Gemfile can keep a gem
+  # The constants a file gets by its own `require`, or writes at its own
+  # top. A Gemfile can keep a gem
   # out of the boot (`require: false`), and a file such as db/seeds.rb then
   # requires it itself: the booted app does not hold the constant, and the
   # file does. So a constant the checker cannot find is no finding below a
@@ -22,6 +23,14 @@ module Sigfactory
   # it computes would keep every finding, and most apps have one, so there
   # the name has to be written, whole or as the two ends of it; in the file
   # itself any computed name counts.
+  #
+  # A constant the file writes itself, as a spec file does with a list its
+  # examples share, is there from the end of the assignment on, whatever its
+  # value is. Only a statement at the very top of the file counts, and only a
+  # name read alone: `LIMITS::Red` asks the value for a constant, which the
+  # assignment does not show. Another file that reads it keeps its finding,
+  # because it may run without this one. A second assignment leaves the
+  # constant there, so only what takes it away or hides it counts against it.
   #
   # It is pure: the texts, the facts, and a diagnostic in. It knows Prism
   # and nothing of Steep or files.
@@ -72,9 +81,13 @@ module Sigfactory
 
     @open: Hash[String, bool]
 
-    @changed: Set[String]?
+    @read: Set[String]
 
-    @files: Hash[String, [ Hash[String, Integer], Hash[[ Integer, Integer ], String] ]]
+    @assigned: Set[String]
+
+    @changed: Hash[String, Set[String]]
+
+    @files: Hash[String, [ Hash[String, Integer], Hash[[ Integer, Integer ], String], Hash[[ Integer, Integer ], String] ]]
 
     @all: Hash[String, String]?
 
@@ -94,7 +107,7 @@ module Sigfactory
     def initialize: (Facts, ^() -> Hash[String, String]) { (String) -> String? } -> void
 
     # Whether the diagnostic is of a constant that a require above it
-    # brings.
+    # brings, or that the file has written itself by then.
     # @rbs diagnostic: Diagnostic
     # : (Diagnostic) -> bool
     def brought?: (Diagnostic) -> bool
@@ -110,10 +123,13 @@ module Sigfactory
     # : (String) -> bool
     def held?: (String) -> bool
 
-    # The last name of each constant that a text of the app may take away,
-    # hide, or set, and REQUIRE where one may answer that name.
-    # : () -> Set[String]
-    def changed: () -> Set[String]
+    # The last name of each constant that the texts of the app that matter
+    # to these names may take away, hide, or set by a name, and REQUIRE
+    # where one may answer that name. The constants they assign go to
+    # @assigned.
+    # @rbs names: String
+    # : (*String) -> Set[String]
+    def changed: (*String) -> Set[String]
 
     # : () -> Hash[String, String]
     def texts: () -> Hash[String, String]
@@ -148,8 +164,26 @@ module Sigfactory
     def literal: (Prism::Node?) -> String?
 
     # @rbs text: String
-    # : (String) -> [Hash[String, Integer], Hash[[Integer, Integer], String]]
-    def read: (String) -> [ Hash[String, Integer], Hash[[ Integer, Integer ], String] ]
+    # : (String) -> [Hash[String, Integer], Hash[[Integer, Integer], String], Hash[[Integer, Integer], String]]
+    def read: (String) -> [ Hash[String, Integer], Hash[[ Integer, Integer ], String], Hash[[ Integer, Integer ], String] ]
+
+    # Each place where the file writes a constant at its top, and each below
+    # that reads it alone, with the name.
+    # @rbs program: Prism::ProgramNode
+    # : (Prism::ProgramNode) -> Hash[[Integer, Integer], String]
+    def own: (Prism::ProgramNode) -> Hash[[ Integer, Integer ], String]
+
+    # The constants a statement assigns, each with where its name stands.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[[String, Prism::Location]]
+    def targets: (Prism::Node) -> Array[[ String, Prism::Location ]]
+
+    # Each constant the tree reads by one name, and not to ask it for
+    # another.
+    # @rbs node: Prism::Node
+    # @rbs &block: (Prism::ConstantReadNode | Prism::ConstantPathNode) -> void
+    # : (Prism::Node) { (Prism::ConstantReadNode | Prism::ConstantPathNode) -> void } -> void
+    def alone: (Prism::Node) { (Prism::ConstantReadNode | Prism::ConstantPathNode) -> void } -> void
 
     # Each constant a text names, whole and as written, by where it starts
     # and by where each further name of its path stands: the checker points

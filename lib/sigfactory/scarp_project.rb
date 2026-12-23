@@ -33,7 +33,6 @@ module Sigfactory
     # @rbs @files: Hash[String, Hash[String, untyped]]?
     # @rbs @with_results: bool
     # @rbs @checked_key: String?
-    # @rbs @defined_names: Set[Symbol]?
     # @rbs @refusals: KeptRefusals
 
     # Tells sigfactory which checker to use whatever is installed: "steep" or
@@ -401,9 +400,13 @@ module Sigfactory
     end
 
     # @rbs paths: Array[String]
+    # replaced says whether the app may give a method of a name another
+    # body, where the app holds the `respond_to` that FormatArms reads, else
+    # nil.
     # @rbs literal_exits: Set[String]?
-    #: (?Array[String], ?literal_exits: Set[String]?) -> Array[Results::Result]
-    def results(paths = [], literal_exits: nil)
+    # @rbs replaced: (^(Symbol) -> bool)?
+    #: (?Array[String], ?literal_exits: Set[String]?, ?replaced: (^(Symbol) -> bool)?) -> Array[Results::Result]
+    def results(paths = [], literal_exits: nil, replaced: nil)
       files = files_with_results
       files.keys.sort.flat_map do |path|
         file = files.fetch(path)
@@ -414,7 +417,7 @@ module Sigfactory
         root, parents = tree(path)
         texts, inputs, unknown = body_ends_in(file, root, parents)
         rows = self.class.results_from(file, inputs: inputs, unknown: unknown, body_texts: texts, built: built_ends_in(root, parents))
-        if root && ENV["SIGFACTORY_LITERAL_EXIT"] == "1"
+        if root
           original = rows
           rows = with_literal_exits(file, rows, root, parents, unknown)
           if literal_exits
@@ -429,23 +432,7 @@ module Sigfactory
           end
         end
         rows = without_loose_splats(file, rows, root, parents) if root
-        rows = with_format_arms(file, rows, root, parents) if root && ENV["SIGFACTORY_RESPOND_TO"] == "1"
-        next rows unless root && ENV["SIGFACTORY_INDEX_WRITE_VALUE"] == "1"
-
-        writes = Set.new #: Set[[Integer, Integer, String]]
-        [root, *parents.keys].each do |node|
-          next unless %i[def defs].include?(node.type) && string_index_write?(node.children.last)
-
-          writes << [node.location.line, node.location.column, node.children[node.type == :def ? 0 : 1].to_s]
-        end
-        rows.each_with_index.map do |row, i|
-          start = file.fetch("results").fetch(i).fetch("start")
-          if row.body == "untyped" && writes.include?([start["line"], start["column"], row.name])
-            row.with(body: "::String", input: nil)
-          else
-            row
-          end
-        end
+        root && replaced ? with_format_arms(file, rows, root, parents, replaced) : rows
       end
     end
 
@@ -633,19 +620,23 @@ module Sigfactory
       end
     end
 
-    # A research rule, on only with SIGFACTORY_RESPOND_TO=1: a def that
-    # ends with a respond_to block takes the union of its arms
-    # (FormatArms). It stands on no shipped contract yet.
+    # A def that ends with a respond_to block takes the union of its arms
+    # (FormatArms).
     # @rbs file: Hash[String, untyped]
     # @rbs rows: Array[Results::Result]
     # @rbs root: untyped
     # @rbs parents: Hash[untyped, untyped]
-    #: (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped]) -> Array[Results::Result]
-    def with_format_arms(file, rows, root, parents)
+    # @rbs replaced: ^(Symbol) -> bool
+    #: (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped], ^(Symbol) -> bool) -> Array[Results::Result]
+    def with_format_arms(file, rows, root, parents, replaced)
       calls = {} #: Hash[[Integer, Integer, Integer, Integer], [String, Array[String]]]
       (file["calls"] || []).each do |entry|
         key = [entry.dig("start", "line"), entry.dig("start", "column"), entry.dig("end", "line"), entry.dig("end", "column")] #: [Integer, Integer, Integer, Integer]
-        calls[key] = [entry["return_type"].to_s, (entry["method_decls"] || []).uniq]
+        # Where an argument is untyped, scarp may take one overload of
+        # several, and the calls do not say so.
+        given = [*entry["arguments"]&.map { _1["type"] }, *entry["keywords"]&.values, *entry["keyword_splats"]] #: Array[String?]
+        type = given.any? { _1.nil? || _1.include?("untyped") } ? "untyped" : entry["return_type"].to_s
+        calls[key] = [type, (entry["method_decls"] || []).uniq]
       end
       defs = {} #: Hash[[Integer, String], untyped]
       [root, *parents.keys].each do |node|
@@ -657,21 +648,9 @@ module Sigfactory
         node = defs[[row.line, row.name]]
         next row unless row.body == "untyped" && node
 
-        type = FormatArms.type(node.children.last, ->(key) { calls[key] }, defined_names)
+        type = FormatArms.type(node.children.last, ->(key) { calls[key] }, replaced)
         type ? row.with(body: type, input: nil) : row
       end
-    end
-
-    # The names a checked Ruby file of the app defines a method under
-    # (Assigned::Code.defined_names), read once a check.
-    #: () -> Set[Symbol]
-    def defined_names
-      @defined_names ||= files_with_results.select { |_, file| file["kind"] == "ruby" }.keys.flat_map do |path|
-        text = @templates[path]&.text || own_text(path)
-        names = Assigned::Code.defined_names(Prism.parse(text).value)
-        # A name the text does not spell may be raise or fail.
-        names.include?(Assigned::Code::UNKNOWN) ? names + %i[raise fail] : names
-      end.to_set
     end
 
     # @rbs paths: Array[String]
@@ -686,16 +665,6 @@ module Sigfactory
         root, parents = tree(path)
         file = with_compound_writes(file, root, parents) if root
         self.class.assignments_from(file, built: built_writes_in(root, parents), inputs: write_inputs(file, root, parents))
-      end
-    end
-
-    # Only a typed virtual source can confirm a literal template store.
-    #: () -> Array[Results::Assignment]
-    def template_assignments
-      files = files_with_results
-      @templates.keys.flat_map do |path|
-        file = files[path]
-        file && file["kind"] == "ruby" && file["status"] == "typed" ? self.class.assignments_from(file) : []
       end
     end
 
@@ -733,9 +702,6 @@ module Sigfactory
         next [] if @templates.key?(path)
 
         root, parents = tree(path)
-        if ENV["SIGFACTORY_INDEX_WRITE_VALUE"] == "1"
-          file = with_index_arguments(file, root, parents) if root
-        end
         calls = self.class.unread_hashes(own_text(path), self.class.calls_from(file))
         next calls unless root
 
@@ -1178,31 +1144,6 @@ module Sigfactory
     #: (Hash[String, untyped]) -> [Integer, Integer, Integer, Integer]
     def range_in(entry) = [entry.dig("start", "line"), entry.dig("start", "column"), entry.dig("end", "line"), entry.dig("end", "column")]
 
-    # Only change the parameter evidence, never the checker's document.
-    # @rbs file: Hash[String, untyped]
-    # @rbs root: untyped
-    # @rbs parents: Hash[untyped, untyped]
-    #: (Hash[String, untyped], untyped, Hash[untyped, untyped]) -> Hash[String, untyped]
-    def with_index_arguments(file, root, parents)
-      sites = Set.new #: Set[[[Integer, Integer, Integer, Integer], String]]
-      [root, *parents.keys].each do |node|
-        next unless node.type == :send && node.children.size == 3 && string_index_write?(node.children.last)
-
-        span = range_of(node)
-        sites << [span, node.children[1].to_s] if span
-      end
-      return file if sites.empty?
-
-      calls = (file["calls"] || []).map do |entry|
-        args = entry["arguments"]
-        next entry unless !entry["built"] && args && args.one? && args.first["type"] == "untyped"
-        next entry unless sites.include?([range_in(entry), entry["method_name"]])
-
-        entry.merge("arguments" => [args.first.merge("type" => "::String")])
-      end
-      file.merge("calls" => calls)
-    end
-
     # The document's call of a send of the tree, by its range and name. A
     # call Steep builds around the tree's nodes has no send of its own.
     # @rbs file: Hash[String, untyped]
@@ -1516,10 +1457,15 @@ module Sigfactory
         # alone: Steep looks at no argument of the call, and a call on self
         # has no receiver that a choice could have made.
         if one["code"] == NO_METHOD && node && %i[send csend].include?(node.type)
-          next made_by_choice?(file, node.children[0], parents, Set.new.compare_by_identity)
+          # The receiver may be the parameter of a block, whose type the
+          # call of the block gives.
+          block = OtherOverloads.block_of(node.children[0], parents) if node.children[0]&.type == :lvar
+          asked = [node.children[0], block && block.children[0]]
+          next asked.any? { made_by_choice?(file, _1, parents, Set.new.compare_by_identity) }
         end
 
         next true if one["code"] == UNRESOLVED && node && several_values?(file, node)
+        next true if one["code"] == OtherOverloads::UNEXPECTED && node && (parents[node]&.children || []).any? { _1.is_a?(::Parser::AST::Node) && _1.type == :splat }
 
         # A value that does not fit sits in the call that takes it.
         node = parents[node] while node && !%i[send csend].include?(node.type) && ARGUMENT_PARTS.include?(parents[node]&.type)
