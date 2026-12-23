@@ -95,8 +95,8 @@ The example app is in `test/fixture/shop`.
 
 ### Choosing what to check
 
-`check_db` starts on in a Rails app whose migrations sigfactory can type, and the other four start off.
-Set one at a time in `config/sigfactory.rb`, for example `Sigfactory.check_templates = true`.
+In a Rails app `check_templates` starts on, and so does `check_db` where sigfactory can type the migrations. The other three start off.
+Set one at a time in `config/sigfactory.rb`, for example `Sigfactory.check_tests = true`.
 To get types for more calls in files you already check, start with `infer_types`.
 To find problems in more files, choose the rows for those files.
 
@@ -116,6 +116,9 @@ We timed the first check on three fresh copies per setting and compared the medi
 The extra time includes refreshing the saved facts after a configuration change.
 The counts include all diagnostics.
 Some can come from missing types, such as the report that `resources` is unknown in the shop's routes.
+
+sigfactory reads the app's views and routes, each compiled to Ruby, and reports on the lines of the original files.
+To leave them out, set `Sigfactory.check_templates = false`.
 
 To check the app's tests too without changing the Steepfile, add `Sigfactory.check_tests = true` to `config/sigfactory.rb`.
 The checker then reads `test/` and `spec/` in the target that checks `app/`, from the Steepfile's text, and the file on disk stays as it is.

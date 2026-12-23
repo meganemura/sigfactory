@@ -80,13 +80,13 @@ module Sigfactory
   # @rbs!
   #   self.@check_templates: bool
 
-  @check_templates = false
+  @check_templates = true
 
   # Whether the checker reads the app's templates, each as a method of the
   # view of its controller or mailer, and sigfactory check prints what it
-  # finds there. config/sigfactory.rb turns it on:
+  # finds there. config/sigfactory.rb turns it off:
   #
-  #   Sigfactory.check_templates = true
+  #   Sigfactory.check_templates = false
   #
   # @rbs on: bool
   #: (bool) -> void

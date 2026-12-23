@@ -6255,7 +6255,7 @@
   }
  ],
  "infer_types": false,
- "check_templates": false,
+ "check_templates": true,
  "check_tests": false,
  "check_db": false,
  "check_tasks": false,

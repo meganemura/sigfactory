@@ -120,8 +120,10 @@ Verified coverage: N/A (no verification evidence at .sigfactory/verified-methods
 
 ### 検査する範囲を選ぶ
 
-sigfactory がマイグレーションに型を付けられる Rails アプリでは `check_db` が既定でオンで、ほかの 4 つの設定は既定でオフです。
-たとえば `config/sigfactory.rb` に `Sigfactory.check_templates = true` と書いて、1 つずつ試せます。
+Rails アプリでは `check_templates` が既定でオンです。
+`check_db` も、sigfactory がマイグレーションに型を付けられるアプリでは既定でオンです。
+ほかの 3 つの設定は既定でオフです。
+たとえば `config/sigfactory.rb` に `Sigfactory.check_tests = true` と書いて、1 つずつ試せます。
 今の検査範囲で型の付く呼び出しを増やすには、まず `infer_types` を試します。
 ほかのファイルも検査するには、そのファイルに対応する設定を選びます。
 
@@ -141,6 +143,9 @@ sigfactory がマイグレーションに型を付けられる Rails アプリ�
 追加の時間には設定変更後に保存済みの facts を更新する時間も含みます。
 件数は表示されたエラーと警告の総数です。
 shop のルートで `resources` が見つからないというエラーのように、型の不足で表示されるものもあります。
+
+sigfactory はアプリのビューとルートも Ruby に変換して読み、元のファイルの行に問題を表示します。
+検査から外すには `Sigfactory.check_templates = false` と書きます。
 
 Steepfile を変えずにアプリのテストも検査するには、`config/sigfactory.rb` に `Sigfactory.check_tests = true` を書きます。
 すると型検査器は、`app/` を検査するターゲットで `test/` と `spec/` も読みます。
