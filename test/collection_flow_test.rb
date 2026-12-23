@@ -8,6 +8,19 @@ class CollectionFlowTest < Minitest::Test
     ["::Integer", "[]", "::Array[untyped]", "::Hash[untyped, untyped]", "::Order::Relation[::Order]", "singleton(::Box)", "::Range[::Integer]"].each { refute_match Sigfactory::CollectionFlow::COLLECTION, _1 }
   end
 
+  # A class below an Array gives its elements a type that its name does not
+  # say. One that stands beside a collection in a union is not shown to be.
+  def test_a_class_is_a_collection_where_a_call_on_it_alone_reaches_one
+    holds = lambda do |receiver|
+      call = Sigfactory::Parameters::Call.new(**Sigfactory::Parameters::Call.members.to_h { [_1, nil] }, path: "a.rb", line: 1, name: "size", kind: "typed", receiver_type: receiver, reached: ["::Array#size", "::String#size"], arguments: [], keywords: {})
+      Sigfactory::CollectionFlow.holding([call])
+    end
+    assert_match holds.("::Ids"), "::Ids"
+    assert_match holds.("(::Ids | nil)"), "(::Integer | ::Ids)"
+    ["(::Array[::Tag] | ::String)", "(::Array[untyped] | ::String)", "([::Tag] | ::String)", "({ a: ::Tag } | ::String)"].each { refute_match holds.(_1), "::String", _1 }
+    assert_match holds.("(::ArrayLike | ::Ids)"), "::Ids"
+  end
+
   def test_elements_and_data
     Dir.mktmpdir do |root|
       FileUtils.mkdir_p(File.join(root, "lib"))
