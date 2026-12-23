@@ -1,0 +1,1 @@
+- `sigfactory check` no longer refuses a call that the code makes only where the value said it answers it, as `order.print_label if order.respond_to?(:print_label)` or after `return unless order.respond_to?(:print_label)`. A call of another name there is still refused.

@@ -6,6 +6,7 @@ require "fileutils"
 require "json"
 require "optparse"
 require_relative "answering_classes"
+require_relative "asked_first"
 require_relative "assigned"
 require_relative "changed_reads"
 require_relative "condition_self"
@@ -1293,7 +1294,9 @@ module Sigfactory
       declared = nil #: Declarations?
       signed = ->(owner, kind, name) { (declared ||= declarations(project)).member?(owner, kind, name) } #: ^(String, Symbol, String) -> bool
       splats = OpenSplats.new(signed) { text_of(_1) }
+      asked = AskedFirst.new { text_of(_1) }
       found = in_other_forms(project, untyped, paths).reject { |diagnostic,| splats.unknown?(diagnostic) }
+      found = found.reject { |diagnostic,| asked.answered?(diagnostic) } unless ruby_texts(project).each_value.any? { AskedFirst.replaced?(_1) }
       found = without_ranged_rand(project, found, paths)
       found = without_unnamed_class(project, found)
       found = without_module_self(project, facts, without_condition_self(project, facts, without_rake_self(project, facts, found)))
