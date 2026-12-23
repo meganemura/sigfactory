@@ -21,6 +21,9 @@ SHOP = {
         def odd_slug = "Ü ber".parameterize(separator: nil)
         def cut = title.truncate(5)
         def cut_with = title.truncate(1, omission: [1, 2])
+        def cut_splat = "abcdef".truncate(1, **{ omission: :xx })
+        def cut_given(**options) = "abcdef".truncate(1, **options)
+        def kept_calls = [nil, "a"].compact_blank.map(&:upcase)
         def sentence = [1, nil, "b"].to_sentence(two_words_connector: nil)
 
         def kept = ["", "a"].compact_blank
@@ -50,6 +53,9 @@ CASES = [
   ["truncate", nil, "'  ...'", "TextProbe#cut"],
   ["truncate with an omission that is a list", nil, "[1, 2]", "TextProbe#cut_with"],
   ["to_sentence with a connector that is nil", nil, "'1, , and b'", "TextProbe#sentence"],
+  ["truncate with a hash splat", nil, ":xx", "TextProbe#cut_splat"],
+  ["truncate with options handed on", nil, ":xx", "TextProbe#cut_given"],
+  ["compact_blank and a call on what is left", nil, "['A']", "TextProbe#kept_calls"],
   ["compact_blank of a list", nil, "['a']", "TextProbe#kept"],
   ["compact_blank of a list that holds a list with a nil", nil, "[['a', nil]]", "TextProbe#kept_nil"],
   ["compact_blank of a class below Array", nil, "[]", "TextProbe#kept_below"],

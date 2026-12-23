@@ -54,7 +54,8 @@ module Contracts
         "ActiveSupport::JSON::Encoding::JSONGemCoderEncoder#encode: json = CODER.dump(value)"
       ]
     stands_on "i18n",
-      "lib/i18n.rb" => ["I18n::Base#transliterate: config.backend.transliterate(locale, key, replacement)"],
+      "lib/i18n.rb" => ["I18n::Base#transliterate: config.backend.transliterate(locale, key, replacement)", "I18n::Base#handle_exception: handler.call(exception, locale, key, options)"],
+      "lib/i18n/exceptions.rb" => ["I18n::ExceptionHandler#call: raise exception"],
       "lib/i18n/backend/transliterator.rb" => [
         "I18n::Backend::Transliterator#transliterate: @transliterators[locale].transliterate(string, replacement)", "I18n::Backend::Transliterator.get: HashTransliterator.new(rule)",
         "I18n::Backend::Transliterator::HashTransliterator#transliterate: string.gsub(/[^\\x00-\\x7f]/u) do |char|"
@@ -72,6 +73,8 @@ module Contracts
       "(the plain_strings and plain_lists gates), and the texts of the app are read on each run"
     at_run_time "the inflection rules", free: "each rule is put in the copy of the word with sub!, so the word stays the String it is"
     at_run_time "the transliteration rule of each locale", guarded: "the booted app holds a table or nothing for each locale, and I18n's own backend reads it (the transliterated_strings gate), since a rule that is a Proc gives any value"
+    at_run_time "a locale that no list names, and I18n's handler of its own errors", guarded: "the booted app refuses such a locale (enforce_available_locales), the handler is I18n's own, which raises, and no text of the app writes either " \
+      "(the transliterated_strings gate)"
     at_run_time "the words that support.array holds for a locale", free: "to_sentence writes them between the parts of a new String"
     at_run_time "the serializer and the digest of a verifier", free: "Base64 encodes what the serializer gives, or raises, and the digest is added to that String"
     at_run_time "ActiveSupport::Digest.hash_digest_class", guarded: "the booted app holds one of the digests of OpenSSL or of Ruby, and no text writes another (the library_digests gate)"
@@ -93,17 +96,22 @@ module Contracts
     text "underscore", "() -> ::String", by: ["#{INFLECTOR}#underscore"], core: ["String#to_s", "String#gsub"]
     text "singularize", "(?untyped) -> ::String", by: ["#{INFLECTOR}#singularize", "#{INFLECTOR}#apply_inflections"], core: ["String#to_s"]
     # With options, the omission may be any object that has a length and a
-    # dup, and a cut shorter than it gives its copy.
-    text "truncate", "(untyped) -> ::String | (untyped, untyped) -> untyped", core: ["String#to_str", "String#[]", "String#<<"]
+    # dup, and a cut shorter than it gives its copy. That overload stands
+    # first, since a checker takes a hash splat, `truncate(1, **options)`,
+    # for no argument where the overload has no place for it.
+    text "truncate", "(untyped, untyped) -> untyped | (untyped) -> ::String", core: ["String#to_str", "String#[]", "String#<<"]
     text "parameterize", "(?separator: untyped, ?preserve_case: untyped, ?locale: untyped) -> ::String", expands: "transliterated_strings", core: ["String#gsub"],
-      by: ["#{INFLECTOR}#parameterize", "#{INFLECTOR}#transliterate", "I18n::Base#transliterate", "I18n::Backend::Transliterator#transliterate",
+      by: ["#{INFLECTOR}#parameterize", "#{INFLECTOR}#transliterate", "I18n::Base#transliterate", "I18n::Base#handle_exception", "I18n::ExceptionHandler#call", "I18n::Backend::Transliterator#transliterate",
         "I18n::Backend::Transliterator.get", "I18n::Backend::Transliterator::HashTransliterator#transliterate"]
 
     gives "Array#to_sentence", "(?untyped) -> ::String", by: "Array#to_sentence", closed: true, library_value: true
-    gives "Hash#compact_blank", "() -> ::Hash[K, V]", by: ["Hash#compact_blank", "ActiveSupport::HashWithIndifferentAccess#reject", "Rack::Headers#reject", "Hashie::Mash#reject", "Sinatra::IndifferentHash#reject"], core: "Hash#reject", closed: true, library_value: true, expands: "plain_lists"
+    # The elements are untyped, and not what the list held: a nil among them
+    # is what people call it to take out, and RBS has no way to say that it is
+    # gone, so a checker would refuse the right code after it.
+    gives "Hash#compact_blank", "() -> ::Hash[K, untyped]", by: ["Hash#compact_blank", "ActiveSupport::HashWithIndifferentAccess#reject", "Rack::Headers#reject", "Hashie::Mash#reject", "Sinatra::IndifferentHash#reject"], core: "Hash#reject", closed: true, library_value: true, expands: "plain_lists"
     # The def is Enumerable's, which gives a lazy list
     # for a lazy one, so the type is written on Array alone.
-    gives "Array#compact_blank", "() -> ::Array[E]", by: "Enumerable#compact_blank", answered_by: "Enumerable", core: "Array#reject", closed: true, library_value: true, expands: "plain_lists"
+    gives "Array#compact_blank", "() -> ::Array[untyped]", by: "Enumerable#compact_blank", answered_by: "Enumerable", core: "Array#reject", closed: true, library_value: true, expands: "plain_lists"
 
     gives "#{VERIFIER}#generate", "(untyped, **untyped) -> ::String",
       by: ["#{VERIFIER}#generate", "#{VERIFIER}#create_message", "#{VERIFIER}#sign_encoded", "ActiveSupport::Messages::Codec#encode", "GlobalID::Verifier#encode", "Base64#strict_encode64", "Base64#urlsafe_encode64"],

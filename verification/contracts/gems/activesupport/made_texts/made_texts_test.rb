@@ -16,16 +16,17 @@ class MadeTextsTest < Minitest::Test
     results = given.group_by { _2.fetch(:type).split(" -> ").last }.transform_values { |rows| rows.map(&:first).sort }
     assert_equal({
       "::String" => %w[ActiveSupport::Digest::<<self#hexdigest ActiveSupport::JSON::<<self#encode ActiveSupport::MessageVerifier#generate Array#to_sentence
-                       String#demodulize String#parameterize String#remove String#singularize String#squish String#underscore],
-      "::Hash[K, V]" => %w[Hash#compact_blank], "::Array[E]" => %w[Array#compact_blank], "untyped" => %w[String#truncate]
+                       String#demodulize String#parameterize String#remove String#singularize String#squish String#truncate String#underscore],
+      "::Hash[K, untyped]" => %w[Hash#compact_blank], "::Array[untyped]" => %w[Array#compact_blank]
     }, results)
   end
 
   # An omission may be any object, so only the call without options has a
   # type. The overloads differ in their number of arguments, so a value the
-  # checker does not know picks none.
+  # checker does not know picks none. The one with options stands first: a
+  # checker takes a hash splat for no argument where nothing takes it.
   def test_truncate_has_a_type_without_options_alone
-    assert_equal "(untyped) -> ::String | (untyped, untyped) -> untyped", given.fetch("String#truncate").fetch(:type)
+    assert_equal "(untyped, untyped) -> untyped | (untyped) -> ::String", given.fetch("String#truncate").fetch(:type)
   end
 
   # A lazy list includes Enumerable too, and gives no Array.

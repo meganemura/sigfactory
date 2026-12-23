@@ -1012,6 +1012,11 @@ module Sigfactory
       # I18n, of the digest class, and of the encoder.
       BACKEND: Regexp
 
+      # A write there of what I18n does with a locale that it cannot use: the
+      # handler of its own errors, which gives the result, whether a locale
+      # that no list names is refused, and the configuration that holds both.
+      LOCALES: Regexp
+
       DIGEST: Regexp
 
       ENCODER: Regexp
@@ -1047,7 +1052,10 @@ module Sigfactory
       def self.lists?: () -> bool
 
       # Whether I18n's own transliterator answers with a table for each
-      # locale. A rule that is a Proc gives any value.
+      # locale. A rule that is a Proc gives any value, and so does another
+      # handler of I18n's errors, which answers in place of the text. A
+      # locale that no list names may have any rule, so I18n has to refuse
+      # it.
       # : () -> bool
       def self.transliterated?: () -> bool
 
@@ -1406,6 +1414,13 @@ module Sigfactory
     # controller, says no one self.
     # : () -> Array[Hash[Symbol, String]]
     def self.load_hooks: () -> Array[Hash[Symbol, String]]
+
+    # The name of each public method that nil answers in the booted app,
+    # with `method_missing` where something other than Ruby's own answers
+    # it. Every name is listed, Ruby's too: a library may define one on nil
+    # in C, where nothing tells it from Ruby's.
+    # : () -> Array[String]
+    def self.nil_answers: () -> Array[String]
 
     # The belongs_to associations of each model whose writer is Active
     # Record's own on the model and on every model below it, each with the

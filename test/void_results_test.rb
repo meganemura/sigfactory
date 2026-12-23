@@ -145,14 +145,22 @@ class VoidResultsTest < Minitest::Test
   end
 
   def test_a_symbol_of_an_action_reads_it_only_where_a_call_takes_it_for_a_method
-    ["def go = log(kind: :show)", "KINDS = %i[show edit].freeze", "def go = kind == :show", "def go = \"show\"", "def go\n case kind when :show then 1 end\nend", "def go = visit([:show, 1])", "caches_page :show, on: :show"]
+    ["def go = log(kind: :show)", "KINDS = %i[show edit].freeze", "def go = kind == :show", "def go = \"show\"", "def go\n case kind when :show then 1 end\nend", "def go = visit([:show, 1])", "caches_page :show", "def self.caches_page(*) = super\n caches_page :show", "skip_before_action :go, only: :show", "private :show"]
       .each { assert controller(_1), _1 }
     [
       "def go = send(:show)", "def go = page.public_send(\"show\", 1)", "def go = pages.map(&:show)", "def go = method(:show)", "alias other show", "alias_method :other, :show",
-      "helper_method :show", "delegate :show, to: :page", "before_action :go, if: :show", "keep :go, unless: [:show]", "layout :show"
+      "helper_method :show", "delegate :show, to: :page", "before_action :go, if: :show", "keep :go, unless: [:show]", "layout :show",
+      "WHEN = { if: :show }.freeze", "def self.kept(base) = base.after_action(:go, unless: :show)", "rate_limit by: :show", "delegate_missing_to :show", "watch :show",
+      "def self.caches_page(*names) = names.each { after_action { send(_1) } }\n caches_page :show", "def go = :show.to_proc.call(self)", "def go = to_enum(:show)",
+      "NAMES = %i[show].freeze\n def go = NAMES.each { public_send(_1) }", "def go = keep(:show)\n def keep(name) = page.send(name)"
     ].each { refute controller(_1), _1 }
     assert controller("", texts: { "b.rb" => "class Client\n  KIND = :show\n  def go = ask(:show)\nend\nget :show\n" })
     assert controller("", texts: { "b.rb" => "class Client\n  validates :name, if: :show\nend\n" }), "a condition of another class"
+    assert controller("", texts: { "b.rb" => "class Client\n  KIND = :show\n  def go = send(KIND)\n  def [](name) = page.send(name)\nend\nclass Other\n def go = {}[:show]\nend\n" }), "a send on another class's self"
+    refute controller("", texts: { "b.rb" => "ShopsController.after_action :go, if: :show\n" })
+    forwards = ->(body) { { "b.rb" => "class Held\n#{body}\nend\nclass Other\n  def go = Held.show.to_s\nend\n" } }
+    assert controller("", texts: forwards.call("def method_missing(name) = 1"))
+    ["def self.method_missing(name) = page.send(name)", "class << self\n  delegate_missing_to :page\nend"].each { |body| refute controller("", texts: forwards.call(body)), body }
     refute controller("", texts: { "b.rb" => "class Client\n  def go(pages) = pages.each(&:show)\nend\n" })
     refute record("def go\n run\n 1\nend\nKINDS = %i[run]"), "a method that is no action keeps the strict reading"
   end
@@ -165,6 +173,11 @@ class VoidResultsTest < Minitest::Test
     refute moved.call("def go = change.to_s")
     refute moved.call("def exec_migration(...)\n a = super\n a.to_s\nend")
     refute moved.call("def go = send(:change)")
+    refute moved.call("def exec_migration(_, way) = keep(public_send(way))")
+    refute moved.call("def revert(*) = super { keep(yield) }.to_s")
+    refute moved.call("def revert(*) = keep(yield)")
+    assert moved.call("def exec_migration(...) = super")
+    assert moved.call("", texts: { "b.rb" => "class Shop\n  def revert = keep(1)\nend\n" })
   end
 
   def test_an_action_is_read_by_what_runs_around_it

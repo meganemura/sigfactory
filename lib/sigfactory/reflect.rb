@@ -580,7 +580,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       graphql = graphql()
       helpers_of_routes = route_helpers
       facts = {
-        sigfactory: 103,
+        sigfactory: 106,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -663,6 +663,8 @@ def self.graphql_type_arguments = @graphql_type_arguments
       facts[:library_files] = declared && library_files(asked["library_files"], reader, declared, (_ = facts[:outside]) || [])
       # It loads every class of Rails, which no other fact may see.
       facts[:stand_ins] = stand_ins
+      # After all of the library code: a part of it may add a method to nil.
+      facts[:nil_answers] = nil_answers
       File.write(path, JSON.generate(facts))
     end
 
@@ -2472,6 +2474,10 @@ def self.graphql_type_arguments = @graphql_type_arguments
       # A write in a text that may run after the boot: of the backend of
       # I18n, of the digest class, and of the encoder.
       BACKEND = /\bbackend=|\bI18n\s*(?:\.\s*config\s*)?\.\s*backend\s*=(?!=)/ #: Regexp
+      # A write there of what I18n does with a locale that it cannot use: the
+      # handler of its own errors, which gives the result, whether a locale
+      # that no list names is refused, and the configuration that holds both.
+      LOCALES = /\bexception_handler=|\bexception_handler\s*=(?![=~])|\benforce_available_locales=["':]?\W|\benforce_available_locales\s*=(?![=~])(?!\s*true\b)|\bI18n\s*\.\s*config\s*=(?!=)|\bI18n\s*::\s*Config\b/ #: Regexp
       DIGEST = /\bhash_digest_class=|\bDigest\s*\.\s*hash_digest_class\s*=(?!=)/ #: Regexp
       ENCODER = /\bjson_encoder=|\.\s*json_encoder\s*=(?!=)/ #: Regexp
 
@@ -2519,18 +2525,24 @@ def self.graphql_type_arguments = @graphql_type_arguments
       end
 
       # Whether I18n's own transliterator answers with a table for each
-      # locale. A rule that is a Proc gives any value.
+      # locale. A rule that is a Proc gives any value, and so does another
+      # handler of I18n's errors, which answers in place of the text. A
+      # locale that no list names may have any rule, so I18n has to refuse
+      # it.
       #: () -> bool
       def self.transliterated?
         i18n = Object.const_get(:I18n) #: untyped
         backend = i18n.config.backend
         return false unless Kernel.instance_method(:method).bind_call(backend, :transliterate).owner == Object.const_get("I18n::Backend::Transliterator")
 
+        return false unless i18n.config.enforce_available_locales && Object.const_get("I18n::ExceptionHandler").equal?(i18n.config.exception_handler.class) &&
+                            i18n.config.exception_handler.singleton_methods.empty?
+
         none = {} #: Hash[Symbol, untyped]
         tables = i18n.available_locales.all? do |locale|
           Hash === i18n.t(:"i18n.transliterate.rule", locale: locale, resolve: false, default: none)
         end
-        tables && Subclasses.unspelled?(Regexp.union(RULE, BACKEND))
+        tables && Subclasses.unspelled?(Regexp.union(RULE, BACKEND, LOCALES))
       end
 
       # Whether the class that hashes a text is one of OpenSSL's or of
@@ -3206,6 +3218,18 @@ def self.graphql_type_arguments = @graphql_type_arguments
         named = bases.uniq.select { Module === _1 }.map { Namespaces::MODULE_NAME.bind_call(_1) }
         { name: name.to_s, base: named.first } if bases.uniq.size == 1 && named.first
       end.sort_by { _1[:name] }
+    end
+
+    # The name of each public method that nil answers in the booted app,
+    # with `method_missing` where something other than Ruby's own answers
+    # it. Every name is listed, Ruby's too: a library may define one on nil
+    # in C, where nothing tells it from Ruby's.
+    #: () -> Array[String]
+    def self.nil_answers
+      names = ask(NilClass, :public_instance_methods) #: Array[Symbol]
+      missing = ask(NilClass, :instance_method, :method_missing) #: untyped
+      names |= [:method_missing] unless missing.owner.equal?(BasicObject) && missing.source_location.nil?
+      names.map(&:to_s).sort
     end
 
     # The belongs_to associations of each model whose writer is Active

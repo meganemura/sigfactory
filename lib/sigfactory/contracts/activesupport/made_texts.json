@@ -331,7 +331,7 @@
           "gem": "activesupport",
           "path": "lib/active_support/core_ext/enumerable.rb",
           "shape": "()",
-          "type": "() -> ::Array[E]",
+          "type": "() -> ::Array[untyped]",
           "defined_by": null,
           "statement": null,
           "reads": null,
@@ -483,7 +483,7 @@
           "gem": "activesupport",
           "path": "lib/active_support/core_ext/enumerable.rb",
           "shape": "()",
-          "type": "() -> ::Hash[K, V]",
+          "type": "() -> ::Hash[K, untyped]",
           "defined_by": null,
           "statement": null,
           "reads": null,
@@ -639,6 +639,26 @@
         },
         {
           "gem": "i18n",
+          "path": "lib/i18n.rb",
+          "key": "I18n::Base#handle_exception@0",
+          "bodies": [
+            "95495d5b8b3df91f869af29682b88059adea2b10acdde1957129d2d52e5885c7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "i18n",
+          "path": "lib/i18n/exceptions.rb",
+          "key": "I18n::ExceptionHandler#call@0",
+          "bodies": [
+            "4543005591fcbfc5396ea035fcf71062ca9b0d4d84647d3c96b48836050c9252"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "i18n",
           "path": "lib/i18n/backend/transliterator.rb",
           "key": "I18n::Backend::Transliterator#transliterate@0",
           "bodies": [
@@ -689,6 +709,8 @@
             "ActiveSupport::Inflector#parameterize",
             "ActiveSupport::Inflector#transliterate",
             "I18n::Base#transliterate",
+            "I18n::Base#handle_exception",
+            "I18n::ExceptionHandler#call",
             "I18n::Backend::Transliterator#transliterate",
             "I18n::Backend::Transliterator.get",
             "I18n::Backend::Transliterator::HashTransliterator#transliterate"
@@ -962,7 +984,7 @@
           "gem": "activesupport",
           "path": "lib/active_support/core_ext/string/filters.rb",
           "shape": "(untyped truncate_to, ?untyped options)",
-          "type": "(untyped) -> ::String | (untyped, untyped) -> untyped",
+          "type": "(untyped, untyped) -> untyped | (untyped) -> ::String",
           "defined_by": null,
           "statement": null,
           "reads": null,
