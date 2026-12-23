@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "active_support/core_ext/object/blank"
 require "delegate"
 require "tmpdir"
 require "sigfactory/every_answer"
@@ -144,12 +145,12 @@ end" => { "nil?" => nil },
     "class Other\n  def nil?(value) = value\nend" => {},
     # The one asked by another is held with it.
     "class Odd\n  def equal?(other) = other.nil?\n  def nil? = 1\nend" => { "nil?" => nil, "equal?" => nil },
-    "class Bare < BasicObject\n  def method_missing(name, *) = [name]\nend" => { "is_a?" => nil, "kind_of?" => nil, "instance_of?" => nil, "nil?" => nil, "eql?" => nil },
+    "class Bare < BasicObject\n  def method_missing(name, *) = [name]\nend" => { "is_a?" => nil, "kind_of?" => nil, "instance_of?" => nil, "nil?" => nil, "present?" => nil, "blank?" => nil, "eql?" => nil },
     "class Bare < BasicObject\nend" => {},
     "class Proxy < BasicObject\n  def method_missing(...) = @held.__send__(...)\nend" => {},
     "class Bare\n  undef_method :nil?\n  def method_missing(name, *) = [name]\nend" => { "nil?" => nil },
     "class Bare\n  private :nil?\n  def method_missing(name, *) = [name]\nend" => { "nil?" => nil },
-    "class Top < BasicObject\n  def method_missing(name, *) = name\nend\nclass Bare < Top\n  def method_missing(name, *) = super\nend" => { "is_a?" => nil, "kind_of?" => nil, "instance_of?" => nil, "nil?" => nil, "eql?" => nil }
+    "class Top < BasicObject\n  def method_missing(name, *) = name\nend\nclass Bare < Top\n  def method_missing(name, *) = super\nend" => { "is_a?" => nil, "kind_of?" => nil, "instance_of?" => nil, "nil?" => nil, "present?" => nil, "blank?" => nil, "eql?" => nil }
   }.freeze
 
   def test_one_body_of_a_library_is_enough
@@ -173,15 +174,15 @@ end" => { "nil?" => nil },
     "class Odd\n  macro :nil?\nend" => { "nil?" => nil },
     "class Odd\n  attr_reader :nil?\nend" => { "nil?" => nil },
     "def self.included(base) = base.define_method(:nil?) { 1 }" => { "nil?" => nil },
-    "class Bare < BasicObject\n  def method_missing(name, *) = [name]\nend" => { "is_a?" => nil, "kind_of?" => nil, "instance_of?" => nil, "nil?" => nil, "eql?" => nil },
-    "class Bare < ::BasicObject\n  include Odd\nend" => { "is_a?" => nil, "kind_of?" => nil, "instance_of?" => nil, "nil?" => nil, "eql?" => nil },
+    "class Bare < BasicObject\n  def method_missing(name, *) = [name]\nend" => { "is_a?" => nil, "kind_of?" => nil, "instance_of?" => nil, "nil?" => nil, "present?" => nil, "blank?" => nil, "eql?" => nil },
+    "class Bare < ::BasicObject\n  include Odd\nend" => { "is_a?" => nil, "kind_of?" => nil, "instance_of?" => nil, "nil?" => nil, "present?" => nil, "blank?" => nil, "eql?" => nil },
     "class Bare < BasicObject\n  include ::Kernel\nend" => {},
     "class Proxy < BasicObject\n  def method_missing(...) = @held.__send__(...)\nend" => {},
     "class Bare\n  undef_method :nil?\n  def method_missing(name, *) = [name]\nend" => { "nil?" => nil },
     "class Bare\n  undef nil?\n  def method_missing(name, *) = [name]\nend" => { "nil?" => nil },
     "class Dsl < Other\n  [:gem].each { |x| undef_method x }\n  def method_missing(name, *) = [name]\nend" => {},
-    "class Dsl < Other\n  [:gem, :nil?].each { |x| undef_method x }\n  def method_missing(name, *) = [name]\nend" => { "!" => nil, "!=" => nil, "equal?" => nil, "is_a?" => nil, "kind_of?" => nil, "instance_of?" => nil, "nil?" => nil, "==" => nil, "eql?" => nil },
-    "class Below < Lib::Top\n  def method_missing(name, *) = [name]\nend\nclass Top < BasicObject\n  def method_missing(name, *) = @held.send(name)\nend" => { "is_a?" => nil, "kind_of?" => nil, "instance_of?" => nil, "nil?" => nil, "eql?" => nil },
+    "class Dsl < Other\n  [:gem, :nil?].each { |x| undef_method x }\n  def method_missing(name, *) = [name]\nend" => { "!" => nil, "!=" => nil, "equal?" => nil, "is_a?" => nil, "kind_of?" => nil, "instance_of?" => nil, "nil?" => nil, "present?" => nil, "blank?" => nil, "==" => nil, "eql?" => nil },
+    "class Below < Lib::Top\n  def method_missing(name, *) = [name]\nend\nclass Top < BasicObject\n  def method_missing(name, *) = @held.send(name)\nend" => { "is_a?" => nil, "kind_of?" => nil, "instance_of?" => nil, "nil?" => nil, "present?" => nil, "blank?" => nil, "eql?" => nil },
     "class Fine\n  def method_missing(name, *) = [name]\nend" => {}
   }.freeze
 

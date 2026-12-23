@@ -3465,7 +3465,7 @@ def self.check_scripts = @check_scripts
         file.start_with?(own) ? file.delete_prefix(own) : File.basename(file)
       end
       # sigfactory's own classes leave with this process.
-      modules = ObjectSpace.each_object(Module).reject { ask(_1, :name).to_s.start_with?("Sigfactory::") } #: Array[Module]
+      modules = self.modules.reject { ask(_1, :name).to_s.start_with?("Sigfactory::") } #: Array[Module]
       EveryAnswer.new(modules, columns: columns, files: files_to_come(root), own: ->(path) { (file = real(path)) ? file.start_with?(own) && gems.none? { file.start_with?(_1.first) && _1.first != own } : false }) { |path| shown.call(real(path) || path) }.answers.transform_values(&:to_h)
     end
 
@@ -3507,6 +3507,11 @@ def self.check_scripts = @check_scripts
         file.is_a?(String) && file.start_with?(own) && gems.none? { file.start_with?(_1.first) && _1.first != own }
       rescue NameError
         false
+      rescue StandardError, LoadError
+        # The file that an autoload of the name runs raised, as Active
+        # Storage's does in an app with no storage.yml, so whose class it is
+        # stays unknown, and what stands above it counts.
+        true
       end
       within = mine.grep(Class).flat_map { |mod| ask(mod, :ancestors) }.filter_map { ask(_1, :name) }.to_set
       plain = [Class, Module].flat_map { ask(_1, :ancestors) }
