@@ -48,8 +48,6 @@ module Sigfactory
     #: (String) -> String
     def self.spelled(name)
       name.each_char.map do |char|
-        next Regexp.escape(char) unless char.ascii_only?
-
         hex, octal = char.ord.to_s(16), char.ord.to_s(8)
         "(?:\\\\?#{Regexp.escape(char)}|(?i:\\\\x#{hex}|\\\\u00#{hex}|\\\\u\\{0*#{hex}\\})|\\\\#{octal})"
       end.join(CARRIED)
@@ -145,8 +143,9 @@ module Sigfactory
     def self.renames(texts)
       given = Hash.new { |all, name| all[name] = [] } #: Hash[String, Array[String]]
       texts.each do |text|
-        text.b.scan(RENAMES) do |name, first, made, from|
-          first ? given[first] << name.to_s : from.to_s.scan(/[:"'](\w+[?!]?)/n) { |each| given[each.first.to_s] << made.to_s }
+        text.b.scan(RENAMES).each do |row|
+          name, first, made, from = Array(row).map(&:to_s)
+          [first, *from.to_s.scan(/(?<=[:"'])\w+[?!]?/n)].each { given[_1.to_s] << "#{name}#{made}" }
         end
       end
       queue = SENDS.map(&:to_s)

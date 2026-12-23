@@ -521,6 +521,24 @@ end
   # Research (SIGFACTORY_SEND_ARITY): a send that hands a plain count of
   # arguments reaches only a method that accepts that many; any other
   # raises before its body runs.
+  # SPELLED_CALLERS: a call by a computed name is taken not to reach a
+  # private method that no text spells.
+  def test_under_the_premise_only_a_spelled_name_opens_a_private_method
+    texts = ->(line) { { PATH => "class Crate\n  def fill(name) = #{line}\n  private def stow(item) = item\nend\n" } }
+    decided = lambda do |line|
+      names = texts.(line).flat_map { |path, text| P.names_in(path, text) }
+      P.decide([method], [call], names, fitted: P.fitted(texts.(line))).first.then { _1.type || _1.reason }
+    end
+    ["send(name, 1)", "class_eval(\"def \#{name} = 1\")", "class_eval(name)", "send(\"\#{name}\", 1)", "puts(\"a \#{name} stow\")"].each { assert_equal "::Integer", decided.(_1), _1 }
+    ["send(:stow, 1)", "send(\"st\#{name}\", 1)", "send(:\"\#{name}ow\", 1)", "class_eval(\"def \#{name} = stow(1)\")", "class_eval(\"st\#{name}(1)\")"].each do |line|
+      assert_match(/leaves its parameters untyped/, decided.(line), line)
+    end
+    names = texts.("send(name, 1)").flat_map { |path, text| P.names_in(path, text) }
+    assert_match(/names the method it calls at run time/, P.decide([method], [call], names).first.reason, "without the premise the send opens it")
+    built = P.decide([method("initialize")], [call("new", reached: ["::Crate.new"], receiver: "const")], names, fitted: [])
+    assert_match(/names the method it calls at run time/, built.first.reason, "a new reaches initialize by another name")
+  end
+
   def test_a_send_of_a_plain_count_opens_only_a_method_that_accepts_it
     sent = call("send", [["lvar", "::Symbol"]], line: 6, reached: ["::BasicObject#__send__"], receiver: "lvar", receiver_type: "untyped")
     arity = ->(found, calls, names = []) { P.decide([found], calls, names, arity: true).to_h { [_1.parameter, _1.type || _1.reason] } }
