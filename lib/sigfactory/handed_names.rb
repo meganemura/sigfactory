@@ -24,15 +24,19 @@ module Sigfactory
     # What gives a new class or module.
     MAKES = %w[Class.new Data.define Module.new Struct.new].freeze #: Array[String]
 
-    # Where a node stands: the class or the module around it, by the last part
-    # of its name, what self is there (`:body` for the class itself, `:object`
-    # for one of its objects, `:routes` in the block that draws them,
-    # `:view` in a template, `:any` where a call may have changed it), the name of the def, whether the node
-    # runs after the boot, and the locals of the text that hold a new object.
+    # Where a node stands: its text, the full name of the class or the module
+    # around it, nil where the text does not settle it, what self is there
+    # (`:body` for the class itself, `:object` for one of its objects,
+    # `:routes` in the block that draws them, `:view` in a template, `:any`
+    # where a call may have changed it), what self was around the blocks, the
+    # name of the def, whether the node runs after the boot, and the locals of
+    # the text that hold a new object.
     Place = Data.define(
+      :path, #: String
       :owner, #: String?
       :module, #: bool
       :side, #: Symbol
+      :around, #: Symbol
       :method, #: Symbol?
       :later, #: bool
       :objects #: Set[Symbol]
@@ -43,7 +47,9 @@ module Sigfactory
     # @rbs @views: Set[String]
     # @rbs @definers: Hash[String, Array[NameDefiners::Definer]]
     # @rbs @asked: Array[String]
-    # @rbs @defs: Set[[String, Symbol, String]]
+    # @rbs @defs: Set[[String, Symbol, String, String?]]
+    # @rbs @gone: Set[String]
+    # @rbs @below: Set[String]
     # @rbs @named: Set[String]
     # @rbs @above: Set[String]
     # @rbs @held: Set[String]
@@ -61,12 +67,17 @@ module Sigfactory
       @views = views
       @definers = definers.group_by(&:name)
       @asked = [] #: Array[String]
-      @defs = Set.new #: Set[[String, Symbol, String]]
+      @defs = Set.new #: Set[[String, Symbol, String, String?]]
+      @gone = Set.new #: Set[String]
+      @below = Set.new #: Set[String]
       @named = Set.new #: Set[String]
       @above = Set.new #: Set[String]
       @held = Set.new #: Set[String]
       @passed = Set.new #: Set[String]
-      trees.each_value { note(_1, [], false) }
+      trees.each do |path, root|
+        note(root, [])
+        own(root, "", @ran.include?(path) ? nil : path)
+      end
     end
 
     # Each such place, as `path:line`.
@@ -76,35 +87,88 @@ module Sigfactory
       @asked = asked
       @trees.flat_map do |path, root|
         found = [] #: Array[Integer]
-        walk(root, Place.new(owner: nil, module: false, side: @views.include?(path) ? :view : :any, method: nil, later: !@ran.include?(path), objects: objects(root)), found)
+        walk(root, Place.new(path: path, owner: "", module: false, side: @views.include?(path) ? :view : :any, around: :any, method: nil, later: !@ran.include?(path), objects: objects(root)), found)
         found.uniq.map { "#{path}:#{_1}" }
       end
     end
 
     private
 
-    # Notes the defs of each class, the constants that hold a value, and the
-    # names that stand above a class or go to a mixer.
+    # Notes the constants that hold a value, the methods that a text takes
+    # away, and the names that stand above a class or go to a mixer.
     # @rbs node: Prism::Node
     # @rbs owner: Array[String]
-    # @rbs singleton: bool
-    #: (Prism::Node, Array[String], bool) -> void
-    def note(node, owner, singleton)
+    #: (Prism::Node, Array[String]) -> void
+    def note(node, owner)
       case node
       when Prism::ClassNode, Prism::ModuleNode
         above = node.superclass if node.is_a?(Prism::ClassNode)
+        @below << last(above).to_s if above
         [node.constant_path, above].compact.each { |each| (0..owner.size).each { |size| @above << [*owner.first(size), each.slice.delete_prefix("::")].join("::") } }
         owner += node.constant_path.slice.split("::").reject(&:empty?)
-        singleton = false
-      when Prism::SingletonClassNode then singleton = true
-      when Prism::DefNode then @defs << [owner.last.to_s, singleton || node.receiver ? :body : :object, node.name.to_s]
       when Prism::ConstantWriteNode then @held << node.name.to_s unless made?(node.value)
+      when Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantOperatorWriteNode, Prism::ConstantTargetNode, Prism::ConstantPathTargetNode then @held << node.name.to_s
+      when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode, Prism::ConstantPathOperatorWriteNode then @held << node.target.name.to_s
       when Prism::ConstantReadNode, Prism::ConstantPathNode then @named << node.name.to_s
+      when Prism::UndefNode then @gone.merge(node.names.filter_map { Outline.spelled(_1) })
+      when Prism::CallNode
+        spelled = (node.arguments&.arguments || []).map { Outline.spelled(_1) || last(_1) }
+        @held << spelled.first.to_s if node.name == :const_set
+        @below << spelled.first.to_s if node.name == :new && last(node.receiver) == "Class"
+        @gone.merge(spelled.compact) if %i[remove_method undef_method].include?(node.name)
       end
       node.compact_child_nodes.each do |each|
         @passed << last(each).to_s unless last(each).nil? || plain?(node, each)
-        note(each, owner, singleton)
+        note(each, owner)
       end
+    end
+
+    # Notes the defs that stand in the body of a class itself, by the full name
+    # of the class: one in a block or behind a condition may be another's, or
+    # none. path is that of a text that the boot did not load.
+    # @rbs node: Prism::Node?
+    # @rbs owner: String
+    # @rbs path: String?
+    # @rbs singleton: bool
+    #: (Prism::Node?, String, String?, ?singleton: bool) -> void
+    def own(node, owner, path, singleton: false)
+      case node
+      when Prism::ProgramNode then own(node.statements, owner, path)
+      when Prism::StatementsNode then node.body.each { own(_1, owner, path, singleton: singleton) }
+      when Prism::ClassNode, Prism::ModuleNode then (name = full(owner, node.constant_path)) && own(node.body, name, path)
+      when Prism::SingletonClassNode then own(node.body, owner, path, singleton: true) if node.expression.is_a?(Prism::SelfNode)
+      when Prism::DefNode then @defs << [owner, singleton || node.receiver ? :body : :object, node.name.to_s, path] if !owner.empty? && (node.receiver.nil? || (node.receiver.is_a?(Prism::SelfNode) && !singleton))
+      when Prism::CallNode
+        # `private def scope(name)`.
+        node.arguments&.arguments&.each { own(_1, owner, path, singleton: singleton) if _1.is_a?(Prism::DefNode) } if node.receiver.nil?
+      end
+    end
+
+    # The full name of a class that a text opens, nil where the first part of a
+    # path may be found somewhere else than right here.
+    # @rbs owner: String?
+    # @rbs path: Prism::Node
+    #: (String?, Prism::Node) -> String?
+    def full(owner, path)
+      name = path.slice
+      return name.delete_prefix("::") if name.start_with?("::") || owner == ""
+
+      "#{owner}::#{name}" if owner && !name.include?("::")
+    end
+
+    # Whether the class around a place answers the name itself on that side,
+    # ahead of every library, for its own objects and for those of any class
+    # below it.
+    # @rbs place: Place
+    # @rbs side: Symbol
+    # @rbs name: String
+    #: (Place, Symbol, String) -> bool
+    def answers?(place, side, name)
+      owner = place.owner or return false
+      return false if place.module && side == :object
+      return false if @gone.include?(name) || @below.include?(owner.split("::").last.to_s)
+
+      [nil, place.path].any? { @defs.include?([owner, side, name, _1]) }
     end
 
     # The locals of a text that nothing but `SomeClass.new` gives a value.
@@ -119,7 +183,8 @@ module Sigfactory
         value = node.value if node.is_a?(Prism::LocalVariableWriteNode)
         (value.is_a?(Prism::CallNode) && value.name == :new && last(value.receiver) && !made?(value) ? new : other) << name
       end
-      new - other
+      # A `new` of the app's own may give anything.
+      @defs.any? { |_, side, name, _| side == :body && name == "new" } ? Set.new : new - other
     end
 
     # Whether a value is a new class or module.
@@ -145,9 +210,13 @@ module Sigfactory
     #: (Prism::Node, Place, Array[Integer]) -> void
     def walk(node, place, found)
       case node
-      when Prism::ClassNode, Prism::ModuleNode then place = place.with(owner: last(node.constant_path), module: node.is_a?(Prism::ModuleNode), side: :body)
-      when Prism::SingletonClassNode then place = place.with(side: :singleton)
-      when Prism::DefNode then place = place.with(side: place.side == :singleton || node.receiver ? :body : :object, method: node.name, later: true)
+      when Prism::ClassNode, Prism::ModuleNode then place = place.with(owner: full(place.owner, node.constant_path), module: node.is_a?(Prism::ModuleNode), side: :body, around: :body)
+      when Prism::SingletonClassNode then place = place.with(side: :singleton, around: :singleton, owner: node.expression.is_a?(Prism::SelfNode) ? place.owner : nil)
+      when Prism::DefNode
+        side = place.side == :singleton || node.receiver ? :body : :object
+        # A def in a block, or on another object, may be another class's.
+        sure = place.side != :any && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
+        place = place.with(side: side, around: side, method: node.name, later: true, owner: sure ? place.owner : nil)
       when Prism::LambdaNode, Prism::BlockNode then place = place.with(side: place.side == :view ? :view : :any, later: true) unless place.side == :routes
       when Prism::CallNode
         found << node.location.start_line if place.later && hands?(node, place)
@@ -197,7 +266,6 @@ module Sigfactory
       return definer.kind != "singleton" || @passed.include?(definer.owner.split("::").last.to_s) if name.nil? && !(receiver.is_a?(Prism::LocalVariableReadNode) && place.objects.include?(receiver.name))
       return definer.kind != "singleton" && !definer.owner.end_with?("ClassMethods") if name.nil?
       return true if @held.include?(name)
-      return false if @defs.include?([name, :body, definer.name])
 
       case definer.kind
       when "singleton" then definer.owner.split("::").last == name || opened?(definer)
@@ -212,8 +280,13 @@ module Sigfactory
     # @rbs place: Place
     #: (NameDefiners::Definer, Place) -> bool
     def own?(definer, place)
-      sides = place.side == :any ? %i[body object] : [place.side]
-      return false if place.owner && sides.any? { @defs.include?([place.owner.to_s, _1, definer.name]) }
+      # A block may run on the class, on an object, or, by a method that
+      # changes self, on another one; the last is an object of a library's
+      # class only where the texts name the class.
+      other = definer.kind == "class" && !definer.within && !spelled?(definer)
+      sides = place.side == :any && !other ? %i[body object] : [place.side == :any ? place.around : place.side]
+      return false if sides.all? { answers?(place, _1, definer.name) }
+
       return true if definer.kind == "core"
       return opened?(definer) if definer.kind == "singleton"
       return definer.within if definer.kind == "class" && place.side == :view

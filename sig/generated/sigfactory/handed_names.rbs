@@ -17,17 +17,23 @@ module Sigfactory
     # What gives a new class or module.
     MAKES: Array[String]
 
-    # Where a node stands: the class or the module around it, by the last part
-    # of its name, what self is there (`:body` for the class itself, `:object`
-    # for one of its objects, `:routes` in the block that draws them,
-    # `:view` in a template, `:any` where a call may have changed it), the name of the def, whether the node
-    # runs after the boot, and the locals of the text that hold a new object.
+    # Where a node stands: its text, the full name of the class or the module
+    # around it, nil where the text does not settle it, what self is there
+    # (`:body` for the class itself, `:object` for one of its objects,
+    # `:routes` in the block that draws them, `:view` in a template, `:any`
+    # where a call may have changed it), what self was around the blocks, the
+    # name of the def, whether the node runs after the boot, and the locals of
+    # the text that hold a new object.
     class Place < Data
+      attr_reader path(): String
+
       attr_reader owner(): String?
 
       attr_reader module(): bool
 
       attr_reader side(): Symbol
+
+      attr_reader around(): Symbol
 
       attr_reader method(): Symbol?
 
@@ -35,12 +41,12 @@ module Sigfactory
 
       attr_reader objects(): Set[Symbol]
 
-      def self.new: (String? owner, bool module, Symbol side, Symbol? method, bool later, Set[Symbol] objects) -> instance
-                  | (owner: String?, module: bool, side: Symbol, method: Symbol?, later: bool, objects: Set[Symbol]) -> instance
+      def self.new: (String path, String? owner, bool module, Symbol side, Symbol around, Symbol? method, bool later, Set[Symbol] objects) -> instance
+                  | (path: String, owner: String?, module: bool, side: Symbol, around: Symbol, method: Symbol?, later: bool, objects: Set[Symbol]) -> instance
 
-      def self.members: () -> [ :owner, :module, :side, :method, :later, :objects ]
+      def self.members: () -> [ :path, :owner, :module, :side, :around, :method, :later, :objects ]
 
-      def members: () -> [ :owner, :module, :side, :method, :later, :objects ]
+      def members: () -> [ :path, :owner, :module, :side, :around, :method, :later, :objects ]
     end
 
     @passed: Set[String]
@@ -51,7 +57,11 @@ module Sigfactory
 
     @named: Set[String]
 
-    @defs: Set[[ String, Symbol, String ]]
+    @below: Set[String]
+
+    @gone: Set[String]
+
+    @defs: Set[[ String, Symbol, String, String? ]]
 
     @asked: Array[String]
 
@@ -78,13 +88,38 @@ module Sigfactory
 
     private
 
-    # Notes the defs of each class, the constants that hold a value, and the
-    # names that stand above a class or go to a mixer.
+    # Notes the constants that hold a value, the methods that a text takes
+    # away, and the names that stand above a class or go to a mixer.
     # @rbs node: Prism::Node
     # @rbs owner: Array[String]
+    # : (Prism::Node, Array[String]) -> void
+    def note: (Prism::Node, Array[String]) -> void
+
+    # Notes the defs that stand in the body of a class itself, by the full name
+    # of the class: one in a block or behind a condition may be another's, or
+    # none. path is that of a text that the boot did not load.
+    # @rbs node: Prism::Node?
+    # @rbs owner: String
+    # @rbs path: String?
     # @rbs singleton: bool
-    # : (Prism::Node, Array[String], bool) -> void
-    def note: (Prism::Node, Array[String], bool) -> void
+    # : (Prism::Node?, String, String?, ?singleton: bool) -> void
+    def own: (Prism::Node?, String, String?, ?singleton: bool) -> void
+
+    # The full name of a class that a text opens, nil where the first part of a
+    # path may be found somewhere else than right here.
+    # @rbs owner: String?
+    # @rbs path: Prism::Node
+    # : (String?, Prism::Node) -> String?
+    def full: (String?, Prism::Node) -> String?
+
+    # Whether the class around a place answers the name itself on that side,
+    # ahead of every library, for its own objects and for those of any class
+    # below it.
+    # @rbs place: Place
+    # @rbs side: Symbol
+    # @rbs name: String
+    # : (Place, Symbol, String) -> bool
+    def answers?: (Place, Symbol, String) -> bool
 
     # The locals of a text that nothing but `SomeClass.new` gives a value.
     # @rbs root: Prism::Node

@@ -151,12 +151,19 @@ class EveryValueTest < Minitest::Test
     "class Order\n  def self.make(names) = Data.define(*names)\nend\n", "def make(name) = Struct.new(name)\n", "KIND = Data\ndef make(name) = KIND.define(name)\n", "kind = Data\nkind.define(*names)\n",
     "class Order\n  def self.make(name) = scope(name, -> { all })\nend\n", "Order.scope(name, -> { all })\n", "kind.scope(name.to_sym)\n", "Order.send(:scope, name)\n", "kind.scope(\"n\#{x}?\")\n",
     "class Order\n  def self.scope(name) = super\nend\n", "class Order\n  def self.scope(name, body) = super(name, body)\nend\n", "describe Order do\n  let(name) { 1 }\nend\n",
+    "class Coupon::Order\n  def self.scope(*) = 1\nend\nclass Order\n  def self.make(name) = scope(name)\nend\n", "class Coupon::Order\n  def self.scope(*) = 1\nend\nOrder.scope(name)\n",
+    "module Coupon\n  class Order::Row\n    def self.scope(*) = 1\n    def self.make(name) = scope(name)\n  end\nend\n",
+    "class Coupon::Data\n  def self.define(*) = 1\nend\nData.define(*names)\n", "class Order\n  def scope(*) = 1\n  def self.make(names) = names.each { |name| scope(name) }\nend\n",
+    "class Order\n  KIND ||= Data\n  def self.make(names) = KIND.define(*names)\nend\n", "Order::KIND = Data\nOrder::KIND.define(*names)\n", "Order.const_set(:KIND, Data)\nOrder::KIND.define(*names)\n",
+    "class Order\n  def self.new = Data\nend\nkind = Order.new\nkind.define(*names)\n", "class Order\n  def self.scope(*) = 1 if OLD\n  def self.make(name) = scope(name)\nend\n",
+    "class Order\n  def self.scope(*) = 1\n  singleton_class.remove_method(:scope)\n  def self.make(name) = scope(name)\nend\n",
+    "class Order\n  def self.scope(*) = 1\n  def self.make(name) = scope(name)\nend\nclass Paid < Order\n  extend Tools\nend\n",
     "row.attach(1, name)\n", "order.send(:assign, name)\n", "mattr_accessor name\n", "mattr_accessor :a, prefix: name\n", "mattr_accessor :a, **options\n", "def make(...) = Data.define(...)\n"
   ].freeze
   # The ones that hand it no such name, or reach another method.
   UNHANDED = [
     "Data.define(:page)\nStruct.new(:page, \"size\")\n", "scope :open, -> { where(open: true) }\n", "Order.scope(:open, body)\n", "kind.scope(\"by_\#{x}\")\n", "Order.scope :open, extending: name\n",
-    "class Order\n  def attach(name, io) = io\n  def make(io) = attach(1, io)\nend\n", "class Order\n  def self.scope(name) = name\nend\nOrder.scope(name)\n",
+    "class Order\n  def attach(name, io) = io\n  def make(io) = attach(1, io)\nend\n", "class Order\n  def self.scope(name) = name\n  def self.make(name) = scope(name)\nend\n",
     "Page = Data.define(:name)\nPage.new(name)\nOrder.new(name)\n", "Order.define(name)\n", "class Order\n  def make(name) = let(name)\nend\n", "order.assign(name)\n", "row = Row.new(1)\nrow.scope(order)\n",
     "mattr_accessor :a, default: value\n", "class Order\n  def make(kind) = kind.scope(self)\nend\n", "row.attach(name)\n"
   ].freeze
@@ -182,6 +189,15 @@ class EveryValueTest < Minitest::Test
     end
 
     refute value("class Order\n  def self.make(name) = scope(name)\nend\n", ran: Set["a.rb"], definers: DEFINERS).names.key?("nil?")
+  end
+
+  # The def of a test's own class is not there when the app runs.
+  def test_a_def_of_a_text_that_the_boot_left_out_hides_nothing_elsewhere
+    texts = { "a.rb" => "class Order\n  def self.make(name) = scope(name)\nend\n", "b.rb" => "class Order\n  def self.scope(*) = 1\nend\n" }
+    names = ->(ran) { Sigfactory::EveryValue.new(answers, [], texts, ran, [], DEFINERS).names }
+
+    refute names.call(Set["a.rb"]).key?("nil?")
+    assert names.call(Set["a.rb", "b.rb"]).key?("nil?")
   end
 
   def test_self_of_a_template_is_no_object_of_a_library
