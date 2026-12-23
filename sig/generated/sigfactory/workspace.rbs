@@ -927,6 +927,9 @@ module Sigfactory
     # : (Array[Contracts::Contract]) -> Set[String]
     def resting_members: (Array[Contracts::Contract]) -> Set[String]
 
+    # The classes whose instances may be a class.
+    MAKERS: Array[String]
+
     # For each name a closed member stands on (Contracts::Member#closed)
     # that the checked code may answer ahead of the library after the boot
     # (ClosedWorld.may_answer_ahead?), keyed by "#" and the name, so no
@@ -940,17 +943,22 @@ module Sigfactory
     # A definition on the object of named classes or modules, as a def of
     # self or a prepend to a singleton class, answers calls on those objects
     # alone, so it does not count for a member that answers instances.
+    # On the other side a def on the instances of plain classes, as the `new`
+    # action of a controller, answers no call on a class: only an instance of
+    # Class or of what is above it is one. A module's def stays, since code
+    # may extend a class with it.
     # in_sight says that the member rests on the premise of a library's
     # values: a computed name counts then only where its text spells it.
     # @rbs texts: Hash[String, String]
     # @rbs names: Array[String]
     # @rbs aside: Set[String]
     # @rbs instance: bool
+    # @rbs plain: Set[String]
     # @rbs inventory: Array[Redefined::Definition]
     # @rbs late: String?
     # @rbs in_sight: bool
-    # : (Hash[String, String], Array[String], Set[String], Array[Redefined::Definition], String?, in_sight: bool, ?instance: bool) -> Hash[String, String]
-    def answered_ahead: (Hash[String, String], Array[String], Set[String], Array[Redefined::Definition], String?, in_sight: bool, ?instance: bool) -> Hash[String, String]
+    # : (Hash[String, String], Array[String], Set[String], Array[Redefined::Definition], String?, in_sight: bool, instance: bool, plain: Set[String]) -> Hash[String, String]
+    def answered_ahead: (Hash[String, String], Array[String], Set[String], Array[Redefined::Definition], String?, in_sight: bool, instance: bool, plain: Set[String]) -> Hash[String, String]
 
     # Whether every object of a class that holds the owner answers the
     # name with the def at the place, a path and a byte offset: no other

@@ -1365,6 +1365,7 @@ module Sigfactory
       inventory = [] #: Array[Redefined::Definition]
       inventory = Redefined.definitions(texts) unless closed.empty? || late.values.all?
       lines = closed.empty? ? {} : ancestries(facts, texts) #: Hash[String, Set[String]]
+      plain = facts.namespaces.select { _1.kind == "class" }.map(&:name).reject { MAKERS.include?(_1) }.to_set #: Set[String]
       closed.each do |member|
         # A made object comes from its class's new, which a text may answer
         # on one class or object after the boot.
@@ -1376,7 +1377,7 @@ module Sigfactory
         # `def self.day` of the app takes no type from the day of a time.
         reached.group_by { !_1.first.to_s.include?(Signatures::SINGLETON) }.each do |instance, pairs|
           names = pairs.map { _1.last.to_s }.uniq
-          answered_ahead(texts, names, apart, inventory, late[in_sight], in_sight:, instance:).each { |name, place| found[name] ||= place }
+          answered_ahead(texts, names, apart, inventory, late[in_sight], in_sight:, instance:, plain:).each { |name, place| found[name] ||= place }
         end
       end
       found.merge!(replaced_readers(typed, resting, whole, facts, definitions, boot, mixed)) unless typed.empty? && facts.forms.nil? && facts.graphql.nil?
@@ -2159,6 +2160,9 @@ module Sigfactory
       keys.(on) - keys.(off)
     end
 
+    # The classes whose instances may be a class.
+    MAKERS = %w[Class Module Object BasicObject].freeze #: Array[String]
+
     # For each name a closed member stands on (Contracts::Member#closed)
     # that the checked code may answer ahead of the library after the boot
     # (ClosedWorld.may_answer_ahead?), keyed by "#" and the name, so no
@@ -2172,23 +2176,29 @@ module Sigfactory
     # A definition on the object of named classes or modules, as a def of
     # self or a prepend to a singleton class, answers calls on those objects
     # alone, so it does not count for a member that answers instances.
+    # On the other side a def on the instances of plain classes, as the `new`
+    # action of a controller, answers no call on a class: only an instance of
+    # Class or of what is above it is one. A module's def stays, since code
+    # may extend a class with it.
     # in_sight says that the member rests on the premise of a library's
     # values: a computed name counts then only where its text spells it.
     # @rbs texts: Hash[String, String]
     # @rbs names: Array[String]
     # @rbs aside: Set[String]
     # @rbs instance: bool
+    # @rbs plain: Set[String]
     # @rbs inventory: Array[Redefined::Definition]
     # @rbs late: String?
     # @rbs in_sight: bool
-    #: (Hash[String, String], Array[String], Set[String], Array[Redefined::Definition], String?, in_sight: bool, ?instance: bool) -> Hash[String, String]
-    def answered_ahead(texts, names, aside, inventory, late, in_sight:, instance: false)
+    #: (Hash[String, String], Array[String], Set[String], Array[Redefined::Definition], String?, in_sight: bool, instance: bool, plain: Set[String]) -> Hash[String, String]
+    def answered_ahead(texts, names, aside, inventory, late, in_sight:, instance:, plain:)
       return {} if names.empty?
 
       definitions = inventory.reject do |definition|
         owners = definition.owners #: Array[String]?
         next false unless owners && !owners.empty?
         next true if instance && definition.singleton == true && !owners.include?(Redefined::ANY)
+        next true if !instance && definition.singleton == false && owners.all? { plain.include?(_1.delete_prefix("::")) }
 
         owners.all? { aside.include?(_1.delete_prefix("::")) }
       end
