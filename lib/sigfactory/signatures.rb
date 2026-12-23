@@ -3242,10 +3242,11 @@ module Sigfactory
       end
 
       # A method of the name in a module that a text mixes into a value: the
-      # value may be a class below the owner, or an object of it. A value that
-      # stands apart from the classes (Overrides#apart) is none of the two where
-      # the method is a class's own. An example group is a class that RSpec
-      # mixes into, and what is above the owner is not its own.
+      # value may be a class below the owner, or an object of it. A module that
+      # the owner holds already moves ahead of it only by a prepend. A value
+      # that stands apart from the classes (Overrides#apart) is none of the two
+      # where the method is a class's own. An example group is a class that
+      # RSpec mixes into, and what is above the owner is not its own.
       # @rbs owner: String
       # @rbs name: String
       # @rbs overrides: Overrides
@@ -3260,7 +3261,7 @@ module Sigfactory
         own = [owner, *ancestors_of(owner, false).map(&:first)].to_set { last_name(_1) }
         any = spread.fetch(nil, nil)
         found = spread.find do |mixed, _|
-          next if mixed.nil? || own.include?(mixed)
+          next if mixed.nil? || mixed == last_name(owner) || (own.include?(mixed) && !overrides.spread_first.include?(mixed))
 
           places = namespaces_by_last.fetch(mixed, [mixed])
           lineage(places).any? { |each| !OBJECT_ANCESTORS.include?(each) && last_name(each) != last_name(owner) && answers?(each, :instance, name) }

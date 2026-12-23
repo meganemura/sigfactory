@@ -100,6 +100,21 @@ class OverridesTest < Minitest::Test
      "RSpec.configure { |config| nil }\nconfig = Late.new\nconfig.include Loud"].each { assert_equal [["Loud"], []], found.(_1), _1 }
   end
 
+  # Ruby's own methods behind include and extend, and code in a string.
+  def test_other_ways_to_mix_a_module_into_a_value
+    ["def go(late) = Loud.extend_object(late)", "module Loud\n  def self.on(late) = append_features(late)\nend", "Late.class_eval(\"include Loud\")", "def go(late) = Loud.send(:prepend_features, late)"].each { assert_includes overrides(_1).spread.keys, "Loud", _1 }
+    ["eval(\"Late.include(Loud)\")", "eval(\"class Late\\n  include Loud\\nend\")", "Late = Class.new(Box)\nLate.include(Loud)"].each { assert_equal ["Loud"], overrides(_1).spread.keys, _1 }
+    assert_equal [nil], overrides("Late.class_eval(\"include \#{name}\")").spread.keys
+    assert_empty overrides("Late.class_eval(\"attr_reader :size\")").spread
+    assert_equal Set["Loud"], overrides("def go(late) = late.singleton_class.prepend(Loud)").spread_first
+    assert_empty overrides("def go(late) = late.extend(Loud)").spread_first
+  end
+
+  def test_a_class_that_is_given_a_module_no_constant_names
+    ["class Late\nend\n[Loud].each { |mod| Late.include(mod) }", "class Late\nend\nLate.include(*[Loud])"].each { assert_equal Set["Late"], overrides(_1).loose, _1 }
+    assert_empty overrides("class Late\nend\nLate.include(Loud)").loose
+  end
+
   # A class that a block opens stands in no outline either.
   def test_a_class_that_a_block_opens_is_an_unread_one
     space = overrides("[1].each do\n  class Late < Box\n    include Loud\n    def title = 1\n    def self.size = 1\n  end\nend").unread.fetch(0)
