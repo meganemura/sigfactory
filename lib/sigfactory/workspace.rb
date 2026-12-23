@@ -26,6 +26,7 @@ require_relative "outline"
 require_relative "reassigned"
 require_relative "frame_writes"
 require_relative "next_values"
+require_relative "rest_keys"
 require_relative "repeated_reads"
 require_relative "overrides"
 require_relative "parameters"
@@ -2859,6 +2860,7 @@ module Sigfactory
       # checker takes as given: the rounds read the text without them
       # (Asserted), so a body gives only the type its code gives.
       project.plain_inference(true) if plain?
+      project.exact_joins(true)
       project.generic_tails(true) if ENV["SIGFACTORY_GENERIC_TAIL"] == "1"
       checked = project.checked_files.select { _1.end_with?(".rb") }
       key = results_key(facts, checked + project.dependency_signatures)
@@ -3002,6 +3004,10 @@ module Sigfactory
         used = MemoEnds.used(text)
         used.defs.each { |line, why| early[[path, line]] ||= why }
         used.lines.each { early_lines << [path, _1] }
+        # So does a def that may give a key of its `**rest` out (RestKeys).
+        keyed = RestKeys.scan(text)
+        keyed.defs.each { |line, why| early[[path, line]] ||= why }
+        keyed.lines.each { early_lines << [path, _1] }
       end
       shadows = ClosedWorld.shadowed_calls(texts, hierarchy) if plain?
       elsewhere = ReplacedCalls.new(apart.merge(texts), texts, hierarchy, ->(name) { declared.library?(name) },
@@ -3329,6 +3335,9 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       decisions = with_bot(decisions, methods, opened, texts, writer, facts) if ENV["SIGFACTORY_BOT_RESULTS"] == "1"
       if check && seen && ENV["SIGFACTORY_INTERFACES"] == "1"
         open = redefined.merge(named)
+        # The interfaces are held to what a check says, and a check joins
+        # types as the checker does.
+        project.exact_joins(false)
         decisions = decisions.with(interfaces: interfaces(decisions, writer, facts, methods, texts, apart, seen[1], doubted, open) do |tried|
           project.returning_nil(false)
           write_wanted(writer.files_for(tried, hypotheses: @hypotheses))
@@ -3347,6 +3356,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       project.returning_nil(false)
       project.plain_inference(false) if plain?
       project.generic_tails(false)
+      project.exact_joins(false)
     end
 
     # What Results says of a result that every hold on its method let
