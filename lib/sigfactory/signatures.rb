@@ -237,6 +237,7 @@ module Sigfactory
       "zoned_times" => "sigfactory types it where the library alone makes a zoned time, and here a class may inherit from ActiveSupport::TimeWithZone, so it stays untyped",
       "whole_responses" => "sigfactory types it where the library alone makes a response, and here a class of the app or its tests may inherit from ActionDispatch::Response, " \
                            "or a text hands that class on, so it stays untyped",
+      "retried_requests" => "sigfactory types a request that is sent at least once, and here GitHubBub::Request::RETRIES is no Integer above zero, so it stays untyped",
       "plain_renders" => "sigfactory types a render that passes only template options and Strings, and here a renderer was added under one of those keys " \
                          "(ActionController.add_renderer), or a template under a controller's view paths may end with another value than its buffer " \
                          "(a handler other than Action View's ERB, Builder, and Raw, a `return`, or a write of the buffer), " \
@@ -1467,7 +1468,7 @@ module Sigfactory
           (@parameters[[decision.owner, decision.method]] ||= {})[decision.parameter] = type if type
           reason = decision.reason or next
           asked = needs[[decision.owner, decision.method, decision.parameter]]
-          next if asked && Interfaces.at_every_call?(asked)
+          next if asked && (Interfaces.at_every_call?(asked) || Interfaces.top?(asked))
 
           leave(decision.owner.delete_prefix("::"), "parameter #{decision.parameter} of method #{decision.method}", asked && Interfaces.any?(asked) ? Interfaces::ANY : reason)
         end
@@ -3904,7 +3905,8 @@ module Sigfactory
         index[[owner, name]]
       end
 
-      # The public method of the name that a contract can type: one the
+      # The method of the name that a contract can type, a private one too,
+      # which a class of the app calls on itself: one the
       # skeleton of a class or module outside the app's code writes, of
       # its instances or of its own object (`Owner::<<self`), one a
       # library made on a model of the app, or one a library defines on a
@@ -3922,7 +3924,7 @@ module Sigfactory
                   end
         return unless methods
 
-        methods.find { _1.singleton == singleton && _1.name == name && _1.visibility == "public" }
+        methods.find { _1.singleton == singleton && _1.name == name && _1.visibility != "protected" }
       end
 
       # Why a def whose type names a class the booted app decides stays

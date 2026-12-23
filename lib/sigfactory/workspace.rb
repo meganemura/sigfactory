@@ -45,6 +45,7 @@ require_relative "renamed"
 require_relative "literal_constants"
 require_relative "library_calls"
 require_relative "library_files"
+require_relative "library_places"
 require_relative "rake_files"
 require_relative "endpoint_params"
 require_relative "form_writes"
@@ -317,7 +318,8 @@ module Sigfactory
                                                                matcher_bodies: Contracts.asked(matchers).map(&:to_h), groups: groups.flat_map { _1.spec_groups.to_a }.to_h, shared: groups.flat_map(&:spec_shared), delegates: delegates, folders: groups.flat_map { _1.spec_folders.to_a }.to_h, group_bodies: Contracts.asked(groups + group_rules + lets).map(&:to_h) } if declared),
                                             requires: requires, library_calls: sent, outside: sent.empty? ? sent : outside_requires,
                                             rake_files: ({ feature: RakeFiles::FEATURE } if declared && rake),
-                                            library_files: (LibraryFiles.among(checked) if declared) }),
+                                            library_files: (LibraryFiles.among(checked) if declared),
+                                            core_places: { asked: LibraryPlaces::ASKED, methods: LibraryPlaces::METHODS } }),
                    encoding: "UTF-8")
         output, status = unbundled { Open3.capture2e(RbConfig.ruby, rails, "runner", RUNNER, scratch, request, chdir: @root) }
         unless status.success? && File.file?(scratch)
@@ -582,7 +584,7 @@ module Sigfactory
         read_from: "text", ruby: Inputs::RUBY, rails: "", inputs: Inputs.read(@root, [*Inputs::PLAIN, *Inputs::SIGNATURES]),
         routes: empty, route_extensions: empty, route_helpers: empty, route_overrides: {}, namespaces: empty, models: empty, tableless: empty, unloaded: empty,
         outside: (empty if declared), referenced: referenced, indexed: {}, installations: {}, delegate_links: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
-        patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, association_targets: {}, stand_ins: empty, nil_answers: nil, answers: empty,
+        patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, association_targets: {}, stand_ins: empty, nil_answers: nil, core_places: nil, answers: empty,
         infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_tasks: switches.fetch("check_tasks"), check_scripts: switches.fetch("check_scripts"), check_config: switches.fetch("check_config"), spec_constants: switches.fetch("spec_constants"),
         untyped_constants: empty, constants: empty, held_constants: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}
       )
@@ -649,7 +651,7 @@ module Sigfactory
       uncalled = current && (!(sent - current.library_calls.keys).empty? || (!sent.empty? && !(outside_requires - current.inputs.files.keys).empty?))
       # And of each file a library runs, which object it runs on.
       unrun = libraries && LibraryFiles.among(checked) != (current&.library_files&.files || []).map(&:path)
-      return reflect(claims, names, referenced, reading, checked: checked, helpers: helpers, rake: rake, requires: requires) if current.nil? || unbrought || uncalled || other_ruby?(current) || (libraries && current.outside.nil?) || unasked || unread || unrequired || unraked || unrun || claims.unanswered(current.answers) || Contracts.unanswered?(@contracts, current.bodies, current.typed_methods, current.expansions)
+      return reflect(claims, names, referenced, reading, checked: checked, helpers: helpers, rake: rake, requires: requires) if current.nil? || unbrought || uncalled || other_ruby?(current) || (libraries && current.outside.nil?) || unasked || unread || unrequired || unraked || unrun || current.core_places&.asked != LibraryPlaces::ASKED || claims.unanswered(current.answers) || Contracts.unanswered?(@contracts, current.bodies, current.typed_methods, current.expansions)
 
       inputs = current.inputs.reread(@root)
       changes = inputs.changes_since(current.inputs)
@@ -3967,9 +3969,12 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       hand = ENV["SIGFACTORY_HANDED_ON"] == "1" && !plain?
       marked = hand ? handed.marked(known) : [] #: Array[Interfaces::Decision]
       handed.hear(check.call(decisions.with(interfaces: marked)).fetch(1)) unless marked.empty?
-      needs = Needs.new(texts, targets, once:, replaced:, takes:, wants: ->(path, call, places) { hand ? handed.types(path, call, places) : [] })
+      listed = LibraryPlaces.new(LibraryPlaces.standing(facts.core_places, facts.ruby) + Contracts.places(@contracts, facts.bodies))
+      library = ->(key, place, shapes) { listed.at(key, place, shapes) } #: ^(String, Needs::place, Array[String]?) -> LibraryPlaces::Place?
+      told = Interfaces.narrowed(calls, doubted)
+      needs = Needs.new(texts, targets, once:, replaced:, takes:, library:, told:, wants: ->(path, call, spots) { hand ? handed.types(path, call, spots) : [] })
       any = AnyValue.new(needs.methods, targets, everyone: known.everyone, equals: Interfaces.equals(calls, facts.models.map { "::#{_1.name}" }, replaced),
-                                                 narrowed: Interfaces.narrowed(calls, doubted), classes: Interfaces.classes(facts.namespaces.map(&:name), replaced))
+                                                 narrowed: told, classes: Interfaces.classes(facts.namespaces.map(&:name), replaced), library:)
       only = lambda do |key, place|
         found = methods_of.fetch(key, [])
         !found.empty? && found.all? { |each| (name = Needs.places(each.node)[place]) && handed.only?(each, name) }
@@ -3980,7 +3985,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       # Read only where a caller is refused, since it reads all of the code.
       loose = nil #: [^(String, Array[String]) -> bool, Array[String], Set[String]]?
       may = lambda do |arm, name|
-        next writer.may_fit?(arm, name) if Interfaces.wanted?(name)
+        next writer.may_fit?(arm, name) if Interfaces.wanted?(name) || Results.arms(name).size > 1
         next writer.may_be?(arm, name) if name.start_with?("::")
 
         given, queried, blocks = loose ||= [Interfaces.loose(whole), QueryNames.of(whole.values, facts).to_a, writer.taking_blocks(written_blocks)]
@@ -4541,6 +4546,9 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       names = Interfaces.names(decisions.interfaces)
       needed = decisions.interfaces.select { Interfaces.at_every_call?(_1) }.filter_map { |each| (type = Interfaces.type(each, names)) && [[each.owner, each.method, each.parameter], type] }.to_h #: Hash[[String, String, String], String?]
       free = decisions.interfaces.select { Interfaces.any?(_1) }.to_set { [_1.owner, _1.method, _1.parameter] } #: Set[[String, String, String]]
+      # What is written for a parameter that takes any value.
+      takes = ->(each) { (type = Interfaces.top?(each) && Interfaces.type(each, names)) ? { takes: type } : {} } #: ^(Interfaces::Decision) -> Hash[Symbol, String]
+      wide = decisions.interfaces.to_h { |each| [[each.owner, each.method, each.parameter], takes.call(each)] } #: Hash[[String, String, String], Hash[Symbol, String]]
       handed = decisions.interfaces.select { Interfaces.handed_on?(_1) }.to_set { [_1.owner, _1.method, _1.parameter] } #: Set[[String, String, String]]
       # A row that the calls gave no type keeps its reason beside the
       # interface, or beside the mark that it takes any value: no call
@@ -4549,13 +4557,13 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         spot = [each.owner, each.method, each.parameter] #: [String, String, String]
         type = needed[spot]
         if type then each.to_h.merge(interface: type, **(handed.include?(spot) ? { handed_on: true } : {}))
-        elsif each.type.nil? && free.include?(spot) then each.to_h.merge(any: true)
+        elsif each.type.nil? && free.include?(spot) then each.to_h.merge(any: true, **wide.fetch(spot))
         else each.to_h
         end
       end
       written = { key: key, methods: decisions.methods.map { |decision| decision.pure ? decision.to_h : decision.to_h.except(:pure) }, variables: decisions.variables.map(&:to_h),
                   parameters: parameters, hypotheses: @hypotheses } #: Hash[Symbol, untyped]
-      written[:interfaces] = decisions.interfaces.map { |each| each.to_h.merge(given: each.given.map(&:to_h), **(Interfaces.any?(each) ? { any: true } : {})) } unless decisions.interfaces.empty?
+      written[:interfaces] = decisions.interfaces.map { |each| each.to_h.merge(given: each.given.map(&:to_h), **(Interfaces.any?(each) ? { any: true } : {}), **takes.call(each)) } unless decisions.interfaces.empty?
       text = JSON.pretty_generate(written)
       File.write(path, "#{text}\n")
     end
