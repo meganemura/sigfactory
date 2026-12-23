@@ -28,10 +28,25 @@ module Sigfactory
 
     FOR: Set[Symbol]
 
+    # What Rails.root is read through, by the name that gives each. A text
+    # may only read one of them or set an option of it: any other use may
+    # give the configuration a root of its own.
+    THROUGH: Set[Symbol]
+
+    # The calls on one that give it methods, or hand it to other code.
+    HANDS: Set[Symbol]
+
+    # The names that say, as a symbol or a string that a call is given, that
+    # the call may change what a path stands on.
+    NAMED: Set[String]
+
+    ROOTS: Set[Symbol]
+
     # The names of the methods and constants that the trees define, and of
     # the writers they call. `Rails`, `File`, and `Pathname` are among them
     # too where a text may give one of them other methods without opening
-    # it: a def on it, a stub, `class << Rails`, or `allow(Rails)`.
+    # it: a def on it, a stub, `class << Rails`, or `allow(Rails)`. So is
+    # `Rails` where a text may move the root of its configuration.
     # : (Array[Prism::Node]) -> Set[String]
     def self.defined: (Array[Prism::Node]) -> Set[String]
 
@@ -55,6 +70,37 @@ module Sigfactory
     # The names that the arguments of a stub spell.
     # : (Array[Prism::Node]) -> Array[Symbol]
     def self.spelled: (Array[Prism::Node]) -> Array[Symbol]
+
+    # Whether the node is what Rails.root is read through: `Rails.application`,
+    # `Rails.configuration`, the `config` of one of them, or what `tap` gives.
+    # : (Prism::Node?) -> bool
+    def self.through?: (Prism::Node?) -> bool
+
+    # Whether the node does more with it than read a value of it or set one:
+    # it gives it methods, or hands it to other code. An app may open
+    # `class << Rails.application` for methods of its own.
+    # : (Prism::Node) -> bool
+    def self.hands_through?: (Prism::Node) -> bool
+
+    # Whether a block with one parameter does no more with it than read a
+    # value of it or set one.
+    # : (Prism::Node?) -> bool
+    def self.only_reads?: (Prism::Node?) -> bool
+
+    # Whether the class or module defines a method that Rails.root is read
+    # through, where the application or its configuration may answer it. An
+    # app has a `config` of its own in a class that is neither.
+    # : (Prism::ClassNode | Prism::ModuleNode) -> bool
+    def self.roots?: (Prism::ClassNode | Prism::ModuleNode) -> bool
+
+    # Whether the call only starts the app, as `run Rails.application` does in
+    # a rackup file, or gives it to a session of Rails' own integration tests.
+    # : (Prism::CallNode) -> bool
+    def self.starts?: (Prism::CallNode) -> bool
+
+    # Whether a body defines one of ROOTS, in no class or module within it.
+    # : (Prism::Node?) -> bool
+    def self.defines_root?: (Prism::Node?) -> bool
 
     # Whether the node hands `Rails` itself to other code, which may change
     # it: anywhere but as the receiver of a call or the space of a constant.

@@ -330,14 +330,17 @@ module Sigfactory
     def unnamed?: (Prism::CallNode) -> bool
 
     # Whether no text settles the superclass of a class. held is what the
-    # texts define, and any says that one of them writes a constant that it
-    # does not name, which may then be any that no text defines.
+    # texts define, numbered those names and the ones that they write any
+    # value to, as `ROWS[0]` may be a class that a list holds, and any says
+    # that one of them writes a constant that it does not name, which may
+    # then be any that no text defines.
     # @rbs outline: Outline::Namespace
     # @rbs written: Set[String]
     # @rbs held: Set[String]
+    # @rbs numbered: Set[String]
     # @rbs any: bool
-    # : (Outline::Namespace, Set[String], Set[String], bool) -> bool
-    def loose?: (Outline::Namespace, Set[String], Set[String], bool) -> bool
+    # : (Outline::Namespace, Set[String], Set[String], Set[String], bool) -> bool
+    def loose?: (Outline::Namespace, Set[String], Set[String], Set[String], bool) -> bool
 
     # Whether a value is a new class that stands below none of the project's.
     # A call on that class may give any other (`Struct.new(:a).then { Base }`).
@@ -367,10 +370,11 @@ module Sigfactory
     def variables: (String, Prism::Node, Array[String], bool) -> void
 
     # The last names of the constants that a text writes with a value other
-    # than a literal, and whether a text writes one it does not name.
+    # than a literal, whether a text writes one it does not name, and the
+    # last names of all that a text writes.
     # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> [Set[String], bool]
-    def self.given_constants: (Hash[String, String]) -> [ Set[String], bool ]
+    # : (Hash[String, String]) -> [Set[String], bool, Set[String]]
+    def self.given_constants: (Hash[String, String]) -> [ Set[String], bool, Set[String] ]
 
     # Whether a value may be a class with a superclass of the project's.
     # @rbs value: Prism::Node

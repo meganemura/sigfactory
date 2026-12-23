@@ -478,6 +478,14 @@ module Sigfactory
     # : (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?) -> Array[Definition]
     def self.unnamed_procs: (Array[[ String, Prism::Node ]], Hash[String, Array[Symbol]]?) -> Array[Definition]
 
+    # Whether a load with the arguments gives the defs at the top of the file
+    # to Object or to a module that nothing else holds. `load path, Late`
+    # gives them to Late, and so may a value the text does not show: no text
+    # then says what Late defines, whichever file the path names.
+    # @rbs arguments: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> bool
+    def self.into_main?: (Array[Prism::Node]) -> bool
+
     # Whether one of the trees defines a name (AppPaths.defined), read when
     # the first is asked for.
     # @rbs trees: Array[Prism::Node]

@@ -14,6 +14,7 @@
 
 require "pathname"
 require "prism"
+require_relative "given_names"
 
 module Sigfactory
   class AppPaths
@@ -40,16 +41,29 @@ module Sigfactory
     SAYS = %i[to not_to to_not].to_set.freeze #: Set[Symbol]
     FOR = %i[allow expect allow_any_instance_of expect_any_instance_of].to_set.freeze #: Set[Symbol]
 
+    # What Rails.root is read through, by the name that gives each. A text
+    # may only read one of them or set an option of it: any other use may
+    # give the configuration a root of its own.
+    THROUGH = %i[application configuration config].to_set.freeze #: Set[Symbol]
+    # The calls on one that give it methods, or hand it to other code.
+    HANDS = (OPENERS + STUBS + (GivenNames::KEEPERS - %i[name to_s inspect in?]) + %i[instance_variable_set class any_instance root= config= configuration=]).freeze #: Set[Symbol]
+    # The names that say, as a symbol or a string that a call is given, that
+    # the call may change what a path stands on.
+    NAMED = [*MAKERS, "Rails", "__dir__"].to_set.freeze #: Set[String]
+    ROOTS = %i[root config configuration application].to_set.freeze #: Set[Symbol]
+
     # The names of the methods and constants that the trees define, and of
     # the writers they call. `Rails`, `File`, and `Pathname` are among them
     # too where a text may give one of them other methods without opening
-    # it: a def on it, a stub, `class << Rails`, or `allow(Rails)`.
+    # it: a def on it, a stub, `class << Rails`, or `allow(Rails)`. So is
+    # `Rails` where a text may move the root of its configuration.
     #: (Array[Prism::Node]) -> Set[String]
     def self.defined(trees)
       found = Set.new #: Set[String]
       nodes = trees.dup
       # The stubs that a text writes for a constant that is not one of MAKERS.
       elsewhere = Set.new.compare_by_identity #: Set[Prism::Node]
+      started = Set.new.compare_by_identity #: Set[Prism::Node?]
       nodes.each do |node|
         nodes.concat(node.compact_child_nodes)
         elsewhere.merge(stubs_of_another(node)) if node.is_a?(Prism::CallNode)
@@ -60,7 +74,10 @@ module Sigfactory
           found.merge(MAKERS & [top(node.value)]) unless node.is_a?(Prism::ConstantTargetNode)
         when Prism::ConstantPathWriteNode then found << node.target.name.to_s
         when Prism::ConstantPathTargetNode then found << node.name.to_s
-        when Prism::ClassNode, Prism::ModuleNode then found << node.constant_path.slice.split("::").last.to_s
+        when Prism::ClassNode, Prism::ModuleNode
+          found << node.constant_path.slice.split("::").last.to_s
+          found << "Rails" if roots?(node)
+        when Prism::SingletonClassNode then found << top(node.expression).to_s
         when Prism::DefNode
           found << node.name.to_s
           found << top(node.receiver).to_s
@@ -68,7 +85,8 @@ module Sigfactory
           found << node.name.to_s if node.is_a?(Prism::CallTargetNode) || node.attribute_write?
           found.merge(changed(node)) if node.is_a?(Prism::CallNode) && !elsewhere.include?(node)
         end
-        found << "Rails" if hands_rails?(node)
+        started << node.arguments if node.is_a?(Prism::CallNode) && starts?(node)
+        found << "Rails" if hands_rails?(node) || (!started.include?(node) && hands_through?(node))
       end
       found.delete("")
       found
@@ -104,6 +122,10 @@ module Sigfactory
       return ["Rails"] if on == "Rails" && !READS.include?(call.name)
 
       given = call.arguments&.arguments || []
+      return ["Rails"] if (OPENERS.include?(call.name) || STUBS.include?(call.name)) && spelled(given).any? { ROOTS.include?(_1.to_s.delete_suffix("=").to_sym) }
+
+      named = spelled(given).map { _1.to_s.delete_prefix("::") }.select { NAMED.include?(_1) }
+      return named unless named.empty?
       return MAKERS & [on] if on && OPENERS.include?(call.name)
       return MAKERS & given.map { top(_1) } if call.name == :refine
 
@@ -115,10 +137,78 @@ module Sigfactory
     def self.spelled(given)
       given.flat_map do |node|
         case node
-        when Prism::SymbolNode, Prism::StringNode then [node.unescaped.to_sym]
+        when Prism::SymbolNode, Prism::StringNode then node.unescaped.valid_encoding? ? [node.unescaped.to_sym] : []
         when Prism::KeywordHashNode, Prism::HashNode then spelled(node.elements.filter_map { _1.key if _1.is_a?(Prism::AssocNode) })
         else []
         end
+      end
+    end
+
+    # Whether the node is what Rails.root is read through: `Rails.application`,
+    # `Rails.configuration`, the `config` of one of them, or what `tap` gives.
+    #: (Prism::Node?) -> bool
+    def self.through?(node)
+      return false unless node.is_a?(Prism::CallNode) && node.arguments.nil?
+      return through?(node.receiver) if node.name == :tap && node.block
+      return false unless THROUGH.include?(node.name)
+
+      top(node.receiver) == "Rails" || through?(node.receiver)
+    end
+
+    # Whether the node does more with it than read a value of it or set one:
+    # it gives it methods, or hands it to other code. An app may open
+    # `class << Rails.application` for methods of its own.
+    #: (Prism::Node) -> bool
+    def self.hands_through?(node)
+      held = node.compact_child_nodes.select { through?(_1) }
+      # A statement whose value nothing takes.
+      held &= [node.body.last] if node.is_a?(Prism::StatementsNode)
+      return false if held.empty? || (node.is_a?(Prism::SingletonClassNode) && !defines_root?(node.body))
+      return true unless node.is_a?(Prism::CallNode) || node.is_a?(Prism::CallOrWriteNode) || node.is_a?(Prism::CallAndWriteNode) || node.is_a?(Prism::CallOperatorWriteNode) || node.is_a?(Prism::CallTargetNode)
+
+      held != [node.receiver] || (node.is_a?(Prism::CallNode) && HANDS.include?(node.name) && !(node.name == :tap && only_reads?(node.block)))
+    end
+
+    # Whether a block with one parameter does no more with it than read a
+    # value of it or set one.
+    #: (Prism::Node?) -> bool
+    def self.only_reads?(block)
+      return false unless block.is_a?(Prism::BlockNode) && (given = block.parameters).is_a?(Prism::BlockParametersNode)
+
+      names = given.locals.map(&:name) + (given.parameters&.compact_child_nodes || []).map { _1.is_a?(Prism::RequiredParameterNode) ? _1.name : nil }
+      name = names.first
+      return false if names.size != 1 || name.nil?
+
+      nodes = [block.body].compact #: Array[Prism::Node]
+      nodes.none? do |node|
+        nodes.concat(node.compact_child_nodes)
+        held = node.compact_child_nodes.select { _1.is_a?(Prism::LocalVariableReadNode) && _1.name == name }
+        !held.empty? && !(node.is_a?(Prism::CallNode) && held == [node.receiver] && !HANDS.include?(node.name))
+      end
+    end
+
+    # Whether the class or module defines a method that Rails.root is read
+    # through, where the application or its configuration may answer it. An
+    # app has a `config` of its own in a class that is neither.
+    #: (Prism::ClassNode | Prism::ModuleNode) -> bool
+    def self.roots?(node)
+      (node.is_a?(Prism::ModuleNode) || node.constant_path.slice.match?(/Rails|Application\z|Engine\z|Railtie\z|Configuration\z/)) && defines_root?(node.body)
+    end
+
+    # Whether the call only starts the app, as `run Rails.application` does in
+    # a rackup file, or gives it to a session of Rails' own integration tests.
+    #: (Prism::CallNode) -> bool
+    def self.starts?(call)
+      call.receiver.nil? ? call.name == :run : call.name == :new && call.receiver&.slice.to_s.delete_prefix("::") == "ActionDispatch::Integration::Session"
+    end
+
+    # Whether a body defines one of ROOTS, in no class or module within it.
+    #: (Prism::Node?) -> bool
+    def self.defines_root?(body)
+      nodes = [body].compact #: Array[Prism::Node]
+      nodes.any? do |each|
+        nodes.concat(each.compact_child_nodes) unless each.is_a?(Prism::DefNode) || each.is_a?(Prism::ClassNode) || each.is_a?(Prism::ModuleNode)
+        each.is_a?(Prism::DefNode) && ROOTS.include?(each.name)
       end
     end
 
@@ -203,7 +293,7 @@ module Sigfactory
       given = node.arguments&.arguments || []
       receiver = node.receiver
       return given.empty? && root?(receiver) ? ROOT : nil if node.name == :root
-      return node.name == :__dir__ && (path = @path) ? "#{ROOT}/#{File.dirname(path)}" : nil if receiver.nil?
+      return node.name == :__dir__ && !@own.("__dir__") && (path = @path) ? "#{ROOT}/#{File.dirname(path)}" : nil if receiver.nil?
 
       paths = together(given.map { resolve(_1) })
       return nil if paths.nil?

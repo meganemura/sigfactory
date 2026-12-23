@@ -30,9 +30,22 @@ class AppPathsTest < Minitest::Test
      "allow(Mailer).to receive(:new) { allow(File).to receive(:join) }"].each { assert_nil placed('load File.join(Rails.root, "reset")', [_1]), _1 }
   end
 
+  # Rails.root is read through the configuration of the application, so a
+  # text may read a value of one of them or set an option, and nothing more.
+  def test_a_text_that_may_give_the_configuration_another_root
+    config = "Rails.application.config"
+    ["#{config}.stubs(:root).returns(other)", "allow(#{config}).to receive(:root)", "#{config}.define_singleton_method(:root) { other }", "config = #{config}\ndef config.root = other", "#{config}.extend(Moved)", "go(Rails.configuration)",
+     "class Rails::Engine::Configuration\n  def root = other\nend", "module Moved\n  def root = other\nend", "#{config}.public_send(:root=, other)", "Rails.application.config = other", "Rails.application.instance_variable_set(:@config, other)",
+     "Engine.any_instance.stubs(:config)", "Rails.configuration.tap { |config| go(config) }", "Rails.configuration.tap(&go)", "x = Rails.configuration.tap { |config| config.x = 1 }", "def app = Rails.application", "class << Rails.application\n  def config = other\nend",
+     "stub_const(\"::Rails\", Fake)", "Box.const_set(:Pathname, Fake)"].each { assert_nil placed('load Rails.root.join("reset").to_s', [_1]), _1 }
+    ["class << File\nend", "stub_const(\"File\", Fake)", "def __dir__ = other", "define_method(:__dir__) { other }"].each { assert_nil placed('load File.expand_path("../reset", __dir__)', [_1]), _1 }
+  end
+
   def test_a_text_that_leaves_the_folder_alone
     ["class Tree\n  def root = 1\nend", "Rails.logger.info(1)", "Rails.logger = other", "Rails.application.routes.draw { go }", "defined?(Rails) && Rails.env.test?", "Rails::VERSION::MAJOR", "allow(File).to receive(:read)", "x.is_a?(File)",
-     "allow(Mailer).to receive(:new).with(one).and_return(two)", "expect(Shop::Mailer).to_not receive(:new)", "Mailer.stubs(:join)"].each do |code|
+     "allow(Mailer).to receive(:new).with(one).and_return(two)", "expect(Shop::Mailer).to_not receive(:new)", "Mailer.stubs(:join)",
+     "run Rails.application", "session = ActionDispatch::Integration::Session.new(Rails.application)", "Rails.application.config.x.limit = 1", "Rails.application.name", "class << Rails.application\n  def domain = 1\nend", "class Shop\n  def config = 1\nend",
+     "def go\n  Rails.configuration.tap { |config| config.x.pool = config.x.pool.next }\n  1\nend", "stub_const(\"Shop::LIMIT\", 1)"].each do |code|
       assert_equal "reset", placed('load File.join(Rails.root, "reset")', [code]), code
     end
   end
@@ -47,6 +60,9 @@ class AppPathsTest < Minitest::Test
     refute computed.('Kernel.load(File.expand_path("../script/reset", __dir__))')
     assert computed.('load Rails.root.join("script/other").to_s'), "no text is that file"
     assert computed.('load Rails.root.join(name).to_s')
+    refute computed.('load Rails.root.join("script/reset").to_s, true')
+    into = ->(code) { Sigfactory::Redefined.definitions({ "test/reset_test.rb" => code }).map(&:label) }
+    ['load Rails.root.join("script/reset").to_s, Late', 'load Rails.root.join("script/reset").to_s, *late', 'load "./script/reset", Late', 'send(:load, "./script/reset", Late)'].each { |code| assert_includes into.(code).map { _1.delete_prefix("send of ") }, "load into a module", code }
     assert computed.('load Rails.root.join("script/reset").to_s', "lib/late.rb" => "def Rails.root = other")
     assert computed.('load File.expand_path("reset", __FILE__)'), "a file run through a link has the path of the link"
   end

@@ -156,12 +156,13 @@ module Sigfactory
       @open, named = @definitions.reject { _1.owners.nil? }.partition { _1.names.nil? || _1.names.any?(Regexp) }
       @named = {}
       named.each { |each| (each.names || []).each { |name| (@named[name.to_s] ||= []) << each } }
-      written, any = Overrides.given_constants(texts)
+      written, any, stored = Overrides.given_constants(texts)
       stated = unread.flat_map { |path, text| Outline.of(text, hooks: hooks).map { |outline| [path, outline] } } #: Array[[String, Outline::Namespace]]
       outlines += stated.map(&:last)
       held = outlines.to_set { last(_1.name) }
+      numbered = held | stored #: Set[String]
       copied = imported(texts)
-      @loose = outlines.reject { settled.include?(_1.name) }.select { loose?(_1, written, held, any) }.to_set(&:name)
+      @loose = outlines.reject { settled.include?(_1.name) }.select { loose?(_1, written, held, numbered, any) }.to_set(&:name)
       @loose.merge(outlines.map(&:name).select { copied.nil? || copied.include?(last(_1)) })
       texts.each_value { |text| @loose.merge(unnamed_mixins(Prism.parse(text).value, []) - settled.to_a) if text.match?(MIXES) }
       known = settled.to_set { last(_1) }
@@ -574,14 +575,17 @@ module Sigfactory
     end
 
     # Whether no text settles the superclass of a class. held is what the
-    # texts define, and any says that one of them writes a constant that it
-    # does not name, which may then be any that no text defines.
+    # texts define, numbered those names and the ones that they write any
+    # value to, as `ROWS[0]` may be a class that a list holds, and any says
+    # that one of them writes a constant that it does not name, which may
+    # then be any that no text defines.
     # @rbs outline: Outline::Namespace
     # @rbs written: Set[String]
     # @rbs held: Set[String]
+    # @rbs numbered: Set[String]
     # @rbs any: bool
-    #: (Outline::Namespace, Set[String], Set[String], bool) -> bool
-    def loose?(outline, written, held, any)
+    #: (Outline::Namespace, Set[String], Set[String], Set[String], bool) -> bool
+    def loose?(outline, written, held, numbered, any)
       return true if outline.kind == "class" && written.include?(last(outline.name))
       # `Fields = Labels` may make `include Fields` mix in any module.
       return true if [*outline.includes, *outline.extends].any? { written.include?(last(_1.path)) }
@@ -595,7 +599,7 @@ module Sigfactory
       return !Overrides.makes?(Prism.parse(parent).value.statements.body.first) unless path || library
       return true if written.include?(last((path || library).to_s))
 
-      library ? held.include?(last(library)) : any && !held.include?(last(path.to_s))
+      library ? any || numbered.include?(last(library)) : any && !held.include?(last(path.to_s))
     end
 
     # Whether a value is a new class that stands below none of the project's.
@@ -678,19 +682,25 @@ module Sigfactory
     end
 
     # The last names of the constants that a text writes with a value other
-    # than a literal, and whether a text writes one it does not name.
+    # than a literal, whether a text writes one it does not name, and the
+    # last names of all that a text writes.
     # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> [Set[String], bool]
+    #: (Hash[String, String]) -> [Set[String], bool, Set[String]]
     def self.given_constants(texts)
       found = Set.new #: Set[String]
+      stored = Set.new #: Set[String]
       any = false
       texts.each_value do |text|
         nodes = [Prism.parse(text).value] #: Array[Prism::Node]
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
           case node
-          when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode then found << node.name.to_s if class?(node.value)
-          when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode then found << node.target.name.to_s if class?(node.value)
+          when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode
+            stored << node.name.to_s
+            found << node.name.to_s if class?(node.value)
+          when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode
+            stored << node.target.name.to_s
+            found << node.target.name.to_s if class?(node.value)
           when Prism::ConstantTargetNode, Prism::ConstantPathTargetNode then found << node.name.to_s
           when Prism::SymbolNode, Prism::StringNode then any = true if node.unescaped == "const_set"
           when Prism::CallNode
@@ -701,7 +711,7 @@ module Sigfactory
           end
         end
       end
-      [found, any]
+      [found, any, stored | found]
     end
 
     # Whether a value may be a class with a superclass of the project's.

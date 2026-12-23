@@ -815,7 +815,8 @@ module Sigfactory
                   when :eval then "eval of an instruction sequence" if arguments.empty? && node.receiver
                   when :result, :run, :result_with_hash, :def_method, :def_class, :def_module then "#{name} of a template" if template?(node.receiver, templates, path)
                   when :load
-                    if kernel?(node.receiver) && computed?(arguments.first) && !(gem_bin && gem_bin?(arguments.first)) &&
+                    if kernel?(node.receiver) && !into_main?(arguments) then "load into a module"
+                    elsif kernel?(node.receiver) && computed?(arguments.first) && !(gem_bin && gem_bin?(arguments.first)) &&
                        !(aliases && !procs && script_load?(arguments.first, tree, path, paths, aliases)) &&
                        !(arguments.first.is_a?(Prism::CallNode) && (file = AppPaths.new(path, tree, linked: true, own:).placed(arguments.first)) && paths.include?("/#{file}"))
                       COMPUTED_LOAD
@@ -844,6 +845,17 @@ module Sigfactory
       end
     end
     private_class_method :unnamed_procs
+
+    # Whether a load with the arguments gives the defs at the top of the file
+    # to Object or to a module that nothing else holds. `load path, Late`
+    # gives them to Late, and so may a value the text does not show: no text
+    # then says what Late defines, whichever file the path names.
+    # @rbs arguments: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> bool
+    def self.into_main?(arguments)
+      arguments.drop(1).all? { _1.is_a?(Prism::TrueNode) || _1.is_a?(Prism::FalseNode) || _1.is_a?(Prism::NilNode) }
+    end
+    private_class_method :into_main?
 
     # Whether one of the trees defines a name (AppPaths.defined), read when
     # the first is asked for.
