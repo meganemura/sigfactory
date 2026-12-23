@@ -268,8 +268,8 @@ module Sigfactory
       @spelled = spelled
       @hidden = hidden
       @sources = {}
-      @texts = texts
-      @unparsed = texts.select { |path, text| !path.end_with?(*PAGES) && Elsewhere.trees(path, text).empty? }
+      @texts = texts.select { |_, text| text.valid_encoding? }
+      @unparsed = texts.select { |path, text| !path.end_with?(*PAGES) && (!text.valid_encoding? || Elsewhere.trees(path, text).empty?) }
       @any = false
       @itself = false
       @given = {}
@@ -288,14 +288,15 @@ module Sigfactory
     # of another class counts as handed out unless that class is kept too.
     #: (Array[Family]) -> [Hash[Family, Kept], Hash[Family, String]]
     def of(families)
-      if (why = lookup)
-        return [{}, families.to_h { [_1, why] }]
-      end
+      looked = lookup
+      return [{}, families.to_h { [_1, looked] }] if looked.is_a?(String)
+
       lost = {} #: Hash[Family, String]
       kept = {} #: Hash[Family, Kept]
       families.each do |family|
         found = follow(family)
-        found.is_a?(Kept) ? kept[family] = found : lost[family] = found
+        # What is called on a class found by a name may be called on this one.
+        found.is_a?(Kept) ? kept[family] = found.with(calls: found.calls | looked.calls, named: found.named | looked.named) : lost[family] = found
       end
       loop do
         names = kept.keys.flat_map(&:names).to_set
@@ -414,8 +415,8 @@ module Sigfactory
     end
 
     # What a class found by a computed name does, which may be any class of
-    # the app: nil where the app keeps it to itself and builds none by it.
-    #: () -> String?
+    # the app, or why the app does not keep it to itself.
+    #: () -> (Kept | String)
     def lookup
       ALL_AT_ONCE.each do |name|
         holding(name.to_s).each { |source| source.calls.fetch(name, []).each { |call| return "#{source.path}:#{call.location.start_line} asks for #{name}" } }
@@ -435,7 +436,7 @@ module Sigfactory
       return "a class found by a name: #{answer}" if answer.is_a?(String)
 
       owner, name = answer.needs.first
-      "a class found by a name: #{owner} gives it from #{name}" if owner
+      owner ? "a class found by a name: #{owner} gives it from #{name}" : answer
     end
 
     # What self does in a body of the family.
@@ -500,7 +501,12 @@ module Sigfactory
       when Prism::LambdaNode then handed(source, node, "gives it from a lambda")
       when Prism::InNode then ((case_of = source.parent(up)) && push(source, case_of, kind) if up.statements.equal?(node))
       # A pattern asks for the parts of its value (WALKED).
-      when Prism::CaseMatchNode then (push(source, up, kind) unless up.predicate.equal?(node))
+      when Prism::CaseMatchNode
+        return push(source, up, kind) unless up.predicate.equal?(node)
+
+        handed(source, node, "names it in a pattern") if up.conditions.any? { _1.is_a?(Prism::InNode) && binds?(_1.pattern) }
+      when Prism::MatchRequiredNode, Prism::MatchPredicateNode
+        handed(source, node, "names it in a pattern") if up.value.equal?(node) && binds?(up.pattern)
       when Prism::StatementsNode
         place(source, up, kind) if up.body.last.equal?(node)
       when Prism::ParenthesesNode, Prism::BeginNode, Prism::ElseNode, Prism::RescueModifierNode, Prism::AndNode, Prism::OrNode then push(source, up, kind)
@@ -560,6 +566,10 @@ module Sigfactory
       end
       handed(source, node, "compares it with a value") unless plain
     end
+
+    # Whether a pattern writes a local, which may be the whole value.
+    #: (Prism::Node) -> bool
+    def binds?(pattern) = pattern.is_a?(Prism::LocalVariableTargetNode) || pattern.compact_child_nodes.any? { binds?(_1) }
 
     # What a multiple write with a value for each name writes the value to.
     #: (Source, Prism::ArrayNode, Prism::Node, Symbol) -> void
@@ -910,6 +920,10 @@ module Sigfactory
       found
     end
 
+    # Whether the app has a method of the name of its own, on any class.
+    #: (Symbol) -> bool
+    def written?(name) = @spelled.include?(name.to_s) || holding("def ").any? { _1.defs.key?(name) }
+
     # A value that a call or a yield takes.
     #: (Source, Prism::Node, Symbol, ?last: bool) -> void
     def argument(source, node, kind, last: false)
@@ -934,7 +948,7 @@ module Sigfactory
         method = source.def_of(call) || handed(source, node, "yields it from no method")
         yielded(source, method, key ? nil : index, key, kind)
       when Prism::CallNode
-        return if COMPARED.include?(call.name) || (kind == :class && TOLD.include?(call.name))
+        return if (COMPARED.include?(call.name) && !written?(call.name)) || (kind == :class && TOLD.include?(call.name))
         return if %i[expect allow expect_any_instance_of allow_any_instance_of].include?(call.name) && stubbed?(source, call)
         return if @itself && call.name == :extend && call.receiver.nil? && node.is_a?(Prism::SelfNode)
         return if index.zero? && stood_in(source, call, kind)

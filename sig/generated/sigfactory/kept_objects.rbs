@@ -284,9 +284,9 @@ module Sigfactory
     def named?: (Prism::Node) -> bool
 
     # What a class found by a computed name does, which may be any class of
-    # the app: nil where the app keeps it to itself and builds none by it.
-    # : () -> String?
-    def lookup: () -> String?
+    # the app, or why the app does not keep it to itself.
+    # : () -> (Kept | String)
+    def lookup: () -> (Kept | String)
 
     # What self does in a body of the family.
     # : (Source, Prism::ClassNode | Prism::ModuleNode) -> void
@@ -313,6 +313,10 @@ module Sigfactory
     # What a case tests its value with: a class, a literal.
     # : (Source, Prism::CaseNode) -> void
     def tested: (Source, Prism::CaseNode) -> void
+
+    # Whether a pattern writes a local, which may be the whole value.
+    # : (Prism::Node) -> bool
+    def binds?: (Prism::Node) -> bool
 
     # What a multiple write with a value for each name writes the value to.
     # : (Source, Prism::ArrayNode, Prism::Node, Symbol) -> void
@@ -388,6 +392,10 @@ module Sigfactory
     # The methods of the app that a call runs, nil where that is not sure.
     # : (Source, Prism::CallNode) -> Array[[Source, Prism::DefNode]]?
     def answering: (Source, Prism::CallNode) -> Array[[ Source, Prism::DefNode ]]?
+
+    # Whether the app has a method of the name of its own, on any class.
+    # : (Symbol) -> bool
+    def written?: (Symbol) -> bool
 
     # A value that a call or a yield takes.
     # : (Source, Prism::Node, Symbol, ?last: bool) -> void
