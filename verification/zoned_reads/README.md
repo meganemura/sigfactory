@@ -30,3 +30,25 @@ So the gates "a text makes such a time", "hands the class to something", and "`T
 1. **The methods of `Time` that a body calls are Ruby's and Active Support's own.** `year` is `time.year`, `strftime` ends in `Time#strftime`, `to_date` in `Time#to_date`, `past?` in `Time#past?`. A text or a gem that replaces one, as `Time.prepend(Module.new { def strftime(…) … })` does, changes what the zoned time gives. The paper asks this of `TimeWithZone` alone. Each such name belongs to the premise of its member, and so do `getlocal`, `utc`, `+`, `-`, and the methods of `Date` behind `today?`.
 2. **`-` keeps the four gates**, and `x.class.new` with three arguments counts as making one.
 3. `Time.current` with a gate of its own is right: its body names `::Time`, `find_zone!` gives a TimeZone or nil, and nil and false fall back to `zone_default`.
+
+## What the built contract keeps
+
+`replaced.rb` asks the contract as it is built. It has 82 ways an app puts another body behind a method of a zoned time: on `Time`, `Comparable`, `DateAndTime::Calculations`, `Date`, and `TimeWithZone`, by `prepend`, `include`, `define_method`, an alias, a macro, a text of code, a computed name, a class below, an initializer. Ruby calls the method in a booted copy of the shop, and the type that `sigfactory rbs` writes for the same app is held against the class it gives.
+
+```bash
+SIGFACTORY=<checkout> SHOP=<booted copy of the shop> EACH=1 ruby verification/zoned_reads/replaced.rb FOLDER
+```
+
+77 of the 82 lose the type. Five keep it and are wrong, all for one reason: the text writes the variable that holds the time.
+
+- `zoned.instance_variable_set(:@time, value)` and `zoned.instance_variable_set(:@utc, value)`
+- `@time = value` in a block of `zoned.instance_eval`
+- `@time = value` in a method that `TimeWithZone.class_eval` adds
+- `TimeWithZone.attr_writer :time`
+
+A gem at the boot has a way of its own. `Time.alias_method :hour, :zone` and `Time.define_method(:sec, Time.instance_method(:zone))` in a gem's file put one of Ruby's own bodies behind another name. Such a method has no source location, so it reads as Ruby's, and `created_at.hour` stays an Integer where Ruby gives `"UTC"`. Ruby knows better: `Time.instance_method(:hour).original_name` is `:zone`. A def, an `attr_reader`, a `prepend`, or an `include` by the gem is seen.
+
+Two more conditions:
+
+4. **No text writes `@time` or `@utc` of a zoned time in plain sight**, asked the way a reader's variable is asked in other contracts: a write on an object, in a text that `TimeWithZone` runs, or a writer macro on it.
+5. **A method that counts as Ruby's own has the original name that the conformance saw**: its own, or the alias that Ruby itself made, as `iso8601` for `xmlschema`.
