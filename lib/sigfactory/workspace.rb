@@ -3665,9 +3665,11 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         found = places.fetch(key, []) #: Array[[String, Integer]]
         action = !method.singleton && !found.empty? && found.all? { actions.key?(_1) }
         job = method.name == "perform" && writer.holds?(name, VoidResults::JOB)
-        next if !action && !job && (method.library || writer.library_above?(name, method.singleton, method.name))
+        moves = VoidResults::MIGRATES.include?(method.name) && !method.singleton && writer.holds?(name, VoidResults::MIGRATION)
+        next if !action && !job && !moves && (method.library || writer.library_above?(name, method.singleton, method.name))
 
-        VoidResults::Asked.new(owner: method.owner, name: method.name, singleton: method.singleton, places: found, hidden: hidden.include?(key), action: action, arounds: found.flat_map { actions.fetch(_1, []) }.uniq)
+        VoidResults::Asked.new(owner: method.owner, name: method.name, singleton: method.singleton, places: found, hidden: hidden.include?(key), action: action || moves,
+                                through: moves ? VoidResults::RUNS_MIGRATION : VoidResults::RUNS_ACTION, arounds: found.flat_map { actions.fetch(_1, []) }.uniq)
       end
       types = calls.group_by { [_1.path, _1.line, _1.name] }.transform_values { |rows| rows.map { _1.receiver_type || "untyped" }.uniq } #: Hash[[String, Integer, String], Array[String]]
       others = other_texts(texts.keys + facts.templates.map(&:path))
