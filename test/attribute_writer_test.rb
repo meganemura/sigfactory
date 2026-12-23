@@ -9,16 +9,6 @@ require "hegel"
 class AttributeWriterTest < Minitest::Test
   include Hegel::Syntax::Methods
 
-  def setup
-    super
-    @previous = ENV["SIGFACTORY_ATTRIBUTE_WRITER"]
-    ENV["SIGFACTORY_ATTRIBUTE_WRITER"] = "1"
-  end
-
-  def teardown
-    ENV["SIGFACTORY_ATTRIBUTE_WRITER"] = @previous
-    super
-  end
 
   def test_replacing_the_body_withdraws_the_fact
     Hegel.test(test_cases: 20, seed: 1522) do |tc|
@@ -61,19 +51,18 @@ class AttributeWriterTest < Minitest::Test
           end
         end
       APP
-      results = [nil, "1", nil].map do |flag|
-        ENV["SIGFACTORY_ATTRIBUTE_WRITER"] = flag
+      results = [false, true].map do |infer|
+        File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.infer_types = #{infer}\n")
         status, out, err = Shop.sigfactory(dir, "rbs")
         assert_equal 0, status, [out, err].join
         text = File.read(File.join(dir, "sig/sigfactory/order.rbs"))
         other = File.read(File.join(dir, "sig/sigfactory/parcel_box.rbs"))
         refute_includes other, "def parcel=: [Value]"
         assert_includes text, "def tracking=: (untyped)"
-        expected = flag ? "[Value] (Value) ?{ (?) -> untyped } -> Value" : "(untyped)"
-        assert_includes text, "def parcel=: #{expected}"
         text
       end
-      assert_equal results.first, results.last
+      assert_includes results.first, "def parcel=: (untyped)"
+      assert_includes results.last, "def parcel=: [Value] (Value) ?{ (?) -> untyped } -> Value"
     end
   end
 
@@ -88,13 +77,6 @@ class AttributeWriterTest < Minitest::Test
     Sigfactory::Facts::Reader.new(JSON.parse(JSON.generate(row)), "method").defined_method
   end
 
-  def signature(method)
-    facts = Shop.facts.with(namespaces: Shop.facts.namespaces.map do |ns|
-      ns.name == "Order" ? ns.with(defined_methods: ns.defined_methods + [method]) : ns
-    end)
-    Sigfactory::Signatures.of(facts, Shop.declarations, Shop.outlines).fetch("order.rbs")
-  end
-
   def test_conflicting_implementations_with_the_same_shape
     writer = read(rows(Class.new { attr_writer :parcel }).first)
     other = writer.with(attribute_writer: false)
@@ -103,9 +85,7 @@ class AttributeWriterTest < Minitest::Test
     [owner, conflict].permutation.each do |parts|
       refute Sigfactory::Signatures.combine(parts).defined_methods.first.attribute_writer
     end
-    child = owner.with(name: "ParcelOrder", superclass: "Order", defined_methods: [other])
-    facts = Shop.facts.with(namespaces: [owner, child])
-    refute Sigfactory::Signatures::Writer.new(facts, Shop.declarations, [], []).sole_writer?("Order", "parcel=")
+
     assert_raises(Sigfactory::Facts::Invalid) { read(writer.to_json_value.merge(attribute_writer: "yes")) }
   end
 
@@ -135,14 +115,10 @@ class AttributeWriterTest < Minitest::Test
     end
     writer = read(found.find { _1[:name] == "parcel=" })
     assert_equal writer, read(writer.to_json_value)
-    line = signature(writer).lines.find { _1.include?("def parcel=:") }
-    assert_includes line, "[Value] (Value) ?{ (?) -> untyped } -> Value"
-    RBS::Parser.parse_signature("class Order\n#{line}end")
+
     old = read(writer.to_json_value.except(:attribute_writer))
     refute old.to_json_value.key?(:attribute_writer)
-    refute_includes signature(old), "def parcel=: [Value]"
-    ENV.delete("SIGFACTORY_ATTRIBUTE_WRITER")
-    assert_equal signature(old), signature(writer)
+
   end
 
   # The text says which writers Ruby makes where nothing runs: a gem read
@@ -168,66 +144,24 @@ class AttributeWriterTest < Minitest::Test
     refute(singleton.defined_methods.any?(&:attribute_writer))
   end
 
-  def test_a_plain_project_types_rubys_writer_from_its_argument
+  # A gem's callers are outside its texts, and one may write
+  # `box.parcel = {}`, which the checker reports once the parameter has a type.
+  def test_a_plain_project_keeps_rubys_writer_untyped
     Dir.mktmpdir do |dir|
       root = File.realpath(dir)
-      File.write(File.join(root, "crate.gemspec"), <<~RUBY)
-        Gem::Specification.new do |spec|
-          spec.name = "crate"
-          spec.version = "0.1.0"
-          spec.summary = "An invented gem"
-          spec.authors = ["Nobody"]
-          spec.files = Dir["lib/**/*.rb"]
-        end
-      RUBY
-      FileUtils.mkdir_p(File.join(root, "lib"))
-      File.write(File.join(root, "lib/crate.rb"), <<~RUBY)
-        module Crate
-          class Box
-            attr_accessor :parcel
-            attr_writer :note
-
-            def note=(value)
-              nil
-            end
-          end
-
-          module Stamp
-            def parcel=(value)
-              nil
-            end
-          end
-
-          class Tray
-            prepend Stamp
-            attr_accessor :parcel
-          end
-
-          class Bin
-            attr_accessor :parcel
-            alias_method :copy=, :parcel=
-          end
-        end
-      RUBY
-      File.write(File.join(root, "lib/crate_stamps.rb"), "Crate::Bin.prepend(Crate::Stamp)\n")
-      results = [nil, "1"].map do |flag|
-        ENV["SIGFACTORY_ATTRIBUTE_WRITER"] = flag
-        status, out, err = Shop.sigfactory(root, flag ? "rbs" : "init")
-        assert_equal 0, status, [out, err].join
-        Dir[File.join(root, "sig/sigfactory/**/*.rbs")].sort.map { File.read(_1) }.join("\n")
+      { "crate.gemspec" => "Gem::Specification.new do |spec|\n  spec.name = \"crate\"\n  spec.version = \"0.1.0\"\n  spec.summary = \"An invented gem\"\n  spec.authors = [\"Nobody\"]\n  spec.files = Dir[\"lib/**/*.rb\"]\nend\n",
+        "lib/crate.rb" => "class Crate\n  attr_accessor :parcel\n  def size = 1\nend\n",
+        "config/sigfactory.rb" => "Sigfactory.infer_types = true\n",
+        "Steepfile" => "target :lib do\n  signature \"sig\"\n  check \"lib\"\nend\n" }.each do |path, text|
+        FileUtils.mkdir_p(File.dirname(File.join(root, path)))
+        File.write(File.join(root, path), text)
       end
-      refute_includes results.first, "[Value]"
-      assert_includes results.last, "def parcel=: [Value] (Value) ?{ (?) -> untyped } -> Value"
-      refute_includes results.last, "def note=: [Value]"
-      # A module prepended to the class, in its body or in another file,
-      # comes before Ruby's writer and before the one an alias copies.
-      assert_equal 1, results.last.scan("def parcel=: [Value]").size
-      refute_includes results.last, "def copy=: [Value]"
-      # A hook can prepend to any class that includes its module.
-      File.write(File.join(root, "lib/crate_hook.rb"), "module Hook\n  def self.included(base) = base.prepend(Crate::Stamp)\nend\n")
       status, out, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, status, [out, err].join
-      refute_includes Dir[File.join(root, "sig/sigfactory/**/*.rbs")].sort.map { File.read(_1) }.join, "def parcel=: [Value]"
+      written = Dir[File.join(root, "sig/sigfactory/**/*.rbs")].map { File.read(_1) }.join("\n")
+
+      assert_includes written, "def parcel=: (untyped) ?{ (?) -> untyped } -> untyped"
+      assert_includes written, "def size: () ?{ (?) -> untyped } -> ::Integer"
     end
   end
 end

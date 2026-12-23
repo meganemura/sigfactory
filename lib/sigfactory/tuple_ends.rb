@@ -259,8 +259,8 @@ module Sigfactory
     # hold as the same list: `other = given || pair`, `$kept = pair`, a name
     # in a pattern, or the value of a block. Code may change the list there
     # with no word from the checker. Each scope has the lines it spans, the
-    # names, and whether one of them is a parameter of a block, which no
-    # write of a local names.
+    # names, and whether one of them is a parameter of a block or a target of
+    # a multiple write, which no write of a local names.
     Scope = Data.define(
       :lines, #: Range[Integer]
       :names, #: Set[String]
@@ -344,6 +344,9 @@ module Sigfactory
       case node
       when nil, Prism::DefNode then nil
       when Prism::LocalVariableReadNode then names << node.name.to_s unless gone
+      # A local that `a, b = pair, 1`, a `for`, or a pattern writes, which
+      # the checkers name no write of, as they name none of a parameter.
+      when Prism::LocalVariableTargetNode then given << node.name.to_s
       when Prism::ItLocalVariableReadNode then names << "it" unless gone
       when Prism::StatementsNode
         parts.call(node.body[...-1] || [], true)

@@ -2,8 +2,9 @@
 
 # The contract of the route helpers a test of Action Dispatch answers: an
 # integration test or a system test hands a name it does not define to an
-# object that includes the app's route helpers. README.md beside this
-# file says what it stands on.
+# object that includes the app's route helpers, and a test of a controller
+# hands it to its controller. README.md beside this file says what it
+# stands on.
 #
 # Boundary: this file reads what the conformance saw. It writes no
 # signature: the gem gives the route helpers to the tests of these
@@ -16,11 +17,13 @@ module Contracts
   class RoutedTests < Contract
     about "The route helpers of a test of Action Dispatch: an integration test, and any class that includes its integration runner, " \
       "answers them through its integration session, " \
-      "and a system test through its url_helpers object, each of which includes the route helpers of the test app."
+      "a system test through its url_helpers object, each of which includes the route helpers of the test app, " \
+      "and a test of a controller through that controller, for the named routes of the test's own routes."
 
     INTEGRATION = "ActionDispatch::IntegrationTest"
     SYSTEM = "ActionDispatch::SystemTestCase"
     RUNNER = "ActionDispatch::Integration::Runner"
+    CONTROLLER = "ActionController::TestCase"
 
     stands_on "actionpack",
       "lib/action_dispatch/testing/integration.rb" => [
@@ -32,6 +35,23 @@ module Contracts
         "ActionDispatch::SystemTestCase#url_helpers: include ActionDispatch.test_app.routes.url_helpers",
         "ActionDispatch::SystemTestCase#method_missing: url_helpers.public_send(name, ...)"
       ]
+    # A test of a controller has a method_missing of another module, which a
+    # later Rails keeps in another file.
+    stands_on "actionpack", {
+      "lib/action_dispatch/testing/assertions/routing.rb" => [
+        "ActionDispatch::Assertions::RoutingAssertions#method_missing: if @controller && @routes&.named_routes&.route_defined?(selector)",
+        "ActionDispatch::Assertions::RoutingAssertions#method_missing: @controller.public_send(selector, ...)"
+      ],
+      "lib/action_controller/test_case.rb" => [
+        "ActionController::TestCase::Behavior#setup_controller_request_and_response: if klass = self.class.controller_class",
+        "ActionController::TestCase::Behavior#setup_controller_request_and_response: @controller = klass.new",
+        "ActionController::TestCase::Behavior::ClassMethods#controller_class: self.controller_class = determine_default_controller_class(name)",
+        "ActionController::TestCase::Behavior::ClassMethods#controller_class=: self._controller_class = new_class",
+        "ActionController::TestCase::Behavior::ClassMethods#determine_default_controller_class: Class === constant && constant < ActionController::Metal",
+        "ActionController::TestCase::Behavior::ClassMethods#tests: self.controller_class = controller_class"
+      ]
+    }, part: :controller
+    at_run_time "the controller and the routes of a controller test", free: "whichever they are, the test gives the path of the routes' helper or raises, unless another method has the name of the helper, which the gem reads from the booted app and the texts"
     at_run_time "the app of the test", assumed: "the app is the Rails application, whose routes are a RouteSet, as the Action Dispatch railtie sets ActionDispatch.test_app"
     at_run_time "the routes the app draws", free: "the gem gives the route helpers that the app's routes give, which it reads from the booted app"
     # It makes an integration test of a route set of its own, in a child
@@ -40,32 +60,40 @@ module Contracts
     observed_by "routed_tests_conformance", on: :archives
     assumes "the test app is the Rails application, as the Action Dispatch railtie sets it",
       "no file of the application defines the methods below again, or method_missing in a test",
-      "a class that includes the runner defines no method_missing that comes before the runner's"
+      "a class that includes the runner defines no method_missing that comes before the runner's",
+      "rails/test_help sets the routes of a controller test to the application's"
 
     INTEGRATION_BY = ["ActionDispatch::Integration::Runner#integration_session", "ActionDispatch::Integration::Runner#create_session",
                       "ActionDispatch::Integration::Runner#method_missing"].freeze
     SYSTEM_BY = ["ActionDispatch::SystemTestCase#url_helpers", "ActionDispatch::SystemTestCase#method_missing"].freeze
+    CONTROLLER_BY = ["ActionDispatch::Assertions::RoutingAssertions#method_missing",
+                     "ActionController::TestCase::Behavior#setup_controller_request_and_response",
+                     *%w[controller_class controller_class= determine_default_controller_class tests].map { "ActionController::TestCase::Behavior::ClassMethods##{_1}" }].freeze
     routed_tests INTEGRATION, by: INTEGRATION_BY
     # A class that mixes the runner in, such as rspec-rails's request
     # group, has the same method_missing and the same session.
     routed_tests RUNNER, by: INTEGRATION_BY
     routed_tests SYSTEM, by: SYSTEM_BY
+    routed_tests CONTROLLER, by: CONTROLLER_BY
 
     # What the conformance must see: the path an integration test of a
-    # route set of its own, and a plain class that includes the runner,
-    # give for a named route.
-    PATHS = { INTEGRATION => "/shelves/3", RUNNER => "/shelves/3" }.freeze
-    SEEN = { "paths" => PATHS }.freeze
+    # route set of its own, a plain class that includes the runner, and a
+    # test of a controller give for a named route.
+    PATHS = { INTEGRATION => "/shelves/3", RUNNER => "/shelves/3", CONTROLLER => "/shelves/3" }.freeze
+
+    # The kinds of test that this run's lock holds the lines of.
+    def self.expected(controller) = controller ? PATHS : PATHS.except(CONTROLLER)
 
     def self.write(page)
-      page.observed(**SEEN)
+      page.observed(paths: expected(page.part?(:controller)))
     end
 
     # RoutedTests.lean holds the path each kind of test gave to the path
     # the model's route helper gives for the conformance's route.
     def self.certify(lean, report, _signatures)
       paths = report.fetch("observations").fetch("paths")
-      lean.decide "agrees", lean.list(PATHS.keys.map { lean.string(paths.fetch(_1)) }),
+      kinds = expected(report.fetch("parts").include?("controller")).keys
+      lean.decide "agrees", lean.list(kinds.map { lean.string(paths.fetch(_1)) }),
         about: "Each kind of test gave the path of the named route."
     end
   end

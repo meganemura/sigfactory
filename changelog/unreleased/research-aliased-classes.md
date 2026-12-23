@@ -1,0 +1,2 @@
+- `sigfactory rbs` writes what a library adds to a class on the class itself where the signatures give its name as an alias. rbs 4.4 makes `Monitor` an alias of `Thread::Monitor`, so an app that ran `bundle update rbs` had `Declaration of ::Monitor is duplicated`, and Steep checked none of its files.
+- `sigfactory check` no longer reports `Type ::DateTime is deprecated` in the files sigfactory writes, which rbs 4.3 and later brought. A line of the app's own signatures that names a deprecated class is still reported.

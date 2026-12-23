@@ -14,7 +14,11 @@ The time in the app's zone: `Time.zone`, `Time.current`, `Time.zone.now`, and `T
 - the booted app has no default zone (`config.time_zone = nil`), since `Time.zone` is then nil and `Time.current` a plain `Time`,
 - the app's code calls `Time.zone_default=`.
 
+`Time.zone` and `Time.zone_default` also keep it where a class inherits from `Time`: the default is a variable of the class object, so `Zip::DOSTime.zone_default` of rubyzip is nil.
+`Time.current` names `::Time` in its body and reads no self, so such a class takes its type away only by a `current` of its own.
+
 `Time.current`, and `now` and `at` of a zone, also keep it where the checked code may give a zone a method of its own: a class under `ActiveSupport::TimeZone` that defines `now`, a `define_singleton_method(:now)`, or a mixin that runs after the boot.
+A definition or a mixin under a name that a text computes counts where the text spells the name ([the names in sight](../../../../../docs/research/2026-12/22-names-in-sight.md)).
 
 `Time.zone = nil` takes no type away: `Time.zone` gives the default again.
 
