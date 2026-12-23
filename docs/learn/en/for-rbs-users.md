@@ -194,9 +194,8 @@ end
 
 Where a `true` or `false` argument changes which methods are needed, sigfactory writes overloads.
 This is still [an experiment](what-it-needs.md), and it is off by default.
-On four public apps, 189 of 1,429 parameters got an `interface`.
+On four public apps, 271 of 1,429 parameters got an `interface`.
 None got a class, and the rest are `untyped`.
-This was measured before sigfactory wrote overloads.
 
 We want to ask people only for types that someone who knows the app can write without a doubt.
 The class of a value that comes from outside is one example.
@@ -206,6 +205,7 @@ The goal is to rename 90% of the names that an app is free to change, safely, wi
 Today it is 62% to 71% on three public apps.
 This too was measured with types from the app's code on, and with views and tests checked too.
 Some of these names still leave something for a person to check.
+The other goal is to have no false findings.
 
 ## Choose by what you want to do
 
@@ -240,5 +240,5 @@ If something about another tool is wrong or missing, please tell us in [an issue
 
 The numbers of sigfactory are from the same day, Japan time.
 The size of the file for `Order` is from [commit 5267e3a](https://github.com/meganemura/sigfactory/blob/5267e3a5f7f96bc716a69c25c6d7a6a9099c58cc/test/fixture/shop/sig/sigfactory/order.rbs).
-Renames and findings are from [commit 4ed88dc](https://github.com/meganemura/sigfactory/commit/4ed88dc85fedb327e800cad078972e7bc0dccfdb), and `interface` is from [commit 038c171](https://github.com/meganemura/sigfactory/commit/038c17154ecc7642a90fcd9f6fdb65057a0e8998).
-By app, the parameters with an `interface` are 36 of 196 in CodeTriage, 47 of 265 in Writebook, 106 of 484 in Lobsters, and 0 of 484 in Campfire.
+Renames and findings are from [commit 4ed88dc](https://github.com/meganemura/sigfactory/commit/4ed88dc85fedb327e800cad078972e7bc0dccfdb), and `interface` is from [commit f67d29e](https://github.com/meganemura/sigfactory/commit/f67d29e5169b62dddbfa8f40e148fbec7f5370b6).
+By app, the parameters with an `interface` are 43 of 196 in CodeTriage, 59 of 265 in Writebook, 169 of 484 in Lobsters, and 0 of 484 in Campfire.
