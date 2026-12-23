@@ -1704,7 +1704,7 @@ module Sigfactory
     #: (Array[String], Facts, Declarations?) -> GivenNames::Known
     def known_names(checked, facts, declared)
       there = checked.select { |path| File.file?(File.join(@root, path)) }
-      texts = there.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] }
+      texts = by_own_names(there.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] })
       outside = library(facts, checked)
       # Action View runs a template as a method, so a yield may stand in it.
       # Of an ERB template with no Ruby in the facts, the tags give it.
@@ -1717,7 +1717,7 @@ module Sigfactory
         end
       end
       ours, broken = (texts.values + templates).partition { Prism.parse_success?(_1) }
-      others = outside.others.select { |path, text| !path.end_with?(".erb", ".haml", ".slim") && Prism.parse_success?(text) }
+      others = by_own_names(outside.others.select { |path, text| !path.end_with?(".erb", ".haml", ".slim") && Prism.parse_success?(text) })
       trees = [ours, others.values].map { |list| list.map { Prism.parse(_1).value } }
       names = GivenNames.new(trees[0], broken + outside.others.except(*others.keys).values, trees[1], outside.callers)
       # Ruby's own modules are named by the signatures, and by the facts

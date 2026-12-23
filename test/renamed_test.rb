@@ -25,6 +25,15 @@ class RenamedTest < Minitest::Test
     }.each { |given, name| assert_equal call.sub("attach", name), plain(given, call).last, given }
   end
 
+  # A computed name may reach a private method through each of these calls.
+  def test_each_name_that_the_reader_of_the_callers_asks_about_is_put_back
+    Sigfactory::GivenNames::HANDS.each do |name|
+      ["alias go_on #{name}", "alias_method :go_on, :#{name}"].each do |given|
+        assert_equal "Shelf.new.#{name}(word, 1)\n", plain("class Shelf\n  #{given}\nend\n", "Shelf.new.go_on(word, 1)\n").last, given
+      end
+    end
+  end
+
   def test_the_name_is_put_back_in_a_send_and_in_a_method_object
     given = "class Module\n  alias attach extend\nend\n"
     assert_equal "# é\nCoupon.send(:extend, Loud); extend\n", plain(given, "# é\nCoupon.send(:attach, Loud); attach\n").last
