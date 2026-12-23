@@ -16,7 +16,7 @@ Measured on whole apps at be002da8 (Writebook at a581537d), with the switch on a
 | --- | ---: | ---: | ---: | ---: |
 | Writebook | 0 | 0 | 0 | 40, 40 |
 | CodeTriage | 7 | 3 | 2 | 73, 73 |
-| Campfire | 2 | 1 | 10 | 131, 131 |
+| Campfire | 2 | 1 | 10 | 130, 130 |
 
 The lines are the same, but for the number that Steep gives a type variable in one warning of Campfire. No parameter lost what it had. On Writebook one `instance_variable_set` with a name that the code computes, in `SetBookLeaf`, may write every variable.
 
