@@ -21,6 +21,13 @@ class IndirectCaller < Minitest::Test
           "direct"=>"Page.pick(Tally,:prepend)"
         }.fetch(form)
         external = "module LiveDispatcher; def self.run(obj, host) = obj.class.pick(host, :prepend); end"
+        if ENV["NESTED"] == "1"
+          external = external.sub("obj.class.pick(host,", "obj.class.send(:public_send, :pick, host,")
+        end
+        if ENV["UNIQUE"] == "1"
+          external = external.gsub("pick", "dispatch_marker_for")
+          call = call.gsub("pick", "dispatch_marker_for").gsub("%w[pi ck]", "%w[dispatch_marker _for]")
+        end
         if form == "external"
           path = File.join(lib,"dispatcher.rb")
           File.write(path, external)
@@ -30,7 +37,7 @@ class IndirectCaller < Minitest::Test
         end
         Probe.write(root,"app/models/page.rb", <<~SRC)
           class Page
-            def self.pick(host, side)
+            def self.#{ENV["UNIQUE"] == "1" ? "dispatch_marker_for" : "pick"}(host, side)
               host.public_send(side, Marker)
             end
           end
@@ -44,7 +51,7 @@ class IndirectCaller < Minitest::Test
           class Tally
             def stamp_value = 7
             def self.install
-              Page.pick(Tally, :equal?)
+              Page.#{ENV["UNIQUE"] == "1" ? "dispatch_marker_for" : "pick"}(Tally, :equal?)
               #{call}
             end
             def read = stamp_value
