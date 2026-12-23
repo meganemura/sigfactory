@@ -15,11 +15,15 @@ SHOP = {
 
       def k0 = signed_id(purpose: :share)
       def k1 = generate_token_for(:visit)
+      def k2 = Customer.find_by_token_for(:visit, "none")
+      def k3 = Customer.where(id: 0).find_by_token_for(:visit, "none")
 
     RUBY
   ]
 }.freeze
 CASES = [
   ["signed_id other encoding", nil, "\"text\"", "Customer#k0"],
-  ["generate_token_for other encoding", nil, "\"text\"", "Customer#k1"]
+  ["generate_token_for other encoding", nil, "\"text\"", "Customer#k1"],
+  ["find_by_token_for other encoding", nil, "nil", "Customer#k2"],
+  ["find_by_token_for of a relation other encoding", nil, "nil", "Customer#k3"]
 ].freeze

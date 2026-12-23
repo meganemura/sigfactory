@@ -3,6 +3,471 @@
   "digests": "tree-1",
   "contracts": [
     {
+      "name": "activerecord/signed_tokens: %{model}::<<self#find_by_token_for",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/token_for.rb",
+          "key": "ActiveRecord::TokenFor::ClassMethods#find_by_token_for@0",
+          "bodies": [
+            "e15ab374c72dd69d8bee22825c44a08f25d8db27ac82356500722aba6df1e32a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/scoping/named.rb",
+          "key": "ActiveRecord::Scoping::Named::ClassMethods#all@0",
+          "bodies": [
+            "6a53598f1668be4a27d7960ea13c76ac7a37616cf972d2a7bcef51b485d5eadf",
+            "9865cb78abf6addedc5e63df7681e53873f025854974506297b8de75e36edfea"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/token_for.rb",
+          "key": "ActiveRecord::TokenFor::RelationMethods#find_by_token_for@0",
+          "bodies": [
+            "95eaad5114e32f3cb9889257ffa9826f849244fcea3723ebf64330ad6d70a5ea"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/token_for.rb",
+          "key": "ActiveRecord::TokenFor#resolve_token@0",
+          "bodies": [
+            "c5d7154ff8ddeca2e07f2f1d62835c120638eb2917adb2cf008e10b231f58fdd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/finder_methods.rb",
+          "key": "ActiveRecord::FinderMethods#find_by@0",
+          "bodies": [
+            "6ec95afcd16ef1ecaa6de5ed1440f78c46620ee4507702cb9befe470c26c4bb0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/finder_methods.rb",
+          "key": "ActiveRecord::FinderMethods#take@0",
+          "bodies": [
+            "7d80c12934e3a70b912c80a2afa138b716b50184bc8a00a1df267d73eea8c516"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/finder_methods.rb",
+          "key": "ActiveRecord::FinderMethods#find_take@0",
+          "bodies": [
+            "0bf9627ec0585a4d19d406c35c2371d1f465ce56b1abd45f89d5236e406cd0eb"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_proxy.rb",
+          "key": "ActiveRecord::Associations::CollectionProxy#take@0",
+          "bodies": [
+            "96d2aead515756d554b07666726a223db3e45b90393056489bd6c5c40e3fa73e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::<<self",
+          "name": "find_by_token_for",
+          "gem": "activerecord",
+          "path": "lib/active_record/token_for.rb",
+          "shape": "(untyped purpose, untyped token)",
+          "type": "(untyped purpose, untyped token) -> ::%{model}?",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "token_models",
+          "answered_by": "ActiveRecord::TokenFor::ClassMethods",
+          "by": [
+            "ActiveRecord::TokenFor::ClassMethods#find_by_token_for",
+            "ActiveRecord::Scoping::Named::ClassMethods#all",
+            "ActiveRecord::TokenFor::RelationMethods#find_by_token_for",
+            "ActiveRecord::TokenFor#resolve_token",
+            "ActiveRecord::FinderMethods#find_by",
+            "ActiveRecord::FinderMethods#take",
+            "ActiveRecord::FinderMethods#find_take",
+            "ActiveRecord::Associations::CollectionProxy#take"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no gem gives a model class another verifier or another definition of a token after the app booted, and none replaces an encoder of Base64 then"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/signed_tokens: %{model}::ActiveRecord_AssociationRelation#find_by_token_for",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/token_for.rb",
+          "key": "ActiveRecord::TokenFor::RelationMethods#find_by_token_for@0",
+          "bodies": [
+            "95eaad5114e32f3cb9889257ffa9826f849244fcea3723ebf64330ad6d70a5ea"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/token_for.rb",
+          "key": "ActiveRecord::TokenFor#resolve_token@0",
+          "bodies": [
+            "c5d7154ff8ddeca2e07f2f1d62835c120638eb2917adb2cf008e10b231f58fdd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/finder_methods.rb",
+          "key": "ActiveRecord::FinderMethods#find_by@0",
+          "bodies": [
+            "6ec95afcd16ef1ecaa6de5ed1440f78c46620ee4507702cb9befe470c26c4bb0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/finder_methods.rb",
+          "key": "ActiveRecord::FinderMethods#take@0",
+          "bodies": [
+            "7d80c12934e3a70b912c80a2afa138b716b50184bc8a00a1df267d73eea8c516"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/finder_methods.rb",
+          "key": "ActiveRecord::FinderMethods#find_take@0",
+          "bodies": [
+            "0bf9627ec0585a4d19d406c35c2371d1f465ce56b1abd45f89d5236e406cd0eb"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_proxy.rb",
+          "key": "ActiveRecord::Associations::CollectionProxy#take@0",
+          "bodies": [
+            "96d2aead515756d554b07666726a223db3e45b90393056489bd6c5c40e3fa73e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::ActiveRecord_AssociationRelation",
+          "name": "find_by_token_for",
+          "gem": "activerecord",
+          "path": "lib/active_record/token_for.rb",
+          "shape": "(untyped purpose, untyped token)",
+          "type": "(untyped purpose, untyped token) -> ::%{model}?",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "token_models",
+          "answered_by": "ActiveRecord::TokenFor::RelationMethods",
+          "by": [
+            "ActiveRecord::TokenFor::RelationMethods#find_by_token_for",
+            "ActiveRecord::TokenFor#resolve_token",
+            "ActiveRecord::FinderMethods#find_by",
+            "ActiveRecord::FinderMethods#take",
+            "ActiveRecord::FinderMethods#find_take",
+            "ActiveRecord::Associations::CollectionProxy#take"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveRecord::FinderMethods#find_by"
+          ],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no gem gives a model class another verifier or another definition of a token after the app booted, and none replaces an encoder of Base64 then"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/signed_tokens: %{model}::ActiveRecord_Associations_CollectionProxy#find_by_token_for",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/token_for.rb",
+          "key": "ActiveRecord::TokenFor::RelationMethods#find_by_token_for@0",
+          "bodies": [
+            "95eaad5114e32f3cb9889257ffa9826f849244fcea3723ebf64330ad6d70a5ea"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/token_for.rb",
+          "key": "ActiveRecord::TokenFor#resolve_token@0",
+          "bodies": [
+            "c5d7154ff8ddeca2e07f2f1d62835c120638eb2917adb2cf008e10b231f58fdd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/finder_methods.rb",
+          "key": "ActiveRecord::FinderMethods#find_by@0",
+          "bodies": [
+            "6ec95afcd16ef1ecaa6de5ed1440f78c46620ee4507702cb9befe470c26c4bb0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/finder_methods.rb",
+          "key": "ActiveRecord::FinderMethods#take@0",
+          "bodies": [
+            "7d80c12934e3a70b912c80a2afa138b716b50184bc8a00a1df267d73eea8c516"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/finder_methods.rb",
+          "key": "ActiveRecord::FinderMethods#find_take@0",
+          "bodies": [
+            "0bf9627ec0585a4d19d406c35c2371d1f465ce56b1abd45f89d5236e406cd0eb"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_proxy.rb",
+          "key": "ActiveRecord::Associations::CollectionProxy#take@0",
+          "bodies": [
+            "96d2aead515756d554b07666726a223db3e45b90393056489bd6c5c40e3fa73e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::ActiveRecord_Associations_CollectionProxy",
+          "name": "find_by_token_for",
+          "gem": "activerecord",
+          "path": "lib/active_record/token_for.rb",
+          "shape": "(untyped purpose, untyped token)",
+          "type": "(untyped purpose, untyped token) -> ::%{model}?",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "token_models",
+          "answered_by": "ActiveRecord::TokenFor::RelationMethods",
+          "by": [
+            "ActiveRecord::TokenFor::RelationMethods#find_by_token_for",
+            "ActiveRecord::TokenFor#resolve_token",
+            "ActiveRecord::FinderMethods#find_by",
+            "ActiveRecord::FinderMethods#take",
+            "ActiveRecord::FinderMethods#find_take",
+            "ActiveRecord::Associations::CollectionProxy#take"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveRecord::FinderMethods#find_by"
+          ],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no gem gives a model class another verifier or another definition of a token after the app booted, and none replaces an encoder of Base64 then"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/signed_tokens: %{model}::ActiveRecord_Relation#find_by_token_for",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/token_for.rb",
+          "key": "ActiveRecord::TokenFor::RelationMethods#find_by_token_for@0",
+          "bodies": [
+            "95eaad5114e32f3cb9889257ffa9826f849244fcea3723ebf64330ad6d70a5ea"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/token_for.rb",
+          "key": "ActiveRecord::TokenFor#resolve_token@0",
+          "bodies": [
+            "c5d7154ff8ddeca2e07f2f1d62835c120638eb2917adb2cf008e10b231f58fdd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/finder_methods.rb",
+          "key": "ActiveRecord::FinderMethods#find_by@0",
+          "bodies": [
+            "6ec95afcd16ef1ecaa6de5ed1440f78c46620ee4507702cb9befe470c26c4bb0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/finder_methods.rb",
+          "key": "ActiveRecord::FinderMethods#take@0",
+          "bodies": [
+            "7d80c12934e3a70b912c80a2afa138b716b50184bc8a00a1df267d73eea8c516"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/finder_methods.rb",
+          "key": "ActiveRecord::FinderMethods#find_take@0",
+          "bodies": [
+            "0bf9627ec0585a4d19d406c35c2371d1f465ce56b1abd45f89d5236e406cd0eb"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_proxy.rb",
+          "key": "ActiveRecord::Associations::CollectionProxy#take@0",
+          "bodies": [
+            "96d2aead515756d554b07666726a223db3e45b90393056489bd6c5c40e3fa73e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::ActiveRecord_Relation",
+          "name": "find_by_token_for",
+          "gem": "activerecord",
+          "path": "lib/active_record/token_for.rb",
+          "shape": "(untyped purpose, untyped token)",
+          "type": "(untyped purpose, untyped token) -> ::%{model}?",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "token_models",
+          "answered_by": "ActiveRecord::TokenFor::RelationMethods",
+          "by": [
+            "ActiveRecord::TokenFor::RelationMethods#find_by_token_for",
+            "ActiveRecord::TokenFor#resolve_token",
+            "ActiveRecord::FinderMethods#find_by",
+            "ActiveRecord::FinderMethods#take",
+            "ActiveRecord::FinderMethods#find_take",
+            "ActiveRecord::Associations::CollectionProxy#take"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveRecord::FinderMethods#find_by"
+          ],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no gem gives a model class another verifier or another definition of a token after the app booted, and none replaces an encoder of Base64 then"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "activerecord/signed_tokens: ActiveRecord::SignedId#signed_id",
       "premises": [
         {
@@ -112,13 +577,17 @@
           "closed": true,
           "core": [
             "String#<<"
+          ],
+          "kept_names": [
+            "strict_encode64",
+            "urlsafe_encode64"
           ]
         }
       ],
       "guards": [],
       "answered": [],
       "assumed": [
-        "no gem gives a model class another verifier after the app booted, and no gem or app replaces Base64"
+        "no gem gives a model class another verifier or another definition of a token after the app booted, and none replaces an encoder of Base64 then"
       ],
       "string_ids": false,
       "forwards": [],
@@ -251,13 +720,17 @@
           "closed": true,
           "core": [
             "String#<<"
+          ],
+          "kept_names": [
+            "strict_encode64",
+            "urlsafe_encode64"
           ]
         }
       ],
       "guards": [],
       "answered": [],
       "assumed": [
-        "no gem gives a model class another verifier after the app booted, and no gem or app replaces Base64"
+        "no gem gives a model class another verifier or another definition of a token after the app booted, and none replaces an encoder of Base64 then"
       ],
       "string_ids": false,
       "forwards": [],

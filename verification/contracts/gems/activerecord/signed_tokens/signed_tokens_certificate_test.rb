@@ -29,7 +29,8 @@ class SignedTokensCertificateTest < Minitest::Test
 
   def test_each_changed_type_is_refused
     [["ActiveRecord::SignedId#signed_id", "-> ::String", "-> ::String?"],
-     ["ActiveRecord::TokenFor#generate_token_for", "-> ::String", "-> ::Integer"]].each do |method, from, to|
+     ["ActiveRecord::TokenFor#generate_token_for", "-> ::String", "-> ::Integer"],
+     ["%{model}::<<self#find_by_token_for", "-> ::%{model}?", "-> ::%{model}"]].each do |method, from, to|
       taken, printed = with_shipped(method, from, to) { certify }
       refute taken, method
       assert_match Contracts::ContractCase::REFUSED, printed

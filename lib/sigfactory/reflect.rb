@@ -1170,7 +1170,8 @@ def self.check_scripts = @check_scripts
       "current_time" => [], #: Array[String]
       "zoned_times" => [], #: Array[String]
       "whole_responses" => [], #: Array[String]
-      "plain_verifiers" => [] #: Array[String]
+      "plain_verifiers" => [], #: Array[String]
+      "token_models" => %w[model]
     }.freeze #: Hash[String, Array[String]]
 
     # The keys the first overload of a controller's render takes, as the
@@ -1373,21 +1374,16 @@ def self.check_scripts = @check_scripts
         Subclasses.none?("ActionDispatch::Response", but: %w[ActionDispatch::TestResponse ActionController::Live::Response ActionController::LiveTestResponse], values: true) ? [{}] : [] #: Array[Hash[String, String]]
       end,
       # A signed id and a token are what the verifier of the record's class
-      # gives, and an app can give a class any object for a verifier. Each
-      # class of Active Record holds Active Support's own here, and no text
-      # of the app names a place where another can come in. The value is a
-      # gate.
+      # gives, and an app can give a class any object for a verifier, and
+      # Base64 another encoder. The value is a gate.
       "plain_verifiers" => lambda do
-        next [] unless Object.const_defined?(:ActiveRecord)
-
-        base = Object.const_get("ActiveRecord::Base") #: untyped
-        plain = Object.const_get("ActiveSupport::MessageVerifier") #: untyped
-        held = [base, *base.descendants].flat_map { [_1.signed_id_verifier, _1.generated_token_verifier] } #: Array[untyped]
-        next [] unless held.uniq(&:__id__).all? { _1.instance_of?(plain) && _1.singleton_methods.empty? }
-
-        Subclasses.unspelled?(/(?:signed_id|token)_verifier|message_verifiers|verifier=|token_definitions|TokenDefinition/) ? [{}] : [] #: Array[Hash[String, String]]
-      rescue StandardError
-        [] #: Array[Hash[String, String]]
+        Signing.verifiers? && Signing.definitions? && Signing.encoders? ? [{}] : [] #: Array[Hash[String, String]]
+      end,
+      # The models, where each one's tokens are read by Active Record's own
+      # definition of a token.
+      "token_models" => lambda do
+        none = [] #: Array[Hash[String, String]]
+        Signing.definitions? ? EXPANSIONS.fetch("models").call : none
       end,
       # Where some template does not end with the buffer, a render still
       # gives the String body in each controller whose renders reach none
@@ -2267,6 +2263,61 @@ def self.check_scripts = @check_scripts
         klass = Object.const_get(name) #: untyped
         superclass = Reflect.ask(klass, :superclass)
         superclass && own?(superclass, root) ? superclass.name : nil
+      end
+    end
+
+    # What a record signs its ids and its tokens with, as the booted app
+    # holds it, and whether a text of the app names a place where another can
+    # come in.
+    module Signing
+      # Whether every class of Active Record signs with an object of Active
+      # Support's own verifier that answers nothing by itself.
+      #: () -> bool
+      def self.verifiers?
+        plain = Object.const_get("ActiveSupport::MessageVerifier") #: untyped
+        held = classes.flat_map { [_1.signed_id_verifier, _1.generated_token_verifier] }
+        held.uniq(&:__id__).all? { plain?(_1, plain) } && Subclasses.unspelled?(/(?:signed_id|token)_verifier|message_verifiers|verifier=/)
+      rescue StandardError
+        false
+      end
+
+      # Whether every token a class of Active Record declares is an object
+      # of Active Record's own definition.
+      #: () -> bool
+      def self.definitions?
+        plain = Object.const_get("ActiveRecord::TokenFor::TokenDefinition") #: untyped
+        classes.flat_map { _1.token_definitions.values }.all? { plain?(_1, plain) } && Subclasses.unspelled?(/token_definitions|TokenDefinition/)
+      rescue StandardError
+        false
+      end
+
+      # Whether Base64 answers the encoders a verifier calls with the defs
+      # of its gem. A def of the app's after the boot is the contract's to
+      # ask of the texts (kept_names).
+      #: () -> bool
+      def self.encoders?
+        base = Object.const_get("Base64") #: untyped
+        file = File.join(Gem.loaded_specs.fetch("base64").full_gem_path, "lib/base64.rb")
+        asked = Kernel.instance_method(:method)
+        %i[strict_encode64 urlsafe_encode64].all? do |name|
+          method = asked.bind_call(base, name)
+          method.owner == base.singleton_class && method.source_location&.first == file
+        end && Subclasses.unspelled?(/Base64\s*=[^=~]/)
+      rescue StandardError
+        false
+      end
+
+      #: () -> Array[untyped]
+      def self.classes
+        base = Object.const_get("ActiveRecord::Base") #: untyped
+        [base, *base.descendants]
+      end
+
+      # @rbs object: untyped
+      # @rbs klass: untyped
+      #: (untyped, untyped) -> bool
+      def self.plain?(object, klass)
+        klass.instance_method(:instance_of?).bind_call(object, klass) && Kernel.instance_method(:singleton_methods).bind_call(object).empty?
       end
     end
 

@@ -30,7 +30,7 @@ module Sigfactory
     )
 
     # The calls whose block is the body of the class they make.
-    MAKERS = [%w[Struct new], %w[::Struct new], %w[Data define], %w[::Data define], %w[Class new], %w[::Class new]].freeze #: Array[[String?, String]]
+    MAKERS = ["Struct.new", "::Struct.new", "Data.define", "::Data.define", "Class.new", "::Class.new"].freeze #: Array[String]
 
     # @rbs!
     #   self.@read: Hash[String, Array[Method]]?
@@ -151,12 +151,13 @@ module Sigfactory
       node = placed(source).nodes[key] or return []
 
       names = [] #: Array[String]
-      around = Prism.parse(source).value #: Prism::Node?
-      while around
-        if around.is_a?(Prism::ConstantWriteNode) && (made = around.value).is_a?(Prism::CallNode) && MAKERS.include?([made.receiver&.slice, made.name.to_s]) && made.block
+      pending = [Prism.parse(source).value] #: Array[Prism::Node]
+      until pending.empty?
+        around = pending.pop or break
+        if around.is_a?(Prism::ConstantWriteNode) && (made = around.value).is_a?(Prism::CallNode) && MAKERS.include?("#{made.receiver&.slice}.#{made.name}") && made.block
           names << around.name.to_s
         end
-        around = around.compact_child_nodes.find { _1.location.start_offset <= node.location.start_offset && _1.location.end_offset >= node.location.end_offset }
+        pending.concat(around.compact_child_nodes.select { _1.location.start_offset <= node.location.start_offset && _1.location.end_offset >= node.location.end_offset })
       end
       names
     end

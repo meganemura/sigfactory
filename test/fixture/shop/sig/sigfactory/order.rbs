@@ -281,6 +281,7 @@ class ::Order < ::ApplicationRecord
   def self.distinct: (?untyped value) -> (::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)
   def self.except: (*untyped skips) -> (::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)
   def self.excluding: (*untyped records) -> (::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)
+  def self.find_by_token_for: (untyped purpose, untyped token) -> ::Order?
   def self.find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Order) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Order, nil]
   def self.find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::Order]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Order], nil]
   def self.first: () -> ::Order? | (::Integer) -> ::Array[::Order]
@@ -307,8 +308,6 @@ class ::Order < ::ApplicationRecord
   def self.with_recursive: (*untyped args) -> (::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)
   def self.without: (*untyped records) -> (::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)
   def self.find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Order?
-  def self.find_by_token_for: (untyped purpose, untyped token) -> ::Order?
-  def self.find_by_token_for!: (untyped purpose, untyped token) -> ::Order
   def self.or: ((::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)) -> (::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)
   def self.merge: (::Sigfactory::Unextended other) -> (::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)
                 | (untyped other) -> untyped
@@ -499,6 +498,7 @@ class ::Order::ActiveRecord_Relation < ::ActiveRecord::Relation
   def empty?: () -> bool
   def except: (*untyped skips) -> ::Order::ActiveRecord_Relation
   def excluding: (*untyped records) -> ::Order::ActiveRecord_Relation
+  def find_by_token_for: (untyped purpose, untyped token) -> ::Order?
   def find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Order) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Order, nil]
   def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::Order]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Order], nil]
   def first: () -> ::Order? | (::Integer) -> ::Array[::Order]
@@ -533,8 +533,6 @@ class ::Order::ActiveRecord_Relation < ::ActiveRecord::Relation
   def with_recursive: (*untyped args) -> ::Order::ActiveRecord_Relation
   def without: (*untyped records) -> ::Order::ActiveRecord_Relation
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Order?
-  def find_by_token_for: (untyped purpose, untyped token) -> ::Order?
-  def find_by_token_for!: (untyped purpose, untyped token) -> ::Order
   def or: ((::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)) -> ::Order::ActiveRecord_Relation
   def merge: (::Sigfactory::Unextended other) -> ::Order::ActiveRecord_Relation
            | (untyped other) -> untyped
@@ -691,6 +689,7 @@ class ::Order::ActiveRecord_AssociationRelation < ::ActiveRecord::AssociationRel
   def empty?: () -> bool
   def except: (*untyped skips) -> ::Order::ActiveRecord_AssociationRelation
   def excluding: (*untyped records) -> ::Order::ActiveRecord_AssociationRelation
+  def find_by_token_for: (untyped purpose, untyped token) -> ::Order?
   def find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Order) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Order, nil]
   def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::Order]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Order], nil]
   def first: () -> ::Order? | (::Integer) -> ::Array[::Order]
@@ -725,8 +724,6 @@ class ::Order::ActiveRecord_AssociationRelation < ::ActiveRecord::AssociationRel
   def without: (*untyped records) -> ::Order::ActiveRecord_AssociationRelation
   def in_batches: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Order?
-  def find_by_token_for: (untyped purpose, untyped token) -> ::Order?
-  def find_by_token_for!: (untyped purpose, untyped token) -> ::Order
   def or: ((::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)) -> ::Order::ActiveRecord_AssociationRelation
   def merge: (::Sigfactory::Unextended other) -> ::Order::ActiveRecord_AssociationRelation
            | (untyped other) -> untyped
@@ -881,6 +878,7 @@ class ::Order::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Assoc
   def empty?: () -> bool
   def except: (*untyped skips) -> ::Order::ActiveRecord_AssociationRelation
   def excluding: (*untyped records) -> ::Order::ActiveRecord_AssociationRelation
+  def find_by_token_for: (untyped purpose, untyped token) -> ::Order?
   def find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Order) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Order, nil]
   def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::Order]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Order], nil]
   def first: () -> ::Order? | (::Integer) -> ::Array[::Order]
@@ -913,8 +911,6 @@ class ::Order::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Assoc
   def with_recursive: (*untyped args) -> ::Order::ActiveRecord_AssociationRelation
   def without: (*untyped records) -> ::Order::ActiveRecord_AssociationRelation
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Order?
-  def find_by_token_for: (untyped purpose, untyped token) -> ::Order?
-  def find_by_token_for!: (untyped purpose, untyped token) -> ::Order
   def or: ((::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)) -> ::Order::ActiveRecord_AssociationRelation
   def merge: (::Sigfactory::Unextended other) -> ::Order::ActiveRecord_AssociationRelation
            | (untyped other) -> untyped

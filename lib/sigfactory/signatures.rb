@@ -244,7 +244,7 @@ module Sigfactory
       "whole_responses" => "sigfactory types it where the library alone makes a response, and here a class of the app or its tests may inherit from ActionDispatch::Response, " \
                            "or a text hands that class on, so it stays untyped",
       "plain_verifiers" => "sigfactory types it by the verifier each model class signs with, and here one is not Active Support's own MessageVerifier, " \
-                           "the app has no secret to make one from, or a text names where a class takes its verifier or its tokens from, so it stays untyped",
+                           "the app has no secret to make one from, Base64 encodes with another method, or a text names where a class takes one of these from, so it stays untyped",
       "plain_renders" => "sigfactory types a render that passes only template options and Strings, and here a renderer was added under one of those keys " \
                          "(ActionController.add_renderer), or a template under a controller's view paths may end with another value than its buffer " \
                          "(a handler other than Action View's ERB, Builder, and Raw, a `return`, or a write of the buffer), " \
@@ -7778,7 +7778,6 @@ module Sigfactory
         when :finder then Registry.finder_types(@name)
         when :no_arguments then ["() -> #{returns}"]
         when :signed_id then ["(untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> #{returns}"]
-        when :token then ["(untyped purpose, untyped token) -> #{returns}"]
         when :required_finder then ["() -> #{returns}"]
         # A relation of the model merges in whichever class it is.
         when :relation then ["((#{@relation} | #{@associated})) -> #{returns}"]

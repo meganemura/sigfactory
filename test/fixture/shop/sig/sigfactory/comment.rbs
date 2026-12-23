@@ -146,6 +146,7 @@ class ::Comment < ::ApplicationRecord
   def self.distinct: (?untyped value) -> (::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)
   def self.except: (*untyped skips) -> (::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)
   def self.excluding: (*untyped records) -> (::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)
+  def self.find_by_token_for: (untyped purpose, untyped token) -> ::Comment?
   def self.find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Comment) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Comment, nil]
   def self.find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::Comment]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Comment], nil]
   def self.first: () -> ::Comment? | (::Integer) -> ::Array[::Comment]
@@ -172,8 +173,6 @@ class ::Comment < ::ApplicationRecord
   def self.with_recursive: (*untyped args) -> (::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)
   def self.without: (*untyped records) -> (::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)
   def self.find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Comment?
-  def self.find_by_token_for: (untyped purpose, untyped token) -> ::Comment?
-  def self.find_by_token_for!: (untyped purpose, untyped token) -> ::Comment
   def self.or: ((::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)) -> (::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)
   def self.merge: (::Sigfactory::Unextended other) -> (::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)
                 | (untyped other) -> untyped
@@ -329,6 +328,7 @@ class ::Comment::ActiveRecord_Relation < ::ActiveRecord::Relation
   def empty?: () -> bool
   def except: (*untyped skips) -> ::Comment::ActiveRecord_Relation
   def excluding: (*untyped records) -> ::Comment::ActiveRecord_Relation
+  def find_by_token_for: (untyped purpose, untyped token) -> ::Comment?
   def find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Comment) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Comment, nil]
   def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::Comment]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Comment], nil]
   def first: () -> ::Comment? | (::Integer) -> ::Array[::Comment]
@@ -363,8 +363,6 @@ class ::Comment::ActiveRecord_Relation < ::ActiveRecord::Relation
   def with_recursive: (*untyped args) -> ::Comment::ActiveRecord_Relation
   def without: (*untyped records) -> ::Comment::ActiveRecord_Relation
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Comment?
-  def find_by_token_for: (untyped purpose, untyped token) -> ::Comment?
-  def find_by_token_for!: (untyped purpose, untyped token) -> ::Comment
   def or: ((::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)) -> ::Comment::ActiveRecord_Relation
   def merge: (::Sigfactory::Unextended other) -> ::Comment::ActiveRecord_Relation
            | (untyped other) -> untyped
@@ -495,6 +493,7 @@ class ::Comment::ActiveRecord_AssociationRelation < ::ActiveRecord::AssociationR
   def empty?: () -> bool
   def except: (*untyped skips) -> ::Comment::ActiveRecord_AssociationRelation
   def excluding: (*untyped records) -> ::Comment::ActiveRecord_AssociationRelation
+  def find_by_token_for: (untyped purpose, untyped token) -> ::Comment?
   def find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Comment) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Comment, nil]
   def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::Comment]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Comment], nil]
   def first: () -> ::Comment? | (::Integer) -> ::Array[::Comment]
@@ -529,8 +528,6 @@ class ::Comment::ActiveRecord_AssociationRelation < ::ActiveRecord::AssociationR
   def without: (*untyped records) -> ::Comment::ActiveRecord_AssociationRelation
   def in_batches: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Comment?
-  def find_by_token_for: (untyped purpose, untyped token) -> ::Comment?
-  def find_by_token_for!: (untyped purpose, untyped token) -> ::Comment
   def or: ((::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)) -> ::Comment::ActiveRecord_AssociationRelation
   def merge: (::Sigfactory::Unextended other) -> ::Comment::ActiveRecord_AssociationRelation
            | (untyped other) -> untyped
@@ -659,6 +656,7 @@ class ::Comment::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Ass
   def empty?: () -> bool
   def except: (*untyped skips) -> ::Comment::ActiveRecord_AssociationRelation
   def excluding: (*untyped records) -> ::Comment::ActiveRecord_AssociationRelation
+  def find_by_token_for: (untyped purpose, untyped token) -> ::Comment?
   def find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Comment) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Comment, nil]
   def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::Comment]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Comment], nil]
   def first: () -> ::Comment? | (::Integer) -> ::Array[::Comment]
@@ -691,8 +689,6 @@ class ::Comment::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Ass
   def with_recursive: (*untyped args) -> ::Comment::ActiveRecord_AssociationRelation
   def without: (*untyped records) -> ::Comment::ActiveRecord_AssociationRelation
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Comment?
-  def find_by_token_for: (untyped purpose, untyped token) -> ::Comment?
-  def find_by_token_for!: (untyped purpose, untyped token) -> ::Comment
   def or: ((::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)) -> ::Comment::ActiveRecord_AssociationRelation
   def merge: (::Sigfactory::Unextended other) -> ::Comment::ActiveRecord_AssociationRelation
            | (untyped other) -> untyped

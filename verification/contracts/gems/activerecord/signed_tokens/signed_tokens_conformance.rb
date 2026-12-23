@@ -37,22 +37,15 @@ Contracts::Conformance.run("signed_tokens", application: false, plan: :required)
     check.saw(classes: texts.transform_values { _1.class.name })
     check.holds("each text finds its record") do
       row.find_signed(texts.fetch("signed_id")) == held && row.find_signed(texts.fetch("signed_id_with_purpose"), purpose: :share) == held &&
-        row.find_by_token_for(:visit, texts.fetch("generate_token_for")) == held && row.find_by_token_for!(:label, texts.fetch("generate_token_for_with_payload")) == held
+        row.find_by_token_for(:visit, texts.fetch("generate_token_for")) == held && row.find_by_token_for(:label, texts.fetch("generate_token_for_with_payload")) == held
     end
     check.holds("find_by_token_for gives nil for a text no verifier made") { row.find_by_token_for(:visit, "none").nil? }
-    check.holds("find_by_token_for! raises for one") do
-      row.find_by_token_for!(:visit, "none")
-      false
-    rescue ActiveSupport::MessageVerifier::InvalidSignature
-      true
-    end
-    check.holds("find_by_token_for! raises for a token that holds a list of ids") do
+    check.holds("find_by_token_for gives nil for a token that holds a list of ids, or raises") do
       definition = row.token_definitions.fetch(:visit)
       token = row.generated_token_verifier.generate([[held.id]], purpose: definition.full_purpose)
-      row.find_by_token_for!(:visit, token)
-      false
-    rescue NoMethodError
-      true
+      row.find_by_token_for(:visit, token).nil?
     end
+    check.holds("a relation answers find_by_token_for as the class does") { row.where(label: "a").find_by_token_for(:visit, texts.fetch("generate_token_for")) == held }
+    check.holds("a relation without the row gives nil") { row.where(label: "b").find_by_token_for(:visit, texts.fetch("generate_token_for")).nil? }
   end
 end

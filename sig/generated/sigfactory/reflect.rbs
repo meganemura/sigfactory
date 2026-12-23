@@ -859,6 +859,35 @@ module Sigfactory
       def self.parent: (String, String) -> String?
     end
 
+    # What a record signs its ids and its tokens with, as the booted app
+    # holds it, and whether a text of the app names a place where another can
+    # come in.
+    module Signing
+      # Whether every class of Active Record signs with an object of Active
+      # Support's own verifier that answers nothing by itself.
+      # : () -> bool
+      def self.verifiers?: () -> bool
+
+      # Whether every token a class of Active Record declares is an object
+      # of Active Record's own definition.
+      # : () -> bool
+      def self.definitions?: () -> bool
+
+      # Whether Base64 answers the encoders a verifier calls with the defs
+      # of its gem. A def of the app's after the boot is the contract's to
+      # ask of the texts (kept_names).
+      # : () -> bool
+      def self.encoders?: () -> bool
+
+      # : () -> Array[untyped]
+      def self.classes: () -> Array[untyped]
+
+      # @rbs object: untyped
+      # @rbs klass: untyped
+      # : (untyped, untyped) -> bool
+      def self.plain?: (untyped, untyped) -> bool
+    end
+
     # Whether nothing makes a subclass of a library's class but the library:
     # the booted app holds none, and no text of the app or its tests may
     # make one later.

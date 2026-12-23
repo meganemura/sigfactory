@@ -37,7 +37,7 @@ module Sigfactory
     end
 
     # The calls whose block is the body of the class they make.
-    MAKERS: Array[[ String?, String ]]
+    MAKERS: Array[String]
 
     self.@read: Hash[String, Array[Method]]?
 

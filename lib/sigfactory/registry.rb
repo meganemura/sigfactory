@@ -65,12 +65,6 @@ module Sigfactory
       # it gives nil when the signature, the purpose, or the row does not
       # hold. The id is a String from the outside, so it stays untyped.
       entry("find_signed", :signed_id, :record_or_nil),
-      # find_by_token_for reads the id from the token and finds the record
-      # with find_by, so it gives nil as find_signed does. Its form ending
-      # in ! raises where the other gives nil: a list of records, which find
-      # gives for a list of ids, has no payload to compare with the token's.
-      entry("find_by_token_for", :token, :record_or_nil),
-      entry("find_by_token_for!", :token, :record),
       entry("first!", :required_finder, :record, common: true),
       entry("last!", :required_finder, :record, common: true),
       entry("take!", :required_finder, :record, common: true),

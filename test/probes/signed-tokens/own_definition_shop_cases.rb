@@ -5,7 +5,8 @@ SHOP = {
   "write" => {
     "config/initializers/signing.rb" => <<~'RUBY'
       ActiveSupport.on_load(:active_record) do
-        ActiveRecord::TokenFor::TokenDefinition.class_eval { def generate_token(_) = :odd }
+        ActiveRecord::TokenFor::TokenDefinition.class_eval { def generate_token(_) = :odd
+          def resolve_token(_) = :odd }
       end
     RUBY
   },
@@ -15,10 +16,14 @@ SHOP = {
 
       def k0 = signed_id(purpose: :share)
       def k1 = generate_token_for(:visit)
+      def k2 = Customer.find_by_token_for(:visit, "none")
+      def k3 = Customer.where(id: 0).find_by_token_for(:visit, "none")
 
     RUBY
   ]
 }.freeze
 CASES = [
-  ["generate_token_for own definition", nil, ":odd", "Customer#k1"]
+  ["generate_token_for own definition", nil, ":odd", "Customer#k1"],
+  ["find_by_token_for own definition", nil, ":odd", "Customer#k2"],
+  ["find_by_token_for of a relation own definition", nil, ":odd", "Customer#k3"]
 ].freeze
