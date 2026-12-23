@@ -117,7 +117,8 @@ class WorkspaceTest < Minitest::Test
 
   # The text does not say whether a class the checked code defines is a
   # new one or one of a library that the code reopens, so the booted app
-  # is asked about each that no signature declares, from the top. The
+  # is asked about each that no library's signature declares, from the
+  # top: the app's own may give a few methods of a library's class. The
   # request follows from the files alone, whatever facts were read before.
   def test_the_booted_app_is_asked_about_each_class_the_checked_code_defines
     Dir.mktmpdir do |dir|
@@ -131,7 +132,9 @@ class WorkspaceTest < Minitest::Test
       assert_equal %w[::Customer ::OrderTest ::SupportNote], opened.call.map(&:path) & %w[::Customer ::OrderTest ::SupportNote]
 
       Probe.write(dir, "sig/order_test.rbs", "class OrderTest\nend\n")
-      assert_equal %w[::Customer ::SupportNote], opened.call.map(&:path) & %w[::Customer ::OrderTest ::SupportNote]
+      Probe.write(dir, "app/string_note.rb", "class String\nend\n")
+      checked += ["app/string_note.rb"]
+      assert_equal %w[::Customer ::OrderTest ::SupportNote], opened.call.map(&:path) & %w[::Customer ::OrderTest ::String ::SupportNote]
     end
   end
 
@@ -214,7 +217,7 @@ class WorkspaceTest < Minitest::Test
   # A file the boot required is named by its path, so it is an input but
   # lies in no directory the app autoloads from.
   def test_a_required_file_is_an_input_and_not_autoloaded
-    inputs = Sigfactory::Inputs.new(digest: "0" * 64, patterns: [*Sigfactory::Inputs::FACTS, "app/models/**/*.rb", "lib/loud.rb"], files: {})
+    inputs = Sigfactory::Inputs.new(digest: "0" * 64, patterns: [*Sigfactory::Inputs::FACTS, "app/models/**/*.rb", "lib/loud.rb"], files: {}, rendering: nil)
     refute inputs.autoloaded?("lib/loud.rb")
     assert inputs.autoloaded?("app/models/order.rb")
   end

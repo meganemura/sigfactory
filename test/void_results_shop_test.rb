@@ -79,7 +79,7 @@ class VoidResultsShopTest < Minitest::Test
       ENV["SIGFACTORY_VOID_RESULTS"] = "1"
       out = +""
       assert_equal VOID, voids(root, out)
-      assert_match(/^wrote void for \d+ methods whose value no code reads$/, out)
+      assert_match(/^wrote void for \d+ methods whose value no call by name reads$/, out)
     end
   ensure
     ENV.delete("SIGFACTORY_VOID_RESULTS")

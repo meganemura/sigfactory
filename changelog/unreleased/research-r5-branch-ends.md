@@ -1,1 +1,0 @@
-- Research switch `SIGFACTORY_BRANCH_ENDS=1` (off by default): a def that ends with an `if`, `elsif`, or `case` whose arm ends with `raise` or `fail` takes the join of its other arms, where nothing the checked code runs may answer `raise` or `fail` ahead of Kernel's.

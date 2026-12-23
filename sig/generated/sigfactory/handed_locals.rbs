@@ -12,12 +12,13 @@ module Sigfactory
   # anywhere. A render whose locals the text does not spell, such as
   # `**options` or a computed key, may hand its partial any name. Such a
   # local is untyped, so a name too many loses a check and says nothing
-  # false. A render inside a gem is not seen. The tests are left out: what a view test passes no page
-  # passes. Reflect loads it in the app, so it needs nothing but Ripper.
+  # false. A render inside a gem is not seen. The tests are left out: what a
+  # view test passes no page passes. Reflect loads it in the app, so it needs
+  # nothing but Ripper.
+  #
+  # A page is no partial and gets a local from a render with `locals:` alone,
+  # so there it follows the page that render names (to_page?).
   class HandedLocals
-    # Folders at the top that hold no code that renders a page.
-    ASIDE: Array[String]
-
     # The options that hand a partial a local with the partial's own name.
     OWN: Array[String]
 
@@ -40,15 +41,26 @@ module Sigfactory
     # Files that render no page, and give routes a name by `as:`.
     ROUTES: Regexp
 
-    @any: bool
+    # The options that name the page a render gives its locals to.
+    PAGES: Array[String]
 
-    @own: Set[String]
+    @names: Set[String]
 
-    @all: bool
+    @pages: Hash[String?, Set[String]]
+
+    @open_pages: Set[String?]
+
+    @layouts: Set[String]
+
+    @first: Hash[untyped, String?]
 
     @open: Set[String]
 
-    @names: Set[String]
+    @all: bool
+
+    @own: Set[String]
+
+    @any: bool
 
     # @rbs root: String
     # @rbs templates: Array[untyped]
@@ -71,6 +83,18 @@ module Sigfactory
     # @rbs name: String
     # : (String, String, String) -> bool
     def to?: (String, String, String) -> bool
+
+    # Whether a render may hand the page of the name in the folder a local of
+    # the name given. A page is no partial: only a render with `locals:`
+    # hands it any, so a name counts where such a render names the page, or
+    # names none that the text spells. The layout around a page gets the
+    # page's locals. Options made elsewhere count by the `locals` they are
+    # written with, so `render(options)` alone hands a page nothing.
+    # @rbs page: String
+    # @rbs folder: String
+    # @rbs name: String
+    # : (String, String, String) -> bool
+    def to_page?: (String, String, String) -> bool
 
     private
 
@@ -152,6 +176,30 @@ module Sigfactory
     # @rbs node: untyped
     # : (untyped) -> void
     def options_name: (untyped) -> void
+
+    # What a hash with `locals:` hands a page: to the one it names, or that
+    # the text before it names, and else to any. One with `partial:` hands a
+    # partial its locals and no page.
+    # @rbs node: untyped
+    # : (untyped) -> void
+    def page_locals: (untyped) -> void
+
+    # The page a render names, as a view's folder and name with no format,
+    # or as a name alone; nil where the text does not spell it.
+    # @rbs node: untyped
+    # : (untyped) -> String?
+    def page_name: (untyped) -> String?
+
+    # The name of a local among the locals of a render, nil where the text
+    # does not spell it.
+    # @rbs pair: untyped
+    # : (untyped) -> String?
+    def local_name: (untyped) -> String?
+
+    # The strings among the arguments of a declaration.
+    # @rbs node: untyped
+    # : (untyped) -> Array[String]
+    def strings: (untyped) -> Array[String]
 
     # @rbs node: untyped
     # : (untyped) -> bool

@@ -79,5 +79,8 @@ CASES = [
   ["a list its caller cuts", "class Q\n  def initialize\n    @n = 1\n  end\n  def pair = [@n, \"a\"]\n  def run = pair.first\nend\nclass Array\n  alias_method :old_first, :first\n  def first(*) = :patched\nend\n", "Q.new.run", "Q#run"],
   ["a method object asked by a case", "#{LIST}  def turn(list) = list.reverse!.nil?\n  def run\n    a = pair\n    case a\n    when method(:turn) then 1\n    end\n    a.first\n  end\nend\n", "Q.new.run", "Q#run"],
   ["a proc asked by a case", "#{LIST}  def run(turn)\n    a = pair\n    case a\n    when nil, turn then 1\n    end\n    a.first\n  end\nend\n", "Q.new.run(:reverse!.to_proc)", "Q#run"],
-  ["a class asked by a case", "#{LIST}  def run\n    a = pair\n    case a\n    when nil, Hash then return 1\n    end\n    a.first\n  end\nend\n", "Q.new.run", "Q#run"]
+  ["a class asked by a case", "#{LIST}  def run\n    a = pair\n    case a\n    when nil, Hash then return 1\n    end\n    a.first\n  end\nend\n", "Q.new.run", "Q#run"],
+  ["a list kept in a place of a list", "#{LIST}  ROWS = []\n  def run\n    a = (ROWS[0] ||= pair)\n    ROWS[0][0] = :b\n    a[0]\n  end\nend\n", "Q.new.run", "Q#run"],
+  ["a list kept by a class variable", "#{LIST}  def both = @@kept = pair\n  def run\n    a = both\n    @@kept[0] = :b\n    a[0]\n  end\nend\n", "Q.new.run", "Q#run"],
+  ["a list kept by a writer", "#{LIST}  attr_accessor :kept\n  def run\n    a = (self.kept ||= pair)\n    kept[0] = :b\n    a[0]\n  end\nend\n", "Q.new.run", "Q#run"]
 ].freeze

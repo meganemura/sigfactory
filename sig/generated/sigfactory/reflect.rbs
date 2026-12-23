@@ -1776,6 +1776,16 @@ module Sigfactory
     # : (String, String, untyped, Symbol, Hash[String, String]) -> Hash[Symbol, untyped]
     def self.template_fact: (String, String, untyped, Symbol, Hash[String, String]) -> Hash[Symbol, untyped]
 
+    # The bare names a page with no strict locals reads that a render may hand
+    # it (HandedLocals), nil where there are none. Any other is a call, also
+    # one that no view answers: a page the app renders by its action gets no
+    # locals.
+    # @rbs code: String
+    # @rbs handed: HandedLocals
+    # @rbs place: untyped
+    # : (String, HandedLocals, untyped) -> Array[String]?
+    def self.page_locals: (String, HandedLocals, untyped) -> Array[String]?
+
     # The bare names a partial with no strict locals reads that its view
     # does not answer: Action View makes each local a render passes a
     # local variable of the compiled method, so such a name is a local and
@@ -2282,6 +2292,8 @@ module Sigfactory
 
       @dirs: Array[String]
 
+      @partial: Set[String]
+
       @files: Set[String]
 
       VISIBILITIES: Array[Symbol]
@@ -2291,9 +2303,12 @@ module Sigfactory
       # The self of a helper module, which Rails mixes into every view.
       VIEW: String
 
+      # partial names the classes and modules that only the app's own
+      # signature files declare.
       # @rbs root: String
       # @rbs roots: Array[String]
-      def initialize: (String root, Array[String] roots) -> void
+      # @rbs partial: Set[String]
+      def initialize: (String root, Array[String] roots, ?Set[String] partial) -> void
 
       # : () -> Array[Hash[Symbol, untyped]]
       def read: () -> Array[Hash[Symbol, untyped]]
@@ -2344,12 +2359,23 @@ module Sigfactory
       # ones mix in, descend from, or take as their self type, and in turn
       # theirs and the ones that hold them, leaving out what declared
       # names. Each comes with the library that defines it.
-      # named adds the classes and modules the app's code names.
+      # named adds the classes and modules the app's code names. A partial
+      # one is left in where a library defines it: only the app's own
+      # signature files declare it, and they may give a few of its methods.
       # @rbs read: Array[Hash[Symbol, untyped]]
       # @rbs declared: Set[String]
       # @rbs named: Array[String]
       # : (Array[Hash[Symbol, untyped]], Set[String], ?Array[String]) -> Array[Hash[Symbol, untyped]]
       def outside: (Array[Hash[Symbol, untyped]], Set[String], ?Array[String]) -> Array[Hash[Symbol, untyped]]
+
+      # Whether a library made the class or module inside a class of the
+      # app's or inside a model, as Active Record makes a model's relation
+      # and the modules of its attribute methods. What such a one holds is
+      # written on the class it was made for.
+      # @rbs name: String
+      # @rbs own: Set[String]
+      # : (String, Set[String]) -> bool
+      def made_inside?: (String, Set[String]) -> bool
 
       # The library classes the app's classes stand on, and the view its
       # helpers run in, each with the modules a gem mixes into it that no
@@ -2794,6 +2820,13 @@ module Sigfactory
       # @rbs below: Array[untyped]
       # : (untyped, String, bool, Array[untyped]) -> (Hash[Symbol, untyped] | String | nil)
       def reply: (untyped, String, bool, Array[untyped]) -> (Hash[Symbol, untyped] | String | nil)
+
+      # The model whose relations mix the module in: Active Record defines
+      # each public class method of the model there when a relation is first
+      # asked for it, so the module holds the ones that a run has called.
+      # @rbs mod: untyped
+      # : (untyped) -> untyped
+      def relation_model: (untyped) -> untyped
 
       # Whether a class or module that descends from the given one or
       # includes it defines the method. A module's singleton methods reach
