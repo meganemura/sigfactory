@@ -148,6 +148,12 @@ It is off by default.
 The check says `OrderEntity` exposes `nmae`, but `Order` has no such method.
 It is off by default.
 
+`Sigfactory.active_model_type_attributes = true` types the attributes of a class with no table, such as a form object, from what it declares with `ActiveModel::Attributes`: `attribute :quantity, :integer` makes `quantity` an `Integer` or nil, and the check refuses `form.quantity = Date.today`, which the cast cannot read.
+It types integers, floats, decimals, booleans, and strings. A date or a time stays untyped, since its cast hands back a value it does not know.
+An attribute also stays untyped where code run after the boot may declare it again or write its value without the cast, and `sigfactory untyped` names the line.
+The types take one thing for granted, which `sigfactory assumed` prints: a value that reaches the form converts as Ruby's own classes do.
+It is off by default.
+
 Set `Sigfactory.check_config = true` to read just the Ruby files under
 `config/` in addition to the usual files. It leaves out `routes.rb` and
 `sigfactory.rb`. With both switches on, the checker reads each file once.
