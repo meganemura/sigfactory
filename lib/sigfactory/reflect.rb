@@ -418,7 +418,7 @@ def self.check_scripts = @check_scripts
       graphql = graphql()
       helpers_of_routes = route_helpers
       facts = {
-        sigfactory: 103,
+        sigfactory: 104,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
