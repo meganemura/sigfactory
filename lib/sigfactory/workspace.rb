@@ -3109,10 +3109,10 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       return refused if rows.empty?
 
       # Read only where a caller is refused, since it reads all of the code.
-      loose = nil #: [^(String, Array[String]) -> bool, Array[String]]?
+      loose = nil #: [^(String, Array[String]) -> bool, Array[String], Set[String]]?
       may = lambda do |arm, name|
-        given, queried = loose ||= [Interfaces.loose(whole), QueryNames.of(whole.values, facts).to_a]
-        plain? || given.call(name, writer.lineage_of(arm)) || queried.any? { _1 == name || (_1.include?(QueryNames::ANY) && File.fnmatch?(_1, name)) } || writer.may_answer?(arm, name)
+        given, queried, blocks = loose ||= [Interfaces.loose(whole), QueryNames.of(whole.values, facts).to_a, writer.taking_blocks(written_blocks)]
+        plain? || (blocks.include?(name) && !Interfaces::VALUES.include?(arm)) || given.call(name, writer.lineage_of(arm)) || queried.any? { _1 == name || (_1.include?(QueryNames::ANY) && File.fnmatch?(_1, name)) } || writer.may_answer?(arm, name)
       end #: ^(String, String) -> bool
       without = check.call(decisions).map { said(_1) }
       until rows.empty?
@@ -3131,6 +3131,16 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         refused.concat(taken)
       end
       rows.map(&:decision) + refused
+    end
+
+    # What the signatures that sigfactory wrote declare, in the files that
+    # may give a method a block it cannot do without.
+    #: () -> Declarations
+    def written_blocks
+      written_signatures.each_with_object(Declarations.new) do |path, read|
+        text = held_text(path).to_s
+        read.add(Declarations.parse(RBS::Buffer.new(name: Pathname(path), content: text)).last) if text.match?(/[^?] \{ /)
+      end
     end
 
     # What a check says, line by line. The checkers number the type

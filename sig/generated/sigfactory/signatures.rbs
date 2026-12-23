@@ -932,6 +932,12 @@ module Sigfactory
       # : (String, String) -> bool
       def added?: (String, String) -> bool
 
+      # The names of the methods that a signature gives a block in every
+      # overload: those declared, and those of the signatures written.
+      # @rbs written: Declarations
+      # : (Declarations) -> Set[String]
+      def taking_blocks: (Declarations) -> Set[String]
+
       # Whether a value of the type may answer the name in a way that the
       # checker does not know. Of nil, true, and false it is known what they
       # answer. An object of a class of the app's own answers what its

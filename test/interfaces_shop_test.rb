@@ -46,6 +46,8 @@ class InterfacesShopTest < Minitest::Test
         person.shoe_size if full
       end
 
+      def kept(person) = person.transaction { person.save! }
+
       def words(text)
         text.upcase + text.strip
       end
@@ -91,6 +93,8 @@ class InterfacesShopTest < Minitest::Test
       def self.full = Greeting.new.shown(Customer.new, full: true)
 
       def self.titled = Greeting.new.titled(Order.new)
+
+      def self.kept = Greeting.new.kept(Customer.first!)
     end
   RUBY
 
@@ -136,12 +140,13 @@ class InterfacesShopTest < Minitest::Test
         # A value that has no name surely ends heading and closing, nil goes
         # through opening, and nothing is said of guess, whose caller may
         # pass nil, of some, which asks only on one way, of strict, where a class outside
-        # the check answers fail, and of saved, which
-        # takes the exception. note hands its value to an initialize, and
+        # the check answers fail, of saved, which takes the exception, and of
+        # kept: no signature of an interface takes a transaction, which needs a
+        # block, so the checker refuses a call that is right. note hands its value to an initialize, and
         # card to a new that never runs one. signed asks in a block that runs
         # once. titled asks for a title on one way, so an overload that no caller
         # fits lets its body.
-        assert_equal({ "card" => "untyped person", "closing" => "::Sigfactory::_Needs_name person", "guess" => "untyped person", "heading" => "::Sigfactory::_Needs_name person",
+        assert_equal({ "card" => "untyped person", "closing" => "::Sigfactory::_Needs_name person", "guess" => "untyped person", "heading" => "::Sigfactory::_Needs_name person", "kept" => "untyped person",
                        "note" => "::Sigfactory::_Needs_name person", "opening" => "(::Sigfactory::_Needs_name & ::Object)? person", "saved" => "untyped person", "shown" => "::Sigfactory::_Needs_name person, ?full: (false | nil)", "signed" => "::Sigfactory::_Needs_name person", "some" => "untyped person, true short", "strict" => "untyped person, true short", "titled" => "::Sigfactory::_Needs_name person",
                        "words" => "::Sigfactory::_Needs_strip_and_upcase text" }, greeting(dir))
         needs = File.read(File.join(dir, "sig/sigfactory/_needs.rbs"))
