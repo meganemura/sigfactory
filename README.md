@@ -155,6 +155,7 @@ It is off by default.
 It types integers, floats, strings, IDs, booleans, dates, times, enums, and input objects. A list stays untyped, since a query can put a nil in it.
 A required argument has a type only where the schema sets `allow_legacy_invalid_variable_usages(false)`: without it, graphql-ruby accepts some queries that bring a nil there, with only a warning in the log.
 An argument with `prepare` or `loads`, and one that other code may give a value to, stays untyped, and `sigfactory untyped` gives the reason.
+The types stand on the code of graphql-ruby 2.6.16 and 2.6.17. An app on another version gets none until its code is read.
 It is off by default.
 
 Set `Sigfactory.check_config = true` to read just the Ruby files under

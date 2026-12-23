@@ -50,6 +50,7 @@
           "path": "lib/graphql/execution/interpreter/arguments_cache.rb",
           "key": "GraphQL::Execution::Interpreter::ArgumentsCache.prepare_args_hash@0",
           "bodies": [
+            "6e11a3d164483f5c00bedb14d0a5a38dba4df00b89c0cf74bb8b2749d7bdea79",
             "bc084218a57ef206cdd0b6cd5ebe40cae7a72355d2e015cc0b12a9fde3330fac"
           ],
           "where_loaded": false,
@@ -580,6 +581,7 @@
           "path": "lib/graphql/execution/variable_values.rb",
           "key": "GraphQL::Execution::VariableValues#coerce_input_object_value@0",
           "bodies": [
+            "235885ce023975e2ac732b5964cd04bd47c551bd1da85206e80b69cdcf0a84e6",
             "5a4e4f389dd29c3e311fd2300faa10fb4961b3d5301ba4084e624afda344c786"
           ],
           "where_loaded": false,
