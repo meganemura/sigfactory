@@ -1,0 +1,1 @@
+- With `Sigfactory.check_tests = true`, a spec group answers what rspec-rails writes on it when it includes the module of its type: `refute` and the other assertions, and in a feature group the app's route helpers. A misspelled one is still refused.

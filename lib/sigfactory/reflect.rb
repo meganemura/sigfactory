@@ -638,7 +638,7 @@ def self.check_scripts = @check_scripts
         from.close
         found = begin
           refuse_databases
-          helper_requires(requires, asked.fetch("modules"), reader, declared, known, missing, asked)
+          helper_requires(requires, asked.fetch("modules"), reader, declared, known, missing, asked).each { installed(_1, reader) }
         rescue Exception => e # rubocop:disable Lint/RescueException
           requires.map { { feature: _1.fetch("feature"), helper: _1.fetch("helper"), gem: nil, skipped: nil, error: e.class.name, modules: none, group_modules: none, group_bodies: none, group_dependencies: no_dependencies, outside: none, named: none, patch_bodies: none, patch_methods: none, patches: none, includes: none, changed: none } }
         end
@@ -939,6 +939,36 @@ def self.check_scripts = @check_scripts
 
       entries.any? do |mod, filters|
         mod.is_a?(Module) && Namespaces::MODULE_NAME.bind_call(mod) == name && filters == { type: type.to_sym }
+      end
+    end
+
+    # Adds to the rows of the group modules what one gives a class that
+    # includes it and does not hold itself: rspec-rails defines `refute` on
+    # each group, and a feature group includes the app's route helpers, both
+    # in a block that runs on the include. So the row of a module says what
+    # a group with it answers. The class it is included in here belongs to no
+    # run of RSpec, and this runs last, in the process that is thrown away,
+    # so nothing else that is read can see what the blocks did.
+    # @rbs entry: Hash[Symbol, untyped]
+    # @rbs reader: Namespaces
+    #: (Hash[Symbol, untyped], Namespaces) -> void
+    def self.installed(entry, reader)
+      names = entry[:group_modules] #: Array[String]
+      rows = entry[:outside] #: Array[Hash[Symbol, untyped]]
+      rows.each do |row|
+        described = row[:namespace] #: Hash[Symbol, untyped]
+        next unless names.include?(described[:name]) && defined?(::RSpec::Core::ExampleGroup)
+
+        group = Class.new(Object.const_get("RSpec::Core::ExampleGroup")) #: untyped
+        begin
+          group.include(Object.const_get(described[:name]))
+        rescue ScriptError, StandardError
+          next
+        end
+        held = described[:defined_methods].reject { _1[:singleton] }.to_set { _1[:name] } #: Set[String]
+        given = reader.written_on(group).reject { _1[:name].start_with?("_") || held.include?(_1[:name]) }
+        described[:defined_methods] = (described[:defined_methods] + given).sort_by { [_1[:singleton] ? 1 : 0, _1[:name]] }
+        described[:url_helpers] ||= reader.url_helpers_of(group)
       end
     end
 
@@ -5576,8 +5606,18 @@ def self.check_scripts = @check_scripts
       #: (String) -> String?
       def url_helpers_in(name)
         mod = lookup(name) or return
-        @url_helpers.find { |_, helpers| Reflect.ask(mod, :include?, helpers) }&.first
+        url_helpers_of(mod)
       end
+
+      # The public methods of a class of a test library that the class
+      # defines itself, whatever file wrote them.
+      # @rbs klass: untyped
+      #: (untyped) -> Array[Hash[Symbol, untyped]]
+      def written_on(klass) = defined_methods([klass], anywhere: true).select { !_1[:singleton] && _1[:visibility] == "public" }
+
+      # @rbs klass: untyped
+      #: (untyped) -> String?
+      def url_helpers_of(klass) = @url_helpers.find { |_, helpers| Reflect.ask(klass, :include?, helpers) }&.first
 
       # The classes and modules outside the app's own code that the read
       # ones mix in, descend from, or take as their self type, and in turn
