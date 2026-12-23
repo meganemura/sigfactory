@@ -378,7 +378,9 @@ module Sigfactory
     # "generated" for a line inside the body of a def that defines the
     # method when it runs, as `class_eval` with `__FILE__` and `__LINE__`
     # names such a line, with that def's key (as Bodies writes it) in
-    # defined_by,
+    # defined_by, "batch" for a method a library makes from text in a
+    # batch, whose compiled code returns what the calls the contract names
+    # give (Definitions.compiled?),
     # "unread" where the line cannot be read, and "none" where the owner
     # does not define the name. Where a contract asks who answers a method of
     # one of Ruby's own classes, or an alias (Contracts.core), defined_as is
@@ -431,7 +433,7 @@ module Sigfactory
 
     TYPED_STATES = %w[absent defined unloaded].freeze #: Array[String]
 
-    DEFINITIONS = %w[def statement generated unread none ruby compiled library].freeze #: Array[String]
+    DEFINITIONS = %w[def statement generated batch unread none ruby compiled library].freeze #: Array[String]
     # The answers to the question who answers a method, and not what a
     # class defines (TypedMethod#defined_as).
     RUNS = %w[ruby compiled library].freeze #: Array[String]
@@ -446,7 +448,7 @@ module Sigfactory
       "listed" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "singular" => /\A[a-z_]\w*\z/,
       "application" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "accessor" => /\A[a-z_]\w*\z/,
       "names" => /\A(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*\z/,
-      "statement" => /\A[a-z_]\w*[?!]?\z/, "strategy" => /\A[a-z_]\w*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
+      "statement" => /\A[a-z_]\w*[?!]?\z/, "element" => /\A[a-z]\w*\z/, "void" => /\A[a-z]\w*\z/, "strategy" => /\A[a-z_]\w*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
       "templates" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
       "partials" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
       "controller" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "parameters" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/

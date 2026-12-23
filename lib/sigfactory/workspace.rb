@@ -319,8 +319,9 @@ module Sigfactory
         matchers = @contracts.select { _1.forwards.include?(Specs::DECLARATION) || _1.answered.any? { |answer| %w[custom_matchers negated_matchers].include?(answer.expands.to_s) } }
         bodies = Contracts.asked(@contracts).map(&:to_h)
         answering = Contracts.answering(@contracts)
+        compiled = Contracts.compiled(@contracts)
         forwarded = @contracts.flat_map(&:answered).filter_map(&:forwards_to).to_set
-        typed = Contracts.typed(@contracts).map { |owner, name, expands| { owner: owner, name: name, expands: expands, answered_by: answering[[owner, name]], public_call: (true if forwarded.include?("#{owner}##{name}")) }.compact }
+        typed = Contracts.typed(@contracts).map { |owner, name, expands| { owner: owner, name: name, expands: expands, answered_by: answering[[owner, name]], compiled: compiled[[owner, name]], public_call: (true if forwarded.include?("#{owner}##{name}")) }.compact }
         typed += Contracts.core(@contracts).map { |owner, name| { owner: owner, name: name, core: true } }
         # The child needs only the contracts of modules a require adds.
         # Keep templates and singleton methods with the boot that fills them.
@@ -1083,7 +1084,31 @@ module Sigfactory
       # A plain project boots no Rails, so no signature it reads declares the
       # tag builder, and reopening it would make the whole environment fail;
       # there a call on `tag` is the project's own method.
-      tags.empty? || facts.read_from == "text" ? found : [*found, tag_builder(tags.uniq.sort)]
+      tags = tags.uniq.reject { any_object_answers?(facts, _1) }
+      tags.empty? || facts.read_from == "text" ? found : [*found, tag_builder(tags.sort)]
+    end
+
+    # Whether every object of the app answers a public call of the name,
+    # through Ruby's own Object or what a gem or the app adds to it. The tag
+    # builder then never makes an element of the name: `tag.public_send` runs
+    # Object's method, whose signature an element method would hide. Ruby's
+    # own methods are the ones with no file, since a gem that sigfactory
+    # itself loads may add others that the app does not have.
+    # @rbs facts: Facts
+    # @rbs name: String
+    #: (Facts, String) -> bool
+    def any_object_answers?(facts, name)
+      if Object.public_method_defined?(name)
+        source, = Object.public_instance_method(name).source_location
+        return true if source.nil? || source.to_s.start_with?("<internal:")
+      end
+      owners = %w[Object Kernel]
+      added = facts.patches.select { owners.include?(_1.name) }
+      mixins = added.flat_map { _1.includes + _1.prepends }
+      own = facts.namespaces.select { (owners + mixins).include?(_1.name) }
+      (added.flat_map { _1.library_methods + _1.defined_methods } + own.flat_map(&:defined_methods)).any? do |method|
+        method.name == name && !method.singleton && method.visibility == "public"
+      end
     end
 
     RSPEC_OPTIONS = ".rspec" #: String
@@ -1355,13 +1380,21 @@ module Sigfactory
       changed_forms(every, uncompiled, facts, boot, mixed).each { |name, place| found[name] ||= place }
       found.merge!(ahead_of_routes(whole, facts), controller_tests(whole, facts))
       graphql_uses(every, uncompiled, facts, boot, mixed).each { |name, place| found[name] ||= place }
-      typed.reject { _1.makes.empty? }.each do |member|
+      makers = typed.reject { _1.makes.empty? }
+      sources = every.merge(uncompiled)
+      # A line of a class's body that hands a method on by its name made it
+      # when the app booted, unless a text of the app has a `delegate` of
+      # its own. A module's line may stand ahead of the library's method in
+      # a class that nothing had made then, as the class of a view that
+      # holds the app's helpers.
+      booted = makers.any? && !ClosedWorld.own_delegate?(sources, definitions) ? facts.namespaces.select { _1.kind == "class" }.to_set(&:name) : Set.new #: Set[String]
+      makers.each do |member|
         { member.method_name => member.name, **member.makes.to_h { ["#{Contracts.factory(_1)}#new", _1] } }.each do |key, name|
-          place = ClosedWorld.spelled(every.merge(uncompiled), name)
+          place = ClosedWorld.spelled(sources, name, held: booted)
           found[key] ||= place if place
         end
       end
-      assigned_by_name(typed, every.merge(uncompiled)).each { |name, place| found[name] ||= place }
+      assigned_by_name(typed, sources).each { |name, place| found[name] ||= place }
       hierarchy = shown_classes(receivers(every.values, facts), texts, others, facts, declared) unless readers.empty?
       parents = hierarchy ? library_parents(facts).merge(hierarchy.parents) : {} #: Hash[String, String?]
       # Two classes whose superclasses are all known share no object when
@@ -1585,8 +1618,9 @@ module Sigfactory
     # counts unless the facts call its owner a class. The new that makes a
     # member's value (makes) is such a method too, which Ruby's Class
     # answers. A method that a typed one calls by name
-    # (Contracts::Member#calls, #core) is asked for the same way, keyed by "#"
-    # and its name, as answered_ahead keys it. resting names the methods whose
+    # (Contracts::Member#calls) is asked for the same way, for the typed one
+    # and keyed by "#" and its name, as answered_ahead keys it, and so is one
+    # of Ruby's own that it calls (#core), by that key. resting names the methods whose
     # type takes it for granted that no code hides what it replaces: a
     # definition of a computed name that its text does not spell counts for
     # every other.
@@ -1624,9 +1658,17 @@ module Sigfactory
       any = definitions.select { _1.names.nil? && (_1.label.start_with?("define_singleton_method") || (anywhere.include?(_1) && !_1.label.start_with?("prepend"))) }
       found = {} #: Hash[String, String]
       asked = typed.map { [_1.name, _1.owner, _1.method_name] } + typed.flat_map(&:makes).uniq.map { ["new", Contracts.factory(_1), "#{Contracts.factory(_1)}#new"] } #: Array[[String, String, String]]
-      typed.flat_map { _1.calls + _1.core }.uniq.each do |call|
-        owner, _, name = call.partition("#")
-        asked << [name, owner, "##{name}"]
+      # What a typed method calls on self is the body its type was read from,
+      # so a definition of that name takes the type away as one of its own does.
+      typed.each do |member|
+        member.calls.each do |call|
+          owner, _, name = call.partition("#")
+          asked << [name, owner, "##{name}"] << [name, owner, member.method_name]
+        end
+        member.core.each do |call|
+          owner, _, name = call.partition("#")
+          asked << [name, owner, "##{name}"]
+        end
       end
       # A form's reader stands on the bodies of Active Model between it and
       # the class (Signatures::FORM_READER).
@@ -1649,7 +1691,7 @@ module Sigfactory
       parents = ->(name) { above[name] ||= superclasses_of(name, named, settled, libraries) } #: ^(String) -> Set[String]
       wanted = asked.map(&:first).uniq
       spelled = Hash.new { |found, path| found[path] = Outline.spelled_names(Prism.parse(texts.fetch(path)).value, wanted).to_set } #: Hash[String, Set[String]]
-      asked.group_by(&:first).each do |name, rows|
+      asked.uniq.group_by(&:first).each do |name, rows|
         giving = any | definitions.select { ClosedWorld.gives?(_1, name) }
         next if giving.empty?
 

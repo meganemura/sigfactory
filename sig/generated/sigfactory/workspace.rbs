@@ -478,6 +478,17 @@ module Sigfactory
     # : (Facts, Array[String], ?group_reasons: Hash[String, String]) -> Array[Outline::Namespace]
     def outlines: (Facts, Array[String], ?group_reasons: Hash[String, String]) -> Array[Outline::Namespace]
 
+    # Whether every object of the app answers a public call of the name,
+    # through Ruby's own Object or what a gem or the app adds to it. The tag
+    # builder then never makes an element of the name: `tag.public_send` runs
+    # Object's method, whose signature an element method would hide. Ruby's
+    # own methods are the ones with no file, since a gem that sigfactory
+    # itself loads may add others that the app does not have.
+    # @rbs facts: Facts
+    # @rbs name: String
+    # : (Facts, String) -> bool
+    def any_object_answers?: (Facts, String) -> bool
+
     RSPEC_OPTIONS: String
 
     # Which files and libraries the groups of each spec file run with.
@@ -685,8 +696,9 @@ module Sigfactory
     # counts unless the facts call its owner a class. The new that makes a
     # member's value (makes) is such a method too, which Ruby's Class
     # answers. A method that a typed one calls by name
-    # (Contracts::Member#calls, #core) is asked for the same way, keyed by "#"
-    # and its name, as answered_ahead keys it. resting names the methods whose
+    # (Contracts::Member#calls) is asked for the same way, for the typed one
+    # and keyed by "#" and its name, as answered_ahead keys it, and so is one
+    # of Ruby's own that it calls (#core), by that key. resting names the methods whose
     # type takes it for granted that no code hides what it replaces: a
     # definition of a computed name that its text does not spell counts for
     # every other.
