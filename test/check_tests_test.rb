@@ -63,14 +63,14 @@ class CheckTestsTest < Minitest::Test
           end
         end
       RUBY
-      File.write(File.join(dir, "test/models/probe_test.rb"), PROBE.sub("Order.where(statsu: \"pending\")", "\0\n    Stamp.new(3, \"gift\")"))
+      File.write(File.join(dir, "test/models/probe_test.rb"), PROBE.sub("Order.where(statsu: \"pending\")", "\\0\n    Stamp.new(3, \"gift\")"))
       FileUtils.mkdir_p(File.join(dir, "lib/tasks"))
       File.write(File.join(dir, "lib/tasks/stamps.rake"), "task(:stamps) { Stamp.new(4, :gift) }\n")
       File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n", mode: "a")
 
       _, out, = Shop.sigfactory(dir, "check", "--no-baseline")
       assert_empty out.lines.grep(%r{\A(test|lib/tasks)/}), out
-      assert_includes File.read(File.join(dir, "sig/sigfactory/stamp.rbs")), "def initialize: (::Integer size, (::String | ::Symbol) label)"
+      assert_includes File.read(File.join(dir, "sig/sigfactory/stamp.rbs")), "def initialize: (::Integer size, ::String | ::Symbol label)"
       _, _, err = Shop.sigfactory(dir, "check", "--no-baseline", "test/models/probe_test.rb")
       assert_includes err, "test/models/probe_test.rb: the check reads no file here"
     end
