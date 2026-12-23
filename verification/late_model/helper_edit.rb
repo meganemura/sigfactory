@@ -15,7 +15,7 @@ class HelperEdit < Minitest::Test
       Probe.write(root,"app/views/orders/show.html.erb","<%= display_row %>\n")
       Probe.write(root,"app/views/orders/_row.html.erb","<%= session.upcase %>\n")
       script = 'require "./config/environment"; begin; puts OrdersController.render(template: "orders/show", layout: false).strip; rescue ActionView::Template::Error => e; raise unless e.cause.is_a?(NoMethodError) && e.cause.name == :upcase; puts "NoMethodError"; end'
-      results = %w[another session another].map do |key|
+      results = %w[another session another].map.with_index do |key, index|
         Probe.write(root,path, <<~SRC)
           module RenderBridge
             def display_row
@@ -26,7 +26,11 @@ class HelperEdit < Minitest::Test
         out,err,ok=Bundler.with_unbundled_env { Open3.capture3(RbConfig.ruby,"-e",script,chdir:root) }
         assert ok.success?,err
         assert_equal(key=="session" ? "OK" : "NoMethodError",out.strip)
-        checks = [false,true].map do |fresh|
+        # With a separate checkout, keep the original cache through the
+        # first edit. Forcing facts before it would hide migration failures.
+        upgrading = ENV.key?("SEED_CHECKOUT") && index.zero?
+        seed_facts(root) if upgrading
+        checks = (upgrading ? [false, false] : [false, true]).map do |fresh|
           assert_equal 0,Shop.sigfactory(root,"facts").first if fresh
           code,msg,err=Shop.sigfactory(root,"check","--no-baseline")
           assert_includes [0,1],code,err
@@ -40,5 +44,21 @@ class HelperEdit < Minitest::Test
       end
       assert_equal [[false,true],[true,false],[false,true]].map { |r| [r,r] },results
     end
+  end
+
+  # Supply the root of a trusted, bundled sigfactory checkout (e.g. 3671f729).
+  def seed_facts(root)
+    script = <<~'RUBY'
+      require "test_helper"
+      status, _, err = Shop.sigfactory(ARGV.shift, "check", "--no-baseline")
+      abort err unless [0, 1].include?(status)
+    RUBY
+    checkout = File.realpath(ENV.fetch("SEED_CHECKOUT"))
+    options = {"BUNDLE_WITHOUT" => ENV["BUNDLE_WITHOUT"], "SIGFACTORY_CHECKER" => ENV["SIGFACTORY_CHECKER"]}
+    _, err, ok = Bundler.with_unbundled_env do
+      Open3.capture3(options, "bundle", "exec", "ruby", "-Itest", "-e", script, root, chdir: checkout)
+    end
+    assert ok.success?, err
+    assert File.file?(File.join(root, Sigfactory::Workspace::FACTS))
   end
 end
