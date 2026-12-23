@@ -80,7 +80,7 @@ A count is no reason to leave a form out. It only helps to choose what comes fir
 
 **What would change that.** A measure with a column for it. "The body asks nothing of this" is worth knowing for someone who reads the untyped list, because no type is missing there. We would write it once the coverage counts such slots apart from classes and interfaces, so that the number cannot be mistaken for a type.
 
-**Later the same day.** That count is there. With `SIGFACTORY_INTERFACES=1`, a parameter whose body asks nothing of it is marked `any` in `.sigfactory/results.json`, apart from the ones with a class and the ones with an interface: 32 of 259 parameters on Writebook, 27 of 181 on CodeTriage, and 50 of 426 on Lobsters. The signature still says `untyped`. With `top`, a checker refuses `name.to_s` in the method's own body, though every object answers it, so the word waits for a way to read the body apart from what the callers see.
+**Later the same day.** That count is there. With `SIGFACTORY_INTERFACES=1`, a parameter whose body asks nothing of it is marked `any` in `.sigfactory/results.json`, apart from the ones with a class and the ones with an interface: 53 of 259 parameters on Writebook, 28 of 181 on CodeTriage, and 52 of 426 on Lobsters. The signature still says `untyped`. With `top`, a checker refuses `name.to_s` in the method's own body, though every object answers it, so the word waits for a way to read the body apart from what the callers see.
 
 ## Forms that take part of a value
 
