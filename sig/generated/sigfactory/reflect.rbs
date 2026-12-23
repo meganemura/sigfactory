@@ -431,6 +431,18 @@ module Sigfactory
     # : (untyped, String, String) -> bool
     def self.registered_group?: (untyped, String, String) -> bool
 
+    # Adds to the rows of the group modules what one gives a class that
+    # includes it and does not hold itself: rspec-rails defines `refute` on
+    # each group, and a feature group includes the app's route helpers, both
+    # in a block that runs on the include. So the row of a module says what
+    # a group with it answers. The class it is included in here belongs to no
+    # run of RSpec, and this runs last, in the process that is thrown away,
+    # so nothing else that is read can see what the blocks did.
+    # @rbs entry: Hash[Symbol, untyped]
+    # @rbs reader: Namespaces
+    # : (Hash[Symbol, untyped], Namespaces) -> void
+    def self.installed: (Hash[Symbol, untyped], Namespaces) -> void
+
     # The modules RSpec's configuration includes in every group, and in
     # each group of a type, as `config.include Capybara::DSL, type:
     # :feature` registers them, by whatever library. An entry with any
@@ -2338,6 +2350,8 @@ module Sigfactory
 
       @expected: Set[String]?
 
+      @paths: untyped
+
       @url_helpers: Hash[String, untyped]
 
       @shipped_dirs: Array[String]?
@@ -2414,6 +2428,16 @@ module Sigfactory
       # @rbs name: String
       # : (String) -> String?
       def url_helpers_in: (String) -> String?
+
+      # The public methods of a class of a test library that the class
+      # defines itself, whatever file wrote them.
+      # @rbs klass: untyped
+      # : (untyped) -> Array[Hash[Symbol, untyped]]
+      def written_on: (untyped) -> Array[Hash[Symbol, untyped]]
+
+      # @rbs klass: untyped
+      # : (untyped) -> String?
+      def url_helpers_of: (untyped) -> String?
 
       # The classes and modules outside the app's own code that the read
       # ones mix in, descend from, or take as their self type, and in turn

@@ -77,4 +77,11 @@ class RangedRandTest < Minitest::Test
     assert_nil written.("rand(1..6)", [])
     assert_nil written.("rand(1..6)", [call.with(reached: ["::Dice#rand"])])
   end
+
+  # `rand` as the key of a hash names no method.
+  def test_a_key_puts_no_other_method_in_place
+    refute Sigfactory::RangedRand.replaced?("raise if params[:rand] != session[\"rand\"]\n")
+    assert Sigfactory::RangedRand.replaced?("names[0] = :rand\n")
+    assert Sigfactory::RangedRand.replaced?("send(:define_method, :rand) { 1 }\n")
+  end
 end

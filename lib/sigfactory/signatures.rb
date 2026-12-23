@@ -454,6 +454,11 @@ module Sigfactory
     # whose type names `instance` as its self and nowhere else.
     CALLBACK = "^(instance, ?untyped) [self: instance] -> untyped" #: String
 
+    # A proc that ActiveSupport::Rescuable runs on an instance with the
+    # error it took. The instance is a parameter for Steep's sake alone, as
+    # above, and is optional because Rails never hands it over.
+    RESCUER = "^(untyped, ?instance) [self: instance] -> untyped" #: String
+
     # A block that Rails runs on an instance, whatever it takes.
     INSTANCE_BLOCK = "?{ (?) [self: instance] -> untyped }" #: String
 
@@ -465,8 +470,11 @@ module Sigfactory
     # the callback macros hand their filters, their `if:` and `unless:`, and
     # their block to ActiveSupport::Callbacks, which runs a proc with
     # instance_exec; a validation hands its `if:` and `unless:` to the
-    # callback its validator becomes; rescue_from runs its block with
-    # instance_exec. A signature that declares the macro stands as it is.
+    # callback its validator becomes; rescue_from runs its block and the
+    # proc of its `with:` with instance_exec; a job runs the block of queue_as
+    # and of queue_with_priority so when it is asked for its queue, and a
+    # record the block of generates_token_for when it makes the token's
+    # payload. A signature that declares the macro stands as it is.
     # Where none does, the booted app reports the method on the class or
     # module named here, and its signature says so. An override in the
     # app or in another library is another method, which this never types.
@@ -496,7 +504,11 @@ module Sigfactory
       ["ActionMailer::Callbacks::ClassMethods", false, %w[before_deliver after_deliver around_deliver], true, CONDITIONS, true],
       ["ActionCable::Channel::Callbacks::ClassMethods", false,
        %w[before_subscribe after_subscribe before_unsubscribe after_unsubscribe], true, CONDITIONS, true],
-      ["ActiveSupport::Rescuable::ClassMethods", false, %w[rescue_from], false, NO_OPTIONS, true]
+      ["ActionCable::Channel::PeriodicTimers::ClassMethods", false, %w[periodically], false, NO_OPTIONS, true],
+      ["ActiveSupport::Rescuable::ClassMethods", false, %w[rescue_from], false, %w[with], true],
+      ["ActiveJob::QueueName::ClassMethods", false, %w[queue_as], false, NO_OPTIONS, true],
+      ["ActiveJob::QueuePriority::ClassMethods", false, %w[queue_with_priority], false, NO_OPTIONS, true],
+      ["ActiveRecord::TokenFor::ClassMethods", false, %w[generates_token_for], false, NO_OPTIONS, true]
     ].freeze #: Array[[String, bool, Array[String], bool, Array[String], bool]]
 
     # What a mailer's action returns when the class is called. The delivery
@@ -683,6 +695,20 @@ module Sigfactory
     def self.mixed_helpers(facts, declared, outlines, contracts)
       writer = Writer.new(facts, declared, outlines, contracts, files: false)
       [writer.mixed_helpers, ->(name) { writer.known?(name) }]
+    end
+
+    # What self is in the defs of each module that RBS can give no self type,
+    # by the module (ModuleSelf). With typed, each module that has one and is
+    # held by more than one class: the self type is what those classes have
+    # in common, and each of them may answer more.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs contracts: Array[Contracts::Contract]
+    # @rbs typed: bool
+    #: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract], ?typed: bool) -> Hash[String, String]
+    def self.module_selves(facts, declared, outlines, contracts, typed: false)
+      Writer.new(facts, declared, outlines, contracts, files: false).module_selves(typed)
     end
 
     # What TestHelperSelf asks of the classes that hold a module of the
@@ -929,6 +955,15 @@ module Sigfactory
         else
           namespaces[name] = read.with(self_type: patched_base(facts, declared, read))
         end
+      end
+      # `URLS = Rails.application.routes.url_helpers` gives that module the
+      # constant's name. No text opens it, so the booted app's word is all
+      # there is, and a module inherits nothing from a parent.
+      facts.route_extensions.each do |name|
+        named = namespaces.fetch(name, nil) or next
+        next unless named.kind == "module" && outlines.none? { _1.name == name }
+
+        namespaces[name] = named.with(extends: named.extends | [Outline::ROUTES])
       end
       # A module of the source that Object or Kernel mixes in cannot have
       # Object for its self, which RBS gives a module that names none: the
@@ -2086,6 +2121,31 @@ module Sigfactory
             methods: namespace_of(name).defined_methods.reject(&:singleton).to_h { [_1.name, _1.parameters] }
           )
         end
+      end
+
+      # The union of the objects that hold each module of the app with no
+      # self type: an instance of a class that includes it, and a class or
+      # module that extends itself with it. A holder below another adds
+      # nothing. A helper of the views has its own notes (HelperSelf).
+      # @rbs typed: bool
+      #: (bool) -> Hash[String, String]
+      def module_selves(typed)
+        spaces = @facts.namespaces + @facts.patches
+        lines = spaces.map(&:name).uniq.to_h { [_1, lineage([_1])] }
+        classes = spaces.select { _1.kind == "class" }.map(&:name).uniq
+        extended = spaces.to_h { [_1.name, lineage(_1.extends)] }
+        @facts.namespaces.select { _1.kind == "module" }.map(&:name).uniq.filter_map do |name|
+          next if outside?(name) || !known?(name) || self_typed?(name) != typed || @declared.self_type?(name) || mixed_helper?(name)
+
+          held = [
+            [classes.select { lines.fetch(_1).include?(name) }, ->(each) { "::#{each}" }],
+            [extended.select { |_, all| all.include?(name) }.keys, ->(each) { "singleton(::#{each})" }]
+          ] #: Array[[Array[String], ^(String) -> String]]
+          types = held.flat_map do |holders, written|
+            holders.reject { |each| ((lines.fetch(each) - [each]) & holders).any? || !known?(each) }.map { "#{written.call(_1)} & ::#{name}" }
+          end
+          [name, types.join(" | ")] if types.size > (typed ? 1 : 0)
+        end.to_h
       end
 
       #: () -> TestHelperSelf::Known
@@ -6144,9 +6204,10 @@ module Sigfactory
 
         kinds = method.parameters.map(&:kind)
         return if filters && !kinds.include?("rest")
-        return unless options.empty? || kinds.include?("rest") || kinds.include?("keyrest")
+        named = method.parameters.map(&:name)
+        return unless options.empty? || kinds.include?("rest") || kinds.include?("keyrest") || options.all? { named.include?(_1) }
 
-        types = options.to_h { [_1, "(#{CALLBACK}) | T"] }
+        types = options.to_h { [_1, "(#{_1 == "with" ? RESCUER : CALLBACK}) | T"] }
         generic = options.empty? ? "" : "[T] "
         rests = filters ? [CALLBACK, "untyped"] : ["untyped"]
         rests.map do |rest|
