@@ -1,0 +1,3 @@
+SHOP = { "write" => {"app/models/k0a.rb" => "class K0a\n  def one = held_k0a(1)\n\n  private\n\n  def held_k0a(item) = @kept = item\nend\n", "app/models/ch7.rb" => "class Ch7\n  def one = held_h7(1)\n  def method_missing(target, *) = send(target, :odd)\n  def respond_to_missing?(*) = true\n  def go = (method_missing(:size) rescue 1)\n  def two = [self].each { |box| box.held_h7(2) }\n  attr_reader :kept\n\n  private\n\n  def held_h7(item) = @kept = item\nend\n"} }.freeze
+RUN = "Ch7.new.tap { |b| b.two }.kept"
+CASES = [["h7_missing", nil, ":odd", "Ch7#held_h7(item)"], ["h7_missing plain", nil, "1", "K0a#held_k0a(item)"]].freeze

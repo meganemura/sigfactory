@@ -1,0 +1,3 @@
+SHOP = { "write" => {"app/models/k0a.rb" => "class K0a\n  def one = held_k0a(1)\n\n  private\n\n  def held_k0a(item) = @kept = item\nend\n", "app/models/ch11.rb" => "class Ch11\n  def one = held_h11(1)\n  def relay_h11(first, target, last = nil) = send(target, :odd)\n  def go = (relay_h11(1, :size) rescue 1)\n  def two(pair = [1, [:held, :h11].join(\"_\").to_sym]) = relay_h11(*pair, :size)\n  attr_reader :kept\n\n  private\n\n  def held_h11(item) = @kept = item\nend\n"} }.freeze
+RUN = "Ch11.new.tap { |b| b.two }.kept"
+CASES = [["h11_splat", nil, ":odd", "Ch11#held_h11(item)"], ["h11_splat plain", nil, "1", "K0a#held_k0a(item)"]].freeze

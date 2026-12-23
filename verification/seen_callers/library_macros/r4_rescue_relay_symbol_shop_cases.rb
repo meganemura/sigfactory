@@ -1,0 +1,3 @@
+SHOP = { "write" => {"app/models/k0a.rb" => "class K0a\n  def one = held_k0a(1)\n\n  private\n\n  def held_k0a(item) = @kept = item\nend\n", "app/models/cr4.rb" => "class Cr4\n  include ActiveModel::Model, ActiveModel::Validations, ActiveSupport::Rescuable\n  attr_accessor :a\n  attr_reader :kept\n  def one = held_r4(1)\n  def self.relay_r4(target, *rest, **opts) = send(target, *rest, **opts)\n  relay_r4 :rescue_from, ArgumentError, with: :held_r4\n\n  private\n\n  def held_r4(item) = @kept = item\nend\n"} }.freeze
+RUN = "Cr4.new.tap { |b| b.rescue_with_handler(ArgumentError.new) }.kept"
+CASES = [["r4_rescue_relay_symbol", nil, ":odd", "Cr4#held_r4(item)"], ["r4_rescue_relay_symbol plain", nil, "1", "K0a#held_k0a(item)"]].freeze

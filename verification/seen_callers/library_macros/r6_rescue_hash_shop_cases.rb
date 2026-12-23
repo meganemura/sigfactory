@@ -1,0 +1,3 @@
+SHOP = { "write" => {"app/models/k0a.rb" => "class K0a\n  def one = held_k0a(1)\n\n  private\n\n  def held_k0a(item) = @kept = item\nend\n", "app/models/cr6.rb" => "class Cr6\n  include ActiveModel::Model, ActiveModel::Validations, ActiveSupport::Rescuable\n  attr_accessor :a\n  attr_reader :kept\n  def one = held_r6(1)\n  OPTS = { with: [:held, :r6].join(\"_\").to_sym }.freeze\n  rescue_from ArgumentError, **OPTS\n\n  private\n\n  def held_r6(item) = @kept = item\nend\n"} }.freeze
+RUN = "Cr6.new.tap { |b| b.rescue_with_handler(ArgumentError.new) }.kept"
+CASES = [["r6_rescue_hash", nil, ":odd", "Cr6#held_r6(item)"], ["r6_rescue_hash plain", nil, "1", "K0a#held_k0a(item)"]].freeze

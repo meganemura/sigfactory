@@ -1,0 +1,3 @@
+SHOP = { "write" => {"app/models/k0a.rb" => "class K0a\n  def one = held_k0a(1)\n\n  private\n\n  def held_k0a(item) = @kept = item\nend\n", "app/models/cr3.rb" => "class Cr3\n  include ActiveModel::Model, ActiveModel::Validations, ActiveSupport::Rescuable\n  attr_accessor :a\n  attr_reader :kept\n  def one = held_r3(1)\n  def self.relay_r3(target, *rest, **opts) = send(target, *rest, **opts)\n  relay_r3 :validates, :a, with: [:held, :r3].join(\"_\").to_sym\n\n  private\n\n  def held_r3(item) = @kept = item\nend\n"} }.freeze
+RUN = "Cr3.new.tap(&:valid?).kept"
+CASES = [["r3_validates_relay", nil, ":odd", "Cr3#held_r3(item)"], ["r3_validates_relay plain", nil, "1", "K0a#held_k0a(item)"]].freeze

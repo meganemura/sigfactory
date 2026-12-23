@@ -1,0 +1,3 @@
+SHOP = { "write" => {"app/models/k0a.rb" => "class K0a\n  def one = held_k0a(1)\n\n  private\n\n  def held_k0a(item) = @kept = item\nend\n", "app/models/ch28.rb" => "class Ch28\n  def one = held_h28(1)\n  def self.relay_h28(target) = new.tap { |b| b.send(target, :odd) }\n  def self.go = (relay_h28(:size) rescue 1)\n  attr_reader :kept\n\n  private\n\n  def held_h28(item) = @kept = item\nend\n", "lib/tasks/h28.rake" => "task :h28 do\n  Ch28.relay_h28([:held, :h28].join(\"_\").to_sym)\nend\n"} }.freeze
+RUN = "Ch28.relay_h28([:held, :h28].join(\"_\").to_sym).kept"
+CASES = [["h28_curry", nil, ":odd", "Ch28#held_h28(item)"], ["h28_curry plain", nil, "1", "K0a#held_k0a(item)"]].freeze

@@ -1,0 +1,3 @@
+SHOP = { "write" => {"app/models/k0a.rb" => "class K0a\n  def one = held_k0a(1)\n\n  private\n\n  def held_k0a(item) = @kept = item\nend\n", "app/models/ch8.rb" => "class Ch8\n  def one = held_h8(1)\n  def self.method_added(target)\n    @names = [*@names, target]\n    new.send(target, :odd) if instance_method(target).arity == 1\n  rescue NoMethodError\n    nil\n  end\n  def go = (self.class.method_added(:size) rescue 1)\n  attr_reader :kept\n\n  private\n\n  def held_h8(item) = @kept = item\nend\n"} }.freeze
+RUN = "Class.new(Ch8) { public def pub(x) = x }; Ch8.new.kept"
+CASES = [["h8_added", nil, ":odd", "Ch8#held_h8(item)"], ["h8_added plain", nil, "1", "K0a#held_k0a(item)"]].freeze

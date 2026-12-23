@@ -1,0 +1,3 @@
+SHOP = { "write" => {"app/models/k0a.rb" => "class K0a\n  def one = held_k0a(1)\n\n  private\n\n  def held_k0a(item) = @kept = item\nend\n", "app/models/cu6.rb" => "class Cu6\n  def self.pick_u6(name) = new.tap { |b| b.send(name, :odd) }\n  def self.go = (pick_u6(:size) rescue 1)\n  attr_reader :kept\n  def one(*) = held_u6(1)\n  def self.two = Module.nesting.first.public_send([\"pick_\", \"u6\"].join, [:held, :u6].join(\"_\").to_sym)\n\n  private\n\n  def held_u6(item) = @kept = item\nend\n"} }.freeze
+RUN = "Cu6.two.kept"
+CASES = [["u6_nesting", nil, ":odd", "Cu6#held_u6(item)"], ["u6_nesting plain", nil, "1", "K0a#held_k0a(item)"]].freeze

@@ -1,0 +1,3 @@
+SHOP = { "write" => {"app/models/k0a.rb" => "class K0a\n  def one = held_k0a(1)\n\n  private\n\n  def held_k0a(item) = @kept = item\nend\n", "app/models/ch30.rb" => "class Ch30\n  def one = held_h30(1)\n  def self.relay_h30(target) = new.tap { |b| b.send(target, :odd) }\n  def self.go = (relay_h30(:size) rescue 1)\n  attr_reader :kept\n\n  private\n\n  def held_h30(item) = @kept = item\nend\n", "app/models/c_low.rb" => "class CLow\n  def go(box) = box.class.relay_h30(*[[:held, :h30].join(\"_\").to_sym])\nend\n"} }.freeze
+RUN = "CLow.new.go(Ch30.new).kept"
+CASES = [["h30_struct", nil, ":odd", "Ch30#held_h30(item)"], ["h30_struct plain", nil, "1", "K0a#held_k0a(item)"]].freeze

@@ -1,0 +1,3 @@
+SHOP = { "write" => {"app/models/k0a.rb" => "class K0a\n  def one = held_k0a(1)\n\n  private\n\n  def held_k0a(item) = @kept = item\nend\n", "app/models/cr2.rb" => "class Cr2\n  include ActiveModel::Model, ActiveModel::Validations, ActiveSupport::Rescuable\n  attr_accessor :a\n  attr_reader :kept\n  def one = held_r2(1)\n  validates :a, with: [:held, :r2].join(\"_\").to_sym\n\n  private\n\n  def held_r2(item) = @kept = item\nend\n"} }.freeze
+RUN = "Cr2.new.tap(&:valid?).kept"
+CASES = [["r2_validates", nil, ":odd", "Cr2#held_r2(item)"], ["r2_validates plain", nil, "1", "K0a#held_k0a(item)"]].freeze

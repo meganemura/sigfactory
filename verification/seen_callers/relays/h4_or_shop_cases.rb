@@ -1,0 +1,3 @@
+SHOP = { "write" => {"app/models/k0a.rb" => "class K0a\n  def one = held_k0a(1)\n\n  private\n\n  def held_k0a(item) = @kept = item\nend\n", "app/models/ch4.rb" => "class Ch4\n  def one = held_h4(1)\n  def target_h4 = nil\n  def target_h4=(target)\n    send(target, :odd)\n  end\n  def go = (self.target_h4 = :size)\n  def two = self.target_h4 ||= [:held, :h4].join(\"_\").to_sym\n  attr_reader :kept\n\n  private\n\n  def held_h4(item) = @kept = item\nend\n"} }.freeze
+RUN = "Ch4.new.tap { |b| b.two }.kept"
+CASES = [["h4_or", nil, ":odd", "Ch4#held_h4(item)"], ["h4_or plain", nil, "1", "K0a#held_k0a(item)"]].freeze

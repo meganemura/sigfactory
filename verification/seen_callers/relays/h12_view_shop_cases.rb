@@ -1,0 +1,3 @@
+SHOP = { "write" => {"app/models/k0a.rb" => "class K0a\n  def one = held_k0a(1)\n\n  private\n\n  def held_k0a(item) = @kept = item\nend\n", "app/models/ch12.rb" => "class Ch12\n  def one = held_h12(1)\n  def relay_h12(target) = send(target, :odd)\n  def go = (relay_h12(:size) rescue 1)\n  attr_reader :kept\n\n  private\n\n  def held_h12(item) = @kept = item\nend\n", "app/views/orders/_ch12.html.erb" => "<%= box.relay_h12([:held, :h12].join(\"_\").to_sym) %>\n"} }.freeze
+RUN = "Ch12.new.tap { |b| ActionController::Base.render(partial: \"orders/ch12\", locals: { box: b }) }.kept"
+CASES = [["h12_view", nil, ":odd", "Ch12#held_h12(item)"], ["h12_view plain", nil, "1", "K0a#held_k0a(item)"]].freeze
