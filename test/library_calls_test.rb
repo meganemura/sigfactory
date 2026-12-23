@@ -50,7 +50,7 @@ class LibraryCallsTest < Minitest::Test
   def test_a_name_that_the_text_holds_as_a_value
     { "name = :load\nx.class.public_send(name, rows, :last)" => [[nil, "last"]], "NAMES = %w[load]\nNAMES.each { |name| x.send(name) }" => [[]], "def go(x, name: :load) = x.send(name, *all)" => [nil],
       "@name = \"load\".to_sym\nx.send(\"\#{@name}\", rows)" => [[nil]], "m = x.method(name)\ngo(:load)" => [nil], "name = :load\nrows.map(&name)" => [nil], "name = :load\nname.to_proc.call(x)" => [nil], ":load.to_proc.call(x)" => [nil],
-      "name = :load\n[x, rows].inject(name)" => [nil], "NAME = :load\nrows.each(&NAME)" => [nil], "def_delegators :@page, *NAMES\nNAMES = [:load]" => [nil], "name = :load\non { send(name, rows) }" => [[nil]], "name = \"lo\#{y}\"\nx.send(name, rows)" => [[nil]], "name = :\"\#{y}ad\"\nx.send(name, rows)" => [[nil]] }.each { |text, found| assert_equal found, passed(text), text }
+      "name = :load\n[x, rows].inject(name)" => [[], [nil]], "NAME = :load\nrows.each(&NAME)" => [nil], "def_delegators :@page, *NAMES\nNAMES = [:load]" => [nil], "name = :load\non { send(name, rows) }" => [[nil]], "name = \"lo\#{y}\"\nx.send(name, rows)" => [[nil]], "name = :\"\#{y}ad\"\nx.send(name, rows)" => [[nil]] }.each { |text, found| assert_equal found, passed(text), text }
     ["x.respond_to?(:load)\nx.send(name, *all)", "module Store; alias read load; end\nx.send(name, *all)", "def go(&block) = rows.each(&block)\ngo(:load)", "rows.each(&NAME)\ngo(:load)", "def go = to_enum(__method__)\ngo(:load)", "send(name, *all)\ngo(:load)".then { "module Store; def on = (#{_1.sub("\n", "; ")}); end" },
      "x.send(\"\#{y}=\", rows)\ngo(:load)", "send type: 1\ngo(:load)", "rows.each(&->(row) { row })\ngo(:load)"].each { assert_empty passed(_1), _1 }
   end

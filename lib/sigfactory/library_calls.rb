@@ -469,9 +469,16 @@ module Sigfactory
     #: (Prism::CallNode, Prism::Node, Array[Symbol]) -> Array[passed]
     def self.unwritten(node, by, sends)
       call, arguments = sent(node, sends)
-      sends.include?(call) && !by.is_a?(Prism::BlockArgumentNode) ? passed(arguments.drop(1), nil) : [nil]
+      return [nil] if by.is_a?(Prism::BlockArgumentNode)
+      # A fold hands the method one element, or, where the name is a send's,
+      # calls by the element with nothing.
+      return FOLDED if Folds::NAMES.include?(call)
+
+      sends.include?(call) ? passed(arguments.drop(1), nil) : [nil]
     end
     private_class_method :unwritten
+
+    FOLDED = [[], [nil]].freeze #: Array[passed]
 
     # Whether the calls that give the name which a call sends start at a
     # constant, a global, or a class variable, as in `x.send(Actions.default)`
