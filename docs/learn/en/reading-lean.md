@@ -1,5 +1,5 @@
 ---
-title: "Lean · Chat 10: Read a theorem"
+title: "Lean · Chat 11: Read a theorem"
 ---
 
 ::: summary In this chat

@@ -210,7 +210,7 @@ you forgot
 :::
 
 ::: note
-The types in these extra chats are for the RBS you write yourself in `sig/`. The types that sigfactory works out from your own code hold almost none of them yet. For the `fail!` above, it writes `untyped`.
+The types in these extra chats are for the RBS you write yourself in `sig/`. The types that sigfactory works out from your own code hold almost none of them yet. For the `fail!` above, it writes `untyped`. The exception is the `interface` of [chat 9](what-it-needs.md), which is still an experiment.
 :::
 
 ::: summary What Sora learned

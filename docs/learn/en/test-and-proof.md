@@ -1,5 +1,5 @@
 ---
-title: "Lean · Chat 9: A test and a proof"
+title: "Lean · Chat 10: A test and a proof"
 ---
 
 ::: summary In this chat
@@ -166,7 +166,7 @@ theorem never_higher (price off : Nat) :
 It does not matter who wrote the proof. Lean checks it.
 
 ::: note
-You can [run the Lean code of chats 9 to 11 in your browser](https://live.lean-lang.org/#url=https%3A%2F%2Fraw.githubusercontent.com%2Fmeganemura%2Fsigfactory%2Fmain%2Fdocs%2Flearn%2Fexamples%2Fchats.lean), with nothing to install. The page holds the code that Lean accepts.
+You can [run the Lean code of chats 10 to 12 in your browser](https://live.lean-lang.org/#url=https%3A%2F%2Fraw.githubusercontent.com%2Fmeganemura%2Fsigfactory%2Fmain%2Fdocs%2Flearn%2Fexamples%2Fchats.lean), with nothing to install. The page holds the code that Lean accepts.
 :::
 
 ::: summary What Sora learned
@@ -181,5 +181,5 @@ You can [run the Lean code of chats 9 to 11 in your browser](https://live.lean-l
 
 **Sora**: Different answers!?
 
-**Haru**: There is an important lesson in that. We come back to it in chat 11.
+**Haru**: There is an important lesson in that. We come back to it in chat 12.
 Before that, let's read one more theorem in [the next chat](reading-lean.md).
