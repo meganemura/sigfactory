@@ -37,10 +37,6 @@ module Sigfactory
 
     ALL: Array[String]
 
-    # The names that every object answers, unless its class starts from
-    # nothing.
-    EVERY: Array[String]
-
     # The calls that make a method, with how the text says its name: the
     # first argument, the last one, or each.
     MAKERS: Hash[Symbol, Symbol]
@@ -81,12 +77,6 @@ module Sigfactory
     # The calls whose first argument is a name they call or ask for.
     CALLERS: Array[Symbol]
 
-    # The calls that take a string for the text it is.
-    TEXTS: Array[Symbol]
-
-    # The assertions of a test whose second argument is a name they call.
-    ASSERTIONS: Array[Symbol]
-
     # The calls that give an object a conversion under its own name, by
     # another object's of that name, or give none.
     PASSES: Array[Symbol]
@@ -95,15 +85,9 @@ module Sigfactory
     RENAMES: Array[Symbol]
 
     # Each conversion that some text may make strange, with the first place.
-    # Given other names, it says which of them a text may define in a way
-    # that a reader of defs does not see: under a name that code computes or
-    # a macro takes. The caller reads the defs themselves, and says of a
-    # `define_method` with a block whether the block is one it has read.
     # @rbs texts: Hash[String, String]
-    # @rbs among: Array[String]
-    # @rbs &read: (Prism::CallNode, String) -> bool
-    # : (Hash[String, String], ?Array[String]) ?{ (Prism::CallNode, String) -> bool } -> Hash[String, String]
-    def self.strange: (Hash[String, String], ?Array[String]) ?{ (Prism::CallNode, String) -> bool } -> Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, String]
+    def self.strange: (Hash[String, String]) -> Hash[String, String]
 
     # The method that a call calls and what it hands to it, through a `send`
     # whose text says the name. nil where the text builds the name from
@@ -149,10 +133,6 @@ module Sigfactory
     # @rbs node: Prism::Node?
     # : (Prism::Node?) -> String?
     def self.variable: (Prism::Node?) -> String?
-
-    # The last part of the constant that an expression reads.
-    # : (Prism::Node?) -> String?
-    def self.constant: (Prism::Node?) -> String?
 
     # Whether an expression is a literal text with a call on it that
     # `pattern` does not read.
@@ -264,10 +244,9 @@ module Sigfactory
     # one.
     # @rbs node: Prism::Node
     # @rbs quiet: Set[Prism::Node]
-    # @rbs replaced: (^(Symbol) -> bool)?
-    # @rbs among: Array[String]
-    # : (Prism::Node, Set[Prism::Node], (^(Symbol) -> bool)?, Array[String]) -> Array[String]
-    def self.named: (Prism::Node, Set[Prism::Node], (^(Symbol) -> bool)?, Array[String]) -> Array[String]
+    # @rbs replaced: ^(Symbol) -> bool
+    # : (Prism::Node, Set[Prism::Node], ^(Symbol) -> bool) -> Array[String]
+    def self.named: (Prism::Node, Set[Prism::Node], ^(Symbol) -> bool) -> Array[String]
 
     # The arguments of a call that name a method and make none.
     # @rbs node: Prism::CallNode
@@ -278,10 +257,6 @@ module Sigfactory
     # @rbs node: Prism::CallNode
     # : (Prism::CallNode) -> Array[Prism::Node]
     def self.called: (Prism::CallNode) -> Array[Prism::Node]
-
-    # What `"text".freeze` is said on, in parentheses or not.
-    # : (Prism::Node) -> Prism::Node
-    def self.frozen: (Prism::Node) -> Prism::Node
 
     # A def of a conversion with an end that does not show its class, and
     # one of method_missing with an end that is not super.

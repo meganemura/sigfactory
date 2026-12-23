@@ -210,7 +210,7 @@ class ContractTypesTest < Minitest::Test
   # the skeleton does not write has nothing to type.
   def test_a_contract_adds_nothing_to_what_the_skeleton_does_not_write
     elsewhere = C::Contract.new(name: "paths", premises: [PREMISE], typed: [MEMBER.with(owner: "AbstractController::Paths"), MEMBER.with(name: "controller_route"),
-                                                                             MEMBER.with(name: "process_action"), MEMBER.with(owner: "Order", name: "total")], guards: [], assumed: [])
+                                                                             MEMBER.with(owner: "Order", name: "total")], guards: [], assumed: [])
     assert_equal written(Shop.facts, []), written(facts, [elsewhere])
     assert_equal Sigfactory::Signatures.untyped(Shop.facts, Shop.declarations, Shop.outlines), Sigfactory::Signatures.untyped(facts, Shop.declarations, Shop.outlines, [elsewhere])
   end

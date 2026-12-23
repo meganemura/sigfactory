@@ -53,7 +53,6 @@ module Sigfactory
     :association_targets, #: Hash[String, Hash[String, String]]
     :stand_ins, #: Array[String]
     :core_places, #: Facts::CorePlaces?
-    :untyped_answers, #: Array[UntypedAnswers::Row]?
     :nil_answers, #: Array[String]?
     :answers, #: Array[Facts::Answer]
     :infer_types, #: bool
@@ -1193,7 +1192,6 @@ end
         association_targets: association_targets,
         stand_ins: stand_ins,
         core_places: core_places&.to_h,
-        untyped_answers: untyped_answers&.map(&:to_h),
         nil_answers: nil_answers,
         views: views.map { { owner: _1.owner, helpers: _1.helpers, helper_methods: _1.helper_methods.map(&:to_json_value) } },
         controllers: controllers.map { _1.to_h.merge(callbacks: _1.callbacks.map(&:to_h), arounds: _1.arounds.map(&:to_h), defined: _1.defined.transform_values(&:to_h)) },
@@ -1317,7 +1315,6 @@ end
           association_targets: fetch("association_targets", Hash).to_h { |model, _| [model, self["association_targets"].fetch(model, Hash).to_h { |name, target| [name, Reader.new(target, "facts.association_targets.#{model}.#{name}").as(String)] }] },
           stand_ins: each("stand_ins") { _1.as(String) },
           core_places: self["core_places"].value.nil? ? nil : self["core_places"].then { |found| CorePlaces.new(asked: found.fetch("asked", String), replaced: found.fetch("replaced", Hash).to_h { |name, _| [name, found["replaced"].names(name)] }) },
-          untyped_answers: self["untyped_answers"].value.nil? ? nil : each("untyped_answers") { |row| UntypedAnswers::Row.new(name: row.fetch("name", String), owner: row.fetch("owner", String), gives: row.fetch("gives", String), place: row.fetch("place", String), tops: row.names("tops"), bare: row.names("bare")) },
           nil_answers: self["nil_answers"].value.nil? ? nil : each("nil_answers") { _1.as(String) },
           views: each("views") { View.new(owner: _1.fetch("owner", String), helpers: _1.each("helpers") { |name| name.as(String) }, helper_methods: _1.each("helper_methods") { |method| method.defined_method }) },
           controllers: each("controllers") { _1.controller },

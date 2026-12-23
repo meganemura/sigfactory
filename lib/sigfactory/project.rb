@@ -38,35 +38,18 @@ module Sigfactory
   module SteepJoins
     KEY = :sigfactory_exact_joins #: Symbol
 
-    ANSWERS = :sigfactory_untyped_answers #: Symbol
-
-    # Runs the block with joins that keep untyped, where on is true, and with
-    # the types that calls by some names have on an untyped receiver.
+    # Runs the block with joins that keep untyped, where on is true.
     # @rbs on: bool
-    # @rbs answers: Hash[String, String]
     # @rbs &: () -> untyped
-    #: (bool, ?Hash[String, String]) { () -> untyped } -> untyped
-    def self.exact(on, answers = {})
-      previous = [Thread.current[KEY], Thread.current[ANSWERS]]
+    #: (bool) { () -> untyped } -> untyped
+    def self.exact(on)
+      previous = Thread.current[KEY] #: bool?
       begin
         Thread.current[KEY] = on
-        Thread.current[ANSWERS] = answers.transform_values { type(_1) }
         yield
       ensure
-        Thread.current[KEY], Thread.current[ANSWERS] = previous
+        Thread.current[KEY] = previous
       end
-    end
-
-    # Steep's type of an answer's text.
-    # @rbs text: String
-    #: (String) -> untyped
-    def self.type(text)
-      case text.delete_suffix("?")
-      when UntypedAnswers::BOOL then type = Steep::AST::Types::Boolean.instance #: untyped
-      when UntypedAnswers::STRING then type = Steep::AST::Builtin::String.instance_type
-      else type = Steep::AST::Builtin::Integer.instance_type
-      end
-      text.end_with?("?") ? Steep::AST::Types::Union.build(types: [type, Steep::AST::Types::Nil.instance]) : type
     end
 
     # Whether a type is untyped or holds it, as `::Array[untyped]` does.
@@ -83,7 +66,6 @@ module Sigfactory
     #     def union_type_unify: (*untyped) -> untyped
     #     def no_subtyping?: (sub_type: untyped, super_type: untyped, **untyped) -> untyped
     #     def type_hash: (untyped, hint: untyped) -> untyped
-    #     def type_send: (untyped, **untyped) -> untyped
     #   end
 
     # Steep's own methods, where joins keep untyped.
@@ -131,22 +113,6 @@ module Sigfactory
         super
       end
 
-      # A call by a name that gives one type whoever answers it, on a value
-      # with no type. A block that breaks gives the call another value.
-      # @rbs node: untyped
-      # @rbs options: untyped
-      #: (untyped, **untyped) -> untyped
-      def type_send(node, **options)
-        pair = super
-        send_node = options.fetch(:send_node)
-        return pair unless pair.type.is_a?(ANY) && %i[send csend].include?(send_node.type) && (receiver = send_node.children[0])
-
-        type = (Thread.current[SteepJoins::ANSWERS] || {})[send_node.children[1].to_s]
-        return pair unless type && pair.constr.typing.type_of(node: receiver).is_a?(ANY) && !breaks?(options[:block_body])
-
-        pair.constr.add_typing(node, type:)
-      end
-
       # The keys and the values of a hash literal, each untyped where one
       # of them is.
       # @rbs hash_node: untyped
@@ -180,10 +146,6 @@ module Sigfactory
 
         ANY.instance
       end
-
-      # @rbs node: untyped
-      #: (untyped) -> bool
-      def breaks?(node) = node.is_a?(Parser::AST::Node) && (node.type == :break || node.children.any? { breaks?(_1) })
 
       # :untyped for a key or a value the checker did not type, and for a
       # `**` of anything but a Hash with both typed.
@@ -253,7 +215,6 @@ module Sigfactory
     # @rbs @generic_tails: bool
     # @rbs @raise_ends: Set[[String, Integer, Integer]]
     # @rbs @exact_joins: bool
-    # @rbs @untyped_answers: Hash[String, String]
     # @rbs @steepfile: String
     # @rbs @libraries: Array[String]
     # @rbs @tests: bool
@@ -361,7 +322,6 @@ module Sigfactory
       @generic_tails = false
       @raise_ends = Set.new
       @exact_joins = false
-      @untyped_answers = {}
       @root = File.expand_path(root)
       raise NoSteepfile, "there is no Steepfile in #{@root}" unless File.file?(File.join(@root, "Steepfile"))
 
@@ -1221,18 +1181,6 @@ module Sigfactory
       return if @exact_joins == on
 
       @exact_joins = on
-      @service = nil
-      reread
-    end
-
-    # Body inference gives a call by one of these names on a value with no
-    # type the type it says, `bool`, `bool?`, `String`, or `Integer`
-    # (AnswerTypes). A check knows none.
-    #: (Hash[String, String]) -> void
-    def untyped_answers(types)
-      return if @untyped_answers == types
-
-      @untyped_answers = types
       @service = nil
       reread
     end
@@ -2574,7 +2522,7 @@ module Sigfactory
     #: (Pathname, untyped) -> untyped
     def typecheck(path, target)
       errors = [] #: Array[Exception]
-      file = SteepJoins.exact(@exact_joins, @untyped_answers) { SteepErrors.collect(errors) { service.typecheck_source(path: path, target: target) } }
+      file = SteepJoins.exact(@exact_joins) { SteepErrors.collect(errors) { service.typecheck_source(path: path, target: target) } }
       @checked[path] = file || service.source_files.fetch(path)
       if errors.empty?
         @failed.delete(path.to_s)
@@ -2731,7 +2679,7 @@ module Sigfactory
       signatures = service.signature_services.fetch(target.name)
       subtyping = signatures.current_subtyping or return nil
       source = Steep::Source.parse(content, path: path, factory: subtyping.factory)
-      typing = SteepJoins.exact(@exact_joins, @untyped_answers) do
+      typing = SteepJoins.exact(@exact_joins) do
         Steep::Services::TypeCheckService.type_check(
           source: source, subtyping: subtyping, constant_resolver: signatures.latest_constant_resolver,
           cursor: node.location.expression.begin_pos
@@ -3119,11 +3067,7 @@ module Sigfactory
       return false unless %i[send csend block numblock itblock].include?(node.type)
 
       call = typing.call_of(node: node)
-      kind = CALL_KINDS.fetch(call.class.name, "unknown")
-      # Whoever answers the name, the value has the type (untyped_answers).
-      return false if kind == "untyped" && @untyped_answers.key?(call.method_name.to_s)
-
-      %w[error no_method untyped].include?(kind)
+      %w[error no_method untyped].include?(CALL_KINDS.fetch(call.class.name, "unknown"))
     rescue Steep::Typing::UnknownNodeError
       true
     end

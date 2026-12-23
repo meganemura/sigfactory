@@ -61,8 +61,6 @@ module Sigfactory
 
     @library_names: bool
 
-    @named_answers: bool
-
     @hypotheses: Array[String]
 
     @closed_world_unread: Hash[String, String]?
@@ -717,13 +715,6 @@ module Sigfactory
     # : (Array[String], Facts, Declarations) -> Array[[String, Integer]]
     def named_sends: (Array[String], Facts, Declarations) -> Array[[ String, Integer ]]
 
-    # The names that have a type on a value with none under the premise of
-    # AnswerTypes, and would lose it without: none where it is withdrawn.
-    # @rbs project: Project
-    # @rbs facts: Facts
-    # : (Project, Facts) -> Array[String]
-    def answers_taken: (Project, Facts) -> Array[String]
-
     # A text that does not parse, or a template of which no one reads the
     # Ruby, counts as one that may name any class it spells.
     # @rbs checked: Array[String]
@@ -1343,22 +1334,6 @@ module Sigfactory
     # @rbs facts: Facts
     # : (Project, Array[String], Facts) -> Hash[String, String]
     def unread_code: (Project, Array[String], Facts) -> Hash[String, String]
-
-    # The types of calls on a receiver with no type, by name (AnswerTypes).
-    # @rbs project: Project
-    # @rbs facts: Facts
-    # @rbs rows: Array[UntypedAnswers::Row]
-    # @rbs every: bool
-    # : (Project, Facts, Array[UntypedAnswers::Row], ?every: bool) -> [Hash[String, String], Hash[String, String]]
-    def untyped_answers: (Project, Facts, Array[UntypedAnswers::Row], ?every: bool) -> [ Hash[String, String], Hash[String, String] ]
-
-    # Every Ruby text of the app by its path, with each template as its Ruby.
-    # A script of a shell can read as Ruby too, and its first line says that
-    # it is none.
-    # @rbs project: Project
-    # @rbs facts: Facts
-    # : (Project, Facts) -> Hash[String, String]
-    def app_texts: (Project, Facts) -> Hash[String, String]
 
     # Research, for the closed-world rule: each word of the app's files
     # whose calls the rounds do not weigh (templates, and code files the

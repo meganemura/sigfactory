@@ -1,23 +1,32 @@
-# May a value with no type be an object of a library that the application never names?
+# What gives `x.present?` a type, where nothing is known of `x`?
 
 ## What is unsure
 
-`x.present?` has the type `bool` on a value with no type, where no body that may answer it gives anything else.
-An application loads hundreds of gems, and some give another kind of value by a common name: `Vips::Image#==` gives an image, and `Parslet::Atoms::DSL#present?` a parser.
-An object of such a class can only reach the application's code through a library, and nothing shows yet that it never does.
+Nearly every body of `present?`, `nil?`, `==`, or `to_s` gives the same type, so a method that ends with `x.present?` could be `bool` with nothing known of `x`.
+Some libraries answer with another value: `Vips::Image#==` gives an image, and a `Jbuilder` answers any name.
+A rule was built that counts such a class only where the application's text names it or its library.
+That is a premise about where values come from, and it does not hold.
+In Writebook, the `.jbuilder` templates hold a `Jbuilder` that no text names, and `json.blank?` gives nil there.
+`ActionText::Content#fragment` hands out nodes of Nokogiri in the same way.
 
 ## What the code does now
 
-A body of Ruby's core or of Rails counts always.
-A body of another library counts where a text of the application names the library or the class, and for a tool, such as Bundler or RuboCop, only where it names the class (`AnswerTypes::TOOLS` in `lib/sigfactory/answer_types.rb`).
-For the rest it is a premise with a name: `sigfactory assumed` prints it for each name that stands on it, and `Sigfactory.does_not_hold` takes those types away.
+Such a call is untyped, and so is a method that ends with it.
 
 ## Size
 
-At 2026-12-23, 33 of the 34 names have a type in Writebook and in CodeTriage, and 25 in Lobsters.
-With every body counted, no name keeps its type in any of the three, so each of these types stands on the premise.
+At 2026-12-23, by local runs on Writebook, Campfire, CodeTriage, and Lobsters with types from bodies and interfaces on, this many methods gained a type:
+
+| What is taken for granted | Methods |
+|---|---|
+| No object of a library that the text does not name is asked one of 34 names | 91 |
+| No object of a few named classes (`Jbuilder`, `Builder::XmlBase`, `Vips::Image`, `Parslet::Atoms::DSL`) is asked one of the 14 names that every object answers | 46 |
+| The same without `==` and `eql?` | 29 |
+| Nothing, over the classes that the booted application holds | 0 |
+
+The second and the third row are ceilings, since not every other body was read.
+With nothing taken for granted, four methods of Campfire gain a type once a few bodies that give the same type are read.
 
 ## What would settle it
 
-A value of an unnamed library that reaches a call with no typed receiver in an application, seen with sigtap or by hand, would refuse the premise.
-A walk over the library's public methods that shows which classes a caller can get from the names the application uses would prove it.
+A condition that a machine checks in each application in place of the premise: naming a library counts as naming each gem it depends on in the lock, Rails and its own dependencies always count, and an object that answers every name counts where a template or a text can hold one.
