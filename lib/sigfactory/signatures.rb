@@ -4612,6 +4612,7 @@ module Sigfactory
           text = patched(patch)
           (texts[Signatures.path_of(patch.name)] ||= []) << text if text
         end
+        unsaid_methods.each { |name, text| (texts[Signatures.path_of(name)] ||= []) << text }
         if @facts.check_tests
           @facts.test_patches.each do |patch|
             text = patched(patch)
@@ -4884,6 +4885,39 @@ module Sigfactory
                 "add the missing methods to the library's signature")
         end
         written
+      end
+
+      # Each class of a library that the checked code calls a method of which
+      # no signature declares, with that method, untyped, as the booted app
+      # answered for it (UnsaidMethods). A `new` that is not Ruby's own does
+      # not say what `initialize` takes, and one that takes nothing is what
+      # the signature of every object says.
+      #: () -> Array[[String, String]]
+      def unsaid_methods
+        @facts.answers.filter_map do |answer|
+          name = answer.name
+          above = answer.ancestors
+          next if above.nil? || answer.kind != "class" || !@declared.library?(name) || outside?(name) || @facts.model(name) || !@declared.type_params(name).empty?
+
+          found = answer.instance_methods.filter_map do |method, reply|
+            next unless reply.is_a?(Facts::Method) && !method.include?("`")
+
+            if method == "initialize"
+              made = answer.singleton_methods["new"]
+              next unless made.is_a?(Facts::Method) && made.visibility == "public" && made.parameters == reply.parameters && !reply.parameters.empty?
+              next if (above - OBJECT_ANCESTORS).any? { @declared.member?(_1, :instance, method) || @declared.member?(_1, :singleton, "new") }
+
+              "def initialize: #{Signatures.parameters(reply.parameters)} #{LIBRARY_BLOCK} -> void"
+            elsif above.none? { instance_method?(_1, method) }
+              "#{"private " if reply.visibility == "private"}def #{Signatures.method_name(method)}: #{Signatures.parameters(reply.parameters)} #{LIBRARY_BLOCK} -> untyped"
+            end
+          end
+          next if found.empty?
+
+          leave(name, "called methods", "the app calls #{found.size} methods of the class that the library's signature does not declare, so sigfactory writes them untyped, as the booted app reports them",
+                "add the missing methods to the library's signature")
+          [name, "class ::#{name}\n#{Signatures.indent(found)}\nend\n"]
+        end
       end
 
       # @rbs name: String

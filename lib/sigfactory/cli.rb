@@ -192,7 +192,7 @@ module Sigfactory
       # signature, and the facts describe those.
       project, declared = library_declarations
       facts = if project && declared
-                read = @workspace.reflect(declared.claims, declared.names, @workspace.unknown_references(project.checked_files, declared), standard_libraries(project),
+                read = @workspace.reflect(@workspace.asking(declared, project.checked_files), declared.names, @workspace.unknown_references(project.checked_files, declared), standard_libraries(project),
                                            checked: project.checked_files)
                 # The app is read again with the libraries it says it can
                 # call declared and the tests it checks, as fresh_facts would.
@@ -200,7 +200,7 @@ module Sigfactory
                   read
                 else
                   declared = declarations(project)
-                  @workspace.reflect(declared.claims, declared.names, @workspace.unknown_references(project.checked_files, declared), standard_libraries(project),
+                  @workspace.reflect(@workspace.asking(declared, project.checked_files), declared.names, @workspace.unknown_references(project.checked_files, declared), standard_libraries(project),
                                            checked: project.checked_files)
                 end
               else

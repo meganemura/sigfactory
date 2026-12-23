@@ -2481,6 +2481,14 @@ module Sigfactory
       # : (Facts::Patch) -> Array[String]
       def library_methods: (Facts::Patch) -> Array[String]
 
+      # Each class of a library that the checked code calls a method of which
+      # no signature declares, with that method, untyped, as the booted app
+      # answered for it (UnsaidMethods). A `new` that is not Ruby's own does
+      # not say what `initialize` takes, and one that takes nothing is what
+      # the signature of every object says.
+      # : () -> Array[[String, String]]
+      def unsaid_methods: () -> Array[[ String, String ]]
+
       # @rbs name: String
       # : (String) -> bool
       def configured?: (String) -> bool

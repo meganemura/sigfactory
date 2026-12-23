@@ -57,6 +57,7 @@ require_relative "route_reach"
 require_relative "signatures"
 require_relative "record_ends"
 require_relative "tuple_ends"
+require_relative "unsaid_methods"
 require_relative "view_variables"
 require_relative "bot_results"
 require_relative "void_results"
@@ -618,7 +619,7 @@ module Sigfactory
       unheld = @unheld
       raise BootFailed.new(unheld, "") if unheld
 
-      claims = declared.claims
+      claims = asking(declared, checked)
       names = (declared.names if libraries)
       # The text of a plain project is read again on every run: it costs a
       # parse of the checked files, as the outlines do, and boots nothing.
@@ -653,6 +654,19 @@ module Sigfactory
       refreshed = current.with(inputs: inputs, answers: claims.kept(current.answers))
       write_facts(refreshed)
       refreshed
+    end
+
+    # What the app is asked: whether what its own signature files claim is
+    # so, and what the methods take that the checked code calls on a class of
+    # a library and no signature declares (UnsaidMethods).
+    # @rbs declared: Declarations
+    # @rbs checked: Array[String]
+    #: (Declarations, Array[String]) -> FalseSignatures::Claims
+    def asking(declared, checked)
+      return declared.claims if plain?
+
+      texts = checked.select { _1.end_with?(".rb") }.sort.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }
+      declared.claims.with(unsaid: UnsaidMethods.of(texts, declared))
     end
 
     # The facts with the values a run fills from the checked files
