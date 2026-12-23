@@ -552,6 +552,23 @@ module Sigfactory
     # : (Project, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def without_set_up: (Project, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
 
+    # The diagnostics without the refusals of a nil that a test writes out for
+    # a column of `Model.new` (NilGiven). The checker reads the files that may
+    # hold one again, with a value of any type in place of each such nil.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_nil_given: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # Whether each definition the app has of the writer is a def that takes a
+    # nil as Rails' own writer does.
+    # @rbs code: Hash[String, String]
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs writer: String
+    # : (Hash[String, String], Array[Redefined::Definition], String) -> bool
+    def writers_take_nil?: (Hash[String, String], Array[Redefined::Definition], String) -> bool
+
     # Whether a text opens one of the classes and modules above a test class
     # and names the variable: the types of the class's own writes do not say
     # what that code writes.

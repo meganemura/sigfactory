@@ -28,6 +28,7 @@ require_relative "needed"
 require_relative "or_raise"
 require_relative "ranged_rand"
 require_relative "set_up"
+require_relative "nil_given"
 require_relative "required_constants"
 require_relative "scarp_project"
 require_relative "stats"
@@ -1244,7 +1245,7 @@ module Sigfactory
     #: (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def checked(project, facts, paths, untyped:)
       found = without_ranged_rand(project, in_other_forms(project, untyped, paths), paths)
-      found = without_set_up(project, found)
+      found = without_nil_given(project, facts, without_set_up(project, found))
       if found.any? { |diagnostic,| WrappedLists.speaks?(diagnostic) }
         # Tests that the check leaves out run in no process of the app.
         files = ruby_texts(project)
@@ -1407,6 +1408,53 @@ module Sigfactory
       end
       gone = texts.keys.flat_map { |path| read.fetch(path).gone(refused.fetch(path), after.select { _1.path == path }) }.to_set
       checked.reject { |row, _| gone.include?(row) }
+    end
+
+    # The diagnostics without the refusals of a nil that a test writes out for
+    # a column of `Model.new` (NilGiven). The checker reads the files that may
+    # hold one again, with a value of any type in place of each such nil.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    #: (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_nil_given(project, facts, checked)
+      refused = checked.map(&:first).select { TestHelperSelf.test?(_1.path) && NilGiven.may?(_1) }.group_by(&:path)
+      return checked if refused.empty?
+
+      columns = facts.models.to_h { |model| [model.name, model.attributes.map(&:name)] }
+      code = @workspace.other_texts([])
+      definitions = Redefined.definitions(code)
+      # A writer whose name the text does not say may be the column's.
+      return checked if definitions.any? do |one|
+        one.names.nil? ? !one.label.start_with?("prepend", "load of a computed path") : NilGiven::STORES.any? { ClosedWorld.gives?(one, _1) }
+      end
+
+      taken = {} #: Hash[String, bool]
+      takes = lambda do |model, column|
+        columns.fetch(model, []).include?(column) && taken.fetch("#{column}=") { |writer| taken[writer] = writers_take_nil?(code, definitions, writer) }
+      end #: ^(String, String) -> bool
+      read = ruby_texts(project).slice(*refused.keys).to_h { |path, text| [path, NilGiven.new(text, refused.fetch(path), takes)] }
+      texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
+      return checked if texts.empty?
+
+      after = project.telling({}, in_place: texts) do
+        again = project.diagnostics(texts.keys).map(&:first)
+        # A file the checker fails on has no refusal left, and shows none gone.
+        texts = texts.except(*project.failed.keys)
+        again
+      end
+      gone = texts.keys.flat_map { |path| read.fetch(path).gone(checked.map(&:first).select { _1.path == path }, after.select { _1.path == path }) }.to_set
+      checked.reject { |row, _| gone.include?(row) }
+    end
+
+    # Whether each definition the app has of the writer is a def that takes a
+    # nil as Rails' own writer does.
+    # @rbs code: Hash[String, String]
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs writer: String
+    #: (Hash[String, String], Array[Redefined::Definition], String) -> bool
+    def writers_take_nil?(code, definitions, writer)
+      definitions.select { ClosedWorld.gives?(_1, writer) }.all? { |definition| definition.label == "def" && NilGiven.takes_nil?(code.fetch(definition.path), definition.line, writer) }
     end
 
     # Whether a text opens one of the classes and modules above a test class
