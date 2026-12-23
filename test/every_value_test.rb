@@ -94,7 +94,7 @@ class EveryValueTest < Minitest::Test
       "ActiveSupport::Notifications.subscribe(\"sql.active_record\") { |event| event.payload.each_value { keep(_1) } }\n", "ActiveSupport::Notifications.subscribe(\"sql.active_record\", Watcher.new)\n",
       "ActiveSupport::Notifications.subscribe { |*given| keep(given) }\n", "Watcher.attach_to :active_record\nclass Watcher < ActiveSupport::Subscriber\nend\n",
       "Order.send(:transaction) { |held| held }\n", "Order.method(:transaction).call { |held| held }\n",
-      "Order.transaction { |held| keep(held) }\n", "Order.transaction { keep(_1) }\n", "Order.transaction { keep(it) }\n", "Order.transaction(&block)\n", "keep(Order.current_transaction)\n",
+      "Order.transaction { |held| keep(held) }\n", "Order.transaction { keep(_1) }\n", "Order.transaction { keep(it) }\n", "def run(&block) = Order.transaction(&block)\n", "keep(Order.current_transaction)\n",
       "x.is_a?(ActiveRecord::ConnectionAdapters::RealTransaction) || ActiveRecord::Transaction\n"
     ],
     "Ractor" => ["Ractor.new { 1 }\n"],
@@ -123,7 +123,7 @@ class EveryValueTest < Minitest::Test
     "RSpec::Mocks" => ["it \"a\" do\n  allow_any_instance_of(Order).to receive(:a)\n  allow_any_instance_of(Order).to receive(:a).and_return(1)\nend\n"],
     "ActiveRecord::Transaction" => [
       "ActiveSupport::Notifications.subscribe(\"sql.active_record\") { |event| warn(event.payload[:sql]) if event.duration > 1 }\n",
-      "count = 0\ncounter = ->(*, payload) { count += 1 unless payload[:name] == \"SCHEMA\" }\nActiveSupport::Notifications.subscribed(counter, \"sql.active_record\", &block)\n",
+      "def run(&block)\n  count = 0\ncounter = ->(*, payload) { count += 1 unless payload[:name] == \"SCHEMA\" }\nActiveSupport::Notifications.subscribed(counter, \"sql.active_record\", &block)\nend\n",
       "ActiveSupport::Notifications.subscribed(->(event) { keep(event.payload) }, \"render.action_view\") { get(path) }\n", "DatabaseCleaner.strategy = :transaction\n",
       "Order.transaction { save }\nOrder.current_transaction.after_commit { save }\n", "class Transaction\nend\nTransaction.new\n"],
     "Vips" => [
