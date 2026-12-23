@@ -199,8 +199,8 @@ module Sigfactory
       first = list[0]
       named = literal(first)
       if hash?(first) then settle(first)
-      elsif list.size > 1 then open_to([named]) unless list.drop(1).all? { spelled_out?(_1) }
-      else @all ||= !text?(first)
+      elsif !text?(first) then @all = true
+      elsif !list.drop(1).all? { spelled_out?(_1) } then open_to([named])
       end
       list.each_with_index { |item, index| walk(item, false) unless index.zero? && named }
     end
@@ -216,8 +216,9 @@ module Sigfactory
     #: (untyped) -> String?
     def option_of(pair) = pair[0] == :assoc_new ? Reflect.option_name(pair[1]) : nil
 
-    # Whether the one argument of a render is a text, which names a partial.
-    # Any other may be a hash of options, whatever the code calls it.
+    # Whether the first argument of a render is a text, which names a partial.
+    # Any other may be a hash of options, whatever the code calls it, and
+    # Action View then reads no other argument.
     # @rbs node: untyped
     #: (untyped) -> bool
     def text?(node)

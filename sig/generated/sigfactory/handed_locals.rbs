@@ -113,8 +113,9 @@ module Sigfactory
     # : (untyped) -> String?
     def option_of: (untyped) -> String?
 
-    # Whether the one argument of a render is a text, which names a partial.
-    # Any other may be a hash of options, whatever the code calls it.
+    # Whether the first argument of a render is a text, which names a partial.
+    # Any other may be a hash of options, whatever the code calls it, and
+    # Action View then reads no other argument.
     # @rbs node: untyped
     # : (untyped) -> bool
     def text?: (untyped) -> bool
