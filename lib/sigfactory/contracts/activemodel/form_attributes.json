@@ -10,7 +10,8 @@
           "path": "lib/active_model/attributes.rb",
           "key": "ActiveModel::Attributes#initialize@0",
           "bodies": [
-            "780e1d66888b68763e81f3de9b40e2b2802877fa7e317c97cd82ca6984d24984"
+            "780e1d66888b68763e81f3de9b40e2b2802877fa7e317c97cd82ca6984d24984",
+            "d10f32fc9a5fb50cc8f91481d409b0ddf3a527a77ca9ea5bc19f032fd831ba9d"
           ],
           "where_loaded": false,
           "where_written": false
@@ -130,6 +131,7 @@
           "path": "lib/active_model/attribute.rb",
           "key": "ActiveModel::Attribute#value@0",
           "bodies": [
+            "5fe565bdaacea4db4a067eff19c621199062d2b6db35b737866d286e98f6f509",
             "7301d8259d7b12ecde4668c63a12530923a9be8f0a4b9a1da14f75b1626f7834"
           ],
           "where_loaded": false,
@@ -421,7 +423,8 @@
           "path": "lib/active_model/type/decimal.rb",
           "key": "ActiveModel::Type::Decimal#cast_value@0",
           "bodies": [
-            "194d14e35ed2c2fa41193db476e6d259ce609cc978956fcfc2d62d5f70fd69a0"
+            "194d14e35ed2c2fa41193db476e6d259ce609cc978956fcfc2d62d5f70fd69a0",
+            "a56763a7435ee5752a07342191b047ed164abf96a1e6075533bfceb4d9e332e6"
           ],
           "where_loaded": false,
           "where_written": false
@@ -441,7 +444,8 @@
           "path": "lib/active_model/type/decimal.rb",
           "key": "ActiveModel::Type::Decimal#apply_scale@0",
           "bodies": [
-            "28d9a9850454491fba6e4048a2706e282d5fbc3fe04a1b4dfb25fd1a379a9f92"
+            "28d9a9850454491fba6e4048a2706e282d5fbc3fe04a1b4dfb25fd1a379a9f92",
+            "731ffa2667a7e1f9c4d4721465da6313565d6709f48b10ae40f218b857180564"
           ],
           "where_loaded": false,
           "where_written": false

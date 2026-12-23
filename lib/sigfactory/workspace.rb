@@ -1258,17 +1258,21 @@ module Sigfactory
       found[GroupedScopes::KEY] = grouping if grouping
       # Share only the source inventory for this pass. Which definitions
       # can answer still depends on each member's receiver and side.
-      late = ClosedWorld.late_mixins(texts).first unless closed.empty?
+      # A name that a text computes and does not spell counts for each type
+      # but the ones that rest on the premise of a library's values.
+      resting = resting_members(expanded)
+      late = [true, false].to_h { |in_sight| [in_sight, closed.empty? ? nil : ClosedWorld.late_mixins(texts, in_sight:).first] } #: Hash[bool, String?]
       inventory = [] #: Array[Redefined::Definition]
-      inventory = Redefined.definitions(texts) unless closed.empty? || late
+      inventory = Redefined.definitions(texts) unless closed.empty? || late.values.all?
       lines = closed.empty? ? {} : ancestries(facts, texts) #: Hash[String, Set[String]]
       closed.each do |member|
         names = [member.name, *member.calls.map { _1.split("#", 2).last.to_s }].uniq
         held = [member.owner, *member.calls.map { _1.split("#", 2).first.to_s }].uniq
         instance = !member.owner.include?(Signatures::SINGLETON) && member.calls.none? { _1.include?(Signatures::SINGLETON) }
-        answered_ahead(texts, names, aside(facts, lines, held), inventory, late, instance:).each { |name, place| found[name] ||= place }
+        in_sight = resting.include?(member.method_name)
+        answered_ahead(texts, names, aside(facts, lines, held), inventory, late[in_sight], in_sight:, instance:).each { |name, place| found[name] ||= place }
       end
-      found.merge!(replaced_readers(typed, whole, facts, definitions, boot, mixed)) unless typed.empty? && facts.forms.nil? && facts.graphql.nil?
+      found.merge!(replaced_readers(typed, resting, whole, facts, definitions, boot, mixed)) unless typed.empty? && facts.forms.nil? && facts.graphql.nil?
       changed_params(every, compiled, uncompiled, facts).each { |name, place| found[name] ||= place }
       changed_forms(every, uncompiled, facts, boot, mixed).each { |name, place| found[name] ||= place }
       found.merge!(ahead_of_routes(whole, facts))
@@ -1467,7 +1471,8 @@ module Sigfactory
     # boot ran the file and cannot have skipped the statement
     # (ClosedWorld.skipped), unless it stands in the method's owner itself.
     # A definition counts where its text gives the name, or where
-    # it is a define_singleton_method of a computed one, and where nothing
+    # it is a define_singleton_method of a computed one that the text spells
+    # (ClosedWorld.gives_in_sight?), and where nothing
     # shows that its owner is no class whose objects have the method. One in
     # a module that code run after the boot mixes in (mixed) counts on any
     # object, and so does one in a module which that module holds; a prepend
@@ -1477,15 +1482,19 @@ module Sigfactory
     # member's value (makes) is such a method too, which Ruby's Class
     # answers. A method that a typed one calls by name
     # (Contracts::Member#calls) is asked for the same way, keyed by "#" and
-    # its name, as answered_ahead keys it.
+    # its name, as answered_ahead keys it. resting names the methods whose
+    # type takes it for granted that no code hides what it replaces: a
+    # definition of a computed name that its text does not spell counts for
+    # every other.
     # @rbs typed: Array[Contracts::Member]
+    # @rbs resting: Set[String]
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
     # @rbs definitions: Array[Redefined::Definition]
     # @rbs boot: ClosedWorld::Boot
     # @rbs mixed: Set[String]?
-    #: (Array[Contracts::Member], Hash[String, String], Facts, Array[Redefined::Definition], ClosedWorld::Boot, Set[String]?) -> Hash[String, String]
-    def replaced_readers(typed, texts, facts, definitions, boot, mixed)
+    #: (Array[Contracts::Member], Set[String], Hash[String, String], Facts, Array[Redefined::Definition], ClosedWorld::Boot, Set[String]?) -> Hash[String, String]
+    def replaced_readers(typed, resting, texts, facts, definitions, boot, mixed)
       # What such a prepend puts ahead is the def of a module that the boot
       # or later code (mixed) mixes in, and both are read here.
       definitions = definitions.reject { _1.label.end_with?(Redefined::TO_ANY) }
@@ -1534,11 +1543,13 @@ module Sigfactory
         (facts.graphql&.family || []).flat_map { [_1, "#{_1}#{Signatures::SINGLETON}"] }
       parents = [*made, *asked.map { _1[1] }].map { _1.delete_suffix(Signatures::SINGLETON) }.uniq.to_h { [_1, superclasses_of(_1, named, settled, libraries)] } #: Hash[String, Set[String]]
       asked.group_by(&:first).each do |name, rows|
-        giving = any + definitions.select { ClosedWorld.gives?(_1, name) }
+        giving = any | definitions.select { ClosedWorld.gives?(_1, name) }
         next if giving.empty?
 
+        shown = giving.select { ClosedWorld.gives_in_sight?(_1, name, texts.fetch(_1.path)) }
+
         rows.each do |_, owner, key|
-          place = giving.find { anywhere.include?(_1) || replaces?(_1, owner, chains, kinds, parents, boot: at_boot.(_1), ran: booted.include?(_1.path)) || (name == "new" && makes?(_1, owner, chains)) }
+          place = (resting.include?(key) ? shown : giving).find { anywhere.include?(_1) || replaces?(_1, owner, chains, kinds, parents, boot: at_boot.(_1), ran: booted.include?(_1.path)) || (name == "new" && makes?(_1, owner, chains)) }
           found[key] ||= "#{place.path}:#{place.line}" if place
         end
       end
@@ -1859,6 +1870,20 @@ module Sigfactory
       false
     end
 
+    # The methods whose type rests on the premise of a library's values, and
+    # those that every such type alone calls on self, as replaced_readers
+    # and answered_ahead key them. A method that a type off the premise
+    # needs too is not among them.
+    # @rbs contracts: Array[Contracts::Contract]
+    #: (Array[Contracts::Contract]) -> Set[String]
+    def resting_members(contracts)
+      on, off = contracts.partition { _1.assumed.include?(Contracts::LIBRARY_VALUES) }.map { |each| each.flat_map(&:typed) }
+      keys = lambda do |members|
+        members.flat_map { [_1.method_name, *_1.calls.map { |call| "##{call.split("#", 2).last}" }, *_1.makes.map { |made| "#{Contracts.factory(made)}#new" }] }.to_set
+      end
+      keys.(on) - keys.(off)
+    end
+
     # For each name a closed member stands on (Contracts::Member#closed)
     # that the checked code may answer ahead of the library after the boot
     # (ClosedWorld.may_answer_ahead?), keyed by "#" and the name, so no
@@ -1872,14 +1897,17 @@ module Sigfactory
     # A definition on the object of named classes or modules, as a def of
     # self or a prepend to a singleton class, answers calls on those objects
     # alone, so it does not count for a member that answers instances.
+    # in_sight says that the member rests on the premise of a library's
+    # values: a computed name counts then only where its text spells it.
     # @rbs texts: Hash[String, String]
     # @rbs names: Array[String]
     # @rbs aside: Set[String]
     # @rbs instance: bool
     # @rbs inventory: Array[Redefined::Definition]
     # @rbs late: String?
-    #: (Hash[String, String], Array[String], Set[String], Array[Redefined::Definition], String?, ?instance: bool) -> Hash[String, String]
-    def answered_ahead(texts, names, aside, inventory, late, instance: false)
+    # @rbs in_sight: bool
+    #: (Hash[String, String], Array[String], Set[String], Array[Redefined::Definition], String?, in_sight: bool, ?instance: bool) -> Hash[String, String]
+    def answered_ahead(texts, names, aside, inventory, late, in_sight:, instance: false)
       return {} if names.empty?
 
       definitions = inventory.reject do |definition|
@@ -1891,7 +1919,8 @@ module Sigfactory
       end
       found = {} #: Hash[String, String]
       names.each do |name|
-        place = late || definitions.find { ClosedWorld.may_define?(texts, name, definitions: [_1]) }&.then { "#{_1.path}:#{_1.line}" }
+        given = definitions.find { in_sight ? ClosedWorld.gives_in_sight?(_1, name, texts.fetch(_1.path)) : ClosedWorld.may_define?(texts, name, definitions: [_1]) }
+        place = late || ("#{given.path}:#{given.line}" if given)
         found["##{name}"] = place if place
       end
       found

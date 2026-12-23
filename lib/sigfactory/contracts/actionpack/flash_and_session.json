@@ -76,7 +76,7 @@
         "a view or a helper that reads flash or session renders for an Action Controller controller, whose flash and session they are",
         "standard Rails request dispatch: the controller runs inside a request",
         "no middleware or application code replaces the session object with one of another class",
-        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code put together at run time, or a class reached without its constant"
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],
@@ -173,7 +173,7 @@
         "a view or a helper that reads flash or session renders for an Action Controller controller, whose flash and session they are",
         "standard Rails request dispatch: the controller runs inside a request",
         "no middleware or application code replaces the session object with one of another class",
-        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code put together at run time, or a class reached without its constant"
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],
@@ -410,7 +410,7 @@
         "a view or a helper that reads flash or session renders for an Action Controller controller, whose flash and session they are",
         "standard Rails request dispatch: the controller runs inside a request",
         "no middleware or application code replaces the session object with one of another class",
-        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code put together at run time, or a class reached without its constant"
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],
@@ -507,7 +507,7 @@
         "a view or a helper that reads flash or session renders for an Action Controller controller, whose flash and session they are",
         "standard Rails request dispatch: the controller runs inside a request",
         "no middleware or application code replaces the session object with one of another class",
-        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code put together at run time, or a class reached without its constant"
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],

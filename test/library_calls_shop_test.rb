@@ -29,12 +29,14 @@ class LibraryCallsShopTest < Minitest::Test
         File.write(library, "module Packer\n  def self.go(crate, kind) = crate.class.pack_by(kind, :new)\nend\n")
         Probe.write(dir, "app/models/named_packer.rb", PACKER)
         Probe.write(dir, "config/initializers/packer.rb", "require #{library.inspect}\n")
-        # A new call by a parameter's name reads the libraries again.
-        assert_equal ["::Integer", { "NamedPacker.pack_by" => [[nil, "new"]] }], [written.(), asked.()]
+        # A new call by a parameter's name reads the libraries again. The rows
+        # with no name are sends in the shop's gems whose name a method gives,
+        # which may be any; they pass too little for this method.
+        assert_equal ["::Integer", { "NamedPacker.pack_by" => [[], [nil, "new"], [nil]] }], [written.(), asked.()]
 
         File.write(library, "module Packer\n  def self.go(crate, kind) = crate.class.pack_by(kind, :allocate)\nend\n")
         FileUtils.rm_f(File.join(dir, ".sigfactory/facts.json"))
-        assert_equal ["(::Integer | nil)", { "NamedPacker.pack_by" => [[nil, "allocate"]] }], [written.(), asked.()]
+        assert_equal ["(::Integer | nil)", { "NamedPacker.pack_by" => [[], [nil, "allocate"], [nil]] }], [written.(), asked.()]
       end
     end
   end

@@ -19,7 +19,7 @@ The types kept from the last run are decided again when one of these files chang
 `def Time.zone = 7`, `response.define_singleton_method(:headers) { 7 }`, and `class << zone` answer ahead of the library's method, and no variable is written.
 One check now covers every library method with a shipped type.
 A definition takes the type away where its text gives the method's name and it is made on one object, or on the class by code that runs after the boot.
-A `define_singleton_method` with a computed name counts for every name.
+A `define_singleton_method` with a computed name counted for every name; [it counts now for a name that its text spells](22-names-in-sight.md).
 It does not count where the booted app shows that its owner is no class whose objects have the method.
 
 **A module mixed in after the boot.**
@@ -79,7 +79,7 @@ None of the four measured apps and not the fixture gives one of these methods an
 
 A definition by any other call with a computed name still goes unseen, as does a module of a gem that `extend` gives one object, since only the app's own files are read.
 Campfire sends a computed name to an object the text does not name (`relation.public_send(direction, size)`), so counting these would take every one of these types away there.
-The methods that a contract marks `closed: true` do count them.
+The methods that a contract marks `closed: true` counted them until [a computed name counted only where its text spells the library's](22-names-in-sight.md).
 An object that YAML or Marshal builds can hold any value in any variable, and no write shows it.
 A writer called by a name that a method object or a list gives, such as `public_send(names.last, request: nil)`, goes unseen too.
 
