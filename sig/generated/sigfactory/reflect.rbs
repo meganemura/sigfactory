@@ -1342,6 +1342,14 @@ module Sigfactory
     # : () -> Array[String]
     def self.nil_answers: () -> Array[String]
 
+    # What `x.nil?` and its like give for any object of the booted app, by
+    # the name (EveryAnswer). It is loaded here, since it needs Prism, and
+    # after every class of Rails is.
+    # @rbs root: String
+    # @rbs models: Array[untyped]
+    # : (String, Array[untyped]) -> Hash[String, Hash[Symbol, untyped]]
+    def self.every_answers: (String, Array[untyped]) -> Hash[String, Hash[Symbol, untyped]]
+
     # The belongs_to associations of each model whose writer is Active
     # Record's own on the model and on every model below it, each with the
     # one class that all of them take: whatever the model is, that writer

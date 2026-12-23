@@ -29,6 +29,7 @@ require_relative "next_values"
 require_relative "rest_keys"
 require_relative "repeated_reads"
 require_relative "overrides"
+require_relative "every_value"
 require_relative "nil_calls"
 require_relative "parameters"
 require_relative "passed_on"
@@ -593,7 +594,7 @@ module Sigfactory
         read_from: "text", ruby: Inputs::RUBY, rails: "", inputs: Inputs.read(@root, [*Inputs::PLAIN, *Inputs::SIGNATURES]),
         routes: empty, route_extensions: empty, route_helpers: empty, route_overrides: {}, namespaces: empty, models: empty, tableless: empty, unloaded: empty,
         outside: (empty if declared), referenced: referenced, indexed: {}, installations: {}, delegate_links: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
-        patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, association_targets: {}, stand_ins: empty, core_places: nil, nil_answers: nil, answers: empty,
+        patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, association_targets: {}, stand_ins: empty, core_places: nil, nil_answers: nil, every_answers: nil, answers: empty,
         infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_tasks: switches.fetch("check_tasks"), check_scripts: switches.fetch("check_scripts"), check_config: switches.fetch("check_config"), spec_constants: switches.fetch("spec_constants"),
         untyped_constants: empty, constants: empty, held_constants: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}
       )
@@ -2527,6 +2528,19 @@ module Sigfactory
       end
     end
 
+    # The type that the rounds give a call on a value with no type, by the
+    # name (EveryValue), nothing where no boot says what the names give.
+    # @rbs facts: Facts
+    # @rbs texts: Hash[String, String]
+    # @rbs apart: Hash[String, String]
+    #: (Facts, Hash[String, String], Hash[String, String]) -> Hash[String, String]
+    def every_value(facts, texts, apart)
+      answers = facts.every_answers or return {}
+      every = apart.merge(texts)
+      none = {} #: Hash[String, String]
+      EveryValue.new(answers, later_definitions(none, every, facts), every, ran(facts), facts.templates).names
+    end
+
     # The library method that writes the defs of a delegate line.
     DELEGATE = "Module#delegate" #: String
     # The classes and modules where Ruby looks for a method of nil.
@@ -3437,6 +3451,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       # The names that raise on nil (NilCalls), which the rounds alone
       # declare so: the files written at the end hold no such line.
       nil_calls = nil_calls(facts, declared, texts, apart, elsewhere.mixed)
+      project.untyped_answers(every_value(facts, texts, apart))
       raising = Set.new #: Set[String]
       taken = Set.new #: Set[String]
       read = lambda do |found|
@@ -3732,6 +3747,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         # The interfaces are held to what a check says, and a check joins
         # types as the checker does.
         project.exact_joins(false)
+        project.untyped_answers({})
         decisions = decisions.with(interfaces: interfaces(decisions, writer, facts, methods, texts, apart, seen[1], doubted, moved, open) do |tried|
           project.returning_nil(false)
           write_wanted(writer.files_for(tried, hypotheses: @hypotheses))
@@ -3753,6 +3769,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       project.generic_tails(false)
       project.widened_at({})
       project.exact_joins(false)
+      project.untyped_answers({})
     end
 
     # What Results says of a result that every hold on its method let

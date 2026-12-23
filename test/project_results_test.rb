@@ -277,6 +277,44 @@
     end
   end
 
+  # A call by a name that gives one type whoever answers it has that type on
+  # a receiver with none, for the rounds alone. A block can end the call with
+  # a value of its own, and `&.` with nil.
+  def test_a_call_by_a_name_with_one_answer_has_its_type_on_an_untyped_value
+    code = <<~CODE
+      class ProbeAnswer
+        def shown(x) = x.present?
+        def compared(x) = x[:size] == "small"
+        def negated(x) = !x
+        def perhaps(x) = x&.blank?
+        def picked(x) = x.present? { |y| break y }
+        def counted(x) = x.count
+        def joined(x) = x.blank? ? "none" : x.nil?
+        def own(x) = to_s
+      end
+    CODE
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p(File.join(dir, "app/models"))
+      FileUtils.mkdir_p(File.join(dir, "sig"))
+      File.write(File.join(dir, "Steepfile"), "target :app do\n  check %(app)\n  signature %(sig)\nend\n")
+      File.write(File.join(dir, "sig/probe_answer.rbs"), "class ProbeAnswer\n#{%w[shown compared negated perhaps picked counted joined own].map { "  def #{_1}: (untyped) -> untyped\n" }.join}end\n")
+      File.write(File.join(dir, PATH), code)
+      checkers = [Sigfactory::Project]
+      checkers << Sigfactory::ScarpProject if Sigfactory::ScarpProject.results_supported? && Sigfactory::ScarpProject.untyped_answers_supported?
+      checkers.each do |checker|
+        project = checker.new(dir)
+        project.reading([])
+        project.exact_joins(true)
+        read = -> { project.results([PATH]).to_h { [_1.name, _1.body] } }
+        assert_equal "untyped", read.call.fetch("shown"), checker.name
+        project.untyped_answers({ "present?" => "bool", "==" => "bool?", "!" => "bool", "blank?" => "bool", "nil?" => "bool" })
+        assert_equal({ "shown" => "bool", "compared" => "(bool | nil)", "negated" => "bool", "perhaps" => "(bool | nil)", "picked" => "untyped", "counted" => "untyped", "joined" => "(::String | bool)", "own" => "::String" }, read.call, checker.name)
+        project.untyped_answers({})
+        assert_equal "untyped", read.call.fetch("shown"), checker.name
+      end
+    end
+  end
+
   # A body that ends with a raise under a modifier ends with nil where the
   # raise does not run, where Workspace#raise_ends names the call; elsewhere it
   # stays untyped.

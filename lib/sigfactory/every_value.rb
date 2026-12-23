@@ -1,0 +1,341 @@
+# frozen_string_literal: true
+# rbs_inline: enabled
+
+require "prism"
+require "set"
+require_relative "closed_world"
+require_relative "every_answer"
+require_relative "facts"
+require_relative "outline"
+require_relative "redefined"
+
+module Sigfactory
+  # The names that every value of the app answers alike, as `x.nil?` gives
+  # true or false whatever x is. The checkers leave a call on an untyped value
+  # untyped, so in the rounds of body inference, and nowhere else, they are
+  # told what such a call gives (Project#untyped_answers). `sigfactory check`
+  # reports what it did before.
+  #
+  # The booted app says what every body in the process gives (EveryAnswer).
+  # Here the app's texts say what the boot does not show: a definition that
+  # runs later, a stub that spells the name, and an object of a library that
+  # answers any name with what it builds (EveryAnswer::APART). Any doubt takes
+  # the name away, and the call stays untyped.
+  #
+  # Pure: what the booted app says, the texts, the definitions in them, and
+  # the templates in, names out. It knows Prism and nothing of Steep, files,
+  # or the database.
+  #
+  # It takes one thing for granted: no library puts another body of one of
+  # these names in the app's process after the app has booted.
+  class EveryValue
+    # @rbs @answers: Hash[String, Facts::EveryAnswer]
+    # @rbs @definitions: Array[Redefined::Definition]
+    # @rbs @texts: Hash[String, String]
+    # @rbs @ran: Set[String]
+    # @rbs @templates: Array[Facts::Template]
+    # @rbs @trees: Hash[String, Array[Prism::Node]]
+    # @rbs @reasons: Hash[String, String?]?
+
+    # The names that EveryAnswer reads the bodies of.
+    NAMES = %w[! != equal? is_a? kind_of? instance_of? nil? present? blank?].freeze #: Array[String]
+
+    # The label of a definition that only mixes a module in. The booted app
+    # says what every module of the process gives, mixed in or not, and the
+    # defs of a module that a text makes later are definitions of their own.
+    MIXED = /\A(?:prepend|extend)\b/ #: Regexp
+
+    # The calls that take a name and only call the method, each with the
+    # place of the name among its arguments.
+    CALLERS = {
+      send: 0, public_send: 0, __send__: 0, try: 0, try!: 0, respond_to?: 0, assert_predicate: 1, refute_predicate: 1, assert_not_predicate: 1
+    }.freeze #: Hash[Symbol, Integer]
+
+    # What makes a class of the app answer a name by method_missing.
+    BARE = /\bBasicObject\b|\bundef(?:_method|ine_method)?\b|\bremove_method\b/ #: Regexp
+
+    # How many arguments a plain call of each name passes.
+    ARGUMENTS = EveryAnswer::NAMES #: Hash[String, Integer]
+
+    # The constants and the calls by which a text may hold an object of the
+    # library itself.
+    HELD = {
+      "Jbuilder" => /\bJbuilder/,
+      "Builder" => /(?<![\w:])(?:::)?Builder::|\bXmlMarkup\b|\bXmlBase\b|\bBlankSlate\b|\bto_xml\b/,
+      "ScoutApm" => /\bScoutApm\b(?!::Context\b)/
+    }.freeze #: Hash[String, Regexp]
+
+    # The local that the compiled templates of each handler keep it in.
+    BUILDERS = { "Jbuilder" => ["jbuilder", :json], "Builder" => ["builder", :xml] }.freeze #: Hash[String, [String, Symbol]]
+
+    # The blocks that FactoryBot runs on its proxy, which it also yields.
+    FACTORY_BLOCKS = %i[define modify factory trait transient].freeze #: Array[Symbol]
+
+    # definitions are the ones of the texts that the boot did not run for
+    # sure, and ran the paths that it loaded.
+    # @rbs answers: Hash[String, Facts::EveryAnswer]
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs texts: Hash[String, String]
+    # @rbs ran: Set[String]
+    # @rbs templates: Array[Facts::Template]
+    #: (Hash[String, Facts::EveryAnswer], Array[Redefined::Definition], Hash[String, String], Set[String], Array[Facts::Template]) -> void
+    def initialize(answers, definitions, texts, ran, templates)
+      @answers = answers
+      @definitions = definitions.reject { _1.names.nil? && _1.label.match?(MIXED) }
+      @texts = texts
+      @ran = ran
+      @templates = templates
+      @trees = {} #: Hash[String, Array[Prism::Node]]
+    end
+
+    # The type of a call by each name, as Project#untyped_answers takes it.
+    #: () -> Hash[String, String]
+    def names = NAMES.reject { reasons[_1] }.to_h { [_1, @answers.fetch(_1).gives.to_s] }
+
+    # Why each name is left out, nil for one that is not.
+    #: () -> Hash[String, String?]
+    def reasons = @reasons ||= NAMES.to_h { [_1, reason(_1)] }
+
+    private
+
+    # @rbs name: String
+    #: (String) -> String?
+    def reason(name)
+      answer = @answers.fetch(name, nil) or return "the booted app does not say what answers it"
+      return "of #{answer.held || "no body that gives a value"}" unless answer.gives
+
+      bare = @texts.find { |path, text| !@ran.include?(path) && text.match?(BARE) }
+      return "of the class without Ruby's own methods in #{bare[0]}" if bare
+
+      defined = @definitions.find { |each| ClosedWorld.gives_in_sight?(each, name) { Outline.spelled_names(tree(each.path).first || Prism.parse("").value, [name]).to_set } }
+      return "of the definition at #{defined.path}:#{defined.line}" if defined
+
+      path = @texts.keys.find { spells?(_1, name) }
+      return "#{path} spells it" if path
+
+      path = @texts.keys.find { odd?(_1, name) }
+      return "#{path} calls it with other arguments" if path
+
+      answer.apart.each { |library| (place = apart(library)) && (return "of an object of #{library} in #{place}") }
+      nil
+    end
+
+    # Whether a text calls the name with another number of arguments, so a
+    # method that only bears the name may answer, or tells a mock to answer
+    # a name that the text does not show.
+    # @rbs path: String
+    # @rbs name: String
+    #: (String, String) -> bool
+    def odd?(path, name)
+      text = @texts.fetch(path)
+      return false unless text.include?(name) || text.include?("Mock")
+
+      tree(path).any? do |node|
+        next false unless node.is_a?(Prism::CallNode)
+
+        given = node.arguments&.arguments || []
+        next given.none? || Outline.spelled(given.fetch(0)).nil? if node.name == :expect && node.receiver && text.include?("Mock")
+
+        node.name.to_s == name && !node.receiver.nil? && (given.size != ARGUMENTS.fetch(name) || given.any? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::KeywordHashNode) || _1.is_a?(Prism::ForwardingArgumentsNode) })
+      end
+    end
+
+    # Whether a text holds the name as a symbol, a string, or a label, other
+    # than for a call of it.
+    # @rbs path: String
+    # @rbs name: String
+    #: (String, String) -> bool
+    def spells?(path, name)
+      return false unless @texts.fetch(path).include?(name)
+
+      nodes = tree(path)
+      called = Set.new #: Set[Integer?]
+      nodes.each do |node|
+        case node
+        when Prism::BlockArgumentNode then called << node.expression&.object_id
+        when Prism::CallNode
+          place = CALLERS.fetch(node.name, nil)
+          called << node.arguments&.arguments&.at(place)&.object_id if place
+        end
+      end
+      nodes.any? { |node| (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && node.unescaped == name && !called.include?(node.object_id) }
+    end
+
+    # @rbs path: String
+    #: (String) -> Array[Prism::Node]
+    def tree(path) = @trees[path] ||= EveryValue.nodes(Prism.parse(@texts.fetch(path)).value)
+
+    # The place where an object of the library may be a value like any other,
+    # nil where the texts show that it never is.
+    # @rbs library: String
+    #: (String) -> String?
+    def apart(library)
+      return factories if library == "FactoryBot"
+
+      pattern = HELD[library] or return "a place that is not known"
+      path = @texts.keys.find { @texts.fetch(_1).match?(pattern) && code(_1).match?(pattern) }
+      return path if path
+
+      handler, local = BUILDERS[library]
+      return if handler.nil? || local.nil?
+
+      @templates.find { |template| template.handler == handler && ((code = template.code).nil? || !EveryValue.only_called?(code, local)) }&.path
+    end
+
+    # A text without the parts that hand no object on: the comments, what a
+    # require loads, and a class that gets a module of the app's which does
+    # not speak of self, where self is an object of the class.
+    # @rbs path: String
+    #: (String) -> String
+    def code(path)
+      text = @texts.fetch(path).b
+      result = Prism.parse(@texts.fetch(path))
+      return text unless result.success?
+
+      gone = result.comments.map(&:location)
+      tree(path).each do |node|
+        next unless node.is_a?(Prism::CallNode)
+
+        given = node.arguments&.arguments || []
+        gone.concat(given.map(&:location)) if node.receiver.nil? && %i[require require_relative].include?(node.name)
+        receiver = node.receiver or next
+        gone << receiver.location if %i[prepend include].include?(node.name) && EveryValue.constant(receiver) && given.any? && given.all? { selfless?(EveryValue.constant(_1)) }
+      end
+      gone.each { |place| text[place.start_offset...place.end_offset] = " " * place.length }
+      text
+    end
+
+    # Whether every module that the texts open under the name keeps its self
+    # to itself: no `self`, no `super`, and no call that self answers.
+    # @rbs name: String?
+    #: (String?) -> bool
+    def selfless?(name)
+      opened = @texts.keys.select { name && @texts.fetch(_1).include?(name) }.flat_map { |path| tree(path).select { |node| node.is_a?(Prism::ModuleNode) && EveryValue.constant(node.constant_path) == name } }
+      opened.any? && opened.all? do |each|
+        EveryValue.nodes(each).none? do |node|
+          case node
+          when Prism::SelfNode, Prism::SuperNode, Prism::ForwardingSuperNode then true
+          when Prism::CallNode then node.receiver.nil? && !%i[private public protected raise].include?(node.name)
+          else false
+          end
+        end
+      end
+    end
+
+    # FactoryBot's proxy is self in the blocks of a factory, and what each of
+    # them yields. The rest of what it holds apart stays in the library unless
+    # code names its parts.
+    #: () -> String?
+    def factories
+      @texts.keys.find do |path|
+        text = @texts.fetch(path)
+        next false unless text.match?(/\bfactory\b|FactoryBot|FactoryGirl/)
+        next true if text.match?(/\bregister_strategy\b|\bFactoryBot::(?!Syntax::Methods\b)/)
+
+        tree(path).any? do |node|
+          next false unless node.is_a?(Prism::CallNode) && FACTORY_BLOCKS.include?(node.name) && (block = node.block).is_a?(Prism::BlockNode)
+
+          !block.parameters.nil? || EveryValue.nodes(block).any?(Prism::SelfNode)
+        end
+      end
+    end
+
+    # The last part of a constant's name, nil for another node.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> String?
+    def self.constant(node) = node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode) ? node.name.to_s : nil
+
+    # Every node of a tree, a parent ahead of its parts.
+    # @rbs root: Prism::Node
+    #: (Prism::Node) -> Array[Prism::Node]
+    def self.nodes(root)
+      found = [root] #: Array[Prism::Node]
+      found.each { found.concat(_1.compact_child_nodes) }
+      found
+    end
+
+    # Whether a compiled template uses its builder only as the receiver of a
+    # call whose value nothing reads but another such call. A block that such
+    # a call takes may be given the builder, or a new one, as its parameter.
+    # @rbs code: String
+    # @rbs local: Symbol
+    #: (String, Symbol) -> bool
+    def self.only_called?(code, local)
+      result = Prism.parse(code)
+      result.success? && !kept?(result.value, Set[local], local, nil)
+    end
+
+    # Whether something below the node keeps a builder.
+    # @rbs node: Prism::Node
+    # @rbs builders: Set[Symbol]
+    # @rbs local: Symbol
+    # @rbs above: Prism::Node?
+    #: (Prism::Node, Set[Symbol], Symbol, Prism::Node?) -> bool
+    def self.kept?(node, builders, local, above)
+      if builder?(node, builders)
+        return !(above.is_a?(Prism::DefinedNode) || (above.is_a?(Prism::CallNode) && above.receiver.equal?(node)))
+      end
+
+      inner = builders
+      if node.is_a?(Prism::CallNode) && (receiver = node.receiver) && built?(receiver, builders)
+        # A call of one of the names is the very thing that is asked, and a
+        # value that is read may be a builder too.
+        return true if NAMES.include?(node.name.to_s)
+        return true unless above.is_a?(Prism::StatementsNode) || (above.is_a?(Prism::CallNode) && above.receiver.equal?(node))
+
+        block = node.block
+        return true if block.is_a?(Prism::BlockArgumentNode)
+
+        inner += given(node, block, local) if block.is_a?(Prism::BlockNode)
+      end
+      written = node.is_a?(Prism::LocalVariableOrWriteNode) || node.is_a?(Prism::LocalVariableWriteNode) ? node : nil
+      return !made?(written.value) if written && written.name == local
+
+      node.compact_child_nodes.any? { kept?(_1, inner, local, node) }
+    end
+
+    # Whether a node is a builder, or a call on one.
+    # @rbs node: Prism::Node
+    # @rbs builders: Set[Symbol]
+    #: (Prism::Node, Set[Symbol]) -> bool
+    def self.built?(node, builders)
+      builder?(node, builders) || (node.is_a?(Prism::CallNode) && (receiver = node.receiver) ? built?(receiver, builders) : false)
+    end
+
+    # @rbs node: Prism::Node
+    # @rbs builders: Set[Symbol]
+    #: (Prism::Node, Set[Symbol]) -> bool
+    def self.builder?(node, builders)
+      case node
+      when Prism::LocalVariableReadNode, Prism::ItLocalVariableReadNode then builders.include?(node.is_a?(Prism::LocalVariableReadNode) ? node.name : :it)
+      when Prism::CallNode then node.variable_call? && builders.include?(node.name)
+      else false
+      end
+    end
+
+    # The parameters of a block that may hold a builder. Jbuilder gives the
+    # block of a call with a list each element of it.
+    # @rbs call: Prism::CallNode
+    # @rbs block: Prism::BlockNode
+    # @rbs local: Symbol
+    #: (Prism::CallNode, Prism::BlockNode, Symbol) -> Array[Symbol]
+    def self.given(call, block, local)
+      name = call.name.to_s
+      return [] if local == :json && call.arguments && (!name.end_with?("!") || name == "array!")
+
+      nodes(block).filter_map { |node| node.name if node.is_a?(Prism::RequiredParameterNode) || node.is_a?(Prism::OptionalParameterNode) || node.is_a?(Prism::RestParameterNode) }.compact + %i[it _1]
+    end
+
+    # Whether the value is a builder that the handler makes for the template.
+    # @rbs value: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.made?(value)
+      # Action View writes `xml = xml = ::Builder::XmlMarkup.new(...)`.
+      return made?(value.value) if value.is_a?(Prism::LocalVariableWriteNode)
+
+      value.is_a?(Prism::CallNode) && value.name == :new && value.receiver.is_a?(Prism::Node) && value.receiver.slice.match?(/\A(?:::)?(?:JbuilderTemplate|Builder::XmlMarkup)\z/)
+    end
+
+    private_class_method :kept?, :built?, :builder?, :given, :made?
+  end
+end

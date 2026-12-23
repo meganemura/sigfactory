@@ -580,7 +580,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       graphql = graphql()
       helpers_of_routes = route_helpers
       facts = {
-        sigfactory: 105,
+        sigfactory: 106,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -666,6 +666,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       facts[:core_places] = asked["core_places"] && { asked: asked["core_places"].fetch("asked"), replaced: replaced_core(asked["core_places"].fetch("methods")) }
       # After all of the library code: a part of it may add a method to nil.
       facts[:nil_answers] = nil_answers
+      facts[:every_answers] = (_ = every_answers(root, models))
       File.write(path, JSON.generate(facts))
     end
 
@@ -3110,6 +3111,34 @@ def self.graphql_type_arguments = @graphql_type_arguments
       missing = ask(NilClass, :instance_method, :method_missing) #: untyped
       names |= [:method_missing] unless missing.owner.equal?(BasicObject) && missing.source_location.nil?
       names.map(&:to_s).sort
+    end
+
+    # What `x.nil?` and its like give for any object of the booted app, by
+    # the name (EveryAnswer). It is loaded here, since it needs Prism, and
+    # after every class of Rails is.
+    # @rbs root: String
+    # @rbs models: Array[untyped]
+    #: (String, Array[untyped]) -> Hash[String, Hash[Symbol, untyped]]
+    def self.every_answers(root, models)
+      require_relative "every_answer"
+      columns = {} #: Hash[String, String]
+      models.each do |klass|
+        (klass.attribute_names + klass.attribute_aliases.keys).each { |name| columns[name.to_s] ||= klass.name.to_s }
+      rescue StandardError
+        # A model with no table has no column to ask of.
+        next
+      end
+      gems = Gem.loaded_specs.values.filter_map { |spec| (dir = real(spec.full_gem_path)) && ["#{dir}/", spec.name] }
+      own = "#{real(root)}/"
+      shown = lambda do |file|
+        dir, name = gems.select { file.start_with?(_1.first) }.max_by { _1.first.size }
+        next "#{name} #{file.delete_prefix(dir.to_s)}" if dir && !file.start_with?(own)
+
+        file.start_with?(own) ? file.delete_prefix(own) : File.basename(file)
+      end
+      # sigfactory's own classes leave with this process.
+      modules = ObjectSpace.each_object(Module).reject { ask(_1, :name).to_s.start_with?("Sigfactory::") } #: Array[Module]
+      EveryAnswer.new(modules, columns: columns) { |path| shown.call(real(path) || path) }.answers.transform_values(&:to_h)
     end
 
     # The belongs_to associations of each model whose writer is Active
