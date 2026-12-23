@@ -4031,7 +4031,8 @@ module Sigfactory
       sources = Assigned.run(left_out(sources.keys + facts.templates.map(&:path))).merge(sources)
       overrides = Overrides.new(sources, outlines, facts.namespaces.to_set(&:name), unread:, hooks: HOOKS)
       mixing = {} #: Hash[String, Set[String]]
-      sources.each_value { |text| Outline.of(text, hooks: HOOKS).each { |each| (mixing[each.name] ||= Set.new).merge([*each.includes, *each.extends].map { |one| one.path.split("::").last.to_s }) } }
+      # The outlines hold what a text mixes in from outside the body too.
+      [*sources.each_value.flat_map { Outline.of(_1, hooks: HOOKS) }, *outlines].each { |each| (mixing[each.name] ||= Set.new).merge([*each.includes, *each.extends].map { |one| one.path.split("::").last.to_s }) }
       methods = writer.own_methods(overrides, mixing: mixing).reject { tag_element?(facts, outlines, _1) }
       # A template calls the app's helpers with what its page holds. The
       # rounds read those calls alone: a template gives no result, and its
@@ -4187,7 +4188,7 @@ module Sigfactory
       at_boot = plain? ? ->(_) { false } : at_boot(every_text, ClosedWorld.boot(every_text, facts.load_hooks.to_h { [_1.name, _1.base] }, Redefined.definitions(every_text)), ran(facts)) #: ^(Redefined::Definition) -> bool
       ahead = writer.answering_first(overrides, at_boot, given: elsewhere.given)
       overridden = OverriddenCalls.new(texts, methods.to_set { "#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}" }, ahead,
-                                       groups: facts.namespaces.map(&:name).select { _1.start_with?("#{Specs::NAMESPACE}::") }.to_set, hosted: writer.answering_classes(ahead))
+                                       groups: facts.namespaces.map(&:name).select { _1.start_with?("#{Specs::NAMESPACE}::") }.to_set, hosted: writer.answering_classes(ahead), written: writer.written_for(overrides, at_boot))
       # A def whose name the texts define again on its owner is not
       # evidence of what a call returns: Ruby keeps the last definition. A
       # file that the check leaves out may define it again after the boot.
@@ -4484,7 +4485,7 @@ module Sigfactory
           other_lines.merge(turned_lines)
           results = results.map { reasons.key?([_1.path, _1.line]) ? _1.with(body: "untyped", input: nil) : _1 }
         end
-        replaced_calls, on_lines = elsewhere.affected(observed, below: overridden.found(results, observed), wrong: RubySignatures.wrong(observed, hierarchy, lists: elsewhere.gives?(%w[to_a to_ary])))
+        replaced_calls, on_lines = elsewhere.affected(observed, below: overridden.found(results, observed), wrong: RubySignatures.wrong(observed, hierarchy, lists: elsewhere.gives?(%w[to_a to_ary]), coerces: elsewhere.gives?(%w[coerce])))
         unless on_lines.empty?
           reasons = reasons.merge(replaced_calls) { |_, held, _| held }
           unfollowed_lines.merge(on_lines)

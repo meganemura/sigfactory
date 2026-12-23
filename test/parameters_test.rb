@@ -469,6 +469,14 @@ end
     ["Crate.method(:new)", "delegate :new, to: :crate", "values.map(&:new)", "pick([:new])", "render pick(:new)", "crate.render(:new)"].each do |text|
       assert_match(/names it, and something may call it by that name/, decide(method("initialize"), calls, names(text))["item"], text)
     end
+    # The checker reports no call by these, so any of them may take the name
+    # that a table gives an action.
+    ["Crate.enum_for(OPTIONS[:only], 1)", "Crate.to_enum(name)", "def_delegator :crate, OPTIONS[:only], :make", "delegate(*NAMES, to: :crate)"].each do |text|
+      assert_match(/names it, and something may call it by that name/, decide(method("initialize"), calls, names("OPTIONS = { only: :new }\n#{text}"))["item"], text)
+    end
+    ["Crate.enum_for(:each)", "def each = to_enum(__method__)", "delegate :size, to: :crate"].each do |text|
+      assert_equal({ "item" => "::Integer" }, decide(method("initialize"), calls, names("OPTIONS = { only: :new }\n#{text}")), text)
+    end
   end
 
   def test_an_unresolved_new_on_a_constant_of_another_class_leaves_initialize_closed

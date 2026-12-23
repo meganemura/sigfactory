@@ -30,6 +30,10 @@ module Sigfactory
     # A text without one of these words opens no example group.
     GROUPS: Regexp
 
+    # What a method of Ruby's own gives where another gives it, by what the
+    # checkers name as reached: an error's message is what its to_s says.
+    STANDS_ON: Hash[String, String]
+
     # The object whose code makes the call, as a checker prints its type.
     SELF: Regexp
 
@@ -38,6 +42,8 @@ module Sigfactory
     @bodies: Hash[String, Array[[ Integer, Integer, String?, Integer? ]]]
 
     @decided: Set[String]
+
+    @written: ^(String, String) -> String?
 
     @hosted: ^(String, String, Set[[ String, bool ]]) -> String?
 
@@ -53,13 +59,16 @@ module Sigfactory
     # (Specs), whose blocks run on it and on its instances. hosted gives
     # the place of a class method that may answer on the class of an object
     # that runs a module's methods (Signatures::Writer#answering_classes).
+    # written gives the place of a method of the project's own that an object
+    # of a class may run under a name (Signatures::Writer#written_for).
     # @rbs texts: Hash[String, String]
     # @rbs groups: Set[String]
     # @rbs decided: Set[String]
     # @rbs first: ^(String, bool, String, Set[[String, bool]]?, bool) -> String?
     # @rbs hosted: ^(String, String, Set[[String, bool]]) -> String?
-    # : (Hash[String, String], Set[String], ^(String, bool, String, Set[[String, bool]]?, bool) -> String?, ?groups: Set[String], ?hosted: ^(String, String, Set[[String, bool]]) -> String?) -> void
-    def initialize: (Hash[String, String], Set[String], ^(String, bool, String, Set[[ String, bool ]]?, bool) -> String?, ?groups: Set[String], ?hosted: ^(String, String, Set[[ String, bool ]]) -> String?) -> void
+    # @rbs written: ^(String, String) -> String?
+    # : (Hash[String, String], Set[String], ^(String, bool, String, Set[[String, bool]]?, bool) -> String?, ?groups: Set[String], ?hosted: ^(String, String, Set[[String, bool]]) -> String?, ?written: ^(String, String) -> String?) -> void
+    def initialize: (Hash[String, String], Set[String], ^(String, bool, String, Set[[ String, bool ]]?, bool) -> String?, ?groups: Set[String], ?hosted: ^(String, String, Set[[ String, bool ]]) -> String?, ?written: ^(String, String) -> String?) -> void
 
     # The calls that another body may answer, each with the place of it. rows
     # say whose method each def is.

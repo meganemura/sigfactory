@@ -739,6 +739,8 @@ module Sigfactory
 
     COMPARING: Array[String]
 
+    COMPUTED: ComputedNames
+
     # The calls that make a method of a name they are given out of another.
     GIVERS: Array[Symbol]
 

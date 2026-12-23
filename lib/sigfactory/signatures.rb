@@ -3255,7 +3255,8 @@ module Sigfactory
           family = named.fetch([singleton, name]).filter_map { |other, _, _| other if other != owner && (loose.include?(other) || loose.include?(owner) || meet?(owner, other, kind)) }
           listed = ->(other) { found.key?([other, singleton, name]) || answers?(other, kind, name) }
           below = ->(other) { !above.include?([other, kind]) && (loose.include?(other) || meet?(owner, other, kind)) }
-          replaced = overrides&.place(name, singleton, listed, below, own: ((@prepended || Set.new).one? { last_name(_1) == last_name(owner) } ? owner : nil))
+          values = given.any? { |other| other != owner && (overrides&.rootless&.include?(other) || meet?(owner, other, kind)) }
+          replaced = overrides&.place(name, singleton, listed, below, own: ((@prepended || Set.new).one? { last_name(_1) == last_name(owner) } ? owner : nil), values:)
           # A module that a class extends answers for a class method.
           extended = named.fetch([false, name], []).find { |other, _, _| (loose.include?(other) || holders.fetch([owner, :singleton], Set.new).intersect?(holders.fetch([other, :instance], Set.new))) } if singleton
           replaced ||= "#{extended.first}##{name}" if extended
@@ -3275,7 +3276,7 @@ module Sigfactory
           # which this does not do, so that one stays untyped.
           library = nil if library && how && !@declared.answers?(library, how, name) && !@contracted.key?([how == :singleton ? "#{library}#{SINGLETON}" : library, name])
           # Each class of a library that has a body of its own answers first.
-          replaced ||= "a class of a library" if library && !singleton && OBJECT_ANCESTORS.any? { |each| each == owner || holders.fetch([owner, :instance], Set.new).include?([each, :instance]) }
+          replaced ||= "a class of a library" if (library || @declared.method_named?(name)) && !singleton && OBJECT_ANCESTORS.any? { |each| each == owner || holders.fetch([owner, :instance], Set.new).include?([each, :instance]) }
           Results::Method.new(owner: "::#{owner}", name: name, singleton: singleton, overloaded: false, declared: false,
                               family: family.sort.map { "::#{_1}" }, library: library, replaced: replaced,
                               taken: (overrides&.taken(name) if !singleton && modules.include?(owner)),
@@ -3338,13 +3339,16 @@ module Sigfactory
         loose = held_by(overrides.loose) #: Set[[String, Symbol]]
         %i[instance singleton].each { |side| overrides.loose.each { loose << [_1, side] } }
         listed = ->(owner, singleton, name) { (namespace_named(owner)&.defined_methods || []).any? { _1.name == name && _1.singleton == singleton } } #: ^(String, bool, String) -> bool
+        # A class whose superclass no text settles may stand below any other.
+        adrift = %i[instance singleton].to_h { |side| [side == :singleton, overrides.rootless.flat_map { |each| surroundings([each, side]).flat_map(&:to_a) }.to_set] } #: Hash[bool, Set[[String, bool]]]
+        anything = overrides.rootless.intersect?(overrides.carrying)
         around = {} #: Hash[[String, bool], [Set[[String, bool]], Set[[String, bool]]]]
         answers = {} #: Hash[[String, bool, String, Set[[String, bool]]?, bool], String?]
         lambda do |owner, singleton, name, seen, any = true|
           asked = [owner, singleton, name, seen, any] #: [String, bool, String, Set[[String, bool]]?, bool]
           answers.fetch(asked) do
             own = [owner, singleton ? :singleton : :instance] #: [String, Symbol]
-            above, beside = around[[owner, singleton]] ||= surroundings(own)
+            above, beside = around[[owner, singleton]] ||= surroundings(own).then { |up, by| [up, outside?(owner) ? by : by | (adrift.fetch(singleton) - up)] }
             nearest = above.find { |one, side| listed.(one, side, name) } if seen.nil?
             first = beside.find { |one, side| !outside?(one) && listed.(one, side, name) }
             answers[asked] =
@@ -3355,10 +3359,23 @@ module Sigfactory
                 "#{first[0]}#{first[1] ? "." : "#"}#{name}"
               else
                 found = seen || Set.new #: Set[[String, bool]]
-                open = loose.include?(own) || holders.fetch(own, Set.new).intersect?(loose) || (namespace_named(owner)&.kind == "module" && (given.nil? || given.include?(last_name(owner))))
+                open = (anything && !outside?(owner)) || loose.include?(own) || holders.fetch(own, Set.new).intersect?(loose) || (namespace_named(owner)&.kind == "module" && (given.nil? || given.include?(last_name(owner))))
                 overrides.unlisted(name, above | beside, ->(one, side) { listed.(one, side, name) || found.include?([one, side]) }, ran, of_class: !any && (singleton || other_class?(owner))) || (overrides.anywhere(name) if open)
               end
           end
+        end
+      end
+
+      # Where a method of the app's own stands that an object of a class, or of
+      # one below it, may run under a name, by the class and the name.
+      # @rbs overrides: Overrides
+      # @rbs ran: ^(Redefined::Definition) -> bool
+      #: (Overrides, ^(Redefined::Definition) -> bool) -> ^(String, String) -> String?
+      def written_for(overrides, ran)
+        lambda do |owner, name|
+          around = surroundings([owner, :instance]).reduce(:|) || Set.new #: Set[[String, bool]]
+          own = around.find { |one, side| !outside?(one) && (namespace_named(one)&.defined_methods || []).any? { _1.name == name && _1.singleton == side } }
+          own ? "#{own[0]}##{name}" : overrides.unlisted(name, around, ->(_one, _side) { false }, ran, of_class: true)
         end
       end
 
@@ -3494,6 +3511,11 @@ module Sigfactory
         pairs.select { |_, mixed, _, direct| direct && alone.include?(mixed) && pairs.count { _2 == mixed } == 1 }.to_set { |host, mixed, _, _| [mixed, host] }
       end
 
+      # Ruby's module that gives class methods to each class that includes it,
+      # and their names.
+      SINGLETON_MODULE = "Singleton" #: String
+      OF_SINGLETONS = %w[instance _load].freeze #: Array[String]
+
       # A module of a library that may answer the method ahead of the owner's on
       # an object of a class that has the owner's: one that a class below mixes
       # in, as `include Comparable` does with ==, or one that stands beside a
@@ -3517,6 +3539,8 @@ module Sigfactory
             written = late_mixins(level).select { (_1.how == :extend) == (kind == :singleton) }.map(&:mixed)
             beside = lineage(mixed)
             found = (beside + written).uniq.find { |each| !behind.include?(each) && library_module?(each) && (@declared.answers?(each, :instance, name) || answers?(each, :instance, name)) }
+            # Ruby's Singleton gives the class that includes it methods too.
+            found ||= SINGLETON_MODULE if kind == :singleton && [*space&.includes, *late_mixins(level).map(&:mixed)].any? { |each| each.to_s.delete_prefix("::") == SINGLETON_MODULE } && OF_SINGLETONS.include?(name)
             return found if found
             break if beside.include?(owner)
           end

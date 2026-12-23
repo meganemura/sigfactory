@@ -39,11 +39,16 @@ module Sigfactory
     # A text without one of these words opens no example group.
     GROUPS = /\b(?:#{Specs::GROUPS.join("|")})\b/ #: Regexp
 
+    # What a method of Ruby's own gives where another gives it, by what the
+    # checkers name as reached: an error's message is what its to_s says.
+    STANDS_ON = { "::Exception#message" => "to_s" }.freeze #: Hash[String, String]
+
     # The object whose code makes the call, as a checker prints its type.
     SELF = /\b(?:self|instance|class)\b/ #: Regexp
 
     # @rbs @first: ^(String, bool, String, Set[[String, bool]]?, bool) -> String?
     # @rbs @hosted: ^(String, String, Set[[String, bool]]) -> String?
+    # @rbs @written: ^(String, String) -> String?
     # @rbs @decided: Set[String]
     # @rbs @bodies: Hash[String, Array[[Integer, Integer, String?, Integer?]]]
     # @rbs @passed: Hash[[String, Integer, String], Array[String]]
@@ -58,15 +63,19 @@ module Sigfactory
     # (Specs), whose blocks run on it and on its instances. hosted gives
     # the place of a class method that may answer on the class of an object
     # that runs a module's methods (Signatures::Writer#answering_classes).
+    # written gives the place of a method of the project's own that an object
+    # of a class may run under a name (Signatures::Writer#written_for).
     # @rbs texts: Hash[String, String]
     # @rbs groups: Set[String]
     # @rbs decided: Set[String]
     # @rbs first: ^(String, bool, String, Set[[String, bool]]?, bool) -> String?
     # @rbs hosted: ^(String, String, Set[[String, bool]]) -> String?
-    #: (Hash[String, String], Set[String], ^(String, bool, String, Set[[String, bool]]?, bool) -> String?, ?groups: Set[String], ?hosted: ^(String, String, Set[[String, bool]]) -> String?) -> void
-    def initialize(texts, decided, first, groups: Set.new, hosted: ->(_module, _name, _seen) { nil })
+    # @rbs written: ^(String, String) -> String?
+    #: (Hash[String, String], Set[String], ^(String, bool, String, Set[[String, bool]]?, bool) -> String?, ?groups: Set[String], ?hosted: ^(String, String, Set[[String, bool]]) -> String?, ?written: ^(String, String) -> String?) -> void
+    def initialize(texts, decided, first, groups: Set.new, hosted: ->(_module, _name, _seen) { nil }, written: ->(_class, _name) { nil })
       @first = first
       @hosted = hosted
+      @written = written
       @decided = decided
       @bodies = {}
       @passed = {}
@@ -101,6 +110,8 @@ module Sigfactory
           # The checkers type `self.class` in a module as the module's own
           # object, and Ruby gives the class of the object that holds it.
           why ||= on.filter_map { |name, singleton, _| @hosted.(name, call.name, seen) if singleton }.first unless [nil, "const", "self"].include?(call.receiver)
+          under = call.reached.filter_map { STANDS_ON[_1] }.first
+          why ||= on.filter_map { |name, singleton, _| @written.(name, under) unless singleton }.first if under
           here << [call.path, call.line, call.name, why] if why
         end
         # `rows.map(&:to_s)` calls the method on what the receiver holds.
