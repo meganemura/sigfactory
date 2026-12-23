@@ -1,0 +1,270 @@
+# Generated from lib/sigfactory/written_out.rb with RBS::Inline
+
+module Sigfactory
+  # The methods that a macro of the app's own makes, written out as defs.
+  #
+  #   def has_text(name)
+  #     class_eval <<~CODE, __FILE__, __LINE__ + 1
+  #       def #{name} = text_#{name} || build_text_#{name}
+  #     CODE
+  #   end
+  #
+  #   class Page
+  #     has_text :body
+  #   end
+  #
+  # No def of `Page#body` is in the text, so the checker reads none. This
+  # gives the text of the same program with the macro run by hand: the defs
+  # stand behind the call, on its line, with the call's own symbols in them,
+  # and the macro makes them no more. Every line stays where it was.
+  #
+  # The two programs do the same only where the texts show every call of
+  # the macro (Redefined.macro_calls), each call stands in a class body and
+  # gives a symbol for each parameter that the code reads, and Ruby's own
+  # method object says of every method written here that it was made on
+  # those lines. A library may run the macro again with another symbol, by a
+  # name that it computes (LibraryCalls). That leaves the methods as they
+  # are where the name of each def holds every parameter that its code reads,
+  # as above, and counts everywhere else. A macro for which one of these
+  # fails stays as it is, and so do its calls.
+  #
+  # The tests are no callers, as for HelperSelf: a macro makes the methods of
+  # the app when the app loads, and no request runs a test.
+  #
+  # It is pure: texts and places in, texts out. It knows Prism and nothing
+  # of Steep, files, or Rails.
+  module WrittenOut
+    # The calls that run a string as the body of the class.
+    EVALS: Array[Symbol]
+
+    # The calls that send a name.
+    SENDS: Array[Symbol]
+
+    # A name that code can call as it is written.
+    CALLABLE: Regexp
+
+    # A name that a def can have here.
+    DEFINABLE: Regexp
+
+    # What reads the frame it stands in, so it would see another one in a def.
+    FRAMES: Array[Symbol]
+
+    # The nodes that mean another thing in a def than in a block, or in a
+    # class body than in a macro. A constant is looked up from the place
+    # its code is written in.
+    MOVED: Array[Class]
+
+    # What a definer gives the macro: a symbol. The macro's own result
+    # keeps its type.
+    MADE: String
+
+    # A statement of a macro that makes methods. lines are its own ones,
+    # with those of a heredoc's text.
+    class Definer < Data
+      attr_reader node(): Prism::CallNode
+
+      attr_reader lines(): Range[Integer]
+
+      def self.new: (Prism::CallNode node, Range[Integer] lines) -> instance
+                  | (node: Prism::CallNode, lines: Range[Integer]) -> instance
+
+      def self.members: () -> [ :node, :lines ]
+
+      def members: () -> [ :node, :lines ]
+    end
+
+    # A macro: its name with the last one around it, its def, the statements
+    # that make methods, and the names that it makes private after them.
+    class Macro < Data
+      attr_reader asked(): String
+
+      attr_reader path(): String
+
+      attr_reader def(): Prism::DefNode
+
+      attr_reader definers(): Array[Definer]
+
+      attr_reader hidden(): Set[String]
+
+      def self.new: (String asked, String path, Prism::DefNode def, Array[Definer] definers, Set[String] hidden) -> instance
+                  | (asked: String, path: String, def: Prism::DefNode, definers: Array[Definer], hidden: Set[String]) -> instance
+
+      def self.members: () -> [ :asked, :path, :def, :definers, :hidden ]
+
+      def members: () -> [ :asked, :path, :def, :definers, :hidden ]
+    end
+
+    # A change of a text: the bytes from start to stop become text.
+    class Edit < Data
+      attr_reader start(): Integer
+
+      attr_reader stop(): Integer
+
+      attr_reader text(): String
+
+      def self.new: (Integer start, Integer stop, String text) -> instance
+                  | (start: Integer, stop: Integer, text: String) -> instance
+
+      def self.members: () -> [ :start, :stop, :text ]
+
+      def members: () -> [ :start, :stop, :text ]
+    end
+
+    # A text that may hold a macro.
+    MAKES: Regexp
+
+    # What a text may run a method with whose name it does not spell.
+    COMPUTES: Regexp
+
+    # The macros of the texts, each as `Box.load`: the ones whose callers in
+    # the libraries `of` has to know.
+    # @rbs texts: Array[String]
+    # : (Array[String]) -> Array[String]
+    def self.asked: (Array[String]) -> Array[String]
+
+    # The texts that change, by path. texts are all of the app's Ruby, with
+    # each template as the Ruby it compiles to, or as it is where nothing
+    # says that.
+    # placed gives where Ruby says an instance method of a class is written,
+    # and callers what the libraries pass to each of the macros `asked`.
+    # @rbs texts: Hash[String, String]
+    # @rbs callers: Hash[String, Array[LibraryCalls::passed]]
+    # @rbs placed: ^(String, String) -> Facts::Place?
+    # : (Hash[String, String], Hash[String, Array[LibraryCalls::passed]], ^(String, String) -> Facts::Place?) -> Hash[String, String]
+    def self.of: (Hash[String, String], Hash[String, Array[LibraryCalls::passed]], ^(String, String) -> Facts::Place?) -> Hash[String, String]
+
+    # Whether a call that passes these values runs the method: Ruby raises
+    # on one that passes more or fewer than it takes, or lacks a keyword that
+    # the method requires. The keywords of a call count as one value. nil
+    # may be any number.
+    # @rbs node: Prism::DefNode
+    # @rbs passed: LibraryCalls::passed
+    # : (Prism::DefNode, LibraryCalls::passed) -> bool
+    def self.fits?: (Prism::DefNode, LibraryCalls::passed) -> bool
+
+    # Whether the macro makes a method of one name with one text alone: the
+    # name of each def holds every parameter that the def reads.
+    # @rbs macro: Macro
+    # : (Macro) -> bool
+    def self.told_by_name?: (Macro) -> bool
+
+    # @rbs text: String
+    # @rbs edits: Array[Edit]
+    # : (String, Array[Edit]) -> String
+    def self.changed: (String, Array[Edit]) -> String
+
+    # The macros of a file: each def with a statement of its own body that
+    # makes methods. Such a call anywhere deeper runs under a condition or
+    # in a loop, and one the forms here do not cover stays too, so the def
+    # is no macro of these.
+    # @rbs tree: Prism::Node
+    # @rbs path: String
+    # : (Prism::Node, String) -> Array[Macro]
+    def self.macros_in: (Prism::Node, String) -> Array[Macro]
+
+    # Each def of a tree, with the name of the class or module around it.
+    # @rbs node: Prism::Node
+    # @rbs owner: String
+    # : (Prism::Node, ?String) -> Array[[String, Prism::DefNode]]
+    def self.defs_in: (Prism::Node, ?String) -> Array[[ String, Prism::DefNode ]]
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Definer?
+    def self.definer: (Prism::Node) -> Definer?
+
+    # The names that `private :one, :two` in a macro hides.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[String]
+    def self.hidden_by: (Prism::Node) -> Array[String]
+
+    # The calls of a name that stand as a statement in the body of a class,
+    # each with the class.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # @rbs nesting: Array[String]
+    # : (Prism::Node, Symbol, ?Array[String]) -> Array[[String, Prism::CallNode]]
+    def self.calls_in: (Prism::Node, Symbol, ?Array[String]) -> Array[[ String, Prism::CallNode ]]
+
+    # Whether nothing but a comment follows the call on its line.
+    # @rbs text: String
+    # @rbs call: Prism::CallNode
+    # : (String, Prism::CallNode) -> bool
+    def self.ends_line?: (String, Prism::CallNode) -> bool
+
+    # The defs that the macro makes for the call, on one line, or nil where
+    # the text does not say them exactly.
+    # @rbs macro: Macro
+    # @rbs owner: String
+    # @rbs call: Prism::CallNode
+    # @rbs placed: ^(String, String) -> Facts::Place?
+    # : (Macro, String, Prism::CallNode, ^(String, String) -> Facts::Place?) -> String?
+    def self.written: (Macro, String, Prism::CallNode, ^(String, String) -> Facts::Place?) -> String?
+
+    # The symbol that a call gives for each parameter of the macro, or nil
+    # where its arguments do not say which goes where. A parameter that
+    # gets anything else, or that the macro writes, has none.
+    # @rbs node: Prism::DefNode
+    # @rbs arguments: Array[Prism::Node]
+    # : (Prism::DefNode, Array[Prism::Node]) -> Hash[Symbol, String]?
+    def self.values_of: (Prism::DefNode, Array[Prism::Node]) -> Hash[Symbol, String]?
+
+    # The names and the text of the defs in a string of code.
+    # @rbs node: Prism::CallNode
+    # @rbs values: Hash[Symbol, String]
+    # : (Prism::CallNode, Hash[Symbol, String]) -> [Array[String], String]?
+    def self.from_string: (Prism::CallNode, Hash[Symbol, String]) -> [ Array[String], String ]?
+
+    # The name and the text of the def that `define_method(name) { ... }`
+    # makes. The block reads the macro's locals, so each must have a symbol
+    # here, and a send of one is written as the call it is.
+    # @rbs node: Prism::CallNode
+    # @rbs values: Hash[Symbol, String]
+    # : (Prism::CallNode, Hash[Symbol, String]) -> [Array[String], String]?
+    def self.from_block: (Prism::CallNode, Hash[Symbol, String]) -> [ Array[String], String ]?
+
+    # Whether the code of a block does the same in a def, with an edit for
+    # each read of a local of the macro. level counts the blocks around the
+    # node, from the one that becomes the def.
+    # @rbs node: Prism::Node
+    # @rbs level: Integer
+    # @rbs values: Hash[Symbol, String]
+    # @rbs edits: Array[Edit]
+    # : (Prism::Node, Integer, Hash[Symbol, String], Array[Edit]) -> bool
+    def self.moved: (Prism::Node, Integer, Hash[Symbol, String], Array[Edit]) -> bool
+
+    # The method that `x.send(name)` calls, for a local of the macro.
+    # @rbs node: Prism::CallNode
+    # @rbs level: Integer
+    # @rbs values: Hash[Symbol, String]
+    # : (Prism::CallNode, Integer, Hash[Symbol, String]) -> String?
+    def self.sent_name: (Prism::CallNode, Integer, Hash[Symbol, String]) -> String?
+
+    # The text of a string or a symbol with each interpolated parameter as
+    # the symbol it holds, or nil where it holds anything else.
+    # @rbs node: Prism::Node?
+    # @rbs values: Hash[Symbol, String]
+    # : (Prism::Node?, Hash[Symbol, String]) -> String?
+    def self.spelled: (Prism::Node?, Hash[Symbol, String]) -> String?
+
+    # The code on one line, without its comments, or nil where a string
+    # holds a line of its own.
+    # @rbs code: String
+    # : (String) -> String?
+    def self.one_line: (String) -> String?
+
+    # The kinds of the nodes of a text, which a move of its lines keeps.
+    # @rbs code: String
+    # : (String) -> Array[String]
+    def self.shape: (String) -> Array[String]
+
+    # The edits that leave a definer's lines empty and its value a symbol.
+    # @rbs definer: Definer
+    # @rbs text: String
+    # : (Definer, String) -> Array[Edit]
+    def self.blanked: (Definer, String) -> Array[Edit]
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def self.each_node: (Prism::Node) -> Array[Prism::Node]
+  end
+end

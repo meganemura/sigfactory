@@ -34,6 +34,11 @@ module Sigfactory
       :nesting #: Array[String]
     )
 
+    # How the outline of a concern's included block ends. No constant has
+    # such a name, so it stands for the block alone, and Concerns.applied
+    # takes it out.
+    INCLUDED_BLOCK = "::<included>" #: String
+
     # One class or module as one text or several state it. record is set
     # for a class that Struct.new or Data.define with literal members
     # makes, and then superclass names Struct or Data.
@@ -2037,16 +2042,20 @@ module Sigfactory
     # Given the file's path, the example groups of an RSpec file are
     # classes too (Specs), each with the defs and the memoized helpers of
     # its block as its own methods.
+    # With concerns, a concern's `class_methods` block is the module
+    # ClassMethods that Active Support makes of it, and its `included` block
+    # an outline of its own for Concerns to apply.
     # @rbs text: String
     # @rbs hooks: Array[String]
     # @rbs path: String?
     # @rbs matchers: bool
-    #: (String, ?hooks: Array[String], ?path: String?, ?matchers: bool) -> Array[Namespace]
-    def self.of(text, hooks: [], path: nil, matchers: false)
+    # @rbs concerns: bool
+    #: (String, ?hooks: Array[String], ?path: String?, ?matchers: bool, ?concerns: bool) -> Array[Namespace]
+    def self.of(text, hooks: [], path: nil, matchers: false, concerns: false)
       result = Prism.parse(text)
       return [] unless result.success?
 
-      spaces = Reader.new(hooks, path).read(result.value, matchers: matchers)
+      spaces = Reader.new(hooks, path, concerns: concerns).read(result.value, matchers: matchers)
       return spaces unless spaces.any? { |space| space.defined_methods.any?(&:attribute_writer) }
 
       # A define_method, or a def in a block the outline does not read, can
@@ -2846,16 +2855,19 @@ module Sigfactory
       # @rbs @found: Hash[String, Builder]
       # @rbs @hooks: Array[String]
       # @rbs @path: String?
+      # @rbs @concerns: bool
       # @rbs @lets: Array[[Builder, String, Prism::CallNode, Object]]
 
       # @rbs hooks: Array[String]
       # @rbs path: String?
-      def initialize(hooks, path = nil) #: void
+      # @rbs concerns: bool
+      def initialize(hooks, path = nil, concerns: false) #: void
         @attribute_writers = []
         @lets = []
         @found = {} #: Hash[String, Builder]
         @hooks = hooks
         @path = path
+        @concerns = concerns
       end
 
       # @rbs program: Prism::ProgramNode
@@ -2969,7 +2981,9 @@ module Sigfactory
         case node
         when Prism::ClassNode, Prism::ModuleNode then namespace(node, frame)
         when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode then constant(node, frame)
-        when Prism::CallNode then return hooked(node, frame) if hook?(node)
+        when Prism::CallNode
+          return hooked(node, frame) if hook?(node)
+          return concern(node, frame) if frame && concern?(node, frame)
         end
         return top_level(node) if frame.nil? && node.is_a?(Prism::DefNode)
         return unless frame
@@ -2988,6 +3002,33 @@ module Sigfactory
           end
         when Prism::AliasMethodNode then alias_of(node.new_name, node.old_name, frame)
         when Prism::UndefNode then node.names.each { remove(literal(_1), frame) }
+        end
+      end
+
+      # Whether the call is `included do` or `class_methods do` in the body
+      # of a module that extends ActiveSupport::Concern.
+      # @rbs node: Prism::CallNode
+      # @rbs frame: Frame
+      #: (Prism::CallNode, Frame) -> bool
+      def concern?(node, frame)
+        @concerns && %i[included class_methods].include?(node.name) && node.receiver.nil? && node.arguments.nil? && node.block.is_a?(Prism::BlockNode) &&
+          frame.builder.kind == "module" && !frame.singleton && frame.builder.extends.any? { _1.path.split("::").last == "Concern" }
+      end
+
+      # What the block says. A class, a module, or a constant in it is
+      # defined where the block is written, whatever self is.
+      # @rbs node: Prism::CallNode
+      # @rbs frame: Frame
+      #: (Prism::CallNode, Frame) -> void
+      def concern(node, frame)
+        body = node.block&.then { _1.is_a?(Prism::BlockNode) ? _1.body : nil }
+        return unless body.is_a?(Prism::StatementsNode)
+
+        name = "#{frame.builder.name}#{node.name == :included ? INCLUDED_BLOCK : "::ClassMethods"}"
+        inner = Frame.new((@found[name] ||= Builder.new(name, node.name == :included ? "class" : "module")), false, frame.nesting)
+        body.body.each do |each|
+          lexical = each.is_a?(Prism::ClassNode) || each.is_a?(Prism::ModuleNode) || each.is_a?(Prism::ConstantWriteNode) || each.is_a?(Prism::ConstantOrWriteNode)
+          statement(each, lexical ? frame : inner)
         end
       end
 

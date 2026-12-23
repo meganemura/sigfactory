@@ -20,7 +20,7 @@ module Sigfactory
   # reads only what the texts write; it knows no load order, so another
   # file's definition always counts.
   module Redefined
-    # @rbs self.@read: [[Integer, String?, String?], [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]]?
+    # @rbs self.@read: Hash[[Integer, String?, String?], [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]]?
 
     # Calls that define the names their arguments give.
     DEFINERS = %i[define_method attr_reader attr_writer attr_accessor attr alias_method remove_method undef_method].freeze #: Array[Symbol]
@@ -461,19 +461,22 @@ module Sigfactory
     # How many places a reason names.
     SHOWN = 3 #: Integer
 
+    # How many sets of texts keep what was read of them.
+    KEPT = 4 #: Integer
+
     # The definitions, the runners' aliases, and the places that make an
-    # alias of any name, of the last texts read, kept since Redefined and
-    # PlainShadows read the same texts in one run.
+    # alias of any name, of the last sets of texts read (KEPT), kept since
+    # each rule asks the same few sets in turn: the checked files, those
+    # with the rest of the app's code, those with its templates.
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]
     def self.read(texts)
       key = [[texts, GivenNames.known, GivenNames.whole?].hash, ENV["SIGFACTORY_STRING_MACROS"], ENV["SIGFACTORY_INTERPOLATED_EVAL"]] #: [Integer, String?, String?]
-      cached = @read
-      unless cached && cached.first == key
-        cached = [key, analyze(texts)] #: [[Integer, String?, String?], [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]]
-        @read = cached
-      end
-      found, aliases, places = cached.last
+      kept = @read ||= {} #: Hash[[Integer, String?, String?], [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]]
+      read = kept.delete(key) || analyze(texts)
+      kept.shift while kept.size >= KEPT
+      kept[key] = read
+      found, aliases, places = read
       [found.dup, aliases.dup, places]
     end
 
@@ -2593,6 +2596,7 @@ end
       # @rbs @guards: Hash[Symbol, Guard]
       # @rbs @module_function: bool
       # @rbs @aliases: Hash[Symbol | Regexp, Symbol]
+      # @rbs @looked_up: Hash[Symbol, [Symbol?, bool]]
       # @rbs @pairs: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]]
       # @rbs @call: Prism::CallNode?
       # @rbs @prepends: Array[[Definition, Array[String]?]]
@@ -2644,6 +2648,9 @@ end
         @body = false
         @keys = Set.new
         @aliases = aliases
+        # What the aliases say of each name the file calls: a name with
+        # none is matched against every pattern among them.
+        @looked_up = {}
         @pairs = pairs
         @path = path
         @tables = tables
@@ -2943,7 +2950,7 @@ end
 
         # A call of an alias of a runner runs that runner; one of an alias
         # the texts do not settle may run any of them.
-        original = Redefined.lookup(@aliases, name)
+        original, aliased = @looked_up[name] ||= [Redefined.lookup(@aliases, name), Redefined.aliased?(@aliases, name)]
         if original
           # An alias of a method-object maker is read as the maker, which
           # hands out a callable of Module's that may be bound to any module.
@@ -2951,7 +2958,7 @@ end
             # An alias of an eval runs a string, which may reopen any class.
             # An alias of one that runs a file or a template may define on any owner.
             owners = (original == Redefined::WILD || Redefined::EVALS.include?(original)) && Redefined.code?(arguments) || @code.include?(original) ? nil : (on_self ? Redefined.here(scope.nesting) : owners_of(receiver, scope))
-            add(node, scope, owners, nil, nil, Redefined.aliased?(@aliases, name) ? "#{name}, an alias of a definer" : Redefined::ANY_CALL)
+            add(node, scope, owners, nil, nil, aliased ? "#{name}, an alias of a definer" : Redefined::ANY_CALL)
             return
           end
           name = Redefined::SAME_AS.fetch(original, original)

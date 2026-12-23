@@ -232,6 +232,7 @@ module Sigfactory
     # @rbs @told_at: Hash[String, Array[ReaderTests::Place]]
     # @rbs @in_place: Hash[String, String]
     # @rbs @said_anew: Hash[String, String]
+    # @rbs @written_out: Hash[String, String]
     # @rbs @mixed_at: Hash[String, Hash[Integer, String]]
     # @rbs @raking: bool
     # @rbs @file_owners: Hash[String, String]
@@ -348,6 +349,7 @@ module Sigfactory
       @told_at = {}
       @in_place = {}
       @said_anew = {}
+      @written_out = {}
       @mixed_at = {}
       @raking = false
       @file_owners = {}
@@ -567,6 +569,16 @@ module Sigfactory
       reread
     end
 
+    # Has the checker read each named file as the text given, in which the
+    # methods that a macro of the app makes stand as defs (WrittenOut). It
+    # stands until the next call.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> void
+    def writing_out(texts)
+      @written_out = texts
+      reread
+    end
+
     # Yields while the checker reads each named file with an expression in
     # front of each of its places (ReaderTests), or a text in place of its
     # own (RangedRand), and gives what the block gave. What it said of the files as they are does not stay with Steep,
@@ -646,7 +658,7 @@ module Sigfactory
     # A file's text, or the one said in its place (saying_anew).
     # @rbs path: String
     #: (String) -> String
-    def own_text(path) = @said_anew.fetch(path) { File.read(File.join(@root, path), encoding: "UTF-8") }
+    def own_text(path) = @said_anew.fetch(path) { @written_out[path] || File.read(File.join(@root, path), encoding: "UTF-8") }
 
     # The text with sigfactory's own notes. The notes about unsaved records
     # go in first: Implements leaves a line that has a note already.
@@ -1212,6 +1224,7 @@ module Sigfactory
       @locals_at = other.locals_notes
       @mixed_at = other.mixed_notes
       @templates = other.templates
+      @written_out = other.texts_written_out
       @service = nil
       reread
       self
@@ -1286,6 +1299,9 @@ module Sigfactory
 
     #: () -> Hash[String, Templates::Read]
     def templates = @templates
+
+    #: () -> Hash[String, String]
+    def texts_written_out = @written_out
 
     #: () -> Hash[String, Hash[Integer, String]]
     def unsaved_notes = @unsaved_at
