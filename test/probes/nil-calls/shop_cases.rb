@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-# A call on a value that may be nil
-# takes the type of the other class where nil cannot answer the name. In the
+# A call on a value that may be nil takes the type of the other class where
+# nil cannot answer the name. In the
 # first cases it cannot; in the others something gives nil the name, or the
 # def gives a value past the call that raised.
 NAMES = %w[plain kept past apart stored aside late early tried modified ensured aliased missing_no mixed tuned to_text].freeze
