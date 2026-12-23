@@ -13,6 +13,8 @@ module Sigfactory
   # lands on is often a local or a constant that no text gives a class, and
   # a rule that asks for the receiver would have to know every such object.
   class ReplacedCalls
+    @by_name: bool
+
     @unwritten: Array[[ String, Integer, String ]]
 
     @lengths: Hash[String, Integer]
@@ -55,9 +57,12 @@ module Sigfactory
     # The defs that hold such a call, each with the reason, and the lines
     # whose values stand on one. A def is held whole, since the value of the
     # call may go on in a local. Outside every def, the rest of the file is.
+    # below gives the calls that a class below their receiver's answers, each
+    # with the place (OverriddenCalls).
     # @rbs calls: Array[Parameters::Call]
-    # : (Array[Parameters::Call]) -> [Hash[[String, Integer], String], Set[[String, Integer]]]
-    def affected: (Array[Parameters::Call]) -> [ Hash[[ String, Integer ], String], Set[[ String, Integer ]] ]
+    # @rbs below: Array[[String, Integer, String, String]]
+    # : (Array[Parameters::Call], ?below: Array[[String, Integer, String, String]]) -> [Hash[[String, Integer], String], Set[[String, Integer]]]
+    def affected: (Array[Parameters::Call], ?below: Array[[ String, Integer, String, String ]]) -> [ Hash[[ String, Integer ], String], Set[[ String, Integer ]] ]
 
     private
 

@@ -187,6 +187,28 @@ class ResultsTest < Minitest::Test
                  decide(methods, results, forwards: forwards)
   end
 
+  def test_self_is_written_where_the_switch_says_so
+    methods = [method_of("me"), method_of("maybe"), method_of("all")]
+    results = [result("me", "self"), result("maybe", "self | nil"), result("all", "::Array[self]")]
+    assert_equal [nil, nil, "::Array[self]"], decide(methods, results).map { _1[1] }
+    assert_equal ["self", "self | nil", "::Array[self]"], decide(methods, results, selfs: true).map { _1[1] }
+  end
+
+  def test_a_return_in_a_block_keeps_a_type_that_says_self_away
+    methods = [method_of("all"), method_of("weight")]
+    results = [result("all", "::Array[self]", ["::Array[self]"]), result("weight", "::Integer", ["::Integer"], line: 8)]
+    assert_equal [["all", nil, "its result would be `::Array[self]`, and a `return` in a block may give another self (the def at app/models/parcel.rb:3), so sigfactory leaves its result untyped"],
+                  ["weight", "::Integer", nil]],
+                 decide(methods, results, away: ["app/models/parcel.rb:3", "app/models/parcel.rb:8"])
+  end
+
+  def test_a_forward_names_the_class_in_place_of_self
+    helpers = "::Parcel::HelperMethods"
+    methods = [method_of("all"), method_of("all", owner: helpers)]
+    assert_equal [["all", "::Array[self]", nil], ["all", "::Array[::Parcel]", nil]],
+                 decide(methods, [result("all", "::Array[self]")], forwards: { [helpers, "all"] => [OWNER, "all"] })
+  end
+
   def test_a_forward_that_is_not_followed_stays_untyped_with_why
     helpers = "::Parcel::HelperMethods"
     why = "sigfactory reads what AbstractController::Helpers::ClassMethods#helper_method defines only while it is the method it checked"

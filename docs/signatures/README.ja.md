@@ -146,6 +146,15 @@ Railties はそのインスタンスを `@application` に持ちます。
 起動後に動くコードがコントローラーに別の `respond_to` を与えるときも同じです。
 `respond_to` の戻り値は `untyped` のままです。
 
+アプリのタイムゾーンの時刻が返す値にも型が付きます。
+`Time.current` でも、時刻のカラムでも同じです。
+`year`、`hour`、`to_i` などは `() -> ::Integer`、`to_date` は `() -> ::Date` です。
+`strftime`、`iso8601`、`to_fs` などの書式は `::String` を返し、`past?`、`today?`、`before?` などの問い合わせは `bool` を返します。
+これらの本体は Ruby 自身の `Time` と `Date` のメソッドを呼ぶので、それに誰が答えるかも起動したアプリに尋ねます。
+型の根拠になるメソッドにアプリや gem が別の本体を与えたときと、`ActiveSupport::TimeWithZone` を継承するクラスがあるときは、`untyped` のままです。
+`placed_at - other` は、時刻を引くと Float、期間を引くと時刻になるので、`untyped` のままです。
+この型は、`Time.current` と同じく次の前提に頼っています。
+
 #### ライブラリが持つ値についての前提
 
 上に挙げた `Rails.application`、`request`、`response`、`flash`、`session`、`errors` の型と、`Time.zone`、`Time.current`、メーラーの `message`、Devise の `current_user` の型は、ライブラリが変数に持っている値の型です。
