@@ -1161,19 +1161,24 @@ module Sigfactory
     # @rbs decisions: Results::Decisions
     # @rbs written: Hash[String, String]
     # @rbs calls: Hash[String, Array[String]?]?
-    # @rbs silent: Set[String]
-    # : (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?, ?silent: Set[String]) -> Array[String]
-    def write_signatures: (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?, ?silent: Set[String]) -> Array[String]
+    # @rbs project: Project? -- the one the rounds read, whose files that no check reads bring no signature
+    # : (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?, ?project: Project?) -> Array[String]
+    def write_signatures: (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?, ?project: Project?) -> Array[String]
 
     # The signature files that stay when the rounds are over. A class of a
     # file that no check reads, or one of a library that only such files
-    # name, stays where a signature of the app's names it (NeededFiles).
+    # name, stays where a signature of the app's names it (NeededFiles). A
+    # class that such a file opens beside the app's own, as a script opens
+    # Object with each def at its top, is written as the app alone gives it.
     # @rbs files: Hash[String, String]
     # @rbs facts: Facts
+    # @rbs declared: Declarations
     # @rbs outlines: Array[Outline::Namespace]
-    # @rbs silent: Set[String] -- the files that no check reads (Project#only_read)
-    # : (Hash[String, String], Facts, Array[Outline::Namespace], Set[String]) -> Hash[String, String]
-    def needed: (Hash[String, String], Facts, Array[Outline::Namespace], Set[String]) -> Hash[String, String]
+    # @rbs decisions: Results::Decisions
+    # @rbs written: Hash[String, String]
+    # @rbs project: Project?
+    # : (Hash[String, String], Facts, Declarations, Array[Outline::Namespace], Results::Decisions, Hash[String, String], Project?) -> Hash[String, String]
+    def needed: (Hash[String, String], Facts, Declarations, Array[Outline::Namespace], Results::Decisions, Hash[String, String], Project?) -> Hash[String, String]
 
     # Writes the generated signature files that changed, removes ones no
     # longer wanted, and returns every path touched. It looks at every file
@@ -1190,9 +1195,9 @@ module Sigfactory
     # @rbs decisions: Results::Decisions
     # @rbs written: Hash[String, String]
     # @rbs calls: Hash[String, Array[String]?]?
-    # @rbs silent: Set[String]
-    # : (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?, ?silent: Set[String]) -> String?
-    def stale_signature: (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?, ?silent: Set[String]) -> String?
+    # @rbs project: Project? -- the one the rounds read, whose files that no check reads bring no signature
+    # : (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?, ?project: Project?) -> String?
+    def stale_signature: (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?, ?project: Project?) -> String?
 
     # Runs the block, which may write the signatures, and gives the first
     # file it left otherwise than it was. Where there is one, or the block

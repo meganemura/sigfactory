@@ -67,6 +67,23 @@ class PublicCallersTest < Minitest::Test
       def packed_here = packed_in_a_browser(1)
     end
   RUBY
+  # Rails runs an action with no argument, which Ruby refuses before the body
+  # of a method that needs one.
+  SIZES = <<~RUBY
+    class CrateSizesController < ActionController::Base
+      def packed_in_an_action(size) = size
+
+      def packed_with_a_label(size, label: "none") = [size, label]
+
+      def packed_in_an_action_that_needs_nothing(size = nil) = size
+
+      def index
+        packed_in_an_action(1)
+        packed_with_a_label("large")
+        packed_in_an_action_that_needs_nothing(1)
+      end
+    end
+  RUBY
   CALLER = <<~RUBY
     class CrateCaller
       def self.run(any)
@@ -110,7 +127,7 @@ class PublicCallersTest < Minitest::Test
     Shop.require!(self)
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
-      { "app/models/crate_packer.rb" => PACKER, "app/models/small_crate_packer.rb" => SMALL, "app/channels/crate_channel.rb" => CHANNEL,
+      { "app/models/crate_packer.rb" => PACKER, "app/models/small_crate_packer.rb" => SMALL, "app/channels/crate_channel.rb" => CHANNEL, "app/controllers/crate_sizes_controller.rb" => SIZES,
         "app/models/crate_caller.rb" => CALLER, "lib/tasks/crates.rake" => TASK, "config/recurring.yml" => SCHEDULE, "config/crates.yml" => SETTING,
         "app/views/crates/_packed.html.erb" => VIEW }.each { |path, text| Probe.write(dir, path, text) }
       File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
@@ -124,6 +141,8 @@ class PublicCallersTest < Minitest::Test
                      "packed_through_an_unknown_value" => "::Symbol",
                      "packed_as_an_unknown_value_is" => "::Integer",
                      "verified?" => "::Integer",
+                     "packed_in_an_action" => "::Integer",
+                     "packed_with_a_label" => "::String",
                      "self.packed_on_the_class" => "::Integer" },
                    given(dir).reject { |_, type| type == "untyped" })
     ensure
@@ -206,7 +225,7 @@ class PublicCallersTest < Minitest::Test
   end
 
   # The type of the first parameter of each method that the files write.
-  def given(dir, names = %w[crate_packer small_crate_packer crate_channel])
+  def given(dir, names = %w[crate_packer small_crate_packer crate_channel crate_sizes_controller])
     status, _out, err = Shop.sigfactory(dir, "rbs")
     assert_equal 0, status, err
     names.flat_map do |name|
