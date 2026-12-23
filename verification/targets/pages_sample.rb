@@ -13,7 +13,7 @@ module PagesSample
 
   # Every finished form of a type that is off unless a switch turns it on:
   # what is untyped here has no form yet. A new form joins with its switch.
-  FORMS = %w[INTERFACES VOID_RESULTS BOT_RESULTS TUPLE_RESULTS RECORD_RESULTS LITERAL_RESULTS].to_h { ["SIGFACTORY_#{_1}", "1"] }.freeze
+  FORMS = %w[INTERFACES BOT_RESULTS TUPLE_RESULTS RECORD_RESULTS LITERAL_RESULTS].to_h { ["SIGFACTORY_#{_1}", "1"] }.freeze
 
   def self.read(app, *args, statuses: [0], switches: {})
     timer = []
