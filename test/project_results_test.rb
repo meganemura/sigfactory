@@ -245,10 +245,10 @@
   end
 
   # A body that ends with a raise under a modifier ends with nil where the
-  # raise does not run (raise_ends, which SIGFACTORY_BRANCH_ENDS=1
-  # sets); off, it stays untyped.
+  # raise does not run, where Workspace#raise_ends names the call; elsewhere it
+  # stays untyped.
   # A call typed bot that is not Kernel#raise still holds it.
-  def test_a_raise_under_a_modifier_ends_with_nil_under_the_switch
+  def test_a_raise_under_a_modifier_ends_with_nil_where_raise_is_rubys_own
     Dir.mktmpdir do |dir|
       FileUtils.mkdir_p(File.join(dir, "app/models"))
       FileUtils.mkdir_p(File.join(dir, "sig"))
@@ -270,13 +270,14 @@
       CODE
       checkers = [Sigfactory::Project]
       checkers << Sigfactory::ScarpProject if Sigfactory::ScarpProject.results_supported?
-      { false => %w[untyped untyped untyped], true => %w[nil nil untyped] }.each do |raising, expected|
+      places = Set[[PATH, 3, 4], [PATH, 6, 4]]
+      { Set.new => %w[untyped untyped untyped], places => %w[nil nil untyped] }.each do |raising, expected|
         checkers.each do |checker|
           project = checker.new(dir)
           project.reading([])
           project.raise_ends(raising)
           bodies = project.results([PATH]).to_h { [_1.name, _1.body] }
-          assert_equal expected, bodies.values_at("hidden", "refused", "stopped"), "#{checker.name} #{raising}"
+          assert_equal expected, bodies.values_at("hidden", "refused", "stopped"), "#{checker.name} #{raising.size}"
         end
       end
     end

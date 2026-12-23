@@ -15,6 +15,8 @@ module Sigfactory
 
     @method_names: Set[String]?
 
+    @interface_names: Set[String]?
+
     @written: Array[[ String, String, RBS::TypeName, Array[String], FalseSignatures::Place, bool ]]
 
     @methods: Array[FalseSignatures::Claims::Method]
@@ -36,7 +38,8 @@ module Sigfactory
     # A member is a method of each kind, a constant, a type alias, or a
     # module or an interface the declaration includes or extends, by the
     # name written. A pure one is a reader that the checker takes to give the
-    # same value twice: an attribute, or a method annotated so.
+    # same value twice: an attribute, or a method annotated so. One that takes
+    # a block has no overload without one.
     KINDS: Hash[String, Symbol]
 
     # The app's own signature files under the app root, in path order.
@@ -140,7 +143,8 @@ module Sigfactory
     # what other signatures declare, such as sigfactory's own, which are not
     # among these declarations. A name that resolves to nothing, or to a
     # class or module alias, whose name is not the class's own, is claimed
-    # with no name, and so is every one in a file with directives.
+    # with no name, and so is one in a file with directives unless it is
+    # written from the top, as `::Order`, which no directive changes.
     # @rbs known: ^(String) -> bool
     # : (?^(String) -> bool) -> FalseSignatures::Claims
     def claims: (?^(String) -> bool) -> FalseSignatures::Claims
@@ -154,6 +158,14 @@ module Sigfactory
     # @rbs name: String
     # : (String) -> bool
     def library?: (String) -> bool
+
+    # Whether the app's own signature files alone declare the name, and no
+    # library's do. They often give a few methods of a gem's class that has
+    # no signature of its own, so where a library defines the class, its
+    # other methods are missing from the signatures and not from the class.
+    # @rbs name: String
+    # : (String) -> bool
+    def own?: (String) -> bool
 
     # Every class and module the declarations name.
     # : () -> Array[String]
@@ -199,6 +211,13 @@ module Sigfactory
     # : () -> Set[String]
     def pure: () -> Set[String]
 
+    # The names that some class, module, or interface declares with a block in
+    # every overload, as `transaction`, with their aliases. A checker takes no
+    # such method where an interface asks for one that may be called without a
+    # block, though Ruby runs it with the block that the code gives.
+    # : () -> Set[String]
+    def taking_blocks: () -> Set[String]
+
     # Whether any class, module, or interface declares a method of the
     # name. A library may call a method of a name it declares on any
     # object it is handed, as Enumerable calls each, so such a name is
@@ -206,6 +225,13 @@ module Sigfactory
     # @rbs method: String
     # : (String) -> bool
     def method_named?: (String) -> bool
+
+    # Whether an interface declares a method of the name. A library calls
+    # such a method on an object it is handed and reads what it gives, as
+    # `IO.copy_stream` does with `write`.
+    # @rbs method: String
+    # : (String) -> bool
+    def interface_method?: (String) -> bool
 
     # Whether the class, module, or interface declares the method, or a
     # module or an interface it includes, for an :instance method, or

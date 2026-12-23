@@ -541,6 +541,17 @@ module Sigfactory
     # : (Facts, Declarations) -> Array[String]
     def self.standard_libraries: (Facts, Declarations) -> Array[String]
 
+    # The classes and modules outside the app's code that sigfactory writes
+    # a skeleton of: the ones no signature declares, and the ones a library
+    # defines and only the app's own signature files declare, with the
+    # members those leave out. A declaration of the other kind, or of what
+    # a standard library of RBS's declares, leaves its name to the app: RBS
+    # takes no second one beside it.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # : (Facts, Declarations) -> Array[Facts::Outside]
+    def self.outside: (Facts, Declarations) -> Array[Facts::Outside]
+
     # Whether the library named is a standard library of RBS's whose
     # signatures were not read when the facts were. A class of one that
     # was read, and that is still not declared, has no signature anywhere.
@@ -740,6 +751,8 @@ module Sigfactory
 
       @written: Hash[String, String]
 
+      @overloads: Hash[[ String, String ], Array[Interfaces::Overload]]
+
       @needs: Hash[Array[String], String]
 
       @guard_types: Hash[String, String]
@@ -803,6 +816,8 @@ module Sigfactory
       @answer_index: Hash[[ String?, String? ], Facts::TypedMethod]?
 
       @patches_by_name: Hash[String, Facts::Patch]?
+
+      @namespaces_by_last: Hash[String, Array[String]]?
 
       @namespaces_by_name: Hash[String, Facts::Namespace]?
 
@@ -958,6 +973,12 @@ module Sigfactory
       # @rbs name: String
       # : (String, String) -> bool
       def added?: (String, String) -> bool
+
+      # The names of the methods that a signature gives a block in every
+      # overload: those declared, and those of the signatures written.
+      # @rbs written: Declarations
+      # : (Declarations) -> Set[String]
+      def taking_blocks: (Declarations) -> Set[String]
 
       # Whether a value of the type may answer the name in a way that the
       # checker does not know. Of nil, true, and false it is known what they
@@ -1435,6 +1456,15 @@ module Sigfactory
       # : (String, Facts::Method) -> Hash[String, String]
       def parameter_types: (String, Facts::Method) -> Hash[String, String]
 
+      # The overloads of a method that one signature does not describe, as
+      # its parameters are written and the block each takes. A parameter
+      # that has a class by its callers has it in each.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # @rbs block: String
+      # : (String, Facts::Method, String) -> Array[String]
+      def overloads: (String, Facts::Method, String) -> Array[String]
+
       # Notes a method of a class or module of the app's own whose parameters
       # the calls may type: a private instance method, or an initialize.
       # @rbs owner: String
@@ -1535,9 +1565,6 @@ module Sigfactory
       def add_holders: (Array[Overrides::Space]) -> void
 
       # @rbs name: String
-      # : (String) -> String
-      def last_name: (String) -> String
-
       # Whether an object of some class or module may answer with a method of
       # either owner: one stands above the other, or a class has both, as one
       # that inherits a class and includes a module does.
@@ -1546,6 +1573,39 @@ module Sigfactory
       # @rbs kind: Symbol
       # : (String, String, Symbol) -> bool
       def meet?: (String, String, Symbol) -> bool
+
+      # Whether a class or module above the owner answers the method, the
+      # app's own aside: then a library may call it on the owner's objects.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs method: String
+      # : (String, bool, String) -> bool
+      def library_above?: (String, bool, String) -> bool
+
+      # The classes whose objects answer some calls by a method of their own
+      # library's, Kernel's names among them.
+      ANSWERING: Array[String]
+
+      # Whether Kernel answers the names on every object that runs the
+      # owner's methods, as far as the facts and the signatures say.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs names: Array[String]
+      # : (String, bool, Array[String]) -> bool
+      def kernels?: (String, bool, Array[String]) -> bool
+
+      # Whether the class or module named holds a library's module.
+      # @rbs owner: String
+      # @rbs above: String
+      # : (String, String) -> bool
+      def holds?: (String, String) -> bool
+
+      # The same of a module of the app: whether each class that holds it
+      # holds the other, since the module's own text runs on those alone.
+      # @rbs owner: String
+      # @rbs above: String
+      # : (String, String) -> bool
+      def held_with?: (String, String) -> bool
 
       # The modules of the app's own, as the pure step names owners.
       # : () -> Array[String]
@@ -1567,6 +1627,76 @@ module Sigfactory
       # declared there once, for the whole family below it.
       # : () -> Hash[String, Array[String]]
       def ancestor_classes: () -> Hash[String, Array[String]]
+
+      # Whose methods run only on objects that take raise and fail from
+      # Kernel: a class as [name, :instance] for the methods of its objects,
+      # and a class or a module as [name, :singleton] for its own. Every
+      # object that runs one is of a holder (holders), so each holder is
+      # asked: its superclasses up to Object are classes the facts or the
+      # texts hold, or ones a signature declares, whose own raise the
+      # checker names itself, as Thread's, and so are its mixins. An
+      # expression, as `DelegateClass(Thread)`, is neither. An OpenStruct
+      # answers any key it is given, ahead of Kernel. A module's methods for
+      # other objects are left out, since a call anywhere may mix it into a
+      # Thread. A class the booted app holds has the superclass that Ruby
+      # gave; any other, only where the texts settle its line of them
+      # (settled_line?).
+      # @rbs booted: Set[String]
+      # @rbs lines: Raises::Lines
+      # : (Set[String], Raises::Lines) -> Set[[String, Symbol]]
+      def raising_owners: (Set[String], Raises::Lines) -> Set[[ String, Symbol ]]
+
+      # Whether the superclasses and mixins the facts give for the class or
+      # module are the ones Ruby gives it. Where the booted app did not load
+      # it, every text has to agree: none gives its name, or the name of one
+      # above it, to a value; every place that writes a superclass writes
+      # the one found; and no other class of that name is within reach.
+      # @rbs name: String
+      # @rbs booted: Set[String]
+      # @rbs lines: Raises::Lines
+      # : (String, Set[String], Raises::Lines) -> bool
+      def settled_line?: (String, Set[String], Raises::Lines) -> bool
+
+      # Whether the texts give the class or module its name only by `class`
+      # or `module`, with the superclass the facts have or with none.
+      # @rbs space: Facts::Namespace
+      # @rbs lines: Raises::Lines
+      # : (Facts::Namespace, Raises::Lines) -> bool
+      def written_once?: (Facts::Namespace, Raises::Lines) -> bool
+
+      # Whether a constant written in the class or module can mean no class
+      # or module but the one found. Ruby looks in the names around it, then
+      # in what the innermost of them inherits from, so another of the same
+      # last name counts wherever a text defines it, and one a signature
+      # declares counts where a name around it leads out of the texts.
+      # @rbs found: String
+      # @rbs within: String
+      # @rbs booted: Set[String]
+      # @rbs lines: Raises::Lines
+      # : (String, String, Set[String], Raises::Lines) -> bool
+      def sole_meaning?: (String, String, Set[String], Raises::Lines) -> bool
+
+      # : () -> Hash[String, Array[String]]
+      def namespaces_by_last: () -> Hash[String, Array[String]]
+
+      # : (String) -> String
+      def last_name: (String) -> String
+
+      # Whether an object of the class or module, or the class or module
+      # itself, has no raise but Kernel's, as far as its superclasses and
+      # its mixins say (raising_owners).
+      # @rbs name: String
+      # @rbs side: Symbol
+      # : (String, Symbol) -> bool
+      def kernel?: (String, Symbol) -> bool
+
+      # The modules that a class or module mixes into its objects, or into
+      # itself, as the facts, the patches, and the texts say. `extend self`
+      # holds none but its own.
+      # @rbs name: String
+      # @rbs own: bool
+      # : (String, bool) -> Array[String]
+      def mixins_of: (String, bool) -> Array[String]
 
       # Whether a signature declares the instance variable on the class
       # named or on a class or module it inherits from.
@@ -2236,9 +2366,9 @@ module Sigfactory
       # : () -> String?
       def anonymous_concerns: () -> String?
 
-      # A class that answers any call through method_missing, written as an
-      # untyped constant, since a skeleton would refuse the calls that
-      # work. Nothing is written where a signature declares the name, or
+      # A class that answers any call through method_missing, or the old name
+      # of a constant that has a new one, written as an untyped constant,
+      # since a skeleton would refuse the calls that work. Nothing is written where a signature declares the name, or
       # where RBS cannot spell it because nothing declares the namespace
       # around it.
       # @rbs name: String

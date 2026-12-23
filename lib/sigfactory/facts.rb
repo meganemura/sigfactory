@@ -73,7 +73,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 96 #: Integer
+    FORMAT = 98 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -1250,7 +1250,8 @@ end
           inputs: Inputs.new(
             digest: inputs.fetch("digest", String),
             patterns: inputs.each("patterns") { _1.as(String) },
-            files: files.to_h { |path, sha| [path, Reader.new(sha, "#{inputs.at}.files[#{path.inspect}]").as(String)] }
+            files: files.to_h { |path, sha| [path, Reader.new(sha, "#{inputs.at}.files[#{path.inspect}]").as(String)] },
+            rendering: inputs.optional("rendering", Hash)&.to_h { |path, sha| [path, Reader.new(sha, "#{inputs.at}.rendering[#{path.inspect}]").as(String)] }
           ),
           route_extensions: each("route_extensions") { _1.as(String) },
           route_helpers: each("route_helpers") { _1.as(String) },

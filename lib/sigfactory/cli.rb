@@ -19,8 +19,11 @@ require_relative "workspace"
 require_relative "presented"
 require_relative "project"
 require_relative "line_advice"
+require_relative "undefined_claims"
 require_relative "open_structs"
 require_relative "past_columns"
+require_relative "needed"
+require_relative "or_raise"
 require_relative "ranged_rand"
 require_relative "required_constants"
 require_relative "scarp_project"
@@ -55,6 +58,7 @@ module Sigfactory
     # @rbs @pure_results: Array[String]?
     # @rbs @decisions: Results::Decisions?
     # @rbs @unanswered: Hash[String, String]
+    # @rbs @said_anew: Hash[String, String]
 
     # A signature file sigfactory writes: what reads? and libraries ask about.
     SIGNATURE = File.join(Workspace::SIGNATURES, "x.rbs") #: String
@@ -69,6 +73,7 @@ module Sigfactory
       @workspace = Workspace.new(root, contracts: contracts)
       # The files a project that answered for another one raised on.
       @unanswered = {}
+      @said_anew = {}
       @project = nil
     end
 
@@ -249,11 +254,16 @@ module Sigfactory
       end
       said = [] #: Array[String]
       unless done.rounds.zero?
-        methods = done.decisions.methods.count(&:type)
+        # `void` and `bot` name no class, so they are counted apart.
+        unread = done.decisions.methods.count { _1.type == "void" }
+        stops = done.decisions.methods.count { _1.type == "bot" }
+        methods = done.decisions.methods.count(&:type) - unread - stops
         variables = done.decisions.variables.count(&:type)
         parameters = done.decisions.parameters.count(&:type)
         said << "typed #{count(methods, "method")} and #{count(variables, "instance variable")} from their bodies, " \
                 "and #{count(parameters, "parameter")} from their calls, in #{count(done.rounds, "round")}"
+        said << "wrote void for #{count(unread, "method")} whose value no call by name reads" unless unread.zero?
+        said << "wrote bot for #{count(stops, "method")} that always #{stops == 1 ? "raises" : "raise"}" unless stops.zero?
         said << "the types still changed after #{Workspace::ROUNDS} rounds; the ones that changed in the last round stay untyped" if done.bounded
       end
       answering.failed.sort.each { |path, raised| said << unanswered(path, raised) }
@@ -631,10 +641,15 @@ module Sigfactory
       true
     end
 
-    # The text of a file of the app's, nil when there is none.
+    # The text of a file of the app's, nil when there is none, or the one the
+    # checker reads in its place (past_raises), so what is asked of the text
+    # and what the checker says of it speak of one text.
     # @rbs path: String
     #: (String) -> String?
     def text_of(path)
+      anew = @said_anew[path]
+      return anew if anew
+
       full = File.join(@workspace.root, path)
       File.file?(full) ? File.read(full, encoding: "UTF-8") : nil
     end
@@ -1143,11 +1158,28 @@ module Sigfactory
     def denied_claims(declared, facts, sources)
       known = Set.new([*facts.namespaces.map(&:name), *facts.models.map(&:name), *sources.map(&:name)])
       claims = declared.claims(->(name) { known.include?(name) })
-      FalseSignatures.of(claims, facts.answers, sources.map(&:name)).map do |finding|
+      found = facts.read_from == "text" ? undefined_claims(declared, claims) : FalseSignatures.of(claims, facts.answers, sources.map(&:name))
+      found.map do |finding|
         at = finding.at
         Diagnostic.new(path: at.path, line: at.line, column: at.column, severity: "error", id: FalseSignatures::ID,
                        message: finding.message, model: nil, kind: nil, name: nil, suggestion: nil, nil_read: nil)
       end
+    end
+
+    # The claims of a gem's own signature files that nothing in the gem
+    # defines. A method that only a test or a tool of the repository
+    # defines is none that the gem has, and an extension's methods are in
+    # no Ruby text.
+    # @rbs declared: Declarations
+    # @rbs claims: FalseSignatures::Claims
+    #: (Declarations, FalseSignatures::Claims) -> Array[FalseSignatures::Finding]
+    def undefined_claims(declared, claims)
+      return [] if claims.methods.empty? || @workspace.extension?
+
+      texts = @workspace.other_texts([]).select { |path, _| path.match?(%r{\A(?:lib|app|exe|bin)/}) }
+      UndefinedClaims.new(texts) do |method|
+        %w[Object Kernel BasicObject Module Class].any? { |name| declared.member?(name, :instance, method) }
+      end.of(claims.methods)
     end
 
     # Every diagnostic of the files, each rewritten in the model's words
@@ -1180,7 +1212,7 @@ module Sigfactory
     # @rbs untyped: bool
     #: (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def checked(project, facts, paths, untyped:)
-      found = without_ranged_rand(project, project.diagnostics(paths, untyped: untyped), paths)
+      found = without_ranged_rand(project, past_raises(project, untyped, paths), paths)
       if found.any? { |diagnostic,| WrappedLists.speaks?(diagnostic) }
         # Tests that the check leaves out run in no process of the app.
         files = ruby_texts(project)
@@ -1222,6 +1254,44 @@ module Sigfactory
         end
       end.to_set
       found.reject { |row, _| gone.include?(row) }
+    end
+
+    # The diagnostics with those of each file that holds
+    # `note ||= raise("no note")`, where the checker refused a `bot`, as it
+    # gives them for the text that says the same with `or` (OrRaise). Each
+    # later pass reads that text too, for in the file's own the local is a
+    # `bot`, on which it would find no refusal left.
+    # @rbs project: Project
+    # @rbs untyped: bool
+    # @rbs paths: Array[String]
+    #: (Project, bool, Array[String]) -> Array[[Diagnostic, (Call | Read)?]]
+    def past_raises(project, untyped, paths)
+      project.saying_anew(@said_anew = {}) if @said_anew.any?
+      checked = project.diagnostics(paths, untyped: untyped)
+      refused = checked.map(&:first).select { OrRaise.refused?(_1) }.map(&:path).uniq
+      return checked if refused.empty?
+
+      held = refused.select { _1.end_with?(".rb") }.to_h { [_1, text_of(_1) || ""] }.select { |_, text| OrRaise.may?(text) }
+      return checked if held.empty?
+
+      code = @workspace.other_texts([])
+      own = code.each_value.flat_map { OrRaise.defined_in(_1) }
+      own |= OrRaise::NAMES.select { |name| held.each_value.any? { _1.include?(name.to_s) } && ClosedWorld.may_replace?(code, name.to_s) }
+      calls = project.calls(held.keys).group_by(&:path)
+      texts = held.to_h { |path, text| [path, OrRaise.rewrite(text, calls.fetch(path, []), own)] }.reject { |path, text| text == held.fetch(path) }
+      return checked if texts.empty?
+
+      project.saying_anew(texts)
+      after = project.diagnostics(texts.keys, untyped: untyped)
+      # A file the checker fails on says nothing of the new text.
+      failed = project.failed.keys & texts.keys
+      unless failed.empty?
+        texts = texts.except(*failed)
+        project.saying_anew(texts)
+      end
+      @said_anew = texts
+      rows = checked.reject { |row, _| texts.key?(row.path) } + after.select { |row, _| texts.key?(row.path) }
+      rows.each_with_index.sort_by { |row, at| [row.first.path, at] }.map(&:first)
     end
 
     # The diagnostics without the refusals of a nil that `rand` of a range
@@ -1385,8 +1455,10 @@ module Sigfactory
              .reject { |diagnostic, call| required.brought?(diagnostic) || joined.taken?(diagnostic, call) || structs.taken?(diagnostic) || answering.answers?(diagnostic) }
              .filter_map { |diagnostic, call| past.settle(diagnostic, call) }
              .filter_map { |diagnostic, call| wide.settle(diagnostic, call) }
+      needed = Needed.new((@decisions || Results::NONE).interfaces)
       found = kept.map do |diagnostic, call|
-        call ? Diagnosis.rewrite(diagnostic, call, facts, Unsaved.around(diagnostic.path, diagnostic.line, reached)) : diagnostic
+        said = call ? Diagnosis.rewrite(diagnostic, call, facts, Unsaved.around(diagnostic.path, diagnostic.line, reached)) : diagnostic
+        said.kind ? said : needed.rewrite(said) { text_of(diagnostic.path) }
       end
       among(found, denied.select { paths.empty? || paths.include?(_1.path) })
     end

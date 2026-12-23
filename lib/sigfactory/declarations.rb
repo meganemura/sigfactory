@@ -23,6 +23,7 @@ module Sigfactory
     # @rbs @constants: Array[FalseSignatures::Claims::Constant]
     # @rbs @methods: Array[FalseSignatures::Claims::Method]
     # @rbs @written: Array[[String, String, RBS::TypeName, Array[String], FalseSignatures::Place, bool]]
+    # @rbs @interface_names: Set[String]?
     # @rbs @method_names: Set[String]?
     # @rbs @library: Set[String]
 
@@ -38,10 +39,11 @@ module Sigfactory
     # A member is a method of each kind, a constant, a type alias, or a
     # module or an interface the declaration includes or extends, by the
     # name written. A pure one is a reader that the checker takes to give the
-    # same value twice: an attribute, or a method annotated so.
+    # same value twice: an attribute, or a method annotated so. One that takes
+    # a block has no overload without one.
     KINDS = { "instance" => :instance, "singleton" => :singleton, "constant" => :constant, "type" => :type, "include" => :include, "extend" => :extend,
               "prepend" => :prepend, "variable" => :variable, "returns_self" => :returns_self, "mentions_self" => :mentions_self, "alias" => :alias,
-              "overloads" => :overloads, "private" => :private, "pure" => :pure }.freeze #: Hash[String, Symbol]
+              "overloads" => :overloads, "private" => :private, "pure" => :pure, "takes_block" => :takes_block }.freeze #: Hash[String, Symbol]
 
     # The app's own signature files under the app root, in path order.
     # @rbs root: String
@@ -201,6 +203,7 @@ module Sigfactory
     #: (Hash[String, Hash[Symbol, untyped]]) -> self
     def absorb(others)
       @method_names = nil
+      @interface_names = nil
       @library.merge(others.keys)
       others.each do |name, other|
         params = [] #: Array[String]
@@ -224,6 +227,7 @@ module Sigfactory
     #: (Array[RBS::AST::Declarations::t], ?app: bool, ?directives: bool) -> self
     def add(decls, app: false, directives: false)
       @method_names = nil
+      @interface_names = nil
       decls.each { walk(_1, RBS::Namespace.root) }
       return self unless app
 
@@ -238,12 +242,15 @@ module Sigfactory
     # what other signatures declare, such as sigfactory's own, which are not
     # among these declarations. A name that resolves to nothing, or to a
     # class or module alias, whose name is not the class's own, is claimed
-    # with no name, and so is every one in a file with directives.
+    # with no name, and so is one in a file with directives unless it is
+    # written from the top, as `::Order`, which no directive changes.
     # @rbs known: ^(String) -> bool
     #: (?^(String) -> bool) -> FalseSignatures::Claims
     def claims(known = ->(_) { false })
       relations = @written.map do |owner, how, written, context, at, directives|
-        name = directives ? nil : resolve(written, context, known)
+        # An interface is no class or module of the app's, so its relation
+        # has no name: it says only that the one who includes it holds more.
+        name = written.interface? || (directives && !written.absolute?) ? nil : resolve(written, context, known)
         FalseSignatures::Claims::Relation.new(owner: owner, how: how, name: name, at: at)
       end
       FalseSignatures::Claims.new(namespaces: @namespaces, relations: relations, constants: @constants, methods: @methods)
@@ -258,6 +265,14 @@ module Sigfactory
     # @rbs name: String
     #: (String) -> bool
     def library?(name) = @library.include?(name)
+
+    # Whether the app's own signature files alone declare the name, and no
+    # library's do. They often give a few methods of a gem's class that has
+    # no signature of its own, so where a library defines the class, its
+    # other methods are missing from the signatures and not from the class.
+    # @rbs name: String
+    #: (String) -> bool
+    def own?(name) = declared?(name) && !library?(name) && !alias?(name)
 
     # Every class and module the declarations name.
     #: () -> Array[String]
@@ -312,6 +327,18 @@ module Sigfactory
       end
     end
 
+    # The names that some class, module, or interface declares with a block in
+    # every overload, as `transaction`, with their aliases. A checker takes no
+    # such method where an interface asks for one that may be called without a
+    # block, though Ruby runs it with the block that the code gives.
+    #: () -> Set[String]
+    def taking_blocks
+      members = @entries.each_value.flat_map { _1[:members].to_a } #: Array[[Symbol, String]]
+      names = members.filter_map { |kind, member| member if kind == :takes_block }.to_set
+      members.each { |kind, member| names << member.split(" ").fetch(0) if kind == :alias && names.include?(member.split(" ").fetch(1)) }
+      names
+    end
+
     # Whether any class, module, or interface declares a method of the
     # name. A library may call a method of a name it declares on any
     # object it is handed, as Enumerable calls each, so such a name is
@@ -321,6 +348,20 @@ module Sigfactory
     def method_named?(method)
       names = @method_names ||= @entries.each_value.with_object(Set.new) do |entry, found|
         entry[:members].each { |kind, member| found << member if %i[instance singleton].include?(kind) }
+      end #: Set[String]
+      names.include?(method)
+    end
+
+    # Whether an interface declares a method of the name. A library calls
+    # such a method on an object it is handed and reads what it gives, as
+    # `IO.copy_stream` does with `write`.
+    # @rbs method: String
+    #: (String) -> bool
+    def interface_method?(method)
+      names = @interface_names ||= @entries.each.with_object(Set.new) do |(name, entry), found|
+        next unless name.split("::").last.to_s.start_with?("_")
+
+        entry[:members].each { |kind, member| found << member if kind == :instance }
       end #: Set[String]
       names.include?(method)
     end
@@ -457,8 +498,6 @@ module Sigfactory
           # anywhere, so it claims only that the method is there.
           claim_method(owner, member.new_name.to_s, member.kind == :singleton, nil, [], member)
         when RBS::AST::Members::Include, RBS::AST::Members::Extend, RBS::AST::Members::Prepend
-          next if member.name.interface?
-
           how = { RBS::AST::Members::Include => "include", RBS::AST::Members::Extend => "extend" }.fetch(member.class, "prepend")
           @written << [owner, how, member.name, context, place(member.location), directives]
         when RBS::AST::Declarations::Base
@@ -587,6 +626,7 @@ module Sigfactory
         # method its own parameters with the receiver read as the record:
         # RBS::Test asks that Ruby's parameter list can take each overload.
         members << [:overloads, "#{member.name} #{member.overloads.map(&:method_type).join("\n | ")}"] if selfish && !member.overloading? && member.kind == :instance
+        members << [:takes_block, member.name.to_s] if !member.overloading? && !member.overloads.empty? && member.overloads.all? { _1.method_type.block&.required }
         visibility = member.visibility || (member.kind == :singleton ? :public : section)
         members << [:private, member.name.to_s] if visibility == :private && member.kind != :singleton
         kinds.each { members << [:pure, "#{_1 == :singleton ? "." : "#"}#{member.name}"] } if [member, *member.overloads].any? { |each| each.annotations.any? { _1.string == "pure" } }

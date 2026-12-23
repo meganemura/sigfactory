@@ -100,11 +100,13 @@ module Sigfactory
 
       @jumps: Array[Way]
 
+      @flags: Hash[Symbol, bool]
+
       @ends: Array[Way]
 
       @once: ^(Prism::CallNode) -> bool
 
-      @defined: Set[Symbol]
+      @replaced: ^(Symbol) -> bool
 
       @passed: ^(Prism::CallNode, ^(Prism::node) -> bool) -> Hash[String, bool]
 
@@ -126,10 +128,11 @@ module Sigfactory
 
       # @rbs reading: Symbol -- one of READINGS
       # @rbs passed: ^(Prism::CallNode, ^(Prism::node) -> bool) -> Hash[String, bool]
-      # @rbs defined: Set[Symbol] -- the names that the texts give a method of their own
+      # @rbs replaced: ^(Symbol) -> bool -- whether the app may give the name a method of its own
       # @rbs once: ^(Prism::CallNode) -> bool -- whether the call runs its block once, before it returns
-      # : (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> Hash[String, bool] passed, Set[Symbol] defined, ^(Prism::CallNode) -> bool once) -> void
-      def initialize: (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> Hash[String, bool] passed, Set[Symbol] defined, ^(Prism::CallNode) -> bool once) -> void
+      # @rbs flags: Hash[Symbol, bool] -- the truth of the other parameters that is known
+      # : (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> Hash[String, bool] passed, ^(Symbol) -> bool replaced, ^(Prism::CallNode) -> bool once, ?flags: Hash[Symbol, bool]) -> void
+      def initialize: (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> Hash[String, bool] passed, ^(Symbol) -> bool replaced, ^(Prism::CallNode) -> bool once, ?flags: Hash[Symbol, bool]) -> void
 
       # @rbs definition: Prism::DefNode
       # @rbs name: Symbol
@@ -266,7 +269,7 @@ module Sigfactory
 
     @asked: Hash[[ String, place, Symbol ], Hash[String, bool]]
 
-    @defined: Set[Symbol]
+    @replaced: ^(Symbol) -> bool
 
     @once: ^(String, Prism::CallNode) -> bool
 
@@ -293,12 +296,24 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # @rbs targets: ^(String, Prism::CallNode) -> Array[String]
     # @rbs once: ^(String, Prism::CallNode) -> bool -- whether the call runs its block once, before it returns
-    # : (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool) -> void
-    def initialize: (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool) -> void
+    # @rbs replaced: ^(Symbol) -> bool -- whether the app may give a name of Ruby's own a method of its own
+    # : (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool) -> void
+    def initialize: (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool) -> void
 
     # The needs of one parameter, nil where no def of the method takes it.
     # : (String key, place place) -> Hash[Symbol, Hash[String, bool]]?
     def of: (String key, place place) -> Hash[Symbol, Hash[String, bool]]?
+
+    # The needs of one parameter where another one, by its place, is known to
+    # be true or false in a test. nil where a def of the method takes no such
+    # parameters, or may hold something else in the other one's name.
+    # : (String key, place place, place flag, bool truth) -> Hash[Symbol, Hash[String, bool]]?
+    def given: (String key, place place, place flag, bool truth) -> Hash[Symbol, Hash[String, bool]]?
+
+    # Whether a name may hold another value than the parameter's somewhere in
+    # the def: a write, or a block that has a local of the name.
+    # : (Prism::DefNode node, Symbol name) -> bool
+    def self.rewritten?: (Prism::DefNode node, Symbol name) -> bool
 
     # The parameters of a def that hold one argument each, by their place.
     # With a required one after them, which argument an optional one gets
@@ -319,6 +334,13 @@ module Sigfactory
     # : (String key) -> bool
     def read_again: (String key) -> bool
 
+    # : (Method definition, Symbol name, Symbol reading, Hash[Symbol, bool] flags) -> Hash[String, bool]
+    def read: (Method definition, Symbol name, Symbol reading, Hash[Symbol, bool] flags) -> Hash[String, bool]
+
+    # The argument of a call that a place gets, where the text shows which.
+    # : (Prism::CallNode call, place place) -> Prism::node?
+    def self.argument: (Prism::CallNode call, place place) -> Prism::node?
+
     # What all of several ways or bodies ask for.
     # : (Array[Hash[String, bool]] found) -> Hash[String, bool]
     def self.common: (Array[Hash[String, bool]] found) -> Hash[String, bool]
@@ -335,9 +357,6 @@ module Sigfactory
     # block's included, may take the parameter out of it or put it there.
     # : (Prism::CallNode call, ^(Prism::node) -> bool holds) -> Array[place]
     def self.handed: (Prism::CallNode call, ^(Prism::node) -> bool holds) -> Array[place]
-
-    # : (Prism::node node) -> void
-    def note_defs: (Prism::node node) -> void
 
     # : (Prism::node node, String path, Array[String] nesting, bool singleton) -> void
     def collect: (Prism::node node, String path, Array[String] nesting, bool singleton) -> void

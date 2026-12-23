@@ -15,6 +15,66 @@ class HandedLocalsTest < Minitest::Test
     Handed.new([Ripper.sexp(text) || flunk(text)]).to?(partial, folder, name)
   end
 
+  def paged(text, name = "session", page: "receipt", folder: "orders")
+    Handed.new([Ripper.sexp(text) || flunk(text)]).to_page?(page, folder, name)
+  end
+
+  # A page gets a local from a render with `locals:` alone.
+  def test_a_page_is_handed_what_a_render_with_locals_names_it_for
+    [
+      %(render template: "orders/receipt", locals: { session: order }),
+      %(render(template: "/orders/receipt.html", locals: { "session" => order })),
+      %(render "orders/receipt", locals: { "session": order }),
+      %(render :receipt, locals: { session: order }),
+      %(render action: :receipt, locals: { session: }),
+      %(render file: Rails.root.join("receipt"), locals: { session: order }),
+      %(render file: "/srv/app/views/orders/receipt.html.erb", locals: { session: order }),
+      %(render locals: { session: order }),
+      %(render "orders/\#{kind}", locals: { session: order }),
+      %(render "orders/receipt", locals: order.to_h),
+      %(render template: "orders/receipt", locals: { kind => order }),
+      %(render template: "orders/receipt", locals: { **row }),
+      %(options = { template: "orders/receipt", locals: { session: order } }\nrender(options)),
+      %(page template: "orders/receipt", locals: { session: order }),
+      %(options[:locals] = row\nrender(options)),
+      %(options[:locals] = { session: order }\nrender(options)),
+      %(options = { template: "orders/receipt" }.merge(locals: { session: order })\nrender(options)),
+      %(render(%w[template locals].zip(["orders/receipt", row]).to_h.symbolize_keys)),
+      %(def render(name, **row) = super(template: name, locals: row))
+    ].each { |text| assert paged(text), text }
+  end
+
+  def test_a_page_no_render_with_locals_names_keeps_its_calls
+    [
+      %(render template: "orders/receipt"),
+      %(render template: "orders/list", locals: { session: order }),
+      %(render "customers/receipt", locals: { session: order }),
+      %(render :list, locals: { session: order }),
+      %(render template: "orders/receipt", locals: { order: order }),
+      %(render template: "orders/receipt", locals: {}),
+      %(render template: "orders/receipt"\nrender template: "orders/list", locals: { session: order }),
+      %(render template: "orders/receipt", locals: nil),
+      %(render partial: "receipt", locals: { session: order }),
+      %(render "receipt", session: order),
+      %(render partial: "row", collection: orders, as: :session),
+      %(render @orders),
+      %(def values = { session: order }\nrender(options)),
+      %(create(session: order))
+    ].each { |text| refute paged(text), text }
+  end
+
+  # A layout gets the locals of the page it is around.
+  def test_a_layout_is_handed_the_locals_of_any_page
+    text = %(render template: "orders/receipt", locals: { session: order })
+    assert paged(text, page: "application", folder: "layouts")
+    refute paged(text, "flash", page: "application", folder: "layouts")
+    refute paged(text, page: "frame", folder: "shared")
+    [%(render "orders/list", layout: "shared/frame"), %(class Orders\n  layout "shared/frame", only: :show\nend), %(class Orders\n  layout("shared/frame")\nend),
+     %(class Orders\n  layout :frame\n  def frame = "shared/frame"\nend)].each do |named|
+      assert paged("#{text}\n#{named}", page: "frame", folder: "shared"), named
+    end
+  end
+
   def test_a_name_the_text_can_hand_on_is_a_local
     [
       %(render "row", session: order),
@@ -169,6 +229,45 @@ class HandedLocalsTest < Minitest::Test
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
       reported = out.lines.filter_map { _1[%r{\Aapp/views/orders/_(\w+)}, 1] }.uniq.sort
       assert_equal PARTIALS.reject { _2.last }.keys.sort, reported, out + err
+    end
+  end
+
+  # The code that renders may lie outside the folders the app loads from.
+  # The facts are read again when the names it hands on change, and only
+  # the page a render names is handed its locals.
+  def test_an_edit_of_code_outside_the_autoloaded_folders_is_seen
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      write = lambda do |path, text|
+        FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+        File.write(File.join(dir, path), text)
+      end
+      bridge = ->(name) { "module Bridge\n  def row_of(order) = render(\"orders/row\", #{name}: order.name)\nend\n" }
+      write.("bridge.rb", bridge.("other"))
+      write.("app/controllers/orders_controller.rb", <<~RUBY)
+        require_relative "../../bridge"
+        class OrdersController < ActionController::Base
+          helper Bridge
+          def show = render(template: "orders/receipt", locals: { session: "ok" })
+          def index = render(template: "orders/list")
+        end
+      RUBY
+      { receipt: "session", list: "session", _row: "flash" }.each { |view, name| write.("app/views/orders/#{view}.html.erb", "<%= #{name}.upcase %>\n") }
+      reported = lambda do
+        _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+        out.lines.filter_map { _1[%r{\Aapp/views/orders/(\w+)}, 1] }.uniq.sort.tap { |found| assert_includes found, "list", out + err }
+      end
+      assert_equal %w[_row list], reported.call
+      write.("bridge.rb", bridge.("flash"))
+      assert_equal %w[list], reported.call
+      write.("bridge.rb", bridge.("other"))
+      write.("tools/new_bridge.rb", bridge.("flash"))
+      assert_equal %w[list], reported.call
+      File.delete(File.join(dir, "tools/new_bridge.rb"))
+      assert_equal %w[_row list], reported.call
+      patterns = Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json")).inputs
+      refute patterns.autoloaded?("bridge.rb"), "a file read for its names alone is no file the app loads by itself"
     end
   end
 end

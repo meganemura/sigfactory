@@ -108,7 +108,7 @@ class ::ShelfTag
 end
 ```
 
-- A method gets a type only when the end of its body and each `return` have one, and none of them is `untyped` as a whole or `self`, `instance`, `class`, `top`, `void`, or `bot`. The type is their union.
+- A method gets a type only when the end of its body and each `return` have one, and none of them is `untyped` as a whole or `self`, `instance`, `class`, `top`, `void`, or `bot`. The type is their union. An exit that ends with Ruby's own `raise` or `fail` gives no value and adds none, so `raise ArgumentError if closed?` at the end of a body gives nil. This holds for a method in the body of a class whose superclasses and modules are all known, and for a class's or a module's own method. Another method of a module stays untyped, since a `Thread` may include the module, and `Thread#raise` returns. Where a file of the app defines a method of one of these names, on any class, or spells the name as a symbol, a string, or a key, such an exit leaves the method untyped.
 - A method that a signature the app reads declares keeps that declaration. So does `initialize`, a writer (`name=`), a method with overloads, a method the app's files define twice, a method defined in a block, and a method that overrides one that a signature declares.
 - The methods of one name that override each other in the app's own classes and modules get one type or none: the checker does not hold an override to the method it overrides.
 - An instance variable gets the union of the values its class writes, and `nil` unless every path through `initialize` writes it before use. In an app a write before each read can also settle it, for example in a callback. A read by `@x ||= v` needs no write before it: the nil it can find goes nowhere, since `v` takes its place. So a memo that only `@x ||= v` takes has no nil. `&&=` and `+=` hand on the old value, and a bare read, `defined?`, `instance_variable_get`, or a read in `v` can see the nil, so each of them still needs a write first. A variable with an attribute writer, one that a module writes, one written outside an instance method, and one that another class of the same inheritance line writes too stay untyped.
@@ -154,7 +154,7 @@ end
 # sig/sigfactory/greeting.rbs
 class ::Greeting
   def heading: (::Sigfactory::_Needs_name person) ?{ (?) -> untyped } -> ::String
-  def opening: (::Sigfactory::_Needs_name? person) ?{ (?) -> untyped } -> ::String
+  def opening: ((::Sigfactory::_Needs_name & ::Object)? person) ?{ (?) -> untyped } -> ::String
 end
 
 # sig/sigfactory/_needs.rbs
@@ -165,13 +165,13 @@ module Sigfactory
 end
 ```
 
-The interface is a demand on the callers: a value that has no `name` makes `heading` raise. `Greeting.new.heading(Order.new)` is refused with ``Cannot pass a value of type `(::Order & ::Order::_Unsaved)` as an argument of type `::Sigfactory::_Needs_name` ``. It names no class and says nothing of what `person` is, and its methods take any arguments and return `untyped`, so no other value gains a type from it.
+The interface is a demand on the callers: a value that has no `name` makes `heading` raise. `Greeting.new.heading(Order.new)` is refused by `sigfactory check` with ``Cannot pass `Order` as `person`: `Greeting#heading` needs a value that answers `name` ``. Steep by itself says that the value does not fit `::Sigfactory::_Needs_name`. It names no class and says nothing of what `person` is, and its methods take any arguments and return `untyped`, so no other value gains a type from it.
 
 - A method counts only where every run of the body that ends without an exception calls it on the value that was passed. A call in one branch, in the right side of `||=`, or under a `rescue` does not count, and nothing does after the parameter may hold another value. A call in a block counts only where Ruby or Rails runs the block one time before it returns: `tap`, `then`, `yield_self`, `Mutex#synchronize`, and Active Record's `transaction`.
 - `nil` and `false` are followed on their own. Where the body takes `nil`, as `opening` does, the type takes it too.
 - A parameter that the body only hands on to another method of the app needs what that method needs.
 - A method that every object answers, such as `to_s`, is left out. A parameter that is left with no method stays `untyped`: `top` would hold for it and say nothing. Where the body calls such a method beside the ones it needs, the type is `(::Sigfactory::_Needs_name & ::Object)`.
-- The body has to be right with the type as it stands. Where it asks more of the value on some ways, as in `person.name` and then `person.email if detailed`, the interface would make the checker refuse `person.email`, so the parameter stays `untyped`. Plain `steep check`, which reads these signatures without sigfactory, gives no new line in a body either.
+- A body that asks for more on some ways, or on some values of another parameter, gets [overloads](#a-body-that-asks-for-more-on-some-ways).
 - The method must be one whose text settles what runs. Where something may define another method of its name, its parameters stay `untyped`, and where a method above or below it may answer, the interface holds only what all of them need.
 
 The callers have the last word. sigfactory checks the code without the interfaces and with them, and each line that is new has to be a call that surely raises when it runs. That takes all of these:
@@ -180,11 +180,43 @@ The callers have the last word. sigfactory checks the code without the interface
 - The value is written at the call as a literal, `self`, an instance variable, `Order.new`, a call of the app's own method, or a local that holds only these. An element of a list or a hash is not sure, since the checker keeps the type it was written with.
 - Nothing in the code may give the value a method that the body asks for in a way the signatures do not show, such as `def row.name`, an `extend` while the code runs, or a `method_missing`.
 - The body calls the method before anything else, so nothing ends the run ahead of it.
+- None of the methods that the body asks for is one that a signature never gives without a block, such as `transaction`. No checker takes such a method for one of an interface, so it refuses the values that have it too. For `nil`, `true`, and `false` this does not matter.
 - The call is not in a test, under a `rescue` or an `ensure` that calls something, in a block of anything but the iterators of Ruby's own collections and of a relation, or of a mail or a job, which run later.
 
 Where one of these is missing, the interface goes and the parameter is `untyped` again. So a run of `sigfactory check` with the switch on reports such calls and nothing else that is new. The signatures are also checked by themselves, as plain `steep check` reads them, and a line that only this check gives takes the interface away.
 
 `.sigfactory/results.json` lists each parameter under `interfaces`, with the methods it needs or the reason it has none. `sigfactory untyped` still lists these parameters, since no class is known, and `sigfactory stats` counts the calls on them on a line of their own (`interface only`), not as typed.
+
+#### A body that asks for more on some ways
+
+```ruby
+def label(book)
+  book.special? ? "#{book.title} by #{book.author}" : "#{book.title}"
+end
+
+def line(book, full: false)
+  full ? "#{book.title} by #{book.author}" : "#{book.title}"
+end
+```
+
+```rbs
+def label: (::Sigfactory::_Needs_special_p_and_title book) ?{ (?) -> untyped } -> ::String
+         | (untyped book) { (?) -> ::Sigfactory::for_the_body_alone } -> ::String
+def line: (::Sigfactory::_Needs_title book, ?full: (false | nil)) ?{ (?) -> untyped } -> ::String
+        | (::Sigfactory::_Needs_author_and_title book, ?full: untyped) ?{ (?) -> untyped } -> ::String
+        | (untyped book, ?full: untyped) { (?) -> ::Sigfactory::for_the_body_alone } -> ::String
+```
+
+Every run of `label` asks for `special?` and `title`, so that is what a caller has to pass. Its body also calls `author`, which the interface does not hold, and a type cannot say on which way that is. The last overload is there for this reason. A type checker reads a body with the union of what all the overloads take, so `book` is untyped there, and it holds a caller to the first overload its arguments fit. `for_the_body_alone` is another name for `bot`, the type of what never returns: a call without a block never fits that overload, and neither does a block that returns a value the checker knows. A block whose value is untyped fits it, so nothing is said of `book` at such a call. Steep and scarp read it alike.
+
+`line` needs the author only when `full` is true, and `full` is known at most calls. So `line(page)` takes a page with no author, and `line(page, full: true)` is refused: `` `Shelf#line` takes no such call: `book` has to be a value that answers `title`, and `author` too when `full` is true ``. A parameter counts as such a flag when:
+
+- the body tests it by itself (`if full`, `full && ...`, `return unless full`), and its name never holds anything else in the method,
+- it has no interface of its own, and it is not an optional positional parameter behind another optional one.
+
+Where a call passes a flag that is neither `true` nor `false` to the checker, the value has to have what both ways need. If that refuses a call that may be right, the flag is left out and the parameter keeps what every way needs.
+
+Two kinds of parameter have an interface and are still counted as untyped: a parameter that is asked for something only where the flag is true, as in `book.author if full`, since it takes any value at the other calls, and one with the overload for the body in a method that takes a block.
 
 ### Tests and other non-autoloaded code
 

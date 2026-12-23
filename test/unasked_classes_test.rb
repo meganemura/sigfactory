@@ -25,4 +25,49 @@ class UnaskedClassesTest < Minitest::Test
       end
     end
   end
+
+  # The names of Ruby's own questions about a class or module, which an app
+  # may give to methods of its own, as a tree does with ancestors.
+  QUESTIONS = %w[
+    ancestors superclass name constants instance_methods public_instance_methods private_instance_methods protected_instance_methods
+    instance_method public_instance_method method methods method_defined? private_method_defined? const_get const_defined? const_source_location
+    singleton_class? include? included_modules < <= instance_variable_get to_s respond_to? nil? kind_of? == eql? === frozen? inspect object_id
+  ].freeze
+
+  def test_a_class_with_a_method_named_as_a_question_of_rubys_is_read_as_any_other
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      QUESTIONS.each_with_index do |name, index|
+        %w[class module].each do |kind|
+          File.write(File.join(dir, "app/models/#{kind}#{index}.rb"), "#{kind} #{kind.capitalize}#{index}\n  def total = 1\n\n  class Plan\n    def total = 1\n  end\n  def self.#{name}(of, by, to, at) = raise([of, by, to, at].to_s)\nend\n")
+        end
+      end
+      status, _, err = Shop.sigfactory(dir, "rbs")
+      assert_equal 0, status, err
+      QUESTIONS.each_with_index do |name, index|
+        %w[class module].each do |kind|
+          written = File.read(File.join(dir, "sig/sigfactory/#{kind}#{index}.rbs"))
+          assert_includes written, "def self.#{name.match?(/\w/) ? name : "`#{name}`"}: (untyped of, untyped by, untyped to, untyped at)", "#{kind} #{name}"
+          assert_includes written, "def total: ()", "#{kind} #{name}"
+        end
+      end
+    end
+  end
+
+  # Active Support puts a Module in the place of a constant with a new name,
+  # and that one hands every question to the new one and warns, or raises
+  # where the app says so. The app's setting stays as it is.
+  def test_an_old_name_of_a_constant_is_asked_nothing_and_stays_usable
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "config/application.rb"), "\nRails.application.configure { config.active_support.deprecation = :raise }\n", mode: "a")
+      File.write(File.join(dir, "app/models/purchase.rb"), "Purchase = ActiveSupport::Deprecation::DeprecatedConstantProxy.new(\"Purchase\", \"Order\", ActiveSupport::Deprecation.new)\n")
+      File.write(File.join(dir, "config/initializers/old_name.rb"), "ActiveSupport::OldName = ActiveSupport::Deprecation::DeprecatedConstantProxy.new(\"ActiveSupport::OldName\", \"ActiveSupport::Duration\", ActiveSupport::Deprecation.new)\n")
+      File.write(File.join(dir, "app/models/till.rb"), "class Till\n  def bought = Purchase.first\n  def tax = Till::Rate.first\n  def range = ActiveSupport::OldName.first\n  Rate = ActiveSupport::Deprecation::DeprecatedConstantProxy.new(\"Till::Rate\", \"Order\", ActiveSupport::Deprecation.new)\n  def sold = Purchased.first\nend\n")
+      status, _, err = Shop.sigfactory(dir, "rbs")
+      assert_equal 0, status, err
+      _, out, = Shop.sigfactory(dir, "check", "app/models/till.rb")
+      assert_equal ["app/models/till.rb:6"], out.scan(%r{^app/models/till\.rb:\d+}).uniq, out
+    end
+  end
 end

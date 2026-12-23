@@ -90,6 +90,23 @@ class DeclarationsTest < Minitest::Test
   # A type alias is a member of the class or module it is written in, so
   # sigfactory names it only where a signature has it. The cache keeps it
   # as it keeps a method. An alias at the top level belongs to none.
+  def test_the_methods_that_take_a_block_in_every_overload
+    text = <<~RBS
+      class Lantern
+        def burn: [A] (?Integer hours) { (Lantern) -> A } -> A
+        def dim: () { () -> void } -> void | (Integer) { () -> void } -> void
+        def each: () { () -> void } -> void | () -> Enumerator[Integer, void]
+        def self.lit: () { () -> void } -> void
+        def wait: () ?{ () -> void } -> void
+        def wick: () -> String
+        alias glow burn
+        alias cord wick
+      end
+    RBS
+    read = Sigfactory::Declarations.new.add(Sigfactory::Declarations.parse(RBS::Buffer.new(name: "a.rbs", content: text)).last)
+    assert_equal Set["burn", "dim", "lit", "glow"], read.taking_blocks
+  end
+
   def test_the_pure_readers_are_the_attributes_and_the_marked_methods
     text = <<~RBS
       class Lantern::Post
@@ -264,11 +281,11 @@ class DeclarationsClaimsTest < Minitest::Test
                  claims({ "sig/crate.rbs" => CRATE }).namespaces.map { [_1.name, _1.kind, _1.at] }
   end
 
-  # An interface is no module. An alias's name is not its class's, and a
+  # An interface is no module, an alias's name is not its class's, and a
   # name that resolves to nothing declared names nothing to hold against
-  # the app, so neither has a name.
+  # the app, so none of them has a name.
   def test_a_superclass_and_a_mixin_are_claimed_by_the_name_rbs_resolves
-    assert_equal [["Crate", "superclass", "Box"], ["Crate", "include", "Stackable"], ["Crate", "extend", "Ordering"],
+    assert_equal [["Crate", "superclass", "Box"], ["Crate", "include", "Stackable"], ["Crate", "include", nil], ["Crate", "extend", "Ordering"],
                   ["Crate::Lid", "superclass", "Box"], ["Pallet", "superclass", nil], ["Bin", "superclass", nil]],
                  claims({ "sig/crate.rbs" => CRATE }).relations.map { [_1.owner, _1.how, _1.name] }
   end
