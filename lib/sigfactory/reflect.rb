@@ -579,7 +579,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       forms = forms(root)
       graphql = graphql()
       facts = {
-        sigfactory: 99,
+        sigfactory: 100,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -661,6 +661,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       facts[:library_files] = declared && library_files(asked["library_files"], reader, declared, (_ = facts[:outside]) || [])
       # It loads every class of Rails, which no other fact may see.
       facts[:stand_ins] = stand_ins
+      facts[:core_places] = asked["core_places"] && { asked: asked["core_places"].fetch("asked"), replaced: replaced_core(asked["core_places"].fetch("methods")) }
       File.write(path, JSON.generate(facts))
     end
 
@@ -1358,7 +1359,8 @@ def self.graphql_type_arguments = @graphql_type_arguments
       "controller_renders" => %w[controller partials templates],
       "attachment_names" => %w[names],
       "default_time_zone" => [], #: Array[String]
-      "whole_responses" => [] #: Array[String]
+      "whole_responses" => [], #: Array[String]
+      "retried_requests" => [] #: Array[String]
     }.freeze #: Hash[String, Array[String]]
 
     # The keys the first overload of a controller's render takes, as the
@@ -1539,6 +1541,18 @@ def self.graphql_type_arguments = @graphql_type_arguments
       # leave out or read before. The value is a gate.
       "whole_responses" => lambda do
         Subclasses.none?("ActionDispatch::Response", but: %w[ActionDispatch::TestResponse ActionController::Live::Response ActionController::LiveTestResponse], values: true) ? [{}] : [] #: Array[Hash[String, String]]
+      end,
+      # GitHubBub sends a request RETRIES times until one raises nothing,
+      # and gives false, not a response, where that is no time at all. An
+      # initializer may set the constant, so the booted app answers. The
+      # value is a gate.
+      "retried_requests" => lambda do
+        next [] unless Object.const_defined?("GitHubBub::Request::RETRIES")
+
+        tries = Object.const_get("GitHubBub::Request::RETRIES") #: untyped
+        tries.instance_of?(Integer) && tries.positive? ? [{}] : [] #: Array[Hash[String, String]]
+      rescue NameError
+        [] #: Array[Hash[String, String]]
       end,
       # Where some template does not end with the buffer, a render still
       # gives the String body in each controller whose renders reach none
@@ -3110,6 +3124,47 @@ def self.graphql_type_arguments = @graphql_type_arguments
         name = Namespaces::MODULE_NAME.bind_call(klass)
         name unless name&.start_with?("Sigfactory::")
       end.uniq.sort
+    end
+
+    # Each of the methods of Ruby's own that something outside Ruby has
+    # written again, on the class or on one below it, as SafeBuffer does
+    # with String#+, with the names of what answers in its place. What is
+    # known of Ruby's method says nothing of an object of such a class. It
+    # is asked after stand_ins, which loads the classes of Rails. A function
+    # of Kernel runs on self, whose class has a signature of its own, so
+    # only Kernel's own is asked about.
+    # @rbs methods: Array[String] -- as "::String#+" and "::File.open"
+    #: (Array[String]) -> Hash[String, Array[String]]
+    def self.replaced_core(methods)
+      ruby = RbConfig::CONFIG.values_at("rubylibdir", "rubyarchdir").compact.filter_map { real(_1) }.map { "#{_1}/" }
+      gems = real(Gem.default_dir)
+      own = lambda do |method|
+        path = method.source_location&.first
+        next true if path.nil? || path.start_with?("<internal:")
+
+        file = real(path) || path
+        ruby.any? { file.start_with?(_1) } && !(gems && file.start_with?("#{gems}/"))
+      end #: ^(UnboundMethod) -> bool
+      lookup = Module.instance_method(:instance_method)
+      under = Module.instance_method(:<=)
+      modules = ObjectSpace.each_object(Module).to_a
+      methods.sort.to_h do |key|
+        path, kind, name = key.delete_prefix("::").partition(/[#.]/)
+        owner = Object.const_get(path)
+        owner = owner.singleton_class if kind == "."
+        ours = lookup.bind_call(owner, name)
+        holders = owner.equal?(Kernel) ? [owner] : modules.select { under.bind_call(_1, owner) }
+        answers = holders.filter_map do |holder|
+          method = lookup.bind_call(holder, name)
+          next if method.owner.equal?(ours.owner) && own.call(method)
+
+          Namespaces::MODULE_NAME.bind_call(method.owner) || "(no name)"
+        rescue NameError
+          # The class took the method away.
+          Namespaces::MODULE_NAME.bind_call(holder) || "(no name)"
+        end
+        [key, answers.uniq.sort]
+      end.reject { |_, answers| answers.empty? }
     end
 
     # The first place in the library files the app has loaded that takes the

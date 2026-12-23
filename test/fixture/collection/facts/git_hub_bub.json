@@ -1,0 +1,30 @@
+{
+ "gem": "git_hub_bub",
+ "version": null,
+ "bodies": [
+  {"path":"lib/git_hub_bub.rb","key":"GitHubBub::<<self#delete@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {"path":"lib/git_hub_bub.rb","key":"GitHubBub::<<self#get@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {"path":"lib/git_hub_bub.rb","key":"GitHubBub::<<self#head@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {"path":"lib/git_hub_bub.rb","key":"GitHubBub::<<self#patch@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {"path":"lib/git_hub_bub.rb","key":"GitHubBub::<<self#post@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {"path":"lib/git_hub_bub.rb","key":"GitHubBub::<<self#put@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {"path":"lib/git_hub_bub.rb","key":"GitHubBub::<<self#valid_token?@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {"path":"lib/git_hub_bub/request.rb","key":"GitHubBub::Request#delete@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {"path":"lib/git_hub_bub/request.rb","key":"GitHubBub::Request#get@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {"path":"lib/git_hub_bub/request.rb","key":"GitHubBub::Request#head@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {"path":"lib/git_hub_bub/request.rb","key":"GitHubBub::Request#patch@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {"path":"lib/git_hub_bub/request.rb","key":"GitHubBub::Request#post@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {"path":"lib/git_hub_bub/request.rb","key":"GitHubBub::Request#put@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {"path":"lib/git_hub_bub/request.rb","key":"GitHubBub::Request#wrap_request@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {"path":"lib/git_hub_bub/request.rb","key":"GitHubBub::Request.delete@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {"path":"lib/git_hub_bub/request.rb","key":"GitHubBub::Request.get@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {"path":"lib/git_hub_bub/request.rb","key":"GitHubBub::Request.head@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {"path":"lib/git_hub_bub/request.rb","key":"GitHubBub::Request.patch@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {"path":"lib/git_hub_bub/request.rb","key":"GitHubBub::Request.post@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {"path":"lib/git_hub_bub/request.rb","key":"GitHubBub::Request.put@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {"path":"lib/git_hub_bub/response.rb","key":"GitHubBub::Response#first_page?@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {"path":"lib/git_hub_bub/response.rb","key":"GitHubBub::Response#last_page?@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {"path":"lib/git_hub_bub/response.rb","key":"GitHubBub::Response#page_number_from_url@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {"path":"lib/git_hub_bub/response.rb","key":"GitHubBub::Response.create@0","digest":null,"state":"missing","detail":"the bundle has no such gem"}
+ ]
+}

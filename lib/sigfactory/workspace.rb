@@ -309,7 +309,8 @@ module Sigfactory
                                                                matcher_bodies: Contracts.asked(matchers).map(&:to_h), groups: groups.flat_map { _1.spec_groups.to_a }.to_h, shared: groups.flat_map(&:spec_shared), delegates: delegates, folders: groups.flat_map { _1.spec_folders.to_a }.to_h, group_bodies: Contracts.asked(groups + group_rules + lets).map(&:to_h) } if declared),
                                             requires: requires, library_calls: sent, outside: sent.empty? ? sent : outside_requires,
                                             rake_files: ({ feature: RakeFiles::FEATURE } if declared && rake),
-                                            library_files: (LibraryFiles.among(checked) if declared) }),
+                                            library_files: (LibraryFiles.among(checked) if declared),
+                                            core_places: { asked: LibraryPlaces::ASKED, methods: LibraryPlaces::METHODS } }),
                    encoding: "UTF-8")
         output, status = unbundled { Open3.capture2e(RbConfig.ruby, rails, "runner", RUNNER, scratch, request, chdir: @root) }
         unless status.success? && File.file?(scratch)
@@ -570,7 +571,7 @@ module Sigfactory
         read_from: "text", ruby: Inputs::RUBY, rails: "", inputs: Inputs.read(@root, [*Inputs::PLAIN, *Inputs::SIGNATURES]),
         routes: empty, route_extensions: empty, route_helpers: empty, namespaces: empty, models: empty, tableless: empty, unloaded: empty,
         outside: (empty if declared), referenced: referenced, indexed: {}, installations: {}, delegate_links: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
-        patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, association_targets: {}, stand_ins: empty, answers: empty,
+        patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, association_targets: {}, stand_ins: empty, core_places: nil, answers: empty,
         infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_tasks: switches.fetch("check_tasks"), check_scripts: switches.fetch("check_scripts"), check_config: switches.fetch("check_config"), spec_constants: switches.fetch("spec_constants"),
         untyped_constants: empty, constants: empty, held_constants: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}
       )
@@ -637,7 +638,7 @@ module Sigfactory
       uncalled = current && (!(sent - current.library_calls.keys).empty? || (!sent.empty? && !(outside_requires - current.inputs.files.keys).empty?))
       # And of each file a library runs, which object it runs on.
       unrun = libraries && LibraryFiles.among(checked) != (current&.library_files&.files || []).map(&:path)
-      return reflect(claims, names, referenced, reading, checked: checked, helpers: helpers, rake: rake, requires: requires) if current.nil? || unbrought || uncalled || other_ruby?(current) || (libraries && current.outside.nil?) || unasked || unread || unrequired || unraked || unrun || claims.unanswered(current.answers) || Contracts.unanswered?(@contracts, current.bodies, current.typed_methods, current.expansions)
+      return reflect(claims, names, referenced, reading, checked: checked, helpers: helpers, rake: rake, requires: requires) if current.nil? || unbrought || uncalled || other_ruby?(current) || (libraries && current.outside.nil?) || unasked || unread || unrequired || unraked || unrun || current.core_places&.asked != LibraryPlaces::ASKED || claims.unanswered(current.answers) || Contracts.unanswered?(@contracts, current.bodies, current.typed_methods, current.expansions)
 
       inputs = current.inputs.reread(@root)
       changes = inputs.changes_since(current.inputs)
@@ -3701,7 +3702,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       hand = ENV["SIGFACTORY_HANDED_ON"] == "1" && !plain?
       marked = hand ? handed.marked(known) : [] #: Array[Interfaces::Decision]
       handed.hear(check.call(decisions.with(interfaces: marked)).fetch(1)) unless marked.empty?
-      listed = LibraryPlaces.new(LibraryPlaces::RUBY + Contracts.places(@contracts, facts.bodies))
+      listed = LibraryPlaces.new(LibraryPlaces.standing(facts.core_places) + Contracts.places(@contracts, facts.bodies))
       library = ->(key, place) { listed.at(key, place) } #: ^(String, Needs::place) -> LibraryPlaces::Place?
       needs = Needs.new(texts, targets, once:, replaced:, takes:, library:, wants: ->(path, call, spots) { hand ? handed.types(path, call, spots) : [] })
       any = AnyValue.new(needs.methods, targets, everyone: known.everyone, equals: Interfaces.equals(calls, facts.models.map { "::#{_1.name}" }, replaced),

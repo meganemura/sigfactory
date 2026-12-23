@@ -58,19 +58,41 @@ class LibraryPlacesTest < Minitest::Test
     refute takes?("other(x)")
   end
 
-  # Ruby's own rows, on the Ruby that runs this: an object with no method
-  # but an object's own goes through each.
-  def test_rubys_own_rows_hold_on_this_ruby
-    Places::RUBY.each do |row|
-      owner, name = row.method.delete_prefix("::").split("#")
-      receiver = { "Hash" => { a: 1 } }.fetch(owner)
-      asked = [] #: Array[Symbol]
-      value = Object.new
-      value.define_singleton_method(:method_missing) { |missing, *| asked << missing; super(missing) }
-      value.define_singleton_method(:respond_to_missing?) { |missing, _| asked << missing; false }
-      receiver.public_send(name, value)
-      assert_empty asked, row.method
+  # Ruby's own rows that take any value, on the Ruby that runs this: an
+  # object with no method but an object's own goes through each. The rows
+  # that ask for something are held by verification/library_places/.
+  def test_rubys_own_rows_that_take_any_value_hold_on_this_ruby
+    receivers = { "Hash" => { a: 1 }, "Float" => 1.5, "Integer" => 1, "NilClass" => nil, "TrueClass" => true, "Range" => 1..2, "Regexp" => /a/, "String" => "a", "Symbol" => :a }
+    Dir.mktmpdir do |dir|
+      File.open(File.join(dir, "out"), "w") do |out|
+        Places::RUBY.select(&:any).each do |row|
+          asked = [] #: Array[Symbol]
+          value = Object.new
+          # puts asks whether the value is a list and Regexp#=== whether it is
+          # a text, and each takes it where it is not.
+          value.define_singleton_method(:respond_to_missing?) { |missing, _| asked << missing; false }
+          owner, name = row.method.delete_prefix("::").split(/[#.]/)
+          given = row.place == 1 ? [out.path, value] : [value]
+          case owner
+          when "IO" then row.method.include?(".") ? IO.public_send(name, *given) : out.public_send(name, *given)
+          when "Kernel" then capture_io { Kernel.public_send(name, *given) }
+          else receivers.fetch(owner).public_send(name, *given)
+          end
+          assert_empty asked - %i[to_ary to_open to_str], row.method
+        end
+      end
     end
+  end
+
+  # A row goes where something outside Ruby wrote the method again, and
+  # every row goes where the app was asked about other methods.
+  def test_rubys_rows_stand_where_the_app_holds_rubys_methods
+    core = Sigfactory::Facts::CorePlaces.new(asked: Places::ASKED, replaced: { "::Hash#key?" => ["Rack::Headers"] })
+    left = Places.standing(core)
+    assert_empty left.select { _1.method == "::Hash#key?" }
+    assert_equal Places::RUBY.reject { _1.method == "::Hash#key?" }, left
+    assert_empty Places.standing(core.with(asked: "other"))
+    assert_empty Places.standing(nil)
   end
 
   def test_a_contract_says_what_its_gem_asks

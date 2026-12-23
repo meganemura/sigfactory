@@ -51,6 +51,7 @@ module Sigfactory
     :binding_writer, #: String?
     :association_targets, #: Hash[String, Hash[String, String]]
     :stand_ins, #: Array[String]
+    :core_places, #: Facts::CorePlaces?
     :answers, #: Array[Facts::Answer]
     :infer_types, #: bool
     :check_templates, #: bool
@@ -75,7 +76,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 99 #: Integer
+    FORMAT = 100 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -600,6 +601,15 @@ module Sigfactory
 # gem is the gem that holds the file, nil where none does, and skipped
 # or error say why Reflect did not require it, or what the require
 # raised; then extends and outside are empty.
+# Which of Ruby's own methods that LibraryPlaces has a row for something
+# outside Ruby wrote again, on the class or on one below it, with what
+# answers in its place. asked is the digest of the methods the app was
+# asked about, so a new row is asked for before it stands.
+CorePlaces = Data.define(
+  :asked, #: String
+  :replaced #: Hash[String, Array[String]]
+)
+
 RakeFiles = Data.define(
   :gem, #: String?
   :skipped, #: String?
@@ -1162,6 +1172,7 @@ end
         binding_writer: binding_writer,
         association_targets: association_targets,
         stand_ins: stand_ins,
+        core_places: core_places&.to_h,
         views: views.map { { owner: _1.owner, helpers: _1.helpers, helper_methods: _1.helper_methods.map(&:to_json_value) } },
         controllers: controllers.map { _1.to_h.merge(callbacks: _1.callbacks.map(&:to_h), arounds: _1.arounds.map(&:to_h), defined: _1.defined.transform_values(&:to_h)) },
         templates: templates.map(&:to_h),
@@ -1282,6 +1293,7 @@ end
           binding_writer: self["binding_writer"].value.nil? ? nil : fetch("binding_writer", String),
           association_targets: fetch("association_targets", Hash).to_h { |model, _| [model, self["association_targets"].fetch(model, Hash).to_h { |name, target| [name, Reader.new(target, "facts.association_targets.#{model}.#{name}").as(String)] }] },
           stand_ins: each("stand_ins") { _1.as(String) },
+          core_places: self["core_places"].value.nil? ? nil : self["core_places"].then { |found| CorePlaces.new(asked: found.fetch("asked", String), replaced: found.fetch("replaced", Hash).to_h { |name, _| [name, found["replaced"].names(name)] }) },
           views: each("views") { View.new(owner: _1.fetch("owner", String), helpers: _1.each("helpers") { |name| name.as(String) }, helper_methods: _1.each("helper_methods") { |method| method.defined_method }) },
           controllers: each("controllers") { _1.controller },
           templates: each("templates") { _1.template },

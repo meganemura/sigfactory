@@ -1353,6 +1353,17 @@ module Sigfactory
     # : () -> Array[String]
     def self.stand_ins: () -> Array[String]
 
+    # Each of the methods of Ruby's own that something outside Ruby has
+    # written again, on the class or on one below it, as SafeBuffer does
+    # with String#+, with the names of what answers in its place. What is
+    # known of Ruby's method says nothing of an object of such a class. It
+    # is asked after stand_ins, which loads the classes of Rails. A function
+    # of Kernel runs on self, whose class has a signature of its own, so
+    # only Kernel's own is asked about.
+    # @rbs methods: Array[String] -- as "::String#+" and "::File.open"
+    # : (Array[String]) -> Hash[String, Array[String]]
+    def self.replaced_core: (Array[String]) -> Hash[String, Array[String]]
+
     # The first place in the library files the app has loaded that takes the
     # Binding of a caller's block and may write a local of the app's through
     # it (BindingUses), as "gem path:line", or nil. A file that is loaded

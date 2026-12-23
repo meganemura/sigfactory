@@ -1,0 +1,17 @@
+{
+ "gem": "surfguard",
+ "version": null,
+ "bodies": [
+  {"path":"lib/surfguard.rb","key":"Surfguard#blocked_address?@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {"path":"lib/surfguard.rb","key":"Surfguard#copy_ipaddr@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {"path":"lib/surfguard.rb","key":"Surfguard#disallowed_ipv4?@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {"path":"lib/surfguard.rb","key":"Surfguard#disallowed_ipv6?@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {"path":"lib/surfguard.rb","key":"Surfguard#normalize_answers@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {"path":"lib/surfguard.rb","key":"Surfguard#normalize_ip@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {"path":"lib/surfguard.rb","key":"Surfguard#normalize_resolver_answer@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {"path":"lib/surfguard.rb","key":"Surfguard#resolvable_public_ip?@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {"path":"lib/surfguard.rb","key":"Surfguard#resolve@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {"path":"lib/surfguard.rb","key":"Surfguard#resolve_public_ip@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {"path":"lib/surfguard.rb","key":"Surfguard#resolve_public_ips@0","digest":null,"state":"missing","detail":"the bundle has no such gem"}
+ ]
+}

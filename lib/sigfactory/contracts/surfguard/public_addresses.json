@@ -1,0 +1,431 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "surfguard/public_addresses: Surfguard#blocked_address?",
+      "premises": [
+        {
+          "gem": "surfguard",
+          "path": "lib/surfguard.rb",
+          "key": "Surfguard#blocked_address?@0",
+          "bodies": [
+            "f0716017ad7093568af1d481e057d4ff46fc59c9f390d1a8b25117fd92bab8df"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "surfguard",
+          "path": "lib/surfguard.rb",
+          "key": "Surfguard#disallowed_ipv4?@0",
+          "bodies": [
+            "df48e3226fd8be18b068efe5a1d3dd16ff5c34931eb69cf7bc0a5fc9a8fc63a9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "surfguard",
+          "path": "lib/surfguard.rb",
+          "key": "Surfguard#disallowed_ipv6?@0",
+          "bodies": [
+            "7242b3ebab2d16d3a1db6ebefec88e855ba726cdb30f51a254381298220db198"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "surfguard",
+          "path": "lib/surfguard.rb",
+          "key": "Surfguard#normalize_ip@0",
+          "bodies": [
+            "d5c5f74be7d5924455ae990fa73c18a65bd69f5b094683c8daadf8e9c5cf6cd9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "surfguard",
+          "path": "lib/surfguard.rb",
+          "key": "Surfguard#copy_ipaddr@0",
+          "bodies": [
+            "d8a7491a48949e8ce16e23b6137f944fe0486f117285da97f57f7da30b861b37"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Surfguard",
+          "name": "blocked_address?",
+          "gem": "surfguard",
+          "path": "lib/surfguard.rb",
+          "shape": "(untyped ip, ?policy: untyped)",
+          "type": "(untyped ip, ?policy: untyped) -> bool",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Surfguard#blocked_address?",
+            "Surfguard#disallowed_ipv4?",
+            "Surfguard#disallowed_ipv6?",
+            "Surfguard#normalize_ip",
+            "Surfguard#copy_ipaddr"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no file of the application gives the methods that this contract reads, or Ruby's IPAddr, another body"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "surfguard/public_addresses: Surfguard#resolvable_public_ip?",
+      "premises": [
+        {
+          "gem": "surfguard",
+          "path": "lib/surfguard.rb",
+          "key": "Surfguard#resolvable_public_ip?@0",
+          "bodies": [
+            "eeae3196ec15bb8d063be868347b83ff1a4e98d0f64ae22e57109d25ce0d5389"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "surfguard",
+          "path": "lib/surfguard.rb",
+          "key": "Surfguard#resolve@0",
+          "bodies": [
+            "bf724d16f6a83705f7207c0c712ba7bd7612c148efc96c4171421bfa06a9f534"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "surfguard",
+          "path": "lib/surfguard.rb",
+          "key": "Surfguard#normalize_answers@0",
+          "bodies": [
+            "13af1222052179a2701864bc06e0cdd34097376996e8278ecefcfb3bb1946129"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "surfguard",
+          "path": "lib/surfguard.rb",
+          "key": "Surfguard#normalize_resolver_answer@0",
+          "bodies": [
+            "8e597b334e342e182c9c90c1ba4d9612af37d7ebd6cec017caa55adb83d20598"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "surfguard",
+          "path": "lib/surfguard.rb",
+          "key": "Surfguard#normalize_ip@0",
+          "bodies": [
+            "d5c5f74be7d5924455ae990fa73c18a65bd69f5b094683c8daadf8e9c5cf6cd9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "surfguard",
+          "path": "lib/surfguard.rb",
+          "key": "Surfguard#copy_ipaddr@0",
+          "bodies": [
+            "d8a7491a48949e8ce16e23b6137f944fe0486f117285da97f57f7da30b861b37"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Surfguard",
+          "name": "resolvable_public_ip?",
+          "gem": "surfguard",
+          "path": "lib/surfguard.rb",
+          "shape": "(untyped url, ?policy: untyped)",
+          "type": "(untyped url, ?policy: untyped) -> bool",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Surfguard#resolvable_public_ip?",
+            "Surfguard#resolve",
+            "Surfguard#normalize_answers",
+            "Surfguard#normalize_resolver_answer",
+            "Surfguard#normalize_ip",
+            "Surfguard#copy_ipaddr"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no file of the application gives the methods that this contract reads, or Ruby's IPAddr, another body"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "surfguard/public_addresses: Surfguard#resolve_public_ip",
+      "premises": [
+        {
+          "gem": "surfguard",
+          "path": "lib/surfguard.rb",
+          "key": "Surfguard#resolve_public_ip@0",
+          "bodies": [
+            "8ffd5640b028afa0b9ce29ee180f1b9827620f11275ed33e9c76041d4ea9f521"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "surfguard",
+          "path": "lib/surfguard.rb",
+          "key": "Surfguard#resolve@0",
+          "bodies": [
+            "bf724d16f6a83705f7207c0c712ba7bd7612c148efc96c4171421bfa06a9f534"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "surfguard",
+          "path": "lib/surfguard.rb",
+          "key": "Surfguard#normalize_answers@0",
+          "bodies": [
+            "13af1222052179a2701864bc06e0cdd34097376996e8278ecefcfb3bb1946129"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "surfguard",
+          "path": "lib/surfguard.rb",
+          "key": "Surfguard#normalize_resolver_answer@0",
+          "bodies": [
+            "8e597b334e342e182c9c90c1ba4d9612af37d7ebd6cec017caa55adb83d20598"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "surfguard",
+          "path": "lib/surfguard.rb",
+          "key": "Surfguard#normalize_ip@0",
+          "bodies": [
+            "d5c5f74be7d5924455ae990fa73c18a65bd69f5b094683c8daadf8e9c5cf6cd9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "surfguard",
+          "path": "lib/surfguard.rb",
+          "key": "Surfguard#copy_ipaddr@0",
+          "bodies": [
+            "d8a7491a48949e8ce16e23b6137f944fe0486f117285da97f57f7da30b861b37"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Surfguard",
+          "name": "resolve_public_ip",
+          "gem": "surfguard",
+          "path": "lib/surfguard.rb",
+          "shape": "(untyped url, ?policy: untyped)",
+          "type": "(untyped url, ?policy: untyped) -> ::String?",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Surfguard#resolve_public_ip",
+            "Surfguard#resolve",
+            "Surfguard#normalize_answers",
+            "Surfguard#normalize_resolver_answer",
+            "Surfguard#normalize_ip",
+            "Surfguard#copy_ipaddr"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no file of the application gives the methods that this contract reads, or Ruby's IPAddr, another body"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "surfguard/public_addresses: Surfguard#resolve_public_ips",
+      "premises": [
+        {
+          "gem": "surfguard",
+          "path": "lib/surfguard.rb",
+          "key": "Surfguard#resolve_public_ips@0",
+          "bodies": [
+            "bab41fb969e23325057fe3b0a8963bddac282f8453e790d93ec9b41b751302d7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "surfguard",
+          "path": "lib/surfguard.rb",
+          "key": "Surfguard#resolve@0",
+          "bodies": [
+            "bf724d16f6a83705f7207c0c712ba7bd7612c148efc96c4171421bfa06a9f534"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "surfguard",
+          "path": "lib/surfguard.rb",
+          "key": "Surfguard#normalize_answers@0",
+          "bodies": [
+            "13af1222052179a2701864bc06e0cdd34097376996e8278ecefcfb3bb1946129"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "surfguard",
+          "path": "lib/surfguard.rb",
+          "key": "Surfguard#normalize_resolver_answer@0",
+          "bodies": [
+            "8e597b334e342e182c9c90c1ba4d9612af37d7ebd6cec017caa55adb83d20598"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "surfguard",
+          "path": "lib/surfguard.rb",
+          "key": "Surfguard#normalize_ip@0",
+          "bodies": [
+            "d5c5f74be7d5924455ae990fa73c18a65bd69f5b094683c8daadf8e9c5cf6cd9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "surfguard",
+          "path": "lib/surfguard.rb",
+          "key": "Surfguard#copy_ipaddr@0",
+          "bodies": [
+            "d8a7491a48949e8ce16e23b6137f944fe0486f117285da97f57f7da30b861b37"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Surfguard",
+          "name": "resolve_public_ips",
+          "gem": "surfguard",
+          "path": "lib/surfguard.rb",
+          "shape": "(untyped host, ?policy: untyped)",
+          "type": "(untyped host, ?policy: untyped) -> ::Array[::String]",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Surfguard#resolve_public_ips",
+            "Surfguard#resolve",
+            "Surfguard#normalize_answers",
+            "Surfguard#normalize_resolver_answer",
+            "Surfguard#normalize_ip",
+            "Surfguard#copy_ipaddr"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no file of the application gives the methods that this contract reads, or Ruby's IPAddr, another body"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

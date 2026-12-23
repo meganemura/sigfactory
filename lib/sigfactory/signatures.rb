@@ -233,6 +233,7 @@ module Sigfactory
                              "or a class inherits from Time or a text writes the zone past Time.zone=, so it stays untyped",
       "whole_responses" => "sigfactory types it where the library alone makes a response, and here a class of the app or its tests may inherit from ActionDispatch::Response, " \
                            "or a text hands that class on, so it stays untyped",
+      "retried_requests" => "sigfactory types a request that is sent at least once, and here GitHubBub::Request::RETRIES is no Integer above zero, so it stays untyped",
       "plain_renders" => "sigfactory types a render that passes only template options and Strings, and here a renderer was added under one of those keys " \
                          "(ActionController.add_renderer), or a template under a controller's view paths may end with another value than its buffer " \
                          "(a handler other than Action View's ERB, Builder, and Raw, a `return`, or a write of the buffer), " \
