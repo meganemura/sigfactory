@@ -2,13 +2,13 @@
 
 A rule on paper: where every way through a method hands a parameter on unchanged, the parameter gets the type its callee declares at that place. `def self.generate!(scope:) = create!(scope: scope)` takes what `create!` takes. The type is a demand on the callers. It does not say what the value is.
 
-`places.rb` holds 54 ways to hand a parameter on. For each one it asks the checker what it wants at the place, as the rule does, with the parameter typed as a class that nothing accepts. Then it gives the parameter that type and passes 20 values, each to the method and each to the same call written out.
+`places.rb` holds 59 ways to hand a parameter on. For each one it asks the checker what it wants at the place, as the rule does, with the parameter typed as a class that nothing accepts. Then it gives the parameter that type and passes 20 values, each to the method and each to the same call written out.
 
 ```bash
 CHECKER=scarp bundle exec ruby verification/handed_on/places.rb FOLDER
 ```
 
-26 ways get a type, and for each of them the checker refuses the same values in both forms, with no line inside the body. 28 get none: a list, a hash, or a record around the value, overloads, a generic, an alias, a receiver of two classes. Steep and scarp print the same table.
+25 ways get a type, and for each of them the checker refuses the same values in both forms, with no line inside the body. 34 get none: a list, a hash, or a record around the value, overloads, a generic, an alias, a receiver of two classes. Steep and scarp print the same table.
 
 ## What the rule still needs
 
