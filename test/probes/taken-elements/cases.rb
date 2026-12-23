@@ -111,12 +111,21 @@ FORMS = [
   "[1].freeze.then { x }"
 ].freeze
 
-CASES = FORMS.map do |form|
+# The same with a value of a known type that the checker refuses, with no
+# word in the type it gives the call.
+REFUSED = [
+  "(Set[1] | [other]).to_a.last", "(Set[1] + [other]).to_a.last", "(Set[1] ^ [other]).to_a.last", "Set[1].union([other]).to_a.last", "Set[1].merge([other]).to_a.last",
+  "s = Set[1]; s.merge([other]); s.to_a.last", "Set[1].merge(*[[other]]).to_a.last", "Set[1].replace([other]).to_a.last", "s = Set[1]; s |= [other]; s.to_a.last", "([1] | [other]).last"
+].freeze
+
+CASES = (FORMS + REFUSED).map do |form|
   [form, <<~RUBY, "Q.new.get(:sym)", "Q#get"]
     class Q
       def get(x)
         #{form}
       end
+
+      def other = [:sym].sample
     end
   RUBY
 end.freeze

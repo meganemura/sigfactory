@@ -29,6 +29,8 @@ class CollectionFlowTest < Minitest::Test
     refused = ->(*rows) { Sigfactory::CollectionFlow.typed([], [], rows).refused.map(&:last) }
     %w[| + ^ union merge replace].each { assert_equal [_1], refused.(call.(_1, "::Set[::Integer]", "::Array[untyped]")), _1 }
     assert_empty refused.(call.("|", "::Set[::Integer]", "::Array[::Integer]"), call.("-", "::Set[::Integer]", "untyped"), call.("+", "::Integer", "untyped"), call.("+", "::Array[::Integer]", "::Array[untyped]"))
+    # One that the checker refuses, or whose arguments it does not say.
+    assert_equal %w[| merge], refused.(call.("|", "::Set[::Integer]", "::Array[::String]").with(kind: "error"), call.("merge", "::Set[::Integer]", "::Array[::Integer]").with(spread: "*"))
     write = ->(type) { Sigfactory::Reassigned::LocalWrite.new(**Sigfactory::Reassigned::LocalWrite.members.to_h { [_1, nil] }, path: "a.rb", line: 1, column: 0, type: type) }
     assert_equal %w[|= += ^=], Sigfactory::CollectionFlow.typed([write.("::Set[::Integer]")], [], []).refused.map(&:last)
     assert_empty Sigfactory::CollectionFlow.typed([write.("::Array[::Integer]"), write.("::Integer")], [], []).refused

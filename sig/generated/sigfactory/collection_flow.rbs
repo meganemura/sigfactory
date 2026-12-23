@@ -52,7 +52,7 @@ module Sigfactory
     MAKES: Array[Symbol]
 
     # The calls whose result the checker types as the receiver, though it
-    # holds what the call is given too.
+    # holds what the call is given too, also where it refuses that.
     TAKES: Array[Symbol]
 
     TAKERS: Regexp

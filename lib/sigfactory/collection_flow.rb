@@ -56,7 +56,7 @@ module Sigfactory
     MAKES = %i[fill map! collect! transform_values! transform_keys! merge! update].freeze #: Array[Symbol]
 
     # The calls whose result the checker types as the receiver, though it
-    # holds what the call is given too.
+    # holds what the call is given too, also where it refuses that.
     TAKES = %i[| + ^ union merge replace transform_keys! tally].freeze #: Array[Symbol]
     TAKERS = /\A::Set\[/ #: Regexp
 
@@ -221,7 +221,7 @@ module Sigfactory
         asks = !STORES.include?(row.name.to_sym) && asks?(row.name.to_sym, row.receiver_type.to_s, given)
         read = PLACE_READS.include?(row.name.to_sym) && !asks
         places << [row.path, row.line, row.name] if row.receiver_type.to_s.match?(PLACES)
-        takes = TAKES.include?(row.name.to_sym) && (row.receiver_type.to_s.match?(TAKERS) || %w[transform_keys! tally].include?(row.name)) && given.any? { _1.include?("untyped") }
+        takes = TAKES.include?(row.name.to_sym) && (row.receiver_type.to_s.match?(TAKERS) || %w[transform_keys! tally].include?(row.name)) && (row.kind != "typed" || !row.spread.nil? || given.any? { _1.include?("untyped") })
         refused << [row.path, row.line, row.name] if asks || takes || (row.receiver_type.to_s.match?(PLACES) && (!read || given.include?("untyped")))
         loose << [row.path, row.line, row.name] if (row.kind != "typed" || row.receiver_type.to_s.include?("untyped")) && (!PLACE_READS.include?(row.name.to_sym) || given.any? { !_1.match?(HARMLESS) })
         handed << [row.path, row.line, row.name] if !read && given.any? { _1.match?(PLACES) }
