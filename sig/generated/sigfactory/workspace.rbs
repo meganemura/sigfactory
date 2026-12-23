@@ -1227,6 +1227,15 @@ module Sigfactory
     # : (Facts, Declarations, Hash[String, String], Hash[String, String], Set[String]?, Project | ScarpProject) -> NilCalls?
     def nil_calls: (Facts, Declarations, Hash[String, String], Hash[String, String], Set[String]?, Project | ScarpProject) -> NilCalls?
 
+    # The type that the rounds give a call on a value with no type, by the
+    # name (EveryValue), nothing where no boot says what the names give.
+    # @rbs facts: Facts
+    # @rbs texts: Hash[String, String]
+    # @rbs apart: Hash[String, String]
+    # @rbs declared: Declarations
+    # : (Facts, Hash[String, String], Hash[String, String], Declarations) -> Hash[String, String]
+    def every_value: (Facts, Hash[String, String], Hash[String, String], Declarations) -> Hash[String, String]
+
     # The library method that writes the defs of a delegate line.
     DELEGATE: String
 

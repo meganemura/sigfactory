@@ -442,6 +442,8 @@ def self.check_scripts = @check_scripts
       facts[:core_places] = asked["core_places"] && { asked: asked["core_places"].fetch("asked"), replaced: replaced_core(asked["core_places"].fetch("methods")) }
       # After all of the library code: a part of it may add a method to nil.
       facts[:nil_answers] = nil_answers
+      facts[:every_answers] = answers = (_ = every_answers(root, models)) #: Hash[String, Hash[Symbol, untyped]]
+      facts[:name_definers] = name_definers(root, answers.keys | answers.each_value.flat_map { _1.fetch(:leans) })
       File.write(path, JSON.generate(facts))
     end
 
@@ -3281,6 +3283,79 @@ def self.check_scripts = @check_scripts
       ask(on, :instance_method, name).owner.equal?(Kernel)
     rescue NameError
       false
+    end
+
+    # What `x.nil?` and its like give for any object of the booted app, by
+    # the name (EveryAnswer). It is loaded here, since it needs Prism, and
+    # after every class of Rails is.
+    # @rbs root: String
+    # @rbs models: Array[untyped]
+    #: (String, Array[untyped]) -> Hash[String, Hash[Symbol, untyped]]
+    def self.every_answers(root, models)
+      require_relative "every_answer"
+      columns = {} #: Hash[String, String]
+      models.each do |klass|
+        (klass.attribute_names + klass.attribute_aliases.keys).each { |name| columns[name.to_s] ||= klass.name.to_s }
+      rescue StandardError
+        # A model with no table has no column to ask of.
+        next
+      end
+      gems = Gem.loaded_specs.values.filter_map { |spec| (dir = real(spec.full_gem_path)) && ["#{dir}/", spec.name] }
+      own = "#{real(root)}/"
+      shown = lambda do |file|
+        dir, name = gems.select { file.start_with?(_1.first) }.max_by { _1.first.size }
+        next "#{name} #{file.delete_prefix(dir.to_s)}" if dir && !file.start_with?(own)
+
+        file.start_with?(own) ? file.delete_prefix(own) : File.basename(file)
+      end
+      # sigfactory's own classes leave with this process.
+      modules = ObjectSpace.each_object(Module).reject { ask(_1, :name).to_s.start_with?("Sigfactory::") } #: Array[Module]
+      EveryAnswer.new(modules, columns: columns, files: files_to_come(root), own: ->(path) { (file = real(path)) ? file.start_with?(own) && gems.none? { file.start_with?(_1.first) && _1.first != own } : false }) { |path| shown.call(real(path) || path) }.answers.transform_values(&:to_h)
+    end
+
+    # The Ruby files of the libraries that this process has not loaded and
+    # that a require, or the autoloader of an engine, may load by their
+    # names: the ones below the load path or an engine's app/. Another file
+    # of a gem, such as an example, runs only where something spells its
+    # path.
+    # @rbs root: String
+    #: (String) -> Array[String]
+    def self.files_to_come(root)
+      loaded = $LOADED_FEATURES.to_set { real(_1) || _1 }
+      files_that_run(root).reject { loaded.include?(_1) }
+    end
+
+    # The Ruby files of the libraries that a process may load by their names,
+    # loaded or not.
+    # @rbs root: String
+    #: (String) -> Array[String]
+    def self.files_that_run(root)
+      folders = Gem.loaded_specs.values.flat_map { |spec| [*spec.full_require_paths, File.join(spec.full_gem_path, "app")] }
+      folders = (folders + $LOAD_PATH.map(&:to_s)).filter_map { |dir| (path = real(dir)) && "#{path}/" }.uniq
+      bundled(root).filter_map { |file, runs| file if runs && file.start_with?(*folders) }
+    end
+
+    # The methods of the libraries that define a method by a name they are
+    # handed, which may be one of the asked ones (NameDefiners).
+    # @rbs root: String
+    # @rbs asked: Array[String]
+    #: (String, Array[String]) -> Array[Hash[Symbol, untyped]]
+    def self.name_definers(root, asked)
+      require_relative "name_definers"
+      gems = Gem.loaded_specs.values.filter_map { |spec| (dir = real(spec.full_gem_path)) && ["#{dir}/", spec.name] }
+      own = "#{real(root)}/"
+      modules = ObjectSpace.each_object(Module).reject { ask(_1, :singleton_class?) } #: Array[Module]
+      mine = modules.select do |mod|
+        name = ask(mod, :name) or next false
+        file = Object.const_source_location(name)&.first
+        file.is_a?(String) && file.start_with?(own) && gems.none? { file.start_with?(_1.first) && _1.first != own }
+      rescue NameError
+        false
+      end
+      within = mine.grep(Class).flat_map { |mod| ask(mod, :ancestors) }.filter_map { ask(_1, :name) }.to_set
+      plain = [Class, Module].flat_map { ask(_1, :ancestors) }
+      extended = modules.flat_map { |mod| ask(ask(mod, :singleton_class), :ancestors) }.uniq.reject { ask(_1, :singleton_class?) || plain.include?(_1) }.filter_map { ask(_1, :name) }.to_set
+      NameDefiners.new(files_that_run(root), asked) { |file| gems.select { file.start_with?(_1.first) }.max_by { _1.first.size }&.last || "ruby" }.definers(within, extended).map(&:to_h)
     end
 
     # The belongs_to associations of each model whose writer is Active
