@@ -61,6 +61,7 @@ module Sigfactory
     # @rbs @known: Hash[String, Hash[Integer, Array[String]]]
     # @rbs @private_calls: Hash[Integer?, String]
     # @rbs @public_calls: String?
+    # @rbs @ends: Array[[[String, String], String]]
     # @rbs @builds: Array[[Built?, String]]
     # @rbs @own_new: bool
     # @rbs @ways: Set[Prism::Node]
@@ -92,6 +93,8 @@ module Sigfactory
       # The first call by a value that may reach a private method, by how many
       # arguments it passes, nil where the text does not say.
       @private_calls = {} #: Hash[Integer?, String]
+      # The names of which the text gives only the ends, each with the call.
+      @ends = [] #: Array[[[String, String], String]]
       texts.each do |path, text|
         text.scan(WORD) { |word| @words[word.to_s] ||= path }
         trees = Elsewhere.trees(path, text)
@@ -104,6 +107,28 @@ module Sigfactory
         trees.empty? ? skim(path, text) : trees.each { read(path, _1, known) }
       end
     end
+
+    # The text before and after what a name puts in it, as `["", "?"]` for
+    # `"#{setting}?"`: whatever the rest gives, only a method whose name
+    # starts and ends so can run. nil where the name has no such text, or
+    # where it may be a method that takes the name of another, or code.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> [String, String]?
+    def self.ends(node)
+      node = node.receiver || node if node.is_a?(Prism::CallNode) && node.name == :to_sym && node.arguments.nil?
+      return unless node.is_a?(Prism::InterpolatedStringNode) || node.is_a?(Prism::InterpolatedSymbolNode)
+
+      head, tail = [node.parts.first, node.parts.last].map { _1.is_a?(Prism::StringNode) ? _1.unescaped : "" }
+      return if head.nil? || tail.nil? || head.empty? && tail.empty? || !head.valid_encoding? || !tail.valid_encoding?
+
+      [head, tail] unless HANDED.any? { |name| ends?([head, tail], name.to_s) }
+    end
+
+    # Whether a name starts and ends so.
+    # @rbs ends: [String, String]
+    # @rbs name: String
+    #: ([String, String], String) -> bool
+    def self.ends?(ends, name) = name.size >= ends.sum(&:size) && name.start_with?(ends.fetch(0)) && name.end_with?(ends.fetch(1))
 
     # Whether the text may give a class a `new` of its own, which can hand
     # initialize other arguments than it takes. A def right in a class is a
@@ -189,6 +214,9 @@ module Sigfactory
     # @rbs spelled: bool -- whether a call by a computed name is taken not to reach it
     #: (String, Array[String], built: bool, ?spelled: bool) ?{ (Integer | Built | nil) -> bool } -> String?
     def reason(name, names, built:, spelled: false)
+      _, place = @ends.find { |ends, _| (built ? [name, "new"] : [name]).any? { Elsewhere.ends?(ends, _1) } } unless spelled
+      return "#{place} takes the name of what it calls from a value, and the check does not read that file" if place
+
       if built
         named = names.filter_map { |type| type.split("::").last }.find { @classes.key?(_1) }
         return "#{@classes.fetch(named)} names #{named}, and the check does not read that file" if named
@@ -236,6 +264,11 @@ module Sigfactory
         names = known[first.location.start_offset] if first.is_a?(Prism::LocalVariableReadNode)
         if names && names.none? { HANDED.include?(Literal.symbol(_1)) }
           names.each { |name| [@words, @called, @classes].each { _1[name] ||= path } }
+          next
+        end
+        ends = first && ClosedWorld::SENDS.include?(node.name) ? Elsewhere.ends(first) : nil
+        if ends
+          @ends << [ends, place]
           next
         end
         case reach(node.name, arguments)

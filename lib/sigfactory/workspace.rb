@@ -3462,11 +3462,13 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         reached = reached.map { collections.arguments(_1) }
         paged = page_holds ? page_holds.calls(project.template_calls, project.template_local_writes) : [] #: Array[Parameters::Call]
         unless macro_sends.empty?
-          reached = reached.map do |call|
+          by_macro = lambda do |call|
             first = call.arguments.first
-            by_macro = ClosedWorld::SENDS.include?(call.name.to_sym) && first && !%w[sym str].include?(first[0]) && macro_sends.key?([call.path, call.line])
-            by_macro && first ? call.with(arguments: [["sym", first[1]], *call.arguments.drop(1)]) : call
-          end
+            macro_sent = ClosedWorld::SENDS.include?(call.name.to_sym) && first && !%w[sym str].include?(first[0]) && macro_sends.key?([call.path, call.line])
+            macro_sent && first ? call.with(arguments: [["sym", first[1]], *call.arguments.drop(1)]) : call
+          end #: ^(Parameters::Call) -> Parameters::Call
+          reached = reached.map { by_macro.(_1) }
+          paged = paged.map { by_macro.(_1) }
         end
         # Research: a call of Ruby's own writer stores its argument, and
         # the checker reports no `@name =` for it (SIGFACTORY_WRITER_READS=1).

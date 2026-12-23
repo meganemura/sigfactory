@@ -26,7 +26,7 @@ class ElsewhereTest < Minitest::Test
   end
 
   def test_a_call_that_takes_the_name_from_a_value_opens_every_method
-    ["a.send(name, 1)", "a.__send__(\"x\#{y}\")", "a.method(name)", "a.instance_eval(code)", "eval code", "define_method(name) { 1 }"].each do |code|
+    ["a.send(name, 1)", "a.__send__(\"\#{y}\")", "a.method(name)", "a.instance_eval(code)", "eval code", "define_method(name) { 1 }"].each do |code|
       assert_equal "a.rb:1 takes the name of what it calls from a value, and the check does not read that file", by_value(code), code
       assert_equal "a.rb:1 may build any class, and the check does not read that file", building(code), code
       ["<%= #{code} %>", "<% #{code}\n if x %>"].each { |page| refute_nil by_value(page, "a.html.erb"), page }
@@ -128,5 +128,18 @@ class ElsewhereTest < Minitest::Test
       refute_nil badge("#{text}\nrow.new(1)"), text
     end
     ["class RowsController\n  def new = render\nend", "x = :new", "p 'def new'"].each { refute Sigfactory::Elsewhere.own_new?("a.rb", _1), _1 }
+  end
+  # `"#{setting}?"` calls what ends in a question mark, whatever setting is.
+  def test_a_name_with_text_of_its_own_opens_what_starts_and_ends_so
+    reason = ->(text, name, built: false) { Sigfactory::Elsewhere.new({ "a.rb" => text }).reason(name, ["::Shop"], built: built) }
+    ['a.send("#{x}?")', 'a.public_send(:"#{x}?", 1)', 'a.__send__("#{x}?".to_sym)', 'a.send("is_#{x}_or#{y}?")'].each do |text|
+      assert_nil reason.(text, "held"), text
+      refute_nil reason.(text, "is_it_or_held?"), text
+    end
+    refute_nil reason.('a.send("ne#{x}", 1)', "initialize", built: true)
+    refute_nil reason.('a.send("init#{x}", 1)', "initialize", built: true)
+    assert_nil reason.('a.send("make_#{x}", 1)', "initialize", built: true)
+    # Each of these may be a method that takes the next name, or code.
+    ['a.send("se#{x}", y)', 'a.send("#{x}_send", y)', 'a.send("#{x}d", y)', 'a.send("instance_#{x}", y)', 'a.send("#{x}#{y}", 1)', 'a.send("x_#{y}" + z)', 'a.method("x_#{y}")'].each { refute_nil reason.(_1, "held"), _1 }
   end
 end

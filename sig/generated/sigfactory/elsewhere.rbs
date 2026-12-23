@@ -63,6 +63,8 @@ module Sigfactory
 
     @public_calls: String?
 
+    @ends: Array[[ [ String, String ], String ]]
+
     @builds: Array[[ Built?, String ]]
 
     @own_new: bool
@@ -93,6 +95,20 @@ module Sigfactory
     # @rbs own_new: bool -- whether code of the app may define a `new`, which hands initialize what it likes
     # : (Hash[String, String], ?settled: Hash[String, Hash[Integer, Array[String]]], ?own_new: bool) -> void
     def initialize: (Hash[String, String], ?settled: Hash[String, Hash[Integer, Array[String]]], ?own_new: bool) -> void
+
+    # The text before and after what a name puts in it, as `["", "?"]` for
+    # `"#{setting}?"`: whatever the rest gives, only a method whose name
+    # starts and ends so can run. nil where the name has no such text, or
+    # where it may be a method that takes the name of another, or code.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> [String, String]?
+    def self.ends: (Prism::Node) -> [ String, String ]?
+
+    # Whether a name starts and ends so.
+    # @rbs ends: [String, String]
+    # @rbs name: String
+    # : ([String, String], String) -> bool
+    def self.ends?: ([ String, String ], String) -> bool
 
     # Whether the text may give a class a `new` of its own, which can hand
     # initialize other arguments than it takes. A def right in a class is a

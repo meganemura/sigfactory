@@ -31,14 +31,17 @@ module Sigfactory
     # names holds the names each line's computed sends can take, and code
     # what each line's interpolated strings can hold, by path and line. A
     # line with one that is not settled is left out. reads holds the same
-    # names by path and the offset of the read that a send takes.
+    # names by path and the offset of the read that a send takes. ends holds,
+    # for the lines of names, what the names begin and end with that the
+    # text gives in part (Elsewhere.ends).
     Found = Data.define(
       :names, #: Hash[[String, Integer], Array[String]]
       :code, #: Hash[[String, Integer], Array[String]]
-      :reads #: Hash[String, Hash[Integer, Array[String]]]
+      :reads, #: Hash[String, Hash[Integer, Array[String]]]
+      :ends #: Hash[[String, Integer], Array[[String, String]]]
     )
 
-    NONE = Found.new(names: Hash.new.freeze, code: Hash.new.freeze, reads: Hash.new.freeze) #: Found
+    NONE = Found.new(names: Hash.new.freeze, code: Hash.new.freeze, reads: Hash.new.freeze, ends: Hash.new.freeze) #: Found
 
     # One use of a parameter: the def, the last name of the class or module
     # around it, the call, and the reads that its name or its code takes.
@@ -174,6 +177,7 @@ module Sigfactory
     def self.found(trees, strings, known, filled)
       names = {} #: Hash[[String, Integer], Array[String]?]
       reads = {} #: Hash[String, Hash[Integer, Array[String]]]
+      ends = {} #: Hash[[String, Integer], Array[[String, String]]]
       twice = trees.map(&:first).tally.select { |_, count| count > 1 }
       trees.each do |path, tree|
         within(tree) do |node|
@@ -184,12 +188,17 @@ module Sigfactory
 
           sent = known[first]
           (reads[path] ||= {})[first.location.start_offset] = sent if sent && !twice.key?(path)
-          join(names, [path, node.location.start_line], sent)
+          # A read is a local, so a name with ends has no names of its own.
+          place = [path, node.location.start_line] #: [String, Integer]
+          part = Elsewhere.ends(first)
+          (ends[place] ||= []) << part if part
+          join(names, place, part ? sent.to_a : sent)
         end
       end
       code = {} #: Hash[[String, Integer], Array[String]?]
       strings.each { |path, call| join(code, [path, call.location.start_line], filled[call]) unless literal(call) }
-      Found.new(names: names.compact, code: code.compact, reads:)
+      names = names.compact
+      Found.new(names:, code: code.compact, reads:, ends: ends.slice(*names.keys))
     end
     private_class_method :found
 
