@@ -27,8 +27,9 @@ class ::Array[unchecked out E]
   def to_fs: (?untyped format) ?{ (untyped) -> untyped } -> untyped
   def to_param: () ?{ (untyped) -> untyped } -> untyped
   def to_query: (untyped key) ?{ (untyped) -> untyped } -> untyped
-  def to_sentence: (?untyped options) ?{ (untyped) -> untyped } -> untyped
+  def to_sentence: (?untyped) -> ::String
   def to_xml: (?untyped options) ?{ (untyped) -> untyped } -> untyped
   def without: (*untyped elements) ?{ (untyped) -> untyped } -> untyped
   def self.wrap: (untyped object) ?{ (untyped) -> untyped } -> untyped
+  def compact_blank: () -> ::Array[untyped]
 end

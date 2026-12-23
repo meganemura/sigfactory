@@ -154,6 +154,40 @@ class ImplementsTest < Minitest::Test
     RUBY
   end
 
+  # Rails marks its internal methods so. The note takes the comment's place,
+  # as the checker reads one only where the comment starts with it.
+  def test_a_def_marked_for_rdoc_takes_a_note
+    assert_equal <<~RUBY, annotate(<<~RUBY)
+      module Printable
+        extend ActiveSupport::Concern
+
+        module ClassMethods # @type instance: singleton(::Order)
+          def printable_count # @type self: singleton(::Order)
+            printable.count
+          end
+
+          def listed(name = "# :nodoc:") # by name
+            printable
+          end
+        end
+      end
+    RUBY
+      module Printable
+        extend ActiveSupport::Concern
+
+        module ClassMethods
+          def printable_count # :nodoc:
+            printable.count
+          end
+
+          def listed(name = "# :nodoc:") # by name
+            printable
+          end
+        end
+      end
+    RUBY
+  end
+
   # A concern may write its class methods in a module of its own. RBS knows
   # the module, so it needs no @implements, but its defs run on the class.
   # A module that is not a concern is no promise of who extends it.
@@ -167,8 +201,8 @@ class ImplementsTest < Minitest::Test
             printable.count
           end
 
-          def short = printable.first
-        end
+          def short ; printable.first # @type self: singleton(::Order)
+      end;end
       end
 
       module Plain
@@ -271,7 +305,7 @@ class ImplementsTest < Minitest::Test
   def test_the_methods_of_a_module_one_model_includes_run_on_the_model
     self_of = ->(name) { name == "Rankable" ? "::Order" : nil }
     assert_equal <<~RUBY, annotate(<<~RUBY, self_of: self_of)
-      module Rankable
+      module Rankable # @type instance: ::Order
         def rank # @type self: ::Order
           siblings.count
         end

@@ -228,10 +228,13 @@ module Sigfactory
     # @rbs @held_at: Hash[String, Hash[Integer, [String, String]]]
     # @rbs @widened_at: Hash[String, Hash[Integer, [String, String]]]
     # @rbs @guarded_at: Hash[String, Hash[Integer, String]]
+    # @rbs @locals_at: Hash[String, Hash[Integer, [String, String]]]
     # @rbs @told_at: Hash[String, Array[ReaderTests::Place]]
     # @rbs @in_place: Hash[String, String]
     # @rbs @said_anew: Hash[String, String]
+    # @rbs @written_out: Hash[String, String]
     # @rbs @mixed_at: Hash[String, Hash[Integer, String]]
+    # @rbs @modules_at: Hash[String, Hash[Integer, String]]
     # @rbs @raking: bool
     # @rbs @file_owners: Hash[String, String]
     # @rbs @templates: Hash[String, Templates::Read]
@@ -343,10 +346,13 @@ module Sigfactory
       @held_at = {}
       @widened_at = {}
       @guarded_at = {}
+      @locals_at = {}
       @told_at = {}
       @in_place = {}
       @said_anew = {}
+      @written_out = {}
       @mixed_at = {}
+      @modules_at = {}
       @raking = false
       @file_owners = {}
       @templates = {}
@@ -530,6 +536,30 @@ module Sigfactory
       @guarded_at = notes
     end
 
+    # Names the lines of defs that say the type of a local the checker reads
+    # wrong, by path, each with the local's name and that type (LocalNotes).
+    # Body inference alone reads them: a check says what the checker says of
+    # the code as written.
+    # @rbs notes: Hash[String, Hash[Integer, [String, String]]]
+    #: (Hash[String, Hash[Integer, [String, String]]]) -> void
+    def locals_at(notes)
+      return if @locals_at == notes
+
+      @locals_at = notes
+      @service = nil
+      reread
+    end
+
+    # The notes of locals_at that the text the checker reads holds. A note on
+    # self may take the same line, and the checker then reads neither.
+    #: () -> Hash[String, Hash[Integer, [String, String]]]
+    def locals_read
+      @locals_at.to_h do |path, notes|
+        lines = noted_text(path).lines
+        [path, notes.select { |line, note| lines[line - 1].to_s.chomp.end_with?(Implements.local(note)) }]
+      end
+    end
+
     # Has the checker read each named file as the text given, which says the
     # same as the file does in a form the checker follows, with every line and
     # column kept (OrRaise). It stands until the next call, so all that reads
@@ -538,6 +568,16 @@ module Sigfactory
     #: (Hash[String, String]) -> void
     def saying_anew(texts)
       @said_anew = texts
+      reread
+    end
+
+    # Has the checker read each named file as the text given, in which the
+    # methods that a macro of the app makes stand as defs (WrittenOut). It
+    # stands until the next call.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> void
+    def writing_out(texts)
+      @written_out = texts
       reread
     end
 
@@ -567,6 +607,14 @@ module Sigfactory
     #: (Hash[String, Hash[Integer, String]]) -> void
     def mixed_at(notes)
       @mixed_at = notes
+    end
+
+    # Names the lines that open a module which classes with nothing in common
+    # hold, by path, each with the type of an instance of it (ModuleSelf).
+    # @rbs notes: Hash[String, Hash[Integer, String]]
+    #: (Hash[String, Hash[Integer, String]]) -> void
+    def modules_at(notes)
+      @modules_at = notes
     end
 
     # Hands the checker the app's templates, each read as a method body of
@@ -620,7 +668,7 @@ module Sigfactory
     # A file's text, or the one said in its place (saying_anew).
     # @rbs path: String
     #: (String) -> String
-    def own_text(path) = @said_anew.fetch(path) { File.read(File.join(@root, path), encoding: "UTF-8") }
+    def own_text(path) = @said_anew.fetch(path) { @written_out[path] || File.read(File.join(@root, path), encoding: "UTF-8") }
 
     # The text with sigfactory's own notes. The notes about unsaved records
     # go in first: Implements leaves a line that has a note already.
@@ -640,12 +688,16 @@ module Sigfactory
       # sigfactory's own notes go in after, so they stay.
       text = Asserted.blank(text) if @plain_inference
       text = GenericTails.rewrite(text).text if @generic_tails
+      given = @locals_at[path]
+      text = Implements.locals(text, given) if given
       notes = @unsaved_at[path]
       text = Implements.noted(text, notes) if notes
       guarded = @guarded_at[path]
       text = Implements.noted(text, guarded) if guarded
       mixed = @mixed_at[path]
       text = Implements.noted(text, mixed) if mixed
+      modules = @modules_at[path]
+      text = Implements.instances(text, modules) if modules
       held = @held_at[path]
       text = Implements.held(text, held) if held
       text = Implements.annotate(text, @known, @self_of, @instance_of, path)
@@ -1181,8 +1233,11 @@ module Sigfactory
       @unsaved_at = other.unsaved_notes
       @held_at = other.held_notes
       @guarded_at = other.guarded_notes
+      @locals_at = other.locals_notes
       @mixed_at = other.mixed_notes
+      @modules_at = other.module_notes
       @templates = other.templates
+      @written_out = other.texts_written_out
       @service = nil
       reread
       self
@@ -1250,6 +1305,11 @@ module Sigfactory
       @raise_ends = places
     end
 
+    # Whether a signature declares a class or module of the name.
+    # @rbs name: String
+    #: (String) -> bool
+    def signed?(name) = @known.call(name)
+
     protected
 
     #: () -> [^(String) -> bool, ^(String) -> String?, ^(String) -> String?]
@@ -1257,6 +1317,9 @@ module Sigfactory
 
     #: () -> Hash[String, Templates::Read]
     def templates = @templates
+
+    #: () -> Hash[String, String]
+    def texts_written_out = @written_out
 
     #: () -> Hash[String, Hash[Integer, String]]
     def unsaved_notes = @unsaved_at
@@ -1267,8 +1330,14 @@ module Sigfactory
     #: () -> Hash[String, Hash[Integer, String]]
     def guarded_notes = @guarded_at
 
+    #: () -> Hash[String, Hash[Integer, [String, String]]]
+    def locals_notes = @locals_at
+
     #: () -> Hash[String, Hash[Integer, String]]
     def mixed_notes = @mixed_at
+
+    #: () -> Hash[String, Hash[Integer, String]]
+    def module_notes = @modules_at
 
     private
 

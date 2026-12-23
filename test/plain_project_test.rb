@@ -454,6 +454,52 @@ end
     end
   end
 
+  # What a module's methods run on is every class that includes it, itself
+  # or through another module, and every one that extends it. RBS says none
+  # of them, so a check says so in the text.
+  def test_a_modules_methods_are_checked_on_the_classes_that_run_them
+    Dir.mktmpdir do |dir|
+      root = gem_in(dir)
+      File.write(File.join(root, "lib/crate/sized.rb"), <<~RUBY)
+        module Crate
+          module Sized
+            def sized # :nodoc:
+              [width, depth, name]
+            end
+          end
+
+          module Boxed
+            include Sized
+          end
+
+          class Small
+            include Boxed
+            def width = 1
+            def depth = 1
+          end
+
+          class Large
+            include Sized
+            def width = 2
+          end
+
+          class Kind
+            extend Boxed
+            def self.width = 3
+            def self.depth = 3
+          end
+        end
+      RUBY
+      status, _out, err = Shop.sigfactory(root, "init")
+      assert_equal 0, status, err
+      _, out, = Shop.sigfactory(root, "check", "--no-baseline")
+      found = out.lines(chomp: true).grep(/sized\.rb/)
+      assert_empty found.grep(/`width`/)
+      assert_equal 1, found.grep(/`depth`/).size, "Large has no depth"
+      assert_equal 1, found.grep(/`name`/).size
+    end
+  end
+
   # A gem that mixes its own module into Object, as a mocking library does,
   # makes the module an ancestor of Object. With no self type RBS would
   # give the module Object for its self, the two would be each other's

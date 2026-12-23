@@ -6,7 +6,9 @@ require "set"
 require_relative "closed_world"
 require_relative "computed_names"
 require_relative "folds"
+require_relative "given_names"
 require_relative "literal"
+require_relative "loaded_files"
 
 module Sigfactory
   # Which of the app's private methods and initializes a file that the
@@ -55,11 +57,10 @@ module Sigfactory
       @words = {} #: Hash[String, String]
       texts.each do |path, text|
         text.scan(WORD) { |word| @words[word.to_s] ||= path }
-        # A shell script says what it runs in its own words alone.
-        next if text.start_with?("#!") && !text.lines.first.to_s.match?(/ruby|rails|rake/)
+        next if LoadedFiles.foreign?(text)
 
         parsed = Prism.parse(path.end_with?(".erb") || text.include?("<%") ? Elsewhere.ruby_of(text) : text)
-        parsed.success? ? read(path, parsed.value) : skim(path, text)
+        parsed.success? ? read(path, parsed.value, GivenNames.names_in(path, text)) : skim(path, text)
       end
     end
 
@@ -107,10 +108,13 @@ module Sigfactory
 
     private
 
+    # Known are the names that a local holds, where every caller shows them,
+    # by the offset of its read.
     # @rbs path: String
     # @rbs root: Prism::Node
-    #: (String, Prism::Node) -> void
-    def read(path, root)
+    # @rbs known: Hash[Integer, Array[String]]
+    #: (String, Prism::Node, ?Hash[Integer, Array[String]]) -> void
+    def read(path, root, known = {})
       # A block, a fold, an enumerator, or a second name that runs a method
       # by a name the text does not give.
       by_value = ComputedNames.new(Set.new, Set.new).places(root).first
@@ -123,6 +127,12 @@ module Sigfactory
         next unless node.is_a?(Prism::CallNode)
 
         arguments = node.arguments&.arguments || []
+        first = arguments.first
+        names = known[first.location.start_offset] if first.is_a?(Prism::LocalVariableReadNode)
+        if names && names.none? { HANDED.include?(Literal.symbol(_1)) }
+          names.each { @words[_1] ||= path }
+          next
+        end
         case reach(node.name, arguments)
         when :private then @private_calls ||= place
         when :public then @public_calls ||= place

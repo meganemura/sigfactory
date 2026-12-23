@@ -14,7 +14,7 @@ module ::Rails
   def self.cache=: (untyped) ?{ (untyped) -> untyped } -> untyped
   def self.configuration: () -> ::Rails::Application::Configuration
   def self.deprecator: () ?{ (untyped) -> untyped } -> untyped
-  def self.env: () ?{ (untyped) -> untyped } -> untyped
+  def self.env: () -> ::ActiveSupport::EnvironmentInquirer
   def self.env=: (untyped environment) ?{ (untyped) -> untyped } -> untyped
   def self.error: () ?{ (untyped) -> untyped } -> untyped
   def self.event: () ?{ (untyped) -> untyped } -> untyped
@@ -24,7 +24,7 @@ module ::Rails
   def self.initialized?: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def self.logger: () ?{ (untyped) -> untyped } -> untyped
   def self.logger=: (untyped) ?{ (untyped) -> untyped } -> untyped
-  def self.public_path: () ?{ (untyped) -> untyped } -> untyped
-  def self.root: () ?{ (untyped) -> untyped } -> untyped
+  def self.public_path: () -> ::Pathname
+  def self.root: () -> ::Pathname
   def self.version: () ?{ (untyped) -> untyped } -> untyped
 end

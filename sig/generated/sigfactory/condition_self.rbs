@@ -19,12 +19,19 @@ module Sigfactory
   # controller, and the checker says of that text what is left: a call that
   # neither answers stays refused.
   #
+  # Rails itself runs two more on the controller, whose type no signature of a
+  # lambda says: the one `layout` takes, and the one `rescue_from` takes as
+  # `with:`. Either may take a parameter.
+  #
   # It is pure: a text and the diagnostics in. It knows Prism and nothing of
   # Steep, files, or Rails.
   class ConditionSelf
     REFUSED: Regexp
 
     CONDITIONS: Array[String]
+
+    # The names that Rails gives a lambda under, by the macro.
+    HANDLERS: Hash[Symbol, Array[String]]
 
     # A lambda: where its body starts and ends.
     class Condition < Data
@@ -80,7 +87,8 @@ module Sigfactory
     def find: (Prism::Node, Array[Condition]) -> void
 
     # @rbs node: Prism::Node
-    # : (Prism::Node) -> Condition?
-    def condition_of: (Prism::Node) -> Condition?
+    # @rbs given: bool -- whether a lambda with a parameter counts
+    # : (Prism::Node, bool) -> Condition?
+    def condition_of: (Prism::Node, bool) -> Condition?
   end
 end

@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "closed_world"
+require_relative "literal"
 require_relative "outline"
 require_relative "redefined"
 
@@ -23,11 +24,17 @@ module Sigfactory
   # still run later and make a class below one of the app's. No namespace
   # lists that class, so it is one of the unread here.
   class Overrides
+    # RSpec's calls that define a method of the name they take.
+    SPEC_DEFINERS = %i[let let! subject].freeze #: Array[Symbol]
     # A text without one of these words makes no such class and takes no method.
-    HANDS = /\b(?:Struct|Data|include|extend|prepend|unbind|(?:public_)?instance_method)\b/ #: Regexp
+    HANDS = /\b(?:Struct|Data|include|extend|prepend|unbind|(?:public_)?instance_method|define_(?:singleton_)?method)\b/ #: Regexp
 
     # A text without one of these words mixes nothing in.
-    MIXES = /\b(?:include|extend|prepend|append_features|prepend_features|extend_object)\b/ #: Regexp
+    MIXES = /\b(?:include|extend|prepend|import_methods|module_function|append_features|prepend_features|extend_object)\b/ #: Regexp
+
+    # The calls that copy the methods of a module to another object.
+    COPIERS = %w[import_methods module_function].freeze #: Array[String]
+    COPIES = /\b(?:#{COPIERS.join("|")})\b/ #: Regexp
 
     # The calls that put a module ahead of the class itself.
     FIRST = %i[prepend prepend_features].to_set.freeze #: Set[Symbol]
@@ -45,6 +52,10 @@ module Sigfactory
     # The same as an outline keeps it, which it does only where the call does
     # not spell every member.
     UNSPELLED = /\A(?:::)?(?:Struct\.new|Data\.define)\b/ #: Regexp
+
+    # The superclasses that hand every call on to an object of any class:
+    # Ruby's Delegator takes the methods of Object away.
+    DELEGATORS = /\A(?:::)?(?:Simple)?Delegator\z/ #: Regexp
 
     # A name that a text writes for a class or a module.
     CONSTANT = /\A(?:::)?[A-Z]\w*(?:::[A-Z]\w*)*\z/ #: Regexp
@@ -67,7 +78,10 @@ module Sigfactory
     Made = Data.define(
       :owner, #: String?
       :names, #: Set[String]?
-      :place #: String
+      :place, #: String
+      # Whether the constant names a class below the one made. What that class
+      # mixes in answers ahead of these names, and its calls still reach them.
+      :above #: bool
     )
 
     # A module that a text mixes into a class or module where the outline does
@@ -88,6 +102,10 @@ module Sigfactory
     # object without the module.
     TAKES = %i[instance_method public_instance_method].to_set.freeze #: Set[Symbol]
 
+    # The calls that give an object a method from one that is an object: Ruby
+    # binds a method of a module to an object of any class.
+    DEFINES = %i[define_method define_singleton_method].freeze #: Array[Symbol]
+
     # The names of those calls where a text spells one apart from a call.
     HANDED = %w[instance_method public_instance_method unbind].to_set.freeze #: Set[String]
 
@@ -106,6 +124,8 @@ module Sigfactory
     # @rbs @named: Hash[String, Array[Redefined::Definition]]
     # @rbs @open: Array[Redefined::Definition]
     # @rbs @made: Array[Made]
+
+    # @rbs @spec_words: Set[String]
     # @rbs @taken: Hash[String, String]
     # @rbs @taken_any: String?
     # @rbs @spread: Hash[String?, String]
@@ -152,7 +172,9 @@ module Sigfactory
       stated = unread.flat_map { |path, text| Outline.of(text, hooks: hooks).map { |outline| [path, outline] } } #: Array[[String, Outline::Namespace]]
       outlines += stated.map(&:last)
       held = outlines.to_set { last(_1.name) }
+      copied = imported(texts)
       @loose = outlines.reject { settled.include?(_1.name) }.select { loose?(_1, written, held, any) }.to_set(&:name)
+      @loose.merge(outlines.map(&:name).select { copied.nil? || copied.include?(last(_1)) })
       texts.each_value { |text| @loose.merge(unnamed_mixins(Prism.parse(text).value, []) - settled.to_a) if text.match?(MIXES) }
       known = settled.to_set { last(_1) }
       told = outlines.group_by(&:name).transform_values { |parts| { include: parts.flat_map(&:includes), extend: parts.flat_map(&:extends) }.transform_values { |each| each.to_set { |one| last(one.path) } } }
@@ -163,6 +185,9 @@ module Sigfactory
       @spread = {}
       @spread_first = Set.new
       trees.each { |path, tree| spread_in(path, tree, nil, false) }
+      # A constant that is written with a value names a class made there, or
+      # another name of any.
+      trees.each { |path, tree| mixins_in(tree, [], false).each { |each| @spread[each.mixed] ||= path if written.include?(last(each.host)) } }
       # The constant may hold any module.
       aliased = @mixins.select { written.include?(_1.mixed) }.to_set { last(_1.host) } #: Set[String]
       trees.each_value { aliased.merge(given_unnamed(_1)) }
@@ -177,11 +202,15 @@ module Sigfactory
       @written_anywhere = {}
       unread.each { |path, text| variables(path, Prism.parse(text).value, [], true) }
       mix(texts)
-      # The classes whose superclass is a struct with members that the call
-      # does not spell, each with that call.
-      @unspelled = outlines.filter_map { |each| (parent = each.superclass) && each.kind == "class" && !settled.include?(each.name) && UNSPELLED.match?(parent.path) ? [each.name, parent.path] : nil }.to_h
+      # The classes whose superclass may answer any name, each with it: a
+      # struct with members that the call does not spell, and a delegator.
+      @unspelled = outlines.filter_map { |each| (parent = each.superclass) && each.kind == "class" && (DELEGATORS.match?(parent.path) || (!settled.include?(each.name) && UNSPELLED.match?(parent.path))) ? [each.name, parent.path] : nil }.to_h
       @structs = trees.each_value.flat_map { structs_in(_1, []) }.to_h
       @made = []
+
+      # RSpec's words that a text defines itself, as a macro that makes a class.
+      macros = outlines.select { |outline| outline.kind == "module" || outline.name == "Object" }
+      @spec_words = (macros.flat_map { |outline| outline.defined_methods.map(&:name) } + @named.keys).to_set
       @taken = {}
       @taken_any = nil
       texts.each do |path, text|
@@ -261,7 +290,7 @@ module Sigfactory
       end
       return "#{found.label} at #{found.path}:#{found.line}" if found
 
-      made = @made.find { |each| each.names.nil? || each.names.include?(name) ? each.owner.nil? || below.(each.owner) : false } unless singleton
+      made = @made.find { |each| !each.above && (each.names.nil? || each.names.include?(name)) && (each.owner.nil? || below.(each.owner)) } unless singleton
       return "the member #{name} of the class made at #{made.place}" if made
 
       space = @unread.find { |each| each.defined.include?([name, singleton]) && below.(each.name) }
@@ -296,9 +325,7 @@ module Sigfactory
         nesting = name.start_with?("::") ? [name.delete_prefix("::")] : [*nesting, name]
         parent = node.superclass if node.is_a?(Prism::ClassNode)
         if parent.is_a?(Prism::CallNode)
-          # What the class mixes in stands ahead of its parent, so the
-          # parent's names count where the parent mixes in itself.
-          note(path, parent, nesting.join("::"), handed) if parent.block && mixes?(parent)
+          note(path, parent, nesting.join("::"), handed, above: !(parent.block && mixes?(parent)))
           (parent.compact_child_nodes + [node.body].compact).each { made(path, _1, nesting, handed) }
           return
         end
@@ -324,8 +351,14 @@ module Sigfactory
     # @rbs call: Prism::CallNode
     # @rbs owner: String?
     # @rbs handed: bool
-    #: (String, Prism::CallNode, String?, bool) -> void
-    def note(path, call, owner, handed)
+    # @rbs above: bool
+    #: (String, Prism::CallNode, String?, bool, ?above: bool) -> void
+    def note(path, call, owner, handed, above: false)
+      # RSpec's `it "..." do` takes a description, and makes no class: an
+      # include in it is a matcher. The class of a group has no member that
+      # its description names. `let(:title)` does give the group a method.
+      return if ClosedWorld.spec?(path) && ClosedWorld.spec_self?(call) && !SPEC_DEFINERS.include?(call.name) && !@spec_words.include?(call.name.to_s)
+
       block = call.block
       mixes = block.is_a?(Prism::BlockNode) && mixes?(block)
       return unless Overrides.makes?(call) || mixes
@@ -340,7 +373,7 @@ module Sigfactory
       # One that no constant names stands below nothing the text does not mix.
       return if owner.nil? && unknown && !mixes && !handed
 
-      @made << Made.new(owner: owner, names: unknown ? nil : names.to_set, place: "#{path}:#{call.location.start_line}")
+      @made << Made.new(owner: owner, names: unknown ? nil : names.to_set, place: "#{path}:#{call.location.start_line}", above: above)
     end
 
     # @rbs node: Prism::Node
@@ -382,11 +415,34 @@ module Sigfactory
             name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode) ? @taken[name.unescaped] ||= place : @taken_any ||= place
           elsif each.name == :unbind
             @taken_any ||= place
+          elsif (body = defined_from(each))
+            # `define_method(:held, box.method(:held))`; a body that the call
+            # does not show may be such an object too.
+            name = body.arguments&.arguments&.first if body.is_a?(Prism::CallNode) && ClosedWorld::METHOD_OBJECTS.include?(body.name)
+            name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode) ? @taken[name.unescaped] ||= place : @taken_any ||= place
           end
         when Prism::SymbolNode, Prism::StringNode
           @taken_any ||= place if HANDED.include?(each.unescaped)
         end
       end
+    end
+
+    # What a call that defines a method takes as its body, where that is no
+    # block and no lambda. A send of the call has it one place later.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> Prism::Node?
+    def defined_from(call)
+      given = call.arguments&.arguments || [] #: Array[Prism::Node]
+      name = call.name
+      if ClosedWorld::SENDS.include?(name)
+        spelled = Outline.literal_name(given.first) or return
+        name = Literal.symbol(spelled)
+        given = given.drop(1)
+      end
+      return unless DEFINES.include?(name)
+
+      body = given.any?(Prism::SplatNode) ? given.last : given[1]
+      body unless body.is_a?(Prism::LambdaNode) || (body.is_a?(Prism::CallNode) && body.receiver.nil? && %i[lambda proc].include?(body.name))
     end
 
     # @rbs name: String
@@ -395,7 +451,9 @@ module Sigfactory
 
     # The classes and modules whose bodies mix in what no constant names, as
     # `include Module.new { ... }` and `extend fields(:id)` do. An outline
-    # leaves such a mixin out.
+    # leaves such a mixin out, and with it a module whose methods code copies:
+    # to the module itself with `module_function`, or to any class with
+    # `import_methods`.
     # @rbs node: Prism::Node
     # @rbs nesting: Array[String]
     #: (Prism::Node, Array[String]) -> Array[String]
@@ -407,8 +465,43 @@ module Sigfactory
         nesting = name.start_with?("::") ? [name.delete_prefix("::")] : [*nesting, name]
       when Prism::CallNode
         found << nesting.join("::") if !nesting.empty? && Outline::MIXERS.include?(node.name) && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)) && unnamed?(node)
+        found << nesting.join("::") if !nesting.empty? && node.name == :module_function
       end
       found + node.compact_child_nodes.flat_map { unnamed_mixins(_1, nesting) }
+    end
+
+    # The last names of the modules whose methods a refinement copies, or a
+    # `module_function` from outside the module, as `Fmt.send(:module_function,
+    # :label)` does. nil where a text does not name one.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Set[String]?
+    def imported(texts)
+      found = Set.new #: Set[String]
+      texts.each_value do |text|
+        next unless text.match?(COPIES)
+
+        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        named = Set.new #: Set[Prism::Node]
+        nodes.each do |node|
+          nodes.concat(node.compact_child_nodes)
+          return nil if (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && COPIERS.include?(node.unescaped) && !named.include?(node)
+          next unless node.is_a?(Prism::CallNode)
+
+          first, = node.arguments&.arguments
+          sent = first if ClosedWorld::SENDS.include?(node.name) && (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)) && first.unescaped == "module_function"
+          if node.name == :import_methods
+            return nil if unnamed?(node)
+
+            (node.arguments&.arguments || []).each { found << last(_1.slice) }
+          elsif sent || (node.name == :module_function && node.receiver && !node.receiver.is_a?(Prism::SelfNode))
+            return nil unless CONSTANT.match?(node.receiver&.slice.to_s)
+
+            found << last(node.receiver&.slice.to_s)
+            named << sent if sent
+          end
+        end
+      end
+      found
     end
 
     # The last names of the constants that a call mixes into what no constant
@@ -510,8 +603,12 @@ module Sigfactory
     def spread_in_code(path, code, line)
       case code
       when Prism::StringNode
-        inner = Prism.parse(code.unescaped, line:)
-        spread_in(path, inner.value, nil, true) if code.unescaped.match?(MIXES)
+        return unless code.unescaped.match?(MIXES)
+
+        inner = Prism.parse(code.unescaped, line:).value
+        spread_in(path, inner, nil, true)
+        mixins_in(inner, [], false).each { @spread[_1.mixed] ||= "#{path}:#{line}" }
+        @spread[nil] ||= "#{path}:#{line}" unless given_unnamed(inner).empty? && unnamed_mixins(inner, []).empty?
       when Prism::InterpolatedStringNode
         @spread[nil] ||= "#{path}:#{line}" if code.parts.any? { _1.is_a?(Prism::StringNode) && _1.unescaped.match?(MIXES) }
       end

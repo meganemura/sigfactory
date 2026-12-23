@@ -92,11 +92,13 @@ module Contracts
           end
           typed ||= if row[:generator]
                       generated(folder, row, reviewed, cache)
+                    elsif row.fetch(:compiled, []).any?
+                      compiled(folder, row, reviewed)
                     else
                       member(folder, row, sources ||= locked(folder, lock, cache, reviewed), lock, cache)
                     end
           typed = typed.with(calls: row.fetch(:calls, []), closed: row.fetch(:closed, false), makes: row.fetch(:makes, []),
-                             core: row.fetch(:core, []), core_as: row.fetch(:core_as, {}), variables: row.fetch(:variables, []), alias_of: row[:alias_of])
+                             core: row.fetch(:core, []), core_as: row.fetch(:core_as, {}), variables: row.fetch(:variables, []), alias_of: row[:alias_of], kept_names: row.fetch(:kept_names, []))
           Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: #{label}", premises:, typed: [typed], guards: [], assumed: assumed(folder) + row.fetch(:assumes, []))
         end
       end
@@ -302,7 +304,12 @@ module Contracts
         raise Refused, "#{folder.name} gives #{row.fetch(:method)} for the values of #{expands}, which the app is not asked for: name one of #{Sigfactory::Reflect::EXPANSIONS.keys.join(', ')}"
       end
 
-      parsed = RBS::Parser.parse_method_type(format(row.fetch(:type), **STAND_INS))
+      # Hash's own compact_blank gives a Hash[K, V] of the receiver's K and V.
+      variables = Sigfactory::Contracts.variables(row.fetch(:type))
+      unknown = variables - VARIABLES.fetch(row.fetch(:method).split("#", 2).first, [])
+      raise Refused, "#{folder.name} gives #{row.fetch(:method)} a type that names #{unknown.join(', ')} not from the root: write ::Name, so the type reads the same wherever it is written" unless unknown.empty?
+
+      parsed = RBS::Parser.parse_method_type(format(row.fetch(:type), **STAND_INS), variables: variables.map(&:to_sym))
       raise Refused, "#{folder.name} gives #{row.fetch(:method)} the type #{row.fetch(:type).inspect}, which is no RBS method type" unless parsed
 
       relative = []
@@ -320,11 +327,14 @@ module Contracts
       raise Refused, "#{folder.name} gives #{row.fetch(:method)} the type #{row.fetch(:type).inspect}, which is no RBS method type (#{e.message.lines.first.chomp})"
     end
 
+    # The type parameters of Ruby's own classes, as RBS names them.
+    VARIABLES = { "Array" => %w[E], "Hash" => %w[K V] }.freeze
+
     # A name of each kind for each value an app fills a type with, so that
     # the type parses.
     STAND_INS = { scope: "scope", model: "Model", listed: "Listed", singular: "singular", application: "Application", accessor: "accessor", names: ":name",
                   statement: "statement", definition: "Definition", table: "Table", strategy: "strategy",
-                  controller: "Controller", parameters: "Parameters", templates: ":name", partials: ":name" }.freeze
+                  controller: "Controller", parameters: "Parameters", routes: "Routes", templates: ":name", partials: ":name" }.freeze
 
     # The member of the methods that one def of the library makes for each
     # value the app holds. Its evidence is the generator's reviewed body:
@@ -355,6 +365,21 @@ module Contracts
       Sigfactory::Contracts::Member.new(owner:, name:, gem: premise.gem, path: premise.path, shape: row.fetch(:shape), type: row.fetch(:type),
                                         defined_by: nil, statement: text, reads: nil, reaches: keeps, writers: [], generator: premise.key, expands:, by: row.fetch(:by),
                                         partial: row.fetch(:partial, false))
+    end
+
+    # The member of the methods that a library makes from text in a batch.
+    # The booted app reads the compiled code of each, so the text that
+    # makes them is no premise; what the code calls is, and the method is
+    # made in that file.
+    def self.compiled(folder, row, reviewed)
+      owner, name = row.fetch(:method).split("#", 2)
+      calls = row.fetch(:compiled)
+      places = calls.map { premise(folder, "#{owner}##{_1}", reviewed) }.map { [_1.gem, _1.path] }.uniq
+      raise Refused, "#{folder.name} gives #{row.fetch(:method)}, whose code calls #{calls.join(" and ")} of more than one file" unless places.one?
+
+      gem, path = places.first
+      Sigfactory::Contracts::Member.new(owner:, name:, gem:, path:, shape: row.fetch(:shape), type: row.fetch(:type), defined_by: nil, statement: nil, reads: nil, reaches: nil,
+                                        writers: [], generator: nil, expands: row.fetch(:expands), by: row.fetch(:by), compiled: calls)
     end
 
     # The premise of the generator and, from each archive in the cache at

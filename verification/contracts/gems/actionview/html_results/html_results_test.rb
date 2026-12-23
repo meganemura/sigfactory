@@ -26,7 +26,7 @@ class HtmlResultsTest < Minitest::Test
 
   def test_the_checker_holds_the_uses_of_the_examples
     text, report = written("html_results", text: BEFORE, sources: SOURCES, seen: SEEN)
-    assert_equal 3, Contracts::HtmlResults.probe(text, report.merge(written: true))
+    assert_equal 4, Contracts::HtmlResults.probe(text, report.merge(written: true))
   end
 
   def test_no_conformance_leaves_the_signatures_as_they_are

@@ -16,8 +16,23 @@ module Sigfactory
   # a Ruby text in, the text to check out. It knows Prism and nothing of
   # Steep, Rails, or files.
   module Implements
+    # The calls that take a def as it is written.
+    VISIBILITY: Array[Symbol]
+
     # The calls whose block Ruby runs on the class or module they make.
     MAKERS: Hash[String, String]
+
+    # A comment at the end of a def's line that speaks to RDoc alone, as in
+    # `def quote(value) # :nodoc:`. Rails writes one on most of its internal
+    # methods. A note takes its place, since the checker reads a note only
+    # where the comment starts with it, and the comment tells it nothing.
+    DIRECTIVE: Regexp
+
+    # The line with the note as the comment it ends with.
+    # @rbs line: String
+    # @rbs note: String
+    # : (String, String) -> String
+    def self.ending: (String, String) -> String
 
     # The text with a note at the end of each named line that says what
     # self is in the def or block that opens there: the line, and the type.
@@ -27,6 +42,13 @@ module Sigfactory
     # @rbs notes: Hash[Integer, String]
     # : (String, Hash[Integer, String]) -> String
     def self.noted: (String, Hash[Integer, String]) -> String
+
+    # The text with a note at the end of each named line that says what an
+    # instance of the module that opens there is: the line, and the type.
+    # @rbs text: String
+    # @rbs notes: Hash[Integer, String]
+    # : (String, Hash[Integer, String]) -> String
+    def self.instances: (String, Hash[Integer, String]) -> String
 
     # The text with a note at the end of each named line that gives an
     # instance variable its type in the def the line belongs to: the line,
@@ -45,6 +67,11 @@ module Sigfactory
     # @rbs notes: Hash[Integer, [String, String]]
     # : (String, Hash[Integer, [String, String]]) -> String
     def self.locals: (String, Hash[Integer, [ String, String ]]) -> String
+
+    # The note on a local, with its name and type.
+    # @rbs note: [String, String]
+    # : ([String, String]) -> String
+    def self.local: ([ String, String ]) -> String
 
     # The text with the annotations added, or the same text when no block
     # needs one.
@@ -182,6 +209,31 @@ module Sigfactory
     # : (Prism::CallNode, String, bool, Array[Found]) -> void
     def self.block_of: (Prism::CallNode, String, bool, Array[Found]) -> void
 
+    # The text with each def that runs on another self and is written with `=`
+    # in the form a note can go in (ended).
+    # @rbs root: Prism::ProgramNode
+    # @rbs text: String
+    # : (Prism::ProgramNode, String) -> String
+    def self.with_ends: (Prism::ProgramNode, String) -> String
+
+    # The text with each `def newest = order(:id).last` among the defs
+    # written with `end`, since a note about self is read only inside a def,
+    # and nothing on the line of the first form is. The `=` becomes a `;` and
+    # the `end;` takes the place of the blanks in front of the next line, so
+    # no line and no column moves but that of an `end`. A def stays as it is
+    # where the text has no such room.
+    # @rbs text: String
+    # @rbs defs: Array[Prism::DefNode]
+    # : (String, Array[Prism::DefNode]) -> String
+    def self.ended: (String, Array[Prism::DefNode]) -> String
+
+    # The defs written with `=` in the class_methods blocks and in the
+    # ClassMethods modules of a text.
+    # @rbs node: Prism::Node
+    # @rbs found: Array[Prism::DefNode]
+    # : (Prism::Node, Array[Prism::DefNode]) -> void
+    def self.endless: (Prism::Node, Array[Prism::DefNode]) -> void
+
     # The `module ClassMethods` of a module that extends
     # ActiveSupport::Concern, which Ruby extends the including class with.
     # @rbs node: Prism::ModuleNode | Prism::ClassNode
@@ -259,11 +311,25 @@ module Sigfactory
     # : (Prism::Node?) -> Array[Prism::Node]
     def self.statements: (Prism::Node?) -> Array[Prism::Node]
 
-    # The line of a def that ends with `end`, when nothing follows its
-    # parameters there: a note in a comment there is inside the method.
+    # The defs written straight in a body, one that `private` or another call
+    # of its kind takes included.
+    # @rbs body: Prism::Node?
+    # : (Prism::Node?) -> Array[Prism::DefNode]
+    def self.own_defs: (Prism::Node?) -> Array[Prism::DefNode]
+
+    # Whether the rest of the line behind a place on one line is blank.
+    # @rbs place: Prism::Location
+    # : (Prism::Location) -> bool
+    def self.blank_after?: (Prism::Location) -> bool
+
+    # The line of a def that ends with `end`, when nothing but a comment for
+    # RDoc (DIRECTIVE) follows its parameters there: a note in a comment
+    # there is inside the method.
+    # singleton takes a `def self.name` too.
     # @rbs node: Prism::Node
-    # : (Prism::Node) -> Integer?
-    def self.note_line: (Prism::Node) -> Integer?
+    # @rbs singleton: bool
+    # : (Prism::Node, ?singleton: bool) -> Integer?
+    def self.note_line: (Prism::Node, ?singleton: bool) -> Integer?
 
     # @rbs body: Prism::Node?
     # : (Prism::Node?) -> bool

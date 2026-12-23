@@ -97,7 +97,7 @@ module VerifiedGeneration
         bodies = premise_bodies(contract)
         premises = contract.premises.filter_map do |p|
           body = bodies[[p.gem, p.path, p.key]]
-          next if (p.where_loaded && body&.state == "unloaded") || (p.where_written && body&.state == "unwritten")
+          next if (p.where_loaded && %w[unloaded missing].include?(body&.state)) || (p.where_written && body&.state == "unwritten")
           "⟨#{option(body&.state)}, #{option(body&.digest)}, #{p.bodies.to_json}⟩"
         end
         premises << "⟨none, none, []⟩" if contract.withdrawn
@@ -159,7 +159,7 @@ module VerifiedGeneration
                end
       parameters = if member.answered_by
                      base = member.owner.delete_suffix("::<<self")
-                     (a&.parameters || []) if model_made?(base, base != member.owner) || (base == member.owner && (configured_application?(base) || route_parameters?(base) || controller_renders?(base)))
+                     (a&.parameters || []) if model_made?(base, base != member.owner) || (base == member.owner && (expanded_owner?(base) || inherits_in_core?(base)))
                    else
                      contracted_method(member.owner, member.name)&.parameters
                    end
@@ -168,6 +168,9 @@ module VerifiedGeneration
       shape = nil if member.answered_by && a&.ahead&.any? { _1.kind == "class" }
       shape = nil if displaced_call(member, answers, originals)
       shape = nil if replaced_core(member, answers, originals) || misnamed(member, answers)
+      # A type parameter of the owner under another name is no class that
+      # Lean is given.
+      shape = nil if undeclared_parameter(member)
       # Something may extend the relation, or it is of a class the type
       # does not name, so the file leaves the name untyped. That refusal is
       # outside the formal model, the same way a displaced lookup is: the
@@ -188,7 +191,7 @@ module VerifiedGeneration
       fields = [member.method_name.to_json, member.type.to_json, "[#{premises.join(",")}]",
                 member.gem.to_json, member.path.to_json, option(member.reads), option(member.reaches),
                 member.writers.to_json, option(member.generator), option(defined_by),
-                member.shape.to_json, option(shape), C.names([member]).to_json, answer, member.partial.to_json]
+                member.compiled.any?.to_json, member.shape.to_json, option(shape), C.names([member]).to_json, answer, member.partial.to_json]
       "⟨#{fields.join(", ")}⟩"
     end
 

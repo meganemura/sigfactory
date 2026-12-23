@@ -30,9 +30,13 @@ class ClosedWorldTest < Minitest::Test
 
     assert_nil place.("def x = 1\nprivate def y = 2")
     assert_nil place.("prepend Flags")
+    assert_nil place.("def self.run(name) = load(\"script/\#{name}\")")
     assert_equal "lib/box.rb:2", place.("def self.private(*) = nil")
     assert_equal "lib/box.rb:3", place.("class << self\nalias module_function puts\nend")
-    assert_equal "lib/box.rb:2", place.("def self.make(name) = define_method(name) { nil }")
+    assert_nil place.("attr_accessor *NAMES\ndef private = 1\ndefine_method(:protected) { 1 }")
+    # What a module answers for, an extend can bring to a class.
+    ["module Side\nattr_accessor *NAMES\nend", "class Kind < Module\nattr_accessor *NAMES\nend", "class << self\nattr_accessor *NAMES\nend",
+     "end\nclass Object\nattr_accessor *NAMES", "end\nclass Class\nattr_accessor *NAMES", "Flags.define_method(name) { }"].each { |text| refute_nil place.(text), text }
   end
 
   def test_a_plain_project_asks_it_for_the_calls_a_dynamic_definition_may_shadow
@@ -121,6 +125,38 @@ end
 
   # A reader named method on another object, called with no argument,
   # makes no call an alias of a definer.
+  # A `delegate` line in the body of a class that the app booted with made
+  # a method of that class then. Any other line that spells the name may
+  # write it.
+  def test_a_name_that_a_class_hands_on_is_no_later_body
+    spelled = ->(text) { Sigfactory::ClosedWorld.spelled({ "app/a.rb" => text }, "tag", held: Set["Card", "Shop::Card"]) }
+    {
+      "class Card\n  delegate :tag, :link_to, to: :context\nend" => nil,
+      "class Shop::Card\n  delegate :tag, to: :context, allow_nil: true\nend" => nil,
+      "module Shop\n  class Card\n    delegate :tag, to: :context\n  end\nend" => nil,
+      "class Late\n  delegate :tag, to: :context\nend" => "app/a.rb:2",
+      "class Card\n  delegate :tag, to: :context\n  delegate :div, to: :tag\nend" => "app/a.rb:3",
+      "class Card\n  delegate(*%i[tag], to: :context)\nend" => "app/a.rb:2",
+      "class Card\n  delegate :tag, to: :context, &setup\nend" => "app/a.rb:2",
+      "class Card\n  delegate(:tag, to: :context) { 1 }\nend" => "app/a.rb:2",
+      "class Card\n  included do\n    delegate :tag, to: :context\n  end\nend" => "app/a.rb:3",
+      "class Card\n  def self.go = delegate(:tag, to: :context)\nend" => "app/a.rb:2",
+      "class Card\n  Page.delegate :tag, to: :context\nend" => "app/a.rb:2",
+      "class Card\n  delegate :tag\nend" => "app/a.rb:2",
+      "define_method(:tag) { 7 }" => "app/a.rb:1"
+    }.each { |text, place| place.nil? ? assert_nil(spelled.(text), text) : assert_equal(place, spelled.(text), text) }
+  end
+
+  def test_an_apps_own_delegate_is_seen
+    own = ->(texts) { Sigfactory::ClosedWorld.own_delegate?(texts, Sigfactory::Redefined.definitions(texts)) }
+    ["class Module\n  def delegate(*) = nil\nend", "Module.define_method(:delegate) { |*| }", "class Module\n  alias delegate hand_on\nend", "Module.send(:undef_method, \"delegate\")"].each do |text|
+      assert own.({ "config/a.rb" => text }), text
+    end
+    refute own.({ "app/a.rb" => "require \"delegate\"\nclass Card\n  delegate :tag, to: :context\nend", "Steepfile" => "target :app do\n  library \"delegate\"\nend" })
+    # A `library` of another file may be the app's own.
+    assert own.({ "app/a.rb" => "library \"delegate\"" })
+  end
+
   def test_a_reader_named_method_leaves_the_other_defs_closed
     texts = { "lib/box.rb" => "class Box\n  def title = \"t\"\n  def verb(request) = request.method\n  alias_method :label, :title\nend\n" }
     assert_empty Sigfactory::ClosedWorld.replaceable_defs(texts)
@@ -191,6 +227,20 @@ end
       assert_equal [[nil, 1]], Sigfactory::Outline.variable_sets(call).uniq, call
     end
     ["enum_for(:each_pair, 1)", "respond_to?(:instance_variable_set)", "label(:send)"].each { assert_empty Sigfactory::Outline.variable_sets(_1), _1 }
+  end
+
+  # A call and a &:name of a kept name define nothing, so an app that
+  # freezes its lists keeps the types of destroy.
+  def test_a_kept_name_counts_where_a_text_may_define_it
+    found = lambda do |text|
+      texts = { "app/box.rb" => text }
+      Sigfactory::ClosedWorld.defined_names(Sigfactory::Redefined.definitions(texts), texts, %w[is_a? run_callbacks]).keys
+    end
+    assert_equal ["is_a?"], found.("class Box\n  def is_a?(_) = true\nend\n")
+    assert_equal ["run_callbacks"], found.("Box.define_method(:run_callbacks) { |*| 1 }\n")
+    assert_equal ["run_callbacks"], found.("class Box\n  %w[run_callbacks].each { |name| define_method(name) { 1 } }\nend\n")
+    assert_equal ["is_a?"], found.("Box.class_eval \"def is_a?(_) = true\"\n")
+    assert_empty found.("class Box\n  def run = run_callbacks(:save) { is_a?(Box) }\n  def self.make(name) = define_method(name) { 1 }\nend\n")
   end
 
   # A block that a literal's own core iterator yields to writes on the

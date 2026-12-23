@@ -8,6 +8,47 @@ class CollectionFlowTest < Minitest::Test
     ["::Integer", "[]", "::Array[untyped]", "::Hash[untyped, untyped]", "::Order::Relation[::Order]", "singleton(::Box)", "::Range[::Integer]"].each { refute_match Sigfactory::CollectionFlow::COLLECTION, _1 }
   end
 
+  # A class below an Array gives its elements a type that its name does not
+  # say. One that stands beside a collection in a union is not shown to be.
+  def test_a_class_is_a_collection_where_a_call_on_it_alone_reaches_one
+    holds = lambda do |receiver|
+      call = Sigfactory::Parameters::Call.new(**Sigfactory::Parameters::Call.members.to_h { [_1, nil] }, path: "a.rb", line: 1, name: "size", kind: "typed", receiver_type: receiver, reached: ["::Array#size", "::String#size"], arguments: [], keywords: {})
+      Sigfactory::CollectionFlow.holding([call])
+    end
+    assert_match holds.("::Ids"), "::Ids"
+    assert_match holds.("(::Ids | nil)"), "(::Integer | ::Ids)"
+    ["(::Array[::Tag] | ::String)", "(::Array[untyped] | ::String)", "([::Tag] | ::String)", "({ a: ::Tag } | ::String)"].each { refute_match holds.(_1), "::String", _1 }
+    assert_match holds.("(::ArrayLike | ::Ids)"), "::Ids"
+  end
+
+  # An object of the app gets each element in its own `==`, and the list
+  # itself where the list is what is compared.
+  def test_a_call_that_hands_an_element_to_what_it_is_given
+    pairs = "::Array[[::Integer, ::Float]]"
+    asked = [[:include?, pairs, "::Cut"], [:|, pairs, "(::Array[T(9)] | ::_ToAry[T(9)])"], [:any?, pairs, "untyped"], [:==, "::Array[::String]", "::Array[::Cut]"], [:key?, "::Hash[[::Integer, ::Float], ::String]", "::Cut"],
+             [:value?, "::Hash[::Symbol, ::Array[::String]]", "::Cut"], [:include?, pairs, "::Date::Error"]]
+    asked.each { |name, receiver, given| assert Sigfactory::CollectionFlow.asks?(name, receiver, [given]), [name, receiver, given].inspect }
+    left = [[:include?, pairs, "[::Integer, ::Float]"], [:first, pairs, "::int"], [:include?, "::Array[::String]", "::Cut"], [:[], "::Hash[::Cut, [::Integer, ::Float]]", "::Cut"], [:join, "::Array[::Array[::String]]", "::string"],
+            [:==, "::Array[::String]", "({ a: ::Integer, b?: :c } | \"::Cut\" | nil)"], [:==, "::String", "::Cut"]]
+    left.each { |name, receiver, given| refute Sigfactory::CollectionFlow.asks?(name, receiver, [given]), [name, receiver, given].inspect }
+  end
+
+  # The checker keeps the element type of a Set that takes an untyped value
+  # in, and says nothing of what `set |= given` is given.
+  def test_what_a_set_takes_in_unseen
+    call = lambda do |name, receiver, given|
+      Sigfactory::Parameters::Call.new(path: "a.rb", line: 1, name: name, kind: "typed", receiver: "set", receiver_type: receiver, reached: ["::Set##{name}"], arguments: [[nil, given]], keywords: {}, spread: nil)
+    end
+    refused = ->(*rows) { Sigfactory::CollectionFlow.typed([], [], rows).refused.map(&:last) }
+    %w[| + ^ union merge replace].each { assert_equal [_1], refused.(call.(_1, "::Set[::Integer]", "::Array[untyped]")), _1 }
+    assert_empty refused.(call.("|", "::Set[::Integer]", "::Array[::Integer]"), call.("-", "::Set[::Integer]", "untyped"), call.("+", "::Integer", "untyped"), call.("+", "::Array[::Integer]", "::Array[untyped]"))
+    # One that the checker refuses, or whose arguments it does not say.
+    assert_equal %w[| merge], refused.(call.("|", "::Set[::Integer]", "::Array[::String]").with(kind: "error"), call.("merge", "::Set[::Integer]", "::Array[::Integer]").with(spread: "*"))
+    write = ->(type) { Sigfactory::Reassigned::LocalWrite.new(**Sigfactory::Reassigned::LocalWrite.members.to_h { [_1, nil] }, path: "a.rb", line: 1, column: 0, type: type) }
+    assert_equal %w[|= += ^=], Sigfactory::CollectionFlow.typed([write.("::Set[::Integer]")], [], []).refused.map(&:last)
+    assert_empty Sigfactory::CollectionFlow.typed([write.("::Array[::Integer]"), write.("::Integer")], [], []).refused
+  end
+
   def test_elements_and_data
     Dir.mktmpdir do |root|
       FileUtils.mkdir_p(File.join(root, "lib"))
@@ -110,19 +151,19 @@ class CollectionFlowTest < Minitest::Test
       %w[same chain].each do |name|
         generated = File.read(File.join(root, "sig/sigfactory/#{name}.rbs"))
         assert_match(/def last: .* -> untyped$/, generated)
-        refute_includes generated, "@scopes:"
+        refute_match(/@scopes: (?!::Array\[untyped\]$)/, generated)
       end
       hidden = File.read(File.join(root, "sig/sigfactory/hidden.rbs"))
       assert_match(/def last: .* -> untyped$/, hidden)
-      assert_match(/def add: .* -> untyped$/, hidden)
-      refute_includes hidden, "@scopes:"
-      refute_includes text, "@stack:"
+      assert_match(/def add: .* -> ::Array\[untyped\]$/, hidden)
+      assert_match(/@scopes: ::Array\[untyped\]$/, hidden)
+      refute_match(/@stack: (?!::Array\[untyped\]$)/, text)
       assert_match(/def latest: .* -> untyped$/, text)
       assert_match(/def enter_alias: .* -> ::String$/, text)
       assert_match(/def extract_string: .* -> untyped$/, text)
-      refute_includes text, "@scopes:"
+      refute_match(/@scopes: (?!::Array\[untyped\]$)/, text)
       assert_match(/def fixed: .* -> ::Array\[::Integer\]$/, text)
-      assert_match(/def scopes: .* -> untyped$/, text)
+      assert_match(/def scopes: .* -> ::Array\[untyped\]$/, text)
       assert_match(/def current_scope: .* -> untyped$/, text)
       assert_match(/def annotate: \(untyped request, untyped data\)/, text)
     end
@@ -210,9 +251,9 @@ class CollectionFlowTest < Minitest::Test
       assert_equal 0, status, err
       path = File.join(root, "sig/sigfactory/sample.rbs")
       text = File.read(path)
-      refute_includes text, "@scopes:"
-      assert_match(/def fresh: .* -> untyped$/, text)
-      assert_match(/def append: \(list: untyped, item: untyped\)/, text)
+      refute_match(/@scopes: (?!::Array\[untyped\]$)/, text)
+      assert_match(/def fresh: .* -> ::Array\[untyped\]$/, text)
+      assert_match(/def append: \(list: ::Array\[untyped\], item: untyped\)/, text)
       assert_match(/def mutate: \(untyped list, untyped item\)/, text)
       assert_match(/def current_scope: .* -> untyped$/, text)
       assert_match(/def keyword: \(data: untyped\)/, text)
@@ -548,9 +589,10 @@ end
       ensure
         ENV.delete("SIGFACTORY_RESULT_FLOW")
       end
-      untyped = { "first" => nil, "counted" => nil, "through_local" => nil, "through_block" => nil, "returned" => nil }
-      assert_equal untyped, types.(nil), "off by default"
-      assert_equal untyped.merge("counted" => "::Integer"), types.("1")
+      # The changed list keeps its class with and without the switch.
+      kept = { "first" => nil, "counted" => "::Integer", "through_local" => nil, "through_block" => "::Array[untyped]", "returned" => nil }
+      assert_equal kept, types.(nil), "off by default"
+      assert_equal kept, types.("1")
     end
   end
 
@@ -591,9 +633,10 @@ end
       ensure
         ENV.delete("SIGFACTORY_COLLECTION_WRITES")
       end
-      untyped = { "@title" => nil, "@open" => nil, "@first" => nil, "@pushed" => nil, "@seen" => nil }
-      assert_equal untyped, types.(nil), "off by default"
-      assert_equal untyped.merge("@title" => "::String", "@open" => "bool"), types.("1")
+      # The changed list keeps its class with and without the switch.
+      kept = { "@title" => "::String", "@open" => "bool", "@first" => "::Integer", "@pushed" => "::Integer", "@seen" => "::Array[untyped]" }
+      assert_equal kept, types.(nil), "off by default"
+      assert_equal kept, types.("1")
     end
   end
 end

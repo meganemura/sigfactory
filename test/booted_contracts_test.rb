@@ -906,7 +906,7 @@ end
     # A member made for each value of an app is asked about once filled.
     # The shop holds no Devise, no delegated_type, no fixture file, and no
     # factory, so it fills none; its application is the one
-    # Rails.application returns,
+    # Rails.application returns, whose routes give the helpers it draws,
     # and each of its models with a table fills the members Active Record
     # makes for it. Its one database names SQLite, so a migration sends on
     # to that adapter's methods, which do not include the migration's own,
@@ -924,10 +924,19 @@ end
     assert_equal 105, forwarded.size
     assert_empty %w[monday? beginning_of_day all_day next_occurring round] - forwarded
     assert_empty %w[hour zone advance no_such_thing] & forwarded
-    assert_equal({ "attachment_names" => [], "configured_application" => [], "controller_renders" => [], "current_time" => [{}], "default_time_zone" => [{}], "delegated_types" => [], "devise_mappings" => [], "factory_attributes" => [], "factory_called_back" => [], "factory_called_back_traited" => [], "factory_saved" => [], "factory_saved_traited" => [],
+    # The tag builder makes a method for each HTML element: one that takes
+    # content, and one for an element that holds none.
+    elements = expansions.fetch("tag_elements").map { _1.fetch("element") }
+    voids = expansions.fetch("void_tag_elements").map { _1.fetch("void") }
+    assert_empty %w[div span table] - elements
+    assert_empty %w[br img] - voids
+    assert_empty %w[public_send content_tag_string attributes method_missing] & (elements + voids)
+    assert_equal({ "application_routes" => [{ "application" => "Shop::Application", "routes" => "ActionDispatch::Routing::RouteSet" }],
+                   "attachment_names" => [], "configured_application" => [], "controller_renders" => [], "current_time" => [{}], "default_time_zone" => [{}], "delegated_types" => [], "devise_mappings" => [], "factory_attributes" => [], "factory_called_back" => [], "factory_called_back_traited" => [], "factory_saved" => [], "factory_saved_traited" => [],
                    "factory_unsaved" => [], "factory_unsaved_traited" => [], "fixture_sets" => [], "models" => models, "sqlite_models" => models,
                    "migration_tables" => [{ "definition" => "ActiveRecord::ConnectionAdapters::SQLite3::TableDefinition", "table" => "ActiveRecord::ConnectionAdapters::Table" }],
-                   "plain_renders" => [{}], "rails_application" => [{ "application" => "Shop::Application" }], "unsettled_fixture_sets" => [], "whole_responses" => [{}], "zoned_times" => [{}] }, expansions.except("migration_statements", "forwarded_time_methods"))
+                   "library_base64" => [{}], "library_digests" => [{}], "library_json" => [{}], "library_plain_text" => [], "plain_lists" => [{}], "plain_strings" => [{}], "transliterated_strings" => [{}],
+                   "plain_renders" => [{}], "rails_application" => [{ "application" => "Shop::Application" }], "rails_environment" => [{}], "rails_root" => [{}], "unsettled_fixture_sets" => [], "whole_responses" => [{}], "zoned_times" => [{}] }, expansions.except("migration_statements", "forwarded_time_methods", "tag_elements", "void_tag_elements"))
     defined, ran = Shop.facts.typed_methods.partition { !Sigfactory::Facts::RUNS.include?(_1.defined_as) }.map { |rows| rows.map { [_1.owner, _1.name] }.sort }
     assert_equal C.typed(C.expand(C.shipped, Shop.facts.expansions)).map { _1.take(2) }, defined
     assert_equal C.core(C.shipped), ran

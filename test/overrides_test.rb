@@ -40,6 +40,28 @@ class OverridesTest < Minitest::Test
     assert_empty overrides("class Late\n  include Module.new\nend", settled: Set["Late"]).loose, "the booted app gave the ancestors"
   end
 
+  # A module whose methods code copies runs them on another object.
+  def test_a_module_is_loose_where_its_methods_are_copied
+    ["module Late\n  def self.title = 1\n  module_function :go\nend", "module Late\n  module_function\n  def go = 1\nend", "module Late\nend\nmodule Ref\n  refine(Box) { import_methods Late }\nend", "module Late\nend\nmodule Ref\n  refine(Box) { import_methods Outer::Late }\nend"].each { assert_equal Set["Late"], overrides(_1).loose, _1 }
+    ["Late.send(:module_function, :go)", "Outer::Late.module_function(:go)"].each { assert_equal Set["Late"], overrides("module Late\nend\n#{_1}").loose, _1 }
+    ["refine(Box) { import_methods(*MODS) }", "refine(Box) { send(:import_methods, one) }", "mod.send(:module_function, :go)", "mod.method(:module_function).call(:go)"].each { assert_equal Set["Box", "Crate"], overrides(_1).loose, _1 }
+    assert_empty overrides("# import_methods and module_function\nmodule Late\nend").loose
+  end
+
+  # The parent of a class answers after what the class mixes in, so its member
+  # is no method ahead of the listed one, and still answers the calls of what
+  # the class mixes in.
+  def test_a_member_of_a_parent_answers_what_the_class_does_not_list
+    place = ->(code, name) { overrides(code).unlisted(name, Set[["Row", false]], ->(_, _) { false }, ->(_) { false }) }
+    ["class Row < Struct.new(:title)\nend", "class Row < ::Data.define(:title) { def a = 1 }\n  include Lab\nend"].each do |code|
+      assert_equal "a member of the class made at lib/late.rb:1", place.(code, "title"), code
+      assert_nil place.(code, "size"), code
+      assert_nil overrides(code).place("title", false, ->(_) { false }, ->(owner) { owner == "Row" }), code
+    end
+    ["SimpleDelegator", "::SimpleDelegator", "Delegator"].each { assert_equal "a member of #{_1}, the superclass of Row,", place.("class Row < #{_1}\nend", "size"), _1 }
+    assert_nil place.("class Row < Lab::Delegator\nend", "size")
+  end
+
   # What no outline holds, so that the families read it from here.
   def test_what_a_text_mixes_in_out_of_the_outlines_sight
     mixins = ->(code, settled: Set[]) { overrides(code, settled: settled).mixins.map { [_1.host, _1.mixed, _1.how, _1.direct] } }
@@ -64,6 +86,7 @@ class OverridesTest < Minitest::Test
   # Ruby's own methods behind include and extend, and code in a string.
   def test_other_ways_to_mix_a_module_into_a_value
     ["def go(late) = Loud.extend_object(late)", "module Loud\n  def self.on(late) = append_features(late)\nend", "Late.class_eval(\"include Loud\")", "def go(late) = Loud.send(:prepend_features, late)"].each { assert_includes overrides(_1).spread.keys, "Loud", _1 }
+    ["eval(\"Late.include(Loud)\")", "eval(\"class Late\\n  include Loud\\nend\")", "Late = Class.new(Box)\nLate.include(Loud)"].each { assert_equal ["Loud"], overrides(_1).spread.keys, _1 }
     assert_equal [nil], overrides("Late.class_eval(\"include \#{name}\")").spread.keys
     assert_empty overrides("Late.class_eval(\"attr_reader :size\")").spread
     assert_equal Set["Loud"], overrides("def go(late) = late.singleton_class.prepend(Loud)").spread_first
@@ -138,13 +161,28 @@ class OverridesTest < Minitest::Test
     assert_nil overrides("Tag = Struct.new(:title)").place("title", true, ->(_) { false }, ->(_) { true })
   end
 
+  # In a spec, `include` in an example is RSpec's matcher, and a description
+  # names no member.
+  def test_a_block_of_rspec_makes_no_class_with_a_member
+    member = lambda do |code, path = "spec/late_spec.rb"|
+      texts = { "lib/box.rb" => BASE, path => code }
+      Sigfactory::Overrides.new(texts, texts.each_value.flat_map { Sigfactory::Outline.of(_1) }, Set.new).place("title", false, ->(owner) { owner == "Box" }, ->(_) { true })
+    end
+    example = "RULES.each { |rule| it(\"\#{rule}\") { expect(found).not_to include(Rule.new(rule)) } }"
+    [example, "RSpec.describe('title') { include Lab }", "before(:title) { expect(1).to include(x) }"].each { assert_nil member.(_1), _1 }
+    assert_equal "the member title of the class made at lib/late.rb:1", member.(example, "lib/late.rb")
+    ["it(\"\#{rule}\") { Struct.new(*names) { include Lab } }", "def it(name, &) = Struct.new(name, &)\nit(:title) { include Lab }", "let(:title) { include Lab }", "module Macros\n  def example(name, &) = Struct.new(name, &)\nend\nexample(:title) { include Lab }"].each do |code|
+      assert_match(/\Athe member title of the class made at spec/, member.(code), code)
+    end
+  end
+
   # A method taken as an object may run on an object without its module.
   def test_a_method_taken_as_an_object_has_a_place
-    ["Lab.instance_method(:title).bind_call(box)", "Lab.public_instance_method('title')"].each do |code|
+    ["Lab.instance_method(:title).bind_call(box)", "Lab.public_instance_method('title')", "Thread.define_method(:any, box.method(:title))", "job.send(:define_singleton_method, :any, box.public_method(:title))"].each do |code|
       assert_equal ["lib/late.rb:1", nil], %w[title size].map { |name| overrides(code).taken(name) }, code
     end
-    ["Lab.instance_method(name)", "box.method(:size).unbind", "Lab.send(:instance_method, name)", "take(:unbind)"].each { assert_equal "lib/late.rb:1", overrides(_1).taken("title"), _1 }
-    ["box.method(:title).call", "# instance_method", "\"\\xFF\\xD8\"; include Lab"].each { assert_nil overrides(_1).taken("title"), _1 }
+    ["Lab.instance_method(name)", "box.method(:size).unbind", "Lab.send(:instance_method, name)", "take(:unbind)", "Thread.define_method(:any, taken)", "define_method(*given)", "Thread.send(:define_method, :any, taken)"].each { assert_equal "lib/late.rb:1", overrides(_1).taken("title"), _1 }
+    ["box.method(:title).call", "define_method(:any) { title }", "define_method(:any, -> { title })", "define_method(:any, &body)", "# instance_method", "\"\\xFF\\xD8\"; include Lab"].each { assert_nil overrides(_1).taken("title"), _1 }
   end
 
   # A block may run on any class that its call is given or makes.

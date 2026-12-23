@@ -16,11 +16,19 @@ module Sigfactory
   # still run later and make a class below one of the app's. No namespace
   # lists that class, so it is one of the unread here.
   class Overrides
+    # RSpec's calls that define a method of the name they take.
+    SPEC_DEFINERS: Array[Symbol]
+
     # A text without one of these words makes no such class and takes no method.
     HANDS: Regexp
 
     # A text without one of these words mixes nothing in.
     MIXES: Regexp
+
+    # The calls that copy the methods of a module to another object.
+    COPIERS: Array[String]
+
+    COPIES: Regexp
 
     # The calls that put a module ahead of the class itself.
     FIRST: Set[Symbol]
@@ -38,6 +46,10 @@ module Sigfactory
     # The same as an outline keeps it, which it does only where the call does
     # not spell every member.
     UNSPELLED: Regexp
+
+    # The superclasses that hand every call on to an object of any class:
+    # Ruby's Delegator takes the methods of Object away.
+    DELEGATORS: Regexp
 
     # A name that a text writes for a class or a module.
     CONSTANT: Regexp
@@ -75,12 +87,14 @@ module Sigfactory
 
       attr_reader place(): String
 
-      def self.new: (String? owner, Set[String]? names, String place) -> instance
-                  | (owner: String?, names: Set[String]?, place: String) -> instance
+      attr_reader above(): bool
 
-      def self.members: () -> [ :owner, :names, :place ]
+      def self.new: (String? owner, Set[String]? names, String place, bool above) -> instance
+                  | (owner: String?, names: Set[String]?, place: String, above: bool) -> instance
 
-      def members: () -> [ :owner, :names, :place ]
+      def self.members: () -> [ :owner, :names, :place, :above ]
+
+      def members: () -> [ :owner, :names, :place, :above ]
     end
 
     # A module that a text mixes into a class or module where the outline does
@@ -111,6 +125,10 @@ module Sigfactory
     # object without the module.
     TAKES: Set[Symbol]
 
+    # The calls that give an object a method from one that is an object: Ruby
+    # binds a method of a module to an object of any class.
+    DEFINES: Array[Symbol]
+
     # The names of those calls where a text spells one apart from a call.
     HANDED: Set[String]
 
@@ -123,14 +141,6 @@ module Sigfactory
     # constant does that is written with a value.
     attr_reader loose: Set[String]
 
-    @spread_first: Set[String?]
-
-    @spread: Hash[String?, String]
-
-    @taken_any: String?
-
-    @taken: Hash[String, String]
-
     @made: Array[Made]
 
     @open: Array[Redefined::Definition]
@@ -142,6 +152,16 @@ module Sigfactory
     @unspelled: Hash[String, String]
 
     @definitions: Array[Redefined::Definition]
+
+    @spread_first: Set[String?]
+
+    @spread: Hash[String?, String]
+
+    @taken_any: String?
+
+    @taken: Hash[String, String]
+
+    @spec_words: Set[String]
 
     # The classes and modules of the unread texts.
     attr_reader unread: Array[Space]
@@ -241,8 +261,9 @@ module Sigfactory
     # @rbs call: Prism::CallNode
     # @rbs owner: String?
     # @rbs handed: bool
-    # : (String, Prism::CallNode, String?, bool) -> void
-    def note: (String, Prism::CallNode, String?, bool) -> void
+    # @rbs above: bool
+    # : (String, Prism::CallNode, String?, bool, ?above: bool) -> void
+    def note: (String, Prism::CallNode, String?, bool, ?above: bool) -> void
 
     # @rbs node: Prism::Node
     # : (Prism::Node) -> bool
@@ -259,17 +280,32 @@ module Sigfactory
     # : (String, Prism::Node) -> void
     def take: (String, Prism::Node) -> void
 
+    # What a call that defines a method takes as its body, where that is no
+    # block and no lambda. A send of the call has it one place later.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Prism::Node?
+    def defined_from: (Prism::CallNode) -> Prism::Node?
+
     # @rbs name: String
     # : (String) -> String
     def last: (String) -> String
 
     # The classes and modules whose bodies mix in what no constant names, as
     # `include Module.new { ... }` and `extend fields(:id)` do. An outline
-    # leaves such a mixin out.
+    # leaves such a mixin out, and with it a module whose methods code copies:
+    # to the module itself with `module_function`, or to any class with
+    # `import_methods`.
     # @rbs node: Prism::Node
     # @rbs nesting: Array[String]
     # : (Prism::Node, Array[String]) -> Array[String]
     def unnamed_mixins: (Prism::Node, Array[String]) -> Array[String]
+
+    # The last names of the modules whose methods a refinement copies, or a
+    # `module_function` from outside the module, as `Fmt.send(:module_function,
+    # :label)` does. nil where a text does not name one.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Set[String]?
+    def imported: (Hash[String, String]) -> Set[String]?
 
     # The last names of the constants that a call mixes into what no constant
     # names, as `mods.each { |mod| Late.include(mod) }` does.

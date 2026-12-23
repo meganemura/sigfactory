@@ -5,7 +5,7 @@ require "test_helper"
 # On the booted shop with types from bodies on: the checker keeps a local
 # at the type of its first write past a write in a block, and reports
 # nothing, so a result, an instance variable, and a parameter that read it
-# would be typed nil. Each stays untyped.
+# would be typed nil. Each stays untyped, or gets what all the writes give.
 class ReassignedShopTest < Minitest::Test
   PICK = <<~RUBY
     class LastPick
@@ -65,9 +65,8 @@ class ReassignedShopTest < Minitest::Test
       refute_includes written, "@kept: nil"
       assert_includes written, "def last: () ?{ (?) -> untyped } -> untyped"
       assert_includes written, "private def store: (untyped value)"
-      # A String written over a nil keeps the def untyped: the checker
-      # took no write of it as nil.
-      assert_includes written, "def picked: () ?{ (?) -> untyped } -> untyped"
+      # Both writes of `found` have a type here, so a note says the two.
+      assert_includes written, "def picked: () ?{ (?) -> untyped } -> (::String | nil)"
       # Every write of `text` is a String, the type of its first write, so
       # the checker's type stands, with Steep and with scarp, which reports
       # the writes of locals since 0.3.1.

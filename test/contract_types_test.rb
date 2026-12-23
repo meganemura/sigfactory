@@ -56,6 +56,29 @@ class ContractTypesTest < Minitest::Test
   # What the ledger says each call of a typed method stands on.
   def hypotheses(facts, *contracts) = Sigfactory::Signatures::Writer.new(facts, Shop.declarations, Shop.outlines, contracts).hypotheses
 
+  # A library's helper_method writes a def that takes any arguments, so the
+  # interface of a helper module would ask that of every view, and the
+  # checker would refuse the views that answer with the contract's type. The
+  # interface has that type too, unless a module of the app holds the name.
+  def test_the_interface_of_a_helper_has_the_type_a_contract_gives_a_helper_method
+    owner = "ActionMailer::Base::HelperMethods"
+    rest = [F::Parameter.new(kind: "rest", name: "*"), F::Parameter.new(kind: "keyrest", name: "**")]
+    title = F::Method.new(name: "site_title", singleton: false, visibility: "public", parameters: rest)
+    library = Shop.facts.outside.find { _1.namespace.kind == "module" } || flunk
+    library = library.with(namespace: library.namespace.with(name: owner, defined_methods: [title], includes: [], extends: [], constants: []), app_methods: [])
+    base = Shop.facts.with(views: Shop.facts.views.map { _1.with(helper_methods: _1.helper_methods + [title]) }, outside: Shop.facts.outside + [library])
+    contract = PATHS.with(typed: [MEMBER.with(owner:, name: "site_title", shape: "(*untyped, **untyped)")])
+    line = lambda do |facts, contracts|
+      written(facts, contracts).fetch("receipts_helper.rbs")[/^ *interface ::ReceiptsHelper::_View\n.*?^ *end/m].to_s[/def site_title: .*/]
+    end
+    standing = facts(held: { owner:, name: "site_title" }, base:)
+    assert_equal "def site_title: () -> ::String", line.(standing, [contract])
+    assert_equal "def site_title: (*untyped, **untyped) ?{ (?) -> untyped } -> untyped", line.(standing, [])
+
+    own = standing.with(namespaces: standing.namespaces.map { _1.name == "ReceiptMailer::HelperMethods" ? _1.with(defined_methods: _1.defined_methods + [title]) : _1 })
+    assert_equal "def site_title: (*untyped, **untyped) ?{ (?) -> untyped } -> untyped", line.(own, [contract])
+  end
+
   def test_closed_members_share_a_scan_but_keep_their_own_receiver_side
     instance = MEMBER.with(closed: true)
     singleton = instance.with(owner: "#{OWNER}#{Sigfactory::Signatures::SINGLETON}", name: "lookup")
@@ -210,7 +233,7 @@ class ContractTypesTest < Minitest::Test
   # the skeleton does not write has nothing to type.
   def test_a_contract_adds_nothing_to_what_the_skeleton_does_not_write
     elsewhere = C::Contract.new(name: "paths", premises: [PREMISE], typed: [MEMBER.with(owner: "AbstractController::Paths"), MEMBER.with(name: "controller_route"),
-                                                                             MEMBER.with(name: "process_action"), MEMBER.with(owner: "Order", name: "total")], guards: [], assumed: [])
+                                                                             MEMBER.with(owner: "Order", name: "total")], guards: [], assumed: [])
     assert_equal written(Shop.facts, []), written(facts, [elsewhere])
     assert_equal Sigfactory::Signatures.untyped(Shop.facts, Shop.declarations, Shop.outlines), Sigfactory::Signatures.untyped(facts, Shop.declarations, Shop.outlines, [elsewhere])
   end
@@ -341,17 +364,25 @@ class ContractTypesTest < Minitest::Test
     resting = hypotheses(Shop.facts, *C.shipped).select { |_, sentences| sentences.include?("assumed:#{C::LIBRARY_VALUES}") }
     assert_equal <<~CALLS, resting.keys.sort.map { "#{_1}\n" }.join
       ::ActionController::Base#flash
+      ::ActionController::Base::HelperMethods#cookies
+      ::ActionController::Cookies#cookies
+      ::ActionController::Instrumentation#send_file
       ::ActionController::Metal#headers
       ::ActionController::Metal#request
       ::ActionController::Metal#response
       ::ActionController::Metal#session
       ::ActionController::MimeResponds#respond_to
+      ::ActionDispatch::Cookies::ChainedCookieJars#encrypted
+      ::ActionDispatch::Cookies::ChainedCookieJars#permanent
+      ::ActionDispatch::Cookies::ChainedCookieJars#signed
       ::ActionDispatch::Response#headers
+      ::ActionDispatch::TestProcess#cookies
       ::ActionMailer::Base#headers
       ::ActionMailer::Base#mail
       ::ActionMailer::Base#message
       ::ActionMailer::MessageDelivery#deliver_now
       ::ActionView::Helpers::AssetTagHelper#image_tag
+      ::ActionView::Helpers::ControllerHelper#cookies
       ::ActionView::Helpers::ControllerHelper#flash
       ::ActionView::Helpers::ControllerHelper#session
       ::ActionView::Helpers::FormHelper#form_with
@@ -359,12 +390,153 @@ class ContractTypesTest < Minitest::Test
       ::ActionView::Helpers::OutputSafetyHelper#safe_join
       ::ActionView::Helpers::TagHelper#content_tag
       ::ActionView::Helpers::TagHelper#tag
+      ::ActionView::Helpers::TagHelper::TagBuilder#a
+      ::ActionView::Helpers::TagHelper::TagBuilder#abbr
+      ::ActionView::Helpers::TagHelper::TagBuilder#address
+      ::ActionView::Helpers::TagHelper::TagBuilder#animate
+      ::ActionView::Helpers::TagHelper::TagBuilder#animate_motion
+      ::ActionView::Helpers::TagHelper::TagBuilder#animate_transform
+      ::ActionView::Helpers::TagHelper::TagBuilder#area
+      ::ActionView::Helpers::TagHelper::TagBuilder#article
+      ::ActionView::Helpers::TagHelper::TagBuilder#aside
+      ::ActionView::Helpers::TagHelper::TagBuilder#audio
+      ::ActionView::Helpers::TagHelper::TagBuilder#b
+      ::ActionView::Helpers::TagHelper::TagBuilder#base
+      ::ActionView::Helpers::TagHelper::TagBuilder#bdi
+      ::ActionView::Helpers::TagHelper::TagBuilder#bdo
+      ::ActionView::Helpers::TagHelper::TagBuilder#blockquote
+      ::ActionView::Helpers::TagHelper::TagBuilder#body
+      ::ActionView::Helpers::TagHelper::TagBuilder#br
+      ::ActionView::Helpers::TagHelper::TagBuilder#button
+      ::ActionView::Helpers::TagHelper::TagBuilder#canvas
+      ::ActionView::Helpers::TagHelper::TagBuilder#caption
+      ::ActionView::Helpers::TagHelper::TagBuilder#circle
+      ::ActionView::Helpers::TagHelper::TagBuilder#cite
+      ::ActionView::Helpers::TagHelper::TagBuilder#code
+      ::ActionView::Helpers::TagHelper::TagBuilder#col
+      ::ActionView::Helpers::TagHelper::TagBuilder#colgroup
+      ::ActionView::Helpers::TagHelper::TagBuilder#data
+      ::ActionView::Helpers::TagHelper::TagBuilder#datalist
+      ::ActionView::Helpers::TagHelper::TagBuilder#dd
+      ::ActionView::Helpers::TagHelper::TagBuilder#del
+      ::ActionView::Helpers::TagHelper::TagBuilder#details
+      ::ActionView::Helpers::TagHelper::TagBuilder#dfn
+      ::ActionView::Helpers::TagHelper::TagBuilder#dialog
+      ::ActionView::Helpers::TagHelper::TagBuilder#div
+      ::ActionView::Helpers::TagHelper::TagBuilder#dl
+      ::ActionView::Helpers::TagHelper::TagBuilder#dt
+      ::ActionView::Helpers::TagHelper::TagBuilder#ellipse
+      ::ActionView::Helpers::TagHelper::TagBuilder#em
+      ::ActionView::Helpers::TagHelper::TagBuilder#embed
+      ::ActionView::Helpers::TagHelper::TagBuilder#fieldset
+      ::ActionView::Helpers::TagHelper::TagBuilder#figcaption
+      ::ActionView::Helpers::TagHelper::TagBuilder#figure
+      ::ActionView::Helpers::TagHelper::TagBuilder#footer
+      ::ActionView::Helpers::TagHelper::TagBuilder#form
+      ::ActionView::Helpers::TagHelper::TagBuilder#h1
+      ::ActionView::Helpers::TagHelper::TagBuilder#h2
+      ::ActionView::Helpers::TagHelper::TagBuilder#h3
+      ::ActionView::Helpers::TagHelper::TagBuilder#h4
+      ::ActionView::Helpers::TagHelper::TagBuilder#h5
+      ::ActionView::Helpers::TagHelper::TagBuilder#h6
+      ::ActionView::Helpers::TagHelper::TagBuilder#head
+      ::ActionView::Helpers::TagHelper::TagBuilder#header
+      ::ActionView::Helpers::TagHelper::TagBuilder#hgroup
+      ::ActionView::Helpers::TagHelper::TagBuilder#hr
+      ::ActionView::Helpers::TagHelper::TagBuilder#html
+      ::ActionView::Helpers::TagHelper::TagBuilder#i
+      ::ActionView::Helpers::TagHelper::TagBuilder#iframe
+      ::ActionView::Helpers::TagHelper::TagBuilder#img
+      ::ActionView::Helpers::TagHelper::TagBuilder#input
+      ::ActionView::Helpers::TagHelper::TagBuilder#ins
+      ::ActionView::Helpers::TagHelper::TagBuilder#kbd
+      ::ActionView::Helpers::TagHelper::TagBuilder#keygen
+      ::ActionView::Helpers::TagHelper::TagBuilder#label
+      ::ActionView::Helpers::TagHelper::TagBuilder#legend
+      ::ActionView::Helpers::TagHelper::TagBuilder#li
+      ::ActionView::Helpers::TagHelper::TagBuilder#line
+      ::ActionView::Helpers::TagHelper::TagBuilder#link
+      ::ActionView::Helpers::TagHelper::TagBuilder#main
+      ::ActionView::Helpers::TagHelper::TagBuilder#map
+      ::ActionView::Helpers::TagHelper::TagBuilder#mark
+      ::ActionView::Helpers::TagHelper::TagBuilder#menu
+      ::ActionView::Helpers::TagHelper::TagBuilder#meta
+      ::ActionView::Helpers::TagHelper::TagBuilder#meter
+      ::ActionView::Helpers::TagHelper::TagBuilder#nav
+      ::ActionView::Helpers::TagHelper::TagBuilder#noscript
+      ::ActionView::Helpers::TagHelper::TagBuilder#object
+      ::ActionView::Helpers::TagHelper::TagBuilder#ol
+      ::ActionView::Helpers::TagHelper::TagBuilder#optgroup
+      ::ActionView::Helpers::TagHelper::TagBuilder#option
+      ::ActionView::Helpers::TagHelper::TagBuilder#output
+      ::ActionView::Helpers::TagHelper::TagBuilder#p
+      ::ActionView::Helpers::TagHelper::TagBuilder#path
+      ::ActionView::Helpers::TagHelper::TagBuilder#picture
+      ::ActionView::Helpers::TagHelper::TagBuilder#polygon
+      ::ActionView::Helpers::TagHelper::TagBuilder#polyline
+      ::ActionView::Helpers::TagHelper::TagBuilder#portal
+      ::ActionView::Helpers::TagHelper::TagBuilder#pre
+      ::ActionView::Helpers::TagHelper::TagBuilder#progress
+      ::ActionView::Helpers::TagHelper::TagBuilder#q
+      ::ActionView::Helpers::TagHelper::TagBuilder#rect
+      ::ActionView::Helpers::TagHelper::TagBuilder#rp
+      ::ActionView::Helpers::TagHelper::TagBuilder#rt
+      ::ActionView::Helpers::TagHelper::TagBuilder#ruby
+      ::ActionView::Helpers::TagHelper::TagBuilder#s
+      ::ActionView::Helpers::TagHelper::TagBuilder#samp
+      ::ActionView::Helpers::TagHelper::TagBuilder#script
+      ::ActionView::Helpers::TagHelper::TagBuilder#search
+      ::ActionView::Helpers::TagHelper::TagBuilder#section
+      ::ActionView::Helpers::TagHelper::TagBuilder#select
+      ::ActionView::Helpers::TagHelper::TagBuilder#set
+      ::ActionView::Helpers::TagHelper::TagBuilder#slot
+      ::ActionView::Helpers::TagHelper::TagBuilder#small
+      ::ActionView::Helpers::TagHelper::TagBuilder#source
+      ::ActionView::Helpers::TagHelper::TagBuilder#span
+      ::ActionView::Helpers::TagHelper::TagBuilder#stop
+      ::ActionView::Helpers::TagHelper::TagBuilder#strong
+      ::ActionView::Helpers::TagHelper::TagBuilder#style
+      ::ActionView::Helpers::TagHelper::TagBuilder#sub
+      ::ActionView::Helpers::TagHelper::TagBuilder#summary
+      ::ActionView::Helpers::TagHelper::TagBuilder#sup
+      ::ActionView::Helpers::TagHelper::TagBuilder#table
+      ::ActionView::Helpers::TagHelper::TagBuilder#tbody
+      ::ActionView::Helpers::TagHelper::TagBuilder#td
+      ::ActionView::Helpers::TagHelper::TagBuilder#template
+      ::ActionView::Helpers::TagHelper::TagBuilder#textarea
+      ::ActionView::Helpers::TagHelper::TagBuilder#tfoot
+      ::ActionView::Helpers::TagHelper::TagBuilder#th
+      ::ActionView::Helpers::TagHelper::TagBuilder#thead
+      ::ActionView::Helpers::TagHelper::TagBuilder#time
+      ::ActionView::Helpers::TagHelper::TagBuilder#title
+      ::ActionView::Helpers::TagHelper::TagBuilder#tr
+      ::ActionView::Helpers::TagHelper::TagBuilder#track
+      ::ActionView::Helpers::TagHelper::TagBuilder#u
+      ::ActionView::Helpers::TagHelper::TagBuilder#ul
+      ::ActionView::Helpers::TagHelper::TagBuilder#use
+      ::ActionView::Helpers::TagHelper::TagBuilder#var
+      ::ActionView::Helpers::TagHelper::TagBuilder#video
+      ::ActionView::Helpers::TagHelper::TagBuilder#view
+      ::ActionView::Helpers::TagHelper::TagBuilder#wbr
       ::ActionView::Helpers::UrlHelper#button_to
       ::ActionView::Helpers::UrlHelper#link_to
+      ::ActiveJob::ConfiguredJob#perform_later
+      ::ActiveJob::Core::ClassMethods#set
+      ::ActiveJob::Enqueuing::ClassMethods#perform_later
       ::ActiveModel::Validations#errors
+      ::ActiveSupport::CachingKeyGenerator#generate_key
+      ::ActiveSupport::Digest.hexdigest
+      ::ActiveSupport::EnvironmentInquirer#development?
+      ::ActiveSupport::EnvironmentInquirer#local?
+      ::ActiveSupport::EnvironmentInquirer#production?
+      ::ActiveSupport::EnvironmentInquirer#test?
+      ::ActiveSupport::JSON.encode
+      ::ActiveSupport::MessageVerifier#generate
+      ::ActiveSupport::TimeWithZone#-
       ::ActiveSupport::TimeWithZone#after?
       ::ActiveSupport::TimeWithZone#before?
       ::ActiveSupport::TimeWithZone#between?
+      ::ActiveSupport::TimeWithZone#change
       ::ActiveSupport::TimeWithZone#day
       ::ActiveSupport::TimeWithZone#future?
       ::ActiveSupport::TimeWithZone#hour
@@ -400,10 +572,27 @@ class ContractTypesTest < Minitest::Test
       ::ActiveSupport::TimeWithZone#yesterday?
       ::ActiveSupport::TimeZone#at
       ::ActiveSupport::TimeZone#now
+      ::Array#compact_blank
+      ::Array#to_sentence
+      ::Hash#compact_blank
       ::Rails.application
       ::Rails.configuration
+      ::Rails.env
+      ::Rails.public_path
+      ::Rails.root
       ::Rails::Application#config
+      ::Rails::Application#key_generator
+      ::Rails::Application#message_verifier
+      ::Rails::Engine::Configuration#root
+      ::Shop::Application#routes
+      ::String#demodulize
       ::String#html_safe
+      ::String#parameterize
+      ::String#remove
+      ::String#singularize
+      ::String#squish
+      ::String#truncate
+      ::String#underscore
       ::Time.current
       ::Time.zone
       ::Time.zone_default

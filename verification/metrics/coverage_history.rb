@@ -35,9 +35,12 @@ module Dashboard
   def self.coverage_points(runs, app, setting, key)
     first = runs.index { _1.targets.key?(app) } or return []
     runs.drop(first).map do |run|
-      typed, total = run.targets.dig(app, setting, key)&.values_at("typed", "total")
+      typed, total, unread = run.targets.dig(app, setting, key)&.values_at("typed", "total", "void")
       next Point.new(run:, value: nil, reason: "no sample at this commit", failed: false) unless typed && total&.positive?
 
+      # A sample counts the `void` results among the typed ones, as the
+      # tables above say apart; one from before they were counted has none.
+      typed -= unread.to_i
       Point.new(run:, value: typed.to_f / total, reason: nil, failed: false, counts: [typed, total])
     end
   end
@@ -99,7 +102,7 @@ module Dashboard
     end
     <<~HTML
       <h3 id="coverage">Over time, with inference off and on</h3>
-      <p>Each app at every measured commit of sigfactory, with <code>Sigfactory.infer_types</code> set to <code>false</code> and to <code>true</code>. The colored line has inference on, and the plain one has it off. A gap is a commit where the app was not measured.</p>
+      <p>Each app at every measured commit of sigfactory, with <code>Sigfactory.infer_types</code> set to <code>false</code> and to <code>true</code>. The colored line has inference on, and the plain one has it off. A gap is a commit where the app was not measured. A result written <code>void</code> does not count as typed. Commits before 11:49 UTC on December 23, 2026 did not count those apart and hold them among the typed, so each line steps down there.</p>
       #{groups.join}
     HTML
   end

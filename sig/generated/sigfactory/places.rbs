@@ -12,6 +12,10 @@ module Sigfactory
   class Places
     @back: Array[Symbol]
 
+    @drops: ^(Prism::CallNode) -> bool
+
+    @gives: Array[Symbol]
+
     @reads: Array[Symbol]
 
     @above: Hash[Prism::Node, Prism::Node]
@@ -26,8 +30,10 @@ module Sigfactory
     # @rbs fn: Prism::DefNode
     # @rbs reads: Array[Symbol] -- the calls that leave each element in its place
     # @rbs back: Array[Symbol] -- the ones of them that may give back their receiver itself
-    # : (Prism::DefNode, Array[Symbol], Array[Symbol]) -> void
-    def initialize: (Prism::DefNode, Array[Symbol], Array[Symbol]) -> void
+    # @rbs gives: Array[Symbol] -- every call, one that changes it too, that may give back its receiver
+    # @rbs drops: ^(Prism::CallNode) -> bool -- says of a call whether it takes no notice of what its block ends with
+    # : (Prism::DefNode, Array[Symbol], Array[Symbol], Array[Symbol], ^(Prism::CallNode) -> bool) -> void
+    def initialize: (Prism::DefNode, Array[Symbol], Array[Symbol], Array[Symbol], ^(Prism::CallNode) -> bool) -> void
 
     # Whether the value of a node, a read or a write of a variable, goes only
     # to a listed read, a multiple write, a test, a string, another variable,
