@@ -539,8 +539,9 @@ module Sigfactory
     # @rbs unsaved: Array[Unsaved::Note]
     # @rbs paths: Array[String]
     # @rbs past: PastColumns
-    # : (Array[[Diagnostic, (Call | Read)?]], Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], PastColumns) -> Array[Diagnostic]
-    def explained: (Array[[ Diagnostic, (Call | Read)? ]], Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], PastColumns) -> Array[Diagnostic]
+    # @rbs answering: AnsweringClasses
+    # : (Array[[Diagnostic, (Call | Read)?]], Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], PastColumns, AnsweringClasses) -> Array[Diagnostic]
+    def explained: (Array[[ Diagnostic, (Call | Read)? ]], Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], PastColumns, AnsweringClasses) -> Array[Diagnostic]
 
     # The denied claims put among Steep's diagnostics, which come file by
     # file in the order Project reads the files: each goes in its file
