@@ -133,7 +133,7 @@ module Sigfactory
     def self.running(key, file, source, root)
       match = KEY.match(key) or return ["unsettled", "the nesting names no class or module"]
       owner = constant(match[1].to_s) or return ["unloaded", "the app cannot load #{match[1]}"]
-      target = owner
+      target = defining(owner, match[4].to_s.to_sym)
       target = Kernel.instance_method(:singleton_class).bind_call(owner) if match[2] || match[3] == "."
       # This def sits in config.instance_exec. The receiver is the
       # existing configuration, not the module that encloses the def.
@@ -168,6 +168,21 @@ module Sigfactory
       return ["displaced", "#{found.key} answers"] unless found.key == key
 
       ["active", nil]
+    end
+
+    # The module that holds the def of a name written in owner's text:
+    # owner, or its ClassMethods where owner has no method of the name,
+    # since Active Support's `class_methods` evaluates its block there.
+    # Which def answers there is still read from the file by its line.
+    # @rbs owner: untyped
+    # @rbs name: Symbol
+    #: (untyped, Symbol) -> untyped
+    def self.defining(owner, name)
+      holds = ->(mod) { %i[method_defined? private_method_defined?].any? { Module.instance_method(_1).bind_call(mod, name) } }
+      return owner if holds.(owner) || !Module.instance_method(:const_defined?).bind_call(owner, :ClassMethods, false)
+
+      nested = Module.instance_method(:const_get).bind_call(owner, :ClassMethods, false)
+      Module === nested && holds.(nested) ? nested : owner
     end
 
     # One answer per method a contract types, in the order asked: whether

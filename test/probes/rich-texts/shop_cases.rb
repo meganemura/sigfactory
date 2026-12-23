@@ -5,6 +5,7 @@
 letter = ->(name, code) { "class #{name} < ApplicationRecord\n  self.table_name = \"orders\"\n#{code.gsub(/^(?=.)/, '  ')}end\n" }
 SHOP = {
   "write" => {
+    "config/storage.yml" => "local:\n  service: Disk\n  root: tmp\n",
     "app/models/letter.rb" => letter.("Letter", <<~RUBY),
       has_rich_text :words
 
