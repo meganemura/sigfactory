@@ -6725,7 +6725,6 @@ module Sigfactory
         kept, members, record, copies = parts
         interface = Signatures.record_interface(@model.name)
         unsaved = @unsaved.map { |name, reads| Signatures.pure("def #{Signatures.method_name(name)}: () -> #{reads}") }
-        unsaved.concat(unsaved_to_param)
         unsaved.concat(unsaved_results(record + members))
         unsaved.concat(supered_unsaved(unsaved))
         # A model declares its record methods on itself, where a call reaches
@@ -6849,21 +6848,6 @@ module Sigfactory
         reader = line.match(/\A(def [^:]+: \(\) -> )(.+)\z/m)
         @supered_unsaved << name if reader && !name.end_with?("?") && reader[2] != Signatures.optional(reader[2].to_s)
         (@supered[kind] ||= []) << line
-      end
-
-      # Research (SIGFACTORY_UNSAVED_TO_PARAM=1): the model's own to_param
-      # on a record that may not be saved, as the record interface reads a
-      # column that is NOT NULL only once the row is written. A body that
-      # returns such a column gives nil on a record from `new`, and Rails
-      # calls to_param on any record. The saved record keeps the type the
-      # rounds decided.
-      # It is not marked pure: the body may compute more than a column.
-      #: () -> Array[String]
-      def unsaved_to_param
-        return [] unless ENV["SIGFACTORY_UNSAVED_TO_PARAM"] == "1" && !@unsaved.key?("to_param")
-
-        type = @skeleton.own_result_type("to_param") or return []
-        ["def to_param: () -> #{Signatures.optional(type)}"]
       end
 
       # The methods whose result can be the record itself, again on the
