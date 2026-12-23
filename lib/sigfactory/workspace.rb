@@ -2386,16 +2386,12 @@ module Sigfactory
     # runs the def around the call has to take the method from Kernel
     # (Signatures::Writer#raising_owners). A definition whose name no text
     # gives is outside what a library's type stands on
-    # (Contracts::LIBRARY_VALUES). SIGFACTORY_BRANCH_ENDS=0 turns the rule
-    # off.
+    # (Contracts::LIBRARY_VALUES).
     # @rbs checked: Array[String]
     # @rbs facts: Facts
     # @rbs writer: Signatures::Writer
     #: (Array[String], Facts, Signatures::Writer) -> Set[[String, Integer, Integer]]
     def raise_ends(checked, facts, writer)
-      none = Set.new #: Set[[String, Integer, Integer]]
-      return none if ENV["SIGFACTORY_BRANCH_ENDS"] == "0"
-
       names, owners, texts = kernels_raises(checked, facts, writer)
       texts.flat_map do |path, text|
         Raises.calls(text).select { names.include?(_1.name) && owners.include?([_1.owner, _1.own ? :singleton : :instance]) }.map { [path, _1.line, _1.column] } #: Array[[String, Integer, Integer]]
@@ -3221,8 +3217,7 @@ module Sigfactory
       formats = responders.empty? ? Set.new : Outline::RESPONSE_FORMATS.reject { ClosedWorld.may_define?(texts, _1) }.to_set #: Set[String]
       # A core iterator's block writes on the caller's self where no text
       # gives the iterator another body on its class.
-      none = [] #: Array[String]
-      iterators = ENV["SIGFACTORY_CORE_ITERATOR_BLOCKS"] != "0" ? ClosedWorld.core_answers(texts, Outline::CORE_ITERATORS) : none
+      iterators = ClosedWorld.core_answers(texts, Outline::CORE_ITERATORS)
       names = {} #: Hash[String, String]
       all = nil #: String?
       own = {} #: Hash[[String, String], String]
@@ -5007,9 +5002,9 @@ module Sigfactory
     end
     
     KEYED_SWITCHES = %w[
-      SIGFACTORY_BRANCH_ENDS SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CONTROLLER_RENDERS SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_ITERATOR_BLOCKS SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS
-      SIGFACTORY_HANDED_ON SIGFACTORY_HELPER_RENDERS SIGFACTORY_HELPER_WRITE_CALLS SIGFACTORY_INTERFACES SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LEDGER SIGFACTORY_MACRO_SENDS SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
-      SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
+      SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS
+      SIGFACTORY_HANDED_ON SIGFACTORY_HELPER_WRITE_CALLS SIGFACTORY_INTERFACES SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LEDGER SIGFACTORY_MACRO_SENDS SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
+      SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_ACCESSOR_CALLERS
       SIGFACTORY_UNSAVED_BODIES SIGFACTORY_WRITER_READS SIGFACTORY_ATTACHMENT_SENDS SIGFACTORY_GROUPED_RELATIONS SIGFACTORY_LITERAL_CONSTANTS
       SIGFACTORY_COLLECTION_WRITES SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_RECORD_RESULTS SIGFACTORY_WIDENED_COLLECTIONS SIGFACTORY_LITERAL_RESULTS
@@ -5127,14 +5122,12 @@ module Sigfactory
     SHAPED_TYPE = "::ActionController::Parameters"
 
     # The defs of the checked files whose one exit is a call shape, keyed by
-    # path and line, unless SIGFACTORY_CALL_SHAPES=0 and where a shipped
-    # contract that types permit stands in the app.
+    # path and line, where a shipped contract that types permit stands in
+    # the app.
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
     #: (Hash[String, String], Facts) -> Hash[[String, Integer], CallShapes::Found]
     def call_shapes(texts, facts)
-      return {} if ENV["SIGFACTORY_CALL_SHAPES"] == "0"
-
       typing = @contracts.select { |contract| contract.typed.any? { [_1.owner, _1.name] == SHAPED_MEMBER } }
       return {} unless Contracts.standing(typing, facts.bodies).any?(&:stands?)
 

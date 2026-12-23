@@ -1090,8 +1090,7 @@ module Sigfactory
     # Only a method the class defines itself counts: a module the texts
     # include in the class sits below it and cannot answer the name first,
     # as it could one of Enumerable's. A block passed to one of them on a
-    # literal writes on the caller's self, as code outside a block does,
-    # unless SIGFACTORY_CORE_ITERATOR_BLOCKS=0.
+    # literal writes on the caller's self, as code outside a block does.
     CORE_ITERATORS = {
       "Array" => %w[each each_index reverse_each map collect select filter reject any? all? none? count sum cycle take_while
                     delete_if keep_if map! select! reject!],

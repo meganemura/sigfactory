@@ -230,19 +230,12 @@ end
   end
 
   # A block that a literal's own core iterator yields to writes on the
-  # caller's self, unless SIGFACTORY_CORE_ITERATOR_BLOCKS=0; any other
-  # block may run with another self.
+  # caller's self; any other block may run with another self.
   def test_a_core_iterator_block_on_a_literal_writes_on_self
     box = ->(body) { "class Box\n  def run\n    #{body}\n  end\nend\n" }
-    sets = lambda do |texts, on|
-      ENV["SIGFACTORY_CORE_ITERATOR_BLOCKS"] = "0" unless on
-      Sigfactory::Workspace.variable_sets(texts).first.keys
-    ensure
-      ENV.delete("SIGFACTORY_CORE_ITERATOR_BLOCKS")
-    end
+    sets = ->(texts) { Sigfactory::Workspace.variable_sets(texts).first.keys }
     ["[1, 2].each { |n| @x = n }", "(1..3).each { @x = 1 }", "3.times { @x = 1 }", "{a: 1}.each_pair { @x = 1 }"].each do |body|
-      refute_includes sets.({ "lib/box.rb" => box.(body) }, true), "@x", body
-      assert_includes sets.({ "lib/box.rb" => box.(body) }, false), "@x", body
+      refute_includes sets.({ "lib/box.rb" => box.(body) }), "@x", body
     end
     {
       "a receiver that is no literal" => { "lib/box.rb" => box.("list.each { @x = 1 }") },
@@ -256,7 +249,7 @@ end
       "a refinement of the class" => { "lib/box.rb" => box.("[1].each { @x = 1 }"), "lib/r.rb" => "module R\n  refine Array do\n    def each = nil\n  end\nend\n" },
       "a refinement the texts do not show" => { "lib/box.rb" => "using Lib::Ext\n" + box.("[1].each { @x = 1 }") }
     }.each do |label, texts|
-      assert_includes sets.(texts, true), "@x", label
+      assert_includes sets.(texts), "@x", label
     end
   end
 end

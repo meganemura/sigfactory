@@ -9,7 +9,7 @@ module Sigfactory
   # reads only what the texts write; it knows no load order, so another
   # file's definition always counts.
   module Redefined
-    self.@read: Hash[[ Integer, String?, String? ], [ Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String] ]]?
+    self.@read: Hash[[ Integer, String? ], [ Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String] ]]?
 
     # Calls that define the names their arguments give.
     DEFINERS: Array[Symbol]

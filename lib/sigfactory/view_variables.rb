@@ -29,8 +29,7 @@ module Sigfactory
   # one in another controller of the template's full name keep the
   # variable untyped, with the reason.
   #
-  # Two further shapes are on by default, and off with
-  # SIGFACTORY_RENDER_CALLERS=0. A
+  # Two further shapes settle. A
   # `respond_to` whose block the text settles, and whose every arm
   # performs a response that renders no template, is no render of any
   # page: an arm with no block, or a block that returns without
@@ -48,8 +47,7 @@ module Sigfactory
   # controller method. Any other render outside an action stays
   # untyped with the same reason.
   #
-  # One further shape is on by default, and SIGFACTORY_HELPER_RENDERS=0
-  # turns it off. A helper whose `render` the text does not name is
+  # One further shape settles. A helper whose `render` the text does not name is
   # typed only when the helper forwards its parameters to that `render`, every call of the
   # helper in the texts and the templates is one this decision can see,
   # and every such call passes a literal template name. A splat, a
@@ -186,16 +184,6 @@ module Sigfactory
       end
     end
 
-    # Whether the allowlist for renders outside an action is on: by
-    # default, and off with SIGFACTORY_RENDER_CALLERS=0.
-    #: () -> bool
-    def self.render_callers? = ENV["SIGFACTORY_RENDER_CALLERS"] != "0"
-
-    # Whether the allowlist for a helper `render` the text does not name is
-    # on: by default, and off with SIGFACTORY_HELPER_RENDERS=0.
-    #: () -> bool
-    def self.helper_renders? = ENV["SIGFACTORY_HELPER_RENDERS"] != "0"
-
     # Whether the research allowlist for a helper's write that no call on
     # the view runs is on.
     #: () -> bool
@@ -205,7 +193,8 @@ module Sigfactory
     # every arm performs a response that renders no template. A missing
     # block, an arm with no block, a variant arm, a statement that is no
     # arm, or an arm that can finish without performing all leave Rails
-    # to render a template, so they keep today's reading of `respond_to`.
+    # to render a template, so such a `respond_to` counts as a
+    # render of the page.
     # `defined` is true for a name the app defines, because a def of
     # `head` or `render` may return without performing.
     # @rbs call: Prism::CallNode
@@ -867,14 +856,10 @@ module Sigfactory
         return false unless near
 
         if site.call.name == :respond_to
-          # Today's reading treats every nearby `respond_to` as a render
-          # of every page, because an arm can fall through to a template.
-          # The switch lets a settled block whose every arm performs
-          # without a template count as no render of any page.
-          return false if ViewVariables.render_callers? &&
-                          ViewVariables.no_template_respond?(site.call, ->(name) { @code.defines?(name) })
-
-          return true
+          # A nearby `respond_to` counts as a render of every page, because
+          # an arm can fall through to a template, unless its block is
+          # settled and every arm performs without one.
+          return !ViewVariables.no_template_respond?(site.call, ->(name) { @code.defines?(name) })
         end
 
         case target.kind
@@ -895,15 +880,13 @@ module Sigfactory
 
       # The targets a helper `render` the text does not name becomes,
       # one per caller, an empty list when no call and no reachable
-      # send or method can run the helper, or nil when the switch is
-      # off or the callers and their arguments are not all settled.
+      # send or method can run the helper, or nil when the callers and their arguments are not all settled.
       # The answer reads the site, the texts, and the templates alone, and
       # finding it walks all of them, while every variable of every page
       # asks: so each site is answered once.
       # @rbs site: Site
       #: (Site) -> Array[Target]?
       def helper_targets(site)
-        return nil unless ViewVariables.helper_renders?
         return nil unless site.call.name == :render && site.target.kind == :unknown
 
         @helper_targets.fetch(site) { @helper_targets[site] = read_helper_targets(site) }
@@ -1205,14 +1188,14 @@ module Sigfactory
         @actions.fetch(owner, Set.new).include?([site.path, node.location.start_offset])
       end
 
-      # Whether a named-template render outside an action is one the
-      # switch can type: every call of the name anywhere in the texts
+      # Whether a named-template render outside an action is one to
+      # type: every call of the name anywhere in the texts
       # is a call in a def of a class in the chain, that def is an
       # action or an unconditional symbol callback, and Assigned's
       # flow shows the variable written before that call, or before
       # the render when Rails itself calls the method as a callback.
       # A call in a class-body block, a module def, a lambda, or
-      # another class stays untyped with today's reason.
+      # another class stays untyped.
       # @rbs site: Site
       # @rbs name: String
       # @rbs owner: String
@@ -1220,7 +1203,6 @@ module Sigfactory
       # @rbs action: String
       #: (Site, String, String, String, String) -> bool
       def allowed_outside?(site, name, owner, full, action)
-        return false unless ViewVariables.render_callers?
         return false unless named_render_of?(site, full, action)
 
         host = host_method(site) or return false

@@ -20,7 +20,7 @@ module Sigfactory
   # reads only what the texts write; it knows no load order, so another
   # file's definition always counts.
   module Redefined
-    # @rbs self.@read: Hash[[Integer, String?, String?], [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]]?
+    # @rbs self.@read: Hash[[Integer, String?], [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]]?
 
     # Calls that define the names their arguments give.
     DEFINERS = %i[define_method attr_reader attr_writer attr_accessor attr alias_method remove_method undef_method].freeze #: Array[Symbol]
@@ -471,8 +471,8 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]
     def self.read(texts)
-      key = [[texts, GivenNames.known, GivenNames.whole?].hash, ENV["SIGFACTORY_STRING_MACROS"], ENV["SIGFACTORY_INTERPOLATED_EVAL"]] #: [Integer, String?, String?]
-      kept = @read ||= {} #: Hash[[Integer, String?, String?], [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]]
+      key = [[texts, GivenNames.known, GivenNames.whole?].hash, ENV["SIGFACTORY_INTERPOLATED_EVAL"]] #: [Integer, String?]
+      kept = @read ||= {} #: Hash[[Integer, String?], [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]]
       read = kept.delete(key) || analyze(texts)
       kept.shift while kept.size >= KEPT
       kept[key] = read
@@ -495,9 +495,8 @@ module Sigfactory
       code = CODE_RUNNERS + (templates.nil? || !templates.empty? ? TEMPLATE_RUNNERS : [])
       handed = {} #: Hash[Prism::Node, Array[String]]
       trees.each { |path, tree| handed.merge!(GivenNames.reads(path, texts.fetch(path), tree)) }
-      # Unless SIGFACTORY_STRING_MACROS=0 turns it off, the literal arguments of each
-      # method a string macro may be.
-      macros = ENV["SIGFACTORY_STRING_MACROS"] != "0" ? macro_calls(trees, handed) : nil
+      # The literal arguments of each method a string macro may be.
+      macros = macro_calls(trees, handed)
       # The interpolated strings read only for the methods macro_calls
       # allows: the same refusals as a string macro (a computed proc, a
       # method object or send of a name the texts do not give, a second
