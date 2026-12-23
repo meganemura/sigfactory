@@ -24,6 +24,10 @@ class TupleIdentity < Minitest::Test
     end
     if ENV["EXITS"] == "1"
       shared = {
+        early_break: "Hash.new.fetch(:key) { break pair if pair; [1] }",
+        mid_break: "Hash.new.fetch(:key) { break pair; [1] }",
+        via_named: "(fn = ->(_) { pair }; Hash.new.fetch(:key, &fn))",
+        nested_break: "Hash.new.fetch(:key) { [1].each { break pair } }",
         via_next: "Hash.new.fetch(:key) { next pair }",
         via_break: "Hash.new.fetch(:key) { break pair }",
         via_if: "Hash.new.fetch(:key) { next pair if pair; pair.dup }",
