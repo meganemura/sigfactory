@@ -579,7 +579,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       forms = forms(root)
       graphql = graphql()
       facts = {
-        sigfactory: 98,
+        sigfactory: 99,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -1355,6 +1355,8 @@ def self.graphql_type_arguments = @graphql_type_arguments
       "controller_renders" => %w[controller partials templates],
       "attachment_names" => %w[names],
       "default_time_zone" => [], #: Array[String]
+      "current_time" => [], #: Array[String]
+      "zoned_times" => [], #: Array[String]
       "whole_responses" => [] #: Array[String]
     }.freeze #: Hash[String, Array[String]]
 
@@ -1531,6 +1533,26 @@ def self.graphql_type_arguments = @graphql_type_arguments
         Subclasses.none?("Time", but: ["TZInfo::TimeWithOffset"], texts: /IsolatedExecutionState|active_support_execution_state/) ? [{}] : [] #: Array[Hash[String, String]]
       rescue NameError
         [] #: Array[Hash[String, String]]
+      end,
+      # Time.current reads the zone of Time itself, whatever class it is
+      # called on, so it needs no more than the default zone there, and
+      # that no class below Time answers the name with a method of its own.
+      # The value is a gate.
+      "current_time" => lambda do
+        next [] unless Object.const_defined?(:ActiveSupport) && Time.respond_to?(:zone_default)
+
+        zone = (_ = Time).zone_default #: untyped
+        next [] unless zone.instance_of?(Object.const_get("ActiveSupport::TimeZone"))
+        next [] unless ObjectSpace.each_object(Time.singleton_class).all? { Kernel.instance_method(:method).bind_call(_1, :current).owner == Time.singleton_class }
+
+        Subclasses.unspelled?(/IsolatedExecutionState|active_support_execution_state/) ? [{}] : [] #: Array[Hash[String, String]]
+      rescue NameError
+        [] #: Array[Hash[String, String]]
+      end,
+      # A class below TimeWithZone may make its objects hold another value
+      # than a Time. The value is a gate.
+      "zoned_times" => lambda do
+        Subclasses.none?("ActiveSupport::TimeWithZone") ? [{}] : [] #: Array[Hash[String, String]]
       end,
       # A response makes its headers in initialize, which a subclass may
       # leave out or read before. The value is a gate.
@@ -2440,13 +2462,27 @@ def self.graphql_type_arguments = @graphql_type_arguments
 
           below.concat(made)
         end
-        root = Rails.root.to_s #: String
-        Dir.glob("{app,lib,config,db,test,spec}/**/*.{rb,rake}", base: root).none? do |path|
-          text = File.read(File.join(root, path), encoding: "UTF-8")
-          (texts && text.b.match?(texts)) || makes?(text, [name, *but], values:)
-        end
+        self.texts.none? { |text| (texts && text.b.match?(texts)) || makes?(text, [name, *but], values:) }
       rescue StandardError, ScriptError
         false
+      end
+
+      # Whether no text of the app holds what the pattern matches.
+      # @rbs pattern: Regexp
+      #: (Regexp) -> bool
+      def self.unspelled?(pattern)
+        return false unless defined?(Rails.root)
+
+        texts.none? { _1.b.match?(pattern) }
+      rescue StandardError
+        false
+      end
+
+      # The app's Ruby texts.
+      #: () -> Array[String]
+      def self.texts
+        root = Rails.root.to_s #: String
+        Dir.glob("{app,lib,config,db,test,spec}/**/*.{rb,rake}", base: root).map { File.read(File.join(root, _1), encoding: "UTF-8") }
       end
 
       # Whether a text may make a subclass of one of the classes: one is
@@ -3026,7 +3062,8 @@ def self.graphql_type_arguments = @graphql_type_arguments
       return nil unless request
 
       require_relative "definitions"
-      Definitions.typed(request, root)
+      who, what = request.partition { _1["core"] }
+      Definitions.typed(what, root) + Definitions.answering(who, root)
     end
 
     # Each name ActiveSupport.on_load has run blocks for on one named class

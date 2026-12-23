@@ -2321,6 +2321,24 @@ module Sigfactory
       # : (Contracts::Member, Array[Facts::TypedMethod]?, ?Array[Contracts::Premise]) -> String?
       def displaced_call: (Contracts::Member, Array[Facts::TypedMethod]?, ?Array[Contracts::Premise]) -> String?
 
+      # Where a method of one of Ruby's own classes that the member's bodies
+      # call is answered by neither Ruby nor a def that the contract read for
+      # it: one of the name, or the one that core_as names. Another def of by:
+      # under that name, as a gem's `Time.alias_method :hour, :to_fs` puts
+      # there, gives another type.
+      # @rbs member: Contracts::Member
+      # @rbs answers: Array[Facts::TypedMethod]?
+      # @rbs premises: Array[Contracts::Premise]
+      # : (Contracts::Member, Array[Facts::TypedMethod]?, Array[Contracts::Premise]) -> String?
+      def replaced_core: (Contracts::Member, Array[Facts::TypedMethod]?, Array[Contracts::Premise]) -> String?
+
+      # Who the booted app says runs when the method is called, asked where
+      # a contract names it (Contracts.core).
+      # @rbs answers: Array[Facts::TypedMethod]?
+      # @rbs method: String
+      # : (Array[Facts::TypedMethod]?, String) -> Facts::TypedMethod?
+      def who_runs: (Array[Facts::TypedMethod]?, String) -> Facts::TypedMethod?
+
       # Why a contract's read of a relation stays untyped where a scope of
       # its model may group or select, with what the person can do: a
       # finder or a list may load records with some of their columns only,
@@ -2352,8 +2370,17 @@ module Sigfactory
       # @rbs member: Contracts::Member
       # @rbs method: Facts::Method
       # @rbs answer: Facts::TypedMethod?
-      # : (Contracts::Member, Facts::Method, Facts::TypedMethod?) -> String?
-      def held: (Contracts::Member, Facts::Method, Facts::TypedMethod?) -> String?
+      # @rbs answers: Array[Facts::TypedMethod]?
+      # : (Contracts::Member, Facts::Method, Facts::TypedMethod?, ?Array[Facts::TypedMethod]?) -> String?
+      def held: (Contracts::Member, Facts::Method, Facts::TypedMethod?, ?Array[Facts::TypedMethod]?) -> String?
+
+      # Why a member that is an alias is not another name of the method its
+      # type is for: a def that by: names, or a method of Ruby's own, for
+      # which Ruby names no file.
+      # @rbs member: Contracts::Member
+      # @rbs answers: Array[Facts::TypedMethod]?
+      # : (Contracts::Member, Array[Facts::TypedMethod]?) -> String?
+      def misnamed: (Contracts::Member, Array[Facts::TypedMethod]?) -> String?
 
       # A model's name may have no namespace fact when it is defined outside
       # the autoloaded files; it still gets its model signature.

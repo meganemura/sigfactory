@@ -231,6 +231,9 @@ module Sigfactory
                                 "(its database configurations name several, its migration strategy is not Active Record's own, or its adapter picks a compatibility behavior of its own), so sigfactory declares none of them",
       "default_time_zone" => "sigfactory types it by the default zone the app boots with, and here Time.zone_default holds no time zone, " \
                              "or a class inherits from Time or a text writes the zone past Time.zone=, so it stays untyped",
+      "current_time" => "sigfactory types it by the default zone the app boots with, and here Time.zone_default holds no time zone, " \
+                        "or a class below Time answers current itself or a text writes the zone past Time.zone=, so it stays untyped",
+      "zoned_times" => "sigfactory types it where the library alone makes a zoned time, and here a class may inherit from ActiveSupport::TimeWithZone, so it stays untyped",
       "whole_responses" => "sigfactory types it where the library alone makes a response, and here a class of the app or its tests may inherit from ActionDispatch::Response, " \
                            "or a text hands that class on, so it stays untyped",
       "plain_renders" => "sigfactory types a render that passes only template options and Strings, and here a renderer was added under one of those keys " \
@@ -3696,10 +3699,11 @@ module Sigfactory
       def answer_to(answers, owner, name)
         return nil unless answers
 
+        # The rows that say who answers a method (who_runs) are apart.
         index = @answer_index
         # A writer reads one list, so one index is kept.
         unless index && @indexed_answers.equal?(answers)
-          index = @answer_index = answers.reverse.to_h { [[_1.owner, _1.name], _1] }
+          index = @answer_index = answers.reverse.reject { Facts::RUNS.include?(_1.defined_as) }.to_h { [[_1.owner, _1.name], _1] }
           @indexed_answers = answers
         end
         index[[owner, name]]
@@ -3819,7 +3823,7 @@ module Sigfactory
               answer = answer_to(answers, guard.owner, name)
               member = Contracts::Member.new(owner: guard.owner, name:, gem: guard.gem, path: guard.path, shape:, type: "() -> untyped", defined_by: nil,
                                              statement: nil, reads: nil, reaches: kept, writers: [], generator: guard.generator, expands: nil, answered_by: nil, by: [], registry: nil,
-                                             partial: false, calls: [], closed: false, makes: [])
+                                             partial: false, calls: [], closed: false, makes: [], core: [], core_as: {}, variables: [], alias_of: nil)
               reason = method ? withheld(stood, member, method, answer)&.first : "#{guard.owner} does not define #{name} in the app"
               [name, [reason, answer]]
             end
@@ -4297,7 +4301,8 @@ module Sigfactory
 
         # A method that reads the variable through the reader, as a
         # delegate to it does, stands on the same writers.
-        variable = member.reads || member.reaches
+        variables = [member.reads || member.reaches, *member.variables].compact
+        variable = variables.find { @written.key?(_1) } || variables.first
         as = member.reads ? "as a reader of #{variable}" : "as a method that reads #{variable}"
         if variable && (path = @written[variable])
           return ["sigfactory has a type for it #{as}, and a file of the app writes #{variable} (#{path}), so it stays untyped",
@@ -4311,7 +4316,7 @@ module Sigfactory
         end
 
         if member.closed
-          ahead = [member.name, *member.calls.map { _1.split("#", 2).last }].find { @written.key?("##{_1}") }
+          ahead = [member.name, *(member.calls + member.core).map { _1.split("#", 2).last }].find { @written.key?("##{_1}") }
           if ahead
             return ["#{member.gem}'s #{member.name} has a type only where nothing answers #{ahead} ahead of the method it read after the app booted, " \
                     "and #{@written.fetch("##{ahead}")} may (a module mixed in where the boot does not run it, or a definition of #{ahead}), so it stays untyped",
@@ -4325,7 +4330,7 @@ module Sigfactory
           return ["#{member.gem}'s #{member.name} has a type only where Ruby's own new makes #{made}, and #{maker}, so it stays untyped",
                   "leave the new of #{made} to Ruby, or declare #{member.name} on the app's class in the app's own signature files if you know its type there"]
         end
-        here = held(member, method, answer) || displaced_call(member, answers, stood.contract.premises)
+        here = held(member, method, answer, answers) || displaced_call(member, answers, stood.contract.premises) || replaced_core(member, answers, stood.contract.premises)
         return refusal(member.name, here) if here
 
         # What the booted app says comes first, since it is exact. A key with
@@ -4401,6 +4406,42 @@ module Sigfactory
         nil
       end
 
+      # Where a method of one of Ruby's own classes that the member's bodies
+      # call is answered by neither Ruby nor a def that the contract read for
+      # it: one of the name, or the one that core_as names. Another def of by:
+      # under that name, as a gem's `Time.alias_method :hour, :to_fs` puts
+      # there, gives another type.
+      # @rbs member: Contracts::Member
+      # @rbs answers: Array[Facts::TypedMethod]?
+      # @rbs premises: Array[Contracts::Premise]
+      #: (Contracts::Member, Array[Facts::TypedMethod]?, Array[Contracts::Premise]) -> String?
+      def replaced_core(member, answers, premises)
+        member.core.each do |call|
+          who = who_runs(answers, call)
+          return "the app has not answered for #{call}, which it calls" unless who
+          return "#{call}, which it calls, is not there" unless who.state == "defined"
+          next if who.defined_as == "ruby"
+
+          named = member.core_as.fetch(call) { "##{call.split("#", 2).last}" }
+          body = premises.find { _1.key == "#{who.defined_by}@0" }
+          next if body && who.defined_by.to_s.end_with?(named) && body.gem == who.gem && body.path == who.path
+
+          place = [who.gem, who.path].compact.join("/")
+          return "#{call}, which it calls, is answered by #{who.defined_by}#{" in #{place}" unless place.empty?}"
+        end
+        nil
+      end
+
+      # Who the booted app says runs when the method is called, asked where
+      # a contract names it (Contracts.core).
+      # @rbs answers: Array[Facts::TypedMethod]?
+      # @rbs method: String
+      #: (Array[Facts::TypedMethod]?, String) -> Facts::TypedMethod?
+      def who_runs(answers, method)
+        owner, name = method.split("#", 2)
+        answers&.find { _1.owner == owner && _1.name == name && Facts::RUNS.include?(_1.defined_as) }
+      end
+
       # Why a contract's read of a relation stays untyped where a scope of
       # its model may group or select, with what the person can do: a
       # finder or a list may load records with some of their columns only,
@@ -4463,8 +4504,9 @@ module Sigfactory
       # @rbs member: Contracts::Member
       # @rbs method: Facts::Method
       # @rbs answer: Facts::TypedMethod?
-      #: (Contracts::Member, Facts::Method, Facts::TypedMethod?) -> String?
-      def held(member, method, answer)
+      # @rbs answers: Array[Facts::TypedMethod]?
+      #: (Contracts::Member, Facts::Method, Facts::TypedMethod?, ?Array[Facts::TypedMethod]?) -> String?
+      def held(member, method, answer, answers = nil)
         return "the app has not answered for it" unless answer
         return "#{member.owner} does not define it itself" unless answer.state == "defined"
 
@@ -4476,9 +4518,13 @@ module Sigfactory
           return "#{ahead.name || "a class with no name"} answers the name ahead of #{ancestor}"
         end
 
+        aliased = member.alias_of
+        why = misnamed(member, answers)
+        return why if why
+
         # Ruby's own reader is made by a line it shares with every other,
         # as attr_internal's is: what it reads is the answer, not where.
-        unless member.reads || (answer.gem == member.gem && answer.path == member.path)
+        unless member.reads || aliased || (answer.gem == member.gem && answer.path == member.path)
           place = [answer.gem, answer.path].compact.join("/")
           return "it is defined #{place.empty? ? "where Ruby names no file" : "in #{place}"}, not in #{member.gem}/#{member.path}"
         end
@@ -4493,10 +4539,13 @@ module Sigfactory
           return "it is an attribute reader of #{answer.reads}, not the method sigfactory checked"
         elsif (generator = member.generator)
           return "it is not made by #{generator.sub(/@\d+\z/, "")} of #{member.gem}/#{member.path}, which the type was checked for" unless answer.defined_as == "generated" && answer.defined_by == generator
-        elsif member.defined_by
-          return "it is defined by another line of #{member.gem}/#{member.path} than the one sigfactory checked" unless answer.defined_as == "statement" && answer.defined_by == member.defined_by
+        elsif aliased.nil? && member.defined_by
+          # A version of the gem may write the def out where another makes
+          # it in a loop: by: then names that def, and its body is held.
+          written = answer.defined_as == "def" && member.by.include?(member.method_name)
+          return "it is defined by another line of #{member.gem}/#{member.path} than the one sigfactory checked" unless written || (answer.defined_as == "statement" && answer.defined_by == member.defined_by)
         else
-          return "it is defined by a line of #{member.gem}/#{member.path} that is no def of it" unless answer.defined_as == "def"
+          return "it is defined by a line of #{member.gem}/#{member.path} that is no def of it" unless aliased || answer.defined_as == "def"
         end
 
         shape = Signatures.parameters(method.parameters)
@@ -4506,6 +4555,21 @@ module Sigfactory
         # model's signature writes, as a batch of in_batches names.
         unknown = Contracts.names([member]).find { !known?(_1) && !model_made?(_1, false) }
         "its type names #{unknown}, which no signature the app reads declares" if unknown
+      end
+
+      # Why a member that is an alias is not another name of the method its
+      # type is for: a def that by: names, or a method of Ruby's own, for
+      # which Ruby names no file.
+      # @rbs member: Contracts::Member
+      # @rbs answers: Array[Facts::TypedMethod]?
+      #: (Contracts::Member, Array[Facts::TypedMethod]?) -> String?
+      def misnamed(member, answers)
+        aliased = member.alias_of or return
+        who = who_runs(answers, member.method_name)
+        return "the app has not answered for what it is an alias of" unless who
+        return "it is no alias of #{aliased}, which the type is for" unless who.defined_by.to_s.end_with?("##{aliased}")
+
+        "it is an alias of a method that Ruby does not define" unless %w[ruby compiled].include?(who.defined_as) || (who.gem == member.gem && who.path == member.path)
       end
 
       # A model's name may have no namespace fact when it is defined outside

@@ -1,5 +1,5 @@
 {
- "sigfactory": 98,
+ "sigfactory": 99,
  "read_from": "app",
  "ruby": "4.0",
  "rails": "8.1.4.1",
@@ -2852,13 +2852,73 @@
    "ahead": [],
    "parameters": [["rest"]]
   },
+  {"owner":"ActiveSupport::TimeWithZone","name":"after?","state":"defined","gem":null,"path":null,"defined_as":"unread","defined_by":null,"reads":null,"ahead":[]},
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "after?",
+   "state": "defined",
+   "gem": null,
+   "path": null,
+   "defined_as": "compiled",
+   "defined_by": "ActiveSupport::TimeWithZone#>",
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "before?",
+   "state": "defined",
+   "gem": null,
+   "path": null,
+   "defined_as": "unread",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "before?",
+   "state": "defined",
+   "gem": null,
+   "path": null,
+   "defined_as": "compiled",
+   "defined_by": "ActiveSupport::TimeWithZone#<",
+   "reads": null,
+   "ahead": []
+  },
+  {"owner":"Date","name":"==","state":"defined","gem":null,"path":null,"defined_as":"ruby","defined_by":"Comparable#==","reads":null,"ahead":[]},
   {"owner":"Mocha::ClassMethods","name":"any_instance","state":"unloaded","gem":null,"path":null,"defined_as":"none","defined_by":null,"reads":null,"ahead":[]},
-  {"owner":"Parslet::ClassMethods","name":"rule","state":"unloaded","gem":null,"path":null,"defined_as":"none","defined_by":null,"reads":null,"ahead":[]}
+  {"owner":"Parslet::ClassMethods","name":"rule","state":"unloaded","gem":null,"path":null,"defined_as":"none","defined_by":null,"reads":null,"ahead":[]},
+  {"owner":"Time","name":"<","state":"defined","gem":null,"path":null,"defined_as":"ruby","defined_by":"Comparable#<","reads":null,"ahead":[]},
+  {"owner":"Time","name":">","state":"defined","gem":null,"path":null,"defined_as":"ruby","defined_by":"Comparable#>","reads":null,"ahead":[]},
+  {"owner":"Time","name":"between?","state":"defined","gem":null,"path":null,"defined_as":"ruby","defined_by":"Comparable#between?","reads":null,"ahead":[]},
+  {"owner":"Time","name":"day","state":"defined","gem":null,"path":null,"defined_as":"ruby","defined_by":"Time#day","reads":null,"ahead":[]},
+  {"owner":"Time","name":"getlocal","state":"defined","gem":null,"path":null,"defined_as":"ruby","defined_by":"Time#getlocal","reads":null,"ahead":[]},
+  {"owner":"Time","name":"hour","state":"defined","gem":null,"path":null,"defined_as":"ruby","defined_by":"Time#hour","reads":null,"ahead":[]},
+  {"owner":"Time","name":"httpdate","state":"defined","gem":null,"path":null,"defined_as":"ruby","defined_by":"Time#httpdate","reads":null,"ahead":[]},
+  {"owner":"Time","name":"iso8601","state":"defined","gem":null,"path":null,"defined_as":"ruby","defined_by":"Time#xmlschema","reads":null,"ahead":[]},
+  {"owner":"Time","name":"mday","state":"defined","gem":null,"path":null,"defined_as":"ruby","defined_by":"Time#mday","reads":null,"ahead":[]},
+  {"owner":"Time","name":"min","state":"defined","gem":null,"path":null,"defined_as":"ruby","defined_by":"Time#min","reads":null,"ahead":[]},
+  {"owner":"Time","name":"mon","state":"defined","gem":null,"path":null,"defined_as":"ruby","defined_by":"Time#mon","reads":null,"ahead":[]},
+  {"owner":"Time","name":"month","state":"defined","gem":null,"path":null,"defined_as":"ruby","defined_by":"Time#month","reads":null,"ahead":[]},
+  {"owner":"Time","name":"nsec","state":"defined","gem":null,"path":null,"defined_as":"ruby","defined_by":"Time#nsec","reads":null,"ahead":[]},
+  {"owner":"Time","name":"sec","state":"defined","gem":null,"path":null,"defined_as":"ruby","defined_by":"Time#sec","reads":null,"ahead":[]},
+  {"owner":"Time","name":"strftime","state":"defined","gem":null,"path":null,"defined_as":"ruby","defined_by":"Time#strftime","reads":null,"ahead":[]},
+  {"owner":"Time","name":"to_date","state":"defined","gem":null,"path":null,"defined_as":"ruby","defined_by":"Time#to_date","reads":null,"ahead":[]},
+  {"owner":"Time","name":"to_f","state":"defined","gem":null,"path":null,"defined_as":"ruby","defined_by":"Time#to_f","reads":null,"ahead":[]},
+  {"owner":"Time","name":"to_i","state":"defined","gem":null,"path":null,"defined_as":"ruby","defined_by":"Time#to_i","reads":null,"ahead":[]},
+  {"owner":"Time","name":"to_s","state":"defined","gem":null,"path":null,"defined_as":"ruby","defined_by":"Time#to_s","reads":null,"ahead":[]},
+  {"owner":"Time","name":"usec","state":"defined","gem":null,"path":null,"defined_as":"ruby","defined_by":"Time#usec","reads":null,"ahead":[]},
+  {"owner":"Time","name":"wday","state":"defined","gem":null,"path":null,"defined_as":"ruby","defined_by":"Time#wday","reads":null,"ahead":[]},
+  {"owner":"Time","name":"yday","state":"defined","gem":null,"path":null,"defined_as":"ruby","defined_by":"Time#yday","reads":null,"ahead":[]},
+  {"owner":"Time","name":"year","state":"defined","gem":null,"path":null,"defined_as":"ruby","defined_by":"Time#year","reads":null,"ahead":[]},
+  {"owner":"Time::<<self","name":"utc","state":"defined","gem":null,"path":null,"defined_as":"ruby","defined_by":"Time::<<self#utc","reads":null,"ahead":[]}
  ],
  "expansions": {
   "attachment_names": [],
   "configured_application": [],
   "controller_renders": [],
+  "current_time": [{}],
   "default_time_zone": [{}],
   "delegated_types": [],
   "devise_mappings": [],
@@ -3309,7 +3369,8 @@
    {"model":"Tracking::Shipment"}
   ],
   "unsettled_fixture_sets": [],
-  "whole_responses": [{}]
+  "whole_responses": [{}],
+  "zoned_times": [{}]
  },
  "patches": [
   {
