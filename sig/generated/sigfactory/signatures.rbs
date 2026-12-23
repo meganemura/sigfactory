@@ -401,6 +401,13 @@ module Sigfactory
 
     ROUTE_MOUNTED: String
 
+    # The route set of the application, and the module that its url_helpers
+    # gives, in RBS alone: an engine's routes hold helpers of other names,
+    # and Rails gives the module no name.
+    APPLICATION_ROUTES: String
+
+    APPLICATION_URL_HELPERS: String
+
     ROUTE_HELPERS: Hash[String, Array[String]]
 
     ROUTE_HELPERS_PATH: String
@@ -1261,6 +1268,17 @@ module Sigfactory
       # : (String) -> Array[Facts::Method]
       def view_methods: (String) -> Array[Facts::Method]
 
+      # The type a contract gives the method that a library's helper_method
+      # writes into the views, such as `cookies`, which the interface of a
+      # helper module names too: with any arguments, as the def of
+      # helper_method takes them, the interface would ask for more than the
+      # typed method answers, and the checker would refuse every view. nil
+      # where no contract types it, or where a module of the app holds the
+      # name too, since a view may then answer with that one.
+      # @rbs name: String
+      # : (String) -> String?
+      def handed_type: (String) -> String?
+
       # The modules of Action View that ActionView::Base holds and declares
       # itself. A helper module that includes one of them again, as a gem's
       # does, adds nothing to the view: Ruby keeps the place the module has
@@ -1358,7 +1376,10 @@ module Sigfactory
       # The checker reads such a result on the model's class, so a call on
       # a record whose row may not be written yet would give a saved one.
       # The first ancestor that answers a name is the one Ruby reaches, and
-      # a library's def with no signature is untyped already.
+      # a library's def with no signature is untyped already. A def that is
+      # not public is left out: an interface has no private member, so it
+      # would say that any code may call it. One of the model itself hides
+      # the public method of an ancestor.
       # @rbs model: String
       # : (String) -> Hash[String, Symbol]
       def self_results: (String) -> Hash[String, Symbol]
@@ -1446,6 +1467,22 @@ module Sigfactory
       # : (String) -> Array[[String, String]]
       def answered_on: (String) -> Array[[ String, String ]]
 
+      # Whether the class is one that a contract types a method on for the
+      # booted app's value alone, though a library's module or class answers it.
+      # @rbs owner: String
+      # : (String) -> bool
+      def expanded_owner?: (String) -> bool
+
+      # Whether the class is the application's, whose routes hold the route
+      # helpers of the facts.
+      # @rbs owner: String
+      # : (String) -> bool
+      def application_routes?: (String) -> bool
+
+      # The values of the application routes expansion.
+      # : () -> Array[Hash[String, String]]
+      def application_routes: () -> Array[Hash[String, String]]
+
       # Whether the booted app holds keys that the controller's params reads
       # as text (Reflect::RouteSegments), so the route parameters contract
       # gives the controller a params of its own.
@@ -1495,21 +1532,6 @@ module Sigfactory
       # @rbs method: Facts::Method
       # : (String, Facts::Method) -> String
       def hypotheses_of: (String, Facts::Method) -> String
-
-      # The attributes of each subclass of ActiveSupport::CurrentAttributes
-      # of the app's: a reader and a writer that Active Support generates on
-      # the instance and on the class, for CurrentAttributes. A writer the
-      # app defines itself leaves the attribute open: what it hands to
-      # super is its own to say.
-      # : () -> Array[CurrentAttributes::Attribute]
-      def current_attributes: () -> Array[CurrentAttributes::Attribute]
-
-      # Whether the rounds type the reader of an attribute of a subclass
-      # of ActiveSupport::CurrentAttributes (research, CurrentAttributes).
-      # @rbs owner: String
-      # @rbs method: Facts::Method
-      # : (String, Facts::Method) -> bool
-      def current_attribute?: (String, Facts::Method) -> bool
 
       # The type of a reader or a writer that ActiveModel::Attributes made
       # for an attribute of a class with no table (Forms), nil where the
@@ -2400,12 +2422,14 @@ module Sigfactory
       # : (Array[Facts::TypedMethod]?, String?, String?) -> Facts::TypedMethod?
       def answer_to: (Array[Facts::TypedMethod]?, String?, String?) -> Facts::TypedMethod?
 
-      # The public method of the name that a contract can type: one the
+      # The method of the name that a contract can type: one the
       # skeleton of a class or module outside the app's code writes, of
       # its instances or of its own object (`Owner::<<self`), one a
       # library made on a model of the app, or one a library defines on a
       # class of Ruby's own or of another library, as Active Support
-      # defines present? on NilClass.
+      # defines present? on NilClass. A private def counts where the
+      # contract names it, as a controller's cookies: a class of the app that
+      # answers the name, private or public, is ahead of it in the facts.
       # @rbs owner: String
       # @rbs name: String
       # : (String, String) -> Facts::Method?
@@ -2804,6 +2828,14 @@ module Sigfactory
 
       # : () -> String
       def url_helpers_module: () -> String
+
+      # url_helpers(false) gives a module with no _path helper. The module
+      # answers the methods that take a record or options too, each a def
+      # that hands its arguments to a proxy, but not new_polymorphic_path and
+      # its like, so ROUTE_POLYMORPHIC would hide a call that raises.
+      # @rbs set: String
+      # : (String) -> String
+      def application_route_set: (String) -> String
 
       # Each route helper returns a String. Its arguments fill the route's
       # parts by position or by name, or come as a record or options, so

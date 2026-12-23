@@ -425,6 +425,23 @@ class SignaturesTest < Minitest::Test
     end
   end
 
+  # An interface has no private member, so a private method on it would say
+  # that any code may call it, which RBS::Test then asks of each new record.
+  # That holds for a private method of an ancestor and for
+  # one of the model's own that hides a public method of an ancestor.
+  def test_the_unsaved_interface_names_no_private_method
+    defs = ->(names) { names.map { |name, visibility| Sigfactory::Facts::Method.new(name:, singleton: false, visibility:, parameters: [], attribute_writer: false) } }
+    owned = { "ApplicationRecord" => defs.({ "reprinted" => "public", "torn" => "private" }), "Order" => defs.({ "tap" => "private" }) }
+    facts = Shop.facts.with(namespaces: Shop.facts.namespaces.map { owned.key?(_1.name) ? _1.with(defined_methods: _1.defined_methods + owned.fetch(_1.name)) : _1 })
+    typed = %w[reprinted torn].map { Sigfactory::Results::Decision.new(owner: "::ApplicationRecord", name: _1, singleton: false, type: "::ApplicationRecord", reason: nil, pure: false) }
+    decisions = Sigfactory::Results::Decisions.new(methods: typed, variables: [], parameters: [])
+    text = Sigfactory::Signatures.of(facts, Shop.declarations, Shop.outlines, [], decisions).fetch("order.rbs")
+    unsaved = text[/^interface ::Order::_Unsaved\n.*?^end\n/m]
+
+    assert_match(/^  def reprinted: .* -> untyped$/, unsaved)
+    refute_match(/^  def (torn|tap):/, unsaved)
+  end
+
   # The database refuses a line item whose order_id is NULL or names no
   # order, so a saved line item reads an order, and the record that may
   # not be saved reads one or nil. Assigning still takes nil. The orders

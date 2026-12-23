@@ -56,6 +56,29 @@ class ContractTypesTest < Minitest::Test
   # What the ledger says each call of a typed method stands on.
   def hypotheses(facts, *contracts) = Sigfactory::Signatures::Writer.new(facts, Shop.declarations, Shop.outlines, contracts).hypotheses
 
+  # A library's helper_method writes a def that takes any arguments, so the
+  # interface of a helper module would ask that of every view, and the
+  # checker would refuse the views that answer with the contract's type. The
+  # interface has that type too, unless a module of the app holds the name.
+  def test_the_interface_of_a_helper_has_the_type_a_contract_gives_a_helper_method
+    owner = "ActionMailer::Base::HelperMethods"
+    rest = [F::Parameter.new(kind: "rest", name: "*"), F::Parameter.new(kind: "keyrest", name: "**")]
+    title = F::Method.new(name: "site_title", singleton: false, visibility: "public", parameters: rest)
+    library = Shop.facts.outside.find { _1.namespace.kind == "module" } || flunk
+    library = library.with(namespace: library.namespace.with(name: owner, defined_methods: [title], includes: [], extends: [], constants: []), app_methods: [])
+    base = Shop.facts.with(views: Shop.facts.views.map { _1.with(helper_methods: _1.helper_methods + [title]) }, outside: Shop.facts.outside + [library])
+    contract = PATHS.with(typed: [MEMBER.with(owner:, name: "site_title", shape: "(*untyped, **untyped)")])
+    line = lambda do |facts, contracts|
+      written(facts, contracts).fetch("receipts_helper.rbs")[/^ *interface ::ReceiptsHelper::_View\n.*?^ *end/m].to_s[/def site_title: .*/]
+    end
+    standing = facts(held: { owner:, name: "site_title" }, base:)
+    assert_equal "def site_title: () -> ::String", line.(standing, [contract])
+    assert_equal "def site_title: (*untyped, **untyped) ?{ (?) -> untyped } -> untyped", line.(standing, [])
+
+    own = standing.with(namespaces: standing.namespaces.map { _1.name == "ReceiptMailer::HelperMethods" ? _1.with(defined_methods: _1.defined_methods + [title]) : _1 })
+    assert_equal "def site_title: (*untyped, **untyped) ?{ (?) -> untyped } -> untyped", line.(own, [contract])
+  end
+
   def test_closed_members_share_a_scan_but_keep_their_own_receiver_side
     instance = MEMBER.with(closed: true)
     singleton = instance.with(owner: "#{OWNER}#{Sigfactory::Signatures::SINGLETON}", name: "lookup")
@@ -210,7 +233,7 @@ class ContractTypesTest < Minitest::Test
   # the skeleton does not write has nothing to type.
   def test_a_contract_adds_nothing_to_what_the_skeleton_does_not_write
     elsewhere = C::Contract.new(name: "paths", premises: [PREMISE], typed: [MEMBER.with(owner: "AbstractController::Paths"), MEMBER.with(name: "controller_route"),
-                                                                             MEMBER.with(name: "process_action"), MEMBER.with(owner: "Order", name: "total")], guards: [], assumed: [])
+                                                                             MEMBER.with(owner: "Order", name: "total")], guards: [], assumed: [])
     assert_equal written(Shop.facts, []), written(facts, [elsewhere])
     assert_equal Sigfactory::Signatures.untyped(Shop.facts, Shop.declarations, Shop.outlines), Sigfactory::Signatures.untyped(facts, Shop.declarations, Shop.outlines, [elsewhere])
   end
@@ -341,17 +364,25 @@ class ContractTypesTest < Minitest::Test
     resting = hypotheses(Shop.facts, *C.shipped).select { |_, sentences| sentences.include?("assumed:#{C::LIBRARY_VALUES}") }
     assert_equal <<~CALLS, resting.keys.sort.map { "#{_1}\n" }.join
       ::ActionController::Base#flash
+      ::ActionController::Base::HelperMethods#cookies
+      ::ActionController::Cookies#cookies
+      ::ActionController::Instrumentation#send_file
       ::ActionController::Metal#headers
       ::ActionController::Metal#request
       ::ActionController::Metal#response
       ::ActionController::Metal#session
       ::ActionController::MimeResponds#respond_to
+      ::ActionDispatch::Cookies::ChainedCookieJars#encrypted
+      ::ActionDispatch::Cookies::ChainedCookieJars#permanent
+      ::ActionDispatch::Cookies::ChainedCookieJars#signed
       ::ActionDispatch::Response#headers
+      ::ActionDispatch::TestProcess#cookies
       ::ActionMailer::Base#headers
       ::ActionMailer::Base#mail
       ::ActionMailer::Base#message
       ::ActionMailer::MessageDelivery#deliver_now
       ::ActionView::Helpers::AssetTagHelper#image_tag
+      ::ActionView::Helpers::ControllerHelper#cookies
       ::ActionView::Helpers::ControllerHelper#flash
       ::ActionView::Helpers::ControllerHelper#session
       ::ActionView::Helpers::FormHelper#form_with
@@ -490,6 +521,7 @@ class ContractTypesTest < Minitest::Test
       ::ActionView::Helpers::UrlHelper#button_to
       ::ActionView::Helpers::UrlHelper#link_to
       ::ActiveModel::Validations#errors
+      ::ActiveSupport::CachingKeyGenerator#generate_key
       ::ActiveSupport::TimeWithZone#after?
       ::ActiveSupport::TimeWithZone#before?
       ::ActiveSupport::TimeWithZone#between?
@@ -531,6 +563,9 @@ class ContractTypesTest < Minitest::Test
       ::Rails.application
       ::Rails.configuration
       ::Rails::Application#config
+      ::Rails::Application#key_generator
+      ::Rails::Application#message_verifier
+      ::Shop::Application#routes
       ::String#html_safe
       ::Time.current
       ::Time.zone

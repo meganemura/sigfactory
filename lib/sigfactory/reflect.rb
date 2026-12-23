@@ -422,7 +422,7 @@ def self.check_scripts = @check_scripts
       forms = forms(root)
       graphql = graphql()
       facts = {
-        sigfactory: 113,
+        sigfactory: 114,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -1204,7 +1204,8 @@ def self.check_scripts = @check_scripts
       "names" => /\A(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*\z/,
       "templates" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
       "partials" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
-      "statement" => /\A[a-z_]\w*[?!]?\z/, "element" => /\A[a-z]\w*\z/, "void" => /\A[a-z]\w*\z/, "controller" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "parameters" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "strategy" => /\A[a-z_]\w*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/
+      "statement" => /\A[a-z_]\w*[?!]?\z/, "element" => /\A[a-z]\w*\z/, "void" => /\A[a-z]\w*\z/, "controller" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "parameters" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "strategy" => /\A[a-z_]\w*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
+      "routes" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/
     }.freeze #: Hash[String, Regexp]
 
     # The keys each value of an expansion fills, which a template of it
@@ -1217,6 +1218,7 @@ def self.check_scripts = @check_scripts
 
       "configured_application" => %w[application],
       "rails_application" => %w[application],
+      "application_routes" => %w[application routes],
       "fixture_sets" => %w[accessor model names],
       "unsettled_fixture_sets" => %w[accessor],
       "factory_attributes" => %w[accessor],
@@ -1317,6 +1319,36 @@ def self.check_scripts = @check_scripts
         next [] unless name
 
         [{ "application" => application_object ? APPLICATION_OBJECT : name }]
+      end,
+      # The application whose routes hold the helpers that Reflect lists
+      # (route_helpers): its `routes` is Rails' own method and gives a route
+      # set of Rails' own, and the module that `url_helpers` makes answers
+      # each of those names with the def that Rails wrote for the route.
+      # The set of an app in development is a LazyRouteSet, which adds no
+      # public method, so the class both descend from is named.
+      "application_routes" => lambda do
+        app = Rails.application or next []
+        base = Object.instance_method(:class).bind_call(app)
+        name = Module.instance_method(:name).bind_call(base) or next []
+        next [] unless Object.instance_method(:public_method).bind_call(app, :routes).owner == Rails::Engine
+
+        set = app.routes
+        next [] unless [ActionDispatch::Routing::RouteSet, (Rails::Engine::LazyRouteSet if Rails::Engine.const_defined?(:LazyRouteSet))].include?(Object.instance_method(:class).bind_call(set))
+        next [] unless Object.instance_method(:singleton_methods).bind_call(set).empty?
+
+        names = route_helpers
+        helpers = set.url_helpers
+        written = [set.named_routes.path_helpers_module, set.named_routes.url_helpers_module]
+        next [] if names.empty? || !names.all? { written.include?(helpers.singleton_class.public_instance_method(_1).owner) }
+
+        # Rails defines these two on the module itself, as a library that
+        # replaced one would, so the file says whose def answers.
+        own = ActionDispatch::Routing::RouteSet.instance_method(:generate_url_helpers).source_location&.first
+        next [] unless %i[polymorphic_path polymorphic_url].all? { helpers.singleton_class.public_instance_method(_1).source_location&.first == own }
+
+        [{ "application" => name, "routes" => "ActionDispatch::Routing::RouteSet" }]
+      rescue NameError
+        [] #: Array[Hash[String, String]]
       end,
       # The block runs on the actual receiver. A replacement of either
       # call, even on just the one object, can change that receiver.
@@ -2882,7 +2914,7 @@ def self.check_scripts = @check_scripts
     # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
     #: (Hash[String, Array[Hash[String, String]]]?) -> Array[String]
     def self.expanded_classes(expansions)
-      (expansions || {}).values.flatten.flat_map { _1.values_at("application", "definition", "table").compact }.uniq - [APPLICATION_OBJECT]
+      (expansions || {}).values.flatten.flat_map { _1.values_at("application", "definition", "table", "routes").compact }.uniq - [APPLICATION_OBJECT]
     end
 
     # The class each `Path[number]` the checked code writes gives, as an

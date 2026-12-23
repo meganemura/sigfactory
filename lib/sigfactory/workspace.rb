@@ -84,6 +84,9 @@ require_relative "view_variables"
 require_relative "bot_results"
 require_relative "void_results"
 require_relative "writer_calls"
+require_relative "written_values"
+require_relative "jar_writes"
+require_relative "url_helper_uses"
 require_relative "accessor_callers"
 require_relative "kept_arguments"
 require_relative "memo_ends"
@@ -1415,6 +1418,21 @@ module Sigfactory
           found[key] ||= place if place
         end
       end
+      typed.each do |member|
+        words = SPELLED[member.method_name] || next
+        place = sources.sort.find { |_, text| text.match?(words) }&.first
+        found[member.method_name] ||= place if place
+      end
+      typed.select { JAR_READERS.include?(_1.method_name) }.each do |member|
+        place = JarWrites.place(sources)
+        found[member.method_name] ||= place if place
+      end
+      # The module that the application's url_helpers gives has no name, so
+      # no contract's own keys find a text that changes it.
+      typed.select { _1.type.include?("::#{Signatures::APPLICATION_ROUTES}") }.each do |member|
+        place = UrlHelperUses.place(sources)
+        found[member.method_name] ||= place if place
+      end
       assigned_by_name(typed, sources).each { |name, place| found[name] ||= place }
       hierarchy = shown_classes(receivers(every.values, facts), texts, others, facts, declared) unless readers.empty?
       parents = hierarchy ? library_parents(facts).merge(hierarchy.parents) : {} #: Hash[String, String?]
@@ -1426,6 +1444,7 @@ module Sigfactory
       on_objects = typed.reject { _1.owner.include?(Signatures::SINGLETON) }.flat_map(&:writers) -
         typed.select { _1.owner.include?(Signatures::SINGLETON) }.flat_map(&:writers) - expanded.flat_map(&:answered).flat_map(&:overridden_by)
       classes = on_objects.empty? ? {} : own_writers(on_objects.uniq, every.values, facts) #: Hash[String, Set[String]]
+      needing = needing_writers(on_objects.uniq, typed, [*every.values, *uncompiled.values], facts)
       found.merge!(written_by_templates(compiled, readers.keys, expanded, facts)) { |_, place, _| place } unless readers.empty?
       every.each do |path, text|
         written = compiled.key?(path) ? [] : Outline.writes_on(text, readers.keys, possible: true) #: Array[[String, String?]]
@@ -1443,7 +1462,7 @@ module Sigfactory
         test_self = ENV["SIGFACTORY_TEST_SELF"] == "1" || others.key?(path)
         bare = !(test_self && %w[spec test].include?(path.split("/").first))
         Outline.calls(text, writers - on_objects, bare_outside: bare).each { found[_1] ||= path }
-        Outline.calls(text, on_objects.uniq, bare_outside: bare, classes:).each { found[_1] ||= path }
+        Outline.calls(text, on_objects.uniq, bare_outside: bare, classes:, needing:).each { found[_1] ||= path }
       end
       uncompiled.each { |path, text| Outline.template_calls(text, writers + readers.keys).each { found[_1] ||= path } }
       found
@@ -2117,6 +2136,43 @@ module Sigfactory
       spaces = facts.namespaces.to_h { [_1.name, _1] }
       groups = facts.namespaces.group_by { last.(_1.name) }.except(*written, *facts.constants.map { last.(_1.to_s) })
       writers.to_h { |writer| [writer, groups.select { |_, group| group.all? { answers_itself?(_1, writer, spaces) } }.keys.to_set] }
+    end
+
+    # The words that take a type away wherever a text of the app spells
+    # them. `CachingKeyGenerator.new(own).generate_key(salt)` gives what
+    # `own` gives, so that type holds only for the generators that the
+    # library makes, and a text that names the class may make one. Both
+    # its keys and the application's generators lie in a table that a
+    # variable holds, so a text that names the variable may fill it.
+    SPELLED = {
+      "ActiveSupport::CachingKeyGenerator#generate_key" => /\bCachingKeyGenerator\b|@(?:cache_keys|key_generator)\b/,
+      "Rails::Application#key_generator" => /@key_generators\b/
+    }.freeze #: Hash[String, Regexp]
+
+    # The readers of a request's cookie jar, which lies in the request and
+    # not in a variable that their own defs read (JarWrites).
+    JAR_READERS = ["ActionController::Cookies#cookies", "ActionView::Helpers::ControllerHelper#cookies", "ActionController::Base::HelperMethods#cookies"].freeze #: Array[String]
+
+    # The writers that Ruby cannot run without an argument, as a mailer's
+    # `process(method_name, *args)`: the def of each type's owner, as the
+    # booted app reports it, asks for one. So `parser.process` writes no
+    # mailer, whatever parser holds. A text that defines the name again and
+    # calls super may give the argument itself, and takes the name out.
+    # @rbs writers: Array[String]
+    # @rbs typed: Array[Contracts::Member]
+    # @rbs texts: Array[String]
+    # @rbs facts: Facts
+    #: (Array[String], Array[Contracts::Member], Array[String], Facts) -> Set[String]
+    def needing_writers(writers, typed, texts, facts)
+      outside = facts.outside.to_a.to_h { [_1.namespace.name, _1.namespace] }
+      writers.select do |writer|
+        owners = typed.select { _1.writers.include?(writer) }.map(&:owner).uniq
+        asked = owners.all? do |owner|
+          method = outside[owner]&.defined_methods&.find { !_1.singleton && _1.name == writer }
+          method&.parameters&.any? { _1.kind == "req" }
+        end
+        asked && texts.none? { Outline.super_from?(_1, writer) }
+      end.to_set
     end
 
     # Whether the class, or a superclass of it the facts hold, has a method
@@ -3455,17 +3511,6 @@ module Sigfactory
       modules = writer.own_modules
       related = writer.related_classes(overrides.loose, overrides.unread)
       ancestors = writer.ancestor_classes
-      # Research: the readers of the app's CurrentAttributes (CurrentAttributes).
-      current = ENV["SIGFACTORY_CURRENT_ATTRIBUTES"] == "1" ? writer.current_attributes : [] #: Array[CurrentAttributes::Attribute]
-      # A default is a value the reader gives with no write, and the rule
-      # reads none: a class whose file names one keeps its readers open.
-      defaults = checked.select { code_text(_1).match?(/^\s*attribute\b[^\n]*\bdefault:/) }
-      hash_reads = (current.empty? ? checked.take(0) : checked).flat_map { CurrentAttributes.read_only_lines(_1, code_text(_1)) }
-      current = current.map do |attribute|
-        short = attribute.owner.delete_prefix("::")
-        place = defaults.find { |path| Outline.of(code_text(path), hooks: HOOKS).any? { _1.name == short } }
-        place && !attribute.open ? attribute.with(open: "#{place} gives an attribute of #{short} a default") : attribute
-      end
       attributes = checked.flat_map do |path|
         text = code_text(path)
         Outline.attribute_writers(text, hooks: HOOKS)
@@ -3750,7 +3795,8 @@ module Sigfactory
           raising_next = (raising | NilCalls.refused(observed).select { nil_calls.raises?(_1) }) - taken
         end
         observed = NilCalls.told(observed, raising) unless raising.empty?
-        repeats = repeated.add(RepeatedReads.of(texts, observed, pure, defined))
+        # So does a def that reads the value a writer was given (WrittenValues).
+        repeats = repeated.add(WrittenValues.of(texts, observed).merge(RepeatedReads.of(texts, observed, pure, defined)) { |_, a, b| b.with(lines: a.lines | b.lines) })
         repeat_lines = repeats.flat_map { |(path, _), found| found.lines.map { [path, _1] } }.to_set #: Set[[String, Integer]]
         # Which names hold a collection is the checker's to say, and each
         # round may type more of them.
@@ -3918,8 +3964,7 @@ module Sigfactory
           methods: Results.decide(methods, results, away: away, in_blocks: in_blocks, raising: ending, supers: module_supers, under: under, early: called_early, unfollowed: unfollowed, loose: loose, memos: Workspace.memos(memo_ends, assignments), readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
                                    class_forwards: class_forwards, class_unforwarded: class_unforwarded,
                                    delegations: delegations, undelegated: undelegated, nil_answers: nil_methods, written: readers_written, aliases: aliases,
-                                   writers: kept_arguments) +
-                   CurrentAttributes.decide(current, reached, names, unchecked, read_only: hash_reads),
+                                   writers: kept_arguments),
           variables: variables,
           parameters: Parameters.decide(takers, reached, names, elsewhere: unread_calls, unchecked: unchecked, arity: ENV["SIGFACTORY_SEND_ARITY"] == "1",
                                                                      new_shape: ENV["SIGFACTORY_NEW_SHAPE"] == "1", fitted: fitted) +
@@ -4990,7 +5035,7 @@ module Sigfactory
     end
     
     KEYED_SWITCHES = %w[
-      SIGFACTORY_BRANCH_ENDS SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CONTROLLER_RENDERS SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_ITERATOR_BLOCKS SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS
+      SIGFACTORY_BRANCH_ENDS SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CONTROLLER_RENDERS SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_ITERATOR_BLOCKS SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS
       SIGFACTORY_HANDED_ON SIGFACTORY_HELPER_RENDERS SIGFACTORY_HELPER_WRITE_CALLS SIGFACTORY_INTERFACES SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LEDGER SIGFACTORY_MACRO_SENDS SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_ACCESSOR_CALLERS

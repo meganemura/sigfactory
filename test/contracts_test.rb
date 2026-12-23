@@ -296,6 +296,13 @@ class ContractsTest < Minitest::Test
       actionmailer/mailer_mail: ActionMailer::Base#mail
       actionmailer/mailer_mail: ActionMailer::Base#message
       actionmailer/message_delivery: ActionMailer::MessageDelivery#deliver_now
+      actionpack/cookies: ActionController::Base::HelperMethods#cookies
+      actionpack/cookies: ActionController::Cookies#cookies
+      actionpack/cookies: ActionDispatch::Cookies::ChainedCookieJars#encrypted
+      actionpack/cookies: ActionDispatch::Cookies::ChainedCookieJars#permanent
+      actionpack/cookies: ActionDispatch::Cookies::ChainedCookieJars#signed
+      actionpack/cookies: ActionDispatch::TestProcess#cookies
+      actionpack/cookies: ActionView::Helpers::ControllerHelper#cookies
       actionpack/flash_and_session: ActionController::Base#flash
       actionpack/flash_and_session: ActionController::Metal#session
       actionpack/flash_and_session: ActionView::Helpers::ControllerHelper#flash
@@ -305,6 +312,7 @@ class ContractsTest < Minitest::Test
       actionpack/request_and_response: ActionController::Metal#request
       actionpack/request_and_response: ActionController::Metal#response
       actionpack/request_and_response: ActionDispatch::Response#headers
+      actionpack/sent_files: ActionController::Instrumentation#send_file
       actionview/html_results: ActionView::Helpers::AssetTagHelper#image_tag
       actionview/html_results: ActionView::Helpers::FormHelper#form_with
       actionview/html_results: ActionView::Helpers::OutputSafetyHelper#raw
@@ -361,6 +369,10 @@ class ContractsTest < Minitest::Test
       devise/devise: Devise::Controllers::Helpers#current_%{scope}
       devise/devise: guard Devise::Controllers::Helpers#authenticate_%{scope}!
       mocha/any_instance: Mocha::ClassMethods#any_instance
+      railties/application_keys: ActiveSupport::CachingKeyGenerator#generate_key
+      railties/application_keys: Rails::Application#key_generator
+      railties/application_keys: Rails::Application#message_verifier
+      railties/application_routes: %{application}#routes
       railties/application_surface: Rails::<<self#application
       railties/application_surface: Rails::<<self#configuration
       railties/application_surface: Rails::Application#config

@@ -18,7 +18,6 @@ require_relative "late_changes"
 require_relative "models_below"
 require_relative "outline"
 require_relative "parameters"
-require_relative "current_attributes"
 require_relative "raises"
 require_relative "registry"
 require_relative "results"
@@ -534,6 +533,11 @@ module Sigfactory
     ROUTE_URLS = "Sigfactory::RouteUrlHelpers" #: String
     ROUTE_POLYMORPHIC = "Sigfactory::RoutePolymorphicHelpers" #: String
     ROUTE_MOUNTED = "Sigfactory::RouteMountedHelpers" #: String
+    # The route set of the application, and the module that its url_helpers
+    # gives, in RBS alone: an engine's routes hold helpers of other names,
+    # and Rails gives the module no name.
+    APPLICATION_ROUTES = "Sigfactory::ApplicationRoutes" #: String
+    APPLICATION_URL_HELPERS = "Sigfactory::ApplicationUrlHelpers" #: String
     ROUTE_HELPERS = { "paths" => [ROUTE_PATHS, ROUTE_URLS, ROUTE_POLYMORPHIC, ROUTE_MOUNTED],
                       "urls" => [ROUTE_URLS, ROUTE_POLYMORPHIC, ROUTE_MOUNTED],
                       "mounted" => [ROUTE_MOUNTED] }.freeze #: Hash[String, Array[String]]
@@ -1860,6 +1864,7 @@ module Sigfactory
       #: (String) -> bool
       def known?(name)
         return application_object? if name == Facts::APPLICATION_OBJECT
+        return application_routes.any? { known?(_1.fetch("routes")) } if name == APPLICATION_ROUTES
         return true if endpoint_names.include?(name) || name.start_with?("Sigfactory::Endpoints::Route")
         # The class a controller's params returns, which route_parameter_classes
         # declares as a subclass of Parameters.
@@ -2030,6 +2035,24 @@ module Sigfactory
         helpers = fellows.flat_map { |fellow| namespace_named(fellow)&.defined_methods || [] }
         given = views.first&.helper_methods || []
         [*helpers, *given.select { shared.include?(_1.name) }].select { !_1.singleton && _1.visibility == "public" }.uniq(&:name)
+      end
+
+      # The type a contract gives the method that a library's helper_method
+      # writes into the views, such as `cookies`, which the interface of a
+      # helper module names too: with any arguments, as the def of
+      # helper_method takes them, the interface would ask for more than the
+      # typed method answers, and the checker would refuse every view. nil
+      # where no contract types it, or where a module of the app holds the
+      # name too, since a view may then answer with that one.
+      # @rbs name: String
+      #: (String) -> String?
+      def handed_type(name)
+        types = @contracted.select { |(owner, method), _| method == name && owner.end_with?("::HelperMethods") }
+        return nil unless types.values.uniq.size == 1
+
+        given = types.keys.to_set(&:first)
+        own = @facts.namespaces.any? { |space| space.kind == "module" && !given.include?(space.name) && !outside?(space.name) && space.defined_methods.any? { !_1.singleton && _1.name == name } }
+        own ? nil : types.values.first
       end
 
       # The modules of Action View that ActionView::Base holds and declares
@@ -2218,7 +2241,10 @@ module Sigfactory
       # The checker reads such a result on the model's class, so a call on
       # a record whose row may not be written yet would give a saved one.
       # The first ancestor that answers a name is the one Ruby reaches, and
-      # a library's def with no signature is untyped already.
+      # a library's def with no signature is untyped already. A def that is
+      # not public is left out: an interface has no private member, so it
+      # would say that any code may call it. One of the model itself hides
+      # the public method of an ancestor.
       # @rbs model: String
       #: (String) -> Hash[String, Symbol]
       def self_results(model)
@@ -2226,13 +2252,14 @@ module Sigfactory
         named = Regexp.union([model, *ancestors].map { "::#{_1}" })
         receiver = /(?<![\w:"?])(?:self|instance)(?![\w:"])|(?<!singleton\()#{named}(?![\w:])|::_Record\b|::\w+::_Record\b/
         found = {} #: Hash[String, Symbol]
-        decided = Set.new #: Set[String]
+        hidden = (namespace_named(model)&.defined_methods || []).reject { _1.singleton || _1.visibility == "public" }
+        decided = hidden.to_set(&:name) #: Set[String]
         ancestors.each do |name|
           @declared.instance_results(name).each do |method, kind|
             found[method] = kind if decided.add?(method) && kind != :other
           end
           (namespace_named(name)&.defined_methods || []).each do |method|
-            next if method.singleton || !decided.add?(method.name)
+            next if method.singleton || !decided.add?(method.name) || method.visibility != "public"
 
             type = result_type(name, method) or next
             found[method.name] = :mentions_self if type.match?(receiver)
@@ -2341,8 +2368,24 @@ module Sigfactory
       #: (String) -> Array[[String, String]]
       def answered_on(owner)
         names = @answered_names.fetch(owner, [])
-        configured_application?(owner) || route_parameters?(owner) || controller_renders?(owner) ? names + answered(owner) : names
+        expanded_owner?(owner) ? names + answered(owner) : names
       end
+
+      # Whether the class is one that a contract types a method on for the
+      # booted app's value alone, though a library's module or class answers it.
+      # @rbs owner: String
+      #: (String) -> bool
+      def expanded_owner?(owner) = configured_application?(owner) || application_routes?(owner) || route_parameters?(owner) || controller_renders?(owner)
+
+      # Whether the class is the application's, whose routes hold the route
+      # helpers of the facts.
+      # @rbs owner: String
+      #: (String) -> bool
+      def application_routes?(owner) = !namespace_named(owner).nil? && application_routes.any? { _1["application"] == owner }
+
+      # The values of the application routes expansion.
+      #: () -> Array[Hash[String, String]]
+      def application_routes = @facts.expansions&.fetch("application_routes", nil) || []
 
       # Whether the booted app holds keys that the controller's params reads
       # as text (Reflect::RouteSegments), so the route parameters contract
@@ -2417,33 +2460,6 @@ module Sigfactory
         return "" if @hypotheses.empty? || result_type(owner, method).nil?
 
         @hypotheses.map { "%a{hypothesis: #{_1}} " }.join
-      end
-
-      # The attributes of each subclass of ActiveSupport::CurrentAttributes
-      # of the app's: a reader and a writer that Active Support generates on
-      # the instance and on the class, for CurrentAttributes. A writer the
-      # app defines itself leaves the attribute open: what it hands to
-      # super is its own to say.
-      #: () -> Array[CurrentAttributes::Attribute]
-      def current_attributes
-        @facts.namespaces.reject { outside?(_1.name) || _1.kind != "class" }.flat_map do |space|
-          next [] unless superclasses(space.name).include?(CURRENT_ATTRIBUTES)
-
-          generated = space.generated_methods.reject(&:singleton).map(&:name).to_set
-          generated.select { !_1.end_with?("=") && generated.include?("#{_1}=") }.sort.map do |name|
-            own = space.defined_methods.find { !_1.singleton && [name, "#{name}="].include?(_1.name) }
-            CurrentAttributes::Attribute.new(owner: "::#{space.name}", name:, open: own && "#{space.name} defines #{own.name} itself")
-          end
-        end
-      end
-
-      # Whether the rounds type the reader of an attribute of a subclass
-      # of ActiveSupport::CurrentAttributes (research, CurrentAttributes).
-      # @rbs owner: String
-      # @rbs method: Facts::Method
-      #: (String, Facts::Method) -> bool
-      def current_attribute?(owner, method)
-        ENV["SIGFACTORY_CURRENT_ATTRIBUTES"] == "1" && !method.name.end_with?("=") && superclasses(owner).include?(CURRENT_ATTRIBUTES)
       end
 
       # The type of a reader or a writer that ActiveModel::Attributes made
@@ -4199,7 +4215,7 @@ module Sigfactory
             singleton = owner != member.owner
             answer = answer_to(answers, member.owner, member.name)
             if member.answered_by
-              next unless model_made?(owner, singleton) || (!singleton && (configured_application?(owner) || route_parameters?(owner) || controller_renders?(owner)))
+              next unless model_made?(owner, singleton) || (!singleton && expanded_owner?(owner))
 
               # The model's class answers with a def its facts do not list,
               # so the app's answer gives the def's parameters.
@@ -4312,12 +4328,14 @@ module Sigfactory
         index[[owner, name]]
       end
 
-      # The public method of the name that a contract can type: one the
+      # The method of the name that a contract can type: one the
       # skeleton of a class or module outside the app's code writes, of
       # its instances or of its own object (`Owner::<<self`), one a
       # library made on a model of the app, or one a library defines on a
       # class of Ruby's own or of another library, as Active Support
-      # defines present? on NilClass.
+      # defines present? on NilClass. A private def counts where the
+      # contract names it, as a controller's cookies: a class of the app that
+      # answers the name, private or public, is ahead of it in the facts.
       # @rbs owner: String
       # @rbs name: String
       #: (String, String) -> Facts::Method?
@@ -4330,7 +4348,7 @@ module Sigfactory
                   end
         return unless methods
 
-        methods.find { _1.singleton == singleton && _1.name == name && _1.visibility == "public" }
+        methods.find { _1.singleton == singleton && _1.name == name && _1.visibility != "protected" }
       end
 
       # Why a def whose type names a class the booted app decides stays
@@ -5196,6 +5214,9 @@ module Sigfactory
         if helpers_module || @facts.namespaces.any? { _1.url_helpers || _1.includes.include?(Outline::ROUTES) || _1.extends.include?(Outline::ROUTES) }
           texts[ROUTE_HELPERS_PATH] = helpers_module ? [route_helpers, url_helpers_module] : [route_helpers]
         end
+        if (routes = application_routes.find { @contracted.key?([_1.fetch("application"), "routes"]) })
+          (texts[ROUTE_HELPERS_PATH] ||= [route_helpers]) << application_route_set(routes.fetch("routes"))
+        end
         (options = config_options) && (texts[Signatures.path_of(CONFIGURATION)] ||= []) << options
         (views = view_classes) && texts[VIEWS_PATH] = [views]
         (interfaces = guard_interfaces) && texts[GUARDS_PATH] = [interfaces]
@@ -5536,6 +5557,23 @@ module Sigfactory
       def url_helpers_module
         # The url_helpers module holds the named routes alone, not main_app.
         "module ::#{URL_HELPERS_MODULE}\n#{[ROUTE_PATHS, ROUTE_URLS].map { "  extend ::#{_1}\n" }.join}end\n"
+      end
+
+      # url_helpers(false) gives a module with no _path helper. The module
+      # answers the methods that take a record or options too, each a def
+      # that hands its arguments to a proxy, but not new_polymorphic_path and
+      # its like, so ROUTE_POLYMORPHIC would hide a call that raises.
+      # @rbs set: String
+      #: (String) -> String
+      def application_route_set(set)
+        given = "singleton(::#{APPLICATION_URL_HELPERS})"
+        "class ::#{APPLICATION_ROUTES} < ::#{set}\n  def url_helpers: () -> #{given} | (true) -> #{given} | (untyped) -> untyped\nend\n\n" \
+          "module ::#{APPLICATION_URL_HELPERS}\n#{[ROUTE_PATHS, ROUTE_URLS].map { "  extend ::#{_1}\n" }.join}" \
+          "  def self.polymorphic_url: (untyped record_or_hash_or_array, ?untyped options) -> ::String\n" \
+          "  def self.polymorphic_path: (untyped record_or_hash_or_array, ?untyped options) -> ::String\n" \
+          "  def self.url_for: (untyped options) -> untyped\n  def self.full_url_for: (untyped options) -> untyped\n" \
+          "  def self.route_for: (untyped name, *untyped, **untyped) -> untyped\n  def self.url_options: () -> untyped\n  def self._routes: () -> untyped\n" \
+          "  def self.optimize_routes_generation?: () -> untyped\nend\n"
       end
 
       # Each route helper returns a String. Its arguments fill the route's
@@ -6217,16 +6255,13 @@ module Sigfactory
           # decide.
           forwarded = @writer.answered_on_class?(@name, method)
           @writer.from_body(@name, method) if forwarded
-          # An attribute's reader returns what every write stores, or nil,
-          # where a research switch types it (CurrentAttributes).
-          attribute = @writer.current_attribute?(@name, method)
           if (typed = @writer.form_method(@name, method))
             next "#{typed.fetch(:pure) ? "%a{pure} " : ""}def #{name}: #{typed.fetch(:type)}"
           end
           if (typed = @writer.graphql_reader(@name, method))
             next "%a{pure} def #{name}: #{typed}"
           end
-          result = (@writer.result_type(@name, method) if forwarded || attribute) || "untyped"
+          result = (@writer.result_type(@name, method) if forwarded) || "untyped"
           "#{"private " if method.visibility == "private"}def #{"self." if method.singleton}#{name}: #{Signatures.parameters(method.parameters)} #{@writer.endpoint_block(@name, method) || BLOCK} -> #{result}"
         end
       end
@@ -6315,7 +6350,8 @@ module Sigfactory
         @view_lines ||= @writer.view_methods(@name).filter_map do |method|
           next if method.name.include?("`") || defines?(false, method.name)
 
-          "def #{Signatures.method_name(method.name)}: #{Signatures.parameters(method.parameters)} #{BLOCK} -> untyped"
+          type = @writer.handed_type(method.name) || "#{Signatures.parameters(method.parameters)} #{BLOCK} -> untyped"
+          "def #{Signatures.method_name(method.name)}: #{type}"
         end
       end
 
