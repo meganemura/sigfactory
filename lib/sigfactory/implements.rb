@@ -61,14 +61,12 @@ module Sigfactory
     end
 
     # The text with a note at the end of each named line that gives a local
-    # its type in the def the line belongs to: the line, and the local's name
-    # and type. The caller names lines where a note can go (LocalNotes).
+    # its type in the def the line belongs to. The caller names lines where a
+    # note can go.
     # @rbs text: String
     # @rbs notes: Hash[Integer, [String, String]]
     #: (String, Hash[Integer, [String, String]]) -> String
-    def self.given(text, notes)
-      return text if notes.empty?
-
+    def self.locals(text, notes)
       lines = text.lines
       notes.each do |line, note|
         at = lines[line - 1] or next

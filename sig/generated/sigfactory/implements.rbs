@@ -39,12 +39,12 @@ module Sigfactory
     def self.held: (String, Hash[Integer, [ String, String ]]) -> String
 
     # The text with a note at the end of each named line that gives a local
-    # its type in the def the line belongs to: the line, and the local's name
-    # and type. The caller names lines where a note can go (LocalNotes).
+    # its type in the def the line belongs to. The caller names lines where a
+    # note can go.
     # @rbs text: String
     # @rbs notes: Hash[Integer, [String, String]]
     # : (String, Hash[Integer, [String, String]]) -> String
-    def self.given: (String, Hash[Integer, [ String, String ]]) -> String
+    def self.locals: (String, Hash[Integer, [ String, String ]]) -> String
 
     # The note on a local, with its name and type.
     # @rbs note: [String, String]
