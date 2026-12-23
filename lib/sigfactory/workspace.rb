@@ -3290,7 +3290,10 @@ module Sigfactory
       seen_sends = ENV["SIGFACTORY_SEEN_CALLERS"] == "1" && by_name.nil? ? SettledSends.of(by_own_names(rendered.merge(apart, texts, unseen)), facts.library_calls) : SettledSends::NONE
       names = Parameters.settled(names, seen_sends)
       page_names = page_names.flat_map { |name| seen_sends.names.key?([name.path, name.line]) && %w[dynamic public].include?(name.how) ? page_names.take(0) : [name] }
-      unread_calls = Elsewhere.new(unseen, settled: seen_sends.reads, own_new: rendered.merge(apart, texts).any? { |path, text| Elsewhere.own_new?(path, text) }) unless plain? && unseen.empty?
+      unless plain? && unseen.empty?
+        all = rendered.merge(apart, texts, unseen)
+        unread_calls = Elsewhere.new(unseen, settled: seen_sends.reads, own_new: all.any? { |path, text| Elsewhere.own_new?(path, text) }, renamed: Elsewhere.renamed(all))
+      end
       macro_sends = macro_sends.merge(seen_sends.names) { |_, one, other| one | other }
       private_names = ENV["SIGFACTORY_CALLBACK_SYMBOLS"] == "1" ? Parameters.without_action_lists(texts, facts.controllers, names) : names
       named = {} #: Hash[[String, Integer], String]

@@ -71,8 +71,15 @@ module Sigfactory
 
     @ways: Set[Prism::Node]
 
+    @renamed: Set[String]?
+
     # A text that may define `new`.
     OWN_NEW: Regexp
+
+    # A text that may write a constant, and a `new` on one.
+    WRITES: Regexp
+
+    CONSTANT_BUILT: Regexp
 
     # What a `new` on a value passes: the plain arguments and the keywords.
     class Built < Data
@@ -93,8 +100,9 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # @rbs settled: Hash[String, Hash[Integer, Array[String]]]
     # @rbs own_new: bool -- whether code of the app may define a `new`, which hands initialize what it likes
-    # : (Hash[String, String], ?settled: Hash[String, Hash[Integer, Array[String]]], ?own_new: bool) -> void
-    def initialize: (Hash[String, String], ?settled: Hash[String, Hash[Integer, Array[String]]], ?own_new: bool) -> void
+    # @rbs renamed: Set[String]? -- the constants that may hold a class of another name (Elsewhere.renamed)
+    # : (Hash[String, String], ?settled: Hash[String, Hash[Integer, Array[String]]], ?own_new: bool, ?renamed: Set[String]?) -> void
+    def initialize: (Hash[String, String], ?settled: Hash[String, Hash[Integer, Array[String]]], ?own_new: bool, ?renamed: Set[String]?) -> void
 
     # The text before and after what a name puts in it, as `["", "?"]` for
     # `"#{setting}?"`: whatever the rest gives, only a method whose name
@@ -109,6 +117,19 @@ module Sigfactory
     # @rbs name: String
     # : ([String, String], String) -> bool
     def self.ends?: ([ String, String ], String) -> bool
+
+    # The constants that the texts write with a value that may be a class, by
+    # their last names, since `Default = Page` lets `Default.new` build a
+    # Page. nil where a text may write a constant of any name.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Set[String]?
+    def self.renamed: (Hash[String, String]) -> Set[String]?
+
+    # Whether a literal shows that the value is no class, which a call on one,
+    # as `%w[a].freeze`, does not change.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.classless?: (Prism::Node) -> bool
 
     # Whether the text may give a class a `new` of its own, which can hand
     # initialize other arguments than it takes. A def right in a class is a
@@ -225,7 +246,8 @@ module Sigfactory
     # : (Prism::Node) -> Built?
     def built: (Prism::Node) -> Built?
 
-    # Whether the value is a class that the text spells: a constant, a choice
+    # Whether the value is a class that the text spells: a constant
+    # that no text gives another class, a choice
     # between constants, or a class made on the spot from constants, or from
     # the names of a struct's members.
     # @rbs node: Prism::Node?

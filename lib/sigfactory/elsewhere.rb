@@ -65,9 +65,14 @@ module Sigfactory
     # @rbs @builds: Array[[Built?, String]]
     # @rbs @own_new: bool
     # @rbs @ways: Set[Prism::Node]
+    # @rbs @renamed: Set[String]?
 
     # A text that may define `new`.
     OWN_NEW = /\bdef\b[^\n;]*\bnew\b|\b(?:define_method|define_singleton_method|alias|alias_method)\b[^\n]*\bnew\b/ #: Regexp
+
+    # A text that may write a constant, and a `new` on one.
+    WRITES = /[A-Z]\w*\s*(?:[,)=]|\|\||&&)|=>[ \t]*[\w:]*[A-Z]|\bfor\b|\bconst_(?:set|missing)\b|\bstub_const\b/ #: Regexp
+    CONSTANT_BUILT = /([A-Z]\w*)\s*(?:&?\.|::)\s*new\b/ #: Regexp
 
     # What a `new` on a value passes: the plain arguments and the keywords.
     Built = Data.define(
@@ -80,8 +85,10 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # @rbs settled: Hash[String, Hash[Integer, Array[String]]]
     # @rbs own_new: bool -- whether code of the app may define a `new`, which hands initialize what it likes
-    #: (Hash[String, String], ?settled: Hash[String, Hash[Integer, Array[String]]], ?own_new: bool) -> void
-    def initialize(texts, settled: {}, own_new: false)
+    # @rbs renamed: Set[String]? -- the constants that may hold a class of another name (Elsewhere.renamed)
+    #: (Hash[String, String], ?settled: Hash[String, Hash[Integer, Array[String]]], ?own_new: bool, ?renamed: Set[String]?) -> void
+    def initialize(texts, settled: {}, own_new: false, renamed: Elsewhere.renamed(texts))
+      @renamed = renamed
       @words = {} #: Hash[String, String]
       @called = {} #: Hash[String, String]
       @classes = {} #: Hash[String, String]
@@ -129,6 +136,52 @@ module Sigfactory
     # @rbs name: String
     #: ([String, String], String) -> bool
     def self.ends?(ends, name) = name.size >= ends.sum(&:size) && name.start_with?(ends.fetch(0)) && name.end_with?(ends.fetch(1))
+
+    # The constants that the texts write with a value that may be a class, by
+    # their last names, since `Default = Page` lets `Default.new` build a
+    # Page. nil where a text may write a constant of any name.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Set[String]?
+    def self.renamed(texts)
+      found = Set.new #: Set[String]
+      texts.each do |path, text|
+        next unless text.scrub.match?(WRITES)
+
+        left = trees(path, text)
+        while (node = left.pop)
+          left.concat(node.compact_child_nodes)
+          case node
+          when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode then found << node.name.to_s unless classless?(node.value)
+          when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode then found << node.target.name.to_s unless classless?(node.value)
+          when Prism::ConstantTargetNode, Prism::ConstantPathTargetNode then found << node.name.to_s
+          when Prism::DefNode then return if node.name == :const_missing
+          when Prism::SymbolNode, Prism::StringNode then return if %w[const_set const_missing].include?(node.unescaped)
+          when Prism::CallNode
+            next unless %i[const_set stub_const].include?(node.name)
+
+            name = node.arguments&.arguments&.first
+            return unless name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode)
+
+            found << name.unescaped
+          end
+        end
+      end
+      found
+    end
+
+    # Whether a literal shows that the value is no class, which a call on one,
+    # as `%w[a].freeze`, does not change.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.classless?(node)
+      case node
+      when Prism::ArrayNode, Prism::HashNode, Prism::StringNode, Prism::InterpolatedStringNode, Prism::SymbolNode, Prism::RegularExpressionNode,
+           Prism::IntegerNode, Prism::FloatNode, Prism::RangeNode, Prism::LambdaNode, Prism::TrueNode, Prism::FalseNode, Prism::NilNode then true
+      when Prism::CallNode then node.name == :freeze && node.receiver.then { !_1.nil? && classless?(_1) }
+      else false
+      end
+    end
+    private_class_method :classless?
 
     # Whether the text may give a class a `new` of its own, which can hand
     # initialize other arguments than it takes. A def right in a class is a
@@ -404,6 +457,8 @@ module Sigfactory
 
         node.name == :new && !receiver.nil? && !spelled?(receiver)
       when Prism::BlockArgumentNode then node.expression.then { _1.is_a?(Prism::SymbolNode) && _1.unescaped == "new" }
+      # The class that the text makes is one that the caller does not know.
+      when Prism::ClassNode then node.superclass.then { (_1.is_a?(Prism::ConstantReadNode) || _1.is_a?(Prism::ConstantPathNode)) && !spelled?(_1) }
       else false
       end
     end
@@ -425,14 +480,15 @@ module Sigfactory
       Built.new(count: plain.size, keywords: names.compact) unless names.include?(nil)
     end
 
-    # Whether the value is a class that the text spells: a constant, a choice
+    # Whether the value is a class that the text spells: a constant
+    # that no text gives another class, a choice
     # between constants, or a class made on the spot from constants, or from
     # the names of a struct's members.
     # @rbs node: Prism::Node?
     #: (Prism::Node?) -> bool
     def spelled?(node)
       case node
-      when Prism::ConstantReadNode, Prism::ConstantPathNode then true
+      when Prism::ConstantReadNode, Prism::ConstantPathNode then @renamed.then { |renamed| !renamed.nil? && !renamed.include?(node.name.to_s) }
       when Prism::ParenthesesNode then node.body.then { |body| body.is_a?(Prism::StatementsNode) && body.body.size == 1 && spelled?(body.body.first) }
       when Prism::IfNode
         [node, node.subsequent].all? do |branch|
@@ -462,7 +518,7 @@ module Sigfactory
     #: (String, String) -> void
     def skim(path, text)
       code = text.include?("<%") ? text.scan(TAG).join("\n") : text
-      @builds << [nil, path] if code.match?(BUILT)
+      @builds << [nil, path] if code.match?(BUILT) || code.scan(CONSTANT_BUILT).any? { |name,| @renamed.then { _1.nil? || _1.include?(name.to_s) } }
       @private_calls[nil] ||= path if code.match?(SENT)
     end
   end

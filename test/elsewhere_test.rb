@@ -142,4 +142,15 @@ class ElsewhereTest < Minitest::Test
     # Each of these may be a method that takes the next name, or code.
     ['a.send("se#{x}", y)', 'a.send("#{x}_send", y)', 'a.send("#{x}d", y)', 'a.send("instance_#{x}", y)', 'a.send("#{x}#{y}", 1)', 'a.send("x_#{y}" + z)', 'a.method("x_#{y}")'].each { refute_nil reason.(_1, "held"), _1 }
   end
+  # A constant can hold a class of another name, so a new on it is one on a
+  # value, while a new on a class builds that class alone.
+  def test_a_constant_that_holds_another_class
+    shop = "class Page\nend\n"
+    reason = ->(checked, text) { Sigfactory::Elsewhere.new({ "bin/x.rb" => text }, renamed: Sigfactory::Elsewhere.renamed({ "a.rb" => shop + checked, "bin/x.rb" => text })).reason("initialize", ["::Page"], built: true) }
+    ["Late = Page", "Late ||= Page", "Shop::Late = Page", "Late, b = Page, 1", "Late = Class.new(Page)", "Object.const_set(:Late, Page)", "Object.const_set(name, Page)", "Object.send(:const_set, :Late, Page)", "def self.const_missing(name) = Page"].each do |checked|
+      assert_equal "bin/x.rb:1 may build any class, and the check does not read that file", reason.(checked, "Late.new(1)"), checked
+      refute_nil reason.(checked, "class Own < Late\nend\nOwn.new(1)"), checked
+    end
+    ["Late = [1].freeze", "Late = 1", "Other = Page", "class Late\nend"].each { |checked| assert_nil reason.(checked, "Late.new(1)"), checked }
+  end
 end
