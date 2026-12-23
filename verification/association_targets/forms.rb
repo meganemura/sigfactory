@@ -89,6 +89,22 @@ FORMS = {
   # Objects that only look like one.
   "a delegator" => ["", "def self.give(x) = ORDER.new(customer: x.is_a?(Customer) ? SimpleDelegator.new(x) : x)"],
   "two associations" => ["  belongs_to :coupon, optional: true\n", "def self.give(x) = ORDER.new(customer: x, coupon: x)"],
+  # The association is declared again once the app runs.
+  "later: control" => ["", "def self.give(x) = ORDER.new(customer: x)"],
+  "later: belongs_to" => ["", "def self.give(x)\n  ORDER.belongs_to(:customer, class_name: \"Coupon\", foreign_key: :coupon_id)\n  ORDER.new(customer: x)\nend"],
+  "later: by send" => ["", "def self.give(x)\n  ORDER.send(:belongs_to, :customer, class_name: \"Coupon\", foreign_key: :coupon_id)\n  ORDER.new(customer: x)\nend"],
+  "later: in class_eval" => ["", "def self.give(x)\n  ORDER.class_eval { belongs_to :customer, class_name: \"Coupon\", foreign_key: :coupon_id }\n  ORDER.new(customer: x)\nend"],
+  "later: by a kind" => ["", "KIND = :belongs_to\ndef self.give(x)\n  ORDER.public_send(KIND, :customer, class_name: \"Coupon\", foreign_key: :coupon_id)\n  ORDER.new(customer: x)\nend"],
+  "later: polymorphic" => ["", "def self.give(x)\n  ORDER.belongs_to(:customer, polymorphic: true, foreign_key: :customer_id, foreign_type: :note)\n  ORDER.new(customer: x)\nend"],
+  "later: has_one" => ["", "def self.give(x)\n  ORDER.has_one(:customer, class_name: \"Coupon\", foreign_key: :id)\n  ORDER.new(customer: x)\nend"],
+  "later: composed_of" => ["", "def self.give(x)\n  ORDER.composed_of(:customer, class_name: \"String\", mapping: { note: :to_s }, allow_nil: true, converter: ->(value) { value.to_s })\n  ORDER.new(customer: x)\nend"],
+  "later: a method of the model" => ["  def self.turn = belongs_to(:customer, class_name: \"Coupon\", foreign_key: :coupon_id)\n", "def self.give(x)\n  ORDER.turn\n  ORDER.new(customer: x)\nend"],
+  "later: a concern" => ["", "def self.give(x)\n  ORDER.include(ORDERLate)\n  ORDER.new(customer: x)\nend", "module ORDERLate\n  extend ActiveSupport::Concern\n  included { belongs_to :customer, class_name: \"Coupon\", foreign_key: :coupon_id }\nend\n"],
+  "later: names from a list" => ["", "def self.give(x)\n  { customer: \"Coupon\" }.each { |name, one| ORDER.belongs_to(name, class_name: one, foreign_key: :coupon_id) }\n  ORDER.new(customer: x)\nend"],
+  "later: attr_accessor" => ["", "def self.give(x)\n  ORDER.attr_accessor(:customer)\n  ORDER.new(customer: x)\nend"],
+  "later: a class below, handed on" => ["", "def self.give(x) = passed(Class.new(ORDER) { def self.name = \"Order\"; belongs_to :customer, class_name: \"Coupon\", foreign_key: :coupon_id }, x)\ndef self.passed(model, x) = model.new(customer: x)"],
+  "later: a class below, of its own" => ["  def self.give(x) = new(customer: x)\n", "def self.give(x) = Class.new(ORDER) { def self.name = \"Order\"; belongs_to :customer, class_name: \"Coupon\", foreign_key: :coupon_id }.give(x)"],
+  "later: a class below, a def" => ["  def give(x)\n    self.customer = x\n  end\n", "def self.give(x) = Class.new(ORDER) { def self.name = \"Order\"; def customer=(one); end }.new.give(x)"],
 }.freeze
 # These say something of the whole app.
 APART = {
