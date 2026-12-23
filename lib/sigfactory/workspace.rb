@@ -3319,6 +3319,10 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       twice = keyed.empty? ? Set.new : texts.each_value.reduce(Set.new) { |names, text| names | RecordEnds.repeated(text) } #: Set[String]
       record_scopes = keyed.empty? ? {} : texts.transform_values { TupleEnds.scopes(_1, RecordEnds::READS) } #: Hash[String, Array[TupleEnds::Scope]]
       records = {} #: Hash[[String, String, bool], Array[Symbol]]
+      sure = keyed.empty? ? {} : texts.flat_map { |path, text| RecordEnds.scan(text).map { [[path, _1.line, _1.name], _1.sure] } }.to_h.slice(*keyed.keys) #: Hash[[String, Integer, String], Set[Symbol]]
+      own = keyed.empty? ? {} : texts.each_value.reduce(Set.new) { |names, text| names | RecordEnds.defined(text) }.to_h { [_1, []] } #: Hash[String, Array[String]]
+      methods.each { own[_1.name]&.push("#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}") }
+      handed = keyed.empty? ? {} : texts.transform_values { RecordEnds.handed(_1, keyed.keys.to_set(&:last)) } #: Hash[String, RecordEnds::Handed]
       stored_calls = listed.empty? && keyed.empty? ? Set.new : texts.each_value.reduce(Set.new) { |names, text| names | TupleEnds.stored(text) } #: Set[String]
       asked = Set.new #: Set[[String, String, bool]]
       last = ROUNDS
@@ -3345,6 +3349,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         project.reread_signatures(write_wanted(read.call(rounds.zero? ? writer.files : writer.files_for(decisions, hypotheses: @hypotheses))))
         literal_exits = Set.new #: Set[String]
         results = project.is_a?(ScarpProject) ? project.results(typed, literal_exits: literal_exits) : project.results(typed)
+        results = with_known_keys(project, results, sure) unless sure.empty?
         # The same switch: an override of a method a signature declares
         # takes its body's type where the declaration's
         # result holds it (Results.fits?), so it reads what that result is.
@@ -3450,7 +3455,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         end
         rows = results
         results = as_tuples(results, tuples, ->(tuple) { TupleEnds.kept?(tuple, rows, stored_calls) || TupleEnds.changed?(tuple, observed, assigned, passed) || TupleEnds.renamed?(tuple, observed, project.local_writes(typed), scopes) }) unless tuples.empty?
-        results = as_records(results, records, twice, ->(record) { TupleEnds.kept?(record, rows, stored_calls) || RecordEnds.changed?(record, observed, assigned) || TupleEnds.renamed?(record, observed, project.local_writes(typed), record_scopes) }) unless records.empty?
+        results = as_records(results, records, twice, record_changes(observed, assigned, project.local_writes(typed), rows, keyed, handed, own, stored_calls, record_scopes)) unless records.empty?
         opened = results
         called = reached
         seen = [results, reached, assignments]
@@ -3486,7 +3491,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         variables = Workspace.set_writes(variables, unshown, related, by: "the writer that a call makes")
         variables = Workspace.mixed_writes(variables, assignments, mixins, modules)
         found = Results::Decisions.new(
-          methods: Results.decide(methods, results, away: away, selfs: ENV["SIGFACTORY_SELF_RESULTS"] == "1", in_blocks: in_blocks, unfollowed: unfollowed, loose: loose, memos: Workspace.memos(memo_ends, assignments), readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
+          methods: Results.decide(methods, results, away: away, in_blocks: in_blocks, unfollowed: unfollowed, loose: loose, memos: Workspace.memos(memo_ends, assignments), readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
                                    class_forwards: class_forwards, class_unforwarded: class_unforwarded,
                                    delegations: delegations, undelegated: undelegated, nil_answers: nil_methods, written: readers_written, aliases: aliases,
                                    writers: kept_arguments) +
@@ -3528,7 +3533,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
               keys ? row.with(type: RecordEnds.asked(keys), reason: nil) : row
             end)
             project.reread_signatures(write_wanted(read.call(writer.files_for(questions, hypotheses: @hypotheses))))
-            answers = project.results(typed)
+            answers = with_known_keys(project, project.results(typed), sure)
             given = tuples_given(answers, wanted)
             tuples.merge!(wanted.slice(*given.keys))
             rows = records_given(answers, results, hashes, twice)
@@ -3875,6 +3880,46 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         given[key] = record if record && RecordEnds.same?(record, hashes.fetch(key, ""))
       end
       given
+    end
+
+    # The results with a record for each def of the rule that is untyped only
+    # because one of its values is (RecordEnds.known). A rule that holds the
+    # def's result back comes after this.
+    # @rbs project: Project | ScarpProject
+    # @rbs results: Array[Results::Result]
+    # @rbs sure: Hash[[String, Integer, String], Set[Symbol]]
+    #: (Project | ScarpProject, Array[Results::Result], Hash[[String, Integer, String], Set[Symbol]]) -> Array[Results::Result]
+    def with_known_keys(project, results, sure)
+      place = ->(row) { [row.path, row.line, row.name] } #: ^(Results::Result) -> [String, Integer, String]
+      open = results.select { |row| sure.key?(place.call(row)) && [row.body, *row.returns].include?("untyped") }.to_set(&place)
+      return results if open.empty?
+
+      printed = project.printed_exits(open)
+      results.map do |row|
+        types = printed.fetch(place.call(row), nil) or next row
+        known = types.map { RecordEnds.known(_1, sure.fetch(place.call(row))) }
+        known.include?(nil) ? row : row.with(body: known.compact.first || row.body, returns: known.compact.drop(1), input: nil)
+      end
+    end
+
+    # Whether the code may change a hash that something still holds as the
+    # record. A record that a call takes stands only where no other value of
+    # its type can be the same hash.
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs kept: Array[Results::Assignment]
+    # @rbs writes: Array[Reassigned::LocalWrite]
+    # @rbs results: Array[Results::Result]
+    # @rbs keyed: Hash[[String, Integer, String], Array[Symbol]]
+    # @rbs handed: Hash[String, RecordEnds::Handed]
+    # @rbs own: Hash[String, Array[String]]
+    # @rbs stored: Set[String]
+    # @rbs scopes: Hash[String, Array[TupleEnds::Scope]]
+    #: (Array[Parameters::Call], Array[Results::Assignment], Array[Reassigned::LocalWrite], Array[Results::Result], Hash[[String, Integer, String], Array[Symbol]], Hash[String, RecordEnds::Handed], Hash[String, Array[String]], Set[String], Hash[String, Array[TupleEnds::Scope]]) -> ^(String) -> bool
+    def record_changes(calls, kept, writes, results, keyed, handed, own, stored, scopes)
+      lambda do |record|
+        places = RecordEnds.fresh?(record, writes, results, keyed, handed) ? handed : {} #: Hash[String, RecordEnds::Handed]
+        TupleEnds.kept?(record, results, stored) || RecordEnds.changed?(record, calls, kept, places, own) || TupleEnds.renamed?(record, calls, writes, scopes)
+      end
     end
 
     # The results of a round with one record for each method typed as one. A
@@ -4356,7 +4401,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_SUPER_RESULT SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_SHARED_VIEW_VARIABLES SIGFACTORY_CALLBACK_SYMBOLS SIGFACTORY_ACCESSOR_CALLERS SIGFACTORY_HELPER_VIEW_WRITES SIGFACTORY_TEMPLATE_WRITES
       SIGFACTORY_BUILT_WITH_NEW SIGFACTORY_UNSAVED_BODIES SIGFACTORY_WRITER_READS SIGFACTORY_ATTACHMENT_SENDS SIGFACTORY_GROUPED_RELATIONS SIGFACTORY_LITERAL_CONSTANTS
-      SIGFACTORY_COLLECTION_WRITES SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_RECORD_RESULTS SIGFACTORY_LITERAL_RESULTS SIGFACTORY_SELF_RESULTS
+      SIGFACTORY_COLLECTION_WRITES SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_RECORD_RESULTS SIGFACTORY_LITERAL_RESULTS
     ].freeze #: Array[String]
 
     # The switches whose value names a file the rounds read.

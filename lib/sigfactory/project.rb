@@ -952,6 +952,39 @@ module Sigfactory
       checked_sources(paths).flat_map { source_results(_1) }
     end
 
+    # The types Steep printed for the exits of the defs at the given places,
+    # by path, line, and name: the body's and each return value's. Results
+    # gives untyped for a hash with one untyped value; a caller that reads
+    # the values apart (RecordEnds.known) asks here.
+    # @rbs places: Set[[String, Integer, String]]
+    #: (Set[[String, Integer, String]]) -> Hash[[String, Integer, String], Array[String]]
+    def printed_exits(places)
+      found = {} #: Hash[[String, Integer, String], Array[String]]
+      checked_sources(places.map(&:first).uniq).each do |path|
+        typing = checked_file(path).typing or next
+        typing.source_index.method_index.each do |method_name, entry|
+          entry.definitions.each do |node|
+            place = [path.to_s, node.location.line, method_name.method_name.to_s] #: [String, Integer, String]
+            next unless places.include?(place)
+
+            body = node.children[node.type == :def ? 2 : 3]
+            exits = body ? returns_in(body).map { _1.children.empty? ? "nil" : type_of(_1.children[0], typing) } : [] #: Array[String]
+            found[place] = [body ? type_of(body, typing) : "nil", *exits]
+          end
+        end
+      end
+      found
+    end
+
+    # The returns written in the node, those of a nested def or lambda aside.
+    # @rbs node: untyped
+    #: (untyped) -> Array[untyped]
+    def returns_in(node)
+      return [] if !node.is_a?(::Parser::AST::Node) || LOCAL_SCOPES.include?(node.type) || lambda_block?(node)
+
+      node.type == :return ? [node] : node.children.flat_map { returns_in(_1) }
+    end
+
     # The value of the block of each call with no receiver whose name is
     # among names, in the given files or in every file the Steepfile
     # checks, as a Result at the line the call opens on, with the call's
