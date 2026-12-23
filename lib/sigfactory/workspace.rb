@@ -189,11 +189,8 @@ module Sigfactory
     #: (Facts) -> void
     def write_facts(facts)
       folder = File.dirname(File.join(@root, FACTS))
-      # An app that commits its facts keeps doing so: a list written there
-      # would leave out only the file of the next gem. Such an app has facts,
-      # or the .gitattributes that sigfactory once wrote for them.
       FileUtils.mkdir_p(folder)
-      File.write(File.join(folder, ".gitignore"), IGNORED) if %w[.gitignore .gitattributes facts.json].none? { File.exist?(File.join(folder, _1)) }
+      File.write(File.join(folder, ".gitignore"), IGNORED) unless File.exist?(File.join(folder, ".gitignore"))
       files = facts.files
       gone = Dir.glob("facts/*.json", base: folder) - files.keys
       changed = files.reject { |path, text| (full = File.join(folder, path)) && File.file?(full) && File.read(full, encoding: "UTF-8") == text }

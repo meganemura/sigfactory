@@ -78,20 +78,21 @@ class FactsFilesTest < Minitest::Test
 
   def test_the_same_facts_write_nothing
     in_facts do |workspace, folder|
-      File.write(File.join(folder, ".gitattributes"), "# the app's own\n")
-      paths = Dir.glob("{.gitattributes,facts.json,facts/*}", base: folder).map { File.join(folder, _1) }
+      File.write(File.join(folder, ".gitignore"), "# the app's own\n")
+      paths = Dir.glob("{.gitignore,facts.json,facts/*}", base: folder).map { File.join(folder, _1) }
       paths.each { File.utime(0, 0, _1) }
       workspace.write_facts(Shop.facts)
       assert_equal [Time.at(0)], paths.map { File.mtime(_1) }.uniq
     end
   end
 
-  # A list of ignored files there would leave out only the next gem's file.
-  def test_an_app_that_commits_its_facts_gets_no_gitignore
+  # An older sigfactory left the facts for git, with a .gitattributes.
+  def test_an_app_with_facts_of_an_older_sigfactory_gets_the_gitignore
     in_facts do |workspace, folder|
-      FileUtils.rm_f(File.join(folder, ".gitattributes"))
+      FileUtils.rm_f(File.join(folder, ".gitignore"))
+      File.write(File.join(folder, ".gitattributes"), "/facts.json linguist-generated=true\n")
       workspace.write_facts(Shop.facts.with(models: []))
-      refute File.exist?(File.join(folder, ".gitignore"))
+      assert_equal Sigfactory::Workspace::IGNORED, File.read(File.join(folder, ".gitignore"))
     end
   end
 
