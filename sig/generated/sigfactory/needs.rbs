@@ -235,21 +235,38 @@ module Sigfactory
     def of: (String key, place place) -> Hash[Symbol, Hash[String, bool]]?
 
     # The parameters of a def that hold one argument each, by their place.
+    # With a required one after them, which argument an optional one gets
+    # depends on how many a call passes.
     # : (Prism::DefNode node) -> Hash[place, Symbol]
     def self.places: (Prism::DefNode node) -> Hash[place, Symbol]
 
     private
 
-    # A callee's needs flow into its callers. Each round starts from needs
-    # that hold and gives needs that hold, so the rounds may stop anywhere.
+    # A callee's needs flow into its callers, so a method whose needs grew
+    # has its callers read again. Every reading starts from needs that hold
+    # and gives needs that hold, and no reading takes one away.
     # : () -> void
     def settle: () -> void
 
+    # Reads the defs of a method, and says whether a parameter is asked for
+    # more than before.
+    # : (String key) -> bool
+    def read_again: (String key) -> bool
+
+    # What all of several ways or bodies ask for.
+    # : (Array[Hash[String, bool]] found) -> Hash[String, bool]
+    def self.common: (Array[Hash[String, bool]] found) -> Hash[String, bool]
+
     # What the methods a call surely reaches ask of the parameter it hands on.
-    # : (String path, Prism::CallNode call, ^(Prism::node) -> bool holds, Symbol reading) -> Hash[String, bool]
-    def passed: (String path, Prism::CallNode call, ^(Prism::node) -> bool holds, Symbol reading) -> Hash[String, bool]
+    # A block that the call takes may leave it before the method has asked
+    # for all, so only what comes first counts there.
+    # : (Method definition, Prism::CallNode call, ^(Prism::node) -> bool holds, Symbol reading) -> Hash[String, bool]
+    def passed: (Method definition, Prism::CallNode call, ^(Prism::node) -> bool holds, Symbol reading) -> Hash[String, bool]
 
     # The places of the arguments that hand the parameter on, up to a splat.
+    # A later key of the same name, or a splat of keywords, may take the
+    # place of an earlier one, and an argument that writes a local may take
+    # the parameter out of it.
     # : (Prism::CallNode call, ^(Prism::node) -> bool holds) -> Array[place]
     def self.handed: (Prism::CallNode call, ^(Prism::node) -> bool holds) -> Array[place]
 

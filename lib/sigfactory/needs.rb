@@ -575,11 +575,14 @@ module Sigfactory
     end
 
     # The parameters of a def that hold one argument each, by their place.
+    # With a required one after them, which argument an optional one gets
+    # depends on how many a call passes.
     #: (Prism::DefNode node) -> Hash[place, Symbol]
     def self.places(node)
       parameters = node.parameters or return {}
       found = {} #: Hash[place, Symbol]
-      (parameters.requireds + parameters.optionals).each_with_index do |parameter, index|
+      leading = parameters.posts.empty? ? parameters.requireds + parameters.optionals : parameters.requireds
+      leading.each_with_index do |parameter, index|
         case parameter
         when Prism::RequiredParameterNode, Prism::OptionalParameterNode then found[index] = parameter.name
         end
@@ -592,62 +595,94 @@ module Sigfactory
 
     private
 
-    # A callee's needs flow into its callers. Each round starts from needs
-    # that hold and gives needs that hold, so the rounds may stop anywhere.
+    # A callee's needs flow into its callers, so a method whose needs grew
+    # has its callers read again. Every reading starts from needs that hold
+    # and gives needs that hold, and no reading takes one away.
     #: () -> void
     def settle
-      10.times do
-        changed = false
-        @methods.each do |key, defs|
-          places = defs.map { Needs.places(_1.node) }
-          (places.first || {}).each do |place, _|
-            next unless places.all? { _1.key?(place) }
+      @callers = Hash.new { |hash, key| hash[key] = Set.new } #: Hash[String, Set[String]]
+      waiting = @methods.keys
+      while (key = waiting.shift)
+        next unless read_again(key)
 
-            READINGS.each do |reading|
-              found = defs.zip(places).map do |definition, held|
-                name = held&.fetch(place) or next NOTHING
-                Reading.new(reading, ->(call, holds) { passed(definition.path, call, holds, reading) }, @defined).of(definition.node, name)
-              end
-              common = found.reduce { |one, other| one.filter_map { |name, first| [name, first && other.fetch(name)] if other.key?(name) }.to_h }
-              next if common == @asked[[key, place, reading]]
-
-              @asked[[key, place, reading]] = common
-              changed = true
-            end
-          end
-        end
-        break unless changed
+        waiting.concat(@callers[key].to_a - waiting)
       end
     end
 
+    # Reads the defs of a method, and says whether a parameter is asked for
+    # more than before.
+    #: (String key) -> bool
+    def read_again(key)
+      changed = false
+      defs = @methods.fetch(key)
+      places = defs.map { Needs.places(_1.node) }
+      (places.first || {}).each do |place, _|
+        next unless places.all? { _1.key?(place) }
+
+        READINGS.each do |reading|
+          found = defs.zip(places).map do |definition, held|
+            name = held&.fetch(place) or next NOTHING
+            Reading.new(reading, ->(call, holds) { passed(definition, call, holds, reading) }, @defined).of(definition.node, name)
+          end
+          common = Needs.common(found)
+          next if common == @asked.fetch([key, place, reading], NOTHING)
+
+          @asked[[key, place, reading]] = common
+          changed = true
+        end
+      end
+      changed
+    end
+
+    # What all of several ways or bodies ask for.
+    #: (Array[Hash[String, bool]] found) -> Hash[String, bool]
+    def self.common(found)
+      found.reduce { |one, other| one.filter_map { |name, first| [name, first && other.fetch(name)] if other.key?(name) }.to_h } || NOTHING
+    end
+
     # What the methods a call surely reaches ask of the parameter it hands on.
-    #: (String path, Prism::CallNode call, ^(Prism::node) -> bool holds, Symbol reading) -> Hash[String, bool]
-    def passed(path, call, holds, reading)
+    # A block that the call takes may leave it before the method has asked
+    # for all, so only what comes first counts there.
+    #: (Method definition, Prism::CallNode call, ^(Prism::node) -> bool holds, Symbol reading) -> Hash[String, bool]
+    def passed(definition, call, holds, reading)
       places = Needs.handed(call, holds)
       return NOTHING if places.empty?
 
-      reached = @targets.call(path, call)
+      reached = @targets.call(definition.path, call)
       return NOTHING if reached.empty?
 
-      reached.map do |key|
+      reached.each { @callers[_1] << definition.key }
+
+      asked = Needs.common(reached.map do |key|
         places.map { |place| @asked.fetch([key, place, reading], NOTHING) }.reduce { |one, other| one.merge(other) { |_, a, b| a || b } } || NOTHING
-      end.reduce { |one, other| one.filter_map { |name, first| [name, first && other.fetch(name)] if other.key?(name) }.to_h } || NOTHING
+      end)
+      call.block ? asked.select { |_, first| first } : asked
     end
 
     # The places of the arguments that hand the parameter on, up to a splat.
+    # A later key of the same name, or a splat of keywords, may take the
+    # place of an earlier one, and an argument that writes a local may take
+    # the parameter out of it.
     #: (Prism::CallNode call, ^(Prism::node) -> bool holds) -> Array[place]
     def self.handed(call, holds)
       found = [] #: Array[place]
+      return found if call.arguments && !written(call.arguments).empty?
+
       (call.arguments&.arguments || []).each_with_index do |argument, index|
         case argument
         when Prism::SplatNode, Prism::ForwardingArgumentsNode then break
         when Prism::KeywordHashNode
           argument.elements.each do |element|
-            next unless element.is_a?(Prism::AssocNode) && (name = element.key).is_a?(Prism::SymbolNode)
+            key = element.key if element.is_a?(Prism::AssocNode)
+            unless element.is_a?(Prism::AssocNode) && key.is_a?(Prism::SymbolNode)
+              found.reject! { _1.is_a?(String) }
+              next
+            end
 
             value = element.value
             value = value.value if value.is_a?(Prism::ImplicitNode)
-            found << name.unescaped if holds.call(value)
+            found.delete(key.unescaped)
+            found << key.unescaped if holds.call(value)
           end
         else found << index if holds.call(argument)
         end

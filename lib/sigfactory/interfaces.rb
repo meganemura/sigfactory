@@ -271,7 +271,7 @@ module Sigfactory
     # @rbs reading: Symbol
     #: (Array[Hash[Symbol, Hash[String, bool]]?], Symbol) -> Hash[String, bool]
     def self.common(asked, reading)
-      asked.compact.map { _1.fetch(reading) }.reduce { |one, other| one.filter_map { |name, first| [name, first && other.fetch(name)] if other.key?(name) }.to_h } || Needs::NOTHING
+      Needs.common(asked.compact.map { _1.fetch(reading) })
     end
 
     # The names that some object may answer though its class shows no public
