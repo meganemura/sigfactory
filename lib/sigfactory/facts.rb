@@ -967,7 +967,7 @@ end
 
     class Template
       #: () -> Hash[Symbol, untyped]
-      def to_h = super.merge(streamed: streamed&.to_h, unrendered: unrendered&.to_h)
+      def to_h = super().merge(streamed: streamed&.to_h, unrendered: unrendered&.to_h)
 
       # The template as it is where the stream actions render in the view
       # they are called from.

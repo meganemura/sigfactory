@@ -573,11 +573,13 @@ module Sigfactory
     # `render(inline: "", assigns: { tag_builder: x })`, and a view_assigns
     # of a controller, which also gives each variable of the controller. So
     # the name counts wherever a text spells it, and a write of the variable
-    # counts on an object of any class.
-    # @rbs readers: Hash[String, Array[String]]
+    # counts on an object of any class. A helper that a statement hands to
+    # the controller, such as `flash`, reads a variable of that controller,
+    # and of the view only the one that holds it.
+    # @rbs typed: Array[Contracts::Member]
     # @rbs sources: Hash[String, String]
-    # : (Hash[String, Array[String]], Hash[String, String]) -> Hash[String, String]
-    def assigned_by_name: (Hash[String, Array[String]], Hash[String, String]) -> Hash[String, String]
+    # : (Array[Contracts::Member], Hash[String, String]) -> Hash[String, String]
+    def assigned_by_name: (Array[Contracts::Member], Hash[String, String]) -> Hash[String, String]
 
     # The params of Grape routes that the app's texts may write outside the
     # code an endpoint runs, each under Signatures::ENDPOINT_PARAMS, with
