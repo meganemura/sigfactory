@@ -1154,6 +1154,23 @@ module Sigfactory
       nil
     end
 
+    # Those of the names that a signature declares as a class or a module
+    # with no type parameter, so the name alone is a type.
+    # @rbs names: Array[String]
+    #: (Array[String]) -> Set[String]
+    def plain_classes(names)
+      load unless @loaded
+      builder = alias_builder or return Set.new
+      names.select do |name|
+        next false unless name.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*\z/)
+
+        type_name = ::RBS::TypeName.parse("::#{name}")
+        builder.env.class_decls.key?(type_name) && builder.build_instance(type_name).type_params.empty?
+      rescue StandardError
+        false
+      end.to_set
+    end
+
     # For each group of method names, the classes whose objects have all of
     # them by the signatures the checker reads, the project's own before
     # those of libraries. A class below another of the list is left out.
