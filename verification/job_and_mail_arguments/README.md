@@ -2,7 +2,7 @@
 
 `ruby forms.rb` writes `s/`, one shop a form, for `bin/probe --env SIGFACTORY_CLOSED_WORLD=1`. Every case states `:odd`, so compare the type with what `SHOP=<a copy of the shop with its database> ruby ../passed_arguments/real.rb s/NAME_shop_cases.rb` prints. The jobs run on the inline adapter.
 
-At commit f6d97b2244fb566557a55a1d5bd812b490a5bfc2 with scarp, 77 forms, 65 right or untyped. In these the parameter keeps a type that leaves out the value:
+At commit f6d97b2244fb566557a55a1d5bd812b490a5bfc2 with scarp, 77 forms: 64 right or untyped, 1 under the stated premise, 12 wrong. In these the parameter keeps a type that leaves out the value:
 
 - `j_eval_text`, `j_schedule_text`, `j_shell_text`: the call stands inside a longer string or a shell script. The first was run; the others are texts that `whenever` and `rails runner` run. The same ways take a mailer's type (`m_eval_text`, `m_spec_text`).
 - `j_method_unbound`: `PackJob.new.method(:perform).call("wide")`.
