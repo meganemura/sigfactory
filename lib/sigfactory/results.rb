@@ -1099,7 +1099,7 @@ module Sigfactory
     # @rbs types: Array[String]
     #: (Array[String]) -> String?
     def self.lost_hash(types)
-      all = types.flat_map { arms(_1) }.uniq - ["bot"]
+      all = types.flat_map { spelled(_1) }.uniq - ["bot"]
       hashes = all.select { _1.start_with?("::Hash[") }
       return nil if hashes.empty? || (all - hashes - ["nil"]).any?
 
