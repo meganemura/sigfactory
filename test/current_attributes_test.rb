@@ -98,9 +98,9 @@ class CurrentAttributesTest < Minitest::Test
   def test_what_may_reach_the_one_instance_opens_the_class
     head = "class Current < ActiveSupport::CurrentAttributes\n  attribute :shopper\n"
     loose = ->(**texts) { C.loose(texts.transform_keys(&:to_s), { "Current" => Set["shopper", "shopper=", "shop"] })["Current"] }
-    ["Current.shopper", "Current.shopper = 1", "Current.shopper ||= 1", "Current.shopper, one = 1, 2", "Current.set(shopper: 1) { go }", "Current.shop", "Current.reset", "Current::LIMIT", "\"Current\"",
+    ["Current.shopper", "Current.shopper = 1", "Current.set(shopper: 1) { go }", "Current.shop", "Current.reset", "Current::LIMIT", "\"Current\"",
      "ActiveStorage::Current.set(url_options: {}) { go }", "ActiveSupport::CurrentAttributes.reset_all"].each { |line| assert_nil loose.(a: line), line }
-    ["Current.instance", "Current.attributes", "keep(Current)", "one = Current", "Current.reset[:shopper] = 1", "one = Current.reset", "Current.class_eval { attribute :shopper, default: 1 }", "Current.prepend(Loud)",
+    ["Current.shopper ||= 1", "Current.shopper &&= 1", "Current.shopper += 1", "Current.shopper, one = 1, 2", "Current.instance", "Current.attributes", "keep(Current)", "one = Current", "Current.reset[:shopper] = 1", "one = Current.reset", "Current.class_eval { attribute :shopper, default: 1 }", "Current.prepend(Loud)",
      "Current.define_method(\"shop\#{1}\") { 1 }", "class Low < Current\nend", "[Current].each { _1.instance }", "Current.send(:shopper)", "Current.stubs(:shopper)", "Current.set(shopper: 1, &:instance)", "Current.shopper(&Current)",
      "ActiveSupport::CurrentAttributes.descendants.each { go(_1) }", "::Current.instance"].each { |line| assert_includes loose.(a: line).to_s, "line 1 of a", line }
     ["def shop = Account.first", "def shopper=(one)\n  super\n  self.other = one.name\nend", "resets { self.shopper = nil }", "delegate :name, to: :shopper", "private", "def self.shop = new_shop"].each { |body| assert_nil loose.(a: "#{head}#{body}\nend"), body }

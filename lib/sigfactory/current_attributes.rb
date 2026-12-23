@@ -161,7 +161,9 @@ module Sigfactory
     end
 
     # Whether a mention of the class only names it to read an attribute, to
-    # write one, to call a method of its own, or to open its body.
+    # write one, to call a method of its own, or to open its body. The
+    # checker lists no call of the writer for `Current.user ||= one` or
+    # `Current.user, one = both`, so neither is such a mention.
     # @rbs node: Prism::Node
     # @rbs parent: Prism::Node?
     # @rbs above: Prism::Node?
@@ -178,8 +180,7 @@ module Sigfactory
         return above.is_a?(Prism::StatementsNode) if name.start_with?("reset") && name != "resets"
 
         known.include?(name) || ON_CLASS.include?(name)
-      when Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode, Prism::CallTargetNode
-        known.include?((parent.is_a?(Prism::CallTargetNode) ? parent.name : parent.read_name).to_s.delete_suffix("="))
+
       else false
       end
     end

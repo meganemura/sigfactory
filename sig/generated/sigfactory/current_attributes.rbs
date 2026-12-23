@@ -121,7 +121,9 @@ module Sigfactory
     def self.loose: (Hash[String, String], Hash[String, Set[String]]) -> Hash[String, String]
 
     # Whether a mention of the class only names it to read an attribute, to
-    # write one, to call a method of its own, or to open its body.
+    # write one, to call a method of its own, or to open its body. The
+    # checker lists no call of the writer for `Current.user ||= one` or
+    # `Current.user, one = both`, so neither is such a mention.
     # @rbs node: Prism::Node
     # @rbs parent: Prism::Node?
     # @rbs above: Prism::Node?
