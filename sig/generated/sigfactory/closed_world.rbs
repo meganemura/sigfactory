@@ -352,10 +352,15 @@ module Sigfactory
 
     # Whether a statement may end the code around it before the next one runs:
     # one with a return, a next, a throw, or a raise outside every def in it.
+    # A next, a break, or a redo in a block of the statement, as in
+    # `validate { next if draft? }`, ends that block or the call that runs it.
     # : (Prism::Node) -> bool
     def self.leaves?: (Prism::Node) -> bool
 
     JUMPS: Array[singleton(Prism::Node)]
+
+    # The jumps that end a block, not the code around it.
+    OF_BLOCKS: Array[singleton(Prism::Node)]
 
     LEAVING_CALLS: Array[Symbol]
 

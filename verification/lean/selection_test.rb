@@ -83,6 +83,17 @@ class SelectionTest < Minitest::Test
     assert_includes covered, "Comment::ActiveRecord_Relation#one?"
   end
 
+  def test_registry_after_a_late_column_change
+    writes = { Sigfactory::Signatures.changed_key("Order", "placed_at") => "app/models/installer.rb" }
+    writer = Observed.new(Shop.facts, Shop.declarations, Shop.outlines, C.shipped, written: writes)
+    column = ->(model) { model.attributes.find { _1.name == "placed_at" } }
+    refute_nil column.call(writer.observed_facts.model("Order")).writes
+    assert_nil column.call(writer.model_for("Order")).writes
+    shapes = compare(writer).fetch(:registry_shapes)
+    assert_includes shapes, "Order#update_columns"
+    assert_includes shapes, "Order#update"
+  end
+
   def test_record_include_must_belong_to_the_same_model
     writer = Observed.new(Shop.facts, Shop.declarations, Shop.outlines, C.shipped)
     files = writer.files
