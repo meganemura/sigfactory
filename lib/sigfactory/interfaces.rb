@@ -936,6 +936,8 @@ module Sigfactory
           # A line that names an interface, as one on a block made of a method
           # does, speaks of the parameters that have it and of no other.
           near = rows.select { asked.call(_1, line.message) } if near.empty?
+          # The next round takes the others where the line is still there.
+          near = rows.select { _1.decision.path == line.path } if near.empty?
           near = rows if near.empty?
           near.each { found[_1] ||= "the checker reads #{place} in another way with it" }
         end
