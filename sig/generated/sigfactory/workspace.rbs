@@ -1068,6 +1068,19 @@ module Sigfactory
     # : (Facts, Facts::Namespace) -> bool
     def current_attributes?: (Facts, Facts::Namespace) -> bool
 
+    # The file of the rounds alone that declares what raises on nil.
+    NIL_SIGNATURE: String
+
+    # What says which calls raise on nil, nil where nothing does: only the
+    # booted app says every method that nil has.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs texts: Hash[String, String]
+    # @rbs apart: Hash[String, String]
+    # @rbs mixed: Set[String]?
+    # : (Facts, Declarations, Hash[String, String], Hash[String, String], Set[String]?) -> NilCalls?
+    def nil_calls: (Facts, Declarations, Hash[String, String], Hash[String, String], Set[String]?) -> NilCalls?
+
     # The library method that writes the defs of a delegate line.
     DELEGATE: String
 
