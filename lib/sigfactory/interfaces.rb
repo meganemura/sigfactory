@@ -492,6 +492,7 @@ module Sigfactory
       plain = Parameters::ITERATORS.reject { |name| definitions.any? { ClosedWorld.gives?(_1, name) } }
       by_line = calls.group_by { [_1.path, _1.line] }
       reached = by_line.transform_values { |group| group.flat_map(&:reached).map { built(_1, makes) }.to_set }
+      unfit = lines.reject(&:gone).to_h { [[_1.path, _1.line], _1.message[UNFIT, 1]] }
       lines.each do |line|
         place = "#{line.path}:#{line.line}"
         # Every method that the checker names for the calls of the name there
@@ -516,7 +517,7 @@ module Sigfactory
           named = rows.select { asked.call(_1, taken) }
           next named.each { found[_1] ||= "the checker does not say what the call at #{place} reaches" } if (named & here).empty?
 
-          sure = named.all? { _1.flag.nil? } && !line.plain && !around.guarded && !line.path.match?(TESTS) && around.starts.none? { doubted.include?([line.path, _1]) } &&
+          sure = (named & here).all? { _1.flag.nil? } && !line.plain && !around.guarded && !line.path.match?(TESTS) && around.starts.none? { doubted.include?([line.path, _1]) } &&
                  around.settled?(&given) &&
                  (named & here).all? { !_1.later && refuses?(_1.decision.asks, _1.first, passed.to_s, may) }
           (named & here).each { found[_1] ||= "the value passed at #{place} may have what the body asks for, though its type does not show it" } unless sure
@@ -531,9 +532,11 @@ module Sigfactory
           inside.each { looser[_1] = "untyped" }
         else
           # A call that no overload takes says the name, though the checker
-          # says nothing of what the call reaches.
-          name = line.message[UNFIT, 1]
-          near = here.empty? ? rows.select { [name, ("initialize" if name == "new")].compact.include?(_1.decision.method.delete_prefix("self.")) } : here
+          # says nothing of what the call reaches. It may have said another
+          # thing of the call before, which is gone.
+          called = [line.message[UNFIT, 1], *around.starts.map { unfit[[line.path, _1]] }].compact
+          called << "initialize" if called.include?("new")
+          near = here.empty? ? rows.select { called.include?(_1.decision.method.delete_prefix("self.")) } : here
           near = rows if near.empty?
           near.each { found[_1] ||= "the checker reads #{place} in another way with it" }
         end

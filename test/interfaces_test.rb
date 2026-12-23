@@ -131,6 +131,12 @@ class InterfacesTest < Minitest::Test
     other = "The method cannot be called"
     assert_equal "the checker reads c.rb:2 in another way with it", refuted(line: 2, message: other)
     assert_equal "the checker reads c.rb:2 in another way with it", refuted(line: 2, gone: true)
+    # A call that the checker refused before for another reason, which it
+    # says in other words now, takes the interfaces of the name it calls.
+    words = [["Cannot find compatible overloading of method `m` of type `::Q`", 4, false], ["Unexpected positional argument", 6, true]].map { |message, column, gone| Interfaces::Line.new(path: "c.rb", line: 2, column:, message:, gone:, plain: false) }
+    other_row = row.with(key: "::Q#n", decision: row.decision.with(method: "n"))
+    gone, = Interfaces.refuted([row, other_row], words, calls: [], doubted: Set.new, texts: { "c.rb" => CALLER }, makes: Set.new, everyone: nil, may: nil, own: nil)
+    assert_equal [row], gone.keys
     # A line that no row is near takes them all.
     assert_equal "the checker reads q.rb:1 in another way with it", refuted(path: "q.rb", line: 1, message: other)
   end
