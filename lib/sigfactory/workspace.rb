@@ -78,6 +78,7 @@ require_relative "void_results"
 require_relative "writer_calls"
 require_relative "written_values"
 require_relative "jar_writes"
+require_relative "view_writes"
 require_relative "url_helper_uses"
 require_relative "accessor_callers"
 require_relative "kept_arguments"
@@ -1414,6 +1415,10 @@ module Sigfactory
       end
       typed.select { JAR_READERS.include?(_1.method_name) }.each do |member|
         place = JarWrites.place(sources)
+        found[member.method_name] ||= place if place
+      end
+      typed.select { _1.type.include?("-> #{Templates::VIEWS}::") }.each do |member|
+        place = ViewWrites.place(sources)
         found[member.method_name] ||= place if place
       end
       # The module that the application's url_helpers gives has no name, so

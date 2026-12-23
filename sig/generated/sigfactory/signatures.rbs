@@ -1419,6 +1419,17 @@ module Sigfactory
       # : (String) -> bool
       def expanded_owner?: (String) -> bool
 
+      # Whether the class is a controller whose `helpers` gives a view of
+      # its own (Reflect::ControllerHelpers), one that sigfactory writes a
+      # class for.
+      # @rbs owner: String
+      # : (String) -> bool
+      def controller_helpers?: (String) -> bool
+
+      # The values of the controller helpers expansion.
+      # : () -> Array[Hash[String, String]]
+      def controller_helpers: () -> Array[Hash[String, String]]
+
       # Whether the class is the application's, whose routes hold the route
       # helpers of the facts.
       # @rbs owner: String
@@ -2601,9 +2612,15 @@ module Sigfactory
       # : () -> String?
       def top_constants: () -> String?
 
+      # Whether a signature holds the class that every view class inherits
+      # from.
+      # : () -> bool
+      def view_class?: () -> bool
+
       # The view class of each controller and mailer, and the view of no
-      # one owner, when the app compiled a template: the classes the checker
-      # reads the templates in (Templates). Each is an ActionView::Base with
+      # one owner, when the app compiled a template or a controller's helpers
+      # gives a view: the classes the checker reads the templates in
+      # (Templates). Each is an ActionView::Base with
       # what the facts say the owner's views mix in, the helper modules in
       # the order Ruby looks them up, and the route helpers its owner has.
       # The view of no one owner answers what every view answers: the
@@ -3062,9 +3079,15 @@ module Sigfactory
 
       # The names a library answers in method_missing on this class, which
       # no def of it holds (Writer#answered): a def of the name, the
-      # class's own or a signature's, answers first.
+      # class's own or a signature's, answers first. A contract may type a
+      # method of the class's own object too.
       # : () -> Array[String]
       def answered_methods: () -> Array[String]
+
+      # @rbs singleton: bool
+      # @rbs methods: Array[[String, String]]
+      # : (bool, Array[[String, String]]) -> Array[String]
+      def answered_lines: (bool, Array[[ String, String ]]) -> Array[String]
 
       # : () -> Array[String]
       def defined_methods: () -> Array[String]

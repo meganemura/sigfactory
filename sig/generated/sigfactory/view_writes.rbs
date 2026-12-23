@@ -1,0 +1,35 @@
+# Generated from lib/sigfactory/view_writes.rb with RBS::Inline
+
+module Sigfactory
+  # Which text of the app may give a controller another view than the one its
+  # `helpers` gave when the app booted. It is pure: the app's texts in, the
+  # first place out. A controller's `helpers` is a view that two variables
+  # keep, made of the class that view_context_class gives from the modules in
+  # _helpers. A text that names one of these counts, and so does one that
+  # calls `helper` on a class it writes out, which adds a module once the app
+  # runs. It knows Prism and nothing of files, Rails, or Steep.
+  module ViewWrites
+    NAMES: Set[String]
+
+    # The same in a text that the tree does not show as code, such as a
+    # string that is run.
+    SPELLED: Regexp
+
+    SENDS: Set[Symbol]
+
+    # A name can also be written with an escape, or as literals side by side.
+    HINT: Regexp
+
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> String?
+    def self.place: (Hash[String, String]) -> String?
+
+    # : (Prism::Node) -> bool
+    def self.written?: (Prism::Node) -> bool
+
+    # What a symbol or a string spells, with the literals that Ruby joins.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> String?
+    def self.literal: (Prism::Node?) -> String?
+  end
+end

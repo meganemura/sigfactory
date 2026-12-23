@@ -159,7 +159,7 @@ module VerifiedGeneration
                end
       parameters = if member.answered_by
                      base = member.owner.delete_suffix("::<<self")
-                     (a&.parameters || []) if model_made?(base, base != member.owner) || (base == member.owner && expanded_owner?(base))
+                     (a&.parameters || []) if model_made?(base, base != member.owner) || (base == member.owner ? expanded_owner?(base) : controller_helpers?(base))
                    else
                      contracted_method(member.owner, member.name)&.parameters
                    end

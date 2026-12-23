@@ -5,3 +5,4 @@
 - `Rails.application.routes.url_helpers` has a type: each route helper called on it, such as `order_path`, gives a String. A text of the app that may change those helpers takes the type away.
 - `Rails.root`, `Rails.public_path`, and `config.root` are typed as a Pathname. `Rails.env` is typed as Active Support's class for it, so its text methods have types, `test?` and the like give a bool, and a question about an environment of your own, such as `staging?`, is not refused.
 - `errors.full_messages` is typed as an Array, so `errors.full_messages.join(", ")` gives a String. What the Array holds stays untyped.
+- A controller's `helpers`, on the class (`CardsController.helpers`) and on an object, is typed as the controller's view, so a helper called on it has its type. A controller keeps it untyped where a class below it answers one of its helpers with another method.
