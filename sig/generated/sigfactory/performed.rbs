@@ -331,6 +331,12 @@ module Sigfactory
     # : (String?) -> Array[String]?
     def run_on: (String?) -> Array[String]?
 
+    # Whether the code of a class or a module may run on one of the classes.
+    # @rbs owner: String?
+    # @rbs classes: Array[String]
+    # : (String?, Array[String]) -> bool
+    def reaches?: (String?, Array[String]) -> bool
+
     # Where Ruby code hands on the class of the method as a value.
     # @rbs method: Parameters::Method
     # : (Parameters::Method) -> String?

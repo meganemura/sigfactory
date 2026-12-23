@@ -137,7 +137,7 @@ module Sigfactory
       :strings, #: Array[[String, Integer]]
       :loose, #: Array[Integer] -- the lines where the class of any job or mailer may be a value
       :aimed, #: Array[[String, Integer, String, String]] -- a name's kind, line, and word, with the last name of the class it is said to
-      :lent, #: Array[[String, Integer]] -- a class whose own object goes to other code
+      :lent, #: Array[[String, Integer]] -- a class or module whose own object goes to other code
       :built, #: Set[String] -- the last name of a class that the text makes an object of
       :kept, #: Array[[[Integer, Symbol], Integer]] -- a local that holds the class of something, by where its scope starts and its name, with the line
       :passed, #: Set[[Integer, Symbol]] -- the locals that are more than a receiver somewhere
@@ -440,6 +440,12 @@ module Sigfactory
       @homes.filter_map { |name, homes| name if homes.include?(owner) } if owner && @selves.key?(owner)
     end
 
+    # Whether the code of a class or a module may run on one of the classes.
+    # @rbs owner: String?
+    # @rbs classes: Array[String]
+    #: (String?, Array[String]) -> bool
+    def reaches?(owner, classes) = run_on(owner)&.intersect?(classes) != false
+
     # Where Ruby code hands on the class of the method as a value.
     # @rbs method: Parameters::Method
     #: (Parameters::Method) -> String?
@@ -458,9 +464,14 @@ module Sigfactory
     # @rbs method: Parameters::Method
     #: (Parameters::Method) -> bool
     def lent?(method)
-      above = around(classes_of(method))
-      names = classes_of(method).to_set { last(_1) }
-      [@texts, @others].any? { |texts| texts.each_value.any? { |text| text.built.intersect?(names) || text.lent.any? { above.include?(_1.first) } } }
+      classes = classes_of(method)
+      above = around(classes)
+      names = classes.to_set { last(_1) }
+      [@texts, @others].any? do |texts|
+        texts.each_value.any? do |text|
+          text.built.intersect?(names) || text.lent.any? { |owner, _| above.include?(last(owner)) && reaches?(owner, classes) }
+        end
+      end
     end
 
     # Why a file that the checker does not read may run the method, nil where
@@ -477,7 +488,7 @@ module Sigfactory
 
           reaches = sites.any? do |site|
             if site.job then names.include?(last(site.job.to_s)) || (REVIVES.include?(name) && last(site.job.to_s) == "Base")
-            elsif site.bare then run_on(site.owner)&.intersect?(classes) != false
+            elsif site.bare then reaches?(site.owner, classes)
             else !(method.name == "perform" ? @lent_job : @loose).nil?
             end
           end
@@ -510,7 +521,7 @@ module Sigfactory
         next true unless %w[symbol string].include?(name.how)
 
         text = @texts[name.path] || @texts["#{name.path}.rb"] or next true
-        homes.include?(last(name.owner.to_s)) || text.aimed.any? { |how, line, word, klass| how == name.how && line == name.line && word == name.name && homes.include?(klass) }
+        (homes.include?(last(name.owner.to_s)) && reaches?(name.owner, classes)) || text.aimed.any? { |how, line, word, klass| how == name.how && line == name.line && word == name.name && homes.include?(klass) }
       end
     end
 
@@ -552,7 +563,7 @@ module Sigfactory
         next false unless call.name == mailer.name && (call.kind != "typed" || call.reached.empty?)
 
         sites = @texts[call.path]&.sites&.fetch([call.line, call.name], nil)
-        sites && sites.none? { |site| (site.bare && run_on(site.owner)&.intersect?(classes) != false) || (site.job && names.include?(last(site.job.to_s))) }
+        sites && sites.none? { |site| (site.bare && reaches?(site.owner, classes)) || (site.job && names.include?(last(site.job.to_s))) }
       end
     end
 
@@ -775,7 +786,7 @@ module Sigfactory
       when Prism::SelfNode
         receives = parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node)
         plain = receives || parent.is_a?(Prism::SingletonClassNode) || parent.is_a?(Prism::DefNode)
-        found.lent << [last(frame.nesting.last.to_s), line] if frame.me && !plain
+        found.lent << ["::#{frame.nesting.join("::")}", line] if frame.me && !plain
         found.handed << [last(frame.nesting.last.to_s), line] if frame.kind != "top" && !frame.me && !plain && @home_names.include?(last(frame.nesting.last.to_s))
       when Prism::SymbolNode
         reflected(node, path, line, frame, found)
@@ -909,7 +920,7 @@ module Sigfactory
       # Any method runs on a mailer that is made by hand, by any name.
       if %w[new allocate].include?(name)
         if constant?(node.receiver) then found.built << last(node.receiver&.slice.to_s)
-        elsif node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode) then found.lent << [last(frame.nesting.last.to_s), line]
+        elsif node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode) then found.lent << ["::#{frame.nesting.join("::")}", line]
         end
       end
       return unless ROAD.include?(name) || REVIVES.include?(name) || name == "perform" || mailer?(name)

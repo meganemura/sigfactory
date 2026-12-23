@@ -21,12 +21,18 @@ class PerformedTest < Minitest::Test
   CONCERN = <<~RUBY
     module CrateLabeled
       def label_later = MixedCrateJob.perform_later(self)
+
+      # A module of the name that Rails gives its own runs on no mailer.
+      module ClassMethods
+        def sample = [new, :labeled]
+      end
     end
   RUBY
   CRATE = <<~RUBY
     class Crate < ApplicationRecord
       self.table_name = "comments"
       include CrateLabeled
+      extend CrateLabeled::ClassMethods
 
       def pack_later
         SelfCrateJob.perform_later(self)
