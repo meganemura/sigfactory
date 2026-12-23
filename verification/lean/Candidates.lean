@@ -36,6 +36,7 @@ structure Row where
   writers : Keys
   generator : Option String
   statement : Option String
+  compiled : Bool
   shape : String
   actual : Option String
   names : Keys
@@ -47,7 +48,8 @@ structure Context where
   known : Keys
 
 -- Reader identity takes precedence over location. Generated definitions
--- take precedence over statements when both markers are present.
+-- take precedence over statements when both markers are present. A member
+-- read from its compiled code has neither marker.
 def matchesDefinition (r : Row) (a : Answer) : Bool :=
   a.state == "defined" && a.reads == r.reads &&
     (r.reads.isSome ||
@@ -55,7 +57,7 @@ def matchesDefinition (r : Row) (a : Answer) : Bool :=
         match r.generator, r.statement with
         | some g, _ => a.kind == some "generated" && a.origin == some g
         | none, some s => a.kind == some "statement" && a.origin == some s
-        | none, none => a.kind == some "def"))
+        | none, none => a.kind == some (if r.compiled then "batch" else "def")))
 
 def Definition (r : Row) (a : Answer) : Prop :=
   a.state = "defined" ∧ a.reads = r.reads ∧
@@ -65,7 +67,7 @@ def Definition (r : Row) (a : Answer) : Prop :=
         match r.generator, r.statement with
         | some g, _ => a.kind = some "generated" ∧ a.origin = some g
         | none, some s => a.kind = some "statement" ∧ a.origin = some s
-        | none, none => a.kind = some "def"
+        | none, none => a.kind = some (if r.compiled then "batch" else "def")
 
 theorem definition_iff (r : Row) (a : Answer) :
     matchesDefinition r a = true ↔ Definition r a := by

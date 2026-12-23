@@ -59,6 +59,10 @@ class CoverageHistoryTest < Minitest::Test
     assert_equal %w[All four apps 12 of 40 30.0% 16 40.0% 8 20.0% 4 10.0%], cells.(Dashboard::APPS.to_h { [_1, found] })
     assert_equal %w[All four apps Not measured], cells.({ "lobsters" => found })
     refute_includes Dashboard.left_table({ "lobsters" => found }), "0 of"
+    # The share and the line over time leave out what no caller reads.
+    assert_equal "<strong>40.00%</strong><span>4 / 10</span><span>+ 2 by interface only</span><span>+ 1 <code>void</code></span>", Dashboard.generation_cell(row.dig("on", "total"))
+    points = Dashboard.coverage_points(Dashboard.coverage_runs(row.to_json), "lobsters", "on", "total")
+    assert_equal [[4, 10]], points.map(&:counts)
   end
 
   def test_what_is_known_by_its_needs_alone_is_kept_and_shown_apart

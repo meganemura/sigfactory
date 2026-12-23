@@ -59,16 +59,6 @@ module Sigfactory
     # stops once the controller has performed or raised.
     HALTS: Set[Symbol]
 
-    # Whether the objects of the app's classes are taken to come from new
-    # where a text holds code that could build one behind initialize, such
-    # as a call by a computed name, and names nothing that does. That is an
-    # assumption about the app and never shown: `sigfactory assumed` lists
-    # each place it covers (Code#assumptions). Where such a place does build
-    # one, as `to.prepend("Skip")` does with an app's own prepend that
-    # finds the module by its name, a variable can be nil against its type.
-    # : () -> bool
-    def self.built_with_new?: () -> bool
-
     # What the booted app says of the libraries that run its code: the class
     # each load hook ran its blocks on, whether its Psych loads YAML with no
     # class but its own plain ones, whether code outside the texts may call
@@ -119,22 +109,6 @@ module Sigfactory
     # no lock, nothing says which Psych the app loads.
     # : (String?, String?) -> bool
     def self.safe_yaml?: (String?, String?) -> bool
-
-    # A place the assumption covers, and what the code there does.
-    class Taken < Data
-      attr_reader path(): String
-
-      attr_reader line(): Integer
-
-      attr_reader what(): String
-
-      def self.new: (String path, Integer line, String what) -> instance
-                  | (path: String, line: Integer, what: String) -> instance
-
-      def self.members: () -> [ :path, :line, :what ]
-
-      def members: () -> [ :path, :line, :what ]
-    end
 
     # @rbs files: Hash[String, String]
     # @rbs controllers: Array[Facts::Controller]
@@ -218,15 +192,13 @@ module Sigfactory
 
       attr_reader module_reads: Set[Symbol]
 
+      @hooked: Set[String]
+
+      @opened: Set[String]
+
       @asked: Set[Prism::Node]
 
       @loaders: Loaders
-
-      @at: String
-
-      @taken: Array[Taken]
-
-      @builds: bool
 
       @loud: bool
 
@@ -250,13 +222,11 @@ module Sigfactory
 
       @written: Hash[String, Set[Symbol]]
 
-      @opened: Set[String]
-
-      @hooked: Set[String]
-
       @library: Library
 
       @given: GivenNames
+
+      @at: String
 
       @sends: Hash[String, Hash[Integer, Array[String]]]
 
@@ -392,26 +362,6 @@ module Sigfactory
       # closed world the other verdicts take.
       # : (String) -> bool
       def built_by_new?: (String) -> bool
-
-      # Whether the assumption that Assigned.built_with_new? turns on gives
-      # what built_by_new? cannot show. It stands only where no text names a
-      # way to build or empty an object behind initialize, and nothing opens
-      # the class itself: what the text does say is never assumed away.
-      # : (String) -> bool
-      def taken_built_by_new?: (String) -> bool
-
-      # The places taken_built_by_new? passes over, none where it never
-      # stands.
-      # : () -> Array[Taken]
-      def assumptions: () -> Array[Taken]
-
-      # Marks the program loud. What is the words for code that only may
-      # build an object behind initialize, nil for code that names a way.
-      # : (Prism::Node, ?String?) -> void
-      def loud: (Prism::Node, ?String?) -> void
-
-      # Calls of a string or a method the text does not give whole.
-      COMPUTED: Set[Symbol]
 
       # The names that mark a program loud wherever the text spells them,
       # as a call, a symbol, or a string.
@@ -594,8 +544,8 @@ module Sigfactory
 
       # A class made by `Class.new(Box)` whose block, or whose name, gives it
       # an initialize of its own runs that in place of Box's.
-      # : (Prism::Node, Prism::Node) -> void
-      def subclass: (Prism::Node, Prism::Node) -> void
+      # : (Prism::Node) -> void
+      def subclass: (Prism::Node) -> void
 
       # A new with a block that may give a class an initialize. Class is also
       # what `Box.class` gives, and a value the text does not name may be it.
@@ -606,12 +556,12 @@ module Sigfactory
       # `class Kid`, holds that class: its initialize may be another class's.
       # Name is nil where the text does not spell it, and value where it does
       # not say which value the constant takes.
-      # : (Prism::Node, String?, Prism::Node?) -> void
-      def assigned: (Prism::Node, String?, Prism::Node?) -> void
+      # : (String?, Prism::Node?) -> void
+      def assigned: (String?, Prism::Node?) -> void
 
       # Opens the class that a value a constant takes may be.
-      # : (Prism::Node, Prism::Node?) -> void
-      def held: (Prism::Node, Prism::Node?) -> void
+      # : (Prism::Node?) -> void
+      def held: (Prism::Node?) -> void
 
       # Whether a block of a new class may change how its objects are built.
       # : (Prism::Node) -> bool
@@ -687,9 +637,8 @@ module Sigfactory
       # in a class body is that class, in a module body it makes the
       # module not plain, a constant names the classes of the texts it may
       # be, `X.singleton_class` is X's, and anything else may be any class.
-      # what is loud's, for that last case.
-      # : (Prism::Node, Prism::Node?, Around, String?) -> void
-      def touch: (Prism::Node, Prism::Node?, Around, String?) -> void
+      # : (Prism::Node?, Around) -> void
+      def touch: (Prism::Node?, Around) -> void
 
       # The values the texts give a constant of the name, and each one they
       # give a constant whose name they do not spell.
@@ -709,11 +658,6 @@ module Sigfactory
       # which can be a class.
       # : (Prism::CallNode, Array[Prism::Node]) -> bool
       def string_prepend?: (Prism::CallNode, Array[Prism::Node]) -> bool
-
-      # Whether a literal argument names a method that decides how an object
-      # is built, as in `define_method(:initialize)`.
-      # : (Array[Prism::Node]) -> bool
-      def names_builder?: (Array[Prism::Node]) -> bool
 
       # The calls that remove or rename a method by literal names. A
       # define_method stays open: the writes in its block are not a def's.

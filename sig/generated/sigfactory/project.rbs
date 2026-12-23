@@ -117,67 +117,71 @@ module Sigfactory
   # sits on. Steep's type check service is not a public API, so this file is
   # the one place that touches it. ScarpProject answers the same from scarp.
   class Project
-    @plain_inference: bool
-
-    @generic_tails: bool
-
-    @raise_ends: Set[[ String, Integer, Integer ]]
-
-    @exact_joins: bool
-
-    @steepfile: String
-
-    @libraries: Array[String]
-
-    @tests: bool
-
-    @apart: bool
-
-    @only_read: [ [ String, Array[String] ], Set[String] ]?
-
-    @silent: { tests: bool, scripts: bool }
-
-    @db: bool
-
-    @scripts: bool
-
-    @known: ^(String) -> bool
-
-    @self_of: ^(String) -> String?
-
-    @instance_of: ^(String) -> String?
+    @alias_builder: untyped
 
     @unsaved_at: Hash[String, Hash[Integer, String]]
 
-    @held_at: Hash[String, Hash[Integer, [ String, String ]]]
+    @instance_of: ^(String) -> String?
 
-    @widened_at: Hash[String, Hash[Integer, [ String, String ]]]
+    @self_of: ^(String) -> String?
 
-    @guarded_at: Hash[String, Hash[Integer, String]]
+    @known: ^(String) -> bool
 
-    @told_at: Hash[String, Array[ReaderTests::Place]]
+    @scripts: bool
 
-    @in_place: Hash[String, String]
+    @db: bool
 
-    @said_anew: Hash[String, String]
+    @silent: { tests: bool, scripts: bool }
 
-    @mixed_at: Hash[String, Hash[Integer, String]]
+    @only_read: [ [ String, Array[String] ], Set[String] ]?
 
-    @raking: bool
+    @apart: bool
 
-    @file_owners: Hash[String, String]
+    @tests: bool
 
-    @templates: Hash[String, Templates::Read]
+    @libraries: Array[String]
 
-    @loaded: bool
+    @steepfile: String
 
-    @checked: Hash[Pathname, untyped]
+    @exact_joins: bool
 
-    @failed: Hash[String, String]
+    @raise_ends: Set[[ String, Integer, Integer ]]
+
+    @generic_tails: bool
+
+    @plain_inference: bool
 
     @unmarked: String?
 
-    @alias_builder: untyped
+    @failed: Hash[String, String]
+
+    @checked: Hash[Pathname, untyped]
+
+    @loaded: bool
+
+    @templates: Hash[String, Templates::Read]
+
+    @file_owners: Hash[String, String]
+
+    @raking: bool
+
+    @mixed_at: Hash[String, Hash[Integer, String]]
+
+    @written_out: Hash[String, String]
+
+    @said_anew: Hash[String, String]
+
+    @in_place: Hash[String, String]
+
+    @told_at: Hash[String, Array[ReaderTests::Place]]
+
+    @locals_at: Hash[String, Hash[Integer, [ String, String ]]]
+
+    @guarded_at: Hash[String, Hash[Integer, String]]
+
+    @widened_at: Hash[String, Hash[Integer, [ String, String ]]]
+
+    @held_at: Hash[String, Hash[Integer, [ String, String ]]]
 
     # The diagnostics about a call's arguments. Any other diagnostic is about
     # something else, even when it sits inside the arguments.
@@ -366,6 +370,19 @@ module Sigfactory
     # : (Hash[String, Hash[Integer, String]]) -> void
     def guarded_at: (Hash[String, Hash[Integer, String]]) -> void
 
+    # Names the lines of defs that say the type of a local the checker reads
+    # wrong, by path, each with the local's name and that type (LocalNotes).
+    # Body inference alone reads them: a check says what the checker says of
+    # the code as written.
+    # @rbs notes: Hash[String, Hash[Integer, [String, String]]]
+    # : (Hash[String, Hash[Integer, [String, String]]]) -> void
+    def locals_at: (Hash[String, Hash[Integer, [ String, String ]]]) -> void
+
+    # The notes of locals_at that the text the checker reads holds. A note on
+    # self may take the same line, and the checker then reads neither.
+    # : () -> Hash[String, Hash[Integer, [String, String]]]
+    def locals_read: () -> Hash[String, Hash[Integer, [ String, String ]]]
+
     # Has the checker read each named file as the text given, which says the
     # same as the file does in a form the checker follows, with every line and
     # column kept (OrRaise). It stands until the next call, so all that reads
@@ -373,6 +390,13 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # : (Hash[String, String]) -> void
     def saying_anew: (Hash[String, String]) -> void
+
+    # Has the checker read each named file as the text given, in which the
+    # methods that a macro of the app makes stand as defs (WrittenOut). It
+    # stands until the next call.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> void
+    def writing_out: (Hash[String, String]) -> void
 
     # Yields while the checker reads each named file with an expression in
     # front of each of its places (ReaderTests), or a text in place of its
@@ -771,6 +795,9 @@ module Sigfactory
     # : () -> Hash[String, Templates::Read]
     def templates: () -> Hash[String, Templates::Read]
 
+    # : () -> Hash[String, String]
+    def texts_written_out: () -> Hash[String, String]
+
     # : () -> Hash[String, Hash[Integer, String]]
     def unsaved_notes: () -> Hash[String, Hash[Integer, String]]
 
@@ -779,6 +806,9 @@ module Sigfactory
 
     # : () -> Hash[String, Hash[Integer, String]]
     def guarded_notes: () -> Hash[String, Hash[Integer, String]]
+
+    # : () -> Hash[String, Hash[Integer, [String, String]]]
+    def locals_notes: () -> Hash[String, Hash[Integer, [ String, String ]]]
 
     # : () -> Hash[String, Hash[Integer, String]]
     def mixed_notes: () -> Hash[String, Hash[Integer, String]]
@@ -821,19 +851,6 @@ module Sigfactory
     # : () -> String?
     def library_conflict: () -> String?
 
-    # The arms of the result of each overload of a library's method, as
-    # the signatures the checker reads declare it, for the rule that types
-    # an override from its body (Results.fits?). nil where the checker does
-    # not declare the method, or where a result names a type the arms
-    # cannot hold: self, instance, class, a type parameter, an interface,
-    # a tuple, a record, or a proc, whose meaning depends on the caller.
-    # owner is the library's class or module, written from the top.
-    # @rbs owner: String
-    # @rbs name: String
-    # @rbs singleton: bool
-    # : (String, String, bool) -> Array[Array[String]]?
-    def declared_bounds: (String, String, bool) -> Array[Array[String]]?
-
     # The class of a literal, by the name the checkers give its node.
     LITERALS: Hash[String, String]
 
@@ -869,13 +886,6 @@ module Sigfactory
     def self.instance_names: (untyped) -> Array[Symbol]
 
     private
-
-    # The arms of a declared result as Steep prints them, or nil where an
-    # arm is not one Results.fits? can hold. void and top hold anything,
-    # and a literal holds itself alone.
-    # @rbs type: untyped
-    # : (untyped) -> Array[String]?
-    def bound_arms: (untyped) -> Array[String]?
 
     # @rbs error: RBS::DuplicatedDeclarationError
     # : (RBS::DuplicatedDeclarationError) -> String

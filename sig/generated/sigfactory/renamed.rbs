@@ -23,7 +23,8 @@ module Sigfactory
   # `:"ex\x74end"` does, is written out first, since each reader looks for
   # the word before it parses a text.
   class Renamed
-    # The methods of Ruby that the readers look for by name.
+    # The methods of Ruby that the readers look for by name. GivenNames gives
+    # its own list, since a name missing here hides a caller from it.
     WATCHED: Set[Symbol]
 
     # Those whose other names are put back. The readers of a class_eval find
