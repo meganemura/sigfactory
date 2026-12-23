@@ -19,9 +19,17 @@ module Sigfactory
     # without. passes says which of nil and false it takes beside those.
     # any says that no way through the method asks the value for a method
     # that some object lacks, keeps it, gives it back, or hands it to code
-    # that may do one of these. shapes says which calls it is about, by the
-    # number of arguments and whether a block comes with them ("2&"); nil is
-    # any call.
+    # that may do one of these. asks then holds methods that every object
+    # answers and that some way calls on it, as to_s. calls names the methods
+    # that the way runs on an object of the app's own, such as a view: the
+    # row says nothing where the app may answer one of them. shapes says which
+    # calls it is about, by the number of arguments and whether a block comes
+    # with them ("2&"); nil is any call.
+    #
+    # A method that ends in #* is every method of the class that no row names
+    # and that the caller found the class to answer (Interfaces.elements), and
+    # the place ** is each value of its keyword rest, one at a key with no row
+    # of its own among them.
     class Place < Data
       attr_reader method(): String
 
@@ -33,14 +41,16 @@ module Sigfactory
 
       attr_reader any(): bool
 
+      attr_reader calls(): Array[String]
+
       attr_reader shapes(): Array[String]?
 
-      def self.new: (String method, Integer | String place, Array[String] asks, Array[String] passes, bool any, Array[String]? shapes) -> instance
-                  | (method: String, place: Integer | String, asks: Array[String], passes: Array[String], any: bool, shapes: Array[String]?) -> instance
+      def self.new: (String method, Integer | String place, Array[String] asks, Array[String] passes, bool any, Array[String] calls, Array[String]? shapes) -> instance
+                  | (method: String, place: Integer | String, asks: Array[String], passes: Array[String], any: bool, calls: Array[String], shapes: Array[String]?) -> instance
 
-      def self.members: () -> [ :method, :place, :asks, :passes, :any, :shapes ]
+      def self.members: () -> [ :method, :place, :asks, :passes, :any, :calls, :shapes ]
 
-      def members: () -> [ :method, :place, :asks, :passes, :any, :shapes ]
+      def members: () -> [ :method, :place, :asks, :passes, :any, :calls, :shapes ]
     end
 
     # What Ruby's own methods ask, from calls of the methods themselves on
@@ -81,5 +91,7 @@ module Sigfactory
     # @rbs shapes: Array[String]? -- the shapes the call may have, nil where its text does not show them
     # : (String, Integer | String, Array[String]?) -> Place?
     def at: (String, Integer | String, Array[String]?) -> Place?
+
+    KEYS: String
   end
 end

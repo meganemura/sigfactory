@@ -33,4 +33,18 @@ class RubyCallsTest < Minitest::Test
   def test_initialize_is_read_by_the_calls_of_new
     refute C.may_call?("initialize")
   end
+
+  # `$stdout = Writer.new; puts` runs write(text), and refuses
+  # write(key:) with an ArgumentError before its body.
+  def test_a_call_from_c_misses_a_required_keyword
+    refute C.may_run?("write", %w[req keyreq key])
+    assert C.may_run?("write", %w[req key keyrest])
+    refute C.may_run?("stow", %w[req])
+  end
+
+  # Raising hands detailed_message its highlight:, and Enumerable each
+  # what to_a got.
+  def test_a_name_that_c_hands_keywords_counts_with_one
+    %w[detailed_message each call warn].each { assert C.may_run?(_1, %w[keyreq]), _1 }
+  end
 end

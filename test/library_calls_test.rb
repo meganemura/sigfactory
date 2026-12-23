@@ -57,6 +57,34 @@ class LibraryCallsTest < Minitest::Test
     ["op = :public_send\nx.send(op, name, rows)", "op = :method\ngo(op, :load)", "op = :eval\ngo(op, :load)", "go(\"_\#{x}\", :load)", "go(\"\#{x}\", :load)", "send(:public_send, :size)\ngo(:load)"].each { assert_empty passed(_1), _1 }
   end
 
+  # A fold with a first value and a name takes the last one as the name.
+  def test_the_first_value_of_a_fold_is_no_name
+    assert_empty passed("NAMES = %i[load]\nrows.reduce(Kit.pick, :|)")
+    assert_equal [[], [nil]], passed("rows.reduce(rows, Kit.pick)")
+    assert_equal [[], [nil]], passed("rows.reduce(Kit.pick)")
+    # A hash may fill itself with names whose text stands there.
+    fill = "module Kit\n  VIA = Hash.new { |all, type| all[type] = :\"on_\#{type}\" }\n  def self.go(x) = x.send(VIA[x.type], x)\nend\n"
+    assert_empty passed(fill)
+    { "on_" => "lo", ":\"on_\#{type}\"" => "Kit.pick(type)", "|all, type| all" => "|all, type| Kit.go(all); all" }.each { |from, to| assert_equal [[nil]], passed(fill.sub(from) { to }), to }
+    # A class may have an `inject` of its own.
+    own = "class Kit\n  def self.go(rows)\n    kit = new(rows)\n    kit.inject(Kit.pick, Kit.other)\n  end\n\n  def inject(one, two) = one\nend\n"
+    assert_empty passed(own)
+    [["kit = new(rows)", "kit = rows"], ["def inject", "def fold"], ["    kit.inject", "    kit = rows\n    kit.inject"], ["def self.go", "def go"]].each { |from, to| assert_equal [[], [nil]], passed(own.sub(from, to)), to }
+  end
+
+  def test_a_module_with_an_inject_of_its_own
+    kit = "module Kit\n  module Logger\n    class << self\n      def inject(items) = items\n    end\n  end\nend\n"
+    call = "def go = Kit::Logger.inject(Kit.pick)\n"
+    read = ->(*texts) { Sigfactory::LibraryCalls.in(call, { "load" => ["Page"] }, Set["Object"], *[Sigfactory::LibraryCalls::SENDS, Sigfactory::LibraryValues.none(["load"])], [//], Set.new, Sigfactory::LibraryCalls.injectors([call, *texts])).fetch("load", []) }
+    assert_empty read.(kit)
+    assert_empty read.("class Kit::Logger\n  def self.inject(items) = items\nend\n")
+    assert_equal [[], [nil]], read.(), "no module of the name"
+    assert_equal [[], [nil]], read.(kit.sub("class << self", "class Other")), "a method of its objects"
+    assert_equal [[], [nil]], read.(kit.sub("def inject", "def reduce"))
+    assert_equal [[], [nil]], read.(kit, "module Box\n  module Kit\n    class Logger < Array\n    end\n  end\nend\n"), "another module that the path may name"
+    assert_equal [[], [nil]], read.(kit, "Kit::Logger = rows\n"), "a constant with a value"
+  end
+
   # The name of the method may be a value for a while too: each name that
   # the text writes counts as the one, with what the send passes.
   def test_a_name_that_the_text_holds_as_a_value
@@ -147,7 +175,6 @@ class LibraryCallsTest < Minitest::Test
     ["\n  Owner.pick", "\tOwner.pick", "(Owner.pick)", "nil || Owner.pick", "y ? Owner.pick : :size", "\"\#{Owner.pick}\"", "Owner::pick"].each { assert_equal [[nil, "last"]], passed("x.send(#{_1}, rows, :last)"), _1 }
     ["x.send(*Owner.all)", "Owner.all.first.to_proc.call(x)"].each { assert_equal [nil], passed(_1), _1 }
     assert_equal [[], [nil]], passed("[x, rows].inject(Owner.pick)")
-    assert_empty passed("def inject(name) = name\ndef go = inject(Owner.pick)")
     ["rows.each(&-> { Owner.pick })", "rows.each(&Owner.pick)"].each { assert_empty passed(_1), _1 }
   end
 

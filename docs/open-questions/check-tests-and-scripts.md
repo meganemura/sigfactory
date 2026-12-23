@@ -21,6 +21,8 @@ One setting with a list of folders would hold the same question in another form,
 
 Both stay settings and start off (`Sigfactory.check_tests` and `Sigfactory.check_scripts` in `lib/sigfactory/reflect.rb`).
 `sigfactory checked` reads all of these files whatever the settings say, so a rename tool sees their calls.
+With `infer_types` on, the calls in these files count for the types that sigfactory writes, whatever the two settings say, since a test that passes a string to a method says as much of its parameter as `app/` does.
+The settings decide only whether the check says what is wrong in them.
 `check_db` and `check_templates` already decide by themselves, and their settings only turn them off.
 
 ## Size

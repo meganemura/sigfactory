@@ -22,11 +22,14 @@ It holds since each body ends in one of three ways, and in no other:
 | `TagBuilder#div`, `#br`, and each other element | `tag_string(...)` or `self_closing_tag_string(...)`, which are 2 and 1 | `SafeBuffer` |
 | `TagHelper#content_tag` | `tag_builder.content_tag_string(...)`, which is 1 | `SafeBuffer` |
 | `UrlHelper#link_to`, `NavigationHelper#link_to` | `content_tag("a", ...)` | `SafeBuffer` |
-| `UrlHelper#button_to`, `NavigationHelper#button_to` | `prevent_content_exfiltration(content_tag("form", ...))` | `SafeBuffer` |
+| `UrlHelper#button_to` | `prevent_content_exfiltration(content_tag("form", ...))` | `SafeBuffer` |
+| `NavigationHelper#button_to` | `form_tag(...) { ... }`, whose `form_tag_with_body` is 3 | `SafeBuffer` |
 | `AssetTagHelper#image_tag` | `tag("img", options)` | `SafeBuffer` |
 | `OutputSafetyHelper#raw` of a String, Symbol, number, boolean, or nil | `stringish.to_s.html_safe` | `SafeBuffer` |
 | `OutputSafetyHelper#safe_join` of an Array | `array.flatten.map! { ... }.join(sep).html_safe` | `SafeBuffer` |
 | `FormHelper#form_with` | `form_tag_with_body` or `form_tag_html`, which are 3 | `SafeBuffer` |
+
+Rails 8.2 moves `link_to` and `button_to` from `UrlHelper` to `NavigationHelper`. An app holds one of the two, and its type stands on the body in that module (`part: :navigation`).
 
 `tag`, `raw`, and `safe_join` have an overload that gives untyped. `tag(name)` with a name that may be nil gives either value, so it stays untyped. So do `raw` of an object, whose `to_s` the app may define, and `safe_join` of a value that may be no Array.
 

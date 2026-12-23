@@ -8,8 +8,8 @@ require "sigfactory/overloads"
 class OverloadsTest < Minitest::Test
   O = Sigfactory::Overloads
 
-  def overload(returns, required: 0, optional: 0, rest: false, keywords: [], optional_keywords: [], rest_keywords: false, block: nil, any: false)
-    O::Overload.new(required:, optional:, rest:, required_keywords: keywords, optional_keywords:, rest_keywords:, block:, returns:, any:)
+  def overload(returns, required: 0, optional: 0, rest: false, keywords: [], optional_keywords: [], rest_keywords: false, block: nil, any: false, yields: nil)
+    O::Overload.new(required:, optional:, rest:, required_keywords: keywords, optional_keywords:, rest_keywords:, block:, returns:, any:, yields:)
   end
 
   def call(positionals = 0, splat: false, keywords: [], keyword_splat: false, block: false)
@@ -18,18 +18,18 @@ class OverloadsTest < Minitest::Test
 
   # Model.where: one form takes nothing, the others the conditions.
   WHERE = [
-    O::Overload.new(required: 0, optional: 0, rest: false, required_keywords: [], optional_keywords: [], rest_keywords: false, block: nil, returns: "::Order::_WhereChain", any: false),
-    O::Overload.new(required: 0, optional: 0, rest: false, required_keywords: [], optional_keywords: %w[id note], rest_keywords: false, block: nil, returns: "::Order::Relation", any: false),
-    O::Overload.new(required: 1, optional: 0, rest: false, required_keywords: [], optional_keywords: [], rest_keywords: false, block: nil, returns: "::Order::Relation", any: false),
-    O::Overload.new(required: 1, optional: 0, rest: true, required_keywords: [], optional_keywords: [], rest_keywords: false, block: nil, returns: "::Order::Relation", any: false)
+    O::Overload.new(required: 0, optional: 0, rest: false, required_keywords: [], optional_keywords: [], rest_keywords: false, block: nil, returns: "::Order::_WhereChain", any: false, yields: nil),
+    O::Overload.new(required: 0, optional: 0, rest: false, required_keywords: [], optional_keywords: %w[id note], rest_keywords: false, block: nil, returns: "::Order::Relation", any: false, yields: nil),
+    O::Overload.new(required: 1, optional: 0, rest: false, required_keywords: [], optional_keywords: [], rest_keywords: false, block: nil, returns: "::Order::Relation", any: false, yields: nil),
+    O::Overload.new(required: 1, optional: 0, rest: true, required_keywords: [], optional_keywords: [], rest_keywords: false, block: nil, returns: "::Order::Relation", any: false, yields: nil)
   ].freeze
 
   # Model.find: one id, a list of ids, several ids, or a block.
   FIND = [
-    O::Overload.new(required: 1, optional: 0, rest: false, required_keywords: [], optional_keywords: [], rest_keywords: false, block: nil, returns: "::Order", any: false),
-    O::Overload.new(required: 1, optional: 0, rest: false, required_keywords: [], optional_keywords: [], rest_keywords: false, block: nil, returns: "::Array[::Order]", any: false),
-    O::Overload.new(required: 2, optional: 0, rest: true, required_keywords: [], optional_keywords: [], rest_keywords: false, block: nil, returns: "::Array[::Order]", any: false),
-    O::Overload.new(required: 0, optional: 0, rest: false, required_keywords: [], optional_keywords: [], rest_keywords: false, block: "required", returns: "::Order?", any: false)
+    O::Overload.new(required: 1, optional: 0, rest: false, required_keywords: [], optional_keywords: [], rest_keywords: false, block: nil, returns: "::Order", any: false, yields: nil),
+    O::Overload.new(required: 1, optional: 0, rest: false, required_keywords: [], optional_keywords: [], rest_keywords: false, block: nil, returns: "::Array[::Order]", any: false, yields: nil),
+    O::Overload.new(required: 2, optional: 0, rest: true, required_keywords: [], optional_keywords: [], rest_keywords: false, block: nil, returns: "::Array[::Order]", any: false, yields: nil),
+    O::Overload.new(required: 0, optional: 0, rest: false, required_keywords: [], optional_keywords: [], rest_keywords: false, block: "required", returns: "::Order?", any: false, yields: nil)
   ].freeze
 
   def test_where_gives_the_relation_whichever_form_takes_the_conditions
@@ -72,6 +72,6 @@ class OverloadsTest < Minitest::Test
     refute O.reachable?(overload("A"), call(block: true))
     refute O.reachable?(overload("A", block: "required"), call)
     assert O.reachable?(overload("A", block: "optional"), call)
-    assert O.reachable?(overload("A", any: true), call(4, block: true, keywords: %w[x]))
+    assert O.reachable?(overload("A", any: true, yields: nil), call(4, block: true, keywords: %w[x]))
   end
 end
