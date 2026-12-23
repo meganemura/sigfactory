@@ -370,6 +370,9 @@ module Sigfactory
     # method_missing may answer a name ahead of Rails' (Writer#ahead_of_routes).
     ROUTE_UNTYPED: String
 
+    # The route helpers a test of a controller answers (ControllerTests).
+    ROUTE_TESTED: String
+
     UNTYPED_ROUTE: String
 
     MISSING: String
@@ -747,7 +750,9 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
-      @resting: Array[[ String, Contracts::Contract ]]
+      @routed: Set[String]
+
+      @ahead: Hash[String, Array[[ Regexp, String ]]]
 
       @written: Hash[String, String]
 
@@ -809,6 +814,8 @@ module Sigfactory
 
       @relation_names: Array[String]?
 
+      @resting: Array[[ String, Contracts::Contract ]]
+
       @shipped_contract_names: Set[[ String, String ]]?
 
       @indexed_answers: Array[Facts::TypedMethod]?
@@ -865,9 +872,11 @@ module Sigfactory
 
       @ahead_answers: Hash[[ Array[String], String ], String?]
 
-      @routed: Set[String]
+      @booted: Set[String]
 
-      @ahead: Hash[String, Array[[ Regexp, String ]]]
+      @tested_routes: Array[String]?
+
+      @controller_tests: Set[String]
 
       attr_reader files: Hash[String, String]
 
@@ -1877,6 +1886,10 @@ module Sigfactory
       # : (String?) -> String?
       def url_helpers_of: (String?) -> String?
 
+      # @rbs name: String
+      # : (String) -> bool
+      def controller_test?: (String) -> bool
+
       # Whether the signature of the class or module includes the route
       # interfaces. A class whose superclass is the app's and includes the
       # same helpers inherits them.
@@ -1895,6 +1908,40 @@ module Sigfactory
       # @rbs name: String
       # : (String) -> Hash[String, String]
       def ahead_of_routes: (String) -> Hash[String, String]
+
+      # @rbs name: String
+      # @rbs routes: Array[String]
+      # : (String, Array[String]) -> Hash[String, String]
+      def answered_ahead: (String, Array[String]) -> Hash[String, String]
+
+      # The route helpers that a test of a controller answers, those whose
+      # name no other method has that a test or a controller may answer
+      # with. Whatever controller the test holds, such a name gives what the
+      # routes give.
+      # : () -> Array[String]
+      def tested_routes: () -> Array[String]
+
+      # Whether the owner of a def is a class of the app whose methods no
+      # test and no controller has: its superclasses are the app's own too,
+      # up to Object or Active Record's base class.
+      # @rbs owner: String
+      # : (String) -> bool
+      def never_tested?: (String) -> bool
+
+      # Whether the name is a class that the app defines and no library: the
+      # booted app showed it, or a checked text defines it and neither a
+      # signature nor the booted app has one of the name.
+      # @rbs name: String
+      # : (String) -> bool
+      def own_class?: (String) -> bool
+
+      # Why the test below ActionController::TestCase gets no route helper,
+      # nil where it gets the ones of tested_routes.
+      # @rbs namespace: Facts::Namespace
+      # @rbs outlines: Array[Outline::Namespace]
+      # @rbs known: ^(String) -> bool
+      # : (Facts::Namespace, Array[Outline::Namespace], ^(String) -> bool) -> String?
+      def untested_routes: (Facts::Namespace, Array[Outline::Namespace], ^(String) -> bool) -> String?
 
       # Whether the answer of ahead_of_routes holds every helper.
       # @rbs ahead: Hash[String, String]
@@ -2467,6 +2514,11 @@ module Sigfactory
       # Every route helper untyped, where a test needs it.
       # : () -> Array[String]
       def untyped_routes: () -> Array[String]
+
+      # The route helpers of a test of a controller. It answers neither the
+      # polymorphic routes nor main_app, which are no named route.
+      # : () -> Array[String]
+      def controller_test_routes: () -> Array[String]
 
       # Rails defines main_app on every app's routes. It answers the app's
       # route helpers wherever they are mixed in, even where an engine's

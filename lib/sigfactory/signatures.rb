@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require_relative "controller_tests"
 require_relative "contracts"
 require_relative "declarations"
 require_relative "extended_relations"
@@ -479,6 +480,8 @@ module Sigfactory
     # Every route helper untyped, for a test where the app's own
     # method_missing may answer a name ahead of Rails' (Writer#ahead_of_routes).
     ROUTE_UNTYPED = "Sigfactory::RouteUntypedHelpers" #: String
+    # The route helpers a test of a controller answers (ControllerTests).
+    ROUTE_TESTED = "Sigfactory::RouteTestedHelpers" #: String
     UNTYPED_ROUTE = "(*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped" #: String
     MISSING = "method_missing" #: String
 
@@ -1209,6 +1212,9 @@ module Sigfactory
       # @rbs @written: Hash[String, String]
       # @rbs @ahead: Hash[String, Array[[Regexp, String]]]
       # @rbs @routed: Set[String]
+      # @rbs @controller_tests: Set[String]
+      # @rbs @tested_routes: Array[String]?
+      # @rbs @booted: Set[String]
       # @rbs @ahead_answers: Hash[[Array[String], String], String?]
       # @rbs @late: Hash[String, Array[[Regexp, String]]]
       # @rbs @module_calls: Hash[String, Array[String]?]?
@@ -1386,8 +1392,18 @@ module Sigfactory
         end
         # The classes that hand a name on to Rails' route helpers: the ones
         # whose source said so, not those the booted app showed the mixin of.
-        shown = facts.namespaces.to_set(&:name)
+        @booted = shown = facts.namespaces.to_set(&:name) #: Set[String]
         @routed = merged.namespaces.select { _1.url_helpers && !shown.include?(_1.name) }.to_set(&:name) #: Set[String]
+        unanswered = Contracts.unrouted(contracts, facts.bodies, ControllerTests::TEST_CASE)
+        known = ->(name) { !namespace_named(name).nil? } #: ^(String) -> bool
+        by_name = outlines.group_by(&:name)
+        @controller_tests = Set.new #: Set[String]
+        merged.namespaces.each do |namespace|
+          next unless namespace.superclass == ControllerTests::TEST_CASE && (written_in = by_name[namespace.name])
+
+          why = unanswered || untested_routes(namespace, written_in, known)
+          why ? leave(namespace.name, "route helpers", why) : @controller_tests << namespace.name
+        end
         @assumed = []
         @resting = []
         # A template is filled with the values the booted app gave, so a
@@ -3258,6 +3274,10 @@ module Sigfactory
       #: (String?) -> String?
       def url_helpers_of(name) = name && namespace_named(name)&.url_helpers
 
+      # @rbs name: String
+      #: (String) -> bool
+      def controller_test?(name) = @controller_tests.include?(name)
+
       # Whether the signature of the class or module includes the route
       # interfaces. A class whose superclass is the app's and includes the
       # same helpers inherits them.
@@ -3281,21 +3301,90 @@ module Sigfactory
       def ahead_of_routes(name)
         return {} if [name, *superclasses(name)].none? { @routed.include?(_1) }
 
+        answered_ahead(name, [*@facts.route_helpers, *POLYMORPHIC_ROUTES, "main_app"])
+      end
+
+      # @rbs name: String
+      # @rbs routes: Array[String]
+      #: (String, Array[String]) -> Hash[String, String]
+      def answered_ahead(name, routes)
         # Rails' own test classes inherit from this one, which a signature
         # may declare, so that no fact holds the line between them.
-        # The module of the polymorphic routes gives what the helpers say.
-        owners = (lineage([name, TEST_CASE]) | OBJECT_ANCESTORS) - ROUTED_TESTS - [POLYMORPHIC]
+        # The module of the polymorphic routes gives what the helpers say,
+        # and so does what the signatures declare on Rails' test classes; a
+        # def that the app writes on one of those answers first.
+        owners = (lineage([name, TEST_CASE]) | OBJECT_ANCESTORS) - [POLYMORPHIC]
         written = [*owners, "*"].flat_map { @ahead.fetch(_1, []) }
         any = written.find { |pattern, _| pattern.match?(MISSING) }&.last
-        routes = [*@facts.route_helpers, *POLYMORPHIC_ROUTES, "main_app"]
         return routes.to_h { [_1, any] } if any
 
-        above = owners - [name]
+        above = owners - ROUTED_TESTS - [name]
         routes.filter_map do |route|
           first = written.find { |pattern, _| pattern.match?(route) }&.last ||
             @ahead_answers.fetch([above, route]) { @ahead_answers[[above, route]] = above.find { |owner| answers?(owner, :instance, route) } }
           [route, first] if first
         end.to_h
+      end
+
+      # The route helpers that a test of a controller answers, those whose
+      # name no other method has that a test or a controller may answer
+      # with. Whatever controller the test holds, such a name gives what the
+      # routes give.
+      #: () -> Array[String]
+      def tested_routes
+        @tested_routes ||= begin
+          written = @ahead.flat_map { |owner, found| never_tested?(owner) ? [] : found.map(&:first) }.reject { _1.match?(MISSING) }
+          @facts.route_helpers.reject do |route|
+            @facts.route_overrides.fetch(route, []).include?("") || @written.key?("#{ControllerTests::SPELLED}#{route}") || written.any? { _1.match?(route) }
+          end
+        end
+      end
+
+      # Whether the owner of a def is a class of the app whose methods no
+      # test and no controller has: its superclasses are the app's own too,
+      # up to Object or Active Record's base class.
+      # @rbs owner: String
+      #: (String) -> bool
+      def never_tested?(owner)
+        above = superclasses(owner)
+        above.pop if above.last == "ActiveRecord::Base"
+        [owner, *above].all? { own_class?(_1) } && (above.last || owner).then { |top| [nil, "ActiveRecord::Base"].include?(namespace_named(top)&.superclass) }
+      end
+
+      # Whether the name is a class that the app defines and no library: the
+      # booted app showed it, or a checked text defines it and neither a
+      # signature nor the booted app has one of the name.
+      # @rbs name: String
+      #: (String) -> bool
+      def own_class?(name)
+        return false unless namespace_named(name)&.kind == "class"
+
+        @booted.include?(name) || !(@declared.declared?(name) || outside?(name) || ControllerTests::ABOVE.include?(name))
+      end
+
+      # Why the test below ActionController::TestCase gets no route helper,
+      # nil where it gets the ones of tested_routes.
+      # @rbs namespace: Facts::Namespace
+      # @rbs outlines: Array[Outline::Namespace]
+      # @rbs known: ^(String) -> bool
+      #: (Facts::Namespace, Array[Outline::Namespace], ^(String) -> bool) -> String?
+      def untested_routes(namespace, outlines, known)
+        name = namespace.name
+        moved = @written[ControllerTests::MOVED]
+        return "#{moved} may change the controller or the routes of a test before the test calls a route helper" if moved
+
+        controller = ControllerTests.controller(name, outlines.map(&:tests).compact, ->(tests) { Signatures.resolve(tests, known) })
+        found = controller ? namespace_named(controller) : nil
+        return "sigfactory does not see which controller it tests" unless controller && found && found.kind == "class" && found.url_helpers == "paths"
+        return "a class inherits from it, and may test another controller" if @facts.namespaces.any? { _1.superclass == name }
+
+        made = (lineage([controller]) + [name]).find { |owner| !outside?(owner) && namespace_named(owner)&.defined_methods&.any? { _1.name == "initialize" && !_1.singleton } }
+        return "#{made} has an initialize of its own, so a test may have no controller" if made
+
+        answering = lineage(@facts.namespaces.select { _1.url_helpers == "paths" }.map(&:name)).uniq
+        any = answering.flat_map { @ahead.fetch(_1, []) }.find { |pattern, _| pattern.match?(MISSING) }&.last
+        any ||= answered_ahead(name, tested_routes).values.first
+        "#{any} may answer a name ahead of the route helper" if any
       end
 
       # Whether the answer of ahead_of_routes holds every helper.
@@ -4840,7 +4929,7 @@ module Sigfactory
           end
           "module ::#{name}\n#{methods.map { "  #{_1}\n" }.join}end\n"
         end
-        ["module ::Sigfactory\nend\n", *modules, polymorphic_routes, mounted_helpers, *untyped_routes].join("\n")
+        ["module ::Sigfactory\nend\n", *modules, polymorphic_routes, mounted_helpers, *untyped_routes, *controller_test_routes].join("\n")
       end
 
       # The module of the named routes includes Rails' polymorphic routes,
@@ -4861,6 +4950,15 @@ module Sigfactory
 
         methods = [*@facts.route_helpers, *POLYMORPHIC_ROUTES, "main_app"].uniq.sort.map { "  def #{Signatures.method_name(_1)}: #{UNTYPED_ROUTE}\n" }
         ["module ::#{ROUTE_UNTYPED}\n#{methods.join}end\n"]
+      end
+
+      # The route helpers of a test of a controller. It answers neither the
+      # polymorphic routes nor main_app, which are no named route.
+      #: () -> Array[String]
+      def controller_test_routes
+        return [] if @controller_tests.empty?
+
+        ["module ::#{ROUTE_TESTED}\n#{tested_routes.map { "  def #{Signatures.method_name(_1)}: (*untyped, **untyped) -> ::String\n" }.join}end\n"]
       end
 
       # Rails defines main_app on every app's routes. It answers the app's
@@ -5074,6 +5172,7 @@ module Sigfactory
           lines.concat(ROUTE_HELPERS.fetch(@namespace.url_helpers).map { "include ::#{_1}" })
         end
         lines.concat(routes_answered_first)
+        lines << "include ::#{ROUTE_TESTED}" if @writer.controller_test?(@name)
         # The named routes do not include mounted engines such as main_app.
         [ROUTE_PATHS, ROUTE_URLS].each do |name|
           lines << "include ::#{name}" if @namespace.includes.include?(Outline::ROUTES)

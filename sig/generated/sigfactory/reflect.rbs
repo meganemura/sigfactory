@@ -1458,6 +1458,16 @@ module Sigfactory
     # : () -> Array[String]
     def self.route_helpers: () -> Array[String]
 
+    # The names of route helpers that a method of the process has besides
+    # the ones a set of routes makes, each with the modules that hold it:
+    # "" for one that a controller, a test, or any object has now. A class
+    # that is above or below neither a controller nor a test never answers
+    # for one, and neither does an object's own class. A module can be mixed
+    # in later, so its name is kept for the texts to be asked.
+    # @rbs names: Array[String]
+    # : (Array[String]) -> Hash[String, Array[String]]
+    def self.route_overrides: (Array[String]) -> Hash[String, Array[String]]
+
     # Loads every class the app's autoloaders know, or, where one of the
     # gems' classes cannot load, the app's own.
     # @rbs root: String

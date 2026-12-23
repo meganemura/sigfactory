@@ -1,5 +1,5 @@
 {
- "sigfactory": 98,
+ "sigfactory": 100,
  "read_from": "app",
  "ruby": "4.0",
  "rails": "8.1.4.1",
@@ -108,6 +108,7 @@
   "rails_mailers_path",
   "rails_mailers_url"
  ],
+ "route_overrides": {},
  "routes": [
   {"lines":0,"path":null,"line":null,"controller":"::Rails::MailersController","action":"index","reason":"the route has no source location in the app"},
   {"lines":0,"path":null,"line":null,"controller":"::Rails::MailersController","action":"download","reason":"the route has no source location in the app"},
