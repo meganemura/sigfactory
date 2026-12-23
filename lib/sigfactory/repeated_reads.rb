@@ -121,8 +121,36 @@ module Sigfactory
       raises = ChangedReads.own_raise?(texts.values)
       by_place = ChangedReads.places(calls)
       effects = ChangedReads::Effects.new({}, by_place, steady, Set.new, {})
-      texts.sort.flat_map { |path, text| reading.include?(path) ? Bodies.new(path, text, by_place, steady, read_only, {}, effects).unsure(defined, raises) : [] }
+      writers = writers(texts)
+      texts.sort.flat_map { |path, text| reading.include?(path) ? Bodies.new(path, text, by_place, steady, read_only, {}, effects).unsure(defined, raises, writers) : [] }
     end
+
+    # The names of the defs whose text writes a variable of their object, or
+    # calls one of these names on it. `||=` fills a variable that has no value
+    # yet, which no test took for one.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Set[Symbol]
+    def self.writers(texts)
+      found = Set.new #: Set[Symbol]
+      calling = Hash.new { |all, name| all[name] = [] } #: Hash[Symbol, Array[Symbol]]
+      texts.each_value do |text|
+        pending = [[Prism.parse(text).value, nil]] #: Array[[Prism::Node, Symbol?]]
+        while (row = pending.pop)
+          node, name = row
+          name = node.name if node.is_a?(Prism::DefNode)
+          own = node if node.is_a?(Prism::CallNode) && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
+          if name && (WRITES.include?(node.class) || own&.attribute_write?) then found << name
+          elsif name && own then calling[own.name] << name
+          end
+          node.compact_child_nodes.each { pending << [_1, name] }
+        end
+      end
+      pending = found.to_a
+      pending.each { |name| calling.fetch(name, []).each { pending << _1 if found.add?(_1) } }
+      found
+    end
+
+    WRITES = [Prism::InstanceVariableWriteNode, Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableTargetNode].freeze #: Array[singleton(Prism::Node)]
 
     # What the rounds of a run withhold. A def without its type can take the
     # types away that showed its read, and get its own back in the next
@@ -523,11 +551,15 @@ module Sigfactory
     # One file's reads of the results that are steady by their bodies.
     class Bodies < Code
       # @rbs @object: String?
+      # @rbs @subject: String?
+      # @rbs @writers: Set[Symbol]
 
       # @rbs defined: Names
       # @rbs raises: bool
-      #: (Names, bool) -> Array[ChangedReads::Read]
-      def unsure(defined, raises)
+      # @rbs writers: Set[Symbol]
+      #: (Names, bool, Set[Symbol]) -> Array[ChangedReads::Read]
+      def unsure(defined, raises, writers)
+        @writers = writers
         @defined = defined
         @raises = raises
         # A test in the body of a class, or in no class, narrows too.
@@ -549,6 +581,7 @@ module Sigfactory
       # @rbs nodes: Array[Prism::Node]
       #: (Array[Prism::Node]) -> Array[ChangedReads::Read]
       def reads_of(nodes)
+        @same = same_records(nodes)
         reads = nodes.filter_map { |node| [node, value(node).to_s] if node.is_a?(Prism::CallNode) && pure_owner(node) && value(node) } #: Array[[Prism::CallNode, String]]
         reads.filter_map do |node, key|
           next if !narrowed?(node) || asked?(node)
@@ -557,7 +590,8 @@ module Sigfactory
           # read told it so, by whatever form of a test.
           told = receiver_of(node)
           tests = reads.filter_map { |other, same| other if same == key && before?(other, node, node) && (told || test?(other)) }
-          @object = value(node.receiver) unless told
+          @subject = value(node.receiver)
+          @object = @subject unless told
           test, change = change_after(nodes, key, tests, node)
           @object = nil
           next unless test && change
@@ -609,16 +643,49 @@ module Sigfactory
         case node
         when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableOrWriteNode,
              Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableTargetNode, Prism::ConstantWriteNode, Prism::ConstantPathWriteNode then true
-        when Prism::CallNode then super && names?(node)
+        when Prism::CallNode then (super && names?(node)) || asks?(node)
         else super
         end
       end
 
-      # A refusal that a method's own mark takes away is false but where such
-      # a call changes the object, and most texts hold one: `check` stays
-      # quiet there.
+      # Whether Ruby calls a method on the object of the read that the text
+      # does not write, and the method writes a variable. Most texts put some
+      # value into a string, so one whose def writes nothing keeps `check`
+      # quiet.
+      # @rbs node: Prism::Node
       #: (Prism::Node) -> bool
-      def asks?(_node) = false
+      def asks?(node)
+        parent = @parents[node]
+        return true if parent.is_a?(Prism::WhenNode) && parent.conditions.include?(node) && ((on = @parents[parent]).is_a?(Prism::CaseNode)) && asked([node, on.predicate], %i[=== ==])
+        return true if parent.is_a?(Prism::InNode) && parent.pattern.equal?(node) && ((on = @parents[parent]).is_a?(Prism::CaseMatchNode)) && asked([on.predicate], MATCHES)
+
+        case node
+        when Prism::EmbeddedStatementsNode then asked([node.statements&.body&.last], %i[to_s])
+        when Prism::EmbeddedVariableNode then asked([node.variable], %i[to_s])
+        when Prism::MultiWriteNode then asked([node.value], %i[to_ary])
+        when Prism::SplatNode then asked([node.expression], %i[to_a])
+        when Prism::AssocSplatNode then asked([node.value], %i[to_hash])
+        when Prism::ForNode then asked([node.collection], %i[each])
+        when Prism::AssocNode then asked([node.key], %i[hash eql?])
+        when Prism::RangeNode then asked([node.left, node.right], %i[<=>])
+        when Prism::MatchPredicateNode, Prism::MatchRequiredNode then asked([node.value], MATCHES)
+        else false
+        end
+      end
+
+      # @rbs node: Prism::Node
+      #: (Prism::Node) -> String
+      def describe(node) = asks?(node) ? "a method that Ruby calls for `#{node.location.slice.lines.first.to_s.strip}`" : super
+
+      MATCHES = %i[=== == deconstruct deconstruct_keys].freeze #: Array[Symbol]
+
+      # Whether one of the nodes gives the object of the read, and one of the
+      # names is a def that writes.
+      # @rbs nodes: Array[Prism::Node?]
+      # @rbs names: Array[Symbol]
+      #: (Array[Prism::Node?], Array[Symbol]) -> bool
+      def asked(nodes, names) = names.any? { @writers.include?(_1) } && nodes.any? { !_1.nil? && @same.fetch(value(_1).to_s, value(_1)) == @subject }
+
 
       # @rbs _node: Prism::CallNode
       # @rbs _rows: Array[Parameters::Call]
@@ -634,10 +701,20 @@ module Sigfactory
         value(node.receiver) == object || (node.arguments&.arguments || []).any? { value(_1) == object }
       end
 
+      # The methods that one of Ruby's own calls on its receiver: `==` for
+      # `!=`, and `each` for those of Enumerable.
+      # @rbs node: Prism::CallNode
+      #: (Prism::CallNode) -> Array[Symbol]
+      def through(node)
+        names = ANSWERED_BY.fetch(node.name, []) #: Array[Symbol]
+        calls_at(node).any? { |call| call.reached.any?(/\A::Enumerable#/) } ? names + %i[each] : names
+      end
+
       # @rbs node: Prism::CallNode
       #: (Prism::CallNode) -> bool
       def changes_nothing?(node)
         return false if IN_PLACE.include?(node.name) || (node.name.end_with?("!") && node.name != :!)
+        return false if !@defined.include?(node.name) && (asked(node.arguments&.arguments || [], CONVERSIONS) || (node.receiver ? asked([node.receiver], through(node)) : @subject == "self" && through(node).any? { @writers.include?(_1) }))
         return true if super
         return false if node.block.is_a?(Prism::BlockArgumentNode)
 

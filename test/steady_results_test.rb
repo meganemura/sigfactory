@@ -203,6 +203,20 @@ class SteadyResultsTest < Minitest::Test
     end
   end
 
+  # Ruby calls to_s, to_ary, ==, and others where the text names no method. One
+  # that writes is a change, and one that only reads is none.
+  def test_a_method_that_ruby_calls_by_itself_is_a_change_where_it_writes
+    forms = { "text" => ["to_s", "\"\#{self}\""], "symbol" => ["to_s", ":\"\#{self}\""], "written" => ["to_s", "format(\"%s\", self)"], "name" => ["to_s", "one = self\n\"\#{one}\""],
+              "parts" => ["to_ary", "a, b = self"], "splat" => ["to_a", "[*self]"], "unequal" => ["==(o)", "self != 1"], "asked" => ["===(o)", "case 1\nwhen self then 1\nend"],
+              "pattern" => ["deconstruct", "case self\nin [x] then 1\nend"], "keys" => ["deconstruct_keys(_)", "self => { a: }"], "key" => ["hash", "{ self => 1 }"] }
+    [["clear.to_s", forms.keys.sort], ["1.to_s", []], ["(@seen ||= 1).to_s", []]].each do |body, told|
+      text = forms.map do |name, (asked, code)|
+        "class #{name.capitalize}\n  attr_reader :note\n  def set = @note = \"abc\"\n  def clear = @note = nil\n  def #{asked} = #{body}\n  def #{name}\n    return \"\" unless note\n    #{code}\n    note.upcase\n  end\nend\n"
+      end.join
+      run_on(text) { |_, _, output| assert_equal told, output.lines.grep(/can be nil here/).map { |line| text.lines.first(line[/:(\d+):/, 1].to_i).join.scan(/def (\w+)$/).flatten.last }.sort, output }
+    end
+  end
+
   # An object of the class may be one of the subclass, whose method answers.
   def test_an_override_that_changes_takes_the_mark_away
     text = <<~'APP'
