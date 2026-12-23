@@ -7,7 +7,7 @@ require "sigfactory/workspace"
 
 # What the calls of a library's text pass to a class method of the app.
 class LibraryCallsTest < Minitest::Test
-  def passed(text) = Sigfactory::LibraryCalls.in(text, { "load" => ["Page"] }, Set["Object"]).fetch("load", [])
+  def passed(text, owners = ["Page"]) = Sigfactory::LibraryCalls.in(text, { "load" => owners }, Set["Object"]).fetch("load", [])
 
   def test_a_call_gives_the_symbols_it_writes_by_place
     { "x.load" => [[]], "x.class.load(rows, :last)" => [[nil, "last"]], "x&.load(rows, side)" => [[nil, nil]], "x.load rows, \"last\"" => [[nil, nil]],
@@ -34,6 +34,18 @@ class LibraryCallsTest < Minitest::Test
     ["x.method(:public_send).call(:load, row)", "[[x, :load]].each(&:send)", "[x, :load].reduce(:public_send)", "Kernel.instance_method(:method).bind_call(x, :load)", "x.send(:method, :send).(\"load\")",
      "delegate :load, to: :page", "def_delegators :@page, :size, :load", "[x, rows].inject(:load)", "x.singleton_class.alias_method(:go, :load)", "class << x; alias go load; end", "x.class_eval { alias_method :go, 'load' }", "x.to_enum(:load, rows)"].each { assert_equal [nil], passed(_1), _1 }
     ["x.method(:public_send).call(name, row)", "x.respond_to?(:load)", "module Store; alias_method :read, :load; alias read load; end", "class_methods { def load(row) = row; alias read load; alias_method :go, :load }", "module Store; class_methods { alias_method :go, :load }; end", "x.singleton_class.alias_method(:load, :go)", "Kernel.instance_method(:method).bind_call(x, name)\ngo([:load, row])", "rows.map(&:method)\ngo(:load)", "defaults :load, mode: 1", "delegate :size, to: :load"].each { assert_empty passed(_1), _1 }
+  end
+
+  # A private method of the app's objects runs where a library calls it on
+  # its own self, which such an object may be, or by a send that asks for no
+  # public one.
+  def test_a_private_method_of_an_object
+    { "module Kit; def go = load(rows, :last); end" => [[nil, "last"]], "class Case; def go = self.load(rows); end" => [[nil]], "x.send(:load, rows)" => [[nil]], "x.instance_exec { load(rows) }" => [[nil]], "x.method(:load)" => [nil],
+      "module Kit; def go = send(name, rows); NAMES = %i[load]; end" => [[nil]], "x.instance_eval(\"load(1)\")" => [nil], "x.to_enum(:load)" => [nil], "x.instance_method(:load)" => [nil],
+      "class Page; class_eval { alias_method :go, :load }; end" => [nil] }.each { |text, found| assert_equal found, passed(text, ["#"]), text }
+    ["x.load(rows, :last)", "Page.load(rows)", "x.public_send(:load, rows)", "x.try(:load, rows)", "rows.map(&:load)", "x.public_send(NAMES[y], rows)", "x.public_method(:load)", "x.public_send(Kit.pick, rows)", "rows.each(&Kit.pick)", ":load.to_proc"].each { assert_empty passed(_1, ["#"]), _1 }
+    # A class method of the name keeps the wider reading.
+    assert_equal [[nil, "last"]], passed("x.load(rows, :last)", ["#", "Page"])
   end
 
   # The name of a send may be a value for a while, and an eval's too.

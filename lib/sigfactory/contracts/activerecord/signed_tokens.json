@@ -587,7 +587,8 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "no gem gives a model class another verifier or another definition of a token after the app booted, and none replaces an encoder of Base64 then"
+        "no gem gives a model class another verifier or another definition of a token after the app booted, and none replaces an encoder of Base64 then",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],
@@ -730,7 +731,8 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "no gem gives a model class another verifier or another definition of a token after the app booted, and none replaces an encoder of Base64 then"
+        "no gem gives a model class another verifier or another definition of a token after the app booted, and none replaces an encoder of Base64 then",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],

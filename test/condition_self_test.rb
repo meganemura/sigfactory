@@ -22,6 +22,12 @@ class ConditionSelfTest < Minitest::Test
                  condition("class Pages\n  def self.keeps(*) = super(*, unless: proc do «params» end)\nend\n").first.written
   end
 
+  def test_rails_runs_the_lambda_of_a_layout_and_of_a_rescue_on_the_controller
+    assert_equal "layout -> {::Pages.new.instance_exec{ request.xhr? }}\n", condition("layout -> { «request».xhr? }\n").first.written
+    assert_equal "rescue_from KeyError, with: ->(error) {::Pages.new.instance_exec{ head(error) }}\n", condition("rescue_from KeyError, with: ->(error) { «head»(error) }\n").first.written
+    assert_nil condition("rescue_from KeyError, with: proc { |error| «head»(error) }\n").first.written
+  end
+
   # The value of another key, a lambda with a parameter, a call outside the
   # lambda, and a method of the controller itself run elsewhere or on nobody
   # knows what.
@@ -50,6 +56,10 @@ class ConditionSelfTest < Minitest::Test
           keeps :index, if: -> { parms[:page].blank? }
           keeps :index, unless: proc { request.get? && shown? }
           def self.later = keeps(params)
+          layout -> { request.xhr? ? false : "application" }
+          layout -> { requst.xhr? ? false : "application" }
+          rescue_from(KeyError, with: ->(error) { redirect_to("/", alert: error.message) })
+          rescue_from(KeyError, with: ->(error) { redirect_two("/", alert: error.message) })
 
           def index = head(:ok)
 
@@ -59,7 +69,7 @@ class ConditionSelfTest < Minitest::Test
         end
       RUBY
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
-      assert_equal %w[7 9], out.lines.filter_map { _1[/pages_controller\.rb:(\d+):/, 1] }, out + err
+      assert_equal %w[7 9 11 13], out.lines.filter_map { _1[/pages_controller\.rb:(\d+):/, 1] }, out + err
     end
   end
 end

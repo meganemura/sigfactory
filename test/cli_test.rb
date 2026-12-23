@@ -200,11 +200,11 @@ class CLITest < Minitest::Test
     in_copy do |dir|
       status, out, err = Shop.sigfactory(dir, "untyped")
       assert_equal [0, ""], [status, err]
-      assert_equal 79, out.lines.count { !_1.start_with?("  ") }
+      assert_equal 82, out.lines.count { !_1.start_with?("  ") }
       refute_includes out, "ActiveRecord::Base methods:"
       assert_includes out, "Tracking::Carrier methods: the signatures the app reads do not declare Tracking::Carrier, so sigfactory writes its methods untyped, as the booted app reports them\n  fix: declare it in a signature file under sig/\n"
       assert out.end_with?(<<~TEXT), out
-        activesupport: 54 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
+        activesupport: 61 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         factory_bot: 10 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         globalid: 2 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         mail: 2 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
@@ -218,7 +218,7 @@ class CLITest < Minitest::Test
 
       status, all, = Shop.sigfactory(dir, "untyped", "--all")
       assert_equal 0, status
-      assert_equal 620, all.lines.count { !_1.start_with?("  ") }
+      assert_equal 643, all.lines.count { !_1.start_with?("  ") }
       assert_includes all, "ActiveRecord::Base methods: the signatures the app reads do not declare ActiveRecord::Base, so sigfactory writes its methods untyped, as the booted app reports them (it comes from activerecord)\n"
       refute_includes all, "sigfactory untyped --all lists each"
       refute_match(/ReceiptMailer what its actions return/, out)
@@ -258,6 +258,8 @@ class CLITest < Minitest::Test
           fix: add the missing methods to the library's signature
         ActionCable::Connection::Base library methods: the library defines 6 methods on the class that its signature does not declare, so sigfactory writes them untyped, as the booted app reports them
           fix: add the missing methods to the library's signature
+        ActionController::Base::HelperMethods method cookies: its type reads through `ActionController::Cookies#cookies`, which stays untyped here, so it does not hold either
+          fix: give `ActionController::Cookies#cookies` its type, and this one follows
         ActionMailer::Base library methods: the library defines 86 methods on the class that its signature does not declare, so sigfactory writes them untyped, as the booted app reports them
           fix: add the missing methods to the library's signature
         ActionMailer::TrackedDelivery methods: the signatures the app reads do not declare ActionMailer::TrackedDelivery, so sigfactory writes its methods untyped, as the booted app reports them
@@ -266,6 +268,8 @@ class CLITest < Minitest::Test
           fix: declare it in a signature file under sig/
         ActionView::Base library methods: the library defines 42 methods on the class that its signature does not declare, so sigfactory writes them untyped, as the booted app reports them
           fix: add the missing methods to the library's signature
+        ActiveModel::Errors method full_messages: sigfactory types it only while ActiveModel::Errors#full_messages of activemodel is the method it checked, and here DistinctMessages is prepended and answers first, so it stays untyped
+          fix: leave ActiveModel::Errors#full_messages to activemodel, or declare this method in the app's own signature files if you know its type there
         ActiveModel::Errors method count_text: the app defines it on a library class, and sigfactory writes what the app defines untyped
         ActiveRecord::Base library methods: the library defines 34 methods on the class that its signature does not declare, so sigfactory writes them untyped, as the booted app reports them
           fix: add the missing methods to the library's signature
@@ -312,6 +316,16 @@ class CLITest < Minitest::Test
           fix: declare it in a signature file under sig/
         Shop::Application methods: the signatures the app reads do not declare Shop::Application, so sigfactory writes its methods untyped, as the booted app reports them
           fix: declare it in a signature file under sig/
+        Shop::Application method routes: railties's routes has a type only where nothing answers new ahead of the method it read after the app booted, and app/services/overrides/blank_errors_override.rb:11 may (a module mixed in where the boot does not run it, or a definition of new), so it stays untyped
+          fix: mix modules in where a class body or a boot block runs, or declare routes on the app's class in the app's own signature files if you know its type there
+        String method demodulize: activesupport's demodulize has a type only where nothing answers demodulize ahead of the method it read after the app booted, and app/services/overrides/blank_errors_override.rb:11 may (a module mixed in where the boot does not run it, or a definition of demodulize), so it stays untyped
+          fix: mix modules in where a class body or a boot block runs, or declare demodulize on the app's class in the app's own signature files if you know its type there
+        String method parameterize: activesupport's parameterize has a type only where nothing answers parameterize ahead of the method it read after the app booted, and app/services/overrides/blank_errors_override.rb:11 may (a module mixed in where the boot does not run it, or a definition of parameterize), so it stays untyped
+          fix: mix modules in where a class body or a boot block runs, or declare parameterize on the app's class in the app's own signature files if you know its type there
+        String method singularize: activesupport's singularize has a type only where nothing answers singularize ahead of the method it read after the app booted, and app/services/overrides/blank_errors_override.rb:11 may (a module mixed in where the boot does not run it, or a definition of singularize), so it stays untyped
+          fix: mix modules in where a class body or a boot block runs, or declare singularize on the app's class in the app's own signature files if you know its type there
+        String method underscore: activesupport's underscore has a type only where nothing answers underscore ahead of the method it read after the app booted, and app/services/overrides/blank_errors_override.rb:11 may (a module mixed in where the boot does not run it, or a definition of underscore), so it stays untyped
+          fix: mix modules in where a class body or a boot block runs, or declare underscore on the app's class in the app's own signature files if you know its type there
         String added methods: libraries add methods to Ruby's class, and no signature declares 3 of them, so sigfactory writes them untyped, as the booted app reports them
           fix: declare a method in one of the app's signature files to give it a type
         Thread added methods: libraries add methods to Ruby's class, and no signature declares 2 of them, so sigfactory writes them untyped, as the booted app reports them
@@ -340,7 +354,7 @@ class CLITest < Minitest::Test
         Tracking::Shipment::ActiveRecord_AssociationRelation methods in_batches: a shipped contract types them on Tracking::Shipment::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
         Tracking::Weight methods: the signatures the app reads do not declare Tracking::Weight, so sigfactory writes its methods untyped, as the booted app reports them
           fix: declare it in a signature file under sig/
-        actionpack: 1 class or module that no signature the app reads declares, written untyped as the booted app reports them
+        actionpack: 2 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         factory_bot: 10 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         sqlite3: 2 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
           sigfactory has no type of its own for them yet; sigfactory untyped --all lists each
@@ -358,7 +372,7 @@ class CLITest < Minitest::Test
       assert_includes entries, { "owner" => "ActiveRecord::Base", "subject" => "methods",
                                  "reason" => "the signatures the app reads do not declare ActiveRecord::Base, so sigfactory writes its methods untyped, as the booted app reports them (it comes from activerecord)",
                                  "fix" => nil, "library" => "activerecord" }
-      assert_equal 620, entries.size
+      assert_equal 645, entries.size
     end
   end
 

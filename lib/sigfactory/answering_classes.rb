@@ -33,6 +33,13 @@ module Sigfactory
     # Support's Hashes that read every name as a key.
     DELEGATORS = %w[Delegator SimpleDelegator ActiveSupport::OrderedOptions ActiveSupport::InheritableOptions].freeze #: Array[String]
 
+    # Action View's tag builder makes an element of any name.
+    ELEMENTS = "ActionView::Helpers::TagHelper::TagBuilder" #: String
+
+    # Active Support's texts that answer a question about any other text, as
+    # `Rails.env.staging?`.
+    INQUIRERS = %w[ActiveSupport::StringInquirer ActiveSupport::EnvironmentInquirer].freeze #: Array[String]
+
     # Rails' configurations keep a value under any name. One that was not
     # written raises when it is read.
     SETTINGS = %w[Rails::Railtie::Configuration Rails::Engine::Configuration Rails::Application::Configuration].freeze #: Array[String]
@@ -136,7 +143,9 @@ module Sigfactory
     # @rbs name: String
     #: (String, String) -> bool
     def any?(member, name)
-      sides(member).any? { |owner, singleton| takes?(owner, singleton) || (!singleton && name.end_with?("=") && SETTINGS.include?(owner)) }
+      sides(member).any? do |owner, singleton|
+        takes?(owner, singleton) || (!singleton && ((name.end_with?("=") && SETTINGS.include?(owner)) || (name.end_with?("?") && INQUIRERS.include?(owner))))
+      end
     end
 
     # The classes a member of a type names, each with whether the value is
@@ -180,7 +189,7 @@ module Sigfactory
     #: (String, bool, ?Array[[String, bool]]) -> bool
     def takes?(name, singleton, seen = [])
       return false if seen.include?([name, singleton])
-      return true if !singleton && DELEGATORS.include?(name)
+      return true if !singleton && (DELEGATORS.include?(name) || name == ELEMENTS)
 
       side = side(name) or return false
       return true if seen.empty? && !singleton && @facts.model(name).nil? && hashed?(name) && has?(name, "attributes", false)

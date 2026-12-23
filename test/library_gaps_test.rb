@@ -34,6 +34,16 @@ class LibraryGapsTest < Minitest::Test
     refute known?("assert_in_delta 60, seconds, «2»\n", whole, defines: true)
   end
 
+  def test_an_element_of_a_list_that_shows_one
+    ["%w[a b].sample.«size»\n", "[:a, \"b\#{1}\"].first.«size»\n", "[1, 2.5].max.«size»\n", "COLORS = %w[a b].freeze\ndef a = COLORS.sample.«size»\n"].each { assert known?(_1), _1 }
+    assert known?("%i[a b].last.«size»\n", "Type `(:a | :b | nil)` does not have method `size`")
+    ["[].first.«size»\n", "[*list].first.«size»\n", "[a].first.«size»\n", "[nil].first.«size»\n", "%w[a b].first(0).«size»\n", "%w[a b].min { 1 }.«size»\n", "%w[a b].find.«size»\n",
+     "COLORS = %w[a b]\nCOLORS.sample.«size»\n", "COLORS = [].freeze\nCOLORS.sample.«size»\n", "class A\n  COLORS = %w[a].freeze\nend\nclass B\n  COLORS = [].freeze\n  COLORS.sample.«size»\nend\n",
+     "Other::COLORS.sample.«size»\n", "COLORS.sample.«size»\n"].each { refute known?(_1), _1 }
+    refute known?("%w[a b].sample.«size»\n", defines: true)
+    refute known?("%w[a b].sample.«size»\n", "Type `::String` does not have method `size`")
+  end
+
   def test_the_parts_of_a_uri_with_a_host
     ["uri = URI.parse(url)\nuri.host.present? && uri.path.«size» > 1\n",
      "uri = URI.parse(url)\nif uri.host && go\n  uri.path.«size»\nend\n",

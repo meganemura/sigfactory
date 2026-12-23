@@ -1,6 +1,6 @@
 # HTML results
 
-What Action View's helpers that build HTML give: `link_to("Order", order)`, `image_tag("logo.png")`, `content_tag(:p, "Paid")`, `"<br>".html_safe`.
+What Action View's helpers that build HTML give: `link_to("Order", order)`, `image_tag("logo.png")`, `content_tag(:p, "Paid")`, `tag.p("Paid")`, `"<br>".html_safe`.
 
 Without this contract each of them is untyped, so a helper of an app that ends with one has an untyped result, and so has every helper that calls it.
 
@@ -18,7 +18,8 @@ It holds since each body ends in one of three ways, and in no other:
 |---|---|---|
 | `String#html_safe` | `ActiveSupport::SafeBuffer.new(self)` | `() -> SafeBuffer` |
 | `TagHelper#tag` with a name | 1 | `SafeBuffer` |
-| `TagHelper#tag` with no argument, or nil | `@tag_builder \|\|= TagBuilder.new(self)` | untyped |
+| `TagHelper#tag` with no argument | `@tag_builder \|\|= TagBuilder.new(self)` | `TagBuilder` |
+| `TagBuilder#div`, `#br`, and each other element | `tag_string(...)` or `self_closing_tag_string(...)`, which are 2 and 1 | `SafeBuffer` |
 | `TagHelper#content_tag` | `tag_builder.content_tag_string(...)`, which is 1 | `SafeBuffer` |
 | `UrlHelper#link_to`, `NavigationHelper#link_to` | `content_tag("a", ...)` | `SafeBuffer` |
 | `UrlHelper#button_to`, `NavigationHelper#button_to` | `prevent_content_exfiltration(content_tag("form", ...))` | `SafeBuffer` |
@@ -27,16 +28,24 @@ It holds since each body ends in one of three ways, and in no other:
 | `OutputSafetyHelper#safe_join` of an Array | `array.flatten.map! { ... }.join(sep).html_safe` | `SafeBuffer` |
 | `FormHelper#form_with` | `form_tag_with_body` or `form_tag_html`, which are 3 | `SafeBuffer` |
 
-`tag`, `raw`, and `safe_join` have a second overload that gives untyped. `tag(name)` with a name that may be nil reaches both, so it stays untyped. So do `raw` of an object, whose `to_s` the app may define, and `safe_join` of a value that may be no Array.
+`tag`, `raw`, and `safe_join` have an overload that gives untyped. `tag(name)` with a name that may be nil gives either value, so it stays untyped. So do `raw` of an object, whose `to_s` the app may define, and `safe_join` of a value that may be no Array.
 
-Left out, since each can give nil or another value: `capture`, `sanitize`, `link_to_if`, `concat`, `cache`. `tag` with no name gives the builder of elements, whose `method_missing` answers any name, so `tag.div` stays untyped too.
+Left out, since each can give nil or another value: `capture`, `sanitize`, `link_to_if`, `concat`, `cache`.
+
+### The elements of `tag`
+
+Action View makes the method of each element from text, all of them in one `class_eval`, so no def in its file shows one. The booted app reads the compiled code of each method instead. An element has a type where its code returns what `tag_string` or `self_closing_tag_string` of the builder gives, on every way out, and calls nothing else. On Rails 8.1 and on its main branch, that is each of the 128 elements.
+
+An element takes any arguments. Ruby lets `tag.div("Paid", "data-id" => 1)`, `tag.div(*parts)`, and `tag.div(...)` run, and a checker refuses some of them where the parameters have names.
+
+`method_missing` of the builder answers any other name, as `tag.order_card` calls it. No signature declares such a name on its own, so sigfactory declares the ones the app's code calls, untyped, and says nothing of a name it cannot find on the builder. A name that every object answers, such as `public_send`, stays Object's method.
 
 ## When the type goes away
 
 1. A body on the way is not one that somebody read: `sigfactory untyped` says which.
-2. Something answers a name of the list, or a name a body calls on itself (`tag`, `content_tag`, `tag_builder`, `form_tag_html`, `form_tag_with_body`, `prevent_content_exfiltration`), ahead of the library's def: a helper of the app, a module of a gem, a def on the view class. The booted app says so, and the checked code is asked on each run for a body that comes later: a def of the name, or one in a module that is mixed in later.
+2. Something answers a name of the list, or a name a body calls on itself (`tag`, `content_tag`, `tag_builder`, `content_tag_string`, `tag_string`, `form_tag_html`, `form_tag_with_body`, `prevent_content_exfiltration`), ahead of the library's def: a helper of the app, a module of a gem, a def on the view class. The booted app says so, and the checked code is asked on each run for a body that comes later: a def of the name, or one in a module that is mixed in later.
 3. The app writes `@tag_builder` on an object that has TagHelper.
-4. Something else answers `new` for SafeBuffer or TagBuilder (`makes:`).
+4. Something else answers `new` for SafeBuffer or TagBuilder (`makes:`). A text of the app that names `tag` as a symbol or a string takes the type of `tag` away too, since a call may define a method by it. One use does not: `delegate :tag, to: :helpers` in the body of a class, which gives that class a method of its own and touches no view.
 5. For `raw` and `safe_join`, a class of the checked code answers `html_safe` with a body of its own, since the text may be of such a subclass of String: `raw` takes one, and the `join` of a subclass of Array may give one.
 
 The booted app names each module it holds ahead of the library's def, with the classes that hold it. A module that stands ahead only in classes that no signature names answers no call the checker reads, so it takes no type away. Action View needs this: it includes a module with a `content_tag` of its own in the objects that build its form fields, and no view is one of them.

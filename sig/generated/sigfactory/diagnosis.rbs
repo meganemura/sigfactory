@@ -243,7 +243,8 @@ module Sigfactory
     def self.accepted: (Facts::Model, String) -> Array[String]?
 
     # Whether every member of Steep's type is one the keyword takes. A query
-    # condition also takes nil, an array, and a range of them.
+    # condition also takes nil, an array, and a range of them. `self` names no
+    # class here, so the blame for the call is not put on it.
     # @rbs type: String
     # @rbs accepted: Array[String]
     # @rbs query: bool

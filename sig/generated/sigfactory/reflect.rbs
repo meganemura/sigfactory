@@ -128,6 +128,8 @@ module Sigfactory
     # looked up through its parent: an app's subclass can cast to anything.
     BUILT_IN: Hash[String, [ String, String ]]
 
+    DECIMAL: String
+
     # A time zone aware attribute wraps the database type and reads in the
     # app's zone. Only these wrapped types are known to read as a time: an
     # adapter's own date type can read as something else, such as infinity.
@@ -376,6 +378,18 @@ module Sigfactory
     # @rbs type: String
     # : (untyped, String, String) -> bool
     def self.registered_group?: (untyped, String, String) -> bool
+
+    # Adds to the rows of the group modules what one gives a class that
+    # includes it and does not hold itself: rspec-rails defines `refute` on
+    # each group, and a feature group includes the app's route helpers, both
+    # in a block that runs on the include. So the row of a module says what
+    # a group with it answers. The class it is included in here belongs to no
+    # run of RSpec, and this runs last, in the process that is thrown away,
+    # so nothing else that is read can see what the blocks did.
+    # @rbs entry: Hash[Symbol, untyped]
+    # @rbs reader: Namespaces
+    # : (Hash[Symbol, untyped], Namespaces) -> void
+    def self.installed: (Hash[Symbol, untyped], Namespaces) -> void
 
     # The modules RSpec's configuration includes in every group, and in
     # each group of a type, as `config.include Capybara::DSL, type:
@@ -873,16 +887,9 @@ module Sigfactory
       # : () -> bool
       def self.definitions?: () -> bool
 
-      # Whether a text names Base64 for anything but a call on it or a
-      # constant in it. A write, a symbol, a string, or an argument can put
-      # another object, or other methods, in its place.
-      # @rbs text: String
-      # : (String) -> bool
-      def self.hands_base?: (String) -> bool
-
       # Whether Base64 answers the encoders a verifier calls with the defs
       # of its gem. A def of the app's after the boot is the contract's to
-      # ask of the texts (kept_names).
+      # ask of the texts too (kept_names).
       # : () -> bool
       def self.encoders?: () -> bool
 
@@ -893,6 +900,102 @@ module Sigfactory
       # @rbs klass: untyped
       # : (untyped, untyped) -> bool
       def self.plain?: (untyped, untyped) -> bool
+    end
+
+    # What the booted app holds of the values that methods of Active Support
+    # and Action Text read before they give a String or a list. Each question
+    # lists the library's own answer, so whatever a gem or the app puts there
+    # in its place is no.
+    module LibraryTexts
+      # What the name of a node's own rule starts with, which Action Text
+      # calls by its name.
+      NODE_RULE: Regexp
+
+      # A transliteration rule written in a text, which may be a Proc.
+      RULE: Regexp
+
+      # A write in a text that may run after the boot: of the backend of
+      # I18n, of the digest class, and of the encoder.
+      BACKEND: Regexp
+
+      # A write there of what I18n does with a locale that it cannot use: the
+      # handler of its own errors, which gives the result, whether a locale
+      # that no list names is refused, and the configuration that holds both.
+      LOCALES: Regexp
+
+      DIGEST: Regexp
+
+      ENCODER: Regexp
+
+      # A text that may define an encoder of Base64 again: a call has its
+      # name after a dot.
+      BASE64: Regexp
+
+      # One empty value where the block says yes, none where it says no or
+      # the library is not there.
+      # : () { () -> boolish } -> Array[Hash[String, String]]
+      def self.gate: () { () -> boolish } -> Array[Hash[String, String]]
+
+      # Whether the method of the class, and of each class below it, is one
+      # that the owners listed hold.
+      # @rbs klass: Class
+      # @rbs name: Symbol
+      # @rbs owners: Array[untyped]
+      # : (Class, Symbol, Array[untyped]) -> bool
+      def self.answered_by?: (Class, Symbol, Array[untyped]) -> bool
+
+      # Whether a copy, the text, and a part of each String are Strings: the
+      # methods are Ruby's own, or SafeBuffer's, which are asked here, since
+      # its gsub is made from a text and has no def to read.
+      # : () -> bool
+      def self.strings?: () -> bool
+
+      # The classes of the libraries with a reject of their own that gives a
+      # hash of the class. The contract stands on the body of each.
+      REJECTING: Array[String]
+
+      # Whether reject gives a list on each list and a hash on each hash: it
+      # is Ruby's own, or that of a class of REJECTING. A class that answers
+      # compact_blank itself is ahead of the type, which the answer for the
+      # method says.
+      # : () -> bool
+      def self.lists?: () -> bool
+
+      # Whether I18n's own transliterator answers with a table for each
+      # locale. A rule that is a Proc gives any value, and so does another
+      # handler of I18n's errors, which answers in place of the text. A
+      # locale that no list names may have any rule, so I18n has to refuse
+      # it.
+      # : () -> bool
+      def self.transliterated?: () -> bool
+
+      # Whether Base64 itself answers with the copy that module_function made
+      # of each def the contract read: Ruby names the def's line for both.
+      # : () -> bool
+      def self.base64?: () -> bool
+
+      # Whether a text names Base64 for anything but a call on it or a
+      # constant in it. A write, a symbol, a string, or an argument can put
+      # another object, or other methods, in its place.
+      # @rbs text: String
+      # : (String) -> bool
+      def self.hands_base?: (String) -> bool
+
+      # Whether the class that hashes a text is one of OpenSSL's or of
+      # Ruby's own digests.
+      # : () -> bool
+      def self.digests?: () -> bool
+
+      # Whether the encoder is one of Active Support's, the json gem's own
+      # generator writes the text, and the encoder gives a String for a text
+      # that it escapes.
+      # : () -> bool
+      def self.json?: () -> bool
+
+      # Whether each rule for a node is written in Action Text's own file:
+      # the conversion calls `plain_text_for_<name>_node` where there is one.
+      # : () -> bool
+      def self.plain_text?: () -> bool
     end
 
     # Whether nothing makes a subclass of a library's class but the library:
@@ -938,6 +1041,20 @@ module Sigfactory
       # @rbs names: Array[String]
       # : (Prism::Node, Array[String]) -> bool
       def self.names?: (Prism::Node, Array[String]) -> bool
+    end
+
+    # The methods of Action View's tag builder that take what an element
+    # takes. Which of them return an element is for the contract to say, by
+    # the compiled code of each (Definitions.compiled?): these are names.
+    module TagElements
+      BUILDER: String
+
+      # The public methods the builder itself has whose parameters are of
+      # the kinds given, each under the key a template names it by.
+      # @rbs key: String
+      # @rbs kinds: Array[Symbol]
+      # : (String, Array[Symbol]) -> Array[Hash[String, String]]
+      def self.read: (String, Array[Symbol]) -> Array[Hash[String, String]]
     end
 
     # Whether the count of rows that update_all and delete_all give is
@@ -1220,6 +1337,15 @@ module Sigfactory
     # : (Namespaces, Array[Hash[String, untyped]]) -> Hash[String, String]
     def self.indexed: (Namespaces, Array[Hash[String, untyped]]) -> Hash[String, String]
 
+    # The superclasses, nearest first, of each library class that a class
+    # of the app inherits from, so a reader of two families of the app's
+    # classes knows that no class of the app stands above that class. A
+    # superclass never changes, so what the boot shows holds on. A class
+    # with no name is left out: no text names it.
+    # @rbs namespaces: Array[Hash[Symbol, untyped]]
+    # : (Array[Hash[Symbol, untyped]]) -> Hash[String, Array[String]]
+    def self.lineages: (Array[Hash[Symbol, untyped]]) -> Hash[String, Array[String]]
+
     # The name Signatures gives the singleton class of Rails.application
     # where the object answers methods of its own (Facts::APPLICATION_OBJECT).
     APPLICATION_OBJECT: String
@@ -1256,12 +1382,12 @@ module Sigfactory
     # : (Array[Hash[String, untyped]]?, String) -> Array[Hash[Symbol, untyped]]?
     def self.typed_methods: (Array[Hash[String, untyped]]?, String) -> Array[Hash[Symbol, untyped]]?
 
-    # Each name ActiveSupport.on_load has run blocks for on one named class
-    # or module: a block the app hands it runs with that one as self. A name
-    # with several, such as :action_controller for both kinds of
-    # controller, says no one self.
-    # : () -> Array[Hash[Symbol, String]]
-    def self.load_hooks: () -> Array[Hash[Symbol, String]]
+    # Each name ActiveSupport.on_load has run blocks for, with the one named
+    # class or module it ran them on: a block the app hands it runs with that
+    # one as self. The base is nil for a name with several, such as
+    # :action_controller for both kinds of controller, and for an object.
+    # : () -> Array[Hash[Symbol, String?]]
+    def self.load_hooks: () -> Array[Hash[Symbol, String?]]
 
     # The name of each public method that nil answers in the booted app,
     # with `method_missing` where something other than Ruby's own answers
@@ -1269,6 +1395,21 @@ module Sigfactory
     # in C, where nothing tells it from Ruby's.
     # : () -> Array[String]
     def self.nil_answers: () -> Array[String]
+
+    # Which classes of the app give their objects another raise or fail than
+    # Kernel's, as `Shop::Job#raise`, and which classes and modules answer
+    # another one themselves, as `Shop::Job.raise`. Each is written with
+    # `raise` for both names. A member of a Struct whose names a call
+    # computes, or a method that is undefined, shows in no text.
+    # @rbs namespaces: Array[Hash[Symbol, untyped]]
+    # : (Array[Hash[Symbol, untyped]]) -> Array[String]
+    def self.other_raises: (Array[Hash[Symbol, untyped]]) -> Array[String]
+
+    # Whether the class gives its objects Kernel's method of the name.
+    # @rbs on: untyped
+    # @rbs name: Symbol
+    # : (untyped, Symbol) -> bool
+    def self.kernels?: (untyped, Symbol) -> bool
 
     # The belongs_to associations of each model whose writer is Active
     # Record's own on the model and on every model below it, each with the
@@ -1306,11 +1447,17 @@ module Sigfactory
     def self.binding_writer: (String) -> String?
 
     # What the calls in the files of the libraries pass that may reach each
-    # asked class method, given as `Box.load` (LibraryCalls).
+    # asked method, given as `Box.load`, or as `Box#load` for a private one
+    # of the class's objects, with the classes above it where the app's texts
+    # settle them, as `Crate?<Box#load` (LibraryCalls, GivenNames.asked).
     # @rbs asked: Array[String]
     # @rbs files: Array[String]
     # : (Array[String], Array[String]) -> Hash[String, Array[Array[String?]?]]
     def self.library_calls: (Array[String], Array[String]) -> Hash[String, Array[Array[String?]?]]
+
+    # The classes that the process holds, each with the ones above it.
+    # : () -> Hash[String, Array[String]]
+    def self.superclasses: () -> Hash[String, Array[String]]
 
     # The Ruby files that are neither the app's nor of the bundle: each that
     # the boot loaded or that the app requires, given as required, and each
@@ -1823,6 +1970,9 @@ module Sigfactory
     # Library classes with a method_missing whose calls a signature can
     # name all the same. A collector of formats has a method for each
     # registered format, and its method_missing raises for any other name.
+    # The tag builder has a method for each HTML element, and any other name
+    # the app calls on `tag` is declared from its text (Outline.tags); a
+    # refusal of one more is left out (AnsweringClasses).
     NAMED_CALLS: Array[String]
 
     # Whether the class or module of the name answers a call it does not
@@ -2190,8 +2340,22 @@ module Sigfactory
     # @rbs column: untyped
     # @rbs keys: Array[String]
     # @rbs untyped: Array[Hash[Symbol, untyped]]
-    # : (untyped, untyped, Array[String], Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
-    def self.attribute: (untyped, untyped, Array[String], Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
+    # @rbs made: Hash[String, Integer]
+    # : (untyped, untyped, Array[String], Array[Hash[Symbol, untyped]], Hash[String, Integer]) -> Hash[Symbol, untyped]
+    def self.attribute: (untyped, untyped, Array[String], Array[Hash[Symbol, untyped]], Hash[String, Integer]) -> Hash[Symbol, untyped]
+
+    # Why the methods Rails makes for an attribute give something else than
+    # its value in the attribute's type, nil when they give that. Rails makes
+    # each from a pattern and a name, and another pair may give the same
+    # method: an alias of another attribute with this name, or `total_was` of
+    # the attribute total beside a column total_was, where the order of the
+    # two decides. Each reader calls _read_attribute on self, which the
+    # model, a model below it, or a module of theirs may answer.
+    # @rbs klass: untyped
+    # @rbs name: String
+    # @rbs made: Hash[String, Integer]
+    # : (untyped, String, Hash[String, Integer]) -> String?
+    def self.displaced_reader: (untyped, String, Hash[String, Integer]) -> String?
 
     # @rbs type: untyped
     # : (untyped) -> untyped
@@ -2298,6 +2462,8 @@ module Sigfactory
 
       @expected: Set[String]?
 
+      @paths: untyped
+
       @url_helpers: Hash[String, untyped]
 
       @shipped_dirs: Array[String]?
@@ -2374,6 +2540,16 @@ module Sigfactory
       # @rbs name: String
       # : (String) -> String?
       def url_helpers_in: (String) -> String?
+
+      # The public methods of a class of a test library that the class
+      # defines itself, whatever file wrote them.
+      # @rbs klass: untyped
+      # : (untyped) -> Array[Hash[Symbol, untyped]]
+      def written_on: (untyped) -> Array[Hash[Symbol, untyped]]
+
+      # @rbs klass: untyped
+      # : (untyped) -> String?
+      def url_helpers_of: (untyped) -> String?
 
       # The classes and modules outside the app's own code that the read
       # ones mix in, descend from, or take as their self type, and in turn

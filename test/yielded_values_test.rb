@@ -36,6 +36,32 @@ class YieldedValuesTest < Minitest::Test
     end
   end
 
+  def misread(text, **) = Sigfactory::YieldedValues.new(text, calls(text, **)).misread
+
+  def test_a_def_that_holds_such_a_block_gives_no_type
+    text = "def get\n  pairs = b.each_with_index\n  @a = pairs.map { |a| keep(a) }\nend\n"
+    reason = "the block of `map` on line 3 takes the first of two values, and the checker reads both"
+    assert_equal [{ 1 => reason }, Set[2, 3]], misread(text)
+    [
+      "b.each_with_index.map { |a| a }", "b.each_with_index.map { |a = 1| a }", "b.each_with_index.map { |a; c| a }", "b.each_with_index.map { |*a| a }", "b.each_with_index.map { _1 }",
+      "b.each_with_index.map(&c)", "b.each_with_object(c.d).map { _1 }", "b.each_with_index.uniq { |a| a }", "b.each_with_index.lazy.map { |a| a }",
+      "for a in b do c end", "for a in b.each_with_index do c end"
+    ].each { |line| assert_equal [2], misread("\ndef get = #{line}").first.keys, line }
+    assert_equal [1], misread("a.map { |a| a }", type: "::Enumerator::Lazy[[::String, ::Integer], nil]").first.keys
+  end
+
+  def test_a_def_whose_blocks_take_what_the_checker_reads_keeps_its_type
+    [
+      "b.each_with_index.map { |a, i| a }", "b.each_with_index.map { |a,| a }", "b.each_with_index.map { _1 + _2 }", "b.each_with_index.map { 1 }", "b.each_with_index.map(&:up)",
+      "b.each_with_index.select { |a| a }", "b.each_with_index.sort_by { |a| a }", "for a, i in b.each_with_index do c end", "for a in [1] do c end"
+    ].each { |line| assert_empty misread("def get = #{line}").first, line }
+    assert_empty misread("def get = b.map { |a| a }", type: "::Array[[::String, ::Integer]]").first
+    # A Hash hands the block one Array.
+    text = "b.each_pair\n  .map { |a| a }"
+    hash = calls(text).map { _1.line == 1 ? _1.with(receiver_type: "::Hash[::String, ::Integer]") : _1 }
+    assert_empty Sigfactory::YieldedValues.new(text, hash).misread.first
+  end
+
   def test_it_is_read_as_the_first
     skip "`it` is Ruby 3.4's" if RUBY_VERSION < "3.4"
 

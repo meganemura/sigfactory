@@ -13,6 +13,14 @@ module Sigfactory
   # lands on is often a local or a constant that no text gives a class, and
   # a rule that asks for the receiver would have to know every such object.
   class ReplacedCalls
+    @bare: bool
+
+    @modules: Hash[String, Array[[ Integer, Integer ]]]
+
+    @around: Set[String]?
+
+    @made: Array[Redefined::Definition]
+
     @by_name: bool
 
     @unwritten: Array[[ String, Integer, String ]]
@@ -40,7 +48,8 @@ module Sigfactory
     # The checkers narrow a value by the answer of these, whichever class
     # gives it, so a definition on any class counts. They narrow by `==`,
     # `<`, and `<=` too, but keep in the union the class that a definition
-    # of its own is on.
+    # of its own is on. A class below BasicObject has none of them, so its
+    # method_missing gives the answer.
     BY_NAME: Array[String]
 
     # The last names of the modules whose methods may run on an object that
@@ -59,9 +68,9 @@ module Sigfactory
     # @rbs checked: Hash[String, String]
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs library: ^(String) -> bool
-    # @rbs booted: { ran: Set[String], held: Set[String], hooks: Set[String] }?
-    # : (Hash[String, String], Hash[String, String], Receivers::Hierarchy, ^(String) -> bool, ?booted: { ran: Set[String], held: Set[String], hooks: Set[String] }?) -> void
-    def initialize: (Hash[String, String], Hash[String, String], Receivers::Hierarchy, ^(String) -> bool, ?booted: { ran: Set[String], held: Set[String], hooks: Set[String] }?) -> void
+    # @rbs booted: { ran: Set[String], held: Set[String], hooks: Hash[String, String?] }?
+    # : (Hash[String, String], Hash[String, String], Receivers::Hierarchy, ^(String) -> bool, ?booted: { ran: Set[String], held: Set[String], hooks: Hash[String, String?] }?) -> void
+    def initialize: (Hash[String, String], Hash[String, String], Receivers::Hierarchy, ^(String) -> bool, ?booted: { ran: Set[String], held: Set[String], hooks: Hash[String, String?] }?) -> void
 
     # The last names of the modules that code mixes in while the app runs,
     # nil for any module.
@@ -87,6 +96,17 @@ module Sigfactory
 
     private
 
+    # The methods that a method of Ruby's own calls for the values it gives:
+    # every one of Enumerable goes through `each`, and so do those of a Set.
+    # @rbs name: String
+    # @rbs reached: Array[String]
+    # : (String, Array[String]) -> Array[String]
+    def asked: (String, Array[String]) -> Array[String]
+
+    # Those that take a list, or an object that says it is one, and those that
+    # add with the `+` of the elements.
+    ASKED: Hash[String, Array[String]]
+
     # @rbs name: String
     # : (String) -> String
     def last: (String) -> String
@@ -98,9 +118,9 @@ module Sigfactory
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs ran: Set[String]
     # @rbs held: Set[String]
-    # @rbs hooks: Set[String]
-    # : (Hash[String, String], Receivers::Hierarchy, Set[String], Set[String], Set[String]) -> Set[String]?
-    def handed: (Hash[String, String], Receivers::Hierarchy, Set[String], Set[String], Set[String]) -> Set[String]?
+    # @rbs hooks: Hash[String, String?]
+    # : (Hash[String, String], Receivers::Hierarchy, Set[String], Set[String], Hash[String, String?]) -> Set[String]?
+    def handed: (Hash[String, String], Receivers::Hierarchy, Set[String], Set[String], Hash[String, String?]) -> Set[String]?
 
     # The last names of modules, with those of the modules that they hold.
     # @rbs found: Set[String]
@@ -117,7 +137,23 @@ module Sigfactory
     # : (Hash[String, String], Set[String]) -> Set[String]
     def on_objects: (Hash[String, String], Set[String]) -> Set[String]
 
-    # A module's own singleton methods stay with the module.
+    # The last names of the modules whose methods a text gives to objects that
+    # may answer a name with what no def of their class shows: those of a
+    # class below one that a call makes (`Struct.new(:to_s)`) or below a
+    # delegator, those a refinement imports, and a module that takes its own
+    # methods as module functions, beside what it defines on itself.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Set[String]
+    def on_made_classes: (Hash[String, String]) -> Set[String]
+
+    # The classes whose objects hand a call to another object.
+    DELEGATORS: Array[String]
+
+    # A text that may write such a class, or a class below it.
+    MADE: Regexp
+
+    # A module's own singleton methods stay with the module, and what a
+    # concern's ClassMethods holds goes where the concern does.
     # @rbs definition: Redefined::Definition
     # @rbs owner: String
     # @rbs handed: Set[String]?
@@ -127,10 +163,23 @@ module Sigfactory
 
     # The places of the defs that stand in the block of a call that makes a
     # class from nothing, such as `Point = Struct.new(:x) do`: Redefined
-    # gives them no owner, and their class is no library's.
+    # gives them no owner, and their class is no library's. They answer the
+    # calls that a module makes on self where the class holds the module.
     # @rbs texts: Hash[String, String]
     # : (Hash[String, String]) -> Set[[String, Integer]]
     def made_classes: (Hash[String, String]) -> Set[[ String, Integer ]]
+
+    # The last names of the modules that a class made so holds, in its block
+    # or by its name, as `class Point` that is opened again or a class below
+    # it does, or nil for any module.
+    # @rbs texts: Hash[String, String]
+    # @rbs hierarchy: Receivers::Hierarchy
+    # : (Hash[String, String], Receivers::Hierarchy) -> Set[String]?
+    def in_made: (Hash[String, String], Receivers::Hierarchy) -> Set[String]?
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def made?: (Prism::Node) -> bool
 
     # The definitions that may land on an object of a library's class: one
     # on such a class, one on an object that the text does not name the
@@ -159,6 +208,14 @@ module Sigfactory
     # @rbs reached: Array[String]
     # : (String, Array[String]) -> String?
     def place: (String, Array[String]) -> String?
+
+    # The place in a class made from nothing that may answer the call, where
+    # the class may hold the module that the call stands in.
+    # @rbs path: String
+    # @rbs line: Integer
+    # @rbs name: String
+    # : (String, Integer, String) -> String?
+    def held: (String, Integer, String) -> String?
 
     # @rbs kind: Symbol
     # @rbs name: String
