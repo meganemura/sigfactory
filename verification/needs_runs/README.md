@@ -8,6 +8,7 @@ The value answers every name and records the calls on it.
 The syntax is all of Prism's node types that a method's body may hold, less literals and the parts that only read a constant or a global.
 
 On its first head the bodies below broke a claim. With them left out (`KNOWN`), 94,021 bodies in four seeds broke none, about 11,000 of each 23,500 with a need.
+A later head reads all of them as the runs do. Without `KNOWN`, 7 seeds of 24,000 leave one kind: `return x&.a if x.b; raise "no"` marks `a` as first. A way that ends with `raise` still has to take "first" away from what the other ways ask after they part.
 
 ## A need that a good run skips
 

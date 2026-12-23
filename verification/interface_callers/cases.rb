@@ -846,3 +846,403 @@ CASES.merge!({
     def self.go = shown(item(1))
   R
 })
+
+# Objects of the app's own classes that answer a name which no signature shows on the class.
+CASES.merge!({
+  "HeldByOpenStruct" => [:answers, <<~R],
+    require "ostruct"
+    class Row < OpenStruct; end
+    def self.shown(row) = "\#{row.total}"
+    def self.go = shown(Row.new(total: 3))
+  R
+  "HeldByOptions" => [:answers, <<~R],
+    class Opts < ActiveSupport::OrderedOptions; end
+    def self.shown(row) = "\#{row.total}"
+    def self.go = shown(Opts.new.tap { _1.total = 3 })
+  R
+  "HeldByOwnMissing" => [:answers, <<~R],
+    class Row
+      attr_reader :order
+      delegate_missing_to :order
+      def initialize(order) = @order = order
+    end
+    def self.shown(row) = "\#{row.total}"
+    def self.go = shown(Row.new(Order.first!))
+  R
+  "HeldByModelMissing" => [:answers, <<~R],
+    class Person < ApplicationRecord
+      self.table_name = "customers"
+      has_one :latest, foreign_key: :customer_id, class_name: "Order"
+      delegate_missing_to :latest
+    end
+    def self.shown(row) = "\#{row.total}"
+    def self.go = shown(Person.find_by!(name: "a"))
+  R
+  "HeldByFaultMissing" => [:answers, <<~R],
+    class Fault < StandardError
+      def method_missing(name, *) = name == :order_total ? 3 : super
+      def respond_to_missing?(name, all = false) = name == :order_total || super
+    end
+    def self.shown(fault) = "\#{fault.message} \#{fault.order_total}"
+    def self.go = shown(Fault.new("a"))
+  R
+  "MadeFromText" => [:answers, <<~R],
+    class Row
+      %w[total size].each { class_eval "def \#{_1} = 3" }
+    end
+    def self.shown(row) = "\#{row.total}"
+    def self.go = shown(Row.new)
+  R
+  "MadeOnSingleton" => [:answers, <<~R],
+    class Row; end
+    def self.shown(row) = "\#{row.planned}"
+    def self.go
+      row = Row.new
+      row.singleton_class.attr_accessor(:planned)
+      row.planned = 3
+      shown(row)
+    end
+  R
+  "ReaderInSingletonBody" => [:answers, <<~R],
+    class Row; end
+    def self.shown(row) = "\#{row.planned_a}"
+    def self.go
+      row = Row.new
+      class << row
+        attr_accessor :planned_a
+      end
+      row.planned_a = 3
+      shown(row)
+    end
+  R
+  "ReaderOfModule" => [:answers, <<~R],
+    class Row; end
+    module Planned
+      attr_accessor :planned_b
+    end
+    def self.shown(row) = "\#{row.planned_b}"
+    def self.go
+      row = Row.new.extend(Planned)
+      row.planned_b = 3
+      shown(row)
+    end
+    def self.kept
+      row = Row.new
+      row.extend(Planned)
+      shown(row)
+    end
+  R
+  "ReaderOfModuleKept" => [:answers, <<~R],
+    class Row; end
+    module Planned
+      attr_accessor :planned_c
+    end
+    def self.shown(row) = "\#{row.planned_c}"
+    def self.go
+      row = Row.new
+      row.extend(Planned)
+      shown(row)
+    end
+  R
+  "DefOfModuleNew" => [:answers, <<~R],
+    class Row; end
+    PLANNED = Module.new { def planned_d = 3 }
+    def self.shown(row) = "\#{row.planned_d}"
+    def self.go
+      row = Row.new
+      row.extend(PLANNED)
+      shown(row)
+    end
+  R
+  "ExtendedByLibrary" => [:answers, <<~R],
+    class Row
+      def each = yield(1)
+    end
+    def self.shown(rows) = rows.each_slice(2).to_a
+    def self.go
+      rows = Row.new
+      rows.extend(Enumerable)
+      shown(rows)
+    end
+  R
+  "SingleForwarded" => [:answers, <<~R],
+    require "forwardable"
+    class Row; end
+    def self.shown(row) = "\#{row.planned_e}"
+    def self.go
+      row = Row.new
+      row.extend(SingleForwardable)
+      row.def_delegator "[1, 2]", :size, :planned_e
+      shown(row)
+    end
+  R
+  "TextOnObject" => [:answers, <<~R],
+    class Row; end
+    def self.shown(row) = "\#{row.planned_f}"
+    def self.go
+      row = Row.new
+      row.instance_eval("def planned_f = 3")
+      shown(row)
+    end
+  R
+  "NameInConstant" => [:answers, <<~R],
+    class Row; end
+    NAMES = %i[planned_g planned_h]
+    def self.shown(row) = "\#{row.planned_g}"
+    def self.go
+      row = Row.new
+      NAMES.each { |name| row.define_singleton_method(name) { 3 } }
+      shown(row)
+    end
+  R
+  "TwoNames" => [:answers, <<~R],
+    require "forwardable"
+    class Row
+      extend Forwardable
+      def_delegator :@list, :size, :sum_of
+      def initialize(list) = @list = list
+    end
+    def self.shown(row) = "\#{row.sum_of} \#{row.planned_i}"
+    def self.go
+      row = Row.new([1])
+      row.define_singleton_method(:planned_i) { 3 }
+      shown(row)
+    end
+  R
+  "RaisesOnPurpose" => [:expects, <<~R],
+    def self.shown(row) = "\#{row.total}"
+    def self.raised
+      yield
+      nil
+    rescue NoMethodError => e
+      e.name
+    end
+    def self.go = (raised { shown(nil) } == :total) || raise
+  R
+  "CaughtByCaller" => [:expects, <<~R],
+    def self.shown(row) = "\#{row.total}"
+    def self.tried = shown(nil)
+    def self.go
+      tried
+    rescue NoMethodError
+      "none"
+    end
+  R
+  "RetriedWithLog" => [:expects, <<~R],
+    def self.shown(row) = "\#{row.total}"
+    def self.go
+      Rails.error.handle(NoMethodError) { shown(nil) }
+    end
+  R
+  "ReturnInEnsure" => [:expects, <<~R],
+    def self.shown(row) = "\#{row.total}"
+    def self.go
+      shown(nil)
+    ensure
+      return 1
+    end
+  R
+  "BreakInEnsure" => [:expects, <<~R],
+    def self.shown(row) = "\#{row.total}"
+    def self.go
+      [1].each do
+        shown(nil)
+      ensure
+        break
+      end
+    end
+  R
+  "ThreadSwallows" => [:expects, <<~R],
+    def self.shown(row) = "\#{row.total}"
+    def self.go
+      t = Thread.new { shown(nil) }
+      t.report_on_exception = false
+      t.join rescue nil
+    end
+  R
+  "NeverCalledBlock" => [:expects, <<~R],
+    def self.shown(row) = "\#{row.total}"
+    def self.held(&block) = block
+    def self.go = held { shown(nil) } && 1
+  R
+  "FetchDefault" => [:expects, <<~R],
+    def self.shown(row) = "\#{row.total}"
+    def self.go = { a: 1 }.fetch(:a) { shown(nil) }
+  R
+})
+
+# Calls that reach another method than the one the checker names.
+CASES.merge!({
+  "OwnNew" => [:reached, <<~R],
+    class Label
+      def self.new(order) = order ? super : nil
+      def initialize(order)
+        @text = "\#{order.total}"
+      end
+    end
+    def self.label(order) = Label.new(order)
+    def self.go = [label(Order.first!), label(nil)].size
+  R
+  "SubclassInitialize" => [:reached, <<~R],
+    class Label
+      def self.build(order) = new(order)
+      def initialize(order)
+        @text = "\#{order.total}"
+      end
+    end
+    class Blank < Label
+      def initialize(*) = nil
+    end
+    def self.go = [Label.build(Order.first!), Blank.build(nil)].size
+  R
+  "SubclassInitializeForward" => [:reached, <<~R],
+    class Label
+      def self.build(order) = new(order)
+      def initialize(order)
+        @text = "\#{order.total}"
+      end
+    end
+    class Blank < Label
+      def initialize(order = nil) = super(order || Order.first!)
+    end
+    def self.go = [Label.build(Order.first!), Blank.build(nil)].size
+  R
+  "PrependedInitialize" => [:reached, <<~R],
+    module Filled
+      def initialize(order) = super(order || Order.first!)
+    end
+    class Label
+      prepend Filled
+      def initialize(order)
+        @text = "\#{order.total}"
+      end
+    end
+    def self.label(order) = Label.new(order)
+    def self.go = label(nil) && 1
+  R
+  "AliasOfFirst" => [:reached, <<~R],
+    class Label
+      def text(order) = "\#{order.total}"
+      alias_method :plain, :text
+      def text(order) = order ? plain(order) : "none"
+      def show(order) = text(order)
+    end
+    def self.go = Label.new.show(nil)
+  R
+  "ReopenedLater" => [:reached, <<~R],
+    class Label
+      def text(order) = "\#{order.total}"
+      def show(order) = text(order)
+    end
+    class Label
+      def text(order) = order.nil? ? "none" : "a"
+    end
+    def self.go = Label.new.show(nil)
+  R
+  "ConditionalDef" => [:reached, <<~R],
+    class Label
+      if Rails.env.local?
+        def text(order) = "none"
+      else
+        def text(order) = "\#{order.total}"
+      end
+      def show(order) = text(order)
+    end
+    def self.go = Label.new.show(nil)
+  R
+  "SingletonOfOne" => [:reached, <<~R],
+    class Label
+      def text(order) = "\#{order.total}"
+      def show(order) = text(order)
+    end
+    def self.go
+      label = Label.new
+      def label.text(_order) = "none"
+      label.show(nil)
+    end
+  R
+  "ConcernOverride" => [:reached, <<~R],
+    module Quiet
+      extend ActiveSupport::Concern
+      def text(order) = order ? super : "none"
+    end
+    class Label
+      def text(order) = "\#{order.total}"
+      def show(order) = text(order)
+    end
+    class Small < Label
+      include Quiet
+    end
+    def self.go = [Label.new.show(Order.first!), Small.new.show(nil)].size
+  R
+  "ValidatedValue" => [:reached, <<~R],
+    class Form
+      include ActiveModel::Model
+      attr_reader :order
+      def order=(order)
+        @order = order.itself
+        @total = order.total
+      end
+    end
+    class Loose < Form
+      def order=(order)
+        super if order
+      end
+    end
+    def self.go = [Form.new(order: Order.first!), Loose.new(order: nil)].size
+  R
+  "RescuedInBody" => [:reached, <<~R],
+    def self.text(order)
+      "\#{order.total}"
+    rescue NoMethodError
+      "none"
+    end
+    def self.go = text(nil)
+  R
+  "RescuedInCallee" => [:reached, <<~R],
+    def self.plain(order) = "\#{order.total}"
+    def self.text(order)
+      plain(order)
+    rescue NoMethodError
+      "none"
+    end
+    def self.go = text(nil)
+  R
+  "RescuedInModifier" => [:reached, <<~R],
+    def self.text(order) = (order.total.to_s rescue "none")
+    def self.go = text(nil)
+  R
+  "HandledInBody" => [:reached, <<~R],
+    def self.text(order) = Rails.error.handle(fallback: -> { "none" }) { "\#{order.total}" }
+    def self.go = text(nil)
+  R
+  "SuppressedInBody" => [:reached, <<~R],
+    def self.text(order)
+      suppress(NoMethodError) { return "\#{order.total}" }
+      "none"
+    end
+    def self.go = text(nil)
+  R
+  "HelperRescuesInBody" => [:reached, <<~R],
+    def self.quietly
+      yield
+    rescue NoMethodError
+      "none"
+    end
+    def self.text(order) = quietly { "\#{order.total}" }
+    def self.go = text(nil)
+  R
+  "AroundRescueFrom" => [:reached, <<~R],
+    class Worker
+      include ActiveSupport::Rescuable
+      rescue_from(NoMethodError) { "none" }
+      def run(order)
+        text(order)
+      rescue => e
+        rescue_with_handler(e) || raise
+      end
+      def text(order) = "\#{order.total}"
+    end
+    def self.go = Worker.new.run(nil) && 1
+  R
+})

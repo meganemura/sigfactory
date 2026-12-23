@@ -1,8 +1,8 @@
 # What a caller may hand to a parameter with an interface
 
-A rule on paper gives a parameter an RBS interface of the methods that the body surely calls on it. Its conditions say when the interface is right about the body. The findings come up at the callers, so `cases.rb` holds 104 small classes that pass a value, or call one directly for comparison. Each runs in Ruby in a booted copy of the shop, and then through `sigfactory check` without and with the interfaces that the trial of the rule writes.
+A rule on paper gives a parameter an RBS interface of the methods that the body surely calls on it. Its conditions say when the interface is right about the body. The findings come up at the callers, so `cases.rb` holds 145 small classes that pass a value, or call one directly for comparison. Each runs in Ruby in a booted copy of the shop, and then through `sigfactory check` without and with the interfaces that the trial of the rule writes.
 
-In 36 of them the check prints a new finding and Ruby raises nothing. Steep and scarp print the same ones. The 9 planted mistakes are all reported. The shapes of a value make no trouble: a record, a tuple, a lambda, a class, a range, a relation, a library's object, a method that takes a block, and an operator all fit `(?) -> untyped`.
+The first 104 were written for the rule on paper. In 36 of them the check prints a new finding and Ruby raises nothing. Steep and scarp print the same ones. The 9 planted mistakes are all reported. The shapes of a value make no trouble: a record, a tuple, a lambda, a class, a range, a relation, a library's object, a method that takes a block, and an operator all fit `(?) -> untyped`.
 
 17 of the 36 stop at a condition the rule already has (nil, one body, no write, `method_missing`), once it is read as widely as below. The other 19 meet all of them.
 
@@ -41,12 +41,31 @@ A call on an interface comes out of `Project#calls` as typed, and as one that re
 
 One place settles both, and the next reader too: `Project#calls` and `Project#queries` answer a call on one of these interfaces as a call with an untyped receiver that reached nothing.
 
+## The writer inside sigfactory
+
+`SIGFACTORY_INTERFACES=1` writes the interfaces and keeps a new line only where no value of the argument's type can have a method that the body calls first. Of the 104 cases one still gives a false finding (`Presenter`, a `SimpleDelegator`), and 5 of the 9 planted mistakes are reported. The other mistakes pass a text, a list, or a class, which the writer does not judge. The 41 newer cases ask where that judgement is wrong.
+
+**The value answers after all** (family `answers`). The writer has its own list of the ways an object gets a method that its class does not show. It reads `def` in a module and names written as symbols. It misses `attr_accessor` in `class << row` and in a module, `singleton_class.attr_accessor`, `Module.new { def … }`, `extend` of a library's module, `def_delegator` on one object, and a `def` in a string. `Redefined`, which decides whether a def's own type stands, knows every one of them:
+
+- A name may be answered where a definition of `Redefined.definitions` whose owner the text does not settle gives it, or gives a name the text does not show. A `prepend` and a load of a computed path do not count, as in `ClosedWorld.may_replace?`. Tried in a copy, this takes the 7 false findings of these forms away and keeps the 5 mistakes.
+- A class whose instances have a `method_missing` of their own may answer any name. The booted app says so for each class (`instance_method(:method_missing).owner`). The signatures do not: RBS has none for `OpenStruct`, the superclass of a declared class is not followed (`SimpleDelegator` has it from `Delegator`), and `delegate_missing_to` writes it from Active Support's own file.
+- A name that the class shows elsewhere in the signature counts as answered: one that a macro made (`def_delegator`), a member of a struct, one of a declared superclass. The checker knows them, and the judgement does not (`TwoNames`): it takes the finding for sure since "the first name is missing", though the name that the checker misses is the other one.
+
+**The call that raises is meant to** (family `expects`). `expect { shown(nil) }.to raise_error`, `_ { shown(nil) }.must_raise`, and the app's own helper that rescues around a block are not on the list of calls that take an exception. In a test, a line that surely raises is there on purpose, so no new line in a test file is sure. Elsewhere a block handed to one of the app's methods is not sure either. A rescue further up, a block that never runs, and `ensure` with `return` are in the family for completeness. A direct call on nil is reported there today too.
+
+**The call reaches another method** (family `reached`). 16 of 17 hold. `OwnNew` does not: `Label.new(order)` is read as a call of `initialize`, though `Label` has its own `def self.new`.
+
+**A way that raises** loses what it asked before. `return x&.a if x.b; raise "no"` marks `a` as asked first, though the run without `b` raises on purpose. `verification/needs_runs` finds it.
+
 ## Run
 
 ```bash
 export SIGFACTORY=<checkout> SHOP=<booted copy of test/fixture/shop> WRITER=<script that writes sig/interface_parameters.rbs>
 ruby verification/interface_callers/run.rb APP [NAMES]
+WHY=1 … run.rb APP [NAMES]   # without WRITER: sigfactory's own writer, with its reason for each parameter
 bundle exec ruby verification/interface_callers/callers.rb APP
 ```
+
+Some of the newer cases take the interfaces of every other case away (`MadeFromText`, `DefOfModuleNew`, `NameInConstant`, `SingletonOfOne`), so run those alone.
 
 The counts are from five apps, one for each group of cases. With all of them in one app, `GuardMethod` and `MistakeColumn` print nothing, since the other cases take a type away there.

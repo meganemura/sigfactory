@@ -1,11 +1,11 @@
 # SIGFACTORY=<checkout> SHOP=<booted copy of test/fixture/shop> [WRITER=<script>] ruby run.rb APP [NAMES]
 # Writes each case into a fresh copy of the shop at APP, runs it in Ruby, then `sigfactory check` without and with the interfaces.
-# WRITER runs in APP and writes sig/interface_parameters.rbs, while sigfactory itself writes no interface.
-require "fileutils"; require "open3"
+# WRITER runs in APP and writes sig/interface_parameters.rbs. Without it sigfactory writes the interfaces itself, with SIGFACTORY_INTERFACES=1.
+require "fileutils"; require "json"; require "open3"
 load File.join(__dir__, "cases.rb"); app = File.expand_path(ARGV[0]); CASES.select! { |name, _| ARGV.drop(1).include?(name) } if ARGV.size > 1
 TREE = ENV.fetch("SIGFACTORY")
 ENVS = { "BUNDLE_GEMFILE" => "#{TREE}/Gemfile", "SIGFACTORY_CHECKER" => ENV.fetch("SIGFACTORY_CHECKER", "scarp"), "BUNDLER_VERSION" => nil }
-sf = ->(*args) { Open3.capture2e(ENVS, "bundle", "exec", "ruby", "-I#{TREE}/lib", "#{TREE}/exe/sigfactory", *args, chdir: app)[0] }
+sf = ->(*args, **more) { Open3.capture2e(ENVS.merge(more.transform_keys(&:to_s)), "bundle", "exec", "ruby", "-I#{TREE}/lib", "#{TREE}/exe/sigfactory", *args, chdir: app)[0] }
 under = ->(name) { name.gsub(/([a-z0-9])([A-Z])/, '\1_\2').downcase }
 unless ENV["AGAIN"]
   FileUtils.rm_rf(app); system("cp", "-a", ENV.fetch("SHOP"), app) or raise
@@ -26,13 +26,18 @@ FileUtils.rm_f(File.join(app, "go.rb")); FileUtils.rm_f(File.join(app, "sig/inte
 rbs = sf.("rbs"); warn rbs.lines.last(3).join
 found = ->(text) { text.scan(%r{^app/models/iface/(\w+)\.rb:(\d+)(?::\d+)?:? (.*)$}).group_by(&:first).transform_values { |rows| rows.map { |_, line, say| "#{line}: #{say}" } } }
 before = found.(File.write(File.join(app, "before.txt"), a = sf.("check", "--no-baseline")) && a)
-warn Open3.capture2e(ENVS, "bundle", "exec", "ruby", ENV.fetch("WRITER"), ".", chdir: app)[0].lines.last(3).join
-after = found.(File.write(File.join(app, "after.txt"), b = sf.("check", "--no-baseline")) && b)
-sigs = File.read(File.join(app, "sig/interface_parameters.rbs"))
+own = ENV["WRITER"] ? {} : { SIGFACTORY_INTERFACES: "1" }
+warn Open3.capture2e(ENVS, "bundle", "exec", "ruby", ENV.fetch("WRITER"), ".", chdir: app)[0].lines.last(3).join if own.empty?
+warn sf.("rbs", **own).lines.last(3).join unless own.empty?
+after = found.(File.write(File.join(app, "after.txt"), b = sf.("check", "--no-baseline", **own)) && b)
+sigs = own.empty? ? File.read(File.join(app, "sig/interface_parameters.rbs")) : ""
+decided = own.empty? ? [] : JSON.parse(File.read(File.join(app, ".sigfactory/results.json"))).fetch("interfaces")
 CASES.each do |name, (family, _)|
   key = under.(name); old = before.fetch(key, []); fresh = after.fetch(key, []) - old; gone = old - after.fetch(key, [])
   typed = sigs.scan(/^(?:class|module) Iface::#{name}(?:::\w+)*\n(.*?)^end/m).flatten.join.scan(/_Needs_\w+ \w+|\w+: ::_Needs_\w+/).size
+  mine = decided.select { _1["owner"].match?(/\A::Iface::#{name}(?:::|\z)/) }; typed += mine.count { _1["reason"].nil? }
   verdict = fresh.empty? ? (typed.zero? ? "untyped" : "quiet") : ruby[name] == "ok" ? "FALSE" : "true"
   puts format("%-8s %-10s %-22s typed %d, ruby %s", verdict, family, name, typed, ruby[name])
   fresh.each { puts "           + #{_1[0, 190]}" }; gone.each { puts "           - #{_1[0, 150]}" }
+  mine.each { puts "           #{_1["method"]}(#{_1["parameter"]}): #{_1["reason"][0, 150]}" if _1["reason"] } if ENV["WHY"]
 end
