@@ -13,6 +13,9 @@ class CastCodeTest < Minitest::Test
       when "sent" then %q{op = :alias_method; send(op, "to_" + "i", :replacement)}
       when "bound" then %q{maker = method("alias_" + "method"); maker.call("to_" + "i", :replacement)}
       when "direct_send" then %q{send(:alias_method, "to_" + "i", :replacement)}
+      when "cfg" then %q{include ActiveSupport::Configurable; config_accessor ("to_" + "i").to_sym, default: "wrong"}
+      when "classattr" then %q{class_attribute ("to_" + "i").to_sym, default: "wrong"}
+      when "static" then %q{class_attribute :to_i, default: "wrong"}
       when "control" then "def to_i = 1"
       else raise ArgumentError, form
       end
