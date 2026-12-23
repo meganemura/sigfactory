@@ -1,0 +1,189 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "sigfactory/interfaces"
+require "sigfactory/any_value"
+require "sigfactory/stored"
+require "sigfactory/workspace"
+
+# A parameter that a method keeps in an instance variable is read on through
+# the variable: by the rest of the run, by an object that the run makes, and
+# by the other methods of the object. Each row is held to Ruby: where an
+# interface is written, a call with a value that answers nothing never comes
+# back, and where `top` is, no method of the class asks the value for one.
+class StoredTest < Minitest::Test
+  Stored = Sigfactory::Stored
+  Interfaces = Sigfactory::Interfaces
+  Outline = Sigfactory::Outline
+  Results = Sigfactory::Results
+
+  # What every object answers here.
+  EVERYONE = %w[to_s nil? ! == is_a? class inspect hash].freeze
+
+  # Answers what every object does, and nothing else.
+  class Blank
+    def answers = false
+  end
+
+  # The writes of instance variables, as the checker reports them.
+  def writes(node, path, nesting = [], within = nil, singleton = false, found = [])
+    case node
+    when Prism::ClassNode, Prism::ModuleNode
+      nesting += [node.constant_path.slice]
+      within = nil
+    when Prism::DefNode then within, singleton = node.name.to_s, !node.receiver.nil?
+    when Prism::InstanceVariableWriteNode, Prism::InstanceVariableTargetNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode
+      found << Results::Assignment.new(path:, line: node.location.start_line, owner: "::#{nesting.join("::")}", name: node.name.to_s, type: "untyped", within:, singleton: within.nil? || singleton)
+    end
+    node.compact_child_nodes.each { writes(_1, path, nesting, within, singleton, found) }
+    found
+  end
+
+  # The decisions on the parameters of the texts' methods, by "Q#m x".
+  # below names each class's superclass in the texts.
+  def decide(source, below: {})
+    texts = { "q.rb" => source }
+    methods = Sigfactory::Needs.new(texts, ->(_, _) { [] }).methods
+    outlines = Outline.of(source)
+    readers = Outline.attribute_readers(source).to_h { |owner, name, variable| [[owner, name], variable] }
+    related = Hash.new { |hash, key| hash[key] = [] }
+    below.each { |low, high| related["::#{low}"] << "::#{high}" and related["::#{high}"] << "::#{low}" }
+    publics = outlines.to_h { |each| ["::#{each.name}", each.defined_methods.select { !_1.singleton && _1.visibility == "public" && _1.name != "initialize" }.map { |method| "::#{each.name}##{method.name}" }] }
+    families = methods.keys.to_h { |key| [key, (owner, name = key.split("#", 2)) && name ? related[owner].map { "#{_1}##{name}" }.select { methods.key?(_1) } : []] }
+    targets = lambda do |path, call|
+      line = call.location.start_line
+      around = methods.values.flatten.find { |each| line.between?(each.node.location.start_line, each.node.location.end_line) && each.node.location.start_offset <= call.location.start_offset && call.location.end_offset <= each.node.location.end_offset }
+      made = call.receiver
+      owner = around&.key.to_s[/\A(.*)[#.]/, 1]
+      reached = if call.name == :new then ["#{made ? "::#{made.slice}" : owner}#initialize"]
+                elsif made.nil? || made.is_a?(Prism::SelfNode) then ["#{owner}#{around&.key.to_s.include?("#") ? "#" : "."}#{call.name}"]
+                elsif made.is_a?(Prism::CallNode) && made.name == :new then ["#{made.receiver ? "::#{made.receiver.slice}" : owner}##{call.name}"]
+                elsif made.is_a?(Prism::ConstantReadNode) then ["::#{made.name}.#{call.name}"]
+                else []
+                end
+      reached.flat_map { [_1, *families[_1]] }.select { methods.key?(_1) || readers.key?(_1.split("#", 2)) }
+    end
+    stores, written = Stored.marked(methods, writes(Prism.parse(source).value, "q.rb"))
+    variables = Results.variables(written, attributes: Outline.attribute_writers(source), related: related.to_h)
+    variables = Sigfactory::Workspace.set_writes(variables, Sigfactory::Workspace.variable_sets(texts), related)
+    stored = Stored.new(stores, variables, methods, readers, targets, ->(owner) { Set[owner, *related[owner]] unless below["#{owner.delete_prefix("::")}"] == "Library" }, publics: ->(owner) { publics.fetch(owner, []) }, texts: texts.values)
+    everyone = ->(name) { EVERYONE.include?(name) }
+    known = Interfaces::Known.new(open: {}, families:, typed: Set.new, later: Set.new, makes: Set.new, everyone:, null: everyone, falsy: everyone)
+    needs = Sigfactory::Needs.new(texts, targets, stored:)
+    rows, refused = Interfaces.candidates(needs, known, Sigfactory::AnyValue.new(needs.methods, targets, everyone:, stored:))
+    (rows.map(&:decision) + refused).to_h { |each| ["#{each.owner.delete_prefix("::")}#{each.method.start_with?("self.") ? each.method.sub("self", "") : "##{each.method}"} #{each.parameter}", each] }
+  end
+
+  # What is written for x of a method: the methods, with `kept` where the
+  # object asks, or nil.
+  def asked(source, spot, **)
+    decision = decide(source, **).fetch(spot)
+    decision.asks.empty? ? nil : [*decision.asks, *("kept" if decision.kept)]
+  end
+
+  def klass(body) = "class Q\n#{body.gsub(/^/, "  ")}\nend\n"
+
+  # One run stores the value and asks it.
+  def test_a_run_that_stores_and_asks
+    {
+      "def m(x)\n  @x = x\n  @x.title\nend" => ["title"],
+      "def m(x)\n  @x, @y = x, 1\n  @x.title\nend" => ["title"],
+      "attr_reader :x\ndef m(x)\n  @x = x\n  read\nend\ndef read = self.x.title" => ["title"],
+      "def m(x)\n  @x = x\n  one\nend\ndef one = two\ndef two = @x.title" => ["title"],
+      "def m(x)\n  @x = x if x\n  @x.title\nend" => ["title"],
+      "def m(x)\n  @x = x\n  return if @x.nil?\n  @x.title\nend" => ["title"],
+      "def m(x)\n  @x = x\n  [1].each { @x.title }\nend" => nil,
+      "def m(x)\n  @x = x\n  @x.title if rand > 2\nend" => nil,
+      "def m(x)\n  @x.title rescue 1\n  @x = x\nend" => nil,
+      "def m(x)\n  @x = x if rand > 2\n  @x.title rescue 1\nend" => nil,
+      "def m(x)\n  @x = x\n  read\nend\ndef read\n  @x.title\nrescue NoMethodError\n  1\nend" => nil,
+      "def m(x)\n  @x = x\n  read\nend\ndef read = catch(:a) { throw :a; @x.title }" => nil,
+      "def m(x)\n  @x = x\n  read { return 1 }\nend\ndef read\n  yield\n  @x.title\nend" => nil,
+      "def m(x)\n  @x = x\n  [1].each { break }\n  @x.title\nend" => ["title"]
+    }.each do |body, expected|
+      expected.nil? ? assert_nil(asked(klass(body), "Q#m x"), body) : assert_equal(expected, asked(klass(body), "Q#m x"), body)
+      assert_raises(NoMethodError, body) { build(klass(body)).new.m(Blank.new) } if expected
+    end
+  end
+
+  # Something else may stand in the variable when it is read.
+  def test_a_variable_that_may_hold_another_value
+    [
+      "def m(x)\n  @x = x\n  @x = \"\"\n  @x.upcase\nend",
+      "def n = @x = \"\"\ndef m(x)\n  @x = x\n  n\n  @x.upcase\nend",
+      "attr_writer :x\ndef m(x)\n  @x = x\n  self.x = \"\"\n  @x.upcase\nend",
+      "def m(x)\n  @x = x\n  instance_variable_set(:@x, \"\")\n  @x.upcase\nend",
+      "def m(x)\n  @x = x\n  @x ||= \"\"\n  @x.upcase\nend",
+      # The method runs again on the same object before the read.
+      "def m(x, again = true)\n  @x = x\n  m(\"\", false) if again\n  @x.upcase\nend",
+      "def m(x, again = true)\n  @x = x\n  n if again\n  @x.upcase\nend\ndef n = o\ndef o = m(\"\", false)",
+      "def m(x, again = true)\n  @x = x\n  send(:m, \"\", false) if again\n  @x.upcase\nend",
+      "def m(x, again = true)\n  @x = x\n  R.turn(self) if again\n  @x.upcase\nend",
+      "def m(x, &block)\n  @x = x\n  block&.call\n  @x.upcase\nend",
+      "def m(x)\n  @x = x\n  yield if block_given?\n  @x.upcase\nend",
+      "def m(x)\n  @x = x\n  @hook&.call\n  @x.upcase\nend"
+    ].each { |body| assert_nil asked(klass(body), "Q#m x"), body }
+    assert_nil asked("class Q\n  def m(x)\n    @x = x\n    n\n    @x.upcase\n  end\n  def n = nil\nend\nclass P < Q\n  def n = @x = \"\"\nend\n", "Q#m x", below: { "P" => "Q" })
+  end
+
+  # An object that the run makes keeps the value and is asked at once.
+  def test_an_object_made_for_one_call
+    made = "class R\n  def initialize(x) = @x = x\n  def call = @x.title\n  def maybe = rand > 2 ? @x.title : 1\nend\n"
+    assert_equal ["title"], asked("#{made}#{klass("def m(x) = R.new(x).call")}", "Q#m x")
+    assert_equal ["title"], asked("class Q\n  def initialize(x) = @x = x\n  def self.m(x) = new(x).call\n  def call = @x.title\nend\n", "Q.m x")
+    assert_nil asked("#{made}#{klass("def m(x) = R.new(x).maybe")}", "Q#m x")
+    assert_nil asked("#{made}#{klass("def m(x) = R.new(x)")}", "Q#m x")
+    assert_nil asked("#{made}#{klass("def m(x) = R.new(x).dup.call")}", "Q#m x")
+    assert_nil asked("#{made.sub("= @x = x", "\n    return if rand > 2\n    @x = x\n  end")}#{klass("def m(x) = R.new(x).call")}", "Q#m x")
+  end
+
+  # No method of the class asks the variable for anything.
+  def test_a_variable_that_takes_any_value
+    base = "def initialize(x) = @x = x\n"
+    ["def read = \"\#{@x}\"", "attr_reader :x\nprivate :x\ndef read = x.nil?", "def read = @x.nil? ? 1 : 2", "def read = [1, 2].size"].each do |body|
+      assert_equal [Interfaces::TOP], asked(klass(base + body), "Q#initialize x"), body
+      assert build(klass(base + body)).new(Blank.new).read
+    end
+    ["def read = @x", "def read\n  return @x\nend", "def read = keep(@x)\ndef keep(y) = y.title", "def read = instance_variable_get(:@x).title", "def read = [@x].first",
+     "attr_reader :x\ndelegate :title, to: :x", "def read = \"\#@x\"", "define_method(:read) { @x.title }", "def read = other { @x.title }", "def read = instance_variables"].each do |body|
+      refute_equal [Interfaces::TOP], asked(klass(base + body), "Q#initialize x"), body
+    end
+    refute_equal [Interfaces::TOP], asked("class Q < Library\n  def initialize(x) = @x = x\nend\n", "Q#initialize x", below: { "Q" => "Library" })
+    # A class below, or a method that hands its own parameter to a class with
+    # a public reader, may ask for more.
+    refute_equal [Interfaces::TOP], asked("#{klass(base)}class P < Q\n  def read = @x.title\nend\n", "Q#initialize x", below: { "P" => "Q" })
+    shown = klass("attr_reader :x\n#{base}def self.m(x) = new(x).x.title")
+    assert_equal [Interfaces::TOP], asked(shown, "Q#initialize x")
+    refute_equal [Interfaces::TOP], asked(shown, "Q.m x")
+  end
+
+  # The object asks, and no run of initialize does.
+  def test_what_the_object_asks
+    base = "def initialize(x) = @x = x\n"
+    {
+      "def one = @x.title" => %w[title kept],
+      "def one = @x.title\ndef two = @x.name" => %w[name title kept],
+      "def one = two\nprivate\ndef two = @x.title" => %w[title kept],
+      "def one = @x.title if true\nprivate\ndef two = @x.name" => nil,
+      "def one = rand > 2 ? @x.title : 1\ndef two = @x.name" => %w[name kept],
+      "def one = raise(NotImplementedError)" => nil,
+      "private\ndef two = @x.title" => nil,
+      "protected\ndef two = @x.title" => nil
+    }.each do |body, expected|
+      expected.nil? ? assert_nil(asked(klass(base + body), "Q#initialize x"), body) : assert_equal(expected, asked(klass(base + body), "Q#initialize x"), body)
+    end
+    # The run of initialize asks: the stronger statement stands alone.
+    assert_equal %w[title], asked(klass("def initialize(x)\n  @x = x\n  @x.title\nend\ndef one = @x.name"), "Q#initialize x")
+    # A class below answers the method without the value.
+    assert_nil asked("#{klass("#{base}def one = @x.title")}class P < Q\n  def one = 1\nend\n", "Q#initialize x", below: { "P" => "Q" })
+  end
+
+  def test_nil_where_no_method_of_the_object_asks_nil_for_anything
+    source = klass("def initialize(x) = @x = x\ndef one = @x&.title\ndef two\n  return if @x.nil?\n  @x.name\nend")
+    assert_equal %w[nil], decide(source).fetch("Q#initialize x").passes
+    assert_empty decide(source.sub("@x&.title", "@x.title")).fetch("Q#initialize x").passes
+  end
+
+  # The class of the source, apart from every other.
+  def build(source) = Module.new.tap { _1.module_eval(source) }.const_get(:Q)
+end

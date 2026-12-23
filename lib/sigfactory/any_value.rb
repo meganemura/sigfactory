@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "needs"
+require_relative "stored"
 
 module Sigfactory
   # The parameters that take any value: no read of the parameter asks for a
@@ -73,6 +74,8 @@ module Sigfactory
     # @rbs @handed: Set[[String, Needs::place]]
     # @rbs @path: String
     # @rbs @ending: Set[String]
+    # @rbs @stored: Stored?
+    # @rbs @shown: Set[[String, Needs::place]]
 
     # @rbs methods: Hash[String, Array[Needs::Method]]
     # @rbs targets: ^(String, Prism::CallNode) -> Array[String]
@@ -81,8 +84,9 @@ module Sigfactory
     # @rbs narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool -- whether the checker knows a class for the receiver of a call, or for the argument at a place
     # @rbs classes: ^(String) -> bool -- whether a name is a class of the app with Ruby's own `===`
     # @rbs library: ^(String, Needs::place) -> LibraryPlaces::Place? -- what a method of Ruby or a library does with the value at a place
-    #: (Hash[String, Array[Needs::Method]] methods, ^(String, Prism::CallNode) -> Array[String] targets, everyone: ^(String) -> bool, ?equals: ^(String, Prism::CallNode) -> bool, ?narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool, ?classes: ^(String) -> bool, ?library: ^(String, Needs::place) -> LibraryPlaces::Place?) -> void
-    def initialize(methods, targets, everyone:, equals: ->(_, _) { false }, narrowed: ->(_, _, _) { false }, classes: ->(_) { false }, library: ->(_, _) {})
+    # @rbs stored: Stored? -- the variables that keep a parameter
+    #: (Hash[String, Array[Needs::Method]] methods, ^(String, Prism::CallNode) -> Array[String] targets, everyone: ^(String) -> bool, ?equals: ^(String, Prism::CallNode) -> bool, ?narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool, ?classes: ^(String) -> bool, ?library: ^(String, Needs::place) -> LibraryPlaces::Place?, ?stored: Stored?) -> void
+    def initialize(methods, targets, everyone:, equals: ->(_, _) { false }, narrowed: ->(_, _, _) { false }, classes: ->(_) { false }, library: ->(_, _) {}, stored: nil)
       @methods = methods
       @targets = targets
       @everyone = everyone
@@ -90,6 +94,8 @@ module Sigfactory
       @narrowed = narrowed
       @classes = classes
       @library = library
+      @stored = stored
+      @shown = stored&.shown || Set.new
       @names = Set.new
       @alone = nil
       @handed = Set.new
@@ -100,9 +106,18 @@ module Sigfactory
         places = defs.map { Needs.places(_1.node) }
         (places.first || {}).each_key { |place| reads[[key, place]] = defs.zip(places).map { |each, named| (name = named&.fetch(place, nil)) && read(each, name) }.then { |all| all.include?(nil) ? nil : all.compact.reduce(:|) } }
       end
+      # A variable that keeps a parameter takes any value where every method
+      # that may read it does.
+      stored&.places&.each do |spot, (defs, name)|
+        found = defs.map { read(_1, name) }
+        reads[spot] = found.include?(nil) ? nil : found.compact.reduce(Set.new, :|)
+      end
       @held = reads.transform_values { !_1.nil? }
       loop do
-        lost = @held.select { |spot, held| held && !reads.fetch(spot).to_a.all? { @held.fetch(_1, false) } }
+        # What an object with a public reader is made of goes on to whoever
+        # calls the reader, so a method that hands its parameter there may ask
+        # for more.
+        lost = @held.select { |spot, held| held && !reads.fetch(spot).to_a.all? { @held.fetch(_1, false) && !@shown.include?(_1) } }
         break if lost.empty?
 
         lost.each_key { @held[_1] = false }
@@ -162,12 +177,23 @@ module Sigfactory
       loop do
         @names = names.dup
         @handed = Set.new
-        fine = parameters?(node) && body?(node.body)
+        # A method that gives back what the variable holds gives it to another
+        # method of the class, as far as is known.
+        kept = name.start_with?("@")
+        fine = parameters?(node) && (kept ? !returned?(node.body) && fine?(node.body, false) : body?(node.body))
         return nil unless fine
         return @handed if (@names - names).empty?
 
         names |= @names
       end
+    end
+
+    # Whether a `return` gives the value back.
+    #: (Prism::node? node) -> bool
+    def returned?(node)
+      return false if node.nil? || node.is_a?(Prism::DefNode)
+
+      (node.is_a?(Prism::ReturnNode) && (node.arguments&.arguments || []).any? { holds?(_1) }) || node.compact_child_nodes.any? { returned?(_1) }
     end
 
     # Whether the def may read its locals by their names, or hands all of its
@@ -216,8 +242,8 @@ module Sigfactory
     #: (Prism::node node) -> bool
     def holds?(node)
       case node
-      when Prism::LocalVariableReadNode then @names.include?(node.name)
-      when Prism::CallNode then KEEPS.include?(node.name) && !node.receiver.nil? && holds?(node.receiver)
+      when Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode then @names.include?(node.name)
+      when Prism::CallNode then reader?(node) || KEEPS.include?(node.name) && !node.receiver.nil? && holds?(node.receiver)
       when Prism::IfNode, Prism::UnlessNode, Prism::CaseNode then node.compact_child_nodes.any? { holds?(_1) }
       else PARTS.any? { node.is_a?(_1) } && node.compact_child_nodes.any? { holds?(_1) }
       end
@@ -239,8 +265,9 @@ module Sigfactory
     def fine?(node, free)
       case node
       when nil, Prism::DefNode then true
-      when Prism::LocalVariableReadNode then free || !@names.include?(node.name)
-      when Prism::CallNode then call?(node, free)
+      when Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode then free || !@names.include?(node.name)
+      when Prism::CallNode then reader?(node) ? free : call?(node, free)
+      when Prism::InstanceVariableWriteNode, Prism::MultiWriteNode then stored?(node)
       when Prism::IfNode then fine?(node.predicate, true) && fine?(node.statements, free) && fine?(node.subsequent, free)
       when Prism::UnlessNode then fine?(node.predicate, true) && fine?(node.statements, free) && fine?(node.else_clause, free)
       when Prism::CaseNode then case?(node, free)
@@ -255,6 +282,29 @@ module Sigfactory
       else
         part = PARTS.any? { node.is_a?(_1) }
         node.compact_child_nodes.all? { fine?(_1, part && free) }
+      end
+    end
+
+    # A call on self that gives back a variable which holds the value.
+    #: (Prism::CallNode node) -> bool
+    def reader?(node)
+      stored = @stored
+      !stored.nil? && @names.any? { |name| name.start_with?("@") && stored.reads?(node, name) }
+    end
+
+    # A write of instance variables: one that keeps the value hands it to
+    # whoever reads the variable.
+    #: (Prism::InstanceVariableWriteNode | Prism::MultiWriteNode node) -> bool
+    def stored?(node)
+      pairs = Stored.pairs(node)
+      return node.compact_child_nodes.all? { fine?(_1, false) } if pairs.empty?
+
+      values = node.is_a?(Prism::MultiWriteNode) ? node.value.compact_child_nodes : [node.value]
+      kept, others = values.partition { |value| pairs.any? { |_, each| each.equal?(value) } && named?(value) }
+      others.all? { fine?(_1, false) } && kept.all? do |value|
+        target = pairs.find { |_, each| each.equal?(value) }&.first
+        place = target && @stored&.place(target)
+        place ? (@handed << place) && true : false
       end
     end
 
@@ -325,7 +375,8 @@ module Sigfactory
     #: (Prism::node node) -> bool
     def named?(node)
       case node
-      when Prism::LocalVariableReadNode then @names.include?(node.name)
+      when Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode then @names.include?(node.name)
+      when Prism::CallNode then reader?(node)
       when Prism::OrNode, Prism::AndNode
         left, right = named?(node.left), named?(node.right)
         (left || right) && (left || fine?(node.left, true)) && (right || fine?(node.right, false))

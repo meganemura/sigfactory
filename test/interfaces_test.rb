@@ -10,7 +10,7 @@ class InterfacesTest < Minitest::Test
   Interfaces = Sigfactory::Interfaces
 
   def decision(asks, passes: [], line: 1, body: "interface", given: [], block: false)
-    Interfaces::Decision.new(owner: "::Q", method: "m", parameter: "x", asks:, passes:, body:, given:, block:, path: "q.rb", line:, reason: nil)
+    Interfaces::Decision.new(owner: "::Q", method: "m", parameter: "x", asks:, passes:, body:, given:, block:, path: "q.rb", line:, reason: nil, kept: false)
   end
 
   # What a place takes is asked of the callers as the callee asks it: a

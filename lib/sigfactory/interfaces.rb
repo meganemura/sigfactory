@@ -58,7 +58,10 @@ module Sigfactory
     # reads it (BODIES). given is empty, or says what the body asks where a
     # flag is true and where it is not; asks then holds both, for a flag
     # that a call does not settle. block says that the method takes a block.
-    # path and line say where the def is.
+    # path and line say where the def is. kept says that no run of the method
+    # asks: an initialize keeps the value, and a public method of the object
+    # asks for it on every run (Stored). The call itself takes a value without
+    # the methods, so no caller is ever refused for such a one.
     Decision = Data.define(
       :owner, #: String
       :method, #: String
@@ -70,7 +73,8 @@ module Sigfactory
       :block, #: bool
       :path, #: String
       :line, #: Integer
-      :reason #: String?
+      :reason, #: String?
+      :kept #: bool
     )
 
     # The reason of a parameter that no type is missing for (AnyValue), and
@@ -627,7 +631,7 @@ module Sigfactory
         Needs.places(definition.node).each do |place, parameter|
           next if known.typed.include?([owner, method, parameter.to_s])
 
-          decision = Decision.new(owner:, method:, parameter: parameter.to_s, asks: [], passes: [], body: BODIES.fetch(0), given: [], block: takes_block?(definition.node), path: definition.path, line: location.start_line, reason: known.open[key])
+          decision = Decision.new(owner:, method:, parameter: parameter.to_s, asks: [], passes: [], body: BODIES.fetch(0), given: [], block: takes_block?(definition.node), path: definition.path, line: location.start_line, reason: known.open[key], kept: false)
           next refused << decision if decision.reason
 
           asked = [key, *family].map { needs.of(_1, place) }
@@ -658,6 +662,12 @@ module Sigfactory
           [shown(value, answers), passes]
         end
         free, silent = silent.partition { any?(_1.decision) }
+        objects, silent = silent.partition { |row| family.empty? && !needs.object(key, row.place, known.families).nil? } if name == "initialize"
+        (objects || []).each do |row|
+          value, passes = kept(needs.object(key, row.place, known.families) || {}, known)
+          # The run is over before anything asks, so no line is ever sure.
+          value.empty? ? silent << row : rows << row.with(decision: row.decision.with(asks: value, passes:, reason: nil, kept: true), later: true)
+        end
         rows.concat(here, free.map { |row| row.with(decision: row.decision.with(asks: [TOP], reason: nil)) })
         refused.concat(silent.map(&:decision))
       end
@@ -693,6 +703,24 @@ module Sigfactory
       when Prism::FloatNode then takes.include?("::Float")
       else false
       end
+    end
+
+    # What an object asks of a value that its initialize has kept: each
+    # method that every run of one of its public methods calls on it. An
+    # object with a value that has not all of them has a public method that
+    # no run of ends without an exception. A method that a class below
+    # answers itself has to ask there too, and one that the text does not
+    # settle says nothing.
+    # @rbs asked: Hash[String, Array[Hash[Symbol, Hash[String, bool]]?]] -- by the keys of the public methods, for each and those that may answer in its place
+    # @rbs known: Known
+    #: (Hash[String, Array[Hash[Symbol, Hash[String, bool]]?]], Known) -> [Array[String], Array[String]]
+    def self.kept(asked, known)
+      settled = asked.reject { |key, _| known.open.key?(key) }.values
+      value = settled.flat_map { |each| common(each, :value).keys }.uniq.reject { |name| taken([name]).any? || known.everyone.call(name) }.sort
+      passes = [] #: Array[String]
+      passes << "nil" if settled.all? { |each| common(each, :null).keys.all? { known.null.call(_1) } }
+      passes << "false" if settled.all? { |each| common(each, :falsy).keys.all? { known.falsy.call(_1) } }
+      [value, passes]
     end
 
     # What the bodies ask, with one type at most of the places they hand the

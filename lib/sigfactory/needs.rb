@@ -123,6 +123,10 @@ module Sigfactory
       # @rbs @flags: Hash[Symbol, bool]
       # @rbs @jumps: Array[Way]
       # @rbs @shared: Set[Symbol]
+      # @rbs @through: Through?
+
+      # The variables that hold the parameter on every run that ends.
+      attr_reader :kept #: Set[Symbol]
 
       # The calls with no receiver that no run ends normally after.
       RAISES = %i[raise fail exit abort exit!].freeze #: Array[Symbol]
@@ -158,13 +162,16 @@ module Sigfactory
       # @rbs replaced: ^(Symbol) -> bool -- whether the app may give the name a method of its own
       # @rbs once: ^(Prism::CallNode) -> bool -- whether the call runs its block once, before it returns
       # @rbs flags: Hash[Symbol, bool] -- the truth of the other parameters that is known
-      #: (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> Hash[String, bool] passed, ^(Symbol) -> bool replaced, ^(Prism::CallNode) -> bool once, ?flags: Hash[Symbol, bool]) -> void
-      def initialize(reading, passed, replaced, once, flags: {})
+      # @rbs through: Through? -- how the def goes on through the variables that keep the parameter
+      #: (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> Hash[String, bool] passed, ^(Symbol) -> bool replaced, ^(Prism::CallNode) -> bool once, ?flags: Hash[Symbol, bool], ?through: Through?) -> void
+      def initialize(reading, passed, replaced, once, flags: {}, through: nil)
         @reading = reading
         @passed = passed
         @replaced = replaced
         @once = once
         @flags = flags
+        @through = through
+        @kept = Set.new
         @ends = [] #: Array[Way]
         @jumps = [] #: Array[Way]
         @shared = Set.new #: Set[Symbol]
@@ -187,7 +194,9 @@ module Sigfactory
           lose(parameter.value, way) unless plain?(parameter.value)
         end
         read(definition.body, way)
-        asked = (@ends + [way]).reduce { |one, other| one.meet(other) }.asked || {}
+        ended = (@ends + [way]).reduce { |one, other| one.meet(other) }
+        @kept = variables(ended)
+        asked = ended.asked || {}
         # An ensure may end in a throw, in place of the exception that a
         # missing method raised, so there is no telling how the run ends.
         Needs.ensured(definition).any? { Needs.escapes?(_1) } ? asked.transform_values { false } : asked
@@ -198,6 +207,7 @@ module Sigfactory
       #: (Prism::node? node, Way way) -> void
       def read(node, way)
         return if node.nil? || way.ended?
+        return read_stored(node, way) if @through&.stored&.written(node)&.any?
 
         return read_children(node, way) if STILL.any? { node.is_a?(_1) }
 
@@ -259,6 +269,24 @@ module Sigfactory
         else lose(node, way)
         end
       end
+
+      # A write that keeps the parameter in a variable, among others of the
+      # same line it may be. No code of anyone's runs where the values are
+      # still and only variables take them.
+      #: (Prism::node node, Way way) -> void
+      def read_stored(node, way)
+        held = @through&.stored&.written(node)&.select { |_, value| holds?(value, way) } || []
+        node.is_a?(Prism::MultiWriteNode) ? read(node.value, way) : read_children(node, way)
+        return if way.ended?
+
+        way.names -= written(node)
+        way.quiet = false if node.is_a?(Prism::MultiWriteNode) && !node.lefts.all? { _1.is_a?(Prism::InstanceVariableTargetNode) }
+        held.each { |name, _| way.names.add(name) }
+      end
+
+      # The variables among the names that hold the parameter.
+      #: (Way way) -> Set[Symbol]
+      def variables(way) = way.names.select { _1.start_with?("@") }.to_set
 
       #: (Prism::node node, Way way) -> void
       def read_children(node, way) = node.compact_child_nodes.each { read(_1, way) }
@@ -407,6 +435,9 @@ module Sigfactory
 
       #: (Prism::CallNode node, Way way) -> void
       def read_call(node, way)
+        # Ruby's own reader of a variable runs no code of anyone's.
+        return if @through && holds?(node, way)
+
         receiver = node.receiver
         read(receiver, way)
         return if way.ended?
@@ -440,6 +471,7 @@ module Sigfactory
           ask(node.name, way)
         else
           @passed.call(node, ->(argument) { holds?(argument, way) }).each { |name, first| ask(name.to_sym, way, first:) }
+          @through&.asks&.call(node, variables(way), ->(argument) { holds?(argument, way) })&.each { |name, first| ask(name.to_sym, way, first:) }
           way.quiet = false
         end
         return unless block.is_a?(Prism::BlockNode)
@@ -463,7 +495,8 @@ module Sigfactory
         way.names -= written(node)
         way.quiet = false
         inside = way.copy
-        inside.names -= node.locals
+        # Another object's variables may stand in a block.
+        inside.names -= node.locals + variables(way).to_a
         read(node.body, inside)
       end
 
@@ -525,7 +558,8 @@ module Sigfactory
       #: (Prism::node node, Way way) -> bool
       def holds?(node, way)
         case node
-        when Prism::LocalVariableReadNode then way.names.include?(node.name)
+        when Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode then way.names.include?(node.name)
+        when Prism::CallNode then !(name = @through&.reader&.call(node)).nil? && way.names.include?(name)
         when Prism::ParenthesesNode
           body = node.body
           body.is_a?(Prism::StatementsNode) && body.body.size == 1 && holds?(body.body.fetch(0), way)
@@ -545,6 +579,7 @@ module Sigfactory
         when Prism::TrueNode then true
         when Prism::FalseNode, Prism::NilNode then false
         when Prism::LocalVariableReadNode then way.names.include?(node.name) ? @reading == :value : @flags[node.name]
+        when Prism::InstanceVariableReadNode then way.names.include?(node.name) ? @reading == :value : nil
         when Prism::ParenthesesNode
           body = node.body
           body.is_a?(Prism::StatementsNode) && body.body.size == 1 ? truth(body.body.fetch(0), way) : nil
@@ -556,7 +591,7 @@ module Sigfactory
           return strong if left == strong || right == strong
 
           left.nil? || right.nil? ? nil : !strong
-        when Prism::CallNode then call_truth(node, way)
+        when Prism::CallNode then @through && holds?(node, way) ? @reading == :value : call_truth(node, way)
         end
       end
 
@@ -602,6 +637,16 @@ module Sigfactory
         node.compact_child_nodes.any? { leaves?(_1) }
       end
     end
+
+    # How one def is read through the variables that keep its parameter
+    # (Stored): stored knows the writes, reader the variable that a call on
+    # self gives back, and asks what the methods that a call reaches ask of
+    # the variables, where the call is on self or on the object just made.
+    Through = Data.define(
+      :stored, #: Stored
+      :reader, #: ^(Prism::CallNode) -> Symbol?
+      :asks #: ^(Prism::CallNode, Set[Symbol], ^(Prism::node) -> bool) -> Hash[String, bool]
+    )
 
     # The locals that a part of a body writes, in blocks and patterns too.
     #: (Prism::node node) -> Set[Symbol]
@@ -659,6 +704,11 @@ module Sigfactory
     # @rbs @library: ^(String, place) -> LibraryPlaces::Place?
     # @rbs @asked: Hash[[String, place, Symbol], Hash[String, bool]]
     # @rbs @callers: Hash[String, Set[String]]
+    # @rbs @stored: Stored?
+    # @rbs @wanted: Hash[String, Set[Symbol]]
+    # @rbs @fresh: Array[String]
+    # @rbs @objects: Hash[String, [Array[String], Set[Symbol]]]
+    # @rbs @left: Hash[[String, place, Symbol], Set[Symbol]]
 
     # A method of the app: its def, its file, and its key.
     Method = Data.define(
@@ -676,23 +726,56 @@ module Sigfactory
     # @rbs takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [String, bool]] -- the class that a library raises without, for each place of a call that takes one, and nil and false beside it
     # @rbs wants: ^(String, Prism::CallNode, Array[place]) -> Array[[String, bool]] -- the types that the places of a call take, without nil, and whether they take it too (PassedOn)
     # @rbs library: ^(String, place) -> LibraryPlaces::Place? -- what a method of Ruby or a library asks of the value at a place
-    #: (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool, ?takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [String, bool]], ?wants: ^(String, Prism::CallNode, Array[place]) -> Array[[String, bool]], ?library: ^(String, place) -> LibraryPlaces::Place?) -> void
-    def initialize(texts, targets, once: ->(_, _) { false }, replaced: ->(_) { false }, takes: ->(_, _) { {} }, wants: ->(_, _, _) { [] }, library: ->(_, _) {})
+    # @rbs stored: Stored? -- the variables that keep a parameter of the methods of the same texts
+    #: (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool, ?takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [String, bool]], ?wants: ^(String, Prism::CallNode, Array[place]) -> Array[[String, bool]], ?library: ^(String, place) -> LibraryPlaces::Place?, ?stored: Stored?) -> void
+    def initialize(texts, targets, once: ->(_, _) { false }, replaced: ->(_) { false }, takes: ->(_, _) { {} }, wants: ->(_, _, _) { [] }, library: ->(_, _) {}, stored: nil)
       @targets = targets
       @takes = takes
       @wants = wants
       @library = library
       @once = once
-      @methods = {}
+      @stored = stored
+      @wanted = Hash.new { |hash, key| hash[key] = Set.new }
+      @fresh = []
+      @left = {}
+      # A store is known by its node, so the defs are the ones it was read in.
+      @methods = stored&.methods || {}
       @replaced = replaced
       texts.each do |path, text|
+        next if stored
+
         result = Prism.parse(text)
         next unless result.success?
 
         collect(result.value, path, [], false)
       end
       @asked = {} #: Hash[[String, place, Symbol], Hash[String, bool]]
+      @objects = stored&.objects || {}
+      # A class below may answer one of them itself.
+      named = @objects.empty? ? {} : @methods.keys.group_by { _1.split("#", 2)[1] } #: Hash[String?, Array[String]]
+      @objects.each_value { |keys, names| keys.each { |key| named.fetch(key.split("#", 2)[1], []).each { @wanted[_1].merge(names) } } }
       settle
+    end
+
+    # What the runs of each public method ask of the variable that keeps a
+    # parameter in every object an initialize has made, by the method's key,
+    # and beside it what those that may answer in its place ask. nil where
+    # not every run that ends keeps it.
+    #: (String key, place place, Hash[String, Array[String]] families) -> Hash[String, Array[Hash[Symbol, Hash[String, bool]]?]]?
+    def object(key, place, families)
+      methods, = @objects[key]
+      names = @left.fetch([key, place, :value], Set.new)
+      return nil if methods.nil? || names.empty?
+
+      methods.select { families.key?(_1) }.to_h { |each| [each, [each, *families.fetch(each)].map { through_object(_1, names) }] }
+    end
+
+    # What a method asks of variables that hold one value.
+    #: (String key, Set[Symbol] names) -> Hash[Symbol, Hash[String, bool]]
+    def through_object(key, names)
+      READINGS.to_h do |reading|
+        [reading, names.map { @asked.fetch([key, _1.to_s, reading], NOTHING) }.reduce(NOTHING) { |one, other| one.merge(other) { |_, a, b| a || b } }]
+      end
     end
 
     # The needs of one parameter, nil where no def of the method takes it.
@@ -766,9 +849,10 @@ module Sigfactory
       @callers = Hash.new { |hash, key| hash[key] = Set.new } #: Hash[String, Set[String]]
       waiting = @methods.keys
       while (key = waiting.shift)
-        next unless read_again(key)
-
-        waiting.concat(@callers[key].to_a - waiting)
+        changed = read_again(key)
+        waiting.concat(@fresh.uniq - waiting)
+        @fresh.clear
+        waiting.concat(@callers[key].to_a - waiting) if changed
       end
     end
 
@@ -778,7 +862,7 @@ module Sigfactory
     def read_again(key)
       changed = false
       defs = @methods.fetch(key)
-      places = defs.map { Needs.places(_1.node) }
+      places = defs.map { |each| Needs.places(each.node).merge(@wanted.fetch(key, Set.new).to_h { [_1.to_s, _1] }) }
       (places.first || {}).each do |place, _|
         next unless places.all? { _1.key?(place) }
 
@@ -799,7 +883,76 @@ module Sigfactory
 
     #: (Method definition, Symbol name, Symbol reading, Hash[Symbol, bool] flags) -> Hash[String, bool]
     def read(definition, name, reading, flags)
-      Reading.new(reading, ->(call, holds) { passed(definition, call, holds, reading) }, @replaced, ->(call) { @once.call(definition.path, call) }, flags:).of(definition.node, name)
+      through = through(definition, reading)
+      each = Reading.new(reading, ->(call, holds) { passed(definition, call, holds, reading) }, @replaced, ->(call) { @once.call(definition.path, call) }, flags:, through:)
+      each.of(definition.node, name).tap { leave(definition, name, reading, each.kept) if through }
+    end
+
+    # The variables that each run of a method which ends has put a parameter
+    # in, by the parameter's place. They do not grow with what is asked.
+    #: (Method definition, Symbol name, Symbol reading, Set[Symbol] kept) -> void
+    def leave(definition, name, reading, kept)
+      return if name.start_with?("@") || definition.node.name != :initialize || @methods.fetch(definition.key).size > 1
+
+      place = Needs.places(definition.node).key(name) or return
+      spot = [definition.key, place, reading] #: [String, place, Symbol]
+      return if @left.key?(spot)
+
+      @left[spot] = kept
+      @fresh.concat(@callers[definition.key].to_a)
+    end
+
+    # What a def is read with through the variables, nil where no parameter
+    # is kept in one.
+    #: (Method definition, Symbol reading) -> Through?
+    def through(definition, reading)
+      stored = @stored
+      return nil if stored.nil?
+
+      Through.new(stored:, reader: ->(call) { stored.reader(definition.path, call) },
+                  asks: ->(call, variables, holds) { through_variables(definition, call, variables, holds, reading) })
+    end
+
+    # What the methods that a call surely reaches ask of the variables that
+    # hold the parameter: on self those that hold it by now, and on
+    # `C.new(x)` those that initialize has put it in.
+    #: (Method definition, Prism::CallNode call, Set[Symbol] variables, ^(Prism::node) -> bool holds, Symbol reading) -> Hash[String, bool]
+    def through_variables(definition, call, variables, holds, reading)
+      made = call.receiver
+      own = made.nil? || made.is_a?(Prism::SelfNode)
+      variables = made.is_a?(Prism::CallNode) && made.name == :new ? left(definition, made, holds, reading) : Set.new unless own
+      return NOTHING if variables.empty?
+
+      reached = @targets.call(definition.path, call)
+      return NOTHING if reached.empty?
+
+      asked = Needs.common(reached.map do |key|
+        next NOTHING unless key.include?("#") && @methods.key?(key)
+
+        @callers[key] << definition.key
+        variables.map do |name|
+          @fresh << key if @wanted[key].add?(name)
+          @asked.fetch([key, name.to_s, reading], NOTHING)
+        end.reduce { |one, other| one.merge(other) { |_, a, b| a || b } } || NOTHING
+      end)
+      # A place that the variable is handed on to has a type, and nothing here
+      # says that the class does no other thing with the value.
+      asked = asked.reject { |name, _| Needs.wanted?(name) }
+      # What initialize does stands between the call and the methods.
+      asked = asked.transform_values { false } unless own
+      call.block ? asked.select { |_, first| first } : asked
+    end
+
+    # The variables that hold the parameter in the object that a `new` gives.
+    #: (Method definition, Prism::CallNode made, ^(Prism::node) -> bool holds, Symbol reading) -> Set[Symbol]
+    def left(definition, made, holds, reading)
+      none = Set.new #: Set[Symbol]
+      places = Needs.handed(made, holds)
+      reached = @targets.call(definition.path, made)
+      return none if places.empty? || reached.empty? || made.safe_navigation? || !reached.all? { _1.end_with?("#initialize") }
+
+      reached.each { @callers[_1] << definition.key }
+      reached.map { |key| places.map { |place| @left.fetch([key, place, reading], none) }.reduce(none, :|) }.reduce(:&) || none
     end
 
     # What a parameter is where a call leaves it out, nil where a call may
