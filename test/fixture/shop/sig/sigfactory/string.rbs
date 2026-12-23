@@ -47,7 +47,7 @@ class ::String
   def to_datetime: () ?{ (untyped) -> untyped } -> untyped
   def to_time: (?untyped form) ?{ (untyped) -> untyped } -> untyped
   def tracking_number?: () ?{ (untyped) -> untyped } -> untyped
-  def truncate: (untyped) -> ::String | (untyped, untyped) -> untyped
+  def truncate: (untyped, untyped) -> untyped | (untyped) -> ::String
   def truncate_bytes: (untyped truncate_to, ?omission: untyped) ?{ (untyped) -> untyped } -> untyped
   def truncate_words: (untyped words_count, ?untyped options) ?{ (untyped) -> untyped } -> untyped
   def underscore: () -> ::String

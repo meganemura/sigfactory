@@ -31,5 +31,5 @@ class ::Array[unchecked out E]
   def to_xml: (?untyped options) ?{ (untyped) -> untyped } -> untyped
   def without: (*untyped elements) ?{ (untyped) -> untyped } -> untyped
   def self.wrap: (untyped object) ?{ (untyped) -> untyped } -> untyped
-  def compact_blank: () -> ::Array[E]
+  def compact_blank: () -> ::Array[untyped]
 end
