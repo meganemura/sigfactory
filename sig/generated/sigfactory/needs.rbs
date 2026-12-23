@@ -48,10 +48,21 @@ module Sigfactory
 
     type once = ^(String path, Prism::CallNode call) -> bool
 
+    type takes = ^(Prism::CallNode call, Array[String] reached) -> Hash[place, [ String, bool ]]
+
     # The three values a body is read for.
     READINGS: Array[Symbol]
 
     NOTHING: Hash[String, bool]
+
+    # What stands ahead of a type among the names of methods: the type that
+    # a place takes which the value is handed on to.
+    WANTED: String
+
+    # Whether an ask is such a type. `==` and its like are names of methods.
+    # @rbs ask: String
+    # : (String) -> bool
+    def self.wanted?: (String) -> bool
 
     # The exception that a transaction takes without a word.
     ROLLBACK: String
@@ -269,6 +280,10 @@ module Sigfactory
 
     @asked: Hash[[ String, place, Symbol ], Hash[String, bool]]
 
+    @wants: ^(String, Prism::CallNode, Array[place]) -> Array[[ String, bool ]]
+
+    @takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [ String, bool ]]
+
     @replaced: ^(Symbol) -> bool
 
     @once: ^(String, Prism::CallNode) -> bool
@@ -297,8 +312,10 @@ module Sigfactory
     # @rbs targets: ^(String, Prism::CallNode) -> Array[String]
     # @rbs once: ^(String, Prism::CallNode) -> bool -- whether the call runs its block once, before it returns
     # @rbs replaced: ^(Symbol) -> bool -- whether the app may give a name of Ruby's own a method of its own
-    # : (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool) -> void
-    def initialize: (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool) -> void
+    # @rbs takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [String, bool]] -- the class that a library raises without, for each place of a call that takes one, and nil and false beside it
+    # @rbs wants: ^(String, Prism::CallNode, Array[place]) -> Array[[String, bool]] -- the types that the places of a call take, without nil, and whether they take it too (PassedOn)
+    # : (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool, ?takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [String, bool]], ?wants: ^(String, Prism::CallNode, Array[place]) -> Array[[String, bool]]) -> void
+    def initialize: (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool, ?takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [ String, bool ]], ?wants: ^(String, Prism::CallNode, Array[place]) -> Array[[ String, bool ]]) -> void
 
     # The needs of one parameter, nil where no def of the method takes it.
     # : (String key, place place) -> Hash[Symbol, Hash[String, bool]]?
@@ -336,6 +353,13 @@ module Sigfactory
 
     # : (Method definition, Symbol name, Symbol reading, Hash[Symbol, bool] flags) -> Hash[String, bool]
     def read: (Method definition, Symbol name, Symbol reading, Hash[Symbol, bool] flags) -> Hash[String, bool]
+
+    # What a parameter is where a call leaves it out, nil where a call may
+    # not.
+    # @rbs node: Prism::DefNode
+    # @rbs place: place
+    # : (Prism::DefNode, place) -> Prism::node?
+    def self.default: (Prism::DefNode, place) -> Prism::node?
 
     # The argument of a call that a place gets, where the text shows which.
     # : (Prism::CallNode call, place place) -> Prism::node?

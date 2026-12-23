@@ -16,6 +16,7 @@ require_relative "declarations"
 require_relative "facts"
 require_relative "false_signatures"
 require_relative "init"
+require_relative "association_writes"
 require_relative "interfaces"
 require_relative "late_changes"
 require_relative "ledger"
@@ -30,6 +31,7 @@ require_relative "rest_keys"
 require_relative "repeated_reads"
 require_relative "overrides"
 require_relative "parameters"
+require_relative "passed_on"
 require_relative "plain"
 require_relative "overridden_calls"
 require_relative "plain_shadows"
@@ -189,11 +191,8 @@ module Sigfactory
     #: (Facts) -> void
     def write_facts(facts)
       folder = File.dirname(File.join(@root, FACTS))
-      # An app that commits its facts keeps doing so: a list written there
-      # would leave out only the file of the next gem. Such an app has facts,
-      # or the .gitattributes that sigfactory once wrote for them.
       FileUtils.mkdir_p(folder)
-      File.write(File.join(folder, ".gitignore"), IGNORED) if %w[.gitignore .gitattributes facts.json].none? { File.exist?(File.join(folder, _1)) }
+      File.write(File.join(folder, ".gitignore"), IGNORED) unless File.exist?(File.join(folder, ".gitignore"))
       files = facts.files
       gone = Dir.glob("facts/*.json", base: folder) - files.keys
       changed = files.reject { |path, text| (full = File.join(folder, path)) && File.file?(full) && File.read(full, encoding: "UTF-8") == text }
@@ -584,7 +583,7 @@ module Sigfactory
         read_from: "text", ruby: Inputs::RUBY, rails: "", inputs: Inputs.read(@root, [*Inputs::PLAIN, *Inputs::SIGNATURES]),
         routes: empty, route_extensions: empty, route_helpers: empty, route_overrides: {}, namespaces: empty, models: empty, tableless: empty, unloaded: empty,
         outside: (empty if declared), referenced: referenced, indexed: {}, installations: {}, delegate_links: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
-        patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, answers: empty,
+        patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, association_targets: {}, stand_ins: empty, answers: empty,
         infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_tasks: switches.fetch("check_tasks"), check_scripts: switches.fetch("check_scripts"), check_config: switches.fetch("check_config"), spec_constants: switches.fetch("spec_constants"),
         untyped_constants: empty, constants: empty, held_constants: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}
       )
@@ -3253,6 +3252,9 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       seen = nil #: [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]]?
       # The lines whose types the last round did not take from the checker.
       doubted = Set.new #: Set[[String, Integer]]
+      # Those of them where the call itself is in doubt, and not only what
+      # the values of its def hold.
+      moved = Set.new #: Set[[String, Integer]]
       before = written_signatures.to_h { [_1, held_text(_1)] } #: Hash[String, String?]
       rounds = 0
       core_hypotheses = {} #: Hash[String, Array[String]]
@@ -3403,6 +3405,8 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         called = reached
         seen = [results, reached, assignments]
         doubted = unfollowed_lines
+        moved = repeat_lines | on_lines
+        moved.merge(affected) if affected
         unchecked = Parameters.words(project.failed.keys.select { checked.include?(_1) }.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] })
         rounds += 1
         written = assignments.map { [_1.owner.to_s, _1.name] }.uniq #: Array[[String, String]]
@@ -3533,7 +3537,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         # The interfaces are held to what a check says, and a check joins
         # types as the checker does.
         project.exact_joins(false)
-        decisions = decisions.with(interfaces: interfaces(decisions, writer, facts, methods, texts, apart, seen[1], doubted, open) do |tried|
+        decisions = decisions.with(interfaces: interfaces(decisions, writer, facts, methods, texts, apart, seen[1], doubted, moved, open) do |tried|
           project.returning_nil(false)
           write_wanted(writer.files_for(tried, hypotheses: @hypotheses))
           [check.call(tried, false), check.call(tried, true)]
@@ -3711,9 +3715,11 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         found = places.fetch(key, []) #: Array[[String, Integer]]
         action = !method.singleton && !found.empty? && found.all? { actions.key?(_1) }
         job = method.name == "perform" && writer.holds?(name, VoidResults::JOB)
-        next if !action && !job && (method.library || writer.library_above?(name, method.singleton, method.name))
+        moves = VoidResults::MIGRATES.include?(method.name) && !method.singleton && writer.holds?(name, VoidResults::MIGRATION)
+        next if !action && !job && !moves && (method.library || writer.library_above?(name, method.singleton, method.name))
 
-        VoidResults::Asked.new(owner: method.owner, name: method.name, singleton: method.singleton, places: found, hidden: hidden.include?(key), action: action, arounds: found.flat_map { actions.fetch(_1, []) }.uniq)
+        VoidResults::Asked.new(owner: method.owner, name: method.name, singleton: method.singleton, places: found, hidden: hidden.include?(key), action: action || moves,
+                                through: moves ? VoidResults::RUNS_MIGRATION : VoidResults::RUNS_ACTION, arounds: found.flat_map { actions.fetch(_1, []) }.uniq)
       end
       types = calls.group_by { [_1.path, _1.line, _1.name] }.transform_values { |rows| rows.map { _1.receiver_type || "untyped" }.uniq } #: Hash[[String, Integer, String], Array[String]]
       others = other_texts(texts.keys + facts.templates.map(&:path))
@@ -3954,12 +3960,14 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     # @rbs apart: Hash[String, String] -- the app's other code
     # @rbs calls: Array[Parameters::Call]
     # @rbs doubted: Set[[String, Integer]]
+    # @rbs moved: Set[[String, Integer]] -- see Interfaces.targets
     # @rbs replaceable: Hash[[String, Integer], String]
     # @rbs &check: (Results::Decisions) -> [Array[Diagnostic], Array[Diagnostic]]
-    #: (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[String, Integer]], Hash[[String, Integer], String]) { (Results::Decisions) -> [Array[Diagnostic], Array[Diagnostic]] } -> Array[Interfaces::Decision]
-    def interfaces(decisions, writer, facts, methods, texts, apart, calls, doubted, replaceable, &check)
+    #: (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[String, Integer]], Set[[String, Integer]], Hash[[String, Integer], String]) { (Results::Decisions) -> [Array[Diagnostic], Array[Diagnostic]] } -> Array[Interfaces::Decision]
+    def interfaces(decisions, writer, facts, methods, texts, apart, calls, doubted, moved, replaceable, &check)
       known = writer.asked(methods, decisions)
-      Needs.new(texts, ->(_, _) { [] }).methods.each do |key, found|
+      methods_of = Needs.new(texts, ->(_, _) { [] }).methods
+      methods_of.each do |key, found|
         why = found.filter_map { replaceable[[_1.path, _1.node.location.start_line]] }.first
         known.open[key] ||= why if why
       end
@@ -3967,17 +3975,33 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       definitions = Redefined.definitions(whole)
       known.makes.merge(writer.makers(definitions))
       held = facts.namespaces.flat_map { [*_1.defined_methods, *_1.generated_methods] }.to_set(&:name)
-      targets = Interfaces.targets(calls, doubted, known)
+      targets = Interfaces.targets(calls, doubted, moved, known)
       replaced = Interfaces.replaced(definitions, whole, held)
-      needs = Needs.new(texts, targets, once: Interfaces.once(calls, whole), replaced:)
+      once = Interfaces.once(calls, whole)
+      takes = association_writes(facts, writer, definitions, replaced, whole)
+      handed = PassedOn.new(methods_of, targets, -> { overloads(writer.files_for(decisions, hypotheses: @hypotheses)) })
+      # The signatures of Ruby and of the gems refuse some values that run,
+      # as a number where to_s is all that is called. In an app the callers
+      # show it, and a gem has callers that nobody reads.
+      hand = ENV["SIGFACTORY_HANDED_ON"] == "1" && !plain?
+      marked = hand ? handed.marked(known) : [] #: Array[Interfaces::Decision]
+      handed.hear(check.call(decisions.with(interfaces: marked)).fetch(1)) unless marked.empty?
+      needs = Needs.new(texts, targets, once:, replaced:, takes:, wants: ->(path, call, places) { hand ? handed.types(path, call, places) : [] })
       any = AnyValue.new(needs.methods, targets, everyone: known.everyone, equals: Interfaces.equals(calls, facts.models.map { "::#{_1.name}" }, replaced),
                                                  narrowed: Interfaces.narrowed(calls, doubted), classes: Interfaces.classes(facts.namespaces.map(&:name), replaced))
-      rows, refused = Interfaces.candidates(needs, known, any)
+      only = lambda do |key, place|
+        found = methods_of.fetch(key, [])
+        !found.empty? && found.all? { |each| (name = Needs.places(each.node)[place]) && handed.only?(each, name) }
+      end #: ^(String, Needs::place) -> bool
+      rows, refused = Interfaces.candidates(needs, known, any, answers: ->(type, name) { writer.shows?(type, name) }, only:)
       return refused if rows.empty?
 
       # Read only where a caller is refused, since it reads all of the code.
       loose = nil #: [^(String, Array[String]) -> bool, Array[String], Set[String]]?
       may = lambda do |arm, name|
+        next writer.may_fit?(arm, name) if Interfaces.wanted?(name)
+        next writer.may_be?(arm, name) if name.start_with?("::")
+
         given, queried, blocks = loose ||= [Interfaces.loose(whole), QueryNames.of(whole.values, facts).to_a, writer.taking_blocks(written_blocks)]
         plain? || (blocks.include?(name) && !Interfaces::VALUES.include?(arm)) || given.call(name, writer.lineage_of(arm)) || queried.any? { _1 == name || (_1.include?(QueryNames::ANY) && File.fnmatch?(_1, name)) } || writer.may_answer?(arm, name)
       end #: ^(String, String) -> bool
@@ -3998,6 +4022,58 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         refused.concat(taken)
       end
       rows.map(&:decision) + refused
+    end
+
+    # The overloads of each method in signatures, by its name as the checker
+    # spells it.
+    # @rbs files: Hash[String, String]
+    #: (Hash[String, String]) -> Hash[String, Array[RBS::MethodType]]
+    def overloads(files)
+      found = {} #: Hash[String, Array[RBS::MethodType]]
+      files.each do |path, text|
+        queue = Declarations.parse(RBS::Buffer.new(name: Pathname(path), content: text)).last.map { ["", _1] } #: Array[[String, untyped]]
+        while (entry = queue.pop)
+          namespace, member = entry
+          case member
+          when RBS::AST::Declarations::Class, RBS::AST::Declarations::Module
+            name = member.name.absolute? ? member.name.to_s : "#{namespace}::#{member.name}"
+            queue.concat(member.members.map { [name, _1] })
+          when RBS::AST::Members::MethodDefinition
+            found["#{namespace}#{member.singleton? ? "." : "#"}#{member.name}"] = member.overloads.map(&:method_type)
+          end
+        end
+      end
+      found
+    end
+
+    # The class that Active Record takes at each place of a call, nothing
+    # where the app does not hold the bodies that raise for another one, or
+    # where code of the app may answer the question they ask, `is_a?`, with
+    # a method of its own or with a method_missing on an object that has
+    # none of Ruby's.
+    # @rbs facts: Facts
+    # @rbs writer: Signatures::Writer
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs replaced: ^(Symbol) -> bool
+    # @rbs whole: Hash[String, String] -- every text of the app
+    #: (Facts, Signatures::Writer, Array[Redefined::Definition], ^(Symbol) -> bool, Hash[String, String]) -> (^(Prism::CallNode, Array[String]) -> Hash[Needs::place, [String, bool]])
+    def association_writes(facts, writer, definitions, replaced, whole)
+      if Contracts.unraised(@contracts, facts.bodies, AssociationWrites::RAISES) || replaced.call(:is_a?) || AssociationWrites.stood_in?(whole, facts.stand_ins)
+        return ->(_, _) { {} }
+      end
+
+      # The facts speak of the models that the boot held. A class below one
+      # that only a text shows, as in a test, may declare the name again.
+      known = facts.models.to_set(&:name)
+      models = facts.models.to_h do |model|
+        targets = facts.association_targets[model.name] if writer.below(model.name).all? { known.include?(_1) }
+        sure = model.associations.select { |each| each.model && targets && targets[each.name] == each.model && !writer.late(model.name, false, "#{each.name}=") }
+        ["::#{model.name}", sure.to_h { |each| [each.name, "::#{each.model}"] }]
+      end #: Hash[String, Hash[String, String]]
+      columns = facts.models.to_h { |model| ["::#{model.name}", (model.attributes.map(&:name) + model.aliases.keys).to_set] } #: Hash[String, Set[String]]
+      modules = facts.namespaces.select { _1.kind == "module" }.to_set(&:name)
+      writes = AssociationWrites.new(models, columns, ->(name) { writer.related(name) }, definitions, modules)
+      ->(call, reached) { writes.of(call, reached) }
     end
 
     # What the signatures that sigfactory wrote declare, in the files that
@@ -4280,7 +4356,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     
     KEYED_SWITCHES = %w[
       SIGFACTORY_BARE_ENDS SIGFACTORY_BRANCH_ENDS SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CONTROLLER_RENDERS SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_ITERATOR_BLOCKS SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_EARLY_EXIT_RENDERS SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS SIGFACTORY_GENERIC_TAIL
-      SIGFACTORY_CLEAR_EXITS SIGFACTORY_HELPER_RENDERS SIGFACTORY_HELPER_WRITE_CALLS SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_INITIALIZE_ARGUMENTS SIGFACTORY_INTERFACES SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LAST_STATEMENT SIGFACTORY_LEDGER SIGFACTORY_LITERAL_EXIT SIGFACTORY_MACRO_SENDS SIGFACTORY_MAILER_PARAMETERS SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
+      SIGFACTORY_CLEAR_EXITS SIGFACTORY_HANDED_ON SIGFACTORY_HELPER_RENDERS SIGFACTORY_HELPER_WRITE_CALLS SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_INITIALIZE_ARGUMENTS SIGFACTORY_INTERFACES SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LAST_STATEMENT SIGFACTORY_LEDGER SIGFACTORY_LITERAL_EXIT SIGFACTORY_MACRO_SENDS SIGFACTORY_MAILER_PARAMETERS SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_SUPER_RESULT SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_SHARED_VIEW_VARIABLES SIGFACTORY_CALLBACK_SYMBOLS SIGFACTORY_ACCESSOR_CALLERS SIGFACTORY_HELPER_VIEW_WRITES SIGFACTORY_TEMPLATE_WRITES
       SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM SIGFACTORY_WRITER_READS SIGFACTORY_ATTACHMENT_SENDS SIGFACTORY_GROUPED_RELATIONS SIGFACTORY_LITERAL_CONSTANTS
@@ -4505,13 +4581,14 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       names = Interfaces.names(decisions.interfaces)
       needed = decisions.interfaces.select { Interfaces.at_every_call?(_1) }.filter_map { |each| (type = Interfaces.type(each, names)) && [[each.owner, each.method, each.parameter], type] }.to_h #: Hash[[String, String, String], String?]
       free = decisions.interfaces.select { Interfaces.any?(_1) }.to_set { [_1.owner, _1.method, _1.parameter] } #: Set[[String, String, String]]
+      handed = decisions.interfaces.select { Interfaces.handed_on?(_1) }.to_set { [_1.owner, _1.method, _1.parameter] } #: Set[[String, String, String]]
       # A row that the calls gave no type keeps its reason beside the
       # interface, or beside the mark that it takes any value: no call
       # decided it.
       parameters = decisions.parameters.map do |each|
         spot = [each.owner, each.method, each.parameter] #: [String, String, String]
         type = needed[spot]
-        if type then each.to_h.merge(interface: type)
+        if type then each.to_h.merge(interface: type, **(handed.include?(spot) ? { handed_on: true } : {}))
         elsif each.type.nil? && free.include?(spot) then each.to_h.merge(any: true)
         else each.to_h
         end

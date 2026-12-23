@@ -317,9 +317,18 @@ module Sigfactory
       arguments.one? && (name == :try ? spelled : !KINDS.include?(name) || class?(first))
     end
 
-    # Whether a node is nothing but a read of the value.
+    # Whether a node is a read of the value, or one of two of which the
+    # other asks nothing: in `x || other` the left one is only tested.
     #: (Prism::node node) -> bool
-    def named?(node) = node.is_a?(Prism::LocalVariableReadNode) && @names.include?(node.name)
+    def named?(node)
+      case node
+      when Prism::LocalVariableReadNode then @names.include?(node.name)
+      when Prism::OrNode, Prism::AndNode
+        left, right = named?(node.left), named?(node.right)
+        (left || right) && (left || fine?(node.left, true)) && (right || fine?(node.right, false))
+      else false
+      end
+    end
 
     # The arguments of a call: one that holds the value itself goes to a
     # comparison that takes any object, or to a parameter of the app's.

@@ -200,7 +200,7 @@ class UnsavedTest < Minitest::Test
   end
 
   # The shop's line item: a callback block, a callback method, and a
-  # private writer, as the committed facts name them.
+  # private writer, as the facts name them.
   def test_the_shops_line_item_reaches_its_block_its_method_and_its_writer
     item = Shop.facts.models.find { _1.name == "LineItem" } or flunk
     path = "app/models/line_item.rb"

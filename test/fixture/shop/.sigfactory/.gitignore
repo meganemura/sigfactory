@@ -1,0 +1,8 @@
+# sigfactory makes these again from the app. Commit the rest of this
+# folder and sig/sigfactory/.
+/facts.json
+/facts/
+/facts.*.json
+/request.*.json
+/results.json
+/cache/
