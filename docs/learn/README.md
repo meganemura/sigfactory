@@ -27,6 +27,7 @@ The file names have no number: `dialogue.json` gives the order, so a new chat in
 - The extra chats teach RBS that a person writes by hand. Where sigfactory does not write a form yet, say so there, and change that line when it does.
 - Say what is not done or not proved as clearly as what is. Name the switch when a result needs one that is off by default.
 - Numbers stay in chat 13 (`how-far.md`) and in the article, with the date and the commit they were measured at. Take them from an official run (see [metrics](../metrics.md)), and link to the project's page for newer ones.
+- The pages describe `main`. Chat 4 (`your-app.md`) and the article name the released version and say that it differs: change both when a release goes out.
 - Chat 14 (`the-road.md`) says what comes next as of a date. Read it again when [the goals](../goals.md) change or a step of it is done.
 - Keep a bubble shorter than a phone's screen.
 - Keep a Japanese big slide to one line of at most nine characters, which fits a phone 360 pixels wide, and use no comma in it or in a title.
