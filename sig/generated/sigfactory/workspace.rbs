@@ -1145,10 +1145,25 @@ module Sigfactory
     # @rbs variables: Array[Results::Variable]
     # A call on self in a class's def (Outline.own_variable_sets) reaches
     # the class and the classes that share its objects (related) alone.
-    # @rbs sets: [Hash[String, String], String?, Hash[[String, String], String]]
+    # by names what makes the writes, for the reason.
+    # @rbs sets: [Hash[String, String], String?, Hash[[String, String?], String]]
     # @rbs related: Hash[String, Array[String]]
-    # : (Array[Results::Variable], [Hash[String, String], String?, Hash[[String, String], String]], ?Hash[String, Array[String]]) -> Array[Results::Variable]
-    def self.set_writes: (Array[Results::Variable], [ Hash[String, String], String?, Hash[[ String, String ], String] ], ?Hash[String, Array[String]]) -> Array[Results::Variable]
+    # @rbs by: String
+    # : (Array[Results::Variable], [Hash[String, String], String?, Hash[[String, String?], String]], ?Hash[String, Array[String]], ?by: String) -> Array[Results::Variable]
+    def self.set_writes: (Array[Results::Variable], [ Hash[String, String], String?, Hash[[ String, String? ], String] ], ?Hash[String, Array[String]], ?by: String) -> Array[Results::Variable]
+
+    # The attribute writers that no outline shows, as variable_sets gives the
+    # writes by a name: `attr_accessor(*FIELDS)` may make a writer of any
+    # variable of its class, and `Order.attr_writer :note` stands outside the
+    # class. A variable of nil stands for any. attributes are the writers that
+    # the outlines show. Where the boot ran the call, the facts name the
+    # writers it made.
+    # @rbs texts: Hash[String, String]
+    # @rbs attributes: Array[[String, String]]
+    # @rbs facts: Facts
+    # @rbs ran: ^(Redefined::Definition) -> bool
+    # : (Hash[String, String], Array[[String, String]], Facts, ^(Redefined::Definition) -> bool) -> [Hash[String, String], String?, Hash[[String, String?], String]]
+    def self.made_writers: (Hash[String, String], Array[[ String, String ]], Facts, ^(Redefined::Definition) -> bool) -> [ Hash[String, String], String?, Hash[[ String, String? ], String] ]
 
     # What a call does that leaves every variable untyped, as a reason says
     # it after the place.
