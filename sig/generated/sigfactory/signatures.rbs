@@ -1001,8 +1001,8 @@ module Sigfactory
       # : (String, String) -> bool
       def may_be?: (String, String) -> bool
 
-      # Classes with no class of the list below or above them, but for the
-      # two of a day (DateTime is a Date), so no object is of two of them.
+      # Classes of which none is above another, so no object is of two of
+      # them.
       APART: Array[String]
 
       # Whether a value of the type, which the checker refuses at a place,

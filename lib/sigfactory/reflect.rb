@@ -612,7 +612,6 @@ def self.graphql_type_arguments = @graphql_type_arguments
         load_hooks: load_hooks,
         binding_writer: binding_writer(root),
         association_targets: association_targets(models),
-        stand_ins: stand_ins,
         views: view_classes,
         controllers: controllers(root),
         templates: compiled,
@@ -660,6 +659,8 @@ def self.graphql_type_arguments = @graphql_type_arguments
         facts[:inputs] = inputs.and(root, unpinned(root, required, outside)).to_h
       end
       facts[:library_files] = declared && library_files(asked["library_files"], reader, declared, (_ = facts[:outside]) || [])
+      # It loads every class of Rails, which no other fact may see.
+      facts[:stand_ins] = stand_ins
       File.write(path, JSON.generate(facts))
     end
 
@@ -3084,11 +3085,20 @@ def self.graphql_type_arguments = @graphql_type_arguments
     # The classes whose objects do not answer `is_a?` as Ruby's own objects
     # do, as a proxy that hands every call on: one may pass for an object of
     # another class. A delegator holds a copy of Ruby's method, in a module
-    # with no name, and answers for itself.
+    # with no name, and answers for itself. Rails loads most of its classes
+    # when code names them, so each of its parts loads all of its own first,
+    # as it does when an app boots in production.
     #: () -> Array[String]
     def self.stand_ins
+      (Rails.application.config.eager_load_namespaces - [Rails.application]).each do |part|
+        part.eager_load!
+      rescue StandardError, ScriptError
+        # A part can need a gem that the app does not have. What it holds
+        # does not load for the app's code either.
+        next
+      end
       ObjectSpace.each_object(Class).filter_map do |klass|
-        next if klass.singleton_class?
+        next if Reflect.ask(klass, :singleton_class?)
 
         method = begin
           Reflect.ask(klass, :instance_method, :is_a?)
