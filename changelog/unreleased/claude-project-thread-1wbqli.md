@@ -1,0 +1,1 @@
+- With `Sigfactory.infer_types = true`, a def that writes a local where the checker does not follow the write (in a block, a loop, a rescue) keeps the type of what it returns when every returned value stands apart from that local: no returned value names it or a local that any statement of the def names together with it.
