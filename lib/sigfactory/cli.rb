@@ -79,6 +79,7 @@ module Sigfactory
     # @rbs @test_classes: TestHelperSelf::Known?
     # @rbs @unanswered: Hash[String, String]
     # @rbs @said_anew: Hash[String, String]
+    # @rbs @publics: [[Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]], Array[Parameters::Method]]?
 
     # A signature file sigfactory writes: what reads? and libraries ask about.
     SIGNATURE = File.join(Workspace::SIGNATURES, "x.rbs") #: String
@@ -95,6 +96,7 @@ module Sigfactory
       @unanswered = {}
       @said_anew = {}
       @project = nil
+      @publics = nil
     end
 
     # @rbs argv: Array[String]
@@ -1074,8 +1076,22 @@ module Sigfactory
                            .select { |_, rows| rows.all? { holds_value?(_1.type) } }
                            .keys.to_set #: Set[[String, Integer, String]]
       names = files.flat_map { |path, text| Parameters.names_in(path, text) }
-      publics = Signatures::Writer.new(facts, declared, sources, @workspace.contracts).own_publics
-      [Parameters.seen(publics, calls, names, unread_names(files.keys.to_set - failed.keys)), written, assignments, truths]
+      [Parameters.seen(own_publics(facts, declared, sources), calls, names, unread_names(files.keys.to_set - failed.keys)), written, assignments, truths]
+    end
+
+    # The public methods of the app's own that guard_starts asks about. A
+    # run asks for them at each check of the interfaces with the same
+    # facts, and a writer reads all of these to say it.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs sources: Array[Outline::Namespace]
+    #: (Facts, Declarations, Array[Outline::Namespace]) -> Array[Parameters::Method]
+    def own_publics(facts, declared, sources)
+      from = [facts, declared, sources, @workspace.contracts] #: [Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]]
+      held = @publics
+      return held.last if held && held.first.zip(from).all? { |one, other| one.equal?(other) }
+
+      Signatures::Writer.new(facts, declared, sources, @workspace.contracts).own_publics.tap { @publics = [from, _1] }
     end
 
     # What sigfactory could not take from a file Steep raised on.

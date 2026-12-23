@@ -6,6 +6,8 @@ module Sigfactory
   class CLI
     USAGE: String
 
+    @publics: [ [ Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract] ], Array[Parameters::Method] ]?
+
     @said_anew: Hash[String, String]
 
     @unanswered: Hash[String, String]
@@ -385,6 +387,15 @@ module Sigfactory
     # @rbs files: Hash[String, String]
     # : (Project, Facts, Declarations, Array[Outline::Namespace], Hash[String, String]) -> [Set[[String, Symbol]], Set[[String, Integer, String]], Array[Results::Assignment], Set[[String, Integer, Integer, String]]]
     def guard_starts: (Project, Facts, Declarations, Array[Outline::Namespace], Hash[String, String]) -> [ Set[[ String, Symbol ]], Set[[ String, Integer, String ]], Array[Results::Assignment], Set[[ String, Integer, Integer, String ]] ]
+
+    # The public methods of the app's own that guard_starts asks about. A
+    # run asks for them at each check of the interfaces with the same
+    # facts, and a writer reads all of these to say it.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs sources: Array[Outline::Namespace]
+    # : (Facts, Declarations, Array[Outline::Namespace]) -> Array[Parameters::Method]
+    def own_publics: (Facts, Declarations, Array[Outline::Namespace]) -> Array[Parameters::Method]
 
     # What sigfactory could not take from a file Steep raised on.
     # @rbs path: String
