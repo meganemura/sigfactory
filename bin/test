@@ -8,7 +8,9 @@
 # (SIGFACTORY_TEST_PROCESSES sets how many): most tests compute in Ruby, where
 # threads only take turns. Each run keeps how long each test took in
 # tmp/test-times.json, and the next run deals the slow ones out first, so
-# the processes end together.
+# the processes end together. A fresh checkout has no run yet, as each of
+# CI's machines, and deals by test/times.json: the tests that took a second
+# or more when it was written. A new or a renamed test costs balance alone.
 #
 # With --shard=I/N, the run is one of N that each run their part of the
 # tests, as CI's jobs do on machines of their own: the tests are dealt out
@@ -22,6 +24,9 @@ $LOAD_PATH.unshift File.expand_path("../lib", __dir__), File.expand_path("../tes
 require "json"
 
 TIMES = File.expand_path("../tmp/test-times.json", __dir__)
+COMMITTED = File.expand_path("../test/times.json", __dir__)
+# What a test costs that neither file names, as most of the fast ones.
+USUAL = 0.3
 files, options = ARGV.partition { _1.end_with?(".rb") }
 share = options.find { _1.start_with?("--share=") }
 options.delete(share)
@@ -64,17 +69,17 @@ files.each { require File.expand_path(_1) }
 
 if share
   index, count = share.delete_prefix("--share=").split("/").map { Integer(_1) }
-  known = File.file?(TIMES) ? JSON.parse(File.read(TIMES)) : {}
+  known = JSON.parse(File.read(File.file?(TIMES) ? TIMES : COMMITTED))
   classes = Minitest::Runnable.runnables.select { _1 < Minitest::Test }
   tests = classes.sort_by(&:name).flat_map { |runnable| runnable.methods_matching(/^test_/).sort.map { [runnable, _1] } }
   # The slowest first, each to the process with the least to do so far. A
-  # test with no time yet counts as a second, and the order of the names
-  # settles a tie, so every process deals the same hands.
+  # test with no time counts as USUAL, and the order of the names settles a
+  # tie, so every process deals the same hands.
   loads = Array.new(count, 0.0)
   mine = Hash.new { |hash, runnable| hash[runnable] = [] }
-  tests.sort_by.with_index { |(runnable, name), place| [-known.fetch("#{runnable}##{name}", 1.0), place] }.each do |runnable, name|
+  tests.sort_by.with_index { |(runnable, name), place| [-known.fetch("#{runnable}##{name}", USUAL), place] }.each do |runnable, name|
     lightest = loads.index(loads.min) or raise
-    loads[lightest] += known.fetch("#{runnable}##{name}", 1.0)
+    loads[lightest] += known.fetch("#{runnable}##{name}", USUAL)
     mine[runnable] << name if lightest == index
   end
   classes.each do |runnable|
