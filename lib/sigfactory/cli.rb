@@ -1465,8 +1465,8 @@ module Sigfactory
     # What the project gave for the paths, each diagnostic in the model's
     # words where the facts explain it, with the denied claims among them.
     # A migration's refusal that stands on past columns alone is left out,
-    # and so is a constant that the file's own require brings, and a keyword
-    # that OpenStruct takes.
+    # and so is a constant that the file's own require brings or that the file
+    # writes at its top, and a keyword that OpenStruct takes.
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
     # @rbs facts: Facts
     # @rbs denied: Array[Diagnostic]
