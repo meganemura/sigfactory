@@ -25,11 +25,11 @@ class PagesSampleTest < Minitest::Test
       File.write("#{app}/sig/sigfactory/a.rbs", "class A\n def f: (untyped) -> String\nend")
       calls = { typed: 2, total: 3, incomplete: false, reason: "private" }
       stats = JSON.generate(type_coverage: { typed: 1, total: 1 }, call_coverage: calls)
+      asked = nil
       responses = lambda do |_, command, *args|
         case command
         when "stats"
-          # With db/ in it, stats counts methods that the inventory does not.
-          assert_equal %w[--frozen --json app], args
+          asked = args
           stats
         when "check" then JSON.generate(id: "Sigfactory::NotChecked", message: "private")
         else raise "experiment failed"
@@ -39,6 +39,8 @@ class PagesSampleTest < Minitest::Test
       sampler = PagesSample.dup
       sampler.define_singleton_method(:read, responses)
       capture_io { assert_raises(RuntimeError) { sampler.run(app, "a", "b", output) } }
+      # With db/ in it, stats counts methods that the inventory does not.
+      assert_equal %w[--frozen --json app], asked
       report = JSON.parse(File.read(output))
       assert_equal "8.2.0.alpha", report.dig("versions", "rails")
       assert_equal "2.1.0", report.dig("versions", "steep")
