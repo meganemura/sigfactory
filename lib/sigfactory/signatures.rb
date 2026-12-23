@@ -1160,7 +1160,7 @@ module Sigfactory
       # @rbs @answered_names: Hash[String, Array[[String, String]]]
       # @rbs @guard_types: Hash[String, String]
       # @rbs @needs: Hash[Array[String], String]
-      # @rbs @opened: Hash[[String, String], Array[String]]
+      # @rbs @overloads: Hash[[String, String], Array[Interfaces::Overload]]
       # @rbs @written: Hash[String, String]
       # @rbs @ahead: Hash[String, Array[[Regexp, String]]]
       # @rbs @routed: Set[String]
@@ -1429,7 +1429,7 @@ module Sigfactory
       #: (Array[Interfaces::Decision]) -> void
       def needing(decisions)
         @needs = Interfaces.names(decisions) #: Hash[Array[String], String]
-        @opened = decisions.select { _1.body == Interfaces::BODIES.last }.group_by { [_1.owner, _1.method] }.transform_values { |rows| rows.map(&:parameter) } #: Hash[[String, String], Array[String]]
+        @overloads = decisions.group_by { [_1.owner, _1.method] }.transform_values { Interfaces.overloads(_1, @needs) } #: Hash[[String, String], Array[Interfaces::Overload]]
         decisions.each do |decision|
           type = Interfaces.type(decision, @needs) or next
           (@parameters[[decision.owner, decision.method]] ||= {})[decision.parameter] ||= type
@@ -2130,14 +2130,21 @@ module Sigfactory
         @parameters.fetch(["::#{owner}", method.singleton ? "self.#{method.name}" : method.name], none)
       end
 
-      # The types of the overload that lets the body read a parameter
-      # untyped (Interfaces::OPEN), nil where the method needs none.
+      # The overloads of a method that one signature does not describe, as
+      # its parameters are written and the block each takes. A parameter
+      # that has a class by its callers has it in each.
       # @rbs owner: String
       # @rbs method: Facts::Method
-      #: (String, Facts::Method) -> Hash[String, String]?
-      def opened_types(owner, method)
-        opened = @opened.fetch(["::#{owner}", method.singleton ? "self.#{method.name}" : method.name], nil)
-        parameter_types(owner, method).except(*opened) if opened
+      # @rbs block: String
+      #: (String, Facts::Method, String) -> Array[String]
+      def overloads(owner, method, block)
+        none = [] #: Array[Interfaces::Overload]
+        all = @overloads.fetch(["::#{owner}", method.singleton ? "self.#{method.name}" : method.name], none)
+        asked = all.flat_map { _1.types.keys }.uniq
+        all.map do |overload|
+          parameters = method.parameters.map { _1.name == overload.passed ? _1.with(kind: { "opt" => "req", "key" => "keyreq" }.fetch(_1.kind, _1.kind)) : _1 }
+          "#{Signatures.parameters(parameters, types: parameter_types(owner, method).except(*asked).merge(overload.types))} #{overload.alone ? Interfaces::OPEN : block}"
+        end
       end
 
       # Notes a method of a class or module of the app's own whose parameters
@@ -4013,7 +4020,7 @@ module Sigfactory
         (options = config_options) && (texts[Signatures.path_of(CONFIGURATION)] ||= []) << options
         (views = view_classes) && texts[VIEWS_PATH] = [views]
         (interfaces = guard_interfaces) && texts[GUARDS_PATH] = [interfaces]
-        (needs = Interfaces.declarations(@needs || {}, opened: !@opened.empty?)) && texts[NEEDS_PATH] = [needs]
+        (needs = Interfaces.declarations(@needs || {}, opened: @overloads.any? { |_, each| each.any?(&:alone) })) && texts[NEEDS_PATH] = [needs]
         (object = application_object) && texts[APPLICATION_OBJECT_PATH] = [object]
         (endpoints = endpoint_classes) && texts[ENDPOINTS_PATH] = [endpoints]
         (parameters = route_parameter_classes) && texts[ROUTE_PARAMETERS_PATH] = [parameters]
@@ -4931,9 +4938,9 @@ module Sigfactory
           @writer.from_body(@name, method) if own && !initialize
           @writer.from_calls(@name, method) if own
           result = initialize ? "void" : @writer.result_type(@name, method) || "untyped"
-          written = "#{head}#{Signatures.parameters(method.parameters, types: @writer.parameter_types(@name, method))} #{block} -> #{result}"
-          opened = @writer.opened_types(@name, method)
-          written += "\n#{" " * (head.size - 2)}| #{Signatures.parameters(method.parameters, types: opened)} #{Interfaces::OPEN} -> #{result}" if opened
+          shapes = @writer.overloads(@name, method, block)
+          shapes = ["#{Signatures.parameters(method.parameters, types: @writer.parameter_types(@name, method))} #{block}"] if shapes.empty?
+          written = "#{head}#{shapes.map { "#{_1} -> #{result}" }.join("\n#{" " * (head.size - 2)}| ")}"
           written = Signatures.pure(written) if visibility.empty? && @writer.pure_result?(@name, method)
           own ? "#{@writer.delegate_link(@name, method)}#{@writer.hypotheses_of(@name, method)}#{written}" : written
         end

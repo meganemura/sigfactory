@@ -724,7 +724,7 @@ module Sigfactory
 
       @written: Hash[String, String]
 
-      @opened: Hash[[ String, String ], Array[String]]
+      @overloads: Hash[[ String, String ], Array[Interfaces::Overload]]
 
       @needs: Hash[Array[String], String]
 
@@ -1307,12 +1307,14 @@ module Sigfactory
       # : (String, Facts::Method) -> Hash[String, String]
       def parameter_types: (String, Facts::Method) -> Hash[String, String]
 
-      # The types of the overload that lets the body read a parameter
-      # untyped (Interfaces::OPEN), nil where the method needs none.
+      # The overloads of a method that one signature does not describe, as
+      # its parameters are written and the block each takes. A parameter
+      # that has a class by its callers has it in each.
       # @rbs owner: String
       # @rbs method: Facts::Method
-      # : (String, Facts::Method) -> Hash[String, String]?
-      def opened_types: (String, Facts::Method) -> Hash[String, String]?
+      # @rbs block: String
+      # : (String, Facts::Method, String) -> Array[String]
+      def overloads: (String, Facts::Method, String) -> Array[String]
 
       # Notes a method of a class or module of the app's own whose parameters
       # the calls may type: a private instance method, or an initialize.

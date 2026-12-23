@@ -114,8 +114,9 @@ module Sigfactory
       # @rbs passed: ^(Prism::CallNode, ^(Prism::node) -> bool) -> Hash[String, bool]
       # @rbs defined: Set[Symbol] -- the names that the texts give a method of their own
       # @rbs once: ^(Prism::CallNode) -> bool -- whether the call runs its block once, before it returns
-      # : (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> Hash[String, bool] passed, Set[Symbol] defined, ^(Prism::CallNode) -> bool once) -> void
-      def initialize: (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> Hash[String, bool] passed, Set[Symbol] defined, ^(Prism::CallNode) -> bool once) -> void
+      # @rbs flags: Hash[Symbol, bool] -- the truth of the other parameters that is known
+      # : (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> Hash[String, bool] passed, Set[Symbol] defined, ^(Prism::CallNode) -> bool once, ?flags: Hash[Symbol, bool]) -> void
+      def initialize: (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> Hash[String, bool] passed, Set[Symbol] defined, ^(Prism::CallNode) -> bool once, ?flags: Hash[Symbol, bool]) -> void
 
       # @rbs definition: Prism::DefNode
       # @rbs name: Symbol
@@ -272,6 +273,17 @@ module Sigfactory
     # : (String key, place place) -> Hash[Symbol, Hash[String, bool]]?
     def of: (String key, place place) -> Hash[Symbol, Hash[String, bool]]?
 
+    # The needs of one parameter where another one, by its place, is known to
+    # be true or false in a test. nil where a def of the method takes no such
+    # parameters, or may hold something else in the other one's name.
+    # : (String key, place place, place flag, bool truth) -> Hash[Symbol, Hash[String, bool]]?
+    def given: (String key, place place, place flag, bool truth) -> Hash[Symbol, Hash[String, bool]]?
+
+    # Whether a name may hold another value than the parameter's somewhere in
+    # the def: a write, or a block that has a local of the name.
+    # : (Prism::DefNode node, Symbol name) -> bool
+    def self.rewritten?: (Prism::DefNode node, Symbol name) -> bool
+
     # The parameters of a def that hold one argument each, by their place.
     # With a required one after them, which argument an optional one gets
     # depends on how many a call passes.
@@ -290,6 +302,13 @@ module Sigfactory
     # more than before.
     # : (String key) -> bool
     def read_again: (String key) -> bool
+
+    # : (Method definition, Symbol name, Symbol reading, Hash[Symbol, bool] flags) -> Hash[String, bool]
+    def read: (Method definition, Symbol name, Symbol reading, Hash[Symbol, bool] flags) -> Hash[String, bool]
+
+    # The argument of a call that a place gets, where the text shows which.
+    # : (Prism::CallNode call, place place) -> Prism::node?
+    def self.argument: (Prism::CallNode call, place place) -> Prism::node?
 
     # What all of several ways or bodies ask for.
     # : (Array[Hash[String, bool]] found) -> Hash[String, bool]

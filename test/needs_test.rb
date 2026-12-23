@@ -161,6 +161,28 @@ class NeedsTest < Minitest::Test
     end
   end
 
+  # Another parameter that is true or not says which way the body goes, as
+  # long as its name holds nothing else.
+  def test_a_flag_that_is_known_says_which_way_the_body_goes
+    { "x.title if other" => [%w[title], []], "return if !other\nx.title" => [%w[title], []], "other ? x.title : x.size" => [%w[title], %w[size]],
+      "x.size\nx.title unless other" => [%w[size], %w[size title]], "x.title if other && x.size" => [%w[size], []], "x.title if other || x.size" => [%w[title], %w[size]],
+      "x.title if other.nil?" => [[], []], "x.title if other == 1" => [[], []], "case other when true then x.title end" => [[], []] }.each do |body, (on, off)|
+      text = "class Q\n  def m(x, other)\n#{body}\n  end\nend\n"
+      needs = Needs.new({ "q.rb" => text }, ->(_, _) { [] })
+      assert_equal [on, off], [true, false].map { |truth| needs.given("::Q#m", 0, 1, truth).fetch(:value).keys.sort }, body
+    end
+    ["other = 1\nx.title if other", "[1].each { |other| x.title if other }\nx.title if other", "/(?<other>a)/ =~ @a\nx.title if other", "@a => { other: }\nx.title if other"].each do |body|
+      assert_nil Needs.new({ "q.rb" => "class Q\n  def m(x, other)\n#{body}\n  end\nend\n" }, ->(_, _) { [] }).given("::Q#m", 0, 1, true), body
+    end
+  end
+
+  def test_the_argument_that_a_place_gets
+    call = ->(text) { Prism.parse(text).value.statements.body.fetch(0) }
+    { ["m(1, 2)", 1] => "2", ["m(1, k: 3)", "k"] => "3", ["m(1, k: 3)", 1] => nil, ["m(*a, 2)", 1] => nil, ["m(1)", 1] => nil, ["m(1, **a)", "k"] => nil, ["m(k: 1, **a)", "k"] => nil, ["m(\"k\" => 1)", "k"] => nil, ["m", 0] => nil }.each do |(text, place), value|
+      assert_equal [value], [Needs.argument(call.(text), place)&.slice], text
+    end
+  end
+
   def test_a_method_reached_by_two_defs_asks_what_both_ask
     text = "class Q\n  def m(x) = pick(x)\nend\nclass A\n  def pick(x)\n    x.title\n    x.size\n  end\nend\nclass B\n  def pick(x) = x.size\nend\n"
     needs = Needs.new({ "q.rb" => text }, ->(_, _) { ["::A#pick", "::B#pick"] })

@@ -9,8 +9,8 @@ require "sigfactory/parameters"
 class InterfacesTest < Minitest::Test
   Interfaces = Sigfactory::Interfaces
 
-  def decision(asks, passes: [], line: 1, body: "interface")
-    Interfaces::Decision.new(owner: "::Q", method: "m", parameter: "x", asks:, passes:, body:, path: "q.rb", line:, reason: nil)
+  def decision(asks, passes: [], line: 1, body: "interface", given: [])
+    Interfaces::Decision.new(owner: "::Q", method: "m", parameter: "x", asks:, passes:, body:, given:, path: "q.rb", line:, reason: nil)
   end
 
   def test_an_interface_is_named_after_its_methods
@@ -71,7 +71,7 @@ class InterfacesTest < Minitest::Test
   RUBY
 
   def row(asks: ["name"], first: asks, later: false, body: "interface")
-    Interfaces::Row.new(decision: decision(asks, line: 20, body:), key: "::Q#m", last: 25, first:, later:)
+    Interfaces::Row.new(decision: decision(asks, line: 20, body:), key: "::Q#m", last: 25, first:, later:, place: 0, flag: nil, cases: {}, always: nil)
   end
 
   def call(line, name = "m", *reached)
