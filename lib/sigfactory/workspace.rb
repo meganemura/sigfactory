@@ -3547,7 +3547,7 @@ module Sigfactory
     end
 
     # What a Global ID locator calls on a model's class.
-    LOCATES = %w[find where unscoped includes].freeze #: Array[String]
+    LOCATES = Performed::FINDS #: Array[String]
 
     # The methods that code outside Ruby gives a class of Ruby's own, as
     # "Array#sum", and the name of a class that some module is prepended to,

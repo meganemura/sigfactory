@@ -118,6 +118,9 @@ module Sigfactory
     # What gives the class itself, so that code may keep it.
     ITSELF = %i[tap then yield_self itself dup clone].to_set.freeze #: Set[Symbol]
 
+    # The calls that may run a file or a block of the boot again.
+    RERUNS = %w[load reload! run_load_hooks].freeze #: Array[String]
+
     # The namespaces, whose parts a class that includes one names by the last
     # part alone.
     NAMESPACES = %w[ActiveJob ActionMailer AbstractController GlobalID].freeze #: Array[String]
@@ -152,12 +155,17 @@ module Sigfactory
     # What every class answers, so a method there may run on a job's class.
     ROOTS = %w[Class Module Object Kernel BasicObject].freeze #: Array[String]
 
+    # What a class of Active Record finds a record by: its own name, and the
+    # methods between find and the record.
+    FINDS = %w[name to_s find where unscoped includes all relation default_scoped cached_find_by allocate instantiate instantiate_instance_of
+               discriminate_class_for_record].freeze #: Array[String]
+
     # The methods that give a job, a mail, or a record another value once a
     # module puts its own in front.
     BETWEEN = %w[arguments arguments= serialize_arguments_if_needed deserialize_arguments_if_needed serialize_arguments deserialize_arguments arguments_serialized?
                  serialized_arguments= initialize serialize deserialize perform_now enqueue raw_enqueue _raw_enqueue _perform_job set retry_job run_callbacks new
                  perform_later job_or_instantiate execute process process_action method_for_action send_action method_missing with processed_mailer deliver_later
-                 deliver_later! deliver_now deliver_now! enqueue_delivery to_global_id find where unscoped includes].to_set.freeze #: Set[String]
+                 deliver_later! deliver_now deliver_now! enqueue_delivery to_global_id class].to_set.merge(FINDS).freeze #: Set[String]
 
     # The calls that take a word as data, and call no method by it.
     WORDS = %i[[] []= fetch dig key? delete slice except values_at to_s ==].to_set.freeze #: Set[Symbol]
@@ -291,7 +299,7 @@ module Sigfactory
       pages = unread.reject { |_, text| Prism.parse_success?(text) }
       unread = unread.except(*pages.keys)
       spoken = spoken.merge(pages)
-      @booted = booted(texts.merge(unread)) #: Set[String]
+      @booted = booted(texts.merge(unread)) - run_again(texts.merge(unread)) #: Set[String]
       @texts = texts.to_h { |path, text| [path, scan(path, text)] }
       @others = unread.to_h { |path, text| [path, scan(path, text)] } #: Hash[String, Text]
       every = @texts.merge(@others)
@@ -1275,6 +1283,69 @@ module Sigfactory
       end
     end
 
+    # The files that a call may run again after the boot, as `load` does: the
+    # one of the name that its text ends with, or every one where it ends
+    # with no literal.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Set[String]
+    def run_again(texts)
+      found = Set.new #: Set[String]
+      texts.each do |path, text|
+        # The scripts of a browser read as Ruby too.
+        next if path.match?(/\.[mc]?[jt]sx?\z/) || !text.scrub.match?(/\b(?:#{RERUNS.join("|")})/)
+
+        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes.each do |node|
+          nodes.concat(node.compact_child_nodes)
+          next unless node.is_a?(Prism::CallNode)
+
+          given = node.arguments&.arguments.to_a
+          word = given.first
+          sent = word.unescaped if Parameters::BY_NAME.include?(node.name.to_s) && (word.is_a?(Prism::SymbolNode) || word.is_a?(Prism::StringNode))
+          next unless reruns?(node, sent || node.name.to_s, sent ? given.drop(1) : given)
+
+          named = file_of(sent ? given[1] : given.first) or return texts.keys.to_set
+          found.merge(texts.keys.select { File.basename(_1) == named })
+        end
+      end
+      found
+    end
+
+    # @rbs node: Prism::CallNode
+    # @rbs name: String
+    # @rbs given: Array[Prism::Node]
+    #: (Prism::CallNode, String, Array[Prism::Node]) -> bool
+    def reruns?(node, name, given)
+      own = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode) || node.receiver&.slice.to_s.delete_prefix("::") == "Kernel"
+      word = given.first
+      case name
+      when "load" then own && !given.empty?
+      when "reload!" then !own
+      when "run_load_hooks" then !word.is_a?(Prism::SymbolNode) || HOOKS.include?(word.unescaped)
+      else false
+      end
+    end
+
+    # The name of the file that a path leads to, where the text ends it with
+    # a literal.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> String?
+    def file_of(node)
+      case node
+      when Prism::StringNode
+        File.basename(node.unescaped) unless node.unescaped.empty? || node.unescaped.match?(/[*?\[{]/)
+      when Prism::InterpolatedStringNode
+        ending = node.parts.last
+        file_of(ending) if ending.is_a?(Prism::StringNode) && ending.unescaped.include?("/")
+      when Prism::CallNode
+        case node.name
+        when :to_s, :to_path then file_of(node.receiver)
+        when :join then file_of(node.arguments&.arguments&.last)
+        when :expand_path then file_of(node.arguments&.arguments&.first)
+        end
+      end
+    end
+
     # The name of a class that code opens: its last part, and Base for any
     # part of Active Record, since a record comes back through many of them.
     # @rbs node: Prism::Node?
@@ -1452,6 +1523,13 @@ module Sigfactory
       if !boot?(path, frame) && node.receiver && !node.receiver.is_a?(Prism::SelfNode)
         unknown = !constant?(node.receiver) && ON_CLASS.include?(run) && run != :singleton_class && gives?(node, (sent ? rest : given).to_a)
         found.added << ["other", [], line] if unknown || %i[const_set remove_const].include?(run)
+      end
+      # A class below one of the app's that no name shows may hand on another
+      # value with super.
+      if run == :new && node.receiver&.slice.to_s.delete_prefix("::") == "Class" && (above = (sent ? rest : given).to_a.first)
+        if !constant?(above) then found.opened << ["?", line]
+        elsif @last.key?(last(above.slice)) then found.opened << [last(above.slice), line]
+        end
       end
       if node.name == :singleton_class && RAILS.match?(node.receiver&.slice.to_s) && !(parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node))
         found.uses << late(path, line)

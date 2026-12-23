@@ -35,6 +35,13 @@ class PerformedLateTest < Minitest::Test
     ["ActiveRecord::Relation.prepend(Wide)", %w[PackJob PackMailer]],
     ["def (ActiveRecord::Core::ClassMethods).find(*) = any", %w[PackJob PackMailer]],
     ["def any.find(*) = 1", []],
+    ["Class.new(PackMailer) { def packed(size) = super(\"wide\") }.packed(1).deliver_now", %w[CrateJob PackJob]],
+    ["Class.new(any) { def packed(size) = super(\"wide\") }", []],
+    ["Class.new(PackMailer) { include(Unknown) }.packed(1).deliver_now", %w[CrateJob PackJob]],
+    ["Crate.define_singleton_method(:name) { \"Tag\" }", %w[PackJob PackMailer]],
+    ["Crate.define_method(:class) { Tag }", %w[PackJob PackMailer]],
+    ["Crate.define_singleton_method(:instantiate_instance_of) { |*| any }", %w[PackJob PackMailer]],
+    ["Crate.define_singleton_method(:relation) { any }", %w[PackJob PackMailer]],
     ["Crate.singleton_class.remove_method(:find)", %w[PackJob PackMailer]],
     ["Crate.singleton_class.class_eval { def find(*) = 1 }", []],
     ["any = Crate.singleton_class", %w[PackJob PackMailer]],
@@ -173,6 +180,18 @@ class PerformedLateTest < Minitest::Test
       assert_equal TYPED.slice("PackJob", "PackMailer"), types(sender.merge("config/initializers/odd.rb" => "#{line}\n")).compact, line
     end
     ["HELD = Parcel", "OTHER = Crate", "HELD = Crate.new", "HELD = Struct.new(:size)"].each { |line| assert_equal TYPED, types(sender.merge("config/initializers/odd.rb" => "#{line}\n")), line }
+  end
+
+  # A file of the boot that code loads again runs after it.
+  def test_a_file_of_the_boot_that_runs_again
+    boot = { "config/initializers/odd.rb" => "ActiveJob::Base.prepend(Wide) if $late\n" }
+    ["load Rails.root.join(\"config/initializers/odd.rb\").to_s", "load(\"\#{Rails.root}/config/initializers/odd.rb\")", "Kernel.load(any)", "send(:load, any)",
+     "load File.join(\"config/initializers\", any)", "load \"config/\#{any}.rb\"", "Dir[\"config/initializers/*.rb\"].each { |file| load file }", "Rails.application.reloader.reload!", "ActiveSupport.run_load_hooks(:active_job, any)"].each do |line|
+      assert_empty types(boot.merge("app/models/sender.rb" => format(SENDER, line))).compact, line
+    end
+    ["load Rails.root.join(\"db/seeds/crates.rb\")", "load File.expand_path(\"../../script/crates\", __dir__)", "any.load", "YAML.load(any)", "ActiveSupport.run_load_hooks(:parcel, any)"].each do |line|
+      assert_equal TYPED, types(boot.merge("app/models/sender.rb" => format(SENDER, line))).compact, line
+    end
   end
 
   # A bare call in what every class answers may run on the class of a job.
