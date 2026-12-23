@@ -1205,6 +1205,7 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
+      # @rbs @library_runs: Hash[String, Array[Facts::LibraryRun]]?
       # @rbs @relation_names: Array[String]?
       # @rbs @graphql_names: Array[String]?
       # @rbs @endpoint_names: Array[String]?
@@ -2674,7 +2675,7 @@ module Sigfactory
 
             name = method.name
             callers = own.select { reach.fetch(_1).include?(owner) }
-            reason = library_runs(name, every) ||
+            reason = library_runs(method, every) ||
                      if (runner = callers.find { ran.include?(_1) }) then "Rails runs the public methods of #{runner} by name"
                      elsif helpers.include?(owner) && !(every && templates) then "a view mixes in #{owner}"
                      elsif every && (runner = callers.find { runs_by_name(_1) }) then "#{runs_by_name(runner)}, which #{runner} inherits from, may run a public method by a name that the app's text does not hold"
@@ -2686,20 +2687,23 @@ module Sigfactory
         end + (every ? own_class_publics(own) : [])
       end
 
-      # Why something outside the app's text may call a method of the name on
-      # any object: Ruby does, a signature of a library declares one, or a
-      # library's text holds the name, which only every asks.
-      # @rbs name: String
+      # Why something outside the app's text may call the method on any
+      # object: Ruby does, a signature of a library declares one of the
+      # name, or, which only every asks and which answers for the
+      # signatures too, a library's text may run it with an argument.
+      # @rbs method: Facts::Method
       # @rbs every: bool
-      #: (String, bool) -> String?
-      def library_runs(name, every)
-        unspelled = @facts.unspelled
+      #: (Facts::Method, bool) -> String?
+      def library_runs(method, every)
+        name = method.name
         if !name.match?(/\A[a-z_][a-zA-Z0-9_]*[?!]?\z/) then "Ruby or a library calls #{name} by its form"
-        elsif @declared.method_named?(name) then "a signature declares a method #{name}, which a library may call"
-        elsif !every then nil
+        elsif !every then ("a signature declares a method #{name}, which a library may call" if @declared.method_named?(name))
         elsif RubyCalls.may_call?(name) then "Ruby itself may call a method named #{name}"
-        elsif unspelled.nil? then "the facts do not say which names the libraries hold"
-        elsif !unspelled.include?(name) then "a library's text holds the name #{name}"
+        else
+          run = (@library_runs ||= (@facts.library_runs || []).group_by(&:name)).fetch(name, []).find { _1.parameters == method.parameters }
+          if run.nil? then "the facts do not say whether a library calls #{name}"
+          elsif (place = run.place) then "#{place} may call #{name}"
+          end
         end
       end
 
@@ -2737,7 +2741,7 @@ module Sigfactory
 
             name = method.name
             heirs = below.fetch(owner)
-            reason = library_runs(name, true) ||
+            reason = library_runs(method, true) ||
                      if (above = ancestors_of(owner, true).find { |ancestor, kind| answers?(ancestor, kind, name) }&.first)
                        "it overrides #{above}.#{name}"
                      elsif (other = heirs.find { |heir| namespace_of(heir).defined_methods.any? { _1.singleton && _1.name == name } })

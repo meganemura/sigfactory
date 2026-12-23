@@ -317,7 +317,7 @@ module Sigfactory
                                             expansions: (expanded unless expanded.empty?),
                                             test_libraries: ({ patches: patches, requires: helpers.map { |feature, helper| { feature: feature, helper: helper } }, modules: Specs::FRAMEWORKS.keys,
                                                                matcher_bodies: Contracts.asked(matchers).map(&:to_h), groups: groups.flat_map { _1.spec_groups.to_a }.to_h, shared: groups.flat_map(&:spec_shared), delegates: delegates, folders: groups.flat_map { _1.spec_folders.to_a }.to_h, group_bodies: Contracts.asked(groups + group_rules + lets).map(&:to_h) } if declared),
-                                            requires: requires, library_calls: sent, unspelled: (true if @closed_world), outside: sent.empty? && !@closed_world ? sent : outside_requires,
+                                            requires: requires, library_calls: sent, library_runs: (taking(checked).map { |each| [each.name, each.parameters.map { [_1.kind, _1.name] }] } if @closed_world), outside: sent.empty? && !@closed_world ? sent : outside_requires,
                                             rake_files: ({ feature: RakeFiles::FEATURE } if declared && rake),
                                             library_files: (LibraryFiles.among(checked) if declared) }),
                    encoding: "UTF-8")
@@ -586,7 +586,7 @@ module Sigfactory
         outside: (empty if declared), referenced: referenced, indexed: {}, installations: {}, delegate_links: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
         patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, association_targets: {}, stand_ins: empty, answers: empty,
         infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_tasks: switches.fetch("check_tasks"), check_scripts: switches.fetch("check_scripts"), check_config: switches.fetch("check_config"), spec_constants: switches.fetch("spec_constants"),
-        untyped_constants: empty, constants: empty, held_constants: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}, unspelled: nil
+        untyped_constants: empty, constants: empty, held_constants: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}, library_runs: nil
       )
       write_facts(facts)
       facts
@@ -648,7 +648,8 @@ module Sigfactory
       unbrought = libraries && current && !(requires - current.required_constants.keys).empty?
       # And of the calls of the libraries that may reach a method of theirs.
       sent = libraries && current ? sent_by_parameter(checked) : [] #: Array[String]
-      unworded = libraries && current && @closed_world && current.unspelled.nil?
+      # And whether one may run a method that no boot loads, as a test's.
+      unworded = libraries && current && @closed_world && !(taking(checked) - (current.library_runs || []).map { _1.with(place: nil) }).empty?
       uncalled = current && (unworded || !(sent - current.library_calls.keys).empty? || (!sent.empty? && !(outside_requires - current.inputs.files.keys).empty?))
       # And of each file a library runs, which object it runs on.
       unrun = libraries && LibraryFiles.among(checked) != (current&.library_files&.files || []).map(&:path)
@@ -798,6 +799,17 @@ module Sigfactory
     #: (Array[String]) -> Array[String]
     def sent_by_parameter(checked)
       GivenNames.asked(checked.select { _1.end_with?(".rb") && File.file?(File.join(@root, _1)) }.map { File.read(File.join(@root, _1), encoding: "UTF-8") })
+    end
+
+    # The public methods of the checked files that take an argument, as
+    # Reflect is asked about them (Facts::LibraryRun). It knows by itself
+    # the ones that a boot loads.
+    # @rbs checked: Array[String]
+    #: (Array[String]) -> Array[Facts::LibraryRun]
+    def taking(checked)
+      found = checked.select { _1.end_with?(".rb") && File.file?(File.join(@root, _1)) }.flat_map { Outline.of(File.read(File.join(@root, _1), encoding: "UTF-8"), hooks: HOOKS, path: _1) }
+      methods = found.flat_map(&:defined_methods).select { _1.visibility == "public" && !_1.parameters.empty? }
+      methods.map { Facts::LibraryRun.new(name: _1.name, parameters: _1.parameters, place: nil) }.uniq
     end
 
     # The files outside the app that one of its files requires by a path it
@@ -3066,7 +3078,8 @@ module Sigfactory
       read_pages = @closed_world && facts.check_templates ? Templates.read(facts, @contracts) + Templates.routes(facts) : [] #: Array[Templates::Read]
       project.templating(read_pages) unless read_pages.empty?
       takers = writer.own_parameters(templates: project.reads_templates?)
-      publics = @closed_world ? writer.own_publics(every: true, templates: project.reads_templates?) : [] #: Array[Parameters::Method]
+      # Rails takes what `tag.div(...)` passes, so it is no method to decide for.
+      publics = @closed_world ? writer.own_publics(every: true, templates: project.reads_templates?).reject { _1.parameters.equal?(TAG_PARAMETERS) } : [] #: Array[Parameters::Method]
       literals = @closed_world ? Parameters.defaults(Needs.new(sources, ->(_, _) { [] }).methods) : {} #: Hash[[String, String, String], String]
       # Research: the premise on a private method's callers (Parameters::SPELLED_CALLERS).
       fitted = ENV["SIGFACTORY_SPELLED_CALLERS"] == "1" ? Parameters.fitted(checked.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }.merge(unread_code(project, checked, facts))) : nil

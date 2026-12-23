@@ -758,7 +758,9 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
-      @relation_names: Array[String]?
+      @library_runs: Hash[String, Array[Facts::LibraryRun]]?
+
+      @facts: Facts
 
       @models: Hash[String, Model]
 
@@ -790,7 +792,7 @@ module Sigfactory
 
       @routed: Set[String]
 
-      @controller_tests: Set[String]
+      @relation_names: Array[String]?
 
       @graphql_names: Array[String]?
 
@@ -822,7 +824,7 @@ module Sigfactory
 
       @library: Hash[String, Facts::Outside]
 
-      @facts: Facts
+      @controller_tests: Set[String]
 
       @view_helpers: Hash[Array[String], Set[String]]
 
@@ -1586,13 +1588,14 @@ module Sigfactory
       # : (?every: bool, ?templates: bool) -> Array[Parameters::Method]
       def own_publics: (?every: bool, ?templates: bool) -> Array[Parameters::Method]
 
-      # Why something outside the app's text may call a method of the name on
-      # any object: Ruby does, a signature of a library declares one, or a
-      # library's text holds the name, which only every asks.
-      # @rbs name: String
+      # Why something outside the app's text may call the method on any
+      # object: Ruby does, a signature of a library declares one of the
+      # name, or, which only every asks and which answers for the
+      # signatures too, a library's text may run it with an argument.
+      # @rbs method: Facts::Method
       # @rbs every: bool
-      # : (String, bool) -> String?
-      def library_runs: (String, bool) -> String?
+      # : (Facts::Method, bool) -> String?
+      def library_runs: (Facts::Method, bool) -> String?
 
       # The library's classes that the app's own may inherit from, whose code
       # runs a method of an object only by a name that the app gives it, or
