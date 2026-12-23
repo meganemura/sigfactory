@@ -7,6 +7,7 @@ class RaiseCheck < Minitest::Test
       File.open(File.join(root,"config/sigfactory.rb"),"a") { _1.puts "\nSigfactory.infer_types = true" }
       form = ENV.fetch("FORM")
       patch = {
+        "escaped" => %q{include ActiveSupport::Configurable; config_accessor :"ra\x69se"},
         "setter" => "include ActiveSupport::Configurable; def self.reader=(name); config_accessor name; end; ChildTally.reader = :raise; self.raise = :kept",
         "value" => "include ActiveSupport::Configurable; config_accessor(Struct.new(:x).new.x = :raise); self.raise = :kept",
         "nested" => "send(:public_send, :define_method, :raise) { |*| :kept }",
@@ -29,7 +30,7 @@ class RaiseCheck < Minitest::Test
       out,err,status = Bundler.with_unbundled_env { Open3.capture3(RbConfig.ruby,"-e",'require "./config/environment"; Rails.application.eager_load!; require "./lib/child_tally"; p ChildTally.new.get(0); p (ChildTally.new.get rescue :raised)',chdir:root) }
       assert status.success?,err
       p form: form, runtime: out.lines.last(2)
-      assert_equal ["1", form == "plain" ? ":raised" : ":kept"], out.lines.last(2).map(&:strip)
+      assert_equal ["1", {"plain" => ":raised", "escaped" => "nil"}.fetch(form, ":kept")], out.lines.last(2).map(&:strip)
       code,msg,err = Shop.sigfactory(root,"rbs")
       assert_equal 0,code,msg+err
       signature = File.readlines(File.join(root,"sig/sigfactory/tally.rbs")).find { _1.include?("def get:") }
