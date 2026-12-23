@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "json"
+require_relative "library_places"
 require_relative "tree_digest"
 
 module Sigfactory
@@ -316,6 +317,10 @@ end
     # that raises, and only there does the gem say the class of a parameter
     # that is handed to such a writer.
     #
+    # places says what methods of the library ask of a value that they are
+    # handed (LibraryPlaces): a parameter that the app only hands to one of
+    # them needs that, where the app holds the bodies it was read from.
+    #
     # helper_tests names the test classes of the library, such as
     # ActionView::TestCase, whose direct subclasses include the helper
     # module they test when Ruby makes their first instance: the contract
@@ -351,6 +356,7 @@ end
       :routed_tests, #: Array[String]
       :keeps_self, #: Array[String]
       :raises, #: Array[String]
+      :places, #: Array[LibraryPlaces::Place]
       :withdrawn #: String?
     )
 
@@ -372,9 +378,10 @@ end
       # @rbs routed_tests: Array[String]
       # @rbs keeps_self: Array[String]
       # @rbs raises: Array[String]
+      # @rbs places: Array[LibraryPlaces::Place]
       # @rbs withdrawn: String?
-      #: (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?string_ids: bool, ?forwards: Array[String], ?spec_shared: Array[String], ?spec_groups: Hash[String, String], ?spec_folders: Hash[String, String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered], ?helper_tests: Array[String], ?routed_tests: Array[String], ?keeps_self: Array[String], ?raises: Array[String], ?withdrawn: String?) -> void
-      def initialize(name:, premises:, typed:, guards:, assumed:, string_ids: false, forwards: [], spec_shared: [], spec_groups: {}, spec_folders: {}, renders: [], writes: [], answered: [], helper_tests: [], routed_tests: [], keeps_self: [], raises: [], withdrawn: nil) = super
+      #: (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?string_ids: bool, ?forwards: Array[String], ?spec_shared: Array[String], ?spec_groups: Hash[String, String], ?spec_folders: Hash[String, String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered], ?helper_tests: Array[String], ?routed_tests: Array[String], ?keeps_self: Array[String], ?raises: Array[String], ?places: Array[LibraryPlaces::Place], ?withdrawn: String?) -> void
+      def initialize(name:, premises:, typed:, guards:, assumed:, string_ids: false, forwards: [], spec_shared: [], spec_groups: {}, spec_folders: {}, renders: [], writes: [], answered: [], helper_tests: [], routed_tests: [], keeps_self: [], raises: [], places: [], withdrawn: nil) = super
     end
 
     # The methods of one file of a gem that the booted app is asked about.
@@ -716,6 +723,15 @@ end
       "sigfactory reads what #{method} raises for only while #{broken.method_name} of #{broken.premise.gem} is the method it checked, and here #{broken.here}"
     end
 
+    # What the libraries of the app ask of the values they are handed, from
+    # the contracts that stand there.
+    # @rbs contracts: Array[Contract]
+    # @rbs bodies: Array[Facts::Body]?
+    #: (Array[Contract], Array[Facts::Body]?) -> Array[LibraryPlaces::Place]
+    def self.places(contracts, bodies)
+      standing(contracts.reject { _1.places.empty? }, bodies).select(&:stands?).flat_map { _1.contract.places }
+    end
+
     # Why the app does not render a partial in the view of the template
     # that calls that method (`Owner#name`) with `partial:`, as the
     # contracts that render through it say, nil when one of them stands.
@@ -842,7 +858,7 @@ end
       rows = contracts.sort_by(&:name).map do |contract|
         { name: contract.name, premises: contract.premises.map(&:to_h), typed: contract.typed.map(&:to_row), guards: contract.guards.map(&:to_h),
           answered: contract.answered.map(&:to_h), assumed: contract.assumed, string_ids: contract.string_ids, forwards: contract.forwards, renders: contract.renders,
-          writes: contract.writes, spec_shared: contract.spec_shared, spec_groups: contract.spec_groups, spec_folders: contract.spec_folders, helper_tests: contract.helper_tests, routed_tests: contract.routed_tests }.merge(contract.keeps_self.empty? ? {} : { keeps_self: contract.keeps_self }).merge(contract.raises.empty? ? {} : { raises: contract.raises })
+          writes: contract.writes, spec_shared: contract.spec_shared, spec_groups: contract.spec_groups, spec_folders: contract.spec_folders, helper_tests: contract.helper_tests, routed_tests: contract.routed_tests }.merge(contract.keeps_self.empty? ? {} : { keeps_self: contract.keeps_self }).merge(contract.raises.empty? ? {} : { raises: contract.raises }).merge(contract.places.empty? ? {} : { places: contract.places.map(&:to_h) })
       end
       "#{JSON.pretty_generate({ sigfactory_contracts: FORMAT, digests: TreeDigest.form_name, contracts: rows })}\n"
     end
@@ -949,6 +965,7 @@ end
           # Written only where a contract names one, so older rows read as none.
           keeps_self: list(contract.fetch("keeps_self", []), "#{at}.keeps_self").map { string(_1, "#{at}.keeps_self") },
           raises: list(contract.fetch("raises", []), "#{at}.raises").map { string(_1, "#{at}.raises") },
+          places: list(contract.fetch("places", []), "#{at}.places").each_with_index.map { |row, place| library_place(row, "#{at}.places[#{place}]") },
           answered: list(contract["answered"], "#{at}.answered").each_with_index.map { |found, place| answered(found, "#{at}.answered[#{place}]") },
           # Only the app withdraws a contract, never the file.
           withdrawn: nil
@@ -1039,6 +1056,21 @@ end
     # @rbs at: String
     #: (untyped, String) -> String
     def self.string(value, at) = value.is_a?(String) ? value : raise(Invalid, "#{at}: expected string, got #{value.inspect}")
+
+    # A row that says neither what the method asks nor that it asks nothing
+    # says nothing, and one that says both contradicts itself.
+    # @rbs found: untyped
+    # @rbs at: String
+    #: (untyped, String) -> LibraryPlaces::Place
+    def self.library_place(found, at)
+      row = hash(found, at)
+      place = row["place"].is_a?(Integer) ? row["place"] : string(row["place"], "#{at}.place") #: Integer | String
+      entry = LibraryPlaces::Place.new(method: string(row["method"], "#{at}.method"), place:, asks: list(row["asks"], "#{at}.asks").map { string(_1, "#{at}.asks") },
+                                       passes: list(row["passes"], "#{at}.passes").map { string(_1, "#{at}.passes") }, any: boolean(row["any"], "#{at}.any"))
+      raise Invalid, "#{at}: a place either takes any value or asks for something" if entry.any != entry.asks.empty? || (entry.any && !entry.passes.empty?)
+
+      entry
+    end
 
     # @rbs value: untyped
     # @rbs at: String
