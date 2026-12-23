@@ -1552,8 +1552,8 @@ module Sigfactory
     def unfollowed_locals: (Project | ScarpProject, Hash[String, Reassigned::Found], Array[String], Set[String], LocalNotes::Rounds) -> [ Array[String], Set[[ String, Integer ]], Array[String] ]
 
     # The locals to declare untyped, by path and the first line of the def:
-    # the ones the checker does not follow, and the ones it types while a part
-    # of the value is untyped.
+    # the ones with a write the checker does not follow, and the ones it only
+    # gives a wrong type.
     # @rbs unfollowed: Hash[String, Array[Reassigned::Check]]
     # @rbs loose: Hash[String, Array[Reassigned::Check]]
     # : (Hash[String, Array[Reassigned::Check]], Hash[String, Array[Reassigned::Check]]) -> Hash[[String, Integer], LocalNotes::Wanted]

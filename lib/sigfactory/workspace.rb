@@ -4083,7 +4083,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       project.local_writes(typed).each { (places[_1.path] ||= Set.new) << [_1.line, _1.column] if _1.loose }
       open = found.to_h { |path, each| [path, each.checks.reject { kept.fetch(path, Set.new).include?(_1) }] } #: Hash[String, Array[Reassigned::Check]]
       partly = places.to_h { |path, at| [path, Reassigned.loose(File.read(File.join(@root, path), encoding: "UTF-8"), at).checks] } #: Hash[String, Array[Reassigned::Check]]
-      told = local_notes.take(Workspace.noted_locals(open, partly))
+      told = local_notes.take(Workspace.noted_locals(open, partly), project.locals_read)
       defs = [] #: Array[String]
       lines = Set.new #: Set[[String, Integer]]
       reassigned.each do |path, each|
@@ -4113,16 +4113,17 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     end
 
     # The locals to declare untyped, by path and the first line of the def:
-    # the ones the checker does not follow, and the ones it types while a part
-    # of the value is untyped.
+    # the ones with a write the checker does not follow, and the ones it only
+    # gives a wrong type.
     # @rbs unfollowed: Hash[String, Array[Reassigned::Check]]
     # @rbs loose: Hash[String, Array[Reassigned::Check]]
     #: (Hash[String, Array[Reassigned::Check]], Hash[String, Array[Reassigned::Check]]) -> Hash[[String, Integer], LocalNotes::Wanted]
     def self.noted_locals(unfollowed, loose)
-      names = ->(found) { found.flat_map { |path, checks| checks.map { [[path, _1.line], _1.name.to_sym] } }.group_by(&:first).transform_values { |rows| rows.map(&:last).to_set } } #: ^(Hash[String, Array[Reassigned::Check]]) -> Hash[[String, Integer], Set[Symbol]]
-      first = names.(unfollowed)
-      second = names.(loose)
-      (first.keys | second.keys).to_h { [_1, LocalNotes::Wanted.new(unfollowed: first.fetch(_1, Set.new), loose: second.fetch(_1, Set.new))] }
+      rows = [unfollowed, loose].flat_map { |found| found.flat_map { |path, checks| checks.map { [[path, _1.line], _1] } } } #: Array[[[String, Integer], Reassigned::Check]]
+      rows.group_by(&:first).transform_values do |each|
+        late, other = each.map(&:last).partition(&:late)
+        LocalNotes::Wanted.new(unfollowed: late.to_set { _1.name.to_sym }, loose: other.to_set { _1.name.to_sym })
+      end
     end
 
     # The defs with a local whose type says self, read in a block that runs

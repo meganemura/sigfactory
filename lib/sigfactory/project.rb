@@ -552,6 +552,16 @@ module Sigfactory
       reread
     end
 
+    # The notes of locals_at that the text the checker reads holds. A note on
+    # self may take the same line, and the checker then reads neither.
+    #: () -> Hash[String, Hash[Integer, [String, String]]]
+    def locals_read
+      @locals_at.to_h do |path, notes|
+        lines = noted_text(path).lines
+        [path, notes.select { |line, note| lines[line - 1].to_s.chomp.end_with?(Implements.local(note)) }]
+      end
+    end
+
     # Has the checker read each named file as the text given, which says the
     # same as the file does in a form the checker follows, with every line and
     # column kept (OrRaise). It stands until the next call, so all that reads

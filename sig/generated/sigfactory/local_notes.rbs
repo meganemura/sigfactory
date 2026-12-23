@@ -16,8 +16,9 @@ module Sigfactory
   # as before.
   module LocalNotes
     # The locals of one def: the ones written where the checker does not
-    # follow (Reassigned.scan), and the ones whose write it typed while a
-    # part of the value is untyped (Reassigned.loose).
+    # follow, and the ones it follows but types wrong: a target of a multiple
+    # assignment, and a write it typed while a part of the value is untyped
+    # (Reassigned).
     class Wanted < Data
       attr_reader unfollowed(): Set[Symbol]
 
@@ -65,9 +66,11 @@ module Sigfactory
 
       # Takes the locals that need a note now, by path and the def's first
       # line, and gives the defs whose text had the note of each one already.
+      # had holds the notes the checker read (Project#locals_read).
       # @rbs wanted: Hash[[String, Integer], Wanted]
-      # : (Hash[[String, Integer], Wanted]) -> Set[[String, Integer]]
-      def take: (Hash[[ String, Integer ], Wanted]) -> Set[[ String, Integer ]]
+      # @rbs had: Hash[String, Hash[Integer, [String, String]]]
+      # : (Hash[[String, Integer], Wanted], ?Hash[String, Hash[Integer, [String, String]]]) -> Set[[String, Integer]]
+      def take: (Hash[[ String, Integer ], Wanted], ?Hash[String, Hash[Integer, [ String, String ]]]) -> Set[[ String, Integer ]]
 
       private
 
@@ -90,12 +93,19 @@ module Sigfactory
     def self.sayable?: (Prism::DefNode, Wanted) -> bool
 
     # The locals the checker gives a type of its own whatever a note says:
-    # the parameters of blocks, the def's block, which `block_given?` tells
-    # from nil, and each one a condition writes. ANY stands for each local of
-    # a def that calls binding or eval.
+    # the parameters of blocks that the block writes, the def's block, which
+    # `block_given?` tells from nil, and each one a condition writes. ANY
+    # stands for each local of a def that calls binding or eval. A parameter
+    # that nothing writes holds what the checker says, and is a local apart
+    # from the def's of the same name.
     # @rbs node: Prism::DefNode
     # : (Prism::DefNode) -> Set[Symbol]
     def self.settled: (Prism::DefNode) -> Set[Symbol]
+
+    # The parameters of a block that its code writes.
+    # @rbs block: Prism::BlockNode | Prism::LambdaNode
+    # : (Prism::BlockNode | Prism::LambdaNode) -> Set[Symbol]
+    def self.rewritten: (Prism::BlockNode | Prism::LambdaNode) -> Set[Symbol]
 
     # The name a node of a parameter list gives a local.
     # @rbs node: Prism::Node
@@ -136,10 +146,11 @@ module Sigfactory
     def self.each_node: (Prism::Node?) { (Prism::Node) -> void } -> void
 
     # The lines a note of the def can end: the last line of a statement of
-    # its body that nothing follows. A note inside a statement would hold in
-    # the block, the branch, or the clause it is in alone, and one on the
-    # def's own line would meet the notes on self. With an ensure, the
-    # checker reads the whole body as the ensure's, but for its last line.
+    # its body that nothing follows, and after those the line that ends its
+    # parameters, which the notes on self take too. A note inside a statement
+    # would hold in the block, the branch, or the clause it is in alone. With
+    # an ensure, the checker reads the whole body as the ensure's, but for
+    # its last line.
     # @rbs node: Prism::DefNode
     # @rbs lines: Array[String]
     # : (Prism::DefNode, Array[String]) -> Array[Integer]

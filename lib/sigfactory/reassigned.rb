@@ -148,8 +148,10 @@ module Sigfactory
     # One such local of a def: the def's first and last lines, the local's
     # name, its first write where the def writes it once where the checker
     # follows the write and that write comes first, nil otherwise, its other
-    # writes, and the first lines of the calls and the writes of instance
-    # variables around its reads.
+    # writes, the first lines of the calls and the writes of instance
+    # variables around its reads, and whether a write runs where the checker
+    # does not follow it. Without one, the local is wrong only by the type the
+    # checker gives a write it follows.
     Check = Data.define(
       :line, #: Integer
       :last, #: Integer
@@ -157,7 +159,8 @@ module Sigfactory
       :first, #: Place?
       :again, #: Array[Place]
       :same, #: Array[Place]
-      :lines #: Set[Integer]
+      :lines, #: Set[Integer]
+      :late #: bool
     )
 
     # The type the checker gave the value of one write of a local. loose
@@ -248,7 +251,7 @@ module Sigfactory
           affected = (first..last).to_set
           defs << first
           lines.merge(affected)
-          checks << Check.new(line: first, last: last, name: ANY.to_s, first: nil, again: [], same: [], lines: affected)
+          checks << Check.new(line: first, last: last, name: ANY.to_s, first: nil, again: [], same: [], lines: affected, late: true)
           next
         end
         next unless body
@@ -303,7 +306,7 @@ def self.loose(text, places)
     defs << node.location.start_line
     around = reads.reduce(Set.new) { |all, each| all.merge(each) } #: Set[Integer]
     lines.merge(around)
-    checks.concat(held.map { Check.new(line: node.location.start_line, last: node.location.end_line, name: _1.to_s, first: nil, again: [], same: [], lines: around) })
+    checks.concat(held.map { Check.new(line: node.location.start_line, last: node.location.end_line, name: _1.to_s, first: nil, again: [], same: [], lines: around, late: false) })
   end
   Found.new(defs: defs.sort, lines: lines, checks: checks)
 end
@@ -371,7 +374,7 @@ end
       first = head if head && !given && !head.again && !head.target && rest.none?(&:target) && !tested.include?(name) && !tested.include?(ANY)
       place = ->(write) { Place.new(line: write.line, column: write.column) } #: ^(Write) -> Place
       Check.new(line: node.location.start_line, last: node.location.end_line, name: name.to_s,
-                first: first && place.(first), again: rest.select(&:again).map(&place), same: rest.reject(&:again).map(&place), lines: lines)
+                first: first && place.(first), again: rest.select(&:again).map(&place), same: rest.reject(&:again).map(&place), lines: lines, late: writes.any?(&:again))
     end
 
     # A call that can write any local of the def where the walk sees no

@@ -148,8 +148,10 @@ module Sigfactory
     # One such local of a def: the def's first and last lines, the local's
     # name, its first write where the def writes it once where the checker
     # follows the write and that write comes first, nil otherwise, its other
-    # writes, and the first lines of the calls and the writes of instance
-    # variables around its reads.
+    # writes, the first lines of the calls and the writes of instance
+    # variables around its reads, and whether a write runs where the checker
+    # does not follow it. Without one, the local is wrong only by the type the
+    # checker gives a write it follows.
     class Check < Data
       attr_reader line(): Integer
 
@@ -165,12 +167,14 @@ module Sigfactory
 
       attr_reader lines(): Set[Integer]
 
-      def self.new: (Integer line, Integer last, String name, Place? first, Array[Place] again, Array[Place] same, Set[Integer] lines) -> instance
-                  | (line: Integer, last: Integer, name: String, first: Place?, again: Array[Place], same: Array[Place], lines: Set[Integer]) -> instance
+      attr_reader late(): bool
 
-      def self.members: () -> [ :line, :last, :name, :first, :again, :same, :lines ]
+      def self.new: (Integer line, Integer last, String name, Place? first, Array[Place] again, Array[Place] same, Set[Integer] lines, bool late) -> instance
+                  | (line: Integer, last: Integer, name: String, first: Place?, again: Array[Place], same: Array[Place], lines: Set[Integer], late: bool) -> instance
 
-      def members: () -> [ :line, :last, :name, :first, :again, :same, :lines ]
+      def self.members: () -> [ :line, :last, :name, :first, :again, :same, :lines, :late ]
+
+      def members: () -> [ :line, :last, :name, :first, :again, :same, :lines, :late ]
     end
 
     # The type the checker gave the value of one write of a local. loose

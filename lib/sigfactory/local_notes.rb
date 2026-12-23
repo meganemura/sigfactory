@@ -21,8 +21,9 @@ module Sigfactory
   # as before.
   module LocalNotes
     # The locals of one def: the ones written where the checker does not
-    # follow (Reassigned.scan), and the ones whose write it typed while a
-    # part of the value is untyped (Reassigned.loose).
+    # follow, and the ones it follows but types wrong: a target of a multiple
+    # assignment, and a write it typed while a part of the value is untyped
+    # (Reassigned).
     Wanted = Data.define(
       :unfollowed, #: Set[Symbol]
       :loose #: Set[Symbol]
@@ -92,11 +93,12 @@ module Sigfactory
 
       # Takes the locals that need a note now, by path and the def's first
       # line, and gives the defs whose text had the note of each one already.
+      # had holds the notes the checker read (Project#locals_read).
       # @rbs wanted: Hash[[String, Integer], Wanted]
-      #: (Hash[[String, Integer], Wanted]) -> Set[[String, Integer]]
-      def take(wanted)
+      # @rbs had: Hash[String, Hash[Integer, [String, String]]]
+      #: (Hash[[String, Integer], Wanted], ?Hash[String, Hash[Integer, [String, String]]]) -> Set[[String, Integer]]
+      def take(wanted, had = {})
         wanted = with_kept(wanted)
-        had = @notes
         found = {} #: Hash[String, Hash[Integer, [String, String]]]
         told = Set.new #: Set[[String, Integer]]
         wanted.group_by { |(path, _), _| path }.each do |path, defs|
@@ -150,9 +152,11 @@ module Sigfactory
     end
 
     # The locals the checker gives a type of its own whatever a note says:
-    # the parameters of blocks, the def's block, which `block_given?` tells
-    # from nil, and each one a condition writes. ANY stands for each local of
-    # a def that calls binding or eval.
+    # the parameters of blocks that the block writes, the def's block, which
+    # `block_given?` tells from nil, and each one a condition writes. ANY
+    # stands for each local of a def that calls binding or eval. A parameter
+    # that nothing writes holds what the checker says, and is a local apart
+    # from the def's of the same name.
     # @rbs node: Prism::DefNode
     #: (Prism::DefNode) -> Set[Symbol]
     def self.settled(node)
@@ -162,13 +166,32 @@ module Sigfactory
       each_node(node.body) do |each|
         case each
         when Prism::BlockNode, Prism::LambdaNode
-          each_node(each.parameters) { |part| names.merge(parameter(part)) }
+          names.merge(rewritten(each))
         when Prism::CallNode
           names << Reassigned::ANY if each.receiver.nil? && Reassigned::OPENERS.include?(each.name)
         end
         conditions(each).each { |condition| names.merge(written(condition).map(&:name)) }
       end
       names
+    end
+
+    # The parameters of a block that its code writes.
+    # @rbs block: Prism::BlockNode | Prism::LambdaNode
+    #: (Prism::BlockNode | Prism::LambdaNode) -> Set[Symbol]
+    def self.rewritten(block)
+      names = Set.new #: Set[Symbol]
+      each_node(block.parameters) { |part| names.merge(parameter(part)) }
+      return names if names.empty?
+
+      found = Set.new #: Set[Symbol]
+      queue = [block.parameters, block.body].compact.map { [_1, 0] } #: Array[[Prism::Node, Integer]]
+      while (pair = queue.pop)
+        node, depth = pair
+        found << (_ = node).name if Reassigned::WRITES.any? { node.is_a?(_1) } && (_ = node).depth == depth
+        inner = node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode) ? depth + 1 : depth
+        queue.concat(node.compact_child_nodes.reject { |child| Reassigned::SCOPES.any? { child.is_a?(_1) } }.map { [_1, inner] })
+      end
+      names & found
     end
 
     # The name a node of a parameter list gives a local.
@@ -263,10 +286,11 @@ module Sigfactory
     end
 
     # The lines a note of the def can end: the last line of a statement of
-    # its body that nothing follows. A note inside a statement would hold in
-    # the block, the branch, or the clause it is in alone, and one on the
-    # def's own line would meet the notes on self. With an ensure, the
-    # checker reads the whole body as the ensure's, but for its last line.
+    # its body that nothing follows, and after those the line that ends its
+    # parameters, which the notes on self take too. A note inside a statement
+    # would hold in the block, the branch, or the clause it is in alone. With
+    # an ensure, the checker reads the whole body as the ensure's, but for
+    # its last line.
     # @rbs node: Prism::DefNode
     # @rbs lines: Array[String]
     #: (Prism::DefNode, Array[String]) -> Array[Integer]
@@ -280,9 +304,11 @@ module Sigfactory
           clause = body.ensure_clause
           clause ? [clause.statements&.body&.last].compact : body.statements&.body
         end || []
+      header = node.rparen_loc || node.parameters&.location || node.name_loc
       ends = statements.group_by { _1.location.end_line }.transform_values { |at| at.map { _1.location.end_column }.max }
+      ends[header.end_line] = header.end_column unless ends.key?(header.end_line)
       ends.filter_map do |line, column|
-        next if line >= closing || line == node.location.start_line || statements.any? { _1.location.end_line == line && heredoc?(_1) }
+        next if line >= closing || statements.any? { _1.location.end_line == line && heredoc?(_1) }
 
         line if lines[line - 1].to_s.byteslice(column..).to_s.strip.empty?
       end
