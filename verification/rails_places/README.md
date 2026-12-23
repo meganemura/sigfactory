@@ -18,3 +18,7 @@ bin/rails runner asked.rb
 > A controller resolves `status:` in `_normalize_options`, before a renderer of the app reads its options. A controller that defines `render` or `_normalize_options` itself can take the status out first.
 
 > `sanitize` reads the sanitizer from the class of the view, and each view class can hold another one.
+
+## Right calls in an app
+
+`right_calls.rb` writes a method for each of these places into a copy of the shop, with a call for each value that Ruby lets through (`run` prints them, `write` takes that list). `sigfactory check` with `SIGFACTORY_INTERFACES=1` may report none of them. Where a value's type does not show what the method asks for, as for a `SimpleDelegator` around a record, the parameter has to stay `untyped`.
