@@ -7,7 +7,8 @@
    includes `app.routes.url_helpers`, so it holds every route helper of
    the app's routes, and the session is made once and kept. A system
    test passes such a name to its url_helpers object, which includes the
-   route helpers of the test app, in the same way.
+   route helpers of the test app, in the same way. A test of a controller
+   passes a name that its routes give to its controller, whichever that is.
 
    So each of these tests answers every route helper of the app with
    what the helper gives (`answers_every_route_helper`), unless the test
@@ -63,6 +64,42 @@ theorem no_route_no_answer (own : N → Option (List String → String)) (helper
     (args : List String) (hown : own name = none) (hroute : helpers.lookup name = none) :
     call own helpers name args = none := by
   simp [call, target, hown, hroute]
+
+/-- A test of a controller passes a name on only where the test's routes
+    give it, to the controller the test holds: a method the controller has
+    beside the route helpers comes first, and a test with no controller
+    passes nothing on. -/
+def controllerCall (own : N → Option (List String → String)) (routes : Helpers N)
+    (controller : Option ((N → Option (List String → String)) × Helpers N)) (name : N) (args : List String) : Option String :=
+  match own name, routes.lookup name, controller with
+  | some body, _, _ => some (body args)
+  | none, some _, some (beside, helpers) => call beside helpers name args
+  | none, _, _ => none
+
+/-- Where no other method has the helper's name, a test of a controller
+    gives the path of the route or raises, whichever controller it holds
+    and whatever its routes are. -/
+theorem a_controller_test_gives_the_path_or_raises (own : N → Option (List String → String)) (routes : Helpers N)
+    (controller : Option ((N → Option (List String → String)) × Helpers N)) (name : N) (route : List Segment) (args : List String)
+    (hown : own name = none) (hbeside : ∀ c, controller = some c → c.1 name = none)
+    (hroute : ∀ c, controller = some c → c.2.lookup name = some route ∨ c.2.lookup name = none) :
+    controllerCall own routes controller name args = some (path route args) ∨ controllerCall own routes controller name args = none := by
+  cases controller with
+  | none => right; cases h : routes.lookup name <;> simp [controllerCall, hown, h]
+  | some c =>
+    cases h : routes.lookup name with
+    | none => right; simp [controllerCall, hown, h]
+    | some _ =>
+      rcases hroute c rfl with hr | hr
+      · left; simp [controllerCall, call, target, hown, h, hbeside c rfl, hr]
+      · right; simp [controllerCall, call, target, hown, h, hbeside c rfl, hr]
+
+/-- With a controller that has the app's helpers, it gives the path. -/
+theorem a_controller_test_answers (own beside : N → Option (List String → String)) (helpers : Helpers N)
+    (name : N) (route : List Segment) (args : List String) (hown : own name = none) (hbeside : beside name = none)
+    (hroute : helpers.lookup name = some route) :
+    controllerCall own helpers (some (beside, helpers)) name args = some (path route args) := by
+  simp [controllerCall, call, target, hown, hbeside, hroute]
 
 end
 

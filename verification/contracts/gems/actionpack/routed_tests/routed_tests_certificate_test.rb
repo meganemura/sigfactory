@@ -15,7 +15,7 @@ class RoutedTestsCertificateTest < Minitest::Test
 
   def report(**changed)
     paths = CONTRACT::PATHS.merge(changed.transform_keys { CONTRACT.const_get(_1.to_s.upcase) })
-    { "observations" => { "paths" => paths } }
+    { "parts" => ["controller"], "observations" => { "paths" => paths } }
   end
 
   def certify(**changed) = certified("routed_tests", report: report(**changed), signatures: "")
@@ -24,13 +24,14 @@ class RoutedTestsCertificateTest < Minitest::Test
     assert_certificate(
       "an integration test that gave the route without its argument" => { integration: "/shelves" },
       "a runner that gave another route's path" => { runner: "/parcels/3" },
+      "a test of a controller that gave another id" => { controller: "/shelves/4" },
       "an argument put in twice" => { integration: "/shelves/33" }
     ) { |**changed| certify(**changed) }
   end
 
   def test_a_kind_of_test_the_conformance_did_not_run_stops_the_certificate
     assert_raises(KeyError) do
-      certified("routed_tests", report: { "observations" => { "paths" => CONTRACT::PATHS.except(CONTRACT::RUNNER) } }, signatures: "")
+      certified("routed_tests", report: { "parts" => [], "observations" => { "paths" => CONTRACT::PATHS.except(CONTRACT::RUNNER) } }, signatures: "")
     end
   end
 end

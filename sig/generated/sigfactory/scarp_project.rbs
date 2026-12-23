@@ -148,8 +148,9 @@ module Sigfactory
     # @rbs paths: Array[String]
     # @rbs untyped: bool
     # @rbs every: bool
-    # : (?Array[String], ?untyped: bool, ?every: bool) -> Array[[Diagnostic, (Call | Read)?]]
-    def diagnostics: (?Array[String], ?untyped: bool, ?every: bool) -> Array[[ Diagnostic, (Call | Read)? ]]
+    # @rbs hints: bool
+    # : (?Array[String], ?untyped: bool, ?every: bool, ?hints: bool) -> Array[[Diagnostic, (Call | Read)?]]
+    def diagnostics: (?Array[String], ?untyped: bool, ?every: bool, ?hints: bool) -> Array[[ Diagnostic, (Call | Read)? ]]
 
     # The document of the files as they are is kept for the next question.
     # @rbs places: Hash[String, Array[ReaderTests::Place]]
@@ -439,8 +440,9 @@ module Sigfactory
 
     # @rbs file: Hash[String, untyped]
     # @rbs untyped: bool
-    # : (Hash[String, untyped], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
-    def source_diagnostics: (Hash[String, untyped], untyped: bool) -> Array[[ Diagnostic, (Call | Read)? ]]
+    # @rbs hints: bool
+    # : (Hash[String, untyped], untyped: bool, ?hints: bool) -> Array[[Diagnostic, (Call | Read)?]]
+    def source_diagnostics: (Hash[String, untyped], untyped: bool, ?hints: bool) -> Array[[ Diagnostic, (Call | Read)? ]]
 
     # A file with no typing: it did not parse, or the check stopped on it.
     # @rbs path: Pathname

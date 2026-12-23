@@ -30,6 +30,7 @@ module Sigfactory
     # @rbs @spans: Hash[String, Array[[Integer, Integer]]]
     # @rbs @lengths: Hash[String, Integer]
     # @rbs @unwritten: Array[[String, Integer, String]]
+    # @rbs @by_name: bool
 
     # What a call that the checker does not list reaches: a method of an
     # owner it does not name, which counts as a library's.
@@ -67,7 +68,7 @@ module Sigfactory
       # What the boot mixed in, the checker finds in the facts' ancestors.
       @later = booted ? handed(texts, hierarchy, booted[:ran], booted[:held], booted[:hooks]) : handed
       @mixed = @definitions.select { |each| !each.names.nil? && (each.owners || []).any? { |owner| mixed?(each, owner, @later, hierarchy.modules) } }
-      return if @giving.empty? && @mixed.empty? && BY_NAME.none? { |name| place(name, []) }
+      @by_name = BY_NAME.any? { |name| place(name, []) }
 
       checked.each { |path, text| scan(path, Prism.parse(text).value) }
     end
@@ -80,17 +81,21 @@ module Sigfactory
     # The defs that hold such a call, each with the reason, and the lines
     # whose values stand on one. A def is held whole, since the value of the
     # call may go on in a local. Outside every def, the rest of the file is.
+    # below gives the calls that a class below their receiver's answers, each
+    # with the place (OverriddenCalls).
     # @rbs calls: Array[Parameters::Call]
-    #: (Array[Parameters::Call]) -> [Hash[[String, Integer], String], Set[[String, Integer]]]
-    def affected(calls)
+    # @rbs below: Array[[String, Integer, String, String]]
+    #: (Array[Parameters::Call], ?below: Array[[String, Integer, String, String]]) -> [Hash[[String, Integer], String], Set[[String, Integer]]]
+    def affected(calls, below: [])
       reasons = {} #: Hash[[String, Integer], String]
       lines = Set.new #: Set[[String, Integer]]
-      return [reasons, lines] if @lengths.empty?
+      return [reasons, lines] if @lengths.empty? && below.empty?
 
       written = calls.filter_map { [_1.path, _1.line, _1.name, _1.reached] if _1.kind == "typed" } #: Array[[String, Integer, String, Array[String]]]
       unwritten = @unwritten.map { |path, line, name| [path, line, name, UNNAMED] } #: Array[[String, Integer, String, Array[String]]]
-      (written.uniq + unwritten).each do |path, line, name, reached|
-        why = place(name, reached) or next
+      found = below.dup
+      (written.uniq + unwritten).each { |path, line, name, reached| (why = place(name, reached)) && found << [path, line, name, why] } unless @giving.empty? && @mixed.empty? && !@by_name
+      found.uniq.each do |path, line, name, why|
         spans = @spans.fetch(path, []) #: Array[[Integer, Integer]]
         around = spans.select { |from, to| line.between?(from, to) }
         lines << [path, line]

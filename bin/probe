@@ -28,7 +28,8 @@
 # defaults to "Q#get", as the gate's cases write it. The expression runs in
 # a fresh Ruby after the source is loaded, and its value is checked against
 # the type with RBS's own run-time type check, the one sigtap uses, so a
-# union, a generic, and nil count as RBS means them.
+# union, a generic, and nil count as RBS means them. A case of an attribute
+# writer hands it 1: its type says that the result is the argument.
 #
 # Verdicts: ok (the type holds the value), HOLE (it does not), typed (no
 # expression to check it with), untyped
@@ -390,6 +391,12 @@ module ProbeTool
     Row.new(name: kase.name, checker: checker, verdict: row["verdict"], type: row["type"], value: row["value"], detail: row["detail"])
   end
 
+  # An attribute writer's result is `Value`, the argument itself, which no
+  # check of a class can judge: a case of a writer hands it GIVEN.
+  GIVEN = 1
+
+  def given?(type) = type.to_s.delete_prefix("::") == "Value"
+
   # Child side: load the source, run the expression, and check its value
   # against the type the signatures give the target.
   def check_value
@@ -430,7 +437,7 @@ module ProbeTool
         return emit("raised", type: printed, detail: "#{e.class}: #{e.message[0, 80]}")
       end
     checker = RBS::Test::TypeCheck.new(self_class: Object, builder: builder, sample_size: 100, unchecked_classes: [])
-    holds = types.any? { checker.value(value, _1) }
+    holds = types.any? { given?(_1) ? value == GIVEN : checker.value(value, _1) }
     emit(holds ? "ok" : "HOLE", type: printed, value: value.inspect[0, 60])
   rescue StandardError, ScriptError => e
     emit("error", detail: "#{e.class}: #{e.message.lines.first.to_s.strip[0, 120]}")
@@ -613,7 +620,7 @@ module ProbeTool
 
     members = type.is_a?(RBS::Types::Union) ? type.types : [type]
     holds = members.any? do |member|
-      checker.value(value, member)
+      given?(member) ? value == GIVEN : checker.value(value, member)
     rescue StandardError, NameError
       false
     end

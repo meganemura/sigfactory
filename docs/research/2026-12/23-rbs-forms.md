@@ -50,7 +50,7 @@ A count is no reason to leave a form out. It only helps to choose what comes fir
 
 ## Union of literals
 
-**As a result, taken.** A method whose every exit is a symbol, an integer, true, or false returns exactly that union, `:asc | :desc`. A caller's `when :ascending` is then named as a branch that never runs, and it is one. A string counts only where it is frozen, since a caller can change another in place.
+**As a result, taken.** A method whose every exit is a symbol, an integer, true, or false returns exactly that union, `:asc | :desc`. A caller's `when :ascending` is then named as a branch that never runs, and it is one. A string is left out, frozen or not: `dup` of a value typed `"asc"` is typed `"asc"` too, and a copy can change.
 
 **What it waits for.** A list made from the value takes its narrow type. After `list = [direction]`, both checkers refuse `list << :other`, and after `h = { direction => 1 }` they refuse `h[:other] = 2`. Both run. So the union stands only while no caller puts the value in a collection that something else goes into, which is a rule on uses like the one for tuples.
 

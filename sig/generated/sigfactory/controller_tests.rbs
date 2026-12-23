@@ -1,0 +1,110 @@
+# Generated from lib/sigfactory/controller_tests.rb with RBS::Inline
+
+module Sigfactory
+  # Which tests below ActionController::TestCase answer the app's route
+  # helpers, and which helpers. Rails answers `order_path(3)` there in a
+  # method_missing, which sends the name to the test's controller while the
+  # test has one and the test's routes give the name.
+  #
+  # What the call gives is a String wherever no other method has the name of
+  # the helper, so that is asked for each name, of the booted app
+  # (Facts#route_overrides) and of every text. Whether the call gets that
+  # far (the controller is made, the routes are the app's, the call comes
+  # after Rails' own setup) decides only whether a call that raises is still
+  # reported, so one place in the tests that may change any of it takes the
+  # helpers away from all of them.
+  #
+  # Pure: texts and what the facts hold in, answers out. It knows Prism and
+  # nothing of Steep, RBS, or files.
+  module ControllerTests
+    TEST_CASE: String
+
+    # The classes above such a test, but for Ruby's own.
+    ABOVE: Array[String]
+
+    # The keys, among what the app's files write, of the first place in the
+    # tests that may change what a controller test answers with, and of each
+    # helper's name that a text spells.
+    MOVED: String
+
+    SPELLED: String
+
+    # The keys that hold what the texts say of the lines of classes
+    # (Raises::Lines), where a class of the app has a def of such a name.
+    OPEN: String
+
+    LOOSE: String
+
+    PARENTS: String
+
+    # What stands around a def that its class or module itself gets.
+    BODIES: Array[singleton(Prism::Node)]
+
+    # Only these folders hold a test, or what only a test mixes in.
+    FOLDERS: Array[String]
+
+    # Rails' own methods on the way, as a call, a def, a symbol, or a string.
+    NAMES: Set[String]
+
+    # Writers with a name that much else has, which count as a def or a call.
+    WRITERS: Array[Symbol]
+
+    ACCESSORS: Array[Symbol]
+
+    # What changes the routes, on what a method called routes gives.
+    DRAWS: Array[Symbol]
+
+    WORDS: Regexp
+
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> String?
+    def self.moved: (Hash[String, String]) -> String?
+
+    # @rbs node: Prism::Node
+    # @rbs in_class: bool
+    # : (Prism::Node, bool) -> bool
+    def self.moves?: (Prism::Node, bool) -> bool
+
+    # @rbs node: Prism::CallNode
+    # @rbs in_class: bool
+    # : (Prism::CallNode, bool) -> bool
+    def self.called?: (Prism::CallNode, bool) -> bool
+
+    # The first text that spells the name of each helper, as a symbol or a
+    # string, also one with a part that is computed, or that names a module
+    # of a library which has a method of that name (Facts#route_overrides).
+    # Such a text may hand the method to a test or to a controller. What a
+    # def gives, and to whom, is Redefined's to say (Writer#tested_routes).
+    # @rbs texts: Hash[String, String]
+    # @rbs helpers: Array[String]
+    # @rbs held: Hash[String, Array[String]]
+    # : (Hash[String, String], Array[String], ?Hash[String, Array[String]]) -> Hash[String, String]
+    def self.spelled: (Hash[String, String], Array[String], ?Hash[String, Array[String]]) -> Hash[String, String]
+
+    # The first text with a def of each helper's name that stands anywhere
+    # but in the body of a class or module itself. Whoever runs a block, as
+    # in `proc { def order_path = 1 }`, says which class gets the method.
+    # @rbs texts: Hash[String, String]
+    # @rbs helpers: Array[String]
+    # : (Hash[String, String], Array[String]) -> Hash[String, String]
+    def self.loose_defs: (Hash[String, String], Array[String]) -> Hash[String, String]
+
+    # What the texts say of the lines of classes, as keys and back.
+    # @rbs lines: Raises::Lines
+    # : (Raises::Lines) -> Hash[String, String]
+    def self.keys: (Raises::Lines) -> Hash[String, String]
+
+    # @rbs written: Hash[String, String]
+    # : (Hash[String, String]) -> Raises::Lines
+    def self.lines: (Hash[String, String]) -> Raises::Lines
+
+    # The controller a test is of, or why it is none that is known: the one
+    # constant `tests` names, else the class of the test's own name without
+    # its last "Test".
+    # @rbs name: String
+    # @rbs written: Array[Outline::Reference | false]
+    # @rbs resolve: ^(Outline::Reference) -> String?
+    # : (String, Array[Outline::Reference | false], ^(Outline::Reference) -> String?) -> String?
+    def self.controller: (String, Array[Outline::Reference | false], ^(Outline::Reference) -> String?) -> String?
+  end
+end

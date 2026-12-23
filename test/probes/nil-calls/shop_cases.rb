@@ -58,6 +58,10 @@ SHOP = {
       end
       def convert = pick(1).to_str
       def converted = String.try_convert(pick(2))
+      def parts(on) = on == 1 ? [1, 2, 3] : nil
+      def some = parts(1).slice(1..2)
+      def one = parts(1).slice(0)
+      def each_one = parts(1).each_slice(2)
       def beside = pick(1).apart
       def alone
         box = nil
@@ -77,6 +81,9 @@ SHOP = {
 CASES = [
   ["nil cannot answer it", nil, '"a"', "NilShop#plain"],
   ["nil cannot answer it, through a local", nil, '"a"', "NilShop#kept"],
+  ["an overload that the argument chooses", nil, "[2, 3]", "NilShop#some"],
+  ["the first overload", nil, "1", "NilShop#one"],
+  ["an overload with no block", nil, "[1, 2, 3].each_slice(2)", "NilShop#each_one"],
   ["a script defines it on nil", nil, "1", "NilShop#late"],
   ["the boot defined it on nil", nil, "1", "NilShop#early"],
   ["a script gives nil an alias of it", nil, "8", "NilShop#aliased"],

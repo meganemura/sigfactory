@@ -52,13 +52,17 @@ module Sigfactory
     MISSING = "method_missing" #: String
     PREPENDED = /\Aprepend of ([A-Z][\w:]*)\z/ #: Regexp
 
-    # The signature that the rounds read, empty for no name.
+    # The signature that the rounds read, empty for no name. The checkers
+    # join each overload of the other class with these, so the parameters are
+    # `top` and there is one overload with a block and one without: an
+    # untyped or an optional one lets the other class's first overload take
+    # every call, and `items.slice(1..2)` would then give an element.
     # @rbs names: Enumerable[String]
     #: (Enumerable[String]) -> String
     def self.signature(names)
       return "" if names.none?
 
-      "class NilClass\n#{names.sort.map { "  def #{_1}: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> bot\n" }.join}end\n"
+      "class NilClass\n#{names.sort.map { "  def #{_1}: (*top, **top) -> bot | (*top, **top) { (*bot) -> top } -> bot\n" }.join}end\n"
     end
 
     # The calls that the checker refused on a value of which nil is one part.
@@ -201,10 +205,7 @@ module Sigfactory
     # @rbs path: String
     # @rbs name: String
     #: (String, String) -> Set[String]
-    def spelled(path, name)
-      text = @texts[path]
-      text ? Outline.spelled_names(Prism.parse(text).value, [name]).to_set : Set[name]
-    end
+    def spelled(path, name) = Outline.spelled_names(Prism.parse(@texts.fetch(path)).value, [name]).to_set
 
     # The paths of the texts that use a module no text makes.
     #: () -> Set[String]
