@@ -82,17 +82,20 @@ module Sigfactory
     # each load hook ran its blocks on, whether its Psych loads YAML with no
     # class but its own plain ones, whether code outside the texts may call
     # them, as it may a plain project's, the source of each template that
-    # sigfactory reads no Ruby of, and the app's files with code that the
-    # texts leave out, by path, whose calls are callers like the texts' own.
+    # sigfactory reads no Ruby of, the app's files with code that the texts
+    # leave out, by path, whose calls are callers like the texts' own, and
+    # what the calls of its libraries pass to the methods that GivenNames
+    # asks about.
     Library = Data.define(
       :hooks, #: Hash[String, String]
       :safe_yaml, #: bool
       :plain, #: bool
       :unread, #: Array[String]
-      :others #: Hash[String, String]
+      :others, #: Hash[String, String]
+      :callers #: Hash[String, Array[Array[String?]?]]
     )
 
-    UNREAD = Library.new(hooks: {}, safe_yaml: false, plain: true, unread: Array.new.freeze, others: Hash.new.freeze) #: Library
+    UNREAD = Library.new(hooks: {}, safe_yaml: false, plain: true, unread: Array.new.freeze, others: Hash.new.freeze, callers: Hash.new.freeze) #: Library
 
     # @rbs facts: Facts
     # @rbs lock: String?
@@ -100,7 +103,7 @@ module Sigfactory
     # @rbs others: Hash[String, String]
     #: (Facts, String?, Array[String], ?Hash[String, String]) -> Library
     def self.library(facts, lock, unread, others = {})
-      Library.new(hooks: facts.load_hooks.to_h { [_1.name, _1.base] }, safe_yaml: safe_yaml?(facts.ruby, lock), plain: facts.read_from == "text", unread:, others:)
+      Library.new(hooks: facts.load_hooks.to_h { [_1.name, _1.base] }, safe_yaml: safe_yaml?(facts.ruby, lock), plain: facts.read_from == "text", unread:, others:, callers: facts.library_calls)
     end
 
     # The texts of the files the check leaves out that can run in the app, or
@@ -327,7 +330,7 @@ module Sigfactory
         read = others.fetch(0).values.map(&:value) #: Array[Prism::Node]
         unread = @library.unread + others.fetch(1).keys.map { @library.others.fetch(_1) }
         @loud = @builds = true if unread.any? { _1.match?(UNREAD_BUILDS) } || Assigned.run(@library.others).any? { |path, text| path.end_with?(".yml", ".yaml") && text.match?(Loaders::TAG) }
-        @given = GivenNames.new(trees.map(&:last) + rendered, unread, read)
+        @given = GivenNames.new(trees.map(&:last) + rendered, unread, read, @library.callers)
         @receives = (trees.map(&:last) + rendered + read).any? { Code.receives?(_1) }
         @foreign = read.flat_map { Code.defined_names(_1) }.to_set
         # A file the check leaves out, or a template, can change a class or

@@ -217,7 +217,7 @@ sigfactory が `untyped` のまま残した箇所、その理由、アプリ側�
 
 ```
 Rails.application: The application installed at boot stays the instance of the class found in the application file.
-Rails.application: library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code put together at run time, or a class reached without its constant
+Rails.application: library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant
 ```
 
 アプリで成り立たない文があれば、`config/sigfactory.rb` に `Sigfactory.does_not_hold "..."` と書き写してください。

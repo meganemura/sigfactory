@@ -19,6 +19,9 @@ module Rails
 end
 
 module ActiveRecord
+  # What a relation hands on to its model.
+  module Delegation
+  end
   # The module whose new Active Record extends every model with.
   module Inheritance
     module ClassMethods

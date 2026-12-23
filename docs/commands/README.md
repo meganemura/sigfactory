@@ -127,7 +127,7 @@ First come the types of library methods that sigfactory ships and the app gets, 
 
 ```
 Rails.application: The application installed at boot stays the instance of the class found in the application file.
-Rails.application: library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code put together at run time, or a class reached without its constant
+Rails.application: library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant
 ```
 
 Where such a sentence does not hold in the app, copy it into `config/sigfactory.rb` as `Sigfactory.does_not_hold "..."`, and the types that rest on it stay untyped. The sentence that starts with `library values` is [the premise on values a library holds](../signatures/README.md#the-premise-on-values-a-library-holds), which many types share, so `grep` finds them all.
