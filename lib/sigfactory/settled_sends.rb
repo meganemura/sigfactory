@@ -33,12 +33,12 @@ module Sigfactory
     # line with one that is not settled is left out. reads holds the same
     # names by path and the offset of the read that a send takes. ends holds,
     # for the lines of names, what the names begin and end with that the
-    # text gives in part (Elsewhere.ends).
+    # text gives in part (Elsewhere.ends), and how many arguments follow.
     Found = Data.define(
       :names, #: Hash[[String, Integer], Array[String]]
       :code, #: Hash[[String, Integer], Array[String]]
       :reads, #: Hash[String, Hash[Integer, Array[String]]]
-      :ends #: Hash[[String, Integer], Array[[String, String]]]
+      :ends #: Hash[[String, Integer], Array[[String, String, Integer?]]]
     )
 
     NONE = Found.new(names: Hash.new.freeze, code: Hash.new.freeze, reads: Hash.new.freeze, ends: Hash.new.freeze) #: Found
@@ -177,7 +177,7 @@ module Sigfactory
     def self.found(trees, strings, known, filled)
       names = {} #: Hash[[String, Integer], Array[String]?]
       reads = {} #: Hash[String, Hash[Integer, Array[String]]]
-      ends = {} #: Hash[[String, Integer], Array[[String, String]]]
+      ends = {} #: Hash[[String, Integer], Array[[String, String, Integer?]]]
       twice = trees.map(&:first).tally.select { |_, count| count > 1 }
       trees.each do |path, tree|
         within(tree) do |node|
@@ -191,7 +191,7 @@ module Sigfactory
           # A read is a local, so a name with ends has no names of its own.
           place = [path, node.location.start_line] #: [String, Integer]
           part = Elsewhere.ends(first)
-          (ends[place] ||= []) << part if part
+          (ends[place] ||= []) << [part.fetch(0), part.fetch(1), Elsewhere.passes(node)] if part
           join(names, place, part ? sent.to_a : sent)
         end
       end

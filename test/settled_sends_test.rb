@@ -82,12 +82,15 @@ class SettledSendsTest < Minitest::Test
   def test_a_name_with_text_of_its_own
     page = "class Page\n  def set(row, by) = row.public_send(\"\#{by}?\", 1)\n  def held(item) = item\n  def held?(item) = item\nend\n"
     found = of({ "page.rb" => page })
-    assert_equal({ ["page.rb", 2] => [["", "?"]] }, found.ends)
+    assert_equal({ ["page.rb", 2] => [["", "?", 1]] }, found.ends)
     assert_equal [], found.names.fetch(["page.rb", 2])
     names = Sigfactory::Parameters.settled(Sigfactory::Parameters.names_in("page.rb", page), found)
-    why = ->(name) { Sigfactory::Parameters.in_part(Sigfactory::Parameters::Method.new(owner: "::Page", name: name, parameters: [], callers: ["::Page"], above: [], open: nil), names) }
+    held = [Sigfactory::Facts::Parameter.new(kind: "req", name: :item)]
+    why = ->(name) { Sigfactory::Parameters.in_part(Sigfactory::Parameters::Method.new(owner: "::Page", name: name, parameters: held, callers: ["::Page"], above: [], open: nil), names) }
     assert_nil why.("held")
     assert_equal "a call at page.rb:2 names the method it calls at run time", why.("held?")
+    held *= 2
+    assert_nil why.("held?"), "it takes two"
     assert_empty of({ "page.rb" => "x.send(\"\#{a}?\", x.send(b))" }).ends, "another send of the line is open"
   end
 
