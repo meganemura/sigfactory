@@ -1,0 +1,1 @@
+- A call that names a factory's traits, as `create(:user, :banned)`, gives a saved record where those traits leave FactoryBot's own save, also where another trait of the factory skips or changes it. `sigfactory check` then no longer says that the id of such a record may be nil.

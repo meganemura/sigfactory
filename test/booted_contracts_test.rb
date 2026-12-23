@@ -1546,4 +1546,57 @@ end
                    out.lines.grep(/customers\.rb/)
     end
   end
+
+  TRAITS = <<~RUBY
+    FactoryBot.define do
+      trait(:named) { name { "Rin" } }
+      factory :customer do
+        name { "Aki" }
+        email { "aki@example.com" }
+        trait(:draft) { to_create { |customer| customer.save(validate: false) } }
+        trait(:quiet) { email { "quiet@example.com" } }
+        trait(:both) { quiet }
+        trait(:told) { after(:create) { |customer| customer.reload } }
+      end
+      factory :passing_customer, class: "Customer" do
+        skip_create
+        trait(:kept) { to_create(&:save!) }
+      end
+    end
+  RUBY
+
+  # A trait that changes how a factory saves takes the saved record from the
+  # calls that name it, and from no other. A trait that names another trait
+  # is in no list, so a call with it keeps the farthest type.
+  def test_a_call_that_names_traits_gets_the_record_those_traits_leave
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "test/factories/customers.rb", TRAITS)
+      Probe.write(dir, "config/initializers/factories.rb", "Rails.application.config.after_initialize { FactoryBot.find_definitions }\n")
+      Probe.write(dir, "app/services/made_customers.rb", <<~RUBY)
+        class MadeCustomers
+          include FactoryBot::Syntax::Methods
+
+          def plain = create(:customer).nme
+          def quiet = create(:customer, :quiet, "named", name: "Rin").nme
+          def told = create(:customer, :quiet, :told).nme
+          def draft = create(:customer, :quiet, :draft).nme
+          def both = create(:customer, :both).nme
+          def any(name) = create(:customer, name).nme
+          def list = create_list(:customer, 2, :quiet).nme
+          def passing = create(:passing_customer).nme
+          def kept = create(:passing_customer, :kept).nme
+          def built = build(:customer, :quiet).nme
+        end
+      RUBY
+      assert_equal 0, Shop.sigfactory(dir, "facts").first
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      _, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/services/made_customers.rb")
+      saved, unsaved = "::Customer", "(::Customer & ::Customer::_Unsaved)"
+      # The line of `any` is missing: nothing says which trait it names.
+      assert_equal({ 4 => saved, 5 => saved, 6 => saved, 7 => unsaved, 8 => unsaved, 10 => "::Array[::Customer]", 11 => unsaved, 12 => unsaved, 13 => unsaved },
+                   out.scan(/made_customers\.rb:(\d+):\d+: \[error\] Type `(.*)` does not have method `nme`/).to_h { |line, type| [line.to_i, type] }, out)
+    end
+  end
 end

@@ -1172,6 +1172,7 @@ def self.check_scripts = @check_scripts
       "listed" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "singular" => /\A[a-z_]\w*\z/,
       "application" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "accessor" => /\A[a-z_]\w*\z/,
       "names" => /\A(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*\z/,
+      "traits" => /\A(?:untyped|\((?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*\))\z/,
       "templates" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
       "partials" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
       "statement" => /\A[a-z_]\w*[?!]?\z/, "element" => /\A[a-z]\w*\z/, "void" => /\A[a-z]\w*\z/, "controller" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "parameters" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "strategy" => /\A[a-z_]\w*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
@@ -1195,11 +1196,11 @@ def self.check_scripts = @check_scripts
       "unsettled_fixture_sets" => %w[accessor],
       "factory_attributes" => %w[accessor],
       "factory_saved" => %w[model names strategy],
-      "factory_saved_traited" => %w[model names strategy],
+      "factory_saved_traited" => %w[model names strategy traits],
       "factory_unsaved" => %w[model names strategy],
-      "factory_unsaved_traited" => %w[model names strategy],
+      "factory_unsaved_traited" => %w[model names strategy traits],
       "factory_called_back" => %w[model names strategy],
-      "factory_called_back_traited" => %w[model names strategy],
+      "factory_called_back_traited" => %w[model names strategy traits],
       "migration_statements" => %w[statement],
       "migration_tables" => %w[definition table],
       "forwarded_time_methods" => %w[statement],
@@ -2941,8 +2942,9 @@ def self.check_scripts = @check_scripts
     # Active Record's own. Its create gives a saved record only where its
     # compiled to_create is the proc `&:save!` makes, by Proc#== again, and
     # no callback runs after the record is saved. A trait can change all
-    # of these, so a call that names traits is typed only where no trait
-    # the factory can name changes them. A strategy is typed only where
+    # of these. So a call with any traits gives what the trait that changes
+    # most leaves, and a call that names by a literal only traits that
+    # change less has a value of its own, with those traits. A strategy is typed only where
     # its name still finds FactoryBot's own class. Anything else, or any
     # error while asking, leaves the factory untyped. Nothing is
     # compared as text.
@@ -2986,14 +2988,15 @@ def self.check_scripts = @check_scripts
         strategies = OWN.select { |name, (klass, _)| strategy(bot, internal, name, klass) }
         return found if strategies.empty?
 
-        globals = internal.traits.map(&:name) #: Array[untyped]
+        globals = internal.traits.to_a #: Array[untyped]
         internal.factories.each do |factory|
           read = factory_values(factory, constructor, save, globals) or next
-          model, names, plain, traited = read
+          model, names, plain, traits = read
           strategies.each do |name, (_, saves)|
             value = { "strategy" => name, "names" => names, "model" => model }
-            found[saves ? KIND.fetch(plain) : "factory_unsaved"] << value if plain
-            found["#{saves ? KIND.fetch(traited) : "factory_unsaved"}_traited"] << value if traited
+            found[saves ? KIND.fetch(plain) : "factory_unsaved"] << value
+            outcomes = saves ? traits : traits.transform_values { _1 && :unsaved }
+            traited(saves ? plain : :unsaved, outcomes).each { |outcome, listed| found["#{KIND.fetch(outcome)}_traited"] << value.merge("traits" => listed) }
           end
         end
         found
@@ -3038,13 +3041,49 @@ def self.check_scripts = @check_scripts
         false
       end
 
-      # The model, the names, and what a call without traits and one with
-      # traits gives: :saved, :called_back, :unsaved, or nil for untyped.
+      # What a call with traits gives, each outcome with the traits it is
+      # for: "untyped" for any, else the ones that change no more than the
+      # outcome allows, each as a Symbol and as a String. Such traits
+      # together change no more than one of them does: the to_create and the
+      # constructor are the last ones a trait set, else the factory's, and
+      # each callback was a trait's or the factory's. The same overload
+      # takes a call with no trait, so the factory alone must allow the
+      # outcome too. A trait that names another trait is in no list: which
+      # one of that name it finds, FactoryBot decides by the factory that
+      # ran first with it, and the tests may run in another order.
+      # @rbs plain: Symbol
+      # @rbs traits: Hash[[String, bool], Symbol?]
+      #: (Symbol, Hash[[String, bool], Symbol?]) -> Array[[Symbol, String]]
+      def self.traited(plain, traits)
+        outcomes = [plain, *traits.values]
+        farthest = outcomes.include?(nil) ? nil : outcomes.compact.max_by { RANK.fetch(_1) }
+        found = [] #: Array[[Symbol, String]]
+        before = [] #: Array[String]
+        RANK.each do |outcome, rank|
+          return found << [outcome, "untyped"] if outcome == farthest
+          next if RANK.fetch(plain) > rank
+
+          listed = traits.select { |(name, alone), given| alone && given && RANK.fetch(given) <= rank && NAME.match?(name) }.keys.map(&:first)
+          found << [outcome, "(#{literals(listed)})"] unless listed == before
+          before = listed
+        end
+        found
+      end
+
+      # Each name as a Symbol and as a String, as a union of RBS.
+      # @rbs names: Array[String]
+      #: (Array[String]) -> String
+      def self.literals(names) = names.flat_map { [":#{_1}", "\"#{_1}\""] }.join(" | ")
+
+      # The model, the names, what a call without traits gives, :saved,
+      # :called_back, or :unsaved, and what a call with each trait alone
+      # gives, nil for untyped, by the trait's name and whether it names no
+      # other trait.
       # @rbs factory: untyped
       # @rbs constructor: Proc
       # @rbs save: Proc
       # @rbs globals: Array[untyped]
-      #: (untyped, Proc, Proc, Array[untyped]) -> [String, String, Symbol?, Symbol?]?
+      #: (untyped, Proc, Proc, Array[untyped]) -> [String, String, Symbol, Hash[[String, bool], Symbol?]]?
       def self.factory_values(factory, constructor, save, globals)
         factory.compile
         klass = factory.build_class
@@ -3059,13 +3098,26 @@ def self.check_scripts = @check_scripts
         called = factory.names.map(&:to_s).grep(NAME)
         return nil if called.empty?
 
-        names = called.flat_map { [":#{_1}", "\"#{_1}\""] }.join(" | ")
         plain = outcome(factory, constructor, save) or return nil
-        traits = (factory.defined_traits.map(&:name) + globals).uniq
-        traited = traits.map { |trait| outcome(factory.with_traits([trait]), constructor, save) }
-        [model, names, plain, traited.include?(nil) ? nil : [plain, *traited].compact.max_by { RANK.fetch(_1) }]
+        traits = {} #: Hash[[String, bool], Symbol?]
+        [*factory.defined_traits, *globals].uniq(&:name).each do |trait|
+          given = outcome(factory.with_traits([trait.name]), constructor, save)
+          traits[[trait.name, alone?(trait)]] = given
+        end
+        [model, literals(called), plain, traits]
       rescue StandardError, ScriptError
         nil
+      end
+
+      # Whether a trait that ran once names no other trait. FactoryBot puts
+      # the names it met in the trait's definition when it compiles it.
+      # @rbs trait: untyped
+      #: (untyped) -> bool
+      def self.alone?(trait)
+        definition = trait.definition
+        [:@base_traits, :@additional_traits].all? { definition.instance_variable_get(_1).empty? }
+      rescue StandardError
+        false
       end
 
       # Whether the class answers `new` with Active Record's, which calls

@@ -32,6 +32,9 @@ Contracts::Conformance.run("strategies", database: :memory, plan: :required) do 
         trait :lazy do
           skip_create
         end
+        trait(:labelled) { label { "tin" } }
+        trait(:typed) { type { nil } }
+        trait(:relabelled) { labelled }
       end
       factory :sigfactory_lazy_crate, class: "SigfactoryCrate" do
         label { "box" }
@@ -53,6 +56,7 @@ Contracts::Conformance.run("strategies", database: :memory, plan: :required) do 
         "create_pair" => told.(bot.create_pair(:sigfactory_crate)),
         "skip_create" => told.(bot.create(:sigfactory_lazy_crate)), "after_create" => told.(bot.create(:sigfactory_late_crate)),
         "traited" => told.(bot.create(:sigfactory_crate, :lazy)),
+        "plain_traits" => told.(bot.create(:sigfactory_crate, :labelled, "typed")),
         # A factory with no trait to name: the form with traits passes only
         # overrides, as a Hash, and gives what the call without them gives;
         # a trait it cannot name raises before anything is built.
@@ -69,7 +73,7 @@ Contracts::Conformance.run("strategies", database: :memory, plan: :required) do 
     said = Sigfactory::Reflect::FactoryStrategies.values
     told_kinds = %w[factory_saved factory_saved_traited factory_called_back factory_called_back_traited factory_unsaved factory_unsaved_traited].to_h do |kind|
       mine = said[kind].select { _1.fetch("model") == "SigfactoryCrate" }
-      [kind, mine.map { "#{_1.fetch("strategy")} #{_1.fetch("names")[/\w+/]}" }.sort]
+      [kind, mine.map { [_1.fetch("strategy"), _1.fetch("names")[/\w+/], _1["traits"]].compact.join(" ") }.sort]
     end
     check.holds("the alias is told with the name") { said["factory_saved"].any? { _1.fetch("names").include?(":sigfactory_crate_alias") } }
     check.saw(records:, told: told_kinds)
