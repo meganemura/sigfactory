@@ -630,6 +630,40 @@ module Sigfactory
     #: (String) -> String
     def own_text(path) = @said_anew.fetch(path) { File.read(File.join(@root, path), encoding: "UTF-8") }
 
+    # The text with sigfactory's own notes. The notes about unsaved records
+    # go in first: Implements leaves a line that has a note already.
+    # @rbs path: String
+    #: (String) -> String
+    def noted_text(path)
+      template = @templates[path]
+      return template.text if template
+
+      text = own_text(path)
+      return RakeFiles.wrap(text).first || text if @raking && RakeFiles.file?(path)
+      return text unless path.end_with?(".rb")
+
+      text = @in_place.fetch(path, text)
+      told = @told_at[path]
+      text = ReaderTests.written(text, told) if told
+      # sigfactory's own notes go in after, so they stay.
+      text = Asserted.blank(text) if @plain_inference
+      text = GenericTails.rewrite(text).text if @generic_tails
+      notes = @unsaved_at[path]
+      text = Implements.noted(text, notes) if notes
+      guarded = @guarded_at[path]
+      text = Implements.noted(text, guarded) if guarded
+      mixed = @mixed_at[path]
+      text = Implements.noted(text, mixed) if mixed
+      held = @held_at[path]
+      text = Implements.held(text, held) if held
+      text = Implements.annotate(text, @known, @self_of, @instance_of, path)
+      text = SelfNotes.noted(text, @instance_of)
+      owner = @file_owners.fetch(path, nil)
+      return text unless owner
+
+      LibraryFiles.wrap(text, owner).first || text
+    end
+
     # The text the checker reads for a Ruby file, a path from the root, with
     # the notes of the locals whose elements are in doubt (Widened).
     # @rbs path: String
@@ -1232,40 +1266,6 @@ module Sigfactory
 
     #: () -> Hash[String, Hash[Integer, String]]
     def mixed_notes = @mixed_at
-
-    # The text with sigfactory's own notes. The notes about unsaved records
-    # go in first: Implements leaves a line that has a note already.
-    # @rbs path: String
-    #: (String) -> String
-    def noted_text(path)
-      template = @templates[path]
-      return template.text if template
-
-      text = own_text(path)
-      return RakeFiles.wrap(text).first || text if @raking && RakeFiles.file?(path)
-      return text unless path.end_with?(".rb")
-
-      text = @in_place.fetch(path, text)
-      told = @told_at[path]
-      text = ReaderTests.written(text, told) if told
-      # sigfactory's own notes go in after, so they stay.
-      text = Asserted.blank(text) if @plain_inference
-      text = GenericTails.rewrite(text).text if @generic_tails
-      notes = @unsaved_at[path]
-      text = Implements.noted(text, notes) if notes
-      guarded = @guarded_at[path]
-      text = Implements.noted(text, guarded) if guarded
-      mixed = @mixed_at[path]
-      text = Implements.noted(text, mixed) if mixed
-      held = @held_at[path]
-      text = Implements.held(text, held) if held
-      text = Implements.annotate(text, @known, @self_of, @instance_of, path)
-      text = SelfNotes.noted(text, @instance_of)
-      owner = @file_owners.fetch(path, nil)
-      return text unless owner
-
-      LibraryFiles.wrap(text, owner).first || text
-    end
 
     private
 

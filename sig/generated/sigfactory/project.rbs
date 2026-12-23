@@ -414,6 +414,12 @@ module Sigfactory
     # : (String) -> String
     def own_text: (String) -> String
 
+    # The text with sigfactory's own notes. The notes about unsaved records
+    # go in first: Implements leaves a line that has a note already.
+    # @rbs path: String
+    # : (String) -> String
+    def noted_text: (String) -> String
+
     # The text the checker reads for a Ruby file, a path from the root, with
     # the notes of the locals whose elements are in doubt (Widened).
     # @rbs path: String
@@ -732,12 +738,6 @@ module Sigfactory
 
     # : () -> Hash[String, Hash[Integer, String]]
     def mixed_notes: () -> Hash[String, Hash[Integer, String]]
-
-    # The text with sigfactory's own notes. The notes about unsaved records
-    # go in first: Implements leaves a line that has a note already.
-    # @rbs path: String
-    # : (String) -> String
-    def noted_text: (String) -> String
 
     private
 
