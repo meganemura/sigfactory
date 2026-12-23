@@ -1,0 +1,153 @@
+# Generated from lib/sigfactory/set_up.rb with RBS::Inline
+
+module Sigfactory
+  # Finds the refusals of a nil that a test cannot read, since the class's
+  # `setup` writes the instance variable before each test:
+  #
+  #     class OrderTest < ActiveSupport::TestCase
+  #       def setup
+  #         @order = Order.new
+  #       end
+  #
+  #       test("a total") { @order.total }
+  #     end
+  #
+  # The checker does not know that `setup` runs first, so it takes nil among
+  # what `@order` gives.
+  #
+  # `written` gives the text with a local of the same length in place of each
+  # such read, `_order`, which the opening line of the test sets to the
+  # variable without nil. No read moves. The checker then says what is left
+  # of its refusals, so a method that an Order lacks stays refused.
+  #
+  # `setup` counts where it is a def in the body of the class, since a
+  # variable that a `setup` block writes gets no type, and writes the variable
+  # in a statement of its own that nothing before it can skip. A read counts in
+  # a `test` block or a `test_` def of that body, and in a block there only of a
+  # call that is known to run it on the test. The caller names the variables
+  # that no write gives nil.
+  #
+  # It is pure: a text and the diagnostics in. It knows Prism and nothing of
+  # Steep, files, or Rails.
+  class SetUp
+    # The test's own calls that run their block on the test itself.
+    KEEPS: Set[Symbol]
+
+    # What Minitest adds to every object, whose block it only yields to:
+    # `Time.stub(:now, noon) { @order.total }`. A constant's alone counts.
+    STUB: Symbol
+
+    # The library's classes whose `setup` runs before each test.
+    CASES: Array[String]
+
+    # What a text may do so that `setup` does not run first, or that the
+    # variable is gone: a `test` or a `setup` of its own, a callback skipped.
+    UNSETTLED: Regexp
+
+    # One test: where its text opens, and the reads in it.
+    class Test < Data
+      attr_reader node(): Prism::Node
+
+      attr_reader at(): Integer
+
+      attr_reader reads(): Array[Prism::InstanceVariableReadNode]
+
+      def self.new: (Prism::Node node, Integer at, Array[Prism::InstanceVariableReadNode] reads) -> instance
+                  | (node: Prism::Node, at: Integer, reads: Array[Prism::InstanceVariableReadNode]) -> instance
+
+      def self.members: () -> [ :node, :at, :reads ]
+
+      def members: () -> [ :node, :at, :reads ]
+    end
+
+    # Whether the texts leave the order of `setup` and the tests to the
+    # library, and the calls of KEEPS too.
+    # @rbs texts: Array[String]
+    # : (Array[String]) -> bool
+    def self.settled?: (Array[String]) -> bool
+
+    # Whether a text may hold such a test.
+    # @rbs text: String
+    # : (String) -> bool
+    def self.may?: (String) -> bool
+
+    @tests: Array[Test]
+
+    @text: String
+
+    # known says, by a class and the name of a variable of it, whether no
+    # write gives it nil, and that the class is a test class which the texts
+    # name nowhere else.
+    # @rbs text: String
+    # @rbs known: ^(String, String) -> bool
+    # : (String, ^(String, String) -> bool) -> void
+    def initialize: (String, ^(String, String) -> bool) -> void
+
+    # The text the checker is to read, or nil where it holds no such read.
+    # : () -> String?
+    def written: () -> String?
+
+    # The refusals of a nil that the checker takes back once it reads that
+    # text: before holds what it said of the file, and after of the text. A
+    # test with a refusal that only the text has keeps all of its own: the
+    # checker gives a refused call no type, so in `@order.customer.nmae` the
+    # nil may be all it speaks of.
+    # @rbs before: Array[Diagnostic]
+    # @rbs after: Array[Diagnostic]
+    # : (Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
+    def gone: (Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
+
+    private
+
+    # : (String) -> String
+    def local: (String) -> String
+
+    # Each class that a body of the file opens with its name, with that body.
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # @rbs &block: (String, Array[Prism::Node]) -> void
+    # : (Prism::Node, Array[String]) { (String, Array[Prism::Node]) -> void } -> void
+    def each_class: (Prism::Node, Array[String]) { (String, Array[Prism::Node]) -> void } -> void
+
+    # The tests of a class that read what its `setup` writes.
+    # @rbs name: String
+    # @rbs body: Array[Prism::Node]
+    # @rbs known: ^(String, String) -> bool
+    # : (String, Array[Prism::Node], ^(String, String) -> bool) -> Array[Test]
+    def tests: (String, Array[Prism::Node], ^(String, String) -> bool) -> Array[Test]
+
+    # The variables that the def of `setup` writes before the test, whatever
+    # it does.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Symbol]
+    def first_writes: (Prism::Node) -> Array[Symbol]
+
+    # Whether a statement may end the body it is in with no error.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def leaves?: (Prism::Node) -> bool
+
+    # What a test runs: the body of a `test` block or of a `test_` def.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Prism::Node?
+    def test_body: (Prism::Node) -> Prism::Node?
+
+    # The place at the end of the line that a test opens on, where nothing
+    # but the opening is on it.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Integer?
+    def open_end: (Prism::Node) -> Integer?
+
+    # Whether the block of a call runs on the test, before the call returns.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def keeps?: (Prism::CallNode) -> bool
+
+    # The reads of the variables that run on the test.
+    # @rbs node: Prism::Node
+    # @rbs held: Array[Symbol]
+    # @rbs found: Array[Prism::InstanceVariableReadNode]
+    # : (Prism::Node, Array[Symbol], Array[Prism::InstanceVariableReadNode]) -> void
+    def reads: (Prism::Node, Array[Symbol], Array[Prism::InstanceVariableReadNode]) -> void
+  end
+end

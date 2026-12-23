@@ -27,6 +27,7 @@ require_relative "past_columns"
 require_relative "needed"
 require_relative "or_raise"
 require_relative "ranged_rand"
+require_relative "set_up"
 require_relative "required_constants"
 require_relative "scarp_project"
 require_relative "stats"
@@ -59,6 +60,7 @@ module Sigfactory
     # @rbs @queried: Set[String]?
     # @rbs @pure_results: Array[String]?
     # @rbs @decisions: Results::Decisions?
+    # @rbs @test_classes: TestHelperSelf::Known?
     # @rbs @unanswered: Hash[String, String]
     # @rbs @said_anew: Hash[String, String]
 
@@ -1008,7 +1010,7 @@ module Sigfactory
       @unanswered.merge!(answering.failed.select { |path, _| files.key?(path) }) unless answering.equal?(project)
       project.reread
       written = assignments.group_by { [_1.path, _1.line, _1.name] }
-                           .select { |_, rows| rows.all? { Results.arms(_1.type).none? { |arm| HOLLOW.include?(arm) || arm.end_with?("?") } } }
+                           .select { |_, rows| rows.all? { holds_value?(_1.type) } }
                            .keys.to_set #: Set[[String, Integer, String]]
       names = files.flat_map { |path, text| Parameters.names_in(path, text) }
       publics = Signatures::Writer.new(facts, declared, sources, @workspace.contracts).own_publics
@@ -1104,7 +1106,8 @@ module Sigfactory
       return [] if tests.empty?
 
       others = checked.except(*tests.keys).values + @workspace.other_texts(checked.keys).values
-      TestHelperSelf.notes(tests, others, Signatures.test_helpers(facts, declared, sources, @workspace.contracts))
+      @test_classes = known = Signatures.test_helpers(facts, declared, sources, @workspace.contracts)
+      TestHelperSelf.notes(tests, others, known)
     end
 
     # The types of self that the notes give, by path and line.
@@ -1241,6 +1244,7 @@ module Sigfactory
     #: (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def checked(project, facts, paths, untyped:)
       found = without_ranged_rand(project, in_other_forms(project, untyped, paths), paths)
+      found = without_set_up(project, found)
       if found.any? { |diagnostic,| WrappedLists.speaks?(diagnostic) }
         # Tests that the check leaves out run in no process of the app.
         files = ruby_texts(project)
@@ -1366,6 +1370,62 @@ module Sigfactory
       gone = texts.keys.flat_map { |path| drawn.fetch(path).gone(checked.map(&:first).select { _1.path == path }, after.select { _1.path == path }) }.to_set
       checked.reject { |row, _| gone.include?(row) }
     end
+
+    # The diagnostics without the refusals of a nil that a test cannot read,
+    # since its class's `setup` writes the variable first (SetUp). The checker
+    # reads the files that may hold one again, with a local that has no nil in
+    # place of each such read.
+    # @rbs project: Project
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    #: (Project, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_set_up(project, checked)
+      classes = @test_classes or return checked
+      refused = checked.map(&:first).select { TestHelperSelf.test?(_1.path) && ReaderTests.nil?(_1) }.group_by(&:path)
+      files = ruby_texts(project).slice(*refused.keys).select { |_, text| SetUp.may?(text) }
+      return checked if files.empty?
+
+      code = @workspace.other_texts([])
+      return checked unless SetUp.settled?(code.values)
+
+      typed = (@decisions || Results::NONE).variables.filter_map { |variable| [variable.owner.delete_prefix("::"), variable.name] if variable.type } #: Array[[String, String]]
+      writes = project.answering_results.assignments(files.keys).group_by { [_1.owner.to_s.delete_prefix("::"), _1.name] }
+      known = lambda do |owner, name|
+        rows = writes.fetch([owner, name], [])
+        above = classes.above.call(owner)
+        typed.include?([owner, name]) && rows.any? && rows.all? { holds_value?(_1.type) } && above.intersect?(SetUp::CASES) &&
+          code.values.sum { |text| text.scan(/\b#{Regexp.escape(owner.split("::").last.to_s)}\b/).size } == 1 && !written_above?(code, above - [owner], name)
+      end #: ^(String, String) -> bool
+      read = files.transform_values { SetUp.new(_1, known) }
+      texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
+      return checked if texts.empty?
+
+      after = project.telling({}, in_place: texts) do
+        again = project.diagnostics(texts.keys).map(&:first)
+        # A file the checker fails on has no refusal left, and shows none gone.
+        texts = texts.except(*project.failed.keys)
+        again
+      end
+      gone = texts.keys.flat_map { |path| read.fetch(path).gone(refused.fetch(path), after.select { _1.path == path }) }.to_set
+      checked.reject { |row, _| gone.include?(row) }
+    end
+
+    # Whether a text opens one of the classes and modules above a test class
+    # and names the variable: the types of the class's own writes do not say
+    # what that code writes.
+    # @rbs code: Hash[String, String]
+    # @rbs above: Array[String]
+    # @rbs name: String
+    #: (Hash[String, String], Array[String], String) -> bool
+    def written_above?(code, above, name)
+      opens = /\b(?:class|module)\s+(?:::)?(?:\w+::)*(?:#{Regexp.union(above.map { _1.split("::").last.to_s }).source})\b/
+      code.each_value.any? { |text| text.match?(/#{Regexp.escape(name)}\b/) && text.match?(opens) }
+    end
+
+    # Whether a written value of the type is one: never nil, and none that
+    # the checker does not know.
+    # @rbs type: String
+    #: (String) -> bool
+    def holds_value?(type) = Results.arms(type).none? { |arm| HOLLOW.include?(arm) || arm.end_with?("?") }
 
     # The def of a method that no other def of the app, and nothing that
     # runs, may stand in for, by its declaration.
