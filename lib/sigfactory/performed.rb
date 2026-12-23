@@ -974,8 +974,9 @@ module Sigfactory
 
       key = [line, name] #: [Integer, String]
       # A block may run on any object, a job's class among them. The checker
-      # knows the self of the most, and reads a bare new as that one's.
-      owner = if frame.kind == "top" then "" if frame.body
+      # knows the self of the most, and reads a bare new as that one's. The
+      # `new Cart()` of a script for the browser reads as Ruby's too.
+      owner = if frame.kind == "top" then "" if frame.body || (name == "new" && path.match?(/\.[mc]?[jt]sx?\z/))
               elsif name == "new" || !frame.block then "::#{frame.nesting.join("::")}"
               end
       site = Site.new(job: job_of(node.receiver), me: frame.me ? owner : nil, owner: owner, bare: node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode),
