@@ -31,7 +31,7 @@ class UnaskedClassesTest < Minitest::Test
   QUESTIONS = %w[
     ancestors superclass name constants instance_methods public_instance_methods private_instance_methods protected_instance_methods
     instance_method public_instance_method method methods method_defined? private_method_defined? const_get const_defined? const_source_location
-    singleton_class? include? included_modules < <= instance_variable_get to_s respond_to?
+    singleton_class? include? included_modules < <= instance_variable_get to_s respond_to? nil? kind_of? == eql? === frozen? inspect object_id
   ].freeze
 
   def test_a_class_with_a_method_named_as_a_question_of_rubys_is_read_as_any_other

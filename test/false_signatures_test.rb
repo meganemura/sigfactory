@@ -168,6 +168,82 @@ class FalseSignaturesComparisonTest < Minitest::Test
                  findings({ "sig/crate.rbs" => rbs }, [crate, *modules])
   end
 
+  # A tool writes a module to hold methods it gives a class, and no Ruby
+  # code defines it. What it says is held against the class.
+  ASIDE = <<~RBS
+    class Crate
+      module Reading
+        def weight: () -> Integer
+      end
+      module Aliases
+        include Reading
+        def mass: (?Integer digits) -> Integer
+      end
+      include Aliases
+      module Making
+        def pack: (size: Integer) -> Crate
+      end
+      extend Making
+    end
+  RBS
+
+  def aside(rbs = ASIDE, instance: { "weight" => defined("public"), "mass" => defined("public", "digits = 0") },
+            singleton: { "pack" => defined("public", "size:", singleton: true) }, **more)
+    missing = %w[Crate::Reading Crate::Aliases Crate::Making Crate::Aliases::Deep].map { answer(_1, "missing") }
+    crate = answer("Crate", ancestors: %w[Crate Object], singleton_ancestors: ["#<Class:Crate>"], instance: instance, singleton: singleton, **more)
+    findings({ "sig/crate.rbs" => rbs }, [crate, *missing])
+  end
+
+  def test_a_module_of_the_signatures_alone_says_what_its_class_answers
+    assert_equal [], aside
+  end
+
+  def test_a_module_of_the_signatures_alone_is_said_where_its_class_lacks_a_method
+    said = ["sig/crate.rbs:2:2: The signature declares module Crate::Reading, but the app defines no class or module Crate::Reading, and Crate has no instance method weight",
+            "sig/crate.rbs:5:2: The signature declares module Crate::Aliases, but the app defines no class or module Crate::Aliases"]
+    assert_equal said, aside(instance: { "weight" => nil, "mass" => defined("public", "digits = 0") })
+    # method_missing could answer it, which is no proof that it does.
+    assert_equal said, aside(instance: { "weight" => nil, "mass" => defined("public", "digits = 0") }, method_missing: true)
+    assert_equal ["sig/crate.rbs:10:2: The signature declares module Crate::Making, but the app defines no class or module Crate::Making, and Crate has no singleton method pack"], aside(singleton: { "pack" => nil })
+  end
+
+  def test_a_module_of_the_signatures_alone_is_held_to_the_methods_of_its_class
+    assert_equal ["sig/crate.rbs:3:4: The signature declares Crate#weight public, but the app's Crate#weight is private",
+                  "sig/crate.rbs:7:14: The signature lets Crate#mass take (?Integer digits), but the app's Crate#mass takes no positional arguments"],
+                 aside(instance: { "weight" => defined("private"), "mass" => defined("public") })
+    # The class's own declaration says it already.
+    assert_equal ["sig/crate.rbs:14:2: The signature declares Crate#weight public, but the app's Crate#weight is private"],
+                 aside(ASIDE.sub(/^end\n\z/, "  def weight: () -> Integer\nend\n"), instance: { "weight" => defined("private"), "mass" => defined("public", "digits = 0") })
+  end
+
+  # Signatures of a library write such modules too, and no app can define
+  # them.
+  def test_a_module_of_a_librarys_signatures_alone
+    assert_equal [], findings({ "sig/crate.rbs" => "class Crate\n  extend Querying\nend\n" }, [answer("Crate", singleton_ancestors: ["#<Class:Crate>"]), answer("Querying", "missing")])
+  end
+
+  # What only the module's own name reaches, and a module no class of the
+  # app's mixes in, are still said to be missing.
+  def test_a_missing_module_that_is_more_than_its_methods
+    missing = "sig/crate.rbs:5:2: The signature declares module Crate::Aliases, but the app defines no class or module Crate::Aliases"
+    ["    MAX: Integer\n", "    def self.all: () -> untyped\n", "    module Deep end\n"].each do |line|
+      assert_includes aside(ASIDE.sub("    include Reading\n") { "#{_1}#{line}" }), missing
+    end
+    # An interface gives the class its methods too, and none of them is held
+    # against the app.
+    assert_includes aside("#{ASIDE.sub("    include Reading\n") { "#{_1}    include _Packed\n" }}interface _Packed\n  def pack: () -> untyped\nend\n"), missing
+    assert_includes aside(ASIDE.sub("  include Aliases\n", "")), missing
+    assert_equal ["sig/crate.rbs:2:2: The signature declares module Crate::Reading, but the app defines no class or module Crate::Reading"],
+                 aside("class Crate\n  module Reading\n  end\n  include Reading\nend\n")
+  end
+
+  # A class the app does not define is missing whatever its modules hold.
+  def test_a_missing_class_that_mixes_in_a_module_of_the_signatures_alone
+    rbs = "class Crate\n  include Shut\nend\nclass Lid\n  include Shut\nend\nmodule Shut\n  def shut: () -> void\nend\n"
+    answers = [answer("Crate", ancestors: %w[Crate Object], instance: { "shut" => defined("public") }), answer("Lid", "missing"), answer("Shut", "missing")]
+    assert_includes findings({ "sig/crate.rbs" => rbs }, answers), "sig/crate.rbs:4:0: The signature declares class Lid, but the app defines no class or module Lid"
+  end
+
   def test_a_constant_the_app_does_not_define
     rbs = "class Crate\n  SIZES: Array[Integer]\nend\nLIMIT: Integer\nCrate::Lid::DEPTH: Integer\n"
     answers = [answer("Crate", constants: { "SIZES" => false }), answer("Object", constants: { "LIMIT" => false }), answer("Crate::Lid", "missing", constants: { "DEPTH" => false })]

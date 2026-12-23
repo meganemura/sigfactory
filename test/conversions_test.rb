@@ -15,6 +15,10 @@ class ConversionsTest < Minitest::Test
     }.each { |text, names| assert_equal names, strange(text), text }
   end
 
+  def test_a_text_with_bytes_that_are_no_text_says_nothing
+    assert_empty strange(%q(broken = "caf\xFF".dup.force_encoding("UTF-8")))
+  end
+
   def test_a_body_with_an_end_that_does_not_show_the_class
     {
       "def to_i = \"many\"" => %w[to_i], "def to_s\n  return :none if empty?\n  super\nend" => %w[to_s], "def to_s = open? ? :open : super" => %w[to_s],

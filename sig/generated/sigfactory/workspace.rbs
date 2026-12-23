@@ -428,6 +428,9 @@ module Sigfactory
     # declares: the text does not say whether `class ActiveSupport::TestCase`
     # in a test helper opens a class of a library or makes a new one, and
     # the booted app does.
+    # So is every class and module that only the app's own signature files
+    # declare: they may give a few methods of a library's class, and the
+    # booted app knows the rest.
     # So is every class and module that a contract's type names: the type
     # can be written only where the signatures know them. And so is the
     # owner of each method a contract types: a module that answers the
@@ -907,17 +910,23 @@ module Sigfactory
     # : (String, Hash[String, Facts::Namespace], Hash[String, Array[String]], Set[String]) -> Set[String]?
     def ancestors_of: (String, Hash[String, Facts::Namespace], Hash[String, Array[String]], Set[String]) -> Set[String]?
 
-    # Whether a call the checker reached as Kernel#raise or fail is Ruby's
-    # own at run time, so an exit that ends with one gives no value
-    # (SIGFACTORY_BRANCH_ENDS=1). The checker resolves the name from the
-    # signatures, which miss a def of the app's own that a module, a
-    # prepend, or a computed name puts ahead of Kernel's, and a method a
-    # file outside Ruby defines on Kernel or Object. Where any of those may
-    # be there, no exit is read that way.
+    # The calls of raise and fail that are surely Ruby's own at run time, as
+    # the path, the line, and the column of the name (Raises). An exit that
+    # ends with one gives no value. The name comes first, over every file of
+    # the app: a method of it on any object may answer a call that the
+    # checker names Kernel's, so one definition anywhere holds them all. So
+    # does a method of the name that a gem puts on a class it did not make,
+    # or gives a module, which the booted app says. Then every object that
+    # runs the def around the call has to take the method from Kernel
+    # (Signatures::Writer#raising_owners). A definition whose name no text
+    # gives is outside what a library's type stands on
+    # (Contracts::LIBRARY_VALUES). SIGFACTORY_BRANCH_ENDS=0 turns the rule
+    # off.
     # @rbs checked: Array[String]
     # @rbs facts: Facts
-    # : (Array[String], Facts) -> bool
-    def raise_ends?: (Array[String], Facts) -> bool
+    # @rbs writer: Signatures::Writer
+    # : (Array[String], Facts, Signatures::Writer) -> Set[[String, Integer, Integer]]
+    def raise_ends: (Array[String], Facts, Signatures::Writer) -> Set[[ String, Integer, Integer ]]
 
     # What each module of the checked files can call on its self
     # (Outline.module_calls), over every file that opens it: nil for a

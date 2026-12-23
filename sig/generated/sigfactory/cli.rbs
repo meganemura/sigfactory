@@ -488,6 +488,15 @@ module Sigfactory
     # : (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def checked: (Project, Facts, Array[String], untyped: bool) -> Array[[ Diagnostic, (Call | Read)? ]]
 
+    # The diagnostics with those of each file that holds
+    # `note ||= raise("no note")`, where the checker refused a `bot`, as it
+    # gives them for the text that says the same with `or` (OrRaise).
+    # @rbs project: Project
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # @rbs untyped: bool
+    # : (Project, Array[[Diagnostic, (Call | Read)?]], bool) -> Array[[Diagnostic, (Call | Read)?]]
+    def past_raises: (Project, Array[[ Diagnostic, (Call | Read)? ]], bool) -> Array[[ Diagnostic, (Call | Read)? ]]
+
     # The diagnostics without the refusals of a nil that `rand` of a range
     # written with two numbers cannot give (RangedRand). The checker reads the
     # files that may hold one again, with a number in place of each range.

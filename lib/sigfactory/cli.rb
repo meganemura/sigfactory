@@ -23,6 +23,7 @@ require_relative "undefined_claims"
 require_relative "open_structs"
 require_relative "past_columns"
 require_relative "needed"
+require_relative "or_raise"
 require_relative "ranged_rand"
 require_relative "required_constants"
 require_relative "scarp_project"
@@ -1202,7 +1203,7 @@ module Sigfactory
     # @rbs untyped: bool
     #: (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def checked(project, facts, paths, untyped:)
-      found = without_ranged_rand(project, project.diagnostics(paths, untyped: untyped), paths)
+      found = without_ranged_rand(project, past_raises(project, project.diagnostics(paths, untyped: untyped), untyped), paths)
       if found.any? { |diagnostic,| WrappedLists.speaks?(diagnostic) }
         # Tests that the check leaves out run in no process of the app.
         files = ruby_texts(project)
@@ -1244,6 +1245,38 @@ module Sigfactory
         end
       end.to_set
       found.reject { |row, _| gone.include?(row) }
+    end
+
+    # The diagnostics with those of each file that holds
+    # `note ||= raise("no note")`, where the checker refused a `bot`, as it
+    # gives them for the text that says the same with `or` (OrRaise).
+    # @rbs project: Project
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # @rbs untyped: bool
+    #: (Project, Array[[Diagnostic, (Call | Read)?]], bool) -> Array[[Diagnostic, (Call | Read)?]]
+    def past_raises(project, checked, untyped)
+      refused = checked.map(&:first).select { OrRaise.refused?(_1) }.map(&:path).uniq
+      return checked if refused.empty?
+
+      files = ruby_texts(project)
+      held = files.slice(*refused).select { |_, text| OrRaise.may?(text) }
+      return checked if held.empty?
+
+      code = @workspace.other_texts([])
+      own = code.each_value.flat_map { OrRaise.defined_in(_1) }
+      own |= OrRaise::NAMES.select { |name| held.each_value.any? { _1.include?(name.to_s) } && ClosedWorld.may_replace?(code, name.to_s) }
+      calls = project.calls(held.keys).group_by(&:path)
+      texts = held.to_h { |path, text| [path, OrRaise.rewrite(text, calls.fetch(path, []), own)] }.reject { |path, text| text == held.fetch(path) }
+      return checked if texts.empty?
+
+      after = [] #: Array[[Diagnostic, (Call | Read)?]]
+      project.telling({}, in_place: texts) do
+        after = project.diagnostics(texts.keys, untyped: untyped)
+        # A file the checker fails on says nothing of the new text.
+        texts = texts.except(*project.failed.keys)
+        after.map(&:first)
+      end
+      checked.flat_map { |row| texts.key?(row.first.path) ? [] : [row] } + after.select { |row, _| texts.key?(row.path) }
     end
 
     # The diagnostics without the refusals of a nil that `rand` of a range

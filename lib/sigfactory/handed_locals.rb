@@ -16,12 +16,13 @@ module Sigfactory
   # anywhere. A render whose locals the text does not spell, such as
   # `**options` or a computed key, may hand its partial any name. Such a
   # local is untyped, so a name too many loses a check and says nothing
-  # false. A render inside a gem is not seen. The tests are left out: what a view test passes no page
-  # passes. Reflect loads it in the app, so it needs nothing but Ripper.
+  # false. A render inside a gem is not seen. The tests are left out: what a
+  # view test passes no page passes. Reflect loads it in the app, so it needs
+  # nothing but Ripper.
+  #
+  # A page is no partial and gets a local from a render with `locals:` alone,
+  # so there it follows the page that render names (to_page?).
   class HandedLocals
-    # Folders at the top that hold no code that renders a page.
-    ASIDE = %w[test spec features db vendor node_modules tmp log public storage coverage].freeze #: Array[String]
-
     # The options that hand a partial a local with the partial's own name.
     OWN = %w[object collection].freeze #: Array[String]
 
@@ -43,7 +44,14 @@ module Sigfactory
     # Files that render no page, and give routes a name by `as:`.
     ROUTES = %r{(?:\A|/)config/routes(?:/|\.rb\z)} #: Regexp
 
+    # The options that name the page a render gives its locals to.
+    PAGES = %w[template action file].freeze #: Array[String]
+
     # @rbs @names: Set[String]
+    # @rbs @pages: Hash[String?, Set[String]]
+    # @rbs @open_pages: Set[String?]
+    # @rbs @layouts: Set[String]
+    # @rbs @first: Hash[untyped, String?]
     # @rbs @open: Set[String]
     # @rbs @all: bool
     # @rbs @own: Set[String]
@@ -53,9 +61,7 @@ module Sigfactory
     # @rbs templates: Array[untyped]
     #: (String, Array[untyped]) -> HandedLocals
     def self.read(root, templates)
-      folders = Dir.children(root).reject { ASIDE.include?(_1) || _1.start_with?(".") }.sort
-      files = folders.flat_map { |folder| Dir.glob("#{folder}/**/*.rb", base: root) }.grep_v(ROUTES)
-      trees = files.filter_map do |path|
+      trees = Inputs.code(root).grep_v(ROUTES).filter_map do |path|
         Ripper.sexp(File.read(File.join(root, path), encoding: "UTF-8"))
       rescue StandardError
         nil
@@ -71,6 +77,11 @@ module Sigfactory
       @open = Set.new
       @all = false
       @any = false
+      @pages = Hash.new { |pages, page| pages[page] = Set.new }
+      @open_pages = Set.new
+      @layouts = Set.new
+      first = {} #: Hash[untyped, String?]
+      @first = first.compare_by_identity
       trees.each { walk(_1, false) }
     end
 
@@ -91,6 +102,23 @@ module Sigfactory
       return false unless partial == name
 
       @any || @own.include?(name) || File.basename(folder) == ActiveSupport::Inflector.pluralize(name)
+    end
+
+    # Whether a render may hand the page of the name in the folder a local of
+    # the name given. A page is no partial: only a render with `locals:`
+    # hands it any, so a name counts where such a render names the page, or
+    # names none that the text spells. The layout around a page gets the
+    # page's locals. Options made elsewhere count by the `locals` they are
+    # written with, so `render(options)` alone hands a page nothing.
+    # @rbs page: String
+    # @rbs folder: String
+    # @rbs name: String
+    #: (String, String, String) -> bool
+    def to_page?(page, folder, name)
+      path = "#{folder}/#{page}"
+      layout = folder.match?(%r{(?:\A|/)layouts(?:/|\z)}) || @layouts.include?(path) || @names.include?(path)
+      targets = layout ? @pages.keys | @open_pages.to_a : [nil, page, path]
+      targets.any? { @open_pages.include?(_1) || @pages.fetch(_1, nil)&.include?(name) }
     end
 
     private
@@ -116,7 +144,10 @@ module Sigfactory
       when :method_add_block
         return walk_block(node, declaring)
       when :command
-        return walk_arguments(node[2]) if declaring
+        if declaring
+          @layouts.merge(strings(node[2])) if node[1][1] == "layout"
+          return walk_arguments(node[2])
+        end
         return walk_render(node[1], node[2]) if render?(node[1])
       when :command_call
         if render?(node[3])
@@ -125,7 +156,10 @@ module Sigfactory
         end
       when :method_add_arg
         called = node[1].is_a?(Array) && node[1][0] == :fcall
-        return walk_arguments(node[2]) if declaring && called
+        if declaring && called
+          @layouts.merge(strings(node[2])) if node[1][1][1] == "layout"
+          return walk_arguments(node[2])
+        end
         return walk_render(node[1][1], node[2]) if called && render?(node[1][1])
 
         if node[1].is_a?(Array) && node[1][0] == :call && render?(node[1][3])
@@ -135,11 +169,15 @@ module Sigfactory
       when :bare_assoc_hash, :hash
         own_name(node)
         options_name(node)
+        page_locals(node)
         settle(node) if entries_of(node).any? { [*NAMING, *OWN, LOCALS, AS].include?(option_of(_1).to_s) }
       when :assoc_new
         option = Reflect.option_name(node[1])
-        # The name of a partial is no name of a local.
-        return walk(node[1], false) if NAMING.include?(option.to_s) && literal(node[2])
+        # The name of a partial or a page is no name of a local.
+        if [*NAMING, *PAGES].include?(option.to_s) && (named = literal(node[2]))
+          @layouts << named if option == "layout"
+          return walk(node[1], false)
+        end
         return walk(node[2], false) if [LOCALS, AS, *OWN].include?(option)
       when :@label then @names << node[1].delete_suffix(":")
       when :symbol
@@ -202,6 +240,8 @@ module Sigfactory
       elsif !text?(first) then @all = true
       elsif !list.drop(1).all? { spelled_out?(_1) } then open_to([named])
       end
+      page = page_name(first) if text?(first)
+      list.each { @first[_1] = page if hash?(_1) } if text?(first)
       list.each_with_index { |item, index| walk(item, false) unless index.zero? && named }
     end
 
@@ -280,6 +320,57 @@ module Sigfactory
       open_to(partials(node)) if hidden
     end
 
+    # What a hash with `locals:` hands a page: to the one it names, or that
+    # the text before it names, and else to any. One with `partial:` hands a
+    # partial its locals and no page.
+    # @rbs node: untyped
+    #: (untyped) -> void
+    def page_locals(node)
+      options = entries_of(node).select { _1[0] == :assoc_new }.to_h { [Reflect.option_name(_1[1]), _1[2]] } #: Hash[String?, untyped]
+      return if !options.key?(LOCALS) || options.key?("partial") || none?(options[LOCALS])
+
+      pages = PAGES.select { options.key?(_1) }.map { page_name(options[_1]) }
+      pages << @first[node] if @first.key?(node)
+      pages << nil if pages.empty?
+      names = entries_of(options[LOCALS]).map { local_name(_1) } if hash?(options[LOCALS])
+      return @open_pages.merge(pages) if names.nil? || names.any?(&:nil?)
+
+      pages.each { @pages[_1].merge(names.compact) }
+    end
+
+    # The page a render names, as a view's folder and name with no format,
+    # or as a name alone; nil where the text does not spell it.
+    # @rbs node: untyped
+    #: (untyped) -> String?
+    def page_name(node)
+      path = literal(node) || Reflect.option_name(node) or return nil
+      path = path.delete_prefix("/")
+      folder, name = path.include?("/") ? [File.dirname(path), File.basename(path)] : [nil, path]
+      name = name.sub(/\..*\z/, "")
+      # A path of the file system names a folder of its own.
+      folder.nil? || folder.include?("views") || folder.include?("..") ? name : "#{folder}/#{name}"
+    end
+
+    # The name of a local among the locals of a render, nil where the text
+    # does not spell it.
+    # @rbs pair: untyped
+    #: (untyped) -> String?
+    def local_name(pair)
+      return nil unless pair[0] == :assoc_new
+
+      key = pair[1]
+      Reflect.option_name(key) || literal(key.is_a?(Array) && key[0] == :dyna_symbol ? [:string_literal, key[1]] : key)
+    end
+
+    # The strings among the arguments of a declaration.
+    # @rbs node: untyped
+    #: (untyped) -> Array[String]
+    def strings(node)
+      return [] unless node.is_a?(Array)
+
+      (text = literal(node)) ? [text] : node.flat_map { strings(_1) }
+    end
+
     # @rbs node: untyped
     #: (untyped) -> bool
     def none?(node) = node.is_a?(Array) && node[0] == :var_ref && node[1][0] == :@kw && node[1][1] == "nil"
@@ -318,6 +409,8 @@ module Sigfactory
     def name(text)
       @names << (text.include?("\\") ? "\"#{text}\"".undump : text)
       @all ||= RENDERS.include?(text)
+      # `options[:locals] = row`, or a list of the options' names.
+      @open_pages << nil if text == LOCALS
     rescue RuntimeError, EncodingError
       @all ||= text.match?(/\A(?:\w|\\.)+\z/m)
     end
