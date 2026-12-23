@@ -72,6 +72,21 @@ module Sigfactory
       lines.join
     end
 
+    # The text with a note at the end of each named line that gives a local
+    # its type in the def the line belongs to. The caller names lines where a
+    # note can go.
+    # @rbs text: String
+    # @rbs notes: Hash[Integer, [String, String]]
+    #: (String, Hash[Integer, [String, String]]) -> String
+    def self.locals(text, notes)
+      lines = text.lines
+      notes.each do |line, (name, type)|
+        at = lines[line - 1] or next
+        lines[line - 1] = "#{at.chomp} # @type var #{name}: #{type}#{"\n" if at.end_with?("\n")}"
+      end
+      lines.join
+    end
+
     # The text with the annotations added, or the same text when no block
     # needs one.
     # self_of gives, by the module a class_methods or an association block
