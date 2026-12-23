@@ -40,6 +40,10 @@ class TupleWrites < Minitest::Test
           def size = shared.length
         end
       SRC
+      if ENV["NESTED"] == "1"
+        source = source.sub("pair.send(:[]=", "pair.send(:send, :[]=")
+                       .sub("other.public_send(:fill", "other.send(:__send__, :fill")
+      end
       path = "lib/sample.rb"
       Probe.write(root, path, source)
       scope = Module.new
