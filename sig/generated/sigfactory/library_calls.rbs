@@ -178,11 +178,11 @@ module Sigfactory
     # @rbs sends: Array[Symbol]
     # @rbs values: LibraryValues
     # @rbs about: Array[Regexp] -- the texts to read, which many calls share
-    # @rbs tables: Set[Symbol] -- the constants that hold a list or a hash (tables)
+    # @rbs tables: Hash[Symbol, bool] -- the constants that hold a list or a hash (tables)
     # @rbs injectors: Set[[String, Symbol]] -- the modules with a fold's name of their own (injectors)
     # @rbs above: Hash[String, ClassesAbove::Related?] -- the classes whose objects may have the private method of the name, nil for any
-    # : (String, Hash[String, Array[String]], Set[String], ?Array[Symbol], ?LibraryValues, ?Array[Regexp], ?Set[Symbol], ?Set[[String, Symbol]], ?Hash[String, ClassesAbove::Related?]) -> Hash[String, Array[passed]]
-    def self.in: (String, Hash[String, Array[String]], Set[String], ?Array[Symbol], ?LibraryValues, ?Array[Regexp], ?Set[Symbol], ?Set[[ String, Symbol ]], ?Hash[String, ClassesAbove::Related?]) -> Hash[String, Array[passed]]
+    # : (String, Hash[String, Array[String]], Set[String], ?Array[Symbol], ?LibraryValues, ?Array[Regexp], ?Hash[Symbol, bool], ?Set[[String, Symbol]], ?Hash[String, ClassesAbove::Related?]) -> Hash[String, Array[passed]]
+    def self.in: (String, Hash[String, Array[String]], Set[String], ?Array[Symbol], ?LibraryValues, ?Array[Regexp], ?Hash[Symbol, bool], ?Set[[ String, Symbol ]], ?Hash[String, ClassesAbove::Related?]) -> Hash[String, Array[passed]]
 
     # The names that the texts give to a send, or to one that has such a
     # name. Any text may call by one.
@@ -282,18 +282,18 @@ module Sigfactory
     # hash is what some text puts there, which LibraryValues follows as it
     # does the constant itself.
     # @rbs by: Prism::Node?
-    # @rbs tables: Set[Symbol]
+    # @rbs tables: Hash[Symbol, bool]
     # @rbs near: Set[Prism::Node?] -- the reads of the lists and hashes of the class around them
-    # : (Prism::Node?, ?Set[Symbol], ?Set[Prism::Node?]) -> bool
-    def self.answered?: (Prism::Node?, ?Set[Symbol], ?Set[Prism::Node?]) -> bool
+    # : (Prism::Node?, ?Hash[Symbol, bool], ?Set[Prism::Node?]) -> bool
+    def self.answered?: (Prism::Node?, ?Hash[Symbol, bool], ?Set[Prism::Node?]) -> bool
 
     # The bare reads, in the body of a class or a module, of each constant
     # that the body itself gives a list or a hash and nothing else. Ruby
     # finds that one before any other of the name, but in a class or a module
     # inside, which may have its own.
     # @rbs node: Prism::ClassNode | Prism::ModuleNode
-    # : (Prism::ClassNode | Prism::ModuleNode) -> Array[Prism::Node]
-    def self.own_tables: (Prism::ClassNode | Prism::ModuleNode) -> Array[Prism::Node]
+    # : (Prism::ClassNode | Prism::ModuleNode) -> Array[Prism::ConstantReadNode]
+    def self.own_tables: (Prism::ClassNode | Prism::ModuleNode) -> Array[Prism::ConstantReadNode]
 
     # A fold's name called on a constant, as `Rails::Injector.inject(entry)`.
     INJECTED: Regexp
@@ -332,18 +332,37 @@ module Sigfactory
     # A send of an element of a constant.
     TAKEN: Regexp
 
-    # The constants, by their last names, of which some text sends an element
-    # and that each text that writes one gives a list or a hash. A name that
-    # is a class or a module somewhere is left out, since a class can answer
-    # `[]` with anything.
-    # @rbs texts: Enumerable[String]
-    # : (Enumerable[String]) -> Set[Symbol]
-    def self.tables: (Enumerable[String]) -> Set[Symbol]
+    # The calls on a list or a hash that put nothing in it.
+    READS: Set[Symbol]
 
-    # Whether a value is a list or a hash whatever the code in it gives.
+    # The constants, by their last names, of which some text sends an element
+    # and that each text that writes one gives a list or a hash of names that
+    # stand there. A name that is a class or a module somewhere is left out,
+    # since a class can answer `[]` with anything. It is false where a text
+    # may put a name in that it computes, whichever constant it means.
+    # @rbs texts: Enumerable[String]
+    # : (Enumerable[String]) -> Hash[Symbol, bool]
+    def self.tables: (Enumerable[String]) -> Hash[Symbol, bool]
+
+    # The reads, in the block of `instance_methods(false).each` that a class
+    # of the library runs on itself, of the name the block is handed. The
+    # class defines that method, so it is none of the app's.
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Set[Prism::Node]
+    def self.listed_names: (Prism::Node) -> Set[Prism::Node]
+
+    # Whether a value is a list or a hash whose names all stand in the text.
     # @rbs node: Prism::Node
     # : (Prism::Node) -> bool
     def self.table?: (Prism::Node) -> bool
+
+    # Whether a value stands in the text, so that LibraryValues reads each name
+    # it holds. A call may put one together, as `["lo", "ad"].join` does, and
+    # a local may hold what such a call gives.
+    # @rbs node: Prism::Node
+    # @rbs listed: Set[Prism::Node] -- the reads that give a method of the library's class (listed_names)
+    # : (Prism::Node, ?Set[Prism::Node]) -> bool
+    def self.stands?: (Prism::Node, ?Set[Prism::Node]) -> bool
 
     # Whether the call makes a hash that fills itself with names whose text
     # stands there, as `Hash.new { |all, type| all[type] = :"on_#{type}" }`

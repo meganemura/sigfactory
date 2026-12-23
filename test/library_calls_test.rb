@@ -170,6 +170,21 @@ class LibraryCallsTest < Minitest::Test
     ["Store.send(Owner.pick, rows)", "Shellwords.method(:split).to_proc"].each { assert_empty passed(_1), _1 }
   end
 
+  # A list or a hash of a constant is read as written out where each name in
+  # it stands in the text.
+  def test_a_table_of_names_that_a_text_computes
+    kinds = ->(*texts) { Sigfactory::LibraryCalls.tables(["x.send(VIA[:rows], rows)", *texts]) }
+    ["{ rows: :size }", "{ rows: :size }.freeze", "%w[size count].freeze", "{}", "{ rows: ->(x) { x.size }, all: [:a, nil] }", "Hash.new { |all, type| all[type] = :\"on_\#{type}\" }"].each { assert_equal({ VIA: true }, kinds.("VIA = #{_1}"), _1) }
+    ["{ rows: %w[lo ad].join.to_sym }", "[pick]", "{ rows: OTHER }", "{ rows: \"lo\#{x}\" }", "{ **more }", "[*more]", "Kit.new", "{}.each_with_object({}) { |x, all| all[x] = 1 }"].each { assert_empty kinds.("VIA = #{_1}"), _1 }
+    ["VIA[:rows] = :size", "VIA.fetch(:rows)", "VIA << 'size'", "instance_methods(false).each { |m| VIA[m.name.to_sym] = m }", "Other::VIA.key?(:x)"].each { assert_equal({ VIA: true }, kinds.("VIA = {}", _1), _1) }
+    ["VIA[:rows] = pick", "Kit::VIA[:rows] = x + y", "VIA[:rows] ||= pick", "VIA.merge!(more)", "VIA.store(:rows, name)", "VIA.default_proc = pick", "def add(name) = VIA[:rows] = name", "VIA.push { pick }", "VIA[:rows], x = pick",
+     "instance_methods(false).each { |m| m = pick; VIA[m] = m }", "kit.instance_methods(false).each { |m| VIA[m] = m }", "names.each { |m| VIA[m] = m }"].each { assert_equal({ VIA: false }, kinds.("VIA = {}", _1), _1) }
+    own = "class Kit\n  VIA = { rows: :size }\n  def go(x) = x.send(VIA[:rows], rows)\nend\n"
+    [[{}, []], [{ VIA: true }, []], [{ VIA: false }, [[nil]]]].each do |tables, found|
+      assert_equal found, Sigfactory::LibraryCalls.in(own, { "load" => ["Page"] }, Set["Object"], Sigfactory::LibraryCalls::SENDS, Sigfactory::LibraryValues.none(["load"]), [//], tables).fetch("load", [])
+    end
+  end
+
   # However the call is laid out, and whatever hands the answer on to it.
   def test_a_name_that_a_module_answers_behind_something_else
     ["\n  Owner.pick", "\tOwner.pick", "(Owner.pick)", "nil || Owner.pick", "y ? Owner.pick : :size", "\"\#{Owner.pick}\"", "Owner::pick"].each { assert_equal [[nil, "last"]], passed("x.send(#{_1}, rows, :last)"), _1 }
