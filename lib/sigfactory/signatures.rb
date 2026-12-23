@@ -225,6 +225,11 @@ module Sigfactory
     OBJECT_ANCESTORS = %w[Object Kernel BasicObject].freeze #: Array[String]
     # Where Ruby looks for a class method after the class's own.
     CLASS_ANCESTORS = %w[Class Module Object Kernel BasicObject].freeze #: Array[String]
+    # The reader of a column that a member calls on self, by the member.
+    # Active Record makes it in a module of its own, so the owner has no def
+    # of it, and the member's gate says that each class of the owner answers
+    # the name with that reader (library_rich_text).
+    GATED_CALLS = { "ActionText::RichText#to_plain_text" => "ActionText::RichText#body" }.freeze #: Hash[String, String]
     # Why the booted app gave no class to fill a type with, by the name of
     # the values (Reflect::EXPANSIONS).
     UNFILLED = {
@@ -252,6 +257,7 @@ module Sigfactory
       "library_json" => "sigfactory types it where Active Support's own encoder writes the text, and here ActiveSupport.json_encoder or the generator of the json gem is another one, so it stays untyped",
       "library_base64" => "sigfactory types it where Base64's own methods encode the message, and here a file may define one of them again, so it stays untyped",
       "library_plain_text" => "sigfactory types it where Action Text's own rules make the text of each node, and here a file may define a plain_text_for_ method of its own, so it stays untyped",
+      "library_rich_text" => "sigfactory types it where the body of a rich text is Action Text's own column and its own rules make the text of each node, and here one of them may be another, so it stays untyped",
       "whole_responses" => "sigfactory types it where the library alone makes a response, and here a class of the app or its tests may inherit from ActionDispatch::Response, " \
                            "or a text hands that class on, so it stays untyped",
       "plain_renders" => "sigfactory types a render that passes only template options and Strings, and here a renderer was added under one of those keys " \
@@ -4764,6 +4770,8 @@ module Sigfactory
           owner, name = call.split("#", 2)
           answer = answer_to(answers, owner, name)
           return "the app has not answered for #{call}, which it calls on self" unless answer
+          next if answer.state == "absent" && GATED_CALLS[member.method_name] == call
+
           return "#{owner} does not define #{name} itself, which it calls on self" unless answer.state == "defined"
 
           read = premises.find { _1.key.start_with?("#{call}@") }

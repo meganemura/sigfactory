@@ -1184,7 +1184,8 @@ def self.check_scripts = @check_scripts
       "library_digests" => [], #: Array[String]
       "library_json" => [], #: Array[String]
       "library_base64" => [], #: Array[String]
-      "library_plain_text" => [] #: Array[String]
+      "library_plain_text" => [], #: Array[String]
+      "library_rich_text" => [] #: Array[String]
     }.freeze #: Hash[String, Array[String]]
 
     # The keys the first overload of a controller's render takes, as the
@@ -1478,6 +1479,7 @@ def self.check_scripts = @check_scripts
       "library_json" => -> { LibraryTexts.gate { LibraryTexts.json? } },
       "library_base64" => -> { LibraryTexts.gate { LibraryTexts.base64? } },
       "library_plain_text" => -> { LibraryTexts.gate { LibraryTexts.plain_text? } },
+      "library_rich_text" => -> { LibraryTexts.gate { LibraryTexts.plain_text? && LibraryTexts.rich_text? } },
       # A response makes its headers in initialize, which a subclass may
       # leave out or read before. The value is a gate.
       "whole_responses" => lambda do
@@ -2496,6 +2498,17 @@ def self.check_scripts = @check_scripts
         names.all? { conversion.instance_method(_1).source_location&.first == file } &&
           held.none? { |each| (each.instance_methods(false) + each.private_instance_methods(false)).any? { NODE_RULE.match?(_1) } } &&
           Subclasses.unspelled?(NODE_RULE)
+      end
+
+      # Whether the body of each rich text record is the column that Action
+      # Text's content reads, with the reader that Active Record made for it.
+      #: () -> bool
+      def self.rich_text?
+        record = Object.const_get("ActionText::RichText") #: untyped
+        [record, *record.descendants].all? do |model|
+          model.define_attribute_methods
+          Reflect.rich_text?(model.type_for_attribute("body")) && Reflect.ask(model, :instance_method, :body).owner.name.to_s.end_with?("::GeneratedAttributeMethods")
+        end
       end
     end
 
@@ -5427,7 +5440,7 @@ def self.check_scripts = @check_scripts
         row[:reads], row[:writes] = IN_ZONE
       elsif (built_in = BUILT_IN.fetch(type_name, nil))
         row[:reads], row[:writes] = built_in
-      elsif rich_text?(type)
+      elsif rich_text?(klass.attribute_types.fetch(name))
         row[:reads] = RICH_TEXT_CONTENT
       else
         reason = SHAPELESS.fetch(type_name, nil)
@@ -5452,11 +5465,13 @@ def self.check_scripts = @check_scripts
     RICH_TEXT_CONTENT = "::ActionText::Content" #: String
 
     # Whether the type is a serialized column that Action Text's own load
-    # reads. Signatures asks for the rest of what this stands on
+    # reads, encrypted or not. A normalized one is left out, since the app's
+    # block may make another value of the content. Signatures asks for the rest of what this stands on
     # (Signatures.loaded).
     # @rbs type: untyped
     #: (untyped) -> bool
     def self.rich_text?(type)
+      type = type.cast_type if type.class.name == "ActiveRecord::Encryption::EncryptedAttributeType"
       return false unless type.class.name == "ActiveRecord::Type::Serialized" && Object.const_defined?(:ActionText)
 
       content = Object.const_get("ActionText::Content") #: untyped

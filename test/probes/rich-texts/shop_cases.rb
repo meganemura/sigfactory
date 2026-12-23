@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 # The rich text of a model, its content, and the fragments made of it. The
-# last models answer a reader, or a step of one, with a value of their own.
+# last models answer a reader, or a step of one, with a value of their own. The
+# values are what the booted shop gave.
 letter = ->(name, code) { "class #{name} < ApplicationRecord\n  self.table_name = \"orders\"\n#{code.gsub(/^(?=.)/, '  ')}end\n" }
 SHOP = {
   "write" => {
@@ -57,21 +58,24 @@ SHOP = {
     RUBY
   ]
 }.freeze
-text = 'Letter.new(words: "<p>a <b>b</b></p>")'
+record = 'Instance[%w[ActionText::RichText ActionText::Record ActiveRecord::Base]]'
+sealed = 'Instance[%w[ActionText::EncryptedRichText ActionText::RichText ActionText::Record ActiveRecord::Base]]'
+content = "Instance[%w[ActionText::Content]]"
+fragment = "Instance[%w[ActionText::Fragment]]"
 CASES = [
-  ["RT1 the reader", nil, "#{text}.whole", "Letter#whole"],
-  ["RT2 the reader of a model with no text", nil, "Letter.new.whole", "Letter#whole"],
-  ["RT3 the predicate", nil, "#{text}.told", "Letter#told"],
-  ["RT4 the content", nil, "#{text}.held", "Letter#held"],
-  ["RT5 the content of a rich text with none", nil, "Letter.new.held", "Letter#held"],
-  ["RT6 the text", nil, "Letter.new.plain", "Letter#plain"],
-  ["RT7 the text of the content", nil, "#{text}.said", "Letter#said"],
-  ["RT8 the fragment", nil, "#{text}.cut", "Letter#cut"],
-  ["RT9 a fragment with a part replaced", nil, "#{text}.swapped", "Letter#swapped"],
-  ["RT10 a fragment made again", nil, "#{text}.redone", "Letter#redone"],
-  ["RT11 a wrapped text", nil, "Scissors.wrapped", "Scissors.wrapped"],
-  ["RT12 a parsed text", nil, "Scissors.parsed", "Scissors.parsed"],
-  ["RT13 an encrypted rich text", nil, "SealedLetter.new.whole", "SealedLetter#whole"],
-  ["RT14 a reader of the model's own", nil, "BareLetter.new.whole", "BareLetter#whole"],
-  ["RT15 an association that the model answers", nil, "KeptLetter.new.whole", "KeptLetter#whole"]
+  ["RT1 the reader", nil, record, "Letter#whole"],
+  ["RT2 the reader of a model with no text", nil, record, "Letter#whole"],
+  ["RT3 the predicate", nil, "true", "Letter#told"],
+  ["RT4 the content", nil, content, "Letter#held"],
+  ["RT5 the content of a rich text with none", nil, "nil", "Letter#held"],
+  ["RT6 the text", nil, %q(""), "Letter#plain"],
+  ["RT7 the text of the content", nil, %q("a b"), "Letter#said"],
+  ["RT8 the fragment", nil, fragment, "Letter#cut"],
+  ["RT9 a fragment with a part replaced", nil, fragment, "Letter#swapped"],
+  ["RT10 a fragment made again", nil, fragment, "Letter#redone"],
+  ["RT11 a wrapped text", nil, fragment, "Scissors.wrapped"],
+  ["RT12 a parsed text", nil, fragment, "Scissors.parsed"],
+  ["RT13 an encrypted rich text", nil, sealed, "SealedLetter#whole"],
+  ["RT14 a reader of the model's own", nil, %q("bare"), "BareLetter#whole"],
+  ["RT15 an association that the model answers", nil, ":kept", "KeptLetter#whole"]
 ].freeze

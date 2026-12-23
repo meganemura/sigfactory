@@ -946,6 +946,11 @@ module Sigfactory
       # the conversion calls `plain_text_for_<name>_node` where there is one.
       # : () -> bool
       def self.plain_text?: () -> bool
+
+      # Whether the body of each rich text record is the column that Action
+      # Text's content reads, with the reader that Active Record made for it.
+      # : () -> bool
+      def self.rich_text?: () -> bool
     end
 
     # Whether nothing makes a subclass of a library's class but the library:
@@ -2268,7 +2273,8 @@ module Sigfactory
     RICH_TEXT_CONTENT: String
 
     # Whether the type is a serialized column that Action Text's own load
-    # reads. Signatures asks for the rest of what this stands on
+    # reads, encrypted or not. A normalized one is left out, since the app's
+    # block may make another value of the content. Signatures asks for the rest of what this stands on
     # (Signatures.loaded).
     # @rbs type: untyped
     # : (untyped) -> bool

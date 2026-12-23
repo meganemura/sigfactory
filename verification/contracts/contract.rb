@@ -324,7 +324,7 @@ def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads:
         assumes = Array(assumes)
         raise ArgumentError, "gives #{method}: assumes: is a list of sentences" unless assumes.all? { _1.is_a?(String) && !_1.strip.empty? }
         calls = Array(calls)
-        raise ArgumentError, "gives #{method}: calls: names methods of by: that its bodies call on self, as Owner#name, or with keeps: a reader of its owner" unless calls.all? { (by.include?(_1) || (keeps && _1.to_s.start_with?("#{method.split("#").first}#"))) && _1.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*#[^\s#.]+\z/) }
+        raise ArgumentError, "gives #{method}: calls: names methods of by: that its bodies call on self, as Owner#name, or with keeps: or a gate a reader of its owner" unless calls.all? { (by.include?(_1) || ((keeps || expands) && _1.to_s.start_with?("#{method.split("#").first}#"))) && _1.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*#[^\s#.]+\z/) }
 
         raise ArgumentError, "gives #{method}: closed: is true or false" unless [true, false].include?(closed)
         raise ArgumentError, "gives #{method}: library_value: goes with closed: true or variables:" unless [true, false].include?(library_value) && (closed || Array(variables).any? || !library_value)
