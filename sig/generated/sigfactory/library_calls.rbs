@@ -56,6 +56,11 @@ module Sigfactory
       # : (Prism::DefNode | Prism::BlockNode | Prism::LambdaNode) -> Array[Symbol]
       def self.block: (Prism::DefNode | Prism::BlockNode | Prism::LambdaNode) -> Array[Symbol]
 
+      # Whether a node writes a local with a call of lambda or proc on code.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> bool
+      def self.lambda?: (Prism::Node) -> bool
+
       # @rbs tree: Prism::Node
       # : (Prism::Node) -> Enumerator[Prism::Node, void]
       # : (Prism::Node) { (Prism::Node) -> void } -> void
@@ -157,8 +162,9 @@ module Sigfactory
     # @rbs sends: Array[Symbol]
     # @rbs values: LibraryValues
     # @rbs about: Array[Regexp] -- the texts to read, which many calls share
-    # : (String, Hash[String, Array[String]], Set[String], ?Array[Symbol], ?LibraryValues, ?Array[Regexp]) -> Hash[String, Array[passed]]
-    def self.in: (String, Hash[String, Array[String]], Set[String], ?Array[Symbol], ?LibraryValues, ?Array[Regexp]) -> Hash[String, Array[passed]]
+    # @rbs tables: Set[Symbol] -- the constants that hold a list or a hash (tables)
+    # : (String, Hash[String, Array[String]], Set[String], ?Array[Symbol], ?LibraryValues, ?Array[Regexp], ?Set[Symbol]) -> Hash[String, Array[passed]]
+    def self.in: (String, Hash[String, Array[String]], Set[String], ?Array[Symbol], ?LibraryValues, ?Array[Regexp], ?Set[Symbol]) -> Hash[String, Array[passed]]
 
     # The names that the texts give to a send, or to one that has such a
     # name. Any text may call by one.
@@ -184,6 +190,12 @@ module Sigfactory
     # @rbs name: String
     # : (Prism::Node?, String) -> bool
     def self.partly?: (Prism::Node?, String) -> bool
+
+    # Whether an interpolation is a sum with a size in it, which is written
+    # with digits. A size alone may be any object's own.
+    # @rbs part: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.counted?: (Prism::Node) -> bool
 
     # The texts that may call by one of the names: first the ones that read
     # what may hold one, then the rest.
@@ -243,10 +255,49 @@ module Sigfactory
     def self.unwritten: (Prism::CallNode, Prism::Node, Array[Symbol]) -> Array[passed]
 
     # Whether a module answers the name that a call sends, as in
-    # `x.send(Actions.default, row)`. No text shows which one it answers.
+    # `x.send(Actions.default, row)`. No text shows which one it answers. An
+    # element of a list or a hash is what some text puts there, which
+    # LibraryValues follows as it does the constant itself.
     # @rbs by: Prism::Node
+    # @rbs tables: Set[Symbol]
+    # @rbs near: Set[Prism::Node?] -- the reads of the lists and hashes of the class around them
+    # : (Prism::Node, Set[Symbol], Set[Prism::Node?]) -> bool
+    def self.answered?: (Prism::Node, Set[Symbol], Set[Prism::Node?]) -> bool
+
+    # The bare reads, in the body of a class or a module, of each constant
+    # that the body itself gives a list or a hash and nothing else. Ruby
+    # finds that one before any other of the name, but in a class or a module
+    # inside, which may have its own.
+    # @rbs node: Prism::ClassNode | Prism::ModuleNode
+    # : (Prism::ClassNode | Prism::ModuleNode) -> Array[Prism::Node]
+    def self.own_tables: (Prism::ClassNode | Prism::ModuleNode) -> Array[Prism::Node]
+
+    # Whether the name that a send takes can be this one. A string with a
+    # value in it says what stands around the value: `"#{pragma}="` is no
+    # name without the sign.
+    # @rbs by: Prism::Node
+    # @rbs name: String
+    # : (Prism::Node, String) -> bool
+    def self.fits?: (Prism::Node, String) -> bool
+
+    # The calls that give an element of a list or a hash.
+    ELEMENTS: Array[Symbol]
+
+    # A send of an element of a constant.
+    TAKEN: Regexp
+
+    # The constants, by their last names, of which some text sends an element
+    # and that each text that writes one gives a list or a hash. A name that
+    # is a class or a module somewhere is left out, since a class can answer
+    # `[]` with anything.
+    # @rbs texts: Enumerable[String]
+    # : (Enumerable[String]) -> Set[Symbol]
+    def self.tables: (Enumerable[String]) -> Set[Symbol]
+
+    # Whether a value is a list or a hash whatever the code in it gives.
+    # @rbs node: Prism::Node
     # : (Prism::Node) -> bool
-    def self.answered?: (Prism::Node) -> bool
+    def self.table?: (Prism::Node) -> bool
 
     # @rbs node: Prism::Node?
     # : (Prism::Node?) -> bool

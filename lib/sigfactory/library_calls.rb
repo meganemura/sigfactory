@@ -73,17 +73,31 @@ module Sigfactory
         list = list.parameters if list.is_a?(Prism::BlockParametersNode)
         block = list.block if list.is_a?(Prism::ParametersNode)
         name = block.name if block.is_a?(Prism::BlockParameterNode)
-        return [] if name.nil?
+        made = taker.is_a?(Prism::DefNode) ? within(taker).select { _1.is_a?(Prism::LocalVariableWriteNode) && _1.value.is_a?(Prism::LambdaNode) || lambda?(_1) } : [] #: Array[Prism::Node]
+        return [] if name.nil? && made.empty?
 
-        written = within(taker).any? do |node|
+        bound = Hash.new(0) #: Hash[Symbol, Integer]
+        within(taker) do |node|
           case node
-          when Prism::CallNode then node.name == :binding && !((from = node.receiver).is_a?(Prism::CallNode) && from.block.nil?)
-          when Prism::SymbolNode, Prism::StringNode then node.unescaped == "binding"
-          else BINDS.any? { node.is_a?(_1) } && (_ = node).name == name
+          when Prism::CallNode then return [] if node.name == :binding && !((from = node.receiver).is_a?(Prism::CallNode) && from.block.nil?)
+          when Prism::SymbolNode, Prism::StringNode then return [] if node.unescaped == "binding"
+          else bound[(_ = node).name] += 1 if BINDS.any? { node.is_a?(_1) } && (_ = node).name
           end
         end
-        written ? [] : [name]
+        # A local that the def writes one time, with a lambda, holds it or
+        # nil, and nil is no block.
+        [*(name if name && bound[name].zero?), *made.map { (_ = _1).name }.select { bound[_1] == 1 }]
       end
+
+      # Whether a node writes a local with a call of lambda or proc on code.
+      # @rbs node: Prism::Node
+      #: (Prism::Node) -> bool
+      def self.lambda?(node)
+        return false unless node.is_a?(Prism::LocalVariableWriteNode) && (made = node.value).is_a?(Prism::CallNode)
+
+        made.receiver.nil? && made.arguments.nil? && made.block.is_a?(Prism::BlockNode) && %i[lambda proc].include?(made.name)
+      end
+      private_class_method :lambda?
 
       # @rbs tree: Prism::Node
       #: (Prism::Node) -> Enumerator[Prism::Node, void]
@@ -191,8 +205,9 @@ module Sigfactory
     # @rbs sends: Array[Symbol]
     # @rbs values: LibraryValues
     # @rbs about: Array[Regexp] -- the texts to read, which many calls share
-    #: (String, Hash[String, Array[String]], Set[String], ?Array[Symbol], ?LibraryValues, ?Array[Regexp]) -> Hash[String, Array[passed]]
-    def self.in(text, names, selves, sends = SENDS, values = LibraryValues.none(names.keys), about = about(values))
+    # @rbs tables: Set[Symbol] -- the constants that hold a list or a hash (tables)
+    #: (String, Hash[String, Array[String]], Set[String], ?Array[Symbol], ?LibraryValues, ?Array[Regexp], ?Set[Symbol]) -> Hash[String, Array[passed]]
+    def self.in(text, names, selves, sends = SENDS, values = LibraryValues.none(names.keys), about = about(values), tables = Set.new)
       found = {} #: Hash[String, Array[passed]]
       raw = text.b
       return found if names.empty? || about.none? { raw.match?(_1) }
@@ -216,18 +231,20 @@ module Sigfactory
       # with what it passes. Any name that the text writes may be that one,
       # and so may each that a constant of another text holds, or that a
       # module answers. The last says whether it runs public methods alone.
-      unwritten = [] #: Array[[Prism::Node?, Place, Array[passed], Enumerable[String], bool]]
+      unwritten = [] #: Array[[Prism::Node?, Place, Array[passed], Enumerable[String], bool, Prism::Node]]
 
       # What the node around it settles: the name of a send that is handed
       # to one, a name that nothing runs by, and the block of a definer.
       settled = Set.new.compare_by_identity #: Set[Prism::Node]
       modules = Set.new.compare_by_identity #: Set[Prism::Node?]
+      near = Set.new.compare_by_identity #: Set[Prism::Node?]
       nodes = [result.value] #: Array[Prism::Node]
       nodes.each do |node|
         nodes.concat(node.compact_child_nodes)
         case node
 
         when Prism::CallNode then modules << node.block if node.name == :class_methods && node.receiver.nil?
+        when Prism::ClassNode, Prism::ModuleNode then near.merge(own_tables(node))
         when Prism::AliasMethodNode then settled << node.new_name << node.old_name
         # An alias of the def that stands beside it.
         when Prism::StatementsNode
@@ -266,14 +283,14 @@ module Sigfactory
           settled.merge(node.arguments&.arguments || []) if INERT.include?(node.name)
           settled << node.block if node.block && %i[define_method define_singleton_method].include?(node.name) && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
           named_by(node, sends, place).each do |by|
-            may = answered?(by) ? names.keys : flow&.names_in(by) || []
+            may = answered?(by, tables, near) ? names.keys : flow&.names_in(by) || []
             from = by.is_a?(Prism::SplatNode) || by.is_a?(Prism::BlockArgumentNode) ? by.expression : by
             next if constant?(from) && !held.constant?((_ = from).name) && may.empty?
 
             # Only a send and a method object run the name on their receiver.
             on = by.equal?(sent(node, sends).last.first) && !PASSING.include?(node.name)
             shown = by.is_a?(Prism::BlockArgumentNode) || PUBLIC.include?(sent(node, sends).first)
-            unwritten << [(node.receiver if on), on ? place : ANYWHERE, unwritten(node, by, sends), may, shown]
+            unwritten << [(node.receiver if on), on ? place : ANYWHERE, unwritten(node, by, sends), may, shown, by]
           end
           (node.arguments&.arguments || []).each { calls.merge(named(_1, names.keys)) } if CALLS.include?(node.name)
           called(node, names, place, sends).each { |name, passed| (found[name] ||= []).concat(passed) }
@@ -285,8 +302,8 @@ module Sigfactory
       open.merge(calls) unless handed.empty?
       open.merge(names.keys.select { held.itself.include?(_1) })
       open.each { (found[_1] ||= []) << nil }
-      unwritten.each do |receiver, place, passed, may, shown|
-        written.union(may).each { (found[_1] ||= []).concat(passed) if !(shown && hidden?(names.fetch(_1))) && reaches?(receiver, names.fetch(_1), place) }
+      unwritten.each do |receiver, place, passed, may, shown, by|
+        written.union(may).select { fits?(by, _1) }.each { (found[_1] ||= []).concat(passed) if !(shown && hidden?(names.fetch(_1))) && reaches?(receiver, names.fetch(_1), place) }
       end
       codes.each { |name, passed| (found[name] ||= []) << passed } if handed.any? { ClosedWorld::STRING_EVALS.include?(_1) }
       found.transform_values(&:uniq)
@@ -360,10 +377,29 @@ module Sigfactory
     def self.partly?(node, name)
       return false unless node.is_a?(Prism::InterpolatedStringNode) || node.is_a?(Prism::InterpolatedSymbolNode)
 
+      # `"s#{strvars.size + 1}"` ends with a number.
+      return false if name !~ /\d/ && node.parts.any? { counted?(_1) }
+
       head, tail = [node.parts.first, node.parts.last].map { _1.is_a?(Prism::StringNode) ? Literal.pattern(_1.unescaped) : "" }
       !"#{head}#{tail}".empty? && name.match?(/\A#{head}.*#{tail}\z/m)
     end
     private_class_method :partly?
+
+    # Whether an interpolation is a sum with a size in it, which is written
+    # with digits. A size alone may be any object's own.
+    # @rbs part: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.counted?(part)
+      return false unless part.is_a?(Prism::EmbeddedStatementsNode)
+
+      sum = part.statements&.body || [] #: Array[Prism::Node]
+      return false unless sum.size == 1 && (call = sum.first).is_a?(Prism::CallNode) && %i[+ -].include?(call.name)
+
+      size = call.receiver
+      by = call.arguments&.arguments&.first
+      size.is_a?(Prism::CallNode) && %i[size length count].include?(size.name) && size.arguments.nil? && by.is_a?(Prism::IntegerNode)
+    end
+    private_class_method :counted?
 
     # The texts that may call by one of the names: first the ones that read
     # what may hold one, then the rest.
@@ -488,11 +524,103 @@ module Sigfactory
     private_class_method :unwritten
 
     # Whether a module answers the name that a call sends, as in
-    # `x.send(Actions.default, row)`. No text shows which one it answers.
+    # `x.send(Actions.default, row)`. No text shows which one it answers. An
+    # element of a list or a hash is what some text puts there, which
+    # LibraryValues follows as it does the constant itself.
     # @rbs by: Prism::Node
-    #: (Prism::Node) -> bool
-    def self.answered?(by) = by.is_a?(Prism::CallNode) && constant?(by.receiver)
+    # @rbs tables: Set[Symbol]
+    # @rbs near: Set[Prism::Node?] -- the reads of the lists and hashes of the class around them
+    #: (Prism::Node, Set[Symbol], Set[Prism::Node?]) -> bool
+    def self.answered?(by, tables, near)
+      return false unless by.is_a?(Prism::CallNode) && constant?(by.receiver)
+
+      !(ELEMENTS.include?(by.name) && by.block.nil? && (near.include?(by.receiver) || tables.include?((_ = by.receiver).name)))
+    end
     private_class_method :answered?
+
+    # The bare reads, in the body of a class or a module, of each constant
+    # that the body itself gives a list or a hash and nothing else. Ruby
+    # finds that one before any other of the name, but in a class or a module
+    # inside, which may have its own.
+    # @rbs node: Prism::ClassNode | Prism::ModuleNode
+    #: (Prism::ClassNode | Prism::ModuleNode) -> Array[Prism::Node]
+    def self.own_tables(node)
+      body = node.body
+      return [] unless body.is_a?(Prism::StatementsNode)
+
+      writes = body.body.filter_map { _1 if _1.is_a?(Prism::ConstantWriteNode) }
+      own = writes.group_by { _1.name }.select { |_, rows| rows.size == 1 && table?(rows.fetch(0).value) }
+      return [] if own.empty?
+
+      nodes = body.body.dup #: Array[Prism::Node]
+      nodes.each { |each| nodes.concat(each.compact_child_nodes) unless each.is_a?(Prism::ClassNode) || each.is_a?(Prism::ModuleNode) || each.is_a?(Prism::SingletonClassNode) }
+      nodes.select { _1.is_a?(Prism::ConstantReadNode) && own.key?(_1.name) }
+    end
+    private_class_method :own_tables
+
+    # Whether the name that a send takes can be this one. A string with a
+    # value in it says what stands around the value: `"#{pragma}="` is no
+    # name without the sign.
+    # @rbs by: Prism::Node
+    # @rbs name: String
+    #: (Prism::Node, String) -> bool
+    def self.fits?(by, name)
+      return true unless by.is_a?(Prism::InterpolatedStringNode) || by.is_a?(Prism::InterpolatedSymbolNode)
+
+      name.match?(/\A#{by.parts.map { _1.is_a?(Prism::StringNode) ? Literal.pattern(_1.unescaped) : ".*" }.join}\z/m)
+    end
+    private_class_method :fits?
+
+    # The calls that give an element of a list or a hash.
+    ELEMENTS = %i[[] fetch].freeze #: Array[Symbol]
+
+    # A send of an element of a constant.
+    TAKEN = /\b(?:#{Regexp.union((SENDS + ClosedWorld::METHOD_OBJECTS).map(&:to_s)).source})[ (]+(?:::)?(?:[A-Z]\w*::)*([A-Z]\w*)(?:\[|&?\.fetch\b)/n #: Regexp
+
+    # The constants, by their last names, of which some text sends an element
+    # and that each text that writes one gives a list or a hash. A name that
+    # is a class or a module somewhere is left out, since a class can answer
+    # `[]` with anything.
+    # @rbs texts: Enumerable[String]
+    #: (Enumerable[String]) -> Set[Symbol]
+    def self.tables(texts)
+      asked = Set.new #: Set[String]
+      texts.each { |text| text.b.scan(TAKEN) { asked << Regexp.last_match(1).to_s } }
+      return Set.new if asked.empty?
+
+      about = Regexp.new("\\b(?:#{asked.map { Regexp.escape(_1) }.join("|")})\\b", Regexp::NOENCODING)
+      written = Hash.new { |all, name| all[name] = [] } #: Hash[Symbol, Array[bool]]
+      texts.each do |text|
+        next unless text.b.match?(about)
+
+        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes.each do |node|
+          nodes.concat(node.compact_child_nodes)
+          case node
+          when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode then written[node.name] << table?(node.value)
+          when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode then written[node.target.name.to_s.to_sym] << table?(node.value)
+          when Prism::ClassNode, Prism::ModuleNode, Prism::ConstantTargetNode, Prism::ConstantPathTargetNode then written[node.name.to_s.to_sym] << false
+          end
+        end
+      end
+      asked.map(&:to_sym).select { written.fetch(_1, [false]).all? }.to_set
+    end
+
+    # Whether a value is a list or a hash whatever the code in it gives.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.table?(node)
+      case node
+      when Prism::HashNode, Prism::ArrayNode then true
+      when Prism::CallNode
+        if %i[freeze compare_by_identity].include?(node.name) then (from = node.receiver) ? table?(from) : false
+        else
+          node.name == :each_with_object && node.block.is_a?(Prism::BlockNode) && (held = node.arguments&.arguments&.first) ? table?(held) : false
+        end
+      else false
+      end
+    end
+    private_class_method :table?
 
     # @rbs node: Prism::Node?
     #: (Prism::Node?) -> bool

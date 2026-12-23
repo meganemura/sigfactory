@@ -39,6 +39,7 @@ require_relative "redefined"
 require_relative "renamed"
 require_relative "literal_constants"
 require_relative "library_calls"
+require_relative "settled_sends"
 require_relative "library_files"
 require_relative "rake_files"
 require_relative "endpoint_params"
@@ -788,7 +789,10 @@ module Sigfactory
     # object of its class. A file that the check leaves out counts too, since
     # the readers of the whole app read its calls.
     #: () -> Array[String]
-    def sent_by_parameter = GivenNames.asked(other_texts([]).filter_map { |path, text| text if path.end_with?(".rb") })
+    def sent_by_parameter
+      texts = other_texts([]).filter_map { |path, text| text if path.end_with?(".rb") }
+      GivenNames.asked(texts) + (ENV["SIGFACTORY_SEEN_CALLERS"] == "1" ? SettledSends.asked(texts) : [])
+    end
 
     # The files outside the app that one of its files requires by a path it
     # writes, as seen from the root. The calls in them are a library's, which
@@ -2959,7 +2963,6 @@ module Sigfactory
       # Research: the premise on a private method's callers (Parameters::SPELLED_CALLERS).
       fitted = ENV["SIGFACTORY_SPELLED_CALLERS"] == "1" ? Parameters.fitted(checked.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }.merge(unread_code(project, checked, facts))) : nil
       unseen = unread_code(project, checked, facts)
-      unread_calls = Elsewhere.new(unseen) unless plain? && unseen.empty?
       names = checked.flat_map { |path| Parameters.names_in(path, File.read(File.join(@root, path), encoding: "UTF-8")) }
       modules = writer.own_modules
       related = writer.related_classes(overrides.loose, overrides.unread)
@@ -3060,7 +3063,6 @@ module Sigfactory
           sure ? method : method.with(open: "the definition at #{directive} may answer the call that makes it private")
         end
       end
-      private_names = ENV["SIGFACTORY_CALLBACK_SYMBOLS"] == "1" ? Parameters.without_action_lists(texts, facts.controllers, names) : names
       # The defs whose body ends with `@x ||= value` (MemoEnds), which
       # Results types from the variable's decision.
       memo_ends = ENV["SIGFACTORY_IVAR_MEMO"] == "0" ? [] : texts.flat_map { |path, text| MemoEnds.scan(text).map { [path, _1] } } #: Array[[String, MemoEnds::Found]]
@@ -3107,6 +3109,15 @@ module Sigfactory
       every = rendered.merge(apart, texts)
       unread = outside.unread + (outside.others.keys - apart.keys).reject { _1.start_with?("test/", "spec/") }.map { outside.others.fetch(_1) }
       by_name = binding_writer(every, unread, facts)
+      # Off by default until it is measured (SIGFACTORY_SEEN_CALLERS=1): the
+      # sends and the strings of code whose names every caller writes
+      # (SettledSends). A Binding that code apart takes could give a
+      # parameter another value, so none stands beside one.
+      seen_sends = ENV["SIGFACTORY_SEEN_CALLERS"] == "1" && by_name.nil? ? SettledSends.of(by_own_names(rendered.merge(apart, texts, unseen)), facts.library_calls) : SettledSends::NONE
+      names = Parameters.settled(names, seen_sends)
+      unread_calls = Elsewhere.new(unseen, settled: seen_sends.reads) unless plain? && unseen.empty?
+      macro_sends = macro_sends.merge(seen_sends.names) { |_, one, other| one | other }
+      private_names = ENV["SIGFACTORY_CALLBACK_SYMBOLS"] == "1" ? Parameters.without_action_lists(texts, facts.controllers, names) : names
       named = {} #: Hash[[String, Integer], String]
       texts.each do |path, text|
         found = FrameWrites.scan(text, by_name, GivenNames.names_in(path, text))
@@ -3320,7 +3331,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
                                    mattr_writers: ENV["SIGFACTORY_MATTR_WRITER"] == "1" ? MattrWriters.decide(texts) : Set.new) +
                    CurrentAttributes.decide(current, reached, names, unchecked, read_only: hash_reads),
           variables: variables,
-          parameters: Parameters.decide(takers, reached, private_names, elsewhere: unread_calls, unchecked: unchecked, arity: ENV["SIGFACTORY_SEND_ARITY"] == "1",
+          parameters: Parameters.decide(takers, reached, private_names, elsewhere: unread_calls, unchecked: unchecked,
                                                                      new_shape: strict_construction || ENV["SIGFACTORY_NEW_SHAPE"] == "1", fitted: fitted) +
                       (@closed_world ? Parameters.decide_public(writer.own_publics, reached, names, closed_world_unread(checked).merge(unchecked)) : []) +
                       (mailer_parameters ? Parameters.carried(Parameters.decide_public(mailer_actions, reached, names, closed_world_unread(checked).merge(unchecked)), found_records) : []),
@@ -4008,10 +4019,10 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     KEYED_SWITCHES = %w[
       SIGFACTORY_ATTRIBUTE_WRITER SIGFACTORY_BARE_ENDS SIGFACTORY_BRANCH_ENDS SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CONTROLLER_RENDERS SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_ITERATOR_BLOCKS SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_EARLY_EXIT_RENDERS SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS SIGFACTORY_GENERIC_TAIL
       SIGFACTORY_CLEAR_EXITS SIGFACTORY_HELPER_RENDERS SIGFACTORY_HELPER_WRITE_CALLS SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_INITIALIZE_ARGUMENTS SIGFACTORY_INTERFACES SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LAST_STATEMENT SIGFACTORY_LEDGER SIGFACTORY_LITERAL_EXIT SIGFACTORY_MACRO_SENDS SIGFACTORY_MAILER_PARAMETERS SIGFACTORY_MATTR_WRITER SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
-      SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_SUPER_RESULT SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
+      SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_SUPER_RESULT SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_SHARED_VIEW_VARIABLES SIGFACTORY_CALLBACK_SYMBOLS SIGFACTORY_ACCESSOR_CALLERS SIGFACTORY_HELPER_VIEW_WRITES SIGFACTORY_TEMPLATE_WRITES
       SIGFACTORY_BUILT_WITH_NEW SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM SIGFACTORY_WRITER_READS SIGFACTORY_ATTACHMENT_SENDS SIGFACTORY_GROUPED_RELATIONS SIGFACTORY_LITERAL_CONSTANTS
-      SIGFACTORY_COLLECTION_WRITES SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_VOID_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_RECORD_RESULTS
+      SIGFACTORY_COLLECTION_WRITES SIGFACTORY_SEEN_CALLERS SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_VOID_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_RECORD_RESULTS
     ].freeze #: Array[String]
 
     # The switches whose value names a file the rounds read.
@@ -4115,7 +4126,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     # @rbs facts: Facts
     #: (Facts) -> Array[String]
     def attachment_names(facts)
-      return [] unless ENV["SIGFACTORY_ATTACHMENT_SENDS"] == "1"
+      return [] unless ENV["SIGFACTORY_ATTACHMENT_SENDS"] == "1" || ENV["SIGFACTORY_SEEN_CALLERS"] == "1"
 
       typing = @contracts.select { |contract| contract.typed.any? { [_1.owner, _1.name] == ATTACHMENT_MEMBER } }
       return [] unless Contracts.standing(typing, facts.bodies).any?(&:stands?)

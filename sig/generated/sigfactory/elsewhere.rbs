@@ -13,6 +13,11 @@ module Sigfactory
   # one that builds an object spells its class. Where a call takes the name
   # or the class from a value, the text spells neither, and every method
   # that the call may reach stays open.
+  #
+  # Ruby runs a private method for a call on self alone, so of a file that is
+  # surely Ruby only the names count that its tree calls so, or gives as a
+  # symbol, in a string, or in a def: `SecureRandom.token(4)` and a comment
+  # call no private `token`.
   class Elsewhere
     # A word that may name a method, a class, or a module.
     WORD: Regexp
@@ -45,13 +50,38 @@ module Sigfactory
 
     @public_calls: String?
 
-    @private_calls: String?
+    @private_calls: Hash[Integer?, String]
+
+    @known: Hash[String, Hash[Integer, Array[String]]]
+
+    @published: bool
+
+    @called: Hash[String, String]
 
     @words: Hash[String, String]
 
+    # settled holds the names that a computed send can take, by the path and
+    # the offset of the read that gives it one (SettledSends).
     # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> void
-    def initialize: (Hash[String, String]) -> void
+    # @rbs settled: Hash[String, Hash[Integer, Array[String]]]
+    # : (Hash[String, String], ?settled: Hash[String, Hash[Integer, Array[String]]]) -> void
+    def initialize: (Hash[String, String], ?settled: Hash[String, Hash[Integer, Array[String]]]) -> void
+
+    # What Ruby reads in a file: the text as it stands, as the Ruby of a
+    # compiled template does, and the tags of a text that holds some. A text
+    # that both ways can be read may be either. None where neither can.
+    # @rbs path: String
+    # @rbs text: String
+    # : (String, String) -> Array[Prism::Node]
+    def self.trees: (String, String) -> Array[Prism::Node]
+
+    # The files whose name or first line says that they hold Ruby. A template
+    # of another language can parse as Ruby too, with its calls in what Ruby
+    # takes for comments, and one line of ERB can start with a sign alone.
+    # @rbs path: String
+    # @rbs text: String
+    # : (String, String) -> bool
+    def self.ruby?: (String, String) -> bool
 
     # The Ruby of an ERB template, with each tag on its own line, as the body
     # of a method, since a layout yields. What stands between the tags is text
@@ -66,9 +96,10 @@ module Sigfactory
     # @rbs name: String
     # @rbs names: Array[String]
     # @rbs built: bool
+    # The block says whether a call with so many arguments can run it.
     # @rbs spelled: bool -- whether a call by a computed name is taken not to reach it
-    # : (String, Array[String], built: bool, ?spelled: bool) -> String?
-    def reason: (String, Array[String], built: bool, ?spelled: bool) -> String?
+    # : (String, Array[String], built: bool, ?spelled: bool) ?{ (Integer?) -> bool } -> String?
+    def reason: (String, Array[String], built: bool, ?spelled: bool) ?{ (Integer?) -> bool } -> String?
 
     private
 
@@ -79,6 +110,29 @@ module Sigfactory
     # @rbs known: Hash[Integer, Array[String]]
     # : (String, Prism::Node, ?Hash[Integer, Array[String]]) -> void
     def read: (String, Prism::Node, ?Hash[Integer, Array[String]]) -> void
+
+    # The names by which a node may call a private method: the one of a call
+    # on self, and each that a def, a symbol, or a string spells.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) { (String) -> void } -> void
+    def called: (Prism::Node) { (String) -> void } -> void
+
+    # Whether the receiver is self, in parentheses or not.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def own?: (Prism::Node?) -> bool
+
+    # Whether the call may make a method public whose name the text does not
+    # give. Any call of that name can then reach it.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def publishes?: (Prism::CallNode) -> bool
+
+    # How many arguments a send hands the method it names, nil where the
+    # text does not say.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Integer?
+    def passes: (Prism::CallNode) -> Integer?
 
     # Which methods the call may reach by a name, or code, that it takes
     # from a value the text does not spell: any one, a public one alone, or

@@ -662,9 +662,11 @@ module Sigfactory
     # missing from the table may be reached some other way. handed has the
     # names that a read a send calls by can give (GivenNames.reads).
     # @rbs trees: Array[[String, Prism::Node]]
+    # procs has the constants that hold a proc of code (proc_constants).
     # @rbs handed: Hash[Prism::Node, Array[String]]
-    # : (Array[[String, Prism::Node]], ?Hash[Prism::Node, Array[String]]) -> Hash[Symbol, Array[Array[Prism::Node]]]
-    def self.macro_calls: (Array[[ String, Prism::Node ]], ?Hash[Prism::Node, Array[String]]) -> Hash[Symbol, Array[Array[Prism::Node]]]
+    # @rbs procs: Set[Symbol]
+    # : (Array[[String, Prism::Node]], ?Hash[Prism::Node, Array[String]], ?Set[Symbol]) -> Hash[Symbol, Array[Array[Prism::Node]]]
+    def self.macro_calls: (Array[[ String, Prism::Node ]], ?Hash[Prism::Node, Array[String]], ?Set[Symbol]) -> Hash[Symbol, Array[Array[Prism::Node]]]
 
     # The method a call comes to and the arguments it gets there, through
     # each send of a name that the text gives.
@@ -693,8 +695,22 @@ module Sigfactory
     # @rbs node: Prism::Node
     # @rbs block: Symbol?
     # @rbs level: Integer
-    # : (Prism::Node, Symbol?, ?Integer) -> bool
-    def self.computed_proc?: (Prism::Node, Symbol?, ?Integer) -> bool
+    # @rbs procs: Set[Symbol]
+    # : (Prism::Node, Symbol?, ?Integer, ?Set[Symbol]) -> bool
+    def self.computed_proc?: (Prism::Node, Symbol?, ?Integer, ?Set[Symbol]) -> bool
+
+    # The constants that hold a proc of code wherever the trees read them by
+    # their bare name: written one time, right in a class or module body, as
+    # `proc { ... }` or a lambda, and read only inside that body, where Ruby
+    # finds that one first. None where a call sets a constant by a name that
+    # the text does not give, or where the trees define proc or lambda.
+    # @rbs trees: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> Set[Symbol]
+    def self.proc_constants: (Array[Prism::Node]) -> Set[Symbol]
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.proc?: (Prism::Node) -> bool
 
     # The fewest and the most positional arguments a def takes, nil for no
     # bound. A keyword parameter takes only a trailing hash, which the

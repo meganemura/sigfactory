@@ -1335,8 +1335,10 @@ module Sigfactory
     def self.binding_writer: (String) -> String?
 
     # What the calls in the files of the libraries pass that may reach each
-    # asked method, given as `Box.load`, or as `Box#load` for a private one
-    # of the class's objects (LibraryCalls).
+    # asked method, given as `Box.load`, as `Box#load` for a private one of
+    # the class's objects, or as `Box*load` for a method of either (LibraryCalls).
+    # The answers for one name hold the calls of every method asked by it, so
+    # the last kind is read apart, and widens no answer of the others.
     # @rbs asked: Array[String]
     # @rbs files: Array[String]
     # : (Array[String], Array[String]) -> Hash[String, Array[Array[String?]?]]

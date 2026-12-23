@@ -11,6 +11,7 @@ require_relative "elsewhere"
 require_relative "facts"
 require_relative "results"
 require_relative "ruby_calls"
+require_relative "settled_sends"
 
 module Sigfactory
   # The parameter types of the app's own private methods and of each
@@ -268,11 +269,10 @@ module Sigfactory
     # @rbs names: Array[Name]
     # @rbs elsewhere: Elsewhere?
     # @rbs unchecked: Hash[String, String]
-    # @rbs arity: bool
     # @rbs new_shape: bool
     # @rbs fitted: Array[[Regexp, String]]? -- the names put together in the texts, where SPELLED_CALLERS is taken
-    #: (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool, ?fitted: Array[[Regexp, String]]?) -> Array[Decision]
-    def self.decide(methods, calls, names, elsewhere: nil, unchecked: {}, arity: false, new_shape: false, fitted: nil)
+    #: (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?new_shape: bool, ?fitted: Array[[Regexp, String]]?) -> Array[Decision]
+    def self.decide(methods, calls, names, elsewhere: nil, unchecked: {}, new_shape: false, fitted: nil)
       by_name = calls.group_by(&:name)
       written = fitted ? spelled(names) : names
       # A call that takes its name from a value names nothing itself.
@@ -287,7 +287,7 @@ module Sigfactory
         # The premise is about private methods: a new reaches initialize by
         # another way than its name.
         premised = !fitted.nil? && method.name != "initialize"
-        reason = method.open || opening(method, by_name, premised ? named_calls : calls, premised ? written : names, arity:, new_shape:) ||
+        reason = method.open || opening(method, by_name, premised ? named_calls : calls, premised ? written : names, new_shape:) ||
                  (premised ? assembled(method, fitted || []) : nil) || outside(method, elsewhere, spelled: premised) || unread(method, unchecked)
         if reason
           next typed.map { Decision.new(owner: method.owner, method: method.name, parameter: _1.name.to_s, type: nil, reason: reason) }
@@ -452,21 +452,19 @@ module Sigfactory
       plain ? call.arguments.size - 1 : nil
     end
 
-    # Whether a call that hands the method count positional arguments and
-    # no keyword can run it, as Ruby matches them: a call with too few or
-    # too many raises before the body runs, so it passes the parameters
-    # nothing. nil, a count that is not plain, may run it.
+    # Whether a send by a computed name that hands on count arguments and no
+    # keyword can run the method. With none, one that a parameter requires
+    # is missing, and Ruby raises before the body runs. With any, the name
+    # may be `send` or `method`, which takes the first of them for the name
+    # of what it runs (`x.send(name, other).call(1, 2)`), so the count says
+    # nothing. Neither does nil, a count that is not plain.
     # @rbs method: Method
     # @rbs count: Integer?
     #: (Method, Integer?) -> bool
     def self.accepts?(method, count)
-      return true if count.nil?
+      return true if count.nil? || count.positive?
 
-      kinds = method.parameters.map(&:kind)
-      return false if kinds.include?("keyreq")
-
-      required = kinds.count("req")
-      count >= required && (kinds.include?("rest") || count <= required + kinds.count("opt"))
+      method.parameters.none? { %w[req keyreq].include?(_1.kind) }
     end
 
     # Whether a call written with these arguments can run the method, as
@@ -572,7 +570,7 @@ module Sigfactory
     # @rbs spelled: bool
     #: (Method, Elsewhere?, ?spelled: bool) -> String?
     def self.outside(method, elsewhere, spelled: false)
-      why = elsewhere&.reason(method.name, method.callers + method.above, built: method.name == "initialize", spelled:) or return nil
+      why = elsewhere&.reason(method.name, method.callers + method.above, built: method.name == "initialize", spelled:) { accepts?(method, _1) } or return nil
       "#{why}, so sigfactory leaves its parameters untyped"
     end
 
@@ -636,10 +634,9 @@ module Sigfactory
     # @rbs calls: Array[Call]
     # @rbs names: Array[Name]
     # @rbs any_receiver: bool
-    # @rbs arity: bool
     # @rbs new_shape: bool
-    #: (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?arity: bool, ?new_shape: bool) -> String?
-    def self.opening(method, by_name, calls, names, any_receiver: false, arity: false, new_shape: false)
+    #: (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?new_shape: bool) -> String?
+    def self.opening(method, by_name, calls, names, any_receiver: false, new_shape: false)
       left = "so sigfactory leaves its parameters untyped"
       relay = names.find { _1.how == "relay" }
       return "a dispatch at #{relay.path}:#{relay.line} can forward another method name, #{left}" if relay
@@ -658,19 +655,18 @@ module Sigfactory
       reason = published(method, names) || in_a_block(method, callers, names) || through_super(method, names) || in_a_string(method, names)
       return "#{reason}, #{left}" if reason
 
-      # Research (SIGFACTORY_SEND_ARITY): a send by a computed name that
-      # passes a plain count of arguments reaches only a method that accepts
-      # that many, as public_opening reads it; any other raises before its
-      # body runs, so it passes the parameters nothing.
+      # A send by a computed name that
+      # passes no argument reaches only a method that requires none, as
+      # public_opening reads it.
       selves = callers | method.above | EVERYONE
       dynamic = names.find do |name|
         next false unless name.how == "loose" || ((name.how == "dynamic" || (any_receiver && name.how == "public")) && selves.include?(name.owner.to_s))
 
-        !arity || accepts?(method, name.passes)
+        accepts?(method, name.passes)
       end
       return "a call at #{dynamic.path}:#{dynamic.line} names the method it calls at run time, #{left}" if dynamic
 
-      sent = calls.find { by_name_on_any?(_1, callers) && (any_receiver || !PUBLIC_BY_NAME.include?(_1.name)) && (!arity || accepts?(method, passed(_1))) }
+      sent = calls.find { by_name_on_any?(_1, callers) && (any_receiver || !PUBLIC_BY_NAME.include?(_1.name)) && accepts?(method, passed(_1)) }
       return "a call of #{sent.name} at #{sent.path}:#{sent.line} on a receiver that may be any object names its method at run time, #{left}" if sent
 
       initialize = method.name == "initialize"
@@ -887,6 +883,31 @@ module Sigfactory
 
       keywords.each { found[_1.name.to_s] = call.keywords[_1.name.to_s] }
       found
+    end
+
+    # The names with the ones that the texts settle in their place: what each
+    # caller writes for a send, and what the code of a string calls once the
+    # callers' names stand in it. A send on another receiver is no name of
+    # its text, and a file that the check does not read may write what it
+    # sends, so each send gives its names.
+    # @rbs names: Array[Name]
+    # @rbs settled: SettledSends::Found
+    #: (Array[Name], SettledSends::Found) -> Array[Name]
+    def self.settled(names, settled)
+      left = names.flat_map do |name|
+        next [name] unless name.name.nil?
+
+        none = [] #: Array[Name]
+        place = [name.path, name.line] #: [String, Integer]
+        case name.how
+        when "dynamic", "public", "loose" then settled.names.key?(place) ? none : [name]
+        when "run" then settled.code[place]&.flat_map { |code| code_names(code).map { name.with(name: _1) } } || [name]
+        else [name]
+        end
+      end
+      left + settled.names.flat_map do |(path, line), sent|
+        sent.map { Name.new(path: path, line: line, owner: nil, name: _1, how: "symbol", passes: nil) }
+      end
     end
 
     # Only a bare, top-level filter registration on a reflected controller

@@ -1281,9 +1281,11 @@ module Sigfactory
     # missing from the table may be reached some other way. handed has the
     # names that a read a send calls by can give (GivenNames.reads).
     # @rbs trees: Array[[String, Prism::Node]]
+    # procs has the constants that hold a proc of code (proc_constants).
     # @rbs handed: Hash[Prism::Node, Array[String]]
-    #: (Array[[String, Prism::Node]], ?Hash[Prism::Node, Array[String]]) -> Hash[Symbol, Array[Array[Prism::Node]]]
-    def self.macro_calls(trees, handed = {})
+    # @rbs procs: Set[Symbol]
+    #: (Array[[String, Prism::Node]], ?Hash[Prism::Node, Array[String]], ?Set[Symbol]) -> Hash[Symbol, Array[Array[Prism::Node]]]
+    def self.macro_calls(trees, handed = {}, procs = Set.new)
       defs = Hash.new(0) #: Hash[Symbol, Integer]
       arities = {} #: Hash[Symbol, [Integer, Integer?]]
       # The counts each send of a computed name may pass: nil for any.
@@ -1292,7 +1294,7 @@ module Sigfactory
       named = Set.new #: Set[String]
       open = Set.new #: Set[Symbol]
       trees.each do |_, tree|
-        return {} if computed_proc?(tree, nil)
+        return {} if computed_proc?(tree, nil, 0, procs)
 
         nodes = [tree] #: Array[Prism::Node]
         nodes.each do |node|
@@ -1401,8 +1403,9 @@ module Sigfactory
     # @rbs node: Prism::Node
     # @rbs block: Symbol?
     # @rbs level: Integer
-    #: (Prism::Node, Symbol?, ?Integer) -> bool
-    def self.computed_proc?(node, block, level = 0)
+    # @rbs procs: Set[Symbol]
+    #: (Prism::Node, Symbol?, ?Integer, ?Set[Symbol]) -> bool
+    def self.computed_proc?(node, block, level = 0, procs = Set.new)
       case node
       when Prism::DefNode
         own = node.parameters&.block
@@ -1415,12 +1418,68 @@ module Sigfactory
         return true if node.name == :to_proc && !node.receiver.is_a?(Prism::SymbolNode)
       when Prism::BlockArgumentNode
         held = node.expression
-        unless held.nil? || held.is_a?(Prism::SymbolNode) || held.is_a?(Prism::LambdaNode) ||
-               held.is_a?(Prism::LocalVariableReadNode) && !block.nil? && held.name == block && held.depth == level
-          return true
+        # `&block || DEFAULT` takes one of the two.
+        parts = held.is_a?(Prism::OrNode) ? [held.left, held.right] : [held]
+        shown = parts.all? do |part|
+          part.nil? || part.is_a?(Prism::SymbolNode) || part.is_a?(Prism::LambdaNode) || part.is_a?(Prism::ConstantReadNode) && procs.include?(part.name) ||
+            part.is_a?(Prism::LocalVariableReadNode) && !block.nil? && part.name == block && part.depth == level
+        end
+        return true unless shown
+      end
+      node.compact_child_nodes.any? { computed_proc?(_1, block, level, procs) }
+    end
+
+    # The constants that hold a proc of code wherever the trees read them by
+    # their bare name: written one time, right in a class or module body, as
+    # `proc { ... }` or a lambda, and read only inside that body, where Ruby
+    # finds that one first. None where a call sets a constant by a name that
+    # the text does not give, or where the trees define proc or lambda.
+    # @rbs trees: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> Set[Symbol]
+    def self.proc_constants(trees)
+      found = {} #: Hash[Symbol, Integer]
+      writes = Hash.new(0) #: Hash[Symbol, Integer]
+      reads = Hash.new(0) #: Hash[Symbol, Integer]
+      nodes = trees.dup #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        case node
+        when Prism::DefNode, Prism::SymbolNode, Prism::StringNode
+          return Set.new if %w[proc lambda].include?(node.is_a?(Prism::DefNode) ? node.name.to_s : node.unescaped)
+        when Prism::CallNode
+          _, given = sent(node)
+          named = sent(node).first
+          return Set.new if CONSTANT_SETTERS.include?(named) && !given.first.is_a?(Prism::SymbolNode)
+
+          writes[Literal.symbol((_ = given.first).unescaped)] += 1 if CONSTANT_SETTERS.include?(named)
+        when Prism::ConstantReadNode then reads[node.name] += 1
+        when Prism::ConstantTargetNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantOperatorWriteNode then writes[node.name] += 1
+        when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode, Prism::ConstantPathOperatorWriteNode
+          writes[node.target.name.to_s.to_sym] += 1
+        when Prism::ConstantPathTargetNode then writes[node.name.to_s.to_sym] += 1
+        when Prism::ConstantWriteNode then writes[node.name] += 1
+        when Prism::ClassNode, Prism::ModuleNode
+          writes[node.name] += 1
+          body = node.body
+          next unless body.is_a?(Prism::StatementsNode)
+
+          body.body.each do |step|
+            next unless step.is_a?(Prism::ConstantWriteNode) && proc?(step.value)
+
+            inside = [body] #: Array[Prism::Node]
+            inside.each { inside.concat(_1.compact_child_nodes) }
+            found[step.name] = inside.count { _1.is_a?(Prism::ConstantReadNode) && _1.name == step.name }
+          end
         end
       end
-      node.compact_child_nodes.any? { computed_proc?(_1, block, level) }
+      found.select { |name, inside| writes[name] == 1 && reads[name] == inside }.keys.to_set
+    end
+
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.proc?(node)
+      node.is_a?(Prism::LambdaNode) ||
+        node.is_a?(Prism::CallNode) && node.receiver.nil? && node.arguments.nil? && node.block.is_a?(Prism::BlockNode) && %i[proc lambda].include?(node.name)
     end
 
     # The fewest and the most positional arguments a def takes, nil for no

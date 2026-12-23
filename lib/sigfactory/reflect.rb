@@ -3085,30 +3085,34 @@ def self.graphql_type_arguments = @graphql_type_arguments
     end
 
     # What the calls in the files of the libraries pass that may reach each
-    # asked method, given as `Box.load`, or as `Box#load` for a private one
-    # of the class's objects (LibraryCalls).
+    # asked method, given as `Box.load`, as `Box#load` for a private one of
+    # the class's objects, or as `Box*load` for a method of either (LibraryCalls).
+    # The answers for one name hold the calls of every method asked by it, so
+    # the last kind is read apart, and widens no answer of the others.
     # @rbs asked: Array[String]
     # @rbs files: Array[String]
     #: (Array[String], Array[String]) -> Hash[String, Array[Array[String?]?]]
     def self.library_calls(asked, files)
       require_relative "library_calls"
-      names = {} #: Hash[String, Array[String]]
-      named = asked.to_h do |method|
-        owner, kind, name = method.partition(/[.#]/)
-        names[name] = (names[name] || []) | [kind == "#" ? LibraryCalls::OBJECTS : owner]
-        [method, name]
-      end
       selves = Class.ancestors.filter_map { Namespaces::MODULE_NAME.bind_call(_1)&.split("::")&.last }.to_set
-      found = names.transform_values { Set.new } #: Hash[String, Set[Array[String?]?]]
-
       texts = files.lazy.map { File.read(_1, encoding: "UTF-8") }
       sends = LibraryCalls::SENDS | LibraryCalls.renames(texts)
-      values = LibraryValues.of(texts, names.keys)
-      about = LibraryCalls.about(values)
-      texts.each do |text|
-        LibraryCalls.in(text, names, selves, sends, values, about).each { |name, passed| found.fetch(name).merge(passed) }
-      end
-      named.transform_values { |name| found.fetch(name).sort_by(&:to_json) }
+      tables = LibraryCalls.tables(texts)
+      asked.partition { !_1.include?("*") }.reject(&:empty?).map do |methods|
+        names = {} #: Hash[String, Array[String]]
+        named = methods.to_h do |method|
+          owner, kind, name = method.partition(/[.#*]/)
+          names[name] = (names[name] || []) | { "." => [owner], "#" => [LibraryCalls::OBJECTS] }.fetch(kind, [owner, LibraryCalls::OBJECTS])
+          [method, name]
+        end
+        found = names.transform_values { Set.new } #: Hash[String, Set[Array[String?]?]]
+        values = LibraryValues.of(texts, names.keys)
+        about = LibraryCalls.about(values)
+        texts.each do |text|
+          LibraryCalls.in(text, names, selves, sends, values, about, tables).each { |name, passed| found.fetch(name).merge(passed) }
+        end
+        named.transform_values { |name| found.fetch(name).sort_by(&:to_json) }
+      end.reduce({}, :merge)
     end
 
     # The Ruby files that are neither the app's nor of the bundle: each that
