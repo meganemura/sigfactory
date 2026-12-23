@@ -1393,6 +1393,55 @@ module Sigfactory
     # : (untyped, Hash[untyped, untyped], ^(untyped, bool) -> bool, ?^(untyped) -> bool) -> bool
     def partial_result?: (untyped, Hash[untyped, untyped], ^(untyped, bool) -> bool, ?^(untyped) -> bool) -> bool
 
+    # The tests of a class that a checker narrows a value by.
+    CLASS_TESTS: Array[Symbol]
+
+    # Whether the read stands where a test of the class has just answered yes
+    # of the very local, as in `text.is_a?(String) ? text : ""` or after
+    # `return "" unless text.is_a?(String)`. The checker's type is then what
+    # the test says, whatever a write gave before, as it is for a parameter.
+    # A write between the two ends that, and so may a block, which can run
+    # at any time.
+    # @rbs read: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    # : (untyped, Hash[untyped, untyped]) -> bool
+    def tested_local?: (untyped, Hash[untyped, untyped]) -> bool
+
+    # Whether the condition says that the local is of a class, where it
+    # answers yes, or no for holds false.
+    # @rbs condition: untyped
+    # @rbs name: Symbol
+    # @rbs holds: bool
+    # : (untyped, Symbol, bool) -> bool
+    def tests_class?: (untyped, Symbol, bool) -> bool
+
+    # @rbs arm: untyped
+    # @rbs node: untyped
+    # @rbs around: untyped
+    # @rbs name: Symbol
+    # : (untyped, untyped, untyped, Symbol) -> bool
+    def class_arm?: (untyped, untyped, untyped, Symbol) -> bool
+
+    # Whether the statement gives the method's result, or raises, but where
+    # the local is of a class.
+    # @rbs statement: untyped
+    # @rbs name: Symbol
+    # : (untyped, Symbol) -> bool
+    def leaves_unless?: (untyped, Symbol) -> bool
+
+    # : (untyped, Symbol) -> bool
+    def local_read?: (untyped, Symbol) -> bool
+
+    # `/(?<x>a)/ =~ text` writes x, and says so in the pattern alone.
+    # : (untyped, Symbol) -> bool
+    def writes_name?: (untyped, Symbol) -> bool
+
+    # @rbs read: untyped
+    # @rbs name: Symbol
+    # @rbs parents: Hash[untyped, untyped]
+    # : (untyped, Symbol, Hash[untyped, untyped]) -> bool
+    def written_in_block?: (untyped, Symbol, Hash[untyped, untyped]) -> bool
+
     # @rbs body: untyped
     # @rbs pending: Array[untyped]
     # @rbs untyped: ^(untyped) -> bool

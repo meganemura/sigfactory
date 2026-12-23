@@ -200,8 +200,12 @@ module Sigfactory
       @made = []
 
       # RSpec's words that a text defines itself, as a macro that makes a class.
+      # A group is a class, and what a module answers itself (`Alerts.context`)
+      # no other object does.
+      kinds = outlines.group_by(&:name).transform_values { |parts| parts.map(&:kind).uniq }
       macros = outlines.select { |outline| outline.kind == "module" || outline.name == "Object" }
-      @spec_words = (macros.flat_map { |outline| outline.defined_methods.map(&:name) } + @named.keys).to_set
+      words = @named.select { |_, found| found.any? { |each| each.singleton != true || (owners = each.owners || []).empty? || owners.any? { kinds[_1.delete_prefix("::")] != ["module"] } } }.keys
+      @spec_words = (macros.flat_map { |outline| outline.defined_methods.reject { _1.singleton && outline.kind == "module" }.map(&:name) } + words).to_set
       @taken = {}
       @taken_any = nil
       texts.each do |path, text|

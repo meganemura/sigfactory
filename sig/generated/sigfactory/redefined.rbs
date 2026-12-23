@@ -943,6 +943,18 @@ module Sigfactory
     # : (Array[Prism::Node]) -> Hash[Symbol, Prism::ArrayNode]
     def self.tables: (Array[Prism::Node]) -> Hash[Symbol, Prism::ArrayNode]
 
+    ATTRIBUTES: Array[Symbol]
+
+    PLAIN: Array[singleton(Prism::Node)]
+
+    # The list behind each splat that Ruby's attribute macros take from a
+    # constant of the same body, as in `NAMES = %i[id name]` and
+    # `attr_accessor *NAMES`. The list need not be frozen: between the two
+    # stand such statements alone, so no code can have changed it.
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Hash[Prism::SplatNode, Prism::ArrayNode]
+    def self.attribute_lists: (Prism::Node) -> Hash[Prism::SplatNode, Prism::ArrayNode]
+
     # @rbs mine: Definition
     # @rbs other: Definition
     # : (Definition, Definition) -> bool
@@ -1271,6 +1283,10 @@ module Sigfactory
 
       @keys: Set[Integer]
 
+      @root: Prism::Node?
+
+      @lists: Hash[Prism::SplatNode, Prism::ArrayNode]?
+
       @assigned: Set[Symbol]
 
       @new_modules: Hash[Symbol, Array[String]]
@@ -1359,6 +1375,13 @@ module Sigfactory
       # @rbs scope: Scope
       # : (Prism::Node?, Scope) -> Array[String | Regexp]?
       def names: (Prism::Node?, Scope) -> Array[String | Regexp]?
+
+      # The names that a splat hands on, nil for any: those of a literal
+      # list, or of a constant that holds one.
+      # @rbs node: Prism::SplatNode
+      # @rbs scope: Scope
+      # : (Prism::SplatNode, Scope) -> Array[String | Regexp]?
+      def listed: (Prism::SplatNode, Scope) -> Array[String | Regexp]?
 
       # A prepend puts the module's methods ahead of every def of the
       # class, wherever the call stands, so it is a definition that is never

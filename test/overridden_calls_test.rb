@@ -86,6 +86,44 @@ class OverriddenCallsTest < Minitest::Test
     assert_equal [["box.rb", 4, "to_s", "Order#to_s below"]], found(records, first: ["Order", false]).first
   end
 
+  # `each` gives the list back, whatever the method behind it gives.
+  def test_a_name_passed_to_a_call_that_gives_its_receiver_back_changes_no_type
+    asks = lambda do |name, reached, type, first|
+      answer = ->(owner, singleton, asked, *) { "#{owner}##{asked} below" if [owner, singleton, asked] == [*first, "save"] }
+      text = "class Box\n  def all(rows) = rows.#{name}(&:save)\nend\n"
+      Sigfactory::OverriddenCalls.new({ "box.rb" => text }, Set.new, answer).found([], [call(name, 2, [reached], receiver: "lvar", type:)]).size
+    end
+    { ["each", "::Array#each", "::Array[::Till]"] => 0, ["tap", "::Kernel#tap", "::Till"] => 0, ["each_value", "::Hash#each_value", "::Hash[::Symbol, ::Till]"] => 0,
+      ["map", "::Array#map", "::Array[::Till]"] => 1, ["each", "::Till#each", "::Till"] => 1, ["tap", "::Kernel#tap", "::Array[::Till]"] => 1,
+      ["each", "::Array#each", "::Array[::Array[::Till]]"] => 1, ["each", "::Array#each", "::Array[(::Till | untyped)]"] => 1 }.each do |(name, reached, type), count|
+      assert_equal count, asks.(name, reached, type, ["Till", false]), "#{type} #{name}"
+    end
+  end
+
+  # ReplacedCalls asks for the names whose every call on the line keeps its
+  # receiver, since it sees where the name is written and not who takes it.
+  def test_a_name_is_kept_where_every_call_that_takes_it_gives_its_receiver_back
+    first = ->(*) {}
+    each = call("each", 2, ["::Array#each"], receiver: "lvar", type: "::Array[::Till]")
+    map = call("map", 2, ["::Array#map"], receiver: "lvar", type: "::Array[::Till]")
+    { "rows.each(&:save)" => [[each], 1], "rows.each(&:save); more.map(&:save)" => [[each, map], 0], "rows.each(&:save); more.each(&:save)" => [[each], 0],
+      "rows.each(&:save); more.map(&:name)" => [[each, map], 1], "rows.each(\n&:save)" => [[each], 1] }.each do |body, (calls, count)|
+      kept = Sigfactory::OverriddenCalls.new({ "box.rb" => "def all(rows, more)\n  #{body}\nend\n" }, Set.new, first).kept(calls)
+      assert_equal count, kept.size, body
+    end
+  end
+
+  # sigfactory writes the `tap` of a record that may not be saved, and the
+  # app may have written one of its own.
+  def test_the_tap_of_an_unsaved_record_is_rubys_where_no_text_defines_one
+    answer = ->(_, _, asked, *) { "#{asked} below" if asked == "save" }
+    row = call("tap", 2, ["::Till::_Unsaved#tap"], receiver: "lvar", type: "(::Till & ::Till::_Unsaved)")
+    ["# another tap below\n", "class Till\n  def tap = yield(1)\nend\n", "Till.define_method(:tap) { 1 }\n", "%i[go tap].each { |name| Till.define_method(name) { 1 } }\n"].zip([0, 1, 1, 1]) do |more, count|
+      texts = { "box.rb" => "class Box\n  def all(till) = till.tap(&:save)\nend\n", "till.rb" => more }
+      assert_equal count, Sigfactory::OverriddenCalls.new(texts, Set.new, answer).found([], [row]).size, more
+    end
+  end
+
   def test_a_call_that_a_family_decides_or_that_claims_nothing_is_left
     title = call("title", 5, ["::Box#title"])
     assert_empty found(title, first: ["Box", false], decided: Set["::Box#title"]).first
