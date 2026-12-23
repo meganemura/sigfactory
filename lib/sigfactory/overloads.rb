@@ -42,12 +42,20 @@ module Sigfactory
       :block #: bool
     )
 
+    # What the return type of an overload with type parameters of its own
+    # starts with. A call makes its type of the arguments, and the checker
+    # reads a `**hash` as one with symbol keys, which Ruby does not ask for.
+    GENERIC = "<generic" #: String
+
     # Whether every overload the call can reach returns the same type.
     # @rbs overloads: Array[Overload]
     # @rbs call: Call
     #: (Array[Overload], Call) -> bool
     def self.agree?(overloads, call)
-      overloads.select { reachable?(_1, call) }.map(&:returns).uniq.size <= 1
+      reached = overloads.select { reachable?(_1, call) }.map(&:returns).uniq
+      return false if call.keyword_splat && reached.any? { _1.start_with?(GENERIC) }
+
+      reached.size <= 1
     end
 
     # @rbs overload: Overload
@@ -62,7 +70,9 @@ module Sigfactory
       # Keywords to a method that takes none are one more positional, a
       # hash, as Ruby passes them.
       positionals = call.positionals + (named && !takes_keywords ? 1 : 0)
-      return false unless positionals_fit?(overload, positionals, call.splat)
+      # An empty `**hash` passes nothing.
+      empty = call.keyword_splat && call.keywords.empty? && positionals_fit?(overload, call.positionals, call.splat)
+      return false unless empty || positionals_fit?(overload, positionals, call.splat)
       return overload.required_keywords.empty? unless named
       return true unless takes_keywords
       return true if call.keyword_splat
