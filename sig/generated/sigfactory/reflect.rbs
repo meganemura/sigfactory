@@ -1243,12 +1243,12 @@ module Sigfactory
     # : (Array[Hash[String, untyped]]?, String) -> Array[Hash[Symbol, untyped]]?
     def self.typed_methods: (Array[Hash[String, untyped]]?, String) -> Array[Hash[Symbol, untyped]]?
 
-    # Each name ActiveSupport.on_load has run blocks for on one named class
-    # or module: a block the app hands it runs with that one as self. A name
-    # with several, such as :action_controller for both kinds of
-    # controller, says no one self.
-    # : () -> Array[Hash[Symbol, String]]
-    def self.load_hooks: () -> Array[Hash[Symbol, String]]
+    # Each name ActiveSupport.on_load has run blocks for, with the one named
+    # class or module it ran them on: a block the app hands it runs with that
+    # one as self. The base is nil for a name with several, such as
+    # :action_controller for both kinds of controller, and for an object.
+    # : () -> Array[Hash[Symbol, String?]]
+    def self.load_hooks: () -> Array[Hash[Symbol, String?]]
 
     # The name of each public method that nil answers in the booted app,
     # with `method_missing` where something other than Ruby's own answers
@@ -1293,11 +1293,17 @@ module Sigfactory
     def self.binding_writer: (String) -> String?
 
     # What the calls in the files of the libraries pass that may reach each
-    # asked class method, given as `Box.load` (LibraryCalls).
+    # asked method, given as `Box.load`, or as `Box#load` for a private one
+    # of the class's objects, with the classes above it where the app's texts
+    # settle them, as `Crate?<Box#load` (LibraryCalls, GivenNames.asked).
     # @rbs asked: Array[String]
     # @rbs files: Array[String]
     # : (Array[String], Array[String]) -> Hash[String, Array[Array[String?]?]]
     def self.library_calls: (Array[String], Array[String]) -> Hash[String, Array[Array[String?]?]]
+
+    # The classes that the process holds, each with the ones above it.
+    # : () -> Hash[String, Array[String]]
+    def self.superclasses: () -> Hash[String, Array[String]]
 
     # The Ruby files that are neither the app's nor of the bundle: each that
     # the boot loaded or that the app requires, given as required, and each

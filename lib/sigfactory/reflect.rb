@@ -420,7 +420,7 @@ def self.check_scripts = @check_scripts
       forms = forms(root)
       graphql = graphql()
       facts = {
-        sigfactory: 107,
+        sigfactory: 108,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -2942,17 +2942,19 @@ def self.check_scripts = @check_scripts
       Definitions.typed(what, root) + Definitions.answering(who, root)
     end
 
-    # Each name ActiveSupport.on_load has run blocks for on one named class
-    # or module: a block the app hands it runs with that one as self. A name
-    # with several, such as :action_controller for both kinds of
-    # controller, says no one self.
-    #: () -> Array[Hash[Symbol, String]]
+    # Each name ActiveSupport.on_load has run blocks for, with the one named
+    # class or module it ran them on: a block the app hands it runs with that
+    # one as self. The base is nil for a name with several, such as
+    # :action_controller for both kinds of controller, and for an object.
+    #: () -> Array[Hash[Symbol, String?]]
     def self.load_hooks
       loaded = ActiveSupport.instance_variable_get(:@loaded) || {} #: Hash[Symbol, Array[untyped]]
       loaded.filter_map do |name, bases|
-        named = bases.uniq.select { Module === _1 }.map { Namespaces::MODULE_NAME.bind_call(_1) }
-        { name: name.to_s, base: named.first } if bases.uniq.size == 1 && named.first
-      end.sort_by { _1[:name] }
+        # An app's class may have an `eql?` of its own.
+        apart = bases.uniq(&:__id__)
+        only = apart.first if apart.size == 1
+        { name: name.to_s, base: (Namespaces::MODULE_NAME.bind_call(only) if Module === only) } unless bases.empty?
+      end.sort_by { _1[:name].to_s }
     end
 
     # The name of each public method that nil answers in the booted app,
@@ -3077,13 +3079,22 @@ def self.check_scripts = @check_scripts
     end
 
     # What the calls in the files of the libraries pass that may reach each
-    # asked class method, given as `Box.load` (LibraryCalls).
+    # asked method, given as `Box.load`, or as `Box#load` for a private one
+    # of the class's objects, with the classes above it where the app's texts
+    # settle them, as `Crate?<Box#load` (LibraryCalls, GivenNames.asked).
     # @rbs asked: Array[String]
     # @rbs files: Array[String]
     #: (Array[String], Array[String]) -> Hash[String, Array[Array[String?]?]]
     def self.library_calls(asked, files)
       require_relative "library_calls"
-      names = asked.map { _1.split(".", 2) }.group_by(&:last).transform_values { |pairs| pairs.map(&:first) }
+      names = {} #: Hash[String, Array[String]]
+      lines = {} #: Hash[String, Array[Array[String]]]
+      named = asked.to_h do |method|
+        owner, kind, name = method.partition(/[.#]/)
+        names[name] = (names[name] || []) | [kind == "#" ? LibraryCalls::OBJECTS : owner]
+        (lines[name] ||= []) << owner.split("<") if kind == "#"
+        [method, name]
+      end
       selves = Class.ancestors.filter_map { Namespaces::MODULE_NAME.bind_call(_1)&.split("::")&.last }.to_set
       found = names.transform_values { Set.new } #: Hash[String, Set[Array[String?]?]]
 
@@ -3091,10 +3102,27 @@ def self.check_scripts = @check_scripts
       sends = LibraryCalls::SENDS | LibraryCalls.renames(texts)
       values = LibraryValues.of(texts, names.keys)
       about = LibraryCalls.about(values)
-      texts.each do |text|
-        LibraryCalls.in(text, names, selves, sends, values, about).each { |name, passed| found.fetch(name).merge(passed) }
+      above = {} #: Hash[String, ClassesAbove::Related?]
+      if lines.each_value.any? { |each| each.all? { _1.size > 1 } }
+        classes = ClassesAbove.new(texts, superclasses)
+        above = lines.transform_values { classes.related(_1) }
       end
-      asked.to_h { |method| [method, found.fetch(method.split(".", 2).last.to_s).sort_by(&:to_json)] }
+      texts.each do |text|
+        LibraryCalls.in(text, names, selves, sends, values, about, above).each { |name, passed| found.fetch(name).merge(passed) }
+      end
+      named.transform_values { |name| found.fetch(name).sort_by(&:to_json) }
+    end
+
+    # The classes that the process holds, each with the ones above it.
+    #: () -> Hash[String, Array[String]]
+    def self.superclasses
+      found = {} #: Hash[String, Array[String]]
+      ObjectSpace.each_object(Class) do |klass|
+        next if klass.singleton_class? || (name = Namespaces::MODULE_NAME.bind_call(klass)).nil?
+
+        found[name] = Module.instance_method(:ancestors).bind_call(klass).grep(Class).filter_map { Namespaces::MODULE_NAME.bind_call(_1) } - [name]
+      end
+      found
     end
 
     # The Ruby files that are neither the app's nor of the bundle: each that

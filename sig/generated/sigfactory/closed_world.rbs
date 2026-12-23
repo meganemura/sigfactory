@@ -110,8 +110,11 @@ module Sigfactory
     # The place that may give one of DIRECTIVES a body of the app's own, as
     # "path:line", or nil where every private method of the texts is private.
     # A prepend is no such place: a module brings a name only where a text
-    # defines the name in it, which is a definition of its own here. No class
-    # is told apart, since a module or a superclass brings the name as well.
+    # defines the name in it, which is a definition of its own here. Neither
+    # is a load of a path that the text does not say, as for `may_replace?`.
+    # A class body asks the class, which an instance method of a class does
+    # not answer for. No other owner is told apart, since a module or a
+    # superclass brings the name as well.
     # @rbs texts: Hash[String, String]
     # : (Hash[String, String]) -> String?
     def self.directive: (Hash[String, String]) -> String?
@@ -213,19 +216,20 @@ module Sigfactory
     ANY_MODULE: String
 
     # What the boot ran of the blocks that a text hands to a call: the load
-    # hooks it ran, and the names of the calls with a block and of the
-    # constants, of those that this module knows as Ruby's or Rails', that
-    # a text defines itself, so a call of the name says nothing. made names
-    # the methods of the app's own that make a module ("Search.[]").
+    # hooks it ran, each with the one class it ran on or nil for several,
+    # and the names of the calls with a block and of the constants, of those
+    # that this module knows as Ruby's or Rails', that a text defines
+    # itself, so a call of the name says nothing. made names the methods of
+    # the app's own that make a module ("Search.[]").
     class Boot < Data
-      attr_reader hooks(): Set[String]
+      attr_reader hooks(): Hash[String, String?]
 
       attr_reader own(): Set[String]
 
       attr_reader made(): Set[String]
 
-      def self.new: (Set[String] hooks, Set[String] own, Set[String] made) -> instance
-                  | (hooks: Set[String], own: Set[String], made: Set[String]) -> instance
+      def self.new: (Hash[String, String?] hooks, Set[String] own, Set[String] made) -> instance
+                  | (hooks: Hash[String, String?], own: Set[String], made: Set[String]) -> instance
 
       def self.members: () -> [ :hooks, :own, :made ]
 
@@ -233,10 +237,10 @@ module Sigfactory
     end
 
     # @rbs texts: Hash[String, String]
-    # @rbs hooks: Set[String]
+    # @rbs hooks: Hash[String, String?]
     # @rbs definitions: Array[Redefined::Definition]
-    # : (Hash[String, String], Set[String], Array[Redefined::Definition]) -> Boot
-    def self.boot: (Hash[String, String], Set[String], Array[Redefined::Definition]) -> Boot
+    # : (Hash[String, String], Hash[String, String?], Array[Redefined::Definition]) -> Boot
+    def self.boot: (Hash[String, String], Hash[String, String?], Array[Redefined::Definition]) -> Boot
 
     # The statements that run on an object the text settles though the text
     # does not name its class: each statement of a concern's `included` and
@@ -344,6 +348,13 @@ module Sigfactory
     # : (Prism::Node, Boot?) -> Array[[Prism::Node, bool]]
     def self.parts: (Prism::Node, Boot?) -> Array[[ Prism::Node, bool ]]
 
+    # The statements of a block that the boot ran, and that runs again on
+    # each further object it is for: `ActiveSupport.on_load` with a name that
+    # several classes run. What it does to self is new each time. A class or
+    # module statement there opens the one it opened before.
+    # : (Prism::BlockNode, bool) -> Array[[Prism::Node, bool]]
+    def self.again: (Prism::BlockNode, bool) -> Array[[ Prism::Node, bool ]]
+
     # Whether the code inside a node may be left out when the node runs. The
     # nodes that always run all of it are listed, so a branch, a loop, a
     # rescue, an `||=`, and whatever Ruby adds next may skip it.
@@ -372,6 +383,11 @@ module Sigfactory
     # not load runs its block later, if ever.
     # : (Prism::CallNode, Boot) -> bool
     def self.runs_block?: (Prism::CallNode, Boot) -> bool
+
+    # The name of the load hook that a call gives its block to, where the
+    # boot ran that hook, on one class or on several.
+    # : (Prism::CallNode, Boot) -> String?
+    def self.hook: (Prism::CallNode, Boot) -> String?
 
     # Whether an expression is self, a constant, or the class of one's own
     # object, which answer class_eval and its kin with Ruby's own method.

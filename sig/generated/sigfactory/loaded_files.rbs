@@ -17,6 +17,12 @@ module Sigfactory
     # : (String) -> bool
     def self.code?: (String) -> bool
 
+    # Whether a text is a script of another language, as its first line says.
+    # It says what it runs in its own words alone.
+    # @rbs text: String
+    # : (String) -> bool
+    def self.foreign?: (String) -> bool
+
     # @rbs text: String
     # : (String) -> bool
     def self.json?: (String) -> bool

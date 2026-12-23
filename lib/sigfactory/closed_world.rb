@@ -123,16 +123,23 @@ module Sigfactory
     # The place that may give one of DIRECTIVES a body of the app's own, as
     # "path:line", or nil where every private method of the texts is private.
     # A prepend is no such place: a module brings a name only where a text
-    # defines the name in it, which is a definition of its own here. No class
-    # is told apart, since a module or a superclass brings the name as well.
+    # defines the name in it, which is a definition of its own here. Neither
+    # is a load of a path that the text does not say, as for `may_replace?`.
+    # A class body asks the class, which an instance method of a class does
+    # not answer for. No other owner is told apart, since a module or a
+    # superclass brings the name as well.
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> String?
     def self.directive(texts)
-      place = Redefined.definitions(texts).find do |definition|
-        next !definition.label.start_with?("prepend") if definition.names.nil?
+      places = Redefined.definitions(texts).select do |definition|
+        next !definition.label.start_with?("prepend", Redefined::COMPUTED_LOAD) if definition.names.nil?
 
         DIRECTIVES.any? { gives?(definition, _1) }
       end
+      return if places.empty?
+
+      plain = Redefined.plain_classes(texts.values.map { Prism.parse(_1) }.select(&:success?).map(&:value))
+      place = places.find { |each| each.singleton != false || each.owners.nil? || each.owners.empty? || each.owners.any? { !plain.include?(_1.delete_prefix("::")) } }
       place && "#{place.path}:#{place.line}"
     end
 
@@ -309,20 +316,21 @@ module Sigfactory
     ANY_MODULE = "*" #: String
 
     # What the boot ran of the blocks that a text hands to a call: the load
-    # hooks it ran, and the names of the calls with a block and of the
-    # constants, of those that this module knows as Ruby's or Rails', that
-    # a text defines itself, so a call of the name says nothing. made names
-    # the methods of the app's own that make a module ("Search.[]").
+    # hooks it ran, each with the one class it ran on or nil for several,
+    # and the names of the calls with a block and of the constants, of those
+    # that this module knows as Ruby's or Rails', that a text defines
+    # itself, so a call of the name says nothing. made names the methods of
+    # the app's own that make a module ("Search.[]").
     Boot = Data.define(
-      :hooks, #: Set[String]
+      :hooks, #: Hash[String, String?]
       :own, #: Set[String]
       :made #: Set[String]
     )
 
     # @rbs texts: Hash[String, String]
-    # @rbs hooks: Set[String]
+    # @rbs hooks: Hash[String, String?]
     # @rbs definitions: Array[Redefined::Definition]
-    #: (Hash[String, String], Set[String], Array[Redefined::Definition]) -> Boot
+    #: (Hash[String, String], Hash[String, String?], Array[Redefined::Definition]) -> Boot
     def self.boot(texts, hooks, definitions)
       asked = [*BODIES, *BOOT_CALLS, :new, :configure, :on_load, :singleton_class, :each].map(&:to_s)
       own = asked.select { |name| definitions.any? { gives?(_1, name) && (name != "new" || (_1.owners || []).any? { |owner| MAKERS.include?(owner.split("::").last) }) } }
@@ -459,7 +467,6 @@ module Sigfactory
       end
       found
     end
-    private_class_method :locals
 
     # Whether one of the constants, or a constant that one of them is
     # written as, may hold another module when a file is loaded again: a
@@ -525,7 +532,6 @@ module Sigfactory
 
       %i[append_features prepend_features extend_object].include?(mixer) ? [node.receiver] : given.reject { |each| NOT_MODULES.any? { each.is_a?(_1) } }
     end
-    private_class_method :handed_modules
 
     # Each call that may run after the boot: one in a def, in a lambda, or
     # in a block other than BOOT_BLOCKS, which runs when it is called (a
@@ -613,13 +619,33 @@ module Sigfactory
       left = node.is_a?(Prism::DefNode) || node.is_a?(Prism::LambdaNode) || (!boot.nil? && may_skip?(node))
       block = node.block if node.is_a?(Prism::CallNode) && node.block.is_a?(Prism::BlockNode)
       later = block && node.is_a?(Prism::CallNode) && !(boot ? runs_block?(node, boot) : (BOOT_BLOCKS + IMMEDIATE_BLOCKS).include?(node.name))
-      node.compact_child_nodes.map do |child|
+      node.compact_child_nodes.flat_map do |child|
+        next again(child, left) if child.is_a?(Prism::BlockNode) && child.equal?(block) && boot && node.is_a?(Prism::CallNode) && hook(node, boot)
+
         part = [child, left || (later == true && child.equal?(block))] #: [Prism::Node, bool]
         left ||= !boot.nil? && leaves?(child)
-        part
+        [part]
       end
     end
     private_class_method :parts
+
+    # The statements of a block that the boot ran, and that runs again on
+    # each further object it is for: `ActiveSupport.on_load` with a name that
+    # several classes run. What it does to self is new each time. A class or
+    # module statement there opens the one it opened before.
+    #: (Prism::BlockNode, bool) -> Array[[Prism::Node, bool]]
+    def self.again(block, left)
+      body = block.body
+      return [[block, true]] unless body.is_a?(Prism::StatementsNode)
+
+      body.body.map do |statement|
+        opens = (statement.is_a?(Prism::ClassNode) || statement.is_a?(Prism::ModuleNode)) && statement.constant_path.slice.match?(/\A(?:::)?[A-Z]\w*(?:::[A-Z]\w*)*\z/)
+        part = [statement, left || !opens] #: [Prism::Node, bool]
+        left ||= leaves?(statement)
+        part
+      end
+    end
+    private_class_method :again
 
     # Whether the code inside a node may be left out when the node runs. The
     # nodes that always run all of it are listed, so a branch, a loop, a
@@ -668,12 +694,23 @@ module Sigfactory
       when :configure then receiver == "Rails.application"
       when :each then given.is_a?(Prism::ArrayNode) && given.elements.any? { !_1.is_a?(Prism::SplatNode) }
       when :on_load
-        named = call.arguments&.arguments&.first
-        receiver == "ActiveSupport" && named.is_a?(Prism::SymbolNode) && boot.hooks.include?(named.unescaped)
+        named = hook(call, boot)
+        !named.nil? && !boot.hooks.fetch(named).nil?
       else BOOT_CALLS.include?(call.name) ? BOOT_RECEIVERS.include?(receiver) : BODIES.include?(call.name) && body_of?(given, boot)
       end
     end
     private_class_method :runs_block?
+
+    # The name of the load hook that a call gives its block to, where the
+    # boot ran that hook, on one class or on several.
+    #: (Prism::CallNode, Boot) -> String?
+    def self.hook(call, boot)
+      named = call.arguments&.arguments&.first
+      return unless call.name == :on_load && call.receiver&.slice.to_s.delete_prefix("::") == "ActiveSupport" && !boot.own.include?("on_load")
+
+      named.unescaped if named.is_a?(Prism::SymbolNode) && boot.hooks.key?(named.unescaped)
+    end
+    private_class_method :hook
 
     # Whether an expression is self, a constant, or the class of one's own
     # object, which answer class_eval and its kin with Ruby's own method.
@@ -713,7 +750,6 @@ module Sigfactory
 
     #: (String) -> bool
     def self.spec?(path) = path.start_with?("spec/") || path.include?("/spec/") || path.end_with?("_spec.rb")
-    private_class_method :spec?
 
     # The first place ("path:line") where a text spells the name of a
     # library's constant or method for a call to write: a symbol or a string
@@ -805,7 +841,6 @@ module Sigfactory
 
       SPEC_GROUPS.include?(node.name) || (receiver.nil? && SPEC_EXAMPLES.include?(node.name))
     end
-    private_class_method :spec_self?
 
     # Literals that are never a module, so a mixer handed only those raises
     # and mixes in nothing.
