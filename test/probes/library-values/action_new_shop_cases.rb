@@ -5,7 +5,7 @@
 # their types. All of these have to be typed.
 SHOP = { "write" => {
   "config/sigfactory.rb" => "Sigfactory.infer_types = true\n",
-  "app/controllers/crates_controller.rb" => "class CratesController < ApplicationController\n  def new = head(:ok)\n  define_method(:fresh) { new }\nend\n",
+  "app/controllers/crates_controller.rb" => "class CratesController < ActionController::Base\n  def new = head(:ok)\n  define_method(:fresh) { new }\nend\n",
   "app/models/crate.rb" => "class Crate\n  def new = 7\n  def key = Rails.application.key_generator.generate_key(\"crate\")\n  def verifier = Rails.application.message_verifier(:crate)\nend\n"
 } }.freeze
 CASES = [
