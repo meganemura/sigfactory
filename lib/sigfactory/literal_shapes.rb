@@ -7,18 +7,23 @@ require_relative "match_values"
 require_relative "parameters"
 
 module Sigfactory
-  # The refusals of a call on what `scan` or `each_cons` gives, where the
-  # literal it is called with says more than its signature:
+  # The refusals of a call on what a method of Ruby's gives, where the literal
+  # it is called with says more than its signature:
   #
   #     note.scan(/\d+/).map(&:to_i)
   #     note.scan(/(\w+)=(\w+)/).each { |key, value| tags[key.downcase] = value.strip }
   #     totals.each_cons(2).map { |before, after| after - before }
+  #     totals.each_slice(2) { |left, right| left + (right || 0) }
+  #     (0..60).step(15).map { |minute| minute * 60 }
   #
   # A pattern without a group gives strings, and one with groups gives a list
   # with a string for each, none of them nil where every match goes through
   # the group. The signature says "a String or an Array of what may be nil"
-  # for both. And each list of `each_cons(2)` has two elements, while the
-  # checker takes the second name of a block for one that may be missing.
+  # for both. Each list of `each_cons(2)`, `combination(2)`, and
+  # `permutation(2)` has two elements, and each of `each_slice(2)` a first
+  # one, while the checker takes every name of a block for one that may be
+  # missing. And a range that goes on by a whole number gives what its
+  # signature's Numeric hides, the class it starts with.
   #
   # `written` gives the text with another chain of Ruby's own methods in
   # place of each such call, one that the checker gives the exact type:
@@ -29,17 +34,21 @@ module Sigfactory
   # It knows Prism and nothing of Steep or files.
   class LiteralShapes
     SCANNED = "(::String | ::Array[(::String | nil)])" #: String
-    NIL = /\| nil\)|\(nil \||\AType `nil` / #: Regexp
+    HIDDEN = /\| nil\)|\(nil \||\AType `nil` |::Numeric\b/ #: Regexp
 
-    CALLED = /\b(?:scan|each_cons)\b/ #: Regexp
+    CALLED = /\b(?:scan|each_cons|each_slice|combination|permutation|step)\b/ #: Regexp
 
     # Ruby's own methods, as the checker names them.
-    OWN = { scan: ["::String#scan"], each_cons: ["::Enumerable#each_cons"] }.freeze #: Hash[Symbol, Array[String]]
+    OWN = {
+      scan: ["::String#scan"], each_cons: ["::Enumerable#each_cons"], each_slice: ["::Enumerable#each_slice"],
+      combination: ["::Array#combination"], permutation: ["::Array#permutation"], step: ["::Range#step", "::Numeric#step"]
+    }.freeze #: Hash[Symbol, Array[String]]
 
     # What gives the type of a `scan` by how many groups its pattern has, and
     # what gives the pairs of a list.
     LISTS = ["lines", "lines.map{|_s|[_s]}", "then{{\"\"=>\"\"}}.to_a", "lines.map{|_s|_s.partition(\"\")}"].freeze #: Array[String]
     PAIRS = "to_h{|_s|[_s,_s]}.to_a.each" #: String
+    SLICES = "to_h{|_s|[_s,[_s].find{true}]}.to_a.each" #: String
 
     # What the checker says of the value of a def as a whole. With a block,
     # `each_cons` gives the list back, and the pairs in its place are another
@@ -65,7 +74,7 @@ module Sigfactory
     # Whether the diagnostic may stand on such a call.
     # @rbs diagnostic: Diagnostic
     #: (Diagnostic) -> bool
-    def self.may?(diagnostic) = diagnostic.message.include?(SCANNED) || diagnostic.message.match?(NIL)
+    def self.may?(diagnostic) = diagnostic.message.include?(SCANNED) || diagnostic.message.match?(HIDDEN)
 
     # The text of a file, and the calls the checker found in it.
     # @rbs text: String
@@ -153,10 +162,12 @@ module Sigfactory
     #: (Prism::CallNode) -> String?
     def shape(call)
       given = call.arguments&.arguments || []
-      only = given.first
-      return if !given.one? || call.block.is_a?(Prism::BlockArgumentNode)
+      return if call.block.is_a?(Prism::BlockArgumentNode)
+      return stepped(call, given) if call.name == :step
 
-      return (PAIRS if only.is_a?(Prism::IntegerNode) && only.value == 2) if call.name == :each_cons
+      only = given.first
+      return unless given.one?
+      return (call.name == :each_slice ? SLICES : PAIRS if only.is_a?(Prism::IntegerNode) && only.value == 2) unless call.name == :scan
 
       text = case only
              when Prism::StringNode then LISTS.first
@@ -167,6 +178,18 @@ module Sigfactory
       # `scan` gives the string back where it takes a block, as `each_line`
       # does.
       text == LISTS.first ? "each_line" : "#{text}.each"
+    end
+
+    # A range gives its own elements, and a number written out counts up to
+    # another one.
+    # @rbs call: Prism::CallNode
+    # @rbs given: Array[Prism::Node]
+    #: (Prism::CallNode, Array[Prism::Node]) -> String?
+    def stepped(call, given)
+      return if given.empty? || !given.all?(Prism::IntegerNode)
+      return (given.size == 2 ? "upto(#{given.first&.slice})" : nil) if call.receiver.is_a?(Prism::IntegerNode)
+
+      "each" if given.one?
     end
 
     # @rbs pattern: Prism::RegularExpressionNode

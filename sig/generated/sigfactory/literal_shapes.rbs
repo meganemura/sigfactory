@@ -1,18 +1,23 @@
 # Generated from lib/sigfactory/literal_shapes.rb with RBS::Inline
 
 module Sigfactory
-  # The refusals of a call on what `scan` or `each_cons` gives, where the
-  # literal it is called with says more than its signature:
+  # The refusals of a call on what a method of Ruby's gives, where the literal
+  # it is called with says more than its signature:
   #
   #     note.scan(/\d+/).map(&:to_i)
   #     note.scan(/(\w+)=(\w+)/).each { |key, value| tags[key.downcase] = value.strip }
   #     totals.each_cons(2).map { |before, after| after - before }
+  #     totals.each_slice(2) { |left, right| left + (right || 0) }
+  #     (0..60).step(15).map { |minute| minute * 60 }
   #
   # A pattern without a group gives strings, and one with groups gives a list
   # with a string for each, none of them nil where every match goes through
   # the group. The signature says "a String or an Array of what may be nil"
-  # for both. And each list of `each_cons(2)` has two elements, while the
-  # checker takes the second name of a block for one that may be missing.
+  # for both. Each list of `each_cons(2)`, `combination(2)`, and
+  # `permutation(2)` has two elements, and each of `each_slice(2)` a first
+  # one, while the checker takes every name of a block for one that may be
+  # missing. And a range that goes on by a whole number gives what its
+  # signature's Numeric hides, the class it starts with.
   #
   # `written` gives the text with another chain of Ruby's own methods in
   # place of each such call, one that the checker gives the exact type:
@@ -24,7 +29,7 @@ module Sigfactory
   class LiteralShapes
     SCANNED: String
 
-    NIL: Regexp
+    HIDDEN: Regexp
 
     CALLED: Regexp
 
@@ -36,6 +41,8 @@ module Sigfactory
     LISTS: Array[String]
 
     PAIRS: String
+
+    SLICES: String
 
     # What the checker says of the value of a def as a whole. With a block,
     # `each_cons` gives the list back, and the pairs in its place are another
@@ -116,6 +123,13 @@ module Sigfactory
     # @rbs call: Prism::CallNode
     # : (Prism::CallNode) -> String?
     def shape: (Prism::CallNode) -> String?
+
+    # A range gives its own elements, and a number written out counts up to
+    # another one.
+    # @rbs call: Prism::CallNode
+    # @rbs given: Array[Prism::Node]
+    # : (Prism::CallNode, Array[Prism::Node]) -> String?
+    def stepped: (Prism::CallNode, Array[Prism::Node]) -> String?
 
     # @rbs pattern: Prism::RegularExpressionNode
     # : (Prism::RegularExpressionNode) -> String?

@@ -17,6 +17,11 @@ class LiteralShapesTest < Minitest::Test
     "red=3".scan(/(\w+)=(\w+)/) { |key, value| key.upcase + value.upcase }
     [3, 5, 9].each_cons(2).map { |before, after| after - before }
     [3, 5, 9].each_cons(2) { |before, after| after - before }
+    [3, 5, 9].combination(2).map { |one, other| one * other }
+    [3, 5, 9].permutation(2) { |one, other| one * other }
+    [3, 5, 9].each_slice(2).map { |left, right| left + (right || 0) }
+    (0..60).step(15).map { |minute| minute * 60 }
+    0.step(60, 15) { |minute| minute * 60 }
     OpenStruct.new(name: "red").name.upcase
     OpenStruct.new(name: "red").tap { |label| label.size = 2 }
   RUBY
@@ -31,6 +36,9 @@ class LiteralShapesTest < Minitest::Test
     [3, 5, 9].each_cons(2).map { |before, after| after.succc }
     [3, 5, 9].each_cons(2).map { |before, after, last| last - before }
     [3, 5, 9].each_slice(2).map { |before, after| after - before }
+    [3, 5, 9].combination(2).map { |one, other| other.succc }
+    (0..60).step(15).map { |minute| minute.succc }
+    (0..60).step(7.5).map { |minute| minute.succ }
     OpenStruct.new(name: "red").name("blue")
     OpenStruct.new(name: "red").naem
   RUBY
