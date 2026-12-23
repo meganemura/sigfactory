@@ -81,7 +81,8 @@ module Sigfactory
     # receiver, or on self, writes in a block: the checker reads it on the
     # self of the code around, and instance_eval may run it on another. It
     # is "iterated" where only calls of ITERATORS take the blocks around it,
-    # and an iterator the checked code defines itself is a "defines" name.
+    # which around names, and an iterator that the checked code defines itself
+    # and that may run its block on another object is a "defines" name.
     # A "super" name is the method a super hands its arguments up from, where
     # the classes do not say what stands above it (Frame), nil where the text
     # does not give the name. A "loose" name is a computed send in a block,
@@ -100,7 +101,8 @@ module Sigfactory
       :owner, #: String?
       :name, #: String?
       :how, #: String
-      :passes #: Integer?
+      :passes, #: Integer?
+      :around #: Array[String]
     )
 
     # A method whose parameters may be typed here: a private instance
@@ -702,8 +704,11 @@ module Sigfactory
     #: (Method, Set[String], Array[Name]) -> String?
     def self.in_a_block(method, callers, names)
       bare = called_as(method)
-      kinds = names.any? { _1.how == "defines" } ? %w[block iterated] : %w[block]
-      name = names.find { kinds.include?(_1.how) && _1.name == bare && !callers.include?(_1.owner.to_s) } or return
+      inside = names.select { %w[block iterated].include?(_1.how) && _1.name == bare && !callers.include?(_1.owner.to_s) }
+      return if inside.empty?
+
+      moving = names.filter_map { _1.name if _1.how == "defines" }.to_set
+      name = inside.find { _1.how == "block" || _1.around.any? { |iterator| moving.include?(iterator) } } or return
       "the block around the call of #{bare} at #{name.path}:#{name.line} may run on another object"
     end
 
@@ -936,8 +941,8 @@ module Sigfactory
       run, sends = computed.partition { _1.how == "run" }
       left = sends.reject { %w[dynamic public loose].include?(_1.how) && settled.names.key?([_1.path, _1.line]) }
       ran = run.flat_map { |name| (settled.code[[name.path, name.line]]&.flat_map { code_names(_1) } || [nil]).map { name.with(name: _1) } }
-      named = settled.names.flat_map { |(path, line), sent| sent.map { Name.new(path: path, line: line, owner: nil, name: _1, how: "symbol", passes: nil) } }
-      partly = settled.ends.flat_map { |(path, line), parts| parts.map { |head, tail, count| Name.new(path: path, line: line, owner: nil, name: "#{head}\0#{tail}", how: "partly", passes: count) } }
+      named = settled.names.flat_map { |(path, line), sent| sent.map { Name.new(path: path, line: line, owner: nil, name: _1, how: "symbol", passes: nil, around: []) } }
+      partly = settled.ends.flat_map { |(path, line), parts| parts.map { |head, tail, count| Name.new(path: path, line: line, owner: nil, name: "#{head}\0#{tail}", how: "partly", passes: count, around: []) } }
       plain + left + ran + named + partly
     end
 
@@ -981,9 +986,9 @@ module Sigfactory
     # @rbs path: String
     # @rbs found: Array[Name]
     # @rbs quiet: bool
-    # @rbs blocked: String?
+    # @rbs blocked: Array[String]? -- the iterators whose blocks stand around, ANY_CALL among them for any other call
     # @rbs frame: Frame
-    #: (Prism::Node, Array[String], String, Array[Name], bool, String?, Frame) -> void
+    #: (Prism::Node, Array[String], String, Array[Name], bool, Array[String]?, Frame) -> void
     def self.walk(node, nesting, path, found, quiet, blocked, frame)
       owner = nesting.empty? ? nil : "::#{nesting.join("::")}"
       case node
@@ -1001,25 +1006,25 @@ module Sigfactory
         # `render inline: "<%= label(1) %>"` runs a template that no file
         # holds. The key counts in any hash, which a call may take later.
         if %w[SymbolNode StringNode].include?(node.key.class.name.to_s.split("::").last) && node.key.slice.delete("\"':") == "inline"
-          code_words(node.value).each { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: _1, how: "run", passes: nil) }
+          code_words(node.value).each { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: _1, how: "run", passes: nil, around: []) }
         end
         # `price: 1` keys a hash or a keyword; the value may still name one.
         walk(node.value, nesting, path, found, false, blocked, frame) if node.value
         walk(node.key, nesting, path, found, false, blocked, frame) unless node.key.is_a?(Prism::SymbolNode)
         return
       when Prism::SymbolNode
-        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: node.unescaped, how: "symbol", passes: nil) unless quiet
+        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: node.unescaped, how: "symbol", passes: nil, around: []) unless quiet
       when Prism::StringNode
-        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: node.unescaped, how: "string", passes: nil) unless quiet
-        command_words(node).each { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: _1, how: "string", passes: nil) }
+        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: node.unescaped, how: "string", passes: nil, around: []) unless quiet
+        command_words(node).each { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: _1, how: "string", passes: nil, around: []) }
       when Prism::XStringNode
-        command_words(node).each { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: _1, how: "string", passes: nil) }
+        command_words(node).each { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: _1, how: "string", passes: nil, around: []) }
       when Prism::CallNode
         # public_send(:send, name, value) can reach a private method
         # with one argument. The checker reports a literal first selector
         # and the syntax alone does not bound a different receiver.
         if IMMEDIATE.include?(node.name.to_s) && relay?(node)
-          found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: "relay", passes: nil)
+          found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: "relay", passes: nil, around: [])
         end
         dynamic = BY_NAME.include?(node.name.to_s) && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)) &&
                   !%w[SymbolNode StringNode].include?(node.arguments&.arguments&.first&.class&.name&.split("::")&.last)
@@ -1030,22 +1035,23 @@ module Sigfactory
           plain = IMMEDIATE.include?(node.name.to_s) && !given.arguments.empty? && given.arguments.none? do |argument|
             argument.is_a?(Prism::SplatNode) || argument.is_a?(Prism::KeywordHashNode) || argument.is_a?(Prism::ForwardingArgumentsNode)
           end
-          found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: how, passes: plain ? given.arguments.size - 1 : nil)
-          if blocked == "block" && how == "dynamic"
-            found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: "loose", passes: plain ? given.arguments.size - 1 : nil)
+          found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: how, passes: plain ? given.arguments.size - 1 : nil, around: [])
+          if blocked&.include?(ANY_CALL) && how == "dynamic"
+            found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: "loose", passes: plain ? given.arguments.size - 1 : nil, around: [])
           end
         end
         own = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
         # An enumerator, a second name, and a handler run the method that a
         # later argument names, with what the text does not say.
-        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: "dynamic", passes: nil) if own && names_later?(node)
-        note = ->(name, how) { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: name, how: how, passes: nil) }
-        note.(node.name.to_s, blocked) if blocked && own
+        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: "dynamic", passes: nil, around: []) if own && names_later?(node)
+        note = ->(name, how) { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: name, how: how, passes: nil, around: []) }
+        found << in_blocks(path, node.location.start_line, owner, node.name.to_s, blocked) if blocked && own
         publishes(node).each { note.(_1, "published") }
         run_words(node).each { note.(_1, "run") }
         page_words(node).each { note.(_1, "run") }
-        taken = blocked == "block" || !ITERATORS.include?(node.name.to_s) ? "block" : "iterated"
+        taken = (blocked || []) | [ITERATORS.include?(node.name.to_s) ? node.name.to_s : ANY_CALL]
         hushed = VISIBILITY.include?(node.name.to_s) && node.receiver.nil?
+        (given_names(node) & ITERATORS).each { note.(_1, "defines") }
         node.compact_child_nodes.each do |part|
           block = part.is_a?(Prism::BlockNode)
           walk(part, nesting, path, found, hushed && part.equal?(node.arguments), block ? taken : blocked, block ? block_frame(node, frame) : frame)
@@ -1058,26 +1064,97 @@ module Sigfactory
            Prism::IndexOrWriteNode, Prism::IndexAndWriteNode, Prism::IndexOperatorWriteNode, Prism::IndexTargetNode
         # `self.name ||= 5` calls two methods, and no CallNode says so.
         if blocked && node.receiver.is_a?(Prism::SelfNode)
-          written(node).each { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: _1, how: blocked, passes: nil) }
+          written(node).each { found << in_blocks(path, node.location.start_line, owner, _1, blocked) }
         end
       end
       # A def in the checked code may run the block it takes on any object.
-      if node.is_a?(Prism::DefNode) && ITERATORS.include?(node.name.to_s)
-        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: node.name.to_s, how: "defines", passes: nil)
+      if node.is_a?(Prism::DefNode) && ITERATORS.include?(node.name.to_s) && !keeps_self?(node)
+        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: node.name.to_s, how: "defines", passes: nil, around: [])
       end
+      # So may a method that gets an iterator's name by an alias.
+      (given_names(node) & ITERATORS).each { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: _1, how: "defines", passes: nil, around: []) }
       if (node.is_a?(Prism::SuperNode) || node.is_a?(Prism::ForwardingSuperNode)) && frame.kind != "class"
-        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: frame.name, how: "super", passes: nil)
+        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: frame.name, how: "super", passes: nil, around: [])
       end
       # A `private` of the app's own may leave a method public.
       if node.is_a?(Prism::DefNode) && VISIBILITY.include?(node.name.to_s)
-        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: "published", passes: nil)
+        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: "published", passes: nil, around: [])
       end
       if node.is_a?(Prism::DefNode)
         frame = Frame.new(kind: node.receiver || frame.name ? "loose" : frame.kind, name: node.name.to_s)
       end
       # super hands its block to a method the text does not name.
-      blocked = "block" if node.is_a?(Prism::LambdaNode) || node.is_a?(Prism::SuperNode) || node.is_a?(Prism::ForwardingSuperNode)
+      blocked = [ANY_CALL] if node.is_a?(Prism::LambdaNode) || node.is_a?(Prism::SuperNode) || node.is_a?(Prism::ForwardingSuperNode)
       node.compact_child_nodes.each { walk(_1, nesting, path, found, false, blocked, frame) }
+    end
+
+    # What stands among the iterators around a call for a call that may run its
+    # block on another object, as a lambda's caller may too.
+    ANY_CALL = "" #: String
+
+    # @rbs path: String
+    # @rbs line: Integer
+    # @rbs owner: String?
+    # @rbs name: String
+    # @rbs blocked: Array[String]
+    #: (String, Integer, String?, String, Array[String]) -> Name
+    def self.in_blocks(path, line, owner, name, blocked)
+      Name.new(path:, line:, owner:, name:, how: blocked.include?(ANY_CALL) ? "block" : "iterated", passes: nil, around: blocked - [ANY_CALL])
+    end
+
+    # The name a statement gives a method that it does not write as a def.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Array[String]
+    def self.given_names(node)
+      name = case node
+             when Prism::AliasMethodNode then node.new_name
+             when Prism::CallNode then node.arguments&.arguments&.first if %i[alias_method define_method define_singleton_method].include?(node.name)
+             end
+      name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode) ? [name.unescaped] : []
+    end
+
+    # Whether a def runs the block it is given, if at all, on the self that
+    # the block was written with: `yield` does, and so does `block.call`. A
+    # def that takes no block by a name can hand it on only by a super, whose
+    # method is an iterator of the same name.
+    # @rbs node: Prism::DefNode
+    #: (Prism::DefNode) -> bool
+    def self.keeps_self?(node)
+      parameters = node.parameters or return true
+      return false if parameters.keyword_rest.is_a?(Prism::ForwardingParameterNode)
+
+      block = parameters.block or return true
+      name = block.name
+      pending = [node.body].compact #: Array[Prism::Node]
+      while (part = pending.pop)
+        case part
+        when Prism::CallNode
+          handed = part.block
+          if handed.is_a?(Prism::BlockArgumentNode)
+            value = handed.expression
+            taken = value.nil? || (value.is_a?(Prism::LocalVariableReadNode) && value.name == name)
+            return false if taken && !ITERATORS.include?(part.name.to_s)
+
+            pending << value if value && !taken
+          elsif handed then pending << handed
+          end
+          receiver = part.receiver
+          read = receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name == name
+          return false if read && !%i[call yield () === [] nil?].include?(part.name)
+
+          pending << receiver if receiver && !read
+          pending << part.arguments if part.arguments
+        when Prism::LocalVariableReadNode
+          return false if part.name == name
+        when Prism::IfNode, Prism::UnlessNode
+          asked = part.predicate
+          pending.concat(part.compact_child_nodes.reject { _1.equal?(asked) && asked.is_a?(Prism::LocalVariableReadNode) })
+        when Prism::SuperNode, Prism::ForwardingSuperNode
+          pending.concat(part.compact_child_nodes.reject { _1.is_a?(Prism::BlockArgumentNode) })
+        else pending.concat(part.compact_child_nodes)
+        end
+      end
+      true
     end
 
     # The words of a command line that may run Ruby of the app.

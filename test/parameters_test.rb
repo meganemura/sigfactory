@@ -111,7 +111,7 @@ class ParametersTest < Minitest::Test
   end
 
   def test_a_symbol_or_a_string_of_the_name_opens_it
-    symbol = P::Name.new(path: PATH, line: 2, owner: "::Other", name: "stow", how: "symbol", passes: nil)
+    symbol = P::Name.new(path: PATH, line: 2, owner: "::Other", name: "stow", how: "symbol", passes: nil, around: [])
     assert_equal({ "item" => ":stow at app/models/crate.rb:2 names it, and something may call it by that name, so sigfactory leaves its parameters untyped" },
                  decide(method, [call], [symbol]))
     string = symbol.with(how: "string")
@@ -120,7 +120,7 @@ class ParametersTest < Minitest::Test
   end
 
   def test_a_send_by_a_name_that_is_no_literal_opens_the_private_methods_of_its_class_and_no_other
-    dynamic = P::Name.new(path: PATH, line: 8, owner: "::Crate", name: nil, how: "dynamic", passes: nil)
+    dynamic = P::Name.new(path: PATH, line: 8, owner: "::Crate", name: nil, how: "dynamic", passes: nil, around: [])
     assert_equal({ "item" => "a call at app/models/crate.rb:8 names the method it calls at run time, so sigfactory leaves its parameters untyped" },
                  decide(method, [call], [dynamic]))
     assert_equal({ "item" => "::Integer" }, decide(method, [call], [dynamic.with(owner: "::Shelf")]))
@@ -252,6 +252,20 @@ class ParametersTest < Minitest::Test
                  decide(method, [call], P.names_in(PATH, text)))
   end
 
+  # It does only where a call around the block has its name, and where the def
+  # may hand the block to something else than a yield or an iterator.
+  def test_an_iterator_that_keeps_the_self_of_its_block_opens_nothing
+    decided = ->(line, around = "map") { decide(method, [call], P.names_in(PATH, "class Other\n  def go(c) = c.#{around} { stow(5) }\n  #{line}\nend")).fetch("item") }
+    ["def map = @rows.size", "def map\n yield 1\n end", "def map(&block) = @rows.map(&block)", "def map(&) = @rows.each(&)", "def map(&block)\n return to_enum(:map) unless block\n block.call(1)\n block.(2)\n super\n end",
+     "def each(&) = instance_exec(&)", "alias_method :each, :go", "def map(&block) = block.nil? ? 1 : @rows.sum { |row| block[row] }"].each do |line|
+      assert_equal "::Integer", decided.call(line), line
+    end
+    ["def map(&block) = instance_exec(&block)", "def map(&) = run(&)", "def map(...) = run(...)", "def map(&block) = run(block)", "def map(&block) = @block = block", "def map(&block)\n mine = block\n instance_exec(&mine)\n end",
+     "def map(&block) = block.binding", "def map(&block) = @rows.each { instance_exec(1, &block) }", "def map(&block) = super { instance_exec(&block) }", "alias map run", "alias_method :map, :run", "define_method(:map) { |&b| instance_exec(&b) }"].each do |line|
+      assert_match(/may run on another object/, decided.call(line), line)
+    end
+  end
+
   # A subclass may publish the method, and the receiver of an unresolved
   # call is unknown, so the name alone decides.
   def test_a_visibility_call_that_may_publish_the_name_opens_a_private_method
@@ -292,7 +306,7 @@ end
       assert_equal({ "item" => "::Integer" }, decide(method, [call, sent]), name)
       assert_equal({ "item" => "::Integer" }, decide(method("initialize"), [call("new", reached: ["::Crate.new"], receiver: "const"), sent]), name)
       assert_empty P.seen([method], [call, sent], [], {}), "#{name} may reach a public method"
-      dynamic = P::Name.new(path: PATH, line: 8, owner: "::Crate", name: nil, how: "public", passes: nil)
+      dynamic = P::Name.new(path: PATH, line: 8, owner: "::Crate", name: nil, how: "public", passes: nil, around: [])
       assert_equal({ "item" => "::Integer" }, decide(method, [call], [dynamic]), name)
       assert_empty P.seen([method], [call], [dynamic], {}), "#{name} on self may reach a public method"
     end
@@ -400,7 +414,7 @@ end
     elsewhere = call("stow", line: 9, receiver: "lvar", receiver_type: "::Box", reached: ["::Box#stow"])
     assert_equal seen, P.seen([found], [call, elsewhere], [], {}), "a call that reaches another method is not one of its"
     assert_empty P.seen([found], [call], [], { "stow" => "app/views/crates/show.html.erb" })
-    assert_empty P.seen([found], [call], [P::Name.new(path: PATH, line: 2, owner: "::Crate", name: "stow", how: "symbol", passes: nil)], {})
+    assert_empty P.seen([found], [call], [P::Name.new(path: PATH, line: 2, owner: "::Crate", name: "stow", how: "symbol", passes: nil, around: [])], {})
     assert_empty P.seen([method("stow", open: "Rails runs it")], [call], [], {})
     assert_empty P.seen([found], [], [], {}), "no call reaches it"
   end
@@ -543,7 +557,7 @@ end
     assert_equal({ "item" => "::Integer" }, public_decide(method, [call, sent]), "a call with no argument cannot run a method that requires one")
     optional = method("stow", [parameter("opt", "item")])
     assert_match(/public_send at app\/models\/crate.rb:6/, public_decide(optional, [call, sent]).fetch("item"))
-    dynamic = P::Name.new(path: PATH, line: 8, owner: "::Crate", name: nil, how: "dynamic", passes: 1)
+    dynamic = P::Name.new(path: PATH, line: 8, owner: "::Crate", name: nil, how: "dynamic", passes: 1, around: [])
     assert_match(/a call at app\/models\/crate.rb:8/, public_decide(method, [call], [dynamic]).fetch("item"))
     assert_equal "::Integer", public_decide(method, [call], [dynamic.with(passes: 0)]).fetch("item")
   end
@@ -615,7 +629,7 @@ end
     assert_match(/public_send at app\/models\/crate.rb:6/, public_decide(found, [on_class, sent]).fetch("item"))
     held = call("stow", [["ivar", "::Integer | nil"]], line: 8, reached: ["::Crate.stow"], receiver: "const", receiver_type: "singleton(::Crate)")
     assert_match(/instance variable that may be nil there/, public_decide(found, [on_class, held]).fetch("item"))
-    assert_match(/:stow at/, public_decide(found, [on_class], [P::Name.new(path: PATH, line: 7, owner: nil, name: "stow", how: "symbol", passes: nil)]).fetch("item"))
+    assert_match(/:stow at/, public_decide(found, [on_class], [P::Name.new(path: PATH, line: 7, owner: nil, name: "stow", how: "symbol", passes: nil, around: [])]).fetch("item"))
   end
 
   # SPELLED_CALLERS: a call by a computed name is taken not to reach a
@@ -651,7 +665,7 @@ end
     assert_equal({ "item" => reason }, decide(method, [call, sent.with(keywords: { "x" => "::Integer" })]))
     unbound = call("method", [["lvar", "::Symbol"]], line: 6, reached: ["::Object#method"], receiver: "lvar", receiver_type: "untyped")
     assert_match(/names its method at run time/, decide(method, [call, unbound]).fetch("item"), "a method object takes its arguments later")
-    dynamic = P::Name.new(path: PATH, line: 8, owner: "::Crate", name: nil, how: "dynamic", passes: 0)
+    dynamic = P::Name.new(path: PATH, line: 8, owner: "::Crate", name: nil, how: "dynamic", passes: 0, around: [])
     assert_equal({ "item" => "::Integer" }, decide(method, [call], [dynamic]))
     assert_match(/names the method it calls at run time/, decide(method, [call], [dynamic.with(passes: nil)]).fetch("item"))
   end
