@@ -3025,7 +3025,7 @@ module Sigfactory
                end #: untyped
         if from
           after = from.equal?(parent) || parent.type == :when ? [from] : parent.children.drop_while { !_1.equal?(from) }.take_while { !_1.equal?(node) } + [node]
-          return after.none? { |each| within(each).any? { writes_name?(_1, name) } } && !written_in_block?(read, name, parents)
+          return after.none? { |each| [each, *within(each)].any? { writes_name?(_1, name) } } && !written_in_block?(read, name, parents)
         end
         node = parent
       end
