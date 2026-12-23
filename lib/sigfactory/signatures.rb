@@ -4682,7 +4682,7 @@ module Sigfactory
         end
         # A variable name starts with @, so a writer's name never meets one.
         if (writer = member.writers.find { @written.key?(_1) })
-          return ["sigfactory has a type for it #{as}, and a file of the app calls #{writer} (#{@written.fetch(writer)}), " \
+          return ["sigfactory has a type for it#{" #{as}" if variable}, and a file of the app calls #{writer} (#{@written.fetch(writer)}), " \
                   "which writes any value it is given there, so it stays untyped",
                   "leave #{writer} to #{member.gem}, or declare #{member.name} on the app's class in the app's own signature files if you know its type there"]
         end

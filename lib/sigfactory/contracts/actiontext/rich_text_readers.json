@@ -49,7 +49,10 @@
           "statement": "def #{name}",
           "reads": null,
           "reaches": null,
-          "writers": [],
+          "writers": [
+            "target=",
+            "inversed_from"
+          ],
           "generator": "ActionText::Attribute#has_rich_text@0",
           "expands": "rich_texts",
           "answered_by": null,
@@ -138,7 +141,10 @@
           "statement": "def #{name}?",
           "reads": null,
           "reaches": null,
-          "writers": [],
+          "writers": [
+            "target=",
+            "inversed_from"
+          ],
           "generator": "ActionText::Attribute#has_rich_text@0",
           "expands": "rich_texts",
           "answered_by": null,

@@ -363,7 +363,7 @@ module Contracts
         raise Refused, "#{folder.name} gives #{method}, which keeps its value in #{keeps}, and #{generator} in #{id} #{premise.path} writes no such variable" if kept && held.none? { kept.match?(_1) }
       end
       Sigfactory::Contracts::Member.new(owner:, name:, gem: premise.gem, path: premise.path, shape: row.fetch(:shape), type: row.fetch(:type),
-                                        defined_by: nil, statement: text, reads: nil, reaches: keeps, writers: [], generator: premise.key, expands:, by: row.fetch(:by),
+                                        defined_by: nil, statement: text, reads: nil, reaches: keeps, writers: row.fetch(:writers), generator: premise.key, expands:, by: row.fetch(:by),
                                         partial: row.fetch(:partial, false))
     end
 
