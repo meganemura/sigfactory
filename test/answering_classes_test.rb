@@ -67,6 +67,37 @@ class AnsweringClassesTest < Minitest::Test
         include ::Answering
       end
     end
+    # Which of two modules of one name a mixin means, where the superclass
+    # holds one of them.
+    class HeldParent
+      module Answering
+      end
+    end
+    class HeldRow < HeldParent
+      include Answering
+    end
+    class LoudParent
+      module Loud
+        def method_missing(name, *given) = 5
+      end
+    end
+    class LoudRow < LoudParent
+      include Loud
+    end
+    # A module that is included first holds the one the extend means.
+    module Twice
+      def method_missing(name, *given) = 5
+      module Twice
+      end
+    end
+    class TwiceRow
+      include Twice
+      extend Twice
+    end
+    class Scope
+      class NestedWrappedRow < SimpleDelegator
+      end
+    end
     class ShownRow
       def total = 5
     end
@@ -98,6 +129,11 @@ class AnsweringClassesTest < Minitest::Test
     "OpenRow.total" => false,
     "Inner::OpenRow.new.total" => false,
     "Inner::ClosedRow.new.total" => true,
+    "LoudRow.new.total" => false,
+    "TwiceRow.new.total" => false,
+    "Scope::NestedWrappedRow.new(Order.first!).total" => false,
+    "HeldRow.new.total" => true,
+    "TwiceRow.total" => true,
     "DirtyRow.new.nmae" => true,
     "[PlainRow.new].map(&:total)" => true,
     "[DelegatingRow.new(Order.first!)].map(&:note)" => true,

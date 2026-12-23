@@ -19,7 +19,7 @@ end
 # platforms only, so sigfactory uses it where it is installed and does not
 # depend on it. The tests run with it where the bundle holds it.
 group :scarp do
-  gem "scarp", "0.3.3", require: false
+  gem "scarp", "0.3.4", require: false
 end
 
 # CI holds what sigfactory reads of Grape APIs to real requests
