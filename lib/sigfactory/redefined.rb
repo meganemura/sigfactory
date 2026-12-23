@@ -3612,11 +3612,39 @@ end
       #: (Prism::CallNode, Scope) -> String?
       def made_from(node, scope)
         called = "#{node.receiver&.slice&.delete_prefix("::")}.#{node.name}"
-        return Redefined::MADE if %w[Struct.new Data.define].include?(called)
+        return mixed_entry(node, scope) if %w[Struct.new Data.define].include?(called)
         return unless called == "Class.new"
 
         given = node.arguments&.arguments || [] #: Array[Prism::Node]
-        given.empty? ? Redefined::MADE : entry(owners_of(given.first, scope))
+        given.empty? ? mixed_entry(node, scope) : entry(owners_of(given.first, scope))
+      end
+
+      # The nesting entry of a class that a call makes from nothing. No
+      # constant names it, but the methods of a module that its block mixes
+      # in run on its objects, where its defs answer first. So the defs count
+      # as the module's own where each mixer of the block is a statement of
+      # it that includes constants, and as any class's otherwise.
+      # @rbs node: Prism::CallNode
+      # @rbs scope: Scope
+      #: (Prism::CallNode, Scope) -> String
+      def mixed_entry(node, scope)
+        block = node.block
+        body = block.body if block.is_a?(Prism::BlockNode)
+        nodes = [body].compact #: Array[Prism::Node]
+        mixers = [] #: Array[Prism::CallNode]
+        nodes.each do |each|
+          mixers << each if each.is_a?(Prism::CallNode) && Outline::MIXERS.include?(each.name)
+          nodes.concat(each.compact_child_nodes)
+        end
+        return Redefined::MADE if mixers.empty?
+
+        statements = body.is_a?(Prism::StatementsNode) ? body.body : [] #: Array[Prism::Node]
+        owners = mixers.flat_map do |mixer|
+          given = mixer.arguments&.arguments || [] #: Array[Prism::Node]
+          named = mixer.name == :include && mixer.receiver.nil? && statements.include?(mixer)
+          given.map { |each| owners_of(each, scope) if named && (each.is_a?(Prism::ConstantReadNode) || each.is_a?(Prism::ConstantPathNode)) }
+        end
+        owners.empty? || owners.any?(&:nil?) ? Redefined::ANY : entry(owners.compact.flatten.uniq)
       end
 
       # @rbs receiver: Prism::Node?

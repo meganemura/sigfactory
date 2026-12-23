@@ -233,6 +233,15 @@ class RedefinedTest < Minitest::Test
     "delegate_missing_to" => "class Box\n  def method_missing(*) = 1\n  delegate_missing_to :other\nend\n"
   }.freeze
 
+  # No constant names such a class, but the module's method runs on its
+  # objects, where the class's own def answers first.
+  def test_a_def_of_a_class_made_from_nothing_counts_for_the_modules_that_its_block_mixes_in
+    ["Class.new do\n  include Box\n  def x = 2\nend", "Class.new do\n  extend Box\n  def self.x = 2\nend", "Struct.new(:y) do\n  include mod\n  def x = 2\nend",
+     "Class.new do\n  [Box].each { include(_1) }\n  def x = 2\nend"].each do |made|
+      assert_includes places("module Box\n  def x = 1\nend\ndef make(mod)\n  kind = #{made}\n  kind.new.x\n  7\nend\n").keys, [PATH, 2], made
+    end
+  end
+
   def test_each_later_definition_of_the_name_withdraws_the_def
     REPLACED.each do |label, text|
       assert_equal [[PATH, 2]], places(text).keys, label
@@ -243,6 +252,8 @@ class RedefinedTest < Minitest::Test
   # The same macros leave other names, the other side, and defs after
   # them alone.
   KEPT = {
+    "def in a class made from nothing" => "module Box\n  def x = 1\nend\nkind = Class.new { def x = 2 }\nkind.new.x\n",
+    "def in a made class beside an include of another module" => "module Box\n  def x = 1\nend\nmodule Crate\nend\nkind = Class.new do\n  include Crate\n  def x = 2\nend\nkind.new.x\n",
     "prepend on a receiver the text does not name" => "class Box\n  def x = 1\nend\nmodule M\n  define_method(:y) { 2 }\nend\npick.prepend(M)\n",
     "prepend on self in the block of a hook" => "class Box\n  def x = 1\nend\nmodule M\n  private\n    define_method(:y) { 2 }\nend\non_load(:box) { prepend M }\n",
     "prepend of a concern in the block of a hook" => "class Box\n  def x = 1\nend\nmodule M\n  extend ActiveSupport::Concern\n  included { before_action :y }\n  define_method(:y) { 2 }\nend\non_load(:box) { |kind| kind.prepend ::M }\n",
