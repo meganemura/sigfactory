@@ -546,8 +546,9 @@ module Sigfactory
 
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
-    # : (Hash[String, String], Facts) -> Hash[String, String]
-    def variables_written: (Hash[String, String], Facts) -> Hash[String, String]
+    # @rbs declared: Declarations?
+    # : (Hash[String, String], Facts, ?Declarations?) -> Hash[String, String]
+    def variables_written: (Hash[String, String], Facts, ?Declarations?) -> Hash[String, String]
 
     # The params of Grape routes that the app's texts may write outside the
     # code an endpoint runs, each under Signatures::ENDPOINT_PARAMS, with
@@ -962,6 +963,22 @@ module Sigfactory
     # @rbs facts: Facts
     # : (Array[String], Facts) -> Receivers::Hierarchy
     def receivers: (Array[String], Facts) -> Receivers::Hierarchy
+
+    # The hierarchy for the writes of a library's variables, without the
+    # classes whose line the texts do not show. `class ActionController::API`
+    # with no superclass opens a library's class, whose superclass the facts
+    # may give, and a class of Ruby's stands above classes that no text
+    # names. A name that a text gives a class with `=` or const_set
+    # (`Purchase = Order`) opens that class. The facts hold each library's
+    # class that a checked file opens (Reflect); in a file that the check
+    # leaves out, a class with no superclass may be anyone's.
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs texts: Hash[String, String]
+    # @rbs others: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs declared: Declarations?
+    # : (Receivers::Hierarchy, Hash[String, String], Hash[String, String], Facts, Declarations?) -> Receivers::Hierarchy
+    def shown_classes: (Receivers::Hierarchy, Hash[String, String], Hash[String, String], Facts, Declarations?) -> Receivers::Hierarchy
 
     # The tag builder as the checked code calls it: an element method for
     # each name, which the skeleton leaves out where a signature declares

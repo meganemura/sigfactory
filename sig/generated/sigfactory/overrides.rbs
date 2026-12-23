@@ -181,7 +181,7 @@ module Sigfactory
     # A call on that class may give any other (`Struct.new(:a).then { Base }`).
     # @rbs value: Prism::Node?
     # : (Prism::Node?) -> bool
-    def makes?: (Prism::Node?) -> bool
+    def self.makes?: (Prism::Node?) -> bool
 
     # @rbs path: String
     # @rbs outline: Outline::Namespace
@@ -208,11 +208,11 @@ module Sigfactory
     # than a literal, and whether a text writes one it does not name.
     # @rbs texts: Hash[String, String]
     # : (Hash[String, String]) -> [Set[String], bool]
-    def values: (Hash[String, String]) -> [ Set[String], bool ]
+    def self.given_constants: (Hash[String, String]) -> [ Set[String], bool ]
 
     # Whether a value may be a class with a superclass of the project's.
     # @rbs value: Prism::Node
     # : (Prism::Node) -> bool
-    def class?: (Prism::Node) -> bool
+    def self.class?: (Prism::Node) -> bool
   end
 end
