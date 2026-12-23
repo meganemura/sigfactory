@@ -9,9 +9,10 @@ module Sigfactory
   #
   # It asks by the name and follows no hash: a name that the app's code or
   # its templates write as a key, a symbol, or a string may be handed on
-  # through any number of `**options`. Such a local is untyped, so a name
-  # too many loses a check and says nothing false. A hash that a gem makes
-  # is not seen. The tests are left out: what a view test passes no page
+  # anywhere. A render whose locals the text does not spell, such as
+  # `**options` or a computed key, may hand its partial any name. Such a
+  # local is untyped, so a name too many loses a check and says nothing
+  # false. A render inside a gem is not seen. The tests are left out: what a view test passes no page
   # passes. Reflect loads it in the app, so it needs nothing but Ripper.
   class HandedLocals
     # Folders at the top that hold no code that renders a page.
@@ -23,11 +24,20 @@ module Sigfactory
     # The options that name the partials those reach.
     NAMING: Array[String]
 
-    @names: Set[String]
+    # The methods that render, and the options that hold the locals.
+    RENDERS: Array[String]
+
+    LOCALS: String
+
+    @any: bool
 
     @own: Set[String]
 
-    @any: bool
+    @all: bool
+
+    @open: Set[String]
+
+    @names: Set[String]
 
     # @rbs root: String
     # @rbs templates: Array[untyped]
@@ -42,7 +52,9 @@ module Sigfactory
     # local of the name given. A partial's own name is a local where a
     # render passes an object or a collection, and where it renders a
     # record, whose partial is `orders/_order` unless its class says
-    # otherwise. `render "flash"` hands on no `flash`.
+    # otherwise. `render "flash"` hands on no `flash`. A render whose
+    # locals the text does not spell, as `render "row", options` or
+    # `render "row", kind.to_sym => order`, may hand its partial any name.
     # @rbs partial: String
     # @rbs folder: String
     # @rbs name: String
@@ -78,11 +90,40 @@ module Sigfactory
     # : (untyped) -> void
     def walk_render: (untyped) -> void
 
+    # Whether the text spells each key of a render's locals.
+    # @rbs node: untyped
+    # : (untyped) -> bool
+    def spelled_out?: (untyped) -> bool
+
+    # A render's `locals:` whose names the text does not spell.
+    # @rbs node: untyped
+    # : (untyped) -> void
+    def options_name: (untyped) -> void
+
+    # Any name may be a local of the partials, of every one where the text
+    # does not name one.
+    # @rbs partials: Array[String?]
+    # : (Array[String?]) -> void
+    def open_to: (Array[String?]) -> void
+
+    # @rbs node: untyped
+    # : (untyped) -> Array[untyped]
+    def entries_of: (untyped) -> Array[untyped]
+
+    # @rbs node: untyped
+    # : (untyped) -> bool
+    def render?: (untyped) -> bool
+
     # The names a symbol, a string, or a list such as `%i[session flash]`
     # spells.
     # @rbs node: untyped
     # : (untyped) -> void
     def spelled: (untyped) -> void
+
+    # A name as Ruby reads it: Ripper gives the text with its escapes.
+    # @rbs text: String
+    # : (String) -> void
+    def name: (String) -> void
 
     # The partials a hash with `object:` or `collection:` names, or any
     # partial where it names one the text does not spell.
