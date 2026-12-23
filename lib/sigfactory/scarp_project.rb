@@ -33,7 +33,6 @@ module Sigfactory
     # @rbs @files: Hash[String, Hash[String, untyped]]?
     # @rbs @with_results: bool
     # @rbs @checked_key: String?
-    # @rbs @defined_names: Set[Symbol]?
     # @rbs @refusals: KeptRefusals
 
     # Tells sigfactory which checker to use whatever is installed: "steep" or
@@ -401,9 +400,13 @@ module Sigfactory
     end
 
     # @rbs paths: Array[String]
+    # replaced says whether the app may give a method of a name another
+    # body, where the app holds the `respond_to` that FormatArms reads, else
+    # nil.
     # @rbs literal_exits: Set[String]?
-    #: (?Array[String], ?literal_exits: Set[String]?) -> Array[Results::Result]
-    def results(paths = [], literal_exits: nil)
+    # @rbs replaced: (^(Symbol) -> bool)?
+    #: (?Array[String], ?literal_exits: Set[String]?, ?replaced: (^(Symbol) -> bool)?) -> Array[Results::Result]
+    def results(paths = [], literal_exits: nil, replaced: nil)
       files = files_with_results
       files.keys.sort.flat_map do |path|
         file = files.fetch(path)
@@ -414,7 +417,7 @@ module Sigfactory
         root, parents = tree(path)
         texts, inputs, unknown = body_ends_in(file, root, parents)
         rows = self.class.results_from(file, inputs: inputs, unknown: unknown, body_texts: texts, built: built_ends_in(root, parents))
-        if root && ENV["SIGFACTORY_LITERAL_EXIT"] == "1"
+        if root
           original = rows
           rows = with_literal_exits(file, rows, root, parents, unknown)
           if literal_exits
@@ -429,7 +432,7 @@ module Sigfactory
           end
         end
         rows = without_loose_splats(file, rows, root, parents) if root
-        rows = with_format_arms(file, rows, root, parents) if root && ENV["SIGFACTORY_RESPOND_TO"] == "1"
+        rows = with_format_arms(file, rows, root, parents, replaced) if root && replaced
         next rows unless root && ENV["SIGFACTORY_INDEX_WRITE_VALUE"] == "1"
 
         writes = Set.new #: Set[[Integer, Integer, String]]
@@ -614,19 +617,23 @@ module Sigfactory
       end
     end
 
-    # A research rule, on only with SIGFACTORY_RESPOND_TO=1: a def that
-    # ends with a respond_to block takes the union of its arms
-    # (FormatArms). It stands on no shipped contract yet.
+    # A def that ends with a respond_to block takes the union of its arms
+    # (FormatArms).
     # @rbs file: Hash[String, untyped]
     # @rbs rows: Array[Results::Result]
     # @rbs root: untyped
     # @rbs parents: Hash[untyped, untyped]
-    #: (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped]) -> Array[Results::Result]
-    def with_format_arms(file, rows, root, parents)
+    # @rbs replaced: ^(Symbol) -> bool
+    #: (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped], ^(Symbol) -> bool) -> Array[Results::Result]
+    def with_format_arms(file, rows, root, parents, replaced)
       calls = {} #: Hash[[Integer, Integer, Integer, Integer], [String, Array[String]]]
       (file["calls"] || []).each do |entry|
         key = [entry.dig("start", "line"), entry.dig("start", "column"), entry.dig("end", "line"), entry.dig("end", "column")] #: [Integer, Integer, Integer, Integer]
-        calls[key] = [entry["return_type"].to_s, (entry["method_decls"] || []).uniq]
+        # Where an argument is untyped, scarp may take one overload of
+        # several, and the calls do not say so.
+        given = [*entry["arguments"]&.map { _1["type"] }, *entry["keywords"]&.values, *entry["keyword_splats"]] #: Array[String?]
+        type = given.any? { _1.nil? || _1.include?("untyped") } ? "untyped" : entry["return_type"].to_s
+        calls[key] = [type, (entry["method_decls"] || []).uniq]
       end
       defs = {} #: Hash[[Integer, String], untyped]
       [root, *parents.keys].each do |node|
@@ -638,21 +645,9 @@ module Sigfactory
         node = defs[[row.line, row.name]]
         next row unless row.body == "untyped" && node
 
-        type = FormatArms.type(node.children.last, ->(key) { calls[key] }, defined_names)
+        type = FormatArms.type(node.children.last, ->(key) { calls[key] }, replaced)
         type ? row.with(body: type, input: nil) : row
       end
-    end
-
-    # The names a checked Ruby file of the app defines a method under
-    # (Assigned::Code.defined_names), read once a check.
-    #: () -> Set[Symbol]
-    def defined_names
-      @defined_names ||= files_with_results.select { |_, file| file["kind"] == "ruby" }.keys.flat_map do |path|
-        text = @templates[path]&.text || own_text(path)
-        names = Assigned::Code.defined_names(Prism.parse(text).value)
-        # A name the text does not spell may be raise or fail.
-        names.include?(Assigned::Code::UNKNOWN) ? names + %i[raise fail] : names
-      end.to_set
     end
 
     # @rbs paths: Array[String]

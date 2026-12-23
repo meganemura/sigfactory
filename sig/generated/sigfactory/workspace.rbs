@@ -1256,6 +1256,12 @@ module Sigfactory
     # Action Controller's respond_to (Contracts#keeps_self).
     RESPOND_TO: ::String
 
+    # The classes and modules that answer a call on the collector.
+    COLLECTOR: Regexp
+
+    # The methods of the library it runs an arm through.
+    COLLECTING: Array[String]
+
     # Research, behind SIGFACTORY_RESPONSE_BLOCKS: the controllers whose
     # `respond_to` blocks write on the controller, as Action Controller
     # runs them with `call`. Only where the shipped contract that says so
@@ -1266,6 +1272,20 @@ module Sigfactory
     # @rbs facts: Facts
     # : (Hash[String, String], Facts) -> Set[String]
     def responders: (Hash[String, String], Facts) -> Set[String]
+
+    # Whether the app may put another method of a name in the place of the
+    # one an action's `respond_to` runs through (FormatArms), nil where it
+    # may for the methods every arm runs through, so no arm is read. A
+    # definition on a class that no controller inherits from reaches none.
+    # One that ran at boot counts for the collector alone: the facts say
+    # that the booted app holds Rails' own `respond_to`, and nothing of the
+    # collector.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs late: Array[Redefined::Definition]
+    # @rbs every: Array[Redefined::Definition]
+    # : (Hash[String, String], Facts, Array[Redefined::Definition], Array[Redefined::Definition]) -> (^(Symbol) -> bool)?
+    def displaced_arms: (Hash[String, String], Facts, Array[Redefined::Definition], Array[Redefined::Definition]) -> (^(Symbol) -> bool)?
 
     # Each variable the texts write by instance_variable_set, with the first
     # place, and the first place of a call that may write any variable.

@@ -2826,6 +2826,10 @@ module Sigfactory
 
     # Action Controller's respond_to (Contracts#keeps_self).
     RESPOND_TO = "ActionController::MimeResponds#respond_to"
+    # The classes and modules that answer a call on the collector.
+    COLLECTOR = /\A(?:Object|Kernel|BasicObject|(?:Action|Abstract)Controller\b.*)\z/ #: Regexp
+    # The methods of the library it runs an arm through.
+    COLLECTING = %w[respond_to negotiate_format response custom].freeze #: Array[String]
 
     # Research, behind SIGFACTORY_RESPONSE_BLOCKS: the controllers whose
     # `respond_to` blocks write on the controller, as Action Controller
@@ -2843,6 +2847,32 @@ module Sigfactory
       return none if %w[respond_to custom response].any? { ClosedWorld.may_define?(texts, _1) }
 
       facts.controllers.to_set { _1.name.delete_prefix("::") }
+    end
+
+    # Whether the app may put another method of a name in the place of the
+    # one an action's `respond_to` runs through (FormatArms), nil where it
+    # may for the methods every arm runs through, so no arm is read. A
+    # definition on a class that no controller inherits from reaches none.
+    # One that ran at boot counts for the collector alone: the facts say
+    # that the booted app holds Rails' own `respond_to`, and nothing of the
+    # collector.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs late: Array[Redefined::Definition]
+    # @rbs every: Array[Redefined::Definition]
+    #: (Hash[String, String], Facts, Array[Redefined::Definition], Array[Redefined::Definition]) -> (^(Symbol) -> bool)?
+    def displaced_arms(texts, facts, late, every)
+      return if Contracts.unkept(@contracts, facts.bodies, RESPOND_TO)
+
+      spaces = [*facts.namespaces, *(facts.outside || []).map(&:namespace)]
+      controllers = facts.controllers.to_set { _1.name.delete_prefix("::") }
+      above = spaces.select { controllers.include?(_1.name) }.filter_map { _1.superclass&.delete_prefix("::") }
+      apart = spaces.select { _1.kind == "class" && !_1.name.match?(/\A(?:Action|Abstract)Controller\b/) }.map(&:name).to_set - controllers - above
+      reaching = late.reject { |each| each.owners&.all? { apart.include?(_1.delete_prefix("::")) } }
+      reaching += (every - late).select { |each| !Redefined::READ_APART.include?(each.label) && (each.owners.nil? || each.owners.any? { COLLECTOR.match?(_1.delete_prefix("::")) }) }
+      return if COLLECTING.any? { ClosedWorld.may_define?(texts, _1, definitions: reaching) }
+
+      ->(name) { ClosedWorld.may_define?(texts, name.to_s, definitions: reaching) }
     end
 
     # Each variable the texts write by instance_variable_set, with the first
@@ -3278,6 +3308,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       # its methods stay untyped rather than lose a nil.
       template_stores = [] #: Array[Results::Assignment]
       typed = checked - project.without_nil(checked)
+      displaced = displaced_arms(texts, facts, late, Redefined.definitions(apart.merge(texts)))
       loop do
         # A pure reader keeps what a test of it said past a change that the
         # checker does not follow, and no result may stand on that: in the
@@ -3285,7 +3316,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         files = (rounds.zero? ? writer.files : writer.files_for(decisions, hypotheses: @hypotheses)).transform_values { Signatures.unmarked(_1) }
         project.reread_signatures(write_wanted(files))
         literal_exits = Set.new #: Set[String]
-        results = project.is_a?(ScarpProject) ? project.results(typed, literal_exits: literal_exits) : project.results(typed)
+        results = project.is_a?(ScarpProject) ? project.results(typed, literal_exits: literal_exits, replaced: displaced) : project.results(typed)
         # The same switch: an override of a method a signature declares
         # takes its body's type where the declaration's
         # result holds it (Results.fits?), so it reads what that result is.
@@ -4163,8 +4194,8 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     
     KEYED_SWITCHES = %w[
       SIGFACTORY_BARE_ENDS SIGFACTORY_BRANCH_ENDS SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CONTROLLER_RENDERS SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_ITERATOR_BLOCKS SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_EARLY_EXIT_RENDERS SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS SIGFACTORY_GENERIC_TAIL
-      SIGFACTORY_HELPER_RENDERS SIGFACTORY_HELPER_WRITE_CALLS SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_INITIALIZE_ARGUMENTS SIGFACTORY_INTERFACES SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LAST_STATEMENT SIGFACTORY_LEDGER SIGFACTORY_LITERAL_EXIT SIGFACTORY_MACRO_SENDS SIGFACTORY_MAILER_PARAMETERS SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
-      SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
+      SIGFACTORY_HELPER_RENDERS SIGFACTORY_HELPER_WRITE_CALLS SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_INITIALIZE_ARGUMENTS SIGFACTORY_INTERFACES SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LAST_STATEMENT SIGFACTORY_LEDGER SIGFACTORY_MACRO_SENDS SIGFACTORY_MAILER_PARAMETERS SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
+      SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_SHARED_VIEW_VARIABLES SIGFACTORY_CALLBACK_SYMBOLS SIGFACTORY_ACCESSOR_CALLERS SIGFACTORY_HELPER_VIEW_WRITES SIGFACTORY_TEMPLATE_WRITES
       SIGFACTORY_BUILT_WITH_NEW SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM SIGFACTORY_WRITER_READS SIGFACTORY_ATTACHMENT_SENDS SIGFACTORY_GROUPED_RELATIONS SIGFACTORY_LITERAL_CONSTANTS
       SIGFACTORY_COLLECTION_WRITES SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_VOID_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_RECORD_RESULTS SIGFACTORY_LITERAL_RESULTS

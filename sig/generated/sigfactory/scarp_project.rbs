@@ -18,8 +18,6 @@ module Sigfactory
 
     @refusals: KeptRefusals
 
-    @defined_names: Set[Symbol]?
-
     @checked_key: String?
 
     @with_results: bool
@@ -165,9 +163,13 @@ module Sigfactory
     def queries: (?Array[String], ?roots: bool) -> Array[Query]
 
     # @rbs paths: Array[String]
+    # replaced says whether the app may give a method of a name another
+    # body, where the app holds the `respond_to` that FormatArms reads, else
+    # nil.
     # @rbs literal_exits: Set[String]?
-    # : (?Array[String], ?literal_exits: Set[String]?) -> Array[Results::Result]
-    def results: (?Array[String], ?literal_exits: Set[String]?) -> Array[Results::Result]
+    # @rbs replaced: (^(Symbol) -> bool)?
+    # : (?Array[String], ?literal_exits: Set[String]?, ?replaced: (^(Symbol) -> bool)?) -> Array[Results::Result]
+    def results: (?Array[String], ?literal_exits: Set[String]?, ?replaced: (^(Symbol) -> bool)?) -> Array[Results::Result]
 
     # The value of the block of each call with no receiver whose name is
     # among names, as Project#block_results gives it, from the blocks
@@ -223,20 +225,15 @@ module Sigfactory
     # : (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped], Set[[Integer, String, bool]]) -> Array[Results::Result]
     def with_literal_exits: (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped], Set[[ Integer, String, bool ]]) -> Array[Results::Result]
 
-    # A research rule, on only with SIGFACTORY_RESPOND_TO=1: a def that
-    # ends with a respond_to block takes the union of its arms
-    # (FormatArms). It stands on no shipped contract yet.
+    # A def that ends with a respond_to block takes the union of its arms
+    # (FormatArms).
     # @rbs file: Hash[String, untyped]
     # @rbs rows: Array[Results::Result]
     # @rbs root: untyped
     # @rbs parents: Hash[untyped, untyped]
-    # : (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped]) -> Array[Results::Result]
-    def with_format_arms: (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped]) -> Array[Results::Result]
-
-    # The names a checked Ruby file of the app defines a method under
-    # (Assigned::Code.defined_names), read once a check.
-    # : () -> Set[Symbol]
-    def defined_names: () -> Set[Symbol]
+    # @rbs replaced: ^(Symbol) -> bool
+    # : (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped], ^(Symbol) -> bool) -> Array[Results::Result]
+    def with_format_arms: (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped], ^(Symbol) -> bool) -> Array[Results::Result]
 
     # @rbs paths: Array[String]
     # : (?Array[String]) -> Array[Results::Assignment]
