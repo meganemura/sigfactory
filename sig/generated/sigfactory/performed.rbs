@@ -423,11 +423,15 @@ module Sigfactory
     # : (Set[String], String) -> bool
     def on?: (Set[String], String) -> bool
 
-    # Where a call puts a method between a job and its arguments on an object
-    # that the text does not show.
+    # Where code that may run after the boot changes an object that the text
+    # does not show, which may be the class of a job or a part of Rails. Only
+    # a change that is shown to put no method between a job and its arguments
+    # is left out: a module of the app with no such method, its own and those
+    # of the modules it includes, or a method of another name.
     # @rbs every: Hash[String, Text]
-    # : (Hash[String, Text]) -> String?
-    def added: (Hash[String, Text]) -> String?
+    # @rbs mixed: Array[[String, String?]]
+    # : (Hash[String, Text], Array[[String, String?]]) -> String?
+    def added: (Hash[String, Text], Array[[ String, String? ]]) -> String?
 
     # Where code changes the class of the method, or one above it, after the
     # boot, whose state is all that the booted app tells.
@@ -732,6 +736,14 @@ module Sigfactory
     # @rbs found: Text
     # : (Prism::CallNode, Prism::Node?, Frame, String, bool, Text) -> void
     def called: (Prism::CallNode, Prism::Node?, Frame, String, bool, Text) -> void
+
+    # Whether a call that runs code on an object may give it a method on the
+    # way: code that the text does not show, or a def in the block. A call in
+    # the block is asked on its own.
+    # @rbs node: Prism::CallNode
+    # @rbs given: Array[Prism::Node]
+    # : (Prism::CallNode, Array[Prism::Node]) -> bool
+    def gives?: (Prism::CallNode, Array[Prism::Node]) -> bool
 
     # Whether a call of `with` may write the list of a job: Ruby's own calls
     # the writer of each keyword.

@@ -37,6 +37,18 @@ class PerformedLateTest < Minitest::Test
     ["def any.find(*) = 1", []],
     ["any.with(arguments: [\"wide\"]) { |job| job.perform_now }", []],
     ["any.with(**any)", []],
+    ["any.prepend(*[Wide])", []],
+    ["any.prepend(Module.new { def deserialize_arguments(_) = 1 })", []],
+    ["any.extend(Unknown)", []],
+    ["any.extend(Outer)", []],
+    ["any.class_eval { def deserialize_arguments(_) = 1 }", []],
+    ["any.class_eval(&any)", []],
+    ["any.class_eval(\"def new = 1\")", []],
+    ["any.define_method(any) { 1 }", []],
+    ["any.send(:define_method, any) { 1 }", []],
+    ["any.send(:remove_method, :deserialize)", []],
+    ["class << any\n      def weigh = 1\n    end", []],
+    ["Object.const_set(:PackJob, any)", []],
     ["def Crate.find(*) = any", %w[PackJob PackMailer]],
     ["ApplicationRecord.extend(Wide)", %w[PackJob PackMailer]],
     ["Crate.public_send(:extend, Wide)", %w[PackJob PackMailer]]
@@ -62,6 +74,11 @@ class PerformedLateTest < Minitest::Test
     "Crate.public_send(:recent)",
     "any.tagged(perform: 1)",
     "any.with(size: 1)",
+    "any.define_singleton_method(:weigh) { 1 }",
+    "any.instance_exec(1) { |one| weigh(one) }",
+    "any.prepend(\"wide\")",
+    "Class.new.include(Unknown).new",
+    "Parcel.class_eval { def deserialize = 1 }",
     "PackMailer.with(arguments: 1).packed(1).deliver_later"
   ].freeze
 
@@ -110,13 +127,13 @@ class PerformedLateTest < Minitest::Test
     sender = { "app/models/sender.rb" => format(SENDER, "HELD.define_singleton_method(:find) { |*| 1 }") }
     ["HELD = ActiveJob::Base", "HELD = [ActiveJob::Arguments]", "HELD = ActiveJob::Base.singleton_class", "Parcel.base = ActiveJob::Base", "ActiveJob::Base.tap { |base| HELD = base }",
      "ActiveSupport.on_load(:active_job) { HELD = self }", "ActiveSupport.on_load(:active_job) { |base| Parcel.base = base }", "module ActiveJob\n  class Base\n    HELD = self\n  end\nend",
-     "include ActiveJob", "HELD = GlobalID::Locator"].each do |line|
+     "include ActiveJob", "HELD = GlobalID::Locator", "HELD = Parcel.pick", "HELD, OTHER = Crate, 1"].each do |line|
       assert_empty types(sender.merge("config/initializers/odd.rb" => "#{line}\n")).compact, line
     end
     ["HELD = Crate", "OTHER = Crate\nHELD = OTHER", "HELD = ApplicationRecord.itself", "HELD = ActiveRecord::Base", "HELD ||= Crate"].each do |line|
       assert_equal TYPED.slice("PackJob", "PackMailer"), types(sender.merge("config/initializers/odd.rb" => "#{line}\n")).compact, line
     end
-    ["HELD = Parcel", "OTHER = Crate", "HELD = Crate.new"].each { |line| assert_equal TYPED, types(sender.merge("config/initializers/odd.rb" => "#{line}\n")), line }
+    ["HELD = Parcel", "OTHER = Crate", "HELD = Crate.new", "HELD = Struct.new(:size)"].each { |line| assert_equal TYPED, types(sender.merge("config/initializers/odd.rb" => "#{line}\n")), line }
   end
 
   # A bare call in what every class answers may run on the class of a job.
@@ -172,8 +189,8 @@ class PerformedLateTest < Minitest::Test
     family = lambda do |names|
       Sigfactory::Performed::Family.new(below: names.to_h { ["::#{_1}", ["::#{_1}"]] }, homes: names.to_h { ["::#{_1}", Set["::#{_1}"]] })
     end
-    names = %w[PackJob CrateJob PackMailer Sender Parcel Widens Widens::ClassMethods Other Other::ClassMethods ClassMethods Low Class Kernel]
-    wide = "module Wide\n  def weigh = 1\nend\nmodule Between\n  def arguments = []\nend\n"
+    names = %w[PackJob CrateJob PackMailer Sender Parcel Widens Widens::ClassMethods Other Other::ClassMethods ClassMethods Low Wide Between Outer Class Kernel]
+    wide = "module Wide\n  def weigh = 1\nend\nmodule Between\n  def arguments = []\nend\nmodule Outer\n  include Between\nend\n"
     performed = Sigfactory::Performed.new(jobs: [runs.("PackJob"), runs.("CrateJob")], mailers: [mailer], jobs_of: family.(%w[PackJob CrateJob]), mailers_of: family.(%w[PackMailer]),
       lent: {}, selves: names.to_h { ["::#{_1}", "::#{_1}"] }, records: { "::Crate" => Set["Crate", "ApplicationRecord"] }, texts: texts.merge("app/models/wide.rb" => wide), unread: {}, spoken: {})
     calls = [named(3, "perform_later", "PackJob", "::Integer", "::PackJob.perform_later"), named(4, "packed", "PackMailer", "::Integer", "::PackMailer.packed"),

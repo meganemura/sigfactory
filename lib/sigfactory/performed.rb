@@ -97,7 +97,7 @@ module Sigfactory
 
     # The calls that give a class a method while the app runs, whose body no
     # reading of the class shows.
-    ADDS = %i[define_singleton_method define_method extend include prepend alias_method].to_set.freeze #: Set[Symbol]
+    ADDS = %i[define_singleton_method define_method extend include prepend alias_method remove_method undef_method attr attr_reader attr_writer attr_accessor].to_set.freeze #: Set[Symbol]
 
     # The parts of Rails between the call of a job or a mail and its method.
     RAILS = /\A(?:::)?(?:ActiveJob|ActionMailer|AbstractController|GlobalID)(?:::|\z)(?!QueueAdapters)(?!.*(?:Error|Test\w*|Preview|Railtie|LogSubscriber|VERSION)\z)/ #: Regexp
@@ -194,9 +194,9 @@ module Sigfactory
       :codes, #: Array[[String, Integer]] -- the capitalized words that a longer string holds where code names a class
       :performs, #: Array[Integer] -- the lines where a call takes `perform` as the name of a method
       :opened, #: Array[[String, Integer]] -- a class that code changes after the boot
-      :held, #: Array[[String, String]] -- a constant, with a class that the text puts in it
+      :held, #: Array[[String, String]] -- a constant, with a class that the text puts in it, "?" where it does not say which
       :mixed, #: Array[[Array[String], Array[String]?]] -- a module, with the class or module that a call after its body mixes it into, nil where the text does not say, each by the names it may have there, innermost first
-      :added, #: Array[[String, Array[String], Integer]] -- "module" or "method", and which one, that a call puts on an object the text does not show
+      :added, #: Array[[String, Array[String], Integer]] -- "module" or "method", and which one, or "other", that later code puts on an object the text does not show
       :module_defs, #: Array[[String, String]] -- a module, and a method it defines
       :loose, #: Array[Integer] -- the lines where the class of any job or mailer may be a value
       :aimed, #: Array[[String, Integer, String, String]] -- a name's kind, line, and word, with the last name of the class it is said to
@@ -303,7 +303,7 @@ module Sigfactory
       @closed = {} #: Hash[String, String]
       run, = pages.find { |_, text| text.scrub.match?(PAGE_RUNS) }
       run &&= "#{run} may run a job or change its arguments, and the check does not read that file"
-      late = added(every)
+      late = added(every, mixed) || @opened["?"]
       run ||= "#{late} may change what Active Job hands on" if late
       @run = run #: String?
       by_name = every.find { |_, text| !text.performs.empty? }
@@ -570,14 +570,33 @@ module Sigfactory
     #: (Set[String], String) -> bool
     def on?(names, owner) = names.include?(owner) || names.include?(last(owner))
 
-    # Where a call puts a method between a job and its arguments on an object
-    # that the text does not show.
+    # Where code that may run after the boot changes an object that the text
+    # does not show, which may be the class of a job or a part of Rails. Only
+    # a change that is shown to put no method between a job and its arguments
+    # is left out: a module of the app with no such method, its own and those
+    # of the modules it includes, or a method of another name.
     # @rbs every: Hash[String, Text]
-    #: (Hash[String, Text]) -> String?
-    def added(every)
-      between = every.values.flat_map(&:module_defs).filter_map { |name, method| name if BETWEEN.include?(method) }.to_set
+    # @rbs mixed: Array[[String, String?]]
+    #: (Hash[String, Text], Array[[String, String?]]) -> String?
+    def added(every, mixed)
+      own = every.values.flat_map(&:module_defs).filter_map { |name, method| name if BETWEEN.include?(method) }.to_set
+      between = own | mixed.filter_map { |name, host| host if host && (own.include?(name) || !name.start_with?("::")) }
+      loop do
+        more = mixed.filter_map { |name, host| host if host && between.include?(name) }.to_set - between
+        break if more.empty?
+
+        between |= more
+      end
       every.each do |path, text|
-        _, _, line = text.added.find { |how, name, _| how == "module" ? on?(between, known(name)) || between.any? { last(_1) == known(name) } : BETWEEN.include?(name.first.to_s) }
+        _, _, line = text.added.find do |how, names, _|
+          case how
+          when "module"
+            name = known(names)
+            name.start_with?("::") ? between.include?(name) : !@own_names.include?(name) || between.any? { last(_1) == name }
+          when "method" then BETWEEN.include?(names.first.to_s)
+          else true
+          end
+        end
         return "#{path}:#{line}" if line
       end
       nil
@@ -935,6 +954,7 @@ module Sigfactory
         walk(node.body, node, inner, path, wraps, found) if node.body
         return
       when Prism::SingletonClassNode
+        found.added << ["other", [], line] unless constant?(node.expression) || node.expression.is_a?(Prism::SelfNode) || boot?(path, frame)
         frame = frame.with(me: false, body: false)
       when Prism::DefNode
         found.defines << node.name
@@ -947,7 +967,12 @@ module Sigfactory
         frame = frame.with(late: true, me: frame.kind != "top" && frame.body && node.receiver.nil?, body: false, block: frame.block, jobs: [], call: nil)
       when Prism::ConstantWriteNode, Prism::ConstantPathWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantPathOrWriteNode
         to = node.is_a?(Prism::ConstantPathWriteNode) || node.is_a?(Prism::ConstantPathOrWriteNode) ? last(node.target.slice) : node.name.to_s
-        named_in(node.value).each { |one| found.held << [to, opened_name(one, frame)] }
+        named = named_in(node.value)
+        named.each { |one| found.held << [to, opened_name(one, frame)] }
+        made = node.value.is_a?(Prism::CallNode) && constant?(node.value.receiver) && %i[new define].include?(node.value.name)
+        found.held << [to, "?"] if named.empty? && !made
+      when Prism::ConstantTargetNode, Prism::ConstantPathTargetNode
+        found.held << [last(node.slice), "?"]
       when Prism::ConstantReadNode, Prism::ConstantPathNode
         constant(node, parent, frame, path, found)
         node.compact_child_nodes.each { walk(_1, node, frame, path, wraps, found) unless constant?(_1) }
@@ -1256,17 +1281,26 @@ module Sigfactory
       # A module on the class of a job runs its bare calls there.
       host = ROOTS.first(1) if constant?(on) && @home_names.include?(last(on&.slice.to_s))
       found.opened << [holder, line] if own && holder && !frame.body && !frame.block && !boot?(path, frame)
+      # A class that the call itself makes is no part of the way.
+      root = innermost(node.receiver)
+      return if constant?(root) && !constant?(on) && %w[Class Module].include?(root&.slice.to_s.delete_prefix("::"))
+
       if %i[include extend prepend].include?(how)
-        # A module that the text does not name may be any one of the app.
-        found.uses << late(path, line) if given.any? { !constant?(_1) } && host && ROOTS.include?(last(host.first.to_s))
+        # A module that the text does not name may be any one of the app. A
+        # string has a prepend of its own.
+        unnamed = given.any? { !constant?(_1) && !_1.is_a?(Prism::StringNode) && !_1.is_a?(Prism::InterpolatedStringNode) }
+        found.uses << late(path, line) if unnamed && host && ROOTS.include?(last(host.first.to_s))
+        found.added << ["other", [], line] if unnamed && !host && !boot?(path, frame)
         given.each do |each|
           next unless constant?(each)
 
           found.mixed << [named_here(each, frame), host] unless own && frame.body && frame.kind == "class" && !ROOTS.include?(holder.to_s)
           found.added << ["module", named_here(each, frame), line] unless host || boot?(path, frame)
         end
-      elsif (word = given.first).is_a?(Prism::SymbolNode) || word.is_a?(Prism::StringNode)
-        found.added << ["method", [word.unescaped], line] unless host || boot?(path, frame)
+      elsif !host && !boot?(path, frame)
+        named = %i[define_method define_singleton_method alias_method].include?(how) ? given.first(1) : given
+        found.added << ["other", [], line] if named.empty?
+        named.each { |each| found.added << (each.is_a?(Prism::SymbolNode) || each.is_a?(Prism::StringNode) ? ["method", [each.unescaped], line] : ["other", [], line]) }
       end
     end
 
@@ -1294,6 +1328,11 @@ module Sigfactory
       sent = how.unescaped.to_sym if how.is_a?(Prism::SymbolNode) || how.is_a?(Prism::StringNode)
       if ADDS.include?(node.name) then adds(node, node.name, given, frame, path, found)
       elsif sent && ADDS.include?(sent) then adds(node, sent, rest.to_a, frame, path, found)
+      end
+      run = sent || node.name
+      if !boot?(path, frame) && node.receiver && !node.receiver.is_a?(Prism::SelfNode)
+        unknown = !constant?(node.receiver) && ON_CLASS.include?(run) && run != :singleton_class && gives?(node, (sent ? rest : given).to_a)
+        found.added << ["other", [], line] if unknown || %i[const_set remove_const].include?(run)
       end
       if node.name == :singleton_class && RAILS.match?(node.receiver&.slice.to_s) && !(parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node))
         found.uses << late(path, line)
@@ -1341,6 +1380,27 @@ module Sigfactory
       site = Site.new(job: job_of(node.receiver), me: frame.me ? owner : nil, owner: owner, bare: node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode), block: frame.block,
         held: (node.receiver.slice if node.receiver.is_a?(Prism::InstanceVariableReadNode)))
       (found.sites[key] ||= []) << site
+    end
+
+    # Whether a call that runs code on an object may give it a method on the
+    # way: code that the text does not show, or a def in the block. A call in
+    # the block is asked on its own.
+    # @rbs node: Prism::CallNode
+    # @rbs given: Array[Prism::Node]
+    #: (Prism::CallNode, Array[Prism::Node]) -> bool
+    def gives?(node, given)
+      block = node.block
+      return true unless block.is_a?(Prism::BlockNode)
+      return true if given.first.is_a?(Prism::StringNode) || given.first.is_a?(Prism::InterpolatedStringNode)
+
+      left = [block.body] #: Array[Prism::Node?]
+      until left.empty?
+        inner = left.pop or next
+        return true if inner.is_a?(Prism::DefNode) && BETWEEN.include?(inner.name.to_s)
+
+        left.concat(inner.compact_child_nodes)
+      end
+      false
     end
 
     # Whether a call of `with` may write the list of a job: Ruby's own calls
