@@ -239,6 +239,35 @@ def generate!: (name: ::String, ?email: ::String?) ?{ (?) -> untyped } -> (::Cus
 - In a project that is no Rails app nothing gets one, since the callers of a gem are not there to show where a library's signature refuses a value that runs.
 - `sigfactory rbs` prints how many there are, and `.sigfactory/results.json` gives the type with an `=` in front among what the parameter asks for.
 
+#### A value that an instance variable keeps
+
+```ruby
+class EmailSettings
+  def initialize(env) = @env = env
+  def from_address = @env["MAILER_FROM_ADDRESS"].presence
+end
+
+class ReceiptMailer < ApplicationMailer
+  def receipt(customer)
+    @customer = customer
+    mail(to: @customer.email)
+  end
+end
+```
+
+```rbs
+def initialize: (::Sigfactory::_Needs_index env) -> void
+def receipt: (::Sigfactory::_Needs_email customer) -> untyped
+```
+
+With `SIGFACTORY_STORED_PARAMETERS=1` beside `SIGFACTORY_INTERFACES=1`, a read of the variable counts as a read of the parameter. There are three cases:
+
+- **The run that keeps the value also asks it**, as `receipt` does. It may ask through an `attr_reader`, through a method that it calls on itself, or through an object that it makes for one call, as in `Import::Avatar.new(user).attach`. This is the same statement as every other interface: a call with a value that lacks the method never comes back.
+- **No method of the class asks the variable for anything.** Then the parameter takes any value and gets `top`.
+- **Only another method of the object asks**, as `from_address` does. `EmailSettings.new(nil)` raises nothing, so this says less: an object made with such a value has a public method that never comes back. The interface holds what every run of each public method calls. `sigfactory check` never reports a call for it: a caller that may pass another value takes the interface away. `sigfactory rbs` prints how many there are, and `.sigfactory/results.json` marks them with `kept`.
+
+All of them need the write to be the only one that can reach the variable: in the class, in the classes above and below it, in the modules they mix in, by an attribute writer, and by a name that the code computes. A method other than `initialize` must also never run again on the same object before it ends, as far as the names in the code show.
+
 #### A body that asks for more on some ways
 
 ```ruby

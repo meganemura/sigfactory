@@ -1,9 +1,9 @@
 # Parameters kept in an instance variable
 
-A rule on paper. Nothing in `lib/` reads a parameter through a variable yet.
+`lib/sigfactory/stored.rb` builds the three rules below behind `SIGFACTORY_STORED_PARAMETERS=1`, off by default. `test/stored_test.rb` holds each case to what Ruby does.
 
 `@user = user` ends the reading of a parameter today: what the class does with `@user` afterwards is not counted as something done with `user`.
-Three rules read on. The first two need no new kind of statement. The third does, so it waits for a decision on [the goals](../../docs/goals.md#where-types-come-from).
+Three rules read on. The first two need no new kind of statement. The third does, and [the goals](../../docs/goals.md#where-types-come-from) name it apart.
 
 ## How many there are
 
@@ -18,6 +18,8 @@ The numbers for each rule below are from a prototype that ran on the arguments o
 2. **No write by name.** No text sets a variable of that name, or of a name it computes, on an object that may be one of these (`Outline.variable_sets`, as for the types of variables).
 3. **A reader is Ruby's own.** `x` or `self.x` reads the variable where `attr_reader :x` makes the method and nothing else may answer the name.
 4. **The method does not run again inside itself.** For a method other than `initialize`, the names it calls, and the names the app's defs of those names call, never lead back to its own name, and none of them passes `self` on. Otherwise the variable may hold the value of the second call when the first one reads it.
+
+Points 1 and 2 are asked of the rules that decide the type of a variable. Each store gets a type that nothing else has, the type of the variable is decided from the writes as in every round, and the variable holds the parameter where that very type comes out. So a write that keeps a type away from a variable keeps the parameter away too.
 
 ## Rule A. One run stores the value and asks it
 
@@ -59,6 +61,12 @@ It does not hold where something outside these texts reads the variables of the 
 
 By reading the list, about 9 parameters: `username`, `doc_path`, `line`, and the `name` and `text` of `Sound` among them.
 
+Three more things take the variable out:
+
+- A method of the class that gives the value back, since what its caller does with the answer is not followed.
+- A symbol or a string with the name of the variable or of its reader in a text that opens the class, as `delegate :title, to: :book` has.
+- For a method that hands its own parameter to the object, a public reader: `new(x).book.title` asks. The parameter of `initialize` itself keeps `top` there.
+
 ## Rule C. The object asks, and no run of initialize does
 
 ```ruby
@@ -72,11 +80,12 @@ end
 So the interface would not say "a value without `[]` never comes back from this call". It would say: **an object made with such a value has a public method that can never end.**
 S is the union, over the public methods of the class, of what every run of each asks of `@x`. A call that a method makes on some ways only is not in it, so an object that is asked for more in one state than in another gets no wrong demand.
 
-This is a weaker sentence than the goals allow today: they speak of every run of the body that has the parameter. An object can be made and never used, and then the value that lacks S is there and the statement "every value there answers S" is false. That is why it is a question of the goals and not of the proof. If it is allowed:
+This is a weaker sentence than the goals allow today: they speak of every run of the body that has the parameter. An object can be made and never used, and then the value that lacks S is there and the statement "every value there answers S" is false. That is why it is a question of the goals and not of the proof. The goals allow it with these conditions:
 
 1. It never gives a new line at a caller. A caller that passes a value that may lack a method of S takes the interface away, also where that value surely lacks it.
 2. It is counted in a row of its own.
-3. The same holds for the type of a place, where every read of `@x` hands it on: `File.join(@base, "blob")`.
+3. It holds no type of a place: `File.join(@base, "blob")` says nothing yet, since no rule here shows that the class does nothing else with the value.
+4. Every run of `initialize` that ends keeps the value, and no class below has an `initialize` of its own that the checker may reach in its place. A public method that a class below answers itself asks only for what both ask.
 
 The prototype gives 16 with an interface: 11 on Campfire, 3 on CodeTriage, 2 on Lobsters. The types of places are not counted yet.
 

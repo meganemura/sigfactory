@@ -277,6 +277,77 @@ class InterfacesShopTest < Minitest::Test
     ENV.delete("SIGFACTORY_HANDED_ON")
   end
 
+  # The classes of the parameters that an instance variable keeps.
+  STORED = <<~RUBY
+    class StoredEnvironment
+      def initialize(env, label)
+        @env, @label = env, label
+      end
+
+      def self.from(env) = new(env, "x").address
+
+      def self.nothing = new(nil, JSON.parse("1"))
+
+      def address = @env.address
+
+      def heading = "\#{@label}"
+    end
+
+    class StoredTurned
+      attr_accessor :env
+
+      def initialize(env) = @env = env
+
+      def address = @env.address
+    end
+
+    class StoredMailer < ActionMailer::Base
+      def receipt(person)
+        keep(person)
+        mail(to: @person.email)
+      end
+
+      private
+
+      def keep(person)
+        @person = person
+        @person.name
+      end
+    end
+  RUBY
+
+  def test_a_parameter_is_read_on_through_the_variable_that_keeps_it
+    shop do |dir|
+      Probe.write(dir, "app/models/stored_environment.rb", STORED[/\Aclass StoredEnvironment.*?^end\n/m])
+      Probe.write(dir, "app/models/stored_turned.rb", STORED[/^class StoredTurned.*?^end\n/m])
+      Probe.write(dir, "app/mailers/stored_mailer.rb", STORED[/^class StoredMailer.*?^end\n/m])
+      with_interfaces do
+        status, _out, err = Shop.sigfactory(dir, "rbs")
+        assert_equal 0, status, err
+        assert_equal ["untyped env, untyped label", "untyped env", "untyped env", "untyped person"], stored(dir)
+        ENV["SIGFACTORY_STORED_PARAMETERS"] = "1"
+        status, out, err = Shop.sigfactory(dir, "rbs")
+        assert_equal 0, status, err
+        assert_match(/an interface of what the body needs, 2 one of what the object needs/, out)
+        # `new(nil, ...)` raises nothing, so it lets nil through and gets no
+        # line. An attribute writer may store another value.
+        assert_equal ["::Sigfactory::_Needs_address? env, top label", "::Sigfactory::_Needs_address env", "untyped env", "::Sigfactory::_Needs_name person"], stored(dir)
+        _status, after, = Shop.sigfactory(dir, "check", "--no-baseline")
+        assert_empty after.lines.grep(/stored_/)
+      end
+    end
+  ensure
+    ENV.delete("SIGFACTORY_STORED_PARAMETERS")
+  end
+
+  def stored(dir)
+    texts = %w[stored_environment stored_turned stored_mailer].to_h { [_1, File.read(File.join(dir, "sig/sigfactory/#{_1}.rbs"))] }
+    # The overload that callers use stands last, after the one for the body.
+    [["stored_environment", "initialize"], ["stored_environment", "self.from"], ["stored_turned", "initialize"], ["stored_mailer", "keep"]].map do |file, name|
+      texts.fetch(file)[/def #{Regexp.escape(name)}: .*(?:\n +\| .*)*/].lines.last[/\((.*?)\) (?:\?\{|->)/, 1]
+    end
+  end
+
   # Each model hands its parameter to a belongs_to, and something else than
   # the writer that Active Record made for that class may take the value.
   TAKEN = {

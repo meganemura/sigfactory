@@ -950,13 +950,14 @@ module Sigfactory
     # and a value of a class without the methods is refused as before. The
     # body reads such a parameter untyped, since nil has none of them. The
     # type of a place that a value is handed on to does not take nil so: the
-    # callee refuses that nil too.
+    # callee refuses that nil too. An object that keeps its value may be made
+    # with nil and never be asked, so there a caller may also pass nil alone.
     # @rbs row: Row
     # @rbs type: String -- as the checker prints it
     #: (Row, String) -> bool
     def self.let(row, type)
       arms = Results.arms(type)
-      row.flag.nil? && row.decision.asks.none? { wanted?(_1) } && !row.decision.passes.include?("nil") && arms.include?("nil") && !arms.all? { VALUES.include?(_1) }
+      row.flag.nil? && row.decision.asks.none? { wanted?(_1) } && !row.decision.passes.include?("nil") && arms.include?("nil") && (row.decision.kept || !arms.all? { VALUES.include?(_1) })
     end
 
     # The type of what a call passes to the parameter, nil where the text
