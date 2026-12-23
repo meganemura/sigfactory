@@ -698,9 +698,8 @@ module Sigfactory
     # each with a method whose type the app gets from one, such as that a
     # controller runs inside a request. Then each read in a method of a
     # model that the check took to run on a saved record, as the check
-    # would print it without that. Between them, where Assigned.built_with_new?
-    # is on, each place that could build an object behind initialize. Nothing fails on these: any method can
-    # be called on a record from `new`, and most never are.
+    # would print it without that. Nothing fails on these: any method can be called on a record
+    # from `new`, and most never are.
     # @rbs paths: Array[String]
     # @rbs json: bool
     #: (Array[String], json: bool) -> Integer
@@ -710,7 +709,6 @@ module Sigfactory
       wanted = scope(paths, project, facts) or return 2
       contracts = Signatures.assumed(facts, declared, sources, @workspace.contracts, written: written(project, facts, declared))
       contracts.each { |method, sentence| @out.puts(json ? JSON.generate({ method: method, assumed: sentence }) : "#{method}: #{sentence}") }
-      built_with_new(ruby_texts(project), facts, json:) if facts.infer_types
       unless facts.held_constants.empty?
         method = "#{count(facts.held_constants.size, "constant")} written with a literal"
         @out.puts(json ? JSON.generate({ method:, assumed: LiteralConstants::PREMISE }) : "#{method}: #{LiteralConstants::PREMISE}")
@@ -720,17 +718,6 @@ module Sigfactory
       @err.puts "#{count(contracts.size, "assumption")} of the types sigfactory ships" unless contracts.empty?
       @err.puts "#{count(taken.size, "read")} taken as #{taken.size == 1 ? "a read" : "reads"} of a saved record"
       0
-    end
-
-    # @rbs texts: Hash[String, String]
-    # @rbs facts: Facts
-    # @rbs json: bool
-    #: (Hash[String, String], Facts, json: bool) -> void
-    def built_with_new(texts, facts, json:)
-      Assigned::Code.new(texts, facts.templates, library: @workspace.library(facts, texts.keys)).assumptions.each do |place|
-        sentence = "#{place.what}, taken never to build an object of the app without initialize"
-        @out.puts(json ? JSON.generate({ path: place.path, line: place.line, assumed: sentence }) : "#{place.path}:#{place.line}: #{sentence}")
-      end
     end
 
     # Type, call, and verification coverage over the checked files.
