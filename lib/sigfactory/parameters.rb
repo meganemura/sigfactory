@@ -319,7 +319,7 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> Array[[Regexp, String]]
     def self.fitted(texts)
-      texts.flat_map do |path, text|
+      texts.flat_map do |path, text| #$ [Regexp, String]
         next [] unless text.include?("\#{")
 
         found = [] #: Array[[Regexp, String]]
