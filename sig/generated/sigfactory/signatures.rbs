@@ -1805,13 +1805,6 @@ module Sigfactory
       # : (Array[String], ?Set[String]) -> Array[String]
       def lineage: (Array[String], ?Set[String]) -> Array[String]
 
-      # A writer's answer describes the body Ruby installed, never another
-      # implementation that a call on the same nominal type can reach.
-      # @rbs owner: String
-      # @rbs name: String
-      # : (String, String) -> bool
-      def sole_writer?: (String, String) -> bool
-
       # Whether the class or module itself gives its instances the method:
       # the booted app reports it there, or a signature declares it.
       # @rbs owner: String
@@ -2850,7 +2843,8 @@ module Sigfactory
 
       # The declaration line with nothing after the name. Every declaration
       # of a class must give the same type parameters, so it copies the
-      # other signatures'.
+      # other signatures'. A name that a signature declares as an alias takes
+      # no declaration, so what the alias stands for is written.
       # : () -> String
       def head: () -> String
 

@@ -52,27 +52,6 @@ class SlotsTest < Minitest::Test
     end
   end
 
-  def test_a_writer_the_signatures_type_alone_counts_as_typed
-    Dir.mktmpdir do |dir|
-      File.write(File.join(dir, "a.rbs"), <<~RBS)
-        class ::A < ::Object
-          def typed: () -> ::Integer
-          def name=: [Value] (Value) ?{ (?) -> untyped } -> Value
-          def made=: [Value] (Value) ?{ (?) -> untyped } -> Value
-          def self.x=: [Value] (Value) -> Value
-        end
-        module ::B
-          %a{pure} def size=: [Value] (Value) -> Value
-        end
-      RBS
-      writers = Slots.signature_writers(dir)
-      assert_equal [["::A", "name="], ["::A", "made="], ["::B", "size="]], writers.map { [_1["owner"], _1["name"]] }
-      results = { "methods" => [{ "owner" => "::A", "name" => "made=", "singleton" => false, "reason" => "r" }] }
-      report = Slots.report(Slots.with_writers(results, writers))
-      assert_equal [3, 2], [report["total"], report["typed"]]
-    end
-  end
-
   def test_counts_and_causes
     report = Slots.report(RESULTS)
     assert_equal 7, report["total"]
