@@ -90,6 +90,25 @@ module Sigfactory
     # parameters or more handed over with `&` gets that warning.
     LIBRARY_BLOCK: String
 
+    # graphql-ruby runs the block of these with instance_exec on the field,
+    # the argument, or the enum's value it makes, so a call in it with no
+    # receiver is not one on the class around it. Which class that object
+    # has is a setting of the app (`field_class`), and it may differ from
+    # one type to the next, so self answers what any of them does. An
+    # untyped self would refuse every call: the checkers look up a call
+    # with no receiver on it as on a type with no methods.
+    GRAPHQL_MACROS: Array[String]
+
+    GRAPHQL_DEFINITIONS: Array[String]
+
+    GRAPHQL_DEFINITION: String
+
+    GRAPHQL_BLOCK: String
+
+    GRAPHQL_MEMBERS: String
+
+    GRAPHQL_PATH: String
+
     # Finders that can load a partial record from the current scope.
     RECORD_FINDERS: Array[String]
 
@@ -714,7 +733,7 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
-      @ahead: Hash[String, Array[[ Regexp, String ]]]
+      @resting: Array[[ String, Contracts::Contract ]]
 
       @written: Hash[String, String]
 
@@ -768,9 +787,9 @@ module Sigfactory
 
       @endpoint_names: Array[String]?
 
-      @relation_names: Array[String]?
+      @graphql_names: Array[String]?
 
-      @resting: Array[[ String, Contracts::Contract ]]
+      @relation_names: Array[String]?
 
       @shipped_contract_names: Set[[ String, String ]]?
 
@@ -825,6 +844,8 @@ module Sigfactory
       @ahead_answers: Hash[[ Array[String], String ], String?]
 
       @routed: Set[String]
+
+      @ahead: Hash[String, Array[[ Regexp, String ]]]
 
       attr_reader files: Hash[String, String]
 
@@ -1730,6 +1751,23 @@ module Sigfactory
       # @rbs method: Facts::Method
       # : (String, Facts::Method) -> String?
       def endpoint_block: (String, Facts::Method) -> String?
+
+      # The block of a macro of graphql-ruby, on its own class or module or
+      # on a class of the app's that wraps the macro. A resolver method of
+      # the app may have the name `value` too, and that one is no macro.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # : (String, Facts::Method) -> String?
+      def graphql_block: (String, Facts::Method) -> String?
+
+      # The names that a field, an argument, or an enum's value answers, of
+      # graphql-ruby's own classes and the app's.
+      # : () -> Array[String]
+      def graphql_names: () -> Array[String]
+
+      # What the block of such a macro runs on.
+      # : () -> String?
+      def graphql_definition: () -> String?
 
       # The self of a params block in the body of an API or a helper module
       # whose `params` is Grape's own.

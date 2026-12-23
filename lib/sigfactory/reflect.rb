@@ -558,7 +558,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
                                                                     view_classes.flat_map { _1[:helpers] } + value_classes(read.map(&:last)) +
                                                                     library.map { Namespaces::MODULE_NAME.bind_call(_1) } +
                                                                     typed + enclosing + expanded_classes(expansions) + named_classes(asked["named_classes"]) + [*object&.fetch(:superclass)] + endpoint_classes(endpoints) +
-                                                                    value_classes([{ attributes: (forms || []).flat_map { _1.fetch(:attributes) }, virtual_attributes: [] }]) + graphql_values(graphql)),
+                                                                    value_classes([{ attributes: (forms || []).flat_map { _1.fetch(:attributes) }, virtual_attributes: [] }]) + graphql_values(graphql) + graphql_definitions),
         referenced: referenced,
         indexed: indexed(reader, referenced || []),
         delegate_links: evidence&.links(models) || {},
@@ -675,6 +675,13 @@ def self.graphql_type_arguments = @graphql_type_arguments
       return [] unless graphql
 
       (graphql.fetch(:arguments) + graphql.fetch(:readers)).flat_map { _1.fetch(:reads) || [] }.grep(/\A::/).map { _1.delete_prefix("::") }.uniq
+    end
+
+    # What graphql-ruby runs the block of `field`, `argument`, and an enum's
+    # `value` on, whether the app asks for the types of the arguments or not.
+    #: () -> Array[String]
+    def self.graphql_definitions
+      defined?(::GraphQL::Schema::Field) ? ["GraphQL::Schema::Field", "GraphQL::Schema::Argument", "GraphQL::Schema::EnumValue"] : []
     end
 
     # The endpoints of the Grape APIs the app holds (Endpoints), nil where

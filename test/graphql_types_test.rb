@@ -68,6 +68,26 @@ class GraphqlTypesTest < Minitest::Test
   end
 
   # What a place in the app's code takes, by what it does.
+  # graphql-ruby runs the block of `field`, `argument`, and an enum's
+  # `value` on what it makes, so a call in it is not one on the class
+  # around it, and it answers what the app's own field class adds.
+  def test_the_block_of_a_macro_runs_on_what_it_makes
+    order = Shop.facts.namespaces.find { _1.name == "Order" }
+    method = ->(name, singleton) { order.defined_methods.first.with(name:, singleton:, visibility: "public", parameters: []) }
+    made = ->(name, superclass, *methods) { order.with(name:, superclass:, includes: [], extends: [], defined_methods: methods, generated_methods: [], record: nil) }
+    added = [made.call("BaseField", "GraphQL::Schema::Field", method.call("guarded_by", false)), made.call("BaseObject", "GraphQL::Schema::Object", method.call("field", true), method.call("value", false))]
+    outside = [made.call("GraphQL::Schema::Field", nil, method.call("argument", false)), made.call("GraphQL::Schema::Object", nil, method.call("field", true))].map { Facts::Outside.new(namespace: _1, library: "graphql", app_methods: []) }
+    files = Sigfactory::Signatures.of(Shop.facts.with(namespaces: Shop.facts.namespaces + added, outside: Shop.facts.outside + outside), Shop.declarations)
+    text = files.values.join
+    self_type = "[self: ::Sigfactory::GraphqlDefinition]"
+    assert_equal ["argument", "guarded_by"], files.fetch("_graphql.rbs").scan(/def (\w+):/).flatten
+    base = text[/class ::BaseObject.*?^end/m]
+    assert_match(/def self\.field: .*#{Regexp.escape(self_type)}/, base)
+    refute_match(/def value: .*self:/, base)
+    assert_match(/def argument: .*#{Regexp.escape(self_type)}/, text[/class ::GraphQL::Schema::Field.*?^end/m])
+    refute Sigfactory::Signatures.of(Shop.facts, Shop.declarations).key?("_graphql.rbs")
+  end
+
   def test_a_place_takes_only_what_it_may_change
     {
       "argument count" => ["(count: untyped, line: ::LineInput,", "quantity: () -> ::Integer"],

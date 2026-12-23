@@ -359,6 +359,11 @@ module Sigfactory
     # : (Hash[Symbol, untyped]?) -> Array[String]
     def self.graphql_values: (Hash[Symbol, untyped]?) -> Array[String]
 
+    # What graphql-ruby runs the block of `field`, `argument`, and an enum's
+    # `value` on, whether the app asks for the types of the arguments or not.
+    # : () -> Array[String]
+    def self.graphql_definitions: () -> Array[String]
+
     # The endpoints of the Grape APIs the app holds (Endpoints), nil where
     # it has none.
     # @rbs root: String

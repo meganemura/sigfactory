@@ -150,6 +150,20 @@ module Sigfactory
     # parameters or more handed over with `&` gets that warning.
     LIBRARY_BLOCK = "?{ (untyped) -> untyped }" #: String
 
+    # graphql-ruby runs the block of these with instance_exec on the field,
+    # the argument, or the enum's value it makes, so a call in it with no
+    # receiver is not one on the class around it. Which class that object
+    # has is a setting of the app (`field_class`), and it may differ from
+    # one type to the next, so self answers what any of them does. An
+    # untyped self would refuse every call: the checkers look up a call
+    # with no receiver on it as on a type with no methods.
+    GRAPHQL_MACROS = %w[field argument value].freeze #: Array[String]
+    GRAPHQL_DEFINITIONS = %w[GraphQL::Schema::Field GraphQL::Schema::Argument GraphQL::Schema::EnumValue].freeze #: Array[String]
+    GRAPHQL_DEFINITION = "Sigfactory::GraphqlDefinition" #: String
+    GRAPHQL_BLOCK = "?{ (untyped) [self: ::#{GRAPHQL_DEFINITION}] -> untyped }" #: String
+    GRAPHQL_MEMBERS = "GraphQL::Schema" #: String
+    GRAPHQL_PATH = "_graphql.rbs" #: String
+
     # Finders that can load a partial record from the current scope.
     RECORD_FINDERS = %w[find find_by find_by! find_signed first first! last last! take take! sole].freeze #: Array[String]
 
@@ -1142,6 +1156,7 @@ module Sigfactory
     # the two never disagree.
     class Writer
       # @rbs @relation_names: Array[String]?
+      # @rbs @graphql_names: Array[String]?
       # @rbs @endpoint_names: Array[String]?
       # @rbs @settled_inputs: Array[Facts::EndpointInput]?
       # @rbs @form_break: String?
@@ -3036,6 +3051,41 @@ module Sigfactory
         self_type && "?{ (?) [self: ::#{self_type}] -> untyped }"
       end
 
+      # The block of a macro of graphql-ruby, on its own class or module or
+      # on a class of the app's that wraps the macro. A resolver method of
+      # the app may have the name `value` too, and that one is no macro.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      #: (String, Facts::Method) -> String?
+      def graphql_block(owner, method)
+        return unless GRAPHQL_MACROS.include?(method.name) && !graphql_names.empty?
+        return GRAPHQL_BLOCK if owner.start_with?(GRAPHQL_MEMBERS)
+
+        GRAPHQL_BLOCK if (method.singleton || method.name == "argument") && superclasses(owner).any? { _1.start_with?(GRAPHQL_MEMBERS) }
+      end
+
+      # The names that a field, an argument, or an enum's value answers, of
+      # graphql-ruby's own classes and the app's.
+      #: () -> Array[String]
+      def graphql_names
+        @graphql_names ||= begin
+          classes = (@facts.namespaces + (@facts.outside || []).map(&:namespace)).map(&:name).select { |name| [name, *superclasses(name)].intersect?(GRAPHQL_DEFINITIONS) }
+          classes.flat_map { lineage([_1]) }.uniq.flat_map { |name| (found = namespace_named(name)) ? found.defined_methods + found.generated_methods : [] }
+            .reject(&:singleton).map(&:name).uniq.sort
+        end #: Array[String]
+      end
+
+      # What the block of such a macro runs on.
+      #: () -> String?
+      def graphql_definition
+        return if graphql_names.empty?
+
+        lines = (graphql_names - ["initialize"]).reject { _1.include?("`") }.map do |name|
+          "def #{Signatures.method_name(name)}: (*untyped, **untyped) #{GRAPHQL_MACROS.include?(name) ? GRAPHQL_BLOCK : BLOCK} -> untyped"
+        end
+        "class ::#{GRAPHQL_DEFINITION}\n#{Signatures.indent(lines)}\nend\n"
+      end
+
       # The self of a params block in the body of an API or a helper module
       # whose `params` is Grape's own.
       # @rbs owner: String
@@ -4082,6 +4132,7 @@ module Sigfactory
         (interfaces = guard_interfaces) && texts[GUARDS_PATH] = [interfaces]
         (object = application_object) && texts[APPLICATION_OBJECT_PATH] = [object]
         (endpoints = endpoint_classes) && texts[ENDPOINTS_PATH] = [endpoints]
+        (definition = graphql_definition) && texts[GRAPHQL_PATH] = [definition]
         (forms = form_interface) && texts[FORMS_PATH] = [forms]
         (parameters = route_parameter_classes) && texts[ROUTE_PARAMETERS_PATH] = [parameters]
         extends = @facts.rake_files&.extends || []
@@ -4974,6 +5025,7 @@ module Sigfactory
           next "#{head}#{contracted}" if contracted
 
           block = @writer.library_method?(@name, method.singleton, method.name) ? LIBRARY_BLOCK : BLOCK
+          block = @writer.graphql_block(@name, method) || block
           # The gem's own methods of a module the app opens are no app's
           # methods to decide, though the skeleton declares them.
           own = !@writer.outside?(@name) && !@namespace.gem_method?(method)
