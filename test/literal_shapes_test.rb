@@ -2,8 +2,8 @@
 
 require "test_helper"
 
-# What `scan` and `each_cons` give for the literal they are called with, and
-# what an OpenStruct answers. Each line of RUNS runs in Ruby, and each of
+# What the literal a method of Ruby is called with says of the elements it
+# gives. Each line of RUNS runs in Ruby, and each of
 # REFUSED raises there or stands for a mistake.
 class LiteralShapesTest < Minitest::Test
   RUNS = <<~'RUBY'
@@ -22,8 +22,11 @@ class LiteralShapesTest < Minitest::Test
     [3, 5, 9].each_slice(2).map { |left, right| left + (right || 0) }
     (0..60).step(15).map { |minute| minute * 60 }
     0.step(60, 15) { |minute| minute * 60 }
-    OpenStruct.new(name: "red").name.upcase
-    OpenStruct.new(name: "red").tap { |label| label.size = 2 }
+    CSV.parse("name,size\nred,3", headers: true).map { |row| row["name"] }
+    CSV.parse("name,size\nred,3", headers: true, header_converters: :symbol).each { |row| row[:name] }
+    CSV.parse("name,size\nred,3", headers: true) { |row| row["name"] }
+    CSV.parse("name,size\nred,3").map { |row| row.first.to_s }
+    CSV.parse("name;size\nred;3", col_sep: ";").size
   RUBY
 
   REFUSED = <<~'RUBY'
@@ -39,27 +42,28 @@ class LiteralShapesTest < Minitest::Test
     [3, 5, 9].combination(2).map { |one, other| other.succc }
     (0..60).step(15).map { |minute| minute.succc }
     (0..60).step(7.5).map { |minute| minute.succ }
-    OpenStruct.new(name: "red").name("blue")
-    OpenStruct.new(name: "red").naem
+    CSV.parse("name,size\nred,3", headers: true).map { |row| row.fecth("name") }
+    CSV.parse("name,size\nred,3").map { |row| row["name"] }
+    CSV.parse("name,size\nred,3").mpa(&:first)
   RUBY
 
   def test_the_literal_says_what_the_elements_are
-    Shop.require!(self)
+    lines = (RUNS + REFUSED).lines(chomp: true)
     Dir.mktmpdir do |dir|
-      Shop.copy(dir, database: true)
-      lines = (RUNS + REFUSED).lines(chomp: true)
-      Probe.write(dir, "app/services/labels.rb", "class Labels\n#{lines.each_with_index.map { |line, at| "  def m#{at} = (#{line})\n" }.join}end\n")
-      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n", mode: "a")
-      assert_equal 0, Shop.sigfactory(dir, "facts").first
-      Shop.sigfactory(dir, "rbs")
-      out = Shop.sigfactory(dir, "check", "--no-baseline")[1]
-      refused = out.lines.grep(%r{\Aapp/services/labels\.rb}).map { _1[/:(\d+):/, 1].to_i - 2 }.uniq
+      root = File.realpath(dir)
+      { "labels.gemspec" => "Gem::Specification.new { |s| s.name = %(labels) }",
+        "Steepfile" => "target :lib do\n  signature \"sig\"\n  check \"lib\"\nend\n",
+        "lib/labels.rb" => "class Labels\n#{lines.each_with_index.map { |line, at| "  def m#{at} = (#{line})\n" }.join}end\nrequire \"csv\"\n" }.each { |path, text| Probe.write(root, path, text) }
+      status, out, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, out + err
+      out = Shop.sigfactory(root, "check", "--no-baseline")[1]
+      refused = out.lines.grep(%r{\Alib/labels\.rb}).map { _1[/:(\d+):/, 1].to_i - 2 }.uniq
       assert_equal (RUNS.lines.size...lines.size).to_a, refused, out
     end
   end
 
   def test_each_line_that_is_let_through_runs
-    # OpenStruct is no part of a plain Ruby 4.0.
-    RUNS.lines.grep_v(/OpenStruct/).each { |line| eval(line) } # rubocop:disable Security/Eval, Style/EvalWithLocation
+    # CSV is no part of a plain Ruby 4.0.
+    RUNS.lines.grep_v(/CSV/).each { |line| eval(line) } # rubocop:disable Security/Eval, Style/EvalWithLocation
   end
 end

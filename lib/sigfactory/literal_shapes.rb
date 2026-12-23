@@ -15,6 +15,7 @@ module Sigfactory
   #     totals.each_cons(2).map { |before, after| after - before }
   #     totals.each_slice(2) { |left, right| left + (right || 0) }
   #     (0..60).step(15).map { |minute| minute * 60 }
+  #     CSV.parse(text, headers: true).map { |row| row["name"] }
   #
   # A pattern without a group gives strings, and one with groups gives a list
   # with a string for each, none of them nil where every match goes through
@@ -23,7 +24,8 @@ module Sigfactory
   # `permutation(2)` has two elements, and each of `each_slice(2)` a first
   # one, while the checker takes every name of a block for one that may be
   # missing. And a range that goes on by a whole number gives what its
-  # signature's Numeric hides, the class it starts with.
+  # signature's Numeric hides, the class it starts with. `CSV.parse` gives
+  # what `CSV.read` and `CSV.foreach` do, whose signatures know the headers.
   #
   # `written` gives the text with another chain of Ruby's own methods in
   # place of each such call, one that the checker gives the exact type:
@@ -36,12 +38,13 @@ module Sigfactory
     SCANNED = "(::String | ::Array[(::String | nil)])" #: String
     HIDDEN = /\| nil\)|\(nil \||\AType `nil` |::Numeric\b/ #: Regexp
 
-    CALLED = /\b(?:scan|each_cons|each_slice|combination|permutation|step)\b/ #: Regexp
+    CALLED = /\b(?:scan|each_cons|each_slice|combination|permutation|step|CSV)\b/ #: Regexp
 
     # Ruby's own methods, as the checker names them.
     OWN = {
       scan: ["::String#scan"], each_cons: ["::Enumerable#each_cons"], each_slice: ["::Enumerable#each_slice"],
-      combination: ["::Array#combination"], permutation: ["::Array#permutation"], step: ["::Range#step", "::Numeric#step"]
+      combination: ["::Array#combination"], permutation: ["::Array#permutation"], step: ["::Range#step", "::Numeric#step"],
+      parse: ["::CSV.parse"]
     }.freeze #: Hash[Symbol, Array[String]]
 
     # What gives the type of a `scan` by how many groups its pattern has, and
@@ -148,7 +151,7 @@ module Sigfactory
         next unless node.is_a?(Prism::CallNode) && node.receiver && OWN.key?(node.name) && (selector = node.message_loc)
 
         text = shape(node) or next
-        last = node.closing_loc || node.arguments&.location or next
+        last = node.name == :parse ? selector : node.closing_loc || node.arguments&.location or next
         names = [node.location.start_line, selector.start_line].uniq.flat_map { reached.fetch([_1, node.name], []) }
         next unless selector.start_line == last.end_line && !names.empty? && (names - OWN.fetch(node.name)).empty?
 
@@ -163,6 +166,7 @@ module Sigfactory
     def shape(call)
       given = call.arguments&.arguments || []
       return if call.block.is_a?(Prism::BlockArgumentNode)
+      return call.block ? "foreach" : "read" if call.name == :parse
       return stepped(call, given) if call.name == :step
 
       only = given.first
