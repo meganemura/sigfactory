@@ -314,6 +314,9 @@ class ContractsTest < Minitest::Test
       actionview/html_results: ActionView::Helpers::UrlHelper#button_to
       actionview/html_results: ActionView::Helpers::UrlHelper#link_to
       actionview/html_results: String#html_safe
+      activejob/enqueued_jobs: ActiveJob::ConfiguredJob#perform_later
+      activejob/enqueued_jobs: ActiveJob::Core::ClassMethods#set
+      activejob/enqueued_jobs: ActiveJob::Enqueuing::ClassMethods#perform_later
       activemodel/model_errors: ActiveModel::Validations#errors
       activesupport/zone_times: ActiveSupport::TimeZone#at
       activesupport/zone_times: ActiveSupport::TimeZone#now

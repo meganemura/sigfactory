@@ -7564,7 +7564,7 @@ module Sigfactory
 
         result = RBS::Parser.parse_method_type(type)&.type&.return_type&.to_s
         entry = Registry::METHODS.find { _1.name == registry && _1.receivers.include?(entry_receiver(receiver)) }
-        entry = entry.with(returns: :records) if entry&.returns == :untyped && result == returns(:records, "untyped")
+        entry = entry.with(returns: :records) if entry && entry.returns == :untyped && result == returns(:records, "untyped")
         given = entry && returns(entry.returns, relation_of(receiver))
         return overloads(entry, receiver) if entry && given == result
 
