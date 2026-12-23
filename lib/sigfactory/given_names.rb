@@ -456,17 +456,18 @@ module Sigfactory
     def settled(blocks)
       @settled[blocks] ||= begin
         held = @open.filter_map(&:last).to_set #: Set[Holder]
-        loop do
-          kept = held.select do |holder|
+        size = -1
+        until held.size == size
+          size = held.size
+          assumed = held
+          held = assumed.select do |holder|
             next false if GivenNames.rebinds?(holder.method, blocks: blocks && holder.method.receiver.nil?)
 
-            names = of(holder.method, holder.owner, holder.name, blocks:, assumed: held)
+            names = of(holder.method, holder.owner, holder.name, blocks:, assumed:)
             names&.none? { HANDS.include?(_1.name.b) }
           end.to_set
-          break held if kept.size == held.size
-
-          held = kept
         end
+        held
       end
     end
 
@@ -599,9 +600,9 @@ module Sigfactory
       return [nil] if node.name == :to_proc && (each = node.receiver) && (!GivenNames.spelled_out?(each) || GivenNames.carrier?(each))
 
       name, given = Redefined.sent(node)
-      first = given.first
-      return [] if first.nil?
+      return [] if given.empty?
 
+      first = given.fetch(0)
       open = if LEVELS.include?(name) then name != :private && given.any? { !(_1.is_a?(Prism::DefNode) || GivenNames.spelled_out?(_1)) }
              # A fold with a block takes no name.
              elsif LibraryCalls::PASSING.include?(name) then node.block.nil? && given.any? { !names?(_1) }

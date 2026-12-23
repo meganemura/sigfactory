@@ -708,6 +708,13 @@ module Sigfactory
     # : (Facts) -> Set[String]
     def plain_names: (Facts) -> Set[String]
 
+    # @rbs name: String
+    # @rbs named: Hash[String, Facts::Namespace]
+    # @rbs settled: Hash[String, Array[String]]
+    # @rbs seen: Set[String]
+    # : (String, Hash[String, Facts::Namespace], Hash[String, Array[String]], ?Set[String]) -> bool
+    def plain_name?: (String, Hash[String, Facts::Namespace], Hash[String, Array[String]], ?Set[String]) -> bool
+
     # The first place where some text of the app, or a library, may write
     # the locals of any frame by their names, nil where there is none.
     # @rbs texts: Hash[String, String]

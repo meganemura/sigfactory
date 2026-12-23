@@ -1701,15 +1701,23 @@ module Sigfactory
     #: (Facts) -> Set[String]
     def plain_names(facts)
       named, settled = known_classes(facts)
-      (named.keys | settled.keys).select do |name|
-        above = name #: String?
-        seen = Set.new #: Set[String]
-        while above && !Redefined::Hierarchy::OBJECTS.include?(above) && !settled.key?(above) && seen.add?(above)
-          held = named[above]
-          above = held && held.kind == "class" ? (held.superclass || "Object").delete_prefix("::") : nil
-        end
-        above && (!settled.key?(above) || (settled.fetch(above).include?("Object") && !settled.fetch(above).include?("Module")))
-      end.to_set
+      (named.keys | settled.keys).select { plain_name?(_1, named, settled) }.to_set
+    end
+
+    # @rbs name: String
+    # @rbs named: Hash[String, Facts::Namespace]
+    # @rbs settled: Hash[String, Array[String]]
+    # @rbs seen: Set[String]
+    #: (String, Hash[String, Facts::Namespace], Hash[String, Array[String]], ?Set[String]) -> bool
+    def plain_name?(name, named, settled, seen = Set.new)
+      ancestors = settled[name]
+      return ancestors.include?("Object") && !ancestors.include?("Module") if ancestors
+      return true if Redefined::Hierarchy::OBJECTS.include?(name)
+
+      held = named[name]
+      return false unless held && held.kind == "class" && seen.add?(name)
+
+      plain_name?((held.superclass || "Object").delete_prefix("::"), named, settled, seen)
     end
 
     # The first place where some text of the app, or a library, may write
