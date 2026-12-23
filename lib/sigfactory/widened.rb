@@ -224,7 +224,7 @@ module Sigfactory
       nodes.each do |node|
         case node
         when Prism::LocalVariableWriteNode
-          found = rows[[held.entry.path, node.location.start_line, node.location.start_character_column]]
+          found = rows.fetch([held.entry.path, node.location.start_line, node.location.start_character_column], nil)
           types[node.name].concat(found ? found.map(&:type) : ["untyped"])
         when Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode
           # The checker's rows hold no type for these, so the name says
@@ -397,13 +397,20 @@ module Sigfactory
                   found.none? { _1.receiver_type.to_s.match?(CollectionFlow::NESTED) }
           return fresh || made_here?(on, nodes, rows, true)
         end
-        root = on #: Prism::Node
-        root = root.receiver || root while root.is_a?(Prism::CallNode) && root.receiver
+        root = root_of(on)
         return true if node.name == :new && node.receiver.equal?(root) && (root.is_a?(Prism::ConstantReadNode) || root.is_a?(Prism::ConstantPathNode))
 
         nodes.count { _1.class == root.class && _1.slice == root.slice } == 1
       else true
       end
+    end
+
+    # What the first call of a chain is made on, or that call where it is one
+    # on self.
+    #: (Prism::Node) -> Prism::Node
+    def root_of(node)
+      on = node.receiver if node.is_a?(Prism::CallNode)
+      on ? root_of(on) : node
     end
 
     # The names of blocks' parameters that are bound only by blocks of calls

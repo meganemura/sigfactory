@@ -85,7 +85,7 @@ module Sigfactory
       learn(calls, writes, assignments, results)
       @known.sort.each do |name|
         reads = @reads.fetch(name, [])
-        change = @spelled.include?(name) ? "a text that spells `#{name}`" : reads.find { !kept?(_1, stores, @nested.include?(name)) }&.then { "#{_1.path}:#{_1.line}" }
+        change = change(name, reads, stores)
         next unless change
 
         reads.each do |read|
@@ -98,6 +98,15 @@ module Sigfactory
     end
 
     private
+
+    # The place that may change what a name holds, nil where none may.
+    #: (String, Array[Read], Set[[String, Integer, String]]) -> String?
+    def change(name, reads, stores)
+      return "a text that spells `#{name}`" if @spelled.include?(name)
+
+      read = reads.find { !kept?(_1, stores, @nested.include?(name)) }
+      "#{read.path}:#{read.line}" if read
+    end
 
     #: (Array[Parameters::Call], Array[Reassigned::LocalWrite], Array[Results::Assignment], Array[Results::Result]) -> void
     def learn(calls, writes, assignments, results)

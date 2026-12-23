@@ -3334,13 +3334,15 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
           again = widened.read(collections.doubtful, bases, project.local_writes(typed), observed, given, ->(call) { now.changes?(call) })
           changed_defs, doubts = collections.without { widened.stands?(_1) }
           released = collections.lines - doubts #: Set[[String, Integer]]
-          wide = ->(type) { type && (widened.type(type) || "untyped") } #: ^(String?) -> String?
+          wide = ->(type) { type.nil? ? nil : widened.type(type) || "untyped" } #: ^(String?) -> String?
           results = results.map { |row| released.include?([row.path, row.line]) ? row.with(body: wide.(row.body).to_s, returns: row.returns.map { wide.(_1).to_s }) : row }
           assigned = assigned.map { |row| released.include?([row.path, row.line]) ? row.with(type: wide.(row.type).to_s) : row }
           observed = observed.map do |row|
-            next row unless released.include?([row.path, row.line])
-
-            row.with(arguments: row.arguments.map { [_1[0], wide.(_1[1]).to_s] }, keywords: row.keywords.transform_values { wide.(_1).to_s }, spread: wide.(row.spread))
+            if released.include?([row.path, row.line])
+              row.with(arguments: row.arguments.map { [_1[0], wide.(_1[1]).to_s] }, keywords: row.keywords.transform_values { wide.(_1).to_s }, spread: wide.(row.spread))
+            else
+              row
+            end
           end
         end
         results = results.map do |row|

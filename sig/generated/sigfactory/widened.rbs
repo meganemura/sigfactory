@@ -187,6 +187,11 @@ module Sigfactory
     # : (Prism::Node?, Array[Prism::Node], Hash[[Integer, String], Array[Parameters::Call]], bool) -> bool
     def made_here?: (Prism::Node?, Array[Prism::Node], Hash[[ Integer, String ], Array[Parameters::Call]], bool) -> bool
 
+    # What the first call of a chain is made on, or that call where it is one
+    # on self.
+    # : (Prism::Node) -> Prism::Node
+    def root_of: (Prism::Node) -> Prism::Node
+
     # The names of blocks' parameters that are bound only by blocks of calls
     # on a collection whose elements the checker takes as untyped, so theirs
     # are too.

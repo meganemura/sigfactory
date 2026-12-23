@@ -47,6 +47,15 @@ class ElementChoicesTest < Minitest::Test
     assert_equal [[6, false]], affected(call("pick", 6, "untyped", node: "hash")).last
   end
 
+  def test_a_spread_is_asked_about_unless_it_is_spelled
+    asked = lambda do |arguments|
+      row = Sigfactory::Parameters::Call.new(path: "a.rb", line: 1, name: "pick", kind: "typed", receiver: nil, receiver_type: nil, reached: ["::P#pick"], arguments: [], keywords: {}, spread: "::Hash[::Symbol, ::Integer]")
+      !Sigfactory::ElementChoices.new({ "a.rb" => "def go(o, x) = pick(#{arguments})\n" }, ->(_, _) { true }).affected([row]).first.empty?
+    end
+    ["**{ a: 1 }", "b: 2, **{ a: true }, **{ c: nil }"].each { refute asked.(_1), _1 }
+    ["**o", "**{ a: 1 }, **o", "**{ **o }", "**{ a: x }", "**{ x => 1 }", "**{ \"\#{x}\": 1 }", "**(x ? { a: 1 } : { b: 1 })"].each { assert asked.(_1), _1 }
+  end
+
   def test_a_store_gives_its_right_side
     row = Sigfactory::Parameters::Call.new(path: "a.rb", line: 2, name: "[]=", kind: "typed", receiver: "lvar", receiver_type: "::Array[untyped]", reached: ["::Array#[]="],
                                            arguments: [["int", "::Integer"], ["array", "::Array[untyped]"]], keywords: {}, spread: nil)

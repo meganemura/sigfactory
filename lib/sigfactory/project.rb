@@ -670,7 +670,7 @@ module Sigfactory
     #: (String) -> String
     def source(path)
       text = noted_text(path)
-      notes = @widened_at[path]
+      notes = @widened_at.fetch(path, nil)
       BackReferences.numbered(notes ? Implements.locals(text, notes) : text)
     end
 
@@ -3530,11 +3530,11 @@ module Sigfactory
       positional = call.arguments.each_with_index.all? do |(_, type), index|
         from_end = call.arguments.size - index
         parameter = from_end <= lasts.size ? lasts.fetch(-from_end) : (firsts[index] || function.rest_positionals)
-        parameter ? fits_parameter?(type, open.(parameter.type), subtyping, sure) : false
+        !parameter.nil? && fits_parameter?(type, open.(parameter.type), subtyping, sure)
       end
       positional && call.keywords.all? do |key, type|
         parameter = named[key.to_sym] || function.rest_keywords
-        parameter ? fits_parameter?(type, open.(parameter.type), subtyping, sure) : false
+        !parameter.nil? && fits_parameter?(type, open.(parameter.type), subtyping, sure)
       end
     end
 

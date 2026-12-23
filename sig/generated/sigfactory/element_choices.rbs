@@ -14,17 +14,19 @@ module Sigfactory
   # It is pure: texts and what the checker said of their calls in, the defs
   # and lines out. It knows Prism, and nothing of files, Rails, or overloads.
   class ElementChoices
-    @choice: ^(Parameters::Call, bool?) -> bool
-
-    @held: HeldLines
-
-    @blocks: Hash[[ String, Integer, String ], Array[bool]]
-
-    @answers: Hash[untyped, bool]
+    @stores: Set[[ String, Integer, String ]]
 
     @called: Set[[ String, Integer, String ]]
 
-    @stores: Set[[ String, Integer, String ]]
+    @answers: Hash[untyped, bool]
+
+    @spread: Set[[ String, Integer, String ]]
+
+    @blocks: Hash[[ String, Integer, String ], Array[bool]]
+
+    @held: HeldLines
+
+    @choice: ^(Parameters::Call, bool?) -> bool
 
     # The word a type uses for a part that nothing is known of.
     OPEN: Regexp
@@ -47,7 +49,8 @@ module Sigfactory
 
     # Whether an argument is typed with an untyped part, or is a hash in
     # braces, whose type leaves an untyped value out, or the call passes a
-    # block, whose result the row does not hold.
+    # block, whose result the row does not hold, or spreads a hash whose keys
+    # the call does not spell.
     # : (Parameters::Call) -> bool
     def open?: (Parameters::Call) -> bool
 
@@ -59,5 +62,14 @@ module Sigfactory
 
     # : (String, Prism::Node) -> void
     def scan: (String, Prism::Node) -> void
+
+    # Whether each `**` of a call spreads a hash of literals written there,
+    # which the checker reads as the keywords they are. Of any other hash its
+    # type names no key, and the keys choose the overload.
+    # : (Prism::ArgumentsNode?) -> bool
+    def spelled?: (Prism::ArgumentsNode?) -> bool
+
+    # : (Prism::Node) -> bool
+    def literal?: (Prism::Node) -> bool
   end
 end

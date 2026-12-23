@@ -23,6 +23,7 @@ module Sigfactory
     # @rbs @choice: ^(Parameters::Call, bool?) -> bool
     # @rbs @held: HeldLines
     # @rbs @blocks: Hash[[String, Integer, String], Array[bool]]
+    # @rbs @spread: Set[[String, Integer, String]]
     # @rbs @answers: Hash[untyped, bool]
     # @rbs @called: Set[[String, Integer, String]]
     # @rbs @stores: Set[[String, Integer, String]]
@@ -39,6 +40,7 @@ module Sigfactory
       @choice = choice
       @blocks = {}
       @answers = {}
+      @spread = Set.new
       # `xs[0] = [x]` gives its right side, whatever the method returns.
       @stores = Set.new
       @called = Set.new #: Set[[String, Integer, String]]
@@ -70,11 +72,12 @@ module Sigfactory
 
     # Whether an argument is typed with an untyped part, or is a hash in
     # braces, whose type leaves an untyped value out, or the call passes a
-    # block, whose result the row does not hold.
+    # block, whose result the row does not hold, or spreads a hash whose keys
+    # the call does not spell.
     #: (Parameters::Call) -> bool
     def open?(call)
-      call.arguments.any? { |node, type| node == "hash" || part?(type) } || call.keywords.any? { |_, type| part?(type) } || !call.spread.nil? ||
-        @blocks.fetch([call.path, call.line, call.name], []).any?
+      call.arguments.any? { |node, type| node == "hash" || part?(type) } || call.keywords.any? { |_, type| part?(type) } ||
+        (!call.spread.nil? && @spread.include?([call.path, call.line, call.name])) || @blocks.fetch([call.path, call.line, call.name], []).any?
     end
 
     #: (String) -> bool
@@ -100,8 +103,34 @@ module Sigfactory
         when Prism::CallNode
           (node.attribute_write? ? @stores : @called) << at.(node)
           (@blocks[at.(node)] ||= []) << !node.block.nil?
-        when Prism::SuperNode, Prism::ForwardingSuperNode then (@blocks[[path, node.location.start_line, "super"]] ||= []) << !node.block.nil?
+          @spread << at.(node) unless spelled?(node.arguments)
+        when Prism::SuperNode, Prism::ForwardingSuperNode
+          (@blocks[[path, node.location.start_line, "super"]] ||= []) << !node.block.nil?
+          @spread << [path, node.location.start_line, "super"]
         end
+      end
+    end
+
+    # Whether each `**` of a call spreads a hash of literals written there,
+    # which the checker reads as the keywords they are. Of any other hash its
+    # type names no key, and the keys choose the overload.
+    #: (Prism::ArgumentsNode?) -> bool
+    def spelled?(arguments)
+      given = arguments ? arguments.arguments : [] #: Array[Prism::Node]
+      pairs = given.flat_map { _1.is_a?(Prism::KeywordHashNode) ? _1.elements : [] } #: Array[Prism::Node]
+      pairs.all? do |spread|
+        next true unless spread.is_a?(Prism::AssocSplatNode)
+
+        hash = spread.value
+        hash.is_a?(Prism::HashNode) && hash.elements.all? { |pair| pair.is_a?(Prism::AssocNode) && pair.key.is_a?(Prism::SymbolNode) && literal?(pair.value) }
+      end
+    end
+
+    #: (Prism::Node) -> bool
+    def literal?(node)
+      case node
+      when Prism::TrueNode, Prism::FalseNode, Prism::NilNode, Prism::IntegerNode, Prism::FloatNode, Prism::SymbolNode, Prism::StringNode then true
+      else false
       end
     end
   end

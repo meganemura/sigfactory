@@ -79,6 +79,10 @@ module Sigfactory
 
     private
 
+    # The place that may change what a name holds, nil where none may.
+    # : (String, Array[Read], Set[[String, Integer, String]]) -> String?
+    def change: (String, Array[Read], Set[[ String, Integer, String ]]) -> String?
+
     # : (Array[Parameters::Call], Array[Reassigned::LocalWrite], Array[Results::Assignment], Array[Results::Result]) -> void
     def learn: (Array[Parameters::Call], Array[Reassigned::LocalWrite], Array[Results::Assignment], Array[Results::Result]) -> void
 
