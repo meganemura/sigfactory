@@ -4,7 +4,6 @@
 # converts as Ruby's own classes do not. The cast of an attribute keeps
 # what such a conversion gives, so an integer attribute reads as a String.
 SHOP = {
-  "config" => ["Sigfactory.active_model_type_attributes = true"],
   "write" => {
     "app/forms/counted_form.rb" => <<~RUBY,
       class CountedForm

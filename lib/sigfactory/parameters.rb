@@ -203,67 +203,6 @@ module Sigfactory
     # rest, and a block stay untyped.
     TYPED_KINDS = %w[req opt keyreq key].freeze #: Array[String]
 
-    # An arity mismatch can exclude a direct new only when every route
-    # to initialize is visible. The same construction proof that protects
-    # an ivar read excludes allocation, revival and class reopening here.
-    # A selector passed as data alone does not invoke a constructor.
-    #: (Array[Method], Assigned::Code, Set[String], Hash[String, String]) -> Array[Method]
-    def self.initializers(methods, code, models, texts)
-      indirect = indirect_construction(texts)
-      methods.map do |method|
-        next method unless method.name == "initialize" && !method.open
-
-        owner = method.owner
-        why = if indirect
-                indirect
-              elsif method.callers != [owner] || code.find(owner, :initialize)&.first != owner
-                "the texts do not show a single class with its own initialize"
-              elsif code.record?(owner, models) || code.bypass?(owner)
-                "allocation can bypass initialize"
-              elsif !code.built_by_new?(owner)
-                "a loader or reflection can build an object without a visible new"
-              end
-        why ? method.with(open: "#{why}, so sigfactory leaves its parameters untyped") : method
-      end
-    end
-
-    # A selector can travel through a method object or a block conversion.
-    # Read the original syntax even for sends on self in another class.
-    #: (Hash[String, String]) -> String?
-    def self.indirect_construction(texts)
-      texts.each do |path, text|
-        found = Prism.parse(text).value.breadth_first_search do |node|
-          case node
-          when Prism::BlockArgumentNode
-            # A forwarded block is already a Proc. A converted value can
-            # be a constructor selector, including a computed symbol.
-            value = node.expression
-            !value.nil? && !(value.is_a?(Prism::SymbolNode) && harmless_selector?(value.unescaped))
-          when Prism::CallNode
-            if BY_NAME.include?(node.name.to_s)
-              case selector = node.arguments&.arguments&.first
-              when Prism::SymbolNode, Prism::StringNode then !harmless_selector?(selector.unescaped)
-              else true
-              end
-            else
-              node.name == :initialize || node.name == :to_proc || ClosedWorld::STRING_EVALS.include?(node.name)
-            end
-          else
-            false
-          end
-        end
-        return "an indirect constructor call is possible at #{path}:#{found.location.start_line}" if found
-      end
-      nil
-    end
-
-    # send(:send, selector, ...) can still call a constructor.
-    #: (String) -> bool
-    def self.harmless_selector?(name)
-      !Assigned::Code::BUILDERS.include?(name) && !BY_NAME.include?(name) &&
-        name != "to_proc" && !ClosedWorld::STRING_EVALS.include?(Literal.symbol(name))
-    end
-
     # The decisions for the parameters of the methods.
     # @rbs methods: Array[Method]
     # @rbs calls: Array[Call]
@@ -422,31 +361,6 @@ module Sigfactory
         types(method, reaching(method, by_name), loose: loose(method, by_name), defaults:, public: true).map do |parameter, (type, why)|
           Decision.new(owner: method.owner, method: method.name, parameter: parameter, type: type, reason: why)
         end
-      end
-    end
-
-    # The classes Active Job gives back as themselves, or as a class that
-    # the same type holds: nil, true, and false, Integer and Float, which
-    # it keeps; Symbol, which its own serializer writes; and String, which
-    # it gives back as a String for a subclass too. A model's record comes
-    # back as the record of its class that the Global ID locator finds.
-    CARRIED = %w[nil bool true false ::Integer ::Float ::String ::Symbol].freeze #: Array[String]
-
-    # Research (SIGFACTORY_MAILER_PARAMETERS=1): the decisions of a
-    # mailer's actions where deliver_later may run them, with each type
-    # that Active Job could give back as another class left untyped.
-    # records holds the models whose class method find is Active Record's,
-    # which the Global ID locator calls.
-    # @rbs decisions: Array[Decision]
-    # @rbs records: Set[String]
-    #: (Array[Decision], Set[String]) -> Array[Decision]
-    def self.carried(decisions, records)
-      decisions.map do |decision|
-        type = decision.type or next decision
-        lost = Results.arms(type).find { !CARRIED.include?(_1) && !records.include?(_1) }
-        next decision unless lost
-
-        decision.with(type: nil, reason: "deliver_later hands it through Active Job, which may give back #{lost} as another class, so sigfactory leaves it untyped")
       end
     end
 
@@ -976,89 +890,6 @@ module Sigfactory
 
       keywords.each { found[_1.name.to_s] = call.keywords[_1.name.to_s] }
       found
-    end
-
-    # Only a bare, top-level filter registration on a reflected controller
-    # can lend its action list. The same symbol elsewhere, even on the
-    # same line, must still be counted. Keep the selector itself too.
-    # @rbs texts: Hash[String, String]
-    # @rbs controllers: Array[Facts::Controller]
-    # @rbs names: Array[Name]
-    #: (Hash[String, String], Array[Facts::Controller], Array[Name]) -> Array[Name]
-    def self.without_action_lists(texts, controllers, names)
-      return names if controllers.empty? || !ClosedWorld.late_mixins(texts).empty?
-
-      registration = %w[before_action _insert_callbacks _normalize_callback_options _normalize_callback_option]
-      return names if registration.any? { ClosedWorld.may_define?(texts, _1) }
-
-      quiet = Hash.new(0) #: Hash[Name, Integer]
-      texts.each do |path, text|
-        next unless path.start_with?("app/controllers/") && text.include?("before_action")
-
-        parsed = Prism.parse(text)
-        next unless parsed.success?
-
-        parsed.value.statements.body.each do |node|
-          next unless node.is_a?(Prism::ClassNode) && node.constant_path.is_a?(Prism::ConstantReadNode)
-
-          owner = "::#{node.constant_path.slice}"
-          host = controllers.find { _1.name == owner }
-          body = node.body
-          next unless host && body.is_a?(Prism::StatementsNode)
-
-          body.body.each do |call|
-            next unless call.is_a?(Prism::CallNode) && call.name == :before_action && !call.receiver && !call.block
-
-            action_list(call, host).each do |item|
-              key = Name.new(path: path, line: item.location.start_line, name: item.unescaped, owner: owner, how: "symbol", passes: nil)
-              quiet[key] += 1
-            end
-          end
-        end
-      end
-      names.reject do |name|
-        next false unless quiet[name].positive?
-
-        quiet[name] -= 1
-        true
-      end
-    end
-
-    # The live callback chain must agree with the source. Refuse
-    # conditions, splats, multiple options and computed values.
-    # @rbs call: Prism::CallNode
-    # @rbs host: Facts::Controller
-    #: (Prism::CallNode, Facts::Controller) -> Array[Prism::SymbolNode]
-    def self.action_list(call, host)
-      args = call.arguments&.arguments
-      return [] unless args && args.size == 2
-
-      selector, options = args
-      return [] unless selector.is_a?(Prism::SymbolNode) && options.is_a?(Prism::KeywordHashNode) && options.elements.one?
-
-      entry = options.elements.first
-      return [] unless entry.is_a?(Prism::AssocNode) && entry.key.is_a?(Prism::SymbolNode)
-
-      key = entry.key.unescaped
-      list = entry.value
-      return [] unless %w[only except].include?(key) && list.is_a?(Prism::ArrayNode)
-
-      symbols = [] #: Array[Prism::SymbolNode]
-      list.elements.each do |item|
-        return [] unless item.is_a?(Prism::SymbolNode)
-
-        symbols << item
-      end
-
-      actions = symbols.map(&:unescaped).sort
-      return [] unless (actions - host.actions).empty?
-
-      matches = host.callbacks.any? do |filter|
-        next false if filter.conditional || filter.method != selector.unescaped
-
-        key == "only" ? filter.only == actions && filter.except.empty? : filter.only.nil? && filter.except == actions
-      end
-      matches ? symbols : []
     end
 
     # The names in a text that something may call: each symbol and each

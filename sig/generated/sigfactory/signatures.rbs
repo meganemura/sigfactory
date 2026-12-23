@@ -132,6 +132,10 @@ module Sigfactory
     # relation's class declares untyped.
     GROUPED_UNKEPT: Array[String]
 
+    # The methods that read the records of a relation, which that class
+    # declares untyped too.
+    GROUPED_RECORD_READS: Array[String]
+
     # The registry's methods that a model's class defines itself, where
     # Active Record hands the others on to a relation (Querying).
     OWN_QUERIES: Array[String]
@@ -824,7 +828,7 @@ module Sigfactory
 
       @library: Hash[String, Facts::Outside]
 
-      @controller_tests: Set[String]
+      @column_tags: Hash[bool, Hash[String, Integer]]
 
       @view_helpers: Hash[Array[String], Set[String]]
 
@@ -835,8 +839,6 @@ module Sigfactory
       @tested: Hash[String, String]
 
       @mailer_forwards: bool
-
-      @mailer_redelivers: bool
 
       @delegates: bool
 
@@ -857,6 +859,8 @@ module Sigfactory
       @shipped_contract_names: Set[[ String, String ]]?
 
       @resting: Array[[ String, Contracts::Contract ]]
+
+      @controller_tests: Set[String]
 
       @tested_routes: Array[String]?
 
@@ -887,8 +891,6 @@ module Sigfactory
       @writer_chains: Array[[ Array[String], Array[String] ]]?
 
       @record_hosts: Set[String]?
-
-      @column_tags: Hash[bool, Hash[String, Integer]]
 
       attr_reader files: Hash[String, String]
 
@@ -1384,13 +1386,6 @@ module Sigfactory
       # : (String, Facts::Method) -> String
       def hypotheses_of: (String, Facts::Method) -> String
 
-      # Record only the first hop. A proxy may have a separate proof
-      # that its method forwards to a class method.
-      # @rbs owner: String
-      # @rbs method: Facts::Method
-      # : (String, Facts::Method) -> String
-      def delegate_link: (String, Facts::Method) -> String
-
       # The attributes of each subclass of ActiveSupport::CurrentAttributes
       # of the app's: a reader and a writer that Active Support generates on
       # the instance and on the class, for CurrentAttributes. A writer the
@@ -1588,19 +1583,6 @@ module Sigfactory
       # @rbs own: Array[String]
       # : (Array[String]) -> Array[Parameters::Method]
       def own_class_publics: (Array[String]) -> Array[Parameters::Method]
-
-      # Research (SIGFACTORY_MAILER_PARAMETERS=1): the public actions of
-      # the app's own mailers, as Parameters takes them. Rails runs an
-      # action by name, but only from a delivery that a class call of the
-      # action's name built, with the arguments of that call: deliver_now
-      # hands them on as they came, and deliver_later hands them through
-      # Active Job, which gives back a plain value or a record as the same
-      # class only where Reflect says so (delivered_later) and the contract
-      # of the delivery job stands. So the class call, or the call on the
-      # mailer that `with` gives, counts as a call of the action; every
-      # other reason a public method stays open holds here too.
-      # : () -> Array[Parameters::Method]
-      def own_mailer_actions: () -> Array[Parameters::Method]
 
       # Why something other than a call of new that the checker sees may run
       # the initialize of the class or module named, nil when nothing can.
@@ -3461,29 +3443,29 @@ module Sigfactory
       # takes. pluck and pick, whose results differ by column, take READS.
       HASHES: Hash[String, String]
 
-      @model: Facts::Model
-
-      @facts: Facts
-
-      @skeleton: Skeleton
-
-      @name: String
-
-      @relation: String
-
-      @proxy: String
-
-      @associated: String
-
-      @grouped: String
-
-      @either: String
-
-      @joinless: bool
+      @key_reads: String
 
       @extended: ExtendedRelations
 
-      @key_reads: String
+      @joinless: bool
+
+      @either: String
+
+      @grouped: String
+
+      @associated: String
+
+      @proxy: String
+
+      @relation: String
+
+      @name: String
+
+      @skeleton: Skeleton
+
+      @facts: Facts
+
+      @model: Facts::Model
 
       @string_id: bool
 
@@ -3498,6 +3480,8 @@ module Sigfactory
       @scope_interfaces: Hash[String, String]
 
       @overloads: Hash[String, Hash[Registry::Entry, Array[String]]]
+
+      @infers: bool
 
       @supered: Hash[String, Array[String]]
 
@@ -3551,7 +3535,7 @@ module Sigfactory
 
       private
 
-      # Research (SIGFACTORY_SUPER_RESULT=1): Rails keeps a model's column
+      # Rails keeps a model's column
       # and association methods in modules of the model's own,
       # GeneratedAttributeMethods and GeneratedAssociationMethods, which
       # the class includes when it is made, so a def of the class body
@@ -3574,7 +3558,8 @@ module Sigfactory
       def supered_unsaved: (Array[String]) -> Array[String]
 
       # Keeps the line of a generated method that the model's own def
-      # replaces, where its super reaches Rails' own.
+      # replaces, where its super reaches Rails' own. Only the types read
+      # from bodies need it.
       # @rbs name: String
       # @rbs line: String
       # : (String, String) -> void

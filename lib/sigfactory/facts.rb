@@ -37,7 +37,6 @@ module Sigfactory
     :outside, #: Array[Facts::Outside]?
     :referenced, #: Array[Facts::Reference]?
     :indexed, #: Hash[String, String]
-    :delegate_links, #: Hash[String, String]
     :installations, #: Hash[String, String]
     :libraries, #: Facts::Libraries?
     :bodies, #: Array[Facts::Body]?
@@ -57,10 +56,7 @@ module Sigfactory
     :check_templates, #: bool
     :check_tests, #: bool
     :check_db, #: bool
-    :check_tasks, #: bool
     :check_scripts, #: bool
-    :check_config, #: bool
-    :spec_constants, #: bool
     :untyped_constants, #: Array[String]
     :anonymous_concerns, #: Array[Facts::AnonymousConcern]
     :application_object, #: Facts::ApplicationObject?
@@ -155,9 +151,7 @@ module Sigfactory
     # main_app, as an engine's controller does.
     # generated_methods are what Rails gives a class that is not a model and
     # no library signature can know, and mailer_actions are a mailer's
-    # actions, which the class answers too. delivered_later is, for a
-    # mailer, "exact" where deliver_later gives its action the arguments
-    # of the class call as Active Job gives them back, else why not.
+    # actions, which the class answers too.
     Namespace = Data.define(
       :name, #: String
       :kind, #: String
@@ -173,8 +167,7 @@ module Sigfactory
       :mailer_actions, #: Array[Method]
       :mailer_prefixes, #: Array[String]
       :prepends, #: Array[String]
-      :gem_methods, #: Array[String]
-      :delivered_later #: String?
+      :gem_methods #: Array[String]
     )
 
     class Namespace
@@ -193,10 +186,9 @@ module Sigfactory
       # @rbs mailer_prefixes: Array[String]
       # @rbs prepends: Array[String]
       # @rbs gem_methods: Array[String]
-      # @rbs delivered_later: String?
-      #: (name: String, kind: String, superclass: String?, includes: Array[String], extends: Array[String], self_type: String?, constants: Array[String], defined_methods: Array[Method], record: Record?, url_helpers: String?, generated_methods: Array[Method], mailer_actions: Array[Method], mailer_prefixes: Array[String], prepends: Array[String], gem_methods: Array[String], ?delivered_later: String?) -> void
+      #: (name: String, kind: String, superclass: String?, includes: Array[String], extends: Array[String], self_type: String?, constants: Array[String], defined_methods: Array[Method], record: Record?, url_helpers: String?, generated_methods: Array[Method], mailer_actions: Array[Method], mailer_prefixes: Array[String], prepends: Array[String], gem_methods: Array[String]) -> void
       def initialize(name:, kind:, superclass:, includes:, extends:, self_type:, constants:, defined_methods:, record:, url_helpers:, generated_methods:, mailer_actions:, mailer_prefixes:,
-                     prepends:, gem_methods:, delivered_later: nil)
+                     prepends:, gem_methods:)
         super
       end
 
@@ -728,7 +720,7 @@ end
     )
 
     # A class with attributes of ActiveModel::Attributes and no table, where
-    # the app asks for their types (active_model_type_attributes): the
+    # the app asks for types from the code (infer_types): the
     # classes and modules it stands under, the classes below it, and its
     # attributes.
     Form = Data.define(
@@ -767,7 +759,7 @@ end
     )
 
     # What the booted app holds of graphql-ruby (GraphqlArguments), where the
-    # app asks for its types (graphql_type_arguments): why no argument has a
+    # app asks for types from the code (infer_types): why no argument has a
     # type, why a query may run with no validation, the classes of its
     # schemas, every class that a declaration sits on, and those of them
     # whose objects are one.
@@ -781,7 +773,7 @@ end
       :readers #: Array[GraphqlArgument]
     )
 
-    # A Grape entity, where the app asks to check them (grape_check_entities):
+    # A Grape entity, where the app asks for types from the code (infer_types):
     # the names it surely sends to its object, or why that is not known.
     Entity = Data.define(
       :name, #: String
@@ -801,7 +793,7 @@ end
     )
 
     # The params that the block of a route reads, where the app asks for
-    # their types (grape_type_inputs): the line the block opens on, why none of
+    # their types (infer_types): the line the block opens on, why none of
     # them has a type, where that is so, and each by name.
     EndpointInput = Data.define(
       :path, #: String
@@ -1184,7 +1176,6 @@ end
         outside: outside&.map { { library: _1.library, namespace: Facts.namespace_value(_1.namespace), app_methods: _1.app_methods.map(&:to_json_value) } },
         referenced: referenced&.map(&:to_h),
         indexed: indexed,
-        delegate_links: delegate_links,
         installations: installations,
         libraries: libraries&.to_h,
         bodies: bodies&.map(&:to_h),
@@ -1204,10 +1195,7 @@ end
         check_templates: check_templates,
         check_tests: check_tests,
         check_db: check_db,
-        check_tasks: check_tasks,
         check_scripts: check_scripts,
-        check_config: check_config,
-        spec_constants: spec_constants,
         untyped_constants: untyped_constants,
         anonymous_concerns: anonymous_concerns.map(&:to_h),
         application_object: application_object && { superclass: application_object.superclass, methods: application_object.defined_methods.map(&:to_json_value) },
@@ -1305,7 +1293,6 @@ end
           outside: self["outside"].value.nil? ? nil : each("outside") { Outside.new(library: _1.optional("library", String), namespace: _1["namespace"].namespace, app_methods: _1.each("app_methods") { |method| method.defined_method }) },
           referenced: self["referenced"].value.nil? ? nil : each("referenced") { Reference.new(path: _1.fetch("path", String), nesting: _1.each("nesting") { |name| name.as(String) }) },
           indexed: fetch("indexed", Hash).to_h { |text, name| [text, Reader.new(name, "facts.indexed[#{text.inspect}]").as(String)] },
-          delegate_links: fetch("delegate_links", Hash).to_h { |text, name| [text, Reader.new(name, "facts.delegate_links[#{text.inspect}]").as(String)] },
           installations: fetch("installations", Hash).to_h { |text, name| [text, Reader.new(name, "facts.installations[#{text.inspect}]").as(String)] },
           libraries: self["libraries"].value.nil? ? nil : self["libraries"].then { |found| Libraries.new(asked: found.each("asked") { _1.as(String) }, loaded: found.each("loaded") { _1.as(String) }, read: found.each("read") { _1.as(String) }) },
           bodies: self["bodies"].value.nil? ? nil : each("bodies") { _1.body },
@@ -1326,10 +1313,7 @@ end
           check_templates: boolean("check_templates"),
           check_tests: boolean("check_tests"),
           check_db: boolean("check_db"),
-          check_tasks: boolean("check_tasks"),
           check_scripts: boolean("check_scripts"),
-          check_config: boolean("check_config"),
-          spec_constants: boolean("spec_constants"),
           untyped_constants: names("untyped_constants"),
           anonymous_concerns: each("anonymous_concerns") { AnonymousConcern.new(path: _1.fetch("path", String), line: _1.fetch("line", Integer), hosts: _1["hosts"].value.nil? ? nil : _1.names("hosts")) },
           application_object: self["application_object"].value.nil? ? nil : self["application_object"].then { |found| ApplicationObject.new(superclass: found.fetch("superclass", String), defined_methods: found.each("methods") { _1.defined_method }) },
@@ -1424,8 +1408,7 @@ end
           mailer_actions: each("mailer_actions") { _1.defined_method },
           mailer_prefixes: each("mailer_prefixes") { _1.as(String) },
           prepends: each("prepends") { _1.as(String) },
-          gem_methods: each("gem_methods") { _1.as(String) },
-          delivered_later: optional("delivered_later", String)
+          gem_methods: each("gem_methods") { _1.as(String) }
         )
       end
 

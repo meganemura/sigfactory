@@ -18,7 +18,7 @@ Dates, times, and binaries are not here: their cast hands back a value it does n
 
 ## What the gem ships
 
-The contract writes no signature. It ships as `forwards "ActiveModel::Attributes#attribute"`: a generated reader passes its name to that method and returns what it gives. The gem types the readers and writers of a form class only where the app holds the reviewed bodies of every method of `by:`, and only where the app turns the types on (`Sigfactory.active_model_type_attributes`). Elsewhere `sigfactory untyped` gives the reason for each attribute.
+The contract writes no signature. It ships as `forwards "ActiveModel::Attributes#attribute"`: a generated reader passes its name to that method and returns what it gives. The gem types the readers and writers of a form class only where the app holds the reviewed bodies of every method of `by:`, and only where the app turns the types on (`Sigfactory.infer_types`). Elsewhere `sigfactory untyped` gives the reason for each attribute.
 
 ## What it stands on
 
