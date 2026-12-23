@@ -1,0 +1,45 @@
+# frozen_string_literal: true
+
+# A method of the project under the name of a method that a signature of Ruby
+# or a library declares, with another type.
+IDS = "class Id\n  def to_s = :id\n  def label = to_s\nend\n"
+CASES = [
+  ["its own", IDS, "Id.new.to_s", "::Id#to_s"],
+  ["read by its class", IDS, "Id.new.label", "::Id#label"],
+  ["read by a class above", "class A\n  def label = to_s\nend\nclass B < A\n  def to_s = :b\nend\n", "B.new.label", "::A#label"],
+  ["a class below again", "#{IDS}class Sub < Id\n  def to_s = nil\nend\n", "Sub.new.label", "::Id#label"],
+  ["a class below has none", "#{IDS}class Sub < Id\n  def two = to_s\nend\n", "Sub.new.two", "::Sub#two"],
+  ["read in a string", "#{IDS}class Go\n  def go = \"\#{Id.new}\"\nend\n", "Go.new.go", "::Go#go"],
+  ["read through a map", "#{IDS}class Go\n  def go = [Id.new].map(&:to_s).first\nend\n", "Go.new.go", "::Go#go"],
+  ["read in a list of two classes", "#{IDS}class Go\n  def go = [Id.new, 1].map { |x| x.to_s }.first\nend\n", "Go.new.go", "::Go#go"],
+  ["read as an Object", "#{IDS}class Go\n  def go = pick.to_s\n  def pick = [Id.new, Object.new].first\nend\n", "Go.new.go", "::Go#go"],
+  ["super in a class", "class Id\n  def to_s = super\nend\n", "Id.new.to_s", "::Id#to_s"],
+  ["super over a module", "module M\n  def to_s = :m\nend\nclass Id\n  include M\n  def to_s = super\nend\n", "Id.new.to_s", "::Id#to_s"],
+  ["super in a module", "module M\n  def to_s = super\n  def label = to_s\nend\nclass A\n  def to_s = :a\nend\nclass B < A\n  include M\nend\n", "B.new.to_s", "::M#to_s"],
+  ["super with a call in a module", "module M\n  def to_s = [super, 1].first\nend\nclass A\n  def to_s = :a\nend\nclass B < A\n  include M\nend\n", "B.new.to_s", "::M#to_s"],
+  ["super in a module on an object", "module M\n  def to_s = super\nend\nclass A\n  def to_s = :a\nend\nclass Go\n  def go = A.new.extend(M)\nend\n", "Go.new.go.to_s", "::M#to_s"],
+  ["super in a module, a method of Ruby's list", "module M\n  def size = super\nend\nclass A < Array\n  def size = :a\nend\nclass B < A\n  include M\nend\n", "B.new.size", "::M#size"],
+  ["super in a class above, of a class below", "class A\n  def to_s = super\nend\nmodule M\n  def to_s = :m\nend\nclass B < A\n  include M\nend\n", "B.new.to_s", "::A#to_s"],
+  ["super under a prepended module", "module M\n  def to_s = super\nend\nclass A\n  prepend M\n  def to_s = :a\nend\n", "A.new.to_s", "::M#to_s"],
+  ["super past a prepend to Object", "module M\n  def to_s = :all\nend\nclass Object\n  include M\nend\nclass A\n  def to_s = super\nend\n", "A.new.to_s", "::A#to_s"],
+  ["an enumerable's count", "class Docs\n  include Enumerable\n  def each\n    yield 1\n  end\n  def count = :many\n  def label = count\nend\n", "Docs.new.label", "::Docs#label"],
+  ["an enumerable's first", "class Docs\n  include Enumerable\n  def each\n    yield 1\n  end\n  def first = nil\n  def label = first\nend\n", "Docs.new.label", "::Docs#label"],
+  ["a class method over Kernel's", "class Archive\n  def self.open = :archive\n  def self.label = open\nend\n", "Archive.label", "::Archive.label"],
+  ["a class method over new", "class Made\n  def self.new = :made\n  def self.label = new\nend\n", "Made.label", "::Made.label"],
+  ["a clone", "class Repo\n  def clone = :copy\n  def label = clone\nend\n", "Repo.new.label", "::Repo#label"],
+  ["a comparison", "class Id\n  def ==(other) = nil\n  def label(x) = self == x\nend\n", "Id.new.label(1)", "::Id#label"],
+  ["a difference", "class Id\n  def ==(other) = nil\n  def label(x) = self != x\nend\n", "Id.new.label(1)", "::Id#label"],
+  ["a hash of a list", "class Id\n  def hash = 3\n  def eql?(other) = true\n  def label = [self].uniq.first\nend\n", "Id.new.label", "::Id#label"],
+  ["is_a", "class Id\n  def is_a?(other) = true\n  def label(x) = Id.new.is_a?(Integer) ? 1 : \"s\"\nend\n", "Id.new.label(1)", "::Id#label"],
+  ["nil?", "class Id\n  def nil? = :yes\n  def label = nil?\nend\n", "Id.new.label", "::Id#label"],
+  ["nil? as a test", "class Id\n  def nil? = false\n  def self.find = Id.new\n  def self.label = (x = find).nil? ? 1 : \"s\"\nend\n", "Id.label", "::Id.label"],
+  ["respond_to_missing", "class Id\n  def respond_to?(*) = :maybe\n  def label = respond_to?(:x)\nend\n", "Id.new.label", "::Id#label"],
+  ["to_a in a splat", "class Id\n  def to_a = [1]\n  def label = [*self].first\nend\n", "Id.new.label", "::Id#label"],
+  ["to_proc", "class Id\n  def to_proc = ->(x) { x.to_s }\n  def label = [1].map(&self).first\nend\n", "Id.new.label", "::Id#label"],
+  ["an alias of it", "class Id\n  def one = :id\n  alias to_s one\n  def label = to_s\nend\n", "Id.new.label", "::Id#label"],
+  ["a freeze", "class Id\n  def freeze = nil\n  def label = freeze\nend\n", "Id.new.label", "::Id#label"],
+  ["then", "class Id\n  def then = 1\n  def label = self.then { \"s\" }\nend\n", "Id.new.label", "::Id#label"],
+  ["an error's message", "class Broken < StandardError\n  def message = :broken\nend\nclass Go\n  def go\n    raise Broken\n  rescue StandardError => e\n    e.message\n  end\nend\n", "Go.new.go", "::Go#go"],
+  ["an error's message in its class", "class Broken < StandardError\n  def message = :broken\n  def label = message\nend\n", "Broken.new.label", "::Broken#label"],
+  ["a list's own class", "class Rows < Array\n  def first = :row\n  def label = first\nend\nclass Go\n  def go(x = Rows.new([1])) = x.first\nend\n", "Go.new.go", "::Go#go"]
+].freeze

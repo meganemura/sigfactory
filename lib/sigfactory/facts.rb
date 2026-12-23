@@ -49,6 +49,7 @@ module Sigfactory
     :config_options, #: Array[String]
     :load_hooks, #: Array[Facts::LoadHook]
     :binding_writer, #: String?
+    :other_raises, #: Array[String]
     :association_targets, #: Hash[String, Hash[String, String]]
     :stand_ins, #: Array[String]
     :nil_answers, #: Array[String]?
@@ -73,7 +74,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 107 #: Integer
+    FORMAT = 113 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -378,7 +379,9 @@ module Sigfactory
     # "generated" for a line inside the body of a def that defines the
     # method when it runs, as `class_eval` with `__FILE__` and `__LINE__`
     # names such a line, with that def's key (as Bodies writes it) in
-    # defined_by,
+    # defined_by, "batch" for a method a library makes from text in a
+    # batch, whose compiled code returns what the calls the contract names
+    # give (Definitions.compiled?),
     # "unread" where the line cannot be read, and "none" where the owner
     # does not define the name. Where a contract asks who answers a method of
     # one of Ruby's own classes, or an alias (Contracts.core), defined_as is
@@ -431,7 +434,7 @@ module Sigfactory
 
     TYPED_STATES = %w[absent defined unloaded].freeze #: Array[String]
 
-    DEFINITIONS = %w[def statement generated unread none ruby compiled library].freeze #: Array[String]
+    DEFINITIONS = %w[def statement generated batch unread none ruby compiled library].freeze #: Array[String]
     # The answers to the question who answers a method, and not what a
     # class defines (TypedMethod#defined_as).
     RUNS = %w[ruby compiled library].freeze #: Array[String]
@@ -446,7 +449,7 @@ module Sigfactory
       "listed" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "singular" => /\A[a-z_]\w*\z/,
       "application" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "accessor" => /\A[a-z_]\w*\z/,
       "names" => /\A(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*\z/,
-      "statement" => /\A[a-z_]\w*[?!]?\z/, "strategy" => /\A[a-z_]\w*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
+      "statement" => /\A[a-z_]\w*[?!]?\z/, "element" => /\A[a-z]\w*\z/, "void" => /\A[a-z]\w*\z/, "strategy" => /\A[a-z_]\w*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
       "templates" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
       "partials" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
       "controller" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "parameters" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/
@@ -504,11 +507,12 @@ module Sigfactory
       def app_method?(singleton, name) = app_methods.any? { _1.singleton == singleton && _1.name == name }
     end
 
-    # A name ActiveSupport.on_load takes, with the one class or module it
-    # ran its blocks on, which is their self.
+    # A name ActiveSupport.on_load ran its blocks for, with the one class or
+    # module it ran them on, which is their self, or nil where it ran them on
+    # several or on an object.
     LoadHook = Data.define(
       :name, #: String
-      :base #: String
+      :base #: String?
     )
 
     # A module with no name that extends ActiveSupport::Concern, such as one
@@ -1171,6 +1175,7 @@ end
         config_options: config_options,
         load_hooks: load_hooks.map(&:to_h),
         binding_writer: binding_writer,
+        other_raises: other_raises,
         association_targets: association_targets,
         stand_ins: stand_ins,
         nil_answers: nil_answers,
@@ -1287,8 +1292,9 @@ end
           expansions: self["expansions"].value.nil? ? nil : expansions,
           patches: each("patches") { _1.patch },
           config_options: each("config_options") { _1.as(String) },
-          load_hooks: each("load_hooks") { LoadHook.new(name: _1.fetch("name", String), base: _1.fetch("base", String)) },
+          load_hooks: each("load_hooks") { LoadHook.new(name: _1.fetch("name", String), base: _1.optional("base", String)) },
           binding_writer: self["binding_writer"].value.nil? ? nil : fetch("binding_writer", String),
+          other_raises: each("other_raises") { _1.as(String) },
           association_targets: fetch("association_targets", Hash).to_h { |model, _| [model, self["association_targets"].fetch(model, Hash).to_h { |name, target| [name, Reader.new(target, "facts.association_targets.#{model}.#{name}").as(String)] }] },
           stand_ins: each("stand_ins") { _1.as(String) },
           nil_answers: self["nil_answers"].value.nil? ? nil : each("nil_answers") { _1.as(String) },

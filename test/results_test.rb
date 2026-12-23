@@ -12,8 +12,8 @@ class ResultsTest < Minitest::Test
   OWNER = "::Parcel"
 
   # @rbs name: String
-  def method_of(name, singleton: false, overloaded: false, declared: false, family: [], library: nil, owner: OWNER, bounds: nil)
-    R::Method.new(owner: owner, name: name, singleton: singleton, overloaded: overloaded, declared: declared, family: family, library: library, bounds: bounds)
+  def method_of(name, singleton: false, overloaded: false, declared: false, family: [], library: nil, owner: OWNER, ahead: family)
+    R::Method.new(owner: owner, name: name, singleton: singleton, overloaded: overloaded, declared: declared, family: family, library: library, ahead: ahead)
   end
 
   def result(name, body, returns = [], line: 3, singleton: false, owner: OWNER, body_text: nil, built: false)
@@ -290,41 +290,6 @@ class ResultsTest < Minitest::Test
                  decided)
   end
 
-  def test_an_override_of_a_library_method_stays_untyped
-    assert_equal [["to_s", nil, "it overrides Object#to_s, whose result a signature or a shipped contract gives, so sigfactory leaves its result untyped"]],
-                 decide([method_of("to_s", library: "Object")], [result("to_s", "::String")])
-  end
-
-  def test_an_override_takes_its_body_where_the_declared_result_holds_it
-    decided = decide([method_of("to_s", library: "Object", bounds: [["::String"]]),
-                      method_of("==", library: "BasicObject", bounds: [["bool"]]),
-                      method_of("to_param", library: "ActiveModel::Conversion", bounds: [["::String", "nil"]]),
-                      method_of("perform", library: "ActiveJob::Execution", bounds: [["untyped"]]),
-                      method_of("as_json", library: "ActiveModel::Serializers::JSON", bounds: [["::Hash[::String, untyped]"]])],
-                     [result("to_s", "\"parcel\""), result("==", "false"), result("to_param", "::String"),
-                      result("perform", "::Parcel | nil"), result("as_json", "::Hash[::String, ::Integer]")])
-    assert_equal [["to_s", "\"parcel\"", nil], ["==", "false", nil], ["to_param", "::String", nil], ["perform", "::Parcel | nil", nil],
-                  ["as_json", "::Hash[::String, ::Integer]", nil]], decided
-  end
-
-  def test_an_override_stays_untyped_where_a_declared_result_does_not_hold_its_body
-    left = "so sigfactory leaves its result untyped"
-    decided = decide([method_of("to_s", library: "Object", bounds: [["::String"]]),
-                      method_of("count", library: "Enumerable", bounds: [["::Integer"], ["::Float"]]),
-                      method_of("hash", library: "Object", bounds: [["::Numeric"]]),
-                      method_of("first", library: "Enumerable")],
-                     [result("to_s", "::String | nil"), result("count", "::Integer"), result("hash", "::Integer"), result("first", "::Parcel")])
-    assert_equal [["to_s", nil, "its result would be `::String | nil`, which the result of Object#to_s does not hold for every overload, #{left}"],
-                  ["count", nil, "its result would be `::Integer`, which the result of Enumerable#count does not hold for every overload, #{left}"],
-                  ["hash", nil, "its result would be `::Integer`, which the result of Object#hash does not hold for every overload, #{left}"],
-                  ["first", nil, "it overrides Enumerable#first, whose result a signature or a shipped contract gives, #{left}"]], decided
-  end
-
-  def test_an_override_keeps_the_reason_its_body_gives
-    decided = decide([method_of("to_s", library: "Object", bounds: [["::String"]])], [result("to_s", "untyped")])
-    assert_equal [["to_s", nil, "the value its body ends with is untyped (the def at app/models/parcel.rb:3), so sigfactory leaves its result untyped"]], decided
-  end
-
   def test_an_alias_returns_what_the_def_it_copies_returns
     methods = [method_of("weight"), method_of("mass"), method_of("label"), method_of("tag"), method_of("make", singleton: true), method_of("build", singleton: true)]
     results = [result("weight", "::Integer"), result("label", "untyped"), result("make", "::Parcel", singleton: true)]
@@ -336,27 +301,47 @@ class ResultsTest < Minitest::Test
     assert_equal ["build", "::Parcel", nil], decided[5]
   end
 
-  def test_an_alias_that_overrides_a_declared_method_keeps_its_reason
-    decided = decide([method_of("name"), method_of("to_s", library: "Object")], [result("name", "::String | nil")], aliases: { [OWNER, "to_s", false] => "name" })
-    assert_equal ["to_s", nil, "it overrides Object#to_s, whose result a signature or a shipped contract gives, so sigfactory leaves its result untyped"], decided[1]
-  end
-
   def test_an_alias_answers_for_its_family
-    methods = [method_of("weight"), method_of("mass", family: ["::Letter"]), method_of("mass", owner: "::Letter", family: [OWNER])]
+    methods = [method_of("weight"), method_of("mass", family: ["::Letter"]), method_of("mass", owner: "::Letter", family: [OWNER], ahead: [])]
     results = [result("weight", "::Integer"), result("mass", "::String", owner: "::Letter")]
     decided = decide(methods, results, aliases: { [OWNER, "mass", false] => "weight" })
-    assert_nil decided[1][1]
-    assert_includes decided[1][2], "do not all get one result type"
+    assert_equal [["mass", "::Integer | ::String", nil], ["mass", "::String", nil]], decided.last(2)
   end
 
-  def test_a_family_of_the_apps_gets_one_type_or_none
-    methods = [method_of("label", family: ["::Letter"]), method_of("label", owner: "::Letter", family: [OWNER])]
-    agreed = [result("label", "::String"), result("label", "::String", owner: "::Letter")]
-    assert_equal [["label", "::String", nil], ["label", "::String", nil]], decide(methods, agreed)
-    split = "the methods of its family (::Letter, ::Parcel) do not all get one result type, so sigfactory leaves its result untyped"
-    assert_equal [["label", nil, split], ["label", nil, split]], decide(methods, [result("label", "::String"), result("label", "::Symbol", owner: "::Letter")])
-    assert_equal [["label", nil, split], ["label", nil, "the value its body ends with is untyped (the def at app/models/parcel.rb:3), so sigfactory leaves its result untyped"]],
-                 decide(methods, [result("label", "::String"), result("label", "untyped", owner: "::Letter")])
+  # A call that the checker reads as Parcel#label gives what Letter's gives
+  # on a letter, and never the other way round.
+  def test_a_method_takes_the_types_of_the_ones_that_may_answer_ahead_of_it
+    methods = [method_of("label", family: ["::Letter"]), method_of("label", owner: "::Letter", family: [OWNER], ahead: [])]
+    both = ->(above, below) { decide(methods, [result("label", above), result("label", below, owner: "::Letter")]) }
+    assert_equal [["label", "::String", nil], ["label", "::String", nil]], both.("::String", "::String")
+    assert_equal [["label", "::String | ::Symbol", nil], ["label", "::Symbol", nil]], both.("::String", "::Symbol")
+    assert_equal [["label", "bool | nil", nil], ["label", "true | nil", nil]], both.("bool", "true | nil")
+    unsaid = "the value its body ends with is untyped (the def at app/models/parcel.rb:3), so sigfactory leaves its result untyped"
+    assert_equal [["label", nil, "::Letter may answer in its place and stays untyped, so sigfactory leaves its result untyped"], ["label", nil, unsaid]], both.("::String", "untyped")
+    assert_equal [["label", nil, unsaid], ["label", "::String", nil]], both.("untyped", "::String")
+    # With no word on which one is behind, each counts for the other.
+    either = [method_of("label", family: ["::Letter"]), method_of("label", owner: "::Letter", family: [OWNER])]
+    assert_equal ["::String | ::Symbol"] * 2, decide(either, [result("label", "::String"), result("label", "::Symbol", owner: "::Letter")]).map { _1[1] }
+  end
+
+  # `def label = raise NotImplementedError` gives no value, so its callers
+  # get what the classes below give.
+  def test_a_body_that_always_raises_adds_no_type_to_its_family
+    methods = [method_of("label", family: ["::Letter"]), method_of("label", owner: "::Letter", family: [OWNER], ahead: [])]
+    results = [result("label", "bot"), result("label", "::String", owner: "::Letter", line: 9)]
+    raising = ["app/models/parcel.rb:3"]
+    assert_equal [["label", "::String", nil]] * 2, decide(methods, results, raising:)
+    assert_nil decide(methods, results)[0][1]
+    # One with no class below stays as it was.
+    assert_nil decide([method_of("label")], [result("label", "bot")], raising:)[0][1]
+  end
+
+  def test_an_override_of_a_librarys_method_takes_its_bodys_type
+    assert_equal [["to_s", "::Symbol", nil]], decide([method_of("to_s", library: "Object")], [result("to_s", "::Symbol")])
+    held = "its `super` at app/models/parcel.rb:3 runs the method of the class that includes the module, which the checker reads as Object#to_s, so sigfactory leaves its result untyped"
+    supers = ["app/models/parcel.rb:3"]
+    assert_equal [["to_s", nil, held]], decide([method_of("to_s", library: "Object")], [result("to_s", "::String")], supers:)
+    assert_equal [["label", "::String", nil]], decide([method_of("label")], [result("label", "::String")], supers:)
   end
 
   def test_a_variable_another_class_of_its_lineage_writes_stays_untyped
@@ -411,7 +396,7 @@ class ResultsTest < Minitest::Test
 # declares the variable.
 def test_a_concern_callback_declares_its_variable_on_the_topmost_class
   hierarchy = Sigfactory::Receivers::Hierarchy.new(parents: { "Parcel" => nil, "Letter" => "Parcel" }, modules: Set["Signed"], mixins: { "Parcel" => ["Signed"] },
-                                                   closed: Set.new, open: Set.new, hosts: { "Signed" => ["Parcel"] }, views: Set.new)
+                                                   closed: Set.new, open: Set.new, hosts: { "Signed" => ["Parcel"] }, below: { "Parcel" => ["Letter"] }, views: Set.new)
   concerns = [OWNER, "::Letter"].map do |owner|
     Sigfactory::Assigned::Concern.new(owner:, name: "@signer", source: "::Signed", method_name: "sign", path: "app/models/parcel.rb", line: 5, reason: nil)
   end

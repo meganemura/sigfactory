@@ -198,7 +198,11 @@ module Sigfactory
                 end
         file, line = own&.source_location
         gem, path = own ? written(file, root) : [nil, nil]
-        defined_as, defined_by = own ? definition(file, line, name, original: own.original_name.to_s, reader: !reads(own).nil?) : ["none", nil]
+        sends = row["compiled"]
+        defined_as, defined_by = if own.nil? then ["none", nil]
+                                 elsif sends && compiled?(own, sends) then ["batch", nil]
+                                 else definition(file, line, name, original: own.original_name.to_s, reader: !reads(own).nil?)
+                                 end
         answer = { owner: owner, name: name, state: state, gem: gem, path: path, defined_as: defined_as, defined_by: defined_by, reads: own && reads(own),
                    ahead: own && !row["public_call"] ? ahead(holder, name.to_sym, ancestor || holder, under[holder] ||= below(holder, modules)) : [] } #: Hash[Symbol, untyped]
         answer[:parameters] = own.parameters.map { |kind, parameter| parameter ? [kind.to_s, parameter.to_s] : [kind.to_s] } if own && (row["answered_by"] || row["public_call"])
@@ -379,6 +383,45 @@ module Sigfactory
 
       name = method.original_name.to_s
       "@#{name}" if name.match?(/\A[a-z_]\w*\z/)
+    end
+
+    # The instructions of a method that only passes what it was given on
+    # and returns what the call gives, or chooses between two such calls.
+    # Any other instruction may put another value in place of the call's.
+    PASSING = %i[putself putnil putobject getlocal getlocal_WC_0 setlocal setlocal_WC_0 getblockparamproxy checkkeyword branchif branchunless nop].freeze #: Array[Symbol]
+    SENDING = %i[send opt_send_without_block].freeze #: Array[Symbol]
+    # The bit of a call's flags that says the call is on self.
+    ON_SELF = 4 #: Integer
+
+    # Whether the method, on every way out, returns what a call of one of
+    # the names on self gives, and calls nothing else. Ruby's own compiled
+    # code of the method is read, since a method made from text in a batch
+    # has no line of a file that shows its body. An instruction that is
+    # not on the list, as a later Ruby may write for the same text, says
+    # no.
+    # @rbs method: UnboundMethod
+    # @rbs names: Array[String]
+    #: (UnboundMethod, Array[String]) -> bool
+    def self.compiled?(method, names)
+      code = RubyVM::InstructionSequence.of(method) or return false
+      # The one list in the last place holds the instructions, with the
+      # number of a line, the name of an event, and the label of a branch
+      # between them. A label in front of `leave` is a second way there.
+      steps = code.to_a.last.reject { _1.is_a?(Integer) || (_1.is_a?(Symbol) && _1.start_with?("RUBY_EVENT_")) } #: Array[untyped]
+      made = false #: bool
+      steps.each_with_index.all? do |step, index|
+        next true if step.is_a?(Symbol)
+
+        case step.first
+        when :send, :opt_send_without_block
+          call = step.fetch(1) #: Hash[Symbol, untyped]
+          names.include?(call.fetch(:mid).to_s) && call.fetch(:flag).anybits?(ON_SELF) && step.compact.size == 2
+        when :leave
+          before = index.positive? ? steps.fetch(index - 1) : nil
+          made = before.is_a?(Array) && SENDING.include?(before.first)
+        else PASSING.include?(step.first)
+        end
+      end && made && code.to_a.fetch(-2).empty?
     end
 
     # What stands on the line Ruby names as a method's source location:

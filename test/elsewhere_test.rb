@@ -81,6 +81,19 @@ class ElsewhereTest < Minitest::Test
     ["Star.new", "Net::HTTP.new", "(a ? Net::HTTP : Star).new(1)", "Class.new.include(Star).new", "Class.new(Star).new", "a.renew"].each { |code| assert_nil building(code), code }
   end
 
+  # GivenNames says which names a local holds where every caller shows them.
+  def test_a_send_by_a_name_that_every_caller_shows_counts_by_that_name
+    text = "def refused(name, x) = Rows.public_send(name, x)\n"
+    found = lambda do |names|
+      known = Sigfactory::GivenNames::Known.new(sent: { "a.rb" => [text, { text.index("(name, x)\n") + 1 => names }] }, libraries: Set.new)
+      Sigfactory::GivenNames.knowing(known) { Sigfactory::Elsewhere.new({ "a.rb" => text }) }
+    end
+    assert_nil found.(%w[load fill]).reason("other", ["::Shop"], built: false)
+    assert_equal "a.rb names it, and the check does not read that file", found.(%w[load fill]).reason("fill", ["::Shop"], built: false)
+    refute_nil found.(%w[load send]).reason("other", ["::Shop"], built: false)
+    refute_nil by_value(text)
+  end
+
   # A shell script runs programs, so its own eval takes no Ruby name.
   def test_a_shell_script_counts_by_its_words
     script = "#!/usr/bin/env bash\neval \"$(mise env)\"\nbin/rails runner 'Badge.new(1)'\n"

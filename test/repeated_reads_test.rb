@@ -45,6 +45,19 @@ class RepeatedReadsTest < Minitest::Test
      ["(clear; uri.host) if uri.host"]].each { assert_equal 1, reasons(_1).size, _1.inspect }
   end
 
+  # The checker refuses `uri.path.downcase` where the path may be nil, and says
+  # of the call what its receiver is and no method.
+  def test_a_call_refused_on_a_value_or_nil_changes_nothing
+    reasons = lambda do |line, type|
+      text = "def go(uri)\nreturn unless uri.host\n#{line}\nuri.host\nend\n"
+      rows = calls(text).map { _1.name.start_with?("cut") ? _1.with(reached: [], receiver_type: type) : _1 }
+      Sigfactory::RepeatedReads.of({ PATH => text }, rows, PURE).size
+    end
+    ["(::String | nil)", "::String | nil", "nil"].each { assert_equal 0, reasons.call("uri.port.cut", _1), _1 }
+    assert_equal 0, reasons.call("uri.port.cut('/', 1)", "(::String | nil)")
+    [["uri.port.cut", "(::Box | nil)"], ["uri.port.cut", nil], ["uri.port.cut", "untyped"], ["uri.port.cut(uri)", "(::String | nil)"]].each { assert_equal 1, reasons.call(*_1), _1.inspect }
+  end
+
   def test_a_body_that_runs_again_or_later_follows_the_nodes_after_it
     [["return unless uri.host", "while true", "uri.host", "clear", "end"], ["return unless uri.host", "read = -> { uri.host }", "clear", "read"],
      ["begin", "return unless uri.host", "uri.host", "clear", "rescue", "retry", "end"]].each { assert_equal 1, reasons(_1).size, _1.inspect }
@@ -56,6 +69,37 @@ class RepeatedReadsTest < Minitest::Test
     [["clear(uri, uri.host || (return 1))", "uri.host"], ["clear((return 1 unless uri.host))", "uri.host"], ["clear { return unless uri.host }", "uri.host"],
      ["return unless uri.host", "clear { uri.host }"], ["clear(uri.host || (return 1)) { uri.host }"], ["uri = (return unless uri.host; other)", "uri.host"]].each { assert_equal 1, reasons(_1).size, _1.inspect }
     [["clear(uri.host)", "uri.host"], ["return unless uri.host", "clear(uri.host)"], ["uri.host.size", "uri.host"]].each { assert_empty reasons(_1), _1.inspect }
+  end
+
+  # The checker learns of a value where a condition asks it, and nowhere
+  # else: a read before that tells the next one nothing.
+  def test_only_a_read_that_a_condition_asks_tells_the_next_one
+    [["puts uri.host", "clear", "uri.host"], ["name = uri.host", "clear", "uri.host"], ["uri.host", "clear", "uri.host"], ["return if [uri.host]", "clear", "uri.host"],
+     ["return if clear(uri.host)", "clear", "uri.host"], ["return if \"\#{uri.host}\"", "clear", "uri.host"], ["return if list.any? { uri.host }", "clear", "uri.host"],
+     ["return if key ? 1 : (uri.host; 2)", "clear", "uri.host"]].each { assert_empty reasons(_1), _1.inspect }
+    [["return if (name = uri.host)", "clear", "uri.host"], ["return if uri.host.nil?", "clear", "uri.host"], ["return if uri.host == 1", "clear", "uri.host"], ["return if String === uri.host", "clear", "uri.host"],
+     ["return if (key; uri.host)", "clear", "uri.host"], ["return if key && uri.host", "clear", "uri.host"], ["case uri.host", "when 1 then return", "end", "clear", "uri.host"],
+     ["case", "when uri.host then 1", "else return", "end", "clear", "uri.host"], ["uri.host => 1", "clear", "uri.host"], ["return unless uri.host in 1", "clear", "uri.host"],
+     ["return if (key ? uri.host : 1)", "clear", "uri.host"], ["return if !uri.host", "clear", "uri.host"], ["return if uri.host.other", "clear", "uri.host"],
+     ["return unless uri.host&.size", "clear", "uri.host"]].each { assert_equal 1, reasons(_1).size, _1.inspect }
+  end
+
+  def test_a_value_written_where_there_was_none_stands_after_the_write
+    assert_empty reasons(["if key", "held[key] ||= []", "held[key]", "end"])
+    assert_empty reasons(["if key", "uri.host ||= 1", "uri.host", "end"])
+    assert_equal 1, reasons(["if key", "held[key] ||= []", "clear", "held[key]", "end"]).size
+  end
+
+  def test_a_writer_of_rubys_library_changes_its_own_reader_alone
+    reached = REACHED.merge(host: "::URI::Generic#host", path: "::URI::Generic#path", "path=": "::URI::Generic#path=", userinfo: "::URI::Generic#userinfo")
+    pure = Set["::URI::Generic#host", "::URI::Generic#path"]
+    why = lambda do |*body|
+      text = "def go(uri)\n#{body.join("\n")}\nend\n"
+      Sigfactory::RepeatedReads.of({ PATH => text }, calls(text).map { |call| call.with(reached: [reached.fetch(call.name.to_sym, "::Box##{call.name}")]) }, pure).size
+    end
+    assert_equal 0, why.("return unless uri.host && uri.userinfo", "uri.path = 1", "uri.host")
+    assert_equal 1, why.("return unless uri.path", "uri.path = 1", "uri.path")
+    assert_equal 1, why.("return unless uri.host", "uri.other = 1", "uri.host")
   end
 
   def test_a_raise_of_the_projects_own_may_return
@@ -77,6 +121,28 @@ class RepeatedReadsTest < Minitest::Test
     assert_empty reasons(body)
     assert_equal 1, reasons(body, "def present? = clear\n").size
     assert_equal 1, reasons(body, "def size = clear\n").size
+  end
+
+  # `text.size` changes no object, but where a text gives String a size.
+  def test_a_name_that_a_text_gives_a_method_in_another_way_than_a_def
+    body = ["return unless uri.host", "uri.host.size", "uri.host"]
+    ["define_method(:size) { clear }", "alias size clear", "alias_method :size, :clear", "delegate :size, to: :host", "define_method(\"si\#{1}\") { clear }", "class_eval \"def size = clear\"", "%w[size].each { |name| define_method(name) { clear } }"].each do |other|
+      assert_equal 1, reasons(body, "class Other\n#{other}\nend\n").size, other
+    end
+    ["attr_reader :size", "define_method(:other) { clear }", "alias other size", "prepend Other", "note(:size)"].each { |other| assert_empty reasons(body, "class Other\n#{other}\nend\n"), other }
+  end
+
+  # Ruby calls these on the object with no call written.
+  def test_a_node_that_makes_ruby_ask_an_object_may_change_the_value
+    { "to_s" => ["\"a\#{held}\"", ":\"a\#{held}\"", "puts(held)", "\"a\".size(held)", "$held = held"], "===" => ["case 1\nwhen held then 1\nend", "case held\nin 1 then 1\nelse 2\nend"], "hash" => ["{ held => 1 }"], "<=>" => ["(held..held)"],
+      "==" => ["held != 1"], "empty?" => ["held.present?"], "const_missing" => ["Other"], "other" => ["a, b = held", "[*held]", "note = { **held }", "for a in held do end"] }.each do |name, lines|
+      lines.each do |line|
+        body = ["return unless uri.host", line, "uri.host"]
+        assert_equal 1, reasons(body, "def #{name} = clear\n").size, line
+        assert_empty reasons(body), line unless name == "other"
+      end
+    end
+    ["\"a\#{1}\"", "a, b = 1, held", "[*[1]]", "case held\nwhen 1, String then 1\nend", "{ a: held }", "(1..2)", "puts(\"a\")", "1 != held.size"].each { |line| assert_empty reasons(["return unless uri.host", line, "uri.host"], "def to_s = clear\ndef === = clear\ndef hash = clear\n"), line }
   end
 
   def test_the_lines_that_carry_a_value_out_of_the_def
