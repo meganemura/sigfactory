@@ -2300,6 +2300,9 @@ module Sigfactory
           # A module that a class extends answers for a class method.
           extended = named.fetch([false, name], []).find { |other, _, _| (loose.include?(other) || holders.fetch([owner, :singleton], Set.new).intersect?(holders.fetch([other, :instance], Set.new))) } if singleton
           replaced ||= "#{extended.first}##{name}" if extended
+          # A class that extends the module may answer with a class method.
+          extender = named.fetch([true, name], []).find { |other, _, _| holders.fetch([owner, :instance], Set.new).intersect?(holders.fetch([other, :singleton], Set.new)) } if !singleton && modules.include?(owner)
+          replaced ||= "#{extender.first}.#{name}" if extender
           library, how = above.find { |ancestor, how| !found.key?([ancestor, how == :singleton, name]) && answers?(ancestor, how, name) }
           # Where no signature declares the method this one overrides and no
           # contract types it, only the untyped skeleton sigfactory writes
@@ -2530,21 +2533,6 @@ module Sigfactory
           patch = patch_named(name)
           mixins = (found&.prepends || []) + (found&.includes || []) + (patch&.prepends || []) + (patch&.includes || [])
           [name, *lineage(mixins + [found&.superclass].compact, seen)]
-        end
-      end
-
-      # A writer's answer describes the body Ruby installed, never another
-      # implementation that a call on the same nominal type can reach.
-      # @rbs owner: String
-      # @rbs name: String
-      #: (String, String) -> bool
-      def sole_writer?(owner, name)
-        chains = @writer_chains ||= @facts.namespaces.map do |space|
-          [lineage([space.name]), lineage(space.extends)] #: [Array[String], Array[String]]
-        end
-        chains.none? do |chain, extended|
-          (chain.include?(owner) && (chain - [owner]).any? { instance_method?(_1, name) }) ||
-            extended.include?(owner)
         end
       end
 
@@ -4850,23 +4838,11 @@ module Sigfactory
           # The gem's own methods of a module the app opens are no app's
           # methods to decide, though the skeleton declares them.
           own = !@writer.outside?(@name) && !@namespace.gem_method?(method)
-          # Ruby's own writer returns the very argument, including nil.
-          # This says nothing about a subsequent read or other writers.
-          if own && method.attribute_writer && ENV["SIGFACTORY_ATTRIBUTE_WRITER"] == "1" &&
-             !method.singleton && method.name.match?(/\A[a-z_]\w*=\z/) &&
-             method.parameters.one? && method.parameters.first.kind == "req" && !method.parameters.first.name &&
-             block == BLOCK && @writer.sole_writer?(@name, method.name) &&
-             !@writer.result_type(@name, method) && @writer.parameter_types(@name, method).empty?
-            next "#{head}[Value] (Value) #{block} -> Value"
-          end
-          # The class-attribute writer returns the argument it stores. The
-          # rounds still decide the method, so the slot count holds it.
-          if own && ENV["SIGFACTORY_MATTR_WRITER"] == "1" &&
-             method.name.end_with?("=") &&
-             method.parameters.one? && method.parameters.first.kind == "req" &&
-             block == BLOCK && @writer.result_type(@name, method) == "Value"
+          # The rounds decide such a writer like any method, and only its
+          # shape says what "the argument" is.
+          if own && @writer.result_type(@name, method) == KeptArguments::TYPE && method.parameters.one? && method.parameters.first&.kind == "req"
             @writer.from_body(@name, method)
-            next "#{head}[Value] (Value) #{block} -> Value"
+            next "#{head}[#{KeptArguments::TYPE}] (#{KeptArguments::TYPE}) #{block} -> #{KeptArguments::TYPE}"
           end
           @writer.from_body(@name, method) if own && !initialize
           @writer.from_calls(@name, method) if own

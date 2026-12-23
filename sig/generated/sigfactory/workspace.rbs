@@ -633,6 +633,12 @@ module Sigfactory
     # : (Hash[String, String], Hash[String, String], Facts) -> Array[Redefined::Definition]
     def later_definitions: (Hash[String, String], Hash[String, String], Facts) -> Array[Redefined::Definition]
 
+    # Each instance method that takes the name of a writer in the booted
+    # app, with whether Ruby made it. A plain project boots nothing.
+    # @rbs facts: Facts
+    # : (Facts) -> Hash[[String, String], bool]
+    def ruby_writers: (Facts) -> Hash[[ String, String ], bool]
+
     # What the changes take away of each model: the methods that Rails makes
     # for each column, association, and scope, and the types that a query
     # takes and gives for it.
