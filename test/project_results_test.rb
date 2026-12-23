@@ -1233,6 +1233,47 @@ end
     end
   end
 
+  # A block or a lambda that goes to such a call gets what the overload the
+  # app reaches hands it, through its parameter or a local it writes.
+  def test_a_block_of_a_doubtful_call_hands_on_no_type
+    code = <<~RUBY
+      class Shelf
+        def go(x)
+          held = nil
+          feed(x) { |one| held = one }
+          place(held)
+          feed(x) { |one, two| place(two) }
+          feed(x) { place(_1) }
+          lend(x, ->(one) { place(one) })
+          feed("a") { |one| place(one) }
+          same(x) { |one| place(one) }
+        end
+      end
+    RUBY
+    sig = <<~RBS
+      class Shelf
+        def go: (untyped x) -> void
+        def feed: (::String) { (::String, ::String) -> void } -> void | (::Float) { (::Float, ::Float) -> void } -> void
+        def lend: (::String, ^(::String) -> void) -> void | (::Float, ^(::Float) -> void) -> void
+        def same: (::String) { (::Integer) -> void } -> void | (::Float) { (::Integer) -> void } -> void
+        def place: (untyped) -> void
+      end
+    RBS
+    Dir.mktmpdir do |dir|
+      Dir.mkdir(File.join(dir, "sig"))
+      File.write(File.join(dir, "Steepfile"), "target :app do\n  signature 'sig'\n  check 'a.rb'\nend\n")
+      File.write(File.join(dir, "sig/a.rbs"), sig)
+      File.write(File.join(dir, "a.rb"), code)
+      projects = [Sigfactory::Project.new(dir)]
+      projects << Sigfactory::ScarpProject.new(dir) if Sigfactory::ScarpProject.executable?
+      projects.each do |project|
+        project.reading([])
+        calls = project.calls(["a.rb"]).select { _1.name == "place" }.sort_by(&:line)
+        assert_equal ["untyped", "untyped", "untyped", "untyped", "::String", "::Integer"], calls.map { _1.arguments.first.last }, project.class.name
+      end
+    end
+  end
+
   private
 
   def with_probe_shop

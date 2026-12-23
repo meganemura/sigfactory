@@ -3129,7 +3129,7 @@ module Sigfactory
       scope = parents[local]
       while scope && !LOCAL_SCOPES.include?(scope.type)
         if %i[block numblock itblock].include?(scope.type)
-          own = scope.type == :block ? within(scope.children[1]).any? { _1.type.end_with?("arg") && _1.children.first == name } : name.match?(/\A(?:_[1-9]|it)\z/)
+          own = scope.type == :block ? within(scope.children[1]).any? { _1.type.match?(/arg0?\z/) && _1.children.first == name } : name.match?(/\A(?:_[1-9]|it)\z/)
           taker = lambda_block?(scope) ? parents[scope] : scope.children.first
           return %i[send csend].include?(taker&.type) && choices.include?([taker.location.line, taker.children[1].to_s]) if own
         end
