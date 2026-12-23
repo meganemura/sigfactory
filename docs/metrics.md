@@ -97,7 +97,7 @@ The job writes `slots/slots.json` under `own_results.rb`'s folder, and this grou
 
 | Key | Meaning |
 | --- | --- |
-| `total` | Every slot of the app's own code |
+| `total` | Every slot of the app's own code. A class that only files under `db/` define, such as a migration, is left out |
 | `typed` | The slots the gem writes a type for, with types from bodies on |
 | `interface` | The slots with no class whose signature names only the methods the value needs. `typed` leaves them out, and `causes` counts them, since a cause still keeps the class unknown |
 | `by_kind` | `total`, `typed`, and `interface` for each kind: `results`, `parameters`, `ivars` |
