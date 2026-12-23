@@ -2472,12 +2472,23 @@ def self.graphql_type_arguments = @graphql_type_arguments
       # writes on the abstract adapter.
       OWNERS = {
         update: "ActiveRecord::ConnectionAdapters::AbstractAdapter", delete: "ActiveRecord::ConnectionAdapters::AbstractAdapter",
-        exec_update: "ActiveRecord::ConnectionAdapters::DatabaseStatements", exec_delete: "ActiveRecord::ConnectionAdapters::DatabaseStatements",
-        internal_execute: "ActiveRecord::ConnectionAdapters::DatabaseStatements", raw_execute: "ActiveRecord::ConnectionAdapters::DatabaseStatements",
-        log: "ActiveRecord::ConnectionAdapters::AbstractAdapter", with_raw_connection: "ActiveRecord::ConnectionAdapters::AbstractAdapter",
         perform_query: "ActiveRecord::ConnectionAdapters::SQLite3::DatabaseStatements",
         affected_rows: "ActiveRecord::ConnectionAdapters::SQLite3::DatabaseStatements"
       }.freeze #: Hash[Symbol, String]
+
+      # The methods between them: Rails 8.2 hands a statement over as a
+      # QueryIntent, and the versions before it do not have that class.
+      EXECUTED = {
+        exec_update: "ActiveRecord::ConnectionAdapters::DatabaseStatements", exec_delete: "ActiveRecord::ConnectionAdapters::DatabaseStatements",
+        internal_execute: "ActiveRecord::ConnectionAdapters::DatabaseStatements", raw_execute: "ActiveRecord::ConnectionAdapters::DatabaseStatements",
+        log: "ActiveRecord::ConnectionAdapters::AbstractAdapter", with_raw_connection: "ActiveRecord::ConnectionAdapters::AbstractAdapter"
+      }.freeze #: Hash[Symbol, String]
+      INTENDED = {
+        execute_intent: "ActiveRecord::ConnectionAdapters::DatabaseStatements", perform_sync_attempt: "ActiveRecord::ConnectionAdapters::DatabaseStatements"
+      }.freeze #: Hash[Symbol, String]
+      # The methods of a QueryIntent on the way, which its own class answers.
+      INTENT = "ActiveRecord::ConnectionAdapters::QueryIntent" #: String
+      INTENT_METHODS = %i[execute! run_query! write_query? deliver_result ensure_result affected_rows].freeze #: Array[Symbol]
 
       #: () -> bool
       def self.sqlite?
@@ -2488,12 +2499,23 @@ def self.graphql_type_arguments = @graphql_type_arguments
         adapter = adapters.first #: untyped
         return false unless adapters.one? && adapter.is_a?(Class) && Module.instance_method(:name).bind_call(adapter) == ADAPTER
 
-        OWNERS.all? do |name, owner|
-          adapter.method_defined?(name) || adapter.private_method_defined?(name) or next false
-          Module.instance_method(:name).bind_call(adapter.instance_method(name).owner) == owner
-        end
+        intent = Object.const_get("ActiveRecord::ConnectionAdapters").const_defined?(:QueryIntent) ? Object.const_get(INTENT) : nil #: untyped
+        return false if intent && INTENT_METHODS.any? { answerer(intent, _1) != INTENT }
+
+        OWNERS.merge(intent ? INTENDED : EXECUTED).all? { |name, owner| answerer(adapter, name) == owner }
       rescue StandardError, ScriptError
         false
+      end
+
+      # The name of the module whose def answers a method on the objects of
+      # a class, nil where none does.
+      # @rbs klass: untyped
+      # @rbs name: Symbol
+      #: (untyped, Symbol) -> String?
+      def self.answerer(klass, name)
+        return unless klass.method_defined?(name) || klass.private_method_defined?(name)
+
+        Module.instance_method(:name).bind_call(klass.instance_method(name).owner)
       end
     end
 
