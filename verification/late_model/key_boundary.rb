@@ -1,5 +1,6 @@
 require "test_helper"
 require "open3"
+require "rbs"
 
 class KeyBoundary < Minitest::Test
   def test_key_transfer
@@ -31,15 +32,53 @@ class KeyBoundary < Minitest::Test
       assert ok.success?, err
       assert_equal "true", out.lines.last.strip
       code, msg, err = Shop.sigfactory(root, "check", "--no-baseline", "app/models/key_reader.rb")
-      puts msg; assert_equal 0, code, msg + err
+      puts msg
+      assert_equal 0, code, msg + err
       sig = File.read(File.join(root, "sig/sigfactory/key_reader.rbs"))
-      puts sig
-      if expected == :x
-        refute_match(/def (?:literal|passed): .*-> ::String$/, sig)
-        next
-      end
-      unsafe = sig.lines.grep(/def (?:literal|passed): .*-> ::Symbol$/)
-      assert_empty unsafe, "symbol-only calls can still yield string keys after mutation"
+      expected_types = {literal: expected.class, passed: expected.class, control: Symbol, clean: Symbol}
+      report = classify(sig, expected_types)
+      p report
+      assert_empty report.reject { |_, status| [:exact, :untyped].include?(status) }
     end
+  end
+
+  # This fixture generates one signature per method. A changed shape needs review.
+  def classify(sig, expected_types)
+    declarations = RBS::Parser.parse_signature(sig).last
+    methods = declarations.grep(RBS::AST::Declarations::Class)
+      .select { |decl| decl.name.to_s.delete_prefix("::") == "KeyReader" }
+      .flat_map(&:members).grep(RBS::AST::Members::MethodDefinition)
+      .select { |member| member.kind == :instance }.group_by(&:name)
+    expected_types.to_h do |name, type|
+      entries = methods.fetch(name, [])
+      status = if entries.empty?
+        :missing
+      elsif entries.size != 1 || entries.first.overloads.size != 1
+        :ambiguous
+      else
+        result = entries.first.overloads.first.method_type.type.return_type
+        case result.to_s
+        when "::#{type}" then :exact
+        when "untyped" then :untyped
+        else [:unexpected, result.to_s]
+        end
+      end
+      [name, status]
+    end
+  end
+
+  def test_evidence_shape
+    sig = <<~RBS
+      class ::KeyReader
+        private def passed: (**untyped rest) -> ::String
+        def literal: () -> ::Symbol
+        def clean: () -> untyped
+        def multi: () -> ::String | (::String) -> ::String
+        def self.control: () -> ::Symbol
+      end
+    RBS
+    expected = {passed: String, literal: String, clean: Symbol, multi: String, control: Symbol}
+    assert_equal({passed: :exact, literal: [:unexpected, "::Symbol"], clean: :untyped,
+                  multi: :ambiguous, control: :missing}, classify(sig, expected))
   end
 end
