@@ -223,6 +223,24 @@ class HelperSelfTest < Minitest::Test
     end
   end
 
+  # A gem's helper module may include a module of Action View again. The
+  # view answers with the one ActionView::Base holds, whose signature may
+  # give a type, so the interface of a helper repeats none of it. What an
+  # app's own helper module defines under such a name is in front, and stays.
+  def test_the_interface_of_a_helper_repeats_no_module_the_view_class_holds
+    interface = lambda do |own|
+      shop = Shop.facts
+      given = shop.views.map { _1.with(helpers: _1.helpers + ["ActionView::Helpers::TagHelper"]) }
+      namespaces = shop.namespaces.map { _1.name == "ReceiptsHelper" ? _1.with(defined_methods: _1.defined_methods + own) : _1 }
+      written = Sigfactory::Signatures.of(shop.with(views: given, namespaces:), Shop.declarations, Shop.outlines)
+      written.fetch("money_helper.rbs")[/^ *interface ::MoneyHelper::_View\n.*?^ *end/m].to_s
+    end
+    refute_match(/def (?:tag|content_tag):/, interface.([]))
+    tag = Sigfactory::Facts::Method.new(name: "tag", singleton: false, visibility: "public", parameters: [])
+    assert_match(/def tag: ()/, interface.([tag]))
+    refute_match(/def content_tag:/, interface.([tag]))
+  end
+
   def write(dir, path, text)
     FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
     File.write(File.join(dir, path), text)

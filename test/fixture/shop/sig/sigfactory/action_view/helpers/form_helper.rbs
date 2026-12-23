@@ -19,7 +19,7 @@ module ::ActionView::Helpers::FormHelper
   def fields_for: (untyped record_name, ?untyped record_object, ?untyped options) ?{ (untyped) -> untyped } -> untyped
   def file_field: (untyped object_name, untyped method, ?untyped options) ?{ (untyped) -> untyped } -> untyped
   def form_for: (untyped record, ?untyped options) ?{ (untyped) -> untyped } -> untyped
-  def form_with: (?model: untyped, ?scope: untyped, ?url: untyped, ?format: untyped, **untyped options) ?{ (untyped) -> untyped } -> untyped
+  def form_with: (?model: untyped, ?scope: untyped, ?url: untyped, ?format: untyped, **untyped options) ?{ (untyped) -> untyped } -> ::ActiveSupport::SafeBuffer
   def form_with_generates_ids: () ?{ (untyped) -> untyped } -> untyped
   def form_with_generates_ids=: (untyped val) ?{ (untyped) -> untyped } -> untyped
   def form_with_generates_remote_forms: () ?{ (untyped) -> untyped } -> untyped

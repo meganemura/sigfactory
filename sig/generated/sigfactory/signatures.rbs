@@ -714,7 +714,7 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
-      @resting: Array[[ String, Contracts::Contract ]]
+      @ahead_answers: Hash[[ Array[String], String ], String?]
 
       @routed: Set[String]
 
@@ -768,6 +768,8 @@ module Sigfactory
 
       @relation_names: Array[String]?
 
+      @resting: Array[[ String, Contracts::Contract ]]
+
       @shipped_contract_names: Set[[ String, String ]]?
 
       @indexed_answers: Array[Facts::TypedMethod]?
@@ -791,6 +793,8 @@ module Sigfactory
       @tested: Hash[String, String]
 
       @mixed_helper_holders: Hash[String, Array[String]]?
+
+      @base_helpers: Array[String]
 
       @view_helpers: Hash[Array[String], Set[String]]
 
@@ -817,8 +821,6 @@ module Sigfactory
       @module_calls: Hash[String, Array[String]?]?
 
       @late: Hash[String, Array[[ Regexp, String ]]]
-
-      @ahead_answers: Hash[[ Array[String], String ], String?]
 
       attr_reader files: Hash[String, String]
 
@@ -997,6 +999,14 @@ module Sigfactory
       # @rbs name: String
       # : (String) -> Array[Facts::Method]
       def view_methods: (String) -> Array[Facts::Method]
+
+      # The modules of Action View that ActionView::Base holds and declares
+      # itself. A helper module that includes one of them again, as a gem's
+      # does, adds nothing to the view: Ruby keeps the place the module has
+      # in ActionView::Base. An untyped copy in the interface would hide the
+      # type the module's own signature gives the method.
+      # : () -> Array[String]
+      def base_helpers: () -> Array[String]
 
       # The modules that a helper of views and classes includes, itself or
       # through another, where its signature includes them all. They answer
@@ -1936,6 +1946,14 @@ module Sigfactory
       # @rbs types: Hash[[String, String], String]
       # : (Facts::TypedMethod, String, Hash[[String, String], String]) -> String?
       def obstruction: (Facts::TypedMethod, String, Hash[[ String, String ], String]) -> String?
+
+      # What answers ahead of the owner where a checked call can reach it.
+      # A module that stands ahead only in classes that no signature names,
+      # as the one Action View includes in the objects that build its form
+      # fields, answers no call the checker reads.
+      # @rbs answer: Facts::TypedMethod
+      # : (Facts::TypedMethod) -> Array[Facts::Ahead]
+      def reached_ahead: (Facts::TypedMethod) -> Array[Facts::Ahead]
 
       # Whether the class named is the one whose own object the owner is, or
       # a superclass of it.

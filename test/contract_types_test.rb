@@ -182,6 +182,17 @@ class ContractTypesTest < Minitest::Test
     assert_includes written(facts(held: { ahead: [ahead("ActionMailer::Base", "singleton")] })).fetch(FILE), TYPED
   end
 
+  # A module that a library includes in classes of its own alone, as Action
+  # View does in the objects that build its form fields, answers a checked
+  # call only where a signature names one of those classes.
+  def test_a_module_ahead_in_classes_no_signature_names_leaves_it_typed
+    fields = ->(*within) { { ahead: [F::Ahead.new(name: "Fields::Paths", kind: "module", within: within)] } }
+    assert_includes written(facts(held: fields.("NoSignature::TextField", "NoSignature::Base"))).fetch(FILE), TYPED
+    assert_equal plain, written(facts(held: fields.("NoSignature::TextField", "ActionMailer::Base"))).fetch(FILE)
+    assert_equal ["sigfactory has a type for it, and here Fields::Paths answers the name ahead of #{OWNER}, so it stays untyped"],
+                 reasons(facts(held: fields.("NoSignature::TextField", "ActionMailer::Base")))
+  end
+
   # A subclass that defines the name itself carries its own member, so the
   # checker reads that one for the subclass and the contract's for the rest.
   def test_a_class_that_answers_the_name_itself_keeps_its_own_member
@@ -287,12 +298,21 @@ class ContractTypesTest < Minitest::Test
       ::ActionMailer::Base#mail
       ::ActionMailer::Base#message
       ::ActionMailer::MessageDelivery#deliver_now
+      ::ActionView::Helpers::AssetTagHelper#image_tag
       ::ActionView::Helpers::ControllerHelper#flash
       ::ActionView::Helpers::ControllerHelper#session
+      ::ActionView::Helpers::FormHelper#form_with
+      ::ActionView::Helpers::OutputSafetyHelper#raw
+      ::ActionView::Helpers::OutputSafetyHelper#safe_join
+      ::ActionView::Helpers::TagHelper#content_tag
+      ::ActionView::Helpers::TagHelper#tag
+      ::ActionView::Helpers::UrlHelper#button_to
+      ::ActionView::Helpers::UrlHelper#link_to
       ::ActiveModel::Validations#errors
       ::Rails.application
       ::Rails.configuration
       ::Rails::Application#config
+      ::String#html_safe
       ::Time.current
       ::Time.zone
       ::Time.zone_default
