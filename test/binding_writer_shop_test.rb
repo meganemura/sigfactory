@@ -39,8 +39,8 @@ class BindingWriterShopTest < Minitest::Test
     assert_equal "untyped", total.call
     assert_equal "frames frames.rb:2", facts.call
 
-    # The text of a module does not say that a Proc includes it.
-    File.write(File.join(outside, "frames.rb"), "module Frames\n  def clear = binding.local_variable_set(:size, nil)\n  def self.run(&block) = block.clear\nend\nProc.include(Frames)\n")
+    # A class in a variable: only the method itself says that a Proc answers it.
+    File.write(File.join(outside, "frames.rb"), "module Frames\n  [Proc, Method].each { |type| type.class_eval { def clear = binding.local_variable_set(:size, nil) } }\n  def self.run(&block) = block.clear\nend\n")
     File.write(File.join(dir, "config/initializers/frames.rb"), "# The library changed.\n", mode: "a")
     assert_equal "untyped", total.call
     assert_equal "frames frames.rb:2", facts.call
