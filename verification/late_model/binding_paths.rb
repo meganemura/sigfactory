@@ -4,7 +4,7 @@ require "open3"
 
 class BindingPaths < Minitest::Test
   ["block.send(:public_send, :binding)", ":binding.to_proc.call(block)",
-   "block.instance_eval { binding }", "[block].map(&:binding).first"].each_with_index do |expr, i|
+   ENV["ALIAS_BLOCK"] == "1" ? "(copy = block; copy.instance_eval { binding })" : "block.instance_eval { binding }", "[block].map(&:binding).first"].each_with_index do |expr, i|
     define_method("test_path_#{i}") do
       Dir.mktmpdir do |lib|
         Dir.mktmpdir do |root|

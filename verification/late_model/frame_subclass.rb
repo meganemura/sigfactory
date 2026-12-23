@@ -15,7 +15,7 @@ class FrameSubclass < Minitest::Test
               end
               #{"module Mixin" if expr == "Mixin"}
               #{"class Child < #{expr}" unless expr == "Mixin"}
-                def frame = binding
+                #{ENV["SAME_LINE"] == "1" ? "def unrelated = 1; " : ""}def frame = binding
               end
               #{"class Child < Proc; include Mixin; end" if expr == "Mixin"}
               def self.run(&block) = Child.new(&block).frame.local_variable_set(:size,nil)
