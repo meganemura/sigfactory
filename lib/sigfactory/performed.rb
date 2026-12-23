@@ -912,6 +912,7 @@ module Sigfactory
       :block, #: bool -- in a block that may run on another object than the one around it
       :own, #: bool -- in a block that the class of a job or a mailer is handed
       :late, #: bool -- in code that may run after the boot
+      :fresh, #: bool -- in the block of a class or a module that the call makes
       :jobs, #: Array[Symbol]
       :call, #: Symbol?
       :to, #: String? -- the last name of the class that a call around the node is made on
@@ -927,7 +928,7 @@ module Sigfactory
       return found unless text.match?(/perform|\b[A-Z]\w*\s*(?:\|\|)?=(?![=~>])|arguments|new\b|enqueue|receive|stubs|expects|Active|GlobalID|delivery_job|instance_values|include|extend|prepend|define_|alias_method|singleton|class_e|module_e|instance_e|with\b|def \(|def (?:::)?[A-Za-z_]\w*\./) || SOURCES.any? { text.include?(_1.to_s) } ||
                           @last.keys.any? { text.include?(_1) } || @mixed_names.any? { text.include?(_1) } || @mailers.any? { text.include?(_1.name) }
 
-      walk(Prism.parse(text).value, nil, Frame.new(nesting: [], kind: "top", me: false, body: true, block: false, own: false, late: false, jobs: [], call: nil, to: nil, scopes: []), path, text.include?("and_wrap_original"), found)
+      walk(Prism.parse(text).value, nil, Frame.new(nesting: [], kind: "top", me: false, body: true, block: false, own: false, late: false, fresh: false, jobs: [], call: nil, to: nil, scopes: []), path, text.include?("and_wrap_original"), found)
       found.kept.each { |local, line| found.loose << line if found.passed.include?(local) }
       found
     end
@@ -946,7 +947,7 @@ module Sigfactory
       when Prism::ClassNode, Prism::ModuleNode
         name = node.constant_path.slice
         nesting = name.start_with?("::") ? [name.delete_prefix("::")] : frame.nesting + [name]
-        inner = Frame.new(nesting:, kind: node.is_a?(Prism::ClassNode) ? "class" : "module", me: false, body: true, block: false, own: false, late: false, jobs: [], call: nil, to: nil, scopes: [])
+        inner = Frame.new(nesting:, kind: node.is_a?(Prism::ClassNode) ? "class" : "module", me: false, body: true, block: false, own: false, late: false, fresh: false, jobs: [], call: nil, to: nil, scopes: [])
         if HOLDERS.match?(nesting.join("::")) && !boot?(path, frame) && node.body
           found.uses << late(path, line)
         end
@@ -967,7 +968,7 @@ module Sigfactory
         held = held.body.first if held.is_a?(Prism::StatementsNode)
         found.opened << [opened_name(held, frame), line] if constant?(held) && !boot?(path, frame)
         found.added << ["method", [node.name.to_s], line] if held && !constant?(held) && !held.is_a?(Prism::SelfNode) && !boot?(path, frame)
-        frame = frame.with(late: true, me: frame.kind != "top" && frame.body && node.receiver.nil?, body: false, block: frame.block, jobs: [], call: nil)
+        frame = frame.with(late: true, fresh: false, me: frame.kind != "top" && frame.body && node.receiver.nil?, body: false, block: frame.block, jobs: [], call: nil)
       when Prism::ConstantWriteNode, Prism::ConstantPathWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantPathOrWriteNode
         to = node.is_a?(Prism::ConstantPathWriteNode) || node.is_a?(Prism::ConstantPathOrWriteNode) ? last(node.target.slice) : node.name.to_s
         named = named_in(node.value)
@@ -1045,7 +1046,7 @@ module Sigfactory
       end
       plainly = PLAIN_BLOCKS.include?(call.name)
       own = frame.own || (!plainly && constant?(call.receiver) && @last.key?(last(call.receiver&.slice.to_s)))
-      frame.with(own: own, late: frame.late || !at_once?(call, path), me: plain, body: false, block: frame.block || !PLAIN_BLOCKS.include?(call.name), jobs: jobs, call: nil)
+      frame.with(own: own, fresh: makes?(call) || (frame.fresh && plainly), late: frame.late || !at_once?(call, path), me: plain, body: false, block: frame.block || !PLAIN_BLOCKS.include?(call.name), jobs: jobs, call: nil)
     end
 
     # Whether the block runs at once, or while the app boots. A method of the
@@ -1057,6 +1058,7 @@ module Sigfactory
     def at_once?(call, path)
       root = innermost(call.receiver)
       name = last(root&.slice.to_s) if constant?(root)
+      return true if makes?(call)
       return !call.receiver.nil? if ON_CLASS.include?(call.name)
       if PLAIN_BLOCKS.include?(call.name)
         return LISTS.include?(name.to_s) || root.is_a?(Prism::ArrayNode) || root.is_a?(Prism::HashNode) || root.is_a?(Prism::ParenthesesNode) || root.is_a?(Prism::IntegerNode)
@@ -1066,6 +1068,15 @@ module Sigfactory
       return hooked?(call) if call.name == :on_load
 
       path.start_with?("config/") && root.is_a?(Prism::CallNode) && root.name == :config && root.receiver.nil?
+    end
+
+    # Whether the block runs on a class or a module that the call makes, which
+    # is no part of the way until something names it.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def makes?(call)
+      name = call.receiver&.slice.to_s.delete_prefix("::")
+      call.name == :new ? %w[Class Module Struct].include?(name) : call.name == :define && name == "Data"
     end
 
     # Whether the call gives a block to a load hook that ran while the app
@@ -1307,7 +1318,7 @@ module Sigfactory
       line = node.location.start_line
       own = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
       holder = frame.nesting.last && last(frame.nesting.last.to_s)
-      return if frame.body && own && !holder
+      return if own && (frame.fresh || (frame.body && !holder))
 
       host = ["::#{frame.nesting.join("::")}"] if own && !frame.block && holder
       on = node.receiver

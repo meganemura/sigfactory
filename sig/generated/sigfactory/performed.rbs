@@ -574,6 +574,8 @@ module Sigfactory
 
       attr_reader late(): bool
 
+      attr_reader fresh(): bool
+
       attr_reader jobs(): Array[Symbol]
 
       attr_reader call(): Symbol?
@@ -582,12 +584,12 @@ module Sigfactory
 
       attr_reader scopes(): Array[Integer]
 
-      def self.new: (Array[String] nesting, String kind, bool me, bool body, bool block, bool own, bool late, Array[Symbol] jobs, Symbol? call, String? to, Array[Integer] scopes) -> instance
-                  | (nesting: Array[String], kind: String, me: bool, body: bool, block: bool, own: bool, late: bool, jobs: Array[Symbol], call: Symbol?, to: String?, scopes: Array[Integer]) -> instance
+      def self.new: (Array[String] nesting, String kind, bool me, bool body, bool block, bool own, bool late, bool fresh, Array[Symbol] jobs, Symbol? call, String? to, Array[Integer] scopes) -> instance
+                  | (nesting: Array[String], kind: String, me: bool, body: bool, block: bool, own: bool, late: bool, fresh: bool, jobs: Array[Symbol], call: Symbol?, to: String?, scopes: Array[Integer]) -> instance
 
-      def self.members: () -> [ :nesting, :kind, :me, :body, :block, :own, :late, :jobs, :call, :to, :scopes ]
+      def self.members: () -> [ :nesting, :kind, :me, :body, :block, :own, :late, :fresh, :jobs, :call, :to, :scopes ]
 
-      def members: () -> [ :nesting, :kind, :me, :body, :block, :own, :late, :jobs, :call, :to, :scopes ]
+      def members: () -> [ :nesting, :kind, :me, :body, :block, :own, :late, :fresh, :jobs, :call, :to, :scopes ]
     end
 
     # @rbs path: String
@@ -618,6 +620,12 @@ module Sigfactory
     # @rbs path: String
     # : (Prism::CallNode, String) -> bool
     def at_once?: (Prism::CallNode, String) -> bool
+
+    # Whether the block runs on a class or a module that the call makes, which
+    # is no part of the way until something names it.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def makes?: (Prism::CallNode) -> bool
 
     # Whether the call gives a block to a load hook that ran while the app
     # booted.

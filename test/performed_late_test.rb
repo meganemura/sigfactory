@@ -40,6 +40,8 @@ class PerformedLateTest < Minitest::Test
     ["any.prepend(*[Wide])", []],
     ["any.prepend(Module.new { def deserialize_arguments(_) = 1 })", []],
     ["any.extend(Unknown)", []],
+    ["any.extend(Module.new { include Unknown })", []],
+    ["Class.new { any.instance_eval { extend Unknown } }", []],
     ["any.extend(Outer)", []],
     ["any.class_eval { def deserialize_arguments(_) = 1 }", []],
     ["any.class_eval(&any)", []],
@@ -78,6 +80,7 @@ class PerformedLateTest < Minitest::Test
     "any.instance_exec(1) { |one| weigh(one) }",
     "any.prepend(\"wide\")",
     "Class.new.include(Unknown).new",
+    "Class.new { include Unknown }.new",
     "Parcel.class_eval { def deserialize = 1 }",
     "PackMailer.with(arguments: 1).packed(1).deliver_later"
   ].freeze
