@@ -1,11 +1,19 @@
 # Requires graphql 2.6.17 and fiber-storage on the fixture GEM_PATH.
-# Run FORM=default, body and clean separately with bundle exec ruby -Itest.
+# Run FORM=default, body, clean, binding, rest and send separately with bundle exec ruby -Itest.
 require "test_helper"
 require "open3"
 class GraphqlForward < Minitest::Test
   def test_schema
     form = ENV.fetch("FORM", "default")
-    expected = { "default" => "String/String", "body" => "String/NilClass", "clean" => "Integer/NilClass" }.fetch(form)
+    parameters = {
+      "default" => 'count:, note: (count = "x")',
+      "binding" => 'count:, note: (binding.local_variable_set(:count, "x"))',
+      "rest" => 'note: (binding.local_variable_get(:rest)[:count] = "x"), **rest',
+      "send" => 'count:, note: (send(:binding).local_variable_set(:count, "x"))',
+      "body" => "count:, note: nil",
+      "clean" => "count:, note: nil"
+    }.fetch(form)
+    expected = { "body" => "String/NilClass", "clean" => "Integer/NilClass" }.fetch(form, "String/String")
     Dir.mktmpdir do |root|
       Shop.copy(root,database:true)
       File.open(File.join(root,"Gemfile"),"a") { _1.puts "\ngem 'graphql', '2.6.17'" }
@@ -22,10 +30,10 @@ class GraphqlForward < Minitest::Test
       SRC
       Probe.write(root,"app/models/derived_count.rb",<<~SRC)
         class DerivedCount < DescribeCount
-            def resolve(count:, note: #{form == "default" ? %q{(count = "x")} : "nil"})
-                #{%q{count = "x"} if form == "body"}
-                super
-            end
+          def resolve(#{parameters})
+            #{%q{count = "x"} if form == "body"}
+            super
+          end
         end
       SRC
       Probe.write(root,"app/models/root_query.rb",<<~SRC)
