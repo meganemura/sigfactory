@@ -6,7 +6,8 @@ letter = ->(name, code) { "class #{name} < ApplicationRecord\n  self.table_name 
 SHOP = {
   "write" => {
     "config/storage.yml" => "local:\n  service: Disk\n  root: tmp\n",
-    "app/models/letter.rb" => letter.("Letter", "has_rich_text :words\n\ndef whole = words\ndef told = words?\ndef held = words.body\ndef plain = words.to_plain_text\n"),
+    "app/models/letter.rb" => letter.("Letter", "has_rich_text :words\n\ndef whole = words\n"),
+    "app/models/memo.rb" => letter.("Memo", "has_rich_text :notes\n\ndef whole = notes\ndef held = notes.body\ndef plain = notes.to_plain_text\n"),
     "app/models/odd.rb" => <<~RUBY,
       class Odd
         def to_s = :odd
@@ -44,8 +45,9 @@ SHOP = {
 }.freeze
 CASES = [
   ["LB1 the reader, by the association", nil, ":odd", "Letter#whole"],
-  ["LB2 the body", nil, "Instance[%w[Odd]]", "Letter#held"],
-  ["LB3 the text of another body", nil, ":odd", "Letter#plain"],
+  ["LB6 a reader that nothing touches", nil, "Instance[%w[ActionText::RichText ActionText::Record ActiveRecord::Base]]", "Memo#whole"],
+  ["LB2 the body", nil, "Instance[%w[Odd]]", "Memo#held"],
+  ["LB3 the text of another body", nil, ":odd", "Memo#plain"],
   ["LB4 a wrapped text", nil, ":odd", "Scissors.wrapped"],
   ["LB5 a parsed text", nil, ":odd", "Scissors.parsed"]
 ].freeze

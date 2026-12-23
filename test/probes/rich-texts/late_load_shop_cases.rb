@@ -6,7 +6,8 @@ letter = ->(name, code) { "class #{name} < ApplicationRecord\n  self.table_name 
 SHOP = {
   "write" => {
     "config/storage.yml" => "local:\n  service: Disk\n  root: tmp\n",
-    "app/models/letter.rb" => letter.("Letter", "has_rich_text :words\n\ndef held = words.body\ndef cut = words.body.fragment\n"),
+    "app/models/letter.rb" => letter.("Letter", "has_rich_text :words\n\ndef held = words.body\n"),
+    "app/models/scissors.rb" => "class Scissors\n  def self.cut = ActionText::Content.new(\"a\").fragment\nend\n",
     "app/models/changes.rb" => <<~RUBY
       class Changes
         def self.go = ActionText::Content.define_singleton_method(:load) { |_| :odd }
@@ -31,5 +32,5 @@ SHOP = {
 }.freeze
 CASES = [
   ["LL1 the body, by the load", nil, ":odd", "Letter#held"],
-  ["LL2 the fragment of a content", nil, ":odd", "Letter#cut"]
+  ["LL2 the fragment of a content", nil, ":odd", "Scissors.cut"]
 ].freeze
