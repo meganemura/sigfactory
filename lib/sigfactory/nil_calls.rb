@@ -46,9 +46,11 @@ module Sigfactory
     # A type that holds nil alone somewhere, as `::Array[nil]` does, where
     # `::Array[::Item | nil]` does not.
     ALONE = /(?<!\| )(?<![\w:])(?:nil|::NilClass)\b(?! \|)/ #: Regexp
-    # A name that an ordinary call writes. An operator is left out, since
-    # the checkers answer some of them themselves.
-    PLAIN = /\A[a-z_][A-Za-z0-9_]*[?!=]?\z/ #: Regexp
+    # A name that an ordinary call writes, and the operators that compare,
+    # count, add to a list, and read an element. The other operators are
+    # left out, since nil has them or the checkers answer them themselves
+    # (`!`, `==`, `===`, `=~`, `&`, `|`, `^`), or they store (`[]=`).
+    PLAIN = %r{\A(?:[a-z_][A-Za-z0-9_]*[?!=]?|[<>]=?|<<|[-+*/%]|\*\*|\[\])\z} #: Regexp
     MISSING = "method_missing" #: String
     PREPENDED = /\Aprepend of ([A-Z][\w:]*)\z/ #: Regexp
 

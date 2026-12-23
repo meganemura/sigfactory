@@ -69,14 +69,15 @@ class NilCallsTest < Minitest::Test
     refute calls(ITEM, answers: ["label"]).raises?("label")
     refute calls(ITEM, answers: ["method_missing"]).raises?("label")
     refute calls(ITEM, declared: ->(name) { name == "label" }).raises?("label")
-    refute calls(ITEM).raises?("+")
-    refute calls(ITEM).raises?("[]")
+    assert calls(ITEM).raises?("+")
+    assert calls(ITEM).raises?("[]")
+    refute calls(ITEM).raises?("[]=")
   end
 
   def test_a_refused_call_counts_only_on_a_union_with_nil
     rows = [["name", "(::Item | nil)"], ["price", "::Item | nil"], ["size", "nil"], ["bare", "::Item"], ["+", "::Integer | nil"], ["one", "::Array[::Item | nil]"]]
 
-    assert_equal %w[name price], Sigfactory::NilCalls.refused(rows.map { |name, type| call(name, type) })
+    assert_equal %w[name price +], Sigfactory::NilCalls.refused(rows.map { |name, type| call(name, type) })
     assert_empty Sigfactory::NilCalls.refused([call("name", "::Item | nil", kind: "typed")])
   end
 

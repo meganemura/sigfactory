@@ -54,8 +54,10 @@ module Sigfactory
     # `::Array[::Item | nil]` does not.
     ALONE: Regexp
 
-    # A name that an ordinary call writes. An operator is left out, since
-    # the checkers answer some of them themselves.
+    # A name that an ordinary call writes, and the operators that compare,
+    # count, add to a list, and read an element. The other operators are
+    # left out, since nil has them or the checkers answer them themselves
+    # (`!`, `==`, `===`, `=~`, `&`, `|`, `^`), or they store (`[]=`).
     PLAIN: Regexp
 
     MISSING: String
