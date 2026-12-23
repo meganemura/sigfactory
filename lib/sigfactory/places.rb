@@ -14,6 +14,8 @@ module Sigfactory
   # or other defs.
   class Places
     # @rbs @back: Array[Symbol]
+    # @rbs @drops: ^(Prism::CallNode) -> bool
+    # @rbs @gives: Array[Symbol]
     # @rbs @reads: Array[Symbol]
     # @rbs @above: Hash[Prism::Node, Prism::Node]
 
@@ -29,8 +31,12 @@ module Sigfactory
     # @rbs fn: Prism::DefNode
     # @rbs reads: Array[Symbol] -- the calls that leave each element in its place
     # @rbs back: Array[Symbol] -- the ones of them that may give back their receiver itself
-    #: (Prism::DefNode, Array[Symbol], Array[Symbol]) -> void
-    def initialize(fn, reads, back)
+    # @rbs gives: Array[Symbol] -- every call, one that changes it too, that may give back its receiver
+    # @rbs drops: ^(Prism::CallNode) -> bool -- says of a call whether it takes no notice of what its block ends with
+    #: (Prism::DefNode, Array[Symbol], Array[Symbol], Array[Symbol], ^(Prism::CallNode) -> bool) -> void
+    def initialize(fn, reads, back, gives, drops)
+      @drops = drops
+      @gives = gives
       @reads = reads
       @back = back
       above = {} #: Hash[Prism::Node, Prism::Node]
@@ -100,7 +106,10 @@ module Sigfactory
         case above
         when Prism::StatementsNode
           return false unless above.body.last.equal?(node)
-        when Prism::BlockNode, Prism::LambdaNode, Prism::BreakNode, Prism::NextNode
+        when Prism::BlockNode
+          call = @above[above]
+          return !(call.is_a?(Prism::CallNode) && @drops.(call))
+        when Prism::LambdaNode, Prism::BreakNode, Prism::NextNode
           return true
         when Prism::CaseNode
           return true if above.predicate.equal?(node)
@@ -111,7 +120,7 @@ module Sigfactory
         when Prism::AndNode
           return false if above.left.equal?(node)
         when Prism::CallNode
-          return false unless above.receiver.equal?(node) && (nested ? !COUNTS.include?(above.name) : @back.include?(above.name))
+          return false unless above.receiver.equal?(node) && (nested ? !COUNTS.include?(above.name) : @gives.include?(above.name))
         when Prism::ArgumentsNode
           break unless @above[above].is_a?(Prism::BreakNode) || @above[above].is_a?(Prism::NextNode)
         when Prism::ParenthesesNode, Prism::BeginNode, Prism::ElseNode, Prism::OrNode, Prism::RescueModifierNode, Prism::RescueNode,

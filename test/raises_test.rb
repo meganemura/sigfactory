@@ -5,6 +5,58 @@ require "test_helper"
 # Raises reads texts: whose def a call of raise stands in, and whether a
 # text gives the name to anything.
 class RaisesTest < Minitest::Test
+  # A module that a text gives to an object may end on a Thread, whose raise
+  # returns. One in the body of a class the facts hold does not count: they
+  # say what its superclasses are.
+  def test_a_module_is_lent_where_the_facts_cannot_say_to_whom
+    held = Set["Order", "Order::Line", "Marked"]
+    lent = ->(text) { Sigfactory::Raises.lent({ "a.rb" => text }, held) }
+    {
+      "class Order\n  include Loud\n  extend Quiet\n  class << self\n    include Named\n  end\n  class Line\n    prepend Priced\n  end\nend" => [],
+      "module Marked\n  extend ActiveSupport::Concern\n  included { include Loud }\nend" => [],
+      "class Thread\n  include Loud\nend" => ["Loud"],
+      "class Order\n  class Thread\n    include Loud\n  end\nend" => ["Loud"],
+      "def go(job) = job.extend(Other::Loud)" => ["Loud"],
+      "class Order\n  def go = extend(Loud)\nend" => ["Loud"],
+      "class Order\n  class << other\n    include Loud\n  end\nend" => ["Loud"],
+      "Thread.include(Loud)" => ["Loud"],
+      "Thread.class_eval { include Loud }" => ["Loud"],
+      "Thread.class_eval \"include Loud\"" => ["Loud"],
+      "include Loud" => ["Loud"],
+      "Marked.class_eval \"class Order\n  include Loud\nend\"" => ["Loud"],
+      "append_features(Thread)" => nil,
+      "Loud.send(:append_features, Thread)" => nil,
+      "Loud.append_features(Thread)" => ["Loud"],
+      "refine(Thread) { import_methods Loud }" => ["Loud"],
+      "Thread.include(Module.new { include Loud })" => ["Loud"],
+      "made = Module.new { include Loud }\nThread.include(made)" => ["Loud"],
+      "made = Loud\nThread.include(made)" => nil,
+      "def go(made) = Thread.include(made)\nmade = Module.new" => nil,
+      "Thread.include(*mods)" => nil,
+      "job.send(:extend, Loud)" => nil,
+      "job.send(\"ext\#{x}\", Loud)" => nil,
+      "Loud.instance_method(:go).bind_call(job)" => nil,
+      "Loud.public_send(:instance_method, :go)" => nil,
+      "Copy = Loud\njob.extend(Copy)" => nil,
+      "class Thread\n  include(*MODULES)\nend" => nil,
+      "class Thread\n  [Loud].each { |mod| include mod }\nend" => nil,
+      "class Thread\n  include Loud.itself\nend" => nil,
+      "class Thread\n  def self.take(mod) = include(mod)\n  take Loud\nend" => nil,
+      "class Thread\n  include Marked\nend\nmodule Marked\n  included { include(*[Loud]) }\nend" => nil,
+      "class Thread\n  include Marked\nend\nmodule Marked\n  included { include Loud }\nend" => %w[Marked Loud],
+      "module Marked\n  included { include(*[Loud]) }\nend" => [],
+      "it { expect(rows).to include(order) }" => [],
+      "it { expect(rows).not_to match(a: include(order)) }" => [],
+      "it { include(\"text\", 1, /a/) }" => [],
+      "has_many :orders, extend: Loud" => ["Loud"],
+      "has_many :orders, extend: loud" => nil,
+      "after_action :log, prepend: true" => [],
+      "\"https://\".prepend(\"a\")\nexpect(list).to include(1, 2)" => [],
+      "RSpec.configure { |c| c.include Loud, type: :model }" => ["Loud"],
+      "module Marked\n  extend self\nend" => []
+    }.each { |text, names| names.nil? ? assert_nil(lent.(text), text) : assert_equal(names, lent.(text)&.to_a, text) }
+  end
+
   def test_a_call_is_its_classs_only_in_a_def_of_the_body
     text = <<~'RUBY'
       module Shop

@@ -68,7 +68,8 @@ module Sigfactory
     #
     # A name the text does not spell may be one of NAMES. One such call
     # reaches a Binding at most, and another one has to write through it,
-    # with an argument: the texts count where they hold both.
+    # with an argument: the texts count where they hold both. A send whose
+    # names every caller of its method shows (GivenNames) spells them.
     # @rbs texts: Hash[String, String]
     # numbers says that every `id` of the app is a number (numbers?).
     # @rbs unread: Array[String]
@@ -93,8 +94,9 @@ module Sigfactory
     # may write through one.
     # @rbs tree: Prism::Node
     # @rbs numbers: bool
-    # : (Prism::Node, bool) -> [Integer?, Integer?, Integer?]
-    def self.reach: (Prism::Node, bool) -> [ Integer?, Integer?, Integer? ]
+    # @rbs known: Hash[Integer, Array[String]]
+    # : (Prism::Node, bool, ?Hash[Integer, Array[String]]) -> [Integer?, Integer?, Integer?]
+    def self.reach: (Prism::Node, bool, ?Hash[Integer, Array[String]]) -> [ Integer?, Integer?, Integer? ]
 
     # Whether one of Active Support's assertions gets a string that may write
     # a local.
@@ -110,6 +112,9 @@ module Sigfactory
     # @rbs numbers: bool
     # : (Prism::CallNode, bool) -> bool
     def self.own_frame?: (Prism::CallNode, bool) -> bool
+
+    # A string with more ids than this is not read: each doubles its texts.
+    MOST_IDS: Integer
 
     # Whether what one `#{}` holds is a number: an Integer written there, or
     # the id of something where every id of the app is one.
@@ -159,8 +164,11 @@ module Sigfactory
     def self.names?: (String) -> bool
 
     # Whether a name is one the text does not spell, that one of HELD may be.
-    # : (Prism::Node?) -> bool
-    def self.computed?: (Prism::Node?) -> bool
+    # Known are the names that a local holds, by the offset of its read.
+    # @rbs name: Prism::Node?
+    # @rbs known: Hash[Integer, Array[String]]
+    # : (Prism::Node?, ?Hash[Integer, Array[String]]) -> bool
+    def self.computed?: (Prism::Node?, ?Hash[Integer, Array[String]]) -> bool
 
     # The defs of a text whose locals may be written so: each one that reads
     # a local where place says that any frame may be, or where an assertion of
@@ -168,8 +176,9 @@ module Sigfactory
     # that runs a string in its own frame.
     # @rbs text: String
     # @rbs place: String?
-    # : (String, String?) -> Found
-    def self.scan: (String, String?) -> Found
+    # @rbs known: Hash[Integer, Array[String]]
+    # : (String, String?, ?Hash[Integer, Array[String]]) -> Found
+    def self.scan: (String, String?, ?Hash[Integer, Array[String]]) -> Found
 
     # The def, or the block RSpec makes a method of, that a node opens.
     # : (Prism::Node) -> (Prism::DefNode | Prism::BlockNode)?
@@ -178,8 +187,9 @@ module Sigfactory
     # The line of the first call in a def or a block that runs a string there
     # which may write a local, or that may run one by a computed name.
     # @rbs body: Prism::Node
-    # : (Prism::Node) -> Integer?
-    def self.runs_string: (Prism::Node) -> Integer?
+    # @rbs known: Hash[Integer, Array[String]]
+    # : (Prism::Node, Hash[Integer, Array[String]]) -> Integer?
+    def self.runs_string: (Prism::Node, Hash[Integer, Array[String]]) -> Integer?
 
     # Whether the def reads a local or a parameter of its own, with the
     # first lines of the calls and writes around each read put in lines.
