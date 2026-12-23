@@ -54,18 +54,31 @@ module Sigfactory
     # Enumerator::Lazy[Row]`): the text does not show what it is.
     NAMED = /(?:\A|::)[a-z]\w*(?:\[|\z)/ #: Regexp
 
+    # `Array(order)` gives what the value's to_a gives, and [] for nil. The
+    # signature says a list of one where the type of the value does not show
+    # a to_a, as a union does not where one part has none.
+    LISTED = %w[::Kernel#Array ::Kernel.Array].freeze #: Array[String]
+
+    # A type whose to_a the signatures show, so they say a list of any size.
+    LISTS = /\A(?:\[|\{|nil\z|::(?:Array|Hash|Set|Range|Struct|Enumerator)\b|::(?:\w+::)*ActiveRecord_\w+\z)/ #: Regexp
+
+    # A value that has no to_a: a literal, or an object of such a class.
+    SINGLE = /\A(?:"|:[a-z_"]|-?\d|(?:bool|true|false)\z|::(?:String|Symbol|Integer|Float|Rational|Complex|Regexp|TrueClass|FalseClass)\z)/ #: Regexp
+
     # The calls with the place and the reason. A class of the project below
     # one of the two answers these names as it does, and the checkers print
     # its name, or `self`, as the receiver, so every such name is held where
-    # the project has one.
+    # the project has one. lists says that the project gives some object a
+    # to_a or a to_ary.
     # @rbs calls: Array[Parameters::Call]
     # @rbs hierarchy: Receivers::Hierarchy
-    #: (Array[Parameters::Call], Receivers::Hierarchy) -> Array[[String, Integer, String]]
-    def self.wrong(calls, hierarchy)
+    # @rbs lists: bool
+    #: (Array[Parameters::Call], Receivers::Hierarchy, ?lists: bool) -> Array[[String, Integer, String]]
+    def self.wrong(calls, hierarchy, lists: false)
       own = hierarchy.parents.each_value.filter_map { _1&.delete_prefix("::") }.uniq.select { _1.start_with?("Enumerator") }
       found = [] #: Array[[String, Integer, String]]
       calls.each do |call|
-        why = why(call, own)
+        why = why(call, own, lists)
         found << [call.path, call.line, "`#{call.name}` on line #{call.line} gives #{why}, which Ruby's signature does not say"] if why
       end
       found.uniq
@@ -73,13 +86,21 @@ module Sigfactory
 
     # @rbs call: Parameters::Call
     # @rbs own: Array[String]
-    #: (Parameters::Call, Array[String]) -> String?
-    def self.why(call, own)
+    # @rbs lists: bool
+    #: (Parameters::Call, Array[String], bool) -> String?
+    def self.why(call, own, lists)
       return unless call.kind == "typed"
 
       left_out = call.reached.filter_map { LEFT_OUT[_1] }.first
       return left_out if left_out
       return "nil where there is nothing to fold" if call.arguments.empty? && call.reached.any? { FOLDS.include?(_1) }
+
+      if call.reached.any? { LISTED.include?(_1) }
+        parts = Results.arms(call.arguments.first&.last.to_s)
+        return if parts.all? { _1.match?(LISTS) }
+
+        return ("a list of another size" if (parts.size > 1 || lists) && !parts.all? { _1.match?(SINGLE) })
+      end
 
       arms = Results.arms(call.receiver_type.to_s)
       return "what `&:name` calls on an enumerator" if arms.any? { _1.match?(HOLDS) }

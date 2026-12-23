@@ -78,4 +78,29 @@ CASES = %w[
   ["inject with a block handed on", SOURCE, "Box.new.inject_block { |a, b| a + b }", "Box#inject_block"],
   ["a class below Lazy, by self", BELOW, "Rows.new([1]) { |y, n| y << n }.names", "Rows#names"],
   ["a class below Lazy, by self written", BELOW, "Rows.new([1]) { |y, n| y << n }.list", "Rows#list"]
-]
+] + {
+  "Array of an order or nil" => "[Order.new].find { |order| order.nil? }",
+  "Array of an order or a list" => "rand > 2 ? Order.new : [Order.new, Order.new]",
+  "Array of an order or a pair" => "rand > 2 ? Order.new : { a: 1, b: 2 }",
+  "Array of an object below that has a to_a" => "[Pair.new, Order.new].first",
+  "Array of an object of a class with a to_a" => "Pair.new",
+  "Array of a text" => "\"a\"",
+  "Array of a list" => "[Order.new]",
+  "Array of a list or nil" => "[[1, 2]].find { |list| list.nil? }"
+}.map do |name, value|
+  [name, <<~RUBY, "Shelf.new.get", "Shelf#get"]
+    class Order
+    end
+    class Pair < Order
+      def to_a = [1, 2]
+    end
+    class Shelf
+      def value = #{value}
+      def get = Array(value)
+      def kept
+        found = Array(value)
+        found
+      end
+    end
+  RUBY
+end

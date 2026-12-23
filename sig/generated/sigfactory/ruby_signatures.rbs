@@ -41,18 +41,32 @@ module Sigfactory
     # Enumerator::Lazy[Row]`): the text does not show what it is.
     NAMED: Regexp
 
+    # `Array(order)` gives what the value's to_a gives, and [] for nil. The
+    # signature says a list of one where the type of the value does not show
+    # a to_a, as a union does not where one part has none.
+    LISTED: Array[String]
+
+    # A type whose to_a the signatures show, so they say a list of any size.
+    LISTS: Regexp
+
+    # A value that has no to_a: a literal, or an object of such a class.
+    SINGLE: Regexp
+
     # The calls with the place and the reason. A class of the project below
     # one of the two answers these names as it does, and the checkers print
     # its name, or `self`, as the receiver, so every such name is held where
-    # the project has one.
+    # the project has one. lists says that the project gives some object a
+    # to_a or a to_ary.
     # @rbs calls: Array[Parameters::Call]
     # @rbs hierarchy: Receivers::Hierarchy
-    # : (Array[Parameters::Call], Receivers::Hierarchy) -> Array[[String, Integer, String]]
-    def self.wrong: (Array[Parameters::Call], Receivers::Hierarchy) -> Array[[ String, Integer, String ]]
+    # @rbs lists: bool
+    # : (Array[Parameters::Call], Receivers::Hierarchy, ?lists: bool) -> Array[[String, Integer, String]]
+    def self.wrong: (Array[Parameters::Call], Receivers::Hierarchy, ?lists: bool) -> Array[[ String, Integer, String ]]
 
     # @rbs call: Parameters::Call
     # @rbs own: Array[String]
-    # : (Parameters::Call, Array[String]) -> String?
-    def self.why: (Parameters::Call, Array[String]) -> String?
+    # @rbs lists: bool
+    # : (Parameters::Call, Array[String], bool) -> String?
+    def self.why: (Parameters::Call, Array[String], bool) -> String?
   end
 end

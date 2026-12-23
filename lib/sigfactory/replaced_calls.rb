@@ -87,6 +87,11 @@ module Sigfactory
     #: () -> Set[String]?
     def mixed = @later
 
+    # Whether a definition of the texts may give an object one of the names.
+    # @rbs names: Array[String]
+    #: (Array[String]) -> bool
+    def gives?(names) = @definitions.any? { |each| names.any? { |name| ClosedWorld.gives?(each, name) } }
+
     # The defs that hold such a call, each with the reason, and the lines
     # whose values stand on one. A def is held whole, since the value of the
     # call may go on in a local. Outside every def, the rest of the file is.
