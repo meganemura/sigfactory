@@ -463,6 +463,29 @@ module Sigfactory
     # template's names are the ones it made for them.
     EXPANSIONS: Hash[String, ^() -> Array[Hash[String, String]]]
 
+    # Which controllers answer `helpers`, on the class and on an object,
+    # with a view that holds what the views of the controller answer. A def
+    # of the controller may run on an object of a class below it, whose view
+    # mixes in more, so a controller is left out where a class below answers
+    # a name of its views with another method.
+    module ControllerHelpers
+      METHOD_OWNERS: Hash[[ bool, Symbol ], String]
+
+      # : () -> Array[Hash[String, String]]
+      def self.names: () -> Array[Hash[String, String]]
+
+      # Whether each method that makes the view is Rails' own. Rails writes
+      # `_helpers` on each class that has a module of its own, so the file
+      # says whose def it is.
+      # @rbs klass: untyped
+      # : (untyped) -> bool
+      def self.plain?: (untyped) -> bool
+
+      # @rbs mod: untyped
+      # : (untyped) -> Array[Symbol]
+      def self.own_names: (untyped) -> Array[Symbol]
+    end
+
     # Whether a model is a concrete class with a table in the app's
     # database. A model whose table cannot be asked about has none.
     # @rbs klass: untyped

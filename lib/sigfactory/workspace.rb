@@ -88,6 +88,7 @@ require_relative "void_results"
 require_relative "writer_calls"
 require_relative "written_values"
 require_relative "jar_writes"
+require_relative "view_writes"
 require_relative "url_helper_uses"
 require_relative "accessor_callers"
 require_relative "kept_arguments"
@@ -1384,7 +1385,10 @@ module Sigfactory
       # read that a group changes.
       counted = typed.any? { _1.answered_by && Signatures::GROUPED_READS.include?(_1.name) }
       writers |= Signatures::GROUPING_CALLS if counted
-      closed = typed.select(&:closed)
+      # A member that calls a method of Ruby's own is asked for that call
+      # alone where it is not closed: a class of the app may have its own def
+      # of the member's name, which the signatures list.
+      closed = typed.select { _1.closed || _1.core.any? }
       return {} if typed.empty? && readers.empty? && writers.empty? && facts.models.empty? && facts.forms.nil? && facts.graphql.nil? && (facts.endpoints&.inputs || []).empty?
 
       others, compiled, uncompiled = other_code(texts.keys, facts)
@@ -1419,7 +1423,8 @@ module Sigfactory
         # A made object comes from its class's new, which a text may answer
         # on one class or object after the boot.
         made = member.makes.map { [Contracts.factory(_1), "new"] }
-        reached = [[member.owner, member.name], *[*member.calls, *member.core].map { _1.split("#", 2) }, *made]
+        reached = member.core.map { _1.split("#", 2) }
+        reached += [[member.owner, member.name], *member.calls.map { _1.split("#", 2) }, *made] if member.closed
         apart = aside(facts, lines, reached.map { _1.first.to_s }.uniq)
         in_sight = resting.include?(member.method_name)
         # A method of a class's own object is asked for apart, so a
@@ -1463,6 +1468,13 @@ module Sigfactory
       end
       typed.select { JAR_READERS.include?(_1.method_name) }.each do |member|
         place = JarWrites.place(sources)
+        found[member.method_name] ||= place if place
+      end
+      typed.select { _1.type.include?("-> #{Templates::VIEWS}::") }.each do |member|
+        # A text that runs a load hook may hand its blocks another class.
+        hooks = facts.load_hooks.group_by(&:name).transform_values { |hooked| hooked.map(&:base) }
+        hooks.clear if boot.own.include?("on_load") || sources.each_value.any? { _1.include?("run_load_hooks") }
+        place = ViewWrites.place(sources, ran: ran(facts), hosted: hosted_at_boot(whole, facts, definitions, mixed), hooks:)
         found[member.method_name] ||= place if place
       end
       # The module that the application's url_helpers gives has no name, so
@@ -1672,6 +1684,22 @@ module Sigfactory
     #: (Facts) -> Set[String]
     def ran(facts)
       facts.inputs.files.keys.select { |path| path.end_with?(".rb") && !path.start_with?(Inputs::LIBRARY, "config/environments/", "test/", "spec/") }.to_set - facts.unloaded
+    end
+
+    # The statements of the `included` blocks that ran on the classes of the
+    # booted app and run on none later: those of each concern that a class or
+    # module there holds and that no code mixes in after the boot (mixed, nil
+    # where that may be any module), by the path and the offset.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs mixed: Set[String]?
+    #: (Hash[String, String], Facts, Array[Redefined::Definition], Set[String]?) -> Set[[String, Integer]]
+    def hosted_at_boot(texts, facts, definitions, mixed)
+      return Set.new unless mixed
+
+      held = facts.namespaces.flat_map(&:includes).to_set { _1.split("::").last.to_s } - mixed
+      ClosedWorld.hosted(texts, definitions).select { |_, host| host && held.include?(host.first.split("::").last.to_s) }.keys.to_set
     end
 
     # The last names of the classes and modules the booted app holds.

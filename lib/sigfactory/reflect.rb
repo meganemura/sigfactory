@@ -1206,6 +1206,7 @@ def self.check_scripts = @check_scripts
       "route_parameters" => %w[controller names parameters],
       "plain_renders" => [], #: Array[String]
       "controller_renders" => %w[controller partials templates],
+      "controller_helpers" => %w[controller],
       "attachment_names" => %w[names],
       "default_time_zone" => [], #: Array[String]
       "current_time" => [], #: Array[String]
@@ -1561,6 +1562,9 @@ def self.check_scripts = @check_scripts
       rescue NameError
         [] #: Array[Hash[String, String]]
       end,
+      # The controllers whose `helpers` gives a view of their own class
+      # (ControllerHelpers.names).
+      "controller_helpers" => -> { ControllerHelpers.names },
       # The keys of attachment_reflections that any object of the booted
       # app may give: the name of each has_one_attached and
       # has_many_attached of every Active Record class, as Active Storage
@@ -1572,6 +1576,56 @@ def self.check_scripts = @check_scripts
         names ? [{ "names" => names.map { %("#{_1}") }.join(" | ") }] : [] #: Array[Hash[String, String]]
       end
     }.freeze #: Hash[String, ^() -> Array[Hash[String, String]]]
+
+    # Which controllers answer `helpers`, on the class and on an object,
+    # with a view that holds what the views of the controller answer. A def
+    # of the controller may run on an object of a class below it, whose view
+    # mixes in more, so a controller is left out where a class below answers
+    # a name of its views with another method.
+    module ControllerHelpers
+      METHOD_OWNERS = {
+        [true, :helpers] => "ActionController::Helpers::ClassMethods", [false, :helpers] => "ActionController::Helpers",
+        [false, :view_context] => "ActionView::Rendering", [false, :view_context_class] => "ActionView::Rendering",
+        [true, :view_context_class] => "ActionView::Rendering::ClassMethods", [true, :build_view_context_class] => "ActionView::Rendering::ClassMethods"
+      }.freeze #: Hash[[bool, Symbol], String]
+
+      #: () -> Array[Hash[String, String]]
+      def self.names
+        return [] unless Object.const_defined?(:ActionController) && Object.const_defined?(:ActionView)
+
+        classes = Object.const_get(:ActionController).const_get(:Base).descendants #: Array[untyped]
+        stands = classes.to_h { [_1, plain?(_1)] }.compare_by_identity
+        # A class may define a `name` of its own, so Module's answers.
+        classes.filter_map do |klass|
+          name = Module.instance_method(:name).bind_call(klass)
+          next unless name.is_a?(String) && name.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*\z/)
+
+          below = klass.descendants #: Array[untyped]
+          next unless [klass, *below].all? { stands.fetch(_1, false) }
+
+          held = klass._helpers.ancestors #: Array[untyped]
+          names = [*held, *Object.const_get(:ActionView).const_get(:Base).ancestors].flat_map { own_names(_1) }.to_set
+          { "controller" => name } if below.all? { |each| (each._helpers.ancestors - held).none? { own_names(_1).any? { |own| names.include?(own) } } }
+        end.sort_by { _1.fetch("controller") }
+      rescue StandardError, ScriptError
+        [] #: Array[Hash[String, String]]
+      end
+
+      # Whether each method that makes the view is Rails' own. Rails writes
+      # `_helpers` on each class that has a module of its own, so the file
+      # says whose def it is.
+      # @rbs klass: untyped
+      #: (untyped) -> bool
+      def self.plain?(klass)
+        own = Object.const_get(:AbstractController).const_get(:Helpers).instance_method(:_helpers).source_location&.first
+        METHOD_OWNERS.all? { |(singleton, name), owner| (singleton ? klass.singleton_class : klass).instance_method(name).owner.to_s == owner } &&
+          klass.singleton_class.instance_method(:_helpers).source_location&.first == own
+      end
+
+      # @rbs mod: untyped
+      #: (untyped) -> Array[Symbol]
+      def self.own_names(mod) = mod.instance_methods(false) + mod.private_instance_methods(false)
+    end
 
     # Whether a model is a concrete class with a table in the app's
     # database. A model whose table cannot be asked about has none.

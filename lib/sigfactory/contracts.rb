@@ -159,7 +159,8 @@ module Sigfactory
 # value of Ruby's own class, as TimeWithZone#hour calls Time#hour. Ruby
 # defines them, or Active Support does in front of Ruby, so no gem's file
 # holds the premise. The booted app says who answers each, and it must be
-# Ruby or a def of by; the app's texts are read for each as for calls.
+# Ruby or a def of by; the app's texts are read for each as closed has
+# them read for calls, whether the member is closed or not.
 # core_as names the defs of by that answer one of them under another
 # name, as Active Support's plus_with_duration answers Time#+.
 #

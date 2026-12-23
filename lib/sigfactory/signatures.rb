@@ -1922,6 +1922,7 @@ module Sigfactory
       def known?(name)
         return application_object? if name == Facts::APPLICATION_OBJECT
         return application_routes.any? { known?(_1.fetch("routes")) } if name == APPLICATION_ROUTES
+        return true if @facts.views.any? { "#{Templates::VIEWS}#{_1.owner}" == "::#{name}" }
         return true if endpoint_names.include?(name) || name.start_with?("Sigfactory::Endpoints::Route")
         # The class a controller's params returns, which route_parameter_classes
         # declares as a subclass of Parameters.
@@ -2434,7 +2435,22 @@ module Sigfactory
       # booted app's value alone, though a library's module or class answers it.
       # @rbs owner: String
       #: (String) -> bool
-      def expanded_owner?(owner) = configured_application?(owner) || application_routes?(owner) || route_parameters?(owner) || controller_renders?(owner)
+      def expanded_owner?(owner) = configured_application?(owner) || application_routes?(owner) || route_parameters?(owner) || controller_renders?(owner) || controller_helpers?(owner)
+
+      # Whether the class is a controller whose `helpers` gives a view of
+      # its own (Reflect::ControllerHelpers), one that sigfactory writes a
+      # class for.
+      # @rbs owner: String
+      #: (String) -> bool
+      def controller_helpers?(owner)
+        return false unless view_class? && namespace_named(owner) && @facts.views.any? { _1.owner == "::#{owner}" }
+
+        controller_helpers.any? { _1["controller"] == owner }
+      end
+
+      # The values of the controller helpers expansion.
+      #: () -> Array[Hash[String, String]]
+      def controller_helpers = @facts.expansions&.fetch("controller_helpers", nil) || []
 
       # Whether the class is the application's, whose routes hold the route
       # helpers of the facts.
@@ -4306,7 +4322,7 @@ module Sigfactory
             singleton = owner != member.owner
             answer = answer_to(answers, member.owner, member.name)
             if member.answered_by
-              next unless model_made?(owner, singleton) || (!singleton && (expanded_owner?(owner) || inherits_in_core?(owner)))
+              next unless model_made?(owner, singleton) || (singleton ? controller_helpers?(owner) : expanded_owner?(owner) || inherits_in_core?(owner))
 
               # The model's class answers with a def its facts do not list,
               # so the app's answer gives the def's parameters.
@@ -4433,8 +4449,8 @@ module Sigfactory
       # its instances or of its own object (`Owner::<<self`), one a
       # library made on a model of the app, or one a library defines on a
       # class of Ruby's own or of another library, as Active Support
-      # defines present? on NilClass. A private def counts where the
-      # contract names it, as a controller's cookies: a class of the app that
+      # defines present? on NilClass. A private or a protected def counts
+      # where the contract names it, as a controller's cookies: a class of the app that
       # answers the name, private or public, is ahead of it in the facts.
       # @rbs owner: String
       # @rbs name: String
@@ -4448,7 +4464,7 @@ module Sigfactory
                   end
         return unless methods
 
-        methods.find { _1.singleton == singleton && _1.name == name && _1.visibility != "protected" }
+        methods.find { _1.singleton == singleton && _1.name == name }
       end
 
       # Why a def whose type names a class the booted app decides stays
@@ -5039,9 +5055,10 @@ module Sigfactory
                   "leave #{writer} to #{member.gem}, or declare #{member.name} on the app's class in the app's own signature files if you know its type there"]
         end
 
-        if member.closed || member.answered_by
+        if member.closed || member.answered_by || member.core.any?
           # A model's own def of the member's name is in its signature already.
-          ahead = [*(member.name if member.closed), *(member.calls + member.core).map { _1.split("#", 2).last }, *("new" if member.closed && member.makes.any?)].find { @written.key?("##{_1}") }
+          calls = member.closed || member.answered_by ? member.calls : [] #: Array[String]
+          ahead = [*(member.name if member.closed), *(calls + member.core).map { _1.split("#", 2).last }, *("new" if member.closed && member.makes.any?)].find { @written.key?("##{_1}") }
           if ahead
             return ["#{member.gem}'s #{member.name} has a type only where nothing answers #{ahead} ahead of the method it read after the app booted, " \
                     "and #{@written.fetch("##{ahead}")} may (a module mixed in where the boot does not run it, or a definition of #{ahead}), so it stays untyped",
@@ -5447,16 +5464,22 @@ module Sigfactory
         names.empty? ? nil : names.map { "::#{_1}: untyped\n" }.join
       end
 
+      # Whether a signature holds the class that every view class inherits
+      # from.
+      #: () -> bool
+      def view_class? = @declared.declared?(VIEW) || outside?(VIEW)
+
       # The view class of each controller and mailer, and the view of no
-      # one owner, when the app compiled a template: the classes the checker
-      # reads the templates in (Templates). Each is an ActionView::Base with
+      # one owner, when the app compiled a template or a controller's helpers
+      # gives a view: the classes the checker reads the templates in
+      # (Templates). Each is an ActionView::Base with
       # what the facts say the owner's views mix in, the helper modules in
       # the order Ruby looks them up, and the route helpers its owner has.
       # The view of no one owner answers what every view answers: the
       # helpers and the route helpers all of them include.
       #: () -> String?
       def view_classes
-        return nil if @facts.templates.none?(&:code) || !(@declared.declared?(VIEW) || outside?(VIEW))
+        return nil unless view_class? && (@facts.templates.any?(&:code) || controller_helpers.any?)
 
         views = @facts.views
         any = common_view(Templates::ANY, views)
@@ -6309,12 +6332,21 @@ module Sigfactory
 
       # The names a library answers in method_missing on this class, which
       # no def of it holds (Writer#answered): a def of the name, the
-      # class's own or a signature's, answers first.
+      # class's own or a signature's, answers first. A contract may type a
+      # method of the class's own object too.
       #: () -> Array[String]
       def answered_methods
-        @writer.answered_on(@name).filter_map do |name, type|
+        own = @writer.controller_helpers?(@name) ? @writer.answered("#{@name}#{SINGLETON}") : [] #: Array[[String, String]]
+        answered_lines(false, @writer.answered_on(@name)) + answered_lines(true, own)
+      end
+
+      # @rbs singleton: bool
+      # @rbs methods: Array[[String, String]]
+      #: (bool, Array[[String, String]]) -> Array[String]
+      def answered_lines(singleton, methods)
+        methods.filter_map do |name, type|
           spelled = spell(name) or next
-          "def #{spelled}: #{type}" unless written?(false, name)
+          "def #{"self." if singleton}#{spelled}: #{type}" unless written?(singleton, name)
         end
       end
 
