@@ -13,3 +13,13 @@ At commit f6d97b2244fb566557a55a1d5bd812b490a5bfc2 with scarp, 77 forms: 64 righ
 - `m_process_action`, `m_send_action`, `m_own_missing`: the mailer changes the arguments in its own `process_action`, `send_action`, or `self.method_missing`.
 
 `m_message_args` changes the arguments of a delivery by a name that the text computes, which is the stated premise. `j_safe_buffer`, `j_record`, `j_symbols`, `j_all_later`, `j_own_class`, `j_retry_changed`, `m_around_action`, `m_own_class`, `m_own_class_instance`, `m_preview`, and `m_with_kept` have a type that holds the value.
+
+At commit d0505ec133835579ba4e4dcf2180d7c00df0b68e with scarp, the 12 wrong forms above are untyped, and the 14 forms that keep a type are the right ones, the controls `j_none` and `m_none`, and `m_message_args`.
+
+`around_forms.rb` writes 70 more forms in the same way, around the checks that closed the 12. At d0505ec1 43 are untyped, 5 have a type that holds the value (`j_base_class`, `j_extended`, `j_plain_call`, `j_record_loaded`, `m_bang`), `m_message_values` stands under the stated premise, and 21 are wrong:
+
+- A change of Rails' part after the boot, in a method of the app: `j_base_late`, `j_reader_late`, `j_reader_late_def`, `j_locator_late`, `j_record_late`, `m_base_late`, `m_process_late`, `m_job_late`.
+- A bare `perform_later` or `packed` in a method of `Class`, `Kernel`, or a module that `Module` includes: `j_class_of_classes`, `j_kernel`, `j_module_of_classes`, `m_kernel`.
+- `new("wide").enqueue` in a block that the job runs on itself: `j_own_block_new`, `j_own_block_class`.
+- The name `perform` handed on by `delegate`, `inject`, `to_enum`, and `:perform.to_proc`: `j_delegated`, `j_name_folded`, `j_name_enum`, `j_name_proc`.
+- The list taken from `instance_values`: `j_values_key`, `j_values_fetch`, `j_values_each`.
