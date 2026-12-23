@@ -39,7 +39,7 @@ QUEUE = Thread::Queue.new([1])
 TICKS = Thread::SizedQueue.new(3)
 
 VALUES = [
-  nil, true, false, 0, 3, -7, 2**70, 0.0, 1.5, -2.5, Float::NAN, Float::INFINITY, 3/2r, Complex(1, 2), Complex(1, 0), BigDecimal("1.5"), BigDecimal("NaN"), "", "abc", "12", "caf\xFF", :abc, :"",
+  nil, true, false, 0, 3, -7, 2**70, 0.0, 1.5, -2.5, Float::NAN, Float::INFINITY, 3/2r, Complex(1, 2), Complex(1, 0), BigDecimal("1.5"), BigDecimal("NaN"), "", "abc", "12", [99, 97, 102, 255].pack("C*").force_encoding("UTF-8"), :abc, :"",
   [], [1, 2], [nil], [[1, 2], [3, 4]], {}, { a: 1 }, { "a" => nil }, 1..3, (1..), ("a".."c"), (1.0...2.0), 1.step(9, 2), Set[], Set[1, 2], /a/, /a/ =~ "a" ? $~ : nil,
   Time.now, Time.now.utc, Date.today, DateTime.now, Point.new(1, 2), Spot.new(x: 1, y: 2), StandardError.new("a"), StandardError.new, NameError.new("a", :b), KeyError.new("k"),
   Object, Comparable, Point, Class.new, Module.new, Object.new, main = self, 1.method(:+), Integer.instance_method(:+), proc { 1 }, lambda { |x| x }, :upcase.to_proc,
