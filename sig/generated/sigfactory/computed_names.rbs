@@ -44,6 +44,9 @@ module Sigfactory
     # : (Prism::Node) -> Array[[Prism::Node, Integer?]]
     def self.runs: (Prism::Node) -> Array[[ Prism::Node, Integer? ]]
 
+    # The calls that take the name of a library.
+    LOADERS: Array[Symbol]
+
     # The calls that give a callable, where no text defines one of the name.
     CALLABLES: Array[Symbol]
 

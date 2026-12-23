@@ -65,6 +65,9 @@ module Sigfactory
         when Prism::SymbolNode, Prism::StringNode then found << [node, nil] if SPELLED.include?(node.unescaped) && !keys.include?(node)
         when Prism::CallNode
           given = node.arguments&.arguments || [] #: Array[Prism::Node]
+          # `require "delegate"`, or `library "delegate"` in a Steepfile, names
+          # a library of Ruby. One that ran the name would compute it.
+          given.each { keys << _1 if _1.is_a?(Prism::StringNode) } if node.receiver.nil? && LOADERS.include?(node.name)
           at = ENUMERATORS.include?(node.name) ? 0 : SENDERS.fetch(node.name, nil)
           if at
             rest = given.drop(at)
@@ -81,6 +84,9 @@ module Sigfactory
       end
       found
     end
+
+    # The calls that take the name of a library.
+    LOADERS = %i[require library].freeze #: Array[Symbol]
 
     # The calls that give a callable, where no text defines one of the name.
     CALLABLES = %i[proc lambda].freeze #: Array[Symbol]
