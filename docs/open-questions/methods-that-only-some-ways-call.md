@@ -21,6 +21,10 @@ The parameter stays `untyped`, unless something else gives it a type:
 - the condition is another parameter that a caller writes as `true`, `false`, or `nil`: then the method gets one overload for each truth (`InterfaceFlags`)
 - the methods are ones that every object answers, such as `to_s`: then only a `BasicObject` lacks one, and the interface names them (`AnyValue`)
 
+A condition that compares another parameter with a constant or a literal, as `if verb == :get` does, gives no overloads.
+RBS could name `:get` in one, but a caller that passes a constant holding a string has the type `String`, which chooses none of them.
+Six parameters of the four target applications have such a condition, five of them in one method.
+
 `Needs` keeps the methods of every way apart from the methods of some way, and `Interfaces` writes only the first.
 
 ## Size
