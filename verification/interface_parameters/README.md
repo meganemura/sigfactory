@@ -15,7 +15,7 @@ Coverage therefore counts these parameters apart from the ones with a class.
 
 Let `x` be a required, optional, or keyword parameter of a method that the application defines.
 
-1. **Sure calls.** S holds the methods that all the ways out of the body have called on `x`: the normal end, each `return`, and each `throw`. A way that ends with `raise` asks for nothing. The body is read once for a value, once for nil, and once for false.
+1. **Sure calls.** S holds the methods that all the ways out of the body have called on `x`: the normal end, each `return`, and each `throw`. A way that ends with `raise` asks for nothing. What a `raise`, a `throw`, a `nil?`, a `!` and the like do is taken from Ruby only where no text of the app, checked or not, gives the name a method in any class, by a `def`, an `alias`, or another way; a definition whose name the text does not say counts for each of them. The body is read once for a value, once for nil, and once for false.
 2. **The value that was passed.** A write that may put another value in the name ends the reading. Other uses of `x`, such as storing it, take nothing from S. A block that runs one time before its call returns (`tap`, `then`, `synchronize`, `transaction`) is read as the statements around it, and a `Rollback` raised in a transaction leaves its block and not the method.
 3. **Handed on.** Where `x` is an argument of a call that surely reaches methods of the application, what they all need is needed too. `Klass.new(x)` reaches `initialize` only where the class has Ruby's own `new`.
 4. **S says something.** Methods that every object answers are left out, and with none left there is no interface. Where the body calls them beside S, the type is the interface and `Object`.

@@ -3101,8 +3101,9 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         known.open[key] ||= why if why
       end
       whole = apart.merge(texts)
-      known.makes.merge(writer.makers(Redefined.definitions(whole)))
-      needs = Needs.new(texts, Interfaces.targets(calls, doubted, known), once: Interfaces.once(calls, whole))
+      definitions = Redefined.definitions(whole)
+      known.makes.merge(writer.makers(definitions))
+      needs = Needs.new(texts, Interfaces.targets(calls, doubted, known), once: Interfaces.once(calls, whole), replaced: Interfaces.replaced(definitions))
       rows, refused = Interfaces.candidates(needs, known)
       return refused if rows.empty?
 

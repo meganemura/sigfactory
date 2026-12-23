@@ -33,6 +33,17 @@ class NeedsTest < Minitest::Test
     Needs.new({ "q.rb" => text }, targets || ->(_, _) { [] }, once: ->(_, call) { once.include?(call.name) }).of("::Q#m", place)&.fetch(reading)
   end
 
+  # A `raise`, a `nil?` or a `!` that the app answers itself may do
+  # anything: a run then goes on, or leaves, where Ruby's own would not.
+  def test_a_name_that_the_app_may_answer_says_nothing_of_the_way
+    { raise: "if other then raise else x.title end", nil?: "return 1 if x.nil?\nx.title", "!": "return 1 if !x\nx.title" }.each do |name, body|
+      text = "class Q\n  def m(x, other)\n#{body}\n  end\nend\n"
+      asked = ->(replaced) { Needs.new({ "q.rb" => text }, ->(_, _) { [] }, replaced: ->(each) { replaced.include?(each) }).of("::Q#m", 0).fetch(:value).keys }
+      assert_includes asked.([]), "title", body
+      refute_includes asked.([name]), "title", body
+    end
+  end
+
   # "title" is asked on every way, and first where nothing else ran ahead.
   def test_a_call_that_every_run_makes_is_asked_first
     ["x.title", "x.title.to_s", "\"a \#{x.title}\"", "y = x\ny.title", "return x.title", "[x.title]", "if x.title then 1 end", "x.title && other",

@@ -294,6 +294,13 @@ module Sigfactory
     # : (Array[Parameters::Call], Hash[String, String]) -> (^(String, Prism::CallNode) -> bool)
     def self.once: (Array[Parameters::Call], Hash[String, String]) -> ^(String, Prism::CallNode) -> bool
 
+    # Whether a text of the app may give a name a method of its own, by a
+    # def or another way, on any class: Needs reads what a `raise`, a `nil?`
+    # or a `!` does only where none does.
+    # @rbs definitions: Array[Redefined::Definition] -- those of all of the app's code
+    # : (Array[Redefined::Definition]) -> (^(Symbol) -> bool)
+    def self.replaced: (Array[Redefined::Definition]) -> ^(Symbol) -> bool
+
     # Whether each Rollback that the texts name is raised in the block of a
     # transaction itself, where Needs reads it. Raised by a method that the
     # block calls, or in a lambda or another block there, it would leave the

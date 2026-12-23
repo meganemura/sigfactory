@@ -106,7 +106,7 @@ module Sigfactory
     class Reading
       # @rbs @reading: Symbol
       # @rbs @passed: ^(Prism::CallNode, ^(Prism::node) -> bool) -> Hash[String, bool]
-      # @rbs @defined: Set[Symbol]
+      # @rbs @replaced: ^(Symbol) -> bool
       # @rbs @once: ^(Prism::CallNode) -> bool
       # @rbs @ends: Array[Way]
       # @rbs @flags: Hash[Symbol, bool]
@@ -144,14 +144,14 @@ module Sigfactory
 
       # @rbs reading: Symbol -- one of READINGS
       # @rbs passed: ^(Prism::CallNode, ^(Prism::node) -> bool) -> Hash[String, bool]
-      # @rbs defined: Set[Symbol] -- the names that the texts give a method of their own
+      # @rbs replaced: ^(Symbol) -> bool -- whether the app may give the name a method of its own
       # @rbs once: ^(Prism::CallNode) -> bool -- whether the call runs its block once, before it returns
       # @rbs flags: Hash[Symbol, bool] -- the truth of the other parameters that is known
-      #: (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> Hash[String, bool] passed, Set[Symbol] defined, ^(Prism::CallNode) -> bool once, ?flags: Hash[Symbol, bool]) -> void
-      def initialize(reading, passed, defined, once, flags: {})
+      #: (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> Hash[String, bool] passed, ^(Symbol) -> bool replaced, ^(Prism::CallNode) -> bool once, ?flags: Hash[Symbol, bool]) -> void
+      def initialize(reading, passed, replaced, once, flags: {})
         @reading = reading
         @passed = passed
-        @defined = defined
+        @replaced = replaced
         @once = once
         @flags = flags
         @ends = [] #: Array[Way]
@@ -415,12 +415,12 @@ module Sigfactory
         end
         return if way.ended?
 
-        if receiver.nil? && RAISES.include?(node.name) && !@defined.include?(node.name)
+        if receiver.nil? && RAISES.include?(node.name) && !@replaced.call(node.name)
           way.quiet = false
           return node.arguments&.slice.to_s.include?(ROLLBACK) ? jump(way) : way.stop
         end
         if node.name == :throw
-          return leave(way) if receiver.nil? && !@defined.include?(:throw)
+          return leave(way) if receiver.nil? && !@replaced.call(:throw)
 
           @ends << way.copy
         end
@@ -433,7 +433,7 @@ module Sigfactory
         end
         return unless block.is_a?(Prism::BlockNode)
 
-        !@defined.include?(node.name) && @once.call(node) ? read_once(block, way) : read_block(block, way)
+        !@replaced.call(node.name) && @once.call(node) ? read_once(block, way) : read_block(block, way)
       end
 
       # `other&.m(...)` may not run at all.
@@ -548,7 +548,7 @@ module Sigfactory
       #: (Prism::CallNode node, Way way) -> bool?
       def call_truth(node, way)
         receiver = node.receiver or return nil
-        return nil if @defined.include?(node.name)
+        return nil if @replaced.call(node.name)
 
         if node.name == :! && node.arguments.nil?
           inner = truth(receiver, way)
@@ -635,7 +635,7 @@ module Sigfactory
 
     # @rbs @targets: ^(String, Prism::CallNode) -> Array[String]
     # @rbs @once: ^(String, Prism::CallNode) -> bool
-    # @rbs @defined: Set[Symbol]
+    # @rbs @replaced: ^(Symbol) -> bool
     # @rbs @asked: Hash[[String, place, Symbol], Hash[String, bool]]
     # @rbs @callers: Hash[String, Set[String]]
 
@@ -651,18 +651,18 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # @rbs targets: ^(String, Prism::CallNode) -> Array[String]
     # @rbs once: ^(String, Prism::CallNode) -> bool -- whether the call runs its block once, before it returns
-    #: (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool) -> void
-    def initialize(texts, targets, once: ->(_, _) { false })
+    # @rbs replaced: ^(Symbol) -> bool -- whether the app may give a name of Ruby's own a method of its own
+    #: (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool) -> void
+    def initialize(texts, targets, once: ->(_, _) { false }, replaced: ->(_) { false })
       @targets = targets
       @once = once
       @methods = {}
-      @defined = Set.new #: Set[Symbol]
+      @replaced = replaced
       texts.each do |path, text|
         result = Prism.parse(text)
         next unless result.success?
 
         collect(result.value, path, [], false)
-        note_defs(result.value)
       end
       @asked = {} #: Hash[[String, place, Symbol], Hash[String, bool]]
       settle
@@ -772,7 +772,7 @@ module Sigfactory
 
     #: (Method definition, Symbol name, Symbol reading, Hash[Symbol, bool] flags) -> Hash[String, bool]
     def read(definition, name, reading, flags)
-      Reading.new(reading, ->(call, holds) { passed(definition, call, holds, reading) }, @defined, ->(call) { @once.call(definition.path, call) }, flags:).of(definition.node, name)
+      Reading.new(reading, ->(call, holds) { passed(definition, call, holds, reading) }, @replaced, ->(call) { @once.call(definition.path, call) }, flags:).of(definition.node, name)
     end
 
     # The argument of a call that a place gets, where the text shows which.
@@ -843,12 +843,6 @@ module Sigfactory
         end
       end
       found
-    end
-
-    #: (Prism::node node) -> void
-    def note_defs(node)
-      @defined << node.name if node.is_a?(Prism::DefNode)
-      node.compact_child_nodes.each { note_defs(_1) }
     end
 
     #: (Prism::node node, String path, Array[String] nesting, bool singleton) -> void

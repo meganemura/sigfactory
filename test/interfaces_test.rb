@@ -82,6 +82,17 @@ class InterfacesTest < Minitest::Test
     refute Interfaces.at_every_call?(decision(["name"], body: "untyped", block: true))
   end
 
+  def test_a_name_of_rubys_own_that_a_text_gives_a_method
+    replaced = ->(text) { Interfaces.replaced(Sigfactory::Redefined.definitions({ "q.rb" => text })) }
+
+    refute replaced.("class Q\n  def title = 1\nend").call(:raise)
+    ["def raise = :ok", "alias raise title", "alias_method :raise, :title", "define_method(:raise) { :ok }", "attr_reader :raise", "delegate :raise, to: :title", "define_method(NAME) { :ok }"].each do |line|
+      assert replaced.("class Q\n  def title = 1\n  #{line}\nend").call(:raise), line
+    end
+    assert replaced.("class Q\n  alias nil? title\nend").call(:nil?)
+    refute replaced.("class Q\n  alias nil? title\nend").call(:!)
+  end
+
   def test_a_def_that_takes_a_block
     takes = ->(text) { Interfaces.takes_block?(Prism.parse(text).value.statements.body.fetch(0)) }
 
