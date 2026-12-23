@@ -35,7 +35,7 @@ module Sigfactory
     # it, so one search lists them all and withdrawing the one sentence
     # shows what they are worth.
     LIBRARY_VALUES = "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, " \
-      "such as a method name, a variable name, or a string of code put together at run time, or a class reached without its constant" #: String
+      "such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant" #: String
 
     # The text is not a list of contracts this sigfactory can read.
     class Invalid < StandardError; end

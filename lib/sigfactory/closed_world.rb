@@ -93,6 +93,26 @@ module Sigfactory
       (definition.names || []).any? { |each| each.is_a?(Regexp) ? each.match?(name) : each == name }
     end
 
+    # Whether a definition may give the name in sight, for a library's type.
+    # One whose name or code the text computes counts where its text spells
+    # the name; one that mixes in a module, or runs a block, that the text
+    # does not show may hold any.
+    # @rbs definition: Redefined::Definition
+    # @rbs name: String
+    # @rbs text: String
+    #: (Redefined::Definition, String, String) -> bool
+    def self.gives_in_sight?(definition, name, text)
+      names = definition.names
+      return true if names&.include?(name) || (names.nil? && definition.label.match?(UNSEEN_BODY))
+      return false unless names.nil? || gives?(definition, name)
+      return true if names&.any? { |each| each.is_a?(Regexp) && each.match?(name) && each.source.gsub(/\\[Az]|\.\*/, "").match?(/\w/) }
+
+      !Outline.spelled_names(Prism.parse(text).value, [name]).empty?
+    end
+
+    # The labels of the definitions that hand on a module or a block.
+    UNSEEN_BODY = /\A(?:prepend|extend)|of a block it is passed\z/ #: Regexp
+
     # The calls of a class body that make a method private: calls of the
     # class like any other, which a method of the app may answer in place of
     # Ruby's own and leave the method public.
@@ -208,14 +228,32 @@ module Sigfactory
     # name, which may be a mixer. A class body runs at boot, so what it
     # mixes in, by any argument, is in what Reflect reads. A mixin on self
     # in the block of Module.new or Class.new changes only the module it
-    # makes, which reaches a class only by a mixin of its own.
+    # makes, which reaches a class only by a mixin of its own. in_sight
+    # asks for a library's type, which takes it for granted that no code
+    # hides what it replaces: a computed name is a mixer's only where its
+    # text spells one.
     # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> Array[String]
-    def self.late_mixins(texts)
+    # @rbs in_sight: bool
+    #: (Hash[String, String], ?in_sight: bool) -> Array[String]
+    def self.late_mixins(texts, in_sight: false)
       texts.sort.flat_map do |path, text|
-        late_calls(path, text).filter_map { |node, own| "#{path}:#{node.location.start_line}" if !own && late_mixin?(node) }
+        given = GivenNames.names_in(path, text)
+        found = late_calls(path, text).select { |node, own| !own && late_mixin?(node, given) }.map(&:first)
+        # A name that every caller writes is no hidden one.
+        hidden = found.select { computed_name?(_1) && !given.key?(_1.arguments&.arguments&.first&.location&.start_offset || -1) }
+        hidden.clear unless hidden.empty? || (in_sight && Outline.spelled_names(Prism.parse(text).value, MIXERS.map(&:to_s)).empty?)
+        (found - hidden).map { "#{path}:#{_1.location.start_line}" }
       end
     end
+
+    # Whether the call takes the name of the method it runs, and no literal
+    # gives it.
+    #: (Prism::CallNode) -> bool
+    def self.computed_name?(node)
+      first = node.arguments&.arguments&.first
+      (SENDS.include?(node.name) || METHOD_OBJECTS.include?(node.name)) && !first.is_a?(Prism::SymbolNode) && !first.is_a?(Prism::StringNode)
+    end
+    private_class_method :computed_name?
 
     # The last names of the modules that code run after the boot mixes in or
     # prepends, on anything: each constant that a def, a lambda, a block
@@ -746,8 +784,8 @@ module Sigfactory
     NOT_MODULES = [Prism::StringNode, Prism::InterpolatedStringNode, Prism::SymbolNode, Prism::IntegerNode, Prism::FloatNode,
                    Prism::ArrayNode, Prism::HashNode, Prism::KeywordHashNode, Prism::NilNode, Prism::TrueNode, Prism::FalseNode, Prism::RegularExpressionNode].freeze #: Array[singleton(Prism::Node)]
 
-    #: (Prism::CallNode) -> bool
-    def self.late_mixin?(node)
+    #: (Prism::CallNode, Hash[Integer, Array[String]]) -> bool
+    def self.late_mixin?(node, given)
       arguments = node.arguments&.arguments || []
       return false if MIXERS.include?(node.name) && !arguments.empty? && arguments.all? { |each| NOT_MODULES.any? { each.is_a?(_1) } }
       first = arguments.first
@@ -756,6 +794,9 @@ module Sigfactory
       named = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped : nil
       return MIXERS.include?(node.name) unless SENDS.include?(node.name) || METHOD_OBJECTS.include?(node.name)
       return MIXERS.any? { _1.name == named } if named
+
+      names = given[first.location.start_offset] if first.is_a?(Prism::LocalVariableReadNode)
+      return MIXERS.any? { names.include?(_1.name) } if names
 
       METHOD_OBJECTS.include?(node.name) || arguments.size > 1 || arguments.any?(Prism::SplatNode)
     end
@@ -773,4 +814,5 @@ end
 
 # Redefined and PlainShadows read these lists at load, so they come after them.
 require_relative "redefined"
+require_relative "given_names"
 require_relative "plain_shadows"

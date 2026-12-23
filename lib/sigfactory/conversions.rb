@@ -251,7 +251,8 @@ module Sigfactory
     #: (Prism::Node) -> String
     def self.pattern(node)
       said = Outline.spelled(node)
-      return Regexp.escape(said) if said
+      # A string may hold bytes that are no text, as "caf\xFF" does.
+      return Regexp.escape(said.scrub) if said
 
       case node
       when Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode then node.parts.map { pattern(_1) }.join
@@ -272,7 +273,6 @@ module Sigfactory
       else ".*"
       end
     end
-    private_class_method :pattern
 
     # The code that a call runs, where a literal gives it.
     # @rbs node: Prism::CallNode

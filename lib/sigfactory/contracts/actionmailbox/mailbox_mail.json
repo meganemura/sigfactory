@@ -47,7 +47,7 @@
         "a mailbox is made by Action Mailbox, by its router or its test helper, with an ActionMailbox::InboundEmail; a mailbox that the app makes with new holds whatever it was given; and the app never writes @mail of an inbound email",
         "Action Mailbox makes each mailbox with the inbound email it routes",
         "no file of the application defines mail or inbound_email again on a mailbox or an inbound email",
-        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code put together at run time, or a class reached without its constant"
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],
@@ -148,7 +148,7 @@
         "a mailbox is made by Action Mailbox, by its router or its test helper, with an ActionMailbox::InboundEmail; a mailbox that the app makes with new holds whatever it was given; and the app never writes @mail of an inbound email",
         "Action Mailbox makes each mailbox with the inbound email it routes",
         "no file of the application defines mail or inbound_email again on a mailbox or an inbound email",
-        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code put together at run time, or a class reached without its constant"
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],

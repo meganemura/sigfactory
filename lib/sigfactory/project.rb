@@ -71,7 +71,7 @@ module Sigfactory
   class Project
     # @rbs @plain_inference: bool
     # @rbs @generic_tails: bool
-    # @rbs @raise_ends: bool
+    # @rbs @raise_ends: Set[[String, Integer, Integer]]
     # @rbs @steepfile: String
     # @rbs @libraries: Array[String]
     # @rbs @tests: bool
@@ -88,6 +88,7 @@ module Sigfactory
     # @rbs @guarded_at: Hash[String, Hash[Integer, String]]
     # @rbs @told_at: Hash[String, Array[ReaderTests::Place]]
     # @rbs @in_place: Hash[String, String]
+    # @rbs @said_anew: Hash[String, String]
     # @rbs @mixed_at: Hash[String, Hash[Integer, String]]
     # @rbs @raking: bool
     # @rbs @file_owners: Hash[String, String]
@@ -175,7 +176,7 @@ module Sigfactory
     def initialize(root) #: void
       @plain_inference = false
       @generic_tails = false
-      @raise_ends = false
+      @raise_ends = Set.new
       @root = File.expand_path(root)
       raise NoSteepfile, "there is no Steepfile in #{@root}" unless File.file?(File.join(@root, "Steepfile"))
 
@@ -201,6 +202,7 @@ module Sigfactory
       @guarded_at = {}
       @told_at = {}
       @in_place = {}
+      @said_anew = {}
       @mixed_at = {}
       @raking = false
       @file_owners = {}
@@ -389,6 +391,17 @@ module Sigfactory
       @guarded_at = notes
     end
 
+    # Has the checker read each named file as the text given, which says the
+    # same as the file does in a form the checker follows, with every line and
+    # column kept (OrRaise). It stands until the next call, so all that reads
+    # the file again reads that text.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> void
+    def saying_anew(texts)
+      @said_anew = texts
+      reread
+    end
+
     # Yields while the checker reads each named file with an expression in
     # front of each of its places (ReaderTests), or a text in place of its
     # own (RangedRand), and gives what the block gave. What it said of the files as they are does not stay with Steep,
@@ -465,6 +478,11 @@ module Sigfactory
       end.to_h
     end
 
+    # A file's text, or the one said in its place (saying_anew).
+    # @rbs path: String
+    #: (String) -> String
+    def own_text(path) = @said_anew.fetch(path) { File.read(File.join(@root, path), encoding: "UTF-8") }
+
     # The text the checker reads for a Ruby file, a path from the root.
     # The notes about unsaved records go in first: Implements leaves a
     # line that has a note already.
@@ -474,7 +492,7 @@ module Sigfactory
       template = @templates[path]
       return template.text if template
 
-      text = File.read(File.join(@root, path), encoding: "UTF-8")
+      text = own_text(path)
       return RakeFiles.wrap(text).first || text if @raking && RakeFiles.file?(path)
       return text unless path.end_with?(".rb")
 
@@ -1032,12 +1050,13 @@ module Sigfactory
       reread
     end
 
-    # Whether an exit the checker reached as Kernel#raise or fail gives no
-    # value (Workspace#raise_ends?). It changes what the results say, not
-    # what the checker reads.
-    #: (bool) -> void
-    def raise_ends(on)
-      @raise_ends = on
+    # The calls of raise and fail, by the place of their names, that give
+    # their exit no value where the checker reached Kernel's
+    # (Workspace#raise_ends). They change what the results say, not what
+    # the checker reads.
+    #: (Set[[String, Integer, Integer]]) -> void
+    def raise_ends(places)
+      @raise_ends = places
     end
 
     protected
@@ -2595,6 +2614,14 @@ module Sigfactory
       false
     end
 
+    # Whether the call is one of raise_ends, by the place of its name.
+    # @rbs node: untyped
+    #: (untyped) -> bool
+    def raise_ends?(node)
+      at = node.location.selector or return false
+      @raise_ends.include?([at.source_buffer.name, at.line, at.column])
+    end
+
     # Start at each exit and follow only local reads supplying its value.
     # Pool writes across branches and shadowing. Rebinding can cost precision,
     # but a later write must not clear a risk on another path.
@@ -2851,12 +2878,11 @@ module Sigfactory
         rhs = node.children[1]
         return !!rhs && !untyped_value?(rhs, typing) && untyped_part?(rhs, typing)
       end
-      # Research (SIGFACTORY_BRANCH_ENDS=1, raise_ends): an exit that
-      # reached only Kernel#raise or fail ends no run with a value, so the
-      # checker's join of the other exits, which drops its bot, leaves
-      # nothing out. Any other bot call, such as loop or a library's, can
-      # still give one.
-      return false if @raise_ends && type_of(node, typing) == "bot" && raising?(node, typing)
+      # Where raise is Ruby's own (raise_ends), an exit that reached only
+      # Kernel#raise or fail ends no run with a value, so the checker's join
+      # of the other exits, which drops its bot, leaves nothing out. Any
+      # other bot call, such as loop or a library's, can still give one.
+      return false if type_of(node, typing) == "bot" && raising?(node, typing) && raise_ends?(node)
       return true if %w[bot untyped].include?(type_of(node, typing))
       return false unless %i[send csend block numblock itblock].include?(node.type)
 

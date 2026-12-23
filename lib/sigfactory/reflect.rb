@@ -496,7 +496,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       roots = autoload_roots(root)
       views = view_roots(root)
       patterns = Inputs::FACTS + roots.map { "#{_1}/**/*.rb" } + views.map { "#{_1}/**/*" } + FactoryAttributes.patterns(root) + Inputs::SIGNATURES
-      inputs = Inputs.read(root, patterns + required(root, patterns))
+      inputs = Inputs.read(root, patterns + required(root, patterns), rendering: Sigfactory.check_templates)
       # Before any model is asked for its columns.
       SchemaFile.install
       ActiveRecord::Base.singleton_class.prepend(EnumRecorder)
@@ -530,10 +530,14 @@ def self.graphql_type_arguments = @graphql_type_arguments
       # found: less what the library's signature declares where one
       # declares it as a plain class, and around the methods the booted app
       # reports on it where no signature declares it.
-      library = declared ? ActiveRecord::Base.descendants.select { library_model?(_1, root, declared) }.sort_by(&:name) : [] #: Array[untyped]
+      referenced = asked["referenced"] #: Array[Hash[String, untyped]]?
+      # sigfactory asks about a declared name only where the app's own
+      # signature files alone declare it.
+      partial = (referenced || []).map { _1.fetch("path") }.select { _1.start_with?("::") }.to_set { _1.delete_prefix("::") } & (declared || [])
+      library = declared ? ActiveRecord::Base.descendants.select { library_model?(_1, root, declared - partial) }.sort_by(&:name) : [] #: Array[untyped]
       own += library
       models += library
-      reader = Namespaces.new(root, roots)
+      reader = Namespaces.new(root, roots, partial)
       namespaces = reader.read
       # A model stands on its nearest superclass that sigfactory reads or a
       # signature declares, such as ActionText::Record under a model the
@@ -547,7 +551,6 @@ def self.graphql_type_arguments = @graphql_type_arguments
       # Last of all, because it defines the attribute methods of the
       # models it is asked about, as their first record would.
       answers = Answers.new(asked.fetch("answers")).read
-      referenced = asked["referenced"] #: Array[Hash[String, untyped]]?
       # What the checked code names that the booted app does not answer yet.
       old_names = (referenced || []).filter_map { reader.resolve(_1.fetch("path"), _1.fetch("nesting"), old: true) }.uniq
       unresolved = (referenced || []).reject { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) || reader.resolve(_1.fetch("path"), _1.fetch("nesting"), old: true) }
@@ -576,7 +579,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       forms = forms(root)
       graphql = graphql()
       facts = {
-        sigfactory: 94,
+        sigfactory: 98,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -646,6 +649,14 @@ def self.graphql_type_arguments = @graphql_type_arguments
       facts[:test_libraries] = declared && test_libraries(asked["test_libraries"], reader, declared, (_ = facts[:outside]) || [], missing)
       facts[:rake_files] = declared && rake_files(asked["rake_files"], reader, declared, (_ = facts[:outside]) || [], missing)
       facts[:required_constants] = (_ = required_constants(asked["requires"] || [], reader, declared ? missing : []))
+      facts[:library_calls] = {}
+      unless (sent = asked["library_calls"] || []).empty?
+        bundled = bundled(root)
+        required = asked["outside"] || [] #: Array[String]
+        outside = outside(root, required, bundled)
+        facts[:library_calls] = (_ = library_calls(sent, bundled.select { |_, runs| runs }.keys | outside))
+        facts[:inputs] = inputs.and(root, unpinned(root, required, outside)).to_h
+      end
       facts[:library_files] = declared && library_files(asked["library_files"], reader, declared, (_ = facts[:outside]) || [])
       File.write(path, JSON.generate(facts))
     end
@@ -3073,6 +3084,106 @@ def self.graphql_type_arguments = @graphql_type_arguments
       nil
     end
 
+    # What the calls in the files of the libraries pass that may reach each
+    # asked class method, given as `Box.load` (LibraryCalls).
+    # @rbs asked: Array[String]
+    # @rbs files: Array[String]
+    #: (Array[String], Array[String]) -> Hash[String, Array[Array[String?]?]]
+    def self.library_calls(asked, files)
+      require_relative "library_calls"
+      names = asked.map { _1.split(".", 2) }.group_by(&:last).transform_values { |pairs| pairs.map(&:first) }
+      selves = Class.ancestors.filter_map { Namespaces::MODULE_NAME.bind_call(_1)&.split("::")&.last }.to_set
+      found = names.transform_values { Set.new } #: Hash[String, Set[Array[String?]?]]
+
+      texts = files.lazy.map { File.read(_1, encoding: "UTF-8") }
+      sends = LibraryCalls::SENDS | LibraryCalls.renames(texts)
+      values = LibraryValues.of(texts, names.keys)
+      about = LibraryCalls.about(values)
+      texts.each do |text|
+        LibraryCalls.in(text, names, selves, sends, values, about).each { |name, passed| found.fetch(name).merge(passed) }
+      end
+      asked.to_h { |method| [method, found.fetch(method.split(".", 2).last.to_s).sort_by(&:to_json)] }
+    end
+
+    # The Ruby files that are neither the app's nor of the bundle: each that
+    # the boot loaded or that the app requires, given as required, and each
+    # that such a file requires by a path it writes, loaded or not.
+    # @rbs root: String
+    # @rbs required: Array[String]
+    # @rbs bundled: Hash[String, bool]
+    #: (String, Array[String], Hash[String, bool]) -> Array[String]
+    def self.outside(root, required, bundled)
+      require_relative "library_calls"
+      queue = [*$LOADED_FEATURES.select { _1.end_with?(".rb") }, *required.map { File.expand_path(_1, root) }].filter_map { real(_1) }
+      own = own_folders
+      read = Set.new #: Set[String]
+      while (file = queue.shift)
+        next if bundled.key?(file) || file.start_with?(*own) || !read.add?(file)
+
+        LibraryCalls.requires(File.read(file, encoding: "UTF-8")).each { |kind, path| queue.concat(required_files(kind, path, file, root)) }
+      end
+      read.reject { _1.start_with?("#{root}/") }
+    end
+
+    # The patterns of the files of the libraries that no lock pins: an
+    # edit changes one with no version changed.
+    # @rbs root: String
+    # @rbs required: Array[String]
+    # @rbs outside: Array[String]
+    #: (String, Array[String], Array[String]) -> Array[String]
+    def self.unpinned(root, required, outside)
+      pinned = [*Gem.path, (Bundler.bundle_path.to_s if defined?(Bundler)), *RbConfig::CONFIG.values_at("rubylibdir", "vendorlibdir", "sitelibdir")].compact.filter_map { real(_1) }
+      within = ->(path, folders) { folders.any? { |folder| "#{path}/".start_with?("#{folder}/") } } #: ^(String, Array[String]) -> bool
+      spelled = ->(path) { path.gsub(/[\[\]{}*?\\]/) { "\\#{_1}" } } #: ^(String) -> String
+      from = Pathname(root)
+      name = ->(path) { spelled.(Pathname(path).relative_path_from(from).to_s.sub(%r{\A(?!\.\./)}, "./")) } #: ^(String) -> String
+      loose = library_folders(root).reject { within.(_1, pinned) || "#{_1}/".start_with?(*own_folders) }
+      required.map(&spelled) | loose.map { "#{name.(_1)}/**/*.rb" } | outside.reject { within.(_1, pinned) }.map(&name)
+    end
+
+    # The folders of sigfactory itself, which runs beside the app.
+    #: () -> Array[String]
+    def self.own_folders = [File.realpath("../..", __dir__ || "."), real(Gem.loaded_specs["sigfactory"]&.full_gem_path.to_s)].compact.map { "#{_1}/" }
+
+    # The folders of the bundle's gems and of Ruby, the inner ones first. A
+    # checkout of several gems is a gem's folder too.
+    # @rbs root: String
+    #: (String) -> Array[String]
+    def self.library_folders(root)
+      gems = Gem.loaded_specs.values.reject { _1.name == "sigfactory" }.filter_map { real(_1.full_gem_path) } - [root]
+      paths = [*RbConfig::CONFIG.values_at("rubylibdir", "vendorlibdir", "sitelibdir").compact, *$LOAD_PATH.map(&:to_s)].filter_map { real(_1) }
+      (gems | paths.reject { |path| "#{path}/".start_with?("#{root}/") || path == "/" }).sort_by { -_1.size }
+    end
+
+    # Each Ruby file of the bundle and of Ruby, with whether a process that
+    # runs the app may load it: a gem's own tests run in none. sigfactory
+    # runs beside the app, whichever copy of it the bundle holds.
+    # @rbs root: String
+    #: (String) -> Hash[String, bool]
+    def self.bundled(root)
+      # The inner folder says what a file is.
+      own = own_folders
+      found = {} #: Hash[String, bool]
+      library_folders(root).each do |dir|
+        Dir.glob("**/*.rb", base: dir) do |path|
+          found["#{dir}/#{path}"] = !path.match?(%r{\A(?:test|spec|features)/}) unless found.key?("#{dir}/#{path}")
+        end
+      end
+      found.reject { |file, _| file.start_with?(*own) }
+    end
+
+    # The files that a require of a written path may run, among the ones
+    # that are there.
+    # @rbs kind: Symbol
+    # @rbs path: String
+    # @rbs file: String
+    # @rbs root: String
+    #: (Symbol, String, String, String) -> Array[String]
+    def self.required_files(kind, path, file, root)
+      from = kind == :require_relative ? [File.dirname(file)] : [root, *$LOAD_PATH.map(&:to_s)]
+      from.flat_map { |dir| [path, "#{path}.rb"].map { File.expand_path(_1, dir) } }.uniq.select { File.file?(_1) && !_1.end_with?(".so") }.filter_map { real(_1) }
+    end
+
     # Each method that a Proc, or an object of a class below it, answers and
     # that Ruby code wrote, a refinement's included, with its place. The
     # methods are asked and not the texts, since a text may open Proc under
@@ -3477,7 +3588,8 @@ def self.graphql_type_arguments = @graphql_type_arguments
     def self.library_model?(klass, root, declared)
       name = Namespaces::MODULE_NAME.bind_call(klass)
       return false unless name && !own?(klass, root) && !klass.abstract_class?
-      # A signature that gives the model its relation types it as a model.
+      # A library's signature that gives the model its relation types it as
+      # a model. The app's own may give only some of its methods.
       return false if declared.include?("#{name}::ActiveRecord_Relation")
 
       klass.table_exists?
@@ -3780,7 +3892,9 @@ def self.graphql_type_arguments = @graphql_type_arguments
         owners = known
         by = calls.select(&:first).filter_map(&:last).uniq.sort
       end
-      locals = undeclared_locals(fact[:code], owners, contexts, handed, place) if fact[:code] && partial && fact[:locals].nil?
+      if fact[:code] && fact[:locals].nil?
+        locals = partial ? undeclared_locals(fact[:code], owners, contexts, handed, place) : page_locals(fact[:code], handed, place)
+      end
       [owners, by, locals]
     end
 
@@ -4157,6 +4271,19 @@ def self.graphql_type_arguments = @graphql_type_arguments
       rescue StandardError, ScriptError => e
         fact.merge(unread: "its handler (#{handler_name}) raised #{e.class}: #{e.message.lines.first.to_s.strip}")
       end
+    end
+
+    # The bare names a page with no strict locals reads that a render may hand
+    # it (HandedLocals), nil where there are none. Any other is a call, also
+    # one that no view answers: a page the app renders by its action gets no
+    # locals.
+    # @rbs code: String
+    # @rbs handed: HandedLocals
+    # @rbs place: untyped
+    #: (String, HandedLocals, untyped) -> Array[String]?
+    def self.page_locals(code, handed, place)
+      names = bare_names(template_tree(code)).uniq.select { handed.to_page?(place.name, place.prefix, _1) }.sort
+      names unless names.empty?
     end
 
     # The bare names a partial with no strict locals reads that its view
@@ -5205,6 +5332,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
     # under those directories.
     class Namespaces
       # @rbs @files: Set[String]
+      # @rbs @partial: Set[String]
       # @rbs @dirs: Array[String]
       # @rbs @read: Hash[String, untyped]
       # @rbs @root: String
@@ -5223,9 +5351,13 @@ def self.graphql_type_arguments = @graphql_type_arguments
       # The self of a helper module, which Rails mixes into every view.
       VIEW = "ActionView::Base" #: String
 
+      # partial names the classes and modules that only the app's own
+      # signature files declare.
       # @rbs root: String
       # @rbs roots: Array[String]
-      def initialize(root, roots) #: void
+      # @rbs partial: Set[String]
+      def initialize(root, roots, partial = Set.new) #: void
+        @partial = partial
         @files = roots.flat_map { |dir| Dir.glob("#{dir}/**/*.rb", base: root).filter_map { Reflect.real(File.join(root, _1)) } }.to_set #: Set[String]
         @dirs = roots.map { File.join(root, _1) } #: Array[String]
         @root = root
@@ -5350,7 +5482,9 @@ def self.graphql_type_arguments = @graphql_type_arguments
       # ones mix in, descend from, or take as their self type, and in turn
       # theirs and the ones that hold them, leaving out what declared
       # names. Each comes with the library that defines it.
-      # named adds the classes and modules the app's code names.
+      # named adds the classes and modules the app's code names. A partial
+      # one is left in where a library defines it: only the app's own
+      # signature files declare it, and they may give a few of its methods.
       # @rbs read: Array[Hash[Symbol, untyped]]
       # @rbs declared: Set[String]
       # @rbs named: Array[String]
@@ -5360,9 +5494,11 @@ def self.graphql_type_arguments = @graphql_type_arguments
         queue = read.flat_map { [_1[:superclass], *_1[:includes], *_1[:extends], _1[:self_type]] }.compact + named
         found = {} #: Hash[String, Hash[Symbol, untyped]]
         while (name = queue.shift)
-          next if own.include?(name) || declared.include?(name) || found.key?(name) || app_module?(name, @dirs)
+          next if own.include?(name) || (declared.include?(name) && !@partial.include?(name)) || found.key?(name) || app_module?(name, @dirs)
 
           mod = lookup(name) or next
+          next if declared.include?(name) && (library(mod).nil? || made_inside?(name, own))
+
           described = namespace(mod, outside: true)
           found[name] = { library: library(mod), namespace: described, app_methods: defined_methods([mod], app: true) }
           parts = name.split("::")
@@ -5370,6 +5506,21 @@ def self.graphql_type_arguments = @graphql_type_arguments
           queue.concat((1...parts.size).map { parts.take(_1).join("::") })
         end
         found.sort.map(&:last)
+      end
+
+      # Whether a library made the class or module inside a class of the
+      # app's or inside a model, as Active Record makes a model's relation
+      # and the modules of its attribute methods. What such a one holds is
+      # written on the class it was made for.
+      # @rbs name: String
+      # @rbs own: Set[String]
+      #: (String, Set[String]) -> bool
+      def made_inside?(name, own)
+        outer = name.rpartition("::").first
+        return false if outer.empty?
+
+        holder = lookup(outer)
+        own.include?(outer) || (holder.is_a?(Class) && holder < ActiveRecord::Base)
       end
 
       # The library classes the app's classes stand on, and the view its
@@ -6407,6 +6558,9 @@ def self.graphql_type_arguments = @graphql_type_arguments
       def reply(mod, name, singleton, below)
         holder = singleton ? mod.singleton_class : mod
         visibility = %w[public protected private].find { holder.public_send(:"#{_1}_method_defined?", name) }
+        if visibility.nil? && !singleton && (model = relation_model(mod)) && model.singleton_class.public_method_defined?(name)
+          return Reflect.method_fact(name, false, "public", model.singleton_class.instance_method(name))
+        end
         unless visibility
           return below?(mod, name, singleton, below) ? "below" : nil
         end
@@ -6414,6 +6568,18 @@ def self.graphql_type_arguments = @graphql_type_arguments
         method = Reflect.ask(holder, :instance_method, name)
         method = Reflect.ask(mod, :instance_method, :initialize) if singleton && name == "new" && method.owner.equal?(Class)
         Reflect.method_fact(name, singleton, visibility, method)
+      end
+
+      # The model whose relations mix the module in: Active Record defines
+      # each public class method of the model there when a relation is first
+      # asked for it, so the module holds the ones that a run has called.
+      # @rbs mod: untyped
+      #: (untyped) -> untyped
+      def relation_model(mod)
+        return nil unless defined?(ActiveRecord::Delegation) && mod.instance_of?(ActiveRecord::Delegation.const_get(:GeneratedRelationMethods))
+
+        model = lookup(name_of(mod).to_s.rpartition("::").first)
+        model if model.is_a?(Class) && model < ActiveRecord::Base && model.const_get(:GeneratedRelationMethods, false).equal?(mod)
       end
 
       # Whether a class or module that descends from the given one or
