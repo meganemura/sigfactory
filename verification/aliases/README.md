@@ -27,3 +27,9 @@ so its rows say nothing yet.
 A def that reads `id` shows `Integer` on the model's class and `untyped` on the
 interface of a record that may not be saved. A case that asks the class alone,
 as "a def that only a saved record runs", prints a hole that is none.
+
+`action_name_cases.rb` holds 28 forms, and two controls, for a reader that
+takes `:new` in `only: %i[new create]` or `render :new` for the name of an
+action. The value of such a key may still reach a send, which counts by itself.
+What does not count by itself is a `render` that is a send under another name:
+`alias render public_send`, `alias_method`, or `def_delegator`.
