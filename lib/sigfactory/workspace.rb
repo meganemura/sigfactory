@@ -28,6 +28,7 @@ require_relative "next_values"
 require_relative "rest_keys"
 require_relative "repeated_reads"
 require_relative "overrides"
+require_relative "nil_calls"
 require_relative "parameters"
 require_relative "plain"
 require_relative "plain_shadows"
@@ -576,7 +577,7 @@ module Sigfactory
         read_from: "text", ruby: Inputs::RUBY, rails: "", inputs: Inputs.read(@root, [*Inputs::PLAIN, *Inputs::SIGNATURES]),
         routes: empty, route_extensions: empty, route_helpers: empty, namespaces: empty, models: empty, tableless: empty, unloaded: empty,
         outside: (empty if declared), referenced: referenced, indexed: {}, installations: {}, delegate_links: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
-        patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, answers: empty,
+        patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, nil_answers: nil, answers: empty,
         infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_tasks: switches.fetch("check_tasks"), check_scripts: switches.fetch("check_scripts"), check_config: switches.fetch("check_config"), spec_constants: switches.fetch("spec_constants"),
         untyped_constants: empty, constants: empty, held_constants: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}
       )
@@ -2362,6 +2363,29 @@ module Sigfactory
       false
     end
 
+    # The file of the rounds alone that declares what raises on nil.
+    NIL_SIGNATURE = "_nil.rbs" #: String
+
+    # What says which calls raise on nil, nil where nothing does: only the
+    # booted app says every method that nil has.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs texts: Hash[String, String]
+    # @rbs apart: Hash[String, String]
+    # @rbs mixed: Set[String]?
+    #: (Facts, Declarations, Hash[String, String], Hash[String, String], Set[String]?) -> NilCalls?
+    def nil_calls(facts, declared, texts, apart, mixed)
+      answers = facts.nil_answers or return
+      every = apart.merge(texts)
+      spaces = facts.namespaces + (facts.outside || []).map(&:namespace) + every.each_value.flat_map { Outline.of(_1) }
+      kinds = (spaces + facts.patches).to_h { [_1.name.delete_prefix("::"), _1.kind] }
+      above = facts.patches.find { _1.name.delete_prefix("::") == "NilClass" }&.ancestors || []
+      NilCalls.new(answers, above, later_definitions(texts, apart, facts), every, mixed,
+                   declared: ->(name) { NIL_ANCESTORS.any? { declared.answers?(_1, :instance, name) } || declared.interface_method?(name) }) do |name|
+        kinds.fetch(name) { (declared.module?(name) ? "module" : "class") if declared.declared?(name) && !declared.alias?(name) }
+      end
+    end
+
     # The library method that writes the defs of a delegate line.
     DELEGATE = "Module#delegate" #: String
     # The classes and modules where Ruby looks for a method of nil.
@@ -3153,12 +3177,19 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       # its methods stay untyped rather than lose a nil.
       template_stores = [] #: Array[Results::Assignment]
       typed = checked - project.without_nil(checked)
+      # The names that raise on nil (NilCalls), which the rounds alone
+      # declare so: the files written at the end hold no such line.
+      nil_calls = nil_calls(facts, declared, texts, apart, elsewhere.mixed) if ENV["SIGFACTORY_NIL_CALLS"] == "1"
+      raising = Set.new #: Set[String]
+      read = lambda do |found|
+        files = found.transform_values { Signatures.unmarked(_1) }
+        raising.empty? ? files : files.merge(NIL_SIGNATURE => Signatures::HEADER + NilCalls.signature(raising))
+      end
       loop do
         # A pure reader keeps what a test of it said past a change that the
         # checker does not follow, and no result may stand on that: in the
         # rounds a column that can be nil can be nil at each read.
-        files = (rounds.zero? ? writer.files : writer.files_for(decisions, hypotheses: @hypotheses)).transform_values { Signatures.unmarked(_1) }
-        project.reread_signatures(write_wanted(files))
+        project.reread_signatures(write_wanted(read.call(rounds.zero? ? writer.files : writer.files_for(decisions, hypotheses: @hypotheses))))
         literal_exits = Set.new #: Set[String]
         results = project.is_a?(ScarpProject) ? project.results(typed, literal_exits: literal_exits) : project.results(typed)
         # The same switch: an override of a method a signature declares
@@ -3170,6 +3201,10 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
           methods = methods.map { |method| (library = method.library) ? method.with(bounds: project.declared_bounds(library, method.name, method.singleton)) : method }
         end
         observed = project.calls(typed)
+        # A name found in this round is declared in the next one, so a round
+        # that finds one is not the last.
+        more = nil_calls ? NilCalls.refused(observed).select { nil_calls.raises?(_1) } - raising.to_a : [] #: Array[String]
+        observed = NilCalls.told(observed, raising) unless raising.empty?
         repeats = repeated.add(RepeatedReads.of(texts, observed, pure))
         repeat_lines = repeats.flat_map { |(path, _), found| found.lines.map { [path, _1] } }.to_set #: Set[[String, Integer]]
         # Which names hold a collection is the checker's to say, and each
@@ -3205,6 +3240,13 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
           reasons = reasons.merge(shadowed)
           unfollowed_lines.merge(affected)
           other_lines.merge(affected)
+          results = results.map { reasons.key?([_1.path, _1.line]) ? _1.with(body: "untyped", input: nil) : _1 }
+        end
+        if nil_calls && raising.any?
+          alone, on_lines = nil_calls.alone(observed, raising)
+          reasons = reasons.merge(alone) { |_, held, _| held }
+          unfollowed_lines.merge(on_lines)
+          other_lines.merge(on_lines)
           results = results.map { reasons.key?([_1.path, _1.line]) ? _1.with(body: "untyped", input: nil) : _1 }
         end
         replaced_calls, on_lines = elsewhere.affected(observed)
@@ -3310,7 +3352,8 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
             why ? row.with(type: nil, reason: why, pure: false) : row
           end)
         end
-        if Results.settled?(decisions, found)
+        raising.merge(more)
+        if more.empty? && Results.settled?(decisions, found)
           # The types of a list's elements are asked for once the types
           # they read have settled, and the rounds go on from the tuples,
           # since a caller of one may gain a type or lose one.
@@ -3326,7 +3369,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
               keys = hashes.fetch(asker, nil)
               keys ? row.with(type: RecordEnds.asked(keys), reason: nil) : row
             end)
-            project.reread_signatures(write_wanted(writer.files_for(questions, hypotheses: @hypotheses).transform_values { Signatures.unmarked(_1) }))
+            project.reread_signatures(write_wanted(read.call(writer.files_for(questions, hypotheses: @hypotheses))))
             answers = project.results(typed)
             given = tuples_given(answers, wanted)
             tuples.merge!(wanted.slice(*given.keys))
@@ -3984,7 +4027,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_SUPER_RESULT SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_SHARED_VIEW_VARIABLES SIGFACTORY_CALLBACK_SYMBOLS SIGFACTORY_ACCESSOR_CALLERS SIGFACTORY_HELPER_VIEW_WRITES SIGFACTORY_TEMPLATE_WRITES
       SIGFACTORY_BUILT_WITH_NEW SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM SIGFACTORY_WRITER_READS SIGFACTORY_ATTACHMENT_SENDS SIGFACTORY_GROUPED_RELATIONS SIGFACTORY_LITERAL_CONSTANTS
-      SIGFACTORY_COLLECTION_WRITES SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_VOID_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_RECORD_RESULTS
+      SIGFACTORY_COLLECTION_WRITES SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_VOID_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_RECORD_RESULTS SIGFACTORY_NIL_CALLS
     ].freeze #: Array[String]
 
     # The switches whose value names a file the rounds read.

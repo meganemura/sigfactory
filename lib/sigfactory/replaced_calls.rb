@@ -22,6 +22,7 @@ module Sigfactory
   # a rule that asks for the receiver would have to know every such object.
   class ReplacedCalls
     # @rbs @library: ^(String) -> bool
+    # @rbs @later: Set[String]?
     # @rbs @giving: Array[Redefined::Definition]
     # @rbs @mixed: Array[Redefined::Definition]
     # @rbs @definitions: Array[Redefined::Definition]
@@ -64,12 +65,17 @@ module Sigfactory
       handed = handed(texts, hierarchy, Set.new, opened, Set.new)
       @giving = reaching(handed, hierarchy.modules, namespaces.to_set { last(_1) } - opened)
       # What the boot mixed in, the checker finds in the facts' ancestors.
-      later = booted ? handed(texts, hierarchy, booted[:ran], booted[:held], booted[:hooks]) : handed
-      @mixed = @definitions.select { |each| !each.names.nil? && (each.owners || []).any? { |owner| mixed?(each, owner, later, hierarchy.modules) } }
+      @later = booted ? handed(texts, hierarchy, booted[:ran], booted[:held], booted[:hooks]) : handed
+      @mixed = @definitions.select { |each| !each.names.nil? && (each.owners || []).any? { |owner| mixed?(each, owner, @later, hierarchy.modules) } }
       return if @giving.empty? && @mixed.empty? && BY_NAME.none? { |name| place(name, []) }
 
       checked.each { |path, text| scan(path, Prism.parse(text).value) }
     end
+
+    # The last names of the modules that code mixes in while the app runs,
+    # nil for any module.
+    #: () -> Set[String]?
+    def mixed = @later
 
     # The defs that hold such a call, each with the reason, and the lines
     # whose values stand on one. A def is held whole, since the value of the

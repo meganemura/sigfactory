@@ -1,0 +1,1 @@
+- Research switch `SIGFACTORY_NIL_CALLS=1` (off by default): with types from bodies on, a call on a value that may be nil, such as `current_user.name`, takes the type of the value's own class where nil has no such method, since the call raises on nil. `sigfactory check` still reports the nil.
