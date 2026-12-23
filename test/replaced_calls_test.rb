@@ -50,7 +50,7 @@ class ReplacedCallsTest < Minitest::Test
     mixed = lambda do |text, hooks, own = ""|
       texts = { "lib/loud.rb" => "module Loud\n  def go = 1\nend\n#{text}\n", "lib/own.rb" => own }
       Sigfactory::ReplacedCalls.new(texts, {}, Sigfactory::Receivers.hierarchy(parents: {}, modules: %w[Loud].to_set, mixins: {}), ->(_) { false },
-                                    booted: { ran: texts.keys.to_set, held: Set["Shelf"], named: Set["Shelf"], hooks: }).mixed
+                                    booted: { ran: texts.keys.to_set, held: Set["Shelf"], named: Set["Shelf"], hooks:, holds: {} }).mixed
     end
     block = "Rails.autoloaders.once.on_load(\"Shop::Shelf\") { ::Shop::Shelf.prepend Loud }"
     known = { "Shop::Shelf" => "Shop::Shelf" }
@@ -67,7 +67,7 @@ class ReplacedCallsTest < Minitest::Test
     given = lambda do |text|
       texts = { "lib/loud.rb" => "module Loud\n  def go = 1\nend\n#{text}\n" }
       Sigfactory::ReplacedCalls.new(texts, {}, Sigfactory::Receivers.hierarchy(parents: {}, modules: %w[Loud].to_set, mixins: {}), ->(_) { false },
-                                    booted: { ran: texts.keys.to_set, held: Set["Shelf"], named: Set["Kit::Shelf"], hooks: {} }).given
+                                    booted: { ran: texts.keys.to_set, held: Set["Shelf"], named: Set["Kit::Shelf"], hooks: {}, holds: {} }).given
     end
     assert_equal Set[], given.("::Kit::Shelf.include Loud")
     ["Shelf.include Loud", "Other::Shelf.include Loud", "shelf.extend(Loud)", "def late = Kit::Shelf.include(Loud)"].each { |text| assert_equal Set["Loud"], given.(text), text }
@@ -230,7 +230,7 @@ class ReplacedCallsTest < Minitest::Test
   def test_a_module_that_the_booted_app_shows_on_the_class_a_text_names_is_in_sight
     unseen = lambda do |code, on: { false => %w[Loud], true => %w[Loud] }, more: {}|
       texts = { "a.rb" => code }
-      booted = { ran: Set.new, held: Set["Errors"], hooks: {}, holds: { "Kit::Errors" => on, "Card" => { false => [], true => [] } }.merge(more) }
+      booted = { ran: Set.new, held: Set["Errors"], named: Set["Kit::Errors", "Card"], hooks: {}, holds: { "Kit::Errors" => on, "Card" => { false => [], true => [] } }.merge(more) }
       Sigfactory::ReplacedCalls.new(texts, texts, Sigfactory::Receivers.hierarchy(parents: {}, modules: %w[Loud].to_set, mixins: {}), ->(each) { LIBRARY.include?(each) }, booted:).held_unseen?("Loud", false)
     end
     on_class = ["Kit::Errors.include Loud", "Kit::Errors.singleton_class.prepend Loud", "Kit::Errors.extend(Loud)", "Errors.include(Loud)", "def go = Kit::Errors.include(Loud)", "class Kit::Errors\n  include Loud\nend"]
