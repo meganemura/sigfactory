@@ -4115,7 +4115,8 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     #: (Array[Results::Delegation], Hash[[String, String], String], String?, Signatures::Writer) -> Array[Parameters::Decision]
     def delegate_rests(delegations, handing, undelegated, writer)
       delegations.uniq { [_1.owner, _1.name] }.reject { handing.key?([_1.owner, _1.name]) }.flat_map do |each|
-        why = undelegated || "it hands its arguments to #{each.method} on #{each.to}, and the text does not settle which method that is"
+        unsure = each.allow_nil == false ? "the text does not settle which method that is" : "a nil #{each.to} may give nil whatever they are"
+        why = undelegated || "it hands its arguments to #{each.method} on #{each.to}, and #{unsure}"
         writer.rests(each.owner, each.name).map do |parameter|
           Parameters::Decision.new(owner: each.owner, method: each.name, parameter:, type: nil, reason: "#{why}, so sigfactory leaves it untyped")
         end
