@@ -79,6 +79,33 @@ class CheckTestsTest < Minitest::Test
   # A test below ActionView::TestCase calls the helper it tests: Action
   # View includes the module the class name gives, or the one `tests`
   # names, and nothing for a name no module answers.
+  # `rails/test_help` mixes the fixtures into the class of the tests, and
+  # the app's boot does not load that file.
+  def test_the_class_of_the_tests_takes_the_fixtures
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_tests = true\n", mode: "a")
+      File.write(File.join(dir, "test/fixtures_test.rb"), <<~RUBY)
+        require "test_helper"
+
+        class ActiveSupport::TestCase
+          fixtures :all
+          fixtrues :all
+        end
+
+        class FixturesTest < ActiveSupport::TestCase
+          self.use_transactional_tests = false
+          self.use_transactoinal_tests = false
+          set_fixture_class orders: Order
+        end
+
+        Order.fixtures(:all)
+      RUBY
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal %w[5 10 14], out.lines.filter_map { _1[%r{\Atest/fixtures_test\.rb:(\d+):}, 1] }, out + err
+    end
+  end
+
   def test_a_view_test_calls_the_helper_it_tests
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)

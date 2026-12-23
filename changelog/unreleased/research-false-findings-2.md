@@ -1,1 +1,3 @@
 - `sigfactory check` no longer refuses the block of a call on what `Array(ids)` gives for an untyped `ids`, as in `Array(ids).map(&:to_i)`. The checker took the overload for nil there. A block that no overload of the call makes right is still refused.
+- `sigfactory check` no longer refuses what a match gave where the code runs only behind the match, as in `return unless line =~ /(\w+): /` and `$1.upcase`. A group that a match may leave out is still refused.
+- With `Sigfactory.check_tests = true`, `fixtures :all` and the other settings that `rails/test_help` gives the class of the tests are known.
