@@ -81,10 +81,10 @@ Results with a type, with types from bodies and templates on, and the lines that
 
 | | Before | After | Lines before | Lines after |
 | --- | ---: | ---: | ---: | ---: |
-| CodeTriage | 102 | 103 | 75 | 75 |
-| Lobsters | 385 | 391 | 156 | 156 |
-| Writebook | 167 | 172 | 41 | 41 |
-| Campfire | 3 | 3 | 105 | 105 |
+| CodeTriage | 103 | 104 | 75 | 75 |
+| Lobsters | 388 | 394 | 155 | 155 |
+| Writebook | 168 | 173 | 41 | 41 |
+| Campfire | 3 | 3 | 104 | 104 |
 
 The same rule with no condition 2 gave 11 more: seven in Writebook, three in CodeTriage, and one in Lobsters.
 They are defs of modules, among them one with `extend self`, and defs of models under `ActionText::Encryption`.
