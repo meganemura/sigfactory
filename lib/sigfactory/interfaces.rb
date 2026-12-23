@@ -161,6 +161,13 @@ module Sigfactory
     #: (Decision, Hash[Array[String], String]) -> String?
     def self.type(decision, names) = spelled(decision.asks, decision.passes, decision.body, names)
 
+    # Whether the parameter has an interface at every call. One that is
+    # asked for something only where a flag is true takes any value at the
+    # other calls, so it is counted with the parameters that have no type.
+    # @rbs decision: Decision
+    #: (Decision) -> bool
+    def self.at_every_call?(decision) = decision.asks.any? && decision.given.none? { _1.asks.empty? }
+
     # @rbs asks: Array[String]
     # @rbs passes: Array[String]
     # @rbs body: String

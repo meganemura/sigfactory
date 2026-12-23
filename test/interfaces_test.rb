@@ -70,6 +70,15 @@ class InterfacesTest < Minitest::Test
     end
   RUBY
 
+  def test_a_parameter_asked_for_nothing_at_some_calls_is_not_counted
+    given = ->(truth, asks) { Interfaces::Given.new(flag: "full", truth:, omitted: truth == "false", asks:, passes: []) }
+
+    assert Interfaces.at_every_call?(decision(["name"]))
+    assert Interfaces.at_every_call?(decision(%w[author title], given: [given.("false", ["title"]), given.("true", %w[author title])]))
+    refute Interfaces.at_every_call?(decision(["author"], given: [given.("false", []), given.("true", ["author"])]))
+    refute Interfaces.at_every_call?(decision([]))
+  end
+
   def row(asks: ["name"], first: asks, later: false, body: "interface")
     Interfaces::Row.new(decision: decision(asks, line: 20, body:), key: "::Q#m", last: 25, first:, later:, place: 0, flag: nil, cases: {}, always: nil)
   end

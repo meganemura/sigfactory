@@ -213,7 +213,7 @@ Every run of `label` asks for `special?` and `title`, so that is what a caller h
 - the body tests it by itself (`if full`, `full && ...`, `return unless full`), and its name never holds anything else in the method,
 - it has no interface of its own, and it is not an optional positional parameter behind another optional one.
 
-Where a call passes a flag that is neither `true` nor `false` to the checker, the value has to have what both ways need. If that refuses a call that may be right, the flag is left out and the parameter keeps what every way needs.
+Where a call passes a flag that is neither `true` nor `false` to the checker, the value has to have what both ways need. If that refuses a call that may be right, the flag is left out and the parameter keeps what every way needs. A parameter that is asked for something only where the flag is true, as in `book.author if full`, takes any value at the other calls, so the counts of typed parameters leave it among the untyped ones.
 
 ### Tests and other non-autoloaded code
 
