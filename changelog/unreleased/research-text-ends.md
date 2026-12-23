@@ -1,0 +1,1 @@
+- A method whose every way out is a literal, or a local that only literals write, keeps its type where another line of it is in doubt, as where a list that it changes may hold something else.

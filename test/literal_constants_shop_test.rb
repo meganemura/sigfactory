@@ -105,7 +105,7 @@ class LiteralConstantsShopTest < Minitest::Test
       root = File.join(dir, "app0")
       Probe.write(root, "app/models/crate.rb", "class Crate\n  LIMIT = 90\nend\n")
       yield root if block_given?
-      Sigfactory::Workspace.new(root).send(:literal_constants, { "Crate::LIMIT" => "Integer" })
+      Sigfactory::Workspace.new(root).send(:literal_constants, Shop.facts.with(held_constants: { "Crate::LIMIT" => "Integer" }, constant_holders: {}), Shop.declarations)
     end
   end
 

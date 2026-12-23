@@ -77,6 +77,7 @@ require_relative "results"
 require_relative "route_reach"
 require_relative "signatures"
 require_relative "record_ends"
+require_relative "text_ends"
 require_relative "tuple_ends"
 require_relative "unsaid_methods"
 require_relative "literal_ends"
@@ -3907,6 +3908,11 @@ module Sigfactory
         other.defs.each { |line, why| early[[path, line]] ||= why }
         other.lines.each { early_lines << [path, _1] }
       end
+      # What a def gives where its text alone says it, whatever the checkers
+      # take its other lines for (TextEnds).
+      operators = TextEnds::KEPT.flat_map { |type, names| names.select { answered?(texts, facts, _1.to_s, type.include?("Array") ? LiteralConstants::LISTS : LiteralConstants::TEXTS, false) } }.to_set #: Set[Symbol]
+      told = {} #: Hash[[String, Integer], String]
+      texts.each { |path, text| TextEnds.of(text, operators).each { |line, type| told[[path, line]] = type } }
       # Where the checkers read `self` as another object than it was said of.
       declaring = signature_texts(project, writer)
       changers = CapturedSelf::CHANGES | Declarations.other_selves(declaring)
@@ -4162,7 +4168,15 @@ module Sigfactory
         unfollowed_lines.merge(repeat_lines)
         unfollowed_lines.merge(captured_lines)
         results = shaped(results, shapes, observed) unless shapes.empty?
-        reasons = named.merge(captured, repeats.transform_values(&:why), early, redefined)
+        # What the text of a def settles stands on none of the lines that a
+        # rule doubts (TextEnds).
+        settled_apart = unfollowed.map { |place| place.rpartition(":").then { |path, _, line| [path, line.to_i] } }.to_set & told.keys #: Set[[String, Integer]]
+        unfollowed = unfollowed.reject { settled_apart.include?(_1.rpartition(":").then { |path, _, line| [path, line.to_i] }) } unless settled_apart.empty?
+        doubted_defs = lambda do |found|
+          settled_apart.merge(found.keys & told.keys)
+          found.except(*told.keys)
+        end #: ^(Hash[[String, Integer], String]) -> Hash[[String, Integer], String]
+        reasons = named.merge(doubted_defs.call(captured.merge(repeats.transform_values(&:why), early)), redefined)
         unless lets.empty?
           rows, refused = let_results(project, lets)
           results += rows
@@ -4190,7 +4204,7 @@ module Sigfactory
           on.each { turned_lines << [path, _1] }
         end
         unless turned_lines.empty? && turned_calls.empty?
-          reasons = reasons.merge(turned_calls) { |_, held, _| held }
+          reasons = reasons.merge(doubted_defs.call(turned_calls)) { |_, held, _| held }
           unfollowed_lines.merge(turned_lines)
           other_lines.merge(turned_lines)
           results = results.map { reasons.key?([_1.path, _1.line]) ? _1.with(body: "untyped", input: nil) : _1 }
@@ -4198,7 +4212,7 @@ module Sigfactory
         replaced_calls, on_lines = elsewhere.affected(observed, below: overridden.found(results, observed), wrong: RubySignatures.wrong(observed, hierarchy, lists: elsewhere.gives?(%w[to_a to_ary])),
                                                                 kept: overridden.kept(observed))
         unless on_lines.empty?
-          reasons = reasons.merge(replaced_calls) { |_, held, _| held }
+          reasons = reasons.merge(doubted_defs.call(replaced_calls)) { |_, held, _| held }
           unfollowed_lines.merge(on_lines)
           other_lines.merge(on_lines)
           results = results.map { reasons.key?([_1.path, _1.line]) ? _1.with(body: "untyped", input: nil) : _1 }
@@ -4206,7 +4220,7 @@ module Sigfactory
         [choices.affected(observed), shared.affected(observed, project.local_writes(typed), assigned, results, grown.stores)].each do |chosen, on_lines|
           next if on_lines.empty?
 
-          reasons = reasons.merge(chosen) { |_, held, _| held }
+          reasons = reasons.merge(doubted_defs.call(chosen)) { |_, held, _| held }
           unfollowed_lines.merge(on_lines)
           other_lines.merge(on_lines)
           results = results.map { reasons.key?([_1.path, _1.line]) ? _1.with(body: "untyped", input: nil) : _1 }
@@ -4242,6 +4256,13 @@ module Sigfactory
         rows = results
         results = as_tuples(results, tuples, ->(tuple) { TupleEnds.kept?(tuple, rows, stored_calls) || TupleEnds.changed?(tuple, observed, assigned, passed) || TupleEnds.renamed?(tuple, observed, project.local_writes(typed), scopes) }) unless tuples.empty?
         results = as_records(results, records, twice, record_changes(observed, assigned, project.local_writes(typed), rows, keyed, handed, own, stored_calls, record_scopes)) unless records.empty?
+        results = results.map do |row|
+          place = [row.path, row.line] #: [String, Integer]
+          type = told.fetch(place, nil)
+          next row if type.nil? || reasons.key?(place)
+
+          settled_apart.include?(place) || row.built || [row.body, *row.returns].include?("untyped") ? row.with(body: type, returns: [], input: nil, built: false) : row
+        end
         opened = results
         called = reached
         seen = [results, reached, assignments]
