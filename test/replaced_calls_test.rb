@@ -35,6 +35,15 @@ class ReplacedCallsTest < Minitest::Test
     assert_equal [2, 3, 4, 5], lines.map(&:last).sort
   end
 
+  # The object of a struct runs what Object and Struct define.
+  def test_a_def_of_a_class_made_from_nothing_answers_what_every_object_runs
+    row = "ROW = Struct.new(:id) { def count = 7 }\n"
+    ["class Object\n  def go = count\nend\n", "class Struct\n  def go = count\nend\n", "def go\n  count\nend\n"].each do |text|
+      assert_equal 1, affected("#{text}#{row}", call("count", 2, ["::Kernel#count"])).first.size, text
+    end
+    assert_empty affected("class Box\n  def go = count\nend\n#{row}", call("count", 2, ["::Kernel#count"])).first
+  end
+
   # What nothing reads holds the lines of its own statement alone.
   def test_a_call_whose_value_goes_nowhere_holds_its_statement
     source = "class Box\n  def go\n    7.count(\n      2\n    )\n    n = 1\n    n\n  end\nend\nclass Integer\n  def count = 7\nend\n"

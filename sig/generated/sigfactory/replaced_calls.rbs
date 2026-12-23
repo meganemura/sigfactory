@@ -13,6 +13,9 @@ module Sigfactory
   # lands on is often a local or a constant that no text gives a class, and
   # a rule that asks for the receiver would have to know every such object.
   class ReplacedCalls
+    # The classes whose methods an object of a class made from nothing runs.
+    EVERY_OBJECT: Array[String]
+
     @library: ^(String) -> bool
 
     @later: Set[String]?
@@ -250,7 +253,8 @@ module Sigfactory
     def place: (String, Array[String]) -> String?
 
     # The place in a class made from nothing that may answer the call, where
-    # the class may hold the module that the call stands in.
+    # the class may hold the module that the call stands in, or stands below
+    # the class that it does.
     # @rbs path: String
     # @rbs line: Integer
     # @rbs name: String

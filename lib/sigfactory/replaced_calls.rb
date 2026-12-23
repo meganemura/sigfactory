@@ -23,6 +23,9 @@ module Sigfactory
   # lands on is often a local or a constant that no text gives a class, and
   # a rule that asks for the receiver would have to know every such object.
   class ReplacedCalls
+    # The classes whose methods an object of a class made from nothing runs.
+    EVERY_OBJECT = %w[Object BasicObject Struct Data].freeze #: Array[String]
+
     # @rbs @library: ^(String) -> bool
     # @rbs @later: Set[String]?
     # @rbs @giving: Array[Redefined::Definition]
@@ -453,6 +456,10 @@ module Sigfactory
         line = node.location.start_line
         case node
         when Prism::ModuleNode then (@modules[path] ||= []) << [line, node.location.end_line] if around.nil? || around.include?(last(node.constant_path.slice))
+        when Prism::ClassNode then (@modules[path] ||= []) << [line, node.location.end_line] if EVERY_OBJECT.include?(last(node.constant_path.slice))
+        when Prism::ProgramNode
+          # Ruby makes a def at the top of a file a method of Object.
+          node.statements.body.each { |each| (@modules[path] ||= []) << [each.location.start_line, each.location.end_line] if each.is_a?(Prism::DefNode) }
         when Prism::DefNode then (@spans[path] ||= []) << [line, node.location.end_line]
         when Prism::SplatNode then @unwritten << [path, line, "to_a"]
         when Prism::MultiWriteNode then @unwritten << [path, line, "to_ary"]
@@ -487,7 +494,8 @@ module Sigfactory
     end
 
     # The place in a class made from nothing that may answer the call, where
-    # the class may hold the module that the call stands in.
+    # the class may hold the module that the call stands in, or stands below
+    # the class that it does.
     # @rbs path: String
     # @rbs line: Integer
     # @rbs name: String
