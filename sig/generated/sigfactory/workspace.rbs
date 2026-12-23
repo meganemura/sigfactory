@@ -76,6 +76,8 @@ module Sigfactory
 
     @renamed: Renamed?
 
+    @kernels_raises: [ [ Array[String], Integer, Integer ], [ Array[String], Set[[ String, Symbol ]], Hash[String, String] ] ]?
+
     @loaded_blocks: bool?
 
     @replaced: String?
@@ -1221,6 +1223,12 @@ module Sigfactory
     # : (Array[String], Facts, Signatures::Writer) -> [Array[String], Set[[String, Symbol]], Hash[String, String]]
     def kernels_raises: (Array[String], Facts, Signatures::Writer) -> [ Array[String], Set[[ String, Symbol ]], Hash[String, String] ]
 
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    # @rbs writer: Signatures::Writer
+    # : (Array[String], Facts, Signatures::Writer) -> [Array[String], Set[[String, Symbol]], Hash[String, String]]
+    def read_kernels_raises: (Array[String], Facts, Signatures::Writer) -> [ Array[String], Set[[ String, Symbol ]], Hash[String, String] ]
+
     # What each module of the checked files can call on its self
     # (Outline.module_calls), over every file that opens it: nil for a
     # module one of them sends a name it does not spell.
@@ -2291,13 +2299,11 @@ module Sigfactory
     # a template wrote before each render. A controller hands its
     # variables to its view through view_assigns, and the view sets them
     # on itself through assign, so they stand only where the shipped
-    # contract that reads those bodies stands in the app.
+    # contract that reads those bodies stands in the app, nil elsewhere.
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
-    # @rbs variables: Array[Results::Variable]
-    # @rbs assignments: Array[Results::Assignment]
-    # : (Hash[String, String], Facts, Array[Results::Variable], Array[Results::Assignment]) -> Array[Results::Variable]
-    def view_variables: (Hash[String, String], Facts, Array[Results::Variable], Array[Results::Assignment]) -> Array[Results::Variable]
+    # : (Hash[String, String], Facts) -> ViewVariables::Decision?
+    def view_variables: (Hash[String, String], Facts) -> ViewVariables::Decision?
 
     # The decisions RESULTS holds for the project's code as it is now, nil
     # when it holds none for it.

@@ -875,7 +875,9 @@ module Sigfactory
       # What a decision holds for a method that gives back its argument.
       GIVEN: Array[String]
 
-      @relation_names: Array[String]?
+      @library: Hash[String, Facts::Outside]
+
+      @facts: Facts
 
       @models: Hash[String, Model]
 
@@ -907,9 +909,13 @@ module Sigfactory
 
       @routed: Set[String]
 
-      @controller_tests: Set[String]
+      @writer_chains: Array[[ Array[String], Array[String] ]]?
 
-      @tested_routes: Array[String]?
+      @handed: Hash[String, Array[[ [ String, String ], String ]]]?
+
+      @mixing: Hash[String, Array[Facts::Namespace]]?
+
+      @relation_names: Array[String]?
 
       @library_runs: Hash[String, Array[Facts::LibraryRun]]?
 
@@ -940,10 +946,6 @@ module Sigfactory
       @standard: Array[Facts::Outside]
 
       @outside: Set[String]
-
-      @library: Hash[String, Facts::Outside]
-
-      @facts: Facts
 
       @record_hosts: Set[String]?
 
@@ -979,6 +981,10 @@ module Sigfactory
 
       @resting: Array[[ String, Contracts::Contract ]]
 
+      @controller_tests: Set[String]
+
+      @tested_routes: Array[String]?
+
       @booted: Set[String]
 
       @test_lines: Raises::Lines?
@@ -1010,8 +1016,6 @@ module Sigfactory
       @blocks: Hash[[ String, bool, String ], Array[String]]
 
       @parameters: Hash[[ String, String ], Hash[String, String]]
-
-      @writer_chains: Array[[ Array[String], Array[String] ]]?
 
       attr_reader files: Hash[String, String]
 
@@ -1335,6 +1339,11 @@ module Sigfactory
       # @rbs name: String
       # : (String) -> String?
       def handed_type: (String) -> String?
+
+      # The classes and modules that include or prepend the module named.
+      # @rbs name: String
+      # : (String) -> Array[Facts::Namespace]
+      def mixing: (String) -> Array[Facts::Namespace]
 
       # The modules of Action View that ActionView::Base holds and declares
       # itself. A helper module that includes one of them again, as a gem's
