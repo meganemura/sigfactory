@@ -1900,8 +1900,8 @@ module Sigfactory
 
     # Whether a text may give a view another controller than the one that
     # made it, or mix a controller's module of helper methods into another
-    # class. A plain word is enough: a text of an app names neither for
-    # anything else.
+    # class. A plain word is enough, but for the `data-controller=` of HTML:
+    # a text of an app names these for nothing else.
     # @rbs whole: Hash[String, String]
     # : (Hash[String, String]) -> bool
     def self.other_controller?: (Hash[String, String]) -> bool

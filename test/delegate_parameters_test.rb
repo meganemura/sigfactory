@@ -30,7 +30,7 @@ class DelegateParametersTest < Minitest::Test
   def test_a_text_that_may_give_a_view_another_controller
     other = ->(text) { Sigfactory::Workspace.other_controller?({ "a.rb" => text }) }
     ["view.assign_controller(Other.new)", "view.controller = Other.new", "view.send(:controller=, Other.new)", "@_controller = other", "self.class.helper(Desk::HelperMethods)", "Class.new(ActionView::Base) { include Desk._helpers }"].each { assert other.(_1), _1 }
-    ["controller = Desk.new", "view.controller == other", "helper_method :till", "view.controller.till"].each { refute other.(_1), _1 }
+    ["controller = Desk.new", "view.controller == other", "helper_method :till", "view.controller.till", "<div data-controller=\"menu\">", "<div class='x' data-controller=<%= name %>>"].each { refute other.(_1), _1 }
   end
 
   def test_a_delegate_takes_what_the_method_it_calls_takes
