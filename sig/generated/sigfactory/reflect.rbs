@@ -145,8 +145,6 @@ module Sigfactory
 
   self.@trace_delegates: bool
 
-  self.@record_folders: Array[String]
-
   # @rbs on: bool
   # : (bool) -> void
   def self.trace_delegates=: (bool) -> void
@@ -1577,6 +1575,8 @@ module Sigfactory
     # @rbs klass: untyped
     # : (untyped) -> Hash[String, String]
     def self.takers: (untyped) -> Hash[String, String]
+
+    self.@record_folders: Array[String]?
 
     # Whether Active Record's or Active Model's own files define the method.
     # @rbs method: untyped

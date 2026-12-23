@@ -204,7 +204,6 @@ end
 def self.check_config = @check_config
 
   # Turn on only for the boot where a tool wants to read the proof.
-  # @rbs self.@record_folders: Array[String]
   # @rbs self.@trace_delegates: bool
   @trace_delegates = false
 
@@ -3709,14 +3708,16 @@ def self.graphql_type_arguments = @graphql_type_arguments
       end.to_h
     end
 
+    # @rbs self.@record_folders: Array[String]?
+
     # Whether Active Record's or Active Model's own files define the method.
     # @rbs method: untyped
     #: (untyped) -> bool
     def self.records_own?(method)
       file = method.source_location&.first
-      @record_folders ||= %w[activerecord activemodel].filter_map { |gem| real(Gem.loaded_specs[gem]&.full_gem_path.to_s) } #: Array[String]
+      folders = (@record_folders ||= %w[activerecord activemodel].filter_map { |gem| real(Gem.loaded_specs[gem]&.full_gem_path.to_s) }) #: Array[String]
       path = file && real(file)
-      !path.nil? && @record_folders.any? { path.start_with?("#{_1}/") }
+      !path.nil? && folders.any? { path.start_with?("#{_1}/") }
     end
 
     # Whether the def hands on what it was given before it does anything.
