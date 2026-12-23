@@ -42,7 +42,19 @@ class VoidResultsShopTest < Minitest::Test
         end
       end
     SRC
-    # An action of the parent's that one below reads. Its own action has the
+    # A module has no library class above it, but the class that holds it has
+    # one, and Rails reads the value there. No class is known to hold the
+    # last one.
+    "app/controllers/concerns/keyed.rb" => <<~SRC,
+      module Keyed
+        extend ActiveSupport::Concern
+        def combined_fragment_cache_key(key) = super
+        def aside = params[:b]
+      end
+    SRC
+    "app/controllers/keys_controller.rb" => "class KeysController < DeskController\n  include Keyed\n  def run\n    aside\n    nil\n  end\nend\n",
+    "app/controllers/desk_controller.rb" => "class DeskController < ActionController::Base\nend\n",
+    "app/models/parcel_text.rb" => "module ParcelText\n  def log(text) = Rails.logger.then { |one| one.info(text) }\nend\n",    # An action of the parent's that one below reads. Its own action has the
     # same name, so it stays too.
     "app/controllers/pallets_controller.rb" => "class PalletsController < CratesController\n  def index\n    given = super\n    logger.info(given)\n  end\nend\n",
     "app/models/crate.rb" => <<~SRC
@@ -65,7 +77,7 @@ class VoidResultsShopTest < Minitest::Test
     SRC
   }.freeze
   VOID = {
-    "crates_controller" => %w[create destroy kept load_crate refuse show timed], "crate" => %w[right tell], "pallets_controller" => []
+    "crates_controller" => %w[create destroy kept load_crate refuse show timed], "crate" => %w[right tell], "pallets_controller" => [], "keyed" => %w[aside], "parcel_text" => []
   }.freeze
 
   def test_the_methods_whose_value_nobody_reads_are_void

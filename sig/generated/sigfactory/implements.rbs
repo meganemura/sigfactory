@@ -38,6 +38,14 @@ module Sigfactory
     # : (String, Hash[Integer, [String, String]]) -> String
     def self.held: (String, Hash[Integer, [ String, String ]]) -> String
 
+    # The text with a note at the end of each named line that gives a local
+    # its type in the def the line belongs to. The caller names lines where a
+    # note can go.
+    # @rbs text: String
+    # @rbs notes: Hash[Integer, [String, String]]
+    # : (String, Hash[Integer, [String, String]]) -> String
+    def self.locals: (String, Hash[Integer, [ String, String ]]) -> String
+
     # The text with the annotations added, or the same text when no block
     # needs one.
     # self_of gives, by the module a class_methods or an association block

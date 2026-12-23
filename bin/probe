@@ -555,7 +555,8 @@ module ProbeTool
   # alone. Answered records them, and a miss is a HOLE.
   def instance_holds?(value, type, checker = nil)
     case type
-    when RBS::Types::Bases::Any, RBS::Types::Bases::Top then true
+    # A caller that reads no value takes any: RBS::Test says so of a plain value.
+    when RBS::Types::Bases::Any, RBS::Types::Bases::Top, RBS::Types::Bases::Void then true
     when RBS::Types::Optional then instance_holds?(value, type.type, checker)
     when RBS::Types::Union then type.types.any? { instance_holds?(value, _1, checker) }
     when RBS::Types::Intersection then type.types.all? { instance_holds?(value, _1, checker) }
