@@ -13,13 +13,22 @@
 # It prints the shortest body of each kind that breaks a claim. A kind is
 # the set of node types in the body, so one fault may print a few times.
 # KNOWN=flip_flop_node,... leaves out the bodies that hold a type.
+# ONCE=1 also writes blocks that run once before their call returns (tap,
+# then, synchronize, transaction) and, in a transaction, a raise of Rollback,
+# for a checkout whose Needs takes `once:`.
 $LOAD_PATH.unshift(File.join(ENV.fetch("SIGFACTORY", File.join(__dir__, "../..")), "lib"))
 require "prism"
 require "set"
 require "timeout"
+require "monitor"
 require "sigfactory/needs"
 
 NAMES = %w[a b].freeze
+ONCE = ENV["ONCE"] == "1"
+LOCK = Monitor.new
+module ActiveRecord
+  class Rollback < StandardError; end
+end
 
 # The run's record: the calls on the parameter, and whether another call
 # came first. The choices come from a list, so a run can be made again.
@@ -104,11 +113,11 @@ class Maker
 
   # What an expression may be. inside says which jumps have a target.
   def value(depth, inside)
-    return one(["x", "x.a", "x.b", "y", "pick", "nil", "true", "7", "x&.a", "@i", "other"]) if depth <= 0
+    return one(["x", "x.a", "x.b", "y", "pick", "nil", "true", "7", "x&.a", "@i", "other"] + (ONCE && inside.include?("transaction") ? ["(raise ActiveRecord::Rollback if pick)"] * 3 : [])) if depth <= 0
 
     e = -> { value(depth - 1, inside) }
     s = -> { statement(depth - 1, inside) }
-    case @rng.rand(64)
+    case @rng.rand(ONCE ? 76 : 64)
     when 0..5 then "x.#{ask}"
     when 6 then "x.#{ask}(#{e.()})"
     when 7 then "x&.#{ask}(#{e.()})"
@@ -136,7 +145,7 @@ class Maker
     when 29 then "(other#{one([".a", "[0]"])} #{one(["=", "+=", "||=", "&&="])} #{e.()})"
     when 30 then "(maybe&.a #{one(["=", "||="])} #{e.()})"
     when 31 then "times { #{jumping(depth - 1, inside, "block")} }"
-    when 32 then "-> { #{jumping(depth - 1, ["lambda"], "lambda")} }#{one(["", ".call"])}"
+    when 32 then "-> { #{jumping(depth - 1, kept(inside), "lambda")} }#{one(["", ".call"])}"
     when 33 then "defined?(#{e.()})"
     when 34 then "(y += #{e.()} rescue 0)"
     when 35 then "((y, z = #{e.()}, #{e.()}); #{one(%w[y z x])})"
@@ -150,7 +159,7 @@ class Maker
     when 43 then "x.a(&#{one(["nil", "maybe_block", ":a"])})"
     when 44 then "[#{one(["*pair", "x.a", "*[#{e.()}]"])}]"
     when 45 then "/\#{#{e.()}}/#{one(["", "o"])}"
-    when 46 then "(@l = -> { #{jumping(depth - 1, ["lambda"], "lambda")} })"
+    when 46 then "(@l = -> { #{jumping(depth - 1, kept(inside), "lambda")} })"
     when 47, 48 then "@l&.call"
     when 49 then "(/(?<#{one(%w[x y])}>7)/ =~ #{e.()})"
     when 50 then "((x, y), z = [#{e.()}, 7], #{e.()})"
@@ -166,9 +175,19 @@ class Maker
     when 60 then "(x.a, y = #{e.()}, 7)"
     when 61 then "(class << self; other; end)"
     when 62 then "(y = x)"
+    when 64..66 then "7.#{one(%w[tap then])} { #{one(["", "", "|x| ", "|z| "])}#{jumping(depth - 1, inside, "block")} }"
+    when 67, 68 then "LOCK.synchronize { #{jumping(depth - 1, inside, "block")} }"
+    when 69..75
+      within = inside + ["transaction"]
+      ways = ["7.tap { UNDO }", "LOCK.synchronize { UNDO }", "7.then { |z| UNDO }", "times { UNDO }", "-> { UNDO }.call", "@l = -> { UNDO }", "transaction { UNDO }", "(UNDO rescue 7)", "UNDO", e.(), jumping(depth - 1, within, "block")]
+      "transaction { #{one(["", "", "|x| "])}#{one(ways).sub("UNDO", "raise ActiveRecord::Rollback#{one(["", " if pick", " if #{e.()}"])}")}; #{jumping(depth - 1, within, "block")} }"
     else "x.a { #{jumping(depth - 1, inside, "block")} }"
     end
   end
+
+  # A lambda has no jump target around it, but its text stands in the
+  # transaction.
+  def kept(inside) = (inside & ["transaction"]) + ["lambda"]
 
   def pattern(depth)
     one(["Integer", "nil", "y", "[y]", "Integer => y", "7 | nil", "_ if #{value(depth, [])}", "^y"])
@@ -237,6 +256,14 @@ class Host < Above
   def pick = Tape.note && Tape.pick
   def stop = Tape.note && raise("stopped")
 
+  # As Active Record's: it takes a Rollback and goes on after the block.
+  def transaction
+    Tape.note
+    yield 7
+  rescue ActiveRecord::Rollback
+    nil
+  end
+
   # Runs its block no time, once, or twice.
   def times
     Tape.note
@@ -260,6 +287,11 @@ kinds = lambda do |node|
   queue = [node]
   while (current = queue.pop)
     types << current.type
+    # A Rollback whose nearest block is not the transaction's.
+    if current.is_a?(Prism::CallNode) && (block = current.block).is_a?(Prism::BlockNode) && current.name != :transaction && block.slice.include?("Rollback")
+      types << :rollback_in_a_block
+    end
+    types << :rollback_in_a_lambda if current.is_a?(Prism::LambdaNode) && current.slice.include?("Rollback")
     types << :raise if current.is_a?(Prism::CallNode) && current.name == :raise
     types << :once if current.is_a?(Prism::InterpolatedRegularExpressionNode) && current.once?
     types << :do_while if (current.is_a?(Prism::WhileNode) || current.is_a?(Prism::UntilNode)) && current.begin_modifier?
@@ -284,7 +316,8 @@ bodies.times do |index|
     next
   end
   begin
-    needs = Sigfactory::Needs.new({ "a.rb" => source }, ->(_, call) { call.receiver.nil? && call.name == :hand ? ["::Host#hand"] : [] }).of("::Host#go", 0)
+    once = ONCE ? { once: ->(_, call) { %i[tap then synchronize transaction].include?(call.name) } } : {}
+    needs = Sigfactory::Needs.new({ "a.rb" => source }, ->(_, call) { call.receiver.nil? && call.name == :hand ? ["::Host#hand"] : [] }, **once).of("::Host#go", 0)
   rescue StandardError => e
     found["stopped: #{e.class} #{e.message[0, 60]}"] ||= [text, "Needs raised"]
     next

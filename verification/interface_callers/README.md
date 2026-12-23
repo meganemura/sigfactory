@@ -77,6 +77,19 @@ What only loses: `row.transaction { }` and `row.with_lock { }` in a body, and a 
 
 **One case can hide another.** An `extend` of a module on an object, or any definition with a name that no text shows, leaves no name sure in the whole app, and `binding.local_variable_set(:row, …)` takes the interface of every parameter called `row`. In one app with all cases nearly nothing is reported, true or false. So run the groups apart: `ExtendedObject`, `ExtendDirect`, `MadeFromText`, `ReaderOfModule`, `ReaderOfModuleKept`, `DefOfModuleNew`, `ExtendedByLibrary`, `SingleForwarded`, `NameInConstant`, `MissingInExtended`, `BindingAssigned`, and `SelectAlias` each alone, the family `made` one by one, and in each group a planted mistake that must be reported.
 
+## The third head
+
+On 6baa3534a the 18 false findings of the second head are one, `LazyNeverRun`, and every planted mistake that was reported still is. It also reads blocks that run once (`tap`, `then`, `synchronize`, `transaction`), so a call in such a block is asked for. Family `once` has the cases.
+
+One condition is missing. A `raise ActiveRecord::Rollback` leaves the block of its transaction, through every block and lambda between, and `Needs` gives the jump to the nearest block:
+
+```ruby
+Order.transaction { [1].tap { raise ActiveRecord::Rollback if stop }; row.total }
+Order.transaction { -> { raise ActiveRecord::Rollback if stop }.call; row.total }
+```
+
+The body never calls `total` where `stop` holds, and `row` still gets an interface with `total`. Condition: a Rollback is in sight only where the nearest block, lambda, or def around it is the block of `transaction` itself. Anything else takes the rule away, as a Rollback in a method does now. No case of the app reports a false finding by it, since a nil at a caller leaves the parameter untyped; a caller outside the app is held to more than the code asks.
+
 ## Run
 
 ```bash

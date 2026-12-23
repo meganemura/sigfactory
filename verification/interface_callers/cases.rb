@@ -1841,4 +1841,64 @@ CASES.merge!({
   "MistakeInEach" => [:mistake, "def self.shown(order) = \"\#{order.total}\"\ndef self.go = [1].each { shown(nil) }\n"],
   "MistakeInRelation" => [:mistake, "def self.shown(order) = \"\#{order.placed_at}\"\ndef self.go = Order.all.each { |_| shown(Customer.first!) }\n"],
   "MistakeInHash" => [:mistake, "def self.shown(order) = \"\#{order.total}\"\ndef self.go = { a: 1 }.each_pair { |_, _| shown(nil) }\n"],
+  # Blocks that run once, and a Rollback that leaves more than one of them.
+  "OnceControl" => [:once, <<~R],
+    def self.shown(row) = Order.transaction { "\#{row.total}" }
+    def self.go = shown(nil)
+  R
+  "UndoneInTap" => [:once, <<~R],
+    def self.shown(row, stop)
+      Order.transaction do
+        [stop].tap { raise ActiveRecord::Rollback if stop }
+        "\#{row.total}"
+      end
+    end
+    def self.go = shown(nil, true) || 1
+  R
+  "UndoneInLock" => [:once, <<~R],
+    LOCK = Mutex.new
+    def self.shown(row, stop)
+      Order.transaction do
+        LOCK.synchronize { raise ActiveRecord::Rollback if stop }
+        "\#{row.total}"
+      end
+    end
+    def self.go = shown(nil, true) || 1
+  R
+  "UndoneInThen" => [:once, <<~R],
+    def self.shown(row, stop)
+      Order.transaction do
+        stop.then { |now| raise ActiveRecord::Rollback if now }
+        "\#{row.total}"
+      end
+    end
+    def self.go = shown(nil, true) || 1
+  R
+  "UndonePlain" => [:once, <<~R],
+    def self.shown(row, stop)
+      Order.transaction do
+        raise ActiveRecord::Rollback if stop
+        "\#{row.total}"
+      end
+    end
+    def self.go = shown(nil, true) || 1
+  R
+  "UndoneInInner" => [:once, <<~R],
+    def self.shown(row, stop)
+      Order.transaction do
+        Order.transaction(requires_new: true) { raise ActiveRecord::Rollback if stop }
+        "\#{row.total}"
+      end
+    end
+    def self.go = shown(Order.first!, true)
+  R
+  "BreakInTap" => [:once, <<~R],
+    def self.shown(row, stop)
+      Order.transaction do
+        break 1 if stop
+        "\#{row.total}"
+      end
+    end
+    def self.go = shown(nil, true)
+  R
 })

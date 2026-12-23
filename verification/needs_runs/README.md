@@ -43,8 +43,13 @@ These went through the default, and held in every run: arrays, hashes without `*
 For "first", a node keeps it only if it is a literal, a read or a write of a variable, or one of the branches that `Needs` follows, and a way that raises ends it for the others.
 For the write by an earlier block, a name that any block, lambda, or `define_method` in the def writes never holds the parameter.
 
+## Blocks that run once
+
+`ONCE=1` adds `tap`, `then`, `synchronize`, and `transaction` to the bodies, and a raise of `ActiveRecord::Rollback` in a transaction's text. On 6baa3534a one cause breaks a claim: the raise leaves every block and lambda up to the transaction, and `Needs` ends the nearest block alone. `KNOWN=rollback_in_a_block,rollback_in_a_lambda` leaves these bodies out, and then none of 126,000 bodies (seeds 51 to 54 and 62 to 64) breaks one.
+
 ```bash
 SIGFACTORY=<checkout> ruby verification/needs_runs/runs.rb 24000 1
+ONCE=1 SIGFACTORY=<checkout> ruby verification/needs_runs/runs.rb 18000 61
 KNOWN=raise,do_while,once,flip_flop_node SIGFACTORY=<checkout> ruby verification/needs_runs/runs.rb 24000 1
 ```
 
