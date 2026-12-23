@@ -630,7 +630,7 @@ module Sigfactory
     #: () -> Set[Symbol]
     def defined_names
       @defined_names ||= files_with_results.select { |_, file| file["kind"] == "ruby" }.keys.flat_map do |path|
-        text = @templates[path]&.text || File.read(File.join(@root, path), encoding: "UTF-8")
+        text = @templates[path]&.text || own_text(path)
         names = Assigned::Code.defined_names(Prism.parse(text).value)
         # A name the text does not spell may be raise or fail.
         names.include?(Assigned::Code::UNKNOWN) ? names + %i[raise fail] : names
@@ -676,7 +676,7 @@ module Sigfactory
 
         entries = file["locals"] || []
         containers = entries.select { self.class.holds_elements?(_1.fetch("type")) }.map { [_1.dig("start", "line"), _1.dig("start", "column")] }
-        handed = containers.empty? ? Set.new : self.class.handed_writes(File.read(File.join(@root, path), encoding: "UTF-8"), self.class.calls_from(file), containers.to_set)
+        handed = containers.empty? ? Set.new : self.class.handed_writes(own_text(path), self.class.calls_from(file), containers.to_set)
         entries.map do |entry|
           place = [entry.dig("start", "line"), entry.dig("start", "column")]
           Reassigned::LocalWrite.new(path: path, line: place[0], column: place[1],
@@ -699,7 +699,7 @@ module Sigfactory
         if ENV["SIGFACTORY_INDEX_WRITE_VALUE"] == "1"
           file = with_index_arguments(file, root, parents) if root
         end
-        calls = self.class.unread_hashes(File.read(File.join(@root, path), encoding: "UTF-8"), self.class.calls_from(file))
+        calls = self.class.unread_hashes(own_text(path), self.class.calls_from(file))
         next calls unless root
 
         # The calls document lacks overload alternatives. A typed result
@@ -1120,7 +1120,7 @@ module Sigfactory
     #: (String) -> [untyped, Hash[untyped, untyped]]
     def tree(path)
       @trees[path] ||= begin
-        text = @templates[path]&.text || File.read(File.join(@root, path), encoding: "UTF-8")
+        text = @templates[path]&.text || own_text(path)
         buffer = ::Parser::Source::Buffer.new(path, 1, source: text)
         root = Steep::Source.new_parser.parse(buffer)
         parents = root ? parents_of(root) : {} #: Hash[untyped, untyped]

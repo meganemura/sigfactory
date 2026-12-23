@@ -6,6 +6,8 @@ module Sigfactory
   class CLI
     USAGE: String
 
+    @said_anew: Hash[String, String]
+
     @unanswered: Hash[String, String]
 
     @decisions: Results::Decisions?
@@ -214,7 +216,9 @@ module Sigfactory
     # : (String) { () -> String } -> bool
     def write_once: (String) { () -> String } -> bool
 
-    # The text of a file of the app's, nil when there is none.
+    # The text of a file of the app's, nil when there is none, or the one the
+    # checker reads in its place (past_raises), so what is asked of the text
+    # and what the checker says of it speak of one text.
     # @rbs path: String
     # : (String) -> String?
     def text_of: (String) -> String?
@@ -490,12 +494,14 @@ module Sigfactory
 
     # The diagnostics with those of each file that holds
     # `note ||= raise("no note")`, where the checker refused a `bot`, as it
-    # gives them for the text that says the same with `or` (OrRaise).
+    # gives them for the text that says the same with `or` (OrRaise). Each
+    # later pass reads that text too, for in the file's own the local is a
+    # `bot`, on which it would find no refusal left.
     # @rbs project: Project
-    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
     # @rbs untyped: bool
-    # : (Project, Array[[Diagnostic, (Call | Read)?]], bool) -> Array[[Diagnostic, (Call | Read)?]]
-    def past_raises: (Project, Array[[ Diagnostic, (Call | Read)? ]], bool) -> Array[[ Diagnostic, (Call | Read)? ]]
+    # @rbs paths: Array[String]
+    # : (Project, bool, Array[String]) -> Array[[Diagnostic, (Call | Read)?]]
+    def past_raises: (Project, bool, Array[String]) -> Array[[ Diagnostic, (Call | Read)? ]]
 
     # The diagnostics without the refusals of a nil that `rand` of a range
     # written with two numbers cannot give (RangedRand). The checker reads the

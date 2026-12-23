@@ -58,6 +58,7 @@ module Sigfactory
     # @rbs @pure_results: Array[String]?
     # @rbs @decisions: Results::Decisions?
     # @rbs @unanswered: Hash[String, String]
+    # @rbs @said_anew: Hash[String, String]
 
     # A signature file sigfactory writes: what reads? and libraries ask about.
     SIGNATURE = File.join(Workspace::SIGNATURES, "x.rbs") #: String
@@ -72,6 +73,7 @@ module Sigfactory
       @workspace = Workspace.new(root, contracts: contracts)
       # The files a project that answered for another one raised on.
       @unanswered = {}
+      @said_anew = {}
       @project = nil
     end
 
@@ -637,10 +639,15 @@ module Sigfactory
       true
     end
 
-    # The text of a file of the app's, nil when there is none.
+    # The text of a file of the app's, nil when there is none, or the one the
+    # checker reads in its place (past_raises), so what is asked of the text
+    # and what the checker says of it speak of one text.
     # @rbs path: String
     #: (String) -> String?
     def text_of(path)
+      anew = @said_anew[path]
+      return anew if anew
+
       full = File.join(@workspace.root, path)
       File.file?(full) ? File.read(full, encoding: "UTF-8") : nil
     end
@@ -1203,7 +1210,7 @@ module Sigfactory
     # @rbs untyped: bool
     #: (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def checked(project, facts, paths, untyped:)
-      found = without_ranged_rand(project, past_raises(project, project.diagnostics(paths, untyped: untyped), untyped), paths)
+      found = without_ranged_rand(project, past_raises(project, untyped, paths), paths)
       if found.any? { |diagnostic,| WrappedLists.speaks?(diagnostic) }
         # Tests that the check leaves out run in no process of the app.
         files = ruby_texts(project)
@@ -1249,17 +1256,20 @@ module Sigfactory
 
     # The diagnostics with those of each file that holds
     # `note ||= raise("no note")`, where the checker refused a `bot`, as it
-    # gives them for the text that says the same with `or` (OrRaise).
+    # gives them for the text that says the same with `or` (OrRaise). Each
+    # later pass reads that text too, for in the file's own the local is a
+    # `bot`, on which it would find no refusal left.
     # @rbs project: Project
-    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
     # @rbs untyped: bool
-    #: (Project, Array[[Diagnostic, (Call | Read)?]], bool) -> Array[[Diagnostic, (Call | Read)?]]
-    def past_raises(project, checked, untyped)
+    # @rbs paths: Array[String]
+    #: (Project, bool, Array[String]) -> Array[[Diagnostic, (Call | Read)?]]
+    def past_raises(project, untyped, paths)
+      project.saying_anew(@said_anew = {}) if @said_anew.any?
+      checked = project.diagnostics(paths, untyped: untyped)
       refused = checked.map(&:first).select { OrRaise.refused?(_1) }.map(&:path).uniq
       return checked if refused.empty?
 
-      files = ruby_texts(project)
-      held = files.slice(*refused).select { |_, text| OrRaise.may?(text) }
+      held = refused.select { _1.end_with?(".rb") }.to_h { [_1, text_of(_1) || ""] }.select { |_, text| OrRaise.may?(text) }
       return checked if held.empty?
 
       code = @workspace.other_texts([])
@@ -1269,14 +1279,17 @@ module Sigfactory
       texts = held.to_h { |path, text| [path, OrRaise.rewrite(text, calls.fetch(path, []), own)] }.reject { |path, text| text == held.fetch(path) }
       return checked if texts.empty?
 
-      after = [] #: Array[[Diagnostic, (Call | Read)?]]
-      project.telling({}, in_place: texts) do
-        after = project.diagnostics(texts.keys, untyped: untyped)
-        # A file the checker fails on says nothing of the new text.
-        texts = texts.except(*project.failed.keys)
-        after.map(&:first)
+      project.saying_anew(texts)
+      after = project.diagnostics(texts.keys, untyped: untyped)
+      # A file the checker fails on says nothing of the new text.
+      failed = project.failed.keys & texts.keys
+      unless failed.empty?
+        texts = texts.except(*failed)
+        project.saying_anew(texts)
       end
-      checked.flat_map { |row| texts.key?(row.first.path) ? [] : [row] } + after.select { |row, _| texts.key?(row.path) }
+      @said_anew = texts
+      rows = checked.reject { |row, _| texts.key?(row.path) } + after.select { |row, _| texts.key?(row.path) }
+      rows.each_with_index.sort_by { |row, at| [row.first.path, at] }.map(&:first)
     end
 
     # The diagnostics without the refusals of a nil that `rand` of a range

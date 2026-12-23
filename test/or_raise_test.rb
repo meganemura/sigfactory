@@ -119,4 +119,32 @@ class OrRaiseTest < Minitest::Test
       end
     end
   end
+  # What each later pass takes back or keeps, in a def of Order: a test of a
+  # reader that the check reads the file again for, a rand of a range, and an
+  # element of Array(value). Each speaks of the local after the write.
+  LATER = {
+    "a nil of the local's own call after a test" => "code = note\ncoupon.code if coupon&.percent\ncode W raise(\"none\")\ncode[0].upcase",
+    "a nil handed on in a test" => "code = note\nif coupon&.percent\n  code W raise(\"none\")\n  Integer.sqrt(code.index(\"a\"))\n  coupon.code\nend",
+    "right, after a test" => "code = note\nreturn unless coupon&.percent\ncode W raise(\"none\")\ncoupon.code\ncode.upcase",
+    "a rand beside it" => "code = note\ncode W raise(\"none\")\nn = rand(1..6)\ncode * (n + 1)",
+    "a rand beside it, a nil left" => "code = note\nn = rand(1..6)\ncode W raise(\"none\") if n + 1 > 3\ncode.upcase",
+    "an element of a list" => "code = note\ncode W raise(\"none\")\nArray(instance_variable_get(:@none)).map { |one| one.size }\ncode.upcsae"
+  }.freeze
+
+  def test_each_later_pass_reads_the_same_text
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      order = File.join(dir, "app/models/order.rb")
+      plain = File.read(order)
+      said = ["||=", "or "].map do |write|
+        defs = LATER.values.each_with_index.map { |body, i| "  def later_#{i}\n#{body.gsub(/\bW /, "#{write} ").gsub(/^/, "    ")}\n  end\n" }
+        File.write(order, plain.sub(/^end\s*\z/, "\n#{defs.join}end\n"))
+        _, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/models/order.rb")
+        out.lines.select { _1[/\Aapp\S+?:(\d+):/, 1].to_i > plain.lines.size }
+      end
+      assert_equal said.last, said.first
+      assert_equal 4, said.first.size, said.first.join
+    end
+  end
 end

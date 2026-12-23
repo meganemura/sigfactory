@@ -69,6 +69,8 @@ module Sigfactory
 
     @in_place: Hash[String, String]
 
+    @said_anew: Hash[String, String]
+
     @mixed_at: Hash[String, Hash[Integer, String]]
 
     @raking: bool
@@ -260,6 +262,14 @@ module Sigfactory
     # : (Hash[String, Hash[Integer, String]]) -> void
     def guarded_at: (Hash[String, Hash[Integer, String]]) -> void
 
+    # Has the checker read each named file as the text given, which says the
+    # same as the file does in a form the checker follows, with every line and
+    # column kept (OrRaise). It stands until the next call, so all that reads
+    # the file again reads that text.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> void
+    def saying_anew: (Hash[String, String]) -> void
+
     # Yields while the checker reads each named file with an expression in
     # front of each of its places (ReaderTests), or a text in place of its
     # own (RangedRand), and gives what the block gave. What it said of the files as they are does not stay with Steep,
@@ -306,6 +316,11 @@ module Sigfactory
     # running names their object, each with the reason.
     # : () -> Hash[String, String]
     def library_files_unwrapped: () -> Hash[String, String]
+
+    # A file's text, or the one said in its place (saying_anew).
+    # @rbs path: String
+    # : (String) -> String
+    def own_text: (String) -> String
 
     # The text the checker reads for a Ruby file, a path from the root.
     # The notes about unsaved records go in first: Implements leaves a
