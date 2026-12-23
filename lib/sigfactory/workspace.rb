@@ -1321,7 +1321,7 @@ module Sigfactory
           found[key] ||= place if place
         end
       end
-      assigned_by_name(readers, every.merge(uncompiled)).each { |name, place| found[name] ||= place }
+      assigned_by_name(typed, every.merge(uncompiled)).each { |name, place| found[name] ||= place }
       hierarchy = shown_classes(receivers(every.values, facts), texts, others, facts, declared) unless readers.empty?
       parents = hierarchy ? library_parents(facts).merge(hierarchy.parents) : {} #: Hash[String, String?]
       # Two classes whose superclasses are all known share no object when
@@ -1361,17 +1361,21 @@ module Sigfactory
     # `render(inline: "", assigns: { tag_builder: x })`, and a view_assigns
     # of a controller, which also gives each variable of the controller. So
     # the name counts wherever a text spells it, and a write of the variable
-    # counts on an object of any class.
-    # @rbs readers: Hash[String, Array[String]]
+    # counts on an object of any class. A helper that a statement hands to
+    # the controller, such as `flash`, reads a variable of that controller,
+    # and of the view only the one that holds it.
+    # @rbs typed: Array[Contracts::Member]
     # @rbs sources: Hash[String, String]
-    #: (Hash[String, Array[String]], Hash[String, String]) -> Hash[String, String]
-    def assigned_by_name(readers, sources)
-      viewed = readers.select { |_, owners| owners.any? { _1.start_with?("ActionView::") } }.keys
+    #: (Array[Contracts::Member], Hash[String, String]) -> Hash[String, String]
+    def assigned_by_name(typed, sources)
       found = {} #: Hash[String, String]
-      viewed.each do |variable|
-        name = variable.delete_prefix("@")
-        place = ClosedWorld.spelled(sources, name) || sources.find { |_, text| text.match?(/#{Regexp.escape(variable)}\b/) }&.first
-        found[variable] = place if place
+      typed.select { _1.owner.start_with?("ActionView::") }.each do |member|
+        read = [member.reads || member.reaches, *member.variables].compact.to_h { [_1, _1] }
+        read = { member.method_name => "@_controller" } if member.statement
+        read.each do |key, variable|
+          place = ClosedWorld.spelled(sources, variable.delete_prefix("@")) || sources.find { |_, text| text.match?(/#{Regexp.escape(variable)}\b/) }&.first
+          found[key] ||= place if place
+        end
       end
       found
     end
