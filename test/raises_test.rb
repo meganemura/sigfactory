@@ -61,6 +61,14 @@ class RaisesTest < Minitest::Test
       "Quiet.reader = :raise" => %w[fail],
       "config_accessor(Struct.new(:x).new.x = :raise)" => %w[fail],
       "config_accessor :raise" => %w[fail],
+      "config_accessor :\"ra\\x69se\"" => %w[fail],
+      "config_accessor \"ra\" \"ise\"" => %w[fail],
+      "config_accessor \"\#{\"ra\"}ise\"" => %w[fail],
+      "%w[ra fa].each { config_accessor :\"\#{_1}i\#{_1}\" }" => [],
+      "%w[ra na].each { config_accessor \"\#{_1}ise\" }" => %w[fail],
+      "puts \"\#{name}\", \"\#{name} raises\"" => %w[raise fail],
+      "Rails.application.configure do\n  config.active_support.disallowed_deprecation = :raise\nend\nconfig_accessor Rails.application.config.active_support.public_send(:\"disallowed\\x5fdeprecation\")" => %w[fail],
+      "Rails.application.configure do\n  config.active_support.disallowed_deprecation = :raise\nend\nObject.const_set(name, Quiet)" => %w[fail],
       "enum :state, { pass: 0, fail: 1 }" => %w[raise],
       "%w[raise other].each { define_method(_1) { 5 } }" => %w[fail],
       "self.kept = :raise" => %w[fail],
@@ -74,10 +82,17 @@ class RaisesTest < Minitest::Test
   def test_the_lines_of_superclasses_are_read_by_the_last_name
     lines = Sigfactory::Raises.lines(
       "a.rb" => "Worker = Thread\nclass Jobs::Q < Shop::Base\nend\nclass Q < Struct.new(:id)\nend\nclass R < (Thread)\nend\nclass S\nend",
-      "b.rb" => "Object.const_set(:Late, Thread)"
+      "b.rb" => "eval \"Late = Thread\"\nputs \"Not code\", \"class: Neither\""
     )
     assert_equal({ "Q" => Set["Base", "Struct"], "R" => Set[""] }, lines.parents)
-    assert_equal %w[Late Worker id], lines.loose.sort
-    assert_equal Set["Worker"], Sigfactory::Raises.lines("a.rb" => "Worker = Thread\nputs :Late").loose
+    assert_equal %w[Late Thread Worker], lines.loose.sort
+    refute lines.open
+  end
+
+  def test_a_constant_set_by_name_may_be_any
+    ["Object.const_set(:Late, Thread)", "Object.send(:const_set, name, Thread)", "Object.send(\"const_\\x73et\", name, Thread)"].each do |text|
+      assert Sigfactory::Raises.lines("a.rb" => text).open, text
+    end
+    refute Sigfactory::Raises.lines("a.rb" => "Object.const_get(:Late)").open
   end
 end

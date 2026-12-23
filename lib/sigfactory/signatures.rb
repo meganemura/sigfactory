@@ -2608,6 +2608,7 @@ module Sigfactory
         [name, *superclasses(name)].all? do |each|
           space = namespace_named(each)
           next true if space.nil? || booted.include?(each)
+          next false if lines.open
 
           written_once?(space, lines) && [space.superclass, *mixins_of(each, false), *mixins_of(each, true)].compact.all? do |above|
             !lines.loose.include?(last_name(above)) && sole_meaning?(above, each, booted, lines)

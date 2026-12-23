@@ -57,27 +57,41 @@ module Sigfactory
     # whatever takes it: a list of the calls that write a method from a name
     # is never whole, and a writer can be one of them. The one exception is
     # a setting of Rails (settings).
-    # @rbs text: String
+    # @rbs tree: Prism::ProgramNode
     # @rbs name: String
     # @rbs inert: Array[[Symbol, Symbol]] -- the settings that are Rails's own in the app
-    # : (String, String, Array[[Symbol, Symbol]]) -> bool
-    def self.spelled?: (String, String, Array[[ Symbol, Symbol ]]) -> bool
+    # : (Prism::ProgramNode, String, Array[[Symbol, Symbol]]) -> bool
+    def self.spelled?: (Prism::ProgramNode, String, Array[[ Symbol, Symbol ]]) -> bool
+
+    # Whether a literal gives the name. One that code computes a part of
+    # gives it where what the text says of the rest fits the name; one with
+    # no such rest is a value like any variable's.
+    # @rbs node: Prism::Node
+    # @rbs name: String
+    # : (Prism::Node, String) -> bool
+    def self.names?: (Prism::Node, String) -> bool
 
     # Whether a setting is Rails's own in the app, and its value stays
     # there: no text defines a name on the way to it, defines a constant
     # named Rails, or reads the setting back.
-    # @rbs texts: Hash[String, String]
+    # @rbs trees: Array[Prism::ProgramNode]
     # @rbs definitions: Array[Redefined::Definition]
     # @rbs reader: String
     # @rbs writer: String
-    # : (Hash[String, String], Array[Redefined::Definition], String, String) -> bool
-    def self.inert?: (Hash[String, String], Array[Redefined::Definition], String, String) -> bool
+    # : (Array[Prism::ProgramNode], Array[Redefined::Definition], String, String) -> bool
+    def self.inert?: (Array[Prism::ProgramNode], Array[Redefined::Definition], String, String) -> bool
 
     # Whether a text gives the name Rails to anything but the module at the
-    # top, which `module Rails` there opens again.
-    # @rbs text: String
-    # : (String) -> bool
-    def self.other_rails?: (String) -> bool
+    # top, which `module Rails` there opens again, or may give any name to
+    # a value (const_set).
+    # @rbs tree: Prism::ProgramNode
+    # : (Prism::ProgramNode) -> bool
+    def self.other_rails?: (Prism::ProgramNode) -> bool
+
+    # Whether a node names const_set, which gives a constant a name that the
+    # text need not show.
+    # : (Prism::Node) -> bool
+    def self.sets_constants?: (Prism::Node) -> bool
 
     # The places of the values given to a setting of Rails, as
     # `config.active_support.disallowed_deprecation = :raise` in the block
@@ -97,17 +111,22 @@ module Sigfactory
     # Writer holds the line it resolved against it
     # (Signatures::Writer#settled_line?).
     class Lines < Data
+      attr_reader open(): bool
+
       attr_reader loose(): Set[String]
 
       attr_reader parents(): Hash[String, Set[String]]
 
-      def self.new: (Set[String] loose, Hash[String, Set[String]] parents) -> instance
-                  | (loose: Set[String], parents: Hash[String, Set[String]]) -> instance
+      def self.new: (bool open, Set[String] loose, Hash[String, Set[String]] parents) -> instance
+                  | (open: bool, loose: Set[String], parents: Hash[String, Set[String]]) -> instance
 
-      def self.members: () -> [ :loose, :parents ]
+      def self.members: () -> [ :open, :loose, :parents ]
 
-      def members: () -> [ :loose, :parents ]
+      def members: () -> [ :open, :loose, :parents ]
     end
+
+    # What a string needs to hold to write a class or another constant.
+    WRITES_CONSTANTS: Regexp
 
     # @rbs texts: Hash[String, String]
     # : (Hash[String, String]) -> Lines

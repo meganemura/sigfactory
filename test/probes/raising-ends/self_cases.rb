@@ -45,4 +45,9 @@ CASES = [
   ["RS33 opened again with no superclass", "class Base\nend\nclass Q < Base\nend\nclass Q\n  #{RAISING}\nend\n", "Q.new.get(true)", "Q#get"],
   ["RS34 a child of an error", "class Q < StandardError\n  #{RAISING}\nend\n", "Q.new.get(true)", "Q#get"],
   ["RS35 a record's child", "class Q < Struct.new(:id)\n  #{RAISING}\nend\n", "Q.new(1).get(true)", "Q#get"],
+  ["RS36 a name with an escape", "class Q\n  def self.given(name) = define_method(name) { |*| 5 }\n  given :\"ra\\x69se\"\n  #{RAISING}\nend\n", "Q.new.get", "Q#get"],
+  ["RS37 a name in two parts", "class Q\n  def self.given(name) = define_method(name) { |*| 5 }\n  given \"ra\" \"ise\"\n  #{RAISING}\nend\n", "Q.new.get", "Q#get"],
+  ["RS38 a name that a list ends", "class Q\n  def self.given(name) = define_method(name) { |*| 5 }\n  %w[ra pra].each { |start| given \"\#{start}ise\" }\n  #{RAISING}\nend\n", "Q.new.get", "Q#get"],
+  ["RS39 a class set by a computed name", "Object.const_set([\"Q\"].join, Thread)\nclass Q\n  #{RAISING}\nend\n", "Q.new {}.tap(&:join).get", "Q#get"],
+  ["RS40 a class set by code in a string", "eval \"Q = Thread\"\nclass Q\n  #{RAISING}\nend\n", "Q.new {}.tap(&:join).get", "Q#get"],
 ].freeze

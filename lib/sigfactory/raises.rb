@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "closed_world"
+require_relative "outline"
 require_relative "redefined"
 
 module Sigfactory
@@ -43,8 +44,11 @@ module Sigfactory
     #: (Hash[String, String]) -> Array[String]
     def self.free(texts)
       definitions = Redefined.definitions(texts)
-      inert = SETTINGS.select { |reader, writer| inert?(texts, definitions, reader.to_s, writer.to_s) }
-      NAMES.reject { |name| definitions.any? { ClosedWorld.gives?(_1, name) } || texts.each_value.any? { spelled?(_1, name, inert) } }
+      # Every text is parsed: a search for the word would miss a name that
+      # an escape or an interpolation writes.
+      trees = texts.each_value.map { Prism.parse(_1).value } #: Array[Prism::ProgramNode]
+      inert = SETTINGS.select { |reader, writer| inert?(trees, definitions, reader.to_s, writer.to_s) }
+      NAMES.reject { |name| definitions.any? { ClosedWorld.gives?(_1, name) } || trees.any? { spelled?(_1, name, inert) } }
     end
 
     # The settings of Rails that take :raise as a word of their own, by the
@@ -59,48 +63,60 @@ module Sigfactory
     # whatever takes it: a list of the calls that write a method from a name
     # is never whole, and a writer can be one of them. The one exception is
     # a setting of Rails (settings).
-    # @rbs text: String
+    # @rbs tree: Prism::ProgramNode
     # @rbs name: String
     # @rbs inert: Array[[Symbol, Symbol]] -- the settings that are Rails's own in the app
-    #: (String, String, Array[[Symbol, Symbol]]) -> bool
-    def self.spelled?(text, name, inert)
-      return false unless text.include?(name)
-
-      tree = Prism.parse(text).value
+    #: (Prism::ProgramNode, String, Array[[Symbol, Symbol]]) -> bool
+    def self.spelled?(tree, name, inert)
       set = [] #: Array[Integer]
       settings(tree, false, false, inert, set) unless inert.empty?
       nodes = [tree] #: Array[Prism::Node]
-      nodes.each do |node|
-        return true if (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && node.unescaped.scrub == name && !set.include?(node.location.start_offset)
-
+      nodes.any? do |node|
         nodes.concat(node.compact_child_nodes)
+        names?(node, name) && !set.include?(node.location.start_offset)
       end
-      false
     end
+    private_class_method :spelled?
+
+    # Whether a literal gives the name. One that code computes a part of
+    # gives it where what the text says of the rest fits the name; one with
+    # no such rest is a value like any variable's.
+    # @rbs node: Prism::Node
+    # @rbs name: String
+    #: (Prism::Node, String) -> bool
+    def self.names?(node, name)
+      case node
+      when Prism::SymbolNode, Prism::StringNode then node.unescaped.scrub == name
+      when Prism::InterpolatedSymbolNode, Prism::InterpolatedStringNode
+        said = node.parts.map { Outline.spelled(_1)&.scrub }
+        said.any? { !_1.to_s.empty? } && name.match?(/\A#{said.map { |part| part ? Regexp.escape(part) : ".*" }.join}\z/)
+      else false
+      end
+    end
+    private_class_method :names?
 
     # Whether a setting is Rails's own in the app, and its value stays
     # there: no text defines a name on the way to it, defines a constant
     # named Rails, or reads the setting back.
-    # @rbs texts: Hash[String, String]
+    # @rbs trees: Array[Prism::ProgramNode]
     # @rbs definitions: Array[Redefined::Definition]
     # @rbs reader: String
     # @rbs writer: String
-    #: (Hash[String, String], Array[Redefined::Definition], String, String) -> bool
-    def self.inert?(texts, definitions, reader, writer)
+    #: (Array[Prism::ProgramNode], Array[Redefined::Definition], String, String) -> bool
+    def self.inert?(trees, definitions, reader, writer)
       setting = writer.delete_suffix("=")
       return false if definitions.any? { |each| ["application", "config", "configure", reader, writer, setting].any? { ClosedWorld.gives?(each, _1) } }
 
-      texts.each_value.none? do |text|
-        next true if other_rails?(text)
-        next false unless text.include?(setting)
+      trees.none? do |tree|
+        next true if other_rails?(tree)
 
-        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes = [tree] #: Array[Prism::Node]
         nodes.any? do |node|
           nodes.concat(node.compact_child_nodes)
           case node
           when Prism::CallNode then node.name.to_s == setting
-          when Prism::SymbolNode, Prism::StringNode then node.unescaped.scrub == setting
-          else node.is_a?(Prism::CallOperatorWriteNode) || node.is_a?(Prism::CallOrWriteNode) || node.is_a?(Prism::CallAndWriteNode) ? node.read_name.to_s == setting : false
+          when Prism::CallOperatorWriteNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode then node.read_name.to_s == setting
+          else names?(node, setting)
           end
         end
       end
@@ -108,23 +124,29 @@ module Sigfactory
     private_class_method :inert?
 
     # Whether a text gives the name Rails to anything but the module at the
-    # top, which `module Rails` there opens again.
-    # @rbs text: String
-    #: (String) -> bool
-    def self.other_rails?(text)
-      return false unless text.match?(/\b(?:class|module)\s+(?:\w+::)*Rails\b|\bRails\b[^\n]*=/)
-
-      tree = Prism.parse(text).value
+    # top, which `module Rails` there opens again, or may give any name to
+    # a value (const_set).
+    # @rbs tree: Prism::ProgramNode
+    #: (Prism::ProgramNode) -> bool
+    def self.other_rails?(tree)
       top = tree.statements.body
       return true if Redefined.assigned_constants([tree]).include?(:Rails)
 
       nodes = [tree] #: Array[Prism::Node]
       nodes.any? do |node|
         nodes.concat(node.compact_child_nodes)
+        next true if sets_constants?(node)
+
         (node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)) && node.name == :Rails && !(top.include?(node) && node.constant_path.is_a?(Prism::ConstantReadNode))
       end
     end
     private_class_method :other_rails?
+
+    # Whether a node names const_set, which gives a constant a name that the
+    # text need not show.
+    #: (Prism::Node) -> bool
+    def self.sets_constants?(node) = (node.is_a?(Prism::CallNode) && node.name == :const_set) || names?(node, "const_set")
+    private_class_method :sets_constants?
 
     # The places of the values given to a setting of Rails, as
     # `config.active_support.disallowed_deprecation = :raise` in the block
@@ -166,29 +188,34 @@ module Sigfactory
     # Writer holds the line it resolved against it
     # (Signatures::Writer#settled_line?).
     Lines = Data.define(
+      :open, #: bool -- whether a text may give any name to any class (const_set)
       :loose, #: Set[String] -- names a text may give to a class otherwise than by `class`
       :parents #: Hash[String, Set[String]] -- by class, the last names of the superclasses the texts write, "" for an expression
     )
+
+    # What a string needs to hold to write a class or another constant.
+    WRITES_CONSTANTS = /\bclass\s+(?:::)?[A-Z]|\b[A-Z]\w*\s*(?:\|\||&&)?=(?![=~>])/ #: Regexp
 
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> Lines
     def self.lines(texts)
       trees = texts.each_value.map { Prism.parse(_1).value } #: Array[Prism::Node]
       parents = {} #: Hash[String, Set[String]]
-      spelled = Set.new #: Set[String]
+      loose = Redefined.assigned_constants(trees).to_set(&:to_s)
       nodes = trees.dup
       nodes.each do |node|
         case node
         when Prism::ClassNode
           written = node.superclass
           (parents[node.name.to_s] ||= Set.new) << last_name(written) if written
-        when Prism::SymbolNode, Prism::StringNode then spelled << node.unescaped.scrub.split("::").last.to_s
+        when Prism::StringNode, Prism::InterpolatedStringNode
+          # A string that reads as code may run, wherever it is handed on.
+          code = Outline.code(node).to_s
+          code.scan(/\b[A-Z]\w*/) { loose << Regexp.last_match.to_s } if code.match?(WRITES_CONSTANTS)
         end
         nodes.concat(node.compact_child_nodes)
       end
-      loose = Redefined.assigned_constants(trees).to_set(&:to_s)
-      loose |= spelled if texts.each_value.any? { _1.include?("const_set") }
-      Lines.new(loose:, parents:)
+      Lines.new(open: nodes.any? { sets_constants?(_1) }, loose:, parents:)
     end
 
     # The last name of a superclass as written. One made by a call on a
