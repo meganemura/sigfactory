@@ -334,6 +334,9 @@ module Sigfactory
         bare = [BARE, *asked]
         plain = given.grep_v(Prism::KeywordHashNode)
         return literals(plain, MADE.fetch(name)).map { [_1, bare] } if MADE.key?(name)
+        # `delegate :host, to: :request` reads the request with no argument. A
+        # string there may be code that hands it one.
+        return options(given, %w[to]).select { _1.is_a?(Prism::SymbolNode) }.map { [_1, bare] } if name == :delegate
         if RUN.include?(name)
           compared = options(given, COMPARED).map { [_1, asked] } #: Array[[Prism::Node, Array[String]]]
           run = (literals(plain, ALL) + options(given, CONDITIONS)).map { [_1, bare] } #: Array[[Prism::Node, Array[String]]]

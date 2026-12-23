@@ -116,6 +116,9 @@ class DataNamesTest < Minitest::Test
     assert_equal [["user", 0], ["request", 0]], bare("class Current\n  attribute :user, :request\nend")
     assert_equal [["shop", 0], ["title", 0], ["status", 0]], bare("belongs_to :shop\nvalidates :title, on: :create\nenum :status, { open: 0 }")
     assert_equal [["close", 0], ["late?", 0]], bare("before_action :close, if: :late?, only: :index")
+    # The host gets what its callers pass, the request nothing.
+    assert_equal [["host", nil], ["request", 0]], bare("delegate :host, to: :request, prefix: true")
+    assert_equal [["host", nil], ["request", nil]], bare("delegate :host, to: 'request'")
     # A scope hands on what its callers pass, and Active Admin hands a method
     # of `before_save` the record.
     assert_equal [["recent", nil]], bare("scope :recent, -> { order(:x) }").first(1)

@@ -13,7 +13,7 @@ end
 RUNS = "render(name) = send(name, \"x\")"
 SHOP = { "write" => {
   "app/models/crate.rb" => "class Crate\n  def go = crate_held(1)\n#{held["crate_held"]}end\n",
-  "app/models/crate_state.rb" => "class CrateState < ActiveSupport::CurrentAttributes\n  attribute :user, :crate_held\nend\n",
+  "app/models/crate_state.rb" => "class CrateState < ActiveSupport::CurrentAttributes\n  attribute :user, :crate_held\n  delegate :size, to: :crate_held, allow_nil: true\nend\n",
   "app/models/crate_lid.rb" => "class CrateLid\n  include ActiveModel::Model\n  validates :lid_held, presence: true, if: :lid_on\n  def go = [lid_held(1), lid_on(1)]\n#{held["lid_held", "item = nil"]}  def lid_on(item = nil) = @kept = item || true\nend\n",
   "app/controllers/crates_controller.rb" => "class CratesController < ActionController::Base\n  before_action :crate_shown\n  def go = crate_shown(1)\n#{held["crate_shown", "item = nil"]}end\n",
   # The control of render: another class has one, which no sheet answers.
