@@ -1950,10 +1950,12 @@ module Sigfactory
       texts = checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] }
       given = facts.patches.flat_map { _1.defined_methods + _1.library_methods }
       given += (facts.outside || []).map(&:namespace).select { _1.kind == "module" }.flat_map(&:defined_methods)
-      names = Raises.free(other_texts(checked).merge(texts)) - given.map(&:name)
+      whole = other_texts(checked).merge(texts)
+      names = Raises.free(whole) - given.map(&:name)
       return none if names.empty?
 
-      owners = writer.raising_owners
+      booted = (facts.namespaces + (facts.outside || []).map(&:namespace)).to_set(&:name)
+      owners = writer.raising_owners(booted, Raises.lines(whole))
       texts.flat_map do |path, text|
         Raises.calls(text).select { names.include?(_1.name) && owners.include?([_1.owner, _1.own ? :singleton : :instance]) }.map { [path, _1.line, _1.column] } #: Array[[String, Integer, Integer]]
       end.to_set

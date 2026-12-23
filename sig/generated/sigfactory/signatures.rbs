@@ -714,7 +714,7 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
-      @resting: Array[[ String, Contracts::Contract ]]
+      @ahead_answers: Hash[[ Array[String], String ], String?]
 
       @routed: Set[String]
 
@@ -768,6 +768,8 @@ module Sigfactory
 
       @relation_names: Array[String]?
 
+      @resting: Array[[ String, Contracts::Contract ]]
+
       @shipped_contract_names: Set[[ String, String ]]?
 
       @indexed_answers: Array[Facts::TypedMethod]?
@@ -775,6 +777,8 @@ module Sigfactory
       @answer_index: Hash[[ String?, String? ], Facts::TypedMethod]?
 
       @patches_by_name: Hash[String, Facts::Patch]?
+
+      @namespaces_by_last: Hash[String, Array[String]]?
 
       @namespaces_by_name: Hash[String, Facts::Namespace]?
 
@@ -817,8 +821,6 @@ module Sigfactory
       @module_calls: Hash[String, Array[String]?]?
 
       @late: Hash[String, Array[[ Regexp, String ]]]
-
-      @ahead_answers: Hash[[ Array[String], String ], String?]
 
       attr_reader files: Hash[String, String]
 
@@ -1373,9 +1375,6 @@ module Sigfactory
       def add_holders: (Array[Overrides::Space]) -> void
 
       # @rbs name: String
-      # : (String) -> String
-      def last_name: (String) -> String
-
       # Whether an object of some class or module may answer with a method of
       # either owner: one stands above the other, or a class has both, as one
       # that inherits a class and includes a module does.
@@ -1416,9 +1415,49 @@ module Sigfactory
       # expression, as `DelegateClass(Thread)`, is neither. An OpenStruct
       # answers any key it is given, ahead of Kernel. A module's methods for
       # other objects are left out, since a call anywhere may mix it into a
-      # Thread.
-      # : () -> Set[[String, Symbol]]
-      def raising_owners: () -> Set[[ String, Symbol ]]
+      # Thread. A class the booted app holds has the superclass that Ruby
+      # gave; any other, only where the texts settle its line of them
+      # (settled_line?).
+      # @rbs booted: Set[String]
+      # @rbs lines: Raises::Lines
+      # : (Set[String], Raises::Lines) -> Set[[String, Symbol]]
+      def raising_owners: (Set[String], Raises::Lines) -> Set[[ String, Symbol ]]
+
+      # Whether the superclasses and mixins the facts give for the class or
+      # module are the ones Ruby gives it. Where the booted app did not load
+      # it, every text has to agree: none gives its name, or the name of one
+      # above it, to a value; every place that writes a superclass writes
+      # the one found; and no other class of that name is within reach.
+      # @rbs name: String
+      # @rbs booted: Set[String]
+      # @rbs lines: Raises::Lines
+      # : (String, Set[String], Raises::Lines) -> bool
+      def settled_line?: (String, Set[String], Raises::Lines) -> bool
+
+      # Whether the texts give the class or module its name only by `class`
+      # or `module`, with the superclass the facts have or with none.
+      # @rbs space: Facts::Namespace
+      # @rbs lines: Raises::Lines
+      # : (Facts::Namespace, Raises::Lines) -> bool
+      def written_once?: (Facts::Namespace, Raises::Lines) -> bool
+
+      # Whether a constant written in the class or module can mean no class
+      # or module but the one found. Ruby looks in the names around it, then
+      # in what the innermost of them inherits from, so another of the same
+      # last name counts wherever a text defines it, and one a signature
+      # declares counts where a name around it leads out of the texts.
+      # @rbs found: String
+      # @rbs within: String
+      # @rbs booted: Set[String]
+      # @rbs lines: Raises::Lines
+      # : (String, String, Set[String], Raises::Lines) -> bool
+      def sole_meaning?: (String, String, Set[String], Raises::Lines) -> bool
+
+      # : () -> Hash[String, Array[String]]
+      def namespaces_by_last: () -> Hash[String, Array[String]]
+
+      # : (String) -> String
+      def last_name: (String) -> String
 
       # Whether an object of the class or module, or the class or module
       # itself, has no raise but Kernel's, as far as its superclasses and

@@ -43,34 +43,143 @@ module Sigfactory
     #: (Hash[String, String]) -> Array[String]
     def self.free(texts)
       definitions = Redefined.definitions(texts)
-      NAMES.reject { |name| definitions.any? { ClosedWorld.gives?(_1, name) } || texts.each_value.any? { spelled?(_1, name) } }
+      inert = SETTINGS.select { |reader, writer| inert?(texts, definitions, reader.to_s, writer.to_s) }
+      NAMES.reject { |name| definitions.any? { ClosedWorld.gives?(_1, name) } || texts.each_value.any? { spelled?(_1, name, inert) } }
     end
+
+    # The settings of Rails that take :raise as a word of their own, by the
+    # reader of `config` and the writer. Rails compares the value and writes
+    # no method from it.
+    SETTINGS = [
+      %i[active_support deprecation=], %i[active_support disallowed_deprecation=],
+      %i[action_controller action_on_unpermitted_parameters=], %i[active_record action_on_strict_loading_violation=]
+    ].freeze #: Array[[Symbol, Symbol]]
 
     # Whether a text spells the name as a symbol, a string, or a key,
     # whatever takes it: a list of the calls that write a method from a name
-    # is never whole. A setting of another object, as
-    # `config.active_support.disallowed_deprecation = :raise`, names none.
+    # is never whole, and a writer can be one of them. The one exception is
+    # a setting of Rails (settings).
     # @rbs text: String
     # @rbs name: String
-    #: (String, String) -> bool
-    def self.spelled?(text, name)
+    # @rbs inert: Array[[Symbol, Symbol]] -- the settings that are Rails's own in the app
+    #: (String, String, Array[[Symbol, Symbol]]) -> bool
+    def self.spelled?(text, name, inert)
       return false unless text.include?(name)
 
-      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      tree = Prism.parse(text).value
+      set = [] #: Array[Integer]
+      settings(tree, false, false, inert, set) unless inert.empty?
+      nodes = [tree] #: Array[Prism::Node]
       nodes.each do |node|
-        case node
-        when Prism::SymbolNode, Prism::StringNode then return true if node.unescaped.scrub == name
-        when Prism::CallNode
-          given = node.arguments&.arguments || [] #: Array[Prism::Node]
-          if node.attribute_write? && node.name != :[]= && node.receiver && !node.receiver.is_a?(Prism::SelfNode) && given.first.is_a?(Prism::SymbolNode)
-            nodes << node.receiver if node.receiver
-            next
-          end
-        end
+        return true if (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && node.unescaped.scrub == name && !set.include?(node.location.start_offset)
+
         nodes.concat(node.compact_child_nodes)
       end
       false
     end
+
+    # Whether a setting is Rails's own in the app, and its value stays
+    # there: no text defines a name on the way to it, defines a constant
+    # named Rails, or reads the setting back.
+    # @rbs texts: Hash[String, String]
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs reader: String
+    # @rbs writer: String
+    #: (Hash[String, String], Array[Redefined::Definition], String, String) -> bool
+    def self.inert?(texts, definitions, reader, writer)
+      setting = writer.delete_suffix("=")
+      return false if definitions.any? { |each| ["config", "configure", reader, writer, setting].any? { ClosedWorld.gives?(each, _1) } }
+
+      texts.each_value.none? do |text|
+        next true if text.match?(/\b(?:class|module)\s+(?:\w+::)*Rails\b|\bRails\s*(?:\|\||&&)?=(?![=~>])/)
+        next false unless text.include?(setting)
+
+        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes.any? do |node|
+          nodes.concat(node.compact_child_nodes)
+          case node
+          when Prism::CallNode then node.name.to_s == setting
+          when Prism::SymbolNode, Prism::StringNode then node.unescaped.scrub == setting
+          else node.is_a?(Prism::CallOperatorWriteNode) || node.is_a?(Prism::CallOrWriteNode) || node.is_a?(Prism::CallAndWriteNode) ? node.read_name.to_s == setting : false
+          end
+        end
+      end
+    end
+    private_class_method :inert?
+
+    # The places of the values given to a setting of Rails, as
+    # `config.active_support.disallowed_deprecation = :raise` in the block
+    # of `Rails.application.configure` or in the body of a class that
+    # inherits from Rails::Application, where nothing takes the value the
+    # write itself gives.
+    # @rbs node: Prism::Node?
+    # @rbs used: bool -- whether something takes the node's value
+    # @rbs configured: bool -- whether `config` is the application's here
+    # @rbs inert: Array[[Symbol, Symbol]]
+    # @rbs found: Array[Integer]
+    #: (Prism::Node?, bool, bool, Array[[Symbol, Symbol]], Array[Integer]) -> void
+    def self.settings(node, used, configured, inert, found)
+      case node
+      when Prism::ProgramNode then settings(node.statements, false, false, inert, found)
+      when Prism::StatementsNode
+        last = node.body.last
+        node.body.each { settings(_1, used && _1.equal?(last), configured, inert, found) }
+      when Prism::ModuleNode then settings(node.body, used, false, inert, found)
+      when Prism::ClassNode then settings(node.body, used, %w[Rails::Application ::Rails::Application].include?(node.superclass&.slice), inert, found)
+      when Prism::IfNode
+        settings(node.statements, used, configured, inert, found)
+        settings(node.subsequent, used, configured, inert, found)
+      when Prism::ElseNode then settings(node.statements, used, configured, inert, found)
+      when Prism::CallNode
+        block = node.block
+        reader = node.receiver
+        if block.is_a?(Prism::BlockNode) && node.name == :configure && reader&.slice == "Rails.application" && block.parameters.nil?
+          settings(block.body, used, true, inert, found)
+        elsif configured && !used && reader.is_a?(Prism::CallNode) && reader.receiver&.slice == "config" && inert.include?([reader.name, node.name]) && (value = node.arguments&.arguments&.first).is_a?(Prism::SymbolNode)
+          found << value.location.start_offset
+        end
+      end
+    end
+    private_class_method :settings
+
+    # What the texts say of the line of superclasses of a class, by the last
+    # name alone, which is what every way to write a constant shares. The
+    # Writer holds the line it resolved against it
+    # (Signatures::Writer#settled_line?).
+    Lines = Data.define(
+      :loose, #: Set[String] -- names a text may give to a class otherwise than by `class`
+      :parents #: Hash[String, Set[String]] -- by class, the last names of the superclasses the texts write, "" for an expression
+    )
+
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Lines
+    def self.lines(texts)
+      trees = texts.each_value.map { Prism.parse(_1).value } #: Array[Prism::Node]
+      parents = {} #: Hash[String, Set[String]]
+      spelled = Set.new #: Set[String]
+      nodes = trees.dup
+      nodes.each do |node|
+        case node
+        when Prism::ClassNode
+          written = node.superclass
+          (parents[node.name.to_s] ||= Set.new) << last_name(written) if written
+        when Prism::SymbolNode, Prism::StringNode then spelled << node.unescaped.scrub.split("::").last.to_s
+        end
+        nodes.concat(node.compact_child_nodes)
+      end
+      loose = Redefined.assigned_constants(trees).to_set(&:to_s)
+      loose |= spelled if texts.each_value.any? { _1.include?("const_set") }
+      Lines.new(loose:, parents:)
+    end
+
+    # The last name of a superclass as written. One made by a call on a
+    # constant, as `Struct.new(:id)`, is the constant's.
+    #: (Prism::Node) -> String
+    def self.last_name(node)
+      node = node.receiver || node if node.is_a?(Prism::CallNode)
+      node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode) ? node.name.to_s : ""
+    end
+    private_class_method :last_name
 
     # The calls of raise and fail on self in the defs of the text's classes
     # and modules. A def in a block, in a def, in `class << other`, or on

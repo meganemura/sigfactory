@@ -47,7 +47,16 @@ class RaisesTest < Minitest::Test
 
   def test_a_name_is_free_where_no_text_defines_or_spells_it
     {
-      "config.active_support.disallowed_deprecation = :raise" => %w[raise fail],
+      "Rails.application.configure do\n  config.active_support.disallowed_deprecation = :raise\nend" => %w[raise fail],
+      "module Shop\n  class Application < Rails::Application\n    config.action_controller.action_on_unpermitted_parameters = :raise if Rails.env.test?\n  end\nend" => %w[raise fail],
+      "kept = Rails.application.configure do\n  config.active_support.disallowed_deprecation = :raise\nend" => %w[fail],
+      "Rails.application.configure do\n  config_accessor(config.active_support.disallowed_deprecation = :raise)\nend" => %w[fail],
+      "Rails.application.configure do\n  config.active_support.disallowed_deprecation = :raise.tap { config_accessor _1 }\nend" => %w[fail],
+      "Rails.application.configure do\n  config.active_support.disallowed_deprecation = :raise\nend\nconfig_accessor Rails.application.config.active_support.disallowed_deprecation" => %w[fail],
+      "Rails.application.configure do\n  config.active_support.disallowed_deprecation = :raise\nend\nmodule Quiet\n  def config = self\nend" => %w[fail],
+      "config.active_support.disallowed_deprecation = :raise" => %w[fail],
+      "Quiet.reader = :raise" => %w[fail],
+      "config_accessor(Struct.new(:x).new.x = :raise)" => %w[fail],
       "config_accessor :raise" => %w[fail],
       "enum :state, { pass: 0, fail: 1 }" => %w[raise],
       "%w[raise other].each { define_method(_1) { 5 } }" => %w[fail],
@@ -57,5 +66,15 @@ class RaisesTest < Minitest::Test
     }.each do |text, free|
       assert_equal free, Sigfactory::Raises.free({ "app/a.rb" => text }), text
     end
+  end
+
+  def test_the_lines_of_superclasses_are_read_by_the_last_name
+    lines = Sigfactory::Raises.lines(
+      "a.rb" => "Worker = Thread\nclass Jobs::Q < Shop::Base\nend\nclass Q < Struct.new(:id)\nend\nclass R < (Thread)\nend\nclass S\nend",
+      "b.rb" => "Object.const_set(:Late, Thread)"
+    )
+    assert_equal({ "Q" => Set["Base", "Struct"], "R" => Set[""] }, lines.parents)
+    assert_equal %w[Late Worker id], lines.loose.sort
+    assert_equal Set["Worker"], Sigfactory::Raises.lines("a.rb" => "Worker = Thread\nputs :Late").loose
   end
 end
