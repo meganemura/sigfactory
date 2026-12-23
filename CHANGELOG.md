@@ -63,26 +63,22 @@
 
 - Body inference no longer keeps a type that an untyped argument picked from an overload a signature adds with `| ...`, as bigdecimal adds `(BigDecimal) -> BigDecimal` to `Float#+`. The overloads the addition keeps are read too, so `1.0 + value` with an untyped value stays untyped. With scarp this needs a scarp that knows `--with-fixes`, its one switch for fixes of where Steep is unsound; sigfactory always passes it where the installed scarp names it.
 
-- With `SIGFACTORY_INDEX_WRITE_VALUE=1`, body inference can recover the string value of a literal indexed assignment used as a result or a single argument.
-
 - The untyped list no longer blames a different controller for a write to an instance variable in a callback.
 
 - With test checks on, a custom matcher can call its own helpers in match and failure message blocks.
 
-- With both `check_tests` and `spec_constants` on, a spec can read a root constant it sets before use. Its value stays untyped. Records keep their class declarations.
+- With `check_tests` on, a spec can read a root constant it sets before use. Its value stays untyped. Records keep their class declarations.
 
-- With `check_config` on, the application can keep its own methods in a configure block when it still uses the Rails implementation.
+- With `check_scripts` on, the application can keep its own methods in a configure block when it still uses the Rails implementation.
 
 - A callback that can return before a write no longer promises that value to the action or its view.
 
-- Turn on `check_config` to check configuration files and read the application as self in its verified configure block. Report when the receiver is unknown.
+- With `check_scripts` on, sigfactory reads the application as self in its verified configure block. Report when the receiver is unknown.
 
 - With the integer cast checked, a model or relation accepts a string for one integer id in a lookup.
 
 - A test target made from the initial Steepfile now reads the test signatures that the app ignores. Other excluded paths stay out of both targets.
-- Set `Sigfactory.check_tasks = true` to check Ruby tasks under `lib/tasks` on their own. A literal `require` can precede a blank line above the tasks. Refresh facts for format 65.
-
-- Set `Sigfactory.trace_delegates = true` to mark a public delegate to a collection proxy when the observed method and the checked generator agree. This is off by default. The facts format is now 64.
+- A literal `require` can precede a blank line above the tasks of a Rake file.
 
 - With `check_scripts` on, Steep now checks queries in Rake tasks, Rack files and Ruby scripts without a file extension.
 - Mailer action links also check the helper that collects action names as symbols.

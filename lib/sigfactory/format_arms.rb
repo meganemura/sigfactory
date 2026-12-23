@@ -7,9 +7,10 @@ module Sigfactory
   # out. Action Controller's MimeResponds#respond_to returns what the block
   # of the format it chose returns, nil for a format named without a block,
   # and raises when it chooses none, so the value is the union of the arms.
+  # The caller asks only where the app holds that body (Contracts.unkept).
   # It knows the parser's nodes and nothing of the checker or of files.
   # It reads only the plain form: every statement of the block that names
-  # the format variable is `format.<name>` with no block or with a block
+  # the format variable is `format.<name>`, a name of FORMATS, with no block or with a block
   # that takes no argument, and each arm ends with a call whose result the
   # checker typed, an assignment or an if of such values, a string, nil,
   # raise, or return. Anything else (a variant block, a condition around
@@ -18,15 +19,23 @@ module Sigfactory
   module FormatArms
     # The call that the respond_to block hands its arms to.
     MIME_RESPONDS = "::ActionController::MimeResponds#respond_to"
+    # The names that register an arm: any, all, and the types Action Pack
+    # and turbo-rails register. The collector answers other names too, and
+    # one of them may run its block at once and on itself
+    # (`format.instance_eval { html { 5 }; "t" }`), so what such a block
+    # gives is no value of an arm.
+    FORMATS = %i[any all html text js css ics csv vcf vtt md png jpeg gif bmp tiff svg webp mpeg mp3 ogg m4a webm mp4 otf ttf woff woff2
+                 xml rss atom yaml multipart_form url_encoded_form json pdf zip gzip turbo_stream].freeze #: Array[Symbol]
 
     # An arm that ends with raise or fail adds no type only where the app
-    # defines no method of the name (defined), since a def of its own may
-    # be what the call reaches, and it may return.
+    # defines no method of the name (replaced), since a def of its own may
+    # be what the call reaches, and it may return. A format's name counts the
+    # same way: a def of it may run the block with another end.
     # @rbs body: untyped
     # @rbs results: ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?
-    # @rbs defined: Enumerable[Symbol]
-    #: (untyped, ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?, ?Enumerable[Symbol]) -> String?
-    def self.type(body, results, defined = [])
+    # @rbs replaced: ^(Symbol) -> bool
+    #: (untyped, ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?, ^(Symbol) -> bool) -> String?
+    def self.type(body, results, replaced)
       last = body
       last = last.children.last while last.is_a?(::Parser::AST::Node) && last.type == :begin
       return nil unless last.is_a?(::Parser::AST::Node) && last.type == :block
@@ -42,7 +51,7 @@ module Sigfactory
       return nil if block.nil?
       # A break in the block, or a next or break in an arm, hands respond_to
       # or the arm a value that no arm ends with.
-      return nil if jumps?(block)
+      return nil if jumps?(block) || rewrites?(block, format)
 
       statements = block.type == :begin ? block.children : [block] #: Array[untyped]
 
@@ -51,7 +60,7 @@ module Sigfactory
       arms = statements.select { names?(_1, format) }
       return nil if arms.empty?
 
-      types = arms.map { arm(_1, format, results, defined) }
+      types = arms.map { arm(_1, format, results, replaced) }
       return nil if types.any?(&:nil?)
 
       join(types.flatten.uniq)
@@ -75,18 +84,19 @@ module Sigfactory
     # @rbs node: untyped
     # @rbs format: Symbol
     # @rbs results: ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?
-    # @rbs defined: Enumerable[Symbol]
-    #: (untyped, Symbol, ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?, Enumerable[Symbol]) -> Array[String]?
-    def self.arm(node, format, results, defined)
+    # @rbs replaced: ^(Symbol) -> bool
+    #: (untyped, Symbol, ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?, ^(Symbol) -> bool) -> Array[String]?
+    def self.arm(node, format, results, replaced)
       if node.type == :send
         # An arm given a block with & runs it as written in a block.
         return nil if node.children.drop(2).any? { _1.is_a?(::Parser::AST::Node) && _1.type == :block_pass }
 
-        return format_call?(node, format) ? ["nil"] : nil
+        return format_call?(node, format) && !replaced.call(node.children[1]) ? ["nil"] : nil
       end
       return nil unless node.type == :block && format_call?(node.children[0], format) && node.children[1].children.empty?
+      return nil if replaced.call(node.children[0].children[1])
 
-      value(node.children[2], results, defined)
+      value(node.children[2], results, replaced)
     end
 
     # Whether a break, next, or redo is written anywhere in the node.
@@ -99,6 +109,18 @@ module Sigfactory
       return true if %i[break next redo].include?(node.type)
 
       node.children.any? { jumps?(_1) }
+    end
+
+    # Whether the block gives the format's name another value, from which on
+    # a call on it registers no arm.
+    # @rbs node: untyped
+    # @rbs format: Symbol
+    #: (untyped, Symbol) -> bool
+    def self.rewrites?(node, format)
+      return false unless node.is_a?(::Parser::AST::Node)
+      return true if %i[lvasgn arg optarg procarg0 blockarg restarg kwarg kwoptarg kwrestarg shadowarg match_var].include?(node.type) && node.children[0] == format
+
+      node.children.any? { rewrites?(_1, format) }
     end
 
     # @rbs node: untyped
@@ -115,30 +137,29 @@ module Sigfactory
     # @rbs format: Symbol
     #: (untyped, Symbol) -> bool
     def self.format_call?(node, format)
-      node.type == :send && node.children[0]&.type == :lvar && node.children[0].children[0] == format
+      node.type == :send && node.children[0]&.type == :lvar && node.children[0].children[0] == format && FORMATS.include?(node.children[1])
     end
 
     # @rbs node: untyped
     # @rbs results: ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?
-    # @rbs defined: Enumerable[Symbol]
-    #: (untyped, ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?, ?Enumerable[Symbol]) -> Array[String]?
-    def self.value(node, results, defined = [])
+    # @rbs replaced: ^(Symbol) -> bool
+    #: (untyped, ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?, ^(Symbol) -> bool) -> Array[String]?
+    def self.value(node, results, replaced)
+      node = node.children.last while node && node.type == :begin
       return ["nil"] if node.nil? || node.type == :nil
-
-      node = node.children.last while node.type == :begin
-      return [] if node.type == :send && node.children[0].nil? && %i[raise fail].include?(node.children[1]) && !defined.include?(node.children[1])
+      return [] if node.type == :send && node.children[0].nil? && %i[raise fail].include?(node.children[1]) && !replaced.call(node.children[1])
       # A return leaves the def, so its value is one of the def's returns.
       return [] if node.type == :return
       # An assignment gives the value assigned. So does a call written as
       # an assignment (`x.name = v`, `x[k] = v`), whatever the writer returns.
-      return value(node.children.last, results, defined) if %i[lvasgn ivasgn].include?(node.type)
+      return value(node.children.last, results, replaced) if %i[lvasgn ivasgn].include?(node.type)
       if %i[send csend].include?(node.type) && node.location.respond_to?(:operator) && node.location.operator&.source == "="
-        assigned = value(node.children.last, results, defined)
+        assigned = value(node.children.last, results, replaced)
         # `x&.name = v` gives nil where x is nil, and writes nothing.
         return node.type == :csend ? assigned&.then { (_1 + ["nil"]).uniq } : assigned
       end
       if node.type == :if
-        branches = node.children.drop(1).map { value(_1, results, defined) }
+        branches = node.children.drop(1).map { value(_1, results, replaced) }
         return branches.any?(&:nil?) ? nil : branches.flatten.uniq
       end
       return ["::String"] if %i[str dstr].include?(node.type)

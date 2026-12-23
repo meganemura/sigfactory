@@ -1532,9 +1532,10 @@ end
       refute_includes proxy, "  def nope: "
       status, out, = Shop.sigfactory(dir, "check", "--no-baseline", "test/factories/customers.rb")
       assert_equal 1, status
-      assert_equal ["test/factories/customers.rb:4:4: [error] Cannot find compatible overloading of method `caption` of type `::FactoryBot::DefinitionProxy`\n",
-                    "test/factories/customers.rb:7:14: [error] Type `::FactoryBot::Evaluator` does not have method `name`\n"].sort,
-                   out.lines.grep(/customers\.rb/).sort
+      # The block of label reads name, an attribute of the factory around it,
+      # which its evaluator answers (FactoryNames).
+      assert_equal ["test/factories/customers.rb:4:4: [error] Cannot find compatible overloading of method `caption` of type `::FactoryBot::DefinitionProxy`\n"],
+                   out.lines.grep(/customers\.rb/)
     end
   end
 end
