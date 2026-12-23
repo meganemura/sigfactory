@@ -123,6 +123,32 @@ class ReplacedCallsTest < Minitest::Test
     assert_empty affected(bare.("Object", "method_missing"), ask).first
   end
 
+  # A module's call on self reaches the class that holds the module, and a
+  # class made from nothing holds what its block, a class below it, or code
+  # that takes it mixes in.
+  def test_a_def_of_a_made_class_answers_for_the_modules_it_holds
+    helper = "module Money\n  def note\n    [1].count\n  end\nend\n"
+    own = "def count = 7"
+    held = ->(rest, **more) { affected("#{helper}#{rest}\n", call(*COUNT), modules: %w[Money], **more).first.keys }
+    ["Pin = Class.new do\n  include Money\n  #{own}\nend", "def go\n  kind = Struct.new(:a) do\n    #{own}\n  end\n  kind.include(Money)\nend",
+     "def go(kind)\n  Class.new do\n    include kind\n    #{own}\n  end\nend", "Pin = Struct.new(:a) do\n  #{own}\nend\nTop = Class.new(Pin) { include Money }"].each do |rest|
+      assert_includes held.(rest), ["a.rb", 2], rest
+    end
+    ["Pin = Struct.new(:a) do\n  #{own}\nend", "Pin = Class.new do\n  include Comparable\n  #{own}\nend", "Pin = Class.new do\n  include Money\n  def size = 7\nend"].each do |rest|
+      assert_empty held.(rest), rest
+    end
+  end
+
+  def test_a_class_below_a_made_class_holds_modules_by_its_name
+    source = "module Money\n  def note\n    [1].count\n  end\nend\nclass Top < Struct.new(:a) { def count = 7 }\nend\nclass Pin < Top\nend\n"
+    held = lambda do |mixins|
+      hierarchy = Sigfactory::Receivers.hierarchy(parents: {}, modules: Set["Money"], mixins:)
+      Sigfactory::ReplacedCalls.new({ "a.rb" => source }, { "a.rb" => source }, hierarchy, ->(name) { LIBRARY.include?(name) }).affected([call(*COUNT)]).first.keys
+    end
+    assert_equal [["a.rb", 2]], held.({ "Pin" => ["Money"] })
+    assert_empty held.({ "Other" => ["Money"] })
+  end
+
   # The checkers give is_a? its type by the name, on any class.
   def test_is_a_counts_on_a_class_of_the_projects_own
     source = "class Box\n  def is_a?(other) = 7\n  def go = is_a?(Box)\nend\n"
