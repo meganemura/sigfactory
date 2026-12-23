@@ -120,7 +120,8 @@ module Sigfactory
         name = node.arguments&.arguments&.first
         return !name.nil? unless name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode)
 
-        UNSEEN.include?(name.unescaped.to_sym) || ClosedWorld::SENDS.include?(name.unescaped.to_sym)
+        # The names as text: bytes that are no UTF-8 make no Symbol.
+        [UNSEEN, ClosedWorld::SENDS].any? { |all| all.any? { _1.name == name.unescaped } }
       end
 
       # The types of what a node gives: nil among them for a value that the

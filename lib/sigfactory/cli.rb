@@ -1476,7 +1476,8 @@ module Sigfactory
     end
 
     # The diagnostics without the refusals of a nil that a test cannot read,
-    # since its class's `setup` writes the variable first (SetUp). The checker
+    # since its class's `setup` or the test itself writes the variable first
+    # (SetUp). The checker
     # reads the files that may hold one again, with a local that has no nil in
     # place of each such read.
     # @rbs project: Project

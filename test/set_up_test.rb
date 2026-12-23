@@ -25,6 +25,23 @@ class SetUpTest < Minitest::Test
     end
   end
 
+  # A variable that no write gives nil holds a value from the first one on.
+  def test_a_read_behind_a_write_or_a_test_of_the_variable
+    opened = " _order = (@order || raise)"
+    {
+      "  setup do\n    @order = Order.new\n    @order.save\n  end\n" => "  setup do#{opened}\n    @order = Order.new\n    _order.save\n  end\n",
+      "  def setup\n    super\n    @order = Order.new\n    @order.save\n  end\n" => "  def setup#{opened}\n    super\n    @order = Order.new\n    _order.save\n  end\n",
+      "#{WRITE}  teardown do\n    @order.destroy\n  end\n" => "#{WRITE}  teardown do#{opened}\n    _order.destroy\n  end\n",
+      "  test \"a\" do\n    go { @order = Order.new }\n    @order.save\n  ensure\n    if @order\n      @order.destroy\n    else\n      @order.save\n    end\n    @order.save if (ok && @order)\n    @order && @order.save\n  end\n" =>
+        "  test \"a\" do#{opened}\n    go { @order = Order.new }\n    @order.save\n  ensure\n    if @order\n      _order.destroy\n    else\n      @order.save\n    end\n    _order.save if (ok && @order)\n    @order && _order.save\n  end\n"
+    }.each { |body, expected| assert_equal in_class(expected), written(body) }
+    [
+      "  setup do\n    @order.save\n    @order = Order.new\n  end\n", "  setup do\n    @order = Order.new if ENV[\"A\"]\n    @order.save\n  end\n",
+      "  setup do\n    begin\n      @order = Order.new\n    rescue\n      retry\n    end\n    @order.save\n  end\n", "  teardown do\n    @order.save\n  end\n",
+      "  test \"a\" do\n    @order.save if ok || @order\n    @order.save unless @order\n  end\n"
+    ].each { |body| assert_nil written(body), body }
+  end
+
   # The write may not have run, or the read is not the test's own.
   def test_other_reads_stay
     reads = "  test \"a\" do\n    @order.total\n  end\n"
@@ -63,6 +80,11 @@ class SetUpTest < Minitest::Test
             @bought = 2
             [1].each { @kept = 2 }
             tap { @paid = 2 if ENV["PAID"] }
+            [1, 2].first(@bought)
+          end
+
+          teardown do
+            [1, 2].first(@bought)
           end
 
           test "a right call" do
@@ -82,7 +104,7 @@ class SetUpTest < Minitest::Test
       RUBY
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "test/set_up_blocks_test.rb")
       found = out.lines.filter_map { _1[/_test\.rb:(\d+):/, 1] }.uniq
-      assert_equal %w[15 19], found, out + err
+      assert_equal %w[20 24], found, out + err
       rbs = File.read(File.join(dir, "sig/sigfactory/set_up_blocks_test.rbs"))
       assert_match(/@bought: \(?::Integer/, rbs)
     end
