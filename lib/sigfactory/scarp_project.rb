@@ -449,6 +449,25 @@ module Sigfactory
       end
     end
 
+    # The types scarp printed for the exits of the defs at the given places
+    # (Project#printed_exits).
+    # @rbs places: Set[[String, Integer, String]]
+    #: (Set[[String, Integer, String]]) -> Hash[[String, Integer, String], Array[String]]
+    def printed_exits(places)
+      found = {} #: Hash[[String, Integer, String], Array[String]]
+      files = files_with_results
+      places.map(&:first).uniq.each do |path|
+        file = files[path] or next
+        next unless file["kind"] == "ruby" && file["status"] == "typed"
+
+        (file["results"] || []).each do |entry|
+          place = [path, entry.dig("start", "line"), entry.fetch("method_name")] #: [String, Integer, String]
+          found[place] = [entry.fetch("body_type"), *entry.fetch("returns").map { _1.fetch("type") }] if places.include?(place)
+        end
+      end
+      found
+    end
+
     # The value of the block of each call with no receiver whose name is
     # among names, as Project#block_results gives it, from the blocks
     # scarp's results list (`blocks`, the type of the value each block

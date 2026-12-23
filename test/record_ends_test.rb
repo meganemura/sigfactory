@@ -89,7 +89,7 @@ class RecordEndsTest < Minitest::Test
     ["::Array[::String]", "::Hash[::Symbol, ::Integer]", "[::Integer, ::String]", "{ :x => ::Integer }", "::Integer | ::Set[::String]", "untyped"].each do |type|
       assert_equal "{ :id => ::Integer, :more => untyped }", R.joined(["{ :id => ::Integer, :more => #{type} }"], %i[id more], false), type
     end
-    assert_nil R.joined(["{ :more => ::Array[::String] }"], %i[more], false)
+    assert_equal "{ :more => untyped }", R.joined(["{ :more => ::Array[::String] }"], %i[more], false)
   end
 
   def test_a_value_that_can_be_nil_is_untyped_where_the_method_is_called_twice
@@ -97,7 +97,7 @@ class RecordEndsTest < Minitest::Test
     assert_equal row, R.joined([row], %i[id name], false)
     assert_equal "{ :id => ::Integer, :name => untyped }", R.joined([row], %i[id name], true)
     assert_nil R.joined([ROW, "nil"], %i[id name], true)
-    assert_equal Set["row", "[]"], R.repeated("def a = row[:name] && row[:id]\ndef b = other\ndef c = other")
+    assert_equal Set["row"], R.repeated("def a = row[:name] && row[:id]\ndef b = other\ndef c = other\ndef d = takes(kept, kept)")
   end
 
   def test_only_a_read_of_a_written_key_leaves_the_record_standing
@@ -108,6 +108,60 @@ class RecordEndsTest < Minitest::Test
       call("dig", arguments: [["sym", ":id"], ["sym", ":x"]]), call("[]=", arguments: [["sym", ":id"], ["int", "::Integer"]]), call("merge"), call("to_h"), call("each"), call("=="),
       call("takes", receiver_type: "::Q", arguments: [["lvar", ROW]]), call("takes", receiver_type: "::Q", keywords: { "row" => ROW }), call("each", receiver_type: "::Array[#{ROW}]")
     ].each { |use| assert changed?(use), use.inspect }
+  end
+
+  # A call may take the hash where it is made, and nowhere else.
+  def test_where_a_call_takes_the_hash
+    text = <<~RUBY
+      def a = render(1, row, json: row)
+      def b(h) = render(h, json: other)
+      def c = send(:takes, row)
+      def d = Box.new(row)
+      def e = list[0] = row
+      def f = (render(row); render(h))
+      def g
+        h = row
+        i = row || h
+      end
+    RUBY
+    handed = R.handed(text, Set["row"])
+    assert_equal Set[[1, "render", 1], [1, "render", "json"]], handed.places
+    assert_equal Set[[8, "h"]], handed.written
+
+    places = { "a.rb" => R::Handed.new(places: Set[[2, "render", 0], [2, "takes", 0]], written: Set[[4, "h"]]) }
+    give = ->(name, reached: []) { call(name, receiver_type: "::Q", arguments: [["send", ROW]]).with(reached: reached) }
+    changed = ->(one, own = {}) { R.changed?(ROW, [one], [], places, own) }
+    refute changed.(give.("render"))
+    assert changed.(give.("other"))
+    assert changed.(call("render", receiver_type: "::Q", arguments: [["int", "::Integer"], ["send", ROW]]))
+    # A method of the code by the name may keep it, unless the call surely
+    # reaches another.
+    own = { "takes" => ["::Q#takes"] }
+    assert changed.(give.("takes"), own)
+    assert changed.(give.("takes", reached: ["::Q#takes"]), own)
+    refute changed.(give.("takes", reached: ["::Hash#takes"]), own)
+    assert_equal Set["takes"], R.defined("def takes(h) = h\ndef update = 1")
+  end
+
+  def test_every_other_value_of_the_type_is_new_too
+    places = { "a.rb" => R::Handed.new(places: Set.new, written: Set[[4, "h"]]) }
+    write = ->(line, type = ROW) { Sigfactory::Reassigned::LocalWrite.new(path: "a.rb", line: line, column: 0, name: "h", type: type, loose: false) }
+    row = ->(line) { Sigfactory::Results::Result.new(path: "a.rb", line: line, owner: "::Q", name: "row", singleton: false, body: ROW, body_text: nil, input: nil, returns: [], built: false) }
+    fresh = ->(writes, results) { R.fresh?(ROW, writes, results, { ["a.rb", 1, "row"] => %i[id name] }, places) }
+    assert fresh.([write.(4), write.(5, "::Integer")], [row.(1)])
+    refute fresh.([write.(5)], [row.(1)])
+    refute fresh.([write.(4)], [row.(1), row.(2)])
+  end
+
+  # The checker prints a type for `x ? y : 1` with y untyped, so only the
+  # plain values keep theirs.
+  def test_the_keys_whose_type_the_checker_prints_as_it_is
+    sure = ->(text) { R.scan(text).map { _1.sure.to_a.sort } }
+    assert_equal [%i[a b c d e f]], sure.(%q(def row = { a: 1, b: "#{x}", c: A::B, d: @e, e: x, f: self.y.z }))
+    assert_equal [[]], sure.("def row(x) = { a: x ? x : 1, b: y(x), c: x, d: y { 1 }, e: [x], f: { g: x }, h: y(1).z }\n")
+    assert_equal [%i[a]], sure.("def row(x)\n  return { a: 1, b: x } if x\n  { a: 2, b: 1 }\nend\n")
+    assert_equal "{ :a => ::Integer, :b => untyped } | nil", R.known("({ :a => ::Integer, :b => ::String } | nil)", Set[:a])
+    assert_nil R.known("::Hash[::Symbol, untyped]", Set[:a])
   end
 
   def test_the_names_that_code_may_wrap_or_keep

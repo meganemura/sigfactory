@@ -590,6 +590,19 @@ module Sigfactory
     # : (?Array[String]) -> Array[Results::Result]
     def results: (?Array[String]) -> Array[Results::Result]
 
+    # The types Steep printed for the exits of the defs at the given places,
+    # by path, line, and name: the body's and each return value's. Results
+    # gives untyped for a hash with one untyped value; a caller that reads
+    # the values apart (RecordEnds.known) asks here.
+    # @rbs places: Set[[String, Integer, String]]
+    # : (Set[[String, Integer, String]]) -> Hash[[String, Integer, String], Array[String]]
+    def printed_exits: (Set[[ String, Integer, String ]]) -> Hash[[ String, Integer, String ], Array[String]]
+
+    # The returns written in the node, those of a nested def or lambda aside.
+    # @rbs node: untyped
+    # : (untyped) -> Array[untyped]
+    def returns_in: (untyped) -> Array[untyped]
+
     # The value of the block of each call with no receiver whose name is
     # among names, in the given files or in every file the Steepfile
     # checks, as a Result at the line the call opens on, with the call's
