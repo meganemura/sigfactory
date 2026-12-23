@@ -135,10 +135,6 @@ module Sigfactory
 
     @db: bool
 
-    @tasks: bool
-
-    @config_files: bool
-
     @scripts: bool
 
     @known: ^(String) -> bool
@@ -289,10 +285,8 @@ module Sigfactory
     # as the tests, as config/sigfactory.rb's check_scripts says. Whether it
     # changed what the checker reads.
     # @rbs on: bool
-    # @rbs config: bool
-    # @rbs tasks: bool
-    # : (bool, ?tasks: bool, ?config: bool) -> bool
-    def checking_scripts: (bool, ?tasks: bool, ?config: bool) -> bool
+    # : (bool) -> bool
+    def checking_scripts: (bool) -> bool
 
     # Reads the Steepfile with Steep's `implicitly_returns_nil!` in every
     # target, or as the app wrote it again. The rounds of types from bodies
@@ -637,11 +631,6 @@ module Sigfactory
     # @rbs paths: Array[String]
     # : (?Array[String]) -> Array[Results::Assignment]
     def assignments: (?Array[String]) -> Array[Results::Assignment]
-
-    # Compiled templates have virtual paths. Keep their stores separate
-    # from assignments, whose owners are classes of the app.
-    # : () -> Array[Results::Assignment]
-    def template_assignments: () -> Array[Results::Assignment]
 
     # Every write to a local variable Steep type checked in the given files,
     # or in every file the Steepfile checks, with the type of the written
@@ -1389,13 +1378,6 @@ module Sigfactory
     # : (untyped, untyped, Hash[untyped, untyped]) -> String
     def body_type: (untyped, untyped, Hash[untyped, untyped]) -> String
 
-    # Ruby evaluates the literal once and keeps it as the assignment
-    # value on normal completion. An explicit call of []= has no such
-    # operator and can return whatever the writer chooses.
-    # @rbs node: untyped
-    # : (untyped) -> bool
-    def string_index_write?: (untyped) -> bool
-
     # The type Steep gives a value, or untyped when a call in it chose one
     # of several overloads by an untyped argument: Steep takes the first
     # overload an untyped argument fits, so the type would hold for that
@@ -1507,13 +1489,6 @@ module Sigfactory
     # @rbs holder: untyped
     # : (untyped, untyped, ?block: bool, ?holder: untyped) -> bool
     def overload_by_untyped?: (untyped, untyped, ?block: bool, ?holder: untyped) -> bool
-
-    # Whether the node writes a local variable outside a nested def, class,
-    # or module, a write in a block included: the block may run before the
-    # next statement.
-    # @rbs node: untyped
-    # : (untyped) -> bool
-    def writes_local?: (untyped) -> bool
 
     # What a call passes, as Overloads reads it.
     # @rbs arguments: Array[untyped]

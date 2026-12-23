@@ -3714,3 +3714,8 @@ end
     end
   end
 end
+
+# PlainShadows reads DEFINERS at load, so it comes after it, whichever of
+# these files is asked for first.
+require_relative "given_names"
+require_relative "plain_shadows"

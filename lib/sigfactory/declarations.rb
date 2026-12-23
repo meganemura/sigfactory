@@ -313,7 +313,7 @@ module Sigfactory
         name = written.interface? || (directives && !written.absolute?) ? nil : resolve(written, context, known)
         FalseSignatures::Claims::Relation.new(owner: owner, how: how, name: name, at: at)
       end
-      FalseSignatures::Claims.new(namespaces: @namespaces, relations: relations, constants: @constants, methods: @methods)
+      FalseSignatures::Claims.new(namespaces: @namespaces, relations: relations, constants: @constants, methods: @methods, unsaid: [])
     end
 
     # @rbs name: String

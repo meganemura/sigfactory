@@ -59,12 +59,6 @@ module Sigfactory
     # stops once the controller has performed or raised.
     HALTS: Set[Symbol]
 
-    # Whether the research allowlist for a before_action whose def a
-    # module holds is on: the def at the place the booted app names for
-    # the callback's method counts, not only one the superclasses hold.
-    # : () -> bool
-    def self.placed_callbacks?: () -> bool
-
     # What the booted app says of the libraries that run its code: the class
     # each load hook ran its blocks on, whether its Psych loads YAML with no
     # class but its own plain ones, whether code outside the texts may call
@@ -756,11 +750,6 @@ module Sigfactory
       # nearest class above it that the texts define.
       # : (String, Symbol) -> [String, Def]?
       def find: (String, Symbol) -> [ String, Def ]?
-
-      # The def written at a place, in a class body or a module body, with
-      # the class or module whose body holds it.
-      # : (String, Integer) -> [String, Def]?
-      def placed: (String, Integer) -> [ String, Def ]?
 
       # : (Prism::Node) -> Array[Symbol]
       def self.writes: (Prism::Node) -> Array[Symbol]

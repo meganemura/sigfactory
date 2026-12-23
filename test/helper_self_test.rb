@@ -245,4 +245,33 @@ class HelperSelfTest < Minitest::Test
     FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
     File.write(File.join(dir, path), text)
   end
+
+  # A library may define a helper as the routes load, as Devise does for each
+  # `devise_for`. Rails loads them at the first request, so the check loads
+  # them before it reads what a view answers.
+  def test_a_helper_calls_what_the_routes_gave_the_views
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      FileUtils.mkdir_p(File.join(dir, "app/controllers"))
+      File.write(File.join(dir, "app/controllers/orders_controller.rb"), "class OrdersController < ActionController::Base\n  def show = head(:ok)\nend\n")
+      File.write(File.join(dir, "config/routes.rb"), <<~RUBY)
+        Rails.application.routes.draw do
+          ActionController::Base.class_eval do
+            def member_signed_in? = true
+            helper_method :member_signed_in?
+          end
+          resources :orders, only: :show
+        end
+      RUBY
+      File.write(File.join(dir, "app/helpers/members_helper.rb"), <<~RUBY)
+        module MembersHelper
+          def greeting = member_signed_in? ? "Hello" : ""
+          def farewell = member_singed_in? ? "Bye" : ""
+        end
+      RUBY
+      FileUtils.rm(File.join(dir, "app/mailers/receipt_mailer.rb"))
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal %w[3], out.lines.filter_map { _1[/members_helper\.rb:(\d+):/, 1] }, out + err
+    end
+  end
 end

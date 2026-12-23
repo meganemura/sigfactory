@@ -8,9 +8,11 @@ require "optparse"
 require_relative "answering_classes"
 require_relative "assigned"
 require_relative "changed_reads"
+require_relative "condition_self"
 require_relative "guarded"
 require_relative "guards"
 require_relative "helper_self"
+require_relative "test_helper_self"
 require_relative "init"
 require_relative "joined_tables"
 require_relative "literal_constants"
@@ -26,6 +28,15 @@ require_relative "past_columns"
 require_relative "needed"
 require_relative "or_raise"
 require_relative "ranged_rand"
+require_relative "set_up"
+require_relative "nil_given"
+require_relative "loaded_methods"
+require_relative "settled_locals"
+require_relative "factory_names"
+require_relative "test_blocks"
+require_relative "library_gaps"
+require_relative "match_values"
+require_relative "test_nils"
 require_relative "required_constants"
 require_relative "scarp_project"
 require_relative "stats"
@@ -59,6 +70,7 @@ module Sigfactory
     # @rbs @pure_results: Array[String]?
     # @rbs @steady_results: Hash[String, bool]?
     # @rbs @decisions: Results::Decisions?
+    # @rbs @test_classes: TestHelperSelf::Known?
     # @rbs @unanswered: Hash[String, String]
     # @rbs @said_anew: Hash[String, String]
 
@@ -192,7 +204,7 @@ module Sigfactory
       # the app is read once unless that changed, as in declared_facts.
       project, declared = library_declarations(@workspace.facts)
       facts = if project && declared
-                read = @workspace.reflect(declared.claims, declared.names, @workspace.unknown_references(project.checked_files, declared), standard_libraries(project),
+                read = @workspace.reflect(@workspace.asking(declared, project.checked_files), declared.names, @workspace.unknown_references(project.checked_files, declared), standard_libraries(project),
                                            checked: project.checked_files)
                 # The app is read again with the libraries it says it can
                 # call declared and the tests it checks, as fresh_facts would.
@@ -200,7 +212,7 @@ module Sigfactory
                   read
                 else
                   declared = declarations(project)
-                  @workspace.reflect(declared.claims, declared.names, @workspace.unknown_references(project.checked_files, declared), standard_libraries(project),
+                  @workspace.reflect(@workspace.asking(declared, project.checked_files), declared.names, @workspace.unknown_references(project.checked_files, declared), standard_libraries(project),
                                            checked: project.checked_files)
                 end
               else
@@ -270,8 +282,10 @@ module Sigfactory
         unless asked.empty?
           classes, needs = asked.select { Interfaces.at_every_call?(_1) }.partition { Interfaces.taken?(_1) }
           handed, needs = needs.partition { Interfaces.handed_on?(_1) }
+          kept, needs = needs.partition(&:kept)
           said << "gave #{count(needs.size, "parameter")} an interface of what the body needs" \
-                  "#{", #{classes.size} the class that Active Record takes" unless classes.empty?}#{", #{handed.size} the type of the place it is handed on to" unless handed.empty?}; " \
+                  "#{", #{kept.size} one of what the object needs" unless kept.empty?}" \
+                  "#{", #{classes.size} the class that a library takes" unless classes.empty?}#{", #{handed.size} the type of the place it is handed on to" unless handed.empty?}; " \
                   "#{asked.count { Interfaces.any?(_1) }} more take any value"
         end
         said << "wrote void for #{count(unread, "method")} whose value no call by name reads" unless unread.zero?
@@ -341,7 +355,7 @@ module Sigfactory
       project.reading(loaded_libraries(facts))
       tests = project.checking_tests(facts&.check_tests || false, apart: facts&.test_patches&.any? || false)
       db = project.checking_db(facts&.check_db || false)
-      scripts = project.checking_scripts(facts&.check_scripts || false, tasks: facts&.check_tasks || false, config: facts&.check_config || false)
+      scripts = project.checking_scripts(facts&.check_scripts || false)
       # The signatures declare RakeFiles::MAIN only where Reflect saw what
       # Rake extends main with.
       project.raking(!(facts&.rake_files&.extends || []).empty?)
@@ -1028,7 +1042,7 @@ module Sigfactory
       @unanswered.merge!(answering.failed.select { |path, _| files.key?(path) }) unless answering.equal?(project)
       project.reread
       written = assignments.group_by { [_1.path, _1.line, _1.name] }
-                           .select { |_, rows| rows.all? { Results.arms(_1.type).none? { |arm| HOLLOW.include?(arm) || arm.end_with?("?") } } }
+                           .select { |_, rows| rows.all? { holds_value?(_1.type) } }
                            .keys.to_set #: Set[[String, Integer, String]]
       names = files.flat_map { |path, text| Parameters.names_in(path, text) }
       publics = Signatures::Writer.new(facts, declared, sources, @workspace.contracts).own_publics
@@ -1094,9 +1108,13 @@ module Sigfactory
     #: (Project, Facts, Declarations, Array[Outline::Namespace]) -> Array[HelperSelf::Note]
     def mixed_code(project, facts, declared, sources)
       modules, known = Signatures.mixed_helpers(facts, declared, sources, @workspace.contracts)
-      return [] if modules.empty?
-
       checked = ruby_texts(project)
+      tests = checked.select { |path, _| TestHelperSelf.test?(path) }
+      if modules.empty?
+        project.mixed_at(by_line(test_helper_code(facts, declared, sources, tests, checked)))
+        return []
+      end
+
       read, unread = facts.templates.partition(&:code)
       texts = HelperSelf::Texts.new(
         checked:, others: @workspace.other_texts(checked.keys + facts.templates.map(&:path)),
@@ -1104,9 +1122,30 @@ module Sigfactory
       )
       views = facts.namespaces.select { _1.kind == "module" && _1.self_type == Signatures::VIEW }.to_set(&:name)
       notes = HelperSelf.notes(modules, texts, facts.routes, views, known)
-      project.mixed_at(notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, _1.type] } })
+      project.mixed_at(by_line(notes + test_helper_code(facts, declared, sources, tests, checked)))
       notes
     end
+
+    # The defs of a module that the tests define and mix into their classes,
+    # each with what the classes of its callers have in common.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs sources: Array[Outline::Namespace]
+    # @rbs tests: Hash[String, String]
+    # @rbs checked: Hash[String, String]
+    #: (Facts, Declarations, Array[Outline::Namespace], Hash[String, String], Hash[String, String]) -> Array[TestHelperSelf::Note]
+    def test_helper_code(facts, declared, sources, tests, checked)
+      return [] if tests.empty?
+
+      others = checked.except(*tests.keys).values + @workspace.other_texts(checked.keys).values
+      @test_classes = known = Signatures.test_helpers(facts, declared, sources, @workspace.contracts)
+      TestHelperSelf.notes(tests, others, known)
+    end
+
+    # The types of self that the notes give, by path and line.
+    # @rbs notes: Array[HelperSelf::Note | TestHelperSelf::Note]
+    #: (Array[HelperSelf::Note | TestHelperSelf::Note]) -> Hash[String, Hash[Integer, String]]
+    def by_line(notes) = notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, _1.type] } }
 
     # The defs and blocks of the checked code that run before a model's row
     # is written, each where its opening line can take a note. The project
@@ -1237,6 +1276,8 @@ module Sigfactory
     #: (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def checked(project, facts, paths, untyped:)
       found = without_ranged_rand(project, in_other_forms(project, untyped, paths), paths)
+      found = without_condition_self(project, facts, without_rake_self(project, facts, found))
+      found = without_ruled_nils(project, facts, without_nil_given(project, facts, without_set_up(project, found)))
       if found.any? { |diagnostic,| WrappedLists.speaks?(diagnostic) }
         # Tests that the check leaves out run in no process of the app.
         files = ruby_texts(project)
@@ -1363,6 +1404,204 @@ module Sigfactory
       checked.reject { |row, _| gone.include?(row) }
     end
 
+    # The diagnostics without the refusals of a nil that a test cannot read,
+    # since its class's `setup` writes the variable first (SetUp). The checker
+    # reads the files that may hold one again, with a local that has no nil in
+    # place of each such read.
+    # @rbs project: Project
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    #: (Project, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_set_up(project, checked)
+      classes = @test_classes or return checked
+      refused = checked.map(&:first).select { TestHelperSelf.test?(_1.path) && ReaderTests.nil?(_1) }.group_by(&:path)
+      files = ruby_texts(project).slice(*refused.keys).select { |_, text| SetUp.may?(text) }
+      return checked if files.empty?
+
+      code = @workspace.other_texts([])
+      return checked unless SetUp.settled?(code.values)
+
+      typed = (@decisions || Results::NONE).variables.filter_map { |variable| [variable.owner.delete_prefix("::"), variable.name] if variable.type } #: Array[[String, String]]
+      writes = project.answering_results.assignments(files.keys).group_by { [_1.owner.to_s.delete_prefix("::"), _1.name] }
+      known = lambda do |owner, name|
+        rows = writes.fetch([owner, name], [])
+        above = classes.above.call(owner)
+        typed.include?([owner, name]) && rows.any? && rows.all? { holds_value?(_1.type) } && above.intersect?(SetUp::CASES) &&
+          code.values.sum { |text| text.scan(/\b#{Regexp.escape(owner.split("::").last.to_s)}\b/).size } == 1 && !written_above?(code, above - [owner], name)
+      end #: ^(String, String) -> bool
+      read = files.transform_values { SetUp.new(_1, known) }
+      texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
+      return checked if texts.empty?
+
+      after = project.telling({}, in_place: texts) do
+        again = project.diagnostics(texts.keys).map(&:first)
+        # A file the checker fails on has no refusal left, and shows none gone.
+        texts = texts.except(*project.failed.keys)
+        again
+      end
+      gone = texts.keys.flat_map { |path| read.fetch(path).gone(refused.fetch(path), after.select { _1.path == path }) }.to_set
+      checked.reject { |row, _| gone.include?(row) }
+    end
+
+    # The diagnostics without the refusals of a nil that a test writes out for
+    # a column of `Model.new` (NilGiven). The checker reads the files that may
+    # hold one again, with a value of any type in place of each such nil.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    #: (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_nil_given(project, facts, checked)
+      refused = checked.map(&:first).select { TestHelperSelf.test?(_1.path) && NilGiven.may?(_1) }.group_by(&:path)
+      return checked if refused.empty?
+
+      columns = facts.models.to_h { |model| [model.name, model.attributes.map(&:name)] }
+      code = @workspace.other_texts([])
+      definitions = Redefined.definitions(code)
+      # A writer whose name the text does not say may be the column's.
+      return checked if definitions.any? do |one|
+        one.names.nil? ? !one.label.start_with?("prepend", "load of a computed path") : NilGiven::STORES.any? { ClosedWorld.gives?(one, _1) }
+      end
+
+      taken = {} #: Hash[String, bool]
+      takes = lambda do |model, column|
+        columns.fetch(model, []).include?(column) && taken.fetch("#{column}=") { |writer| taken[writer] = writers_take_nil?(code, definitions, writer) }
+      end #: ^(String, String) -> bool
+      read = ruby_texts(project).slice(*refused.keys).to_h { |path, text| [path, NilGiven.new(text, refused.fetch(path), takes)] }
+      texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
+      return checked if texts.empty?
+
+      after = project.telling({}, in_place: texts) do
+        again = project.diagnostics(texts.keys).map(&:first)
+        # A file the checker fails on has no refusal left, and shows none gone.
+        texts = texts.except(*project.failed.keys)
+        again
+      end
+      gone = texts.keys.flat_map { |path| read.fetch(path).gone(checked.map(&:first).select { _1.path == path }, after.select { _1.path == path }) }.to_set
+      checked.reject { |row, _| gone.include?(row) }
+    end
+
+    # The diagnostics without the calls of Rake's own methods in a `.rb` file
+    # that defines tasks (RakeFiles.tasks?), where the app's Rake files show
+    # what Rake gives main.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    #: (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_rake_self(project, facts, checked)
+      return checked if (facts.rake_files&.extends || []).empty?
+
+      refused = checked.map(&:first).group_by(&:path).select { |path, rows| !RakeFiles.file?(path) && RakeFiles.tasks?(rows) }
+      return checked if refused.empty?
+
+      texts = ruby_texts(project).slice(*refused.keys).filter_map { |path, text| (wrapped = RakeFiles.wrap(text).first) && [path, wrapped] }.to_h
+      return checked if texts.empty?
+
+      after = project.telling({}, in_place: texts) do
+        again = project.diagnostics(texts.keys).map(&:first)
+        # A file the checker fails on has no refusal left, and shows none gone.
+        texts = texts.except(*project.failed.keys)
+        again
+      end
+      gone = texts.keys.flat_map { |path| RakeFiles.gone(refused.fetch(path), after.select { _1.path == path }) }.to_set
+      checked.reject { |row, _| gone.include?(row) }
+    end
+
+    # The diagnostics without the calls of a condition that a controller
+    # hands to a macro, which runs it on the controller and not on the class
+    # (ConditionSelf). The checker reads those files again so.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    #: (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_condition_self(project, facts, checked)
+      controllers = facts.controllers.to_set(&:name)
+      refused = checked.map(&:first).select { ConditionSelf.may?(_1, controllers) }.group_by(&:path)
+      return checked if refused.empty?
+
+      read = ruby_texts(project).slice(*refused.keys).to_h { |path, text| [path, ConditionSelf.new(text, refused.fetch(path))] }
+      texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
+      return checked if texts.empty?
+
+      after = project.telling({}, in_place: texts) do
+        again = project.diagnostics(texts.keys).map(&:first)
+        # A file the checker fails on has no refusal left, and shows none gone.
+        texts = texts.except(*project.failed.keys)
+        again
+      end
+      gone = texts.keys.flat_map { |path| read.fetch(path).gone(after.select { _1.path == path }) }.to_set
+      checked.reject { |row, _| gone.include?(row) }
+    end
+
+    # How often the tests are read again for a nil that shows only once the
+    # one in front of it is ruled out, as in `Order.first.customer.name`. A
+    # nil that is left keeps its finding.
+    NILS_BEHIND = 4 #: Integer
+
+    # The diagnostics without the calls that are refused for a nil alone, in
+    # a test (TestNils) or behind lines that rule the nil out (SettledLocals,
+    # LibraryGaps, MatchValues). The checker reads the files that hold one again, with the
+    # nil ruled out of each such receiver, so a misspelled call stays.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    #: (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_ruled_nils(project, facts, checked)
+      rows = checked.map(&:first).group_by(&:path)
+      settled = SettledLocals.new(writers(facts)) { text_of(_1) }
+      gaps = LibraryGaps.new(writers(facts)) { text_of(_1) }
+      defines = writers(facts)
+      matched = MatchValues.new(-> { defines.call("=~", nil) }) { text_of(_1) }
+      refused = checked.map(&:first).select { TestNils.may?(_1) || (TestNils.nil?(_1) && (settled.settled?(_1) || gaps.known?(_1) || matched.given?(_1))) }.group_by(&:path)
+      return checked if refused.empty?
+
+      first = ruby_texts(project).slice(*refused.keys)
+      read = first.to_h { |path, text| [path, TestNils.new(text, refused.fetch(path))] }
+      texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
+      after = {} #: Hash[String, Array[Diagnostic]]
+      rounds = NILS_BEHIND
+      until texts.empty? || rounds.zero?
+        rounds -= 1
+        again = project.telling({}, in_place: texts) do
+          found = project.diagnostics(texts.keys).map(&:first)
+          # A file the checker fails on has no refusal left, and shows none
+          # gone.
+          texts = texts.except(*project.failed.keys)
+          found
+        end
+        texts.each_key { |path| after[path] = again.select { _1.path == path } }
+        texts = texts.filter_map { |path, text| (more = TestNils.new(text, after.fetch(path).select { TestNils.may?(_1) }).written) && [path, more] }.to_h
+      end
+      gone = after.flat_map { |path, left| read.fetch(path).gone(rows.fetch(path), left) }.to_set
+      checked.reject { |row, _| gone.include?(row) }
+    end
+
+    # Whether each definition the app has of the writer is a def that takes a
+    # nil as Rails' own writer does.
+    # @rbs code: Hash[String, String]
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs writer: String
+    #: (Hash[String, String], Array[Redefined::Definition], String) -> bool
+    def writers_take_nil?(code, definitions, writer)
+      definitions.select { ClosedWorld.gives?(_1, writer) }.all? { |definition| definition.label == "def" && NilGiven.takes_nil?(code.fetch(definition.path), definition.line, writer) }
+    end
+
+    # Whether a text opens one of the classes and modules above a test class
+    # and names the variable: the types of the class's own writes do not say
+    # what that code writes.
+    # @rbs code: Hash[String, String]
+    # @rbs above: Array[String]
+    # @rbs name: String
+    #: (Hash[String, String], Array[String], String) -> bool
+    def written_above?(code, above, name)
+      opens = /\b(?:class|module)\s+(?:::)?(?:\w+::)*(?:#{Regexp.union(above.map { _1.split("::").last.to_s }).source})\b/
+      code.each_value.any? { |text| text.match?(/#{Regexp.escape(name)}\b/) && text.match?(opens) }
+    end
+
+    # Whether a written value of the type is one: never nil, and none that
+    # the checker does not know.
+    # @rbs type: String
+    #: (String) -> bool
+    def holds_value?(type) = Results.arms(type).none? { |arm| HOLLOW.include?(arm) || arm.end_with?("?") }
+
     # The def of a method that no other def of the app, and nothing that
     # runs, may stand in for, by its declaration.
     # @rbs files: Hash[String, String]
@@ -1477,8 +1716,11 @@ module Sigfactory
     # What the project gave for the paths, each diagnostic in the model's
     # words where the facts explain it, with the denied claims among them.
     # A migration's refusal that stands on past columns alone is left out,
-    # and so is a constant that the file's own require brings, and a keyword
-    # that OpenStruct takes.
+    # and so is a constant that the file's own require brings or that the file
+    # writes at its top, a keyword that OpenStruct takes, and a view helper
+    # that sigfactory's own signature mixes into a test. A nil that the lines
+    # above rule out of a type with other classes went before, where the checker
+    # said of the call without it (without_ruled_nils).
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
     # @rbs facts: Facts
     # @rbs denied: Array[Diagnostic]
@@ -1492,9 +1734,14 @@ module Sigfactory
       required = RequiredConstants.new(facts, -> { @workspace.other_texts([]) }) { text_of(_1) }
       joined = JoinedTables.new(facts) { text_of(_1) }
       structs = OpenStructs.new(-> { @workspace.other_texts([]) }) { text_of(_1) }
+      loaded = LoadedMethods.new(-> { @workspace.other_texts([]) }) { text_of(_1) }
+      settled = SettledLocals.new(writers(facts)) { text_of(_1) }
+      factories = FactoryNames.new { text_of(_1) }
+      blocks = TestBlocks.new { text_of(_1) }
+      gaps = LibraryGaps.new(writers(facts)) { text_of(_1) }
       wide = WideArguments.new(facts) { text_of(_1) }
       kept = presented(checked, facts)
-             .reject { |diagnostic, call| required.brought?(diagnostic) || joined.taken?(diagnostic, call) || structs.taken?(diagnostic) || answering.answers?(diagnostic) }
+             .reject { |diagnostic, call| required.brought?(diagnostic) || joined.taken?(diagnostic, call) || structs.taken?(diagnostic) || answering.answers?(diagnostic) || loaded.brought?(diagnostic) || factories.answered?(diagnostic) || blocks.answered?(diagnostic) || (!TestNils.nil?(diagnostic) && (settled.settled?(diagnostic) || gaps.known?(diagnostic))) || own_mixin?(diagnostic, facts) }
              .filter_map { |diagnostic, call| past.settle(diagnostic, call) }
              .filter_map { |diagnostic, call| wide.settle(diagnostic, call) }
       needed = Needed.new((@decisions || Results::NONE).interfaces)
@@ -1503,6 +1750,43 @@ module Sigfactory
         said.kind ? said : needed.rewrite(said) { text_of(diagnostic.path) }
       end
       among(found, denied.select { paths.empty? || paths.include?(_1.path) })
+    end
+
+    # Whether the app may define a method of a name, on an object of the
+    # class where that is given. A def in the body of another model is none of
+    # a model that does not descend from it.
+    # @rbs facts: Facts
+    #: (Facts) -> ^(String, String?) -> bool
+    def writers(facts)
+      known = nil #: Array[Redefined::Definition]?
+      models = facts.models.to_h { [_1.name, _1.superclass.delete_prefix("::")] }
+      lambda do |name, owner|
+        above = [owner].compact
+        above << models.fetch(above.last) while models.key?(above.last) && !above.include?(models[above.last])
+        definitions = (known ||= Redefined.definitions(@workspace.other_texts([])))
+        definitions.any? do |one|
+          next false unless ClosedWorld.gives?(one, name)
+
+          owners = one.owners || [] #: Array[String]
+          other = one.label == "def" && models.key?(owner) && owners.any? && owners.all? { models.key?(_1) && !above.include?(_1) }
+          !other
+        end
+      end
+    end
+
+    # Whether the diagnostic says that a class which mixes in a view helper
+    # is no view, in a signature sigfactory wrote. The app does mix it in, as
+    # a test of the helper may, and the self type of the helper is
+    # sigfactory's: no code of the app is wrong, and the file is not the
+    # app's to change. The helper's methods stay on the class.
+    # @rbs diagnostic: Diagnostic
+    # @rbs facts: Facts
+    #: (Diagnostic, Facts) -> bool
+    def own_mixin?(diagnostic, facts)
+      return false unless diagnostic.id == "RBS::ModuleSelfTypeError" && diagnostic.path.start_with?("#{Workspace::SIGNATURES}/")
+
+      helper = text_of(diagnostic.path)&.lines&.[](diagnostic.line - 1)&.[](/\A\s*include ::(\S+)$/, 1)
+      !helper.nil? && facts.namespace(helper)&.self_type == Signatures::VIEW
     end
 
     # The denied claims put among Steep's diagnostics, which come file by
@@ -1651,11 +1935,7 @@ module Sigfactory
                  *([[Init::STEEPFILE, Facts::Untyped.new(subject: "db/", reason: "#{reason}, so the checker does not read db/ although check_db is on",
                                                         fix: "add `check \"db\"` to the target that checks app/", library: nil)]] if facts.check_db),
                  *([[Init::STEEPFILE, Facts::Untyped.new(subject: "config/, Rake tasks, and scripts", reason: "#{reason}, so the checker does not read them although check_scripts is on",
-                                                        fix: "add `check \"config\"` and the other files to the target that checks app/", library: nil)]] if facts.check_scripts),
-                 *([[Init::STEEPFILE, Facts::Untyped.new(subject: "config/", reason: "#{reason}, so the checker does not read the configuration files although check_config is on",
-                                                        fix: "add the configuration files to the target that checks app/", library: nil)]] if facts.check_config && !facts.check_scripts),
-                 *([[Init::STEEPFILE, Facts::Untyped.new(subject: "lib/tasks/", reason: "#{reason}, so the checker does not read the tasks although check_tasks is on",
-                                                        fix: "add the task files to the target that checks app/", library: nil)]] if facts.check_tasks && !facts.check_scripts)]
+                                                        fix: "add `check \"config\"` and the other files to the target that checks app/", library: nil)]] if facts.check_scripts)]
               else
                 []
               end #: Array[[String, Facts::Untyped]]
