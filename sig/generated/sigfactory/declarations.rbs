@@ -15,6 +15,8 @@ module Sigfactory
 
     @method_names: Set[String]?
 
+    @interface_names: Set[String]?
+
     @written: Array[[ String, String, RBS::TypeName, Array[String], FalseSignatures::Place, bool ]]
 
     @methods: Array[FalseSignatures::Claims::Method]
@@ -206,6 +208,13 @@ module Sigfactory
     # @rbs method: String
     # : (String) -> bool
     def method_named?: (String) -> bool
+
+    # Whether an interface declares a method of the name. A library calls
+    # such a method on an object it is handed and reads what it gives, as
+    # `IO.copy_stream` does with `write`.
+    # @rbs method: String
+    # : (String) -> bool
+    def interface_method?: (String) -> bool
 
     # Whether the class, module, or interface declares the method, or a
     # module or an interface it includes, for an :instance method, or

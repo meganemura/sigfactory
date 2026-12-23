@@ -52,7 +52,9 @@ require_relative "core_results"
 require_relative "results"
 require_relative "route_reach"
 require_relative "signatures"
+require_relative "tuple_ends"
 require_relative "view_variables"
+require_relative "void_results"
 require_relative "writer_calls"
 require_relative "accessor_callers"
 require_relative "mattr_writers"
@@ -2907,6 +2909,24 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       rounds = 0
       core_hypotheses = {} #: Hash[String, Array[String]]
       bounded = false
+      # The defs that give a new list of one fixed length (TupleEnds), and
+      # those typed as a tuple, each with the Array type it had.
+      listed = {} #: Hash[[String, Integer, String], Integer]
+      passed = Set.new #: Set[[String, Integer, String]]
+      scopes = {} #: Hash[String, Array[TupleEnds::Scope]]
+      if ENV["SIGFACTORY_TUPLE_RESULTS"] == "1"
+        spread = texts.each_value.flat_map { TupleEnds.spread(_1) }.to_set #: Set[String]
+        texts.each { |path, text| TupleEnds.scan(text).each { listed[[path, _1.line, _1.name]] = _1.size unless spread.include?(_1.name) } }
+        unless listed.empty?
+          texts.each { |path, text| TupleEnds.passed(text).each { |line, name| passed << [path, line, name] } }
+          scopes = texts.transform_values { TupleEnds.scopes(_1) }
+        end
+      end
+      tuples = {} #: Hash[[String, String, bool], [Integer, String]]
+      asked = Set.new #: Set[[String, String, bool]]
+      last = ROUNDS
+      opened = [] #: Array[Results::Result]
+      called = [] #: Array[Parameters::Call]
       project.returning_nil(true)
       # A file whose target the switch did not reach answers nothing, so
       # its methods stay untyped rather than lose a nil.
@@ -3012,6 +3032,9 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
           stored, counted = WriterCalls.decide(texts, direct, accessor_sites.keys)
           assignments += stored
         end
+        results = as_tuples(results, tuples, ->(tuple) { TupleEnds.changed?(tuple, observed, assigned, passed) || TupleEnds.renamed?(tuple, observed, project.local_writes(typed), scopes) }) unless tuples.empty?
+        opened = results
+        called = reached
         seen = [results, reached, assignments]
         doubted = unfollowed_lines
         unchecked = Parameters.words(project.failed.keys.select { checked.include?(_1) }.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] })
@@ -3065,6 +3088,20 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
           end)
         end
         if Results.settled?(decisions, found)
+          # The types of a list's elements are asked for once the types
+          # they read have settled, and the rounds go on from the tuples,
+          # since a caller of one may gain a type or lose one.
+          wanted = lists_to_ask(listed, results, decisions, methods, asked)
+          unless wanted.empty?
+            asked.merge(wanted.keys)
+            questions = decisions.with(methods: decisions.methods.map { |row| (list = wanted[[row.owner, row.name, row.singleton]]) ? row.with(type: TupleEnds.asked(list[0], list[1])) : row })
+            project.reread_signatures(write_wanted(writer.files_for(questions, hypotheses: @hypotheses).transform_values { Signatures.unmarked(_1) }))
+            given = tuples_given(project.results(typed), wanted)
+            tuples.merge!(wanted.slice(*given.keys))
+            decisions = decisions.with(methods: decisions.methods.map { |row| (type = given[[row.owner, row.name, row.singleton]]) ? row.with(type: type) : row })
+            last = rounds + ROUNDS
+            next
+          end
           decisions = decisions.with(variables: Results.explain_concerns(decisions.variables, assignments, concerns))
           if ENV["SIGFACTORY_CORE_IVAR"] == "1"
             decisions = decisions.with(
@@ -3091,7 +3128,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
           break
         end
 
-        if rounds == ROUNDS
+        if rounds >= last
           # The types that still moved are not ones the checker accepted
           # the code at, so only the ones two rounds agree on stand.
           decisions = unsettled(decisions, found)
@@ -3108,6 +3145,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
           [check.call(tried, false), check.call(tried, true)]
         end)
       end
+      decisions = with_void(decisions, methods, opened, called, texts, writer, facts, declared) if ENV["SIGFACTORY_VOID_RESULTS"] == "1" && !plain?
       marked = write_wanted(writer.files_for(decisions, hypotheses: @hypotheses))
       project.reread_signatures(marked) unless marked.empty?
       # The rounds write files that the end writes back.
@@ -3119,6 +3157,127 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       project.returning_nil(false)
       project.plain_inference(false) if plain?
       project.generic_tails(false)
+    end
+
+    # The decisions with `void` for each untyped method whose value nobody
+    # reads (VoidResults). It comes after the rounds, since it stands on no
+    # type and gives none to a caller.
+    # @rbs decisions: Results::Decisions
+    # @rbs methods: Array[Results::Method]
+    # @rbs results: Array[Results::Result]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs texts: Hash[String, String]
+    # @rbs writer: Signatures::Writer
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    #: (Results::Decisions, Array[Results::Method], Array[Results::Result], Array[Parameters::Call], Hash[String, String], Signatures::Writer, Facts, Declarations) -> Results::Decisions
+    def with_void(decisions, methods, results, calls, texts, writer, facts, declared)
+      untyped = decisions.methods.select { _1.type.nil? }.to_set { [_1.owner, _1.name, _1.singleton] }
+      places = results.group_by { [_1.owner.to_s, _1.name, _1.singleton] }.transform_values { |rows| rows.map { [_1.path, _1.line] } } #: Hash[[String, String, bool], Array[[String, Integer]]]
+      actions = {} #: Hash[[String, Integer], Array[String]]
+      routed = facts.routes.to_set { [_1.controller, _1.action] }
+      facts.controllers.each do |controller|
+        mailer = writer.holds?(controller.name.delete_prefix("::"), "ActionMailer::Base") || controller.name == "ActionMailer::Base"
+        controller.defined.each do |action, place|
+          next unless routed.include?([controller.name, action]) || (mailer && controller.actions.include?(action))
+
+          (actions[[place.path, place.line]] ||= []).concat(controller.arounds.select { _1.runs?(action) }.map { _1.method.to_s })
+        end
+      end
+      hidden = facts.namespaces.flat_map { |space| space.defined_methods.reject { _1.visibility == "public" }.map { |one| ["::#{space.name.delete_prefix("::")}", one.name, one.singleton] } }.to_set
+      asked = methods.filter_map do |method|
+        key = [method.owner, method.name, method.singleton] #: [String, String, bool]
+        next unless untyped.include?(key) && !method.declared && method.replaced.nil? && method.taken.nil?
+        next unless method.family.all? { untyped.include?([_1, method.name, method.singleton]) }
+        next if declared.interface_method?(method.name)
+
+        name = method.owner.delete_prefix("::")
+        found = places.fetch(key, []) #: Array[[String, Integer]]
+        action = !method.singleton && !found.empty? && found.all? { actions.key?(_1) }
+        job = method.name == "perform" && writer.holds?(name, VoidResults::JOB)
+        next if !action && !job && (method.library || writer.library_above?(name, method.singleton, method.name))
+
+        VoidResults::Asked.new(owner: method.owner, name: method.name, singleton: method.singleton, places: found, hidden: hidden.include?(key), action: action, arounds: found.flat_map { actions.fetch(_1, []) }.uniq)
+      end
+      types = calls.group_by { [_1.path, _1.line, _1.name] }.transform_values { |rows| rows.map { _1.receiver_type || "untyped" }.uniq } #: Hash[[String, Integer, String], Array[String]]
+      others = other_texts(texts.keys + facts.templates.map(&:path))
+      ruby, words = others.partition { |path, text| path.end_with?(".rb", ".rake", ".ru") && Prism.parse(text).success? }
+      pages, unread = facts.templates.partition { |page| page.code && Prism.parse(page.code.to_s).success? }
+      raw = unread.filter_map { |page| (file = File.join(@root, page.path)) && File.file?(file) ? File.read(file, encoding: "UTF-8").scrub : nil }
+      reader = VoidResults.new(texts.merge(ruby.to_h), pages.to_h { [_1.path, _1.code.to_s] }, words.map(&:last) + raw, ->(owner, above) { writer.held_with?(owner.delete_prefix("::"), above) }, types)
+      related = lambda do |one, other|
+        next true if one.nil?
+
+        near, far = [one, other].map { _1.delete_prefix("::") } #: [String, String]
+        %i[instance singleton].any? { |kind| writer.meet?(near, far, kind) }
+      end
+      dropped = reader.dropped(asked, related).to_set { [_1.owner, _1.name, _1.singleton] }
+      decisions.with(methods: decisions.methods.map { |row| dropped.include?([row.owner, row.name, row.singleton]) ? row.with(type: "void", reason: nil) : row })
+    end
+
+    # The methods typed as an Array whose def gives a new list of one fixed
+    # length and that were not asked about before, each with that length
+    # and its type. A method with a family keeps its Array type: the family
+    # gets one type, and two lists of different lengths share an Array
+    # type and no tuple. So does an override of a method that a signature
+    # declares.
+    # @rbs listed: Hash[[String, Integer, String], Integer]
+    # @rbs results: Array[Results::Result]
+    # @rbs decisions: Results::Decisions
+    # @rbs methods: Array[Results::Method]
+    # @rbs asked: Set[[String, String, bool]]
+    #: (Hash[[String, Integer, String], Integer], Array[Results::Result], Results::Decisions, Array[Results::Method], Set[[String, String, bool]]) -> Hash[[String, String, bool], [Integer, String]]
+    def lists_to_ask(listed, results, decisions, methods, asked)
+      types = decisions.methods.to_h { [[_1.owner, _1.name, _1.singleton], _1.type] } #: Hash[[String, String, bool], String?]
+      alone = methods.select { _1.family.empty? && _1.library.nil? }.to_set { [_1.owner, _1.name, _1.singleton] }
+      wanted = {} #: Hash[[String, String, bool], [Integer, String]]
+      results.each do |row|
+        key = [row.owner.to_s, row.name, row.singleton] #: [String, String, bool]
+        size = listed[[row.path, row.line, row.name]] or next
+        type = types[key]
+        wanted[key] = [size, type] if type && alone.include?(key) && !asked.include?(key)
+      end
+      wanted
+    end
+
+    # The tuple the checker gave each asked method, where it says of the
+    # elements what the Array type says.
+    # @rbs results: Array[Results::Result]
+    # @rbs wanted: Hash[[String, String, bool], [Integer, String]]
+    #: (Array[Results::Result], Hash[[String, String, bool], [Integer, String]]) -> Hash[[String, String, bool], String]
+    def tuples_given(results, wanted)
+      given = {} #: Hash[[String, String, bool], String]
+      results.each do |row|
+        key = [row.owner.to_s, row.name, row.singleton] #: [String, String, bool]
+        size, array = wanted[key]
+        next unless size && array
+
+        tuple = TupleEnds.joined([row.body, *row.returns], size)
+        given[key] = tuple if tuple && TupleEnds.same?(tuple, array)
+      end
+      given
+    end
+
+    # The results of a round with one tuple for each method typed as one.
+    # A method that lost its type this round keeps the reason it has. One
+    # whose list may change after a caller has it goes back to its Array
+    # type, and is not asked about again.
+    # @rbs results: Array[Results::Result]
+    # @rbs tuples: Hash[[String, String, bool], [Integer, String]]
+    # @rbs changed: ^(String) -> bool
+    #: (Array[Results::Result], Hash[[String, String, bool], [Integer, String]], ^(String) -> bool) -> Array[Results::Result]
+    def as_tuples(results, tuples, changed)
+      results.map do |row|
+        key = [row.owner.to_s, row.name, row.singleton] #: [String, String, bool]
+        size, array = tuples[key]
+        next row unless size && array
+
+        tuple = TupleEnds.joined([row.body, *row.returns], size) or next row
+        next row.with(body: tuple, returns: []) unless changed.call(tuple)
+
+        tuples.delete(key)
+        row.with(body: array, returns: [])
+      end
     end
 
     # The interface of each parameter that has no type and that every run of
@@ -3382,7 +3541,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_SUPER_RESULT SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_SHARED_VIEW_VARIABLES SIGFACTORY_CALLBACK_SYMBOLS SIGFACTORY_ACCESSOR_CALLERS SIGFACTORY_HELPER_VIEW_WRITES SIGFACTORY_TEMPLATE_WRITES
       SIGFACTORY_BUILT_WITH_NEW SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM SIGFACTORY_WRITER_READS SIGFACTORY_ATTACHMENT_SENDS SIGFACTORY_GROUPED_RELATIONS SIGFACTORY_LITERAL_CONSTANTS
-      SIGFACTORY_COLLECTION_WRITES SIGFACTORY_SPELLED_CALLERS
+      SIGFACTORY_COLLECTION_WRITES SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_VOID_RESULTS
     ].freeze #: Array[String]
 
     # The switches whose value names a file the rounds read.
