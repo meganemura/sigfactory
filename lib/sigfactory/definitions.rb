@@ -174,7 +174,10 @@ module Sigfactory
       # modules are walked once for all rows, not once a row: the walk took
       # most of the time a boot spent here.
       holders = asked.map { constant(_1.fetch("owner")) }
-      ancestors = asked.map { _1["answered_by"]&.then { |answered_by| constant(answered_by) } }
+      ancestors = asked.each_with_index.map do |row, index|
+        ancestor = row["answered_by"]&.then { |answered_by| constant(answered_by) }
+        row["name"] == "new" && Class.equal?(ancestor) ? maker(holders[index]) : ancestor
+      end
       modules = ObjectSpace.each_object(Module).to_a
       under = {} #: Hash[Module, Array[Module]]
       under.compare_by_identity
@@ -226,6 +229,17 @@ module Sigfactory
       behind(Module.instance_method(:instance_method).bind_call(holder, name), ancestor)
     rescue NameError
       nil
+    end
+
+    # Who holds Ruby's own `new` for the class whose own object is given:
+    # Class, or String's own object for a subclass of String, since String
+    # defines a new of its own in C. Any other core class with one, as IO,
+    # keeps Class here, so its own new reads as one that stands ahead.
+    # @rbs holder: Module?
+    #: (Module?) -> Module
+    def self.maker(holder)
+      string = Kernel.instance_method(:singleton_class).bind_call(String)
+      holder && Module.instance_method(:<=).bind_call(holder, string) ? string : Class
     end
 
     # The instance variable a method reads when it is Ruby's own attribute
@@ -377,13 +391,18 @@ module Sigfactory
     # holders are the modules that have the owner among their ancestors,
     # as below gives them.
     # @rbs holders: Array[Module]
-    #: (Module, Symbol, ?Module, ?Array[Module]) -> Array[Hash[Symbol, String?]]
+    # A module can stand ahead in some of them alone, as a module that a
+    # library includes in classes of its own does. So a row of a module
+    # names what it answers in: each holder, and each class above one that
+    # has the owner too, since a value typed as that class may be the
+    # holder's. Where one has no name the row says nothing of them.
+    #: (Module, Symbol, ?Module, ?Array[Module]) -> Array[Hash[Symbol, untyped]]
     def self.ahead(owner, name, answering = owner, holders = below(owner))
       # The checked modules can define instance_method, equal?, hash
       # and eql? themselves. Asking those hooks can hide a displacement.
       lookup = Module.instance_method(:instance_method)
       same = BasicObject.instance_method(:equal?)
-      found = {} #: Hash[Module, true]
+      found = {} #: Hash[Module, Array[Module]]
       found.compare_by_identity
       holders.each do |holder|
         answers = begin
@@ -391,16 +410,28 @@ module Sigfactory
         rescue NameError
           holder
         end
-        found[answers] = true unless same.bind_call(answers, answering)
+        (found[answers] ||= []) << holder unless same.bind_call(answers, answering)
       end
-      rows = found.keys.map do |answers|
+      rows = found.map do |answers, held|
         kind = if Module.instance_method(:singleton_class?).bind_call(answers) then "singleton"
                elsif Class === answers then "class"
                else "module"
                end
-        { name: Module.instance_method(:name).bind_call(singleton_of(answers) || answers), kind: kind }
+        row = { name: Module.instance_method(:name).bind_call(singleton_of(answers) || answers), kind: kind } #: Hash[Symbol, untyped]
+        inside = within(owner, held) if kind == "module"
+        inside ? row.merge(within: inside) : row
       end
       rows.uniq.sort_by { [_1.fetch(:kind).to_s, _1.fetch(:name).to_s] }
+    end
+
+    # The names of the modules given and of each class above one of them
+    # that has the owner among its ancestors, nil where one has no name.
+    #: (Module, Array[Module]) -> Array[String]?
+    def self.within(owner, held)
+      under = Module.instance_method(:<=)
+      above = held.grep(Class).flat_map { |holder| Module.instance_method(:ancestors).bind_call(holder).grep(Class).select { under.bind_call(_1, owner) } }
+      names = (held + above).map { Module.instance_method(:name).bind_call(_1) }.uniq
+      names.include?(nil) ? nil : names.compact.sort
     end
 
     # Each of the modules that has the owner among its ancestors, the

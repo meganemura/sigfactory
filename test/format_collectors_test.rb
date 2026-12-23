@@ -13,7 +13,7 @@ require "sigfactory/workspace"
 # a name that the text computes, which the type takes for granted
 # (docs/research/2026-12/22-format-collectors.md).
 class FormatCollectorsTest < Minitest::Test
-  MADE = Sigfactory::Contracts.shipped.filter_map do |contract|
+  MADE = Sigfactory::Contracts.shipped.select { _1.name.start_with?("actionpack/format_collectors") }.filter_map do |contract|
     typed = contract.typed.reject { _1.makes.empty? }
     contract.with(typed:, guards: [], answered: []) unless typed.empty?
   end

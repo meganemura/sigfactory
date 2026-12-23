@@ -517,7 +517,7 @@ def self.active_model_type_attributes = @active_model_type_attributes
       endpoints = endpoints(root)
       forms = forms(root)
       facts = {
-        sigfactory: 92,
+        sigfactory: 93,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
