@@ -169,6 +169,12 @@ module Sigfactory
     # : (?Array[String], ?literal_exits: Set[String]?) -> Array[Results::Result]
     def results: (?Array[String], ?literal_exits: Set[String]?) -> Array[Results::Result]
 
+    # The types scarp printed for the exits of the defs at the given places
+    # (Project#printed_exits).
+    # @rbs places: Set[[String, Integer, String]]
+    # : (Set[[String, Integer, String]]) -> Hash[[String, Integer, String], Array[String]]
+    def printed_exits: (Set[[ String, Integer, String ]]) -> Hash[[ String, Integer, String ], Array[String]]
+
     # The value of the block of each call with no receiver whose name is
     # among names, as Project#block_results gives it, from the blocks
     # scarp's results list (`blocks`, the type of the value each block
