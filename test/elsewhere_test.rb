@@ -20,6 +20,8 @@ class ElsewhereTest < Minitest::Test
     assert_equal "config/a.rb names Badge, and the check does not read that file", found.reason("initialize", ["::Shop::Badge"], built: true)
     assert_equal "config/a.rb names Badge, and the check does not read that file", found.reason("initialize", ["::Star", "::Shop::Badge"], built: true)
     assert_nil found.reason("plain", ["::Badge"], built: false)
+    # The name of a writer is no word of the text that calls it.
+    assert_equal "a.rb names it, and the check does not read that file", Sigfactory::Elsewhere.new({ "a.rb" => "badge.instance_eval { self.scale = 1 }" }).reason("scale=", ["::Badge"], built: false)
     assert_nil found.reason("initialize", ["::Star"], built: true)
   end
 
@@ -77,6 +79,19 @@ class ElsewhereTest < Minitest::Test
       refute_nil building("<%= #{code} %>", "a.html.erb"), code unless code.start_with?("(a", "Class")
     end
     ["Star.new", "Net::HTTP.new", "(a ? Net::HTTP : Star).new(1)", "Class.new.include(Star).new", "Class.new(Star).new", "a.renew"].each { |code| assert_nil building(code), code }
+  end
+
+  # GivenNames says which names a local holds where every caller shows them.
+  def test_a_send_by_a_name_that_every_caller_shows_counts_by_that_name
+    text = "def refused(name, x) = Rows.public_send(name, x)\n"
+    found = lambda do |names|
+      known = Sigfactory::GivenNames::Known.new(sent: { "a.rb" => [text, { text.index("(name, x)\n") + 1 => names }] }, libraries: Set.new)
+      Sigfactory::GivenNames.knowing(known) { Sigfactory::Elsewhere.new({ "a.rb" => text }) }
+    end
+    assert_nil found.(%w[load fill]).reason("other", ["::Shop"], built: false)
+    assert_equal "a.rb names it, and the check does not read that file", found.(%w[load fill]).reason("fill", ["::Shop"], built: false)
+    refute_nil found.(%w[load send]).reason("other", ["::Shop"], built: false)
+    refute_nil by_value(text)
   end
 
   # A shell script runs programs, so its own eval takes no Ruby name.

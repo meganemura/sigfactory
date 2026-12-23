@@ -45,6 +45,7 @@ require_relative "redefined"
 require_relative "renamed"
 require_relative "literal_constants"
 require_relative "library_calls"
+require_relative "settled_sends"
 require_relative "library_files"
 require_relative "library_places"
 require_relative "rake_files"
@@ -311,7 +312,7 @@ module Sigfactory
           { owner: member.owner, name: member.name, bodies: Contracts.asked([contract]).map(&:to_h) }
         end
         expanded = Contracts.expanded(@contracts)
-        sent = sent_by_parameter(checked)
+        sent = sent_by_parameter
         File.write(request, JSON.generate({ answers: claims.request.transform_values(&:to_h), declared: declared, referenced: referenced&.map(&:to_h), libraries: libraries,
                                             bodies: (bodies unless bodies.empty?), typed_methods: (typed unless typed.empty?),
                                             named_classes: Contracts.named_classes(@contracts),
@@ -648,7 +649,7 @@ module Sigfactory
       requires = own_requires(checked)
       unbrought = libraries && current && !(requires - current.required_constants.keys).empty?
       # And of the calls of the libraries that may reach a method of theirs.
-      sent = libraries && current ? sent_by_parameter(checked) : [] #: Array[String]
+      sent = libraries && current ? sent_by_parameter : [] #: Array[String]
       # And whether one may run a method that no boot loads, as a test's.
       unworded = libraries && current && @closed_world && !(taking(checked) - (current.library_runs || []).map { _1.with(place: nil) }).empty?
       uncalled = current && (unworded || !(sent - current.library_calls.keys).empty? || (!sent.empty? && !(outside_requires - current.inputs.files.keys).empty?))
@@ -794,12 +795,14 @@ module Sigfactory
       checked.select { Project.ruby?(_1) }.flat_map { RequiredConstants.requires(File.read(File.join(@root, _1), encoding: "UTF-8")).keys }.uniq.sort
     end
 
-    # The class methods of the checked files that call by a name a parameter
-    # holds: the libraries may call one through an object of its class.
-    # @rbs checked: Array[String]
-    #: (Array[String]) -> Array[String]
-    def sent_by_parameter(checked)
-      GivenNames.asked(checked.select { Project.ruby?(_1) && File.file?(File.join(@root, _1)) }.map { File.read(File.join(@root, _1), encoding: "UTF-8") })
+    # The class methods and the private methods of the app's files that call
+    # by a name a parameter holds: the libraries may call one through an
+    # object of its class. A file that the check leaves out counts too, since
+    # the readers of the whole app read its calls.
+    #: () -> Array[String]
+    def sent_by_parameter
+      texts = other_texts([]).filter_map { |path, text| text if Project.ruby?(path) }
+      GivenNames.asked(texts) + (ENV["SIGFACTORY_SEEN_CALLERS"] == "1" ? SettledSends.asked(texts) : [])
     end
 
     # The public methods of the checked files that take an argument, as
@@ -1594,7 +1597,8 @@ module Sigfactory
       libraries = chains.keys.to_set - own_classes(facts)
       made = facts.models.flat_map { |model| Signatures.made_classes(model.name) } + (facts.forms || []).map(&:name) +
         (facts.graphql&.family || []).flat_map { [_1, "#{_1}#{Signatures::SINGLETON}"] }
-      parents = [*made, *asked.map { _1[1] }].map { _1.delete_suffix(Signatures::SINGLETON) }.uniq.to_h { [_1, superclasses_of(_1, named, settled, libraries)] } #: Hash[String, Set[String]]
+      above = {} #: Hash[String, Set[String]]
+      parents = ->(name) { above[name] ||= superclasses_of(name, named, settled, libraries) } #: ^(String) -> Set[String]
       wanted = asked.map(&:first).uniq
       spelled = Hash.new { |found, path| found[path] = Outline.spelled_names(Prism.parse(texts.fetch(path)).value, wanted).to_set } #: Hash[String, Set[String]]
       asked.group_by(&:first).each do |name, rows|
@@ -1649,6 +1653,7 @@ module Sigfactory
       end
     end
 
+
     # The definitions that may take the place of a def of the checked files:
     # each one there, and each one of the other files that the boot did not
     # run. What the boot ran is in the facts, which the family of a method
@@ -1656,6 +1661,8 @@ module Sigfactory
     # file of the app, and each of those is among the texts. An extend of an
     # object there, as `config.extend(Macros)` of a spec's helper, gives any
     # name here, while ReplacedCalls reads the names that the module has.
+    # Both hold of the tests and the scripts too where a switch has them
+    # checked, since a check changes nothing of what they do.
     # @rbs checked: Hash[String, String]
     # @rbs others: Hash[String, String]
     # @rbs facts: Facts
@@ -1664,7 +1671,10 @@ module Sigfactory
       every = others.merge(checked)
       definitions = Redefined.definitions(every)
       ran = at_boot(every, ClosedWorld.boot(every, facts.load_hooks.to_set(&:name), definitions), ran(facts))
-      definitions.reject { !checked.key?(_1.path) && (Redefined::READ_APART.include?(_1.label) || ran.(_1)) }
+      definitions.reject do |definition|
+        beside = !checked.key?(definition.path)
+        (beside || Redefined::BESIDE.match?(definition.path)) && Redefined::READ_APART.include?(definition.label) || beside && ran.(definition)
+      end
     end
 
     # Each instance method that takes the name of a writer in the booted
@@ -1730,7 +1740,29 @@ module Sigfactory
       libraries = library_names(facts) | facts.patches.map(&:name)
       opened = trees.flatten.flat_map { Redefined.modules_in(_1).first.to_a }
       libraries |= opened.select { declared.library?("::#{_1}") } if declared
-      GivenNames::Known.new(sent: names.sent(others.merge(texts)), libraries: libraries.to_set { _1.delete_prefix("::") })
+      every = others.merge(texts)
+      known = GivenNames::Known.new(sent: names.sent(every), libraries: libraries.to_set { _1.delete_prefix("::") })
+      certain = names.sent(every, blocks: false)
+      return known if known.sent == certain
+
+      # A block's Binding can write the parameter before the send reads it.
+      # The first such write goes through a call these names do not cover.
+      codes = facts.templates.filter_map { |template| (code = template.code) && [template.path, code] }.to_h
+      unread = broken + outside.others.except(*others.keys).values
+      GivenNames.knowing(known) { binding_writer(codes.merge(every), unread, facts) } ? known.with(sent: certain) : known
+    end
+
+    # The first place where some text of the app, or a library, may write
+    # the locals of any frame by their names, nil where there is none.
+    # @rbs texts: Hash[String, String]
+    # @rbs unread: Array[String]
+    # @rbs facts: Facts
+    #: (Hash[String, String], Array[String], Facts) -> String?
+    def binding_writer(texts, unread, facts)
+      # Only an assertion that puts an id into its code asks this, and most
+      # apps write none.
+      numbers = texts.any? { |_, text| FrameWrites.puts_id?(text) } && FrameWrites.numbers?(texts, facts.models, Redefined.definitions(texts), unread)
+      FrameWrites.anywhere(texts, unread, numbers:) || facts.binding_writer
     end
 
     # What the changes take away of each model: the methods that Rails makes
@@ -1817,10 +1849,10 @@ module Sigfactory
     # @rbs owner: String
     # @rbs chains: Hash[String, Set[String]?]
     # @rbs kinds: Hash[String, String]
-    # @rbs parents: Hash[String, Set[String]] -- the classes that may stand above each owner
+    # @rbs parents: ^(String) -> Set[String] -- the classes that may stand above a class
     # @rbs boot: bool
     # @rbs ran: bool
-    #: (Redefined::Definition, String, Hash[String, Set[String]?], Hash[String, String], Hash[String, Set[String]], boot: bool, ran: bool) -> bool
+    #: (Redefined::Definition, String, Hash[String, Set[String]?], Hash[String, String], ^(String) -> Set[String], boot: bool, ran: bool) -> bool
     def replaces?(definition, owner, chains, kinds, parents, boot:, ran:)
       owners = definition.owners
       return true if owners.nil? || owners.include?(Redefined::ANY)
@@ -1842,8 +1874,10 @@ module Sigfactory
 
       # A contract's owner may be a class of the app, which has the method
       # from its superclass: a method that a class between them gets later
-      # answers in place of the library's.
-      extended || known.any? { chains.fetch(_1)&.include?(base) != false || parents.fetch(base).include?(_1) }
+      # answers in place of the library's. Whether a class stands above
+      # another is for the superclasses alone to say, and a mixin that the
+      # facts do not hold leaves those known.
+      extended || known.any? { (kinds[base] == "class" ? parents.(_1).include?(base) : chains.fetch(_1)&.include?(base) != false) || parents.(base).include?(_1) }
     end
 
     # The classes that may stand above a class, but Ruby's own roots: every
@@ -3095,7 +3129,6 @@ module Sigfactory
       fitted = ENV["SIGFACTORY_SPELLED_CALLERS"] == "1" ? Parameters.fitted(checked.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }.merge(unread_code(project, checked, facts))) : nil
       unseen = unread_code(project, checked, facts)
       unread_words = @closed_world ? spoken(checked + facts.templates.map(&:path)).merge(Parameters.words(unseen)) : {} #: Hash[String, String]
-      unread_calls = Elsewhere.new(unseen) unless plain? && unseen.empty?
       names = checked.flat_map { |path| Parameters.names_in(path, File.read(File.join(@root, path), encoding: "UTF-8")) }
       # A send by a computed name in a template may run a method of the view,
       # which mixes in each helper, so it counts for every method.
@@ -3262,13 +3295,19 @@ module Sigfactory
       rendered = facts.templates.filter_map { |template| (source = template.code) && [template.path, source] }.to_h
       every = rendered.merge(apart, texts)
       unread = outside.unread + (outside.others.keys - apart.keys).reject { _1.start_with?("test/", "spec/") }.map { outside.others.fetch(_1) }
-      # Only an assertion that puts an id into its code asks this, and most
-      # apps write none.
-      numbers = every.any? { |_, text| FrameWrites.puts_id?(text) } && FrameWrites.numbers?(every, facts.models, Redefined.definitions(every), unread)
-      by_name = FrameWrites.anywhere(every, unread, numbers:) || facts.binding_writer
+      by_name = binding_writer(every, unread, facts)
+      # Off by default until it is measured (SIGFACTORY_SEEN_CALLERS=1): the
+      # sends and the strings of code whose names every caller writes
+      # (SettledSends). A Binding that code apart takes could give a
+      # parameter another value, so none stands beside one.
+      seen_sends = ENV["SIGFACTORY_SEEN_CALLERS"] == "1" && by_name.nil? ? SettledSends.of(by_own_names(rendered.merge(apart, texts, unseen)), facts.library_calls) : SettledSends::NONE
+      names = Parameters.settled(names, seen_sends)
+      page_names = page_names.flat_map { |name| seen_sends.names.key?([name.path, name.line]) && %w[dynamic public].include?(name.how) ? page_names.take(0) : [name] }
+      unread_calls = Elsewhere.new(unseen, settled: seen_sends.reads) unless plain? && unseen.empty?
+      macro_sends = macro_sends.merge(seen_sends.names) { |_, one, other| one | other }
       named = {} #: Hash[[String, Integer], String]
       texts.each do |path, text|
-        found = FrameWrites.scan(text, by_name)
+        found = FrameWrites.scan(text, by_name, GivenNames.names_in(path, text))
         found.defs.each { |line, why| named[[path, line]] = why }
         found.lines.each { early_lines << [path, _1] }
       end
@@ -3475,7 +3514,7 @@ module Sigfactory
                                    writers: kept_arguments) +
                    CurrentAttributes.decide(current, reached, names, unchecked, read_only: hash_reads),
           variables: variables,
-          parameters: Parameters.decide(takers, reached + paged, names + page_names, elsewhere: unread_calls, unchecked: unchecked, arity: ENV["SIGFACTORY_SEND_ARITY"] == "1",
+          parameters: Parameters.decide(takers, reached + paged, names + page_names, elsewhere: unread_calls, unchecked: unchecked,
                                                                      new_shape: ENV["SIGFACTORY_NEW_SHAPE"] == "1", fitted: fitted, defaults: (literals if @closed_world)) +
                       (@closed_world ? Parameters.decide_public(publics, reached + paged, names + page_names, unread_words.merge(unchecked), defaults: literals) : []),
           interfaces: []
@@ -4361,10 +4400,10 @@ module Sigfactory
     KEYED_SWITCHES = %w[
       SIGFACTORY_BRANCH_ENDS SIGFACTORY_CALL_SHAPES SIGFACTORY_CLOSED_WORLD SIGFACTORY_CONTROLLER_RENDERS SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_ITERATOR_BLOCKS SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS SIGFACTORY_GENERIC_TAIL
       SIGFACTORY_HANDED_ON SIGFACTORY_HELPER_RENDERS SIGFACTORY_HELPER_WRITE_CALLS SIGFACTORY_INTERFACES SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LEDGER SIGFACTORY_MACRO_SENDS SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
-      SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
+      SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_ACCESSOR_CALLERS
       SIGFACTORY_BUILT_WITH_NEW SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM SIGFACTORY_WRITER_READS SIGFACTORY_ATTACHMENT_SENDS SIGFACTORY_GROUPED_RELATIONS SIGFACTORY_LITERAL_CONSTANTS
-      SIGFACTORY_COLLECTION_WRITES SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_VOID_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_RECORD_RESULTS SIGFACTORY_LITERAL_RESULTS SIGFACTORY_SELF_RESULTS
+      SIGFACTORY_COLLECTION_WRITES SIGFACTORY_SEEN_CALLERS SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_VOID_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_RECORD_RESULTS SIGFACTORY_LITERAL_RESULTS SIGFACTORY_SELF_RESULTS
     ].freeze #: Array[String]
 
     # The switches whose value names a file the rounds read.
@@ -4468,7 +4507,7 @@ module Sigfactory
     # @rbs facts: Facts
     #: (Facts) -> Array[String]
     def attachment_names(facts)
-      return [] unless ENV["SIGFACTORY_ATTACHMENT_SENDS"] == "1"
+      return [] unless ENV["SIGFACTORY_ATTACHMENT_SENDS"] == "1" || ENV["SIGFACTORY_SEEN_CALLERS"] == "1"
 
       typing = @contracts.select { |contract| contract.typed.any? { [_1.owner, _1.name] == ATTACHMENT_MEMBER } }
       return [] unless Contracts.standing(typing, facts.bodies).any?(&:stands?)

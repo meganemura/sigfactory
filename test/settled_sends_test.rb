@@ -1,0 +1,95 @@
+# frozen_string_literal: true
+
+require_relative "test_helper"
+require "sigfactory/parameters"
+require "sigfactory/settled_sends"
+
+# The names that a send can take where every caller of its method writes one.
+class SettledSendsTest < Minitest::Test
+  S = Sigfactory::SettledSends
+
+  BOX = "class Box\n  def relay(target) = send(target, 1)\nend\n"
+  USER = "class User\n  def go = Box.new.relay(:size)\nend\n"
+
+  # What the texts settle, where no library calls one of the methods, or
+  # where passed gives what the libraries pass each.
+  def of(texts, passed = [])
+    texts = { "box.rb" => BOX, "user.rb" => USER }.merge(texts)
+    S.of(texts, S.asked(texts.values).to_h { [_1, passed] })
+  end
+
+  def test_a_send_takes_what_each_caller_writes
+    found = of({ "more.rb" => "Box.new.relay(:count)\n" })
+    assert_equal({ ["box.rb", 2] => %w[size count] }, found.names)
+    assert_equal({ "box.rb" => { BOX.index("target, 1") => %w[size count] } }, found.reads)
+    assert_equal S::NONE, of({ "box.rb" => "class Box\n  def relay(target) = target\nend\n" }), "nothing is sent"
+    keyword = of({ "box.rb" => "class Box\n  def relay(row, by:) = row.map { |each| each.public_send(by) }\nend\n", "user.rb" => "Box.new.relay([], by: :size)\n" })
+    assert_equal({ ["box.rb", 2] => %w[size] }, keyword.names)
+  end
+
+  def test_a_caller_that_the_texts_do_not_show_settles_nothing
+    { "a string, which can grow" => "Box.new.relay(\"size\")", "a computed name" => "Box.new.relay(name)", "a splat" => "Box.new.relay(*names)", "a block" => "Box.new.relay(:size) { 1 }",
+      "a computed send" => "Box.new.send(name, value)", "a method object" => "Box.new.method(name).call(value)", "a second name" => "class Box\n  alias other relay\nend",
+      "a symbol of the method" => "[:relay].each { |name| p name }", "a string of code with the method" => "p \"box.relay(x)\"", "a send handed on" => "p(box.method(:puts), :public_send)", "a send of another name" => "class Box\n  alias s send\nend",
+      "a computed block" => "[box].each(&name)", "a computed string of code" => "box.instance_eval(code)", "a string of code with a computed send" => "box.instance_eval(\"send(a, b)\")",
+      "a binding" => "code.binding", "a second def" => "class Low < Box\n  def relay(target) = super(name)\nend", "a def of send" => "class Box\n  def send(name, value) = super\nend",
+      "a fold by a computed name" => "[box, :x].inject(name)" }.each { |why, text| assert_empty of({ "more.rb" => text }).names, why }
+  end
+
+  def test_a_parameter_that_may_change_settles_nothing
+    { "a write" => "target = other; send(target, 1)", "a write in a condition" => "send(target, 1) if (target ||= other)", "a loop" => "for target in names do send(target, 1) end",
+      "a rescue" => "begin; go; rescue => target; send(target, 1); end", "the parameter of a block" => "names.each { |target| send(target, 1) }", "a local of a block" => "names.each { |x; target| send(target, 1) }" }.each do |why, body|
+      assert_empty of({ "box.rb" => "class Box\n  def relay(target)\n    #{body}\n  end\nend\n" }).names, why
+    end
+    assert_empty of({ "box.rb" => "class Box\n  def relay(target, more = (target = :other)) = send(target, 1)\nend\n" }).names, "a default that writes"
+    assert_empty of({ "box.rb" => "class Box\n  def relay(target = :size) = send(target, 1)\nend\n" }).names, "an optional one"
+  end
+
+  def test_a_line_with_a_send_that_is_not_settled_is_left_out
+    found = of({ "box.rb" => "class Box\n  def relay(target)\n    [send(target), send(other)]\n  end\nend\n" })
+    assert_empty found.names
+    assert_equal [%w[size]], found.reads.fetch("box.rb").values
+  end
+
+  def test_what_a_library_calls
+    assert_empty of({}, [[nil]]).names, "one that passes as many"
+    assert_empty of({}, [nil]).names, "one that may pass any number"
+    refute_empty of({}, [[], [nil, nil]]).names, "Ruby raises on another number"
+    assert_equal S::NONE, S.of({ "box.rb" => BOX, "user.rb" => USER }, {}), "a method the libraries were not asked about"
+    assert_equal %w[Box*relay], S.asked([BOX, USER])
+  end
+
+  # Two methods that send by a value with as many arguments as the other
+  # takes are settled together, or not at all.
+  def test_methods_are_settled_together
+    pair = "class Pair\n  def one(target) = send(target, 1)\n  def two(target) = send(target, 1)\nend\n"
+    assert_equal({ ["pair.rb", 2] => %w[size], ["pair.rb", 3] => %w[count] }, of({ "pair.rb" => "#{pair}Pair.new.one(:size)\nPair.new.two(:count)\n", "box.rb" => "", "user.rb" => "" }).names)
+    assert_empty of({ "pair.rb" => "#{pair}Pair.new.one(:size)\nPair.new.two(name)\n", "box.rb" => "", "user.rb" => "" }).names
+  end
+
+  MACRO = "class Base\n  def self.has(name, by: size)\n    class_eval \"def \#{name} = held_\#{name}(1)\"\n  end\nend\n"
+
+  def test_the_code_of_a_string
+    assert_equal({ ["base.rb", 3] => ["def body = held_body(1)"] }, of({ "base.rb" => MACRO, "page.rb" => "class Page < Base\n  has :body\nend\n" }).code)
+    assert_empty of({ "base.rb" => MACRO, "page.rb" => "class Page < Base\n  has name\nend\n" }).code
+    assert_equal S::NONE, of({ "base.rb" => MACRO.sub("held_", "has :other; send(x, 1); "), "page.rb" => "class Page < Base\n  has :body\nend\n" }), "code that calls the methods itself"
+  end
+
+  def test_a_text_that_no_one_parses
+    assert_empty of({ "a.slim" => "== box.relay(name)\n" }).names, "it spells the method"
+    assert_equal S::NONE, of({ "a.slim" => "== box.send(name, 1)\np\n  | a" }), "it calls by a value"
+    refute_empty of({ "a.slim" => "== title\np\n  | a" }).names
+    assert_empty of({ "a.html.erb" => "<p><%= Box.new.relay(name) %></p>" }).names
+    assert_equal({ ["box.rb", 2] => %w[size count] }, of({ "a.html.erb" => "<p><%= Box.new.relay(:count) %></p>" }).names)
+  end
+
+  # Each name stands for its send among the names that may call a method,
+  # and the calls of a string for the string.
+  def test_the_names_that_the_callers_write
+    texts = { "box.rb" => BOX, "user.rb" => USER }
+    names = texts.flat_map { |path, text| Sigfactory::Parameters.names_in(path, text) }
+    assert_includes names.map(&:how), "dynamic"
+    settled = Sigfactory::Parameters.settled(names, of({}))
+    assert_equal [%w[size symbol]], settled.map { [_1.name, _1.how] }.uniq
+  end
+end

@@ -1,0 +1,366 @@
+# frozen_string_literal: true
+# rbs_inline: enabled
+
+require "prism"
+require "set"
+require_relative "closed_world"
+require_relative "elsewhere"
+require_relative "literal"
+require_relative "loaded_files"
+require_relative "redefined"
+
+module Sigfactory
+  # The names that a call by a computed name can take, and the code that a
+  # string with an interpolation can hold, where a parameter gives them and
+  # every call of the method writes a symbol there:
+  # `def self.within(parent) = define_method(:up) { send(parent) }` with
+  # `within :book` sends book alone. It is pure: every text of the app in,
+  # checked or not, and the methods that a library may call; the names and
+  # the code out. It knows Prism and no checker, no file, and no Rails.
+  #
+  # The methods are settled together. The first call that hands one of them
+  # a value no text writes would come from a call by a name, or from code in
+  # a string, that these texts do not settle, or that an earlier such call
+  # gave its name. So where every way to call by a value is settled as long
+  # as all of the methods are, no such call comes first, and none comes.
+  module SettledSends
+    # names holds the names each line's computed sends can take, and code
+    # what each line's interpolated strings can hold, by path and line. A
+    # line with one that is not settled is left out. reads holds the same
+    # names by path and the offset of the read that a send takes.
+    Found = Data.define(
+      :names, #: Hash[[String, Integer], Array[String]]
+      :code, #: Hash[[String, Integer], Array[String]]
+      :reads #: Hash[String, Hash[Integer, Array[String]]]
+    )
+
+    NONE = Found.new(names: Hash.new.freeze, code: Hash.new.freeze, reads: Hash.new.freeze) #: Found
+
+    # One use of a parameter: the def, the last name of the class or module
+    # around it, the call, and the reads that its name or its code takes.
+    Use = Data.define(
+      :path, #: String
+      :owner, #: String
+      :method, #: Prism::DefNode
+      :level, #: Integer
+      :call, #: Prism::CallNode
+      :reads #: Array[Prism::LocalVariableReadNode]
+    )
+
+    class Use
+      # The method as Reflect takes it: a library may reach it on any
+      # receiver, as a class's own, and on its own self, as an object's.
+      #: () -> String
+      def key = "#{owner}*#{method.name}"
+    end
+
+    # The calls by a name, which run it at once.
+    SENDS = (ClosedWorld::SENDS + ClosedWorld::TRIES).freeze #: Array[Symbol]
+
+    # The calls that take a name and run it, or run code, when something
+    # hands them on by their own name (`x.method(:send).call(name)`).
+    HANDED = (SENDS + ClosedWorld::METHOD_OBJECTS + ClosedWorld::STRING_EVALS).to_set.freeze #: Set[Symbol]
+
+    # The methods whose callers in the libraries `of` has to know.
+    # @rbs texts: Array[String]
+    #: (Array[String]) -> Array[String]
+    def self.asked(texts)
+      texts.flat_map do |text|
+        next [] unless text.match?(MAY)
+
+        uses(["", Prism.parse(text).value]).reject { _1.owner.empty? }.map(&:key)
+      end.uniq.sort
+    end
+
+    MAY = /\b(?:#{Regexp.union((SENDS + ClosedWorld::STRING_EVALS).map(&:to_s)).source})\b/ #: Regexp
+
+    # callers holds what the calls of the libraries pass each method, by the
+    # keys `asked` gives. A method it lacks is not settled.
+    # @rbs texts: Hash[String, String]
+    # @rbs callers: Hash[String, Array[Array[String?]?]]
+    #: (Hash[String, String], Hash[String, Array[Array[String?]?]]) -> Found
+    def self.of(texts, callers)
+      trees = [] #: Array[[String, Prism::Node]]
+      words = Set.new #: Set[String]
+      texts.each do |path, text|
+        found = Elsewhere.trees(path, text)
+        if found.empty?
+          # A text no one parsed may call any method that it spells, and one
+          # by a value it holds.
+          return NONE if !LoadedFiles.foreign?(text) && text.scrub.match?(Elsewhere::SENT)
+        else
+          found.each { trees << [path, _1] }
+        end
+        text.scrub.scan(Elsewhere::WORD) { |word| words << word.to_s } if found.empty? || !Elsewhere.ruby?(path, text)
+      end
+      uses = trees.flat_map { uses(_1) }
+      return NONE if uses.empty? || trees.any? { |_, tree| Redefined.binds?(tree) || handed_on?(tree) }
+
+      settle(trees, uses, words, callers)
+    end
+
+    # @rbs trees: Array[[String, Prism::Node]]
+    # @rbs uses: Array[Use]
+    # @rbs words: Set[String]
+    # @rbs callers: Hash[String, Array[Array[String?]?]]
+    #: (Array[[String, Prism::Node]], Array[Use], Set[String], Hash[String, Array[Array[String?]?]]) -> Found
+    def self.settle(trees, uses, words, callers)
+      strings = trees.flat_map { |path, tree| evals(tree).map { [path, _1] } } #: Array[[String, Prism::CallNode]]
+      procs = Redefined.proc_constants(trees.map(&:last))
+      left = uses.reject { |use| words.include?(use.method.name.to_s) || use.owner.empty? || !callers[use.key]&.none? { fits?(use.method, _1) } }
+      # What the calls that the texts show pass, with no send read yet.
+      shown = Hash.new { |hash, name| hash[name] = [] } #: Hash[Symbol, Array[Array[Prism::Node]]]
+      trees.each { |_, tree| within(tree) { shown[_1.name] << (_1.arguments&.arguments || []) if _1.is_a?(Prism::CallNode) } }
+      loop do
+        before = left.size
+        known = Hash.new.compare_by_identity #: Hash[Prism::Node, Array[String]]
+        filled = Hash.new.compare_by_identity #: Hash[Prism::Node, Array[String]]
+        left = left.select do |use|
+          rows = rows(use, shown) or next false
+          if code?(use)
+            filled[use.call] = rows.map { fill(_1, use) }.uniq
+          else
+            known[use.reads.fetch(0)] = rows.map { _1.values.fetch(0) }.uniq
+          end
+          true
+        end
+        # Code in a string calls as any other text does.
+        written = strings.flat_map do |path, call|
+          code = filled[call] || literal(call) or return NONE
+          code.map do |text|
+            parsed = Prism.parse(text)
+            return NONE unless parsed.success? && !Redefined.binds?(parsed.value) && !handed_on?(parsed.value) && evals(parsed.value).empty?
+
+            [path, parsed.value] #: [String, Prism::Node]
+          end
+        end
+        macros = Redefined.macro_calls(trees + written, known, procs)
+        left = left.select { macros.key?(_1.method.name) }
+        return found(trees, strings, known, filled) if left.size == before
+        return NONE if left.empty?
+      end
+    end
+    private_class_method :settle
+
+    # Whether a call of a library runs the method: Ruby raises on one that
+    # passes more or fewer arguments than it takes. nil may be any number.
+    # @rbs method: Prism::DefNode
+    # @rbs passed: Array[String?]?
+    #: (Prism::DefNode, Array[String?]?) -> bool
+    def self.fits?(method, passed)
+      least, most = Redefined.arity(method)
+      passed.nil? || passed.size >= least && (most.nil? || passed.size <= most)
+    end
+    private_class_method :fits?
+
+    # @rbs trees: Array[[String, Prism::Node]]
+    # @rbs strings: Array[[String, Prism::CallNode]]
+    # @rbs known: Hash[Prism::Node, Array[String]]
+    # @rbs filled: Hash[Prism::Node, Array[String]]
+    #: (Array[[String, Prism::Node]], Array[[String, Prism::CallNode]], Hash[Prism::Node, Array[String]], Hash[Prism::Node, Array[String]]) -> Found
+    def self.found(trees, strings, known, filled)
+      names = {} #: Hash[[String, Integer], Array[String]?]
+      reads = {} #: Hash[String, Hash[Integer, Array[String]]]
+      twice = trees.map(&:first).tally.select { |_, count| count > 1 }
+      trees.each do |path, tree|
+        within(tree) do |node|
+          next unless node.is_a?(Prism::CallNode) && SENDS.include?(node.name)
+
+          first = node.arguments&.arguments&.first
+          next if first.nil? || first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+
+          sent = known[first]
+          (reads[path] ||= {})[first.location.start_offset] = sent if sent && !twice.key?(path)
+          join(names, [path, node.location.start_line], sent)
+        end
+      end
+      code = {} #: Hash[[String, Integer], Array[String]?]
+      strings.each { |path, call| join(code, [path, call.location.start_line], filled[call]) unless literal(call) }
+      Found.new(names: names.compact, code: code.compact, reads:)
+    end
+    private_class_method :found
+
+    # Adds what one call of a line can take. nil, for one that is not
+    # settled, stays.
+    # @rbs table: Hash[[String, Integer], Array[String]?]
+    # @rbs place: [String, Integer]
+    # @rbs more: Array[String]?
+    #: (Hash[[String, Integer], Array[String]?], [String, Integer], Array[String]?) -> void
+    def self.join(table, place, more)
+      held = table.fetch(place, [])
+      table[place] = held && more ? held | more : nil
+    end
+    private_class_method :join
+
+    # For each call of the method, the symbols it writes for the parameters
+    # that the use reads, by name; nil where one writes another value.
+    # @rbs use: Use
+    # @rbs shown: Hash[Symbol, Array[Array[Prism::Node]]]
+    #: (Use, Hash[Symbol, Array[Array[Prism::Node]]]) -> Array[Hash[Symbol, String]]?
+    def self.rows(use, shown)
+      method = use.method
+      calls = shown.fetch(method.name, [])
+      return if calls.empty? || Redefined.runs_first?(method, apart: true)
+
+      parameters = method.parameters or return
+      calls.map do |arguments|
+        use.reads.to_h do |read|
+          index = parameters.requireds.index { _1.is_a?(Prism::RequiredParameterNode) && _1.name == read.name }
+          value = index ? arguments[index] : Redefined.keyword_value(arguments, read.name)
+          # A string can be changed in place before the method reads it.
+          return nil unless value.is_a?(Prism::SymbolNode)
+
+          [read.name, value.unescaped]
+        end
+      end
+    end
+    private_class_method :rows
+
+    # @rbs use: Use
+    #: (Use) -> bool
+    def self.code?(use) = ClosedWorld::STRING_EVALS.include?(use.call.name)
+    private_class_method :code?
+
+    # @rbs row: Hash[Symbol, String]
+    # @rbs use: Use
+    #: (Hash[Symbol, String], Use) -> String
+    def self.fill(row, use)
+      text = use.call.arguments&.arguments&.first
+      parts = text.is_a?(Prism::InterpolatedStringNode) ? text.parts : [] #: Array[Prism::Node]
+      parts.map { |part| part.is_a?(Prism::StringNode) ? part.unescaped : row.fetch((_ = part).statements.body.first.name) }.join
+    end
+    private_class_method :fill
+
+    # The code of a call that runs a string written in whole.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> Array[String]?
+    def self.literal(call)
+      text = call.arguments&.arguments&.first
+      [text.unescaped] if text.is_a?(Prism::StringNode)
+    end
+    private_class_method :literal
+
+    # The calls of a tree that run a string.
+    # @rbs tree: Prism::Node
+    #: (Prism::Node) -> Array[Prism::CallNode]
+    def self.evals(tree)
+      found = [] #: Array[Prism::CallNode]
+      within(tree) { found << _1 if _1.is_a?(Prism::CallNode) && ClosedWorld::STRING_EVALS.include?(_1.name) && _1.arguments }
+      found
+    end
+    private_class_method :evals
+
+    # The calls that compare a name or ask for it, and run nothing by it.
+    ASKS = %i[== != === respond_to?].freeze #: Array[Symbol]
+
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.literal?(node) = node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
+    private_class_method :literal?
+
+    # Whether a text hands on, as a value, the name of a method that calls
+    # by a name or runs code: what is called through it then shows nowhere.
+    # The first name that a call by a name takes is read as that call
+    # (Redefined.sent), and a key names nothing.
+    # @rbs tree: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.handed_on?(tree)
+      nodes = [tree] #: Array[Prism::Node]
+      nodes.each do |node|
+        case node
+        when Prism::AssocNode
+          nodes << node.value
+          nodes << node.key unless node.key.is_a?(Prism::SymbolNode)
+          next
+        when Prism::SymbolNode, Prism::StringNode
+          return true if HANDED.include?(Literal.symbol(node.unescaped))
+        when Prism::CallNode
+          if ASKS.include?(node.name)
+            given = node.arguments&.arguments || [] #: Array[Prism::Node]
+            nodes.concat([node.receiver, node.block].compact, given.reject { literal?(_1) })
+            next
+          end
+        when Prism::DefNode then return true if HANDED.include?(node.name)
+        when Prism::AliasMethodNode
+          return true if [node.new_name, node.old_name].any? { !_1.is_a?(Prism::SymbolNode) }
+        end
+        nodes.concat(node.compact_child_nodes)
+      end
+      false
+    end
+    private_class_method :handed_on?
+
+    # The calls by a name, and of code in a string, that take required
+    # parameters of the def around them and nothing else that is computed.
+    # @rbs entry: [String, Prism::Node]
+    #: ([String, Prism::Node]) -> Array[Use]
+    def self.uses(entry)
+      path, tree = entry
+      found = [] #: Array[Use]
+      left = [[tree, "", nil, 0]] #: Array[[Prism::Node, String, Prism::DefNode?, Integer]]
+      while (each = left.pop)
+        node, owner, method, level = each
+        case node
+        when Prism::ClassNode, Prism::ModuleNode then owner, method = node.name.to_s, nil
+        when Prism::DefNode then method, level = node, 0
+        when Prism::BlockNode, Prism::LambdaNode then level += 1
+        when Prism::CallNode
+          reads = method ? taken(node) : nil
+          if method && reads && reads.all? { parameter?(method, level, _1) }
+            found << Use.new(path:, owner:, method:, level:, call: node, reads:)
+          end
+        end
+        node.compact_child_nodes.each { left << [_1, owner, method, level] }
+      end
+      found
+    end
+    private_class_method :uses
+
+    # The locals that give a call the name it calls, or the parts of the
+    # code it runs; nil where another value does.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> Array[Prism::LocalVariableReadNode]?
+    def self.taken(call)
+      first = call.arguments&.arguments&.first
+      if SENDS.include?(call.name)
+        [first] if first.is_a?(Prism::LocalVariableReadNode)
+      elsif ClosedWorld::STRING_EVALS.include?(call.name) && first.is_a?(Prism::InterpolatedStringNode)
+        inner = first.parts.reject { _1.is_a?(Prism::StringNode) }.map do |part|
+          body = part.is_a?(Prism::EmbeddedStatementsNode) ? part.statements&.body || [] : [] #: Array[Prism::Node]
+          one = body.first
+          return nil unless body.size == 1 && one.is_a?(Prism::LocalVariableReadNode)
+
+          one
+        end
+        inner unless inner.empty?
+      end
+    end
+    private_class_method :taken
+
+    # Whether the read gives a required parameter of the def, which the def
+    # never writes. Every text is asked for a binding, which could.
+    # @rbs method: Prism::DefNode
+    # @rbs level: Integer
+    # @rbs read: Prism::LocalVariableReadNode
+    #: (Prism::DefNode, Integer, Prism::LocalVariableReadNode) -> bool
+    def self.parameter?(method, level, read)
+      parameters = method.parameters
+      return false unless parameters && read.depth == level && !Redefined.writes?(method, read.name)
+
+      parameters.requireds.any? { _1.is_a?(Prism::RequiredParameterNode) && _1.name == read.name } ||
+        parameters.keywords.any? { _1.is_a?(Prism::RequiredKeywordParameterNode) && _1.name == read.name }
+    end
+    private_class_method :parameter?
+
+    # @rbs tree: Prism::Node
+    #: (Prism::Node) { (Prism::Node) -> void } -> void
+    def self.within(tree)
+      nodes = [tree] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        yield node
+      end
+    end
+    private_class_method :within
+  end
+end

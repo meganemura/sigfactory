@@ -127,12 +127,12 @@ class ParametersTest < Minitest::Test
   end
 
   def test_a_send_on_a_receiver_that_may_be_one_of_its_classes_opens_it
-    sent = call("send", [["lvar", "::Symbol"]], line: 6, reached: ["::BasicObject#__send__"], receiver: "lvar", receiver_type: "::Crate | nil")
+    sent = call("send", [["lvar", "::Symbol"], ["int", "::Integer"]], line: 6, reached: ["::BasicObject#__send__"], receiver: "lvar", receiver_type: "::Crate | nil")
     reason = "a call of send at app/models/crate.rb:6 on a receiver that may be any object names its method at run time, so sigfactory leaves its parameters untyped"
     assert_equal({ "item" => reason }, decide(method, [call, sent]))
     assert_equal({ "item" => reason }, decide(method, [call, sent.with(kind: "untyped", reached: [])]))
     assert_equal({ "item" => "::Integer" }, decide(method, [call, sent.with(receiver_type: "::Shelf")]))
-    assert_equal({ "item" => "::Integer" }, decide(method, [call, sent.with(arguments: [["sym", "::Symbol"]])]), "a literal name is read from the text")
+    assert_equal({ "item" => "::Integer" }, decide(method, [call, sent.with(arguments: [["sym", "::Symbol"], ["int", "::Integer"]])]), "a literal name is read from the text")
   end
 
   # A def in a module, a singleton, or a class made at run time may stand
@@ -180,6 +180,47 @@ class ParametersTest < Minitest::Test
     end
     ['c.instance_eval("unstow(5)")', "c.instance_eval { size }", 'puts("x = stow(5)")'].each { |text| assert_equal({ "item" => "::Integer" }, decide(method, [call], P.names_in(PATH, text)), text) }
   end
+
+  # Code in a string may take the name from a value too, on self or on any
+  # other object, and it may not parse where it stands.
+  def test_a_string_run_as_code_that_computes_a_name_opens_every_method
+    reason = { "item" => "the string run as code at app/models/crate.rb:1 may call it, so sigfactory leaves its parameters untyped" }
+    ["send(name, 5)", "other.send(name, 5)", "public_send(:send, name, 5)", "method(name).call(5)", "alias_method(:other, name)", "public(*names)", "eval(code)",
+     "send(%(st\#{:ow}), 5)", "[5].each(&name)", "def map(&) = other.instance_exec(&)", "if size"].each do |code|
+      assert_equal reason, decide(method, [call], P.names_in(PATH, "Crate.class_eval(#{code.dump})")), code
+    end
+    ["send(:size, 5)", "other.public_send(:size)", "[5].each(&:size)", "public :size"].each do |code|
+      assert_equal({ "item" => "::Integer" }, decide(method, [call], P.names_in(PATH, "Crate.class_eval(#{code.dump})")), code)
+    end
+  end
+
+  # The name of a writer is no word of the code that calls it.
+  def test_a_string_run_as_code_that_writes_opens_the_writer
+    writer = method("item=")
+    names = ->(code) { P.names_in(PATH, "Crate.class_eval(#{code.dump})").select { _1.how == "run" }.map(&:name) }
+    ["self.item = 5", "self.item ||= 5", "self.item &&= 5", "self.item += 5", "self.item, size = 5, 1", "for self.item in [5] do end", "begin; go; rescue => self.item; end"].each do |code|
+      assert_includes names.(code), "item=", code
+      assert_equal "the string run as code at app/models/crate.rb:1 may call it", P.in_a_string(writer, P.names_in(PATH, "Crate.class_eval(#{code.dump})")), code
+    end
+    refute_includes names.("self.item"), "item="
+    assert_includes names.("self[1] ||= 5"), "[]="
+  end
+
+  # A class that the string makes calls the initialize above it with super.
+  def test_a_string_run_as_code_that_calls_super_opens_initialize
+    built = method("initialize")
+    found = P.names_in(PATH, "eval(#{"class Box < Crate\n  def initialize(item) = super(5)\nend".dump})")
+    assert_equal "the string run as code at app/models/crate.rb:1 may call it", P.in_a_string(built, found)
+    assert_nil P.in_a_string(built, P.names_in(PATH, "eval(\"class Box < Crate; end\")"))
+  end
+
+  # A file whose calls the checker did not answer spells a writer without
+  # its sign.
+  def test_an_unread_file_that_spells_a_writer_opens_it
+    writer = method("item=")
+    assert_equal "lib/x.rb names it, and the checker gave no answer for that file, so sigfactory leaves its parameters untyped", P.unread(writer, P.words("lib/x.rb" => "self.item = 5"))
+    assert_nil P.unread(writer, P.words("lib/x.rb" => "self.size = 5"))
+    end
 
   # A template that no file holds is a string run as code too. ERB may run
   # one apart from the object around it, so it opens a public method alone.
@@ -238,7 +279,7 @@ end
   # private method or an initialize. They still open a public one.
   def test_a_send_that_reaches_public_methods_alone_opens_no_private_one
     %w[public_send public_method try try!].each do |name|
-      sent = call(name, [["lvar", "::Symbol"]], line: 6, reached: ["::Kernel##{name}"], receiver: "lvar", receiver_type: "untyped")
+      sent = call(name, [["lvar", "::Symbol"], ["int", "::Integer"]], line: 6, reached: ["::Kernel##{name}"], receiver: "lvar", receiver_type: "untyped")
       assert_equal({ "item" => "::Integer" }, decide(method, [call, sent]), name)
       assert_equal({ "item" => "::Integer" }, decide(method("initialize"), [call("new", reached: ["::Crate.new"], receiver: "const"), sent]), name)
       assert_empty P.seen([method], [call, sent], [], {}), "#{name} may reach a public method"
@@ -365,7 +406,7 @@ end
     assert_equal({ "item" => "::Integer" }, decide(method, [call]), "with every file answered the call decides it")
     # A reason the checked code gives comes first, as it holds whichever
     # checker gave no answer for the other file.
-    sent = call("send", [["lvar", "::Symbol"]], line: 6, reached: ["::BasicObject#__send__"], receiver: "lvar", receiver_type: "::Crate | nil")
+    sent = call("send", [["lvar", "::Symbol"], ["int", "::Integer"]], line: 6, reached: ["::BasicObject#__send__"], receiver: "lvar", receiver_type: "::Crate | nil")
     reason = "a call of send at app/models/crate.rb:6 on a receiver that may be any object names its method at run time, so sigfactory leaves its parameters untyped"
     assert_equal({ "item" => reason }, P.decide([method], [call, sent], [], unchecked: words).to_h { [_1.parameter, _1.reason] })
   end
@@ -379,11 +420,9 @@ end
       text = "class Other; def go(#{params}) = #{expr}; end"
       assert Prism.parse(text).success?, expr
       names = P.names_in(PATH, text)
-      [false, true].each do |arity|
-        decision = P.decide([method], [call], names, arity: arity).first
-        assert_nil decision.type, expr
-        assert_match(/forward another method name/, decision.reason, expr)
-      end
+      decision = P.decide([method], [call], names).first
+      assert_nil decision.type, expr
+      assert_match(/forward another method name/, decision.reason, expr)
       assert_match(/forward another method name/, public_decide(method, [call], names).fetch("item"), expr)
     end
     names = P.names_in(PATH, "class Other; def go(*xs) = public_send(:size, *xs); end")
@@ -394,11 +433,9 @@ end
     ['public_send(:send, n, 1)', 'other.send("__send__", n, 1)', 'try(:method, n).call(1)',
      'public_send(:public_send, :send, n, 1)'].each do |expr|
       names = P.names_in(PATH, "class Other; def go(other, n) = #{expr}; end")
-      [false, true].each do |arity|
-        decision = P.decide([method], [call], names, arity: arity).first
-        assert_nil decision.type, expr
-        assert_match(/forward another method name/, decision.reason, expr)
-      end
+      decision = P.decide([method], [call], names).first
+      assert_nil decision.type, expr
+      assert_match(/forward another method name/, decision.reason, expr)
       assert_match(/forward another method name/, public_decide(method, [call], names).fetch("item"), expr)
     end
     named = P.names_in(PATH, 'class Crate; def go = public_send(:send, :stow, 1); end')
@@ -572,9 +609,6 @@ end
     assert_match(/:stow at/, public_decide(found, [on_class], [P::Name.new(path: PATH, line: 7, owner: nil, name: "stow", how: "symbol", passes: nil)]).fetch("item"))
   end
 
-  # Research (SIGFACTORY_SEND_ARITY): a send that hands a plain count of
-  # arguments reaches only a method that accepts that many; any other
-  # raises before its body runs.
   # SPELLED_CALLERS: a call by a computed name is taken not to reach a
   # private method that no text spells.
   def test_under_the_premise_only_a_spelled_name_opens_a_private_method
@@ -593,21 +627,23 @@ end
     assert_match(/names the method it calls at run time/, built.first.reason, "a new reaches initialize by another name")
   end
 
-  def test_a_send_of_a_plain_count_opens_only_a_method_that_accepts_it
+  # A send that hands on nothing raises on a method that requires an
+  # argument before its body runs. One that hands on something may run
+  # `send` or `method`, which take more from elsewhere.
+  def test_a_send_with_no_argument_opens_only_a_method_that_requires_none
     sent = call("send", [["lvar", "::Symbol"]], line: 6, reached: ["::BasicObject#__send__"], receiver: "lvar", receiver_type: "untyped")
-    arity = ->(found, calls, names = []) { P.decide([found], calls, names, arity: true).to_h { [_1.parameter, _1.type || _1.reason] } }
     reason = "a call of send at app/models/crate.rb:6 on a receiver that may be any object names its method at run time, so sigfactory leaves its parameters untyped"
-    assert_equal({ "item" => reason }, decide(method, [call, sent]), "off by default")
-    assert_equal({ "item" => "::Integer" }, arity.(method, [call, sent]), "no argument cannot fill a required one")
-    assert_equal({ "item" => reason }, arity.(method, [call, sent.with(arguments: [["lvar", "::Symbol"], ["int", "::Integer"]])]))
+    assert_equal({ "item" => "::Integer" }, decide(method, [call, sent]), "no argument cannot fill a required one")
+    assert_equal({ "item" => reason }, decide(method, [call, sent.with(arguments: [["lvar", "::Symbol"], ["int", "::Integer"]])]))
+    assert_equal({ "item" => reason }, decide(method, [call, sent.with(arguments: [["lvar", "::Symbol"], ["lvar", "::Symbol"], ["int", "::Integer"]])]), "send(:send, :stow, 1)")
     optional = method("stow", [parameter("opt", "item")])
-    assert_equal({ "item" => reason }, arity.(optional, [call, sent]), "an optional one may take its default")
-    assert_equal({ "item" => reason }, arity.(method, [call, sent.with(spread: "splat")]))
-    assert_equal({ "item" => reason }, arity.(method, [call, sent.with(keywords: { "x" => "::Integer" })]))
+    assert_equal({ "item" => reason }, decide(optional, [call, sent]), "an optional one may take its default")
+    assert_equal({ "item" => reason }, decide(method, [call, sent.with(spread: "splat")]))
+    assert_equal({ "item" => reason }, decide(method, [call, sent.with(keywords: { "x" => "::Integer" })]))
     unbound = call("method", [["lvar", "::Symbol"]], line: 6, reached: ["::Object#method"], receiver: "lvar", receiver_type: "untyped")
-    assert_match(/names its method at run time/, arity.(method, [call, unbound]).fetch("item"), "a method object takes its arguments later")
+    assert_match(/names its method at run time/, decide(method, [call, unbound]).fetch("item"), "a method object takes its arguments later")
     dynamic = P::Name.new(path: PATH, line: 8, owner: "::Crate", name: nil, how: "dynamic", passes: 0)
-    assert_equal({ "item" => "::Integer" }, arity.(method, [call], [dynamic]))
-    assert_match(/names the method it calls at run time/, arity.(method, [call], [dynamic.with(passes: nil)]).fetch("item"))
+    assert_equal({ "item" => "::Integer" }, decide(method, [call], [dynamic]))
+    assert_match(/names the method it calls at run time/, decide(method, [call], [dynamic.with(passes: nil)]).fetch("item"))
   end
 end

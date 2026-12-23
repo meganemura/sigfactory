@@ -46,6 +46,77 @@ class GivenNamesTest < Minitest::Test
     assert_empty held(texts, callers: {})
   end
 
+  SHELF = <<~'APP'
+    class ShelfTest < Kit::TestCase
+      def test_all
+        refused :first, "a"
+        self.refused(:last, "b")
+      end
+
+      private
+
+      def refused(side, name)
+        Dir.mktmpdir { |dir| Kit::Rows.public_send(side, dir, name) }
+      end
+    end
+  APP
+
+  # An object travels to a library, which may run a private method of it by
+  # the method's name alone.
+  def test_a_private_method_of_an_object
+    texts = { "shelf_test.rb" => SHELF }
+    assert_equal ["ShelfTest#refused"], Sigfactory::GivenNames.asked(texts.values)
+    assert_equal({ "shelf_test.rb" => [%w[first last]] }, held(texts))
+    assert_equal({ "shelf_test.rb" => [%w[first last]] }, held({ "shelf_test.rb" => SHELF.sub("  private\n\n  def refused", "  private def refused") }))
+    # A block's binding may write the parameter: the caller of `sent` says
+    # whether some text can.
+    trees = [Prism.parse(SHELF).value]
+    assert_empty Sigfactory::GivenNames.new(trees, [], [], { "ShelfTest#refused" => [] }).sent(texts, blocks: false)
+    # Calls that run no private method, or pass too little to this one.
+    ["rows.public_send(name, 1, 2)", "rows.try(name, 1)", "rows.send(name)", "rows.map(&name)", "class Kit; private attr_reader(*names); end", "Kit.send(:public, :call, :fill)", "assert header[:private]", "Kit.send(:private, *names)", "[1].inject(0) { |sum, each| sum + each }", "test(\"refuses all\") { }", "assert_match \"private\", header", "erb.result(binding)"].each do |line|
+      assert_equal ["shelf_test.rb"], held(texts.merge("more.rb" => line)).keys, line
+    end
+    assert_empty held(texts, callers: { "ShelfTest#refused" => [nil] })
+    assert_empty held(texts, callers: { "ShelfTest#refused" => [[nil, "a"]] })
+    assert_empty held(texts, callers: {})
+    ["- refused side", "- eval \"\#{side}\"", "- eval \"$side\""].each { |unread| assert_empty held(texts, {}, [unread]), unread }
+    assert_equal ["shelf_test.rb"], held(texts, {}, ["#!/bin/sh\nset -e\neval \"$(tool env)\"\n"]).keys
+  end
+
+  def test_a_caller_of_a_private_method_that_the_texts_do_not_settle
+    ["refused(side, 1)", "refused(\"last\", 1)", "refused(*all)", "shelf.send(:refused, side, 1)", "shelf.send(name, 1)", "shelf.__send__(*all)", "eval(\"refused(side, 1)\")",
+     "shelf.method(name)", "ShelfTest.instance_method(name)", "class ShelfTest; public :refused; end", "class ShelfTest; public(*names); end", "class ShelfTest; alias shown refused; end",
+     "class ShelfTest; alias_method :shown, name; end", "ShelfTest.send(:public, *names)", "ShelfTest.__send__(\"public\", names)", "Kit.send(:define_method, :private) { }", "class ShelfTest; alias_method :shown, \"\#{name}\"; end", "class Other < ShelfTest; def refused(side, name) = super(:take, name); end", "shelf.to_enum(name, 1)", "delegate(*names, to: :shelf)",
+     "class Module; def private(*) = nil; end", "Module.define_method(:private) { |*| }; define_method(:private) { }", "class Module; alias private public; end", "Module.send(:define_method, \"private\") { |*| }", "class Module; attr_reader \"private\"; end", "class Module; macro :private; end", "block.binding.local_variable_set(:side, 1)",
+     "block.public_send(:binding)", "shelf.send(\"ref\#{name}\", 1, 2)"].each do |line|
+      assert_empty held({ "shelf_test.rb" => SHELF, "more.rb" => line }), line
+      assert_empty held({ "shelf_test.rb" => SHELF }, { "more.rb" => line }), "apart: #{line}"
+    end
+  end
+
+  def test_a_method_that_is_not_private_or_may_write_the_parameter
+    [["  private\n", "  private\n  public\n"], ["  private\n", ""], ["  private\n", "  private\n  public if Kit.open?\n"], ["  private\n", "  private\n  module_function\n"], ["  private\n", "  protected\n"],
+     ["{ |dir| ", "{ |dir| side = dir; "], ["{ |dir| ", "{ |side| "], ["{ |dir| ", "{ |dir| binding.local_variable_set(:side, dir); "], ["{ |dir| ", "{ |dir| eval(dir); "], ["(side, name)\n", "(side, name = (side = 1))\n"]].each do |from, to|
+      text = SHELF.sub(from, to)
+      refute_equal SHELF, text
+      assert_empty held({ "shelf_test.rb" => text }), to
+    end
+  end
+
+  # The send calls the macro only where one of its names is the macro's, so
+  # the string that the macro runs has the names that its callers give.
+  def test_a_string_macro_beside_a_send_by_a_known_name
+    macro = "class Pic\n  def self.mk(name, note)\n    class_eval \"def \#{name} = 1\"\n  end\n  mk :side, 1\nend\n"
+    nameless = lambda do |shelf|
+      texts = { "pic.rb" => macro, "shelf_test.rb" => shelf }
+      Sigfactory::GivenNames.knowing(known(texts)) { Sigfactory::Redefined.definitions(texts).select { _1.names.nil? }.map(&:path).uniq }
+    end
+    assert_empty nameless.(SHELF)
+    assert_equal ["pic.rb"], nameless.(SHELF.sub("refused :first", "refused :mk"))
+    # One that is a send takes the name of what it runs next.
+    ["refused :public_send", "refused side"].each { assert_equal ["pic.rb", "shelf_test.rb"], nameless.(SHELF.sub("refused :first", _1)).sort }
+  end
+
   # A name in a file apart counts only where that file mentions the class.
   def test_a_file_apart
     texts = { "page.rb" => PAGE, "calls.rb" => CALLS }

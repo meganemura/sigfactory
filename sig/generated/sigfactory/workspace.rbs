@@ -385,11 +385,12 @@ module Sigfactory
     # : (Array[String]) -> Array[String]
     def own_requires: (Array[String]) -> Array[String]
 
-    # The class methods of the checked files that call by a name a parameter
-    # holds: the libraries may call one through an object of its class.
-    # @rbs checked: Array[String]
-    # : (Array[String]) -> Array[String]
-    def sent_by_parameter: (Array[String]) -> Array[String]
+    # The class methods and the private methods of the app's files that call
+    # by a name a parameter holds: the libraries may call one through an
+    # object of its class. A file that the check leaves out counts too, since
+    # the readers of the whole app read its calls.
+    # : () -> Array[String]
+    def sent_by_parameter: () -> Array[String]
 
     # The public methods of the checked files that take an argument, as
     # Reflect is asked about them (Facts::LibraryRun). It knows by itself
@@ -688,6 +689,8 @@ module Sigfactory
     # file of the app, and each of those is among the texts. An extend of an
     # object there, as `config.extend(Macros)` of a spec's helper, gives any
     # name here, while ReplacedCalls reads the names that the module has.
+    # Both hold of the tests and the scripts too where a switch has them
+    # checked, since a check changes nothing of what they do.
     # @rbs checked: Hash[String, String]
     # @rbs others: Hash[String, String]
     # @rbs facts: Facts
@@ -719,6 +722,14 @@ module Sigfactory
     # @rbs declared: Declarations?
     # : (Array[String], Facts, Declarations?) -> GivenNames::Known
     def known_names: (Array[String], Facts, Declarations?) -> GivenNames::Known
+
+    # The first place where some text of the app, or a library, may write
+    # the locals of any frame by their names, nil where there is none.
+    # @rbs texts: Hash[String, String]
+    # @rbs unread: Array[String]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Array[String], Facts) -> String?
+    def binding_writer: (Hash[String, String], Array[String], Facts) -> String?
 
     # What the changes take away of each model: the methods that Rails makes
     # for each column, association, and scope, and the types that a query
@@ -765,11 +776,11 @@ module Sigfactory
     # @rbs owner: String
     # @rbs chains: Hash[String, Set[String]?]
     # @rbs kinds: Hash[String, String]
-    # @rbs parents: Hash[String, Set[String]] -- the classes that may stand above each owner
+    # @rbs parents: ^(String) -> Set[String] -- the classes that may stand above a class
     # @rbs boot: bool
     # @rbs ran: bool
-    # : (Redefined::Definition, String, Hash[String, Set[String]?], Hash[String, String], Hash[String, Set[String]], boot: bool, ran: bool) -> bool
-    def replaces?: (Redefined::Definition, String, Hash[String, Set[String]?], Hash[String, String], Hash[String, Set[String]], boot: bool, ran: bool) -> bool
+    # : (Redefined::Definition, String, Hash[String, Set[String]?], Hash[String, String], ^(String) -> Set[String], boot: bool, ran: bool) -> bool
+    def replaces?: (Redefined::Definition, String, Hash[String, Set[String]?], Hash[String, String], ^(String) -> Set[String], boot: bool, ran: bool) -> bool
 
     # The classes that may stand above a class, but Ruby's own roots: every
     # class inherits from them, and the library's method stands ahead of
