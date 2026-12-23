@@ -869,7 +869,28 @@ module Sigfactory
     # library makes, and a text that names the class may make one. Both
     # its keys and the application's generators lie in a table that a
     # variable holds, so a text that names the variable may fill it.
+    # Rails.env is made with a class that a text which names it may replace,
+    # or give another `new`.
     SPELLED: Hash[String, Regexp]
+
+    # A configuration that code makes by itself holds the root it was given,
+    # or none. A text says the class with its namespace, or by its last name
+    # inside of Rails or of a class below Rails' own. The comments of a new
+    # application's config/application.rb hold that word, so the tree says
+    # whether it is a constant.
+    CONFIGURATION_READERS: Array[String]
+
+    CONFIGURATIONS: Regexp
+
+    IN_RAILS: Regexp
+
+    # @rbs text: String
+    # : (String) -> bool
+    def self.configures?: (String) -> bool
+
+    # The methods whose name is a word of many an option, as `env: "test"`,
+    # so spelling it says nothing. replaced_readers asks who takes the name.
+    COMMON_WORDS: Array[String]
 
     # The readers of a request's cookie jar, which lies in the request and
     # not in a variable that their own defs read (JarWrites).

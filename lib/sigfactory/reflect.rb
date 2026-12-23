@@ -420,7 +420,7 @@ def self.check_scripts = @check_scripts
       forms = forms(root)
       graphql = graphql()
       facts = {
-        sigfactory: 109,
+        sigfactory: 114,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -1216,6 +1216,8 @@ def self.check_scripts = @check_scripts
       "configured_application" => %w[application],
       "rails_application" => %w[application],
       "application_routes" => %w[application routes],
+      "rails_root" => [], #: Array[String]
+      "rails_environment" => [], #: Array[String]
       "fixture_sets" => %w[accessor model names],
       "unsettled_fixture_sets" => %w[accessor],
       "factory_attributes" => %w[accessor],
@@ -1345,6 +1347,37 @@ def self.check_scripts = @check_scripts
 
         [{ "application" => name, "routes" => "ActionDispatch::Routing::RouteSet" }]
       rescue NameError
+        [] #: Array[Hash[String, String]]
+      end,
+      # Whether the booted application's configuration gives its root with
+      # Rails' own attribute reader, from a Pathname. An initializer that puts
+      # a method on that one object changes neither Rails.application nor
+      # the class that the signatures know.
+      "rails_root" => lambda do
+        app = Rails.application or next []
+        config = app.config
+        reader = Object.instance_method(:public_method).bind_call(config, :root)
+        next [] unless reader.owner == Rails::Engine::Configuration && reader.original_name == :root && RubyVM::InstructionSequence.of(reader).nil?
+
+        Pathname === Object.instance_method(:instance_variable_get).bind_call(config, :@root) ? [{}] : [] #: Array[Hash[String, String]]
+      rescue NameError, TypeError
+        [] #: Array[Hash[String, String]]
+      end,
+      # Whether Rails.env is an object of Active Support's own class, with no
+      # method of its own and no module between its classes and String, which
+      # may answer a method of String with another class. The instance
+      # variable is read, since the reader would make a value of its own.
+      "rails_environment" => lambda do
+        env = Object.instance_method(:instance_variable_get).bind_call(Rails, :@_env)
+        inquirer = ActiveSupport::EnvironmentInquirer
+        next [] unless Object.instance_method(:instance_of?).bind_call(env, inquirer)
+
+        singleton = Object.instance_method(:singleton_class).bind_call(env)
+        next [] unless Module.instance_method(:ancestors).bind_call(singleton).first(4) == [singleton, inquirer, ActiveSupport::StringInquirer, String]
+
+        own = Module.instance_method(:instance_methods).bind_call(singleton, false) + Module.instance_method(:private_instance_methods).bind_call(singleton, false)
+        own.empty? ? [{}] : [] #: Array[Hash[String, String]]
+      rescue NameError, TypeError
         [] #: Array[Hash[String, String]]
       end,
       # The block runs on the actual receiver. A replacement of either

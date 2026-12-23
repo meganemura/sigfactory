@@ -324,6 +324,7 @@ class ContractsTest < Minitest::Test
       actionview/html_results: ActionView::Helpers::UrlHelper#button_to
       actionview/html_results: ActionView::Helpers::UrlHelper#link_to
       actionview/html_results: String#html_safe
+      activemodel/error_messages: ActiveModel::Errors#full_messages
       activemodel/model_errors: ActiveModel::Validations#errors
       activesupport/zone_times: ActiveSupport::TimeZone#at
       activesupport/zone_times: ActiveSupport::TimeZone#now
@@ -372,10 +373,18 @@ class ContractsTest < Minitest::Test
       railties/application_keys: ActiveSupport::CachingKeyGenerator#generate_key
       railties/application_keys: Rails::Application#key_generator
       railties/application_keys: Rails::Application#message_verifier
+      railties/application_paths: Rails::<<self#public_path
+      railties/application_paths: Rails::<<self#root
+      railties/application_paths: Rails::Engine::Configuration#root
       railties/application_routes: %{application}#routes
       railties/application_surface: Rails::<<self#application
       railties/application_surface: Rails::<<self#configuration
       railties/application_surface: Rails::Application#config
+      railties/environment_reader: ActiveSupport::EnvironmentInquirer#development?
+      railties/environment_reader: ActiveSupport::EnvironmentInquirer#local?
+      railties/environment_reader: ActiveSupport::EnvironmentInquirer#production?
+      railties/environment_reader: ActiveSupport::EnvironmentInquirer#test?
+      railties/environment_reader: Rails::<<self#env
     TYPES
     assert_empty C.standing(withdrawn, []).select(&:stands?)
   end

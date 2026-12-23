@@ -230,6 +230,10 @@ module Sigfactory
     UNFILLED = {
       "configured_application" => "the application has no verified configure block receiver here",
       "rails_application" => "sigfactory types it as the app's application class, and here Rails.application is not an instance of a named class, so it stays untyped",
+      "rails_root" => "sigfactory types it where the application's configuration gives its root as Rails wrote it, and here another method answers root, " \
+                      "or the root is no Pathname, so it stays untyped",
+      "rails_environment" => "sigfactory types it as Active Support's own class of an environment, and here Rails.env is another object, " \
+                             "or something put a method or a module on it, so it stays untyped",
       "migration_tables" => "sigfactory types its block with what the adapter of the app's database makes, and the booted app does not settle one adapter " \
                             "(its database configurations name several, its migration strategy is not Active Record's own, its adapter picks a compatibility behavior of its own, or its adapter makes tables with code sigfactory did not read), " \
                             "so it stays untyped",
@@ -4553,6 +4557,9 @@ module Sigfactory
               next
             end
 
+            # method_missing answers no name that a class of the object has.
+            next if answer.answered_by == "ActiveSupport::StringInquirer#method_missing" && lineage([answer.owner, *OBJECT_ANCESTORS]).any? { instance_method?(_1, answer.name) }
+
             subject = "method #{answer.name}"
             reason, fix = broken_premise(stood)
             if reason && answer.answered_by.start_with?("RSpec::Matchers::DSL#")
@@ -4700,7 +4707,10 @@ module Sigfactory
           return "#{owner} does not define #{name} itself, which it calls on self" unless answer.state == "defined"
 
           read = premises.find { _1.key.start_with?("#{call}@") }
-          unless read && answer.gem == read.gem && answer.path == read.path
+          # Ruby's own reader of the variable the member keeps has no body
+          # to hold, and the app says which variable it reads.
+          reader = read.nil? && !member.reaches.nil? && answer.reads == member.reaches
+          unless reader || read && answer.gem == read.gem && answer.path == read.path
             place = [answer.gem, answer.path].compact.join("/")
             return "#{call}, which it calls on self, is defined #{place.empty? ? "where Ruby names no file" : "in #{place}"}, not where the contract read it"
           end
