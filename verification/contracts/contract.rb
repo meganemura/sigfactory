@@ -84,6 +84,7 @@ module Contracts
         contract.instance_variable_set(:@helper_tests, [])
         contract.instance_variable_set(:@routed_tests, [])
         contract.instance_variable_set(:@keeps_self, [])
+        contract.instance_variable_set(:@raises, [])
         contract.instance_variable_set(:@answers, [])
       end
 
@@ -458,6 +459,24 @@ def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads:
         raise ArgumentError, "writes #{method}: by: names each method as Owner#name or Owner.name, not #{wrong.map(&:inspect).join(', ')}" unless wrong.empty?
 
         @writes << { method:, by: }
+      end
+
+      # A method of a library that raises for a value of another class than
+      # the one it asks for, as Active Record's association writers do. The
+      # gem then says the class of a parameter that every run of a method
+      # of the app hands there, where the app holds the reviewed bodies of
+      # `by:`, which names the method and every method between a call that
+      # the gem reads and the one that raises.
+      def raises(method = nil, by: nil)
+        return @raises if method.nil?
+
+        raise ArgumentError, "raises #{method.inspect}: name the method as Owner#name" unless method.is_a?(String) && method.match?(INSTANCE_METHOD)
+        by = Array(by)
+        raise ArgumentError, "raises #{method}: by: names the method and every method between a call and it, so it holds #{method}" unless by.include?(method)
+        wrong = by.reject { _1.is_a?(String) && _1.match?(PREMISE_METHOD) }
+        raise ArgumentError, "raises #{method}: by: names each method as Owner#name or Owner.name, not #{wrong.map(&:inspect).join(', ')}" unless wrong.empty?
+
+        @raises << { method:, by: }
       end
 
       # A method of a library that keeps the block it is given, and the

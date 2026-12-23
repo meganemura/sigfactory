@@ -24,9 +24,9 @@ Boots the app, reads its models, and writes `.sigfactory/facts.json`. With `--js
 
 ### Facts in git
 
-The facts are a cache: sigfactory makes them again when they are missing or out of date. The first run in an app writes `.sigfactory/.gitignore`, which leaves out the facts, `.sigfactory/results.json` (the types from the method bodies), and `.sigfactory/cache/`. The file is yours from then on: remove a line to commit what it names. Committed facts spare CI the boot, and a committed `results.json` spares it the rounds, but both change with most changes of the code, so two branches often conflict there.
+The facts are a cache: sigfactory makes them again when they are missing or out of date. The first run in an app writes `.sigfactory/.gitignore`, which leaves out the facts, `.sigfactory/results.json` (the types from the method bodies), and `.sigfactory/cache/`. They change with most changes of the code, so in git two branches would often conflict there.
 
-An app that committed its facts with an older sigfactory gets no `.gitignore`, and nothing changes for it. To stop committing them, run:
+An app that committed its facts with an older sigfactory takes them out of git once:
 
 ```sh
 git rm -r --ignore-unmatch .sigfactory/facts.json .sigfactory/facts .sigfactory/results.json .sigfactory/.gitattributes
@@ -50,7 +50,7 @@ sigfactory owns `sig/sigfactory/`: it removes any file that no class produces an
 
 ### Result types from the method bodies
 
-Where `config/sigfactory.rb` turns them on (`Sigfactory.infer_types = true`), `sigfactory rbs` writes the signatures, type checks the checked files, writes the types the checker gave the bodies of the app's own methods and the values written to their instance variables, and the types of the values every call passes to a private method or to `new`, and checks again, until a round changes nothing or 12 have run. It prints one line with the count of methods, variables, and parameters it typed and the rounds it ran. It keeps the types in `.sigfactory/results.json`, so a run with nothing changed runs no round. See [Result types from the method bodies](../signatures/README.md#result-types-from-the-method-bodies). With `SIGFACTORY_INTERFACES=1` it then gives the parameters that are left [an interface of what their bodies ask](../signatures/README.md#parameters-with-an-interface-of-what-the-body-asks), which takes a few more checks of the same files, and prints how many got one and how many others take any value.
+Where `config/sigfactory.rb` turns them on (`Sigfactory.infer_types = true`), `sigfactory rbs` writes the signatures, type checks the checked files, writes the types the checker gave the bodies of the app's own methods and the values written to their instance variables, and the types of the values every call passes to a private method or to `new`, and checks again, until a round changes nothing or 12 have run. It prints one line with the count of methods, variables, and parameters it typed and the rounds it ran. It keeps the types in `.sigfactory/results.json`, so a run with nothing changed runs no round. See [Result types from the method bodies](../signatures/README.md#result-types-from-the-method-bodies). With `SIGFACTORY_INTERFACES=1` it then gives the parameters that are left [an interface of what their bodies ask](../signatures/README.md#parameters-with-an-interface-of-what-the-body-asks), which takes a few more checks of the same files, and prints how many got one, how many got [the class that Active Record takes](../signatures/README.md#the-class-that-active-record-takes), how many got [the type of the place they are handed on to](../signatures/README.md#the-type-of-the-place-it-is-handed-on-to) where `SIGFACTORY_HANDED_ON=1` is set too, and how many others take any value.
 
 ### Library signatures and caching
 

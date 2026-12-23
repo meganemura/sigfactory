@@ -1,0 +1,1 @@
+- `sigfactory check` no longer refuses `klass.define_method(:number) { me.number }` after `me = self`. The checker read `me` as the object the block runs on. With `Sigfactory.infer_types = true`, a value that comes out of such a block had the type of that object too, and has its own now.

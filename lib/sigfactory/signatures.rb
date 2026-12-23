@@ -777,6 +777,16 @@ module Sigfactory
       # concern's included block, the one model or library class that takes
       # the concern, or else its self type joined with the concern.
       instance_of = lambda do |name|
+        # The class a def is written in, one with type parameters aside: what
+        # they stand for in the def has no name in a note.
+        if (own = name[/\A<self:(.+)>\z/, 1])
+          next known.call(own) && declared.type_params(own).empty? ? "::#{own}" : nil
+        end
+        if (signed = name.match(/\A<signed:(.+)([#.])([^#.]+)>\z/))
+          next signed[1] if declared.member?(signed[1].to_s, signed[2] == "#" ? :instance : :singleton, signed[3].to_s)
+
+          next
+        end
         if (key = name[/\A<installed:(.+)>\z/, 1])
           owner = facts.installations[key]
           next owner && known.call(owner) ? writer.instance(owner) : nil
@@ -1647,6 +1657,70 @@ module Sigfactory
           answers?(each, :instance, "method_missing") || added?(each, "method_missing")
         end
       end
+
+      # Whether a value of the type may be an object of the class. Ruby's
+      # own literals are of one class, and an object of a class of the app
+      # is of no class that is neither above nor below it.
+      # @rbs type: String -- one arm of a union, as the checker prints it
+      # @rbs name: String -- a model of the app
+      #: (String, String) -> bool
+      def may_be?(type, name)
+        return false if [*Interfaces::VALUES, *Interfaces::COMPARED].include?(type) || Results::LITERAL_CLASSES.any? { |form, _| type.match?(form) }
+
+        owner = (type[/\A(::[\w:]+) & \1::_Unsaved\z/, 1] || type).delete_prefix("::")
+        !closed?(owner) || lineage_of(name).include?(owner) || lineage_of("::#{owner}").include?(name.delete_prefix("::"))
+      end
+
+      # Classes of which none is above another, so no object is of two of
+      # them.
+      APART = %w[::String ::Symbol ::Integer ::Float ::BigDecimal ::Rational ::Complex ::Array ::Hash ::Set ::Range ::Time ::Date ::ActiveRecord::Relation].freeze #: Array[String]
+
+      # Whether a value of the type, which the checker refuses at a place,
+      # may be of the type that the place takes. Only a class of the app or
+      # one that is known to share no object with the others says no: an
+      # alias, an interface, and a class of a library may take the value.
+      # @rbs type: String -- one arm of a union, as the checker prints it
+      # @rbs wanted: String -- what the place takes, as Needs marks it
+      #: (String, String) -> bool
+      def may_fit?(type, wanted)
+        named = ->(text) { Results::LITERAL_CLASSES.find { |form, _| text.match?(form) }&.last || text[/\A(::[\w:]+)(?:\[.*\])?\z/, 1] } #: ^(String) -> String?
+        value = named.call(type)
+        Results.arms(wanted.delete_prefix(Needs::WANTED)).any? do |arm|
+          next Interfaces::VALUES.include?(type) if Interfaces::VALUES.include?(arm)
+
+          taken = named.call(arm)
+          next true unless taken && (APART.include?(taken) || closed?(taken.delete_prefix("::")))
+          # Two literals of one class are two values.
+          next type == arm if [type, arm].all? { |text| Results::LITERAL_CLASSES.any? { |form, _| text.match?(form) } }
+
+          APART.include?(value) && APART.include?(taken) ? value == taken : may_be?(type, taken)
+        end
+      end
+
+      # Whether the signature of a model shows a method.
+      # @rbs name: String
+      # @rbs method: String
+      #: (String, String) -> bool
+      def shows?(name, method)
+        return true if lineage_of(name).any? { answers?(_1, :instance, method) }
+
+        model = @facts.models.find { "::#{_1.name}" == name }
+        !model.nil? && [*model.attributes, *model.associations].any? { |each| [each.name, "#{each.name}="].include?(method) }
+      end
+
+      # The classes and modules above a class or below it, on either side.
+      # @rbs name: String
+      #: (String) -> Array[String]
+      def related(name)
+        owner = name.delete_prefix("::")
+        [false, true].flat_map { |singleton| ancestors_of(owner, singleton).map(&:first) } | %i[instance singleton].flat_map { |side| holders.fetch([owner, side], Set.new).map(&:first) }
+      end
+
+      # The classes below a class, those of the texts that nothing loads
+      # among them.
+      # @rbs name: String
+      #: (String) -> Array[String]
+      def below(name) = holders.fetch([name, :instance], Set.new).map(&:first) - [name]
 
       # The class that an arm of a union names, with everything above it: the
       # places where a definition gives a value of the type a method.

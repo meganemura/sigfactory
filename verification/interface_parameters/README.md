@@ -17,7 +17,7 @@ Let `x` be a required, optional, or keyword parameter of a method that the appli
 
 1. **Sure calls.** S holds the methods that all the ways out of the body have called on `x`: the normal end, each `return`, and each `throw`. A way that ends with `raise` asks for nothing. What a `raise`, a `throw`, a `nil?`, a `!` and the like do is taken from Ruby only where no text of the app, checked or not, gives the name a method in any class, by a `def`, an `alias`, or another way; a definition whose name the text does not say counts for each of them. A macro of any library may make a method of a name it is given, as `config_accessor :raise` does, so a text that spells one of these names as a symbol or a string counts too, but for `&:name`, a send, a setting (`config.on_error = :raise`), and an option that is true or false (`raise: false`). For a name that no text spells, the methods that the booted app holds on its own classes are asked. What stays taken for granted: no macro of a library, in a file that the boot does not load, makes a method of such a name from a value that no text spells. The body is read once for a value, once for nil, and once for false.
 2. **The value that was passed.** A write that may put another value in the name ends the reading. Other uses of `x`, such as storing it, take nothing from S. A block that runs one time before its call returns (`tap`, `then`, `synchronize`, `transaction`) is read as the statements around it, and a `Rollback` raised in a transaction leaves its block and not the method.
-3. **Handed on.** Where `x` is an argument of a call that surely reaches methods of the application, what they all need is needed too. `Klass.new(x)` reaches `initialize` only where the class has Ruby's own `new`.
+3. **Handed on.** Where `x` is an argument of a call that surely reaches methods of the application, what they all need is needed too. `Klass.new(x)` reaches `initialize` only where the class has Ruby's own `new`. In `m(x || other)`, a value that is neither nil nor false arrives as it is, so it needs what `m` needs; nil and false do not arrive, and `m` asks nothing of them. In `m(x && other)` it is the other way round. Where a def holds a value that the checker does not follow, as a list that code fills, only a call that no such value decides is read: on self, on a constant, or on what a call on one of those gives with no argument and no block. Where the doubt is about the call itself, or about a nil that a second read may give, none is read.
 4. **S says something.** Methods that every object answers are left out, and with none left there is no interface. Where the body calls them beside S, the type is the interface and `Object`.
 5. **All bodies that may answer.** A method above or below counts with its own needs, and a method that something may define again gets none.
 6. **A class wins,** and the interfaces are written after the last round of body inference.
@@ -30,9 +30,30 @@ A later one wrote each parameter over itself, untyped, at the head of its body, 
 
 S is empty for two kinds of parameters. For one, some way through the body asks something, and other ways do not. For the other, no way asks anything: `def greeting(name) = "Dear #{name},"`.
 `lib/sigfactory/any_value.rb` tells the second kind apart, so that a reader of the untyped list knows where a type is missing.
-It holds only where every read of the parameter, and of each local that may hold it, is one of these: a test, the value given back, a method that every object answers in public, the right side of a comparison whose left side is a value of Ruby's own or a record (where no text of the app defines a comparison), an array or a hash that goes nowhere else, an argument of a method of the app that takes any value there, and a call on it, or with it as an argument, for which the checker knows a class of it. The parameter is untyped to the checker, so it knows one only below a test such as `is_a?(String)`. Every other read settles nothing: storing it, a library's method, a block or a `yield`, `case` with a computed value, a `super` that names no arguments, `binding`, and an `eval`.
+It holds only where every read of the parameter, and of each local that may hold it, is one of these: a test, the value given back, a method that every object answers in public, the right side of a comparison whose left side is a value of Ruby's own or a record (where no text of the app defines a comparison), an array or a hash that goes nowhere else, an argument of a method of the app that takes any value there, and a call on it, or with it as an argument, for which the checker knows a class of it. The parameter is untyped to the checker, so it knows one only below a test such as `is_a?(String)`. `x || other` and `x && other` only test the left side, so such an argument is read as `x` where nothing asks anything of the other side. Every other read settles nothing: storing it, a library's method, a block or a `yield`, `case` with a computed value, a `super` that names no arguments, `binding`, and an `eval`.
 The claim is about the body alone. What the caller does with a value that the method gives back is the caller's.
 No type is written from it. The RBS says `untyped` as before, and the row in `results.json` has `any`.
+
+## The class that a library raises without
+
+The goals rule out a class from how a body uses a value, since `x.downcase` fits many classes. A check that a library makes of the class itself is another thing: `Order.create!(customer: x)` comes back only for an object of `Customer`, nil, and false, because the writer of the association asks `is_a?` and raises.
+So the class of the association is among what the body needs, under the same rule: on every run that ends without an exception, on the value that was passed, with every body that may answer, and with the callers having the last word.
+Five things have to hold beside it:
+
+1. The app holds the bodies between the call and the line that raises that were read. The contract [association writers](../contracts/gems/activerecord/association_writers/README.md) names them, with a conformance that hands eight values to each of the calls and a Lean model.
+2. No code of the app may stand on the way: a definition of one of those names on the model, on a class or a module above or below it, or on an owner that the text does not show.
+3. Active Record's own writer answers on the model and on every model below it, each for a `belongs_to` of that same class. A model below may declare the association again with another class, and `composed_of :customer` writes `customer=` itself, so sigfactory asks the booted app who answers. A model below that only a text shows, or a `belongs_to` in code that runs after the boot, takes the class away.
+4. No object of the app answers `is_a?` in another way: no text defines one, none makes an object without Ruby's own methods, and none names a class of the booted app whose objects do not have Ruby's own `is_a?`, such as `ActiveSupport::Deprecation::DeprecatedObjectProxy`. That no gem hands the app such an object by itself is taken for granted.
+5. nil and false are let through, since the writer takes both.
+
+A `belongs_to` of one class is the only such place so far.
+
+## The type of the place
+
+A parameter that every run only hands on takes the type of the place it goes to (`lib/sigfactory/passed_on.rb`). `HandedOn.lean` has the theorem for a value that stays as it is.
+`x || other` hands on every value but nil and false, which are let through: the call then passes the other one.
+A value may also hold others. `def m(names)` may hand `names` to a method that runs `names.map!(&:to_s)`, and then to `where(name: names)`, which takes `::Array[::String]`: a caller that passes `[1]` runs well, so `names: ::Array[::String]` would refuse a call that is right. A frozen string aside, a string may change in the same way.
+No code gives an object another class, so the class is sure in every body. What a list, a hash, or a string holds is as the caller gave it only where nothing runs ahead of the place, in this body and in each one on the way there. Then the type of the place is written whole, and else with its parts open: `::Array[untyped]`, `::String` for `"paid"`. A range never changes.
 
 ## The overload for the body
 
@@ -93,6 +114,26 @@ Two later changes, on the three applications that were not altered: an interface
 | all | 866 | 286 | 278 | 103 | 477 |
 
 `sigfactory check` printed the same lines with the switch on and off in each: 40, 176, and 73.
+
+With the class that a `belongs_to` takes, 11 parameters have a class: 6 on Writebook and 5 on Lobsters. Nine of them had nothing before, and two had an interface. The check prints the same lines as without it.
+
+| application | parameters | with a class | with an interface | takes any value | the rest |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Writebook | 259 | 6 | 64 | 37 | 152 |
+| Lobsters | 426 | 5 | 173 | 48 | 200 |
+| CodeTriage | 181 | 0 | 47 | 18 | 116 |
+| all | 866 | 11 | 284 | 103 | 468 |
+
+With `SIGFACTORY_HANDED_ON=1` too, 51 more have the type of the place that they are handed on to, as `Oauth::AccessToken.generate!(scope:)` has the `::String` of `create!(scope:)`. None of them had anything before, and one of them, in a method that takes a block, is not counted with the typed ones. The check prints the same lines with the switches on and off in each.
+
+| application | parameters | with a class | of the place | with an interface | takes any value | the rest |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Writebook | 259 | 6 | 14 | 64 | 37 | 138 |
+| Lobsters | 426 | 5 | 28 | 173 | 48 | 172 |
+| CodeTriage | 181 | 0 | 9 | 47 | 18 | 107 |
+| all | 866 | 11 | 51 | 284 | 103 | 417 |
+
+A caller that passes a value of which no part is of that type is refused, as it is where it writes the value at the place, and the type stays. No caller of the three applications does. Any other caller whose value the checker refuses takes the type away, which it did for 4 parameters: `GithubFetcher::CommitSha#initialize` of CodeTriage (2), `Leaf::Searchable#unique_matching_terms` of Writebook, and `InboxMailbox#forcibly_convert_to_utf8` of Lobsters.
 
 ## One loaded class
 
