@@ -1,7 +1,7 @@
 require "test_helper"
 class TupleCaseMatcher < Minitest::Test
  def test_result
-  form = "case"
+  form = ENV.fetch("FORM","direct")
   src = <<~SRC
    class Matcher
      def ===(value)
@@ -20,6 +20,12 @@ class TupleCaseMatcher < Minitest::Test
      end
    end
   SRC
+  case form
+  when "klass"
+    src = src.sub("def ===", "def self.===").sub("when Matcher.new", "when Matcher")
+  when "constant"
+    src = src.sub("class Sample", "Pattern = Matcher.new\nclass Sample").sub("when Matcher.new", "when Pattern")
+  end
   scope=Module.new
   scope.module_eval(src)
   error=assert_raises(NoMethodError) { scope.const_get(:Sample).new.first_value }
