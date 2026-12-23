@@ -244,6 +244,39 @@
     end
   end
 
+  # The checker's own join leaves an untyped arm out, and an untyped value of
+  # a hash literal. Where a type is written from the value, nothing may be
+  # left out (SteepJoins).
+  def test_exact_joins_keep_an_untyped_arm_wherever_the_value_goes
+    code = <<~'CODE'
+      class ProbeJoin
+        def mapped(x, y) = [1].map { |_| x ? "s" : y }.first
+        def hashed(x, y) = [{ a: 1, b: y }].first
+        def rescued(x, y) = [begin; 1; rescue ArgumentError; y; end].first
+        def typed(x, y) = [1].map { |_| x ? "s" : :t }.first
+      end
+    CODE
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p(File.join(dir, "app/models"))
+      FileUtils.mkdir_p(File.join(dir, "sig"))
+      File.write(File.join(dir, "Steepfile"), "target :app do\n  check %(app)\n  signature %(sig)\nend\n")
+      File.write(File.join(dir, "sig/probe_join.rbs"), "class ProbeJoin\n#{%w[mapped hashed rescued typed].map { "  def #{_1}: (untyped, untyped) -> untyped\n" }.join}end\n")
+      File.write(File.join(dir, PATH), code)
+      checkers = [Sigfactory::Project]
+      checkers << Sigfactory::ScarpProject if Sigfactory::ScarpProject.results_supported? && Sigfactory::ScarpProject.exact_joins_supported?
+      checkers.each do |checker|
+        project = checker.new(dir)
+        project.reading([])
+        read = -> { project.results([PATH]).to_h { [_1.name, _1.body] } }
+        assert_equal "::String", read.call.fetch("mapped"), checker.name
+        project.exact_joins(true)
+        assert_equal({ "mapped" => "untyped", "hashed" => "::Hash[::Symbol, untyped]", "rescued" => "untyped", "typed" => "(::String | ::Symbol)" }, read.call, checker.name)
+        project.exact_joins(false)
+        assert_equal "::String", read.call.fetch("mapped"), checker.name
+      end
+    end
+  end
+
   # A body that ends with a raise under a modifier ends with nil where the
   # raise does not run (raise_ends, which SIGFACTORY_BRANCH_ENDS=1
   # sets); off, it stays untyped.
@@ -642,13 +675,13 @@
   assert_equal [false, false, true], Sigfactory::ScarpProject.assignments_from(file, built: Set[[8, "@tags"]]).map(&:built)
 end
 
-  def test_scarp_answers_results_itself_when_it_prints_the_facts
+  def test_scarp_answers_results_itself_when_it_prints_the_facts_and_joins_exactly
     skip "scarp is not available" unless Sigfactory::ScarpProject.executable?
 
     with_probe_shop do |dir|
       project = Sigfactory::ScarpProject.new(dir)
       answering = project.answering_results
-      if Sigfactory::ScarpProject.results_supported?
+      if Sigfactory::ScarpProject.results_supported? && Sigfactory::ScarpProject.exact_joins_supported?
         assert_same project, answering
       else
         assert_instance_of Sigfactory::Project, answering
