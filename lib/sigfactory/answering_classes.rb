@@ -63,16 +63,27 @@ module Sigfactory
     # @rbs @facts: Facts
     # @rbs @text: ^(String) -> String?
     # @rbs @outlines: ^() -> Array[Outline::Namespace]
+    # @rbs @declared: ^() -> Set[String]
+    # @rbs @names: Set[String]?
+    # @rbs @inner: Set[String]?
     # @rbs @read: Hash[String, Side]?
+    # @rbs @written: Hash[String, Array[Outline::Namespace]]
+    # @rbs @above: Hash[String, Array[String?]]
 
     # outlines gives the classes of the checked files that the facts do not
     # hold. It is asked only for a class that the facts do not know. text
-    # gives the text of a file by its path from the root.
+    # gives the text of a file by its path from the root, and declared the
+    # classes, modules, and constants of libraries that the signatures or the
+    # facts name.
     # @rbs facts: Facts
     # @rbs text: ^(String) -> String?
+    # @rbs declared: ^() -> Set[String]
     # @rbs &outlines: () -> Array[Outline::Namespace]
-    #: (Facts, ^(String) -> String?) { () -> Array[Outline::Namespace] } -> void
-    def initialize(facts, text, &outlines)
+    #: (Facts, ^(String) -> String?, declared: ^() -> Set[String]) { () -> Array[Outline::Namespace] } -> void
+    def initialize(facts, text, declared:, &outlines)
+      @written = {}
+      @above = {}
+      @declared = declared
       @facts = facts
       @text = text
       @outlines = outlines
@@ -223,28 +234,116 @@ module Sigfactory
     #: () -> Hash[String, Side]
     def read
       @read ||= @outlines.call.then do |outlines|
-        known = outlines.to_set(&:name)
+        @written = outlines.group_by(&:name)
         outlines.to_h do |outline|
           own = outline.defined_methods.select { _1.name == MISSING }
-          includes = meant(outline.includes, known)
-          [outline.name, Side.new(supers: meant([outline.superclass].compact, known), includes: includes, extends: meant(outline.extends, known),
+          includes = mixed(outline, outline.includes).compact
+          [outline.name, Side.new(supers: [above(outline)].compact, includes: includes, extends: mixed(outline, outline.extends).compact,
                                   instance: own.any? { !_1.singleton } || outline.ran.any? { _1.start_with?("#{DELEGATES} ", "#{DELEGATES}(") }, singleton: own.any?(&:singleton),
                                   hashed: hashed(includes), **names(outline.defined_methods))]
         end
       end
     end
 
-    # What each reference means: the nearest class of the name that is
-    # known, through the nesting it is written in, as Ruby looks it up. One
-    # that is known nowhere means none.
-    # @rbs references: Array[Outline::Reference]
-    # @rbs known: Set[String]
-    #: (Array[Outline::Reference], Set[String]) -> Array[String]
-    def meant(references, known)
-      references.filter_map do |one|
-        names = one.path.start_with?("::") ? [one.path.delete_prefix("::")] : [*one.nesting.map { "#{_1}::#{one.path}" }, one.path]
-        names.find { known.include?(_1) || LIBRARY.include?(_1) || @facts.namespace(_1) || @facts.model(_1) }
+    # What the superclass means, written outside the class.
+    # @rbs outline: Outline::Namespace
+    #: (Outline::Namespace) -> String?
+    def above(outline)
+      written = outline.superclass or return
+      meant(written, written.nesting.first(1).flat_map { ancestors(_1) })
+    end
+
+    # What the mixins mean, written in the class, where a constant of the
+    # class above it or of another mixin goes before one at the top level. A
+    # module that is included first can hold a constant of its own name, which
+    # an extend of that name then means.
+    # @rbs outline: Outline::Namespace
+    # @rbs mixins: Array[Outline::Reference]
+    #: (Outline::Namespace, Array[Outline::Reference]) -> Array[String?]
+    def mixed(outline, mixins)
+      superclass = above(outline)
+      inherited = superclass ? [superclass, *ancestors(superclass)] : [] #: Array[String?]
+      inherited = [nil] if superclass.nil? && outline.superclass
+      mixins.map do |one|
+        others = outline.includes.reject { _1.equal?(one) }.flat_map do |each|
+          mixin = meant(each, inherited)
+          mixin ? [mixin, *ancestors(mixin)] : [nil] #: Array[String?]
+        end
+        meant(one, others + inherited)
       end
     end
+
+    # The classes and modules above one that the text or the facts hold,
+    # nearest first, nil in the place of one that is not known. A question
+    # that comes back to a class while its own ancestors are being read has
+    # no answer here, which is nil as well.
+    # @rbs name: String
+    #: (String) -> Array[String?]
+    def ancestors(name)
+      return @above.fetch(name) if @above.key?(name)
+
+      @above[name] = [nil]
+      found = @facts.namespace(name)
+      direct = found ? [*found.prepends, *found.includes, found.superclass].compact : written_above(name)
+      @above[name] = direct.flat_map { |each| each ? [each, *ancestors(each)] : [nil] }
+    end
+
+    # @rbs name: String
+    #: (String) -> Array[String?]
+    def written_above(name)
+      (@written[name] || []).flat_map do |outline|
+        includes = mixed(outline, outline.includes)
+        outline.superclass ? [*includes, above(outline)] : includes
+      end
+    end
+
+    # What a reference means. Ruby looks for its first name in the nesting it
+    # is written in, then in the ancestors of the innermost class, then at
+    # the top level, and for each further name in what the one before it
+    # means. It takes the first that is there when the line runs, and the
+    # text does not say which were, so a name that two of these places hold
+    # has no answer here, and neither has one that no known place holds.
+    # @rbs reference: Outline::Reference
+    # @rbs ancestors: Array[String?]
+    #: (Outline::Reference, Array[String?]) -> String?
+    def meant(reference, ancestors)
+      first, *rest = reference.path.delete_prefix("::").split("::")
+      found = reference.path.start_with?("::") ? only([""], first.to_s) : only(["", *reference.nesting, *ancestors], first.to_s)
+      rest.each { |name| found = only([found, *ancestors(found)], name) if found }
+      found
+    end
+
+    # The one class or module of the name on the owners ("" is the top
+    # level), nil where there is none or more than one, where the name is a
+    # constant that holds a value, and where an owner that is not known, or a
+    # class of a library above one, may have the name as well.
+    # @rbs owners: Array[String?]
+    # @rbs name: String
+    #: (Array[String?], String) -> String?
+    def only(owners, name)
+      found = owners.compact.uniq
+      return if found.size < owners.uniq.size
+      return if found.any? { |owner| [*(@written[owner] || []), @facts.namespace(owner)].compact.any? { _1.constants.include?(name) } }
+      return if inner?(name) && found.any? { |owner| !owner.empty? && !@written.key?(owner) && @facts.namespace(owner).nil? && !declared.include?("#{owner}::#{name}") }
+
+      held = found.map { |owner| owner.empty? ? name : "#{owner}::#{name}" }.select { known?(_1) || declared.include?(_1) }
+      held.first if held.one?
+    end
+
+    # The names the signatures and the facts give what is outside the app.
+    #: () -> Set[String]
+    def declared = @names ||= @declared.call
+
+    # Whether something outside the app holds a class or a module of the
+    # name, which a class of a library may pass on to one below it.
+    # @rbs name: String
+    #: (String) -> bool
+    def inner?(name)
+      (@inner ||= declared.filter_map { _1.rpartition("::").last if _1.include?("::") }.to_set).include?(name)
+    end
+
+    # @rbs name: String
+    #: (String) -> bool
+    def known?(name) = @written.key?(name) || LIBRARY.any? { _1 == name || _1.start_with?("#{name}::") } || !@facts.namespace(name).nil? || !@facts.model(name).nil?
   end
 end

@@ -67,6 +67,11 @@ module Sigfactory
       def members: () -> [ :positionals, :splat, :keywords, :keyword_splat, :block ]
     end
 
+    # What the return type of an overload with type parameters of its own
+    # starts with. A call makes its type of the arguments, and the checker
+    # reads a `**hash` as one with symbol keys, which Ruby does not ask for.
+    GENERIC: String
+
     # Whether every overload the call can reach returns the same type.
     # @rbs overloads: Array[Overload]
     # @rbs call: Call
