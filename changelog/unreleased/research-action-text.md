@@ -1,0 +1,2 @@
+- `has_rich_text` readers give an `ActionText::RichText`, their predicates a bool, `body` an `ActionText::Content` or nil, and `to_plain_text` a String.
+- `ActionText::Fragment.wrap`, `from_html`, `update`, and `replace` give a fragment, as the `fragment` of a content does.
