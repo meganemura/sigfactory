@@ -52,6 +52,15 @@ class OverridesTest < Minitest::Test
     assert_equal Set["Late"], overrides("Parent = Loud\nclass Late\n  prepend Parent\nend").loose
   end
 
+  # A value may be any class or object, so the module counts for every one.
+  def test_the_modules_that_a_text_mixes_into_a_value
+    spread = ->(code) { overrides(code).spread.keys }
+    ["class Late\n  def self.inherited(low) = low.include(Loud)\nend", "class Late\n  send(:include, Loud)\nend", "Class.new(Late) { include Loud }", "Class.new(Late).prepend(Shop::Loud)",
+     "def go(late) = late.singleton_class.include(Loud)", "Late.instance_eval { extend Loud }", "module Loud\n  def self.included(base) = base.extend(self)\nend"].each { assert_equal ["Loud"], spread.(_1), _1 }
+    assert_equal [nil], spread.("def go(late, loud) = late.extend(loud)")
+    ["class Late\n  include Loud\nend", "class Late\n  include Loud if big\nend", "Late.include(Loud)"].each { assert_empty spread.(_1), _1 }
+  end
+
   # A class that a block opens stands in no outline either.
   def test_a_class_that_a_block_opens_is_an_unread_one
     space = overrides("[1].each do\n  class Late < Box\n    include Loud\n    def title = 1\n    def self.size = 1\n  end\nend").unread.fetch(0)

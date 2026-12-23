@@ -1736,6 +1736,14 @@ module Sigfactory
       # : (String, bool, String) -> String?
       def library_ahead: (String, bool, String) -> String?
 
+      # A method of the name in a module that a text mixes into a value: the
+      # value may be a class below the owner, or an object of it.
+      # @rbs owner: String
+      # @rbs name: String
+      # @rbs overrides: Overrides
+      # : (String, String, Overrides) -> String?
+      def spread_ahead: (String, String, Overrides) -> String?
+
       # What the texts mix into the class or module where no outline holds it.
       # @rbs name: String
       # : (String) -> Array[Overrides::Mixin]
@@ -1757,7 +1765,6 @@ module Sigfactory
       # : (String, bool, String, Overrides, Set[String]) -> String?
       def super_unseen: (String, bool, String, Overrides, Set[String]) -> String?
 
-      # @rbs name: String
       # Whether an object of some class or module may answer with a method of
       # either owner: one stands above the other, or a class has both, as one
       # that inherits a class and includes a module does.
