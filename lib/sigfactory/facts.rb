@@ -373,6 +373,21 @@ module Sigfactory
 
     BODY_STATES = %w[active displaced missing unloaded unread unsettled unwritten].freeze #: Array[String]
 
+    # The public methods of the app's own that have one name and take the
+    # same, with the first place where a library may run them with what it
+    # passes, as "gem path:line" (LibraryNames). place is nil where none does.
+    LibraryRun = Data.define(
+      :name, #: String
+      :parameters, #: Array[Parameter]
+      :place #: String?
+    )
+
+    class LibraryRun
+      # Each parameter as Method#parameters gives it.
+      #: () -> Hash[Symbol, untyped]
+      def to_h = super().merge(parameters: parameters.map { [_1.kind, _1.name].compact })
+    end
+
     # What the booted app holds of a method of a library that a shipped
     # contract types. state is "defined" where the owner defines the name
     # itself, "absent" where it does not, and "unloaded" where the app
@@ -399,21 +414,6 @@ module Sigfactory
     # are the def's, as Method#parameters gives them, for a class the
     # library made for a value of the app, whose own facts hold no
     # methods; nil for any other owner, whose facts hold them.
-    # The public methods of the app's own that have one name and take the
-    # same, with the first place where a library may run them with what it
-    # passes, as "gem path:line" (LibraryNames). place is nil where none does.
-    LibraryRun = Data.define(
-      :name, #: String
-      :parameters, #: Array[Parameter]
-      :place #: String?
-    )
-
-    class LibraryRun
-      # Each parameter as Method#parameters gives it.
-      #: () -> Hash[Symbol, untyped]
-      def to_h = super.merge(parameters: parameters.map { [_1.kind, _1.name].compact })
-    end
-
     TypedMethod = Data.define(
       :owner, #: String
       :name, #: String
