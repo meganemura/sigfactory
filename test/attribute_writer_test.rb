@@ -144,66 +144,24 @@ class AttributeWriterTest < Minitest::Test
     refute(singleton.defined_methods.any?(&:attribute_writer))
   end
 
-  def test_a_plain_project_types_rubys_writer_from_its_argument
+  # A gem's callers are outside its texts, and one may write
+  # `box.parcel = {}`, which the checker reports once the parameter has a type.
+  def test_a_plain_project_keeps_rubys_writer_untyped
     Dir.mktmpdir do |dir|
       root = File.realpath(dir)
-      File.write(File.join(root, "crate.gemspec"), <<~RUBY)
-        Gem::Specification.new do |spec|
-          spec.name = "crate"
-          spec.version = "0.1.0"
-          spec.summary = "An invented gem"
-          spec.authors = ["Nobody"]
-          spec.files = Dir["lib/**/*.rb"]
-        end
-      RUBY
-      FileUtils.mkdir_p(File.join(root, "lib"))
-      File.write(File.join(root, "lib/crate.rb"), <<~RUBY)
-        module Crate
-          class Box
-            attr_accessor :parcel
-            attr_writer :note
-
-            def note=(value)
-              nil
-            end
-          end
-
-          module Stamp
-            def parcel=(value)
-              nil
-            end
-          end
-
-          class Tray
-            prepend Stamp
-            attr_accessor :parcel
-          end
-
-          class Bin
-            attr_accessor :parcel
-            alias_method :copy=, :parcel=
-          end
-        end
-      RUBY
-      File.write(File.join(root, "lib/crate_stamps.rb"), "Crate::Bin.prepend(Crate::Stamp)\n")
-      FileUtils.mkdir_p(File.join(root, "config"))
-      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
-      File.write(File.join(root, "Steepfile"), "target :lib do\n  signature \"sig\"\n  check \"lib\"\nend\n")
-      written = lambda do
-        status, out, err = Shop.sigfactory(root, "rbs")
-        assert_equal 0, status, [out, err].join
-        Dir[File.join(root, "sig/sigfactory/**/*.rbs")].sort.map { File.read(_1) }.join("\n")
+      { "crate.gemspec" => "Gem::Specification.new do |spec|\n  spec.name = \"crate\"\n  spec.version = \"0.1.0\"\n  spec.summary = \"An invented gem\"\n  spec.authors = [\"Nobody\"]\n  spec.files = Dir[\"lib/**/*.rb\"]\nend\n",
+        "lib/crate.rb" => "class Crate\n  attr_accessor :parcel\n  def size = 1\nend\n",
+        "config/sigfactory.rb" => "Sigfactory.infer_types = true\n",
+        "Steepfile" => "target :lib do\n  signature \"sig\"\n  check \"lib\"\nend\n" }.each do |path, text|
+        FileUtils.mkdir_p(File.dirname(File.join(root, path)))
+        File.write(File.join(root, path), text)
       end
-      first = written.call
-      assert_includes first, "def parcel=: [Value] (Value) ?{ (?) -> untyped } -> Value"
-      refute_includes first, "def note=: [Value]"
-      # A module prepended to the class, in its body or in another file,
-      # comes before Ruby's writer and before the one an alias copies.
-      assert_equal 1, first.scan("def parcel=: [Value]").size
-      refute_includes first, "def copy=: [Value]"
-      # A hook can prepend to any class that includes its module.
-      File.write(File.join(root, "lib/crate_hook.rb"), "module Hook\n  def self.included(base) = base.prepend(Crate::Stamp)\nend\n")
-      refute_includes written.call, "def parcel=: [Value]"
+      status, out, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, [out, err].join
+      written = Dir[File.join(root, "sig/sigfactory/**/*.rbs")].map { File.read(_1) }.join("\n")
+
+      assert_includes written, "def parcel=: (untyped) ?{ (?) -> untyped } -> untyped"
+      assert_includes written, "def size: () ?{ (?) -> untyped } -> ::Integer"
     end
   end
 end
