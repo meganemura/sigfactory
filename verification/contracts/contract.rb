@@ -234,11 +234,21 @@ module Contracts
 # app booted, which the booted app cannot show: the gem then asks the
 # checked code on each run (ClosedWorld.may_answer_ahead?) and
 # withholds the type where it may, in place of an `assumes` line.
+# `library_value: true`, with closed:, is for a member that reads no
+# variable and rests on the premise of a library's values all the same
+# (Contracts::LIBRARY_VALUES): a name that a text computes takes the type
+# away only where the text spells it as well.
+# `core:` names each method of Ruby's own classes that the bodies call, as
+# TimeWithZone#hour calls `Time#hour`: the app must answer each with Ruby's
+# own method or with a def of by:, and its texts are read as for calls:.
+# `alias_of:` is the name of the method that this one is an alias of, a def
+# of by: or, with shape: and the text of the statement in defined_by:, one
+# of Ruby's own.
       # `makes:` names each class whose `new` gives the value the type
       # names: the gem asks the booted app and the app's texts who answers
       # `new` there, and what else may stand under the class's name.
 def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads: nil, writers: [], through: nil, keeps: nil, generator: nil, expands: nil, answered_by: nil,
-                registry: nil, partial: false, assumes: [], calls: [], closed: false, makes: [])
+                registry: nil, partial: false, assumes: [], calls: [], closed: false, makes: [], library_value: false, core: [], alias_of: nil)
         return @gives if method.nil? && type.nil? && by.nil?
 
         form = if answered_by then ANSWERED_METHOD
@@ -288,10 +298,16 @@ def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads:
         raise ArgumentError, "gives #{method}: calls: names methods of by: that its bodies call on self, as Owner#name" unless calls.all? { by.include?(_1) && _1.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*#[^\s#.]+\z/) }
 
         raise ArgumentError, "gives #{method}: closed: is true or false" unless [true, false].include?(closed)
+        raise ArgumentError, "gives #{method}: library_value: goes with closed: true" unless [true, false].include?(library_value) && (closed || !library_value)
+        core = Array(core)
+        raise ArgumentError, "gives #{method}: core: names methods of Ruby's own classes, as Time#hour, and goes with closed: true" unless core.all? { _1.is_a?(String) && _1.match?(GIVEN_METHOD) } && (closed || core.empty?)
+        unless alias_of.nil? || (alias_of.is_a?(String) && !alias_of.include?("#") && (by.include?("#{method.split("#", 2).first}##{alias_of}") || defined_by) && [reads, keeps, generator, answered_by, through].none?)
+          raise ArgumentError, "gives #{method}: alias_of: is the name of a def of by: on the same owner, or goes with defined_by: and shape:"
+        end
         makes = Array(makes)
         raise ArgumentError, "gives #{method}: makes: names classes, as Arel::Table" unless makes.all? { _1.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*\z/) }
 
-        @gives << { method:, type:, by:, defined_by:, shape:, reads:, writers:, through:, keeps:, generator:, expands:, answered_by:, registry:, partial:, assumes:, calls:, closed:, makes: }
+        @gives << { method:, type:, by:, defined_by:, shape:, reads:, writers:, through:, keeps:, generator:, expands:, answered_by:, registry:, partial:, assumes:, calls:, closed:, makes:, library_value:, core:, alias_of: }
 
       end
 

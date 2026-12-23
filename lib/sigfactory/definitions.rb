@@ -206,6 +206,61 @@ module Sigfactory
       end
     end
 
+    # Who answers each method asked: the first def Ruby finds from the
+    # owner, whichever class or module holds it, with the name it was
+    # defined with. A module prepended to the owner is found first, so it
+    # is named in place of the method behind it.
+    # @rbs asked: Array[Hash[String, untyped]]
+    # @rbs root: String
+    #: (Array[Hash[String, untyped]], String) -> Array[Hash[Symbol, untyped]]
+    def self.answering(asked, root)
+      asked.map do |row|
+        owner = row.fetch("owner") #: String
+        name = row.fetch("name") #: String
+        holder = constant(owner)
+        found = holder && begin
+          Module.instance_method(:instance_method).bind_call(holder, name)
+        rescue NameError
+          nil
+        end
+        file, = found&.source_location
+        gem, path = found ? written(file, root) : [nil, nil]
+        by = found && "#{keyed(found.owner)}##{found.original_name}"
+        { owner: owner, name: name, state: holder.nil? ? "unloaded" : found ? "defined" : "absent", gem: gem, path: path,
+          defined_as: found && ruby?(file, gem) ? "ruby" : "library", defined_by: by, reads: nil, ahead: [] } #: Hash[Symbol, untyped]
+      end
+    end
+
+    # A class or module as the reviewed list keys it: the singleton class
+    # of `Time` is `Time::<<self`.
+    # @rbs mod: Module
+    #: (Module) -> String
+    def self.keyed(mod)
+      of = singleton_of(mod)
+      name = Module.instance_method(:name).bind_call(of || mod)
+      return "a #{Class === mod ? "class" : "module"} with no name" unless name
+
+      of ? "#{name}::<<self" : name
+    end
+
+    # The gems that hold a part of Ruby's own classes, where a bundle has a
+    # newer one than Ruby ships.
+    RUBY_GEMS = %w[time date].freeze #: Array[String]
+
+    # Whether Ruby itself defines a method with this source location: in
+    # C, inside the interpreter, or in the library folder Ruby ships.
+    # @rbs file: String?
+    # @rbs gem: String?
+    #: (String?, String?) -> bool
+    def self.ruby?(file, gem)
+      return true if file.nil? || file.start_with?("<internal:") || RUBY_GEMS.include?(gem)
+      return false if gem
+
+      full = real(file) or return false
+      home = real(RbConfig::CONFIG["rubylibdir"].to_s)
+      !home.nil? && full.start_with?("#{home}/") && !full.start_with?("#{home}/gems/")
+    end
+
     # @rbs holder: Module
     # @rbs name: Symbol
     #: (Module, Symbol) -> UnboundMethod?
@@ -295,7 +350,7 @@ module Sigfactory
       inside = Bodies.around(source, line, digests: false)
       return ["generated", inside.key] if inside
 
-      found = statement_at(result.value, line) or return ["unread", nil]
+      found = statement_at(result.value, line) || statement_over(result.value, source, line) or return ["unread", nil]
 
       ["statement", TreeDigest.of(found, result.source.encoding)]
     rescue TreeDigest::Unknown
@@ -351,6 +406,40 @@ module Sigfactory
         found = inner if inner
       end
       found
+    end
+
+    # The statement of a class or module body that a line of a string stands
+    # in, as the loop is that hands each name to `class_eval` with a heredoc,
+    # `__FILE__`, and `__LINE__`: no statement starts on that line. nil where
+    # the line is no line of a heredoc.
+    # @rbs node: Prism::Node
+    # @rbs source: String
+    # @rbs line: Integer
+    #: (Prism::Node, String, Integer) -> Prism::Node?
+    def self.statement_over(node, source, line)
+      return nil if node.is_a?(Prism::DefNode)
+
+      node.compact_child_nodes.each do |child|
+        next unless (child.location.start_line..child.location.end_line).cover?(line)
+
+        inner = statement_over(child, source, line)
+        return inner if inner
+      end
+      body = (node.body if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode) || node.is_a?(Prism::SingletonClassNode))
+      return nil unless body.is_a?(Prism::StatementsNode)
+
+      found = body.body.find { (_1.location.start_line.._1.location.end_line).cover?(line) }
+      found if found && heredoc_over?(found, line)
+    end
+
+    #: (Prism::Node, Integer) -> bool
+    def self.heredoc_over?(node, line)
+      if (node.is_a?(Prism::StringNode) || node.is_a?(Prism::InterpolatedStringNode)) && node.heredoc?
+        opened = node.opening_loc
+        closed = node.closing_loc
+        return true if opened && closed && line > opened.start_line && line < closed.start_line
+      end
+      node.compact_child_nodes.any? { heredoc_over?(_1, line) }
     end
 
     # The class's or module's own definition of the name, nil when it has

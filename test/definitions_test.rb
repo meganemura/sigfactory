@@ -224,6 +224,66 @@ class DefinitionsTest < Minitest::Test
     assert_equal "def", typed("Sheet", "fold").fetch(:defined_as)
   end
 
+  # A loop of a class body that gives each name to class_eval with a
+  # heredoc: Ruby names a line of the string, on which no statement starts,
+  # and the answer names the loop. A line of the file that the string only
+  # says it stands on names none.
+  def test_a_method_a_loop_of_strings_makes_is_named_by_the_loop
+    loop_of = <<~'RUBY'.chomp
+      %w[wide tall].each do |name|
+        class_eval <<-METHOD, __FILE__, __LINE__ + 1
+          def #{name}
+            1
+          end
+        METHOD
+      end
+    RUBY
+    File.write(File.join(@dir, "frame.rb"), <<~RUBY)
+      class DefinitionsProbe::Frame
+        #{loop_of.gsub("\n", "\n  ")}
+
+        def deep
+          3
+        end
+        class_eval "def thin = 2", __FILE__, #{loop_of.lines.size + 5}
+      end
+    RUBY
+    load File.join(@dir, "frame.rb")
+    statement = Prism.parse_file(File.join(@dir, "frame.rb")).value.statements.body.first.body.body.first
+    digest = Sigfactory::TreeDigest.of(statement, Encoding::UTF_8)
+    wide, tall, thin = Sigfactory::Definitions.typed(%w[wide tall thin].map { { "owner" => "DefinitionsProbe::Frame", "name" => _1 } }, @dir)
+    [wide, tall].each { assert_equal ["defined", "statement", digest], _1.values_at(:state, :defined_as, :defined_by) }
+    refute_equal "statement", thin.fetch(:defined_as)
+  end
+
+  # Who runs, wherever it is defined: Ruby, or the def ahead of it, under
+  # the name that def was written with.
+  def test_who_answers_a_method_is_ruby_or_the_def_ahead
+    File.write(File.join(@dir, "clock.rb"), <<~RUBY)
+      class DefinitionsProbe::Clock < Time
+        def hour = 25
+        def self.utc(*) = nil
+      end
+      DefinitionsProbe::Clock.prepend(Module.new { def min = 61 })
+    RUBY
+    load File.join(@dir, "clock.rb")
+    answers = lambda do |owner, name|
+      found = Sigfactory::Definitions.answering([{ "owner" => owner, "name" => name }], @dir).fetch(0)
+      assert_equal [owner, name, nil, []], found.values_at(:owner, :name, :reads, :ahead)
+      found.values_at(:state, :defined_as, :defined_by, :path)
+    end
+    assert_equal ["defined", "ruby", "Time#hour", nil], answers.("Time", "hour")
+    assert_equal ["defined", "ruby", "Comparable#<", nil], answers.("Time", "<")
+    assert_equal ["defined", "ruby", "Time#min", nil], answers.("Time", "min")
+    assert_equal ["defined", "ruby", "Time::<<self#utc", nil], answers.("Time::<<self", "utc")
+    assert_equal ["defined", "library", "DefinitionsProbe::Clock#hour", "clock.rb"], answers.("DefinitionsProbe::Clock", "hour")
+    assert_equal ["defined", "library", "DefinitionsProbe::Clock::<<self#utc", "clock.rb"], answers.("DefinitionsProbe::Clock::<<self", "utc")
+    assert_equal ["defined", "library", "a module with no name#min", "clock.rb"], answers.("DefinitionsProbe::Clock", "min")
+    assert_equal ["defined", "library", "DefinitionsProbe::Loud#tear", "other.rb"], answers.("DefinitionsProbe::Sheet", "tear")
+    assert_equal ["absent", "library", nil, nil], answers.("Time", "fold")
+    assert_equal ["unloaded", "library", nil, nil], answers.("DefinitionsProbe::Nowhere", "fold")
+  end
+
   # Ruby names the line of the def for every other name of it. The one
   # `alias` of the file that gives the name is what defines it. An
   # alias_method, two aliases of the name, and an alias of another def

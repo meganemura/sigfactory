@@ -83,6 +83,32 @@ module Sigfactory
     # : (Array[Hash[String, untyped]], String) -> Array[Hash[Symbol, untyped]]
     def self.typed: (Array[Hash[String, untyped]], String) -> Array[Hash[Symbol, untyped]]
 
+    # Who answers each method asked: the first def Ruby finds from the
+    # owner, whichever class or module holds it, with the name it was
+    # defined with. A module prepended to the owner is found first, so it
+    # is named in place of the method behind it.
+    # @rbs asked: Array[Hash[String, untyped]]
+    # @rbs root: String
+    # : (Array[Hash[String, untyped]], String) -> Array[Hash[Symbol, untyped]]
+    def self.answering: (Array[Hash[String, untyped]], String) -> Array[Hash[Symbol, untyped]]
+
+    # A class or module as the reviewed list keys it: the singleton class
+    # of `Time` is `Time::<<self`.
+    # @rbs mod: Module
+    # : (Module) -> String
+    def self.keyed: (Module) -> String
+
+    # The gems that hold a part of Ruby's own classes, where a bundle has a
+    # newer one than Ruby ships.
+    RUBY_GEMS: Array[String]
+
+    # Whether Ruby itself defines a method with this source location: in
+    # C, inside the interpreter, or in the library folder Ruby ships.
+    # @rbs file: String?
+    # @rbs gem: String?
+    # : (String?, String?) -> bool
+    def self.ruby?: (String?, String?) -> bool
+
     # @rbs holder: Module
     # @rbs name: Symbol
     # : (Module, Symbol) -> UnboundMethod?
@@ -160,6 +186,19 @@ module Sigfactory
     # @rbs line: Integer
     # : (Prism::Node, Integer) -> Prism::Node?
     def self.statement_at: (Prism::Node, Integer) -> Prism::Node?
+
+    # The statement of a class or module body that a line of a string stands
+    # in, as the loop is that hands each name to `class_eval` with a heredoc,
+    # `__FILE__`, and `__LINE__`: no statement starts on that line. nil where
+    # the line is no line of a heredoc.
+    # @rbs node: Prism::Node
+    # @rbs source: String
+    # @rbs line: Integer
+    # : (Prism::Node, String, Integer) -> Prism::Node?
+    def self.statement_over: (Prism::Node, String, Integer) -> Prism::Node?
+
+    # : (Prism::Node, Integer) -> bool
+    def self.heredoc_over?: (Prism::Node, Integer) -> bool
 
     # The class's or module's own definition of the name, nil when it has
     # none. A module prepended to it answers first, and the own one is

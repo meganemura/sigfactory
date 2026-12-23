@@ -287,6 +287,7 @@ module Sigfactory
         answering = Contracts.answering(@contracts)
         forwarded = @contracts.flat_map(&:answered).filter_map(&:forwards_to).to_set
         typed = Contracts.typed(@contracts).map { |owner, name, expands| { owner: owner, name: name, expands: expands, answered_by: answering[[owner, name]], public_call: (true if forwarded.include?("#{owner}##{name}")) }.compact }
+        typed += Contracts.core(@contracts).map { |owner, name| { owner: owner, name: name, core: true } }
         # The child needs only the contracts of modules a require adds.
         # Keep templates and singleton methods with the boot that fills them.
         patches = @contracts.filter_map do |contract|
@@ -1268,11 +1269,15 @@ module Sigfactory
       inventory = Redefined.definitions(texts) unless closed.empty? || late.values.all?
       lines = closed.empty? ? {} : ancestries(facts, texts) #: Hash[String, Set[String]]
       closed.each do |member|
-        names = [member.name, *member.calls.map { _1.split("#", 2).last.to_s }].uniq
-        held = [member.owner, *member.calls.map { _1.split("#", 2).first.to_s }].uniq
-        instance = !member.owner.include?(Signatures::SINGLETON) && member.calls.none? { _1.include?(Signatures::SINGLETON) }
+        reached = [[member.owner, member.name], *[*member.calls, *member.core].map { _1.split("#", 2) }]
+        apart = aside(facts, lines, reached.map { _1.first.to_s }.uniq)
         in_sight = resting.include?(member.method_name)
-        answered_ahead(texts, names, aside(facts, lines, held), inventory, late[in_sight], in_sight:, instance:).each { |name, place| found[name] ||= place }
+        # A method of a class's own object is asked for apart, so a
+        # `def self.day` of the app takes no type from the day of a time.
+        reached.group_by { !_1.first.to_s.include?(Signatures::SINGLETON) }.each do |instance, pairs|
+          names = pairs.map { _1.last.to_s }.uniq
+          answered_ahead(texts, names, apart, inventory, late[in_sight], in_sight:, instance:).each { |name, place| found[name] ||= place }
+        end
       end
       found.merge!(replaced_readers(typed, resting, whole, facts, definitions, boot, mixed)) unless typed.empty? && facts.forms.nil? && facts.graphql.nil?
       changed_params(every, compiled, uncompiled, facts).each { |name, place| found[name] ||= place }
@@ -1483,8 +1488,8 @@ module Sigfactory
     # counts unless the facts call its owner a class. The new that makes a
     # member's value (makes) is such a method too, which Ruby's Class
     # answers. A method that a typed one calls by name
-    # (Contracts::Member#calls) is asked for the same way, keyed by "#" and
-    # its name, as answered_ahead keys it. resting names the methods whose
+    # (Contracts::Member#calls, #core) is asked for the same way, keyed by "#"
+    # and its name, as answered_ahead keys it. resting names the methods whose
     # type takes it for granted that no code hides what it replaces: a
     # definition of a computed name that its text does not spell counts for
     # every other.
@@ -1522,7 +1527,7 @@ module Sigfactory
       any = definitions.select { _1.names.nil? && (_1.label.start_with?("define_singleton_method") || (anywhere.include?(_1) && !_1.label.start_with?("prepend"))) }
       found = {} #: Hash[String, String]
       asked = typed.map { [_1.name, _1.owner, _1.method_name] } + typed.flat_map(&:makes).uniq.map { ["new", Contracts.factory(_1), "#{Contracts.factory(_1)}#new"] } #: Array[[String, String, String]]
-      typed.flat_map(&:calls).uniq.each do |call|
+      typed.flat_map { _1.calls + _1.core }.uniq.each do |call|
         owner, _, name = call.partition("#")
         asked << [name, owner, "##{name}"]
       end
@@ -1881,7 +1886,7 @@ module Sigfactory
     def resting_members(contracts)
       on, off = contracts.partition { _1.assumed.include?(Contracts::LIBRARY_VALUES) }.map { |each| each.flat_map(&:typed) }
       keys = lambda do |members|
-        members.flat_map { [_1.method_name, *_1.calls.map { |call| "##{call.split("#", 2).last}" }, *_1.makes.map { |made| "#{Contracts.factory(made)}#new" }] }.to_set
+        members.flat_map { [_1.method_name, *(_1.calls + _1.core).map { |call| "##{call.split("#", 2).last}" }, *_1.makes.map { |made| "#{Contracts.factory(made)}#new" }] }.to_set
       end
       keys.(on) - keys.(off)
     end

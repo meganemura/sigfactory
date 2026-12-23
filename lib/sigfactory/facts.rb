@@ -73,7 +73,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 98 #: Integer
+    FORMAT = 99 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -384,7 +384,11 @@ module Sigfactory
     # names such a line, with that def's key (as Bodies writes it) in
     # defined_by,
     # "unread" where the line cannot be read, and "none" where the owner
-    # does not define the name. reads is the instance variable the method
+    # does not define the name. Where a contract asks who answers a method of
+    # one of Ruby's own classes, or an alias (Contracts.core), defined_as is
+    # "ruby" for a method that Ruby itself defines and "library" for any
+    # other, and defined_by is the method that runs, as `Owner#name` with
+    # the name it was defined with. reads is the instance variable the method
     # reads when it is Ruby's own attribute reader, as attr_reader and
     # attr_internal make one, and nil for any other method. parameters
     # are the def's, as Method#parameters gives them, for a class the
@@ -430,7 +434,10 @@ module Sigfactory
 
     TYPED_STATES = %w[absent defined unloaded].freeze #: Array[String]
 
-    DEFINITIONS = %w[def statement generated unread none].freeze #: Array[String]
+    DEFINITIONS = %w[def statement generated unread none ruby library].freeze #: Array[String]
+    # The answers to the question who answers a method, and not what a
+    # class defines (TypedMethod#defined_as).
+    RUNS = %w[ruby library].freeze #: Array[String]
 
     # The keys a value the booted app gave for a template of a contract
     # (Reflect::EXPANSIONS) can fill, each with its form: a scope and a

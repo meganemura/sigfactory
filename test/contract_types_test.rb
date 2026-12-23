@@ -235,6 +235,41 @@ class ContractTypesTest < Minitest::Test
       assert_equal frame.(no_def), reasons(facts(held: held))
     end
   end
+
+  # A body that calls a method of Ruby's own (core:) stands where Ruby
+  # answers it, or a def that the contract read.
+  def test_a_method_of_rubys_own_that_the_body_calls_is_rubys_or_one_read
+    called = PATHS.with(typed: [MEMBER.with(core: ["Module#name"])])
+    ran = { owner: "Module", name: "name", state: "defined", gem: nil, path: nil, defined_as: "ruby", defined_by: "Module#name", reads: nil, ahead: [] }
+    app = ->(**row) { facts.then { |given| given.with(typed_methods: given.typed_methods + [F::TypedMethod.new(**ran, **row)]) } }
+    assert_equal plain.sub(UNTYPED, TYPED), written(app.(), [called]).fetch(FILE)
+    read = { gem: "actionpack", path: PATH, defined_as: "library", defined_by: "#{OWNER}#controller_path" }
+    assert_equal plain.sub(UNTYPED, TYPED), written(app.(**read), [called]).fetch(FILE)
+    { app.(state: "absent", defined_as: "library", defined_by: nil) => "Module#name, which it calls, is not there",
+      app.(gem: "loud", path: "lib/loud.rb", defined_as: "library", defined_by: "Loud#name") => "Module#name, which it calls, is answered by Loud#name in loud/lib/loud.rb",
+      app.(**read, path: "lib/other.rb") => "Module#name, which it calls, is answered by #{OWNER}#controller_path in actionpack/lib/other.rb",
+      facts => "the app has not answered for Module#name, which it calls" }.each do |given, why|
+      assert_equal plain, written(given, [called]).fetch(FILE), why
+      assert_equal ["sigfactory has a type for it, and here #{why}, so it stays untyped"], reasons(given, [called])
+    end
+  end
+
+  # Another name of a method: Ruby says which one it was made of, and no
+  # file where that one is Ruby's own.
+  def test_an_alias_is_typed_where_it_is_one_of_the_method_that_was_checked
+    aliased = PATHS.with(typed: [MEMBER.with(alias_of: "name")])
+    ran = { owner: OWNER, name: "controller_path", state: "defined", gem: nil, path: nil, defined_as: "ruby", defined_by: "Module#name", reads: nil, ahead: [] }
+    app = ->(**row) { facts(held: { gem: nil, path: nil, defined_as: "unread" }).then { |given| given.with(typed_methods: given.typed_methods + [F::TypedMethod.new(**ran, **row)]) } }
+    assert_equal plain.sub(UNTYPED, TYPED), written(app.(), [aliased]).fetch(FILE)
+    assert_equal plain.sub(UNTYPED, TYPED), written(app.(gem: "actionpack", path: PATH, defined_as: "library", defined_by: "#{OWNER}#name"), [aliased]).fetch(FILE)
+    { app.(defined_by: "Module#to_s") => "it is no alias of name, which the type is for",
+      app.(gem: "loud", path: "lib/loud.rb", defined_as: "library", defined_by: "Loud#name") => "it is an alias of a method that Ruby does not define",
+      facts => "the app has not answered for what it is an alias of" }.each do |given, why|
+      assert_equal plain, written(given, [aliased]).fetch(FILE), why
+      assert_equal ["sigfactory has a type for it, and here #{why}, so it stays untyped"], reasons(given, [aliased])
+    end
+  end
+
   # A type of Ruby's own reader of a variable is written where the app's
   # method reads that variable, wherever the line that made it is, and
   # nowhere a file of the app writes the variable too.
@@ -309,6 +344,44 @@ class ContractTypesTest < Minitest::Test
       ::ActionView::Helpers::UrlHelper#button_to
       ::ActionView::Helpers::UrlHelper#link_to
       ::ActiveModel::Validations#errors
+      ::ActiveSupport::TimeWithZone#after?
+      ::ActiveSupport::TimeWithZone#before?
+      ::ActiveSupport::TimeWithZone#between?
+      ::ActiveSupport::TimeWithZone#day
+      ::ActiveSupport::TimeWithZone#future?
+      ::ActiveSupport::TimeWithZone#hour
+      ::ActiveSupport::TimeWithZone#httpdate
+      ::ActiveSupport::TimeWithZone#iso8601
+      ::ActiveSupport::TimeWithZone#mday
+      ::ActiveSupport::TimeWithZone#min
+      ::ActiveSupport::TimeWithZone#mon
+      ::ActiveSupport::TimeWithZone#month
+      ::ActiveSupport::TimeWithZone#next_day?
+      ::ActiveSupport::TimeWithZone#nsec
+      ::ActiveSupport::TimeWithZone#past?
+      ::ActiveSupport::TimeWithZone#prev_day?
+      ::ActiveSupport::TimeWithZone#rfc2822
+      ::ActiveSupport::TimeWithZone#rfc3339
+      ::ActiveSupport::TimeWithZone#rfc822
+      ::ActiveSupport::TimeWithZone#sec
+      ::ActiveSupport::TimeWithZone#strftime
+      ::ActiveSupport::TimeWithZone#to_date
+      ::ActiveSupport::TimeWithZone#to_f
+      ::ActiveSupport::TimeWithZone#to_formatted_s
+      ::ActiveSupport::TimeWithZone#to_fs
+      ::ActiveSupport::TimeWithZone#to_i
+      ::ActiveSupport::TimeWithZone#to_s
+      ::ActiveSupport::TimeWithZone#today?
+      ::ActiveSupport::TimeWithZone#tomorrow?
+      ::ActiveSupport::TimeWithZone#tv_sec
+      ::ActiveSupport::TimeWithZone#usec
+      ::ActiveSupport::TimeWithZone#wday
+      ::ActiveSupport::TimeWithZone#xmlschema
+      ::ActiveSupport::TimeWithZone#yday
+      ::ActiveSupport::TimeWithZone#year
+      ::ActiveSupport::TimeWithZone#yesterday?
+      ::ActiveSupport::TimeZone#at
+      ::ActiveSupport::TimeZone#now
       ::Rails.application
       ::Rails.configuration
       ::Rails::Application#config

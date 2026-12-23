@@ -1010,6 +1010,15 @@ module Sigfactory
       # : (String, ?but: Array[String], ?values: bool, ?texts: Regexp?) -> bool
       def self.none?: (String, ?but: Array[String], ?values: bool, ?texts: Regexp?) -> bool
 
+      # Whether no text of the app holds what the pattern matches.
+      # @rbs pattern: Regexp
+      # : (Regexp) -> bool
+      def self.unspelled?: (Regexp) -> bool
+
+      # The app's Ruby texts.
+      # : () -> Array[String]
+      def self.texts: () -> Array[String]
+
       # Whether a text may make a subclass of one of the classes: one is
       # named in what a class inherits from or in what Class.new is given,
       # or Class.new is given what names no constant.
