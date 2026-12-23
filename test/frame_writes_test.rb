@@ -65,6 +65,9 @@ class FrameWritesTest < Minitest::Test
       assert_equal "app/models/a.rb:1", anywhere("assert_difference(#{code}) { x }", numbers: true), code
     end
     assert_equal "app/models/a.rb:1", anywhere("assert_difference(\"Box.find(\#{box.id}).count\", &blk)", numbers: true)
+    # The id of a record that is not saved is nil and joins what stands around it.
+    ["callback.bind\#{box.id}ing.eval('x = 2')", "call.bi\#{box.id}nd\#{box.id}ing.eval('x = 2')", "a.eval('x = 2')" + "\#{box.id}" * 7].each { |code| assert_equal "app/models/a.rb:1", anywhere("assert_difference(\"#{code}\") { x }", numbers: true), code }
+    assert_nil anywhere("assert_difference(\"box.bind\#{1}ing.eval('x = 2')\") { x }")
   end
 
   # The shop has models whose key is an object of its own, which alone say no.

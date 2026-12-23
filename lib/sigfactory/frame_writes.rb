@@ -175,14 +175,28 @@ module Sigfactory
         next false unless code.is_a?(Prism::InterpolatedStringNode)
 
         # The code as it runs, with 1 for each number: an escape or a line
-        # break inside the literal can hide a name from the text.
-        written = code.parts.map { |part| part.is_a?(Prism::StringNode) ? part.unescaped : ("1" if part.is_a?(Prism::EmbeddedStatementsNode) && number?(part.statements&.body, numbers)) }
-        next false unless written.all?
+        # break inside the literal can hide a name from the text. The id of a
+        # record that is not saved is nil, and puts nothing there: then the
+        # text on its two sides may join to a name.
+        written = code.parts.map do |part|
+          next [part.unescaped] if part.is_a?(Prism::StringNode)
 
-        run = Prism.parse(written.join)
-        run.success? && reach(run.value, false).none?
+          body = part.statements&.body if part.is_a?(Prism::EmbeddedStatementsNode)
+          (body&.first.is_a?(Prism::IntegerNode) ? ["1"] : ["1", ""]) if number?(body, numbers)
+        end
+        given = written.compact
+        next false if given.size < written.size || given.count { _1.size > 1 } > MOST_IDS
+
+        texts = [""]
+        given.each { |part| texts = texts.flat_map { |text| part.map { "#{text}#{_1}" } } }
+        first, *others = texts.map { Prism.parse(_1) }
+        # A text that does not parse without an id raises and runs nothing.
+        first&.success? && [first, *others.select(&:success?)].all? { reach(_1.value, false).none? }
       end
     end
+
+    # A string with more ids than this is not read: each doubles its texts.
+    MOST_IDS = 6 #: Integer
 
     # Whether what one `#{}` holds is a number: an Integer written there, or
     # the id of something where every id of the app is one.
