@@ -5,6 +5,7 @@ require "prism"
 require "set"
 require_relative "closed_world"
 require_relative "elsewhere"
+require_relative "given_names"
 require_relative "literal"
 require_relative "loaded_files"
 require_relative "redefined"
@@ -18,6 +19,9 @@ module Sigfactory
   # checked or not, and the methods that a library may call; the names and
   # the code out. It knows Prism and no checker, no file, and no Rails.
   #
+  # GivenNames settles the sends of a class method and of a private method by
+  # a rule of its own, and its names stand here as they are.
+  #
   # The methods are settled together. The first call that hands one of them
   # a value no text writes would come from a call by a name, or from code in
   # a string, that these texts do not settle, or that an earlier such call
@@ -27,14 +31,17 @@ module Sigfactory
     # names holds the names each line's computed sends can take, and code
     # what each line's interpolated strings can hold, by path and line. A
     # line with one that is not settled is left out. reads holds the same
-    # names by path and the offset of the read that a send takes.
+    # names by path and the offset of the read that a send takes. ends holds,
+    # for the lines of names, what the names begin and end with that the
+    # text gives in part (Elsewhere.ends).
     Found = Data.define(
       :names, #: Hash[[String, Integer], Array[String]]
       :code, #: Hash[[String, Integer], Array[String]]
-      :reads #: Hash[String, Hash[Integer, Array[String]]]
+      :reads, #: Hash[String, Hash[Integer, Array[String]]]
+      :ends #: Hash[[String, Integer], Array[[String, String]]]
     )
 
-    NONE = Found.new(names: Hash.new.freeze, code: Hash.new.freeze, reads: Hash.new.freeze) #: Found
+    NONE = Found.new(names: Hash.new.freeze, code: Hash.new.freeze, reads: Hash.new.freeze, ends: Hash.new.freeze) #: Found
 
     # One use of a parameter: the def, the last name of the class or module
     # around it, the call, and the reads that its name or its code takes.
@@ -81,31 +88,40 @@ module Sigfactory
     #: (Hash[String, String], Hash[String, Array[Array[String?]?]]) -> Found
     def self.of(texts, callers)
       trees = [] #: Array[[String, Prism::Node]]
+      given = Hash.new.compare_by_identity #: Hash[Prism::Node, Array[String]]
+      whole = true
       words = Set.new #: Set[String]
       texts.each do |path, text|
         found = Elsewhere.trees(path, text)
         if found.empty?
           # A text no one parsed may call any method that it spells, and one
           # by a value it holds.
-          return NONE if !LoadedFiles.foreign?(text) && text.scrub.match?(Elsewhere::SENT)
+          whole = false if !LoadedFiles.foreign?(text) && text.scrub.match?(Elsewhere::SENT)
         else
           found.each { trees << [path, _1] }
+          # The names go by offset, and the Ruby of tags has others.
+          given.merge!(GivenNames.reads(path, text, found.fetch(0))) unless text.include?("<%")
         end
         text.scrub.scan(Elsewhere::WORD) { |word| words << word.to_s } if found.empty? || !Elsewhere.ruby?(path, text)
       end
       uses = trees.flat_map { uses(_1) }
-      return NONE if uses.empty? || trees.any? { |_, tree| Redefined.binds?(tree) || handed_on?(tree) }
-
-      settle(trees, uses, words, callers)
+      whole &&= !uses.empty? && trees.none? { |_, tree| Redefined.binds?(tree) || handed_on?(tree) }
+      strings = trees.flat_map { |path, tree| evals(tree).map { [path, _1] } } #: Array[[String, Prism::CallNode]]
+      none = {} #: Hash[Prism::Node, Array[String]]
+      known, filled = (settle(trees, strings, uses, words, callers, given) if whole) || [given, none]
+      found(trees, strings, known, filled)
     end
 
+    # The names of each read, and the code of each call, that are settled as
+    # long as all of them are; nil where none is.
     # @rbs trees: Array[[String, Prism::Node]]
+    # @rbs strings: Array[[String, Prism::CallNode]]
     # @rbs uses: Array[Use]
     # @rbs words: Set[String]
     # @rbs callers: Hash[String, Array[Array[String?]?]]
-    #: (Array[[String, Prism::Node]], Array[Use], Set[String], Hash[String, Array[Array[String?]?]]) -> Found
-    def self.settle(trees, uses, words, callers)
-      strings = trees.flat_map { |path, tree| evals(tree).map { [path, _1] } } #: Array[[String, Prism::CallNode]]
+    # @rbs given: Hash[Prism::Node, Array[String]]
+    #: (Array[[String, Prism::Node]], Array[[String, Prism::CallNode]], Array[Use], Set[String], Hash[String, Array[Array[String?]?]], Hash[Prism::Node, Array[String]]) -> [Hash[Prism::Node, Array[String]], Hash[Prism::Node, Array[String]]]?
+    def self.settle(trees, strings, uses, words, callers, given)
       procs = Redefined.proc_constants(trees.map(&:last))
       left = uses.reject { |use| words.include?(use.method.name.to_s) || use.owner.empty? || !callers[use.key]&.none? { fits?(use.method, _1) } }
       # What the calls that the texts show pass, with no send read yet.
@@ -113,7 +129,7 @@ module Sigfactory
       trees.each { |_, tree| within(tree) { shown[_1.name] << (_1.arguments&.arguments || []) if _1.is_a?(Prism::CallNode) } }
       loop do
         before = left.size
-        known = Hash.new.compare_by_identity #: Hash[Prism::Node, Array[String]]
+        known = given.dup
         filled = Hash.new.compare_by_identity #: Hash[Prism::Node, Array[String]]
         left = left.select do |use|
           rows = rows(use, shown) or next false
@@ -126,18 +142,18 @@ module Sigfactory
         end
         # Code in a string calls as any other text does.
         written = strings.flat_map do |path, call|
-          code = filled[call] || literal(call) or return NONE
+          code = filled[call] || literal(call) or return
           code.map do |text|
             parsed = Prism.parse(text)
-            return NONE unless parsed.success? && !Redefined.binds?(parsed.value) && !handed_on?(parsed.value) && evals(parsed.value).empty?
+            return unless parsed.success? && !Redefined.binds?(parsed.value) && !handed_on?(parsed.value) && evals(parsed.value).empty?
 
             [path, parsed.value] #: [String, Prism::Node]
           end
         end
         macros = Redefined.macro_calls(trees + written, known, procs)
         left = left.select { macros.key?(_1.method.name) }
-        return found(trees, strings, known, filled) if left.size == before
-        return NONE if left.empty?
+        return [known, filled] if left.size == before
+        return if left.empty?
       end
     end
     private_class_method :settle
@@ -161,6 +177,7 @@ module Sigfactory
     def self.found(trees, strings, known, filled)
       names = {} #: Hash[[String, Integer], Array[String]?]
       reads = {} #: Hash[String, Hash[Integer, Array[String]]]
+      ends = {} #: Hash[[String, Integer], Array[[String, String]]]
       twice = trees.map(&:first).tally.select { |_, count| count > 1 }
       trees.each do |path, tree|
         within(tree) do |node|
@@ -171,12 +188,17 @@ module Sigfactory
 
           sent = known[first]
           (reads[path] ||= {})[first.location.start_offset] = sent if sent && !twice.key?(path)
-          join(names, [path, node.location.start_line], sent)
+          # A read is a local, so a name with ends has no names of its own.
+          place = [path, node.location.start_line] #: [String, Integer]
+          part = Elsewhere.ends(first)
+          (ends[place] ||= []) << part if part
+          join(names, place, part ? sent.to_a : sent)
         end
       end
       code = {} #: Hash[[String, Integer], Array[String]?]
       strings.each { |path, call| join(code, [path, call.location.start_line], filled[call]) unless literal(call) }
-      Found.new(names: names.compact, code: code.compact, reads:)
+      names = names.compact
+      Found.new(names:, code: code.compact, reads:, ends: ends.slice(*names.keys))
     end
     private_class_method :found
 

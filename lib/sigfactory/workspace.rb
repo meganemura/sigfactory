@@ -3303,7 +3303,10 @@ module Sigfactory
       seen_sends = ENV["SIGFACTORY_SEEN_CALLERS"] == "1" && by_name.nil? ? SettledSends.of(by_own_names(rendered.merge(apart, texts, unseen)), facts.library_calls) : SettledSends::NONE
       names = Parameters.settled(names, seen_sends)
       page_names = page_names.flat_map { |name| seen_sends.names.key?([name.path, name.line]) && %w[dynamic public].include?(name.how) ? page_names.take(0) : [name] }
-      unread_calls = Elsewhere.new(unseen, settled: seen_sends.reads) unless plain? && unseen.empty?
+      unless plain? && unseen.empty?
+        all = rendered.merge(apart, texts, unseen)
+        unread_calls = Elsewhere.new(unseen, settled: seen_sends.reads, own_new: all.any? { |path, text| Elsewhere.own_new?(path, text) }, renamed: Elsewhere.renamed(all))
+      end
       macro_sends = macro_sends.merge(seen_sends.names) { |_, one, other| one | other }
       named = {} #: Hash[[String, Integer], String]
       texts.each do |path, text|
@@ -3465,11 +3468,13 @@ module Sigfactory
         reached = reached.map { collections.arguments(_1) }
         paged = page_holds ? page_holds.calls(project.template_calls, project.template_local_writes) : [] #: Array[Parameters::Call]
         unless macro_sends.empty?
-          reached = reached.map do |call|
+          by_macro = lambda do |call|
             first = call.arguments.first
-            by_macro = ClosedWorld::SENDS.include?(call.name.to_sym) && first && !%w[sym str].include?(first[0]) && macro_sends.key?([call.path, call.line])
-            by_macro && first ? call.with(arguments: [["sym", first[1]], *call.arguments.drop(1)]) : call
-          end
+            macro_sent = ClosedWorld::SENDS.include?(call.name.to_sym) && first && !%w[sym str].include?(first[0]) && macro_sends.key?([call.path, call.line])
+            macro_sent && first ? call.with(arguments: [["sym", first[1]], *call.arguments.drop(1)]) : call
+          end #: ^(Parameters::Call) -> Parameters::Call
+          reached = reached.map { by_macro.(_1) }
+          paged = paged.map { by_macro.(_1) }
         end
         # Research: a call of Ruby's own writer stores its argument, and
         # the checker reports no `@name =` for it (SIGFACTORY_WRITER_READS=1).

@@ -27,7 +27,10 @@ module Sigfactory
   # Ruby runs a private method for a call on self alone, so of a file that is
   # surely Ruby only the names count that its tree calls so, or gives as a
   # symbol, in a string, or in a def: `SecureRandom.token(4)` and a comment
-  # call no private `token`.
+  # call no private `token`. A class is one that the text may build where a
+  # constant or a string names it, but not where it is only the way to a
+  # constant in it (`Provider::DEFAULTS.to_json`), nor in a string that holds
+  # neither its name alone nor Ruby.
   class Elsewhere
     # A word that may name a method, a class, or a module.
     WORD = /[a-zA-Z_][a-zA-Z0-9_]*[?!]?/ #: Regexp
@@ -53,34 +56,162 @@ module Sigfactory
 
     # @rbs @words: Hash[String, String]
     # @rbs @called: Hash[String, String]
+    # @rbs @classes: Hash[String, String]
     # @rbs @published: bool
     # @rbs @known: Hash[String, Hash[Integer, Array[String]]]
     # @rbs @private_calls: Hash[Integer?, String]
     # @rbs @public_calls: String?
-    # @rbs @builds: String?
+    # @rbs @ends: Array[[[String, String], String]]
+    # @rbs @builds: Array[[Built?, String]]
+    # @rbs @own_new: bool
+    # @rbs @ways: Set[Prism::Node]
+    # @rbs @renamed: Set[String]?
+
+    # A text that may define `new`.
+    OWN_NEW = /\bdef\b[^\n;]*\bnew\b|\b(?:define_method|define_singleton_method|alias|alias_method)\b[^\n]*\bnew\b/ #: Regexp
+
+    # A text that may write a constant, and a `new` on one.
+    WRITES = /[A-Z]\w*\s*(?:[,)=]|\|\||&&)|=>[ \t]*[\w:]*[A-Z]|\bfor\b|\bconst_(?:set|missing)\b|\bstub_const\b/ #: Regexp
+    CONSTANT_BUILT = /([A-Z]\w*)\s*(?:&?\.|::)\s*new\b/ #: Regexp
+
+    # What a `new` on a value passes: the plain arguments and the keywords.
+    Built = Data.define(
+      :count, #: Integer
+      :keywords #: Array[String]
+    )
 
     # settled holds the names that a computed send can take, by the path and
     # the offset of the read that gives it one (SettledSends).
     # @rbs texts: Hash[String, String]
     # @rbs settled: Hash[String, Hash[Integer, Array[String]]]
-    #: (Hash[String, String], ?settled: Hash[String, Hash[Integer, Array[String]]]) -> void
-    def initialize(texts, settled: {})
+    # @rbs own_new: bool -- whether code of the app may define a `new`, which hands initialize what it likes
+    # @rbs renamed: Set[String]? -- the constants that may hold a class of another name (Elsewhere.renamed)
+    #: (Hash[String, String], ?settled: Hash[String, Hash[Integer, Array[String]]], ?own_new: bool, ?renamed: Set[String]?) -> void
+    def initialize(texts, settled: {}, own_new: false, renamed: Elsewhere.renamed(texts))
+      @renamed = renamed
       @words = {} #: Hash[String, String]
       @called = {} #: Hash[String, String]
+      @classes = {} #: Hash[String, String]
+      # The constants read so far as no more than the way to another.
+      @ways = Set.new.compare_by_identity #: Set[Prism::Node]
+      @builds = [] #: Array[[Built?, String]]
+      @own_new = own_new || texts.any? { |path, text| Elsewhere.own_new?(path, text) }
       @published = false
       # The first call by a value that may reach a private method, by how many
       # arguments it passes, nil where the text does not say.
       @private_calls = {} #: Hash[Integer?, String]
+      # The names of which the text gives only the ends, each with the call.
+      @ends = [] #: Array[[[String, String], String]]
       texts.each do |path, text|
         text.scan(WORD) { |word| @words[word.to_s] ||= path }
         trees = Elsewhere.trees(path, text)
-        text.scan(WORD) { |word| @called[word.to_s] ||= path } if trees.empty? || !Elsewhere.ruby?(path, text)
+        if trees.empty? || !Elsewhere.ruby?(path, text)
+          text.scan(WORD) { |word| [@called, @classes].each { _1[word.to_s] ||= path } }
+        end
         next if LoadedFiles.foreign?(text)
 
         known = GivenNames.names_in(path, text).merge(settled[path] || Hash.new)
         trees.empty? ? skim(path, text) : trees.each { read(path, _1, known) }
       end
     end
+
+    # The text before and after what a name puts in it, as `["", "?"]` for
+    # `"#{setting}?"`: whatever the rest gives, only a method whose name
+    # starts and ends so can run. nil where the name has no such text, or
+    # where it may be a method that takes the name of another, or code.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> [String, String]?
+    def self.ends(node)
+      node = node.receiver || node if node.is_a?(Prism::CallNode) && node.name == :to_sym && node.arguments.nil?
+      return unless node.is_a?(Prism::InterpolatedStringNode) || node.is_a?(Prism::InterpolatedSymbolNode)
+
+      head, tail = [node.parts.first, node.parts.last].map { _1.is_a?(Prism::StringNode) ? _1.unescaped : "" }
+      return if head.nil? || tail.nil? || head.empty? && tail.empty? || !head.valid_encoding? || !tail.valid_encoding?
+
+      [head, tail] unless HANDED.any? { |name| ends?([head, tail], name.to_s) }
+    end
+
+    # Whether a name starts and ends so.
+    # @rbs ends: [String, String]
+    # @rbs name: String
+    #: ([String, String], String) -> bool
+    def self.ends?(ends, name) = name.size >= ends.sum(&:size) && name.start_with?(ends.fetch(0)) && name.end_with?(ends.fetch(1))
+
+    # The constants that the texts write with a value that may be a class, by
+    # their last names, since `Default = Page` lets `Default.new` build a
+    # Page. nil where a text may write a constant of any name.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Set[String]?
+    def self.renamed(texts)
+      found = Set.new #: Set[String]
+      texts.each do |path, text|
+        next unless text.scrub.match?(WRITES)
+
+        left = trees(path, text)
+        while (node = left.pop)
+          left.concat(node.compact_child_nodes)
+          case node
+          when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode then found << node.name.to_s unless classless?(node.value)
+          when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode then found << node.target.name.to_s unless classless?(node.value)
+          when Prism::ConstantTargetNode, Prism::ConstantPathTargetNode then found << node.name.to_s
+          when Prism::DefNode then return if node.name == :const_missing
+          when Prism::SymbolNode, Prism::StringNode then return if %w[const_set const_missing].include?(node.unescaped)
+          when Prism::CallNode
+            next unless %i[const_set stub_const].include?(node.name)
+
+            name = node.arguments&.arguments&.first
+            return unless name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode)
+
+            found << name.unescaped
+          end
+        end
+      end
+      found
+    end
+
+    # Whether a literal shows that the value is no class, which a call on one,
+    # as `%w[a].freeze`, does not change.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.classless?(node)
+      case node
+      when Prism::ArrayNode, Prism::HashNode, Prism::StringNode, Prism::InterpolatedStringNode, Prism::SymbolNode, Prism::RegularExpressionNode,
+           Prism::IntegerNode, Prism::FloatNode, Prism::RangeNode, Prism::LambdaNode, Prism::TrueNode, Prism::FalseNode, Prism::NilNode then true
+      when Prism::CallNode then node.name == :freeze && node.receiver.then { !_1.nil? && classless?(_1) }
+      else false
+      end
+    end
+    private_class_method :classless?
+
+    # Whether the text may give a class a `new` of its own, which can hand
+    # initialize other arguments than it takes. A def right in a class is a
+    # method of its objects, as the action of a controller is.
+    # @rbs path: String
+    # @rbs text: String
+    #: (String, String) -> bool
+    def self.own_new?(path, text)
+      return false unless text.scrub.match?(OWN_NEW)
+
+      trees = trees(path, text)
+      trees.empty? ? !LoadedFiles.foreign?(text) : trees.any? { makes_new?(_1, false) }
+    end
+
+    # @rbs node: Prism::Node
+    # @rbs plain: bool -- whether a def here is a method of a class's objects
+    #: (Prism::Node, bool) -> bool
+    def self.makes_new?(node, plain)
+      case node
+      when Prism::ClassNode then plain = true
+      when Prism::ModuleNode, Prism::SingletonClassNode, Prism::BlockNode, Prism::LambdaNode then plain = false
+      when Prism::DefNode then return true if node.name == :new && !(plain && node.receiver.nil?)
+      when Prism::AliasMethodNode then return true if node.new_name.then { _1.is_a?(Prism::SymbolNode) && _1.unescaped == "new" }
+      when Prism::CallNode
+        first = node.arguments&.arguments&.first
+        return true if %i[define_method define_singleton_method alias_method].include?(node.name) && (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)) && first.unescaped == "new"
+      end
+      node.compact_child_nodes.any? { makes_new?(_1, plain) }
+    end
+    private_class_method :makes_new?
 
     # What Ruby reads in a file: the text as it stands, as the Ruby of a
     # compiled template does, and the tags of a text that holds some. A text
@@ -131,15 +262,20 @@ module Sigfactory
     # @rbs name: String
     # @rbs names: Array[String]
     # @rbs built: bool
-    # The block says whether a call with so many arguments can run it.
+    # The block says whether a call with so many arguments, or a new that
+    # passes what it is given, can run it.
     # @rbs spelled: bool -- whether a call by a computed name is taken not to reach it
-    #: (String, Array[String], built: bool, ?spelled: bool) ?{ (Integer?) -> bool } -> String?
+    #: (String, Array[String], built: bool, ?spelled: bool) ?{ (Integer | Built | nil) -> bool } -> String?
     def reason(name, names, built:, spelled: false)
-      if built
-        named = names.filter_map { |type| type.split("::").last }.find { @words.key?(_1) }
-        return "#{@words.fetch(named)} names #{named}, and the check does not read that file" if named
+      _, place = @ends.find { |ends, _| (built ? [name, "new"] : [name]).any? { Elsewhere.ends?(ends, _1) } } unless spelled
+      return "#{place} takes the name of what it calls from a value, and the check does not read that file" if place
 
-        place = @builds || @public_calls || @private_calls.values.first
+      if built
+        named = names.filter_map { |type| type.split("::").last }.find { @classes.key?(_1) }
+        return "#{@classes.fetch(named)} names #{named}, and the check does not read that file" if named
+
+        _, place = @builds.find { |made, _| made.nil? || @own_new || !block_given? || yield(made) }
+        place ||= @public_calls || @private_calls.values.first
         return place && "#{place} may build any class, and the check does not read that file"
       end
       # `self.price = 1` calls `price=`, and no word of it holds the sign.
@@ -170,8 +306,9 @@ module Sigfactory
       while (node = left.pop)
         left.concat(node.compact_child_nodes)
         place = "#{path}:#{node.location.start_line}"
-        @builds ||= place if builds?(node)
+        @builds << [built(node), place] if builds?(node)
         called(node) { @called[_1] ||= path }
+        classes(node) { @classes[_1] ||= path }
         next unless node.is_a?(Prism::CallNode)
 
         @published ||= publishes?(node)
@@ -179,7 +316,12 @@ module Sigfactory
         first = arguments.first
         names = known[first.location.start_offset] if first.is_a?(Prism::LocalVariableReadNode)
         if names && names.none? { HANDED.include?(Literal.symbol(_1)) }
-          names.each { |name| [@words, @called].each { _1[name] ||= path } }
+          names.each { |name| [@words, @called, @classes].each { _1[name] ||= path } }
+          next
+        end
+        ends = first && ClosedWorld::SENDS.include?(node.name) ? Elsewhere.ends(first) : nil
+        if ends
+          @ends << [ends, place]
           next
         end
         case reach(node.name, arguments)
@@ -201,6 +343,33 @@ module Sigfactory
       when Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode then yield node.read_name.to_s
       when Prism::CallTargetNode, Prism::DefNode then yield node.name.to_s.chomp("=")
       when Prism::SymbolNode, Prism::StringNode then node.unescaped.scrub.scan(WORD) { yield _1.to_s }
+      end
+    end
+
+    # The names of the classes that a node may hand on or build: each
+    # constant, but not one that only leads to another that is asked for
+    # something at once, and what a symbol or a string says. A string says a
+    # class by its path alone or as code, and a part of one may be a part of
+    # either.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) { (String) -> void } -> void
+    def classes(node)
+      case node
+      when Prism::ConstantReadNode, Prism::ConstantPathNode, Prism::ConstantTargetNode, Prism::ConstantPathTargetNode,
+           Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantOperatorWriteNode
+        yield node.name.to_s unless @ways.include?(node)
+      when Prism::CallNode
+        way = node.receiver
+        if way.is_a?(Prism::ConstantPathNode) && node.name != :new
+          @ways << way if (way = way.parent)
+          @ways << way if way.is_a?(Prism::ConstantPathNode) && (way = way.parent)
+        end
+      when Prism::SymbolNode then node.unescaped.scrub.scan(WORD) { yield _1.to_s }
+      when Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode, Prism::InterpolatedXStringNode
+        node.parts.each { |part| part.unescaped.scrub.scan(WORD) { yield _1.to_s } if part.is_a?(Prism::StringNode) }
+      when Prism::StringNode
+        text = node.unescaped.scrub
+        text.scan(WORD) { yield _1.to_s } if text.match?(/[A-Z]/) && Prism.parse_success?(text)
       end
     end
 
@@ -288,17 +457,38 @@ module Sigfactory
 
         node.name == :new && !receiver.nil? && !spelled?(receiver)
       when Prism::BlockArgumentNode then node.expression.then { _1.is_a?(Prism::SymbolNode) && _1.unescaped == "new" }
+      # The class that the text makes is one that the caller does not know.
+      when Prism::ClassNode then node.superclass.then { (_1.is_a?(Prism::ConstantReadNode) || _1.is_a?(Prism::ConstantPathNode)) && !spelled?(_1) }
       else false
       end
     end
 
-    # Whether the value is a class that the text spells: a constant, a choice
-    # between constants, or a class made on the spot from constants.
+    # What a `new` passes, nil where the text does not say, or where it is
+    # handed on as a name.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Built?
+    def built(node)
+      return unless node.is_a?(Prism::CallNode) && node.name == :new
+
+      given = node.arguments&.arguments || [] #: Array[Prism::Node]
+      last = given.last
+      keys = last.is_a?(Prism::KeywordHashNode) ? last.elements : given.take(0)
+      plain = last.is_a?(Prism::KeywordHashNode) ? given.take(given.size - 1) : given
+      return if node.block.is_a?(Prism::BlockArgumentNode) || plain.any? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::ForwardingArgumentsNode) }
+
+      names = keys.map { |each| (_ = each.key).unescaped if each.is_a?(Prism::AssocNode) && each.key.is_a?(Prism::SymbolNode) }
+      Built.new(count: plain.size, keywords: names.compact) unless names.include?(nil)
+    end
+
+    # Whether the value is a class that the text spells: a constant
+    # that no text gives another class, a choice
+    # between constants, or a class made on the spot from constants, or from
+    # the names of a struct's members.
     # @rbs node: Prism::Node?
     #: (Prism::Node?) -> bool
     def spelled?(node)
       case node
-      when Prism::ConstantReadNode, Prism::ConstantPathNode then true
+      when Prism::ConstantReadNode, Prism::ConstantPathNode then @renamed.then { |renamed| !renamed.nil? && !renamed.include?(node.name.to_s) }
       when Prism::ParenthesesNode then node.body.then { |body| body.is_a?(Prism::StatementsNode) && body.body.size == 1 && spelled?(body.body.first) }
       when Prism::IfNode
         [node, node.subsequent].all? do |branch|
@@ -306,10 +496,21 @@ module Sigfactory
           !statements.nil? && statements.body.size == 1 && spelled?(statements.body.first)
         end
       when Prism::CallNode
+        return true if struct?(node)
+
         node.block.nil? && %i[new include].include?(node.name) && (node.arguments&.arguments || []).all? { spelled?(_1) } &&
           node.receiver.then { |receiver| receiver.is_a?(Prism::ConstantReadNode) ? receiver.name == :Class : receiver.is_a?(Prism::CallNode) && spelled?(receiver) }
       else false
       end
+    end
+
+    # `Struct.new(:email, :name)`, whose objects run Struct's own initialize.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def struct?(node)
+      owner = node.receiver
+      ours = owner.is_a?(Prism::ConstantReadNode) || owner.is_a?(Prism::ConstantPathNode) && owner.parent.nil?
+      ours && (_ = owner).name == :Struct && node.name == :new && node.block.nil? && (node.arguments&.arguments || []).all? { _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::KeywordHashNode) }
     end
 
     # @rbs path: String
@@ -317,7 +518,7 @@ module Sigfactory
     #: (String, String) -> void
     def skim(path, text)
       code = text.include?("<%") ? text.scan(TAG).join("\n") : text
-      @builds ||= path if code.match?(BUILT)
+      @builds << [nil, path] if code.match?(BUILT) || code.scan(CONSTANT_BUILT).any? { |name,| @renamed.then { _1.nil? || _1.include?(name.to_s) } }
       @private_calls[nil] ||= path if code.match?(SENT)
     end
   end

@@ -86,7 +86,9 @@ module Sigfactory
     # whose self may be any object. A "run" name is a word of a string that
     # is run as code, nil where the text does not give the string. A "page"
     # name is one of a string given to ERB, which may run it apart from the
-    # object around it, so it calls the public methods alone.
+    # object around it, so it calls the public methods alone. A "partly" name
+    # is one of which the text gives the start and the end, with a null
+    # character where the rest stands.
     #
     # passes is, for a call of the send family, how many positional
     # arguments it hands the method it names, nil when that is not plain
@@ -358,6 +360,13 @@ module Sigfactory
     # : (Method, Call) -> bool
     def self.takes?: (Method, Call) -> bool
 
+    # The same for so many plain arguments and these keywords.
+    # @rbs method: Method
+    # @rbs positional: Integer
+    # @rbs written: Array[String]
+    # : (Method, Integer, Array[String]) -> bool
+    def self.binds?: (Method, Integer, Array[String]) -> bool
+
     # The first reason a call the checker did not resolve may reach the
     # public method, nil when every call of its name is resolved and one
     # reaches it.
@@ -367,6 +376,12 @@ module Sigfactory
     # @rbs names: Array[Name]
     # : (Method, Hash[String, Array[Call]], Array[Call], Array[Name]) -> String?
     def self.public_opening: (Method, Hash[String, Array[Call]], Array[Call], Array[Name]) -> String?
+
+    # Why a call by a name that the text gives in part may run the method.
+    # @rbs method: Method
+    # @rbs names: Array[Name]
+    # : (Method, Array[Name]) -> String?
+    def self.in_part: (Method, Array[Name]) -> String?
 
     # The calls of the name that may reach the method, though the checker
     # does not say what they reach: the receiver has no type, or one that

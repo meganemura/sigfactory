@@ -67,6 +67,30 @@ class SettledSendsTest < Minitest::Test
     assert_empty of({ "pair.rb" => "#{pair}Pair.new.one(:size)\nPair.new.two(name)\n", "box.rb" => "", "user.rb" => "" }).names
   end
 
+  # GivenNames has a rule of its own for a class method, and its names stand
+  # also where a text keeps this rule from settling anything.
+  def test_the_names_that_given_names_settles
+    page = "class Page\n  def self.load(rows, side) = rows.public_send(side, 1)\nend\n"
+    known = Sigfactory::GivenNames::Known.new(sent: { "page.rb" => [page, { page.index("side, 1") => %w[first last] }] }, libraries: Set.new)
+    found = ->(more) { Sigfactory::GivenNames.knowing(known) { of({ "page.rb" => page, "more.rb" => more }) } }
+    assert_equal({ ["page.rb", 2] => %w[first last], ["box.rb", 2] => %w[size] }, found.("").names)
+    assert_equal({ ["page.rb", 2] => %w[first last] }, found.("code.binding").names)
+    assert_empty found.("Page.send(name, 1)").names.except(["page.rb", 2])
+  end
+
+  # A name whose text gives its start or its end calls what fits it.
+  def test_a_name_with_text_of_its_own
+    page = "class Page\n  def set(row, by) = row.public_send(\"\#{by}?\", 1)\n  def held(item) = item\n  def held?(item) = item\nend\n"
+    found = of({ "page.rb" => page })
+    assert_equal({ ["page.rb", 2] => [["", "?"]] }, found.ends)
+    assert_equal [], found.names.fetch(["page.rb", 2])
+    names = Sigfactory::Parameters.settled(Sigfactory::Parameters.names_in("page.rb", page), found)
+    why = ->(name) { Sigfactory::Parameters.in_part(Sigfactory::Parameters::Method.new(owner: "::Page", name: name, parameters: [], callers: ["::Page"], above: [], open: nil), names) }
+    assert_nil why.("held")
+    assert_equal "a call at page.rb:2 names the method it calls at run time", why.("held?")
+    assert_empty of({ "page.rb" => "x.send(\"\#{a}?\", x.send(b))" }).ends, "another send of the line is open"
+  end
+
   MACRO = "class Base\n  def self.has(name, by: size)\n    class_eval \"def \#{name} = held_\#{name}(1)\"\n  end\nend\n"
 
   def test_the_code_of_a_string

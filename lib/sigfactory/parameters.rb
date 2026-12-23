@@ -88,7 +88,9 @@ module Sigfactory
     # whose self may be any object. A "run" name is a word of a string that
     # is run as code, nil where the text does not give the string. A "page"
     # name is one of a string given to ERB, which may run it apart from the
-    # object around it, so it calls the public methods alone.
+    # object around it, so it calls the public methods alone. A "partly" name
+    # is one of which the text gives the start and the end, with a null
+    # character where the rest stands.
     #
     # passes is, for a call of the send family, how many positional
     # arguments it hands the method it names, nil when that is not plain
@@ -403,12 +405,17 @@ module Sigfactory
     # @rbs call: Call
     #: (Method, Call) -> bool
     def self.takes?(method, call)
-      return true if call.spread
+      !!call.spread || binds?(method, call.arguments.size, call.keywords.keys)
+    end
 
+    # The same for so many plain arguments and these keywords.
+    # @rbs method: Method
+    # @rbs positional: Integer
+    # @rbs written: Array[String]
+    #: (Method, Integer, Array[String]) -> bool
+    def self.binds?(method, positional, written)
       parameters = method.parameters
       kinds = parameters.map(&:kind)
-      written = call.keywords.keys
-      positional = call.arguments.size
       keyed = kinds.any? { %w[key keyreq keyrest].include?(_1) }
       return false if kinds.include?("nokey") && !written.empty?
 
@@ -455,10 +462,23 @@ module Sigfactory
       end
       return "a call of #{sent.name} at #{sent.path}:#{sent.line} names its method at run time, #{left}" if sent
 
-      ran = in_a_string(method, names, %w[run page])
+      ran = in_a_string(method, names, %w[run page]) || in_part(method, names)
       return "#{ran}, #{left}" if ran
 
       "no call the checker read reaches it, #{left}" if reaching(method, by_name).empty? && loose(method, by_name).empty?
+    end
+
+    # Why a call by a name that the text gives in part may run the method.
+    # @rbs method: Method
+    # @rbs names: Array[Name]
+    #: (Method, Array[Name]) -> String?
+    def self.in_part(method, names)
+      asked = [called_as(method), method.name]
+      name = names.find do |each|
+        head, tail = each.name.to_s.split("\0", 2)
+        each.how == "partly" && head && tail && asked.any? { Elsewhere.ends?([head, tail], _1) }
+      end or return
+      "a call at #{name.path}:#{name.line} names the method it calls at run time"
     end
 
     # The calls of the name that may reach the method, though the checker
@@ -521,7 +541,9 @@ module Sigfactory
     # @rbs spelled: bool
     #: (Method, Elsewhere?, ?spelled: bool) -> String?
     def self.outside(method, elsewhere, spelled: false)
-      why = elsewhere&.reason(method.name, method.callers + method.above, built: method.name == "initialize", spelled:) { accepts?(method, _1) } or return nil
+      why = elsewhere&.reason(method.name, method.callers + method.above, built: method.name == "initialize", spelled:) do |passed|
+        passed.is_a?(Elsewhere::Built) ? binds?(method, passed.count, passed.keywords) : accepts?(method, passed)
+      end or return nil
       "#{why}, so sigfactory leaves its parameters untyped"
     end
 
@@ -604,7 +626,7 @@ module Sigfactory
         return "#{spelled} at #{named.path}:#{named.line} names it, and something may call it by that name, #{left}"
       end
 
-      reason = published(method, names) || in_a_block(method, callers, names) || through_super(method, names) || in_a_string(method, names)
+      reason = published(method, names) || in_a_block(method, callers, names) || through_super(method, names) || in_a_string(method, names) || in_part(method, names)
       return "#{reason}, #{left}" if reason
 
       # A send by a computed name that
@@ -906,20 +928,14 @@ module Sigfactory
     # @rbs settled: SettledSends::Found
     #: (Array[Name], SettledSends::Found) -> Array[Name]
     def self.settled(names, settled)
-      left = names.flat_map do |name|
-        next [name] unless name.name.nil?
-
-        none = [] #: Array[Name]
-        place = [name.path, name.line] #: [String, Integer]
-        case name.how
-        when "dynamic", "public", "loose" then settled.names.key?(place) ? none : [name]
-        when "run" then settled.code[place]&.flat_map { |code| code_names(code).map { name.with(name: _1) } } || [name]
-        else [name]
-        end
+      computed, plain = names.partition { _1.name.nil? }
+      run, sends = computed.partition { _1.how == "run" }
+      left = sends.reject { %w[dynamic public loose].include?(_1.how) && settled.names.key?([_1.path, _1.line]) }
+      ran = run.flat_map { |name| (settled.code[[name.path, name.line]]&.flat_map { code_names(_1) } || [nil]).map { name.with(name: _1) } }
+      named = { "symbol" => settled.names, "partly" => settled.ends.transform_values { |ends| ends.map { _1.join("\0") } } }.flat_map do |how, places|
+        places.flat_map { |(path, line), sent| sent.map { Name.new(path: path, line: line, owner: nil, name: _1, how: how, passes: nil) } }
       end
-      left + settled.names.flat_map do |(path, line), sent|
-        sent.map { Name.new(path: path, line: line, owner: nil, name: _1, how: "symbol", passes: nil) }
-      end
+      plain + left + ran + named
     end
 
     # The names in a text that something may call: each symbol and each
