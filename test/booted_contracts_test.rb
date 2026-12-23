@@ -1565,6 +1565,53 @@ end
     end
   RUBY
 
+  # Here :kept_on names :late, which only the second factory defines so that
+  # it skips the save: which one it finds depends on who ran first with it.
+  NAMING_TRAITS = <<~RUBY
+    FactoryBot.define do
+      trait(:kept_on) { late }
+      factory :customer do
+        name { "Aki" }
+        email { "aki@example.com" }
+        trait(:late) { name { "Rin" } }
+        trait(:quiet) { email { "quiet@example.com" } }
+      end
+      factory :kept_customer, class: "Customer", traits: [:kept_on] do
+        name { "Aki" }
+        email { "kept@example.com" }
+        trait(:late) { name { "Rin" } }
+      end
+      factory :unsaved_customer, class: "Customer" do
+        trait(:late) { skip_create }
+      end
+    end
+  RUBY
+
+  def test_a_trait_of_no_factory_that_names_another_gives_no_saved_record
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "test/factories/customers.rb", NAMING_TRAITS)
+      Probe.write(dir, "config/initializers/factories.rb", "Rails.application.config.after_initialize { FactoryBot.find_definitions }\n")
+      Probe.write(dir, "app/services/made_customers.rb", <<~RUBY)
+        class MadeCustomers
+          include FactoryBot::Syntax::Methods
+
+          def plain = create(:customer).nme
+          def quiet = create(:customer, :quiet).nme
+          def kept_on = create(:customer, :kept_on).nme
+          def base = create(:kept_customer).nme
+        end
+      RUBY
+      assert_equal 0, Shop.sigfactory(dir, "facts").first
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      _, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/services/made_customers.rb")
+      saved, unsaved = "::Customer", "(::Customer & ::Customer::_Unsaved)"
+      assert_equal({ 4 => saved, 5 => saved, 6 => unsaved, 7 => unsaved },
+                   out.scan(/made_customers\.rb:(\d+):\d+: \[error\] Type `(.*)` does not have method `nme`/).to_h { |line, type| [line.to_i, type] }, out)
+    end
+  end
+
   # A trait that changes how a factory saves takes the saved record from the
   # calls that name it, and from no other. A trait that names another trait
   # is in no list, so a call with it keeps the farthest type.

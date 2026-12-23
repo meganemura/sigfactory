@@ -27,6 +27,7 @@ For each factory the booted app holds, and each of the three strategies whose na
 - A call with traits: the same, for the factory with each trait it can name (its own, its parent's, and the global ones), and the farthest of those from a saved record.
   Where some traits stay nearer to it, a value of its own lists them, if the factory with no trait stays as near: the overload takes a call with no trait too.
   A trait that names another trait is in no list. FactoryBot hands a global trait the traits of the first factory that runs with it, so which trait the name finds depends on the order of the run.
+  So where a global trait names another, that trait, each trait that names one, and each factory that names one in its `traits:` count as unsaved for create.
   A factory with no trait to name keeps its own outcome: a call of that form then passes only overrides, as a Hash, and a trait the factory cannot name raises `KeyError`.
 
 Any error while asking leaves the factory untyped.

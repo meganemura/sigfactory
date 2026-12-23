@@ -257,6 +257,7 @@
       "assumed": [
         "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
         "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods",
+        "no callback that runs before the save gives its record a save! of its own",
         "no after(:create) or after(:all) callback of a factory sets its record's key or a column the database holds NOT NULL to nil"
       ],
       "string_ids": false,
@@ -634,6 +635,7 @@
       "assumed": [
         "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
         "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods",
+        "no callback that runs before the save gives its record a save! of its own",
         "no after(:create) or after(:all) callback of a factory sets its record's key or a column the database holds NOT NULL to nil"
       ],
       "string_ids": false,
@@ -900,7 +902,8 @@
       "answered": [],
       "assumed": [
         "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
-        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods"
+        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods",
+        "no callback that runs before the save gives its record a save! of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -1276,7 +1279,8 @@
       "answered": [],
       "assumed": [
         "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
-        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods"
+        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods",
+        "no callback that runs before the save gives its record a save! of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -1520,7 +1524,8 @@
       "answered": [],
       "assumed": [
         "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
-        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods"
+        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods",
+        "no callback that runs before the save gives its record a save! of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -1874,7 +1879,8 @@
       "answered": [],
       "assumed": [
         "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
-        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods"
+        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods",
+        "no callback that runs before the save gives its record a save! of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -2152,6 +2158,7 @@
       "assumed": [
         "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
         "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods",
+        "no callback that runs before the save gives its record a save! of its own",
         "no after(:create) or after(:all) callback of a factory sets its record's key or a column the database holds NOT NULL to nil"
       ],
       "string_ids": false,
@@ -2540,6 +2547,7 @@
       "assumed": [
         "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
         "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods",
+        "no callback that runs before the save gives its record a save! of its own",
         "no after(:create) or after(:all) callback of a factory sets its record's key or a column the database holds NOT NULL to nil"
       ],
       "string_ids": false,
@@ -2817,7 +2825,8 @@
       "answered": [],
       "assumed": [
         "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
-        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods"
+        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods",
+        "no callback that runs before the save gives its record a save! of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -3204,7 +3213,8 @@
       "answered": [],
       "assumed": [
         "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
-        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods"
+        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods",
+        "no callback that runs before the save gives its record a save! of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -3459,7 +3469,8 @@
       "answered": [],
       "assumed": [
         "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
-        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods"
+        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods",
+        "no callback that runs before the save gives its record a save! of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -3824,7 +3835,8 @@
       "answered": [],
       "assumed": [
         "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
-        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods"
+        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods",
+        "no callback that runs before the save gives its record a save! of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -4102,6 +4114,7 @@
       "assumed": [
         "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
         "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods",
+        "no callback that runs before the save gives its record a save! of its own",
         "no after(:create) or after(:all) callback of a factory sets its record's key or a column the database holds NOT NULL to nil"
       ],
       "string_ids": false,
@@ -4490,6 +4503,7 @@
       "assumed": [
         "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
         "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods",
+        "no callback that runs before the save gives its record a save! of its own",
         "no after(:create) or after(:all) callback of a factory sets its record's key or a column the database holds NOT NULL to nil"
       ],
       "string_ids": false,
@@ -4767,7 +4781,8 @@
       "answered": [],
       "assumed": [
         "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
-        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods"
+        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods",
+        "no callback that runs before the save gives its record a save! of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -5154,7 +5169,8 @@
       "answered": [],
       "assumed": [
         "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
-        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods"
+        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods",
+        "no callback that runs before the save gives its record a save! of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -5409,7 +5425,8 @@
       "answered": [],
       "assumed": [
         "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
-        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods"
+        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods",
+        "no callback that runs before the save gives its record a save! of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -5774,7 +5791,8 @@
       "answered": [],
       "assumed": [
         "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
-        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods"
+        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods",
+        "no callback that runs before the save gives its record a save! of its own"
       ],
       "string_ids": false,
       "forwards": [],
