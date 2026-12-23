@@ -1365,7 +1365,8 @@ module Sigfactory
       inventory = [] #: Array[Redefined::Definition]
       inventory = Redefined.definitions(texts) unless closed.empty? || late.values.all?
       shown = shown_classes(receivers(every.values, facts), texts, others, facts, declared) unless closed.empty? && readers.empty?
-      lines = closed.empty? || shown.nil? ? {} : ancestries(facts, texts, plain_classes(shown, every.values)) #: Hash[String, Set[String]]
+      alone = shown.nil? ? [] : plain_classes(shown, every.values) #: Array[String]
+      lines = closed.empty? ? {} : ancestries(facts, texts, alone) #: Hash[String, Set[String]]
       plain = facts.namespaces.select { _1.kind == "class" }.map(&:name).reject { MAKERS.include?(_1) }.to_set #: Set[String]
       closed.each do |member|
         # A made object comes from its class's new, which a text may answer
@@ -1381,7 +1382,7 @@ module Sigfactory
           answered_ahead(texts, names, apart, inventory, late[in_sight], in_sight:, instance:, plain:).each { |name, place| found[name] ||= place }
         end
       end
-      found.merge!(replaced_readers(typed, resting, whole, facts, definitions, boot, mixed)) unless typed.empty? && facts.forms.nil? && facts.graphql.nil? && !Signatures.rich_texts?(facts)
+      found.merge!(replaced_readers(typed, resting, whole, facts, definitions, boot, mixed, alone)) unless typed.empty? && facts.forms.nil? && facts.graphql.nil? && !Signatures.rich_texts?(facts)
       changed_params(every, compiled, uncompiled, facts).each { |name, place| found[name] ||= place }
       changed_forms(every, uncompiled, facts, boot, mixed).each { |name, place| found[name] ||= place }
       found.merge!(ahead_of_routes(whole, facts), controller_tests(whole, facts))
@@ -1653,7 +1654,8 @@ module Sigfactory
     # of Ruby's own that it calls (#core), by that key. resting names the methods whose
     # type takes it for granted that no code hides what it replaces: a
     # definition of a computed name that its text does not spell counts for
-    # every other.
+    # every other. alone names the classes of the texts with nothing between
+    # them and Object (plain_classes), so a definition in one is its own.
     # @rbs typed: Array[Contracts::Member]
     # @rbs resting: Set[String]
     # @rbs texts: Hash[String, String]
@@ -1661,8 +1663,9 @@ module Sigfactory
     # @rbs definitions: Array[Redefined::Definition]
     # @rbs boot: ClosedWorld::Boot
     # @rbs mixed: Set[String]?
-    #: (Array[Contracts::Member], Set[String], Hash[String, String], Facts, Array[Redefined::Definition], ClosedWorld::Boot, Set[String]?) -> Hash[String, String]
-    def replaced_readers(typed, resting, texts, facts, definitions, boot, mixed)
+    # @rbs alone: Array[String]
+    #: (Array[Contracts::Member], Set[String], Hash[String, String], Facts, Array[Redefined::Definition], ClosedWorld::Boot, Set[String]?, Array[String]) -> Hash[String, String]
+    def replaced_readers(typed, resting, texts, facts, definitions, boot, mixed, alone)
       # What such a prepend puts ahead is the def of a module that the boot
       # or later code (mixed) mixes in, and both are read here.
       definitions = definitions.reject { _1.label.end_with?(Redefined::TO_ANY) }
@@ -1672,6 +1675,8 @@ module Sigfactory
       chains = { "Object" => Set["Object"], "Kernel" => Set["Kernel"], "BasicObject" => Set["BasicObject"] } #: Hash[String, Set[String]?]
       [*named.keys, *settled.keys].each { |name| chains[name] ||= ancestors_of(name, named, settled, Set.new) }
       kinds = facts.patches.to_h { [_1.name.delete_prefix("::"), _1.kind] }.merge(named.transform_values(&:kind)) #: Hash[String, String]
+      libraries = chains.keys.to_set - own_classes(facts)
+      alone.each { |name| chains[name] ||= Set[name, "Object"] }
       last = ->(name) { name.split("::").last.to_s }
       mixed |= chains.flat_map { |name, chain| mixed.include?(last.(name)) ? chain.to_a.map(&last) : [] } if mixed
       anywhere = definitions.select do |definition|
@@ -1716,7 +1721,6 @@ module Sigfactory
       end
       # The content of a rich text comes from what its coder runs.
       Signatures::CONTENT_LOADS.each { |name, owner| asked << [name, owner, Signatures::CONTENT_LOADER] } if Signatures.rich_texts?(facts)
-      libraries = chains.keys.to_set - own_classes(facts)
       made = facts.models.flat_map { |model| Signatures.made_classes(model.name) } + (facts.forms || []).map(&:name) +
         (facts.graphql&.family || []).flat_map { [_1, "#{_1}#{Signatures::SINGLETON}"] }
       parents = [*made, *asked.map { _1[1] }].map { _1.delete_suffix(Signatures::SINGLETON) }.uniq.to_h { [_1, superclasses_of(_1, named, settled, libraries)] } #: Hash[String, Set[String]]

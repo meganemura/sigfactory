@@ -2828,6 +2828,11 @@ module Sigfactory
       # : (Facts::Method) -> String?
       def contract_type: (Facts::Method) -> String?
 
+      # Whether that type is written pure (Writer#pure_reader?).
+      # @rbs method: Facts::Method
+      # : (Facts::Method) -> bool
+      def pure_reader?: (Facts::Method) -> bool
+
       # The methods a contract gives a class Active Record made for a
       # model, or the model's own object, with their types
       # (Writer#answered).

@@ -5496,6 +5496,11 @@ module Sigfactory
       #: (Facts::Method) -> String?
       def contract_type(method) = @writer.contract_type(@name, method)
 
+      # Whether that type is written pure (Writer#pure_reader?).
+      # @rbs method: Facts::Method
+      #: (Facts::Method) -> bool
+      def pure_reader?(method) = @writer.pure_reader?(@name, method)
+
       # The methods a contract gives a class Active Record made for a
       # model, or the model's own object, with their types
       # (Writer#answered).
@@ -7366,8 +7371,10 @@ module Sigfactory
           next if @skeleton.outside?(@model.name) && @skeleton.defines?(method.singleton, method.name)
 
           type = @skeleton.contract_type(method) || "#{Signatures.parameters(method.parameters)} #{BLOCK} -> untyped"
-          line = define(method.name, [type], singleton: method.singleton)
-          line && method.visibility == "private" ? "private #{line}" : line
+          line = define(method.name, [type], singleton: method.singleton) or next
+          next "private #{line}" if method.visibility == "private"
+
+          @skeleton.pure_reader?(method) ? Signatures.pure(line) : line
         end
       end
 
