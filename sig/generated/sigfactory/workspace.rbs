@@ -2219,14 +2219,25 @@ module Sigfactory
 
     # The defs of the checked files whose one exit is a call shape, keyed by
     # path and line, where the shipped contracts that type permit, and each
-    # call after the shape, stand in the app. A shape says Parameters since
-    # no other value of a request answers permit, so a permit that a text of
-    # the app defines, on whatever object, leaves none.
+    # call after the shape, stand in the app, and no code gives one of them
+    # another body after the boot (written, as written_variables keys it).
+    # A shape says Parameters since no other value of a request answers
+    # permit, so it is none where an object of the app may (answers_permit?).
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
     # @rbs every_text: Hash[String, String]
-    # : (Hash[String, String], Facts, Hash[String, String]) -> Hash[[String, Integer], CallShapes::Found]
-    def call_shapes: (Hash[String, String], Facts, Hash[String, String]) -> Hash[[ String, Integer ], CallShapes::Found]
+    # @rbs written: Hash[String, String]
+    # : (Hash[String, String], Facts, Hash[String, String], Hash[String, String]) -> Hash[[String, Integer], CallShapes::Found]
+    def call_shapes: (Hash[String, String], Facts, Hash[String, String], Hash[String, String]) -> Hash[[ String, Integer ], CallShapes::Found]
+
+    # Whether an object of the app may answer permit: a text defines it on
+    # whatever object, spells it as a name, which `scope :permit` and other
+    # makers of methods take, or has a method_missing. One that
+    # delegate_missing_to makes hands the name to an object that needs one of
+    # these to answer it.
+    # @rbs every_text: Hash[String, String]
+    # : (Hash[String, String]) -> bool
+    def answers_permit?: (Hash[String, String]) -> bool
 
     # A body the checker left untyped takes the shape's type where every
     # call the checker saw at the shape's start has a Parameters receiver.
