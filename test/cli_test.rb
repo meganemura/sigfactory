@@ -196,6 +196,7 @@ class CLITest < Minitest::Test
   # them, and a reason that holds many entries is printed once, unless
   # --all asks for each.
   def test_untyped_lists_the_shops_own_entries_and_counts_the_classes_no_signature_declares
+    Shop.ruby!(self)
     in_copy do |dir|
       status, out, err = Shop.sigfactory(dir, "untyped")
       assert_equal [0, ""], [status, err]
@@ -240,6 +241,7 @@ class CLITest < Minitest::Test
   # The shop with a collection: the Rails signatures declare the classes,
   # and the list is what they leave out.
   def test_untyped_lists_each_entry_with_its_fix
+    Shop.ruby!(self)
     Shop::Collection.require!(self)
     Dir.mktmpdir do |dir|
       Shop.copy(dir, collection: true)
@@ -335,6 +337,7 @@ class CLITest < Minitest::Test
   end
 
   def test_untyped_json_prints_one_object_per_entry
+    Shop.ruby!(self)
     in_copy do |dir|
       _, out, = Shop.sigfactory(dir, "untyped", "--json")
       entries = out.lines.map { JSON.parse(_1) }
