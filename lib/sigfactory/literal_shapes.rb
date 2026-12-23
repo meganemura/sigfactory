@@ -4,6 +4,7 @@
 require "prism"
 require_relative "diagnosis"
 require_relative "filtered_lists"
+require_relative "filtered_readers"
 require_relative "match_values"
 require_relative "parameters"
 
@@ -28,7 +29,8 @@ module Sigfactory
   # signature's Numeric hides, the class it starts with. `CSV.parse` gives
   # what `CSV.read` and `CSV.foreach` do, whose signatures know the headers.
   #
-  # The tests of a block that picks elements say more too (FilteredLists).
+  # The tests of a block that picks elements say more too (FilteredLists),
+  # and so does what it asked of their readers (FilteredReaders).
   #
   # `written` gives the text with another chain of Ruby's own methods in
   # place of each such call, one that the checker gives the exact type:
@@ -41,7 +43,7 @@ module Sigfactory
     # What the checker says of a value whose class is another one.
     REFUSALS = %w[Ruby::NoMethod Ruby::ArgumentTypeMismatch Ruby::BlockTypeMismatch Ruby::UnresolvedOverloading].freeze #: Array[String]
 
-    CALLED = /\b(?:scan|each_cons|each_slice|combination|permutation|step|CSV|#{FilteredLists::NAMES.join("|")})\b/ #: Regexp
+    CALLED = /\b(?:scan|each_cons|each_slice|combination|permutation|step|CSV|not|#{FilteredLists::NAMES.join("|")})\b/ #: Regexp
 
     # Ruby's own methods, as the checker names them.
     OWN = {
@@ -49,6 +51,9 @@ module Sigfactory
       combination: ["::Array#combination"], permutation: ["::Array#permutation"], step: ["::Range#step", "::Numeric#step"],
       parse: ["::CSV.parse"]
     }.freeze #: Hash[Symbol, Array[String]]
+
+    # The methods whose owner a text here is written by.
+    NAMES = [*OWN.keys, *FilteredLists::NAMES, *FilteredReaders::KEEPS, :not].to_set.freeze #: Set[Symbol]
 
     # What gives the type of a `scan` by how many groups its pattern has, and
     # what gives the pairs of a list.
@@ -76,6 +81,7 @@ module Sigfactory
     # @rbs @text: String
     # @rbs @program: Prism::Node
     # @rbs @edits: Array[Edit]
+    # @rbs @associations: Set[String]
 
     # Whether the diagnostic may stand on such a call.
     # @rbs diagnostic: Diagnostic
@@ -85,13 +91,15 @@ module Sigfactory
     # The text of a file, and the calls the checker found in it.
     # @rbs text: String
     # @rbs calls: Array[Parameters::Call]
-    #: (String, Array[Parameters::Call]) -> void
-    def initialize(text, calls)
+    # @rbs associations: Set[String]
+    #: (String, Array[Parameters::Call], ?Set[String]) -> void
+    def initialize(text, calls, associations = Set.new)
       @text = text
+      @associations = associations
       @program = Prism.parse(text).value
       # A call has no column, so every one of the name in a line must agree.
       reached = {} #: Hash[[Integer, Symbol], Array[String]]
-      calls.each { |call| (reached[[call.line, call.name.to_sym]] ||= []).concat(call.reached) if OWN.key?(call.name.to_sym) || FilteredLists::NAMES.include?(call.name.to_sym) }
+      calls.each { |call| (reached[[call.line, call.name.to_sym]] ||= []).concat(call.reached) if NAMES.include?(call.name.to_sym) }
       @edits = edits(reached)
     end
 
@@ -154,10 +162,11 @@ module Sigfactory
         waiting.concat(node.compact_child_nodes)
         next unless node.is_a?(Prism::CallNode) && node.receiver && (selector = node.message_loc)
 
-        names = [node.location.start_line, selector.start_line].uniq.flat_map { reached.fetch([_1, node.name], []) }
-        if FilteredLists::NAMES.include?(node.name)
-          FilteredLists.edits(node, names).each { |line, from, to, first, last, text| found << Edit.new(line:, from:, to:, bytes: first...last, text:) }
-        end
+        names = reached_by(node, reached)
+        places = FilteredLists::NAMES.include?(node.name) ? FilteredLists.edits(node, names) : [] #: Array[FilteredLists::place]
+        # The question stands ahead of what the block then gives.
+        places += FilteredReaders.edits(node, @associations) { reached_by(_1, reached) }
+        places.each { |line, from, to, first, last, text| found << Edit.new(line:, from:, to:, bytes: first...last, text:) }
         next unless OWN.key?(node.name)
 
         text = shape(node) or next
@@ -167,6 +176,13 @@ module Sigfactory
         found << Edit.new(line: selector.start_line, from: selector.start_character_column, to: last.end_character_column, bytes: selector.start_offset...last.end_offset, text:)
       end
       found
+    end
+
+    # @rbs call: Prism::CallNode
+    # @rbs reached: Hash[[Integer, Symbol], Array[String]]
+    #: (Prism::CallNode, Hash[[Integer, Symbol], Array[String]]) -> Array[String]
+    def reached_by(call, reached)
+      [call.location.start_line, (call.message_loc || call.location).start_line].uniq.flat_map { reached.fetch([_1, call.name], []) }
     end
 
     # What to write in place of the call.

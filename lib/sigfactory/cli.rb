@@ -1329,7 +1329,7 @@ module Sigfactory
       found = found.reject { |diagnostic,| asked.answered?(diagnostic) } if asks
       found = without_ranged_rand(project, found, paths)
       found = without_given_paths(project, found)
-      found = without_literal_shapes(project, found)
+      found = without_literal_shapes(project, facts, found)
       found = without_first_values(project, without_unnamed_class(project, found))
       found = without_module_self(project, facts, without_condition_self(project, facts, without_rake_self(project, facts, found)))
       found = without_ruled_nils(project, facts, without_nil_given(project, facts, without_set_up(project, found)))
@@ -1514,15 +1514,17 @@ module Sigfactory
     # signature (LiteralShapes). The checker reads the files that hold one
     # again, with a call of the exact type in its place.
     # @rbs project: Project
+    # @rbs facts: Facts
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
-    #: (Project, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
-    def without_literal_shapes(project, checked)
+    #: (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_literal_shapes(project, facts, checked)
       refused = checked.map(&:first).select { LiteralShapes.may?(_1) }.group_by(&:path)
       files = ruby_texts(project).slice(*refused.keys).select { |_, text| LiteralShapes::CALLED.match?(text) }
       return checked if files.empty?
 
       calls = project.calls(files.keys).group_by(&:path)
-      read = files.to_h { |path, text| [path, LiteralShapes.new(text, calls.fetch(path, []))] }
+      associations = facts.models.flat_map { |model| model.associations.map(&:name) }.to_set
+      read = files.to_h { |path, text| [path, LiteralShapes.new(text, calls.fetch(path, []), associations)] }
       texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
       return checked if texts.empty?
 

@@ -1,0 +1,1 @@
+- `sigfactory check` knows that a reader is not nil for the elements a list or a query kept for it: `orders.select(&:note).map { |order| order.note.upcase }`, `orders.reject { |order| order.placed_at.nil? }`, and `Order.where.not(note: nil).find_each { |order| ... }`. Another reader, and a query for two columns at once, still count as nil.

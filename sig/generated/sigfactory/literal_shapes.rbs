@@ -21,7 +21,8 @@ module Sigfactory
   # signature's Numeric hides, the class it starts with. `CSV.parse` gives
   # what `CSV.read` and `CSV.foreach` do, whose signatures know the headers.
   #
-  # The tests of a block that picks elements say more too (FilteredLists).
+  # The tests of a block that picks elements say more too (FilteredLists),
+  # and so does what it asked of their readers (FilteredReaders).
   #
   # `written` gives the text with another chain of Ruby's own methods in
   # place of each such call, one that the checker gives the exact type:
@@ -38,6 +39,9 @@ module Sigfactory
 
     # Ruby's own methods, as the checker names them.
     OWN: Hash[Symbol, Array[String]]
+
+    # The methods whose owner a text here is written by.
+    NAMES: Set[Symbol]
 
     # What gives the type of a `scan` by how many groups its pattern has, and
     # what gives the pairs of a list.
@@ -75,6 +79,8 @@ module Sigfactory
       def members: () -> [ :line, :from, :to, :bytes, :text ]
     end
 
+    @associations: Set[String]
+
     @edits: Array[Edit]
 
     @program: Prism::Node
@@ -89,8 +95,9 @@ module Sigfactory
     # The text of a file, and the calls the checker found in it.
     # @rbs text: String
     # @rbs calls: Array[Parameters::Call]
-    # : (String, Array[Parameters::Call]) -> void
-    def initialize: (String, Array[Parameters::Call]) -> void
+    # @rbs associations: Set[String]
+    # : (String, Array[Parameters::Call], ?Set[String]) -> void
+    def initialize: (String, Array[Parameters::Call], ?Set[String]) -> void
 
     # The text the checker is to read, or nil where it holds no such call.
     # : () -> String?
@@ -121,6 +128,11 @@ module Sigfactory
     # @rbs reached: Hash[[Integer, Symbol], Array[String]]
     # : (Hash[[Integer, Symbol], Array[String]]) -> Array[Edit]
     def edits: (Hash[[ Integer, Symbol ], Array[String]]) -> Array[Edit]
+
+    # @rbs call: Prism::CallNode
+    # @rbs reached: Hash[[Integer, Symbol], Array[String]]
+    # : (Prism::CallNode, Hash[[Integer, Symbol], Array[String]]) -> Array[String]
+    def reached_by: (Prism::CallNode, Hash[[ Integer, Symbol ], Array[String]]) -> Array[String]
 
     # What to write in place of the call.
     # @rbs call: Prism::CallNode
