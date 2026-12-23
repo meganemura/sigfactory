@@ -22,7 +22,7 @@ class OverloadsPropertyTest < Minitest::Test
       required: tc.draw(integers(min_value: 0, max_value: 2)), optional: tc.draw(integers(min_value: 0, max_value: 2)),
       rest: tc.draw(booleans), required_keywords: keywords.take(1), optional_keywords: keywords.drop(1),
       rest_keywords: tc.draw(booleans), block: tc.draw(sampled_from([nil, "optional", "required"])),
-      returns: tc.draw(sampled_from(%w[A B C])), any: tc.draw(integers(min_value: 0, max_value: 9)).zero?
+      returns: tc.draw(sampled_from(%w[A B C])), yields: tc.draw(sampled_from([nil, "P", "Q"])), any: tc.draw(integers(min_value: 0, max_value: 9)).zero?
     )
   end
 

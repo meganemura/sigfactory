@@ -263,8 +263,8 @@ module Sigfactory
     # @rbs affixed: bool -- whether a text calls one of Elsewhere::AFFIXES
     #: (Use, bool) -> bool
     def self.joined?(use, affixed)
-      how = Elsewhere.joined(use.method.name.to_s)
-      how == :affix ? affixed : !how.nil?
+      ways = Elsewhere.joined(use.method.name.to_s)
+      ways.any? { _1 != :affix || affixed }
     end
     private_class_method :joined?
 

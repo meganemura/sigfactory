@@ -126,14 +126,25 @@ module Sigfactory
     # the name of the method that answers for each attribute.
     AFFIXES: Array[String]
 
-    # How a library may join a name, so that no text holds it: a writer
+    # The macro whose writer hands `build_keeper` the attributes of a keeper,
+    # and the finder that hands `authenticate_pin` what a pin is checked with.
+    NESTED: String
+
+    SECRET: String
+
+    # The words that a text must hold for a library to join some names.
+    JOINERS: Array[String]
+
+    # The ways a library may join a name, so that no text holds it: a writer
     # (`send("#{name}=", value)`, as Rails does for the parts of a date and for
-    # a token), a method of a callback object, or, where a text calls one of
-    # AFFIXES, one that a prefix or a suffix makes of `attribute`. The first
-    # two pass one value.
+    # a token), a method of a callback object, a method of a route's name,
+    # which `link_to order` calls with the order, Devise's
+    # `authenticate_admin!`, and, where a text holds the word, one that NESTED
+    # or SECRET runs or that a prefix or a suffix makes of `attribute`. The
+    # first three pass one value.
     # @rbs name: String
-    # : (String) -> Symbol?
-    def self.joined: (String) -> Symbol?
+    # : (String) -> Array[Symbol]
+    def self.joined: (String) -> Array[Symbol]
 
     # The keys under which a macro of Rails takes the name of a method that it
     # calls with an argument: `rescue_from Lost, with: name`,
