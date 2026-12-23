@@ -3,7 +3,7 @@
 # A body whose every branch ends with a literal, after a call whose overload
 # an untyped argument chose. The literal is the value whatever that call gave.
 CASES = [
-  ["LE1 text at the end of each branch", <<~RUBY, '"1 day"', 'Ago.new.told(0)'],
+  ["LE1 text at the end of each branch", <<~RUBY, 'Ago.new.told(0)', 'Ago#told'],
     class Ago
       def told(time)
         left = (1 - time).to_i
@@ -21,7 +21,7 @@ CASES = [
       end
     end
   RUBY
-  ["LE2 a branch the text leaves out", <<~RUBY, "nil", 'Ago.new.told(0)'],
+  ["LE2 a branch the text leaves out", <<~RUBY, 'Ago.new.told(0)', 'Ago#told'],
     class Ago
       def told(time)
         left = (1 - time).to_i
@@ -33,7 +33,7 @@ CASES = [
       end
     end
   RUBY
-  ["LE3 a branch of another class", <<~RUBY, "1", 'Ago.new.told(0)'],
+  ["LE3 a branch of another class", <<~RUBY, 'Ago.new.told(0)', 'Ago#told'],
     class Ago
       def told(time)
         left = (1 - time).to_i
@@ -41,7 +41,7 @@ CASES = [
       end
     end
   RUBY
-  ["LE4 a guard before the literals", <<~RUBY, ":odd", 'Ago.new.told(0)']
+  ["LE4 a guard before the literals", <<~RUBY, 'Ago.new.told(0)', 'Ago#told']
     class Ago
       def told(time)
         left = (1 - time).to_i
