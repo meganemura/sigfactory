@@ -40,10 +40,11 @@ module Sigfactory
     # module or an interface the declaration includes or extends, by the
     # name written. A pure one is a reader that the checker takes to give the
     # same value twice: an attribute, or a method annotated so. One that takes
-    # a block has no overload without one.
+    # a block has no overload without one. An aliased one is no member but
+    # the name that a class or module alias stands for, as written.
     KINDS = { "instance" => :instance, "singleton" => :singleton, "constant" => :constant, "type" => :type, "include" => :include, "extend" => :extend,
               "prepend" => :prepend, "variable" => :variable, "returns_self" => :returns_self, "mentions_self" => :mentions_self, "alias" => :alias,
-              "overloads" => :overloads, "private" => :private, "pure" => :pure, "takes_block" => :takes_block }.freeze #: Hash[String, Symbol]
+              "overloads" => :overloads, "private" => :private, "pure" => :pure, "takes_block" => :takes_block, "aliased" => :aliased }.freeze #: Hash[String, Symbol]
 
     # The app's own signature files under the app root, in path order.
     # @rbs root: String
@@ -283,25 +284,47 @@ module Sigfactory
     #: (String) -> bool
     def alias?(name) = @entries.dig(name, :alias) || false
 
+    # The name of the class or module itself: what an alias stands for, and
+    # any other name as it is. RBS takes no second declaration of an alias,
+    # so whatever adds to such a class is written on this name. Ruby and the
+    # libraries move their classes and leave the old name as an alias, as
+    # rbs 4.4 does with Monitor, so a name may be an alias under one version
+    # and a class under another. An alias of a name that no signature
+    # declares stays as it is, and alias? still says so.
+    # @rbs name: String
+    # @rbs seen: Set[String]
+    #: (String, ?Set[String]) -> String
+    def real_name(name, seen = Set.new)
+      return name unless alias?(name) && seen.add?(name)
+
+      members = @entries.fetch(name)[:members] #: Set[[Symbol, String]]
+      written = members.find { _1.first == :aliased }&.last or return name
+      spaces = written.start_with?("::") ? [] : name.split("::")[0...-1] || [] #: Array[String]
+      path = written.delete_prefix("::")
+      # RBS reads the name where the alias is written, never as the alias.
+      found = spaces.size.downto(0).map { [*spaces.first(_1), path].join("::") }.find { _1 != name && @entries.key?(_1) }
+      found ? real_name(found, seen) : name
+    end
+
     # The type parameters as RBS spells them, such as "out T < Integer".
     # @rbs name: String
     #: (String) -> Array[String]
-    def type_params(name) = @entries.dig(name, :type_params) || []
+    def type_params(name) = @entries.dig(real_name(name), :type_params) || []
 
     # @rbs name: String
     #: (String) -> bool
-    def superclass?(name) = @entries.dig(name, :superclass) || false
+    def superclass?(name) = @entries.dig(real_name(name), :superclass) || false
 
     # Whether a signature declares the name as a module. No class can name
     # it as its superclass then, whatever the name is in Ruby: RBS refuses a
     # class that inherits from a module.
     # @rbs name: String
     #: (String) -> bool
-    def module?(name) = @entries.dig(name, :module) || false
+    def module?(name) = @entries.dig(real_name(name), :module) || false
 
     # @rbs name: String
     #: (String) -> bool
-    def self_type?(name) = @entries.dig(name, :self_type) || false
+    def self_type?(name) = @entries.dig(real_name(name), :self_type) || false
 
     # Whether the class or module declares the member: an :instance or a
     # :singleton method (an attribute or an alias declares its methods), a
@@ -310,7 +333,7 @@ module Sigfactory
     # @rbs kind: Symbol
     # @rbs member: String
     #: (String, Symbol, String) -> bool
-    def member?(name, kind, member) = @entries.dig(name, :members)&.include?([kind, member]) || false
+    def member?(name, kind, member) = @entries.dig(real_name(name), :members)&.include?([kind, member]) || false
 
     # The readers whose value the checker takes to stand until it sees a
     # change, as it names what a call reached (`::URI::Generic#host`), with
@@ -377,6 +400,7 @@ module Sigfactory
     # @rbs seen: Set[String]
     #: (String, Symbol, String, ?Set[String]) -> bool
     def answers?(name, kind, method, seen = Set.new)
+      name = real_name(name)
       return false unless seen.add?("#{kind} #{name}")
       return true if member?(name, kind, method)
 
@@ -400,6 +424,7 @@ module Sigfactory
     #: (Array[String], Symbol, String, ?Set[String]) -> bool
     def mixes?(names, how, mixin, seen = Set.new)
       names.any? do |name|
+        name = real_name(name)
         next false unless seen.add?("#{how} #{name}")
 
         members = @entries.dig(name, :members) || Set.new #: Set[[Symbol, String]]
@@ -407,7 +432,7 @@ module Sigfactory
           next false unless kind == how
 
           found = mixin_name(name, written) or next false
-          found == mixin || mixes?([found], :include, mixin, seen)
+          real_name(found) == real_name(mixin) || mixes?([found], :include, mixin, seen)
         end
       end
     end
@@ -597,7 +622,9 @@ module Sigfactory
         name = decl.name.with_prefix(namespace)
         decl.members.each { member(entry(name), _1, name.to_namespace) }
       when RBS::AST::Declarations::ClassAlias, RBS::AST::Declarations::ModuleAlias
-        entry(decl.new_name.with_prefix(namespace))[:alias] = true
+        entry = entry(decl.new_name.with_prefix(namespace))
+        entry[:alias] = true
+        entry[:members] << [:aliased, decl.old_name.to_s]
       when RBS::AST::Declarations::Constant
         name = decl.name.with_prefix(namespace)
         # A constant at the top is Object's, as Ruby sets it.
@@ -694,6 +721,7 @@ module Sigfactory
     # @rbs seen: Set[String]
     #: (String, ?Set[String]) -> Hash[String, Symbol]
     def instance_results(name, seen = Set.new)
+      name = real_name(name)
       return {} unless seen.add?(name)
 
       members = @entries.dig(name, :members) || Set.new #: Set[[Symbol, String]]
@@ -726,6 +754,7 @@ module Sigfactory
     # @rbs seen: Set[String]
     #: (String, ?Set[String]) -> Hash[String, String?]
     def instance_overloads(name, seen = Set.new)
+      name = real_name(name)
       return {} unless seen.add?(name)
 
       members = @entries.dig(name, :members) || Set.new #: Set[[Symbol, String]]

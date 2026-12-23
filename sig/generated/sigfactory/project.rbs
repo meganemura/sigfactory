@@ -192,6 +192,8 @@ module Sigfactory
 
     NO_METHOD: String
 
+    DEPRECATED_NAME: String
+
     UNRESOLVED: String
 
     SYNTAX: String
@@ -481,6 +483,14 @@ module Sigfactory
     # @rbs refusals: String?
     # : (String, ?refusals: String?) -> Project
     def self.open: (String, ?refusals: String?) -> Project
+
+    # Whether the checker says only that a signature sigfactory wrote names a
+    # deprecated class. The line is not the app's to change, and a class that
+    # a library adds to keeps those methods for as long as Ruby has it.
+    # @rbs path: String
+    # @rbs id: String
+    # : (String, String) -> bool
+    def self.written_deprecation?: (String, String) -> bool
 
     # Whether Ruby itself comes with the library: as a default gem, or as a
     # file of its standard library. A name that is neither may be misspelled.
