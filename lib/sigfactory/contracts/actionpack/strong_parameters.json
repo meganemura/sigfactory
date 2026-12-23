@@ -248,6 +248,27 @@
         {
           "gem": "actionpack",
           "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#fetch@0",
+          "bodies": [
+            "3a9c5aaa11fabccef6963a126d6c095241ae29e1d2b55bab16da4764a7636fae",
+            "9103983355fb6916b93115aadacc2c8d338886c85dcf54333f51e1d965b0a699"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#convert_value_to_parameters@0",
+          "bodies": [
+            "91dd6c5eae8040f57b358d5f812bb4feb75e6a3c8b01db5e260a2ac6b4282d51"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
           "key": "ActionController::Parameters#expect@0",
           "bodies": [
             "2194adafee0a70504c9b60d37fe84f28bc9d8f5a81f4bd448561996d69889c72"
@@ -308,6 +329,8 @@
             "ActionController::Parameters#permit_filters",
             "ActionController::Parameters#permit!",
             "ActionController::Parameters#require",
+            "ActionController::Parameters#fetch",
+            "ActionController::Parameters#convert_value_to_parameters",
             "ActionController::Parameters#expect",
             "ActionController::Parameters#hash_filter",
             "ActionController::Parameters#permit_value",

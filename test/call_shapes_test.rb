@@ -32,12 +32,17 @@ class CallShapesTest < Minitest::Test
         def merged_only = params.merge(by: 1)
         def cut = params.require(:order).permit(:note, :by).compact.slice(:note).merge(by: 1).except(:at)
         def picked = params.require(:order).permit(:note).slice(:note) { 1 }
+        def fetched = params.fetch(:order, {}).permit(:note)
+        def fetched_plain = params.fetch(:order).permit(:note).merge(by: 1)
+        def fetched_other = params.fetch(:order, order).permit(:note)
+        def fetched_block = params.fetch(:order) { order }.permit(:note)
+        def required_two = params.require(:order, {}).permit(:note)
         def summed = params.require(:order).permit(:note).to_h
       end
     RUBY
     found = Sigfactory::CallShapes.scan(text)
-    assert_equal({ 2 => "require", 3 => "require", 4 => "expect", 17 => "require", 22 => "require", 24 => "require" }, found.to_h { [_1.line, _1.name] })
-    assert_equal({ 22 => %w[merge reverse_merge], 24 => %w[compact slice merge except] }, found.to_h { [_1.line, _1.through] }.reject { _2.empty? })
+    assert_equal({ 2 => "require", 3 => "require", 4 => "expect", 17 => "require", 22 => "require", 24 => "require", 26 => "fetch", 27 => "fetch" }, found.to_h { [_1.line, _1.name] })
+    assert_equal({ 22 => %w[merge reverse_merge], 24 => %w[compact slice merge except], 27 => %w[merge] }, found.to_h { [_1.line, _1.through] }.reject { _2.empty? })
   end
 
   def test_a_line_that_starts_two_defs_names_neither
@@ -104,6 +109,10 @@ class CallShapesTest < Minitest::Test
             params.require(:order).permit(:note).compact.merge(count: 1)
           end
 
+          def fetched_params
+            params.fetch(:order, {}).permit(:note)
+          end
+
           def listed_params
             params.require([:order, :item])
           end
@@ -112,7 +121,7 @@ class CallShapesTest < Minitest::Test
       status, out, err = Shop.sigfactory(dir, "rbs")
       assert_equal 0, status, out + err
       written = File.read(File.join(dir, "sig/sigfactory/orders_controller.rbs"))
-      %w[order_params item_params merged_params cut_params].each { assert_match(/def #{_1}: .* -> ::ActionController::Parameters$/, written) }
+      %w[order_params item_params merged_params cut_params fetched_params].each { assert_match(/def #{_1}: .* -> ::ActionController::Parameters$/, written) }
       %w[draft both_params listed_params].each { assert_match(/def #{_1}: .* -> untyped$/, written) }
     end
   end

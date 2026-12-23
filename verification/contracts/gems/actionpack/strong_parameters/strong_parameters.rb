@@ -47,8 +47,9 @@ module Contracts
     stands_on "rack-test", "lib/rack/test/uploaded_file.rb" => ["class UploadedFile"]
     # permit builds a new Parameters of its own class and returns it once
     # permit! has marked it, whatever the request holds. The call shapes of
-    # Sigfactory::CallShapes end in this result: require(:key).permit, since
-    # only Parameters among the values a parameter can be answers permit,
+    # Sigfactory::CallShapes end in this result: require(:key).permit and
+    # fetch(:key, {}).permit, since only Parameters among the values a
+    # parameter can be answers permit, and fetch gives a hash as Parameters,
     # and expect(key: [:a]), since permit_hash keeps the key only when its
     # value is Parameters and expect returns the one value it required.
     stands_on "actionpack", "lib/action_controller/metal/strong_parameters.rb" => [
@@ -57,6 +58,8 @@ module Contracts
       "ActionController::Parameters#permit_filters: params.permit!",
       "ActionController::Parameters#permit!: @permitted = true",
       "ActionController::Parameters#require: value = self[key]",
+      "ActionController::Parameters#fetch: @parameters.fetch(key) {",
+      "ActionController::Parameters#fetch: args.fetch(0) { raise ActionController::ParameterMissing.new(key, @parameters.keys) }",
       "ActionController::Parameters#hash_filter: params[key] = result unless result.nil?",
       "ActionController::Parameters#permit_value: elsif explicit_arrays # Declaration { user: { address: ... } } or { user: [:name, ...] } (only allows hash value)",
       "ActionController::Parameters#permit_hash: return unless value.is_a?(Parameters)"
@@ -88,7 +91,7 @@ module Contracts
     # shapes stand on this member, so it also names the methods they read:
     # a change in one of them takes the type away, which is never wrong.
     gives "ActionController::Parameters#permit", PERMIT,
-      by: %w[permit permit_filters permit! require expect hash_filter permit_value permit_hash].map { "ActionController::Parameters##{_1}" }
+      by: %w[permit permit_filters permit! require fetch convert_value_to_parameters expect hash_filter permit_value permit_hash].map { "ActionController::Parameters##{_1}" }
     at_run_time "ActionController::Parameters::PERMITTED_SCALAR_TYPES",
       guarded: "the classes in SCALARS; the contract stops when the locked source lists other classes. The list is read from the source, not from the running app. The Lean checker of the alias takes the list as an argument, as the source gives it"
     # It reads each Lean case through Parameters and a controller.

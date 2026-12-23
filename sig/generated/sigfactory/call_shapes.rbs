@@ -6,9 +6,11 @@ module Sigfactory
   # line of the call the shape starts on, whose receiver the checker must
   # type as Parameters. It knows Prism and nothing of Steep, files, or Rails.
   #
-  # Two shapes return Parameters whatever the request holds:
+  # Three shapes return Parameters whatever the request holds:
   # - `require(:key).permit(...)`: among the classes a parameter value can
   #   be, only Parameters answers permit, and permit builds a new one.
+  # - `fetch(:key, {}).permit(...)`, with or without the default: fetch gives
+  #   a value of the parameters as require does, and the hash as Parameters.
   # - `expect(key: [:a, :b])`: with one key and a flat list of names,
   #   permit_hash keeps the key only when its value is Parameters, and expect
   #   returns the one value it required.
@@ -23,8 +25,8 @@ module Sigfactory
     PARTS: Array[Symbol]
 
     # @rbs line: Integer -- the line of the def
-    # @rbs call: Integer -- the line of the require or expect call
-    # @rbs name: String -- require or expect
+    # @rbs call: Integer -- the line of the require, fetch, or expect call
+    # @rbs name: String -- require, fetch, or expect
     # @rbs through: Array[String] -- the calls after the shape, each of which gives a new Parameters
     class Found < Data
       attr_reader line(): untyped
@@ -63,10 +65,19 @@ module Sigfactory
     # : (Prism::CallNode) -> bool
     def self.follows?: (Prism::CallNode) -> bool
 
-    # The require or expect call that starts a shape, or nil.
+    # The names of the calls that give one value of the parameters.
+    VALUES: Array[Symbol]
+
+    # The require, fetch, or expect call that starts a shape, or nil.
     # @rbs node: Prism::Node?
     # : (Prism::Node?) -> Prism::CallNode?
     def self.shaped: (Prism::Node?) -> Prism::CallNode?
+
+    # The one key a call reads, nil where it takes anything else but the
+    # hash that fetch gives for a key that is not there.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Prism::Node?
+    def self.key_of: (Prism::CallNode) -> Prism::Node?
 
     # @rbs call: Prism::CallNode
     # : (Prism::CallNode) -> Prism::Node?

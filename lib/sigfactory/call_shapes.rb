@@ -9,9 +9,11 @@ module Sigfactory
   # line of the call the shape starts on, whose receiver the checker must
   # type as Parameters. It knows Prism and nothing of Steep, files, or Rails.
   #
-  # Two shapes return Parameters whatever the request holds:
+  # Three shapes return Parameters whatever the request holds:
   # - `require(:key).permit(...)`: among the classes a parameter value can
   #   be, only Parameters answers permit, and permit builds a new one.
+  # - `fetch(:key, {}).permit(...)`, with or without the default: fetch gives
+  #   a value of the parameters as require does, and the hash as Parameters.
   # - `expect(key: [:a, :b])`: with one key and a flat list of names,
   #   permit_hash keeps the key only when its value is Parameters, and expect
   #   returns the one value it required.
@@ -25,8 +27,8 @@ module Sigfactory
     PARTS = %i[compact slice except].freeze #: Array[Symbol]
 
     # @rbs line: Integer -- the line of the def
-    # @rbs call: Integer -- the line of the require or expect call
-    # @rbs name: String -- require or expect
+    # @rbs call: Integer -- the line of the require, fetch, or expect call
+    # @rbs name: String -- require, fetch, or expect
     # @rbs through: Array[String] -- the calls after the shape, each of which gives a new Parameters
     Found = Data.define(:line, :call, :name, :through)
 
@@ -79,15 +81,18 @@ module Sigfactory
       PARTS.include?(call.name) || (MERGES.include?(call.name) && !one_argument(call).nil?)
     end
 
-    # The require or expect call that starts a shape, or nil.
+    # The names of the calls that give one value of the parameters.
+    VALUES = %i[require fetch].freeze #: Array[Symbol]
+
+    # The require, fetch, or expect call that starts a shape, or nil.
     # @rbs node: Prism::Node?
     #: (Prism::Node?) -> Prism::CallNode?
     def self.shaped(node)
       return unless node.is_a?(Prism::CallNode) && !node.block && !node.safe_navigation?
       if node.name == :permit
         inner = node.receiver
-        return unless inner.is_a?(Prism::CallNode) && inner.name == :require && !inner.block && !inner.safe_navigation?
-        return unless inner.receiver && one_argument(inner).then { _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) }
+        return unless inner.is_a?(Prism::CallNode) && VALUES.include?(inner.name) && !inner.block && !inner.safe_navigation?
+        return unless inner.receiver && key_of(inner).then { _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) }
 
         inner
       elsif node.name == :expect
@@ -106,6 +111,15 @@ module Sigfactory
 
         node
       end
+    end
+
+    # The one key a call reads, nil where it takes anything else but the
+    # hash that fetch gives for a key that is not there.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> Prism::Node?
+    def self.key_of(call)
+      key, default, *more = call.arguments&.arguments || []
+      key if more.empty? && (default.nil? || (call.name == :fetch && default.is_a?(Prism::HashNode)))
     end
 
     # @rbs call: Prism::CallNode

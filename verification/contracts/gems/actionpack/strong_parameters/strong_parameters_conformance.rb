@@ -60,6 +60,17 @@ Contracts::Conformance.run("strong_parameters") do |check|
       scalar == :raised && listed == :raised
   end
 
+  check.holds("permit after fetch gives Parameters, from the request and from the default hash") do
+    params = ActionController::Parameters.new(order: { note: "gift" }, list: [{ note: "a" }], text: "plain")
+    given = check.observing { [params.fetch(:order).permit(:note), params.fetch(:order, {}).permit(:note), params.fetch(:missing, {}).permit(:note)] }
+    others = %i[list text].map do |key|
+      check.observing { params.fetch(key, {}).permit(:note) }
+    rescue NoMethodError
+      :raised
+    end
+    given.all? { _1.instance_of?(ActionController::Parameters) } && given.first.to_h == { "note" => "gift" } && others.all?(:raised)
+  end
+
   check.holds("expect with one key and a flat list gives Parameters, and any other value there raises") do
     given = { order: { note: "gift" }, list: [{ note: "a" }], text: "plain", empty: {} }
     params = ActionController::Parameters.new(given)
