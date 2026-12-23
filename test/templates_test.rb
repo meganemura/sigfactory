@@ -621,7 +621,7 @@ class TemplatesTest < Minitest::Test
       end
       status, out, err = Shop.sigfactory(dir, "templates", "tmp/compiled")
       assert_equal [0, ""], [status, err]
-      assert_equal "wrote 2 compiled templates, 1 unread, and 8 noted files to tmp/compiled\n", out
+      assert_equal "wrote 2 compiled templates, 1 unread, and 13 noted files to tmp/compiled\n", out
       folder = File.join(dir, "tmp/compiled")
 
       listed = JSON.parse(File.read(File.join(folder, "templates.json")))
@@ -669,7 +669,8 @@ class TemplatesTest < Minitest::Test
 
   # The checker reads some Ruby files with notes that a tool running it
   # on the plain files never sees. The checked command writes those texts,
-  # which keep every line and column and add only comments, with their
+  # which keep every line and column, add comments, and write a def with
+  # `end` where a note has to stand in it (Implements.with_ends), with their
   # calls, and the compiled templates unless the app turns them off.
   def test_the_checked_command_writes_the_noted_texts_and_their_calls
     Dir.mktmpdir do |dir|
@@ -695,7 +696,9 @@ class TemplatesTest < Minitest::Test
         assert_equal "noted/#{entry.fetch("path")}", entry.fetch("text")
         assert_equal [Digest::SHA256.hexdigest(original), Digest::SHA256.hexdigest(text)], entry.values_at("original", "digest")
         refute_equal original, text
-        # The same tree at the same lines and columns: only comments differ.
+        # The same tree at the same lines and columns, but for those defs:
+        # only comments differ.
+        original = Sigfactory::Implements.with_ends(Prism.parse(original).value, original)
         assert_equal Prism.parse(original).value.inspect, Prism.parse(text).value.inspect, entry.fetch("path")
         assert_equal original.lines.size, text.lines.size, entry.fetch("path")
         text.lines.zip(original.lines).each { |noted_line, line| assert noted_line.start_with?(line.chomp), entry.fetch("path") }
