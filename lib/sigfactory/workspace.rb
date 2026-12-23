@@ -2699,6 +2699,7 @@ module Sigfactory
       # checker takes as given: the rounds read the text without them
       # (Asserted), so a body gives only the type its code gives.
       project.plain_inference(true) if plain?
+      project.exact_joins(true)
       project.generic_tails(true) if ENV["SIGFACTORY_GENERIC_TAIL"] == "1"
       checked = project.checked_files.select { _1.end_with?(".rb") }
       project.raise_ends(raise_ends?(checked, facts)) if ENV["SIGFACTORY_BRANCH_ENDS"] == "1"
@@ -3144,6 +3145,9 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       end
       if check && seen && ENV["SIGFACTORY_INTERFACES"] == "1"
         open = redefined.merge(named)
+        # The interfaces are held to what a check says, and a check joins
+        # types as the checker does.
+        project.exact_joins(false)
         decisions = decisions.with(interfaces: interfaces(decisions, writer, facts, methods, texts, apart, seen[1], doubted, open) do |tried|
           project.returning_nil(false)
           write_wanted(writer.files_for(tried, hypotheses: @hypotheses))
@@ -3162,6 +3166,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       project.returning_nil(false)
       project.plain_inference(false) if plain?
       project.generic_tails(false)
+      project.exact_joins(false)
     end
 
     # The decisions with `void` for each untyped method whose value nobody
