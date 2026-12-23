@@ -3616,6 +3616,7 @@ module Sigfactory
       placed_there = {} #: Hash[String, Hash[[Integer, String], PlacedArguments::Placed]]
       core_hypotheses = {} #: Hash[String, Array[String]]
       bounded = false
+      earlier = nil #: Results::Decisions?
       # The defs that give a new list of one fixed length (TupleEnds), and
       # those typed as a tuple, each with the Array type it had.
       listed = {} #: Hash[[String, Integer, String], Integer]
@@ -3924,13 +3925,18 @@ module Sigfactory
           break
         end
 
-        if rounds >= last
+        # A round that gives what the one before the last gave will give the
+        # last one's again: a type that takes its own reason away comes and
+        # goes, and more rounds settle nothing.
+        circles = named_same && !again && !earlier.nil? && Results.settled?(earlier, found)
+        if rounds >= last || circles
           # The types that still moved are not ones the checker accepted
           # the code at, so only the ones two rounds agree on stand.
           decisions = unsettled(decisions, found)
           bounded = true
           break
         end
+        earlier = decisions
         decisions = found
       end
       decisions = decisions.with(
@@ -5103,7 +5109,7 @@ module Sigfactory
     # @rbs after: Results::Decisions
     #: (Results::Decisions, Results::Decisions) -> Results::Decisions
     def unsettled(before, after)
-      reason = "its type still changed after #{ROUNDS} rounds of writing and checking, so sigfactory leaves it untyped"
+      reason = "its type still changed after rounds of writing and checking, so sigfactory leaves it untyped"
       kept = before.methods.to_set
       held = before.variables.to_set
       taken = before.parameters.to_set
