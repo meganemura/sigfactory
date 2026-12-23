@@ -366,6 +366,10 @@ module Sigfactory
     # before a change some text reads (EarlierValues).
     EARLIER = "earlier values " #: String
 
+    # The key of the place where some text may read the list of columns a
+    # relation was given (EarlierValues.chosen_list).
+    CHOSEN = "chosen list" #: String
+
     # The facts with no type for each such column and association, so that
     # no query takes or gives one either, and with a scope that is not shown
     # to give whole records for each model that is read with chosen columns.
@@ -2372,6 +2376,11 @@ module Sigfactory
       # @rbs model: String
       #: (String) -> String?
       def earlier_read(model) = @written[EARLIER + model]
+
+      # Where a text of the app may read the list of columns a relation was
+      # given (EarlierValues.chosen_list).
+      #: () -> String?
+      def chosen_list = @written[CHOSEN]
 
       # The registry entry whose overloads a contract's member writes for
       # the method of the class named (Contracts::Member#registry), nil
@@ -5800,6 +5809,10 @@ module Sigfactory
       #: (String) -> String?
       def earlier_read(model) = @writer.earlier_read(model)
 
+      # As the writer says.
+      #: () -> String?
+      def chosen_list = @writer.chosen_list
+
       # @rbs owner: String
       # @rbs name: String
       #: (String, String) -> String?
@@ -7882,9 +7895,13 @@ module Sigfactory
         returns = relation_of(receiver)
         return [] if returns == "untyped" || !key.is_a?(String) || Signatures.queried(@model).none? { _1.name == key }
 
-        if (place = @skeleton.earlier_read(@model.name))
-          @skeleton.leave_on(owner_of(receiver), "select with #{Signatures.symbol(key)} first",
-                             "a file of the app reads a value of #{@model.name} from before a change (#{place}), and a record with chosen columns gives any object there")
+        reason = if (place = @skeleton.earlier_read(@model.name))
+                   "a file of the app reads a value of #{@model.name} from before a change (#{place}), and a record with chosen columns gives any object there"
+                 elsif (place = @skeleton.chosen_list)
+                   "a file of the app may read the list of a relation's columns (#{place}), and a change of that list changes what its records hold"
+                 end
+        if reason
+          @skeleton.leave_on(owner_of(receiver), "select with #{Signatures.symbol(key)} first", reason)
           return []
         end
         ["(#{Signatures.symbol(key)} key, *(#{columns}) columns) -> #{returns}"]

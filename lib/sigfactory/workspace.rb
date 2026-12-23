@@ -1405,6 +1405,7 @@ module Sigfactory
       scopes = facts.models.to_h { [_1.name, Signatures.scope_names(_1)] }
       ProjectedScopes.found(whole, facts.models, scopes).each { |model, path| found[Signatures::PROJECTED + model] = path }
       EarlierValues.found(whole, facts.models).each { |model, place| found[Signatures::EARLIER + model] = place }
+      EarlierValues.chosen_list(whole)&.then { found[Signatures::CHOSEN] = _1 }
       # Share only the source inventory for this pass. Which definitions
       # can answer still depends on each member's receiver and side.
       # A name that a text computes and does not spell counts for each type

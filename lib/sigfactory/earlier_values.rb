@@ -14,11 +14,20 @@ module Sigfactory
   # text does not show may be such a record. A name that a text computes
   # needs no place here, since the checker gives such a call no type.
   #
+  # A relation of chosen columns also hands out its own list of them, as
+  # `relation.select_values`, and code that changes that list changes what
+  # the records hold with no writer of the relation (chosen_list). No text
+  # shows whose relation it is, so such a place counts for every model.
+  #
   # Pure: the texts and the models in, each model with the first place out.
   # Knows nothing of Prism, files, Rails, or Steep.
   module EarlierValues
     READS = /(?<![A-Za-z0-9_])(?:saved_change_to_(\w+)|([a-z_]\w*?)_(?:was|change|in_database|previously_was|previous_change|before_last_save|change_to_be_saved))(?![\w?!])/ #: Regexp
     LINKS = /(?<![A-Za-z0-9_])([a-z_]\w*?)_(?:previously_)?changed\?/ #: Regexp
+
+    # What reads the list by the relation's reader, also by a name with a
+    # computed start, or out of the Hash that holds it (`relation.values`).
+    LIST = /(?<![A-Za-z0-9_])select_values(?!\w)|\}_values(?!\w)|\[\s*:select\s*[\],]|\b(?:fetch|dig|values_at|fetch_values|slice|delete)[ (]\s*:select(?!\w)|[:"']@values(?!\w)/ #: Regexp
 
     # @rbs texts: Hash[String, String]
     # @rbs models: Array[Facts::Model]
@@ -34,6 +43,11 @@ module Sigfactory
         [model.name, place] if place
       end.to_h
     end
+
+    # The first place where a text may read the list of a relation's columns.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> String?
+    def self.chosen_list(texts) = places(texts, LIST).values.first
 
     # The first place of each name that the pattern takes out of the texts.
     # @rbs texts: Hash[String, String]

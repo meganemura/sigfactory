@@ -30,4 +30,14 @@ class EarlierValuesTest < Minitest::Test
   def test_a_model_that_holds_no_such_name_is_left_alone
     refute_includes found("order.customer_changed?"), "Customer"
   end
+
+  # The relation hands out its own list, so a change of it needs no writer.
+  def test_a_place_that_may_read_the_list_of_chosen_columns
+    ["rows.select_values.shift", "rows.public_send(:select_values)", "rows.public_send(\"\#{name}_values\")", "rows.values[:select] << :id", "rows.values.fetch(:select)", "rows.instance_variable_get(:@values)"].each do |code|
+      assert_equal "a.rb:1", Sigfactory::EarlierValues.chosen_list({ "a.rb" => code }), code
+    end
+    ["rows.select(:id)", "rows.where_values", "row.values.each { p _1 }", "row[:selected]", "f.input :a, as: :select", "@values = 1", "my_select_values"].each do |code|
+      assert_nil Sigfactory::EarlierValues.chosen_list({ "a.rb" => code }), code
+    end
+  end
 end

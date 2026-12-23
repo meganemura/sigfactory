@@ -255,6 +255,10 @@ module Sigfactory
     # before a change some text reads (EarlierValues).
     EARLIER: String
 
+    # The key of the place where some text may read the list of columns a
+    # relation was given (EarlierValues.chosen_list).
+    CHOSEN: String
+
     # The facts with no type for each such column and association, so that
     # no query takes or gives one either, and with a scope that is not shown
     # to give whole records for each model that is read with chosen columns.
@@ -1459,6 +1463,11 @@ module Sigfactory
       # @rbs model: String
       # : (String) -> String?
       def earlier_read: (String) -> String?
+
+      # Where a text of the app may read the list of columns a relation was
+      # given (EarlierValues.chosen_list).
+      # : () -> String?
+      def chosen_list: () -> String?
 
       # The registry entry whose overloads a contract's member writes for
       # the method of the class named (Contracts::Member#registry), nil
@@ -2968,6 +2977,10 @@ module Sigfactory
       # @rbs model: String
       # : (String) -> String?
       def earlier_read: (String) -> String?
+
+      # As the writer says.
+      # : () -> String?
+      def chosen_list: () -> String?
 
       # @rbs owner: String
       # @rbs name: String
