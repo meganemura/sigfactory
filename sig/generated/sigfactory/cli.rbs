@@ -565,6 +565,14 @@ module Sigfactory
     # : (Project, Array[[Diagnostic, (Call | Read)?]], Array[String]) -> Array[[Diagnostic, (Call | Read)?]]
     def without_ranged_rand: (Project, Array[[ Diagnostic, (Call | Read)? ]], Array[String]) -> Array[[ Diagnostic, (Call | Read)? ]]
 
+    # The diagnostics without the refusals of a Pathname that Ruby takes
+    # (GivenPaths). The checker reads the files that hold one again, with a
+    # String in its place, to say which method each call reaches.
+    # @rbs project: Project
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # : (Project, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_given_paths: (Project, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
     # The diagnostics without the refusals that hold a local to the value
     # it was first given (FirstValues). The checker reads the files that may
     # hold one again, with a note on each such local.

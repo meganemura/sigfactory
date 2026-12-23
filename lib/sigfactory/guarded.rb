@@ -715,18 +715,22 @@ module Sigfactory
       end
 
       # Whether the before_actions that run for the action leave the
-      # variable guarded: each one that can write it ends guarded, and one
-      # without a condition does. A block callback may write it, and the
-      # text of a block is not read here. An around callback can write it on
-      # its way to the action too, wherever it stands in the chain.
+      # variable guarded: one without a condition ends guarded, whatever ran
+      # before it did, and each one after it that can write the variable
+      # does too. A block callback may write it, and the text of a block is
+      # not read here; the one of `allow_browser`, which a new application
+      # calls, runs ahead of what its controllers add. An around callback can
+      # write it on its way to the action too, wherever it stands in the
+      # chain.
       #: (Facts::Controller, String) -> bool
       def guards?(controller, action)
         running = controller.callbacks.select { _1.runs?(action) }
-        return false if running.any? { _1.method.nil? } || wrapped?(controller, action)
+        return false if wrapped?(controller, action)
 
-        guarding = running.select { ends_guarded?(controller.name, _1.method.to_s.to_sym) }
-        writing = running.select { writes?(controller.name, _1.method.to_s.to_sym) }
-        guarding.any? { !_1.conditional } && writing.all? { guarding.include?(_1) }
+        # A block's callback has no name, so it guards nothing.
+        guarding = running.select { |callback| (method = callback.method) && ends_guarded?(controller.name, method.to_sym) }
+        last = running.rindex { !_1.conditional && guarding.include?(_1) } or return false
+        running.drop(last + 1).all? { |callback| guarding.include?(callback) || ((method = callback.method) && !writes?(controller.name, method.to_sym)) }
       end
 
       # Whether an around callback of the action can write the variable

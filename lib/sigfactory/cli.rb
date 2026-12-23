@@ -10,6 +10,7 @@ require_relative "asked_first"
 require_relative "assigned"
 require_relative "changed_reads"
 require_relative "condition_self"
+require_relative "given_paths"
 require_relative "guarded"
 require_relative "guards"
 require_relative "module_self"
@@ -1319,6 +1320,7 @@ module Sigfactory
       asks = ruby_texts(project).each_value.none? { AskedFirst.replaced?(_1) }
       found = found.reject { |diagnostic,| asked.answered?(diagnostic) } if asks
       found = without_ranged_rand(project, found, paths)
+      found = without_given_paths(project, found)
       found = without_first_values(project, without_unnamed_class(project, found))
       found = without_module_self(project, facts, without_condition_self(project, facts, without_rake_self(project, facts, found)))
       found = without_ruled_nils(project, facts, without_nil_given(project, facts, without_set_up(project, found)))
@@ -1471,6 +1473,30 @@ module Sigfactory
         again
       end
       gone = texts.keys.flat_map { |path| drawn.fetch(path).gone(checked.map(&:first).select { _1.path == path }, after.select { _1.path == path }) }.to_set
+      checked.reject { |row, _| gone.include?(row) }
+    end
+
+    # The diagnostics without the refusals of a Pathname that Ruby takes
+    # (GivenPaths). The checker reads the files that hold one again, with a
+    # String in its place, to say which method each call reaches.
+    # @rbs project: Project
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    #: (Project, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_given_paths(project, checked)
+      refused = checked.map(&:first).select { GivenPaths.may?(_1) }.group_by(&:path)
+      return checked if refused.empty?
+
+      read = ruby_texts(project).slice(*refused.keys).to_h { |path, text| [path, GivenPaths.new(text, refused.fetch(path))] }
+      texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
+      return checked if texts.empty?
+
+      calls = [] #: Array[Parameters::Call]
+      project.telling({}, in_place: texts) do
+        calls = project.calls(texts.keys)
+        []
+      end
+      found = calls.group_by(&:path)
+      gone = texts.keys.flat_map { |path| read.fetch(path).gone(found.fetch(path, [])) }.to_set
       checked.reject { |row, _| gone.include?(row) }
     end
 

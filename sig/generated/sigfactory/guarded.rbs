@@ -357,10 +357,13 @@ module Sigfactory
       def action?: (String, Symbol, Assigned::Def) -> bool?
 
       # Whether the before_actions that run for the action leave the
-      # variable guarded: each one that can write it ends guarded, and one
-      # without a condition does. A block callback may write it, and the
-      # text of a block is not read here. An around callback can write it on
-      # its way to the action too, wherever it stands in the chain.
+      # variable guarded: one without a condition ends guarded, whatever ran
+      # before it did, and each one after it that can write the variable
+      # does too. A block callback may write it, and the text of a block is
+      # not read here; the one of `allow_browser`, which a new application
+      # calls, runs ahead of what its controllers add. An around callback can
+      # write it on its way to the action too, wherever it stands in the
+      # chain.
       # : (Facts::Controller, String) -> bool
       def guards?: (Facts::Controller, String) -> bool
 

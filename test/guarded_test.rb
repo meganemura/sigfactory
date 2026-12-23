@@ -161,6 +161,15 @@ class GuardedTest < Minitest::Test
     refute_includes notes([block]).map { _1.first(2) }, ["parcels.rb", 4]
   end
 
+  # A block callback that ran before the guard cannot take its value away:
+  # `allow_browser`, in the ApplicationController of a new application, adds
+  # one. One that runs only for the action, after the guard, can.
+  def test_a_block_that_runs_ahead_of_the_guard_leaves_it
+    ahead = Sigfactory::Facts::ActionCallback.new(method: nil, only: nil, except: [], conditional: false)
+    assert_includes notes([PARCELS_CONTROLLER.with(callbacks: [ahead, *PARCELS_CONTROLLER.callbacks])]).map { _1.first(2) }, ["parcels.rb", 4]
+    refute_includes notes([PARCELS_CONTROLLER.with(callbacks: [*PARCELS_CONTROLLER.callbacks, ahead.with(only: %w[show])])]).map { _1.first(2) }, ["parcels.rb", 4]
+  end
+
 # Between a guard and a read, a call that can reach a writer in a way the
 # text does not settle ends the guard: a method object, a string run as
 # Ruby, binding, a block held elsewhere run with self, and self handed on.
