@@ -16,7 +16,7 @@ class VoidResultsTest < Minitest::Test
   def dropped(text, *names, owner: "::Shop", action: false, arounds: [], related: nil, hidden: false, through: V::RUNS_ACTION, **others)
     line = 0
     asked = names.map { |name| V::Asked.new(owner: owner, name: name, singleton: false, places: [["a.rb", text.lines.index { _1.match?(/def #{Regexp.escape(name)}(?!\w)/) }.to_i + 1]], hidden: hidden, action: action, through: through, arounds: arounds) }
-    reader = V.new({ "a.rb" => text }.merge(others.fetch(:texts, {})), others.fetch(:pages, {}), others.fetch(:words, []), ->(name, above) { HOLDS.fetch(name, []).include?(above) }, others.fetch(:types, {}))
+    reader = V.new({ "a.rb" => text }.merge(others.fetch(:texts, {})), others.fetch(:pages, {}), others.fetch(:words, []), ->(name, above) { HOLDS.fetch(name, []).include?(above) }, others.fetch(:types, {}), **others.slice(:owned, :mixed))
     reader.dropped(asked, related || ->(one, other) { one == other && HOLDS.key?(one) }).map(&:name)
   end
 
@@ -313,6 +313,38 @@ class VoidResultsTest < Minitest::Test
      "(:active_record) { ShopsController.class_eval { def go = Shop.keep(self) } }", "(:active_record) { Shop.keep(ShopsController.new) }"].each do |hook|
       refute controller("", texts: use.merge("c.rb" => "ActiveSupport.on_load#{hook}")), hook
     end
+  end
+
+  # Self is an object of the class around it only where the name written
+  # there is that class's own, and no code runs the text on another.
+  def test_the_class_written_around_self_may_be_another
+    use = { "b.rake" => "a = @shops.show\n" }
+    hand = "def go = Shop.keep(self)"
+    make = "def build = Shop.keep(new)"
+    late = "module Watched\n #{hand}\nend\n"
+    [
+      "ActiveSupport.on_load(:active_record) do\n class ShopsController\n  #{hand}\n end\nend", "ActiveSupport.on_load(:active_record) do\n Watched = Module.new { #{hand} }\nend", "ActiveSupport.on_load(:active_record) do\n class << ShopsController\n  #{make}\n end\nend",
+      "module Setup\n class << ShopsController\n  #{make}\n end\nend", "module Setup\n def ShopsController.build = Shop.keep(new)\nend", "module Setup\n def self.go(k)\n  class << k\n   #{make}\n  end\n end\nend", "module Setup\n ShopsController.define_method(:go) { Shop.keep(self) }\nend",
+      "module Setup\n refine ShopsController do\n  #{hand}\n end\nend", "Desk = ShopsController\nclass Desk\n #{hand}\nend", "module Setup\n eval(\"class ShopsController; #{hand}; end\", TOPLEVEL_BINDING)\nend",
+      "#{late}ShopsController.include(Watched)", "#{late}k = ShopsController\nk.include(Watched)", "#{late}k.send(:include, Watched)", "#{late}k.include(name)", "module Watched\n #{make}\nend",
+      "class Object\n alias me itself\nend", "alias_method :hand, :tap", "alias_method :hand, name", "define_method(:hand, instance_method(:tap))", "class ShopsController\n class << self\n  alias make new\n end\nend", "alias first_do before_action", "alias page controller",
+      "ActiveSupport.run_load_hooks(:active_record, page)\nActiveSupport.on_load(:active_record) { def go = Shop.keep(self) }"
+    ].each { |text| refute controller("", texts: use.merge("c.rb" => text)), text }
+    [
+      "class Shop\n #{hand}\nend", "class Shop\n def self.build = Shop.keep(new)\nend", "#{late}Shop.include(Watched)\nclass Shop\nend", "class Shop\n class << self\n  #{make}\n end\nend", "list.include?(name)\nlist.include(name)", "alias one two", "module Setup\n class Row < Struct.new(:a)\n  #{hand}\n end\nend"
+    ].each { |text| assert controller("", texts: use.merge("c.rb" => text)), text }
+  end
+
+  # The booted app settles which names are its own, and which module is on
+  # which class.
+  def test_a_class_that_the_booted_app_does_not_hold_may_be_another
+    use = { "b.rake" => "a = @shops.show\n" }
+    owned = ->(name) { { "::ShopsController" => "class", "::Shop" => "class", "::Watched" => "module" }[name] }
+    { "class Shop" => true, "class Desk" => false, "class Desk < Shop" => true, "class Desk < ActionController::Base" => false, "module Other" => false, "module Watched" => true, "class Object" => false }.each do |head, void|
+      assert_equal void, controller("", texts: use.merge("c.rb" => "#{head}\n def go = keep(self)\nend"), owned: owned), head
+    end
+    late = use.merge("c.rb" => "module Watched\n def go = keep(self)\nend\nclass ShopsController\n include Watched\nend")
+    [true, false].each { |shown| assert_equal shown, controller("", texts: late, owned: owned, mixed: ->(_, _) { shown }) }
   end
 
   def test_a_symbol_of_an_action_reads_it_only_where_a_call_takes_it_for_a_method
