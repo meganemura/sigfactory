@@ -31,6 +31,10 @@ module Sigfactory
       :types #: Hash[Symbol, String]
     )
 
+    # The locals an annotation can name. The checker takes a note on `_x` for
+    # a plain comment.
+    NAME = /\A[a-z][A-Za-z0-9_]*\z/ #: Regexp
+
     # The calls that narrow a local, as the receiver or an argument, though
     # it is untyped.
     CLASS_TESTS = %i[is_a? kind_of? instance_of? nil? ===].freeze #: Array[Symbol]
@@ -178,7 +182,7 @@ module Sigfactory
     #: (Prism::DefNode, Wanted) -> bool
     def self.sayable?(node, locals)
       # An author's own note on the local would stand beside this one.
-      return false if node.slice.include?("@type") || locals.unfollowed.include?(Reassigned::ANY)
+      return false if node.slice.include?("@type") || (locals.unfollowed | locals.loose).any? { !_1.match?(NAME) }
 
       settled = settled(node)
       return false if settled.include?(Reassigned::ANY)

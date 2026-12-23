@@ -115,7 +115,9 @@ class LocalNotesTest < Minitest::Test
     assert_equal({}, places("def one\n  begin\n    foo\n  rescue\n    x = 2\n    late = -> { x = 1 }\n  end\n  for x in [1]\n    late.call\n  end\n  1\nend\n", "x"))
   end
 
-  def test_binding_and_an_author_s_note_leave_the_def_out
+  def test_a_name_no_annotation_can_say_binding_and_an_author_s_note_leave_the_def_out
+    assert_equal({}, places("def one\n  _x = 1\n  _x\nend\n", "_x"))
+    assert_equal({}, places("def one\n  xé = 1\n  xé\nend\n", loose: ["xé"]))
     assert_equal({}, places("def one\n  x = 1\n  binding.local_variable_set(:x, 2)\n  x\nend\n", "x"))
     assert_equal({}, places("def one\n  # @type var x: Integer\n  x = 1\n  x\nend\n", "x"))
     assert_equal({}, places("def one(a = (x = 1))\n  x\n  x\nend\n", "*"))
@@ -123,8 +125,8 @@ class LocalNotesTest < Minitest::Test
   end
 
   def test_a_local_written_first_in_the_def_takes_the_type_of_its_writes
-    typed = ->(text) { N.places(text, { 1 => N::Wanted.new(unfollowed: Set[:x], loose: Set.new, types: { x: "(::Integer | nil)" }) }).fetch(1).values.first.last }
-    assert_equal "(::Integer | nil)", typed.("def one\n  y = 2\n  x = nil\n  [1].each { |i| x = i }\n  x\nend\n")
+    typed = ->(text) { N.places(text, { 1 => N::Wanted.new(unfollowed: Set[:x], loose: Set.new, types: { x: "::Integer | nil" }) }).fetch(1).values.first.last }
+    assert_equal "::Integer | nil", typed.("def one\n  y = 2\n  x = nil\n  [1].each { |i| x = i }\n  x\nend\n")
     [
       "def one\n  x = nil if two\n  [1].each { |i| x = i }\n  x\nend\n",
       "def one\n  [1].each { x = 3 }\n  x = nil\n  [1].each { |i| x = i }\n  x\nend\n",

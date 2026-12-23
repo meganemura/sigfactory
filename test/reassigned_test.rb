@@ -239,8 +239,8 @@ def test_a_value_built_from_such_a_local_counts_too
     check = Sigfactory::Reassigned.scan(text).checks.fetch(0)
     write = ->(line, column, type, loose = false) { [[line, column], Sigfactory::Reassigned::LocalWrite.new(path: "a.rb", line:, column:, name: "found", type:, loose:)] }
     held = ->(*writes) { Sigfactory::Reassigned.held(check, writes.to_h) }
-    assert_equal "(::Shop::Item | nil)", held.(write.(2, 2, "nil"), write.(3, 22, "::Shop::Item"))
-    assert_equal "(::Integer | bool | nil)", held.(write.(2, 2, "(::Integer | nil)"), write.(3, 22, "(nil | bool)"))
+    assert_equal "::Shop::Item | nil", held.(write.(2, 2, "nil"), write.(3, 22, "::Shop::Item"))
+    assert_equal "::Integer | bool | nil", held.(write.(2, 2, "(::Integer | nil)"), write.(3, 22, "(nil | bool)"))
     assert_equal "nil", held.(write.(2, 2, "nil"), write.(3, 22, "nil"))
     assert_nil held.(write.(2, 2, "nil"), write.(3, 22, "untyped"))
     assert_nil held.(write.(2, 2, "nil"), write.(3, 22, "::Integer", true))

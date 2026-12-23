@@ -451,7 +451,8 @@ end
     # All that a local can hold, as the union of the types of its writes, nil
     # where the checker typed one not at all or in part, where the shape does
     # not list each write (check), or where a type is not a class, nil, or
-    # bool: another name may change the members of a list.
+    # bool: another name may change the members of a list. The union has no
+    # parentheses around it, which the checker's annotations refuse.
     # @rbs check: Check
     # @rbs writes: Hash[[Integer, Integer], LocalWrite]
     #: (Check, Hash[[Integer, Integer], LocalWrite]) -> String?
@@ -466,7 +467,7 @@ end
       arms.uniq!
       return nil unless arms.all? { _1.match?(PLAIN_ARM) }
 
-      arms.size == 1 ? arms.first : "(#{arms.sort.join(" | ")})"
+      arms.sort.join(" | ")
     end
 
     # A type with no parameter: a class, nil, or bool.

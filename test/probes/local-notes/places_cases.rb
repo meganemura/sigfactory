@@ -39,5 +39,8 @@ CASES = [
   ["LP33 a spread asked for nil", "class Q\n  def get\n    x, y = { a: 1, b: \"a\" }.values_at(:b, :a)\n    return 1 if y.nil?\n    x\n  end\nend", "Q.new.get", "Q#get"],
   ["LP34 a spread asked for nil, the second", "class Q\n  def get\n    x, y = { a: 1, b: \"a\" }.values_at(:a, :b)\n    return 1 if y.nil?\n    y\n  end\nend", "Q.new.get", "Q#get"],
   ["LP35 the rest keeps its type", "class Q\n  def get\n    x = nil\n    [2].each { x = \"a\" }\n    [x].size\n  end\nend", "Q.new.get", "Q#get"],
+  ["LP37 a name with an underscore first", "class Q\n  def get\n    _x = 1\n    [2].each { _x = \"a\" }\n    _x\n  end\nend", "Q.new.get", "Q#get"],
+  ["LP38 a name in another script", "class Q\n  def get\n    été = 1\n    [2].each { été = \"a\" }\n    été\n  end\nend", "Q.new.get", "Q#get"],
+  ["LP39 a name with a capital", "class Q\n  def get\n    xA_1 = 1\n    [2].each { xA_1 = \"a\" }\n    xA_1\n  end\nend", "Q.new.get", "Q#get"],
   ["LP36 a branch keeps its type", "class Q\n  def get\n    x, y = { a: 1, b: \"a\" }.values_at(:a, :b)\n    x == y ? 1 : \"c\"\n  end\nend", "Q.new.get", "Q#get"]
 ].freeze

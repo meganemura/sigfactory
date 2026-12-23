@@ -35,6 +35,10 @@ module Sigfactory
       def members: () -> [ :unfollowed, :loose, :types ]
     end
 
+    # The locals an annotation can name. The checker takes a note on `_x` for
+    # a plain comment.
+    NAME: Regexp
+
     # The calls that narrow a local, as the receiver or an argument, though
     # it is untyped.
     CLASS_TESTS: Array[Symbol]
