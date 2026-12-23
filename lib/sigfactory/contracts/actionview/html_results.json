@@ -369,7 +369,9 @@
           ],
           "registry": null,
           "partial": false,
-          "calls": [],
+          "calls": [
+            "String#html_safe"
+          ],
           "closed": false
         }
       ],

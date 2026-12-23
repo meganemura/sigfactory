@@ -117,11 +117,12 @@ module Contracts
     gives "#{HELPERS}::UrlHelper#button_to", TYPES.fetch("#{HELPERS}::UrlHelper#button_to"), by: ["#{HELPERS}::UrlHelper#button_to", *PREVENTED, *CONTENT],
       calls: [PREVENTED.first]
     gives "#{HELPERS}::AssetTagHelper#image_tag", TYPES.fetch("#{HELPERS}::AssetTagHelper#image_tag"), by: ["#{HELPERS}::AssetTagHelper#image_tag", "#{TAG}#tag", SAFE]
-    # raw asks html_safe of a text that may be of a subclass of String, so a
-    # subclass with an html_safe of its own takes the type away. safe_join
-    # asks it of what Array's join gives, which is a String itself.
+    # raw asks html_safe of a text that may be of a subclass of String, and
+    # safe_join of what join gives, which a subclass of Array may make one.
+    # So a subclass of String with an html_safe of its own takes both types
+    # away. Every other body asks it of a text it writes itself.
     gives "#{HELPERS}::OutputSafetyHelper#raw", TYPES.fetch("#{HELPERS}::OutputSafetyHelper#raw"), by: ["#{HELPERS}::OutputSafetyHelper#raw", SAFE], calls: [SAFE]
-    gives "#{HELPERS}::OutputSafetyHelper#safe_join", TYPES.fetch("#{HELPERS}::OutputSafetyHelper#safe_join"), by: ["#{HELPERS}::OutputSafetyHelper#safe_join", SAFE]
+    gives "#{HELPERS}::OutputSafetyHelper#safe_join", TYPES.fetch("#{HELPERS}::OutputSafetyHelper#safe_join"), by: ["#{HELPERS}::OutputSafetyHelper#safe_join", SAFE], calls: [SAFE]
     gives "#{HELPERS}::FormHelper#form_with", TYPES.fetch("#{HELPERS}::FormHelper#form_with"),
       by: ["#{HELPERS}::FormHelper#form_with", "#{HELPERS}::FormTagHelper#form_tag_html", "#{HELPERS}::FormTagHelper#form_tag_with_body", *PREVENTED, "#{TAG}#tag", *CONTENT],
       calls: ["#{HELPERS}::FormTagHelper#form_tag_html", "#{HELPERS}::FormTagHelper#form_tag_with_body", PREVENTED.first]

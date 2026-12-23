@@ -10,7 +10,7 @@ A method of the list gives `::ActiveSupport::SafeBuffer`, or raises. SafeBuffer 
 
 It holds since each body ends in one of three ways, and in no other:
 
-1. It ends with `"...".html_safe`, where the receiver is a string literal. Active Support defines `String#html_safe` as `ActiveSupport::SafeBuffer.new(self)`.
+1. It ends with `html_safe` on a String. Active Support defines `String#html_safe` as `ActiveSupport::SafeBuffer.new(self)`. The receiver is a string literal, but in `raw` and `safe_join`, where it is what `to_s` or `join` gives: a subclass of String may answer `html_safe` with a body of its own there.
 2. It ends with a call, on itself, of another method of the list.
 3. It adds to such a value: `SafeBuffer#+` is `dup.concat(other)`, and `concat`, `<<`, and `safe_concat` give the buffer itself.
 
@@ -37,7 +37,7 @@ Left out, since each can give nil or another value: `capture`, `sanitize`, `link
 2. Something answers a name of the list, or a name a body calls on itself (`tag`, `content_tag`, `tag_builder`, `form_tag_html`, `form_tag_with_body`, `prevent_content_exfiltration`), ahead of the library's def: a helper of the app, a module of a gem, a def on the view class. The booted app says so, and the checked code is asked on each run for a body that comes later: a def of the name, or one in a module that is mixed in later.
 3. The app writes `@tag_builder` on an object that has TagHelper.
 4. Something else answers `new` for SafeBuffer or TagBuilder (`makes:`).
-5. For `raw`, a class of the checked code answers `html_safe` with a body of its own, since the text may be of such a subclass of String.
+5. For `raw` and `safe_join`, a class of the checked code answers `html_safe` with a body of its own, since the text may be of such a subclass of String: `raw` takes one, and the `join` of a subclass of Array may give one.
 
 The booted app names each module it holds ahead of the library's def, with the classes that hold it. A module that stands ahead only in classes that no signature names answers no call the checker reads, so it takes no type away. Action View needs this: it includes a module with a `content_tag` of its own in the objects that build its form fields, and no view is one of them.
 

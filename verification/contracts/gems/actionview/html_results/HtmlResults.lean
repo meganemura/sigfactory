@@ -9,6 +9,10 @@
    and adding to any other value may give anything. A body that raises, or
    that never ends, gives nothing.
 
+   `safe` takes it that the String answers html_safe with Active Support's
+   own body. That no class gives another one is asked in the app, and not
+   shown here.
+
    `clean_gives_a_buffer`: where no body of the list has a free end,
    whatever a call gives is a buffer. `a_free_end_breaks_it` shows that
    the condition cannot be dropped. Ruby writes the ends of the reviewed
