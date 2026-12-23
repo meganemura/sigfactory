@@ -1279,7 +1279,7 @@ module Sigfactory
     # a row for the whole of its keyword rest.
     #: (String key, Prism::CallNode call, String place) -> Array[place?]
     def landed(key, call, place)
-      defs = @methods[key]
+      defs = @methods.fetch(key, nil)
       return [place == Rests::KEYS ? place : nil] if defs.nil?
 
       index = Rests.ahead(call) || (place == Rests::KEYS ? 0 : nil)

@@ -94,7 +94,10 @@ module Sigfactory
     def self.yields?(node)
       parameters = node.parameters
       block = parameters&.block&.name
-      queue = [node.body, *parameters&.optionals, *parameters&.keywords].compact #: Array[Prism::node]
+      queue = [] #: Array[Prism::node]
+      body = node.body
+      queue << body if body
+      queue.concat(parameters.optionals, parameters.keywords) if parameters
       while (current = queue.pop)
         case current
         when Prism::DefNode then next
