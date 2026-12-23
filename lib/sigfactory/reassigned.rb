@@ -111,8 +111,33 @@ module Sigfactory
       #: () -> Array[Local]
       def unfollowed
         @writes.filter_map do |local, writes|
-          again = (writes.size > 1 || @parameters.include?(local)) && writes.any?(&:again)
-          local if (again || @spread.include?(local) || outrun?(local)) && @reads.key?(local)
+          local if (writes.any? { !_1.cuts.empty? } || past?(local)) && @reads.key?(local)
+        end
+      end
+
+      # Whether the checker does not follow a write of the local, or gives it
+      # a wrong type, whatever a rescue cuts short.
+      #: (Local) -> bool
+      def past?(local)
+        writes = @writes.fetch(local)
+        ((writes.size > 1 || @parameters.include?(local)) && writes.any?(&:again)) || @spread.include?(local) || outrun?(local)
+      end
+
+      # Notes the writes of a body that a rescue may cut short: after it, a
+      # local may hold what any write of the body gave it, and the checker
+      # joins only the last one with what the local held before.
+      # @rbs body: Prism::Node?
+      #: (Prism::Node?) -> void
+      def cut(body)
+        return unless body
+
+        from, to = body.location.start_offset, body.location.end_offset
+        @writes.each_value do |writes|
+          *early, last = writes.select { _1.offset.between?(from, to) }.sort_by(&:offset)
+          next if last.nil? || early.empty?
+
+          place = Place.new(line: last.line, column: last.column)
+          writes.map! { |write| early.include?(write) ? write.with(cuts: [*write.cuts, place]) : write }
         end
       end
 
@@ -121,6 +146,21 @@ module Sigfactory
       def outrun?(local)
         last = @captured.fetch(local, nil)
         !last.nil? && @writes.fetch(local).any? { _1.offset > last }
+      end
+
+      # Notes the defaults of a block's parameters as writes that no checker
+      # follows: `[1].each { |a, b = "s"| b }` leaves b to its default, and
+      # the checker gives it the type of what the call yields there, nil.
+      # @rbs list: Prism::Node?
+      # @rbs frame: Integer
+      #: (Prism::Node?, Integer) -> void
+      def default(list, frame)
+        return unless list.is_a?(Prism::BlockParametersNode)
+
+        (list.parameters&.optionals || []).each do |node|
+          start = node.location
+          @writes[Local.new(name: node.name, frame: frame)] << Write.new(again: true, line: start.start_line, column: start.start_character_column, offset: start.start_offset, target: true, cuts: [])
+        end
       end
 
       # Notes the names that a parameter list writes in a frame.
@@ -144,14 +184,16 @@ module Sigfactory
 
     # One write of a local: whether it may run after the code that follows
     # it, where it starts (the line, and the column in characters, as the
-    # checker counts it), and whether it is a target, as of a multiple
-    # assignment, whose value is no one node.
+    # checker counts it), whether it is a target, as of a multiple
+    # assignment, whose value is no one node, and the last write of each body
+    # around it that a rescue may cut short between the two.
     Write = Data.define(
       :again, #: bool
       :line, #: Integer
       :column, #: Integer
       :offset, #: Integer
-      :target #: bool
+      :target, #: bool
+      :cuts #: Array[Place]
     )
 
     # Where a write starts.
@@ -166,7 +208,9 @@ module Sigfactory
     # writes, the first lines of the calls and the writes of instance
     # variables around its reads, and whether a write runs where the checker
     # does not follow it. Without one, the local is wrong only by the type the
-    # checker gives a write it follows.
+    # checker gives a write it follows. cuts holds each write that a rescue may
+    # leave as the last one, with the write whose type the checker takes in its
+    # place, and short says that the local is wrong by nothing else.
     Check = Data.define(
       :line, #: Integer
       :last, #: Integer
@@ -175,7 +219,9 @@ module Sigfactory
       :again, #: Array[Place]
       :same, #: Array[Place]
       :lines, #: Set[Integer]
-      :late #: bool
+      :late, #: bool
+      :cuts, #: Array[[Place, Place]]
+      :short #: bool
     )
 
     # The type the checker gave the value of one write of a local. loose
@@ -266,7 +312,7 @@ module Sigfactory
           affected = (first..last).to_set
           defs << first
           lines.merge(affected)
-          checks << Check.new(line: first, last: last, name: ANY.to_s, first: nil, again: [], same: [], lines: affected, late: true)
+          checks << Check.new(line: first, last: last, name: ANY.to_s, first: nil, again: [], same: [], lines: affected, late: true, cuts: [], short: false)
           next
         end
         next unless body
@@ -280,7 +326,7 @@ module Sigfactory
           around = Set.new #: Set[Integer]
           locals.reads.fetch(local).each { around.merge(_1) }
           lines.merge(around)
-          checks << check(node, local.name, locals.writes.fetch(local), around, tested, given: locals.parameters.include?(local), outrun: locals.outrun?(local))
+          checks << check(node, local.name, locals.writes.fetch(local), around, tested, given: locals.parameters.include?(local), outrun: locals.outrun?(local), short: !locals.past?(local))
         end
       end
       Found.new(defs: defs.sort, lines: lines, checks: checks.sort_by { [_1.line, _1.name] })
@@ -321,7 +367,7 @@ def self.loose(text, places)
     defs << node.location.start_line
     around = reads.reduce(Set.new) { |all, each| all.merge(each) } #: Set[Integer]
     lines.merge(around)
-    checks.concat(held.map { Check.new(line: node.location.start_line, last: node.location.end_line, name: _1.to_s, first: nil, again: [], same: [], lines: around, late: false) })
+    checks.concat(held.map { Check.new(line: node.location.start_line, last: node.location.end_line, name: _1.to_s, first: nil, again: [], same: [], lines: around, late: false, cuts: [], short: false) })
   end
   Found.new(defs: defs.sort, lines: lines, checks: checks)
 end
@@ -384,13 +430,15 @@ end
     # @rbs tested: Set[Symbol]
     # @rbs given: bool -- whether it is a parameter, whose first value no write in the def gives
     # @rbs outrun: bool -- whether a write follows a block that reads it
-    #: (Prism::DefNode, Symbol, Array[Write], Set[Integer], Set[Symbol], ?given: bool, ?outrun: bool) -> Check
-    def self.check(node, name, writes, lines, tested, given: false, outrun: false)
+    # @rbs short: bool -- whether a rescue is all that hides a write of it
+    #: (Prism::DefNode, Symbol, Array[Write], Set[Integer], Set[Symbol], ?given: bool, ?outrun: bool, ?short: bool) -> Check
+    def self.check(node, name, writes, lines, tested, given: false, outrun: false, short: false)
       head, *rest = writes
       first = head if head && !given && !head.again && !head.target && rest.none?(&:target) && !tested.include?(name) && !tested.include?(ANY)
       place = ->(write) { Place.new(line: write.line, column: write.column) } #: ^(Write) -> Place
       Check.new(line: node.location.start_line, last: node.location.end_line, name: name.to_s,
-                first: first && place.(first), again: rest.select(&:again).map(&place), same: rest.reject(&:again).map(&place), lines: lines, late: outrun || writes.any?(&:again))
+                first: first && place.(first), again: rest.select(&:again).map(&place), same: rest.reject(&:again).map(&place), lines: lines,
+                late: short || outrun || writes.any?(&:again), cuts: writes.flat_map { |write| write.cuts.map { [place.(write), _1] } }, short: short)
     end
 
     # A call that can write any local of the def where the walk sees no
@@ -446,19 +494,24 @@ end
     # members, in a def the checker reports nothing in. Then a later write
     # holds no value the first write's type leaves out, so the type the
     # checker keeps is the local's. A write the checker took as untyped
-    # holds what it may, which is how the hole opens.
+    # holds what it may, which is how the hole opens. Where a rescue may cut a
+    # body short, each write must hold the type of the body's last one, or a
+    # member of it, whatever else the checker follows.
     # @rbs checks: Array[Check]
     # @rbs writes: Hash[[Integer, Integer], LocalWrite]
     # @rbs reported: Set[Integer]
     #: (Array[Check], Hash[[Integer, Integer], LocalWrite], Set[Integer]) -> Array[Check]
     def self.followed(checks, writes, reported)
       checks.select do |check|
+        typed = ->(place) { (write = writes[[place.line, place.column]]) && write.name == check.name && write.type != "untyped" ? write : nil } #: ^(Place) -> LocalWrite?
+        next false unless check.cuts.all? { |early, last| (one = typed.(early)) && (other = typed.(last)) && (one.type == other.type || members(other.type).include?(one.type)) }
+        next true if check.short
+
         first = check.first && writes[[check.first.line, check.first.column]]
         next false unless first && first.name == check.name && first.type != "untyped"
         next false if reported.any? { _1.between?(check.line, check.last) }
 
         members = members(first.type)
-        typed = ->(place) { (write = writes[[place.line, place.column]]) && write.name == check.name && write.type != "untyped" ? write : nil } #: ^(Place) -> LocalWrite?
         check.same.all? { (write = typed.(_1)) && write.type == first.type } &&
           check.again.all? { (write = typed.(_1)) && (write.type == first.type || members.include?(write.type)) }
       end
@@ -565,6 +618,7 @@ end
       # checker takes the write as sure.
       if frames.size > 1 && (node.is_a?(Prism::OptionalParameterNode) || node.is_a?(Prism::OptionalKeywordParameterNode))
         locals.closure_default = true if node.value.breadth_first_search { |part| WRITES.any? { part.is_a?(_1) } }
+
       end
 
       around = [*around, node.location.start_line] if CARRIERS.any? { node.is_a?(_1) }
@@ -584,7 +638,7 @@ end
           start = write.location
           local = Local.new(name: write.name, frame: frame.id)
           locals.writes[local] << Write.new(again: frame.again, line: start.start_line, column: start.start_character_column, offset: start.start_offset,
-                                            target: node.is_a?(Prism::LocalVariableTargetNode))
+                                            target: node.is_a?(Prism::LocalVariableTargetNode), cuts: [])
           locals.reads[local] << around if READ_WRITES.any? { node.is_a?(_1) }
         end
       end
@@ -594,15 +648,18 @@ end
       when Prism::BlockNode, Prism::LambdaNode
         opened = Frame.new(id: locals.frames += 1, again: false, last: node.location.end_offset)
         locals.take(node.parameters, opened.id)
+        locals.default(node.parameters, opened.id) if node.is_a?(Prism::BlockNode)
         node.compact_child_nodes.each { inside.(_1, [*later(frames), opened]) }
       when Prism::WhileNode, Prism::UntilNode, Prism::ForNode, Prism::RescueNode, Prism::EnsureNode
         node.compact_child_nodes.each { inside.(_1, later(frames)) }
       when Prism::RescueModifierNode
         inside.(node.expression, frames)
+        locals.cut(node.expression)
         inside.(node.rescue_expression, later(frames))
       when Prism::BeginNode
         within = !node.ensure_clause.nil? || (retried && !node.rescue_clause.nil?) ? later(frames) : frames
         node.compact_child_nodes.each { inside.(_1, within) }
+        locals.cut(node.statements) if node.rescue_clause
       # The checker keeps a local's type past a pattern or a named capture
       # that writes it.
       when Prism::MatchRequiredNode, Prism::MatchPredicateNode

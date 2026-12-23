@@ -88,6 +88,29 @@ class ReassignedTest < Minitest::Test
     assert_empty defs("def get = items.map { |x| x = 1; x }")
   end
 
+  # A block that the call gives less than it takes: the checkers read nil there.
+  def test_a_default_of_a_block_parameter_that_is_read_counts
+    ['[1].each { |a, b = "s"| return b }', '1.then { |a = "s"| a }', "[1].map { |a, b = 1| [b].each { p b } }"].each { assert_equal [1], defs("def get = #{_1}"), _1 }
+    ["[1].map { |a, b = 1| a }", "->(a, b = 1) { b }", "[1].map { |a, b| b }"].each { assert_empty defs("def get = #{_1}"), _1 }
+  end
+
+  # The checkers join what the local held before a body with a rescue and what
+  # the last write in it gave.
+  def test_a_write_that_a_rescue_may_leave_as_the_last_counts
+    write = ->(column, line, type) { [[line, column], Sigfactory::Reassigned::LocalWrite.new(path: "a.rb", line:, column:, name: "x", type:)] }
+    [["x = nil", "begin", "  x = 's'", "  bad", "  x = 1", "rescue", "end", "x"], ["x = nil", "(", "  x = 's'", "  bad", "  x = 1", ") rescue nil", "x"]].each do |body|
+      scan = Sigfactory::Reassigned.scan("def get\n#{body.join("\n")}\nend\n")
+      assert_equal [1], scan.defs
+      kept = ->(first, last) { Sigfactory::Reassigned.followed(scan.checks, [write.(0, 2, "nil"), write.(2, 4, first), write.(2, 6, last)].to_h, Set.new).any? }
+      assert kept.("::Integer", "::Integer")
+      assert kept.("nil", "(::Integer | nil)")
+      refute kept.("::String", "::Integer")
+      refute kept.("untyped", "untyped")
+    end
+    assert_equal [1], defs("def get\n  x = 's'\n  bad\n  x = 1\nrescue\n  x\nend")
+    ["x = nil\nbegin\nx = 1\nrescue\nend\nx", "x = 's'\nx = nil\nbegin\nx = 1\nrescue\nx = 2\nend", "x = 's'\nx = 1\nbad rescue x"].each { assert_empty defs("def get\n#{_1}\nend"), _1 }
+  end
+
   def test_a_local_written_again_in_a_block_counts
     assert_equal [1], defs(<<~RUBY)
       def last(items)

@@ -111,9 +111,29 @@ module Sigfactory
       # : () -> Array[Local]
       def unfollowed: () -> Array[Local]
 
+      # Whether the checker does not follow a write of the local, or gives it
+      # a wrong type, whatever a rescue cuts short.
+      # : (Local) -> bool
+      def past?: (Local) -> bool
+
+      # Notes the writes of a body that a rescue may cut short: after it, a
+      # local may hold what any write of the body gave it, and the checker
+      # joins only the last one with what the local held before.
+      # @rbs body: Prism::Node?
+      # : (Prism::Node?) -> void
+      def cut: (Prism::Node?) -> void
+
       # Whether a write follows a block or a lambda that reads the local.
       # : (Local) -> bool
       def outrun?: (Local) -> bool
+
+      # Notes the defaults of a block's parameters as writes that no checker
+      # follows: `[1].each { |a, b = "s"| b }` leaves b to its default, and
+      # the checker gives it the type of what the call yields there, nil.
+      # @rbs list: Prism::Node?
+      # @rbs frame: Integer
+      # : (Prism::Node?, Integer) -> void
+      def default: (Prism::Node?, Integer) -> void
 
       # Notes the names that a parameter list writes in a frame.
       # @rbs list: Prism::Node?
@@ -124,8 +144,9 @@ module Sigfactory
 
     # One write of a local: whether it may run after the code that follows
     # it, where it starts (the line, and the column in characters, as the
-    # checker counts it), and whether it is a target, as of a multiple
-    # assignment, whose value is no one node.
+    # checker counts it), whether it is a target, as of a multiple
+    # assignment, whose value is no one node, and the last write of each body
+    # around it that a rescue may cut short between the two.
     class Write < Data
       attr_reader again(): bool
 
@@ -137,12 +158,14 @@ module Sigfactory
 
       attr_reader target(): bool
 
-      def self.new: (bool again, Integer line, Integer column, Integer offset, bool target) -> instance
-                  | (again: bool, line: Integer, column: Integer, offset: Integer, target: bool) -> instance
+      attr_reader cuts(): Array[Place]
 
-      def self.members: () -> [ :again, :line, :column, :offset, :target ]
+      def self.new: (bool again, Integer line, Integer column, Integer offset, bool target, Array[Place] cuts) -> instance
+                  | (again: bool, line: Integer, column: Integer, offset: Integer, target: bool, cuts: Array[Place]) -> instance
 
-      def members: () -> [ :again, :line, :column, :offset, :target ]
+      def self.members: () -> [ :again, :line, :column, :offset, :target, :cuts ]
+
+      def members: () -> [ :again, :line, :column, :offset, :target, :cuts ]
     end
 
     # Where a write starts.
@@ -165,7 +188,9 @@ module Sigfactory
     # writes, the first lines of the calls and the writes of instance
     # variables around its reads, and whether a write runs where the checker
     # does not follow it. Without one, the local is wrong only by the type the
-    # checker gives a write it follows.
+    # checker gives a write it follows. cuts holds each write that a rescue may
+    # leave as the last one, with the write whose type the checker takes in its
+    # place, and short says that the local is wrong by nothing else.
     class Check < Data
       attr_reader line(): Integer
 
@@ -183,12 +208,16 @@ module Sigfactory
 
       attr_reader late(): bool
 
-      def self.new: (Integer line, Integer last, String name, Place? first, Array[Place] again, Array[Place] same, Set[Integer] lines, bool late) -> instance
-                  | (line: Integer, last: Integer, name: String, first: Place?, again: Array[Place], same: Array[Place], lines: Set[Integer], late: bool) -> instance
+      attr_reader cuts(): Array[[ Place, Place ]]
 
-      def self.members: () -> [ :line, :last, :name, :first, :again, :same, :lines, :late ]
+      attr_reader short(): bool
 
-      def members: () -> [ :line, :last, :name, :first, :again, :same, :lines, :late ]
+      def self.new: (Integer line, Integer last, String name, Place? first, Array[Place] again, Array[Place] same, Set[Integer] lines, bool late, Array[[ Place, Place ]] cuts, bool short) -> instance
+                  | (line: Integer, last: Integer, name: String, first: Place?, again: Array[Place], same: Array[Place], lines: Set[Integer], late: bool, cuts: Array[[ Place, Place ]], short: bool) -> instance
+
+      def self.members: () -> [ :line, :last, :name, :first, :again, :same, :lines, :late, :cuts, :short ]
+
+      def members: () -> [ :line, :last, :name, :first, :again, :same, :lines, :late, :cuts, :short ]
     end
 
     # The type the checker gave the value of one write of a local. loose
@@ -298,8 +327,9 @@ module Sigfactory
     # @rbs tested: Set[Symbol]
     # @rbs given: bool -- whether it is a parameter, whose first value no write in the def gives
     # @rbs outrun: bool -- whether a write follows a block that reads it
-    # : (Prism::DefNode, Symbol, Array[Write], Set[Integer], Set[Symbol], ?given: bool, ?outrun: bool) -> Check
-    def self.check: (Prism::DefNode, Symbol, Array[Write], Set[Integer], Set[Symbol], ?given: bool, ?outrun: bool) -> Check
+    # @rbs short: bool -- whether a rescue is all that hides a write of it
+    # : (Prism::DefNode, Symbol, Array[Write], Set[Integer], Set[Symbol], ?given: bool, ?outrun: bool, ?short: bool) -> Check
+    def self.check: (Prism::DefNode, Symbol, Array[Write], Set[Integer], Set[Symbol], ?given: bool, ?outrun: bool, ?short: bool) -> Check
 
     # A call that can write any local of the def where the walk sees no
     # write, as `binding.local_variable_set(:x, 1)` or `eval("x = 1")` does.
@@ -327,7 +357,9 @@ module Sigfactory
     # members, in a def the checker reports nothing in. Then a later write
     # holds no value the first write's type leaves out, so the type the
     # checker keeps is the local's. A write the checker took as untyped
-    # holds what it may, which is how the hole opens.
+    # holds what it may, which is how the hole opens. Where a rescue may cut a
+    # body short, each write must hold the type of the body's last one, or a
+    # member of it, whatever else the checker follows.
     # @rbs checks: Array[Check]
     # @rbs writes: Hash[[Integer, Integer], LocalWrite]
     # @rbs reported: Set[Integer]
