@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Run with --env SIGFACTORY_NIL_CALLS=1: a call on a value that may be nil
+# A call on a value that may be nil
 # takes the type of the other class where nil cannot answer the name. In the
 # first cases it cannot; in the others something gives nil the name, or the
 # def gives a value past the call that raised.
