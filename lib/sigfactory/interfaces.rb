@@ -543,11 +543,15 @@ module Sigfactory
     # and make none.
     RUNS = %i[send public_send __send__ try try! respond_to? assert_predicate refute_predicate assert_not_predicate].freeze #: Array[Symbol]
 
+    # The hooks of RSpec, which take the name of a scope: `before(:each)`.
+    HOOKS = %i[before after around prepend_before append_before prepend_after append_after].freeze #: Array[Symbol]
+
     # The names that a text spells, as a symbol or a string, where a macro
     # may take one for a method to make. `&:name`, an argument of RUNS, the
-    # value of a setting (`config.on_error = :raise`), and the key of an
-    # option that is true or false (`skip_before_action :a, raise: false`)
-    # make none.
+    # value of a setting (`config.on_error = :raise`), the key of an
+    # option that is true or false (`skip_before_action :a, raise: false`),
+    # and what a hook of RSpec takes make none. A `before` of the app's own
+    # that makes methods is a definition that Redefined sees.
     # @rbs text: String
     #: (String) -> Array[String]
     def self.handed_on(text)
@@ -562,7 +566,7 @@ module Sigfactory
           within = case node
                    when Prism::BlockArgumentNode, Prism::InterpolatedStringNode then false
                    when Prism::AssocNode then !node.value.is_a?(Prism::TrueNode) && !node.value.is_a?(Prism::FalseNode)
-                   when Prism::CallNode then !RUNS.include?(node.name) && !node.attribute_write?
+                   when Prism::CallNode then !RUNS.include?(node.name) && !node.attribute_write? && !(node.receiver.nil? && HOOKS.include?(node.name))
                    when Prism::ArgumentsNode then takes
                    else true
                    end

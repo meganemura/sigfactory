@@ -192,7 +192,7 @@ class InterfacesTest < Minitest::Test
      "store_accessor :settings, *names", "setting \"ra\" \"ise\"", "setting \"\\x72aise\"", "enum :status, raise: 0", "setting :a, raise: { default: 1 }"].each do |line|
       assert_equal line != "store_accessor :settings, *names", of.(line).call(:raise), line
     end
-    ["skip_before_action :a, raise: false", "config.on_error = :raise", "all.each(&:raise)", "send(:raise)", "puts \"\#{title} raise\"", "puts \"\#{title}raise\"", "translate \"a\", raise: true"].each do |line|
+    ["skip_before_action :a, raise: false", "config.on_error = :raise", "all.each(&:raise)", "send(:raise)", "puts \"\#{title} raise\"", "puts \"\#{title}raise\"", "translate \"a\", raise: true", "before(:raise) { sign_in }"].each do |line|
       refute of.(line).call(:raise), line
     end
     # The booted app holds what a name that no text spells gave.

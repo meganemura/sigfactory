@@ -439,11 +439,15 @@ module Sigfactory
     # and make none.
     RUNS: Array[Symbol]
 
+    # The hooks of RSpec, which take the name of a scope: `before(:each)`.
+    HOOKS: Array[Symbol]
+
     # The names that a text spells, as a symbol or a string, where a macro
     # may take one for a method to make. `&:name`, an argument of RUNS, the
-    # value of a setting (`config.on_error = :raise`), and the key of an
-    # option that is true or false (`skip_before_action :a, raise: false`)
-    # make none.
+    # value of a setting (`config.on_error = :raise`), the key of an
+    # option that is true or false (`skip_before_action :a, raise: false`),
+    # and what a hook of RSpec takes make none. A `before` of the app's own
+    # that makes methods is a definition that Redefined sees.
     # @rbs text: String
     # : (String) -> Array[String]
     def self.handed_on: (String) -> Array[String]
