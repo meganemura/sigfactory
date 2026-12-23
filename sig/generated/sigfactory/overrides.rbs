@@ -77,6 +77,26 @@ module Sigfactory
       def members: () -> [ :owner, :names, :place ]
     end
 
+    # A prepend that a text writes of one module to one class or module, which
+    # an outline leaves out. host is the full name where the statement stands
+    # in the body, else the last name it is written with, and mixed the last
+    # name of the module. direct says whether it is a statement of a class body
+    # itself, so that no object of the class runs without it.
+    class Prepend < Data
+      attr_reader host(): String
+
+      attr_reader mixed(): String
+
+      attr_reader direct(): bool
+
+      def self.new: (String host, String mixed, bool direct) -> instance
+                  | (host: String, mixed: String, direct: bool) -> instance
+
+      def self.members: () -> [ :host, :mixed, :direct ]
+
+      def members: () -> [ :host, :mixed, :direct ]
+    end
+
     # The calls that take a method as an object which `bind` can run on an
     # object without the module.
     TAKES: Set[Symbol]
@@ -109,6 +129,10 @@ module Sigfactory
 
     # The classes and modules of the unread texts.
     attr_reader unread: Array[Space]
+
+    # The prepends that the texts write with constants, but for those to a
+    # class or module whose ancestry the booted app gave.
+    attr_reader prepends: Array[Prepend]
 
     # The variables that an unread text writes, each with the place: by the
     # class and the name where the write is on self in a class statement, and
@@ -155,13 +179,16 @@ module Sigfactory
 
     # The place of a definition of the name that may answer ahead of a listed
     # method, or nil. listed says whether a namespace lists the method of an
-    # owner, and below whether an owner may stand in one ancestry with it.
+    # owner, and below whether an owner may stand in one ancestry with it. own
+    # is the module of the method where the text settles which one a prepend of
+    # its name takes: what such a prepend puts ahead is the method itself.
     # @rbs name: String
     # @rbs singleton: bool
     # @rbs listed: ^(String) -> bool
     # @rbs below: ^(String) -> bool
-    # : (String, bool, ^(String) -> bool, ^(String) -> bool) -> String?
-    def place: (String, bool, ^(String) -> bool, ^(String) -> bool) -> String?
+    # @rbs own: String?
+    # : (String, bool, ^(String) -> bool, ^(String) -> bool, ?own: String?) -> String?
+    def place: (String, bool, ^(String) -> bool, ^(String) -> bool, ?own: String?) -> String?
 
     private
 
@@ -210,6 +237,14 @@ module Sigfactory
     # @rbs nesting: Array[String]
     # : (Prism::Node, Array[String]) -> Array[String]
     def unnamed_mixins: (Prism::Node, Array[String]) -> Array[String]
+
+    # The prepends that a class or module body, or a call on a constant, writes.
+    # body says whether the node is the body of a class, with its statements.
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # @rbs body: bool
+    # : (Prism::Node, Array[String], bool) -> Array[Prepend]
+    def prepends_in: (Prism::Node, Array[String], bool) -> Array[Prepend]
 
     # Whether a call that mixes modules in takes one that no constant names.
     # @rbs call: Prism::CallNode

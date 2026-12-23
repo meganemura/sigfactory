@@ -40,6 +40,17 @@ class OverridesTest < Minitest::Test
     assert_empty overrides("class Late\n  include Module.new\nend", settled: Set["Late"]).loose, "the booted app gave the ancestors"
   end
 
+  # An outline holds no prepend, so the families read the ones written here.
+  def test_the_prepends_that_a_text_writes
+    prepends = ->(code, settled: Set[]) { overrides(code, settled: settled).prepends.map { [_1.host, _1.mixed, _1.direct] } }
+    assert_equal [["Late", "Loud", true]], prepends.("class Late\n  prepend Loud\nend")
+    assert_equal [["Late", "Loud", false]], prepends.("class Late\n  prepend Loud if big\nend")
+    assert_equal [["Late", "Loud", false]], prepends.("module Late\n  self.prepend(Loud)\nend")
+    assert_equal [["Late", "Loud", false]], prepends.("class Late\nend\nLate.prepend(Loud)")
+    assert_empty prepends.("class Late\n  prepend Loud\nend", settled: Set["Late"]), "the booted app gave the ancestors"
+    assert_equal Set["Late"], overrides("Parent = Loud\nclass Late\n  prepend Parent\nend").loose
+  end
+
   # A body that no namespace lists, on a class whose methods the object runs.
   def test_an_unlisted_body_has_a_place_where_the_object_may_run_it
     place = lambda do |code, listed: false, ran: false, owners: Set[["Crate", false]]|

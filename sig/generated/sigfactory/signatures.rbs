@@ -824,6 +824,8 @@ module Sigfactory
 
       @facts: Facts
 
+      @tested_routes: Array[String]?
+
       @view_helpers: Hash[Array[String], Set[String]]
 
       @base_helpers: Array[String]
@@ -856,8 +858,6 @@ module Sigfactory
 
       @resting: Array[[ String, Contracts::Contract ]]
 
-      @tested_routes: Array[String]?
-
       @booted: Set[String]
 
       @test_lines: Raises::Lines?
@@ -877,6 +877,8 @@ module Sigfactory
       @from_body: Hash[[ String, bool, String ], Facts::Method]?
 
       @holders: Hash[[ String, Symbol ], Set[[ String, Symbol ]]]?
+
+      @prepended: Set[String]?
 
       @from_calls: Hash[[ String, String ], Facts::Method]?
 
@@ -1666,6 +1668,15 @@ module Sigfactory
       # @rbs unread: Array[Overrides::Space]
       # : (Array[Overrides::Space]) -> void
       def add_holders: (Array[Overrides::Space]) -> void
+
+      # Counts what the texts prepend among the holders, by the last part of the
+      # names, since no outline holds a prepend. The pairs in the answer are each
+      # a module and a class whose own body stands behind the module's on every
+      # object that has both: a statement of the class's body prepends it, and
+      # nothing else mixes it in.
+      # @rbs prepends: Array[Overrides::Prepend]
+      # : (Array[Overrides::Prepend]) -> Set[[String, String]]
+      def add_prepends: (Array[Overrides::Prepend]) -> Set[[ String, String ]]
 
       # @rbs name: String
       # Whether an object of some class or module may answer with a method of

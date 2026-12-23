@@ -1248,6 +1248,7 @@ module Sigfactory
       # @rbs @variables: Hash[String, Array[Results::Variable]]
       # @rbs @from_body: Hash[[String, bool, String], Facts::Method]?
       # @rbs @holders: Hash[[String, Symbol], Set[[String, Symbol]]]?
+      # @rbs @prepended: Set[String]?
       # @rbs @from_calls: Hash[[String, String], Facts::Method]?
       # @rbs @parameters: Hash[[String, String], Hash[String, String]]
       # @rbs @writer_chains: Array[[Array[String], Array[String]]]?
@@ -2766,6 +2767,7 @@ module Sigfactory
         found = @from_body || {} #: Hash[[String, bool, String], Facts::Method]
         named = found.keys.group_by { |_, singleton, name| [singleton, name] }
         add_holders(overrides.unread) if overrides
+        fronts = add_prepends(overrides&.prepends || [])
         # What stands in one ancestry with a loose class is loose too.
         given = overrides&.loose || Set.new #: Set[String]
         shared = held_by(given)
@@ -2778,7 +2780,7 @@ module Sigfactory
           family = named.fetch([singleton, name]).filter_map { |other, _, _| other if other != owner && (loose.include?(other) || loose.include?(owner) || meet?(owner, other, kind)) }
           listed = ->(other) { found.key?([other, singleton, name]) || answers?(other, kind, name) }
           below = ->(other) { !above.include?([other, kind]) && (loose.include?(other) || meet?(owner, other, kind)) }
-          replaced = overrides&.place(name, singleton, listed, below)
+          replaced = overrides&.place(name, singleton, listed, below, own: ((@prepended || Set.new).one? { last_name(_1) == last_name(owner) } ? owner : nil))
           # A module that a class extends answers for a class method.
           extended = named.fetch([false, name], []).find { |other, _, _| (loose.include?(other) || holders.fetch([owner, :singleton], Set.new).intersect?(holders.fetch([other, :instance], Set.new))) } if singleton
           replaced ||= "#{extended.first}##{name}" if extended
@@ -2796,7 +2798,7 @@ module Sigfactory
           Results::Method.new(owner: "::#{owner}", name: name, singleton: singleton, overloaded: false, declared: false,
                               family: family.sort.map { "::#{_1}" }, library: library, replaced: replaced,
                               taken: (overrides&.taken(name) if !singleton && modules.include?(owner)),
-                              ahead: family.sort.reject { |other| !loose.include?(other) && !loose.include?(owner) && behind?(owner, other, singleton, mixing) }.map { "::#{_1}" })
+                              ahead: family.sort.reject { |other| !loose.include?(other) && !loose.include?(owner) && (behind?(owner, other, singleton, mixing) || (!singleton && fronts.include?([owner, other]))) }.map { "::#{_1}" })
         end
       end
 
@@ -2819,6 +2821,7 @@ module Sigfactory
         return false if singleton || !lineage([owner]).include?(other)
 
         carrying = holders.fetch([other, :instance], Set.new).select { _2 == :instance }.to_set(&:first)
+        return false if carrying.intersect?(@prepended || Set.new)
         return false if (@facts.namespaces + @facts.patches).any? { |space| space.prepends.any? { carrying.include?(_1) } }
 
         apart = carrying.reject { |name| name == owner || holders.fetch([owner, :instance], Set.new).include?([name, :instance]) }.to_set { last_name(_1) }
@@ -2927,6 +2930,34 @@ module Sigfactory
             above.uniq.each { |held| (holders[held] ||= Set.new) << [space.name, side] }
           end
         end
+      end
+
+      # Counts what the texts prepend among the holders, by the last part of the
+      # names, since no outline holds a prepend. The pairs in the answer are each
+      # a module and a class whose own body stands behind the module's on every
+      # object that has both: a statement of the class's body prepends it, and
+      # nothing else mixes it in.
+      # @rbs prepends: Array[Overrides::Prepend]
+      #: (Array[Overrides::Prepend]) -> Set[[String, String]]
+      def add_prepends(prepends)
+        listed = @facts.namespaces.map(&:name).group_by { last_name(_1) }
+        pairs = prepends.flat_map { |each| (listed[last_name(each.host)] || []).product(listed[each.mixed] || []).map { [_1, _2, each.direct] } } #: Array[[String, String, bool]]
+        alone = pairs.map { _2 }.uniq.select { |mixed| holders.fetch([mixed, :instance], Set.new) == Set[[mixed, :instance]] }
+        @prepended = pairs.to_set { _2 }
+        grown = true
+        # A module that is itself prepended to brings what it gained.
+        while grown
+          grown = false
+          pairs.each do |host, mixed, _|
+            chain = [[mixed, :instance], *ancestors_of(mixed, false)] #: Array[[String, Symbol]]
+            chain.each do |held|
+              kept = (holders[held] ||= Set.new) #: Set[[String, Symbol]]
+              grown = true unless holders.fetch([host, :instance], Set.new).subset?(kept)
+              kept.merge(holders.fetch([host, :instance], Set.new))
+            end
+          end
+        end
+        pairs.select { |_, mixed, direct| direct && alone.include?(mixed) && pairs.count { _2 == mixed } == 1 }.to_set { |host, mixed, _| [mixed, host] }
       end
 
       # @rbs name: String

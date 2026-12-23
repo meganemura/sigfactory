@@ -64,6 +64,17 @@ module Sigfactory
       :place #: String
     )
 
+    # A prepend that a text writes of one module to one class or module, which
+    # an outline leaves out. host is the full name where the statement stands
+    # in the body, else the last name it is written with, and mixed the last
+    # name of the module. direct says whether it is a statement of a class body
+    # itself, so that no object of the class runs without it.
+    Prepend = Data.define(
+      :host, #: String
+      :mixed, #: String
+      :direct #: bool
+    )
+
     # The calls that take a method as an object which `bind` can run on an
     # object without the module.
     TAKES = %i[instance_method public_instance_method].to_set.freeze #: Set[Symbol]
@@ -91,6 +102,10 @@ module Sigfactory
     # The classes and modules of the unread texts.
     attr_reader :unread #: Array[Space]
 
+    # The prepends that the texts write with constants, but for those to a
+    # class or module whose ancestry the booted app gave.
+    attr_reader :prepends #: Array[Prepend]
+
     # The variables that an unread text writes, each with the place: by the
     # class and the name where the write is on self in a class statement, and
     # by the name alone where it may be on any object.
@@ -117,6 +132,11 @@ module Sigfactory
       held = outlines.to_set { last(_1.name) }
       @loose = outlines.reject { settled.include?(_1.name) }.select { loose?(_1, written, held, any) }.to_set(&:name)
       texts.each_value { |text| @loose.merge(unnamed_mixins(Prism.parse(text).value, []) - settled.to_a) if text.match?(MIXES) }
+      known = settled.to_set { last(_1) }
+      @prepends = texts.each_value.flat_map { |text| text.include?("prepend") ? prepends_in(Prism.parse(text).value, [], false) : [] }.reject { settled.include?(_1.host) || (!_1.host.include?("::") && !held.include?(_1.host) && known.include?(_1.host)) }
+      # The constant may hold any module.
+      aliased = @prepends.select { written.include?(_1.mixed) }.to_set { last(_1.host) } #: Set[String]
+      @loose.merge(outlines.map(&:name).select { aliased.include?(last(_1)) && !settled.include?(_1) })
       @unread = stated.map { |path, outline| space(path, outline) }
       # A module that the text does not name may be any.
       @loose.merge(@unread.select { |each| each.mixins.any? { written.include?(_1) } }.map(&:name))
@@ -187,16 +207,21 @@ module Sigfactory
 
     # The place of a definition of the name that may answer ahead of a listed
     # method, or nil. listed says whether a namespace lists the method of an
-    # owner, and below whether an owner may stand in one ancestry with it.
+    # owner, and below whether an owner may stand in one ancestry with it. own
+    # is the module of the method where the text settles which one a prepend of
+    # its name takes: what such a prepend puts ahead is the method itself.
     # @rbs name: String
     # @rbs singleton: bool
     # @rbs listed: ^(String) -> bool
     # @rbs below: ^(String) -> bool
-    #: (String, bool, ^(String) -> bool, ^(String) -> bool) -> String?
-    def place(name, singleton, listed, below)
+    # @rbs own: String?
+    #: (String, bool, ^(String) -> bool, ^(String) -> bool, ?own: String?) -> String?
+    def place(name, singleton, listed, below, own: nil)
+      mine = own && /\Aprepend of (?:::)?(?:\w+::)*#{Regexp.escape(last(own))}\z/
       found = [*@named[name], *@open].find do |each|
         next unless each.singleton.nil? || each.singleton == singleton
         next unless each.names.nil? || ClosedWorld.gives?(each, name)
+        next if mine && each.names && each.label.match?(mine)
 
         (each.owners || []).any? { |owner| !listed.(owner) && below.(owner) }
       end
@@ -340,6 +365,30 @@ module Sigfactory
         found << nesting.join("::") if !nesting.empty? && Outline::MIXERS.include?(node.name) && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)) && unnamed?(node)
       end
       found + node.compact_child_nodes.flat_map { unnamed_mixins(_1, nesting) }
+    end
+
+    # The prepends that a class or module body, or a call on a constant, writes.
+    # body says whether the node is the body of a class, with its statements.
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # @rbs body: bool
+    #: (Prism::Node, Array[String], bool) -> Array[Prepend]
+    def prepends_in(node, nesting, body)
+      found = [] #: Array[Prepend]
+      case node
+      when Prism::ClassNode, Prism::ModuleNode
+        name = node.constant_path.slice
+        nesting = name.start_with?("::") ? [name.delete_prefix("::")] : [*nesting, name]
+        return (node.body&.compact_child_nodes || []).flat_map { prepends_in(_1, nesting, node.is_a?(Prism::ClassNode)) }
+      when Prism::CallNode
+        receiver = node.receiver
+        own = receiver.nil? || receiver.is_a?(Prism::SelfNode)
+        if node.name == :prepend && (own ? !nesting.empty? : CONSTANT.match?(receiver&.slice.to_s))
+          host = own ? nesting.join("::") : last(receiver&.slice.to_s)
+          found = (node.arguments&.arguments || []).filter_map { Prepend.new(host:, mixed: last(_1.slice), direct: own && body) if CONSTANT.match?(_1.slice) }
+        end
+      end
+      found + node.compact_child_nodes.flat_map { prepends_in(_1, nesting, false) }
     end
 
     # Whether a call that mixes modules in takes one that no constant names.
