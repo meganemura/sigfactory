@@ -3,7 +3,7 @@
 # What Ruby gives for each form of shop_cases.rb, each in a process of its
 # own. Run it in a booted app: `bin/rails runner values.rb`.
 require "ostruct"
-load File.join(__dir__, "shop_cases.rb")
+load File.join(__dir__, ENV.fetch("FILE", "shop_cases.rb"))
 FORMS.each do |name, files, body, value, expected|
   Process.wait(fork do
     files.each do |path, text|

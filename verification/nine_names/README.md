@@ -9,6 +9,12 @@ Nine names (`!`, `!=`, `equal?`, `is_a?`, `kind_of?`, `instance_of?`, `nil?`, `p
 5. **A library's object comes by more ways than its call.** An event of Active Record holds its transaction in `payload[:transaction]`, `send(:transaction)` yields it, `"Vips::Image".constantize` gives the class, and `instance_eval` hands the object on as self.
 6. **A template is code of the app.** What its compiled text holds counts like a text.
 
+7. **What a text does not show counts, whichever node hides it.** An event's name in a local (`%w[sql.active_record ...].each { |name| subscribe(name) { ... } }`) and its handler in a constant (`subscribe("sql.active_record", QueryLog)`) hand on the same payload as a written name and a block.
+8. **An OpenStruct is written by any call that reaches `[]=`.** `row.send(:[]=, name, 3)` writes a name in hand, and a text of YAML makes one with no constant in the app. A variable is a Hash by its place in the code, never by its name alone.
+9. **A send on self can define too.** `send(kind, name) { 3 }` in an instance method runs `define_singleton_method`, and `:"#{name}?"` can end in any question that is asked.
+10. **A library's macro defines what it is handed.** `Data.define(*names)`, `scope(name, ...)`, and their like take a name from data as `define_method` does.
+
 - `shop_cases.rb`: the forms in a booted shop, in the form of bin/probe. Run them with Steep.
+- `second_shop_cases.rb`: the forms of 7 to 10.
 - `texts.rb CHECKOUT SHOP`: the rule on the texts alone, a few seconds.
-- `values.rb`: what Ruby gives for each form, by `rails runner`.
+- `values.rb`: what Ruby gives for each form, by `rails runner`. `FILE=second_shop_cases.rb` picks the other file.
