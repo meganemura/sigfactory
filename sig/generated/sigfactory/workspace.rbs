@@ -738,6 +738,17 @@ module Sigfactory
     # : (Hash[String, String], Hash[String, String], Facts) -> Array[Redefined::Definition]
     def later_definitions: (Hash[String, String], Hash[String, String], Facts) -> Array[Redefined::Definition]
 
+    # The methods that an alias of the checked files makes, each with the def
+    # it copies (Outline.aliases), where the text has one statement that gives
+    # the name and nothing may replace it: the method then returns what that
+    # def returns. One below a statement that may call the name first is left
+    # out, since until Ruby reads the alias the method above it answers.
+    # @rbs texts: Hash[String, String]
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs reasons: Hash[[String, Integer], String]
+    # : (Hash[String, String], Array[Redefined::Definition], Hash[[String, Integer], String]) -> Hash[[String, String, bool], String]
+    def lasting_aliases: (Hash[String, String], Array[Redefined::Definition], Hash[[ String, Integer ], String]) -> Hash[[ String, String, bool ], String]
+
     # Each instance method that takes the name of a writer in the booted
     # app, with whether Ruby made it. A plain project boots nothing.
     # @rbs facts: Facts

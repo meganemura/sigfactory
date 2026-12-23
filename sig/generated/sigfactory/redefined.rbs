@@ -349,6 +349,15 @@ module Sigfactory
     # : (Hash[String, String]) -> [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]
     def self.analyze: (Hash[String, String]) -> [ Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String] ]
 
+    # The statements that give a def of their class another name.
+    COPIES: Array[String]
+
+    # Whether the definition is such a statement, for one name that its text
+    # writes.
+    # @rbs definition: Definition
+    # : (Definition) -> bool
+    def self.copy?: (Definition) -> bool
+
     # The place of each def ("path", line) that another definition may
     # replace, with the reason. With static, only the definitions the text
     # settles count: one whose names or owners it leaves open (a computed
@@ -364,6 +373,12 @@ module Sigfactory
     # @rbs among: Array[Definition]?
     # : (Hash[String, String], ?static: bool, ?among: Array[Definition]?) -> Hash[[String, Integer], String]
     def self.places: (Hash[String, String], ?static: bool, ?among: Array[Definition]?) -> Hash[[ String, Integer ], String]
+
+    # The first of the definitions that may replace the one.
+    # @rbs mine: Definition
+    # @rbs found: Array[Definition]
+    # : (Definition, Array[Definition]) -> Definition?
+    def self.other: (Definition, Array[Definition]) -> Definition?
 
     # The definitions with the names of each prepend: the instance methods
     # the texts define on the module it names, or any name where it names

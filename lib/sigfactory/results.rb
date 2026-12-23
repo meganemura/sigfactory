@@ -330,7 +330,7 @@ module Sigfactory
       aliased = kept.map do |decision|
         key = [decision.owner, decision.name, decision.singleton] #: [String, String, bool]
         copied = aliases[key]
-        next decision if copied.nil? || read.key?(key)
+        next decision if copied.nil? || read.key?(key) || asked[key]&.replaced || asked[key]&.taken
 
         target = final.fetch([decision.owner, copied, decision.singleton], nil)
         next decision.with(type: nil, reason: "it is an alias of #{copied}, for which sigfactory decides no type, so sigfactory leaves its result untyped") unless target

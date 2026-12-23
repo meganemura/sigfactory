@@ -252,7 +252,7 @@ module Sigfactory
       lines.sort
     end
 
-    # The lines of the defs that stand below a statement of the same body
+    # The lines of the defs and aliases that stand below a statement of the same body
     # that already makes an object of the class, as `EMPTY = new` does, or
     # that calls the method on self. Until Ruby reads the def, the method of
     # the name above it answers.
@@ -277,8 +277,12 @@ module Sigfactory
             when Prism::DefNode
               lines << each.location.start_line if called.include?(each.name) || called.intersect?(MAKING)
               next
+            when Prism::AliasMethodNode
+              lines << each.location.start_line if called.intersect?(MAKING) || called.include?(each.new_name.then { |copy| copy.unescaped.to_sym if copy.is_a?(Prism::SymbolNode) })
             when Prism::CallNode
               on = each.receiver
+              copy = each.arguments&.arguments&.first if each.name == :alias_method
+              lines << each.location.start_line if each.name == :alias_method && (called.intersect?(MAKING) || called.include?(copy.is_a?(Prism::SymbolNode) ? copy.unescaped.to_sym : nil))
               called << each.name if on.nil? || on.is_a?(Prism::SelfNode) || on.slice.split("::").last == name
             end
             inner.concat(each.compact_child_nodes)

@@ -162,7 +162,7 @@ module Sigfactory
     # : (String) -> Array[Integer]
     def self.after_return: (String) -> Array[Integer]
 
-    # The lines of the defs that stand below a statement of the same body
+    # The lines of the defs and aliases that stand below a statement of the same body
     # that already makes an object of the class, as `EMPTY = new` does, or
     # that calls the method on self. Until Ruby reads the def, the method of
     # the name above it answers.

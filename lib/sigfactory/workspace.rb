@@ -1807,6 +1807,30 @@ module Sigfactory
       end
     end
 
+    # The methods that an alias of the checked files makes, each with the def
+    # it copies (Outline.aliases), where the text has one statement that gives
+    # the name and nothing may replace it: the method then returns what that
+    # def returns. One below a statement that may call the name first is left
+    # out, since until Ruby reads the alias the method above it answers.
+    # @rbs texts: Hash[String, String]
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs reasons: Hash[[String, Integer], String]
+    #: (Hash[String, String], Array[Redefined::Definition], Hash[[String, Integer], String]) -> Hash[[String, String, bool], String]
+    def lasting_aliases(texts, definitions, reasons)
+      made = texts.flat_map { |path, text| Outline.aliases(text, hooks: HOOKS).map { |owner, name, singleton, copied| [path, owner, name, singleton, copied] } } #: Array[[String, String, String, bool, String]]
+      return {} if made.empty?
+
+      copies = definitions.select { Redefined.copy?(_1) }.group_by { [_1.path, _1.names&.first] }
+      early = Hash.new { |all, path| all[path] = Outline.called_early(texts.fetch(path)) } #: Hash[String, Array[Integer]]
+      made.filter_map do |path, owner, name, singleton, copied|
+        found = (copies[[path, name]] || []).select { |each| (each.owners || []).include?(owner.delete_prefix("::")) && each.singleton == singleton }
+        place = found.first
+        next if place.nil? || Redefined.other(place, definitions) || reasons.key?([path, place.line]) || early[path].include?(place.line)
+
+        [[owner, name, singleton], copied] #: [[String, String, bool], String]
+      end.to_h
+    end
+
     # Each instance method that takes the name of a writer in the booted
     # app, with whether Ruby made it. A plain project boots nothing.
     # @rbs facts: Facts
@@ -3490,34 +3514,6 @@ module Sigfactory
       readers_written = written_readers(facts, declared, writer)
       readers = checked.flat_map { |path| Outline.attribute_readers(code_text(path), hooks: HOOKS) }
                        .to_h { |owner, name, variable| [[owner, name], variable] } #: Hash[[String, String], String]
-      # Off by default until it is measured, with declared overrides
-      # (SIGFACTORY_OVERRIDES_ALIASES=1): a method an alias makes returns
-      # what the def it copies returns (Outline.aliases).
-      aliases = {} #: Hash[[String, String, bool], String]
-      if ENV["SIGFACTORY_OVERRIDES_ALIASES"] == "1"
-        # One text settles which def an alias copies only where no other
-        # text defines the alias's name or the copied name on the same
-        # owner: the result decided for a name is the union of every def
-        # of it, and which text Ruby loads last is not in the text.
-        texts = checked.to_h { |path| [path, code_text(path)] }
-        defined_in = Hash.new { |hash, key| hash[key] = [] } #: Hash[[String, String, bool], Array[String]]
-        texts.each do |path, text|
-          Outline.of(text, hooks: HOOKS).each do |namespace|
-            namespace.defined_methods.each { |method| defined_in[["::#{namespace.name.delete_prefix("::")}", method.name, method.singleton]] |= [path] }
-          end
-        end
-        # An alias in a class some text prepends to may copy the prepended
-        # module's method (Outline.prepended).
-        prepended = texts.each_value.flat_map { Outline.prepended(_1) }.to_set
-        texts.each_value do |text|
-          Outline.aliases(text, hooks: HOOKS).each do |owner, name, singleton, copied|
-            next if prepended.include?(Outline::ANY_CLASS) || prepended.include?(owner.split("::").last.to_s)
-            next if defined_in.fetch([owner, name, singleton], []).size > 1 || defined_in.fetch([owner, copied, singleton], []).size > 1
-
-            aliases[[owner, name, singleton]] = copied
-          end
-        end
-      end
       in_blocks = checked.flat_map { |path| Outline.block_defs(code_text(path), once: RUNS_ONCE).map { "#{path}:#{_1}" } }
       ending = raising_defs(checked, facts, writer)
       module_supers = checked.flat_map { |path| Outline.module_supers(code_text(path)).map { "#{path}:#{_1}" } }
@@ -3639,6 +3635,7 @@ module Sigfactory
         # it in later.
         redefined = OtherBodies.reasons(every_text, plain? ? late : Redefined.definitions(every_text), elsewhere.given).merge(redefined)
       end
+      aliases = lasting_aliases(texts, late, redefined)
       sets = Workspace.variable_sets(apart.merge(texts), responders: responders(texts, facts))
       everywhere = Workspace.on_every_object(hierarchy, facts)
       unshown = Workspace.with_every(Workspace.made_writers(every_text, shown_writers, facts, at_boot), everywhere)
@@ -5003,7 +5000,7 @@ module Sigfactory
     
     KEYED_SWITCHES = %w[
       SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS
-      SIGFACTORY_HANDED_ON SIGFACTORY_HELPER_WRITE_CALLS SIGFACTORY_INTERFACES SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LEDGER SIGFACTORY_MACRO_SENDS SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
+      SIGFACTORY_HANDED_ON SIGFACTORY_HELPER_WRITE_CALLS SIGFACTORY_INTERFACES SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LEDGER SIGFACTORY_MACRO_SENDS SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE
       SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_ACCESSOR_CALLERS
       SIGFACTORY_UNSAVED_BODIES SIGFACTORY_WRITER_READS SIGFACTORY_ATTACHMENT_SENDS SIGFACTORY_GROUPED_RELATIONS SIGFACTORY_LITERAL_CONSTANTS

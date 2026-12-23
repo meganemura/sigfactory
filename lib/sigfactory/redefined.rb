@@ -545,6 +545,15 @@ module Sigfactory
       [named, aliases, wild]
     end
 
+    # The statements that give a def of their class another name.
+    COPIES = %w[alias alias_method].freeze #: Array[String]
+
+    # Whether the definition is such a statement, for one name that its text
+    # writes.
+    # @rbs definition: Definition
+    #: (Definition) -> bool
+    def self.copy?(definition) = COPIES.include?(definition.label) && definition.settled && definition.names&.size == 1 && definition.names&.first.is_a?(String)
+
     # The place of each def ("path", line) that another definition may
     # replace, with the reason. With static, only the definitions the text
     # settles count: one whose names or owners it leaves open (a computed
@@ -561,9 +570,10 @@ module Sigfactory
     #: (Hash[String, String], ?static: bool, ?among: Array[Definition]?) -> Hash[[String, Integer], String]
     def self.places(texts, static: false, among: nil)
       found = among || definitions(texts)
+      found = found.reject { open?(_1) } if static
       reasons = {} #: Hash[[String, Integer], String]
       found.select { _1.def && texts.key?(_1.path) }.each do |mine|
-        other = found.find { |each| !each.equal?(mine) && !(static && open?(each)) && same?(mine, each) && !before?(each, mine) }
+        other = other(mine, found)
         next unless other
 
         why = if other.def then "a def at #{other.path}:#{other.line} defines it again"
@@ -574,6 +584,12 @@ module Sigfactory
       end
       reasons
     end
+
+    # The first of the definitions that may replace the one.
+    # @rbs mine: Definition
+    # @rbs found: Array[Definition]
+    #: (Definition, Array[Definition]) -> Definition?
+    def self.other(mine, found) = found.find { |each| !each.equal?(mine) && same?(mine, each) && !before?(each, mine) }
 
     # The definitions with the names of each prepend: the instance methods
     # the texts define on the module it names, or any name where it names
