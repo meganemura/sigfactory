@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 # A delegate hands its arguments on as they came, so it takes what the
-# method it calls takes, and a reader takes none.
+# method it calls takes, and a reader takes none. A method that Rails'
+# helper_method writes for the views does the same with the controller's.
 require "test_helper"
 
 class DelegateParametersTest < Minitest::Test
@@ -13,6 +14,15 @@ class DelegateParametersTest < Minitest::Test
   LINES = {
     "email" => "()", "contact_name" => "()", "buyer_email" => "(*untyped, **untyped)", "bills" => "(untyped count)", "quantity" => "(*untyped, **untyped)", "sku" => "(*untyped, **untyped)",
     "payer_name" => "(*untyped, **untyped)", "badge" => "(*untyped, **untyped)", "settings" => "(?untyped more)", "preferences" => "()"
+  }.freeze
+
+  # The same for what helper_method writes for a mailer's views. A mailer below
+  # answers `tone` with another def, code gives one mailer a `mark`,
+  # another file writes `plain` and the views' own `bell` again (what the boot
+  # shows of the last one stands), and `action_name` is Rails' own.
+  HELPERS = {
+    "open?" => "()", "badge_for" => "(untyped size, ?name: untyped)", "till" => "(*untyped numbers)", "tone" => "(*untyped, **untyped)",
+    "mark" => "(*untyped, **untyped)", "plain" => "(*untyped, **untyped)", "bell" => "(*untyped times)", "action_name" => "(*untyped, **untyped)"
   }.freeze
 
   def test_a_delegate_takes_what_the_method_it_calls_takes
@@ -36,11 +46,41 @@ class DelegateParametersTest < Minitest::Test
       File.write(customer, "#{File.read(customer)}\nclass Customer\n  def badge(size) = size.to_s\n  after_find { def self.badge(*sizes) = sizes.join }\nend\n")
       item = File.join(dir, "app/models/line_item.rb")
       File.write(item, "#{File.read(item)}\nclass LineItem\n  def self.bills(count) = [count.to_s]\n  def self.sku = \"\"\nend\nLineItem.define_singleton_method(:sku) { |x = 1| x }\n")
+      mailers = File.join(dir, "app/mailers")
+      FileUtils.mkdir_p(File.join(mailers, "concerns"))
+      File.write(File.join(mailers, "concerns/staffed.rb"), <<~'RUBY')
+        module Staffed
+          extend ActiveSupport::Concern
+          included { helper_method :open?, :badge_for, :tone, :mark, :plain, :action_name }
+
+          private
+
+          def open? = true
+          def badge_for(size, name: nil) = "#{size} #{name}"
+          def tone(level) = level.to_s
+          def mark(level) = level.to_s
+          def plain(level) = level.to_s
+        end
+      RUBY
+      File.write(File.join(mailers, "desk_mailer.rb"), <<~'RUBY')
+        class DeskMailer < ActionMailer::Base
+          include Staffed
+          helper_method :till, :bell
+          before_action { def self.mark(*levels) = levels.join }
+          def till(*numbers) = numbers.size
+          def bell(times) = times.to_s
+        end
+      RUBY
+      File.write(File.join(mailers, "late_desk_mailer.rb"), "class LateDeskMailer < DeskMailer\n  def tone(level = 1, *) = level.to_s\nend\n")
+      File.write(File.join(dir, "config/initializers/desks.rb"), "Rails.application.config.to_prepare { DeskMailer.define_method(:plain) { |*levels| levels.join } }\nRails.application.config.to_prepare { DeskMailer::HelperMethods.define_method(:bell) { |*times| times.join } }\n")
       status, out, err = Shop.sigfactory(dir, "rbs")
       assert_equal 0, status, [out, err].join
       text = File.read(File.join(dir, "sig/sigfactory/order.rbs"))
       found = LINES.keys.to_h { |name| [name, text[/def #{name}: (\([^{]*\)) \?\{/, 1]] }
       assert_equal LINES, found
+      text = File.read(File.join(dir, "sig/sigfactory/desk_mailer/helper_methods.rbs"))
+      found = HELPERS.keys.to_h { |name| [name, text[/def #{Regexp.escape(name)}: (\([^{]*\)) \?\{/, 1]] }
+      assert_equal HELPERS, found
       rows = JSON.parse(File.read(File.join(dir, ".sigfactory/results.json"))).fetch("parameters").select { _1["owner"] == "::Order" }
       kept = LINES.select { _2.start_with?("(*") }.keys
       assert_equal kept.product(%w[* **]).sort, rows.filter_map { _1.values_at("method", "parameter") if _1["reason"].to_s.start_with?("it hands its arguments to") }.sort

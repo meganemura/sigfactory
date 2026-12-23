@@ -81,6 +81,8 @@ With every read followed:
 
 A `delegate` line has no body to read. It hands its arguments on as they came, so the method has the parameters of the one it calls, where the booted app shows which one that is: a reader of a column or an association takes none, and a method of the app has its own. A call with other arguments raises in the target. Five things keep `(*untyped, **untyped)`: a target of several classes, a class below the target's that answers with its own method, a definition elsewhere in the texts that may take the place of one of the methods on the way (a `def self.tag` in a callback's block among them), a class below the model that declares the association again with another class, and `allow_nil: true`, where a nil target gives nil whatever the arguments are.
 
+The method that `helper_method` writes into a controller's `HelperMethods` module hands its arguments on the same way, with `send` (the contract `actionpack/helper_methods` proves it). It has the parameters of the controller's method where the app holds one def of the name for that controller and every class below it. Where a class below has its own def, where the method is Rails' own, or where a text may write the name again, it takes any arguments as before.
+
 On the same four applications, with the switches of the last table on, Campfire as it is, and views and tests left as an app has them by default:
 
 | | parameters | with a class | with an interface | `top` | untyped |

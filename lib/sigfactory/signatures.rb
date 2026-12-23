@@ -2366,6 +2366,29 @@ module Sigfactory
         "::#{target}##{name}" if [*record.attributes, *record.associations].any? { _1.name == name }
       end
 
+      # The method of a controller's or a mailer's that a method which
+      # helper_method writes hands its arguments to, as they came, where
+      # the facts settle it: the one def of the name that an object of the
+      # class, or of one below it, can run. nil where there are several or
+      # none, where a signature gives the name another shape, and where the
+      # views of a class that is not below this one mix the module in, whose
+      # `controller` is another object.
+      # @rbs owner: String
+      # @rbs name: String
+      #: (String, String) -> String?
+      def helper_takes(owner, name)
+        family = [owner, *below(owner)]
+        return nil if @facts.views.any? { |view| view.helpers.include?("#{owner}::HelperMethods") && !family.include?(view.owner.delete_prefix("::")) }
+
+        places = family.flat_map { [_1, *ancestors_of(_1, false).map(&:first)] }.uniq
+        return nil if places.any? { @declared.answers?(_1, :instance, name) || late(_1, false, name) }
+
+        # A library's own method takes what its version says, which no text
+        # of the app shows.
+        found = places.select { defines?(_1, false, name) }
+        "::#{found.first}##{name}" if found.size == 1 && !outside?(found.first.to_s)
+      end
+
       # Whether a file of the app defines the method on the class or module
       # itself.
       # @rbs owner: String
