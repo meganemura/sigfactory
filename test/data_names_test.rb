@@ -1,0 +1,93 @@
+# frozen_string_literal: true
+
+require_relative "test_helper"
+
+class DataNamesTest < Minitest::Test
+  # The names of a text that something may still call, with the text read
+  # beside others that may define a method.
+  def left(text, others = {})
+    texts = { "a.rb" => text, **others }
+    names = Sigfactory::Parameters.names_in("a.rb", text, data: true)
+    found = Sigfactory::DataNames.settled(names, Sigfactory::DataNames.lost(names, texts))
+    found.select { %w[symbol string].include?(_1.how) }.map { _1.name.to_s }
+  end
+
+  def test_a_key_of_a_lookup_names_no_method
+    assert_empty left("params[:period]")
+    assert_empty left("params.require(:boost).permit(:content, tags: [:name])")
+    assert_empty left("params.fetch(:page)")
+    assert_empty left(%(row["body"].dig("html", "text")))
+    assert_empty left(%(ENV["RACK_ENV"]))
+    assert_empty left("flash[:notice]")
+  end
+
+  # The second argument of fetch is a value that the call may give back.
+  def test_what_a_lookup_may_give_back_is_still_a_name
+    assert_equal %w[close], left("send_it(params.fetch(:how, :close))")
+    assert_equal %w[close], left("params[:how] || :close")
+    assert_equal %w[close], left("Hooks[:close]")
+    assert_equal %w[close], left("queue.delete(:close)")
+    assert_equal %w[close], left("params[*list, :close]")
+  end
+
+  def test_the_words_of_a_test_name_no_method
+    assert_empty left(%(describe "link_post" do\n  it "close" do\n    expect(close).to eq("done")\n    expect(page).to include("note")\n  end\nend))
+    assert_empty left(%(test "payload" do\n  assert_equal "post", form["method"]\nend))
+    assert_empty left(%(allow(user).to receive(:avatar).and_return(1)\nUser.stubs(:find_by_token).returns(nil)\nWebMock.stub_request(:post, url)))
+    # `describe :close` and `its(:close)` may be read as a method's name.
+    assert_equal %w[close close], left("describe(:close) { }\nits(:close) { }")
+  end
+
+  def test_a_stand_in_that_holds_the_method_may_run_it
+    assert_equal %w[close], left("allow(order).to receive(:close).and_wrap_original { |method| method.call(1) }")
+  end
+
+  def test_an_option_that_is_compared_or_written_out_names_no_method
+    assert_empty left("before_action only: %i[create destroy]")
+    assert_equal %w[close], left("before_action :close, except: :index")
+    assert_empty left("allow_guests only: :index")
+    assert_empty left("validates on: :create")
+    assert_empty left(%(form_tag(url, class: "link_post", method: :delete)))
+    assert_empty left("render formats: :html, status: :created")
+    assert_empty left("render :edit")
+    assert_empty left("resources only: :index, param: :token")
+    # Any other option may take the name of a method.
+    assert_equal %w[close], left("rescue_from with: :close")
+    assert_equal %w[close], left("has_many before_add: :close")
+    assert_equal %w[close], left("keep method: :close")
+  end
+
+  def test_a_name_that_a_line_defines_is_no_call_of_it
+    assert_empty left("attr_reader :period\nLine = Data.define(:sku, :price)")
+    assert_empty left("create_table :orders do |t|\n  t.string :query, null: false\n  t.index [:query, :note]\nend\nadd_index :orders, :token")
+    # Only the table's own lines.
+    assert_equal %w[close], left("create_table :orders do |t|\n  hook.string :close\nend")
+    assert_equal %w[token], left("config.other_parameters += %i[token]")
+    assert_empty left("config.filter_parameters += %i[token]")
+  end
+
+  # The lists speak of the methods of the libraries.
+  def test_a_method_of_the_app_with_the_name_takes_the_claim_away
+    assert_equal %w[close], left(%(test "close"), "b.rb" => "module Helper\n  def test(name) = Runner.add(name)\nend\n")
+    assert_equal %w[close], left(%(test "close"), "b.rb" => "class Suite\n  %i[test].each { |name| define_method(name) { |x| x } }\nend\n")
+    assert_equal %w[close], left("params.require(:close)", "b.rb" => "class A\n  attr_accessor :params\nend\n").uniq
+    assert_empty left(%(test "close"), "b.rb" => "class A\n  prepend Outside\nend\n")
+  end
+
+  # A name comes out of these calls only as a value, and a macro that takes a
+  # value may name any method.
+  def test_a_macro_that_takes_names_from_a_value_opens_every_method
+    loose = ->(text) { Sigfactory::Parameters.names_in("a.rb", text, data: true).any? { _1.how == "loose" && _1.name.nil? } }
+
+    assert loose.("delegate(*Line.members, to: :line)")
+    assert loose.("helper_method(*attr_reader(:close))")
+    assert loose.("delegate(name, to: :line)")
+    refute loose.("delegate :sku, :price, to: :line")
+    refute loose.("delegate(*%i[sku price], to: :line)")
+  end
+
+  def test_a_text_read_without_the_lists_keeps_every_name
+    names = Sigfactory::Parameters.names_in("a.rb", "params[:period]")
+    assert_equal [["symbol", "period"]], names.map { [_1.how, _1.name] }
+  end
+end

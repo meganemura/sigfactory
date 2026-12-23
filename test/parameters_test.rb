@@ -29,6 +29,18 @@ class ParametersTest < Minitest::Test
 
   def decide(method, calls, names = []) = P.decide([method], calls, names).to_h { [_1.parameter, _1.type || _1.reason] }
 
+  # Rails calls an object given to a callback, and an attribute's method, by a
+  # name that it makes, with a value that no text shows.
+  def test_the_names_that_rails_makes_of_a_macro
+    names = ->(code) { P.names_in(PATH, "class Order\n  #{code}\nend\n").select { _1.how == "made" }.map(&:name) }
+    assert_equal ["before_ship"], names.("before_ship STAMP")
+    assert_equal ["after_ship"], names.("after_ship Stamp.new, if: :paid?")
+    assert_empty names.("before_ship :stamp, if: :paid?")
+    assert_equal %w[attribute_was _wasattribute _wasattribute_was], names.("attribute_method_suffix \"_was\"")
+    assert_includes names.("attribute_method_affix prefix: \"reset_\", suffix: \"!\""), "reset_attribute!"
+    assert_equal [nil], names.("attribute_method_prefix(*PREFIXES)")
+  end
+
   # The checkers name no declaration for a read of a tuple or a record.
   def test_a_read_of_a_tuple_or_a_record_reaches_the_method_of_array_or_hash
     assert_equal ["::Array#first"], P.answered([], "first", "[::Integer, ::String]")

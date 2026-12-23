@@ -41,7 +41,9 @@ module Sigfactory
         last.elements.each do |pair|
           next unless pair.is_a?(Prism::AssocNode) && (key = pair.key).is_a?(Prism::SymbolNode) && (name = key.unescaped)
 
-          (type = type(pair.value)) && keys[name] = type
+          # The last value under a key wins.
+          type = type(pair.value)
+          type ? keys[name] = type : keys.delete(name)
         end
       end
       [places, keys]

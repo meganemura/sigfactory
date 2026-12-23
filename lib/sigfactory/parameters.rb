@@ -7,6 +7,7 @@ require_relative "assigned"
 require_relative "literal"
 require_relative "closed_world"
 require_relative "computed_names"
+require_relative "data_names"
 require_relative "elsewhere"
 require_relative "facts"
 require_relative "captured_self"
@@ -104,7 +105,8 @@ module Sigfactory
     # A "super" name is the method a super hands its arguments up from, where
     # the classes do not say what stands above it (Frame), nil where the text
     # does not give the name. A "loose" name is a computed send in a block,
-    # whose self may be any object. A "run" name is a word of a string that
+    # whose self may be any object. A "made" name is one that Rails makes of
+    # what a class macro takes. A "run" name is a word of a string that
     # is run as code, or of one given to ERB, nil where the text does not
     # give the string. A "partly" name
     # is one of which the text gives the start and the end, with a null
@@ -172,9 +174,13 @@ module Sigfactory
     # only what the classes say. A "module" may be prepended anywhere, and a
     # "loose" body (a block, a singleton) belongs to an object or a class
     # that the text does not name.
+    #
+    # data has the literals of the text that a call takes as plain data
+    # (DataNames), each with what would take that away.
     Frame = Data.define(
       :kind, #: String
-      :name #: String?
+      :name, #: String?
+      :data #: Hash[Prism::Node, Array[String]]
     )
 
     # What was decided for one parameter: its type, or nil with the reason.
@@ -764,7 +770,9 @@ module Sigfactory
     def self.in_a_string(method, names)
       # A class that the string makes may call an initialize through super.
       asked = [called_as(method), method.name]
-      name = names.find { _1.how == "run" && (_1.name.nil? || asked.include?(_1.name)) } or return
+      name = names.find { %w[run made].include?(_1.how) && (_1.name.nil? || asked.include?(_1.name)) } or return
+      return "Rails makes a name of what the macro at #{name.path}:#{name.line} takes, and may call it by that" if name.how == "made"
+
       "the string run as code at #{name.path}:#{name.line} may call it"
     end
 
@@ -1035,13 +1043,19 @@ module Sigfactory
     # call of the send family on self whose name is no literal, with the
     # class or module it is written in. A symbol that is a hash's key or a
     # keyword, or that a visibility call names, calls nothing.
+    #
+    # With data, a literal that its call takes as plain data is a "data" name
+    # instead, and around says what it is without that call ("symbol" or
+    # "string") and then what would take the claim on the call away.
     # @rbs path: String
     # @rbs text: String
-    #: (String, String) -> Array[Name]
-    def self.names_in(path, text)
+    # @rbs data: bool
+    #: (String, String, ?data: bool) -> Array[Name]
+    def self.names_in(path, text, data: false)
       found = [] #: Array[Name]
       tree = Prism.parse(text).value
-      walk(tree, [], path, found, false, nil, Frame.new(kind: "loose", name: nil))
+      walk(tree, [], path, found, false, nil, Frame.new(kind: "loose", name: nil, data: data ? DataNames.in(tree) : NO_DATA))
+      found.concat(DataNames.taking(tree).map { Name.new(path: path, line: _1.location.start_line, owner: nil, name: nil, how: "loose", passes: nil, around: []) }) if data
       # The macro that takes the name may stand in any class, since a hash or
       # a call can hand it on.
       found + Elsewhere.handlers(tree).map { Name.new(path: path, line: _1.location.start_line, owner: nil, name: nil, how: "loose", passes: nil, around: []) }
@@ -1084,10 +1098,10 @@ module Sigfactory
         above = node.is_a?(Prism::ClassNode) ? node.superclass : nil
         plain = above.nil? || above.is_a?(Prism::ConstantReadNode) || above.is_a?(Prism::ConstantPathNode) || record?(above)
         kind = node.is_a?(Prism::ModuleNode) ? (concern?(node) ? "concern" : "module") : (plain ? "class" : "loose")
-        node.compact_child_nodes.each { walk(_1, inner, path, found, false, nil, Frame.new(kind: kind, name: nil)) }
+        node.compact_child_nodes.each { walk(_1, inner, path, found, false, nil, frame.with(kind: kind, name: nil)) }
         return
       when Prism::SingletonClassNode
-        node.compact_child_nodes.each { walk(_1, nesting, path, found, false, blocked, Frame.new(kind: "loose", name: nil)) }
+        node.compact_child_nodes.each { walk(_1, nesting, path, found, false, blocked, frame.with(kind: "loose", name: nil)) }
         return
       when Prism::ConstantWriteNode
         # `Line = Data.define(:sku) do` runs its block on the class it
@@ -1096,7 +1110,7 @@ module Sigfactory
         if !blocked && frame.name.nil? && value.is_a?(Prism::CallNode) && record?(value) && (body = value.block).is_a?(Prism::BlockNode) &&
            (value.arguments&.arguments || []).all?(Prism::SymbolNode)
           value.arguments&.then { walk(_1, nesting, path, found, false, nil, frame) }
-          walk(body, nesting + [node.name.to_s], path, found, false, nil, Frame.new(kind: "class", name: nil))
+          walk(body, nesting + [node.name.to_s], path, found, false, nil, frame.with(kind: "class", name: nil))
           return
         end
       when Prism::AssocNode
@@ -1110,9 +1124,9 @@ module Sigfactory
         walk(node.key, nesting, path, found, false, blocked, frame) unless node.key.is_a?(Prism::SymbolNode)
         return
       when Prism::SymbolNode
-        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: node.unescaped, how: "symbol", passes: nil, around: []) unless quiet
+        found << literal_name(path, node, owner, "symbol", frame) unless quiet
       when Prism::StringNode
-        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: node.unescaped, how: "string", passes: nil, around: []) unless quiet
+        found << literal_name(path, node, owner, "string", frame) unless quiet
         command_words(node).each { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: _1, how: "string", passes: nil, around: []) }
       when Prism::XStringNode
         command_words(node).each { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: _1, how: "string", passes: nil, around: []) }
@@ -1146,13 +1160,14 @@ module Sigfactory
         publishes(node).each { note.(_1, "published") }
         run_words(node).each { note.(_1, "run") }
         page_words(node).each { note.(_1, "run") }
+        rails_words(node).each { note.(_1, "made") }
         taken = (blocked || []) | [ITERATORS.include?(node.name.to_s) ? node.name.to_s : ANY_CALL]
         hushed = VISIBILITY.include?(node.name.to_s) && node.receiver.nil?
         (given_names(node) & ITERATORS).each { note.(_1, "defines") }
         # Active Support runs the block of a concern's `class_methods do` on
         # the module ClassMethods, whose methods the classes answer.
         if node.name == :class_methods && frame.kind == "concern" && frame.name.nil? && !blocked && node.receiver.nil? && node.arguments.nil? && (body = node.block).is_a?(Prism::BlockNode)
-          walk(body, nesting + ["ClassMethods"], path, found, false, nil, Frame.new(kind: "module", name: nil))
+          walk(body, nesting + ["ClassMethods"], path, found, false, nil, frame.with(kind: "module", name: nil))
           return
         end
         node.compact_child_nodes.each do |part|
@@ -1184,11 +1199,22 @@ module Sigfactory
         found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: "published", passes: nil, around: [])
       end
       if node.is_a?(Prism::DefNode)
-        frame = Frame.new(kind: node.receiver || frame.name ? "loose" : frame.kind, name: node.name.to_s)
+        frame = frame.with(kind: node.receiver || frame.name ? "loose" : frame.kind, name: node.name.to_s)
       end
       # super hands its block to a method the text does not name.
       blocked = [ANY_CALL] if node.is_a?(Prism::LambdaNode) || node.is_a?(Prism::SuperNode) || node.is_a?(Prism::ForwardingSuperNode)
       node.compact_child_nodes.each { walk(_1, nesting, path, found, false, blocked, frame) }
+    end
+
+    # @rbs path: String
+    # @rbs node: Prism::SymbolNode | Prism::StringNode
+    # @rbs owner: String?
+    # @rbs how: String
+    # @rbs frame: Frame
+    #: (String, Prism::SymbolNode | Prism::StringNode, String?, String, Frame) -> Name
+    def self.literal_name(path, node, owner, how, frame)
+      asked = frame.data.fetch(node, nil)
+      Name.new(path: path, line: node.location.start_line, owner: owner, name: node.unescaped, how: asked ? "data" : how, passes: nil, around: asked ? [how, *asked] : [])
     end
 
     # What stands among the iterators around a call for a call that may run its
@@ -1274,6 +1300,9 @@ module Sigfactory
       text.scan(Elsewhere::WORD).map(&:to_s)
     end
 
+    # The literals of a text read without them.
+    NO_DATA = Hash.new.freeze #: Hash[Prism::Node, Array[String]]
+
     # Whether the call runs, now or later, a method whose name it takes from
     # a value, in another place than a send does.
     # @rbs node: Prism::CallNode
@@ -1307,9 +1336,9 @@ module Sigfactory
       if BODIES.include?(call.name)
         name = call.arguments&.arguments&.first
         literal = name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode) ? name.unescaped : nil
-        return Frame.new(kind: "loose", name: literal)
+        return frame.with(kind: "loose", name: literal)
       end
-      frame.name ? frame : Frame.new(kind: record?(call) ? "class" : "loose", name: nil)
+      frame.name ? frame : frame.with(kind: record?(call) ? "class" : "loose", name: nil)
     end
 
     # Whether the module's body extends Active Support's Concern.
@@ -1342,6 +1371,29 @@ module Sigfactory
       code = node.arguments&.arguments&.first or return []
       code_words(code)
     end
+
+    # The names that Rails makes of what a class macro takes and calls with
+    # a value of its own: `before_ship STAMP` calls STAMP.before_ship(record)
+    # (ActiveModel::Callbacks), and `attribute_method_suffix "_was"` has a
+    # record run attribute_was("code").
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> Array[String?]
+    def self.rails_words(node)
+      return [] unless node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
+
+      given = node.arguments&.arguments || [] #: Array[Prism::Node]
+      # A symbol names a method itself, and is read as a name already.
+      return given.all? { _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::KeywordHashNode) } ? [] : [node.name.to_s] if node.name.match?(/\A(?:before|after|around)_/)
+      return [] unless ATTRIBUTE_MACROS.include?(node.name)
+
+      parts = given.flat_map { _1.is_a?(Prism::KeywordHashNode) || _1.is_a?(Prism::HashNode) ? _1.elements.reject { |pair| pair.is_a?(Prism::AssocNode) && pair.key.slice == "parameters:" }.map { |pair| pair.is_a?(Prism::AssocNode) ? pair.value : pair } : [_1] }
+      return [nil] unless parts.all?(Prism::StringNode)
+
+      words = parts.filter_map { _1.unescaped if _1.is_a?(Prism::StringNode) }
+      [*words.map { "attribute#{_1}" }, *words.map { "#{_1}attribute" }, *words.product(words).map { |before, after| "#{before}attribute#{after}" }].uniq
+    end
+
+    ATTRIBUTE_MACROS = %i[attribute_method_prefix attribute_method_suffix attribute_method_affix].freeze #: Array[Symbol]
 
     # The words of a value that is run as code, with nil where the text does
     # not give the whole string. true, false, and nil are no code.
