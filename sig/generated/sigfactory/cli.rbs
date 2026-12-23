@@ -72,9 +72,10 @@ module Sigfactory
 
     # The project and the declarations with the libraries the Steepfile
     # names, nil when there is no Steepfile or its collection is not
-    # installed.
-    # : () -> [Project, Declarations]?
-    def library_declarations: () -> [ Project, Declarations ]?
+    # installed. The project is read as the facts say.
+    # @rbs facts: Facts?
+    # : (Facts?) -> [Project, Declarations]?
+    def library_declarations: (Facts?) -> [ Project, Declarations ]?
 
     # The project, with a note of the libraries it leaves out. A command
     # that opens it again, as init does, says so once.
