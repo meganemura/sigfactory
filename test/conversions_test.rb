@@ -50,7 +50,7 @@ class ConversionsTest < Minitest::Test
       assert names == every || names == ["to_i"], "#{text}: #{names}"
     end
     assert_equal %w[to_i], strange("class_eval 'alias_method :\"to_\\x69\", :x'")
-    assert_equal every, strange('alias_method "to_" + "i", :x')
+    assert_equal %w[to_i], strange('alias_method "to_" + "i", :x')
     assert_equal every, strange("define_method(\"to_\#{kind}\") { 1 }")
     ["define_method(\"\#{name}?\") { 1 }", "alias_method :\"plain_\#{name}\", name", "define_method(:label) { 1 }", "%i[a b].each { |name| define_method(name) { 1 } }", "class_eval \"def \#{name}=(value)\\n  1\\nend\"",
      "class_eval \"def label = \#{body}\"", "send(name, 1)", "send(\"\#{name}=\", 1)", "instance_eval(&block)", "class_eval { attr_reader :a }", "attr_reader :a, :b", "Struct.new(:a, keyword_init: true)", "Box.new(*names)",
@@ -70,6 +70,19 @@ class ConversionsTest < Minitest::Test
      "op = \"A b\".downcase\nsend(op, 1)", "op = params[:op]\nsend(op, a)"].each { |text| assert_empty strange(text), text }
   end
 
+  # A macro makes a reader under the name it is handed, so a name put
+  # together from literals counts whatever takes it.
+  def test_a_macro_that_makes_a_reader
+    every = %w[to_i to_f to_d to_s]
+    ["class_attribute (\"to_\" + \"i\").to_sym", "config_accessor (\"to_\" + \"i\").to_sym", "singleton_class.class_attribute %w[to i].join(\"_\")", "macro_of_a_gem \"to_\" + \"i\"", "macro_of_a_gem \"to_\#{\"i\"}\"", "class_attribute :to_i",
+     "delegate :i, to: :code, prefix: :to", "delegate :i, to: :to, prefix: true", "delegate :i, to: :code, prefix: name", "store_accessor :to, :i, prefix: true"].each { |text| assert_equal %w[to_i], strange(text), text }
+    ["class_attribute name", "mattr_accessor name", "cattr_reader(*names)", "thread_mattr_accessor name", "attr_internal name", "redefine_method(name) { 1 }", "attribute name, :string", "alias_attribute name, :code", "store_accessor :data, *names",
+     "has_one name", "attribute \"TO_I\".downcase", "macro_of_a_gem :\"to_\#{name}\"", "op = :class_attribute", "delegate name, to: :code, prefix: :to"].each { |text| assert_equal every, strange(text), text }
+    ["class_attribute :a, default: value", "delegate :a, to: :code, prefix: true", "delegate name, to: :code", "attribute :a, :integer", "has_many :lines, dependent: :destroy", "type = :attribute", "store_accessor :a, :b, suffix: true",
+     "%i[a b].each { |name| class_attribute name }", "class_attribute \"a_\#{name}\"", "value.public_send(\"to_\#{kind}\")", "value.send((\"to_\" + kind).to_sym)", "value.respond_to?(\"to_\#{kind}\")", "\"go_to_\#{name}\"", "\"\#{a}_\#{b}\""
+    ].each { |text| assert_empty strange(text), text }
+  end
+
   # A conversion that ends with a call of Kernel shows the class only where
   # no text gives the name of that method to anything else.
   def test_a_method_of_kernel_that_a_text_replaces
@@ -78,6 +91,10 @@ class ConversionsTest < Minitest::Test
      "class_eval <<~CODE\n  def Integer(*) = 1\nCODE"].each do |text|
       assert_includes Sigfactory::Conversions.strange("app/a.rb" => "def to_i = Integer(code)", "lib/b.rb" => text).keys, "to_i", text
     end
+    ["def `(command) = 42", "alias ` label", "define_method(:`) { |command| 42 }", "class_eval \"def `(command) = 42\""].each do |text|
+      assert_equal %w[to_s], Sigfactory::Conversions.strange("app/a.rb" => "def to_s = `true`", "lib/b.rb" => text).keys, text
+    end
+    assert_empty Sigfactory::Conversions.strange("app/a.rb" => "def to_s = `true`", "lib/b.rb" => "`ls \#{name}`")
     assert_equal %w[to_i], strange("alias raise replacement\ndef to_i = raise")
     assert_equal %w[to_s], strange("def String(value) = value\ndef to_i = Integer(code)\ndef to_s = String(code)")
     ["Integer(3)", "::Integer", "value.is_a?(Integer)", "alias number Integer", "\"an Integer of it\"", "# alias Integer code", "Kernel.Integer(3)", "alias Float code"].each do |text|

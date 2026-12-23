@@ -24,6 +24,9 @@ module Sigfactory
     # The method of Kernel that gives the class, or raises.
     KERNEL: Hash[String, Symbol]
 
+    # The method that a command in backticks calls.
+    COMMAND: Symbol
+
     # What answers a conversion that its object has no method for. Every
     # object has a to_s, but one that starts from nothing.
     MISSING: String
@@ -33,6 +36,13 @@ module Sigfactory
     # The calls that make a method, with how the text says its name: the
     # first argument, the last one, or each.
     MAKERS: Hash[Symbol, Symbol]
+
+    # The ones of Rails. Their names are not looked for as values, since
+    # `:attribute` and `:delegate` are words of an app too.
+    MACROS: Hash[Symbol, Symbol]
+
+    # The calls that put a part of its own around the names they take.
+    AFFIXING: Array[Symbol]
 
     # What runs a text, which may make any.
     EVALS: Array[Symbol]
@@ -145,11 +155,35 @@ module Sigfactory
     # : (Prism::CallNode, Set[Prism::Node]) -> Array[String]
     def self.made: (Prism::CallNode, Set[Prism::Node]) -> Array[String]
 
+    # The conversions that `delegate :i, to: :code, prefix: :to` may make: a
+    # name with a part in front of it or behind it.
+    # @rbs name: Symbol
+    # @rbs given: Array[Prism::Node]
+    # : (Symbol, Array[Prism::Node]) -> Array[String]
+    def self.affixed: (Symbol, Array[Prism::Node]) -> Array[String]
+
     # The arguments that name what a maker makes.
     # @rbs name: Symbol
     # @rbs given: Array[Prism::Node]
     # : (Symbol, Array[Prism::Node]) -> Array[Prism::Node]
     def self.naming: (Symbol, Array[Prism::Node]) -> Array[Prism::Node]
+
+    # The conversions that a text put together with a literal may name,
+    # whatever takes it: a macro of a gem makes a method under the name it is
+    # handed. A single letter, as in `"#{name}_s"`, says too little.
+    # @rbs node: Prism::Node
+    # @rbs quiet: Set[Prism::Node]
+    # : (Prism::Node, Set[Prism::Node]) -> Array[String]
+    def self.composed: (Prism::Node, Set[Prism::Node]) -> Array[String]
+
+    # What an expression that gives one text is made of. A write in it is
+    # none of them, since it hands the name on.
+    PARTS: Array[singleton(Prism::Node)]
+
+    # An expression and the parts that put its text together.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def self.within: (Prism::Node) -> Array[Prism::Node]
 
     # The conversions that an expression may name. A plain literal is for
     # `named` to read.
