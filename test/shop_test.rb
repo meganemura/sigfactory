@@ -53,7 +53,7 @@ class ShopTest < Minitest::Test
       status, out, err = Shop.sigfactory(dir, "facts", "--json")
       assert_equal [0, ""], [status, err]
       assert_equal Shop.facts.to_json, out
-      assert_equal Shop.facts_files(File.join(Shop::DIR, ".sigfactory")), Shop.facts_files(File.join(dir, ".sigfactory"))
+      assert_equal Shop.facts_files(File.join(Shop.dir, ".sigfactory")), Shop.facts_files(File.join(dir, ".sigfactory"))
     end
   end
 
@@ -100,7 +100,7 @@ class ShopTest < Minitest::Test
       Shop.copy(dir, database: true)
       FileUtils.rm(File.join(dir, ".sigfactory/facts.json"))
       assert_equal [1, STEEP, "4 diagnostics\n"], Shop.sigfactory(dir, "check")
-      assert_equal Shop.facts_files(File.join(Shop::DIR, ".sigfactory")), Shop.facts_files(File.join(dir, ".sigfactory"))
+      assert_equal Shop.facts_files(File.join(Shop.dir, ".sigfactory")), Shop.facts_files(File.join(dir, ".sigfactory"))
     end
   end
 
@@ -650,7 +650,7 @@ class CollectedShopTest < Minitest::Test
       # rbs reads the app with the same request, so it writes the same facts.
       FileUtils.rm(File.join(dir, ".sigfactory/facts.json"))
       assert_equal [0, ""], Shop.sigfactory(dir, "rbs").values_at(0, 2)
-      assert_equal Shop.facts_files(Shop::Collection::DIR), Shop.facts_files(File.join(dir, ".sigfactory"))
+      assert_equal Shop.facts_files(File.join(Shop::Collection.dir, ".sigfactory")), Shop.facts_files(File.join(dir, ".sigfactory"))
     end
   end
 
@@ -710,7 +710,7 @@ class CollectedShopTest < Minitest::Test
       assert_equal [1, ShopTest::STEEP, "4 diagnostics\n"], Shop.sigfactory(dir, "check")
       signatures = ->(root) { Dir.glob("sig/sigfactory/**/*.rbs", base: root).sort.to_h { [_1, File.read(File.join(root, _1))] } }
       assert_equal signatures.call(Shop::DIR), signatures.call(dir)
-      assert_equal Shop.facts_files(File.join(Shop::DIR, ".sigfactory")), Shop.facts_files(File.join(dir, ".sigfactory"))
+      assert_equal Shop.facts_files(File.join(Shop.dir, ".sigfactory")), Shop.facts_files(File.join(dir, ".sigfactory"))
     end
   end
 

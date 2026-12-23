@@ -2,8 +2,9 @@
 
 module Sigfactory
   # Says what a method needs of the value it is given, where the checker
-  # refuses a call against an interface of Interfaces: its own words name the
-  # interface, which no one wrote, or say that no overload fits. It is pure:
+  # refuses a call against what Interfaces wrote for a parameter: its own
+  # words name an interface, which no one wrote, or a class with no word of
+  # who takes it, or say that no overload fits. It is pure:
   # a diagnostic, the text of its file, and the decisions in, the diagnostic
   # in the words of the method out, or as it came where the text does not
   # show which method that is. It says what the method needs and never why
@@ -18,9 +19,11 @@ module Sigfactory
 
     INTERFACE: Regexp
 
-    @decisions: Hash[String, Array[Interfaces::Decision]]
+    @taken: bool
 
     @names: Hash[Array[String], String]
+
+    @decisions: Hash[String, Array[Interfaces::Decision]]
 
     # @rbs decisions: Array[Interfaces::Decision]
     # : (Array[Interfaces::Decision]) -> void
@@ -48,7 +51,7 @@ module Sigfactory
     def on?: (Interfaces::Decision, String) -> bool
 
     # @rbs decision: Interfaces::Decision
-    # @rbs interface: String
+    # @rbs type: String -- of the parameter, as the checker prints it
     # : (Interfaces::Decision, String) -> bool
     def wants?: (Interfaces::Decision, String) -> bool
 
@@ -61,6 +64,10 @@ module Sigfactory
     # @rbs decision: Interfaces::Decision
     # : (Interfaces::Decision) -> String
     def needs: (Interfaces::Decision) -> String
+
+    # @rbs classes: Array[String]
+    # : (Array[String]) -> String
+    def of: (Array[String]) -> String
 
     # @rbs names: Array[String]
     # : (Array[String]) -> String
