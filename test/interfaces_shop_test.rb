@@ -162,9 +162,9 @@ class InterfacesShopTest < Minitest::Test
         assert_includes needs, "  interface _Needs_strip_and_upcase\n    def strip: (?) -> untyped\n    def upcase: (?) -> untyped\n  end\n"
 
         _status, after, = Shop.sigfactory(dir, "check", "--no-baseline")
-        assert_equal ["app/models/greeting_start.rb:4:40: [error] Cannot pass a value of type `(::Order & ::Order::_Unsaved)` as an argument of type `::Sigfactory::_Needs_name`",
-                      "app/models/greeting_start.rb:18:18: [error] Cannot find compatible overloading of method `shown` of type `::Greeting`",
-                      "app/models/greeting_start.rb:20:40: [error] Cannot pass a value of type `(::Order & ::Order::_Unsaved)` as an argument of type `::Sigfactory::_Needs_name`"], lines(after)
+        assert_equal ["app/models/greeting_start.rb:4:40: [error] Cannot pass `Order` as `person`: `Greeting#heading` needs a value that answers `name`",
+                      "app/models/greeting_start.rb:18:18: [error] `Greeting#shown` takes no such call: `person` has to be a value that answers `name`, and `shoe_size` too when `full` is true",
+                      "app/models/greeting_start.rb:20:40: [error] Cannot pass `Order` as `person`: `Greeting#titled` needs a value that answers `name`"], lines(after)
         assert_equal before.lines.sort, (after.lines - lines(after).map { "#{_1}\n" }).sort
 
         # The checker by itself reads what is written in the same way.

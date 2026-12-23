@@ -21,6 +21,7 @@ require_relative "project"
 require_relative "line_advice"
 require_relative "open_structs"
 require_relative "past_columns"
+require_relative "needed"
 require_relative "ranged_rand"
 require_relative "required_constants"
 require_relative "scarp_project"
@@ -1372,8 +1373,10 @@ module Sigfactory
              .reject { |diagnostic, call| required.brought?(diagnostic) || joined.taken?(diagnostic, call) || structs.taken?(diagnostic) || answering.answers?(diagnostic) }
              .filter_map { |diagnostic, call| past.settle(diagnostic, call) }
              .filter_map { |diagnostic, call| wide.settle(diagnostic, call) }
+      needed = Needed.new((@decisions || Results::NONE).interfaces)
       found = kept.map do |diagnostic, call|
-        call ? Diagnosis.rewrite(diagnostic, call, facts, Unsaved.around(diagnostic.path, diagnostic.line, reached)) : diagnostic
+        said = call ? Diagnosis.rewrite(diagnostic, call, facts, Unsaved.around(diagnostic.path, diagnostic.line, reached)) : diagnostic
+        said.kind ? said : needed.rewrite(said) { text_of(diagnostic.path) }
       end
       among(found, denied.select { paths.empty? || paths.include?(_1.path) })
     end

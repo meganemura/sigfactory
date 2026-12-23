@@ -265,7 +265,8 @@ end
 
 interface は呼び出し側への要求です。
 `name` を持たない値を渡すと、`heading` は例外になります。
-`Greeting.new.heading(Order.new)` は ``Cannot pass a value of type `(::Order & ::Order::_Unsaved)` as an argument of type `::Sigfactory::_Needs_name` `` というエラーになります。
+`Greeting.new.heading(Order.new)` は、`sigfactory check` で ``Cannot pass `Order` as `person`: `Greeting#heading` needs a value that answers `name` `` というエラーになります。
+Steep だけで検査すると、値が `::Sigfactory::_Needs_name` に合わないというエラーになります。
 interface はクラスを決めず、`person` が何かも述べないので、ほかの値にここから型がつくことはありません。
 interface のメソッドは、どんな引数も受け取って `untyped` を返します。
 
@@ -327,7 +328,7 @@ def line: (::Sigfactory::_Needs_title book, ?full: (false | nil)) ?{ (?) -> unty
 Steep も scarp も同じように読みます。
 
 `line` に著者が必要なのは `full` が真のときだけで、`full` の値はたいていの呼び出しで分かります。
-そこで、著者のないページを渡す `line(page)` は通り、`line(page, full: true)` はエラーになります。
+そこで、著者のないページを渡す `line(page)` は通り、`line(page, full: true)` は `` `Shelf#line` takes no such call: `book` has to be a value that answers `title`, and `author` too when `full` is true `` というエラーになります。
 次の両方を満たす引数を、このような切り替えの引数として扱います。
 
 - 本体がその引数だけを条件にして分かれ(`if full`、`full && ...`、`return unless full`)、メソッドの中でその名前に別の値が入りません。

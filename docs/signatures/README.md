@@ -165,7 +165,7 @@ module Sigfactory
 end
 ```
 
-The interface is a demand on the callers: a value that has no `name` makes `heading` raise. `Greeting.new.heading(Order.new)` is refused with ``Cannot pass a value of type `(::Order & ::Order::_Unsaved)` as an argument of type `::Sigfactory::_Needs_name` ``. It names no class and says nothing of what `person` is, and its methods take any arguments and return `untyped`, so no other value gains a type from it.
+The interface is a demand on the callers: a value that has no `name` makes `heading` raise. `Greeting.new.heading(Order.new)` is refused by `sigfactory check` with ``Cannot pass `Order` as `person`: `Greeting#heading` needs a value that answers `name` ``. Steep by itself says that the value does not fit `::Sigfactory::_Needs_name`. It names no class and says nothing of what `person` is, and its methods take any arguments and return `untyped`, so no other value gains a type from it.
 
 - A method counts only where every run of the body that ends without an exception calls it on the value that was passed. A call in one branch, in the right side of `||=`, or under a `rescue` does not count, and nothing does after the parameter may hold another value. A call in a block counts only where Ruby or Rails runs the block one time before it returns: `tap`, `then`, `yield_self`, `Mutex#synchronize`, and Active Record's `transaction`.
 - `nil` and `false` are followed on their own. Where the body takes `nil`, as `opening` does, the type takes it too.
@@ -208,7 +208,7 @@ def line: (::Sigfactory::_Needs_title book, ?full: (false | nil)) ?{ (?) -> unty
 
 Every run of `label` asks for `special?` and `title`, so that is what a caller has to pass. Its body also calls `author`, which the interface does not hold, and a type cannot say on which way that is. The last overload is there for this reason. A type checker reads a body with the union of what all the overloads take, so `book` is untyped there, and it holds a caller to the first overload its arguments fit. `for_the_body_alone` is another name for `bot`, the type of what never returns: a call without a block never fits that overload, and neither does a block that returns a value the checker knows. A block whose value is untyped fits it, so nothing is said of `book` at such a call. Steep and scarp read it alike.
 
-`line` needs the author only when `full` is true, and `full` is known at most calls. So `line(page)` takes a page with no author, and `line(page, full: true)` is refused. A parameter counts as such a flag when:
+`line` needs the author only when `full` is true, and `full` is known at most calls. So `line(page)` takes a page with no author, and `line(page, full: true)` is refused: `` `Shelf#line` takes no such call: `book` has to be a value that answers `title`, and `author` too when `full` is true ``. A parameter counts as such a flag when:
 
 - the body tests it by itself (`if full`, `full && ...`, `return unless full`), and its name never holds anything else in the method,
 - it has no interface of its own, and it is not an optional positional parameter behind another optional one.
