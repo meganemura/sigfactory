@@ -1501,6 +1501,21 @@ module Sigfactory
         end
       end
 
+      # The class that an arm of a union names, with everything above it: the
+      # places where a definition gives a value of the type a method.
+      # @rbs type: String
+      #: (String) -> Array[String]
+      def lineage_of(type)
+        owner = type[/\A::([\w:]+)/, 1] or return []
+        [owner, *ancestors_of(owner, false).map(&:first)].uniq
+      end
+
+      # Whether the app defines the class or module, or the one around it, as
+      # a model's relation stands in the model.
+      # @rbs name: String
+      #: (String) -> bool
+      def own?(name) = [name, name.rpartition("::").first].any? { (space = namespace_named(_1)) && !space.nil? && !outside?(_1) }
+
       # Whether the class and each one above it is the app's own, up to
       # Object or the class of every model.
       # @rbs owner: String

@@ -231,7 +231,10 @@ module Sigfactory
       # The interfaces of parameters are asked for by the lines that a check
       # gives, so the project reads the code as one does.
       templates = facts.check_templates ? Templates.read(facts, @workspace.contracts) + Templates.routes(facts) : [] #: Array[Templates::Read]
-      done = @workspace.settle(answering, facts, declared, sources, settled: settled) do |tried|
+      done = @workspace.settle(answering, facts, declared, sources, settled: settled) do |tried, plain|
+        # What the checker says when it reads the signatures by itself.
+        next Project.open(@workspace.root).diagnostics(every: true).map(&:first) if plain
+
         project.templating(templates) if facts.check_templates
         note_code(project, facts, declared, sources, tried)
         project.reread
@@ -903,7 +906,6 @@ module Sigfactory
     # @rbs decisions: Results::Decisions
     #: (Project, Facts, Declarations, Array[Outline::Namespace], Results::Decisions) -> Array[Unsaved::Note]
     def note_code(project, facts, declared, sources, decisions)
-      project.opened_at(Interfaces.places(decisions.interfaces))
       unsaved = unsaved_code(project, facts)
       guarded, = guarded_code(project, facts, declared, sources, unsaved)
       mixed_code(project, facts, declared, sources)

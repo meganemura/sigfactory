@@ -115,7 +115,7 @@ class InterfacesShopTest < Minitest::Test
         # takes the exception. note hands its value to an initialize, and
         # card to a new that never runs one.
         assert_equal({ "card" => "untyped person", "closing" => "::Sigfactory::_Needs_name person", "guess" => "untyped person", "heading" => "::Sigfactory::_Needs_name person",
-                       "note" => "::Sigfactory::_Needs_name person", "opening" => "::Sigfactory::_Needs_name? person", "saved" => "untyped person", "some" => "untyped person, untyped short",
+                       "note" => "::Sigfactory::_Needs_name person", "opening" => "(::Sigfactory::_Needs_name & ::Object)? person", "saved" => "untyped person", "some" => "untyped person, untyped short",
                        "words" => "::Sigfactory::_Needs_strip_and_upcase text" }, greeting(dir))
         needs = File.read(File.join(dir, "sig/sigfactory/_needs.rbs"))
         assert_includes needs, "  interface _Needs_strip_and_upcase\n    def strip: (?) -> untyped\n    def upcase: (?) -> untyped\n  end\n"

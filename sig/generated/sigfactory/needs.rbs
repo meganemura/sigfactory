@@ -46,10 +46,15 @@ module Sigfactory
 
     type targets = ^(String path, Prism::CallNode call) -> Array[String]
 
+    type once = ^(String path, Prism::CallNode call) -> bool
+
     # The three values a body is read for.
     READINGS: Array[Symbol]
 
     NOTHING: Hash[String, bool]
+
+    # The exception that a transaction takes without a word.
+    ROLLBACK: String
 
     # What a way through the body has asked so far. asked is nil on a way
     # that no run ends on. names holds the locals that hold the parameter.
@@ -108,8 +113,9 @@ module Sigfactory
       # @rbs reading: Symbol -- one of READINGS
       # @rbs passed: ^(Prism::CallNode, ^(Prism::node) -> bool) -> Hash[String, bool]
       # @rbs defined: Set[Symbol] -- the names that the texts give a method of their own
-      # : (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> Hash[String, bool] passed, Set[Symbol] defined) -> void
-      def initialize: (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> Hash[String, bool] passed, Set[Symbol] defined) -> void
+      # @rbs once: ^(Prism::CallNode) -> bool -- whether the call runs its block once, before it returns
+      # : (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> Hash[String, bool] passed, Set[Symbol] defined, ^(Prism::CallNode) -> bool once) -> void
+      def initialize: (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> Hash[String, bool] passed, Set[Symbol] defined, ^(Prism::CallNode) -> bool once) -> void
 
       # @rbs definition: Prism::DefNode
       # @rbs name: Symbol
@@ -127,6 +133,11 @@ module Sigfactory
       # The run ends here with no exception.
       # : (Way way) -> void
       def leave: (Way way) -> void
+
+      # The block ends here, and the method goes on after the call that
+      # took the block.
+      # : (Way way) -> void
+      def jump: (Way way) -> void
 
       # : (Way way, Way other) -> void
       def become: (Way way, Way other) -> void
@@ -171,6 +182,11 @@ module Sigfactory
       # not sure, but a `return` in it ends the method.
       # : (Prism::BlockNode node, Way way) -> void
       def read_block: (Prism::BlockNode node, Way way) -> void
+
+      # A block that runs once before the call returns, as the statements
+      # around it do. A `next` or a `break` in it goes on after the call.
+      # : (Prism::BlockNode node, Way way) -> void
+      def read_once: (Prism::BlockNode node, Way way) -> void
 
       # `x.count += 1`, `x[:a] ||= 1`: the reader runs, then maybe the writer.
       # : (untyped node, Symbol reader, Symbol writer, bool safe, Array[Prism::node] arguments, Way way) -> void
@@ -248,8 +264,9 @@ module Sigfactory
 
     # @rbs texts: Hash[String, String]
     # @rbs targets: ^(String, Prism::CallNode) -> Array[String]
-    # : (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets) -> void
-    def initialize: (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets) -> void
+    # @rbs once: ^(String, Prism::CallNode) -> bool -- whether the call runs its block once, before it returns
+    # : (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool) -> void
+    def initialize: (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool) -> void
 
     # The needs of one parameter, nil where no def of the method takes it.
     # : (String key, place place) -> Hash[Symbol, Hash[String, bool]]?
@@ -286,8 +303,8 @@ module Sigfactory
 
     # The places of the arguments that hand the parameter on, up to a splat.
     # A later key of the same name, or a splat of keywords, may take the
-    # place of an earlier one, and an argument that writes a local may take
-    # the parameter out of it.
+    # place of an earlier one, and an argument that writes a local, the
+    # block's included, may take the parameter out of it or put it there.
     # : (Prism::CallNode call, ^(Prism::node) -> bool holds) -> Array[place]
     def self.handed: (Prism::CallNode call, ^(Prism::node) -> bool holds) -> Array[place]
 

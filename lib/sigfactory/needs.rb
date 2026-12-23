@@ -40,11 +40,15 @@ module Sigfactory
     #   type place = Integer | String
     #   type key = [String, place]
     #   type targets = ^(String path, Prism::CallNode call) -> Array[String]
+    #   type once = ^(String path, Prism::CallNode call) -> bool
 
     # The three values a body is read for.
     READINGS = %i[value null falsy].freeze #: Array[Symbol]
 
     NOTHING = {} #: Hash[String, bool]
+
+    # The exception that a transaction takes without a word.
+    ROLLBACK = "Rollback" #: String
 
     # What a way through the body has asked so far. asked is nil on a way
     # that no run ends on. names holds the locals that hold the parameter.
@@ -132,12 +136,15 @@ module Sigfactory
       # @rbs reading: Symbol -- one of READINGS
       # @rbs passed: ^(Prism::CallNode, ^(Prism::node) -> bool) -> Hash[String, bool]
       # @rbs defined: Set[Symbol] -- the names that the texts give a method of their own
-      #: (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> Hash[String, bool] passed, Set[Symbol] defined) -> void
-      def initialize(reading, passed, defined)
+      # @rbs once: ^(Prism::CallNode) -> bool -- whether the call runs its block once, before it returns
+      #: (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> Hash[String, bool] passed, Set[Symbol] defined, ^(Prism::CallNode) -> bool once) -> void
+      def initialize(reading, passed, defined, once)
         @reading = reading
         @passed = passed
         @defined = defined
+        @once = once
         @ends = [] #: Array[Way]
+        @jumps = [] #: Array[Way]
         @shared = Set.new #: Set[Symbol]
       end
 
@@ -202,7 +209,9 @@ module Sigfactory
         when Prism::BeginNode then read_begin(node, way)
         when Prism::RescueModifierNode then read_rescued(node, way)
         when Prism::ReturnNode then read_children(node, way); leave(way)
-        when Prism::BreakNode, Prism::NextNode, Prism::RedoNode, Prism::RetryNode then read_children(node, way); way.stop
+        when Prism::BreakNode, Prism::NextNode, Prism::RedoNode, Prism::RetryNode
+          read_children(node, way)
+          jump(way)
         when Prism::LocalVariableWriteNode then read(node.value, way); give(node.name, holds?(node.value, way), way)
         when Prism::LocalVariableOperatorWriteNode
           held = way.names.include?(node.name)
@@ -232,6 +241,16 @@ module Sigfactory
         return if way.ended?
 
         @ends << way.copy
+        way.stop
+      end
+
+      # The block ends here, and the method goes on after the call that
+      # took the block.
+      #: (Way way) -> void
+      def jump(way)
+        return if way.ended?
+
+        @jumps << way.copy
         way.stop
       end
 
@@ -376,12 +395,14 @@ module Sigfactory
         if block.is_a?(Prism::BlockArgumentNode) && (value = block.expression)
           read(value, way)
           ask(:to_proc, way) if holds?(value, way) && @reading != :null
+          # Any other value may have a to_proc of its own.
+          way.quiet = false unless value.is_a?(Prism::SymbolNode) || value.is_a?(Prism::NilNode)
         end
         return if way.ended?
 
         if receiver.nil? && RAISES.include?(node.name) && !@defined.include?(node.name)
           way.quiet = false
-          return way.stop
+          return node.arguments&.slice.to_s.include?(ROLLBACK) ? jump(way) : way.stop
         end
         if node.name == :throw
           return leave(way) if receiver.nil? && !@defined.include?(:throw)
@@ -395,7 +416,9 @@ module Sigfactory
           @passed.call(node, ->(argument) { holds?(argument, way) }).each { |name, first| ask(name.to_sym, way, first:) }
           way.quiet = false
         end
-        read_block(block, way) if block.is_a?(Prism::BlockNode)
+        return unless block.is_a?(Prism::BlockNode)
+
+        !@defined.include?(node.name) && @once.call(node) ? read_once(block, way) : read_block(block, way)
       end
 
       # `other&.m(...)` may not run at all.
@@ -416,6 +439,21 @@ module Sigfactory
         inside = way.copy
         inside.names -= node.locals
         read(node.body, inside)
+      end
+
+      # A block that runs once before the call returns, as the statements
+      # around it do. A `next` or a `break` in it goes on after the call.
+      #: (Prism::BlockNode node, Way way) -> void
+      def read_once(node, way)
+        hidden = way.names & node.locals
+        way.names -= node.locals
+        around = @jumps
+        @jumps = [] #: Array[Way]
+        read(node.body, way)
+        become(way, @jumps.reduce(way) { |one, other| one.meet(other) })
+        way.names |= hidden
+        way.quiet = false
+        @jumps = around
       end
 
       # `x.count += 1`, `x[:a] ||= 1`: the reader runs, then maybe the writer.
@@ -591,9 +629,11 @@ module Sigfactory
 
     # @rbs texts: Hash[String, String]
     # @rbs targets: ^(String, Prism::CallNode) -> Array[String]
-    #: (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets) -> void
-    def initialize(texts, targets)
+    # @rbs once: ^(String, Prism::CallNode) -> bool -- whether the call runs its block once, before it returns
+    #: (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool) -> void
+    def initialize(texts, targets, once: ->(_, _) { false })
       @targets = targets
+      @once = once
       @methods = {}
       @defined = Set.new #: Set[Symbol]
       texts.each do |path, text|
@@ -663,7 +703,7 @@ module Sigfactory
         READINGS.each do |reading|
           found = defs.zip(places).map do |definition, held|
             name = held&.fetch(place) or next NOTHING
-            Reading.new(reading, ->(call, holds) { passed(definition, call, holds, reading) }, @defined).of(definition.node, name)
+            Reading.new(reading, ->(call, holds) { passed(definition, call, holds, reading) }, @defined, ->(call) { @once.call(definition.path, call) }).of(definition.node, name)
           end
           common = Needs.common(found)
           next if common == @asked.fetch([key, place, reading], NOTHING)
@@ -702,12 +742,12 @@ module Sigfactory
 
     # The places of the arguments that hand the parameter on, up to a splat.
     # A later key of the same name, or a splat of keywords, may take the
-    # place of an earlier one, and an argument that writes a local may take
-    # the parameter out of it.
+    # place of an earlier one, and an argument that writes a local, the
+    # block's included, may take the parameter out of it or put it there.
     #: (Prism::CallNode call, ^(Prism::node) -> bool holds) -> Array[place]
     def self.handed(call, holds)
       found = [] #: Array[place]
-      return found if call.arguments && !written(call.arguments).empty?
+      return found if [call.arguments, (call.block if call.block.is_a?(Prism::BlockArgumentNode))].compact.any? { !written(_1).empty? }
 
       (call.arguments&.arguments || []).each_with_index do |argument, index|
         case argument

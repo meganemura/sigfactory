@@ -897,6 +897,18 @@ module Sigfactory
       # : (String, String) -> bool
       def may_answer?: (String, String) -> bool
 
+      # The class that an arm of a union names, with everything above it: the
+      # places where a definition gives a value of the type a method.
+      # @rbs type: String
+      # : (String) -> Array[String]
+      def lineage_of: (String) -> Array[String]
+
+      # Whether the app defines the class or module, or the one around it, as
+      # a model's relation stands in the model.
+      # @rbs name: String
+      # : (String) -> bool
+      def own?: (String) -> bool
+
       # Whether the class and each one above it is the app's own, up to
       # Object or the class of every model.
       # @rbs owner: String

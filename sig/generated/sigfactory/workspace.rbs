@@ -1125,15 +1125,16 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs settled: Array[[String, String]]
-    # @rbs &check: (Results::Decisions) -> Array[Diagnostic] -- what a check says with the signatures of the decisions
-    # : (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]]) ?{ (Results::Decisions) -> Array[Diagnostic] } -> Settled
-    def settle: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[ String, String ]]) ?{ (Results::Decisions) -> Array[Diagnostic] } -> Settled
+    # @rbs &check: (Results::Decisions, bool plain) -> Array[Diagnostic] -- what a check says with the signatures of the decisions, or the checker by itself (plain)
+    # : (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]]) ?{ (Results::Decisions, bool plain) -> Array[Diagnostic] } -> Settled
+    def settle: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[ String, String ]]) ?{ (Results::Decisions, bool plain) -> Array[Diagnostic] } -> Settled
 
     # The interface of each parameter that has no type and that every run of
     # the body asks for a method (Interfaces), after the callers were asked:
     # the block gives what a check says with the signatures of the
-    # decisions, first without any interface and then with those left, until
-    # no line takes one away.
+    # decisions, and what the checker says by itself, which reads none of
+    # the notes that sigfactory puts in the code: first without any
+    # interface and then with those left, until no line takes one away.
     # @rbs decisions: Results::Decisions
     # @rbs writer: Signatures::Writer
     # @rbs facts: Facts
@@ -1143,9 +1144,9 @@ module Sigfactory
     # @rbs calls: Array[Parameters::Call]
     # @rbs doubted: Set[[String, Integer]]
     # @rbs replaceable: Hash[[String, Integer], String]
-    # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
-    # : (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[String, Integer]], Hash[[String, Integer], String]) { (Results::Decisions) -> Array[Diagnostic] } -> Array[Interfaces::Decision]
-    def interfaces: (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[ String, Integer ]], Hash[[ String, Integer ], String]) { (Results::Decisions) -> Array[Diagnostic] } -> Array[Interfaces::Decision]
+    # @rbs &check: (Results::Decisions) -> [Array[Diagnostic], Array[Diagnostic]]
+    # : (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[String, Integer]], Hash[[String, Integer], String]) { (Results::Decisions) -> [Array[Diagnostic], Array[Diagnostic]] } -> Array[Interfaces::Decision]
+    def interfaces: (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[ String, Integer ]], Hash[[ String, Integer ], String]) { (Results::Decisions) -> [ Array[Diagnostic], Array[Diagnostic] ] } -> Array[Interfaces::Decision]
 
     # What a check says, line by line. The checkers number the type
     # variables they could not solve, and the numbers differ between runs, as

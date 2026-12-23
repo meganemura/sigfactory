@@ -86,7 +86,6 @@ module Sigfactory
     # @rbs @unsaved_at: Hash[String, Hash[Integer, String]]
     # @rbs @held_at: Hash[String, Hash[Integer, [String, String]]]
     # @rbs @guarded_at: Hash[String, Hash[Integer, String]]
-    # @rbs @opened_at: Hash[String, Hash[Integer, Array[String]]]
     # @rbs @told_at: Hash[String, Array[ReaderTests::Place]]
     # @rbs @in_place: Hash[String, String]
     # @rbs @mixed_at: Hash[String, Hash[Integer, String]]
@@ -200,7 +199,6 @@ module Sigfactory
       @unsaved_at = {}
       @held_at = {}
       @guarded_at = {}
-      @opened_at = {}
       @told_at = {}
       @in_place = {}
       @mixed_at = {}
@@ -391,15 +389,6 @@ module Sigfactory
       @guarded_at = notes
     end
 
-    # Names the parameters that a def's body reads as untyped, by path and
-    # by the line of the def: the ones an interface types for the callers
-    # alone (Interfaces).
-    # @rbs places: Hash[String, Hash[Integer, Array[String]]]
-    #: (Hash[String, Hash[Integer, Array[String]]]) -> void
-    def opened_at(places)
-      @opened_at = places
-    end
-
     # Yields while the checker reads each named file with an expression in
     # front of each of its places (ReaderTests), or a text in place of its
     # own (RangedRand), and gives what the block gave. What it said of the files as they are does not stay with Steep,
@@ -504,9 +493,6 @@ module Sigfactory
       held = @held_at[path]
       text = Implements.held(text, held) if held
       text = Implements.annotate(text, @known, @self_of, @instance_of, path)
-      # After the notes: a def with a statement on its first line gets none.
-      opened = @opened_at[path]
-      text = Interfaces.opened(text, opened) if opened
       owner = @file_owners.fetch(path, nil)
       return text unless owner
 
@@ -640,11 +626,14 @@ module Sigfactory
     # sits on. Code Steep did not check comes as an error whatever the
     # Steepfile says, because Steep reports it as a hint or not at all and a
     # run that hides it looks clean. With untyped, each call Steep could not
-    # check because its receiver is untyped comes as a warning too.
+    # check because its receiver is untyped comes as a warning too. With
+    # every, so do the refusals that stand only on the overload the checker
+    # took for an untyped argument, as the checker itself gives them.
     # @rbs paths: Array[String]
     # @rbs untyped: bool
-    #: (?Array[String], ?untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
-    def diagnostics(paths = [], untyped: false)
+    # @rbs every: bool
+    #: (?Array[String], ?untyped: bool, ?every: bool) -> Array[[Diagnostic, (Call | Read)?]]
+    def diagnostics(paths = [], untyped: false, every: false)
       changes = load
       found = [] #: Array[[Diagnostic, (Call | Read)?]]
       changes.keys.sort.each do |path|
@@ -653,7 +642,7 @@ module Sigfactory
         if path.extname == ".rbs"
           found.concat(signature_diagnostics(path))
         else
-          found.concat(source_diagnostics(path, untyped: untyped))
+          found.concat(source_diagnostics(path, untyped: untyped, every: every))
         end
       end
       in_templates(found)
@@ -1001,7 +990,6 @@ module Sigfactory
       @unsaved_at = other.unsaved_notes
       @held_at = other.held_notes
       @guarded_at = other.guarded_notes
-      @opened_at = other.opened_places
       @mixed_at = other.mixed_notes
       @templates = other.templates
       @service = nil
@@ -1063,9 +1051,6 @@ module Sigfactory
 
     #: () -> Hash[String, Hash[Integer, String]]
     def guarded_notes = @guarded_at
-
-    #: () -> Hash[String, Hash[Integer, Array[String]]]
-    def opened_places = @opened_at
 
     #: () -> Hash[String, Hash[Integer, String]]
     def mixed_notes = @mixed_at
@@ -2197,8 +2182,9 @@ module Sigfactory
 
     # @rbs path: Pathname
     # @rbs untyped: bool
-    #: (Pathname, untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
-    def source_diagnostics(path, untyped:)
+    # @rbs every: bool
+    #: (Pathname, untyped: bool, every: bool) -> Array[[Diagnostic, (Call | Read)?]]
+    def source_diagnostics(path, untyped:, every:)
       target = @steep.target_for_source_path(path) or return []
       diagnostics = typecheck(path, target) || []
       file = service.source_files.fetch(path)
@@ -2207,7 +2193,7 @@ module Sigfactory
     
       parents = parents_of(file.node)
       formatter = Steep::Diagnostic::LSPFormatter.new(target.code_diagnostics_config)
-      others = other_overloads(path, target, file, parents)
+      others = other_overloads(path, target, file, parents) unless every
       found = diagnostics.filter_map do |diagnostic|
         line, column = start_of(diagnostic.location)
         next [not_checked(path, line, column, "Steep stopped on this code, so it is not checked: #{diagnostic.header_line}"), nil] if diagnostic.diagnostic_code == UNEXPECTED
