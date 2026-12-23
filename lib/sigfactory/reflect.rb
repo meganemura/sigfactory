@@ -5,6 +5,7 @@ require "json"
 require "ripper"
 require "yaml"
 require_relative "inputs"
+require_relative "recorders"
 require_relative "schema_file"
 require_relative "handed_locals"
 
@@ -12,7 +13,7 @@ require_relative "handed_locals"
 # types, its associations, enums, and scopes, the shape of every class and
 # module the app's own code defines, and what the app answers about each name
 # the app's own signature files declare. It runs inside the app process (through
-# `bin/rails runner`), so it loads nothing of sigfactory but Inputs, and nothing
+# `bin/rails runner`), so it loads nothing of sigfactory but Inputs and Recorders, and nothing
 # outside the standard library. Asked about the methods a shipped contract
 # stands on, it loads Definitions too, which reads them with Prism.
 # Everything after it reads the JSON.
@@ -385,70 +386,6 @@ def self.graphql_type_arguments = @graphql_type_arguments
 
     DECLARED = {} #: Hash[String, ^(untyped) -> Hash[Symbol, untyped]]
 
-    # The options of each enum call, by class and enum name. Rails keeps only
-    # the mapping, and the method names depend on the options.
-    # A class hashes by identity, so two classes of one name stay apart.
-    ENUM_OPTIONS = {} #: Hash[untyped, Hash[String, Hash[Symbol, untyped]]]
-
-    # The target of each delegate_missing_to call, by class. Rails keeps it
-    # only inside the method_missing it writes.
-    MISSING_TARGETS = {} #: Hash[untyped, String]
-
-    # Records the target of every delegate_missing_to call made after it is
-    # installed.
-    module MissingRecorder
-      # @rbs target: untyped
-      # @rbs options: untyped
-      #: (untyped, **untyped) -> untyped
-      def delegate_missing_to(target, **options)
-        MISSING_TARGETS[self] = target.to_s
-        super
-      end
-    end
-
-    # The module each scope's block makes, by class and scope name, nil for
-    # a scope with no block. Rails keeps it only inside the method it
-    # defines for the scope.
-    SCOPE_EXTENSIONS = {} #: Hash[untyped, Hash[String, Module?]]
-
-    # The file and line of each scope's body, by class and scope name, nil
-    # for a body that is not a block. Rails keeps the body only inside the
-    # method it defines, and the method's own place is Rails's file.
-    SCOPE_BODIES = {} #: Hash[untyped, Hash[String, [String, Integer]?]]
-
-    # Records the extension of every scope defined after it is installed,
-    # built from the block as Rails builds it. A scope with no block is
-    # recorded too, as it replaces a superclass's scope of the same name.
-    module ScopeRecorder
-      # @rbs name: untyped
-      # @rbs body: untyped
-      #: (untyped, untyped) ?{ (?) [self: Module] -> untyped } -> untyped
-      def scope(name, body, &block)
-        (SCOPE_EXTENSIONS[self] ||= {})[name.to_s] = block && Module.new(&block)
-        file, line = body.is_a?(Proc) ? body.source_location : nil
-        (SCOPE_BODIES[self] ||= {})[name.to_s] = file && line ? [file, line] : nil
-        super
-      end
-    end
-
-    # Records the options of every enum call made after it is installed.
-    module EnumRecorder
-      # @rbs name: untyped
-      # @rbs values: untyped
-      # @rbs options: untyped
-      #: (untyped, ?untyped, **untyped) -> untyped
-      def enum(name, values = nil, **options)
-        recorded = values ? options : {} #: Hash[Symbol, untyped]
-        (ENUM_OPTIONS[self] ||= {})[name.to_s] = recorded
-        super
-      end
-    end
-
-    # The modules Reflect itself prepends to record what Rails keeps no
-    # record of. They are sigfactory's, not the app's or a library's, so no
-    # list of the facts names them, and no signature an app gets does.
-    RECORDERS = [EnumRecorder, ScopeRecorder, MissingRecorder].freeze #: Array[Module]
-
     # Every class and module the process holds, less the ones that stand in
     # for another (stands_in?).
     #: () -> Array[untyped]
@@ -499,9 +436,8 @@ def self.graphql_type_arguments = @graphql_type_arguments
       inputs = Inputs.read(root, patterns + required(root, patterns), rendering: Sigfactory.check_templates)
       # Before any model is asked for its columns.
       SchemaFile.install
-      ActiveRecord::Base.singleton_class.prepend(EnumRecorder)
-      ActiveRecord::Base.singleton_class.prepend(ScopeRecorder)
-      Module.prepend(MissingRecorder)
+      # Already so where the process loaded boot.rb first.
+      record
       config = File.join(root, "config/sigfactory.rb")
       load config if File.file?(config)
       evidence = nil #: DelegateEvidence?
@@ -4681,11 +4617,14 @@ def self.graphql_type_arguments = @graphql_type_arguments
     # @rbs dirs: Array[String]
     #: (untyped, Array[String], String, Array[String]) -> [Hash[String, String], Set[String]]
     def self.unshown_scopes(klass, names, root, dirs)
-      return [{}, Set.new] if names.empty?
+      # A scope may call the ones an enum of the model makes. Those are read
+      # too, and no reason is given for them, since the enum's facts are.
+      every = names | scopes(klass, [])
+      return [{}, Set.new] if every.empty?
 
       require_relative "scope_bodies"
       texts = {} #: Hash[String, String?]
-      readings = names.to_h { [_1, scope_reading(klass, _1, dirs, texts)] }
+      readings = every.to_h { [_1, scope_reading(klass, _1, dirs, texts)] }
       # A scope that calls others on self is a relation once they all are,
       # so the shown ones grow until nothing changes; a cycle stays unshown.
       # A scope of another model that a merge leans on (`Model.name`) is
@@ -4705,7 +4644,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
 
         shown.merge(grown)
       end
-      unshown = readings.reject { |name, _| shown.include?(name) }.to_h do |name, reading|
+      unshown = readings.slice(*names).reject { |name, _| shown.include?(name) }.to_h do |name, reading|
         [name, "#{unshown_reason(reading, shown)}, so sigfactory leaves it untyped"]
       end
       SHOWN[klass] = shown
@@ -4734,7 +4673,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
         return ScopeBodies.refused("sigfactory did not see the scope defined, and the app's files do not write one `scope :#{name}` in #{definer.name}, so it cannot read its body") unless place
       end
 
-      read_body(place, name, :scope, texts)
+      read_body(place, name, :scope, texts, seen: recorded&.key?(name) == true)
     end
 
     # The model a constant written in the model's class names, as Ruby
@@ -4807,13 +4746,14 @@ def self.graphql_type_arguments = @graphql_type_arguments
     # @rbs kind: Symbol
     # @rbs texts: Hash[String, String?]
     # @rbs grouping: bool
-    #: ([String, Integer], String, Symbol, Hash[String, String?], ?grouping: bool) -> ScopeBodies::Reading
-    def self.read_body(place, name, kind, texts, grouping: false)
+    # @rbs seen: bool
+    #: ([String, Integer], String, Symbol, Hash[String, String?], ?grouping: bool, ?seen: bool) -> ScopeBodies::Reading
+    def self.read_body(place, name, kind, texts, grouping: false, seen: false)
       file, line = place
       text = texts.fetch(file) { texts[file] = File.file?(file) ? File.read(file, encoding: "UTF-8") : nil }
       return ScopeBodies.refused("the file Ruby gives for its body cannot be read") unless text
 
-      ScopeBodies.read(text, line, name, kind, grouping:)
+      ScopeBodies.read(text, line, name, kind, grouping:, seen:)
     end
 
     # The reads of a relation or a proxy of the model that may be grouped.
@@ -5308,7 +5248,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       klass.defined_enums.filter_map do |name, mapping|
         options = Reflect.ancestors_of(klass).lazy.filter_map { ENUM_OPTIONS.dig(_1, name) }.first
         unless options
-          untyped << { subject: "enum #{name}", reason: "the model was loaded before sigfactory could read the options of its enum", fix: "do not load models from an initializer" }
+          untyped << { subject: "enum #{name}", reason: "sigfactory did not see a call of Rails' own `enum` for it, so it does not know the options", fix: nil }
           next
         end
         {
@@ -5760,7 +5700,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
 
       # @rbs modules: Array[untyped]
       #: (Array[untyped]) -> Array[String]
-      def names_of(modules) = (modules - RECORDERS).filter_map { Namespaces::MODULE_NAME.bind_call(_1) }.uniq
+      def names_of(modules) = modules.filter_map { Namespaces::MODULE_NAME.bind_call(_1) }.uniq
 
       # The modules a class mixes in itself: Ruby puts the ones it prepends
       # before it among its ancestors, and the ones it includes after it.
@@ -6299,7 +6239,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       def direct(ancestors)
         # A module with no name, such as the one a Rails engine's `helpers`
         # gives, cannot be written, so it covers none of what it includes.
-        modules = (ancestors - RECORDERS).reject { _1.is_a?(Class) }.select { |mod| Reflect.public_constant?(mod) }
+        modules = ancestors.reject { _1.is_a?(Class) }.select { |mod| Reflect.public_constant?(mod) }
         modules.reject { |mod| modules.any? { !_1.equal?(mod) && Reflect.ask(_1, :include?, mod) } }.reverse.map { MODULE_NAME.bind_call(_1) }
       end
 
@@ -6513,11 +6453,10 @@ def self.graphql_type_arguments = @graphql_type_arguments
       #: (untyped) -> String?
       def name_of(mod) = Module.instance_method(:name).bind_call(mod)
 
-      # The names of the named modules, without the ones Reflect itself
-      # prepends to record what Rails keeps no record of.
+      # The names of the named modules.
       # @rbs modules: Array[untyped]
       #: (Array[untyped]) -> Array[String]
-      def names(modules) = (modules - RECORDERS).filter_map { name_of(_1) }
+      def names(modules) = modules.filter_map { name_of(_1) }
 
       # The nearest named superclass: an anonymous one, such as the one
       # Data.define makes, has no name a signature can write.
