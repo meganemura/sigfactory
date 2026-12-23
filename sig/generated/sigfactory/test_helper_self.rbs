@@ -1,0 +1,262 @@
+# Generated from lib/sigfactory/test_helper_self.rb with RBS::Inline
+
+module Sigfactory
+  # What self is in the defs of a module that the tests define and mix into
+  # their classes, as a helper that signs a user in:
+  #
+  #     module SessionTestHelper
+  #       def sign_in(customer)
+  #         post session_url, params: { email: customer.email }
+  #       end
+  #     end
+  #
+  # The module may be mixed into every test, where `post` is no method, while
+  # only the integration tests call `sign_in`. So self in a def is what the
+  # classes of its callers have in common: each class and module that all of
+  # them hold. An object the def runs on is one of each, so the checker may
+  # answer a call with any of them, and a name that only some callers answer
+  # stays refused.
+  #
+  # The callers are read by the def's name. A call with no receiver, a symbol
+  # it is given (`setup :sign_in`), and a `super` in a def of the name run on
+  # the class they are written in, and in another such module on what calls
+  # that. A class that a def of the name in the tests answers first is no
+  # caller. Any other mention of the name in a test, a call by a computed name,
+  # or a call in a block that runs on another self may reach the def from
+  # any class, so then, and where nothing calls the def, every class that
+  # holds the module counts.
+  #
+  # A module that the texts hand to anything but `include`, `prepend`, or
+  # RSpec's `config.include` gets no note, since what holds it is not known.
+  #
+  # It is pure: the texts, and what the facts and signatures say of the
+  # classes in; the notes out. It knows Prism and nothing of Steep, files,
+  # or Rails.
+  module TestHelperSelf
+    # What is known of the classes: held gives the classes that hold a
+    # module, below the ones among them that are the class named or inherit
+    # from it, common the type of what the classes and the module have in
+    # common, nil where that is the module alone, and called whether a
+    # library may call the method on a class that holds the module. above
+    # gives a class with every class and module above it, and ahead the ones
+    # of a class that Ruby looks in before it comes to the module.
+    class Known < Data
+      attr_reader held(): ^(String) -> Array[String]
+
+      attr_reader below(): ^(Array[String], String) -> Array[String]
+
+      attr_reader common(): ^(Array[String], String) -> String?
+
+      attr_reader called(): ^(String, String) -> bool
+
+      attr_reader above(): ^(String) -> Array[String]
+
+      attr_reader ahead(): ^(String, String) -> Array[String]
+
+      def self.new: (^(String) -> Array[String] held, ^(Array[String], String) -> Array[String] below, ^(Array[String], String) -> String? common, ^(String, String) -> bool called, ^(String) -> Array[String] above, ^(String, String) -> Array[String] ahead) -> instance
+                  | (held: ^(String) -> Array[String], below: ^(Array[String], String) -> Array[String], common: ^(Array[String], String) -> String?, called: ^(String, String) -> bool, above: ^(String) -> Array[String], ahead: ^(String, String) -> Array[String]) -> instance
+
+      def self.members: () -> [ :held, :below, :common, :called, :above, :ahead ]
+
+      def members: () -> [ :held, :below, :common, :called, :above, :ahead ]
+    end
+
+    # A note for the checker: at the end of a line of a def, the type of
+    # self there.
+    class Note < Data
+      attr_reader path(): String
+
+      attr_reader line(): Integer
+
+      attr_reader owner(): String
+
+      attr_reader method(): String
+
+      attr_reader type(): String
+
+      def self.new: (String path, Integer line, String owner, String method, String type) -> instance
+                  | (path: String, line: Integer, owner: String, method: String, type: String) -> instance
+
+      def self.members: () -> [ :path, :line, :owner, :method, :type ]
+
+      def members: () -> [ :path, :line, :owner, :method, :type ]
+    end
+
+    # Whether a path holds a test.
+    # : (String) -> bool
+    def self.test?: (String) -> bool
+
+    # tests are the test files by path, and others the texts of the app's
+    # other files.
+    # @rbs tests: Hash[String, String]
+    # @rbs others: Array[String]
+    # @rbs known: Known
+    # : (Hash[String, String], Array[String], Known) -> Array[Note]
+    def self.notes: (Hash[String, String], Array[String], Known) -> Array[Note]
+
+    # The mentions of the tests, and which classes they reach a def from.
+    class Reader
+      # Where a node stands: its file, the class or module around it, nil
+      # where that is not known, the def's name, and whether a block around
+      # it runs on another self.
+      class Place < Data
+        attr_reader path(): String
+
+        attr_reader owner(): String?
+
+        attr_reader method(): String?
+
+        attr_reader rebound(): bool
+
+        def self.new: (String path, String? owner, String? method, bool rebound) -> instance
+                    | (path: String, owner: String?, method: String?, rebound: bool) -> instance
+
+        def self.members: () -> [ :path, :owner, :method, :rebound ]
+
+        def members: () -> [ :path, :owner, :method, :rebound ]
+      end
+
+      # The calls that run a method by a name they are given.
+      NAMING: Set[Symbol]
+
+      # The calls whose block runs on another self, or whose string may.
+      ELSEWHERE: Set[Symbol]
+
+      # The calls that keep a block for a class the text does not name.
+      SHARED: Set[Symbol]
+
+      # What Minitest calls by its name's start.
+      RUN: Regexp
+
+      # Any name, which is spelled as no method is: `*` is one.
+      ANYWHERE: String
+
+      @tests: Hash[String, String]
+
+      @others: Array[String]
+
+      @known: Known
+
+      @defs: Array[[ String, String, Prism::DefNode ]]
+
+      @modules: Set[String]
+
+      @written: Set[[ String, String ]]
+
+      @mixers: Hash[String, Set[String]]
+
+      @handed: Set[String]
+
+      @named: Hash[String, Set[[ String, String? ]]]
+
+      @open: Set[String]
+
+      @groups: Hash[Integer, String]
+
+      # @rbs tests: Hash[String, String]
+      # @rbs others: Array[String]
+      # @rbs known: Known
+      # : (Hash[String, String], Array[String], Known) -> void
+      def initialize: (Hash[String, String], Array[String], Known) -> void
+
+      # : () -> Array[Note]
+      def notes: () -> Array[Note]
+
+      private
+
+      # The defs in the bodies of the modules of a file.
+      # @rbs node: Prism::Node
+      # @rbs owner: String?
+      # @rbs path: String
+      # : (Prism::Node, String?, String) -> void
+      def define: (Prism::Node, String?, String) -> void
+
+      # The type of self in a def, nil where there is nothing to say.
+      # @rbs owner: String
+      # @rbs name: String
+      # : (String, String) -> String?
+      def type_of: (String, String) -> String?
+
+      # The classes that hold the module and may call the def, nil where any
+      # may.
+      # @rbs owner: String
+      # @rbs name: String
+      # @rbs held: Array[String]
+      # @rbs seen: Set[[String, String]]
+      # : (String, String, Array[String], Set[[String, String]]) -> Array[String]?
+      def callers: (String, String, Array[String], Set[[ String, String ]]) -> Array[String]?
+
+      # Whether a def of the tests answers the name on the class before the
+      # module's does.
+      # @rbs holder: String
+      # @rbs owner: String
+      # @rbs name: String
+      # : (String, String, String) -> bool
+      def answered?: (String, String, String) -> bool
+
+      # Whether a text names the module, or one that mixes it in, for
+      # another use than a mixin.
+      # @rbs name: String
+      # @rbs seen: Set[String]
+      # : (String, ?Set[String]) -> bool
+      def handed?: (String, ?Set[String]) -> bool
+
+      # The full name of a class or module that a body opens, nil where the
+      # text does not say it.
+      # @rbs owner: String?
+      # @rbs path: Prism::Node
+      # : (String?, Prism::Node) -> String?
+      def within: (String?, Prism::Node) -> String?
+
+      # @rbs node: Prism::Node
+      # @rbs place: Place
+      # : (Prism::Node, Place) -> void
+      def walk: (Prism::Node, Place) -> void
+
+      # @rbs node: Prism::CallNode
+      # @rbs place: Place
+      # : (Prism::CallNode, Place) -> void
+      def called: (Prism::CallNode, Place) -> void
+
+      # Where the block of a call runs.
+      # @rbs node: Prism::CallNode
+      # @rbs place: Place
+      # : (Prism::CallNode, Place) -> Place
+      def block_place: (Prism::CallNode, Place) -> Place
+
+      # A call of the name on self there.
+      # @rbs name: String
+      # @rbs place: Place
+      # : (String, Place) -> void
+      def mention: (String, Place) -> void
+
+      # A call that runs a method by a name it is given: any one, where the
+      # text computes it. A class or a module holds no test's methods.
+      # @rbs node: Prism::CallNode
+      # @rbs named: Prism::Node?
+      # @rbs own: bool
+      # @rbs place: Place
+      # : (Prism::CallNode, Prism::Node?, bool, Place) -> void
+      def by_name: (Prism::CallNode, Prism::Node?, bool, Place) -> void
+
+      # Whether an argument is a module that the call mixes into a class the
+      # facts know to hold it.
+      # @rbs call: Prism::CallNode
+      # @rbs given: Prism::Node
+      # @rbs place: Place
+      # : (Prism::CallNode, Prism::Node, Place) -> bool
+      def mixin?: (Prism::CallNode, Prism::Node, Place) -> bool
+
+      # Whether a `config.include` names its groups by nothing or by their
+      # type, which is what the groups' signatures follow.
+      # @rbs call: Prism::CallNode
+      # : (Prism::CallNode) -> bool
+      def typed?: (Prism::CallNode) -> bool
+
+      # Whether a def calls the def above it.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> bool
+      def holds_super?: (Prism::Node) -> bool
+    end
+  end
+end

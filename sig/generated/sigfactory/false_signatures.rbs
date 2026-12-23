@@ -60,6 +60,9 @@ module Sigfactory
     # What the app's own signature files claim, by kind: each class and
     # module declaration; each superclass and module mixed in, by the
     # absolute name RBS gives it; and each constant and method declared.
+    # unsaid are the methods of a library's class that the checked code calls
+    # and no signature declares (UnsaidMethods): the app is asked about them
+    # too, and nothing is claimed of them.
     class Claims < Data
       attr_reader namespaces(): Array[Claims::Namespace]
 
@@ -69,12 +72,14 @@ module Sigfactory
 
       attr_reader methods(): Array[Claims::Method]
 
-      def self.new: (Array[Claims::Namespace] namespaces, Array[Claims::Relation] relations, Array[Claims::Constant] constants, Array[Claims::Method] methods) -> instance
-                  | (namespaces: Array[Claims::Namespace], relations: Array[Claims::Relation], constants: Array[Claims::Constant], methods: Array[Claims::Method]) -> instance
+      attr_reader unsaid(): Array[Claims::Method]
 
-      def self.members: () -> [ :namespaces, :relations, :constants, :methods ]
+      def self.new: (Array[Claims::Namespace] namespaces, Array[Claims::Relation] relations, Array[Claims::Constant] constants, Array[Claims::Method] methods, Array[Claims::Method] unsaid) -> instance
+                  | (namespaces: Array[Claims::Namespace], relations: Array[Claims::Relation], constants: Array[Claims::Constant], methods: Array[Claims::Method], unsaid: Array[Claims::Method]) -> instance
 
-      def members: () -> [ :namespaces, :relations, :constants, :methods ]
+      def self.members: () -> [ :namespaces, :relations, :constants, :methods, :unsaid ]
+
+      def members: () -> [ :namespaces, :relations, :constants, :methods, :unsaid ]
     end
 
     class Claims

@@ -79,6 +79,33 @@ class CheckTestsTest < Minitest::Test
   # A test below ActionView::TestCase calls the helper it tests: Action
   # View includes the module the class name gives, or the one `tests`
   # names, and nothing for a name no module answers.
+  # `rails/test_help` mixes the fixtures into the class of the tests, and
+  # the app's boot does not load that file.
+  def test_the_class_of_the_tests_takes_the_fixtures
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_tests = true\n", mode: "a")
+      File.write(File.join(dir, "test/fixtures_test.rb"), <<~RUBY)
+        require "test_helper"
+
+        class ActiveSupport::TestCase
+          fixtures :all
+          fixtrues :all
+        end
+
+        class FixturesTest < ActiveSupport::TestCase
+          self.use_transactional_tests = false
+          self.use_transactoinal_tests = false
+          set_fixture_class orders: Order
+        end
+
+        Order.fixtures(:all)
+      RUBY
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal %w[5 10 14], out.lines.filter_map { _1[%r{\Atest/fixtures_test\.rb:(\d+):}, 1] }, out + err
+    end
+  end
+
   def test_a_view_test_calls_the_helper_it_tests
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
@@ -111,6 +138,36 @@ class CheckTestsTest < Minitest::Test
 
       _, out, = Shop.sigfactory(dir, "check", "--no-baseline")
       assert_equal ["test/helpers/money_helper_test.rb:19:"], out.lines.grep(%r{\Atest/}).map { _1[/\A[^:]+:\d+:/] }, out
+    end
+  end
+
+  # A test that mixes the helper in itself is no view, which the signature
+  # sigfactory writes for the helper asks of it. That names no mistake of the
+  # app; one in a signature of the app's own does.
+  def test_a_test_that_mixes_a_view_helper_in_is_not_refused_for_it
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "test/included_helper_test.rb"), <<~RUBY)
+        require "test_helper"
+
+        class IncludedHelperTest < ActionView::TestCase
+          include MoneyHelper
+
+          test "a right call and a misspelled one" do
+            amount(5)
+            amuont(5)
+          end
+        end
+
+        class Totals
+        end
+      RUBY
+      File.write(File.join(dir, "sig/totals.rbs"), "class Totals\n  include MoneyHelper\nend\n")
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_tests = true\n", mode: "a")
+
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      found = out.lines.filter_map { _1[/\A(\S+?:\d+):/, 1] if _1.match?(/included_helper|totals/) }.uniq
+      assert_equal ["sig/totals.rbs:2", "test/included_helper_test.rb:8"], found, out + err
     end
   end
 

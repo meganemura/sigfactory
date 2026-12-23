@@ -28,69 +28,20 @@ module Sigfactory
     Found = Data.define(:line, :call, :name)
 
     # @rbs text: String
-    #: (String, ?direct: bool, ?bare: bool) -> Array[Found]
-    def self.scan(text, direct: true, bare: false)
+    #: (String) -> Array[Found]
+    def self.scan(text)
       found = [] #: Array[Found]
-      parsed = Prism.parse(text)
-      nodes = [parsed.value] #: Array[Prism::Node]
+      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
       nodes.each do |node|
         nodes.concat(node.compact_child_nodes)
         next unless node.is_a?(Prism::DefNode)
 
-        last = exit_of(node)
-        start = direct ? shaped(last) : nil
-        start ||= through_local(node, last) if bare && parsed.success?
-        next unless start
+        start = shaped(exit_of(node)) or next
         found << Found.new(line: node.location.start_line, call: start.location.start_line, name: start.name.to_s)
       end
       # A result identifies its def by line. Two defs there could share a proof.
       lines = nodes.grep(Prism::DefNode).map { _1.location.start_line }.tally
       found.reject { lines[_1.line] != 1 }
-    end
-
-    # Only the first statement binds the local. A field edit may change
-    # the contents of Parameters, but cannot replace that binding.
-    #: (Prism::DefNode, Prism::Node?) -> Prism::CallNode?
-    def self.through_local(fn, last)
-      return unless last.is_a?(Prism::LocalVariableReadNode) && !fn.parameters
-      body = fn.body
-      return unless body.is_a?(Prism::StatementsNode)
-      write = body.body.first
-      return unless write.is_a?(Prism::LocalVariableWriteNode) && write.name == last.name
-      call = write.value
-      return unless call.is_a?(Prism::CallNode) && call.name == :permit
-      start = shaped(call) or return
-      source = start.receiver
-      return unless source.is_a?(Prism::CallNode) && source.name == :params && !source.receiver && !source.arguments && !source.block
-      return unless write.location.start_line > fn.location.start_line
-      return unless body.body.drop(1).all? { unchanged?(_1) }
-      return unless !call.arguments || unchanged?(call.arguments)
-
-      start
-    end
-
-    # List expressions with no local targets, exits, blocks or access to
-    # the current binding. Even an assignment nested in an argument counts.
-    #: (Prism::Node) -> bool
-    def self.unchanged?(node)
-      case node
-      when Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode, Prism::ConstantReadNode,
-           Prism::SymbolNode, Prism::StringNode, Prism::IntegerNode, Prism::TrueNode, Prism::FalseNode, Prism::NilNode
-        true
-      when Prism::CallNode
-        # A zero-argument read on an instance variable cannot receive
-        # a binding or a block from this frame.
-        reader = node.receiver.is_a?(Prism::InstanceVariableReadNode) && !node.arguments && !node.block
-        return false unless reader || (node.receiver && %i[[] []= strip! map where].include?(node.name))
-        block = node.block
-        return false if block && !(block.is_a?(Prism::BlockArgumentNode) && block.expression.is_a?(Prism::SymbolNode))
-
-        node.compact_child_nodes.all? { unchanged?(_1) }
-      when Prism::ArgumentsNode, Prism::ArrayNode, Prism::KeywordHashNode, Prism::AssocNode, Prism::OrNode, Prism::BlockArgumentNode
-        node.compact_child_nodes.all? { unchanged?(_1) }
-      else
-        false
-      end
     end
 
     # The one value a def ends with, through statements alone: nil when a
