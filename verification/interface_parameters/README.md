@@ -21,10 +21,18 @@ Let `x` be a required, optional, or keyword parameter of a method that the appli
 4. **S says something.** Methods that every object answers are left out, and with none left there is no interface. Where the body calls them beside S, the type is the interface and `Object`.
 5. **All bodies that may answer.** A method above or below counts with its own needs, and a method that something may define again gets none.
 6. **A class wins,** and the interfaces are written after the last round of body inference.
-7. **The callers have the last word.** The code is checked without the interfaces and with them. A new line stays only where the value surely lacks a method, the body asks for it before anything else can end the run, and nothing around the call may take the exception. Any other new line takes the interface away. So does a line for a value of a class where the body asks for a method that some signature gives a block in every overload, as `row.transaction { ... }`: no checker lets such a method stand for one of an interface, which may be called without a block, so it refuses a value that has it too. A line in the body of the method itself says that the body calls more than S on some way, and gives the method the overload for its body (below). The code is checked twice: as sigfactory reads it, and as plain Steep reads the signatures by themselves.
+7. **The callers have the last word.** The code is checked without the interfaces and with them. A new line stays only where the value surely lacks a method, the body asks for it before anything else can end the run, and nothing around the call may take the exception. A line for a value that may be nil and may be an object, where the body does not take nil, lets nil through: the parameter is `S | nil` from then on, its body reads it untyped, and the callers are asked again. Such an interface no longer says that nil raises, and it still says what every other value needs. Any other new line takes the interface away. So does a line for a value of a class where the body asks for a method that some signature gives a block in every overload, as `row.transaction { ... }`: no checker lets such a method stand for one of an interface, which may be called without a block, so it refuses a value that has it too. A line in the body of the method itself says that the body calls more than S on some way, and gives the method the overload for its body (below). The code is checked twice: as sigfactory reads it, and as plain Steep reads the signatures by themselves.
 
 The first version of the rule asked for more: that each read of `x` be a call of S, and that no caller pass a nil or an empty literal. The seventh condition took their place, since it asks the checker about the callers that exist.
 A later one wrote each parameter over itself, untyped, at the head of its body, so a body could ask for more than its interface held. Only sigfactory's own check read the bodies so: plain Steep then refused 117 calls that were right in the bodies of three of the applications below, and the step went.
+
+## A parameter that takes any value
+
+S is empty for two kinds of parameters. For one, some way through the body asks something, and other ways do not. For the other, no way asks anything: `def greeting(name) = "Dear #{name},"`.
+`lib/sigfactory/any_value.rb` tells the second kind apart, so that a reader of the untyped list knows where a type is missing.
+It holds only where every read of the parameter, and of each local that may hold it, is one of these: a test, the value given back, a method that every object answers in public, the right side of a comparison whose left side is a value of Ruby's own or a record (where no text of the app defines a comparison), an array or a hash that goes nowhere else, an argument of a method of the app that takes any value there, and a call on it, or with it as an argument, for which the checker knows a class of it. The parameter is untyped to the checker, so it knows one only below a test such as `is_a?(String)`. Every other read settles nothing: storing it, a library's method, a block or a `yield`, `case` with a computed value, a `super` that names no arguments, `binding`, and an `eval`.
+The claim is about the body alone. What the caller does with a value that the method gives back is the caller's.
+No type is written from it. The RBS says `untyped` as before, and the row in `results.json` has `any`.
 
 ## The overload for the body
 
@@ -74,6 +82,17 @@ With `SIGFACTORY_INTERFACES=1` and types from bodies on, on the same four applic
 
 `sigfactory check` printed the same lines with the switch on and off in each, and plain scarp named an interface in none. At Steep's lowest severity the checkers print `Unknown key ... is given to a record type` for a keyword passed to any method with the parameters `(?)`, which the methods of the interfaces have too. Steep leaves that severity out by default.
 Of the parameters that stay open, 863 have no method that is called on them on every way through the body.
+
+Two later changes, on the three applications that were not altered: an interface stays beside a caller that may pass nil and takes nil too, and the parameters that take any value are counted.
+
+| application | parameters | with an interface | of these counted | takes any value | the rest |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Writebook | 259 | 64 | 62 | 37 | 158 |
+| Lobsters | 426 | 175 | 173 | 48 | 203 |
+| CodeTriage | 181 | 47 | 43 | 18 | 116 |
+| all | 866 | 286 | 278 | 103 | 477 |
+
+`sigfactory check` printed the same lines with the switch on and off in each: 40, 176, and 73.
 
 ## One loaded class
 

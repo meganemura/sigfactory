@@ -1431,11 +1431,15 @@ module Sigfactory
         @results = decisions.methods.to_h { [[_1.owner, _1.singleton, _1.name], _1] } #: Hash[[String, bool, String], Results::Decision]
         @variables = decisions.variables.group_by(&:owner) #: Hash[String, Array[Results::Variable]]
         @parameters = {} #: Hash[[String, String], Hash[String, String]]
+        needs = decisions.interfaces.to_h { [[_1.owner, _1.method, _1.parameter], _1] } #: Hash[[String, String, String], Interfaces::Decision]
         decisions.parameters.each do |decision|
           type = decision.type
           (@parameters[[decision.owner, decision.method]] ||= {})[decision.parameter] = type if type
           reason = decision.reason or next
-          leave(decision.owner.delete_prefix("::"), "parameter #{decision.parameter} of method #{decision.method}", reason)
+          asked = needs[[decision.owner, decision.method, decision.parameter]]
+          next if asked && Interfaces.at_every_call?(asked)
+
+          leave(decision.owner.delete_prefix("::"), "parameter #{decision.parameter} of method #{decision.method}", asked && Interfaces.any?(asked) ? Interfaces::ANY : reason)
         end
         needing(decisions.interfaces)
         decisions.methods.each do |decision|
