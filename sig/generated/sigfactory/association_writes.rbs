@@ -37,7 +37,7 @@ module Sigfactory
     # What runs between such a call and the writer, on the record.
     BETWEEN: Array[String]
 
-    @given: Hash[[ String, String, bool ], bool]
+    @given: Hash[[ String, String, bool ], Integer]
 
     @modules: Set[String]
 
@@ -80,6 +80,16 @@ module Sigfactory
     # : (Prism::CallNode, Array[String]) -> Hash[Needs::place, [String, bool]]
     def of: (Prism::CallNode, Array[String]) -> Hash[Needs::place, [ String, bool ]]
 
+    # How many places of the app's texts may give the model a method of the
+    # name in place of Active Record's: on the model, on a class or a module
+    # above or below it, on a module that code may mix into it later, or on
+    # an owner that the text does not show.
+    # @rbs owner: String
+    # @rbs name: String
+    # @rbs singleton: bool
+    # : (String, String, bool) -> Integer
+    def givers: (String, String, bool) -> Integer
+
     private
 
     # @rbs call: Prism::CallNode
@@ -96,10 +106,6 @@ module Sigfactory
     # : (Prism::CallNode, String, Hash[String, String]) -> Hash[Needs::place, [String, bool]]
     def keywords: (Prism::CallNode, String, Hash[String, String]) -> Hash[Needs::place, [ String, bool ]]
 
-    # Whether a text of the app may give the model a method of the name in
-    # place of Active Record's: on the model, on a class or a module above
-    # or below it, on a module that code may mix into it later, or on an
-    # owner that the text does not show.
     # @rbs owner: String
     # @rbs name: String
     # @rbs singleton: bool

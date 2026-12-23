@@ -4084,7 +4084,11 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     #: (Array[Results::Delegation], Array[Results::Method], Signatures::Writer, Facts, Hash[String, String]) -> Hash[[String, String], String]
     def delegate_takes(delegations, methods, writer, facts, whole)
       plain = methods.reject { _1.singleton || _1.declared || _1.overloaded || _1.replaced }.to_set { [_1.owner, _1.name] }
-      found = delegations.select { plain.include?([_1.owner, _1.name]) }.filter_map { |each| (takes = writer.delegate_takes(each)) && [each, takes] }
+      found = {} #: Hash[Results::Delegation, String]
+      delegations.each do |each|
+        takes = plain.include?([each.owner, each.name]) ? writer.delegate_takes(each) : nil
+        found[each] = takes if takes
+      end
       return {} if found.empty?
 
       # A delegate line in the included block of a concern names no owner, and
@@ -4099,7 +4103,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         owner, side, name = takes.rpartition(/[.#]/)
         own = writer.defines?(owner.delete_prefix("::"), side == ".", name) ? 1 : 0
         writes.givers(each.owner, each.to, false).zero? && writes.givers(each.owner, each.name, false) <= 1 && writes.givers(owner, name, side == ".") <= own
-      end.to_h { |each, takes| [[each.owner, each.name], takes] }
+      end.transform_keys { |each| [each.owner, each.name] }
     end
 
     # Why the rests of each delegate that takes no other method's

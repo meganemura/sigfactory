@@ -86,6 +86,13 @@ class ParametersTest < Minitest::Test
     assert_match(/the call at app\/models\/crate.rb:9 passes a keyword splat/, decide(found, spread).fetch("**"))
   end
 
+  def test_a_rest_of_lists_has_no_type
+    found = method("stow", [parameter("rest", "more")])
+    ["::Array[::String]", "[::Integer]", "::String | [::Integer]", "{ a: ::Integer }", "::Hash[::Symbol, ::String] | nil"].each do |type|
+      assert_match(/a list or a hash/, decide(found, [call("stow", [["send", type]])]).fetch("more"), type)
+    end
+  end
+
   def test_a_rest_that_no_call_fills_has_no_type
     found = method("stow", [parameter("req", "a"), parameter("rest", "more")])
     assert_equal({ "a" => "::Integer", "more" => "no call that sigfactory reads passes a value to it, so sigfactory leaves it untyped" }, decide(found, [call]))

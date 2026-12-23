@@ -103,6 +103,15 @@ module Sigfactory
       # own arguments.
       FRAMES: Set[Symbol]
 
+      # how many blocks and lambdas stand around the node being read
+      @inside: Integer
+
+      # whether a block or a lambda reads the list
+      @kept: bool
+
+      # the line of a call whose answer, the list, goes to the caller
+      @given: Integer?
+
       @lost: Integer?
 
       @splats: Hash[Prism::CallNode, bool]
@@ -135,9 +144,9 @@ module Sigfactory
       private
 
       # @rbs node: Prism::node?
-      # @rbs dropped: bool -- whether nothing in the def takes the value of the node
-      # : (Prism::node?, bool) -> void
-      def read: (Prism::node?, bool) -> void
+      # @rbs last: Symbol? -- `dropped` where nothing takes the value of the node, `given` where the caller alone does
+      # : (Prism::node?, Symbol?) -> void
+      def read: (Prism::node?, Symbol?) -> void
 
       # @rbs node: Prism::node
       # : (Prism::node) -> void
@@ -148,13 +157,17 @@ module Sigfactory
       def lose: (Prism::node) -> void
 
       # @rbs node: Prism::CallNode
-      # @rbs dropped: bool
-      # : (Prism::CallNode, bool) -> void
-      def read_call: (Prism::CallNode, bool) -> void
+      # @rbs last: Symbol?
+      # : (Prism::CallNode, Symbol?) -> void
+      def read_call: (Prism::CallNode, Symbol?) -> void
 
       # @rbs node: Prism::CallNode
       # : (Prism::CallNode) -> void
       def read_arguments: (Prism::CallNode) -> void
+
+      # @rbs node: Prism::CallNode
+      # : (Prism::CallNode) -> void
+      def handed: (Prism::CallNode) -> void
 
       # @rbs place: String
       # @rbs value: Prism::node?
@@ -167,9 +180,9 @@ module Sigfactory
 
       # Whether a call on the list is one that is followed.
       # @rbs node: Prism::CallNode
-      # @rbs dropped: bool
-      # : (Prism::CallNode, bool) -> bool
-      def asked?: (Prism::CallNode, bool) -> bool
+      # @rbs last: Symbol?
+      # : (Prism::CallNode, Symbol?) -> bool
+      def asked?: (Prism::CallNode, Symbol?) -> bool
 
       # The name that a block gives the element, whole. `|x, y|` and `|x,|`
       # take an element that is a list apart.

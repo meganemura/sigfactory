@@ -253,6 +253,11 @@ module Sigfactory
     # The kinds that hold any number of values.
     RESTS: Array[String]
 
+    # A type with a list or a hash in it. The body reads each value of a rest
+    # under the name that a block gives it, and a change of the value by that
+    # name is not followed back to the call.
+    CHANGEABLE: Regexp
+
     # An arity mismatch can exclude a direct new only when every route
     # to initialize is visible. The same construction proof that protects
     # an ivar read excludes allocation, revival and class reopening here.

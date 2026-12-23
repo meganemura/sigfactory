@@ -212,6 +212,11 @@ module Sigfactory
     # The kinds that hold any number of values.
     RESTS = %w[rest keyrest].freeze #: Array[String]
 
+    # A type with a list or a hash in it. The body reads each value of a rest
+    # under the name that a block gives it, and a change of the value by that
+    # name is not followed back to the call.
+    CHANGEABLE = /::(?:Array|Hash|Set)\b|\A[\[{]|\| [\[{]/ #: Regexp
+
     # An arity mismatch can exclude a direct new only when every route
     # to initialize is visible. The same construction proof that protects
     # an ivar read excludes allocation, revival and class reopening here.
@@ -928,9 +933,12 @@ module Sigfactory
           name = parameter.name.to_s
           RESTS.include?(parameter.kind) ? more.fetch(parameter.kind).each { given << [name, _1] } : given << [name, matched[name] || defaults.fetch([method.owner, method.name, name], nil)]
         end
+        lists = typed.select { RESTS.include?(_1.kind) }.map { _1.name.to_s }
         given.each do |name, type|
           if type.nil?
             refused[name] ||= "the call at #{place} leaves it to its default, #{left}"
+          elsif lists.include?(name) && type.match?(CHANGEABLE)
+            refused[name] ||= "the value passed at #{place} is a list or a hash, which the body may change, #{left}"
           elsif held.include?(type)
             refused[name] ||= "the value passed at #{place} is an instance variable that may be nil there, and a guard may hold it, which sigfactory notes only after the rounds, #{left}"
           elsif (refusal = Results.unwritten(type))
