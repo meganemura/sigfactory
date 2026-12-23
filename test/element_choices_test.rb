@@ -56,6 +56,13 @@ class ElementChoicesTest < Minitest::Test
     ["**o", "**{ a: 1 }, **o", "**{ **o }", "**{ a: x }", "**{ x => 1 }", "**{ \"\#{x}\": 1 }", "**(x ? { a: 1 } : { b: 1 })"].each { assert asked.(_1), _1 }
   end
 
+  def test_two_calls_of_one_name_on_a_line_are_told_apart_by_their_arguments
+    asked = []
+    choices = Sigfactory::ElementChoices.new({ "a.rb" => "def go = Array.new(2) { Mutex.new }\n" }, ->(row, block) { asked << [row.arguments.size, block]; false })
+    choices.affected([call("new", 1, "::Integer", node: "int"), call("new", 1, nil)])
+    assert_equal [[1, true]], asked
+  end
+
   def test_a_store_gives_its_right_side
     row = Sigfactory::Parameters::Call.new(path: "a.rb", line: 2, name: "[]=", kind: "typed", receiver: "lvar", receiver_type: "::Array[untyped]", reached: ["::Array#[]="],
                                            arguments: [["int", "::Integer"], ["array", "::Array[untyped]"]], keywords: {}, spread: nil)

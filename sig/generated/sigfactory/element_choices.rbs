@@ -22,7 +22,7 @@ module Sigfactory
 
     @spread: Set[[ String, Integer, String ]]
 
-    @blocks: Hash[[ String, Integer, String ], Array[bool]]
+    @blocks: Hash[[ String, Integer, String ], Array[[ bool, Integer? ]]]
 
     @held: HeldLines
 
@@ -53,6 +53,17 @@ module Sigfactory
     # the call does not spell.
     # : (Parameters::Call) -> bool
     def open?: (Parameters::Call) -> bool
+
+    # Whether each call of the line that may be this one passes a block. Two
+    # calls of one name on a line, as in `Array.new(2) { Mutex.new }`, are
+    # told apart by how many arguments they pass.
+    # : (Parameters::Call) -> Array[bool]
+    def blocks: (Parameters::Call) -> Array[bool]
+
+    # How many positional arguments a call passes, nil where its text does
+    # not say.
+    # : (Prism::ArgumentsNode?) -> Integer?
+    def count: (Prism::ArgumentsNode?) -> Integer?
 
     # : (String) -> bool
     def part?: (String) -> bool

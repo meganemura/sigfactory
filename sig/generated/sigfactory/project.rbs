@@ -790,6 +790,9 @@ module Sigfactory
     # : (String, String, bool) -> Array[Array[String]]?
     def declared_bounds: (String, String, bool) -> Array[Array[String]]?
 
+    # The class of a literal, by the name the checkers give its node.
+    LITERALS: Hash[String, String]
+
     # Whether what a call returns may hang on the untyped part of an
     # argument, as `pick([x])` does where one overload of pick takes a list
     # of integers and another a list of strings. The checker takes the first

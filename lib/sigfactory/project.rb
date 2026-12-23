@@ -1363,6 +1363,9 @@ module Sigfactory
       nil
     end
 
+    # The class of a literal, by the name the checkers give its node.
+    LITERALS = { "int" => "::Integer", "float" => "::Float", "str" => "::String", "dstr" => "::String", "sym" => "::Symbol", "dsym" => "::Symbol" }.freeze #: Hash[String, String]
+
     # Whether what a call returns may hang on the untyped part of an
     # argument, as `pick([x])` does where one overload of pick takes a list
     # of integers and another a list of strings. The checker takes the first
@@ -1377,6 +1380,8 @@ module Sigfactory
     def choice_by_elements?(call, block)
       load unless @loaded
       subtyping = service.signature_services.values.first&.current_subtyping or return true
+      # scarp gives no type of a literal beside a block it could not type.
+      call = call.with(arguments: call.arguments.map { |node, type| [node, type == "untyped" ? LITERALS.fetch(node, type) : type] })
       call.reached.any? do |name|
         types = method_types_named(name) or next true
         next false if types.size < 2

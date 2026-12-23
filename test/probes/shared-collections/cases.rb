@@ -15,6 +15,7 @@ CASES = [
   ["itself", q.("def fill = ARGV << 1"), run],
   ["an argument", q.("def fill = add(ARGV)\ndef add(x) = x << 1"), run],
   ["the def's end", q.("def list = ARGV\ndef fill = list << 1"), run],
+  ["the end of a def that nothing calls stays", q.("def list = ARGV"), "Q.new.get"], ["the end of a def that a send may name", q.("def list = ARGV\ndef fill(n = :lists.to_s.chop) = send(n) << 1"), run],
   ["other name", q.("def fill\n  x = $*\n  x << 1\nend"), run],
   ["a block", q.("def fill = [1].each { |i| ARGV.tap { |x| x << i } }"), run],
   ["map!", q.("def fill = ARGV.map! { 1 }"), run],

@@ -22,7 +22,7 @@ module Sigfactory
   class ElementChoices
     # @rbs @choice: ^(Parameters::Call, bool?) -> bool
     # @rbs @held: HeldLines
-    # @rbs @blocks: Hash[[String, Integer, String], Array[bool]]
+    # @rbs @blocks: Hash[[String, Integer, String], Array[[bool, Integer?]]]
     # @rbs @spread: Set[[String, Integer, String]]
     # @rbs @answers: Hash[untyped, bool]
     # @rbs @called: Set[[String, Integer, String]]
@@ -77,7 +77,23 @@ module Sigfactory
     #: (Parameters::Call) -> bool
     def open?(call)
       call.arguments.any? { |node, type| node == "hash" || part?(type) } || call.keywords.any? { |_, type| part?(type) } ||
-        (!call.spread.nil? && @spread.include?([call.path, call.line, call.name])) || @blocks.fetch([call.path, call.line, call.name], []).any?
+        (!call.spread.nil? && @spread.include?([call.path, call.line, call.name])) || blocks(call).any?
+    end
+
+    # Whether each call of the line that may be this one passes a block. Two
+    # calls of one name on a line, as in `Array.new(2) { Mutex.new }`, are
+    # told apart by how many arguments they pass.
+    #: (Parameters::Call) -> Array[bool]
+    def blocks(call)
+      @blocks.fetch([call.path, call.line, call.name], []).filter_map { |given, count| [given] if count.nil? || count == call.arguments.size }.flatten
+    end
+
+    # How many positional arguments a call passes, nil where its text does
+    # not say.
+    #: (Prism::ArgumentsNode?) -> Integer?
+    def count(arguments)
+      given = arguments ? arguments.arguments : [] #: Array[Prism::Node]
+      given.count { !_1.is_a?(Prism::KeywordHashNode) } if given.none? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::ForwardingArgumentsNode) || _1.is_a?(Prism::KeywordHashNode) }
     end
 
     #: (String) -> bool
@@ -85,7 +101,7 @@ module Sigfactory
 
     #: (Parameters::Call) -> bool
     def chosen?(call)
-      blocks = @blocks.fetch([call.path, call.line, call.name], []).uniq
+      blocks = blocks(call).uniq
       block = blocks.size == 1 ? blocks.first : nil
       key = [call.name, call.reached, call.arguments, call.keywords, call.spread, block]
       return @answers.fetch(key) if @answers.key?(key)
@@ -102,10 +118,10 @@ module Sigfactory
         case node
         when Prism::CallNode
           (node.attribute_write? ? @stores : @called) << at.(node)
-          (@blocks[at.(node)] ||= []) << !node.block.nil?
+          (@blocks[at.(node)] ||= []) << [!node.block.nil?, count(node.arguments)]
           @spread << at.(node) unless spelled?(node.arguments)
         when Prism::SuperNode, Prism::ForwardingSuperNode
-          (@blocks[[path, node.location.start_line, "super"]] ||= []) << !node.block.nil?
+          (@blocks[[path, node.location.start_line, "super"]] ||= []) << [!node.block.nil?, nil]
           @spread << [path, node.location.start_line, "super"]
         end
       end

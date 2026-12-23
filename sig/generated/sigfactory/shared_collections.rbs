@@ -14,6 +14,10 @@ module Sigfactory
   # It is pure: texts and what the checker said in, the defs and lines out.
   # It knows Prism, and nothing of files or Rails.
   class SharedCollections
+    @computed: bool
+
+    @named: Set[Symbol]
+
     @nested: Set[String]
 
     @known: Set[String]
@@ -56,6 +60,9 @@ module Sigfactory
     REMOVES: Array[Symbol]
 
     WHOLE: Array[Symbol]
+
+    # The calls that give a method as an object.
+    METHODS: Array[Symbol]
 
     # How the checkers name the node of a constant and of a global.
     NAMES: Array[String]

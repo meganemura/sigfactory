@@ -14,5 +14,6 @@ CASES = [
   go.("to_a", "P.new.pick(x.to_a)", "['a']"), go.("Array()", "P.new.pick(Array(x))"),
   go.("sure: Array of untyped", "P.new.kind([x])"), go.("sure: Array()", "Array([x]).size"), go.("sure: plus", "([1] + [x]).size"),
   go.("sure: zip", "[1].zip([x]).size"), go.("sure: a literal", "P.new.pick([1])"), go.("each_with_object", "[1].each_with_object([]) { |i, a| a << i }.size"),
-  go.("sure: merge", "{ a: 1 }.merge({ b: x }).size")
+  go.("sure: merge", "{ a: 1 }.merge({ b: x }).size"),
+  go.("sure: two calls of new", "locks = Array.new(2) { Mutex.new }\nlocks.size")
 ].freeze

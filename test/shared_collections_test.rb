@@ -20,14 +20,14 @@ class SharedCollectionsTest < Minitest::Test
   end
 
   def test_each_way_that_lets_go_of_the_list
-    ["x = ARGV", "@x = ARGV", "add(ARGV)", "[ARGV]", "def list = ARGV", "x = $*", "ARGV << 1", "ARGV.map! { 1 }", "ARGV.send(:<<, 1)", "ARGV.tap { _1 << 1 }",
+    ["x = ARGV", "@x = ARGV", "add(ARGV)", "[ARGV]", "def list = ARGV\nlist", "def list = ARGV\nsend(name)", "def list = ARGV\nmethod(:list)", "def list = ARGV\ndef list = super", "def list = (return ARGV)", "x = $*", "ARGV << 1", "ARGV.map! { 1 }", "ARGV.send(:<<, 1)", "ARGV.tap { _1 << 1 }",
      "Object.const_get(:ARGV)", "x = nil || ARGV", "case ARGV\nin a then a << 1\nend", "alias $words $*"].each do |way|
       assert_includes held(way).keys, ["a.rb", 2], way
     end
   end
 
   def test_each_read_that_keeps_it
-    ["ARGV.shift", "ARGV.map { 1 }", "[*ARGV] << 1", "a, b = ARGV", "puts 1 if ARGV.empty?", "ARGV.each { puts _1 }\n1", "x = ARGV.first", "Other::Thing", "\"\#{ARGV}\""].each do |way|
+    ["ARGV.shift", "ARGV.map { 1 }", "[*ARGV] << 1", "a, b = ARGV", "puts 1 if ARGV.empty?", "ARGV.each { puts _1 }\n1", "x = ARGV.first", "Other::Thing", "\"\#{ARGV}\"", "def list = ARGV\ndef other = send(:size)"].each do |way|
       assert_empty held(way), way
     end
   end

@@ -30,6 +30,8 @@ module Sigfactory
     # @rbs @spelled: Set[String]
     # @rbs @known: Set[String]
     # @rbs @nested: Set[String]
+    # @rbs @named: Set[Symbol]
+    # @rbs @computed: bool
 
     # One read of a constant or a global: where it is, whether the check
     # reads the text, the call it is the receiver of, the arguments' call it
@@ -50,6 +52,9 @@ module Sigfactory
     REMOVES = %i[shift pop delete delete_at slice! clear delete_if keep_if reject! select! filter! sort! sort_by! uniq! compact! shuffle! reverse! rotate!].freeze #: Array[Symbol]
     WHOLE = REMOVES - %i[shift pop delete delete_at slice!] #: Array[Symbol]
 
+    # The calls that give a method as an object.
+    METHODS = %i[method public_method instance_method public_instance_method].freeze #: Array[Symbol]
+
     # How the checkers name the node of a constant and of a global.
     NAMES = %w[const gvar].freeze #: Array[String]
 
@@ -63,6 +68,8 @@ module Sigfactory
       @held = HeldLines.new(roots)
       @reads = {}
       @spelled = Set.new
+      @named = Set.new
+      @computed = false
       # Which names hold a collection is the checker's to say, and one that
       # held one in a round holds one.
       @known = Set.new
@@ -163,6 +170,10 @@ module Sigfactory
           return true if above.predicate.equal?(node)
         when Prism::AndNode
           return true if above.left.equal?(node)
+        when Prism::DefNode
+          # The callers have it. One outside the project holds to the
+          # signature, and one in it is a text that names the method.
+          return !@computed && !@named.include?(above.name)
         when Prism::MultiWriteNode, Prism::SplatNode
           return !nested
         when Prism::CallNode
@@ -202,10 +213,19 @@ module Sigfactory
 
           name = node.is_a?(Prism::ConstantPathNode) ? node.slice.split("::").last.to_s : node.name.to_s
           (@reads[SAME.fetch(name, name)] ||= []) << Read.new(path:, line: node.location.start_line, checked:, node:, above:)
+        when Prism::CallNode
+          @named << node.name
+          # A send may name any method where its text does not say which.
+          @computed ||= (CollectionFlow::SENDS + METHODS).include?(node.name) && CollectionFlow.literal_name(node.arguments&.arguments&.first).nil?
+        when Prism::SuperNode, Prism::ForwardingSuperNode
+          fn = above[node]
+          fn = above[fn] until fn.nil? || fn.is_a?(Prism::DefNode)
+          fn.is_a?(Prism::DefNode) ? @named << fn.name : @computed = true
         when Prism::AliasGlobalVariableNode
           [node.new_name, node.old_name].each { @spelled << SAME.fetch(_1.slice, _1.slice) }
         when Prism::SymbolNode, Prism::StringNode
           text = node.unescaped
+          @named << text.to_sym if text.valid_encoding? && text.match?(/\A\w+[?!=]?\z/)
           @spelled << SAME.fetch(text, text) if text.valid_encoding? && text.match?(/\A(?:[A-Z]\w*|\$.+)\z/)
         when Prism::ConstantOperatorWriteNode, Prism::ConstantOrWriteNode, Prism::GlobalVariableOperatorWriteNode, Prism::GlobalVariableWriteNode,
              Prism::GlobalVariableOrWriteNode, Prism::GlobalVariableTargetNode
