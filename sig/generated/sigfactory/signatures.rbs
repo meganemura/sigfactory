@@ -175,6 +175,17 @@ module Sigfactory
     # : (String, String | Regexp) -> String
     def self.late_key: (String, String | Regexp) -> String
 
+    # The key, among what the app's files write, of an instance method that
+    # one of them defines and that a test may answer ahead of the route
+    # helpers: its owner, "*" where the text does not say one, and the name
+    # as a pattern.
+    AHEAD: String
+
+    # @rbs owner: String
+    # @rbs name: String | Regexp
+    # : (String, String | Regexp) -> String
+    def self.ahead_key: (String, String | Regexp) -> String
+
     # The classes that Rails fills for a model, as late_key names them.
     # @rbs model: String
     # : (String) -> Array[String]
@@ -212,6 +223,9 @@ module Sigfactory
     def self.unsettled: (Facts, Hash[String, String]) -> Facts
 
     CHANGES: String
+
+    # What Reflect says of a model whose default scope it cannot read.
+    LATE_SCOPE: Facts::Untyped
 
     # The same for a relation and for an association's proxy.
     RELATION_METHODS: String
@@ -333,6 +347,14 @@ module Sigfactory
 
     ROUTE_HELPERS_PATH: String
 
+    # Every route helper untyped, for a test where the app's own
+    # method_missing may answer a name ahead of Rails' (Writer#ahead_of_routes).
+    ROUTE_UNTYPED: String
+
+    UNTYPED_ROUTE: String
+
+    MISSING: String
+
     # The module, declared in RBS alone and with no methods, that the
     # relations of a model nothing extends include, so a merge can take
     # them by name without one file listing every model.
@@ -383,6 +405,8 @@ module Sigfactory
     RAKE_PATH: String
 
     GUARDS: String
+
+    POLYMORPHIC: String
 
     POLYMORPHIC_ROUTES: Array[String]
 
@@ -690,11 +714,13 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
-      @hypotheses: Array[String]
-
-      @module_calls: Hash[String, Array[String]?]?
-
       @late: Hash[String, Array[[ Regexp, String ]]]
+
+      @ahead_answers: Hash[[ Array[String], String ], String?]
+
+      @routed: Set[String]
+
+      @ahead: Hash[String, Array[[ Regexp, String ]]]
 
       @written: Hash[String, String]
 
@@ -709,6 +735,8 @@ module Sigfactory
       @answered: Hash[String, Array[String]]
 
       @contracted: Hash[[ String, String ], String]
+
+      @asked: Hash[String, Array[String]]
 
       @before_enumerable: Hash[String, Array[[ String, String ]]]
 
@@ -782,6 +810,10 @@ module Sigfactory
 
       @results: Hash[[ String, bool, String ], Results::Decision]
 
+      @hypotheses: Array[String]
+
+      @module_calls: Hash[String, Array[String]?]?
+
       attr_reader files: Hash[String, String]
 
       attr_reader untyped: Array[[ String, Facts::Untyped ]]
@@ -805,6 +837,9 @@ module Sigfactory
       # Whether a contract that stands in the app says the relation's copy of
       # a model's class method runs that method.
       attr_reader mailer_forwards: bool
+
+      # Which of a model's relations something may extend.
+      attr_reader extended: ExtendedRelations
 
       attr_reader string_ids: bool
 
@@ -1589,6 +1624,23 @@ module Sigfactory
       # : (Facts::Namespace) -> bool
       def includes_route_helpers?: (Facts::Namespace) -> bool
 
+      # The route helpers of a test that something else may answer first,
+      # each with who does. Rails gives a test the helpers in method_missing,
+      # so any method that Ruby finds comes first: one of the test, of a
+      # module that it mixes in, or of a class above it. The signature
+      # includes the helpers on the test, ahead of all of them. A
+      # method_missing of the app's, or a method there whose name the text
+      # does not say, may answer any name: then the answer holds every
+      # helper. It is empty for a class that is no such test.
+      # @rbs name: String
+      # : (String) -> Hash[String, String]
+      def ahead_of_routes: (String) -> Hash[String, String]
+
+      # Whether the answer of ahead_of_routes holds every helper.
+      # @rbs ahead: Hash[String, String]
+      # : (Hash[String, String]) -> bool
+      def any_route?: (Hash[String, String]) -> bool
+
       # What the app can do to give the class or module named a signature:
       # name its standard library in the Steepfile when RBS ships one.
       # @rbs name: String
@@ -1990,19 +2042,15 @@ module Sigfactory
       # : (Contracts::Member) -> [String, String]?
       def scope_refusal: (Contracts::Member) -> [ String, String ]?
 
-      # Why a finder or a batch method of an association relation or a
-      # proxy stays untyped: the association may extend that relation, and
-      # the extension may answer the name in place of the def the contract
-      # read. nil when the owner is not such a class, or nothing extends it.
+      # Why a method that a contract types on a model's class or on one of its
+      # relation classes stays untyped there, or nil: a module that extends
+      # the relation may answer the name, or one the def calls, in place of
+      # the def the contract read, or the relation is not the class the type
+      # names. The verified count reads this too, so it claims no type that
+      # the file does not hold.
       # @rbs member: Contracts::Member
       # : (Contracts::Member) -> String?
       def extended_relation_member: (Contracts::Member) -> String?
-
-      # The same associations the model signature treats as able to extend
-      # the association relation and the proxy.
-      # @rbs model: Facts::Model
-      # : (Facts::Model, String) -> bool
-      def extendable_association?: (Facts::Model, String) -> bool
 
       # @rbs name: String
       # @rbs here: String
@@ -2125,6 +2173,10 @@ module Sigfactory
       # Rails signatures already give them to url_helpers' own module.
       # : () -> String
       def polymorphic_routes: () -> String
+
+      # Every route helper untyped, where a test needs it.
+      # : () -> Array[String]
+      def untyped_routes: () -> Array[String]
 
       # Rails defines main_app on every app's routes. It answers the app's
       # route helpers wherever they are mixed in, even where an engine's
@@ -2251,6 +2303,13 @@ module Sigfactory
       # : () -> Array[String]
       def mixins: () -> Array[String]
 
+      # The lines that take the type of a route helper away from a test where
+      # another method may answer the name first (Writer#ahead_of_routes). A
+      # method that the test's signature writes itself needs none, and
+      # neither does one whose line a class above it has.
+      # : () -> Array[String]
+      def routes_answered_first: () -> Array[String]
+
       # A model whose table does not exist still answers the query methods,
       # and nothing says what its columns are.
       # : () -> Array[String]
@@ -2357,6 +2416,10 @@ module Sigfactory
       # @rbs name: String
       # : (String) -> Array[[String, String]]
       def before_enumerable: (String) -> Array[[ String, String ]]
+
+      # Which of a model's relations something may extend (Writer#extended).
+      # : () -> ExtendedRelations
+      def extended: () -> ExtendedRelations
 
       # The names a relation answers (Writer#relation_names).
       # : () -> Array[String]
@@ -2856,14 +2919,6 @@ module Sigfactory
     # : (Array[Facts::Model]) -> bool
     def self.partial_records?: (Array[Facts::Model]) -> bool
 
-    # Whether one of the models has a scope that is not shown to give a
-    # relation and is unshown for more than its grouping, so that it may
-    # extend the relation with a module.
-    # @rbs models: Array[Facts::Model]
-    # @rbs subjects: Array[String]
-    # : (Array[Facts::Model], ?Array[String]) -> bool
-    def self.unshown_scope?: (Array[Facts::Model], ?Array[String]) -> bool
-
     # The readers that can be nil only until the row is written: the key
     # and each column that is NOT NULL, with the aliases of those. The
     # database holds such a column to a value, and only once the row is
@@ -2919,29 +2974,27 @@ module Sigfactory
       # takes. pluck and pick, whose results differ by column, take READS.
       HASHES: Hash[String, String]
 
-      @own_all: bool?
-
-      @extended_scope: bool?
-
-      @joinless: bool
-
-      @either: String
-
-      @grouped: String
-
-      @associated: String
-
-      @proxy: String
-
-      @relation: String
-
-      @name: String
-
-      @skeleton: Skeleton
+      @model: Facts::Model
 
       @facts: Facts
 
-      @model: Facts::Model
+      @skeleton: Skeleton
+
+      @name: String
+
+      @relation: String
+
+      @proxy: String
+
+      @associated: String
+
+      @grouped: String
+
+      @either: String
+
+      @joinless: bool
+
+      @extended: ExtendedRelations
 
       @key_reads: String
 
@@ -3230,11 +3283,6 @@ module Sigfactory
       # : (String, Symbol) -> bool
       def extension_answers?: (String, Symbol) -> bool
 
-      # What extended_scope? says, less a default scope that only groups:
-      # its relation answers with Active Record's own methods.
-      # : () -> bool
-      def scope_extends?: () -> bool
-
       # Whether a value typed as the model may be a record with some of its
       # columns: the model, one it inherits from, or one that inherits from
       # it has a scope that may load such records.
@@ -3247,62 +3295,6 @@ module Sigfactory
       # @rbs receiver: Symbol
       # : (Symbol) -> bool
       def grouped?: (Symbol) -> bool
-
-      # Whether the model's class may answer its queries from a relation that
-      # something extends: a default scope that is not shown to give a plain
-      # relation (the reason Reflect gives for a grouped relation), or an all
-      # that the app defines on the model, on one of its app superclasses, or
-      # in a module the model extends, since a class's query method calls all
-      # first. It reads the facts alone, and every receiver of the model
-      # asks, so it is decided once for a model.
-      # : () -> bool
-      def extended_scope?: () -> bool
-
-      # : () -> bool
-      def read_extended_scope?: () -> bool
-
-      # Whether the app defines an all that the class answers.
-      # : () -> bool
-      def own_all?: () -> bool
-
-      # : () -> bool
-      def read_own_all?: () -> bool
-
-      # The modules named and each module they include or prepend, as far
-      # as the facts hold them: Ruby looks for a method of an extended
-      # module in those too.
-      # @rbs names: Array[String]
-      # : (Array[String]) -> Array[Facts::Namespace]
-      def mixed: (Array[String]) -> Array[Facts::Namespace]
-
-      # Whether a file of the app defines all on the namespace, on itself or
-      # on its instances. A library's own all, as Active Record's in a module
-      # its base class extends, is the def the contracts read, so only one the
-      # app writes counts: of a namespace outside the app's code, the methods
-      # a file of the app defines there, and of the app's own, those no gem
-      # defines.
-      # @rbs namespace: Facts::Namespace
-      # @rbs singleton: bool
-      # : (Facts::Namespace, bool) -> bool
-      def writes_all?: (Facts::Namespace, bool) -> bool
-
-      # Whether an association that holds the model may extend the
-      # association relation it makes with one of the names: a scope of the
-      # association or the model's default scope that is not shown to give a
-      # plain relation, which may call extending (the reasons Reflect gives
-      # for a grouped proxy), or an extension module that is not the app's
-      # own plain module defining none of them and no method on itself, since
-      # a hook such as extended may define any name on the relation. Only such
-      # a module is read:
-      # Rails names a block's module and a gem may ship one, and neither is
-      # among the facts' namespaces; a module with no name Reflect leaves out
-      # of the facts and says why on the owner; a mixin or a method_missing
-      # may answer any name.
-      # Without grouping, a scope that only groups extends nothing.
-      # @rbs names: Array[String]
-      # @rbs grouping: bool
-      # : (Array[String], ?grouping: bool) -> bool
-      def extended_relation?: (Array[String], ?grouping: bool) -> bool
 
       # The overloads of the registry entry a contract's member names for
       # the method (Contracts::Member#registry), which the gem builds from

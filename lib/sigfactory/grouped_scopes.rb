@@ -19,6 +19,8 @@ module Sigfactory
   # one. A relation handed on as an argument, in a collection, or by a
   # computed name is not followed.
   #
+  # The same walk follows what `select` gives into a merge! (merged).
+  #
   # Knows Prism and nothing of Rails, files, or Steep: texts in, the first
   # path that holds such a call out.
   module GroupedScopes
@@ -27,6 +29,10 @@ module Sigfactory
     KEY = "a grouped scope" #: String
 
     GROUPS = %w[group regroup].freeze #: Array[String]
+
+    # The calls that give a relation whose records hold other columns than
+    # the model's. A select with a block alone gives an Array.
+    SELECTS = %w[select reselect from].freeze #: Array[String]
 
     # The calls that hand the group of their receiver on. unscope may drop
     # it, and taking it as kept only takes a type away.
@@ -42,25 +48,58 @@ module Sigfactory
       trees = texts.transform_values { Prism.parse(_1).value }
       class_methods = trees.values.flat_map { |tree| all(tree).flat_map { on_the_class(_1) } }.to_set
 
+      each_call(trees, GROUPS) do |path, node, names, methods|
+        next unless node.receiver
+
+        return path if (class_methods.include?(node.name.to_s) && grouped?(node.receiver, names, methods, GROUPS)) ||
+                       (node.name == :merge! && grouped?(node.arguments&.arguments&.first, names, methods, GROUPS))
+      end
+      nil
+    end
+
+    # The merge! calls that take a relation of other columns, each with its
+    # path.
+    # @rbs trees: Hash[String, Prism::Node]
+    #: (Hash[String, Prism::Node]) -> Array[[String, Prism::CallNode]]
+    def self.merged(trees)
+      found = [] #: Array[[String, Prism::CallNode]]
+      each_call(trees, SELECTS) do |path, node, names, methods|
+        merged = merged_into(node)
+        found << [path, node] if merged && grouped?(merged, names, methods, SELECTS)
+      end
+      found
+    end
+
+    # What a call merges into its receiver.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> Prism::Node?
+    def self.merged_into(node)
+      first, second = node.arguments&.arguments
+      return first if node.name == :merge!
+
+      second if %i[send public_send __send__].include?(node.name) && (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)) && first.unescaped == "merge!"
+    end
+
+    # Each call of the texts, with the names around it and the methods that
+    # hold a relation that one of the starts gives.
+    # @rbs trees: Hash[String, Prism::Node]
+    # @rbs starts: Array[String]
+    # @rbs &: (String, Prism::CallNode, Set[String], Set[String]) -> void
+    #: (Hash[String, Prism::Node], Array[String]) { (String, Prism::CallNode, Set[String], Set[String]) -> void } -> void
+    def self.each_call(trees, starts)
       # Each def is read with its own locals, and the rest of a file, its
       # blocks included, as one more.
       parts = trees.flat_map { |path, tree| [tree, *all(tree).select { _1.is_a?(Prism::DefNode) }].map { |part| [path, part, inside(part)] } } #: Array[[String, Prism::Node, Array[Prism::Node]]]
       grouped = Hash.new { |held, place| held[place] = Set.new } #: Hash[String, Set[String]]
       loop do
         before = grouped.each_value.sum(&:size)
-        parts.each { |path, part, nodes| hold(grouped, path, part, nodes) }
+        parts.each { |path, part, nodes| hold(grouped, path, part, nodes, starts) }
         break if grouped.each_value.sum(&:size) == before
       end
       parts.each do |path, part, nodes|
         names = names_in(grouped, path, part)
-        return path if nodes.any? do |node|
-          next false unless node.is_a?(Prism::CallNode) && node.receiver
-
-          (class_methods.include?(node.name.to_s) && grouped?(node.receiver, names, grouped["methods"])) ||
-            (node.name == :merge! && grouped?(node.arguments&.arguments&.first, names, grouped["methods"]))
-        end
+        nodes.each { yield path, _1, names, grouped["methods"] if _1.is_a?(Prism::CallNode) }
       end
-      nil
     end
 
     # The nodes of a def or a file, without those of the defs in it.
@@ -117,25 +156,26 @@ module Sigfactory
     # @rbs path: String
     # @rbs part: Prism::Node
     # @rbs nodes: Array[Prism::Node]
-    #: (Hash[String, Set[String]], String, Prism::Node, Array[Prism::Node]) -> void
-    def self.hold(grouped, path, part, nodes)
+    # @rbs starts: Array[String]
+    #: (Hash[String, Set[String]], String, Prism::Node, Array[Prism::Node], Array[String]) -> void
+    def self.hold(grouped, path, part, nodes, starts)
       names = names_in(grouped, path, part)
       methods = grouped["methods"]
       nodes.each do |node|
         case node
         when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode
-          grouped["#{path}:#{part.location.start_offset}"] << node.name.to_s if grouped?(node.value, names, methods)
+          grouped["#{path}:#{part.location.start_offset}"] << node.name.to_s if grouped?(node.value, names, methods, starts)
         when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode
-          grouped[path] << node.name.to_s if grouped?(node.value, names, methods)
+          grouped[path] << node.name.to_s if grouped?(node.value, names, methods, starts)
         when Prism::CallNode
           first, last = node.arguments&.arguments
-          methods << first.unescaped if node.name == :scope && first.is_a?(Prism::SymbolNode) && last.is_a?(Prism::LambdaNode) && last.body && grouped?(last.body, names, methods)
+          methods << first.unescaped if node.name == :scope && first.is_a?(Prism::SymbolNode) && last.is_a?(Prism::LambdaNode) && last.body && grouped?(last.body, names, methods, starts)
         end
       end
       return unless part.is_a?(Prism::DefNode) && (body = part.body)
 
       ends = [body, *nodes.filter_map { _1.arguments if _1.is_a?(Prism::ReturnNode) }] #: Array[Prism::Node]
-      methods << part.name.to_s if ends.any? { grouped?(_1, names, methods) }
+      methods << part.name.to_s if ends.any? { grouped?(_1, names, methods, starts) }
     end
 
     # Whether the value may be a grouped relation. A branch may give any of
@@ -143,20 +183,29 @@ module Sigfactory
     # @rbs node: Prism::Node?
     # @rbs names: Set[String]
     # @rbs methods: Set[String]
-    #: (Prism::Node?, Set[String], Set[String]) -> bool
-    def self.grouped?(node, names, methods)
+    # @rbs starts: Array[String]
+    #: (Prism::Node?, Set[String], Set[String], Array[String]) -> bool
+    def self.grouped?(node, names, methods, starts)
       case node
       when Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode then names.include?(node.name.to_s)
-      when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode then grouped?(node.value, names, methods)
-      when Prism::StatementsNode then grouped?(node.body.last, names, methods)
-      when Prism::ParenthesesNode then grouped?(node.body, names, methods)
+      when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode then grouped?(node.value, names, methods, starts)
+      when Prism::StatementsNode then grouped?(node.body.last, names, methods, starts)
+      when Prism::ParenthesesNode then grouped?(node.body, names, methods, starts)
       when Prism::CallNode
         name = node.name.to_s
-        return true if GROUPS.include?(name) || methods.include?(name)
+        return true if (starts.include?(name) && (node.arguments || !node.block)) || methods.include?(name)
 
-        KEEPS.include?(name) && (grouped?(node.receiver, names, methods) || (name == "merge" && grouped?(node.arguments&.arguments&.first, names, methods)))
+        KEEPS.include?(name) && (grouped?(node.receiver, names, methods, starts) || (name == "merge" && grouped?(node.arguments&.arguments&.first, names, methods, starts)))
       when Prism::IfNode, Prism::UnlessNode, Prism::ElseNode, Prism::CaseNode, Prism::WhenNode, Prism::BeginNode, Prism::RescueNode, Prism::OrNode, Prism::AndNode, Prism::ArgumentsNode
-        node.compact_child_nodes.any? { grouped?(_1, names, methods) }
+        # What a branch asks is not what it gives.
+        asked = case node
+                when Prism::IfNode, Prism::UnlessNode, Prism::CaseNode then [node.predicate]
+                when Prism::WhenNode then node.conditions
+                when Prism::BeginNode then [node.ensure_clause]
+                when Prism::RescueNode then node.exceptions
+                else [] #: Array[Prism::Node?]
+                end
+        (node.compact_child_nodes - asked).any? { grouped?(_1, names, methods, starts) }
       else false
       end
     end

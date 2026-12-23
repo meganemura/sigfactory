@@ -14,6 +14,17 @@ class ClosedWorldTest < Minitest::Test
     assert_equal({ ["lib/box.rb", 2] => "define_method at lib/box.rb:3 may replace it" }, Sigfactory::ClosedWorld.replaceable_defs(texts))
   end
 
+  # among has the definitions of the other files too, and only the texts'
+  # own defs are asked about.
+  def test_a_definition_of_another_file_may_replace_a_def
+    texts = { "lib/box.rb" => "class Box\n  def x = 1\nend\n" }
+    others = { "script/late.rb" => "Box.define_method(:x) { 2 }\nclass Late\n  def y = 1\n  def y = 2\nend\n" }
+    among = Sigfactory::Redefined.definitions(others.merge(texts))
+
+    assert_equal({ ["lib/box.rb", 2] => "define_method at script/late.rb:1 may replace it" }, Sigfactory::ClosedWorld.replaceable_defs(texts, among:))
+    assert_empty Sigfactory::ClosedWorld.replaceable_defs(texts)
+  end
+
   def test_the_place_that_may_answer_private_for_ruby_is_named
     place = ->(text) { Sigfactory::ClosedWorld.directive({ "lib/box.rb" => "class Box\n#{text}\nend\n" }) }
 

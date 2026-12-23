@@ -87,6 +87,20 @@ class ReplacedCallsTest < Minitest::Test
     assert_equal [["a.rb", 3]], affected(source, call("is_a?", 3, ["::Box#is_a?"])).first.keys
   end
 
+  # The checkers narrow by the answer, whichever class gives it.
+  def test_an_own_answer_to_a_test_counts
+    ["case n\n    when Box then n\n    end", "case n\n    in Box then n\n    end", "n => Box", "n in Box", "begin\n      f(n)\n    rescue Box => e\n      e\n    end"].each do |code|
+      ["def self.===(other) = true", "define_singleton_method(:===) { |other| true }", "class << self\n    def ===(other) = true\n  end"].each do |own|
+        assert_equal [["a.rb", 2]], affected("class Shelf\n  def go(n)\n    #{code}\n  end\nend\nclass Box\n  #{own}\nend\n").first.keys, "#{code} with #{own}"
+      end
+      assert_empty affected("class Shelf\n  def go(n)\n    #{code}\n  end\nend\nclass Box\n  def nil? = true\nend\n").first, code
+    end
+    { "nil?" => "n.nil?", "!" => "!n" }.each do |name, code|
+      source = "class Shelf\n  def go(n) = #{code} ? n : 1\nend\nclass Box\n  def #{name} = true\nend\n"
+      assert_equal [["a.rb", 2]], affected(source, call(name, 2, ["::Kernel##{name}"])).first.keys, code
+    end
+  end
+
   # The checker lists none of these calls.
   def test_a_call_that_ruby_makes_with_no_call_written
     { "n += 1" => "+", "x = [*n]" => "to_a", "a, b = n" => "to_ary", "n.map(&:count)" => "count", "f(&n)" => "to_proc", "n[0] -= 1" => "-",

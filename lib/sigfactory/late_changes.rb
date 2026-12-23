@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "closed_world"
+require_relative "grouped_scopes"
 require_relative "literal"
 require_relative "outline"
 require_relative "redefined"
@@ -58,6 +59,25 @@ module Sigfactory
                flat_map filter_map select filter reject find detect sort_by group_by to_json dig nil? == != inspect freeze frozen? is_a? hash].to_set.freeze #: Set[Symbol]
     STATE_WRITERS = %i[table_name= ignored_columns= only_columns= attribute_types= columns_hash= attribute_aliases= defined_enums= _default_attributes= _reflections=].to_set.freeze #: Set[Symbol]
 
+    # What gives a model another default scope, which may group its relation
+    # or extend it with a module, and the name such a change is noted by.
+    SCOPE_WRITERS = %i[default_scope default_scopes default_scopes= default_scope_override=].to_set.freeze #: Set[Symbol]
+    DEFAULT_SCOPE = "a default scope" #: String
+
+    # What gives a relation other columns in place. The relation keeps its
+    # type, so each record that it gives after that is one of the model to a
+    # signature, and holds nil or another value under the name of a column.
+    # No text shows which objects are the same relation, so the name counts
+    # wherever a text spells it. `merge!` is a name of a Hash too, so it
+    # counts where it takes a relation of other columns, or a hash of them.
+    PROJECTS = %i[reselect! _select! select_values= from! from_clause=].to_set.freeze #: Set[Symbol]
+
+    # The keys that merge! takes in place of a relation, and refuses others.
+    MERGED_KEYS = %w[
+      annotate create_with distinct eager_load extending from group having includes joins left_outer_joins limit lock offset optimizer_hints order preload
+      readonly references reordering reverse_order select skip_query_cache strict_loading unscope where with
+    ].to_set.freeze #: Set[String]
+
     # Calls that give a constant another value or take it away.
     CONSTANT_CALLS = %i[const_set remove_const].freeze #: Array[Symbol]
     # Calls whose block has rows of a table to name, not a class.
@@ -93,6 +113,7 @@ module Sigfactory
     # @rbs @passing: Set[Symbol]
     # @rbs @own: Set[Symbol]
     # @rbs @found: Array[Redefined::Definition]
+    # @rbs @merging: bool
     # @rbs @path: String
     # @rbs @at: Prism::Node? -- the call whose string is read as code
     # @rbs @spelled: Hash[String, Array[String]]
@@ -112,6 +133,7 @@ module Sigfactory
       @columns = columns
       @models = models
       @trees = texts.filter_map { |path, text| (result = Prism.parse(text)).success? ? [path, result.value] : nil }.to_h
+      @merging = texts.each_value.any? { _1.include?("merge!") }
       @found = [] #: Array[Redefined::Definition]
       @path = ""
       @spelled = {} #: Hash[String, Array[String]]
@@ -131,6 +153,12 @@ module Sigfactory
       @trees.each do |path, tree|
         @path = path
         visit(tree, Frame.new(on: NO_CLASS, of: NO_CLASS, concern: false, nesting: [], kind: :main, tables: [], given: []))
+      end
+      # The walk reads every text, and most apps merge nothing in place.
+      merged = @merging ? GroupedScopes.merged(@trees) : [] #: Array[[String, Prism::CallNode]]
+      merged.each do |path, node|
+        @path = path
+        projected(node)
       end
       @found
     end
@@ -237,13 +265,17 @@ module Sigfactory
     #: (Array[Prism::Node]) -> Array[String]
     def patterns(nodes)
       every(nodes, code: false).flat_map do |node|
-        next [] unless node.is_a?(Prism::InterpolatedSymbolNode) || node.is_a?(Prism::InterpolatedStringNode)
-
-        parts = node.parts.map { _1.is_a?(Prism::StringNode) ? Literal.pattern(_1.unescaped) : ".*" }
-        next [] if parts.all?(".*")
-
-        @names.grep(/\A#{parts.join}\z/)
+        shape = shape(node)
+        shape ? @names.grep(shape) : []
       end.uniq
+    end
+
+    #: (Prism::Node) -> Regexp?
+    def shape(node)
+      return unless node.is_a?(Prism::InterpolatedSymbolNode) || node.is_a?(Prism::InterpolatedStringNode)
+
+      parts = node.parts.map { _1.is_a?(Prism::StringNode) ? Literal.pattern(_1.unescaped) : ".*" }
+      /\A#{parts.join}\z/ unless parts.all?(".*")
     end
 
     # The nodes and all below them, but the code of a block or a lambda
@@ -269,8 +301,13 @@ module Sigfactory
       when Prism::DefNode then return visit_def(node, frame)
       when Prism::LambdaNode then return visit_all(node, frame.with(on: loosened(frame)))
       when Prism::CallNode then return visit_call(node, frame)
+      when Prism::SymbolNode, Prism::StringNode
+        name = Redefined.literal_name(node)
+        projected(node) if name && PROJECTS.include?(name) && !@own.include?(name)
       when Prism::CallOperatorWriteNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode
+        projected(node) if PROJECTS.include?(node.write_name)
         note(node, reached(node.receiver, frame), @columns) if STATE_WRITERS.include?(node.write_name)
+        note(node, reached(node.receiver, frame), [DEFAULT_SCOPE]) if SCOPE_WRITERS.include?(node.write_name)
       when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantOperatorWriteNode, Prism::ConstantTargetNode
         replaced(node, [*frame.nesting.last, node.name.to_s].join("::"))
       when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode, Prism::ConstantPathOperatorWriteNode
@@ -306,6 +343,9 @@ module Sigfactory
               elsif frame.kind == :module || frame.concern then frame.with(on: nil, of: nil)
               else frame.with(on: NO_CLASS, of: frame.on)
               end
+      # Active Record asks a default_scope of the app's own in place of the
+      # scopes it keeps. inner has what self is in the method.
+      note(node, inner.on, [DEFAULT_SCOPE]) if node.name == :default_scope
       visit_all(node, inner.with(kind: :def, given: given(node)))
     end
 
@@ -337,12 +377,14 @@ module Sigfactory
       every([first.is_a?(Prism::KeywordHashNode) ? nil : first, *keys].compact).all? do |node|
         case node
         when Prism::LocalVariableReadNode then frame.given.include?(node.name)
-        when Prism::CallNode then !node.receiver.nil? && node.arguments.nil? && node.block.nil?
+        when Prism::CallNode then KEEPS.include?(node.name) && !node.receiver.nil? && node.arguments.nil? && node.block.nil?
         else NAME_PARTS.include?(node.class)
         end
       end
     end
 
+    # What gives the name back as it was: `name.to_s.pluralize` is another one.
+    KEEPS = %i[to_s to_sym itself freeze dup first last].freeze #: Array[Symbol]
     NAME_PARTS = [Prism::SymbolNode, Prism::StringNode, Prism::InterpolatedSymbolNode, Prism::InterpolatedStringNode, Prism::EmbeddedStatementsNode, Prism::StatementsNode,
                   Prism::SplatNode, Prism::ArrayNode].freeze #: Array[singleton(Prism::Node)]
 
@@ -350,6 +392,7 @@ module Sigfactory
     # @rbs frame: Frame
     #: (Prism::CallNode, Frame) -> void
     def visit_call(node, frame)
+      projected(node) if projects?(node)
       on = reached(node.receiver, frame)
       name, arguments = called(node)
       own = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
@@ -358,12 +401,26 @@ module Sigfactory
       run(node, arguments.first, frame.with(on: own ? frame.on : on, kind: :class)) if name && ClosedWorld::STRING_EVALS.include?(name)
       node.compact_child_nodes.each do |child|
         # A read of the hash changes nothing in it.
-        if child.equal?(node.receiver) && child.is_a?(Prism::CallNode) && STATE.include?(child.name) && READS.include?(node.name)
+        if child.equal?(node.receiver) && child.is_a?(Prism::CallNode) && (STATE.include?(child.name) || child.name == :default_scopes) && READS.include?(node.name)
           visit_all(child, frame)
         elsif child.equal?(node.block) then visit_block(node, child, on, frame)
         else visit(child, frame)
         end
       end
+    end
+
+    # Whether the call gives its receiver other columns in place. A class is
+    # no relation, and neither is what a method of the app's by the name is
+    # called on with no receiver.
+    #: (Prism::CallNode) -> bool
+    def projects?(node)
+      return PROJECTS.include?(node.name) && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode) ? !@own.include?(node.name) : Outline.written(node.receiver).nil?) unless node.name == :merge! || node.name == :merge
+
+      hash = node.arguments&.arguments&.first
+      return false unless hash.is_a?(Prism::KeywordHashNode) || hash.is_a?(Prism::HashNode)
+
+      keys = hash.elements.map { Redefined.literal_name(_1.key)&.to_s if _1.is_a?(Prism::AssocNode) }
+      keys.all? { _1 && MERGED_KEYS.include?(_1) } && keys.intersect?(GroupedScopes::SELECTS)
     end
 
     # A literal string that a call runs as code is read as code there.
@@ -386,32 +443,54 @@ module Sigfactory
     #: (Prism::CallNode, Array[String]?, Symbol?, Array[Prism::Node], Frame, certain: bool) -> void
     def change(node, on, name, arguments, frame, certain:)
       if name && @passing.include?(name)
+        return if from_caller?(arguments, frame)
+
         # The method may be on any object, and may take any class.
-        note(node, nil, handed(arguments) | (@made[name] || [])) unless from_caller?(arguments, frame)
+        note(node, nil, handed(arguments) | (@made[name] || []))
+        note(node, on, handed(arguments, on)) if on && computed?(arguments)
       elsif on&.empty? then constant(node, name, arguments)
       elsif name && MACROS.include?(name)
         # An object whose class the text does not show may have a method of
         # the app's own by that name, which takes no name of a column.
         other = on.nil? && @own.include?(name) && computed?(arguments)
-        note(node, on, handed(arguments)) unless other || from_caller?(arguments, frame)
+        note(node, on, handed(arguments, on)) unless other || from_caller?(arguments, frame)
       elsif name && (STATE.include?(name) || STATE_WRITERS.include?(name)) then note(node, on, @columns)
+      elsif name && SCOPE_WRITERS.include?(name) then note(node, on, [DEFAULT_SCOPE])
       elsif name && CONSTANT_CALLS.include?(name) then constant(node, name, arguments)
-      elsif ClosedWorld::METHOD_OBJECTS.include?(node.name) && macro?(arguments.first) then note(node, on, file_names)
-      elsif certain && !(name && (HARMLESS.include?(name) || READ_ELSEWHERE.include?(name) || @own.include?(name))) then note(node, on, spelled(arguments))
+      elsif on && name && Redefined::NAMED_DEFINERS.include?(name) && computed?(arguments)
+        # Redefined counts a def of a name that the text does not give on no
+        # object, since on most it says nothing of theirs. Here it is a model's.
+        note(node, on, handed(arguments, on)) unless from_caller?(arguments, frame)
+      elsif on && name && ClosedWorld::STRING_EVALS.include?(name) && !arguments.empty? && !arguments.first.is_a?(Prism::StringNode)
+        # Code that the text does not show may change any of them.
+        note(node, on, @names.to_a)
+        note(node, on, [DEFAULT_SCOPE])
+      elsif ClosedWorld::METHOD_OBJECTS.include?(node.name) && SCOPE_WRITERS.include?(Redefined.literal_name(arguments.first)) then note(node, on, [DEFAULT_SCOPE])
+      elsif ClosedWorld::METHOD_OBJECTS.include?(node.name) && macro?(arguments.first) then note(node, on, on ? @names.to_a : file_names)
+      elsif certain && !(name && (HARMLESS.include?(name) || READ_ELSEWHERE.include?(name) || @own.include?(name)))
+        # A send of a name that the text does not give may be of a macro.
+        note(node, on, name ? spelled(arguments) : handed(arguments, on))
+        note(node, on, [DEFAULT_SCOPE]) if name.nil? && (node.block || !arguments.empty?)
       end
     end
 
     #: (Prism::Node?) -> bool
     def macro?(node) = (name = Redefined.literal_name(node)) ? MACROS.include?(name) || @passing.include?(name) : false
 
-    # The names that a macro is handed. Where its text computes one, it may
-    # be any that the file spells, as in `%i[placed_at].each { enum(_1) }`.
-    #: (Array[Prism::Node]) -> Array[String]
-    def handed(arguments)
+    # The names that a macro is handed. One that the text computes may be any
+    # where on holds the models it is called on, since a text can build a
+    # name that it spells nowhere. On any other value it is one that the file
+    # spells: `serializer.serialize(order)` would else take every column.
+    # @rbs arguments: Array[Prism::Node]
+    # @rbs on: Array[String]?
+    #: (Array[Prism::Node], ?Array[String]?) -> Array[String]
+    def handed(arguments, on = nil)
       return spelled(arguments) unless computed?(arguments)
 
       found = patterns(arguments)
-      found.empty? ? file_names : found | spelled(arguments)
+      return found | spelled(arguments) if !found.empty? || arguments.all? { literal?(_1) || shape(_1) }
+
+      on ? @names.to_a : file_names
     end
 
     #: () -> Array[String]
@@ -471,16 +550,22 @@ module Sigfactory
       @models[name] || NO_CLASS
     end
 
+    # A relation outlives the boot, so the change counts where the boot ran
+    # it too: it is not settled.
+    #: (Prism::Node) -> void
+    def projected(node) = note(node, nil, @columns, settled: false)
+
     # @rbs node: Prism::Node
     # @rbs owners: Array[String]?
     # @rbs names: Array[String]?
-    #: (Prism::Node, Array[String]?, Array[String]?) -> void
-    def note(node, owners, names)
+    # @rbs settled: bool
+    #: (Prism::Node, Array[String]?, Array[String]?, ?settled: bool) -> void
+    def note(node, owners, names, settled: true)
       return if names&.empty? || owners&.empty?
 
       node = @at || node
       @found << Redefined::Definition.new(path: @path, offset: node.location.start_offset, line: node.location.start_line, owners:, singleton: nil, names:,
-                                          label: "a change of the model", settled: true, def: false)
+                                          label: "a change of the model", settled:, def: false)
     end
   end
 end

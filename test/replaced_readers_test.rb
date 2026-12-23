@@ -28,7 +28,7 @@ class ReplacedReadersTest < Minitest::Test
 
   # What takes a type away when the file holds the text. A path under app/
   # is a checked file, and the boot ran the file unless ran is false.
-  def found(text, **rest) = written(text, **rest).reject { |key, _| key.start_with?(Sigfactory::Signatures::LATE, Sigfactory::Signatures::CHANGED) }
+  def found(text, **rest) = written(text, **rest).reject { |key, _| key.start_with?(Sigfactory::Signatures::LATE, Sigfactory::Signatures::CHANGED, Sigfactory::Signatures::AHEAD) }
 
   # The names of a class that Rails fills, as patterns, by the class.
   def late(text, **rest)
@@ -257,6 +257,24 @@ class ReplacedReadersTest < Minitest::Test
     assert_equal plain.grep(/def note=/), lines.grep(/def note=/), "the writer is another method"
   end
 
+  # What a file beside the checked ones defines after the boot counts for
+  # a def, and what the boot ran there is in the facts.
+  def test_a_file_beside_the_checked_ones_defines_after_the_boot
+    checked = { "app/models/order.rb" => "class Order\n  def code = 1\nend\n" }
+    later = lambda do |text, ran|
+      facts = Shop.facts
+      facts = facts.with(inputs: facts.inputs.with(files: facts.inputs.files.merge("lib/late.rb" => ""))) if ran
+      Sigfactory::Workspace.new("/nowhere").send(:later_definitions, checked, { "lib/late.rb" => text }, facts).reject { checked.key?(_1.path) }.map(&:label)
+    end
+    assert_equal ["def"], later.("class Order\n  def code = 2\nend", false)
+    assert_empty later.("class Order\n  def code = 2\nend", true)
+    [true, false].each do |ran|
+      assert_equal ["define_method"], later.("def go = Order.define_method(:code) { 2 }", ran) - ["def"]
+      # Each file of the app is read, and ReplacedCalls reads the module.
+      assert_equal (ran ? [] : ["def"]), later.("def go(path, box)\n  load(path)\n  box.extend(Loud)\nend", ran)
+    end
+  end
+
   # A macro that the boot ran is in the facts. One in a method, in a file
   # that the boot left out, or in a template changes the column later.
   def test_a_column_that_later_code_changes_counts
@@ -271,6 +289,28 @@ class ReplacedReadersTest < Minitest::Test
     [order, "class Order\n  validate { next if go }\n  enum :placed_at, { a: 0 }\nend"].each { assert_empty changed.(_1), _1 }
     # The boot ran the file that the facts name for a model, whoever loaded it.
     assert_empty changed.("module Tracking\n  class Shipment < Record\n    self.table_name = \"tracking_shipments\"\n  end\nend", path: "vendor/tracking/records.rb", ran: false)
+  end
+
+  # The boot ran the file of the module, so its def is old, and the mixing is
+  # what comes later. A loop over a list that the text writes runs at once.
+  def test_a_module_of_the_boot_that_later_code_mixes_into_a_model_counts
+    shouting = "module Shouting\n  def percent = \"\#{super}%\"\nend\n"
+    ["def go(coupon) = coupon.extend(Shouting)", "def go = Coupon.include(Shouting)", "def go = Coupon.prepend(Shouting)", "def go(coupon) = coupon.singleton_class.include(Shouting)",
+     "list.each { |one| one.include(Shouting) }", "[*list].each { |one| one.include(Shouting) }",
+     "class Array\n  def each = 7\nend\n[Coupon].each { |one| one.include(Shouting) }"].each { |code| assert_includes late(shouting + code).fetch("Coupon", []), "\\Apercent\\z", code }
+    ["", "Coupon.include(Shouting)", "[Coupon, Order].each { |one| one.include(Shouting) }"].each { |code| assert_empty late(shouting + code), code }
+  end
+
+  # Redefined gives a body of an unknown name to no object. A model that the
+  # text names gets one of any name of its own.
+  def test_code_on_a_model_that_the_text_does_not_show_counts
+    ["def go = Coupon.define_method(ENV.fetch(\"READER\")) { 7 }", "def go(path) = Coupon.class_eval(File.read(path))"].each do |code|
+      found = late(code)
+      assert_equal ["Coupon", "GiftCoupon"], found.keys.grep(/\A\w+\z/).sort, code
+      assert found.fetch("Coupon").any? { Regexp.new(_1).match?("percent") }, code
+    end
+    built = late("def go = %w[a b].each { |name| Coupon.define_method(\"with_\#{name}\") { 7 } }")
+    refute built.values.flatten.any? { Regexp.new(_1).match?("percent") }
   end
 
   # A concern's block runs again where code mixes the concern in later, and

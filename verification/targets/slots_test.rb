@@ -37,6 +37,21 @@ class SlotsTest < Minitest::Test
     assert_equal 2, report["causes"].sum { _1["untyped"] }
   end
 
+  def test_a_class_that_only_db_defines_has_no_slots
+    Dir.mktmpdir do |dir|
+      { "db/migrate/1_add.rb" => "class AddTitle < Base\n  class Row\n  end\nend\nclass Book\nend\nmodule Old\n  class ::Top\n  end\nend",
+        "app/models/book.rb" => "class Book\nend" }.each do |path, text|
+        FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+        File.write(File.join(dir, path), text)
+      end
+      rows = %w[::AddTitle ::AddTitle::Row ::Top ::Book ::Made].map { { "owner" => _1, "name" => "x", "singleton" => false } }
+      left = Slots.without_db({ "methods" => rows, "variables" => rows }, dir)
+      assert_equal %w[::Book ::Made], left["methods"].map { _1["owner"] }
+      assert_equal %w[::Book ::Made], left["variables"].map { _1["owner"] }
+      assert_empty left["parameters"]
+    end
+  end
+
   def test_a_writer_the_signatures_type_alone_counts_as_typed
     Dir.mktmpdir do |dir|
       File.write(File.join(dir, "a.rbs"), <<~RBS)

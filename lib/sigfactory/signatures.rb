@@ -3,12 +3,14 @@
 
 require_relative "contracts"
 require_relative "declarations"
+require_relative "extended_relations"
 require_relative "facts"
 require_relative "rake_files"
 require_relative "grouped_scopes"
 require_relative "guards"
 require_relative "helper_self"
 require_relative "interfaces"
+require_relative "late_changes"
 require_relative "outline"
 require_relative "parameters"
 require_relative "current_attributes"
@@ -248,6 +250,17 @@ module Sigfactory
     #: (String, String | Regexp) -> String
     def self.late_key(owner, name) = "#{LATE}#{owner}##{name.is_a?(Regexp) ? name.source : "\\A#{Regexp.escape(name)}\\z"}"
 
+    # The key, among what the app's files write, of an instance method that
+    # one of them defines and that a test may answer ahead of the route
+    # helpers: its owner, "*" where the text does not say one, and the name
+    # as a pattern.
+    AHEAD = "ahead of routes " #: String
+
+    # @rbs owner: String
+    # @rbs name: String | Regexp
+    #: (String, String | Regexp) -> String
+    def self.ahead_key(owner, name) = late_key(owner, name).sub(LATE, AHEAD)
+
     # The classes that Rails fills for a model, as late_key names them.
     # @rbs model: String
     #: (String) -> Array[String]
@@ -304,11 +317,14 @@ module Sigfactory
         names += model.aliases.filter_map { |name, target| target if names.include?(name) }
         open = ->(attribute) { names.include?(attribute.name) ? attribute.with(reads: nil, writes: nil, untyped: CHANGES) : attribute } #: ^(Facts::Attribute) -> Facts::Attribute
         associations = model.associations.map { |one| names.include?(one.name) ? one.with(model: nil, held: false) : one }
+        model = model.with(untyped: [*model.untyped, LATE_SCOPE]) if names.include?(LateChanges::DEFAULT_SCOPE)
         model.with(attributes: model.attributes.map(&open), virtual_attributes: model.virtual_attributes.map(&open), associations:)
       end)
     end
 
     CHANGES = "code that runs after the boot may give it another type" #: String
+    # What Reflect says of a model whose default scope it cannot read.
+    LATE_SCOPE = Facts::Untyped.new(subject: "grouped relation", reason: "code that runs after the boot may give it another default scope", fix: nil, library: nil) #: Facts::Untyped
 
     # The same for a relation and for an association's proxy.
     RELATION_METHODS = "ActiveRecord::Relation::Methods" #: String
@@ -444,6 +460,11 @@ module Sigfactory
                       "urls" => [ROUTE_URLS, ROUTE_POLYMORPHIC, ROUTE_MOUNTED],
                       "mounted" => [ROUTE_MOUNTED] }.freeze #: Hash[String, Array[String]]
     ROUTE_HELPERS_PATH = "_route_helpers.rbs" #: String
+    # Every route helper untyped, for a test where the app's own
+    # method_missing may answer a name ahead of Rails' (Writer#ahead_of_routes).
+    ROUTE_UNTYPED = "Sigfactory::RouteUntypedHelpers" #: String
+    UNTYPED_ROUTE = "(*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped" #: String
+    MISSING = "method_missing" #: String
 
     # The module, declared in RBS alone and with no methods, that the
     # relations of a model nothing extends include, so a merge can take
@@ -488,6 +509,7 @@ module Sigfactory
     # declared (RakeFiles).
     RAKE_PATH = "_rake.rbs" #: String
     GUARDS = "Sigfactory::Guards" #: String
+    POLYMORPHIC = "ActionDispatch::Routing::PolymorphicRoutes" #: String
     POLYMORPHIC_ROUTES = %w[polymorphic_url polymorphic_path edit_polymorphic_url edit_polymorphic_path new_polymorphic_url new_polymorphic_path].freeze #: Array[String]
 
     # The module Rails.application.routes.url_helpers returns, as the Rails
@@ -1131,6 +1153,7 @@ module Sigfactory
       # @rbs @shared: Hash[String, Array[String]]
       # @rbs @model_class_methods: Array[[String, String]]?
       # @rbs @before_enumerable: Hash[String, Array[[String, String]]]
+      # @rbs @asked: Hash[String, Array[String]]
       # @rbs @contracted: Hash[[String, String], String]
       # @rbs @answered: Hash[String, Array[String]]
       # @rbs @registered: Hash[[String, String], String]
@@ -1138,6 +1161,9 @@ module Sigfactory
       # @rbs @guard_types: Hash[String, String]
       # @rbs @needs: Hash[Array[String], String]
       # @rbs @written: Hash[String, String]
+      # @rbs @ahead: Hash[String, Array[[Regexp, String]]]
+      # @rbs @routed: Set[String]
+      # @rbs @ahead_answers: Hash[[Array[String], String], String?]
       # @rbs @late: Hash[String, Array[[Regexp, String]]]
       # @rbs @module_calls: Hash[String, Array[String]?]?
       # @rbs @hypotheses: Array[String]
@@ -1184,6 +1210,8 @@ module Sigfactory
       # Whether a contract that stands in the app says the relation's copy of
       # a model's class method runs that method.
       attr_reader :mailer_forwards #: bool
+      # Which of a model's relations something may extend.
+      attr_reader :extended #: ExtendedRelations
       attr_reader :string_ids #: bool
       attr_reader :relation_forwards #: bool
 
@@ -1241,6 +1269,7 @@ module Sigfactory
         @outside = outside.to_set { _1.namespace.name } #: Set[String]
         @library = outside.to_h { [_1.namespace.name, _1] } #: Hash[String, Facts::Outside]
         @facts = merged.with(namespaces: (merged.namespaces + outside.map(&:namespace)).sort_by(&:name), templates: Templates.viewed(merged, contracts))
+        @extended = ExtendedRelations.new(@facts) #: ExtendedRelations
         @declared = declared
         @awaited = merged.outside.nil?
         @untyped = []
@@ -1295,6 +1324,18 @@ module Sigfactory
           owner, _, pattern = key.delete_prefix(LATE).partition("#")
           (@late[owner] ||= []) << [Regexp.new(pattern), place]
         end
+        @ahead = {} #: Hash[String, Array[[Regexp, String]]]
+        @ahead_answers = {} #: Hash[[Array[String], String], String?]
+        written.each do |key, place|
+          next unless key.start_with?(AHEAD)
+
+          owner, _, pattern = key.delete_prefix(AHEAD).partition("#")
+          (@ahead[owner] ||= []) << [Regexp.new(pattern), place]
+        end
+        # The classes that hand a name on to Rails' route helpers: the ones
+        # whose source said so, not those the booted app showed the mixin of.
+        shown = facts.namespaces.to_set(&:name)
+        @routed = merged.namespaces.select { _1.url_helpers && !shown.include?(_1.name) }.to_set(&:name) #: Set[String]
         @assumed = []
         @resting = []
         # A template is filled with the values the booted app gave, so a
@@ -2309,6 +2350,7 @@ module Sigfactory
         # What stands in one ancestry with a loose class is loose too.
         given = overrides&.loose || Set.new #: Set[String]
         shared = given.flat_map { |each| %i[instance singleton].flat_map { |side| holders.fetch([each, side], Set.new).to_a } }.to_set
+        modules = @facts.namespaces.select { _1.kind == "module" }.to_set(&:name)
         loose = found.keys.map(&:first).uniq.select { |each| given.include?(each) || %i[instance singleton].any? { |side| holders.fetch([each, side], Set.new).intersect?(shared) } }.to_set | given
         found.keys.sort_by { [_1[0], _1[1] ? 1 : 0, _1[2]] }.map do |key|
           owner, singleton, name = key
@@ -2330,7 +2372,8 @@ module Sigfactory
           # which this does not do, so that one stays untyped.
           library = nil if library && how && !@declared.answers?(library, how, name) && !@contracted.key?([how == :singleton ? "#{library}#{SINGLETON}" : library, name])
           Results::Method.new(owner: "::#{owner}", name: name, singleton: singleton, overloaded: false, declared: false,
-                              family: family.sort.map { "::#{_1}" }, library: library, bounds: nil, replaced: replaced)
+                              family: family.sort.map { "::#{_1}" }, library: library, bounds: nil, replaced: replaced,
+                              taken: (overrides&.taken(name) if !singleton && modules.include?(owner)))
         end
       end
 
@@ -2758,6 +2801,41 @@ module Sigfactory
         !(namespace.kind == "class" && url_helpers_of(namespace.superclass) == helpers)
       end
 
+      # The route helpers of a test that something else may answer first,
+      # each with who does. Rails gives a test the helpers in method_missing,
+      # so any method that Ruby finds comes first: one of the test, of a
+      # module that it mixes in, or of a class above it. The signature
+      # includes the helpers on the test, ahead of all of them. A
+      # method_missing of the app's, or a method there whose name the text
+      # does not say, may answer any name: then the answer holds every
+      # helper. It is empty for a class that is no such test.
+      # @rbs name: String
+      #: (String) -> Hash[String, String]
+      def ahead_of_routes(name)
+        return {} if [name, *superclasses(name)].none? { @routed.include?(_1) }
+
+        # Rails' own test classes inherit from this one, which a signature
+        # may declare, so that no fact holds the line between them.
+        # The module of the polymorphic routes gives what the helpers say.
+        owners = (lineage([name, TEST_CASE]) | OBJECT_ANCESTORS) - ROUTED_TESTS - [POLYMORPHIC]
+        written = [*owners, "*"].flat_map { @ahead.fetch(_1, []) }
+        any = written.find { |pattern, _| pattern.match?(MISSING) }&.last
+        routes = [*@facts.route_helpers, *POLYMORPHIC_ROUTES, "main_app"]
+        return routes.to_h { [_1, any] } if any
+
+        above = owners - [name]
+        routes.filter_map do |route|
+          first = written.find { |pattern, _| pattern.match?(route) }&.last ||
+            @ahead_answers.fetch([above, route]) { @ahead_answers[[above, route]] = above.find { |owner| answers?(owner, :instance, route) } }
+          [route, first] if first
+        end.to_h
+      end
+
+      # Whether the answer of ahead_of_routes holds every helper.
+      # @rbs ahead: Hash[String, String]
+      #: (Hash[String, String]) -> bool
+      def any_route?(ahead) = [*@facts.route_helpers, *POLYMORPHIC_ROUTES, "main_app"].all? { ahead.key?(_1) }
+
       # What the app can do to give the class or module named a signature:
       # name its standard library in the Steepfile when RBS ships one.
       # @rbs name: String
@@ -2992,6 +3070,7 @@ module Sigfactory
       # @rbs answers: Array[Facts::TypedMethod]?
       #: (Array[Contracts::Standing], Array[Facts::TypedMethod]?) -> Hash[[String, String], String]
       def contracted(standing, answers)
+        @asked = (answers || []).group_by(&:owner).transform_values { |each| each.map(&:name) } #: Hash[String, Array[String]]
         types = {} #: Hash[[String, String], String]
         # The overloads of partial members, and the shape of their method.
         parts = {} #: Hash[[String, String], [String, Array[String]]]
@@ -3683,9 +3762,6 @@ module Sigfactory
           return refused
         end
 
-        # The association relation and the proxy write this name untyped
-        # when an association may extend them. Keeping the contract type
-        # here would claim a signature the file does not write.
         if (why = extended_relation_member(member))
           return [why, "declare #{member.name} on #{member.owner} in the app's own signature files if you know its type there"]
         end
@@ -3817,41 +3893,31 @@ module Sigfactory
         end
       end
 
-      # Why a finder or a batch method of an association relation or a
-      # proxy stays untyped: the association may extend that relation, and
-      # the extension may answer the name in place of the def the contract
-      # read. nil when the owner is not such a class, or nothing extends it.
+      # Why a method that a contract types on a model's class or on one of its
+      # relation classes stays untyped there, or nil: a module that extends
+      # the relation may answer the name, or one the def calls, in place of
+      # the def the contract read, or the relation is not the class the type
+      # names. The verified count reads this too, so it claims no type that
+      # the file does not hold.
       # @rbs member: Contracts::Member
       #: (Contracts::Member) -> String?
       def extended_relation_member(member)
-        made = member.owner[/\A(.+)::ActiveRecord_(AssociationRelation|Associations_CollectionProxy)\z/, 1]
-        model = made && @facts.model(made) or return nil
-        return nil unless extendable_association?(model, member.name)
+        return nil unless member.answered_by
 
-        "an association that holds #{model.name} extends its relation, and the extension may answer #{member.name} in place of the def a contract read"
-      end
+        singleton = member.owner.end_with?(SINGLETON)
+        held = member.owner.delete_suffix(SINGLETON)
+        made = held[/::ActiveRecord_(Relation|AssociationRelation|Associations_CollectionProxy)\z/, 1]
+        model = singleton == made.nil? ? @facts.model(held.delete_suffix("::ActiveRecord_#{made}")) : nil
+        return nil unless model
 
-      # The same associations the model signature treats as able to extend
-      # the association relation and the proxy.
-      # @rbs model: Facts::Model
-      #: (Facts::Model, String) -> bool
-      def extendable_association?(model, name)
-        subjects = model.untyped.map(&:subject)
-        return true if subjects.include?("grouped relation") || subjects.include?("grouped proxy")
+        if made != "Relation" && made != "AssociationRelation" && @extended.joinless?(model) && member.type.include?("::#{model.name}::ActiveRecord_")
+          return "a collection with disable_joins holds #{model.name}, and its relation is not one the type names"
+        end
 
-        replaced = [name, "method_missing", "respond_to_missing?"]
-        @facts.models.any? do |owner|
-          owner.associations.any? do |association|
-            next false unless association.collection && association.model == model.name
-            next true if owner.untyped.any? { _1.subject == "association #{association.name}" && _1.reason.start_with?("it extends a module with no name") }
-
-            association.extensions.any? do |extension_name|
-              extension = @facts.namespace(extension_name)
-              next true unless extension && extension.kind == "module" && extension.includes.empty? && extension.extends.empty? && extension.prepends.empty?
-
-              extension.defined_methods.any? { _1.singleton || replaced.include?(_1.name) }
-            end
-          end
+        if made.nil? || made == "Relation"
+          "the default scope or an all of #{model.name} may extend its relation, and the extension may answer #{member.name} in place of the def a contract read" if @extended.scope?(model)
+        elsif @extended.association?(model, [member.name, *@asked[member.owner]])
+          "an association that holds #{model.name} extends its relation, and the extension may answer #{member.name} in place of the def a contract read"
         end
       end
 
@@ -4243,7 +4309,7 @@ module Sigfactory
           end
           "module ::#{name}\n#{methods.map { "  #{_1}\n" }.join}end\n"
         end
-        ["module ::Sigfactory\nend\n", *modules, polymorphic_routes, mounted_helpers].join("\n")
+        ["module ::Sigfactory\nend\n", *modules, polymorphic_routes, mounted_helpers, *untyped_routes].join("\n")
       end
 
       # The module of the named routes includes Rails' polymorphic routes,
@@ -4255,6 +4321,15 @@ module Sigfactory
           "  def #{name}: (untyped record_or_hash_or_array, ?untyped options) -> ::String\n"
         end
         "module ::#{ROUTE_POLYMORPHIC}\n#{methods.join}end\n"
+      end
+
+      # Every route helper untyped, where a test needs it.
+      #: () -> Array[String]
+      def untyped_routes
+        return [] if @facts.namespaces.none? { any_route?(ahead_of_routes(_1.name)) }
+
+        methods = [*@facts.route_helpers, *POLYMORPHIC_ROUTES, "main_app"].uniq.sort.map { "  def #{Signatures.method_name(_1)}: #{UNTYPED_ROUTE}\n" }
+        ["module ::#{ROUTE_UNTYPED}\n#{methods.join}end\n"]
       end
 
       # Rails defines main_app on every app's routes. It answers the app's
@@ -4429,6 +4504,27 @@ module Sigfactory
         includes + prepends + route_helpers + extensions + queries
       end
 
+      # The lines that take the type of a route helper away from a test where
+      # another method may answer the name first (Writer#ahead_of_routes). A
+      # method that the test's signature writes itself needs none, and
+      # neither does one whose line a class above it has.
+      #: () -> Array[String]
+      def routes_answered_first
+        ahead = @writer.ahead_of_routes(@name)
+        above = {} #: Hash[String, String]
+        above = @writer.ahead_of_routes(@namespace.superclass.to_s) if @namespace.superclass
+        found = ahead.reject { |route, _| above.key?(route) || defines?(false, route) }
+        return [] if found.empty?
+
+        found.group_by(&:last).each do |first, routes|
+          leave("route helpers", "#{first} may answer #{routes.first(3).map(&:first).join(", ")}#{" and #{routes.size - 3} more" if routes.size > 3} ahead of the route helper, " \
+                                 "which Rails gives a test only for a name that nothing else answers, so sigfactory types it as untyped here")
+        end
+        return ["include ::#{ROUTE_UNTYPED}"] if @writer.any_route?(ahead)
+
+        found.keys.sort.map { "def #{Signatures.method_name(_1)}: #{UNTYPED_ROUTE}" }
+      end
+
       # A model whose table does not exist still answers the query methods,
       # and nothing says what its columns are.
       #: () -> Array[String]
@@ -4446,6 +4542,7 @@ module Sigfactory
         if @writer.includes_route_helpers?(@namespace)
           lines.concat(ROUTE_HELPERS.fetch(@namespace.url_helpers).map { "include ::#{_1}" })
         end
+        lines.concat(routes_answered_first)
         # The named routes do not include mounted engines such as main_app.
         [ROUTE_PATHS, ROUTE_URLS].each do |name|
           lines << "include ::#{name}" if @namespace.includes.include?(Outline::ROUTES)
@@ -4558,6 +4655,10 @@ module Sigfactory
       # @rbs name: String
       #: (String) -> Array[[String, String]]
       def before_enumerable(name) = @writer.before_enumerable(name)
+
+      # Which of a model's relations something may extend (Writer#extended).
+      #: () -> ExtendedRelations
+      def extended = @writer.extended
 
       # The names a relation answers (Writer#relation_names).
       #: () -> Array[String]
@@ -5511,16 +5612,6 @@ module Sigfactory
       models.any? { |model| model.untyped.any? { _1.subject == "grouped relation" || _1.subject == "grouped proxy" } }
     end
 
-    # Whether one of the models has a scope that is not shown to give a
-    # relation and is unshown for more than its grouping, so that it may
-    # extend the relation with a module.
-    # @rbs models: Array[Facts::Model]
-    # @rbs subjects: Array[String]
-    #: (Array[Facts::Model], ?Array[String]) -> bool
-    def self.unshown_scope?(models, subjects = ["grouped relation", "grouped proxy"])
-      models.any? { |model| model.untyped.any? { subjects.include?(_1.subject) && !_1.reason.end_with?(ScopeBodies::GROUPS_ALONE) } }
-    end
-
     # The readers that can be nil only until the row is written: the key
     # and each column that is NOT NULL, with the aliases of those. The
     # database holds such a column to a value, and only once the row is
@@ -5621,8 +5712,7 @@ module Sigfactory
       # @rbs @grouped: String
       # @rbs @either: String
       # @rbs @joinless: bool
-      # @rbs @extended_scope: bool?
-      # @rbs @own_all: bool?
+      # @rbs @extended: ExtendedRelations
       # @rbs @key_reads: String
       # @rbs @string_id: bool
       # @rbs @scanned: bool
@@ -5657,9 +5747,8 @@ module Sigfactory
         # array (DisableJoinsAssociationRelation), and the model's class
         # does the same inside that collection's scoping. Neither is a
         # class the signatures name, so those results stay untyped.
-        @joinless = facts.models.any? { |each| each.associations.any? { _1.collection && _1.disable_joins && _1.model == model.name } } #: bool
-        @extended_scope = nil
-        @own_all = nil
+        @extended = skeleton.extended #: ExtendedRelations
+        @joinless = @extended.joinless?(model) #: bool
         @either = @joinless ? "untyped" : "(#{@relation} | #{@associated})"
         key = model.key_attribute
         # The database casts an id used in a lookup. An assignment and
@@ -5790,7 +5879,7 @@ module Sigfactory
       # with disable_joins, whose relation is not one the types name.
       #: () -> bool
       def unextended?
-        return false if @joinless || !@model.scope_extensions.empty? || grouped?(:associated) || extended_scope?
+        return false if @joinless || !@model.scope_extensions.empty? || grouped?(:associated) || @extended.scope?(@model)
 
         @facts.models.none? do |owner|
           owner.associations.any? do |association|
@@ -6418,7 +6507,7 @@ module Sigfactory
           # Even an enum lambda dispatches where on the current relation.
           # A default extension or a replacement all can change its result.
           scopes = scope_names
-          uncertain = !scopes.empty? && extended_scope?
+          uncertain = !scopes.empty? && @extended.scope?(@model)
           if uncertain
             @skeleton.leave_on(owner, "scopes #{scopes.join(", ")}", "the default scope or all may extend the relation and replace methods used by a scope")
           elsif !scopes.empty? && %i[class associated proxy].include?(receiver)
@@ -6427,7 +6516,7 @@ module Sigfactory
             # call also uses the association during relation.scoping.
             # A plain relation carries its own receiver instead.
             dispatch = scopes + ScopeBodies::RELATION + ScopeBodies::CHAIN + %w[merge _exec_scope]
-            uncertain = extended_relation?(dispatch)
+            uncertain = @extended.association?(@model, dispatch)
             if uncertain
               @skeleton.leave_on(owner, "scopes #{scopes.join(", ")}", "an association may extend the relation and replace methods used by a scope")
             end
@@ -6448,34 +6537,8 @@ module Sigfactory
         # type stands on the same bodies.
         key = singleton ? "#{owner}#{SINGLETON}" : owner
         answered = @skeleton.answered(key)
-        # A contract's type that names one of the model's relation classes
-        # is what the class or the proxy gives with the association
-        # relation in scope, which a collection with disable_joins never
-        # makes.
-        joinless = @joinless && %i[class proxy].include?(receiver) ? answered.select { _2.include?("#{@name}::ActiveRecord_") }.map(&:first) : [] #: Array[String]
-        unless joinless.empty?
-          @skeleton.leave_on(owner, "methods #{joinless.join(", ")}", "a collection with disable_joins holds #{@model.name}, and its relation is not one the type names")
-        end
-        # An association whose records are the model's may extend its
-        # collection and the association relation it makes: with extend:, a
-        # block, or extending in a scope that is not shown to give a plain
-        # relation. The model's default scope may extend the class's relation
-        # the same way, and so may the model's own all, which the class's
-        # query methods start from. The extension's method then replaces the
-        # def the contract read, so its members stay untyped there.
-        names = answered.map(&:first)
-        extended = case receiver
-                   when :associated, :proxy then extended_relation?(names) ? names : []
-                   when :class, :relation then extended_scope? ? names : []
-                   else []
-                   end #: Array[String]
-        unless extended.empty?
-          @skeleton.leave_on(owner, "methods #{extended.join(", ")}", "an association that holds #{@model.name} extends its relation, and the extension may answer them in place of the def a contract read")
-        end
-        joinless += extended
         methods += answered.map do |name, type|
-          types = joinless.include?(name) ? ["(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped"] : registered(key, name, receiver, type) || [type]
-          define(name, types, singleton: singleton, owner: owner)
+          define(name, registered(key, name, receiver, type) || [type], singleton: singleton, owner: owner)
         end
         withheld = @skeleton.unanswered(key)
         # What a contract types on the relation and on no member of the
@@ -6516,7 +6579,7 @@ module Sigfactory
                                "a scope may group and project partial records, so this read cannot assume a complete #{@model.name}")
           end
           types = if partial_find || (grouped && GROUPED_READS.include?(entry.name)) then ["(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped"]
-                  elsif %i[associated proxy].include?(receiver) && extended_relation?([entry.name]) && @skeleton.shipped_contract_name?(owner, entry.name)
+                  elsif %i[associated proxy].include?(receiver) && @extended.association?(@model, [entry.name]) && @skeleton.shipped_contract_name?(owner, entry.name)
                     ["(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped"]
                   elsif entry.name == "group" && (kept = grouping(entry, receiver)) then kept
                   else overloads(entry, receiver)
@@ -6538,18 +6601,11 @@ module Sigfactory
       #: (String, Symbol) -> bool
       def extension_answers?(name, receiver)
         case receiver
-        when :class then !OWN_QUERIES.include?(name) && (scope_extends? || extended_relation?([name], grouping: false))
-        when :relation then scope_extends?
-        when :associated, :proxy then extended_relation?([name], grouping: false)
+        when :class then !OWN_QUERIES.include?(name) && (@extended.scope?(@model, grouping: false) || @extended.association?(@model, [name], grouping: false))
+        when :relation then @extended.scope?(@model, grouping: false)
+        when :associated, :proxy then @extended.association?(@model, [name], grouping: false)
         else false
         end
-      end
-
-      # What extended_scope? says, less a default scope that only groups:
-      # its relation answers with Active Record's own methods.
-      #: () -> bool
-      def scope_extends?
-        Signatures.unshown_scope?([@model], ["grouped relation"]) || own_all?
       end
 
       # Whether a value typed as the model may be a record with some of its
@@ -6573,120 +6629,6 @@ module Sigfactory
 
         # An association relation is made from the proxy, with its scope.
         subjects.include?("grouped proxy") && %i[proxy associated].include?(receiver)
-      end
-
-      # Whether the model's class may answer its queries from a relation that
-      # something extends: a default scope that is not shown to give a plain
-      # relation (the reason Reflect gives for a grouped relation), or an all
-      # that the app defines on the model, on one of its app superclasses, or
-      # in a module the model extends, since a class's query method calls all
-      # first. It reads the facts alone, and every receiver of the model
-      # asks, so it is decided once for a model.
-      #: () -> bool
-      def extended_scope?
-        decided = @extended_scope
-        return decided unless decided.nil?
-
-        @extended_scope = read_extended_scope?
-      end
-
-      #: () -> bool
-      def read_extended_scope?
-        grouped?(:relation) || own_all?
-      end
-
-      # Whether the app defines an all that the class answers.
-      #: () -> bool
-      def own_all?
-        decided = @own_all
-        return decided unless decided.nil?
-
-        @own_all = read_own_all?
-      end
-
-      #: () -> bool
-      def read_own_all?
-        # The model and its superclasses the facts hold, nearest first; each
-        # walks the ones it appends.
-        chain = [@facts.namespace(@model.name)].compact
-        chain.each do |namespace|
-          parent = namespace.superclass&.delete_prefix("::")
-          found = parent && @facts.namespace(parent)
-          chain << found if found && !chain.include?(found)
-        end
-        chain.any? do |namespace|
-          writes_all?(namespace, true) || mixed(namespace.extends).any? { writes_all?(_1, false) }
-        end
-      end
-
-      # The modules named and each module they include or prepend, as far
-      # as the facts hold them: Ruby looks for a method of an extended
-      # module in those too.
-      # @rbs names: Array[String]
-      #: (Array[String]) -> Array[Facts::Namespace]
-      def mixed(names)
-        found = names.filter_map { @facts.namespace(_1) }
-        found.each do |mod|
-          (mod.prepends + mod.includes).each do |name|
-            inner = @facts.namespace(name)
-            found << inner if inner && !found.include?(inner)
-          end
-        end
-        found
-      end
-
-      # Whether a file of the app defines all on the namespace, on itself or
-      # on its instances. A library's own all, as Active Record's in a module
-      # its base class extends, is the def the contracts read, so only one the
-      # app writes counts: of a namespace outside the app's code, the methods
-      # a file of the app defines there, and of the app's own, those no gem
-      # defines.
-      # @rbs namespace: Facts::Namespace
-      # @rbs singleton: bool
-      #: (Facts::Namespace, bool) -> bool
-      def writes_all?(namespace, singleton)
-        outside = (@facts.outside || []).find { _1.namespace.name == namespace.name }
-        written = outside ? outside.app_methods : namespace.defined_methods.reject { namespace.gem_method?(_1) }
-        written.any? { _1.singleton == singleton && _1.name == "all" }
-      end
-
-      # Whether an association that holds the model may extend the
-      # association relation it makes with one of the names: a scope of the
-      # association or the model's default scope that is not shown to give a
-      # plain relation, which may call extending (the reasons Reflect gives
-      # for a grouped proxy), or an extension module that is not the app's
-      # own plain module defining none of them and no method on itself, since
-      # a hook such as extended may define any name on the relation. Only such
-      # a module is read:
-      # Rails names a block's module and a gem may ship one, and neither is
-      # among the facts' namespaces; a module with no name Reflect leaves out
-      # of the facts and says why on the owner; a mixin or a method_missing
-      # may answer any name.
-      # Without grouping, a scope that only groups extends nothing.
-      # @rbs names: Array[String]
-      # @rbs grouping: bool
-      #: (Array[String], ?grouping: bool) -> bool
-      def extended_relation?(names, grouping: true)
-        # Active Record finds a subclass's current scope on its superclasses
-        # too, so an association of a superclass reaches the subclass.
-        line = @facts.model_line(@model.name)
-        return true if grouping ? Signatures.partial_records?(line) : Signatures.unshown_scope?(line)
-
-        held = line.map(&:name)
-        replaced = names + %w[method_missing respond_to_missing?]
-        @facts.models.any? do |owner|
-          owner.associations.any? do |association|
-            next false unless association.collection && held.include?(association.model)
-            next true if owner.untyped.any? { _1.subject == "association #{association.name}" && _1.reason.start_with?("it extends a module with no name") }
-
-            association.extensions.any? do |name|
-              extension = @facts.namespace(name)
-              next true unless extension && extension.kind == "module" && extension.includes.empty? && extension.extends.empty? && extension.prepends.empty?
-
-              extension.defined_methods.any? { _1.singleton || replaced.include?(_1.name) }
-            end
-          end
-        end
       end
 
       # The overloads of the registry entry a contract's member names for

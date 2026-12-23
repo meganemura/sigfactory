@@ -142,12 +142,14 @@ module Sigfactory
 
       attr_reader replaced(): String?
 
-      def self.new: (String owner, String name, bool singleton, bool overloaded, bool declared, Array[String] family, String? library, Array[Array[String]]? bounds, String? replaced) -> instance
-                  | (owner: String, name: String, singleton: bool, overloaded: bool, declared: bool, family: Array[String], library: String?, bounds: Array[Array[String]]?, replaced: String?) -> instance
+      attr_reader taken(): String?
 
-      def self.members: () -> [ :owner, :name, :singleton, :overloaded, :declared, :family, :library, :bounds, :replaced ]
+      def self.new: (String owner, String name, bool singleton, bool overloaded, bool declared, Array[String] family, String? library, Array[Array[String]]? bounds, String? replaced, String? taken) -> instance
+                  | (owner: String, name: String, singleton: bool, overloaded: bool, declared: bool, family: Array[String], library: String?, bounds: Array[Array[String]]?, replaced: String?, taken: String?) -> instance
 
-      def members: () -> [ :owner, :name, :singleton, :overloaded, :declared, :family, :library, :bounds, :replaced ]
+      def self.members: () -> [ :owner, :name, :singleton, :overloaded, :declared, :family, :library, :bounds, :replaced, :taken ]
+
+      def members: () -> [ :owner, :name, :singleton, :overloaded, :declared, :family, :library, :bounds, :replaced, :taken ]
     end
 
     class Method
@@ -160,8 +162,9 @@ module Sigfactory
       # @rbs library: String?
       # @rbs bounds: Array[Array[String]]?
       # @rbs replaced: String?
-      # : (owner: String, name: String, singleton: bool, overloaded: bool, declared: bool, family: Array[String], library: String?, ?bounds: Array[Array[String]]?, ?replaced: String?) -> void
-      def initialize: (owner: String, name: String, singleton: bool, overloaded: bool, declared: bool, family: Array[String], library: String?, ?bounds: Array[Array[String]]?, ?replaced: String?) -> void
+      # @rbs taken: String?
+      # : (owner: String, name: String, singleton: bool, overloaded: bool, declared: bool, family: Array[String], library: String?, ?bounds: Array[Array[String]]?, ?replaced: String?, ?taken: String?) -> void
+      def initialize: (owner: String, name: String, singleton: bool, overloaded: bool, declared: bool, family: Array[String], library: String?, ?bounds: Array[Array[String]]?, ?replaced: String?, ?taken: String?) -> void
     end
 
     # A method that Active Support's delegate makes: on owner, name calls

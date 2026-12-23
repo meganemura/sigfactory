@@ -1151,6 +1151,69 @@ module Sigfactory
       nil
     end
 
+    # For each group of method names, the classes whose objects have all of
+    # them by the signatures the checker reads, the project's own before
+    # those of libraries. A class below another of the list is left out.
+    # @rbs groups: Array[Array[String]]
+    #: (Array[Array[String]]) -> Hash[Array[String], Array[String]]
+    def classes_answering(groups)
+      load unless @loaded
+      builder = alias_builder or return {}
+      names = groups.flatten.to_set(&:to_sym)
+      holders = Hash.new { |hash, key| hash[key] = Set.new } #: Hash[Symbol, Set[untyped]]
+      builder.env.class_decls.each do |type_name, entry|
+        entry.each_decl { |decl| Project.instance_names(decl).each { holders[_1] << type_name if names.include?(_1) } }
+      end
+      lines = builder.env.class_decls.filter_map do |type_name, entry|
+        # RBS::Unnamed holds what Ruby gives no name to, such as ENV's class.
+        next if !entry.is_a?(::RBS::Environment::ClassEntry) || type_name.to_s.start_with?("::RBS::Unnamed::")
+
+        own = entry.each_decl.any? { |decl| decl.location&.buffer&.name.to_s.start_with?("sig/") }
+        [type_name, own, builder.ancestor_builder.instance_ancestors(type_name).ancestors.map(&:name).to_set]
+      rescue StandardError
+        # A library's class that names one no signature declares.
+        nil
+      end
+      # What every object answers, Active Support's blank? included, tells
+      # no class from another.
+      common = lines.find { |type_name, _, _| type_name.to_s == "::Object" }&.last || Set.new
+      groups.to_h do |group|
+        telling = group.reject { |name| holders.fetch(name.to_sym, Set.new).intersect?(common) }
+        next [group, []] if telling.empty?
+
+        fitting = lines.select { |_, _, above| telling.all? { |name| holders.fetch(name.to_sym, Set.new).intersect?(above) } }
+        all = fitting.to_set(&:first)
+        tops = fitting.reject { |type_name, _, above| above.any? { _1 != type_name && all.include?(_1) } }
+        own, library = tops.partition { _1[1] }
+        [group, [*own, *library].map { _1.first.to_s.delete_prefix("::") }]
+      end
+    end
+
+    # The public instance methods a declaration of a class or module names.
+    # @rbs decl: untyped
+    #: (untyped) -> Array[Symbol]
+    def self.instance_names(decl)
+      return [] unless decl.respond_to?(:members)
+
+      open = true
+      decl.members.flat_map do |member|
+        case member
+        when ::RBS::AST::Members::Public then open = true
+        when ::RBS::AST::Members::Private then open = false
+        end
+        next [] unless open && member.respond_to?(:kind) && member.kind != :singleton
+
+        case member
+        when ::RBS::AST::Members::MethodDefinition then [*(member.name unless member.visibility == :private)]
+        when ::RBS::AST::Members::AttrReader then [member.name]
+        when ::RBS::AST::Members::AttrWriter then [:"#{member.name}="]
+        when ::RBS::AST::Members::AttrAccessor then [member.name, :"#{member.name}="]
+        when ::RBS::AST::Members::Alias then [member.new_name]
+        else [] #: Array[Symbol]
+        end
+      end
+    end
+
     private
 
     # The arms of a declared result as Steep prints them, or nil where an
