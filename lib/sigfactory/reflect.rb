@@ -516,7 +516,7 @@ def self.active_model_type_attributes = @active_model_type_attributes
       endpoints = endpoints(root)
       forms = forms(root)
       facts = {
-        sigfactory: 92,
+        sigfactory: 95,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -585,6 +585,7 @@ def self.active_model_type_attributes = @active_model_type_attributes
       facts[:test_libraries] = declared && test_libraries(asked["test_libraries"], reader, declared, (_ = facts[:outside]) || [], missing)
       facts[:rake_files] = declared && rake_files(asked["rake_files"], reader, declared, (_ = facts[:outside]) || [], missing)
       facts[:required_constants] = (_ = required_constants(asked["requires"] || [], reader, declared ? missing : []))
+      facts[:library_calls] = (_ = library_calls(asked["library_calls"] || [], root))
       facts[:library_files] = declared && library_files(asked["library_files"], reader, declared, (_ = facts[:outside]) || [])
       File.write(path, JSON.generate(facts))
     end
@@ -2953,10 +2954,10 @@ def self.active_model_type_attributes = @active_model_type_attributes
       gems = Gem.loaded_specs.values.filter_map { |spec| (dir = real(spec.full_gem_path)) && ["#{dir}/", spec.name] }
       ruby = RbConfig::CONFIG.values_at("rubylibdir", "rubyarchdir").compact.filter_map { real(_1) }.map { "#{_1}/" }
       own = "#{File.realpath(__dir__ || ".")}/"
-      # What a Proc, or an object of a class below it, asks for a method.
-      procs = ObjectSpace.each_object(Proc.singleton_class).flat_map { Module.instance_method(:ancestors).bind_call(_1) }.uniq.filter_map { Namespaces::MODULE_NAME.bind_call(_1) }.sort
-      $LOADED_FEATURES.sort.each do |feature|
-        next unless feature.end_with?(".rb") && (file = real(feature)) && !file.start_with?(own)
+      # Where a library file is, or nil for one that is not asked: the app's
+      # own, which FrameWrites reads, sigfactory's, and a prompt's.
+      placed = lambda do |file|
+        next if file.start_with?(own)
 
         dir, name = gems.select { file.start_with?(_1.first) }.max_by { _1.first.size }
         unless dir
@@ -2965,13 +2966,109 @@ def self.active_model_type_attributes = @active_model_type_attributes
           dir = ruby.find { file.start_with?(_1) } || "#{File.dirname(file)}/"
           name = file.delete_prefix(dir).split("/").first.to_s.delete_suffix(".rb")
         end
-        next if BindingUses::PROMPTS.include?(name)
+        "#{name} #{file.delete_prefix(dir)}" unless BindingUses::PROMPTS.include?(name)
+      end
+      $LOADED_FEATURES.sort.each do |feature|
+        next unless feature.end_with?(".rb") && (file = real(feature)) && (at = placed.call(file))
 
-        at = "#{name} #{file.delete_prefix(dir)}"
-        line = BindingUses.writer(File.read(file, encoding: "UTF-8"), asserts: at == BindingUses::ASSERTIONS_FILE, procs:) or next
+        line = BindingUses.writer(File.read(file, encoding: "UTF-8"), asserts: at == BindingUses::ASSERTIONS_FILE) or next
         return "#{at}:#{line}"
       end
+      proc_methods.each do |name, file, line|
+        # A method of a string that names no file shows no text to read, so
+        # it counts, unless the text that ran the string is not asked.
+        ran = file[/\A\(eval at (.+):\d+\)\z/, 1]
+        path = real(ran || file) or return "#{name} #{file}"
+        at = placed.call(path) or next
+        return "#{at}:#{line}" if ran || BindingUses.own?(File.read(path, encoding: "UTF-8"), line)
+      end
       nil
+    end
+
+    # What the calls in the app's libraries pass that may reach each asked
+    # class method, given as `Box.load` (LibraryCalls). Every Ruby file of
+    # the bundle and of Ruby counts, loaded or not. So does one from outside
+    # them that the boot loaded, and each that such a file, or the app,
+    # requires by a path it writes.
+    # @rbs asked: Array[String]
+    # @rbs root: String
+    #: (Array[String], String) -> Hash[String, Array[Array[String?]?]]
+    def self.library_calls(asked, root)
+      return {} if asked.empty?
+
+      require_relative "library_calls"
+      names = asked.map { _1.split(".", 2) }.group_by(&:last).transform_values { |pairs| pairs.map(&:first) }
+      selves = Class.ancestors.filter_map { Namespaces::MODULE_NAME.bind_call(_1)&.split("::")&.last }.to_set
+      found = names.transform_values { Set.new } #: Hash[String, Set[Array[String?]?]]
+      own = [File.realpath("../..", __dir__ || "."), real(Gem.loaded_specs["sigfactory"]&.full_gem_path.to_s)].compact.map { "#{_1}/" }
+      bundled = bundled(root).reject { |file, _| file.start_with?(*own) }
+      run = bundled.select { |_, runs| runs }.keys
+      sends = LibraryCalls::SENDS | LibraryCalls.renames(run.lazy.map { File.read(_1, encoding: "UTF-8") })
+      add = ->(text) { LibraryCalls.in(text, names, selves, sends).each { |name, passed| found.fetch(name).merge(passed) } } #: ^(String) -> void
+      run.each { add.(File.read(_1, encoding: "UTF-8")) }
+      queue = [*$LOADED_FEATURES.select { _1.end_with?(".rb") }, *Dir.glob("#{root}/**/*.rb")].filter_map { real(_1) }
+      read = Set.new #: Set[String]
+      while (file = queue.shift)
+        next if bundled[file] || !read.add?(file) || file.start_with?(*own)
+
+        text = File.read(file, encoding: "UTF-8")
+        add.(text) unless file.start_with?("#{root}/") && !bundled.key?(file)
+        LibraryCalls.requires(text).each { |kind, path| queue.concat(required_files(kind, path, file, root)) }
+      end
+      asked.to_h { |method| [method, found.fetch(method.split(".", 2).last.to_s).sort_by(&:to_json)] }
+    end
+
+    # Each Ruby file of the bundle and of Ruby, with whether a process that
+    # runs the app may load it: a gem's own tests run in none. sigfactory
+    # runs beside the app, whichever copy of it the bundle holds.
+    # @rbs root: String
+    #: (String) -> Hash[String, bool]
+    def self.bundled(root)
+      gems = Gem.loaded_specs.values.reject { _1.name == "sigfactory" }.filter_map { real(_1.full_gem_path) } - [root]
+      paths = [*RbConfig::CONFIG.values_at("rubylibdir", "vendorlibdir", "sitelibdir").compact, *$LOAD_PATH.map(&:to_s)].filter_map { real(_1) }
+      dirs = gems | paths.reject { |path| "#{path}/".start_with?("#{root}/") || path == "/" }
+      # A checkout of several gems is a gem's folder too: the inner one says
+      # what a file is.
+      found = {} #: Hash[String, bool]
+      dirs.sort_by { -_1.size }.each do |dir|
+        Dir.glob("**/*.rb", base: dir) do |path|
+          found["#{dir}/#{path}"] = !path.match?(%r{\A(?:test|spec|features)/}) unless found.key?("#{dir}/#{path}")
+        end
+      end
+      found
+    end
+
+    # The files that a require of a written path may run, among the ones
+    # that are there.
+    # @rbs kind: Symbol
+    # @rbs path: String
+    # @rbs file: String
+    # @rbs root: String
+    #: (Symbol, String, String, String) -> Array[String]
+    def self.required_files(kind, path, file, root)
+      from = kind == :require_relative ? [File.dirname(file)] : [root, *$LOAD_PATH.map(&:to_s)]
+      from.flat_map { |dir| [path, "#{path}.rb"].map { File.expand_path(_1, dir) } }.uniq.select { File.file?(_1) && !_1.end_with?(".so") }.filter_map { real(_1) }
+    end
+
+    # Each method that a Proc, or an object of a class below it, answers and
+    # that Ruby code wrote, a refinement's included, with its place. The
+    # methods are asked and not the texts, since a text may open Proc under
+    # any name, or from a string.
+    #: () -> Array[[String, String, Integer]]
+    def self.proc_methods
+      owners = ObjectSpace.each_object(Proc.singleton_class).flat_map { Module.instance_method(:ancestors).bind_call(_1) }.uniq
+      owners += ObjectSpace.each_object(Refinement).select { owners.include?(_1.target) }
+      methods = owners.flat_map do |owner|
+        names = %i[instance_methods private_instance_methods].flat_map { Module.instance_method(_1).bind_call(owner, false) }
+        names.filter_map do |name|
+          file, line = Module.instance_method(:instance_method).bind_call(owner, name).source_location
+          next unless file && line && !file.start_with?("<internal:")
+
+          place = [name.to_s, file, line] #: [String, String, Integer]
+          place
+        end
+      end
+      methods.uniq.sort
     end
 
     # Each module with no name that extends ActiveSupport::Concern and has

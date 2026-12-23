@@ -29,6 +29,16 @@ class ParametersTest < Minitest::Test
 
   def decide(method, calls, names = []) = P.decide([method], calls, names).to_h { [_1.parameter, _1.type || _1.reason] }
 
+  # The checkers name no declaration for a read of a tuple or a record.
+  def test_a_read_of_a_tuple_or_a_record_reaches_the_method_of_array_or_hash
+    assert_equal ["::Array#first"], P.answered([], "first", "[::Integer, ::String]")
+    assert_equal ["::Array#first"], P.answered([], "first", "([::Integer, ::String] | nil)")
+    assert_equal ["::Hash#fetch"], P.answered([], "fetch", "{ id: ::Integer }")
+    assert_equal ["::Crate#first"], P.answered(["::Crate#first"], "first", "[::Integer, ::String]")
+    assert_empty P.answered([], "first", "::Crate")
+    assert_empty P.answered([], "first", nil)
+  end
+
   # `1 + crate` runs a private coerce, and no text shows it.
   def test_a_name_ruby_itself_calls_leaves_every_parameter_untyped
     assert_equal({ "item" => "Ruby itself may call a method named coerce, private or not, so sigfactory leaves its parameters untyped" },
@@ -521,6 +531,24 @@ end
   # Research (SIGFACTORY_SEND_ARITY): a send that hands a plain count of
   # arguments reaches only a method that accepts that many; any other
   # raises before its body runs.
+  # SPELLED_CALLERS: a call by a computed name is taken not to reach a
+  # private method that no text spells.
+  def test_under_the_premise_only_a_spelled_name_opens_a_private_method
+    texts = ->(line) { { PATH => "class Crate\n  def fill(name) = #{line}\n  private def stow(item) = item\nend\n" } }
+    decided = lambda do |line|
+      names = texts.(line).flat_map { |path, text| P.names_in(path, text) }
+      P.decide([method], [call], names, fitted: P.fitted(texts.(line))).first.then { _1.type || _1.reason }
+    end
+    ["send(name, 1)", "class_eval(\"def \#{name} = 1\")", "class_eval(name)", "send(\"\#{name}\", 1)", "puts(\"a \#{name} stow\")"].each { assert_equal "::Integer", decided.(_1), _1 }
+    ["send(:stow, 1)", "send(\"st\#{name}\", 1)", "send(:\"\#{name}ow\", 1)", "class_eval(\"def \#{name} = stow(1)\")", "class_eval(\"st\#{name}(1)\")"].each do |line|
+      assert_match(/leaves its parameters untyped/, decided.(line), line)
+    end
+    names = texts.("send(name, 1)").flat_map { |path, text| P.names_in(path, text) }
+    assert_match(/names the method it calls at run time/, P.decide([method], [call], names).first.reason, "without the premise the send opens it")
+    built = P.decide([method("initialize")], [call("new", reached: ["::Crate.new"], receiver: "const")], names, fitted: [])
+    assert_match(/names the method it calls at run time/, built.first.reason, "a new reaches initialize by another name")
+  end
+
   def test_a_send_of_a_plain_count_opens_only_a_method_that_accepts_it
     sent = call("send", [["lvar", "::Symbol"]], line: 6, reached: ["::BasicObject#__send__"], receiver: "lvar", receiver_type: "untyped")
     arity = ->(found, calls, names = []) { P.decide([found], calls, names, arity: true).to_h { [_1.parameter, _1.type || _1.reason] } }

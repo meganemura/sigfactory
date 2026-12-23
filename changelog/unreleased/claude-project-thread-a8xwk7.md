@@ -1,0 +1,1 @@
+- With types from bodies on, a method that reads a place of a tuple or a key of a record, as `7.divmod(2).first`, is untyped where the project replaces the method that answers it, such as `Array#first`.

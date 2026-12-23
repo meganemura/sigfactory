@@ -381,6 +381,9 @@ module Sigfactory
     # self through (Guards).
     GUARDS_PATH: String
 
+    # The interfaces of what a body asks of its parameters (Interfaces).
+    NEEDS_PATH: String
+
     # What a test helper's require mixes into a class that was there before
     # it, which holds in the test process only. Only the target that checks
     # the tests reads this folder (Project#with_tests). No class name maps
@@ -722,6 +725,8 @@ module Sigfactory
 
       @written: Hash[String, String]
 
+      @needs: Hash[Array[String], String]
+
       @guard_types: Hash[String, String]
 
       @answered_names: Hash[String, Array[[ String, String ]]]
@@ -791,6 +796,8 @@ module Sigfactory
       @tested: Hash[String, String]
 
       @mixed_helper_holders: Hash[String, Array[String]]?
+
+      @base_helpers: Array[String]
 
       @view_helpers: Hash[Array[String], Set[String]]
 
@@ -882,6 +889,79 @@ module Sigfactory
       # @rbs hypotheses: Array[String]
       # : (Results::Decisions, ?hypotheses: Array[String]) -> Hash[String, String]
       def files_for: (Results::Decisions, ?hypotheses: Array[String]) -> Hash[String, String]
+
+      # Gives each parameter that has an interface the type of it, where no
+      # call gave it one.
+      # @rbs decisions: Array[Interfaces::Decision]
+      # : (Array[Interfaces::Decision]) -> void
+      def needing: (Array[Interfaces::Decision]) -> void
+
+      # What the parameters' interfaces are read from (Interfaces::Known):
+      # the methods the skeletons write from their bodies, and each
+      # initialize, with what may answer in its place and why the text does
+      # not settle that.
+      # @rbs methods: Array[Results::Method]
+      # @rbs decisions: Results::Decisions
+      # : (Array[Results::Method], Results::Decisions) -> Interfaces::Known
+      def asked: (Array[Results::Method], Results::Decisions) -> Interfaces::Known
+
+      # The classes whose `new` is Ruby's own, so that it hands what it is
+      # given to initialize: the app's own up to Object or the class of
+      # every model, where no definition may give a `new` to one of them.
+      # The instance method of a class is none, as an action of a
+      # controller.
+      # @rbs definitions: Array[Redefined::Definition]
+      # : (Array[Redefined::Definition]) -> Set[String]
+      def makers: (Array[Redefined::Definition]) -> Set[String]
+
+      # The classes whose methods run at another time than the call that
+      # asks for them.
+      LATER: Array[String]
+
+      # Whether every object, or nil or false as well, answers the name in
+      # public: what a signature declares on it, or what the booted app says
+      # that a library adds. RBS declares Ruby's private methods of Kernel
+      # beside the public ones, so Ruby itself is asked which those are.
+      # @rbs name: String
+      # @rbs on: String? -- "NilClass" or "FalseClass"
+      # : (String, ?on: String?) -> bool
+      def everyone_answers?: (String, ?on: String?) -> bool
+
+      # @rbs owner: String
+      # @rbs name: String
+      # : (String, String) -> bool
+      def added?: (String, String) -> bool
+
+      # Whether a value of the type may answer the name in a way that the
+      # checker does not know. Of nil, true, and false it is known what they
+      # answer. An object of a class of the app's own answers what its
+      # signature says, where no class of the app is below it, no class of
+      # a library above it but the one of every model, and none of the
+      # modules it mixes in has a method_missing. A model's own answers only
+      # the names that a query gives a record, which the caller asks for
+      # (QueryNames).
+      # @rbs type: String -- one arm of a union, as the checker prints it
+      # @rbs name: String
+      # : (String, String) -> bool
+      def may_answer?: (String, String) -> bool
+
+      # The class that an arm of a union names, with everything above it: the
+      # places where a definition gives a value of the type a method.
+      # @rbs type: String
+      # : (String) -> Array[String]
+      def lineage_of: (String) -> Array[String]
+
+      # Whether the app defines the class or module, or the one around it, as
+      # a model's relation stands in the model.
+      # @rbs name: String
+      # : (String) -> bool
+      def own?: (String) -> bool
+
+      # Whether the class and each one above it is the app's own, up to
+      # Object or the class of every model.
+      # @rbs owner: String
+      # : (String) -> bool
+      def closed?: (String) -> bool
 
       # Whether the signatures the app reads, sigfactory's own among them,
       # know the class or module.
@@ -997,6 +1077,14 @@ module Sigfactory
       # @rbs name: String
       # : (String) -> Array[Facts::Method]
       def view_methods: (String) -> Array[Facts::Method]
+
+      # The modules of Action View that ActionView::Base holds and declares
+      # itself. A helper module that includes one of them again, as a gem's
+      # does, adds nothing to the view: Ruby keeps the place the module has
+      # in ActionView::Base. An untyped copy in the interface would hide the
+      # type the module's own signature gives the method.
+      # : () -> Array[String]
+      def base_helpers: () -> Array[String]
 
       # The modules that a helper of views and classes includes, itself or
       # through another, where its signature includes them all. They answer
@@ -1929,6 +2017,14 @@ module Sigfactory
       # @rbs types: Hash[[String, String], String]
       # : (Facts::TypedMethod, String, Hash[[String, String], String]) -> String?
       def obstruction: (Facts::TypedMethod, String, Hash[[ String, String ], String]) -> String?
+
+      # What answers ahead of the owner where a checked call can reach it.
+      # A module that stands ahead only in classes that no signature names,
+      # as the one Action View includes in the objects that build its form
+      # fields, answers no call the checker reads.
+      # @rbs answer: Facts::TypedMethod
+      # : (Facts::TypedMethod) -> Array[Facts::Ahead]
+      def reached_ahead: (Facts::TypedMethod) -> Array[Facts::Ahead]
 
       # Whether the class named is the one whose own object the owner is, or
       # a superclass of it.

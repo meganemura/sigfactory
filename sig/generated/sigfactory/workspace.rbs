@@ -54,31 +54,33 @@ module Sigfactory
     # stand on, and the signatures are written by its answers.
     attr_reader contracts: Array[Contracts::Contract]
 
-    @foreign: [ Hash[String, String], String? ]?
-
-    @written_variables: [ Facts, Hash[String, String], Hash[String, String] ]?
-
-    @replaced_halts: [ Facts, Hash[String, String], Set[Symbol] ]?
-
-    @all_definitions: [ Hash[String, String], Array[Redefined::Definition] ]?
-
-    @linked: bool
-
-    @code_files: [ Hash[String, String], Hash[String, String], Hash[String, String] ]?
-
-    @replaced: String?
-
-    @renamed: Renamed?
-
-    @other_texts: Hash[String, String]?
-
-    @closed_world_unread: Hash[String, String]?
-
-    @hypotheses: Array[String]
+    @unheld: String?
 
     @closed_world: bool
 
-    @unheld: String?
+    @hypotheses: Array[String]
+
+    @closed_world_unread: Hash[String, String]?
+
+    @other_texts: Hash[String, String]?
+
+    @renamed: Renamed?
+
+    @replaced: String?
+
+    @code_files: [ Hash[String, String], Hash[String, String], Hash[String, String] ]?
+
+    @linked: bool
+
+    @all_definitions: [ Hash[String, String], Array[Redefined::Definition] ]?
+
+    @replaced_halts: [ Facts, Hash[String, String], Set[Symbol] ]?
+
+    @written_variables: [ Facts, Hash[String, String], Hash[String, String] ]?
+
+    @known_names: [ Facts, Array[String], bool, GivenNames::Known ]?
+
+    @foreign: [ Hash[String, String], String? ]?
 
     # The contracts given, with those that assume a premise the app says
     # does not hold (`Sigfactory.does_not_hold` in config/sigfactory.rb)
@@ -370,6 +372,12 @@ module Sigfactory
     # : (Array[String]) -> Array[String]
     def own_requires: (Array[String]) -> Array[String]
 
+    # The class methods of the checked files that call by a name a parameter
+    # holds: the libraries may call one through an object of its class.
+    # @rbs checked: Array[String]
+    # : (Array[String]) -> Array[String]
+    def sent_by_parameter: (Array[String]) -> Array[String]
+
     # The test helpers that load the libraries of the tests, from the root.
     TEST_HELPERS: Array[String]
 
@@ -509,8 +517,9 @@ module Sigfactory
     # same. The other files are read once for a workspace.
     # @rbs checked: Array[String]
     # @rbs facts: Facts
-    # : (Array[String], Facts) -> Hash[String, String]
-    def written_variables: (Array[String], Facts) -> Hash[String, String]
+    # @rbs declared: Declarations?
+    # : (Array[String], Facts, ?Declarations?) -> Hash[String, String]
+    def written_variables: (Array[String], Facts, ?Declarations?) -> Hash[String, String]
 
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
@@ -638,6 +647,26 @@ module Sigfactory
     # @rbs facts: Facts
     # : (Facts) -> Hash[[String, String], bool]
     def ruby_writers: (Facts) -> Hash[[ String, String ], bool]
+
+    # The classes and modules of the facts that a library defines.
+    # @rbs facts: Facts
+    # : (Facts) -> Set[String]
+    def library_names: (Facts) -> Set[String]
+
+    # Runs the block with the names that the sends of the app's code call by
+    # (GivenNames#sent), which take every caller in the app to see, and with
+    # the modules of its libraries, as the facts name them and the signatures
+    # where the caller has them. A plain project's callers are outside it.
+    # @rbs [T] (Array[String], Facts, ?Declarations?) { () -> T } -> T
+    def knowing: [T] (Array[String], Facts, ?Declarations?) { () -> T } -> T
+
+    # A text that does not parse, or a template of which no one reads the
+    # Ruby, counts as one that may name any class it spells.
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    # @rbs declared: Declarations?
+    # : (Array[String], Facts, Declarations?) -> GivenNames::Known
+    def known_names: (Array[String], Facts, Declarations?) -> GivenNames::Known
 
     # What the changes take away of each model: the methods that Rails makes
     # for each column, association, and scope, and the types that a query
@@ -806,6 +835,11 @@ module Sigfactory
     # @rbs facts: Facts
     # : (Hash[String, String], Facts) -> Set[Symbol]
     def replaced_halts: (Hash[String, String], Facts) -> Set[Symbol]
+
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Facts) -> Set[Symbol]
+    def halts_replaced: (Hash[String, String], Facts) -> Set[Symbol]
 
     # The classes on which no definition answers a closed member's call
     # ahead of the method it stands on: the models, and each class the facts
@@ -1188,8 +1222,44 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs settled: Array[[String, String]]
-    # : (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]]) -> Settled
-    def settle: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[ String, String ]]) -> Settled
+    # @rbs &check: (Results::Decisions, bool plain) -> Array[Diagnostic] -- what a check says with the signatures of the decisions, or the checker by itself (plain)
+    # : (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]]) ?{ (Results::Decisions, bool plain) -> Array[Diagnostic] } -> Settled
+    def settle: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[ String, String ]]) ?{ (Results::Decisions, bool plain) -> Array[Diagnostic] } -> Settled
+
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs settled: Array[[String, String]]
+    # @rbs &check: (Results::Decisions, bool plain) -> Array[Diagnostic]
+    # : (Project, Facts, Declarations, Array[Outline::Namespace], settled: Array[[String, String]]) ?{ (Results::Decisions, bool plain) -> Array[Diagnostic] } -> Settled
+    def rounds: (Project, Facts, Declarations, Array[Outline::Namespace], settled: Array[[ String, String ]]) ?{ (Results::Decisions, bool plain) -> Array[Diagnostic] } -> Settled
+
+    # The interface of each parameter that has no type and that every run of
+    # the body asks for a method (Interfaces), after the callers were asked:
+    # the block gives what a check says with the signatures of the
+    # decisions, and what the checker says by itself, which reads none of
+    # the notes that sigfactory puts in the code: first without any
+    # interface and then with those left, until no line takes one away.
+    # @rbs decisions: Results::Decisions
+    # @rbs writer: Signatures::Writer
+    # @rbs facts: Facts
+    # @rbs methods: Array[Results::Method]
+    # @rbs texts: Hash[String, String]
+    # @rbs apart: Hash[String, String] -- the app's other code
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs doubted: Set[[String, Integer]]
+    # @rbs replaceable: Hash[[String, Integer], String]
+    # @rbs &check: (Results::Decisions) -> [Array[Diagnostic], Array[Diagnostic]]
+    # : (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[String, Integer]], Hash[[String, Integer], String]) { (Results::Decisions) -> [Array[Diagnostic], Array[Diagnostic]] } -> Array[Interfaces::Decision]
+    def interfaces: (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[ String, Integer ]], Hash[[ String, Integer ], String]) { (Results::Decisions) -> [ Array[Diagnostic], Array[Diagnostic] ] } -> Array[Interfaces::Decision]
+
+    # What a check says, line by line. The checkers number the type
+    # variables they could not solve, and the numbers differ between runs, as
+    # the order of a union's types may.
+    # @rbs diagnostics: Array[Diagnostic]
+    # : (Array[Diagnostic]) -> Hash[[String, Integer, Integer, String], Interfaces::Line]
+    def said: (Array[Diagnostic]) -> Hash[[ String, Integer, Integer, String ], Interfaces::Line]
 
     # The defs that read a local the checker does not follow, as
     # "path:line", and the lines around its reads, by path: each local of

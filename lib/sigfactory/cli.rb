@@ -224,7 +224,7 @@ module Sigfactory
     def write_signatures(project, facts, declared, sources)
       unless facts.infer_types
         @workspace.forget_decisions
-        return [@workspace.write_signatures(facts, declared, sources, written: written(project, facts), calls: @workspace.module_calls(project.checked_files)), Results::NONE, []]
+        return [@workspace.write_signatures(facts, declared, sources, written: written(project, facts, declared), calls: @workspace.module_calls(project.checked_files)), Results::NONE, []]
       end
 
       known, self_of, instance_of = Signatures.known(facts, declared, sources, @workspace.contracts)
@@ -232,7 +232,18 @@ module Sigfactory
       unsaved_code(project, facts)
       settled = Assigned.variables(ruby_texts(project), facts.controllers, templates: facts.templates, plain: facts.read_from == "text", models: facts.models.map(&:name), library: @workspace.library(facts, ruby_texts(project).keys)).select(&:settled?).map { [_1.owner, _1.name] } #: Array[[String, String]]
       answering = project.answering_results
-      done = @workspace.settle(answering, facts, declared, sources, settled: settled)
+      # The interfaces of parameters are asked for by the lines that a check
+      # gives, so the project reads the code as one does.
+      templates = facts.check_templates ? Templates.read(facts, @workspace.contracts) + Templates.routes(facts) : [] #: Array[Templates::Read]
+      done = @workspace.settle(answering, facts, declared, sources, settled: settled) do |tried, plain|
+        # What the checker says when it reads the signatures by itself.
+        next by_itself(facts).diagnostics(every: true).map(&:first) if plain
+
+        project.templating(templates) if facts.check_templates
+        note_code(project, facts, declared, sources, tried)
+        project.reread
+        project.diagnostics.map(&:first)
+      end
       said = [] #: Array[String]
       unless done.rounds.zero?
         methods = done.decisions.methods.count(&:type)
@@ -300,7 +311,7 @@ module Sigfactory
     #: (Project, Facts?) -> bool
     def read_as(project, facts)
       added = project.added_libraries
-      project.reading((facts&.libraries&.loaded || []).select { Signatures::STANDARD_LIBRARIES.include?(_1) })
+      project.reading(loaded_libraries(facts))
       tests = project.checking_tests(facts&.check_tests || false, apart: facts&.test_patches&.any? || false)
       db = project.checking_db(facts&.check_db || false)
       scripts = project.checking_scripts(facts&.check_scripts || false, tasks: facts&.check_tasks || false, config: facts&.check_config || false)
@@ -310,6 +321,18 @@ module Sigfactory
       project.running(facts&.file_owners || {})
       project.added_libraries != added || tests || db || scripts
     end
+
+    # The project as the checker reads it with nothing of sigfactory's but
+    # the signatures: the Steepfile's own files, with no note in them, and
+    # the standard libraries that `sigfactory init` says to name there.
+    # @rbs facts: Facts
+    #: (Facts) -> Project
+    def by_itself(facts) = Project.open(@workspace.root).tap { _1.reading(loaded_libraries(facts)) }
+
+    # The standard libraries the app can call that the signatures need.
+    # @rbs facts: Facts?
+    #: (Facts?) -> Array[String]
+    def loaded_libraries(facts) = (facts&.libraries&.loaded || []).select { Signatures::STANDARD_LIBRARIES.include?(_1) }
 
     # @rbs project: Project
     # @rbs declared: Declarations
@@ -347,8 +370,9 @@ module Sigfactory
     # variables of a method a library made for one of the app's values.
     # @rbs project: Project
     # @rbs facts: Facts
-    #: (Project, Facts) -> Hash[String, String]
-    def written(project, facts) = @workspace.written_variables(project.checked_files, facts)
+    # @rbs declared: Declarations
+    #: (Project, Facts, Declarations) -> Hash[String, String]
+    def written(project, facts, declared) = @workspace.written_variables(project.checked_files, facts, declared)
 
     # The files that the paths a command was given name, from the root: a
     # file as it is, and a folder as every file in it that the check reads,
@@ -648,7 +672,7 @@ module Sigfactory
       prepared = prepare(frozen: false) or return 2
       project, facts, _, unsaved, declared, sources = prepared
       wanted = scope(paths, project, facts) or return 2
-      contracts = Signatures.assumed(facts, declared, sources, @workspace.contracts, written: written(project, facts))
+      contracts = Signatures.assumed(facts, declared, sources, @workspace.contracts, written: written(project, facts, declared))
       contracts.each { |method, sentence| @out.puts(json ? JSON.generate({ method: method, assumed: sentence }) : "#{method}: #{sentence}") }
       built_with_new(ruby_texts(project), facts, json:) if facts.infer_types
       unless facts.held_constants.empty?
@@ -869,7 +893,7 @@ module Sigfactory
           @err.puts "sigfactory: #{Workspace::RESULTS} does not match the checked code; run sigfactory rbs"
           return nil
         end
-        if (stale = @workspace.stale_signature(facts, declared, sources, decisions, written: written(project, facts), calls: @workspace.module_calls(project.checked_files)))
+        if (stale = @workspace.stale_signature(facts, declared, sources, decisions, written: written(project, facts, declared), calls: @workspace.module_calls(project.checked_files)))
           @err.puts "sigfactory: #{stale} does not match #{Workspace::FACTS}; run sigfactory rbs"
           return nil
         end
@@ -885,11 +909,25 @@ module Sigfactory
       # config/sigfactory.rb turns the templates on; until then the checker
       # reads none of them, and a check prints what it printed before.
       project.templating(Templates.read(facts, @workspace.contracts) + Templates.routes(facts)) if facts.check_templates
+      unsaved = note_code(project, facts, declared, sources, decisions)
+      [project, facts, denied_claims(declared, facts, sources), unsaved, declared, sources, decisions]
+    end
+
+    # Gives the project what sigfactory writes into the code for the
+    # checker, and returns the lines of the code that runs before a row is
+    # written.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs sources: Array[Outline::Namespace]
+    # @rbs decisions: Results::Decisions
+    #: (Project, Facts, Declarations, Array[Outline::Namespace], Results::Decisions) -> Array[Unsaved::Note]
+    def note_code(project, facts, declared, sources, decisions)
       unsaved = unsaved_code(project, facts)
       guarded, = guarded_code(project, facts, declared, sources, unsaved)
       mixed_code(project, facts, declared, sources)
       held_code(project, facts, decisions, unsaved, guarded, declared, sources)
-      [project, facts, denied_claims(declared, facts, sources), unsaved, declared, sources, decisions]
+      unsaved
     end
 
     # Give the checker a narrower type only where it holds for every
@@ -982,7 +1020,7 @@ module Sigfactory
     # @rbs unsaved: Array[Unsaved::Note]
     #: (Project, Facts, Declarations, Array[Outline::Namespace], Array[Unsaved::Note], ?reads: Array[Guards::Refusal]) -> [Array[Guards::Note], Array[Guards::Refusal]]
     def guarded_code(project, facts, declared, sources, unsaved, reads: [])
-      guards = Signatures.guards(facts, declared, sources, @workspace.contracts, written: written(project, facts))
+      guards = Signatures.guards(facts, declared, sources, @workspace.contracts, written: written(project, facts, declared))
       @guards = guards
       return [[], []] if guards.empty?
 
@@ -1521,7 +1559,7 @@ module Sigfactory
         owner, _, name = read.callback.partition("#")
         guarding << [owner.delete_prefix("::"), Facts::Untyped.new(subject: "method #{name} (#{read.path}:#{read.line})", reason: read.reason, fix: nil, library: nil)]
       end
-      entries = owned + unread + tests + raking + running + groups + guarding + unsettled(project, facts) + Signatures.untyped(facts, declared, sources, @workspace.contracts, decisions, written: written(project, facts), calls: @workspace.module_calls(project.checked_files))
+      entries = owned + unread + tests + raking + running + groups + guarding + unsettled(project, facts) + Signatures.untyped(facts, declared, sources, @workspace.contracts, decisions, written: written(project, facts, declared), calls: @workspace.module_calls(project.checked_files))
       sorted = entries.each_with_index.sort_by { |(owner, _), index| [owner, index] }.map(&:first)
       if json
         sorted.each { |owner, entry| @out.puts JSON.generate({ owner: owner, subject: entry.subject, reason: entry.reason, fix: entry.fix, library: entry.library }) }

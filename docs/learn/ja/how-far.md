@@ -1,5 +1,5 @@
 ---
-title: "これから 第12話: 今どこまで来た?"
+title: "これから 第13話: 今どこまで来た?"
 ---
 
 ::: summary この話の内容
@@ -92,6 +92,10 @@ end
 
 ::: note
 ほかに、「ここに型を書いてほしい」というお願いが、CodeTriage で 26 件、Lobsters で 51 件、Writebook で 7 件ある。
+:::
+
+::: note
+第9話の実験では、メソッドの引数のうち、CodeTriage で 196 個中 36 個、Lobsters で 484 個中 106 個、Writebook で 265 個中 47 個に、`interface` がついた(同じ日の計測、sigfactory のコミット [038c171](https://github.com/meganemura/sigfactory/commit/038c17154ecc7642a90fcd9f6fdb65057a0e8998))。クラスがわかったわけではないので、上の表の数字とは分けて数える。
 :::
 
 **ソラ**: 正しい指摘には、どんなものがあるの?

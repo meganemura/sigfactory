@@ -6,6 +6,7 @@ require "steep"
 require_relative "asserted"
 require_relative "generic_tails"
 require_relative "implements"
+require_relative "interfaces"
 require_relative "parameters"
 require_relative "diagnosis"
 require_relative "registry"
@@ -625,11 +626,14 @@ module Sigfactory
     # sits on. Code Steep did not check comes as an error whatever the
     # Steepfile says, because Steep reports it as a hint or not at all and a
     # run that hides it looks clean. With untyped, each call Steep could not
-    # check because its receiver is untyped comes as a warning too.
+    # check because its receiver is untyped comes as a warning too. With
+    # every, so do the refusals that stand only on the overload the checker
+    # took for an untyped argument, as the checker itself gives them.
     # @rbs paths: Array[String]
     # @rbs untyped: bool
-    #: (?Array[String], ?untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
-    def diagnostics(paths = [], untyped: false)
+    # @rbs every: bool
+    #: (?Array[String], ?untyped: bool, ?every: bool) -> Array[[Diagnostic, (Call | Read)?]]
+    def diagnostics(paths = [], untyped: false, every: false)
       changes = load
       found = [] #: Array[[Diagnostic, (Call | Read)?]]
       changes.keys.sort.each do |path|
@@ -638,7 +642,7 @@ module Sigfactory
         if path.extname == ".rbs"
           found.concat(signature_diagnostics(path))
         else
-          found.concat(source_diagnostics(path, untyped: untyped))
+          found.concat(source_diagnostics(path, untyped: untyped, every: every))
         end
       end
       in_templates(found)
@@ -877,7 +881,7 @@ module Sigfactory
     # @rbs paths: Array[String]
     #: (?Array[String]) -> Array[Parameters::Call]
     def calls(paths = [])
-      checked_sources(paths).flat_map { source_calls(_1) }
+      Interfaces.unsettled(checked_sources(paths).flat_map { source_calls(_1) })
     end
 
     # The calls with no receiver whose value the checker typed as one that a
@@ -1967,7 +1971,7 @@ module Sigfactory
         nil
       end
       kind = CALL_KINDS.fetch(call.class.name.to_s, "unknown")
-      reached = kind == "typed" ? call.method_decls.map { _1.method_name.to_s }.uniq.sort : [] #: Array[String]
+      reached = kind == "typed" ? Parameters.answered(call.method_decls.map { _1.method_name.to_s }.uniq.sort, node.children[1].to_s, call.receiver_type.to_s) : [] #: Array[String]
       receiver = node.children[0]
       arguments = [] #: Array[[String, String]]
       keywords = {} #: Hash[String, String]
@@ -2241,8 +2245,9 @@ module Sigfactory
 
     # @rbs path: Pathname
     # @rbs untyped: bool
-    #: (Pathname, untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
-    def source_diagnostics(path, untyped:)
+    # @rbs every: bool
+    #: (Pathname, untyped: bool, every: bool) -> Array[[Diagnostic, (Call | Read)?]]
+    def source_diagnostics(path, untyped:, every:)
       target = @steep.target_for_source_path(path) or return []
       diagnostics = typecheck(path, target) || []
       file = service.source_files.fetch(path)
@@ -2251,7 +2256,7 @@ module Sigfactory
     
       parents = parents_of(file.node)
       formatter = Steep::Diagnostic::LSPFormatter.new(target.code_diagnostics_config)
-      others = other_overloads(path, target, file, parents)
+      others = other_overloads(path, target, file, parents) unless every
       found = diagnostics.filter_map do |diagnostic|
         line, column = start_of(diagnostic.location)
         next [not_checked(path, line, column, "Steep stopped on this code, so it is not checked: #{diagnostic.header_line}"), nil] if diagnostic.diagnostic_code == UNEXPECTED

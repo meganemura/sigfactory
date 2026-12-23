@@ -208,7 +208,7 @@ as an argument of type `bot`
 :::
 
 ::: note
-発展編の書き方は、自分の `sig/` に書くためのもの。sigfactory が自分のコードを読んで書く型には、まだほとんど出てこない。上の `fail!` も、sigfactory が書くと `untyped` になる。
+発展編の書き方は、自分の `sig/` に書くためのもの。sigfactory が自分のコードを読んで書く型には、まだほとんど出てこない。上の `fail!` も、sigfactory が書くと `untyped` になる。例外は、実験中の `interface`([第9話](what-it-needs.md))。
 :::
 
 ::: summary ソラのまとめ

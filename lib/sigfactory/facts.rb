@@ -66,12 +66,13 @@ module Sigfactory
     :test_libraries, #: Array[Facts::TestLibrary]?
     :rake_files, #: Facts::RakeFiles?
     :required_constants, #: Hash[String, Array[String]]
-    :library_files #: Facts::LibraryFiles?
+    :library_files, #: Facts::LibraryFiles?
+    :library_calls #: Hash[String, Array[Array[String?]?]]
   )
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 92 #: Integer
+    FORMAT = 95 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -419,7 +420,7 @@ module Sigfactory
       # answer has them.
       #: () -> Hash[Symbol, untyped]
       def to_json_value
-        written = to_h.merge(ahead: ahead.map(&:to_h)) #: Hash[Symbol, untyped]
+        written = to_h.merge(ahead: ahead.map { |found| found.within ? found.to_h : found.to_h.except(:within) }) #: Hash[Symbol, untyped]
         given = parameters
         given ? written.merge(parameters: given.map { [_1.kind, _1.name].compact }) : written.except(:parameters)
       end
@@ -448,11 +449,23 @@ module Sigfactory
 
     # A class or module that answers a name ahead of another. name is nil
     # for one with no name, as a singleton class has none. kind is
-    # "class", "module", or "singleton".
+    # "class", "module", or "singleton". within says, of a module, in which
+    # classes and modules it answers ahead, with each class above one of
+    # them that has the owner too; nil where one of them has no name, and
+    # for the other kinds, whose name says it.
     Ahead = Data.define(
       :name, #: String?
-      :kind #: String
+      :kind, #: String
+      :within #: Array[String]?
     )
+
+    class Ahead
+      # @rbs name: String?
+      # @rbs kind: String
+      # @rbs within: Array[String]?
+      #: (name: String?, kind: String, ?within: Array[String]?) -> void
+      def initialize(name:, kind:, within: nil) = super
+    end
 
     AHEAD_KINDS = %w[class module singleton].freeze #: Array[String]
 
@@ -1129,6 +1142,7 @@ end
         forms: forms&.map { |form| form.to_h.merge(attributes: form.attributes.map(&:to_h)) },
         test_libraries: test_libraries&.map { { feature: _1.feature, helper: _1.helper, gem: _1.gem, skipped: _1.skipped, error: _1.error, modules: _1.modules, group_modules: _1.group_modules, group_bodies: _1.group_bodies.map(&:to_h), patch_bodies: _1.patch_bodies.map(&:to_h), patch_methods: _1.patch_methods.map(&:to_json_value), group_dependencies: _1.group_dependencies, outside: _1.outside.map { |found| Facts.outside_value(found) }, named: _1.named.map { |found| Facts.outside_value(found) }, patches: _1.patches.map(&:to_json_value), includes: _1.includes.map { |mixin| { type: mixin.type, module: mixin.path } }, changed: _1.changed.map { |found| Facts.outside_value(found) } } },
         required_constants: required_constants,
+        library_calls: library_calls,
         rake_files: rake_files && { gem: rake_files.gem, skipped: rake_files.skipped, error: rake_files.error, extends: rake_files.extends, outside: rake_files.outside.map { Facts.outside_value(_1) } },
         library_files: library_files && { files: library_files.files.map(&:to_h), outside: library_files.outside.map { Facts.outside_value(_1) } }
       }
@@ -1244,6 +1258,7 @@ end
           forms: self["forms"].value.nil? ? nil : each("forms") { _1.form },
           test_libraries: self["test_libraries"].value.nil? ? nil : each("test_libraries") { TestLibrary.new(feature: _1.fetch("feature", String), helper: _1.fetch("helper", String), gem: _1.optional("gem", String), skipped: _1.optional("skipped", String), error: _1.optional("error", String), modules: _1.names("modules"), group_modules: _1.names("group_modules"), group_bodies: _1.each("group_bodies") { |item| item.body }, patch_bodies: _1.each("patch_bodies") { |item| item.body }, patch_methods: _1.each("patch_methods") { |item| item.typed_method }, group_dependencies: _1.dependencies("group_dependencies"), outside: _1.each("outside") { |found| found.test_outside }, named: _1.each("named") { |found| found.test_outside }, patches: _1.each("patches") { |found| found.patch }, includes: _1.each("includes") { |mixin| Specs::Included.new(path: mixin.fetch("module", String), type: mixin.optional("type", String)) }, changed: _1.each("changed") { |found| found.test_outside }) },
           required_constants: dependencies("required_constants"),
+          library_calls: passed("library_calls"),
           rake_files: self["rake_files"].value.nil? ? nil : self["rake_files"].then { |found| RakeFiles.new(gem: found.optional("gem", String), skipped: found.optional("skipped", String), error: found.optional("error", String), extends: found.names("extends"), outside: found.each("outside") { _1.test_outside }) },
           library_files: self["library_files"].value.nil? ? nil : self["library_files"].then { |found| LibraryFiles.new(files: found.each("files") { LibraryFile.new(path: _1.fetch("path", String), owner: _1.optional("owner", String), reason: _1.optional("reason", String)) }, outside: found.each("outside") { _1.test_outside }) }
         )
@@ -1385,7 +1400,8 @@ end
         TypedMethod.new(owner: fetch("owner", String), name: fetch("name", String), state: one_of("state", TYPED_STATES),
           gem: optional("gem", String), path: optional("path", String),
           defined_as: one_of("defined_as", DEFINITIONS), defined_by: optional("defined_by", String), reads: optional("reads", String),
-          ahead: each("ahead") { |found| Ahead.new(name: found.optional("name", String), kind: found.one_of("kind", AHEAD_KINDS)) },
+          ahead: each("ahead") { |found| Ahead.new(name: found.optional("name", String), kind: found.one_of("kind", AHEAD_KINDS),
+                                                   within: (found.each("within") { _1.as(String) } unless found.optional("within", Array).nil?)) },
           parameters: optional("parameters", Array) && each("parameters") { |found| found.parameter })
       end
 
@@ -1622,6 +1638,19 @@ end
           raise Invalid, "#{@at}.#{key}: expected names with lists of names, got #{list.inspect}" unless name.is_a?(String) && list.is_a?(Array) && list.all?(String)
 
           [name, list]
+        end
+      end
+
+      # Names, each with what the calls of it pass: a list by place, or nil
+      # for a call that may pass anything.
+      # @rbs key: String
+      #: (String) -> Hash[String, Array[Array[String?]?]]
+      def passed(key)
+        found = fetch(key, Hash) #: Hash[untyped, untyped]
+        found.to_h do |name, calls|
+          raise Invalid, "#{@at}.#{key}: expected names with what calls pass, got #{calls.inspect}" unless name.is_a?(String) && calls.is_a?(Array) && calls.all? { |call| call.nil? || (call.is_a?(Array) && call.all? { _1.nil? || _1.is_a?(String) }) }
+
+          [name, calls]
         end
       end
 

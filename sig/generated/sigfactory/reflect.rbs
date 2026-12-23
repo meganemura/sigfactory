@@ -1271,6 +1271,39 @@ module Sigfactory
     # : (String) -> String?
     def self.binding_writer: (String) -> String?
 
+    # What the calls in the app's libraries pass that may reach each asked
+    # class method, given as `Box.load` (LibraryCalls). Every Ruby file of
+    # the bundle and of Ruby counts, loaded or not. So does one from outside
+    # them that the boot loaded, and each that such a file, or the app,
+    # requires by a path it writes.
+    # @rbs asked: Array[String]
+    # @rbs root: String
+    # : (Array[String], String) -> Hash[String, Array[Array[String?]?]]
+    def self.library_calls: (Array[String], String) -> Hash[String, Array[Array[String?]?]]
+
+    # Each Ruby file of the bundle and of Ruby, with whether a process that
+    # runs the app may load it: a gem's own tests run in none. sigfactory
+    # runs beside the app, whichever copy of it the bundle holds.
+    # @rbs root: String
+    # : (String) -> Hash[String, bool]
+    def self.bundled: (String) -> Hash[String, bool]
+
+    # The files that a require of a written path may run, among the ones
+    # that are there.
+    # @rbs kind: Symbol
+    # @rbs path: String
+    # @rbs file: String
+    # @rbs root: String
+    # : (Symbol, String, String, String) -> Array[String]
+    def self.required_files: (Symbol, String, String, String) -> Array[String]
+
+    # Each method that a Proc, or an object of a class below it, answers and
+    # that Ruby code wrote, a refinement's included, with its place. The
+    # methods are asked and not the texts, since a text may open Proc under
+    # any name, or from a string.
+    # : () -> Array[[String, String, Integer]]
+    def self.proc_methods: () -> Array[[ String, String, Integer ]]
+
     # Each module with no name that extends ActiveSupport::Concern and has
     # an included block in one of the app's files, with the classes that
     # include any module made with that block. Concern runs the block once

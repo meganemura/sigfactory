@@ -1,0 +1,217 @@
+# Generated from lib/sigfactory/library_calls.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: a library's Ruby text and the names of class methods of the app
+  # in, the calls in it that may reach one of them out, each with what it
+  # passes. GivenNames reads every caller of such a method from the app's
+  # texts. A library that holds an object of the class reaches the class
+  # through it, as `object.class.load(rows, :last)` does, and no text of the
+  # app shows that. Reflect asks this of each Ruby file of the bundle,
+  # loaded or not, since a library may load one of its files at any time.
+  #
+  # A common name such as `load` is called everywhere, and the number of
+  # arguments tells most of those calls apart: Ruby raises on a call that
+  # passes more or fewer than the method takes. So a call is its arguments
+  # by place, each the symbol that is written there or nil. A call by a name
+  # that the library computes in whole shows nothing here. A name that is
+  # written counts where a send may run it: as the argument of one, and
+  # anywhere in a text that spells a send's name as a value.
+  #
+  # It knows Prism and nothing of gems, files, or the booted app.
+  module LibraryCalls
+    type passed = Array[String?]?
+
+    # Ruby's calls by a name, and Active Support's.
+    SENDS: Array[Symbol]
+
+    # The macros that make a method which passes on what it gets to the
+    # method they name, and the calls that run the one they name on what
+    # they hold. No call of the name stands in the text for either.
+    PASSING: Array[Symbol]
+
+    # What may stand between two characters of a name: the end of a literal
+    # and the next one beside it, or a line that a backslash carries on.
+    CARRIED: String
+
+    # An escape that gives several characters.
+    CODEPOINTS: Regexp
+
+    # The ways a text may write a name, as a pattern: each character as it
+    # is or by an escape that gives it.
+    # @rbs name: String
+    # : (String) -> String
+    def self.spelled: (String) -> String
+
+    # A call by a name written in part.
+    PARTLY: Regexp
+
+    # A second name for a method: an alias, or a method made of the first.
+    RENAMES: Regexp
+
+    # The calls of a callable.
+    CALLS: Array[Symbol]
+
+    # The calls that take a name and run nothing by it.
+    INERT: Array[Symbol]
+
+    # The calls that run or name a file.
+    REQUIRES: Array[Symbol]
+
+    # Where a call stands: the def that runs it, with no block between, and
+    # whether self may be a class of the app there.
+    class Place < Data
+      attr_reader method(): Prism::DefNode?
+
+      attr_reader host(): String?
+
+      attr_reader open(): bool
+
+      def self.new: (Prism::DefNode? method, String? host, bool open) -> instance
+                  | (method: Prism::DefNode?, host: String?, open: bool) -> instance
+
+      def self.members: () -> [ :method, :host, :open ]
+
+      def members: () -> [ :method, :host, :open ]
+    end
+
+    # What the calls of a text pass, by the name they may call. names gives
+    # for each name the last names of the classes that define it, since a
+    # constant in a library is the library's own unless it is called like
+    # one of them. selves are the last names of the classes and modules
+    # whose methods a class answers for itself, as Object's and Class's: in
+    # the methods of any other, self is no class of the app.
+    # sends are the names of a send, with the ones that the libraries give
+    # it (renames).
+    # @rbs text: String
+    # @rbs names: Hash[String, Array[String]]
+    # @rbs selves: Set[String]
+    # @rbs sends: Array[Symbol]
+    # : (String, Hash[String, Array[String]], Set[String], ?Array[Symbol]) -> Hash[String, Array[passed]]
+    def self.in: (String, Hash[String, Array[String]], Set[String], ?Array[Symbol]) -> Hash[String, Array[passed]]
+
+    # The names that the texts give to a send, or to one that has such a
+    # name. Any text may call by one.
+    # @rbs texts: Enumerable[String]
+    # : (Enumerable[String]) -> Array[Symbol]
+    def self.renames: (Enumerable[String]) -> Array[Symbol]
+
+    # The files that a text runs by a path it writes, each with the call.
+    # @rbs text: String
+    # : (String) -> Array[[Symbol, String]]
+    def self.requires: (String) -> Array[[ Symbol, String ]]
+
+    # Whether a name written in part can be the name.
+    # @rbs node: Prism::Node?
+    # @rbs name: String
+    # : (Prism::Node?, String) -> bool
+    def self.partly?: (Prism::Node?, String) -> bool
+
+    # @rbs names: Array[String]
+    # : (Array[String]) -> Regexp
+    def self.mentions: (Array[String]) -> Regexp
+
+    # The method that a node gives a second name, nil where it is no alias.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> String?
+    def self.aliased: (Prism::Node) -> String?
+
+    # What one call passes to each of the names that it may call.
+    # @rbs node: Prism::CallNode
+    # @rbs names: Hash[String, Array[String]]
+    # @rbs place: Place
+    # @rbs sends: Array[Symbol]
+    # : (Prism::CallNode, Hash[String, Array[String]], Place, Array[Symbol]) -> Hash[String, Array[passed]]
+    def self.called: (Prism::CallNode, Hash[String, Array[String]], Place, Array[Symbol]) -> Hash[String, Array[passed]]
+
+    # The call that a node makes: `send(:public_send, :load, row)` calls load
+    # with row, as `public_send(:load, row)` does.
+    # @rbs node: Prism::CallNode
+    # @rbs sends: Array[Symbol]
+    # : (Prism::CallNode, Array[Symbol]) -> [Symbol, Array[Prism::Node]]
+    def self.sent: (Prism::CallNode, Array[Symbol]) -> [ Symbol, Array[Prism::Node] ]
+
+    # The names of sends that a call hands to a send, one to the next.
+    # @rbs node: Prism::CallNode
+    # @rbs sends: Array[Symbol]
+    # : (Prism::CallNode, Array[Symbol]) -> Array[Prism::Node]
+    def self.relayed: (Prism::CallNode, Array[Symbol]) -> Array[Prism::Node]
+
+    # What a call passes to a method whose name it does not write, nil where
+    # it writes the name or runs none. A constant that this text does not
+    # write holds no literal of it.
+    # @rbs node: Prism::CallNode
+    # @rbs sends: Array[Symbol]
+    # @rbs constants: Set[Symbol]
+    # @rbs blocks: Set[Symbol?]
+    # : (Prism::CallNode, Array[Symbol], Set[Symbol], Set[Symbol?]) -> Array[passed]?
+    def self.unwritten: (Prism::CallNode, Array[Symbol], Set[Symbol], Set[Symbol?]) -> Array[passed]?
+
+    # Whether a block argument is a callable: one that its text makes, or
+    # the block that a def takes.
+    # @rbs node: Prism::Node
+    # @rbs blocks: Set[Symbol?]
+    # : (Prism::Node, Set[Symbol?]) -> bool
+    def self.callable?: (Prism::Node, Set[Symbol?]) -> bool
+
+    # Whether a name is computed in whole: no part of it is written.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.computed?: (Prism::Node?) -> bool
+
+    # The sends whose name a literal may give. One written in part says so
+    # by two letters, since many texts put a `_` beside a value.
+    # @rbs node: Prism::Node
+    # @rbs sends: Array[Symbol]
+    # : (Prism::Node, Array[Symbol]) -> Array[Symbol]
+    def self.spells: (Prism::Node, Array[Symbol]) -> Array[Symbol]
+
+    # The call that a node spells, where that one runs what it is given.
+    # @rbs node: Prism::Node?
+    # @rbs sends: Array[Symbol]
+    # : (Prism::Node?, Array[Symbol]) -> Symbol?
+    def self.by_name: (Prism::Node?, Array[Symbol]) -> Symbol?
+
+    # The asked names that a node may spell.
+    # @rbs node: Prism::Node?
+    # @rbs names: Hash[String, Array[String]]
+    # : (Prism::Node?, Hash[String, Array[String]]) -> Array[String]
+    def self.named: (Prism::Node?, Hash[String, Array[String]]) -> Array[String]
+
+    # The arguments with each list that a splat writes out in its place.
+    # @rbs arguments: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> Array[Prism::Node]
+    def self.unpacked: (Array[Prism::Node]) -> Array[Prism::Node]
+
+    # Whether a receiver may be a class of the app.
+    # @rbs receiver: Prism::Node?
+    # @rbs owners: Array[String]
+    # @rbs place: Place
+    # : (Prism::Node?, Array[String], Place) -> bool
+    def self.reaches?: (Prism::Node?, Array[String], Place) -> bool
+
+    # What these arguments pass. Keywords are one more where the method
+    # takes none. A def that hands on what it got under its own name passes
+    # what its caller did, and that call is read where it stands.
+    # @rbs arguments: Array[Prism::Node]
+    # @rbs relay: Prism::DefNode?
+    # : (Array[Prism::Node], Prism::DefNode?) -> Array[passed]
+    def self.passed: (Array[Prism::Node], Prism::DefNode?) -> Array[passed]
+
+    # Whether a def passes on what it takes: each of its required ones, the
+    # rest as it got it, and its keywords.
+    # @rbs method: Prism::DefNode
+    # @rbs arguments: Array[Prism::Node]
+    # : (Prism::DefNode, Array[Prism::Node]) -> bool
+    def self.hands_on?: (Prism::DefNode, Array[Prism::Node]) -> bool
+
+    # How often a body reads or writes a local.
+    # @rbs body: Prism::Node?
+    # @rbs name: Symbol
+    # : (Prism::Node?, Symbol) -> Integer
+    def self.reads: (Prism::Node?, Symbol) -> Integer
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> String?
+    def self.literal: (Prism::Node?) -> String?
+  end
+end

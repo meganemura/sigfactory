@@ -1,5 +1,5 @@
 ---
-title: "Lean · Chat 11: What is proved, and what is not"
+title: "Lean · Chat 12: What is proved, and what is not"
 ---
 
 ::: summary In this chat
@@ -8,7 +8,7 @@ sigfactory introduces itself with the words "Verified RBS Generation". This chat
 
 ## 1. Proved, and still below zero
 
-**Sora**: Back to chat 9! A coupon for 300 yen, on something that costs 100 yen. Ruby and Lean gave different answers.
+**Sora**: Back to chat 10! A coupon for 300 yen, on something that costs 100 yen. Ruby and Lean gave different answers.
 
 **Haru**: Yes. Let's prove in Lean that the price never goes below 0.
 
@@ -127,7 +127,7 @@ theorem present_is_true (record : Rec) :
 | Are the facts of the app right? | No | Tests |
 | Is the type of a contract right for its model? | Yes | A theorem for each contract |
 | Does the model match the real Rails? | No | Run the real one and compare |
-| When types are taken back, is nothing left over and nothing lost? | Yes | The two theorems of chat 10 |
+| When types are taken back, is nothing left over and nothing lost? | Yes | The two theorems of chat 11 |
 | Did the chosen types reach the RBS unchanged? | Yes | Read the RBS again and look for differences. A theorem says that this check misses none |
 | Are the types of your own code right? | Part | Only begun. Mostly tests |
 | The RBS parser and the type checker | No | We trust them |

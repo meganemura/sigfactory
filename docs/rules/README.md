@@ -97,7 +97,7 @@ A type is exact or `untyped`, never close. `sigfactory untyped` lists each of th
 - a composite primary key, or no primary key;
 - an enum whose model was loaded before sigfactory could read its options (such as from an initializer);
 - a column whose name RBS cannot spell as a keyword (such as `first name`): omitted from conditions and assignments;
-- parameters and return types of methods in the app's own classes, until declared in the app's own signature files;
+- parameters and return types of methods in the app's own classes, until declared in the app's own signature files or [taken from their bodies](../signatures/README.md#result-types-from-the-method-bodies);
 - a superclass, mixin module, or self type not declared by any signature the app reads: omitted from the skeleton;
 - a `protected` method, which RBS cannot express: written as `public`;
 - a class, method, or constant whose name RBS cannot spell: omitted;

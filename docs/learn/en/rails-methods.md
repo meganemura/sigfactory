@@ -34,7 +34,7 @@ Your app may also have replaced a method with its own.
 **Sora**: What does a contract promise?
 
 **Haru**: "If these premises are true, you may write this type."
-Each contract in sigfactory was checked against the code of Rails, by reading it and by running it. Chat 11 shows how.
+Each contract in sigfactory was checked against the code of Rails, by reading it and by running it. Chat 12 shows how.
 
 **Sora**: And if a premise is not true?
 
