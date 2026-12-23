@@ -108,13 +108,23 @@ a value that answers `name`
 
 **ハル**: +👍
 
-## 4. 消えることもある
+## 4. nil かもしれないとき
 
-**ソラ**: `order.customer` を渡すように直したら、`person` が `untyped` に戻っちゃった。
+**ソラ**: お客さんを渡す行を、前に足したよ。注文の行は、試しに残してある。
 
 ```ruby
+# app/services/note_desk.rb
+# の 3 行めから 5 行め
 order = Order.find(1)
 ThankYouNote.new.greeting(order.customer)
+ThankYouNote.new.greeting(order)
+```
+
+**ソラ**: 間違いと言われたのは、5 行めの注文だけ。でも、RBS に `?` がついた。
+
+```rbs
+def greeting:
+    (_Needs_name? person) -> ::String
 ```
 
 **ハル**: 第5話を思い出して。`order.customer` は?
@@ -122,17 +132,37 @@ ThankYouNote.new.greeting(order.customer)
 **ソラ**: `nil` かもしれない。
 
 **ハル**: `nil` なら落ちるし、`Customer` なら動く。動くかもしれない呼び出しを、間違いとは言えない。
-だから sigfactory は、`interface` のほうを引っこめる。
+だから sigfactory は、`?` をつけて `nil` も通す。
+
+**ソラ**: 「`nil` を渡しても大丈夫」という意味ではないんだね。
+
+**ハル**: そう。お客さんが消えた注文だと、4 行めは落ちる。それでも `check` は何も言わない。そこは弱いところ。
 
 **ソラ**: 第5話では、`nil` かもしれないだけで、間違いと言われたよ。
 
 **ハル**: あれは、ソラが `Order` と書いた型から出た指摘。
 この `interface` は、sigfactory が足したもの。だから、必ず落ちる呼び出しだけを間違いと言う。
 
-**ソラ**: すると、注文を渡しても、また何も言われないんだよね。
+**ソラ**: じゃあ、ここでも自分で型を書けばいい?
 
-**ハル**: そう。そこは弱いところ。
-`nil` のときにどうするかをコードに書くと、戻ってくるよ。
+```rbs
+# sig/thank_you_note.rbs
+class ThankYouNote
+  def greeting:
+    (Customer person) -> String
+end
+```
+
+**ハル**: うん。今度は、4 行めも見つかる。
+
+```
+app/services/note_desk.rb:4:30: [error]
+Cannot pass a value of type
+`(::Customer | nil)` as an argument
+of type `::Customer`
+```
+
+**ハル**: もう 1 つの手は、`nil` のときにどうするかを、コードに書くこと。
 
 ```ruby
 def greeting(person)
@@ -141,18 +171,12 @@ def greeting(person)
 end
 ```
 
-```rbs
-def greeting: (_Needs_name? person) -> ::String
-```
-
-**ソラ**: `?` がついた。「`name` を持っているものか、`nil` を渡してください」。
+**ソラ**: これなら、`nil` を渡しても落ちない。
 
 **ハル**: :nod:
 
-**ハル**: `nil` のことは別に考えて、`?` で表す。`nil` でなければ、`name` を必ず呼ぶからね。
-
 ::: note
-`"Ann"` のような、アプリのクラスではない値を渡しているときも、引っこめることがある。`String` にはほかの gem もメソッドを足せるので、必ず落ちるとは言えないから。
+`interface` が消えて、`untyped` に戻ることもある。たとえば、`"Ann"` のような文字列を渡しているところがあるとき。`String` にはほかの gem もメソッドを足せるので、必ず落ちるとは言えないから。
 :::
 
 ::: unpin
@@ -191,6 +215,10 @@ def greeting:
 
 **ソラ**: 上は、「`long` が `false` か `nil` なら、`person` は何でもいい」。
 下は、「そうでなければ、`name` がいる」。
+
+::: note
+`?` がついた RBS にも、じつは `|` の行がもう 1 つある。メソッドの中身を調べるためだけの行で、ブロックなしの呼び出しには合わない。
+:::
 
 **ハル**: 注文を渡してみよう。
 
@@ -235,6 +263,20 @@ not counted as typed
 
 **ハル**: そう。「`Customer` だ」と「`name` が必要」では、言えることの大きさが違うからね。
 
+**ソラ**: `name` を呼ばずに、`"Dear #{person},"` と書いたら?
+
+**ハル**: 文字列にするには `to_s` があればいい。ふつうのオブジェクトなら、どれも持っている。だから、`person` は `untyped` のまま。
+
+**ハル**: ただ、「わからない」のではなくて、「何でもいい」とわかっている。`sigfactory rbs` は、これも分けて数えるよ。
+
+```
+gave 5 parameters an interface
+of what the body needs;
+3 more take any value
+```
+
+**ソラ**: 「`interface` がついた引数が 5 つ。ほかに、何でもいい引数が 3 つ」。
+
 **ハル**: この機能は、まだ実験中。なくても動くメソッドまで「必要」と書いてしまうコードが見つかって、直すこともある。
 初期設定ではオフで、`infer_types` をオンにして、コマンドの前にこう書いたときだけ動く。
 
@@ -249,7 +291,7 @@ $ SIGFACTORY_INTERFACES=1 \
 - どこからでも呼べるメソッドの引数は、何のクラスか決められない。
 - そこで「何が必要か」を、RBS の `interface` で書く。書くのは、必ず呼ぶメソッドだけ。
 - `true` か `false` の引数で必要なものが変わるときは、呼び方ごとに分けて書く。
-- 動くかもしれない呼び出しまで止めてしまうなら、引っこめて `untyped` に戻す。
+- 間違いと言うのは、必ず落ちる呼び出しだけ。`nil` かもしれない値は通すので、そこも見つけたいなら、自分で型を書く。
 - クラスまでわかった型とは、分けて数える。まだ実験中で、初期設定ではオフ。
 :::
 
