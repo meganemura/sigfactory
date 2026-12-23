@@ -13,6 +13,9 @@ module Sigfactory
     # The kind of such a diagnostic. Baseline shelves none that has one.
     KIND: String
 
+    # The receiver of a call that no overload takes, as the checker prints it.
+    RECEIVER: Regexp
+
     INTERFACE: Regexp
 
     @decisions: Hash[String, Array[Interfaces::Decision]]
@@ -35,6 +38,14 @@ module Sigfactory
     # @rbs decision: Interfaces::Decision
     # : (Diagnostic, String, Interfaces::Decision) -> Diagnostic
     def said: (Diagnostic, String, Interfaces::Decision) -> Diagnostic
+
+    # Whether a receiver of the type surely has the method from the class of
+    # the decision. A class below it may have a method of its own, and the
+    # line does not say, so only the class itself counts.
+    # @rbs decision: Interfaces::Decision
+    # @rbs type: String
+    # : (Interfaces::Decision, String) -> bool
+    def on?: (Interfaces::Decision, String) -> bool
 
     # @rbs decision: Interfaces::Decision
     # @rbs interface: String
