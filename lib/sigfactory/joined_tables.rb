@@ -178,7 +178,7 @@ module Sigfactory
 
         sql.scan(TABLE).flat_map { |table,| @facts.models.select { _1.table == table }.map { [_1.table, _1.with(aliases: {})] } }
       when Prism::HashNode, Prism::KeywordHashNode
-        node.elements.flat_map do |pair|
+        node.elements.flat_map do |pair| #$ [String, Facts::Model]
           next [] unless pair.is_a?(Prism::AssocNode) && (one = associated(model, pair.key))
 
           [[one.table, one], *reached(pair.value, one)]

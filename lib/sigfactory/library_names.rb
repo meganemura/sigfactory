@@ -1,0 +1,242 @@
+# frozen_string_literal: true
+# rbs_inline: enabled
+
+require "prism"
+require "set"
+require_relative "closed_world"
+
+module Sigfactory
+  # Pure: the text of a library's file and the public methods of the app's
+  # own in, the methods that the text may run with what it passes out, each
+  # with the line that does. Such a parameter takes what the library passes,
+  # and no text of the app shows that (Signatures::Writer).
+  #
+  # A library's text holds most names with no call of the app's method: in a
+  # comment, as the name of a local or of a method of its own, or in a call
+  # that passes what the app's method does not take, on which Ruby raises
+  # before the body runs. What counts is a call that the method takes, the
+  # name as a symbol or a string, which any code may send, the same in code
+  # that stands in a string, and a `super` in a method of the name, which may
+  # stand in front of the app's. No receiver is asked: a call on self counts
+  # too, since the app may inherit from the class or be mixed into it.
+  #
+  # LibraryCalls answers what such calls pass to a class method, for a rule
+  # that types from it. This asks less, so a text that it cannot read counts
+  # for each name that it holds as a word.
+  #
+  # It knows Prism and nothing of gems, files, or the booted app.
+  module LibraryNames
+    # @rbs!
+    #   type parameters = Array[[String, String?]]
+
+    # What a call passes: how many arguments by place, the keywords, and
+    # whether a splat may add more of either.
+    Passed = Data.define(
+      :count, #: Integer
+      :keywords, #: Array[String]
+      :spread, #: bool
+      :keyword_spread #: bool
+    )
+
+    # The kinds of Ruby text that Prism reads.
+    RUBY = %w[.rb .rake .ru .ruby .builder .jbuilder].freeze #: Array[String]
+
+    # The libraries that Ruby loads as machine code.
+    COMPILED = %w[.so .bundle .dylib].freeze #: Array[String]
+
+    # What says that a compiled file is not made from C or C++ alone. Those
+    # end each name with a zero byte, which a call by a name needs; Rust and
+    # Go write one name beside the next.
+    UNENDED = /RUST_|\/rustc\/|Go build/n #: Regexp
+
+    # What an ERB template prints as it stands.
+    PRINTED = /(?:\A|%>).*?(?:<%(?!%)|\z)/mn #: Regexp
+
+    # A word of a text that may be a method's name.
+    WORD = /[A-Za-z_\x80-\xff][\w\x80-\xff]*[?!]?/n #: Regexp
+
+    # The methods whose block gets one value or two. So `&:name` runs the
+    # name on the first with the other as its argument, and with no more.
+    YIELDING = %i[
+      all? any? collect collect_concat count detect drop_while each each_with_index each_with_object filter filter_map find
+      find_all find_each find_index flat_map group_by index inject map max_by min_by none? one? partition reduce reject
+      select sort sort_by sum take_while tally_by tap then times to_set uniq
+    ].freeze #: Array[Symbol]
+
+    # Which of the methods the text may run, by name and by what each takes,
+    # with the line, 0 where the file has none.
+    # @rbs text: String
+    # @rbs kind: String -- the end of the file's name, as `.rb`
+    # @rbs asked: Hash[String, Array[parameters]] -- what the methods of each name take
+    #: (String, String, Hash[String, Array[parameters]]) -> Hash[[String, parameters], Integer]
+    def self.in(text, kind, asked)
+      raw = text.b
+      return every(compiled(raw, asked)) { 0 } if COMPILED.include?(kind)
+
+      raw = raw.gsub(PRINTED) { |printed| "#{"\n" * printed.count("\n")} " } if kind == ".erb"
+      held = Set.new #: Set[String]
+      raw.scan(WORD) { |word| held << word.to_s }
+      asked = asked.select { |name, _| held.include?(name.b) }
+      return {} if asked.empty?
+
+      result = Prism.parse(text) if RUBY.include?(kind)
+      return Reading.new(asked).read(result.value) if result&.success?
+
+      every(asked) { |name| raw.byteslice(0, (raw =~ word(name)).to_i).to_s.count("\n") + 1 }
+    end
+
+    # The methods whose name a compiled file may hold. In one made from C it
+    # may be the end of a longer name, since a linker keeps such two once.
+    # @rbs raw: String
+    # @rbs asked: Hash[String, Array[parameters]]
+    #: (String, Hash[String, Array[parameters]]) -> Hash[String, Array[parameters]]
+    def self.compiled(raw, asked)
+      return asked.select { |name, _| raw.include?(name.b) } if raw.match?(UNENDED)
+
+      longest = asked.keys.map(&:bytesize).max.to_i
+      held = Set.new #: Set[String]
+      raw.scan(/[\w\x80-\xff]+[?!]?(?=\x00)/n) { |word| held << (word.to_s.byteslice(-longest, longest) || word.to_s) }
+      ends = held.flat_map { |word| (0...word.bytesize).map { word.byteslice(_1..).to_s } }.to_set
+      asked.select { |name, _| ends.include?(name.b) }
+    end
+    private_class_method :compiled
+
+    # @rbs asked: Hash[String, Array[parameters]]
+    #: (Hash[String, Array[parameters]]) { (String) -> Integer } -> Hash[[String, parameters], Integer]
+    def self.every(asked) = asked.flat_map { |name, all| all.map { [[name, _1], yield(name)] } }.to_h
+    private_class_method :every
+
+    # @rbs name: String
+    #: (String) -> Regexp
+    def self.word(name) = Regexp.new("(?<![a-zA-Z0-9_\x80-\xff])#{Regexp.escape(name)}(?![a-zA-Z0-9_?!\x80-\xff])".b, Regexp::NOENCODING)
+
+    # Whether Ruby runs a method that takes these parameters where a call
+    # passes this. It raises on any other call before the body starts.
+    # @rbs parameters: parameters
+    # @rbs passed: Passed
+    #: (parameters, Passed) -> bool
+    def self.takes?(parameters, passed)
+      kinds = parameters.map(&:first)
+      required = kinds.count("req")
+      most = kinds.include?("rest") ? nil : required + kinds.count("opt")
+      given = !passed.keywords.empty? || passed.keyword_spread
+      # A method that takes no keyword gets them as one more argument.
+      keyed = kinds.any? { %w[key keyreq keyrest].include?(_1) }
+      counts = given && !keyed ? [passed.count + 1, (passed.count if passed.keywords.empty?)].compact : [passed.count]
+      return false unless counts.any? { |count| (passed.spread || count >= required) && (most.nil? || count <= most) }
+      return true unless keyed
+
+      needed = parameters.filter_map { |kind, name| name if kind == "keyreq" }
+      known = parameters.filter_map { |kind, name| name if %w[key keyreq].include?(kind) }
+      (passed.keyword_spread || (needed - passed.keywords).empty?) && (kinds.include?("keyrest") || (passed.keywords - known).empty?)
+    end
+
+    # The reading of one Ruby text.
+    class Reading
+      # @rbs @asked: Hash[String, Array[parameters]]
+      # @rbs @words: Hash[String, Regexp]
+      # @rbs @found: Hash[[String, parameters], Integer]
+
+      # @rbs asked: Hash[String, Array[parameters]]
+      #: (Hash[String, Array[parameters]]) -> void
+      def initialize(asked)
+        @asked = asked
+        @words = asked.keys.to_h { [_1, LibraryNames.word(_1)] }
+        @found = {}
+      end
+
+      # @rbs tree: Prism::Node
+      # @rbs line: Integer? -- where the text stands, for code in a string
+      #: (Prism::Node, ?Integer?) -> Hash[[String, parameters], Integer]
+      def read(tree, line = nil)
+        settled = Set.new.compare_by_identity #: Set[Prism::Node?]
+        # Each node with the name of the method whose body it is in.
+        queue = [[tree, nil]] #: Array[[Prism::Node, String?]]
+        while (node, method = queue.shift)
+          at = line || node.location.start_line
+          case node
+          when Prism::DefNode then method = node.name.to_s
+          when Prism::SuperNode, Prism::ForwardingSuperNode then open(method, at) if method
+          when Prism::CallNode then settled.merge(call(node, at))
+          when Prism::CallOperatorWriteNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode then open(node.read_name.to_s, at, NOTHING)
+          when Prism::SymbolNode then open(node.unescaped, at) unless settled.include?(node)
+          when Prism::StringNode, Prism::XStringNode then string(node.unescaped, at) unless settled.include?(node)
+          end
+          node.compact_child_nodes.each { queue << [_1, method] }
+        end
+        @found
+      end
+
+      private
+
+      NOTHING = Passed.new(count: 0, keywords: [], spread: false, keyword_spread: false) #: Passed
+
+      # @rbs name: String
+      # @rbs line: Integer
+      # @rbs passed: Passed? -- nil where it may be anything
+      #: (String, Integer, ?Passed?) -> void
+      def open(name, line, passed = nil)
+        @asked[name]&.each { |parameters| @found[[name, parameters]] ||= line if passed.nil? || LibraryNames.takes?(parameters, passed) }
+      end
+
+      # Reads what one call runs, and returns the names in it that run
+      # nothing more.
+      # @rbs node: Prism::CallNode
+      # @rbs line: Integer
+      #: (Prism::CallNode, Integer) -> Array[Prism::Node?]
+      def call(node, line)
+        arguments = node.arguments&.arguments || [] #: Array[Prism::Node]
+        first = arguments.first
+        open(node.name.to_s, line, passed(arguments)) if @asked.key?(node.name.to_s)
+        settled = [] #: Array[Prism::Node?]
+        if (name = written(first))
+          if ClosedWorld::SENDS.include?(node.name) || ClosedWorld::TRIES.include?(node.name)
+            open(name, line, passed(arguments.drop(1)))
+            settled << first
+          elsif node.name == :respond_to? then settled << first
+          end
+        end
+        block = node.block
+        if block.is_a?(Prism::BlockArgumentNode) && (name = written(block.expression)) && YIELDING.include?(node.name)
+          [0, 1].each { |count| open(name, line, NOTHING.with(count:)) }
+          settled << block.expression
+        end
+        settled
+      end
+
+      # @rbs node: Prism::Node?
+      #: (Prism::Node?) -> String?
+      def written(node) = node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode) ? node.unescaped : nil
+
+      # A string may be the name, or code that a library runs. A piece that
+      # is no code alone counts where the name stands as a call does in it.
+      # @rbs text: String
+      # @rbs line: Integer
+      #: (String, Integer) -> void
+      def string(text, line)
+        return open(text, line) if @asked.key?(text)
+
+        raw = text.b
+        held = @words.select { |name, word| raw.include?(name.b) && raw.match?(word) }.keys
+        return if held.empty?
+
+        code = Prism.parse(text)
+        return Reading.new(@asked.slice(*held)).read(code.value, line).each { |key, at| @found[key] ||= at } if code.success?
+
+        held.each { |name| open(name, line) if raw.match?(/\.#{Regexp.escape(name)}(?![\w?!])|(?<!\w)#{Regexp.escape(name)}\(/n) }
+      end
+
+      # @rbs arguments: Array[Prism::Node]
+      #: (Array[Prism::Node]) -> Passed
+      def passed(arguments)
+        last = arguments.last
+        pairs = last.is_a?(Prism::KeywordHashNode) ? last.elements : [] #: Array[Prism::Node]
+        single = arguments.reject { _1.is_a?(Prism::KeywordHashNode) || _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::ForwardingArgumentsNode) }
+        keywords = pairs.filter_map { |pair| (key = pair.key).is_a?(Prism::SymbolNode) ? key.unescaped : nil if pair.is_a?(Prism::AssocNode) }
+        # A splat may carry keywords too, in a Hash that ruby2_keywords marked.
+        spread = arguments.any? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::ForwardingArgumentsNode) }
+        Passed.new(count: single.size, keywords:, spread:, keyword_spread: spread || keywords.size < pairs.size)
+      end
+    end
+  end
+end

@@ -324,7 +324,7 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> Array[[Regexp, String]]
     def self.fitted(texts)
-      texts.flat_map do |path, text|
+      texts.flat_map do |path, text| #$ [Regexp, String]
         next [] unless text.include?("\#{")
 
         found = [] #: Array[[Regexp, String]]
@@ -385,16 +385,17 @@ module Sigfactory
     #
     # A public method may be called on any receiver and from anywhere. The
     # method says itself (open) where something outside the app's text may
-    # run it: a library whose text holds its name as a word, Rails, or a view
-    # that is not read. In the app's text a symbol, a string, a call of the
-    # send family, or a file the check does not read that holds the name
-    # keeps the parameters untyped. Every call that is left passes its
-    # arguments, whether the checker resolved it or not: where the receiver
-    # is not known and the arguments fit, the call may reach the method, and
-    # it has to pass what the others do (Parameters.types).
+    # run it: a library whose text calls the name with arguments that fit or
+    # holds it as a value (LibraryNames), Rails, or a view that is not read.
+    # In the app's text a symbol, a string, a call of the send family, or a
+    # file the check does not read that holds the name keeps the parameters
+    # untyped. Every call that is left passes its arguments, whether the
+    # checker resolved it or not: where the receiver is not known and the
+    # arguments fit, the call may reach the method, and it has to pass what
+    # the others do (Parameters.types).
     #
     # What no text shows is taken for granted, and a run can withdraw it.
-    CLOSED_WORLD = "no library calls a public method of the app's own by a name that neither its text nor the app's holds as a whole" #: String
+    CLOSED_WORLD = "no library calls a public method of the app's own by a name that neither its text nor the app's writes as a whole" #: String
 
     # @rbs methods: Array[Method]
     # @rbs calls: Array[Call]

@@ -580,7 +580,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       graphql = graphql()
       helpers_of_routes = route_helpers
       facts = {
-        sigfactory: 103,
+        sigfactory: 105,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -653,15 +653,15 @@ def self.graphql_type_arguments = @graphql_type_arguments
       facts[:rake_files] = declared && rake_files(asked["rake_files"], reader, declared, (_ = facts[:outside]) || [], missing)
       facts[:required_constants] = (_ = required_constants(asked["requires"] || [], reader, declared ? missing : []))
       facts[:library_calls] = {}
-      facts[:unspelled] = nil
+      facts[:library_runs] = nil
       sent = asked["library_calls"] || [] #: Array[String]
-      if asked["unspelled"] || !sent.empty?
+      if asked["library_runs"] || !sent.empty?
         bundled = bundled(root)
         required = asked["outside"] || [] #: Array[String]
         outside = outside(root, required, bundled)
         texts = bundled.select { |_, runs| runs }.keys | outside
         facts[:library_calls] = (_ = library_calls(sent, texts)) unless sent.empty?
-        facts[:unspelled] = unspelled(taking(namespaces), texts | other_library_files(root)) if asked["unspelled"]
+        facts[:library_runs] = library_runs(taking(namespaces) | (asked["library_runs"] || []), texts | other_library_files(root)) if asked["library_runs"]
         facts[:inputs] = inputs.and(root, unpinned(root, required, outside)).to_h
       end
       facts[:library_files] = declared && library_files(asked["library_files"], reader, declared, (_ = facts[:outside]) || [])
@@ -3228,26 +3228,37 @@ def self.graphql_type_arguments = @graphql_type_arguments
       end.reduce({}, :merge)
     end
 
-    # The names of the public methods of the app's own that take an argument.
+    # The public methods of the app's own that take an argument, each as its
+    # name and what it takes.
     # @rbs namespaces: Array[Hash[Symbol, untyped]]
-    #: (Array[Hash[Symbol, untyped]]) -> Array[String]
+    #: (Array[Hash[Symbol, untyped]]) -> Array[[String, Array[[String, String?]]]]
     def self.taking(namespaces)
       methods = namespaces.flat_map { _1.fetch(:defined_methods) } #: Array[Hash[Symbol, untyped]]
-      methods.select { _1.fetch(:visibility).to_s == "public" && !_1.fetch(:parameters).empty? }.map { _1.fetch(:name).to_s }.uniq
+      methods = methods.select { _1.fetch(:visibility).to_s == "public" && !_1.fetch(:parameters).empty? }
+      rows = methods.map { |method| [method.fetch(:name).to_s, method.fetch(:parameters).map { |kind, name| [kind.to_s, name&.to_s] }] } #: Array[[String, Array[[String, String?]]]]
+      rows.uniq
     end
 
-    # Which of the names stand in no file of a library as a word: not in a
-    # call, a symbol, or a string, and not in a comment either. A library that
-    # calls a method of the app spells its name, unless it is given the name
-    # or puts it together, and what it is given stands in the app's text. A
-    # compiled file holds the names that it calls as bytes.
-    # @rbs names: Array[String]
+    # The first place in the files of the libraries that may run each of the
+    # methods with what it passes (LibraryNames), nil where none does.
+    # @rbs methods: Array[[String, Array[[String, String?]]]]
     # @rbs files: Array[String]
-    #: (Array[String], Array[String]) -> Array[String]
-    def self.unspelled(names, files)
-      left = names.to_set(&:b)
-      files.each { |file| File.binread(file).scan(/[A-Za-z_\x80-\xff][\w\x80-\xff]*[?!]?/n) { |word| left.delete(word.to_s) } } unless left.empty?
-      names.select { left.include?(_1.b) }.sort
+    #: (Array[[String, Array[[String, String?]]]], Array[String]) -> Array[Hash[Symbol, untyped]]
+    def self.library_runs(methods, files)
+      require_relative "library_names"
+      left = methods.group_by(&:first).transform_values { |rows| rows.map(&:last) }
+      found = {} #: Hash[[String, Array[[String, String?]]], String]
+      gems = Gem.loaded_specs.values.filter_map { |spec| (dir = real(spec.full_gem_path)) && ["#{dir}/", spec.name] }.sort_by { -_1.first.to_s.size } #: Array[[String, String]]
+      gems += RbConfig::CONFIG.values_at("rubylibdir", "vendorlibdir", "sitelibdir").filter_map { real(_1.to_s) }.map { ["#{_1}/", "ruby"] }
+      files.each do |file|
+        LibraryNames.in(File.read(file, encoding: "UTF-8"), File.extname(file), left).each do |(name, parameters), line|
+          home = gems.find { file.start_with?(_1.first) } || ["#{File.dirname(file)}/", "a library"] #: [String, String]
+          found[[name, parameters]] = "#{home.last} #{file.delete_prefix(home.first)}#{":#{line}" if line.positive?}"
+          left[name] = left.fetch(name) - [parameters]
+          left.delete(name) if left.fetch(name).empty?
+        end
+      end
+      methods.sort_by(&:to_json).map { |name, parameters| { name:, parameters: parameters.map(&:compact), place: found[[name, parameters]] } }
     end
 
     # The files of the bundle and of Ruby that are not Ruby files and may
