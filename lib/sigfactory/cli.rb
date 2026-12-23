@@ -1571,7 +1571,7 @@ module Sigfactory
     def held_signatures(project, facts, declared, sources)
       kept = facts.infer_types ? @workspace.kept_decisions(project, facts) : Results::NONE
       if kept
-        return [kept, @workspace.stale_signature(facts, declared, sources, kept, written: written(project, facts, declared), calls: @workspace.module_calls(project.checked_files))]
+        return [kept, @workspace.stale_signature(facts, declared, sources, kept, written: written(project, facts, declared), calls: @workspace.module_calls(project.checked_files), silent: project.only_read)]
       end
 
       decisions = Results::NONE #: Results::Decisions

@@ -22,6 +22,7 @@ require_relative "late_changes"
 require_relative "ledger"
 require_relative "loaded_files"
 require_relative "inputs"
+require_relative "needed_files"
 require_relative "outline"
 require_relative "reassigned"
 require_relative "frame_writes"
@@ -2620,9 +2621,32 @@ module Sigfactory
     # @rbs decisions: Results::Decisions
     # @rbs written: Hash[String, String]
     # @rbs calls: Hash[String, Array[String]?]?
-    #: (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?) -> Array[String]
-    def write_signatures(facts, declared, outlines = [], decisions = Results::NONE, written: {}, calls: nil)
-      write_wanted(Signatures.of(facts, declared, outlines, @contracts, decisions, written:, calls:, hypotheses: @hypotheses))
+    # @rbs silent: Set[String]
+    #: (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?, ?silent: Set[String]) -> Array[String]
+    def write_signatures(facts, declared, outlines = [], decisions = Results::NONE, written: {}, calls: nil, silent: Set.new)
+      write_wanted(needed(Signatures.of(facts, declared, outlines, @contracts, decisions, written:, calls:, hypotheses: @hypotheses), facts, outlines, silent))
+    end
+
+    # The signature files that stay when the rounds are over. A class of a
+    # file that no check reads, or one of a library that only such files
+    # name, stays where a signature of the app's names it (NeededFiles).
+    # @rbs files: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs silent: Set[String] -- the files that no check reads (Project#only_read)
+    #: (Hash[String, String], Facts, Array[Outline::Namespace], Set[String]) -> Hash[String, String]
+    def needed(files, facts, outlines, silent)
+      return files if silent.empty?
+
+      read = other_texts(silent.to_a).values + facts.templates.filter_map { |template| template.code || File.read(File.join(@root, template.path), encoding: "UTF-8").scrub }
+      spelled = read.flat_map { _1.scan(/[A-Z]\w*/) }.to_set
+      outside = (facts.outside || []).map { _1.namespace.name }
+      beside, own = (outlines.map(&:name) | outside).partition { |name| !facts.namespace(name) && !spelled.include?(name.split("::").last.to_s) }
+      taken = (own + facts.namespaces.map(&:name) + facts.models.map(&:name) + facts.patches.map(&:name) + facts.untyped_constants).to_set { Signatures.path_of(_1) }
+      places = beside.to_h { [_1, Signatures.path_of(_1)] }.reject { |_, path| taken.include?(path) } #: Hash[String, String]
+      places["Sigfactory::RakeMain"] = Signatures::RAKE_PATH unless facts.check_scripts
+      files = files.reject { |path, _| path.start_with?("#{Signatures::TESTS_PATH}/") } unless facts.check_tests
+      NeededFiles.of(files, places)
     end
 
     # Writes the generated signature files that changed, removes ones no
@@ -2653,9 +2677,10 @@ module Sigfactory
     # @rbs decisions: Results::Decisions
     # @rbs written: Hash[String, String]
     # @rbs calls: Hash[String, Array[String]?]?
-    #: (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?) -> String?
-    def stale_signature(facts, declared, outlines = [], decisions = Results::NONE, written: {}, calls: nil)
-      wanted = Signatures.of(facts, declared, outlines, @contracts, decisions, written:, calls:).transform_keys { File.join(SIGNATURES, _1) }
+    # @rbs silent: Set[String]
+    #: (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?, ?silent: Set[String]) -> String?
+    def stale_signature(facts, declared, outlines = [], decisions = Results::NONE, written: {}, calls: nil, silent: Set.new)
+      wanted = needed(Signatures.of(facts, declared, outlines, @contracts, decisions, written:, calls:), facts, outlines, silent).transform_keys { File.join(SIGNATURES, _1) }
       (wanted.keys | written_signatures).sort.find do |path|
         full = File.join(@root, path)
         !File.file?(full) || File.read(full, encoding: "UTF-8") != wanted[path]
@@ -3149,7 +3174,7 @@ module Sigfactory
       writes = written_variables(project.checked_files, facts, declared)
       calls = module_calls(project.checked_files)
       if (kept = decisions(key))
-        return Settled.new(decisions: kept, rounds: 0, touched: write_signatures(facts, declared, outlines, kept, written: writes, calls:), bounded: false)
+        return Settled.new(decisions: kept, rounds: 0, touched: write_signatures(facts, declared, outlines, kept, written: writes, calls:, silent: project.only_read), bounded: false)
       end
 
       # Research (SIGFACTORY_UNSAVED_BODIES=1): the rounds read the code
@@ -3744,7 +3769,7 @@ module Sigfactory
       end
       decisions = with_void(decisions, methods, opened, called, texts, writer, facts, declared) unless plain?
       decisions = with_literals(decisions, methods, opened, texts, &hinted) if check && ENV["SIGFACTORY_LITERAL_RESULTS"] == "1"
-      marked = write_wanted(writer.files_for(decisions, hypotheses: @hypotheses))
+      marked = write_wanted(needed(writer.files_for(decisions, hypotheses: @hypotheses), facts, outlines, project.only_read))
       project.reread_signatures(marked) unless marked.empty?
       # The rounds write files that the end writes back.
       touched = (before.keys | written_signatures).reject { before[_1] == held_text(_1) }
