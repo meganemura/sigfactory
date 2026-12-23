@@ -25,6 +25,17 @@ bundle exec sigfactory init
 
 **Haru**: You need Ruby 3.4 or later. sigfactory is not at 1.0 yet, so try it on your own machine first.
 
+**Sora**: Will I see the same results as in this chat?
+
+**Haru**: Not with 0.3.0, the version that is released now. These chats are checked with the version on GitHub that we are working on.
+To try that one, change the `gem` line to this:
+
+```ruby
+gem "sigfactory",
+  github: "meganemura/sigfactory",
+  require: false
+```
+
 **Haru**: `init` also starts your app once.
 
 **Sora**: It starts my app? I thought it only reads code.

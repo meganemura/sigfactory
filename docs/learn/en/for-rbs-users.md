@@ -46,6 +46,8 @@ This is how it connects to the other tools.
 
 sigfactory reads the RBS that people write in `sig/` too.
 It does not write again what you declared there.
+The same holds for the RBS that rbs_rails writes.
+We put it in the sample Shop app, together with the RBS of gem_rbs_collection, and the number of findings stayed the same.
 
 ## Idea 1: write RBS for each app
 
@@ -161,9 +163,8 @@ Lean runs only while sigfactory is developed, and it does not check the RBS of y
 - **It has to boot the Rails app to write the RBS.** A tool that needs no boot is easier to start with.
 - **It supports Steep 2.1 only.** Steep 2.2 is not supported yet.
   Ruby 3.4 or later is required.
-- **When you use it together with rbs_rails, it prints findings that it should not.** The RBS of rbs_rails is right, but sigfactory reports some modules in that RBS as missing from the app.
-  This is for sigfactory to fix.
 - **It is before 1.0.** Settings and output can change.
+  We checked this page with the version on GitHub that is still in development. The released 0.3.0 does not have all of it yet, such as the check of views and `untyped --lines`.
 
 ## Where it is going
 
@@ -202,7 +203,7 @@ The class of a value that comes from outside is one example.
 
 To see whether the types are enough, we rename methods.
 The goal is to rename 90% of the names that an app is free to change, safely, with these types alone.
-Today it is 62% to 71% on three public apps.
+Today it is 61% to 71% on three public apps.
 This too was measured with types from the app's code on, and with views and tests checked too.
 Some of these names still leave something for a person to check.
 The other goal is to have no false findings.
@@ -240,5 +241,5 @@ If something about another tool is wrong or missing, please tell us in [an issue
 
 The numbers of sigfactory are from the same day, Japan time.
 The size of the file for `Order` is from [commit 5267e3a](https://github.com/meganemura/sigfactory/blob/5267e3a5f7f96bc716a69c25c6d7a6a9099c58cc/test/fixture/shop/sig/sigfactory/order.rbs).
-Renames and findings are from [commit 4ed88dc](https://github.com/meganemura/sigfactory/commit/4ed88dc85fedb327e800cad078972e7bc0dccfdb), and `interface` is from [commit f67d29e](https://github.com/meganemura/sigfactory/commit/f67d29e5169b62dddbfa8f40e148fbec7f5370b6).
+Renames and findings are from [commit 91cb041](https://github.com/meganemura/sigfactory/commit/91cb041e9d0f3c01c6931b9a0ddc07824db2be7d), and `interface` is from [commit f67d29e](https://github.com/meganemura/sigfactory/commit/f67d29e5169b62dddbfa8f40e148fbec7f5370b6).
 By app, the parameters with an `interface` are 43 of 196 in CodeTriage, 59 of 265 in Writebook, 169 of 484 in Lobsters, and 0 of 484 in Campfire.
