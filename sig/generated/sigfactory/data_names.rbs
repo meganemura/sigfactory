@@ -67,7 +67,8 @@ module Sigfactory
 
     # What stands before the words of a call by whose names a library may run
     # a method, but hands it no argument. Such a name counts for a method
-    # that a call with none may run, whose body then holds the defaults.
+    # that a call with none may run, whose body then holds the defaults. It
+    # stands for a call in the body of a class alone (class_calls).
     BARE: String
 
     # The macros that make the method of a name, and read a record or its class
@@ -189,6 +190,14 @@ module Sigfactory
     # @rbs tree: Prism::Node
     # : (Prism::Node) -> Hash[Prism::Node, Array[String]]
     def self.in: (Prism::Node) -> Hash[Prism::Node, Array[String]]
+
+    # The calls that stand in the body of a class or a module, or in the
+    # `included` block there, by the node. The block of a library's own macro
+    # may run on an object that answers the same words another way: in the
+    # event of a state machine of AASM, after_commit hands on what the event got.
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Set[Prism::Node]
+    def self.class_calls: (Prism::Node) -> Set[Prism::Node]
 
     # The calls on self that a def of a class makes outside every block, by the
     # node. A block may run on another object, or hold a def of another class.

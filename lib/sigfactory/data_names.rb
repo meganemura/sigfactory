@@ -77,7 +77,8 @@ module Sigfactory
 
     # What stands before the words of a call by whose names a library may run
     # a method, but hands it no argument. Such a name counts for a method
-    # that a call with none may run, whose body then holds the defaults.
+    # that a call with none may run, whose body then holds the defaults. It
+    # stands for a call in the body of a class alone (class_calls).
     BARE = "~bare" #: String
     # The macros that make the method of a name, and read a record or its class
     # by it.
@@ -271,15 +272,41 @@ module Sigfactory
       found.compare_by_identity
       nodes = [tree] #: Array[Prism::Node]
       selves = own_calls(tree)
+      macros = class_calls(tree)
       while (node = nodes.pop)
         case node
         when Prism::CallNode
           own = selves.include?(node)
-          of(node).each { |literal, names| found[literal] = own ? names.map { _1 == node.name.to_s ? "#{ON_SELF}#{_1}" : _1 } : names }
+          taken = of(node)
+          taken = taken.reject { |_, names| names.first == BARE } unless macros.include?(node)
+          taken.each { |literal, names| found[literal] = own ? names.map { _1 == node.name.to_s ? "#{ON_SELF}#{_1}" : _1 } : names }
         # `config.filter_parameters += %i[token]` hides what a log shows.
         when Prism::CallOperatorWriteNode then spelled(node.value).each { found[_1] = [] } if node.read_name == :filter_parameters
         end
         nodes.concat(node.compact_child_nodes)
+      end
+      found
+    end
+
+    # The calls that stand in the body of a class or a module, or in the
+    # `included` block there, by the node. The block of a library's own macro
+    # may run on an object that answers the same words another way: in the
+    # event of a state machine of AASM, after_commit hands on what the event got.
+    # @rbs tree: Prism::Node
+    #: (Prism::Node) -> Set[Prism::Node]
+    def self.class_calls(tree)
+      found = Set.new.compare_by_identity #: Set[Prism::Node]
+      nodes = [[tree, false]] #: Array[[Prism::Node, bool]]
+      while (node, inside = nodes.pop)
+        case node
+        when Prism::ClassNode, Prism::ModuleNode then nodes << [node.body, true] if node.body
+        when Prism::DefNode, Prism::LambdaNode, Prism::SingletonClassNode then next
+        when Prism::CallNode
+          found << node if inside
+          block = node.block
+          nodes << [block.body, inside && node.name == :included && node.receiver.nil?] if block.is_a?(Prism::BlockNode) && block.body
+        else node.compact_child_nodes.each { nodes << [_1, inside] }
+        end
       end
       found
     end
