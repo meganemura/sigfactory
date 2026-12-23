@@ -19,6 +19,18 @@ class LateChangesTest < Minitest::Test
     rows.select { _1.path == "app/services/late.rb" }.map { [_1.owners, _1.names] }
   end
 
+  # A file that is loaded later may write a class below a model, which the
+  # booted app does not hold: a variable of the model holds its objects too.
+  def test_a_class_below_a_model_reaches_the_model
+    again = "belongs_to :customer, class_name: \"Coupon\""
+    assert_equal [[ORDER, ["customer"]]], found("class Below < Order\n  #{again}\nend")
+    assert_equal [[ORDER, ["customer"]]], found("module Late\n  class Below < ::Order; end\n  class Lower < Below\n    #{again}\n  end\nend")
+    assert_equal [[ORDER, ["customer"]]], found("Below.#{again}", "app/below.rb" => "class Below < Order\nend")
+    # A class that the texts write in the namespace stands ahead of the model.
+    assert_empty found("module Late\n  class Order; end\n  class Below < Order\n    #{again}\n  end\nend")
+    assert_empty found("class Apart < Struct.new(:a)\n  #{again}\nend")
+  end
+
   def go(code) = "class Late\n  def go(any, name) = #{code}\nend"
 
   def test_a_call_on_a_model_that_spells_the_name_counts

@@ -174,6 +174,7 @@ module Sigfactory
       handed = {} #: Hash[Symbol, Set[Symbol]]
       values = {} #: Hash[Symbol, Set[Symbol]]
       above = Set.new #: Set[Symbol]
+      supers = {} #: Hash[String, Array[[String, Array[String]]]]
       @trees.each_value do |tree|
         pending = [[tree, nil, [""]]] #: Array[[Prism::Node, Symbol?, Array[String]]]
         while (entry = pending.pop)
@@ -182,6 +183,7 @@ module Sigfactory
           when Prism::ClassNode, Prism::ModuleNode
             name = [nesting.last, node.constant_path.slice.delete_prefix("::")].reject { _1.to_s.empty? }.join("::")
             @written << name
+            (parent = node.is_a?(Prism::ClassNode) && node.superclass && Outline.written(node.superclass)) && (supers[name] ||= []) << [parent, nesting.drop(1)]
             nesting = [*nesting, name]
           when Prism::DefNode
             inside = node.name
@@ -216,6 +218,33 @@ module Sigfactory
       end
       @own -= above
       @passing = passing
+      @models = below(supers)
+    end
+
+    # The models that a change made on each class reaches, with the classes
+    # that the texts write below a model and the booted app does not hold, as
+    # one of a file that is loaded later: a variable of the model holds their
+    # objects too. supers has each written superclass, with the namespaces
+    # around it.
+    #: (Hash[String, Array[[String, Array[String]]]]) -> Hash[String, Array[String]]
+    def below(supers)
+      models = @models.dup
+      loop do
+        more = supers.reject { |name, _| models.key?(name) }.filter_map do |name, parents|
+          reached = parents.flat_map { |written, nesting| models[resolved(written, nesting) { |each| models.key?(each) || @written.include?(each) }] || NO_CLASS }.uniq
+          [name, reached] unless reached.empty?
+        end
+        return models if more.empty?
+
+        models.merge!(more.to_h)
+      end
+    end
+
+    # The first of the names that a constant written there may have which the
+    # block takes, the innermost first, or nil.
+    #: (String, Array[String]) { (String) -> boolish } -> String?
+    def resolved(written, nesting, &)
+      (written.start_with?("::") ? [written.delete_prefix("::")] : [*nesting.reverse.map { "#{_1}::#{written}" }, written]).find(&)
     end
 
     # The name that a call runs a method by, and what it hands it: a send
@@ -545,8 +574,7 @@ module Sigfactory
     #: (Prism::ConstantReadNode | Prism::ConstantPathNode, Frame) -> Array[String]?
     def constant_reached(node, frame)
       written = Outline.written(node) or return nil
-      candidates = written.start_with?("::") ? [written.delete_prefix("::")] : [*frame.nesting.reverse.map { "#{_1}::#{written}" }, written]
-      name = candidates.find { @models.key?(_1) || @written.include?(_1) } or return nil
+      name = resolved(written, frame.nesting) { |each| @models.key?(each) || @written.include?(each) } or return nil
       @models[name] || NO_CLASS
     end
 
