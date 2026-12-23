@@ -277,6 +277,272 @@
             "withdrawn": 0
           }
         }
+      },
+      "writebook": {
+        "target_commit": "45422f2d243e364d9ec69baae28eafca5f330164",
+        "status": 1,
+        "gem": {
+          "status": 0,
+          "check_lines": 19,
+          "untyped_calls": 994,
+          "own_results": {
+            "methods": 540,
+            "methods_typed": 237,
+            "ivars": 60,
+            "ivars_typed": 13,
+            "untyped_calls": 909,
+            "check_lines": 35
+          }
+        },
+        "renamable": {
+          "status": 1
+        },
+        "renamable_tests": {
+          "status": 1
+        },
+        "kpi": {
+          "version": 1,
+          "rename": {
+            "methods": null,
+            "fixed_names": null,
+            "renamable": null,
+            "free_renamable": null,
+            "share_of_all": null,
+            "share_of_free": null,
+            "reasons": {
+              "methods": "the run failed, so it has no numbers",
+              "fixed_names": "the run failed, so it has no numbers",
+              "renamable": "the run failed, so it has no numbers",
+              "free_renamable": "the run failed, so it has no numbers",
+              "share_of_all": "the run failed, so it has no numbers",
+              "share_of_free": "the run failed, so it has no numbers"
+            },
+            "goal_share_of_free": 0.9
+          },
+          "check": {
+            "lines": 36,
+            "places": 36,
+            "real": 14,
+            "false": 13,
+            "unsure": 7,
+            "asks": 2,
+            "ungraded": 0,
+            "switches_off": null,
+            "types_from_bodies": null,
+            "reasons": {
+              "switches_off": "the run failed, so it has no numbers",
+              "types_from_bodies": "the run failed, so it has no numbers"
+            }
+          },
+          "check_tests": {
+            "lines": 17,
+            "places": 17,
+            "real": 0,
+            "false": 6,
+            "unsure": 1,
+            "asks": 10,
+            "ungraded": 0
+          },
+          "everything_on": {
+            "methods": null,
+            "fixed_names": null,
+            "renamable": null,
+            "free_renamable": null,
+            "share_of_all": null,
+            "share_of_free": null,
+            "goal_share_of_free": 0.9,
+            "switches": [
+              "infer_types",
+              "check_templates",
+              "check_tests",
+              "check_db"
+            ],
+            "check_real": 14,
+            "check_false": 19,
+            "check_unsure": 8,
+            "check_asks": 12,
+            "check_lines": 53,
+            "check_places": 53,
+            "check_ungraded": 0,
+            "seconds": 24.8,
+            "reasons": {
+              "methods": "the run failed, so it has no numbers",
+              "fixed_names": "the run failed, so it has no numbers",
+              "renamable": "the run failed, so it has no numbers",
+              "free_renamable": "the run failed, so it has no numbers",
+              "share_of_all": "the run failed, so it has no numbers",
+              "share_of_free": "the run failed, so it has no numbers"
+            }
+          },
+          "hand_written": {
+            "signature_lines": 0,
+            "methods_typed": null,
+            "reasons": {
+              "methods_typed": "the run failed, so it has no numbers"
+            }
+          },
+          "types": {
+            "methods": null,
+            "methods_typed": null,
+            "ivars": null,
+            "ivars_typed": null,
+            "untyped_calls": null,
+            "reasons": {
+              "methods": "the run failed, so it has no numbers",
+              "methods_typed": "the run failed, so it has no numbers",
+              "ivars": "the run failed, so it has no numbers",
+              "ivars_typed": "the run failed, so it has no numbers",
+              "untyped_calls": "the run failed, so it has no numbers"
+            }
+          },
+          "gamma": {
+            "methods_typed": null,
+            "unconditional": null,
+            "conditional": null,
+            "hypotheses": null,
+            "typed_only_withdrawn": null,
+            "reasons": {
+              "methods_typed": "the run failed, so it has no numbers",
+              "unconditional": "the run failed, so it has no numbers",
+              "conditional": "the run failed, so it has no numbers",
+              "hypotheses": "the run failed, so it has no numbers",
+              "typed_only_withdrawn": "the run failed, so it has no numbers"
+            }
+          },
+          "slots": {
+            "total": null,
+            "typed": null,
+            "by_kind": null,
+            "gamma": null,
+            "causes": null,
+            "reasons": {
+              "total": "the run failed, so it has no numbers",
+              "typed": "the run failed, so it has no numbers",
+              "by_kind": "the run failed, so it has no numbers",
+              "gamma": "the run failed, so it has no numbers",
+              "causes": "the run failed, so it has no numbers"
+            }
+          },
+          "refusals": {
+            "refused": null,
+            "by_group": null,
+            "by_reason": null,
+            "freed_if_one_kind_went_away": null,
+            "reasons": {
+              "refused": "the run failed, so it has no numbers",
+              "by_group": "the run failed, so it has no numbers",
+              "by_reason": "the run failed, so it has no numbers",
+              "freed_if_one_kind_went_away": "the run failed, so it has no numbers"
+            }
+          },
+          "read": {
+            "ruby_files": 248,
+            "templates": null,
+            "templates_compiled": null,
+            "routes_compiled": null,
+            "reasons": {
+              "templates": "only the templates mode of a compare run compiles the templates",
+              "templates_compiled": "only the templates mode of a compare run compiles the templates",
+              "routes_compiled": "the checker does not read routes compiled yet",
+              "ruby_files_read": "the run failed, so it has no numbers"
+            },
+            "ruby_files_read": null
+          },
+          "trust": {
+            "shipped_contracts": 354,
+            "shipped_contracts_by_gem": {
+              "actionmailbox": 2,
+              "actionmailer": 6,
+              "actionpack": 31,
+              "actionview": 17,
+              "activemodel": 3,
+              "activerecord": 180,
+              "activerecord-typedstore": 4,
+              "activestorage": 2,
+              "activesupport": 60,
+              "devise": 3,
+              "factory_bot": 29,
+              "graphql": 1,
+              "mocha": 1,
+              "parslet": 1,
+              "railties": 4,
+              "rspec-core": 1,
+              "rspec-expectations": 4,
+              "rspec-rails": 4,
+              "turbo-rails": 1
+            },
+            "contracts": 129,
+            "lean_models": 279,
+            "lean_theorems": 1105,
+            "lean_theorems_by_part": {
+              "contracts/gems/actioncable": 4,
+              "contracts/gems/actionmailbox": 5,
+              "contracts/gems/actionmailer": 17,
+              "contracts/gems/actionpack": 123,
+              "contracts/gems/actionpack-page_caching": 1,
+              "contracts/gems/actionview": 20,
+              "contracts/gems/activejob": 3,
+              "contracts/gems/activemodel": 23,
+              "contracts/gems/activerecord": 180,
+              "contracts/gems/activerecord-typedstore": 3,
+              "contracts/gems/activestorage": 16,
+              "contracts/gems/activesupport": 47,
+              "contracts/gems/capybara": 10,
+              "contracts/gems/devise": 9,
+              "contracts/gems/factory_bot": 7,
+              "contracts/gems/globalid": 8,
+              "contracts/gems/graphql": 4,
+              "contracts/gems/minitest": 2,
+              "contracts/gems/mocha": 3,
+              "contracts/gems/parslet": 4,
+              "contracts/gems/railties": 9,
+              "contracts/gems/rspec-core": 5,
+              "contracts/gems/rspec-expectations": 9,
+              "contracts/gems/rspec-rails": 4,
+              "contracts/gems/rubocop": 1,
+              "contracts/gems/securerandom": 6,
+              "contracts/gems/solid_queue": 1,
+              "contracts/gems/turbo-rails": 8,
+              "contracts/shapes": 14,
+              "contracts/shared": 12,
+              "lean": 547
+            },
+            "lean_sorry": 2,
+            "lean_axioms": 0,
+            "premises": {
+              "marker": 69,
+              "unclaimed": 0,
+              "undeclared": 0,
+              "unobserved": 0
+            }
+          },
+          "speed": {
+            "rbs_cold_seconds": null,
+            "rbs_warm_seconds": null,
+            "check_seconds": null,
+            "stage_seconds": 1591.1,
+            "job_seconds": 1070,
+            "reasons": {
+              "rbs_cold_seconds": "the run does not time sigfactory's own commands yet",
+              "rbs_warm_seconds": "the run does not time sigfactory's own commands yet",
+              "check_seconds": "the run does not time sigfactory's own commands yet"
+            }
+          },
+          "health": {
+            "run": 1,
+            "gem": 0,
+            "renamable": 1
+          },
+          "verified_rbs": {
+            "status": "checked",
+            "verified": 3110,
+            "contracts": 3110,
+            "generated": 24706,
+            "registry": 0,
+            "interface": 0,
+            "withdrawn": 3
+          }
+        }
       }
     }
   },
