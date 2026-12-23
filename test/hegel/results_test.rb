@@ -103,7 +103,8 @@ end
       assert (found.type.nil? ^ found.reason.nil?), found.inspect
       next unless found.type
 
-      R.arms(found.type).each { refute_includes R::UNWRITTEN, _1, found.type }
+      # self stands for the object a method is called on, so a result may say it.
+      R.arms(found.type).each { refute_includes R::UNWRITTEN - ["self"], _1, found.type }
     end
   end
 
