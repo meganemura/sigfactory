@@ -159,8 +159,9 @@ module Sigfactory
     # The models that a change made on each class reaches, with the classes
     # that the texts write below a model and the booted app does not hold, as
     # one of a file that is loaded later: a variable of the model holds their
-    # objects too. supers has each written superclass, with the namespaces
-    # around it.
+    # objects too. A class below one that is no model itself, as a class of a
+    # migration below ActiveRecord::Base is, reaches none. supers has each
+    # written superclass, with the namespaces around it.
     # : (Hash[String, Array[[String, Array[String]]]]) -> Hash[String, Array[String]]
     def below: (Hash[String, Array[[ String, Array[String] ]]]) -> Hash[String, Array[String]]
 
