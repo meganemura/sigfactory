@@ -262,8 +262,11 @@ class TestLibrariesTest < Minitest::Test
           JSON.parse(File.read(File.join(dir, Sigfactory::Workspace::FACTS)))
         end
         rails = { "feature" => "rails/test_help", "helper" => "test/test_helper.rb", "gem" => "railties",
-                  "skipped" => "it is a file of a Rails component, whose test parts come from contracts, not from a require", "error" => nil, "modules" => [], "outside" => [], "named" => [], "group_modules" => [], "group_bodies" => [], "group_dependencies" => {}, "patch_methods" => [], "patch_bodies" => [], "patches" => [], "includes" => [], "changed" => [] }
-        assert_equal [rails], none["test_libraries"]
+                  "skipped" => "it is a file of a Rails component, whose test parts come from contracts, not from a require", "error" => nil, "modules" => [], "outside" => [], "group_modules" => [], "group_bodies" => [], "group_dependencies" => {}, "patch_methods" => [], "patch_bodies" => [], "patches" => [], "includes" => [] }
+        assert_equal [rails], none["test_libraries"].map { _1.except("named", "changed") }
+        # The fixtures that the helper mixes into the class of the tests.
+        names = none["test_libraries"].first.slice("named", "changed").transform_values { |all| all.map { _1.dig("namespace", "name") } }
+        assert_equal({ "named" => %w[ActiveRecord::TestFixtures ActiveRecord::TestFixtures::ClassMethods], "changed" => %w[ActiveSupport::TestCase] }, names)
         rows = found["test_libraries"].map { _1.slice("feature", "helper", "gem", "skipped", "error", "modules") }
         assert_equal [rails.slice("feature", "helper", "gem", "skipped", "error", "modules"),
                       { "feature" => "rspec/rails", "helper" => "spec/rails_helper.rb", "gem" => "rspec-rails", "skipped" => nil, "error" => nil, "modules" => ["RSpec::Matchers"] },

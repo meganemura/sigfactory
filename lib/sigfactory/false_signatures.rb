@@ -39,11 +39,15 @@ module Sigfactory
     # What the app's own signature files claim, by kind: each class and
     # module declaration; each superclass and module mixed in, by the
     # absolute name RBS gives it; and each constant and method declared.
+    # unsaid are the methods of a library's class that the checked code calls
+    # and no signature declares (UnsaidMethods): the app is asked about them
+    # too, and nothing is claimed of them.
     Claims = Data.define(
       :namespaces, #: Array[Claims::Namespace]
       :relations, #: Array[Claims::Relation]
       :constants, #: Array[Claims::Constant]
-      :methods #: Array[Claims::Method]
+      :methods, #: Array[Claims::Method]
+      :unsaid #: Array[Claims::Method]
     )
 
     class Claims
@@ -106,7 +110,8 @@ module Sigfactory
         named = [
           *namespaces.map { [_1.name, nil, nil] }, *relations.map { [_1.owner, _1.how == "superclass" ? nil : :ancestors, nil] },
           *mixins.map { [_1.name.to_s, nil, nil] }, *mixed_in.map { |method, _| [method.owner, method.singleton ? :singleton : :instance, method.name] },
-          *constants.map { [_1.owner, :constants, _1.name] }, *methods.map { [_1.owner, _1.singleton ? :singleton : :instance, _1.name] }
+          *constants.map { [_1.owner, :constants, _1.name] }, *(methods + unsaid).map { [_1.owner, _1.singleton ? :singleton : :instance, _1.name] },
+          *unsaid.map { [_1.owner, :ancestors, nil] }
         ] #: Array[[String, Symbol?, String?]]
         named.group_by(&:first).sort.to_h do |owner, found|
           names = ->(kind) { found.filter_map { |_, of, name| name if of == kind }.uniq.sort } #: ^(Symbol) -> Array[String]
@@ -143,7 +148,7 @@ module Sigfactory
           *relations.map { |relation| [relation.owner, relation.at, by_name[relation.owner]&.then { relation.how == "superclass" || !_1.ancestors.nil? }] },
           *mixins.map { [_1.name.to_s, _1.at, by_name.key?(_1.name.to_s)] },
           *constants.map { ["#{_1.owner}::#{_1.name}", _1.at, by_name[_1.owner]&.constants&.key?(_1.name)] },
-          *(methods + mixed_in.map(&:first)).map do |method|
+          *(methods + unsaid + mixed_in.map(&:first)).map do |method|
             replies = by_name[method.owner]&.then { method.singleton ? _1.singleton_methods : _1.instance_methods }
             ["#{method.owner}#{method.singleton ? "." : "#"}#{method.name}", method.at, replies&.key?(method.name)]
           end

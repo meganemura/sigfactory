@@ -48,6 +48,8 @@ module Sigfactory
     # method the receiver does not answer.
     IDS: Array[String]
 
+    UNEXPECTED: String
+
     SCOPES: Array[Symbol]
 
     CALLS: Array[Symbol]
@@ -125,6 +127,12 @@ module Sigfactory
     # : (untyped, Symbol) -> Array[untyped]
     def self.named_parameters: (untyped, Symbol) -> Array[untyped]
 
+    # The block whose parameter a local is, a numbered one or `it` included.
+    # @rbs node: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    # : (untyped, Hash[untyped, untyped]) -> untyped
+    def self.block_of: (untyped, Hash[untyped, untyped]) -> untyped
+
     # @rbs typing: untyped
     # @rbs parents: Hash[untyped, untyped]
     # @rbs subtyping: untyped
@@ -160,6 +168,33 @@ module Sigfactory
     # @rbs name: Symbol
     # : (untyped, Symbol) -> bool
     def unanswered?: (untyped, Symbol) -> bool
+
+    # Whether the arguments fit where a list among them is as long as the
+    # method takes. The checker refuses every splat of a list whose length
+    # it does not know, as `fetch(url, *rest)`, unless the method takes any
+    # number: it says that something is passed too much, and cannot tell. A
+    # method that takes nothing where the list stands refuses each element
+    # there is, so that refusal stays, as does one of elements of a wrong
+    # type.
+    # @rbs node: untyped
+    # @rbs params: untyped
+    # : (untyped, untyped) -> bool
+    def list_fits?: (untyped, untyped) -> bool
+
+    # Whether the call takes its block once its receiver has the type of
+    # another overload: `Array(ids).map(&:to_i)` with an untyped `ids` is a
+    # call on the empty list that nil gives, where no block has a value to
+    # take.
+    # @rbs call: untyped
+    # : (untyped) -> bool
+    def block_taken?: (untyped) -> bool
+
+    # Whether the refused call is one on the parameter of a block, and the
+    # call around the block takes it, this call included, once its own
+    # receiver has the type of another overload.
+    # @rbs node: untyped
+    # : (untyped) -> bool
+    def in_block?: (untyped) -> bool
 
     # @rbs node: untyped
     # @rbs expected: untyped
@@ -203,11 +238,6 @@ module Sigfactory
     # @rbs node: untyped
     # : (untyped) -> Array[untyped]
     def origins: (untyped) -> Array[untyped]
-
-    # The block whose parameter a local is, a numbered one or `it` included.
-    # @rbs node: untyped
-    # : (untyped) -> untyped
-    def block_naming: (untyped) -> untyped
 
     # What gives a value to a name that is written with none beside it.
     # @rbs node: untyped

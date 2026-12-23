@@ -68,6 +68,7 @@ require_relative "route_reach"
 require_relative "signatures"
 require_relative "record_ends"
 require_relative "tuple_ends"
+require_relative "unsaid_methods"
 require_relative "literal_ends"
 require_relative "new_lines"
 require_relative "captured_self"
@@ -255,6 +256,15 @@ module Sigfactory
     #: (Facts) -> bool
     def other_ruby?(facts) = facts.ruby != Inputs::RUBY
 
+    # Whether a checked file defines Rake's tasks: a Rake file, or a `.rb`
+    # file that calls `task` at its top level, which a Rake file requires.
+    # @rbs checked: Array[String]
+    #: (Array[String]) -> bool
+    def tasks?(checked)
+      checked.any? { RakeFiles.file?(_1) } ||
+        checked.any? { |path| path.end_with?(".rb") && RakeFiles::DEFINES.match?(File.read(File.join(@root, path), encoding: "UTF-8").scrub) }
+    end
+
     # Boots the app in a child process, reads its models, asks it about
     # each name the claims of the app's own signature files name, and
     # writes the facts. The child writes to a scratch file, and the facts
@@ -285,7 +295,7 @@ module Sigfactory
     # requires lists each file a checked file requires at its top.
     # @rbs requires: Array[String]
     #: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[String, String]], ?rake: bool, ?requires: Array[String]) -> Facts
-    def reflect(claims, declared = nil, referenced = nil, read = [], checked: [], helpers: test_requires, rake: checked.any? { RakeFiles.file?(_1) }, requires: own_requires(checked))
+    def reflect(claims, declared = nil, referenced = nil, read = [], checked: [], helpers: test_requires, rake: tasks?(checked), requires: own_requires(checked))
       reason = unbootable
       raise BootFailed.new(reason, "") if reason
       return read_text(declared, referenced, read, checked) if plain?
@@ -636,7 +646,7 @@ module Sigfactory
       unheld = @unheld
       raise BootFailed.new(unheld, "") if unheld
 
-      claims = declared.claims
+      claims = asking(declared, checked)
       names = (declared.names if libraries)
       # The text of a plain project is read again on every run: it costs a
       # parse of the checked files, as the outlines do, and boots nothing.
@@ -651,7 +661,7 @@ module Sigfactory
       # The facts follow the requires of the test helpers, which no input names.
       unrequired = libraries && current&.test_libraries&.map { [_1.feature, _1.helper] } != helpers
       # And whether a checked file is a Rake file, which no input names either.
-      rake = libraries && checked.any? { RakeFiles.file?(_1) }
+      rake = libraries && tasks?(checked)
       unraked = current && current.rake_files.nil? == rake
       # And the requires of the checked files, which are not all inputs.
       requires = own_requires(checked)
@@ -671,6 +681,19 @@ module Sigfactory
       refreshed = current.with(inputs: inputs, answers: claims.kept(current.answers))
       write_facts(refreshed)
       refreshed
+    end
+
+    # What the app is asked: whether what its own signature files claim is
+    # so, and what the methods take that the checked code calls on a class of
+    # a library and no signature declares (UnsaidMethods).
+    # @rbs declared: Declarations
+    # @rbs checked: Array[String]
+    #: (Declarations, Array[String]) -> FalseSignatures::Claims
+    def asking(declared, checked)
+      return declared.claims if plain?
+
+      texts = checked.select { _1.end_with?(".rb") }.sort.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }
+      declared.claims.with(unsaid: UnsaidMethods.of(texts, declared))
     end
 
     # The facts with the values a run fills from the checked files

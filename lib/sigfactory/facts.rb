@@ -577,18 +577,19 @@ module Sigfactory
     # The facts with the outside classes and modules of the test libraries
     # among the outside ones, less the ones the boot read already: the
     # ones the checked code names, and the modules asked about where a
-    # spec group can include them.
+    # spec group can include them. While an app waits for the collection it
+    # names, it holds no class outside it, and none is added.
     # @rbs groups: bool
     #: (groups: bool) -> Facts
     def tested(groups:)
       libraries = test_libraries or return self
-      known = (outside || []).to_set { _1.namespace.name }
+      held = outside or return self
+      known = held.to_set { _1.namespace.name }
       added = libraries.flat_map { groups ? [*_1.outside, *_1.named] : _1.named }.reject { known.include?(_1.namespace.name) }.uniq { _1.namespace.name }
       changed = libraries.flat_map(&:changed).to_h { [_1.namespace.name, _1] }
       return self if added.empty? && changed.empty?
 
-      rows = (outside || []) + added
-      with(outside: rows.map { changed.fetch(_1.namespace.name, _1) })
+      with(outside: (held + added).map { changed.fetch(_1.namespace.name, _1) })
     end
 
 # How the app's Rake files run, where the checked files hold one (a

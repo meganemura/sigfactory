@@ -531,6 +531,15 @@ module Sigfactory
     # : (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]) -> [Array[HelperSelf::Mixed], ^(String) -> bool]
     def self.mixed_helpers: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]) -> [ Array[HelperSelf::Mixed], ^(String) -> bool ]
 
+    # What TestHelperSelf asks of the classes that hold a module of the
+    # tests.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs contracts: Array[Contracts::Contract]
+    # : (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]) -> TestHelperSelf::Known
+    def self.test_helpers: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]) -> TestHelperSelf::Known
+
     # The interface a guard's reader is read through after the callback:
     # `authenticate_user!` gives `::Sigfactory::Guards::_AuthenticateUser`.
     # @rbs callback: String
@@ -1242,6 +1251,34 @@ module Sigfactory
 
       # : () -> Array[HelperSelf::Mixed]
       def mixed_helpers: () -> Array[HelperSelf::Mixed]
+
+      # : () -> TestHelperSelf::Known
+      def test_helpers: () -> TestHelperSelf::Known
+
+      # The classes and modules that Ruby looks in on the class before it
+      # comes to the module: all below the first class that mixed it in. What
+      # stands beside it on that class is left out, since the order there is
+      # not read, and a class below that mixes it in again has none.
+      # @rbs held: String
+      # @rbs name: String
+      # : (String, String) -> Array[String]
+      def ahead_of: (String, String) -> Array[String]
+
+      # What the classes and the module named have in common, as a type: the
+      # nearest class above them all, and each module they all hold that no
+      # other of these includes in its signature. Nil where that is the
+      # module alone.
+      # @rbs classes: Array[String]
+      # @rbs name: String
+      # : (Array[String], String) -> String?
+      def common: (Array[String], String) -> String?
+
+      # The route helpers that each of the classes includes in its
+      # signature, or a class above it does, none where another method may
+      # answer one first in some class.
+      # @rbs classes: Array[String]
+      # : (Array[String]) -> Array[String]
+      def common_routes: (Array[String]) -> Array[String]
 
       # The tag of each column name across the models (Signatures.column_tags).
       # @rbs each: bool
@@ -2599,6 +2636,14 @@ module Sigfactory
       # : (Facts::Patch) -> Array[String]
       def library_methods: (Facts::Patch) -> Array[String]
 
+      # Each class of a library that the checked code calls a method of which
+      # no signature declares, with that method, untyped, as the booted app
+      # answered for it (UnsaidMethods). A `new` that is not Ruby's own does
+      # not say what `initialize` takes, and one that takes nothing is what
+      # the signature of every object says.
+      # : () -> Array[[String, String]]
+      def unsaid_methods: () -> Array[[ String, String ]]
+
       # @rbs name: String
       # : (String) -> bool
       def configured?: (String) -> bool
@@ -3575,7 +3620,9 @@ module Sigfactory
       # passed through `tap`, `increment`, or a def of the app that
       # returns self would read its id as never nil. A line the model
       # declares keeps its parameters, with the model's own type read as
-      # the unsaved record: wider, as a record of either state fits it. A
+      # the unsaved record: wider, as a record of either state fits it. It
+      # keeps its annotations too, so a parent of the same model stays tested
+      # by `parent && parent.name`, as every other association is. A
       # method of an ancestor takes anything, and gives the unsaved record
       # where it always returns its receiver and untyped where it may.
       # @rbs record: Array[String]

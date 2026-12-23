@@ -473,9 +473,10 @@ class SignaturesPropertyTest < Minitest::Test
         record ||= decls.find { _1.name.to_s == "::#{model.name}" }
         saved = readers(record)
         # The other methods hand the record on, and give it unsaved or
-        # untyped.
+        # untyped. An association to the model itself is one of them, and
+        # stays pure.
         pure = unsaved.members.select { |member| member.annotations.any? { _1.string == "pure" } }.map(&:name).to_set
-        nils, handed = readers(unsaved).partition { |name, _| pure.include?(name) }
+        nils, handed = readers(unsaved).partition { |name, type| pure.include?(name) && !type.to_s.include?("::#{model.name}::_Unsaved") }
         nils.each do |name, type|
           assert_kind_of RBS::Types::Optional, type, "#{model.name}##{name}"
           assert_equal saved.fetch(name), type.type, "#{model.name}##{name}"

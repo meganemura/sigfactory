@@ -7,7 +7,8 @@ require_relative "facts"
 require_relative "specs"
 
 module Sigfactory
-  # The constants a file gets by its own `require`. A Gemfile can keep a gem
+  # The constants a file gets by its own `require`, or writes at its own
+  # top. A Gemfile can keep a gem
   # out of the boot (`require: false`), and a file such as db/seeds.rb then
   # requires it itself: the booted app does not hold the constant, and the
   # file does. So a constant the checker cannot find is no finding below a
@@ -28,6 +29,14 @@ module Sigfactory
   # it computes would keep every finding, and most apps have one, so there
   # the name has to be written, whole or as the two ends of it; in the file
   # itself any computed name counts.
+  #
+  # A constant the file writes itself, as a spec file does with a list its
+  # examples share, is there from the end of the assignment on, whatever its
+  # value is. Only a statement at the very top of the file counts, and only a
+  # name read alone: `LIMITS::Red` asks the value for a constant, which the
+  # assignment does not show. Another file that reads it keeps its finding,
+  # because it may run without this one. A second assignment leaves the
+  # constant there, so only what takes it away or hides it counts against it.
   #
   # It is pure: the texts, the facts, and a diagnostic in. It knows Prism
   # and nothing of Steep or files.
@@ -89,8 +98,10 @@ module Sigfactory
     # @rbs @text: ^(String) -> String?
     # @rbs @texts: ^() -> Hash[String, String]
     # @rbs @all: Hash[String, String]?
-    # @rbs @files: Hash[String, [Hash[String, Integer], Hash[[Integer, Integer], String]]]
-    # @rbs @changed: Set[String]?
+    # @rbs @files: Hash[String, [Hash[String, Integer], Hash[[Integer, Integer], String], Hash[[Integer, Integer], String]]]
+    # @rbs @changed: Hash[String, Set[String]]
+    # @rbs @assigned: Set[String]
+    # @rbs @read: Set[String]
     # @rbs @open: Hash[String, bool]
 
     # texts gives the text of every file of the app by its path from the
@@ -106,25 +117,31 @@ module Sigfactory
       @text = text
       @files = {}
       @all = nil
-      @changed = nil
+      @changed = {}
+      @assigned = Set.new
       @open = {}
     end
 
     # Whether the diagnostic is of a constant that a require above it
-    # brings.
+    # brings, or that the file has written itself by then.
     # @rbs diagnostic: Diagnostic
     #: (Diagnostic) -> bool
     def brought?(diagnostic)
       return false unless diagnostic.id == UNKNOWN
 
-      requires, names = @files[diagnostic.path] ||= read(@text.call(diagnostic.path) || "")
-      name = names[[diagnostic.line, diagnostic.column]] or return false
+      requires, names, own = @files[diagnostic.path] ||= read(@text.call(diagnostic.path) || "")
+      place = [diagnostic.line, diagnostic.column] #: [Integer, Integer]
+      written = own[place]
+      return !open?(diagnostic.path) && !changed(written).intersect?([written, ANY]) if written
+
+      name = names[place] or return false
       brings = requires.any? do |feature, line|
         line < diagnostic.line && @facts.required_constants.fetch(feature, []).include?(name) && !held?(feature)
       end
-      return false unless brings && !changed.include?(REQUIRE)
+      return false unless brings
 
-      !open?(diagnostic.path) && !name.split("::").any? { changed.include?(_1) || changed.include?(ANY) }
+      changes = changed(*name.split("::"))
+      !open?(diagnostic.path) && !changes.intersect?([REQUIRE, ANY, *name.split("::")]) && !@assigned.intersect?(name.split("::"))
     end
 
     # What changed holds where a text changes a constant it does not name.
@@ -141,17 +158,21 @@ module Sigfactory
       texts.each_key.any? { _1 == file || _1.end_with?("/#{file}") }
     end
 
-    # The last name of each constant that a text of the app may take away,
-    # hide, or set, and REQUIRE where one may answer that name.
-    #: () -> Set[String]
-    def changed
-      @changed ||= begin
-        found = Set.new #: Set[String]
-        written = @facts.required_constants.values.flatten.flat_map { _1.split("::") }.uniq
-        names = /\b(?:#{Regexp.union(written).source})\b/
-        texts.each_value { |text| changes(Prism.parse(text).value, found) if SPELLED.match?(text) || names.match?(text) || MENTIONS.match?(text.gsub(REQUIRES, "")) }
-        found
+    # The last name of each constant that the texts of the app that matter
+    # to these names may take away, hide, or set by a name, and REQUIRE
+    # where one may answer that name. The constants they assign go to
+    # @assigned.
+    # @rbs names: String
+    #: (*String) -> Set[String]
+    def changed(*names)
+      named = /\b#{Regexp.union(names)}\b/
+      found = Set.new #: Set[String]
+      texts.each do |path, text|
+        next unless SPELLED.match?(text) || named.match?(text) || MENTIONS.match?(text.gsub(REQUIRES, ""))
+
+        found.merge(@changed[path] ||= Set.new.tap { |held| changes(Prism.parse(text).value, held) })
       end
+      found
     end
 
     #: () -> Hash[String, String]
@@ -167,9 +188,9 @@ module Sigfactory
     def changes(node, found)
       case node
       when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantOperatorWriteNode, Prism::ConstantTargetNode, Prism::ConstantPathTargetNode
-        found << node.name.to_s
+        @assigned << node.name.to_s
       when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode, Prism::ConstantPathOperatorWriteNode
-        found << node.target.name.to_s
+        @assigned << node.target.name.to_s
       when Prism::CallNode
         given = node.arguments&.arguments || [] #: Array[Prism::Node]
         by_name = SENDS.include?(node.name.to_s) && CHANGES.include?(literal(given.first))
@@ -241,12 +262,71 @@ module Sigfactory
     end
 
     # @rbs text: String
-    #: (String) -> [Hash[String, Integer], Hash[[Integer, Integer], String]]
+    #: (String) -> [Hash[String, Integer], Hash[[Integer, Integer], String], Hash[[Integer, Integer], String]]
     def read(text)
       requires = RequiredConstants.requires(text)
       names = {} #: Hash[[Integer, Integer], String]
-      written(Prism.parse(text).value, names) unless requires.empty?
-      [requires, names]
+      program = Prism.parse(text).value
+      written(program, names) unless requires.empty?
+      [requires, names, own(program)]
+    end
+
+    # Each place where the file writes a constant at its top, and each below
+    # that reads it alone, with the name.
+    # @rbs program: Prism::ProgramNode
+    #: (Prism::ProgramNode) -> Hash[[Integer, Integer], String]
+    def own(program)
+      since = {} #: Hash[String, Integer]
+      found = {} #: Hash[[Integer, Integer], String]
+      program.statements.body.each do |statement|
+        targets(statement).each do |name, place|
+          since[name] ||= statement.location.end_offset
+          found[[place.start_line, place.start_character_column]] = name
+        end
+      end
+      return found if since.empty?
+
+      names = {} #: Hash[[Integer, Integer], String]
+      written(program, names)
+      alone(program) do |node|
+        name = node.name.to_s
+        from = since[name]
+        places(node).each do |place|
+          at = [place.start_line, place.start_character_column] #: [Integer, Integer]
+          found[at] = name if from && place.start_offset >= from && names[at] == name
+        end
+      end
+      found
+    end
+
+    # The constants a statement assigns, each with where its name stands.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Array[[String, Prism::Location]]
+    def targets(node)
+      case node
+      when Prism::ConstantWriteNode then [[node.name.to_s, node.name_loc], *targets(node.value)]
+      when Prism::ConstantOrWriteNode then [[node.name.to_s, node.name_loc]]
+      when Prism::MultiWriteNode
+        [*node.lefts, *node.rights].filter_map { [_1.name.to_s, _1.location] if _1.is_a?(Prism::ConstantTargetNode) }
+      else []
+      end
+    end
+
+    # Each constant the tree reads by one name, and not to ask it for
+    # another.
+    # @rbs node: Prism::Node
+    # @rbs &block: (Prism::ConstantReadNode | Prism::ConstantPathNode) -> void
+    #: (Prism::Node) { (Prism::ConstantReadNode | Prism::ConstantPathNode) -> void } -> void
+    def alone(node, &block)
+      case node
+      when Prism::ConstantPathNode
+        parent = node.parent
+        if parent.nil? then yield node
+        elsif !parent.is_a?(Prism::ConstantReadNode) then alone(parent, &block)
+        end
+      when Prism::ConstantReadNode then yield node
+      else node.compact_child_nodes.each { alone(_1, &block) }
+      end
     end
 
     # Each constant a text names, whole and as written, by where it starts
