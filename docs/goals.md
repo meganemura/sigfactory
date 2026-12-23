@@ -35,7 +35,7 @@ The templates are part of the application's code. A method a template calls, and
 Three things never give a type:
 
 - running the application's tests, or watching it run in production;
-- how a body uses a value ("it calls `downcase`, so it is a String");
+- how a body uses a value ("it calls `downcase`, so it is a String"). What every run of the body needs may be written as a demand on its callers, an interface that names no class and gives no other value a type;
 - a rule that asks the application to be written another way.
 
 ## The ideal

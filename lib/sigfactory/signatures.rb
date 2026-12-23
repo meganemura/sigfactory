@@ -9,6 +9,7 @@ require_relative "rake_files"
 require_relative "grouped_scopes"
 require_relative "guards"
 require_relative "helper_self"
+require_relative "interfaces"
 require_relative "late_changes"
 require_relative "outline"
 require_relative "parameters"
@@ -490,6 +491,8 @@ module Sigfactory
     # The interfaces a def that runs only after a library's guard reads
     # self through (Guards).
     GUARDS_PATH = "_guards.rbs" #: String
+    # The interfaces of what a body asks of its parameters (Interfaces).
+    NEEDS_PATH = "_needs.rbs" #: String
     # What a test helper's require mixes into a class that was there before
     # it, which holds in the test process only. Only the target that checks
     # the tests reads this folder (Project#with_tests). No class name maps
@@ -1163,6 +1166,7 @@ module Sigfactory
       # @rbs @registered: Hash[[String, String], String]
       # @rbs @answered_names: Hash[String, Array[[String, String]]]
       # @rbs @guard_types: Hash[String, String]
+      # @rbs @needs: Hash[Array[String], String]
       # @rbs @written: Hash[String, String]
       # @rbs @ahead: Hash[String, Array[[Regexp, String]]]
       # @rbs @routed: Set[String]
@@ -1381,6 +1385,7 @@ module Sigfactory
           reason = decision.reason or next
           leave(decision.owner.delete_prefix("::"), "parameter #{decision.parameter} of method #{decision.method}", reason)
         end
+        needing(decisions.interfaces)
         decisions.methods.each do |decision|
           reason = decision.reason or next
           leave(decision.owner.delete_prefix("::"), "method #{"self." if decision.singleton}#{decision.name}", reason)
@@ -1422,9 +1427,156 @@ module Sigfactory
           type = decision.type
           (@parameters[[decision.owner, decision.method]] ||= {})[decision.parameter] = type if type
         end
+        needing(decisions.interfaces)
         @models = {}
         @shared = {}
         write
+      end
+
+      # Gives each parameter that has an interface the type of it, where no
+      # call gave it one.
+      # @rbs decisions: Array[Interfaces::Decision]
+      #: (Array[Interfaces::Decision]) -> void
+      def needing(decisions)
+        @needs = Interfaces.names(decisions) #: Hash[Array[String], String]
+        decisions.each do |decision|
+          type = Interfaces.type(decision, @needs) or next
+          (@parameters[[decision.owner, decision.method]] ||= {})[decision.parameter] ||= type
+        end
+      end
+
+      # What the parameters' interfaces are read from (Interfaces::Known):
+      # the methods the skeletons write from their bodies, and each
+      # initialize, with what may answer in its place and why the text does
+      # not settle that.
+      # @rbs methods: Array[Results::Method]
+      # @rbs decisions: Results::Decisions
+      #: (Array[Results::Method], Results::Decisions) -> Interfaces::Known
+      def asked(methods, decisions)
+        open = {} #: Hash[String, String]
+        families = methods.to_h do |method|
+          side = method.singleton ? "." : "#"
+          key = "#{method.owner}#{side}#{method.name}"
+          open[key] = "another definition may answer in its place (#{method.replaced})" if method.replaced
+          [key, method.family.map { "#{_1}#{side}#{method.name}" }]
+        end #: Hash[String, Array[String]]
+        makers = own_parameters.select { _1.name == "initialize" }
+        makers.each do |method|
+          families["#{method.owner}#initialize"] = makers.filter_map { "#{_1.owner}#initialize" if _1.owner != method.owner && method.callers.include?(_1.owner) }
+        end
+        later = methods.filter_map do |method|
+          owner = method.owner.delete_prefix("::")
+          "#{method.owner}#{method.singleton ? "." : "#"}#{method.name}" if (superclasses(owner) | [owner]).any? { LATER.include?(_1) }
+        end
+        typed = Set.new #: Set[[String, String, String]]
+        decisions.parameters.each { typed << [_1.owner, _1.method, _1.parameter] if _1.type }
+        Interfaces::Known.new(open:, families:, typed:, later: later.to_set, makes: Set.new,
+                              everyone: ->(name) { everyone_answers?(name) }, null: ->(name) { everyone_answers?(name, on: "NilClass") }, falsy: ->(name) { everyone_answers?(name, on: "FalseClass") })
+      end
+
+      # The classes whose `new` is Ruby's own, so that it hands what it is
+      # given to initialize: the app's own up to Object or the class of
+      # every model, where no definition may give a `new` to one of them.
+      # The instance method of a class is none, as an action of a
+      # controller.
+      # @rbs definitions: Array[Redefined::Definition]
+      #: (Array[Redefined::Definition]) -> Set[String]
+      def makers(definitions)
+        none = Set.new #: Set[String]
+        found = Set.new #: Set[String]
+        definitions.each do |each|
+          next unless each.names.nil? ? each.singleton && each.owners : ClosedWorld.gives?(each, "new")
+
+          owners = each.owners or return none
+          settled = each.singleton || (owners.any? { namespace_named(_1)&.kind == "class" } && owners.none? { namespace_named(_1)&.kind == "module" || %w[Object BasicObject Class Module].include?(_1) })
+          return none unless settled
+
+          found.merge(owners) unless each.singleton == false
+        end
+        @facts.namespaces.select { _1.kind == "class" && closed?(_1.name) }.reject do |space|
+          below = holders.fetch([space.name, :singleton], nil)&.map { |holder, _| holder } || []
+          [space.name, *superclasses(space.name), *below].any? { found.include?(_1) }
+        end.to_set { "::#{_1.name}" }
+      end
+
+      # The classes whose methods run at another time than the call that
+      # asks for them.
+      LATER = %w[ActionMailer::Base ActiveJob::Base].freeze #: Array[String]
+
+      # Whether every object, or nil or false as well, answers the name in
+      # public: what a signature declares on it, or what the booted app says
+      # that a library adds. RBS declares Ruby's private methods of Kernel
+      # beside the public ones, so Ruby itself is asked which those are.
+      # @rbs name: String
+      # @rbs on: String? -- "NilClass" or "FalseClass"
+      #: (String, ?on: String?) -> bool
+      def everyone_answers?(name, on: nil)
+        return true if on && (@declared.answers?(on, :instance, name) || added?(on, name))
+
+        named = lineage(["Object"]) | OBJECT_ANCESTORS
+        named.any? { added?(_1, name) || answers?(_1, :instance, name) } && !Object.private_method_defined?(name)
+      end
+
+      # @rbs owner: String
+      # @rbs name: String
+      #: (String, String) -> bool
+      def added?(owner, name)
+        patch = patch_named(owner) or return false
+        (patch.defined_methods + patch.library_methods).any? { !_1.singleton && _1.name == name } ||
+          (patch.includes + patch.prepends).any? { answers?(_1, :instance, name) || added?(_1, name) }
+      end
+
+      # Whether a value of the type may answer the name in a way that the
+      # checker does not know. Of nil, true, and false it is known what they
+      # answer. An object of a class of the app's own answers what its
+      # signature says, where no class of the app is below it, no class of
+      # a library above it but the one of every model, and none of the
+      # modules it mixes in has a method_missing. A model's own answers only
+      # the names that a query gives a record, which the caller asks for
+      # (QueryNames).
+      # @rbs type: String -- one arm of a union, as the checker prints it
+      # @rbs name: String
+      #: (String, String) -> bool
+      def may_answer?(type, name)
+        return true if everyone_answers?(name)
+        return everyone_answers?(name, on: "NilClass") if type == "nil"
+        return %w[TrueClass FalseClass].any? { everyone_answers?(name, on: _1) } if %w[bool true false].include?(type)
+
+        # The mark of a record that may not be saved names no other method.
+        owner = (type[/\A(::[\w:]+) & \1::_Unsaved\z/, 1] || type).delete_prefix("::")
+        return true unless closed?(owner) && holders.fetch([owner, :instance], Set.new).size <= 1
+
+        [owner, *ancestors_of(owner, false).map(&:first)].uniq.any? do |each|
+          next false if OBJECT_ANCESTORS.include?(each) || each.start_with?("ActiveModel::", "ActiveRecord::")
+
+          answers?(each, :instance, "method_missing") || added?(each, "method_missing")
+        end
+      end
+
+      # The class that an arm of a union names, with everything above it: the
+      # places where a definition gives a value of the type a method.
+      # @rbs type: String
+      #: (String) -> Array[String]
+      def lineage_of(type)
+        owner = type[/\A::([\w:]+)/, 1] or return []
+        [owner, *ancestors_of(owner, false).map(&:first)].uniq
+      end
+
+      # Whether the app defines the class or module, or the one around it, as
+      # a model's relation stands in the model.
+      # @rbs name: String
+      #: (String) -> bool
+      def own?(name) = [name, name.rpartition("::").first].any? { (space = namespace_named(_1)) && !space.nil? && !outside?(_1) }
+
+      # Whether the class and each one above it is the app's own, up to
+      # Object or the class of every model.
+      # @rbs owner: String
+      #: (String) -> bool
+      def closed?(owner)
+        [owner, *superclasses(owner)].all? do |each|
+          space = namespace_named(each)
+          %w[Object BasicObject ActiveRecord::Base].include?(each) || (!space.nil? && space.kind == "class" && !outside?(each))
+        end
       end
 
       # Whether the signatures the app reads, sigfactory's own among them,
@@ -3972,6 +4124,7 @@ module Sigfactory
         (options = config_options) && (texts[Signatures.path_of(CONFIGURATION)] ||= []) << options
         (views = view_classes) && texts[VIEWS_PATH] = [views]
         (interfaces = guard_interfaces) && texts[GUARDS_PATH] = [interfaces]
+        (needs = Interfaces.declarations(@needs || {})) && texts[NEEDS_PATH] = [needs]
         (object = application_object) && texts[APPLICATION_OBJECT_PATH] = [object]
         (endpoints = endpoint_classes) && texts[ENDPOINTS_PATH] = [endpoints]
         (forms = form_interface) && texts[FORMS_PATH] = [forms]
