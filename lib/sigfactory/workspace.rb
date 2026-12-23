@@ -4146,7 +4146,7 @@ module Sigfactory
       # Rails takes what `tag.div(...)` passes, so it is no method to decide for.
       publics = @closed_world ? writer.own_publics(every: true, templates: project.reads_templates?).reject { _1.parameters.equal?(TAG_PARAMETERS) } : [] #: Array[Parameters::Method]
       written_defs = Needs.new(sources, ->(_, _) { [] }).methods
-      literals = @closed_world ? Parameters.defaults(written_defs) : {} #: Hash[[String, String, String], String]
+      literals = Parameters.defaults(written_defs) #: Hash[[String, String, String], String]
       # Research: the premise on a private method's callers (Parameters::SPELLED_CALLERS).
       fitted = ENV["SIGFACTORY_SPELLED_CALLERS"] == "1" ? Parameters.fitted(checked.to_h { [_1, code_text(_1)] }.merge(unread_code(project, checked, facts))) : nil
       unseen = unread_code(project, checked, facts)
@@ -4655,7 +4655,7 @@ module Sigfactory
         reached = reached.map { collections.arguments(_1) }
         paged = page_holds ? page_holds.calls(project.template_calls, project.template_local_writes) : [] #: Array[Parameters::Call]
         of_defaults, paged = paged.partition { default_values.own?(_1) }
-        literals = Parameters.defaults(written_defs, default_values.types(of_defaults)) if @closed_world
+        literals = Parameters.defaults(written_defs, default_values.types(of_defaults))
         paged = paged.map { !_1.keywords.empty? && computed_keys[_1.path].include?([_1.line, _1.name]) ? LiteralArguments.keyless(_1) : _1 }
         unless macro_sends.empty?
           by_macro = lambda do |call|
@@ -4721,7 +4721,7 @@ module Sigfactory
                                    writers: kept_arguments),
           variables: variables,
           parameters: Parameters.decide(takers, reached + paged, names + page_names, elsewhere: unread_calls, unchecked: unchecked,
-                                                                     fitted: fitted, defaults: (literals if @closed_world), kept: unshared) +
+                                                                     fitted: fitted, defaults: literals, kept: unshared) +
                       (@closed_world ? Parameters.decide_public(publics, reached + paged, names + page_names, unread_words.merge(unchecked), defaults: literals, kept: unshared) : []),
           interfaces: [],
           blocks: []
