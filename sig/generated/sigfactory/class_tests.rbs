@@ -33,10 +33,21 @@ module Sigfactory
     # The classes whose answers PASSES holds.
     READ: Array[String]
 
+    # A mock with nothing behind it. Asked for its class, it raises, but
+    # where it is told to expect the question (TOLD).
+    MOCK: Regexp
+
+    TOLD: Regexp
+
+    # A text of a project that nothing boots which may load Active Support.
+    TIMED: Regexp
+
     # A text that may hold such a test.
     MAY: Regexp
 
     @others: Hash[String, Set[String]]
+
+    @timed: bool
 
     @equal: bool
 
@@ -62,6 +73,11 @@ module Sigfactory
 
     private
 
+    # The texts without the mocks that answer for no class.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, String]
+    def unmocked: (Hash[String, String]) -> Hash[String, String]
+
     # Notes each constant a text writes with another constant.
     # : (String) -> void
     def constants: (String) -> void
@@ -86,12 +102,14 @@ module Sigfactory
     def among?: (Prism::Node?, Set[String], bool) -> bool
 
     # Whether the checker gave no class to what the block reads from a row
-    # of the call, or has no row of it.
+    # of the call, or has no row of it. Where asked is given, a type that
+    # does not name that class does not say it either.
     # @rbs node: Prism::CallNode
     # @rbs rows: Hash[[Integer, String], Array[Parameters::Call]]
+    # @rbs asked: Prism::Node?
     # @rbs &type: (Parameters::Call) -> String?
-    # : (Prism::CallNode, Hash[[Integer, String], Array[Parameters::Call]]) { (Parameters::Call) -> String? } -> bool
-    def untyped?: (Prism::CallNode, Hash[[ Integer, String ], Array[Parameters::Call]]) { (Parameters::Call) -> String? } -> bool
+    # : (Prism::CallNode, Hash[[Integer, String], Array[Parameters::Call]], ?Prism::Node?) { (Parameters::Call) -> String? } -> bool
+    def untyped?: (Prism::CallNode, Hash[[ Integer, String ], Array[Parameters::Call]], ?Prism::Node?) { (Parameters::Call) -> String? } -> bool
 
     # Whether the def reads a value with no type where a `nil?` on it said
     # yes: an object of a library may say so of itself, as Mime::NullType

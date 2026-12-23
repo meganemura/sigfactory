@@ -2938,14 +2938,18 @@ module Sigfactory
     # Whose methods every object has. A def at the top of a file is Object's.
     IN_EVERY_OBJECT = %w[Object BasicObject Kernel].freeze #: Array[String]
 
+    # The modules that libraries of Ruby itself mix into Object. The facts of
+    # a plain project name none of them, since no boot saw the mixin.
+    RUBY_MIXES_IN = %w[PP::ObjectMixin JSON::GeneratorMethods JSON::Ext::Generator::GeneratorMethods::Object JSON::Generator::GeneratorMethods::Object].freeze #: Array[String]
+
     # The classes and modules whose methods run on an object of any class:
-    # those three, and what the texts or the boot mix into one.
+    # those, and what the texts or the boot mix into one.
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs facts: Facts
     #: (Receivers::Hierarchy, Facts) -> Set[String]
     def self.on_every_object(hierarchy, facts)
       booted = facts.patches.select { IN_EVERY_OBJECT.include?(_1.name.delete_prefix("::")) }.flat_map(&:ancestors)
-      found = IN_EVERY_OBJECT + booted.map { _1.delete_prefix("::") }
+      found = IN_EVERY_OBJECT + RUBY_MIXES_IN + booted.map { _1.delete_prefix("::") }
       found.each { |name| found.concat(hierarchy.mixins.fetch(name, []).map { _1.delete_prefix("::") } - found) }
       found.to_set { "::#{_1}" }
     end

@@ -76,7 +76,7 @@ module Sigfactory
       @later = booted ? handed(texts, hierarchy, booted[:ran], booted[:held], booted[:hooks]) : handed
       @mixed = @definitions.select { |each| !each.names.nil? && (each.owners || []).any? { |owner| mixed?(each, owner, @later, hierarchy.modules) } }
       later = @later
-      @given = later && holding(later | on_objects(texts, namespaces.to_set { last(_1) }), hierarchy)
+      @given = later && holding(later | on_objects(texts, namespaces.to_set { last(_1) }) | on_made_classes(texts), hierarchy)
       @by_name = BY_NAME.any? { |name| place(name, []) }
 
       checked.each { |path, text| scan(path, Prism.parse(text).value) }
@@ -199,6 +199,55 @@ module Sigfactory
       end
       found
     end
+
+    # The last names of the modules whose methods a text gives to objects that
+    # may answer a name with what no def of their class shows: those of a
+    # class below one that a call makes (`Struct.new(:to_s)`) or below a
+    # delegator, those a refinement imports, and a module that takes its own
+    # methods as module functions, beside what it defines on itself.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Set[String]
+    def on_made_classes(texts)
+      found = Set.new #: Set[String]
+      mixed = {} #: Hash[String, Set[String]]
+      parents = {} #: Hash[String, Set[String]]
+      made = DELEGATORS.dup #: Array[String]
+      texts.each_value do |text|
+        next unless text.match?(MADE)
+
+        queue = [[Prism.parse(text).value, nil]] #: Array[[Prism::Node, String?]]
+        queue.each do |node, inside|
+          case node
+          when Prism::ClassNode
+            inside = last(node.constant_path.slice)
+            above = node.superclass
+            if above.is_a?(Prism::ConstantReadNode) || above.is_a?(Prism::ConstantPathNode) then (parents[inside] ||= Set.new) << last(above.slice)
+            elsif above then made << inside
+            end
+          when Prism::ModuleNode then inside = last(node.constant_path.slice)
+          when Prism::ConstantWriteNode then made << node.name.to_s if node.value.is_a?(Prism::CallNode)
+          when Prism::CallNode
+            names = (node.arguments&.arguments || []).filter_map { last(_1.slice) if _1.is_a?(Prism::ConstantReadNode) || _1.is_a?(Prism::ConstantPathNode) }
+            on = node.receiver
+            on = nil if on.is_a?(Prism::SelfNode)
+            host = on.is_a?(Prism::ConstantReadNode) || on.is_a?(Prism::ConstantPathNode) ? last(on.slice) : (inside if on.nil?)
+            found.merge(names) if node.name == :import_methods
+            (mixed[host] ||= Set.new).merge(names) if host && Outline::MIXERS.include?(node.name)
+            found << host if host && (node.name == :module_function || Outline.literal_name(node.arguments&.arguments&.first) == "module_function")
+          end
+          queue.concat(node.compact_child_nodes.map { [_1, inside] })
+        end
+      end
+      made.each { |name| made.concat(parents.filter_map { |below, above| below if above.include?(name) } - made) }
+      made.each { |name| found.merge(mixed.fetch(name, Set.new)) }
+      found
+    end
+
+    # The classes whose objects hand a call to another object.
+    DELEGATORS = %w[Delegator SimpleDelegator].freeze #: Array[String]
+
+    # A text that may write such a class, or a class below it.
+    MADE = /\bclass\b[^\n]*<|\b(?:import_methods|module_function)\b|\b[A-Z]\w*\s*=/ #: Regexp
 
     # A module's own singleton methods stay with the module.
     # @rbs definition: Redefined::Definition

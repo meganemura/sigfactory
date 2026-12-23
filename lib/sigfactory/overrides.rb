@@ -90,6 +90,7 @@ module Sigfactory
     # @rbs @named: Hash[String, Array[Redefined::Definition]]
     # @rbs @open: Array[Redefined::Definition]
     # @rbs @made: Array[Made]
+    # @rbs @above: Array[Made]
     # @rbs @taken: Hash[String, String]
     # @rbs @taken_any: String?
 
@@ -133,6 +134,7 @@ module Sigfactory
       # does not spell, each with that call.
       @unspelled = outlines.filter_map { |each| (parent = each.superclass) && each.kind == "class" && !settled.include?(each.name) && UNSPELLED.match?(parent.path) ? [each.name, parent.path] : nil }.to_h
       @made = []
+      @above = []
       @taken = {}
       @taken_any = nil
       texts.each do |path, text|
@@ -186,7 +188,7 @@ module Sigfactory
       found = @definitions.find { ClosedWorld.gives?(_1, name) } || @definitions.find { _1.names.nil? && !_1.owners.nil? && !_1.label.match?(PREPENDED) }
       return "#{found.label} at #{found.path}:#{found.line}" if found
 
-      made = @made.find { _1.names.nil? || _1.names.include?(name) }
+      made = (@made + @above).find { _1.names.nil? || _1.names.include?(name) }
       made && "a member of the class made at #{made.place}"
     end
 
@@ -233,8 +235,9 @@ module Sigfactory
         parent = node.superclass if node.is_a?(Prism::ClassNode)
         if parent.is_a?(Prism::CallNode)
           # What the class mixes in stands ahead of its parent, so the
-          # parent's names count where the parent mixes in itself.
-          note(path, parent, nesting.join("::"), handed) if parent.block && mixes?(parent)
+          # parent's names count where the parent mixes in itself. Elsewhere
+          # they still answer a call on self before Object does.
+          note(path, parent, nesting.join("::"), handed, (parent.block && mixes?(parent)) ? @made : @above)
           (parent.compact_child_nodes + [node.body].compact).each { made(path, _1, nesting, handed) }
           return
         end
@@ -260,8 +263,9 @@ module Sigfactory
     # @rbs call: Prism::CallNode
     # @rbs owner: String?
     # @rbs handed: bool
-    #: (String, Prism::CallNode, String?, bool) -> void
-    def note(path, call, owner, handed)
+    # @rbs into: Array[Made]
+    #: (String, Prism::CallNode, String?, bool, ?Array[Made]) -> void
+    def note(path, call, owner, handed, into = @made)
       block = call.block
       mixes = block.is_a?(Prism::BlockNode) && mixes?(block)
       return unless Overrides.makes?(call) || mixes
@@ -276,7 +280,7 @@ module Sigfactory
       # One that no constant names stands below nothing the text does not mix.
       return if owner.nil? && unknown && !mixes && !handed
 
-      @made << Made.new(owner: owner, names: unknown ? nil : names.to_set, place: "#{path}:#{call.location.start_line}")
+      into << Made.new(owner: owner, names: unknown ? nil : names.to_set, place: "#{path}:#{call.location.start_line}")
     end
 
     # @rbs node: Prism::Node

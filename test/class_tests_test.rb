@@ -7,7 +7,7 @@ require "test_helper"
 class ClassTestsTest < Minitest::Test
   Call = Sigfactory::Parameters::Call
 
-  def held?(body, type: nil, given: [], stand_ins: [], others: {})
+  def held?(body, type: nil, given: [], stand_ins: ["ActiveSupport::Duration"], others: {})
     text = "def ask(v, w)\n  #{body}\nend\n"
     tests = Sigfactory::ClassTests.new({ "a.rb" => text, **others }, stand_ins, ->(name) { given.include?(name) })
     names = %w[is_a? kind_of? instance_of? === nil?]
@@ -58,5 +58,25 @@ class ClassTestsTest < Minitest::Test
       "v.nil? ? 1 : v", "return 1 if v.nil?\n  v", "v.nil? || v.empty?", "!v.nil? && v", "v unless v.nil?", "v.nil?", "[v.nil?, v]", "if w || v.nil? then v end",
       "if v.nil? then w end\n  v", "v.nil? ? v.nil? : 1", "nil? ? self : 1"
     ].each { refute held?(_1), _1 }
+  end
+
+  def test_a_mock_that_is_not_told_its_class
+    ["mock = Minitest::Mock.new\nmock.expect(:go, true)", "use(Minitest::Mock.new)", "Minitest::Mock.new().expect :go, 1"].each { refute held?("v.is_a?(String)", others: { "b.rb" => _1 }), _1 }
+    ["mock = Minitest::Mock.new(\"a\")", "mock = Minitest::Mock.new \"a\"", "mock = Minitest::Mock.new\nmock.expect(:is_a?, true, [String])", "mock = Minitest::Mock.new\nmock.expect(name, true)", "Class.new(Minitest::Mock)"].each do
+      assert held?("v.is_a?(String)", others: { "b.rb" => _1 }), _1
+    end
+  end
+
+  def test_a_project_with_no_active_support
+    refute held?("v.is_a?(Integer)", stand_ins: [])
+    assert held?("v.is_a?(Integer)", stand_ins: [], others: { "b.gemspec" => "s.add_dependency \"activesupport\"" })
+  end
+
+  # `class Card < BasicObject` with a method_missing of its own.
+  def test_a_typed_value_whose_class_may_answer_for_itself
+    bare = { "b.rb" => "class Card < BasicObject\nend" }
+    assert held?("v.is_a?(String)", type: "::Card", others: bare)
+    refute held?("v.is_a?(String)", type: "::String | ::Card", others: bare)
+    refute held?("v.is_a?(String)", type: "::Card")
   end
 end

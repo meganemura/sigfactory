@@ -128,6 +128,21 @@ module Sigfactory
     # : (Hash[String, String], Set[String]) -> Set[String]
     def on_objects: (Hash[String, String], Set[String]) -> Set[String]
 
+    # The last names of the modules whose methods a text gives to objects that
+    # may answer a name with what no def of their class shows: those of a
+    # class below one that a call makes (`Struct.new(:to_s)`) or below a
+    # delegator, those a refinement imports, and a module that takes its own
+    # methods as module functions, beside what it defines on itself.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Set[String]
+    def on_made_classes: (Hash[String, String]) -> Set[String]
+
+    # The classes whose objects hand a call to another object.
+    DELEGATORS: Array[String]
+
+    # A text that may write such a class, or a class below it.
+    MADE: Regexp
+
     # A module's own singleton methods stay with the module.
     # @rbs definition: Redefined::Definition
     # @rbs owner: String

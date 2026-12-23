@@ -40,11 +40,20 @@ module Sigfactory
     # The classes whose answers PASSES holds.
     READ = %w[ActiveSupport::TimeWithZone ActiveSupport::Duration].freeze #: Array[String]
 
+    # A mock with nothing behind it. Asked for its class, it raises, but
+    # where it is told to expect the question (TOLD).
+    MOCK = /\bMinitest::Mock\.new(?:\(\s*\))?(?=\s*(?:$|[.;)}\]]))/ #: Regexp
+    TOLD = /["':](?:is_a\?|kind_of\?|instance_of\?|nil\?)|\bexpect\b\s*\(?\s*[^:"'\s(]/ #: Regexp
+
+    # A text of a project that nothing boots which may load Active Support.
+    TIMED = /active_?(?:support|record|model|job|storage)|action_?(?:pack|view|controller|mailer|cable)|rails/i #: Regexp
+
     # A text that may hold such a test.
     MAY = /\b(?:is_a\?|kind_of\?|instance_of\?|nil\?|when|in)|===|=>/ #: Regexp
 
     # @rbs @any: bool
     # @rbs @equal: bool
+    # @rbs @timed: bool
     # @rbs @others: Hash[String, Set[String]]
 
     # names gives each constant that a text writes with the constant it
@@ -54,8 +63,9 @@ module Sigfactory
     # @rbs given: ^(Symbol) -> bool -- whether the app gives a method of the name to anything
     #: (Hash[String, String], Array[String], ^(Symbol) -> bool) -> void
     def initialize(texts, stand_ins, given)
-      @any = ASKS.any? { given.call(_1) } || AssociationWrites.stood_in?(texts, stand_ins - READ)
+      @any = ASKS.any? { given.call(_1) } || AssociationWrites.stood_in?(unmocked(texts), stand_ins - READ)
       @equal = given.call(:===)
+      @timed = stand_ins.any? { READ.include?(_1) } || texts.each_value.any? { _1.scrub.match?(TIMED) }
       @others = Hash.new { |all, name| all[name] = Set.new }
       texts.each_value { |text| constants(text) if text.match?(/\b[A-Z]\w*\s*(?:\|\|)?=\s*(?:::)?[A-Z]/) }
     end
@@ -91,6 +101,13 @@ module Sigfactory
 
     private
 
+    # The texts without the mocks that answer for no class.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Hash[String, String]
+    def unmocked(texts)
+      texts.transform_values { |text| text.include?("Minitest::Mock") && !text.scrub.match?(TOLD) ? text.scrub.gsub(MOCK, "") : text }
+    end
+
     # Notes each constant a text writes with another constant.
     #: (String) -> void
     def constants(text)
@@ -115,7 +132,7 @@ module Sigfactory
         asked = node.arguments&.arguments&.first
         if ASKS.include?(node.name)
           on = node.receiver
-          !on.nil? && !on.is_a?(Prism::SelfNode) && among?(asked, PASSES, @any) && untyped?(node, rows) { _1.receiver_type }
+          !on.nil? && !on.is_a?(Prism::SelfNode) && among?(asked, PASSES, @any) && untyped?(node, rows, (asked if @any)) { _1.receiver_type }
         elsif node.name == :===
           among?(node.receiver, EQUALS, @equal) && untyped?(node, rows) { _1.arguments.last&.last }
         else false
@@ -145,7 +162,7 @@ module Sigfactory
     #: (Prism::Node?, Set[String], bool) -> bool
     def among?(node, classes, any)
       return false unless node && constant?(node)
-      return true if any
+      return any unless @timed && !any
 
       names = [node.slice.split("::").last.to_s]
       names.each { |name| names.concat(@others.fetch(name, Set.new).to_a - names) }
@@ -153,14 +170,17 @@ module Sigfactory
     end
 
     # Whether the checker gave no class to what the block reads from a row
-    # of the call, or has no row of it.
+    # of the call, or has no row of it. Where asked is given, a type that
+    # does not name that class does not say it either.
     # @rbs node: Prism::CallNode
     # @rbs rows: Hash[[Integer, String], Array[Parameters::Call]]
+    # @rbs asked: Prism::Node?
     # @rbs &type: (Parameters::Call) -> String?
-    #: (Prism::CallNode, Hash[[Integer, String], Array[Parameters::Call]]) { (Parameters::Call) -> String? } -> bool
-    def untyped?(node, rows, &type)
+    #: (Prism::CallNode, Hash[[Integer, String], Array[Parameters::Call]], ?Prism::Node?) { (Parameters::Call) -> String? } -> bool
+    def untyped?(node, rows, asked = nil, &type)
       found = rows.fetch([(node.message_loc || node.location).start_line, node.name.to_s], []) + rows.fetch([node.location.start_line, node.name.to_s], [])
-      found.empty? || found.any? { |row| (held = type.call(row)).nil? || held.match?(/\buntyped\b/) }
+      name = asked && /\b#{Regexp.escape(asked.slice.split("::").last.to_s)}\b/ #: Regexp?
+      found.empty? || found.any? { |row| (held = type.call(row)).nil? || held.match?(/\buntyped\b/) || (name && !held.match?(name)) }
     end
 
     # Whether the def reads a value with no type where a `nil?` on it said

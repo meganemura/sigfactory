@@ -101,6 +101,8 @@ module Sigfactory
 
     @taken: Hash[String, String]
 
+    @above: Array[Made]
+
     @made: Array[Made]
 
     @open: Array[Redefined::Definition]
@@ -185,8 +187,9 @@ module Sigfactory
     # @rbs call: Prism::CallNode
     # @rbs owner: String?
     # @rbs handed: bool
-    # : (String, Prism::CallNode, String?, bool) -> void
-    def note: (String, Prism::CallNode, String?, bool) -> void
+    # @rbs into: Array[Made]
+    # : (String, Prism::CallNode, String?, bool, ?Array[Made]) -> void
+    def note: (String, Prism::CallNode, String?, bool, ?Array[Made]) -> void
 
     # @rbs node: Prism::Node
     # : (Prism::Node) -> bool
