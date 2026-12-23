@@ -10,10 +10,12 @@ module Sigfactory
   # Steep.
   #
   # It lists what shows the class and never what is strange, since a list of
-  # strange bodies is never whole. Only a conversion that the text names
-  # counts: one whose name the code computes stays with the premise that
-  # the type states. A conversion that calls the same one on another object
-  # is as good as that one, which is read where it is written.
+  # strange bodies is never whole. The same holds for the calls that make a
+  # method: one counts as making every conversion unless its text shows
+  # that the name is another. A call that takes any method's name from a
+  # value, as `send(name)` does, stays with the premise that the type
+  # states. A conversion that calls the same one on another object is as
+  # good as that one, which is read where it is written.
   module Conversions
     # What Ruby's own conversion gives, as the literals that give it.
     GIVES: Hash[String, Array[untyped]]
@@ -25,7 +27,25 @@ module Sigfactory
     # object has a to_s, but one that starts from nothing.
     MISSING: String
 
-    CODE: Regexp
+    ALL: Array[String]
+
+    # The calls that make a method, with how the text says its name: the
+    # first argument, the last one, or each.
+    MAKERS: Hash[Symbol, Symbol]
+
+    # What runs a text, which may make any.
+    EVALS: Array[Symbol]
+
+    # The classes whose `new` or `define` makes a reader for each argument.
+    RECORDS: Hash[Symbol, String]
+
+    MAKING: Set[String]
+
+    # What a text holds that may make a conversion.
+    WORD: Regexp
+
+    # What Outline.code writes for a part of a string that code computes.
+    COMPUTED: String
 
     BARE: Regexp
 
@@ -43,6 +63,58 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # : (Hash[String, String]) -> Hash[String, String]
     def self.strange: (Hash[String, String]) -> Hash[String, String]
+
+    # The method that a call calls and what it hands to it, through a `send`
+    # whose text says the name. nil where the text builds the name from
+    # literals in a way that is not read here, so it may be any.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> [Symbol?, Array[Prism::Node]]
+    def self.reached: (Prism::CallNode) -> [ Symbol?, Array[Prism::Node] ]
+
+    # Whether an expression holds a literal text, as `"to_" + "i"` does.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.builds?: (Prism::Node) -> bool
+
+    # What may give a local another value.
+    OTHERS: Array[singleton(Prism::Node)]
+
+    # The code that a call runs, where a literal gives it.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> String?
+    def self.run: (Prism::CallNode) -> String?
+
+    # The conversions that a call may make under a name that its text does
+    # not show to be another.
+    # @rbs node: Prism::CallNode
+    # @rbs quiet: Set[Prism::Node]
+    # : (Prism::CallNode, Set[Prism::Node]) -> Array[String]
+    def self.made: (Prism::CallNode, Set[Prism::Node]) -> Array[String]
+
+    # The arguments that name what a maker makes.
+    # @rbs name: Symbol
+    # @rbs given: Array[Prism::Node]
+    # : (Symbol, Array[Prism::Node]) -> Array[Prism::Node]
+    def self.naming: (Symbol, Array[Prism::Node]) -> Array[Prism::Node]
+
+    # The conversions that an expression may name. A plain literal is for
+    # `named` to read.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[String]
+    def self.may_be: (Prism::Node) -> Array[String]
+
+    # The conversions that a name in a text of code may be, where the text
+    # computes a part of it.
+    # @rbs name: String
+    # : (String) -> Array[String]
+    def self.computed: (String) -> Array[String]
+
+    # The reads of the parameter of a block that runs over a list of
+    # literals, as in `%i[a b].each { |name| define_method(name) }`. The
+    # list says each name.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Array[Prism::Node]
+    def self.listed: (Prism::CallNode) -> Array[Prism::Node]
 
     # A text, with each name that it hides after it, for a search.
     # @rbs text: String

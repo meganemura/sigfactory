@@ -39,13 +39,31 @@ class ConversionsTest < Minitest::Test
     ['"it says def to_i = :many"', 'class_eval "def to_i = 3"', 'class_eval "value.to_i"', 'value.send(:"to_\x69")', '"a\n#{b}"'].each { |text| assert_empty strange(text), text }
   end
 
+  # A call that makes a method counts unless its text shows another name.
+  def test_a_call_that_makes_a_method_under_a_name_it_does_not_show
+    every = %w[to_i to_f to_d to_s]
+    ["class_eval 'alias_method :\"to_\\x69\", :x'", 'alias_method "to_" + "i", :x', "alias_method name, :x", "define_method(name) { 1 }", "define_singleton_method(name) { 1 }", "send(:define_method, name) { 1 }",
+     'send("define_" + "method", name) { 1 }', "class_eval code", "class_eval \"def \#{name} = 1\"", "class_eval \"\#{code}\"", "class_eval \"alias \#{name} x\"", "send(:class_eval, code)", "box.instance_eval(code)",
+     "method(:define_method).call(name)", "attr_reader(*names)", "attr_accessor name", "def_delegator :@a, :b, name", "Struct.new(*names)", "Data.define(name)", 'alias_method ["to", "i"].join("_"), :x',
+     "NAMES.each { |name| define_method(name) { 1 } }", "%i[a b].each { |name| name = other; define_method(name) { 1 } }", 'class_eval "def to_" + "i = 1"'].each do |text|
+      names = strange(text)
+      assert names == every || names == ["to_i"], "#{text}: #{names}"
+    end
+    assert_equal %w[to_i], strange("class_eval 'alias_method :\"to_\\x69\", :x'")
+    assert_equal every, strange('alias_method "to_" + "i", :x')
+    assert_equal every, strange("define_method(\"to_\#{kind}\") { 1 }")
+    ["define_method(\"\#{name}?\") { 1 }", "alias_method :\"plain_\#{name}\", name", "define_method(:label) { 1 }", "%i[a b].each { |name| define_method(name) { 1 } }", "class_eval \"def \#{name}=(value)\\n  1\\nend\"",
+     "class_eval \"def label = \#{body}\"", "send(name, 1)", "send(\"\#{name}=\", 1)", "instance_eval(&block)", "class_eval { attr_reader :a }", "attr_reader :a, :b", "Struct.new(:a, keyword_init: true)", "Box.new(*names)",
+     "alias_method :label, name"].each { |text| assert_empty strange(text), text }
+  end
+
   # A conversion that ends with a call of Kernel shows the class only where
   # no text gives the name of that method to anything else.
   def test_a_method_of_kernel_that_a_text_replaces
     ["alias Integer replacement", "undef Integer", "undef code, Integer", "alias_method :Integer, :replacement", "define_method(\"Integer\") { \"none\" }", "define_method(:Integer) { \"none\" }",
      "%i[Integer].each { |name| define_method(name) { 1 } }", "{ Integer: :code }.each { |to, from| alias_method to, from }", "def self.Integer(value) = value", "class_eval \"alias Integer code\"",
      "class_eval <<~CODE\n  def Integer(*) = 1\nCODE"].each do |text|
-      assert_equal %w[to_i], Sigfactory::Conversions.strange("app/a.rb" => "def to_i = Integer(code)", "lib/b.rb" => text).keys, text
+      assert_includes Sigfactory::Conversions.strange("app/a.rb" => "def to_i = Integer(code)", "lib/b.rb" => text).keys, "to_i", text
     end
     assert_equal %w[to_i], strange("alias raise replacement\ndef to_i = raise")
     assert_equal %w[to_s], strange("def String(value) = value\ndef to_i = Integer(code)\ndef to_s = String(code)")

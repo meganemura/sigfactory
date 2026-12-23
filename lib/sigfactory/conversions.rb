@@ -15,10 +15,12 @@ module Sigfactory
   # Steep.
   #
   # It lists what shows the class and never what is strange, since a list of
-  # strange bodies is never whole. Only a conversion that the text names
-  # counts: one whose name the code computes stays with the premise that
-  # the type states. A conversion that calls the same one on another object
-  # is as good as that one, which is read where it is written.
+  # strange bodies is never whole. The same holds for the calls that make a
+  # method: one counts as making every conversion unless its text shows
+  # that the name is another. A call that takes any method's name from a
+  # value, as `send(name)` does, stays with the premise that the type
+  # states. A conversion that calls the same one on another object is as
+  # good as that one, which is read where it is written.
   module Conversions
     # What Ruby's own conversion gives, as the literals that give it.
     GIVES = {
@@ -34,7 +36,24 @@ module Sigfactory
     # What answers a conversion that its object has no method for. Every
     # object has a to_s, but one that starts from nothing.
     MISSING = "method_missing" #: String
-    CODE = /\b(?:#{ClosedWorld::STRING_EVALS.join("|")})\b/ #: Regexp
+    ALL = [*GIVES.keys, MISSING].freeze #: Array[String]
+
+    # The calls that make a method, with how the text says its name: the
+    # first argument, the last one, or each.
+    MAKERS = {
+      define_method: :first, define_singleton_method: :first, alias_method: :first,
+      attr: :each, attr_reader: :each, attr_accessor: :each,
+      def_delegator: :last, def_instance_delegator: :last, def_delegators: :each, def_instance_delegators: :each
+    }.freeze #: Hash[Symbol, Symbol]
+    # What runs a text, which may make any.
+    EVALS = ClosedWorld::STRING_EVALS #: Array[Symbol]
+    # The classes whose `new` or `define` makes a reader for each argument.
+    RECORDS = { new: "Struct", define: "Data" }.freeze #: Hash[Symbol, String]
+    MAKING = (MAKERS.keys + EVALS).to_set(&:to_s).freeze #: Set[String]
+    # What a text holds that may make a conversion.
+    WORD = /to_[ifds]\b|method_missing|\b(?:#{MAKING.join("|")}|alias|Struct|Data|#{ClosedWorld::SENDS.join("|")})\b/ #: Regexp
+    # What Outline.code writes for a part of a string that code computes.
+    COMPUTED = "__computed" #: String
     BARE = /\b(?:BasicObject|ProxyObject|undef|undef_method)\b/ #: Regexp
 
     # The calls whose first argument is a name they call or ask for.
@@ -55,7 +74,7 @@ module Sigfactory
     def self.strange(texts)
       # The searches read each text with its hidden names beside it.
       shown = texts.transform_values { shown(_1) }
-      asked = texts.select { |path, _| shown.fetch(path).match?(/to_[ifds]\b|method_missing/) }.sort.to_h
+      asked = texts.select { |path, _| shown.fetch(path).match?(WORD) }.sort.to_h
       return {} if asked.empty?
 
       # Few conversions end with a call of Kernel, so a text is read for
@@ -63,8 +82,6 @@ module Sigfactory
       answered = {} #: Hash[Symbol, bool]
       replaced = ->(name) { answered.fetch(name) { answered[name] = texts.any? { |path, text| shown.fetch(path).match?(/\b#{name}\b/) && replaced?(text, name) } } } #: ^(Symbol) -> bool
       bare = shown.each_value.any? { _1.match?(BARE) }
-      # A string is code only where some text runs one.
-      runs = shown.each_value.any? { _1.match?(CODE) }
       missing = bare ? GIVES.keys : GIVES.keys - ["to_s"]
       found = {} #: Hash[String, String]
       asked.each do |path, text|
@@ -74,12 +91,138 @@ module Sigfactory
           line = within || node.location.start_line
           named(node, quiet, replaced).flat_map { _1 == MISSING ? missing : [_1] }.each { |name| found[name] ||= "#{path}:#{line}" }
           nodes.concat(node.compact_child_nodes.map { [_1, within] })
-          code = Outline.code(node) if runs
-          nodes << [Prism.parse(code).value, line] if code&.match?(/to_[ifds]\b|method_missing/)
+          code = node.is_a?(Prism::CallNode) ? run(node) : nil
+          nodes << [Prism.parse(code).value, line] if code
         end
       end
       found
     end
+
+    # The method that a call calls and what it hands to it, through a `send`
+    # whose text says the name. nil where the text builds the name from
+    # literals in a way that is not read here, so it may be any.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> [Symbol?, Array[Prism::Node]]
+    def self.reached(node)
+      name = node.name
+      given = node.arguments&.arguments || []
+      while (ClosedWorld::SENDS + ClosedWorld::TRIES).include?(name) && (first = given.first)
+        given = given.drop(1)
+        said = Outline.spelled(first)
+        return [builds?(first) && MAKING.any? { Outline.named_like(first).match?(_1) } ? nil : name, given] if said.nil?
+
+        name = said.to_sym
+      end
+      [name, given]
+    end
+    private_class_method :reached
+
+    # Whether an expression holds a literal text, as `"to_" + "i"` does.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.builds?(node) = node.is_a?(Prism::StringNode) || node.is_a?(Prism::SymbolNode) || node.compact_child_nodes.any? { builds?(_1) }
+    private_class_method :builds?
+
+    # What may give a local another value.
+    OTHERS = [
+      Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableTargetNode,
+      Prism::ParametersNode, Prism::BlockParametersNode
+    ].freeze #: Array[singleton(Prism::Node)]
+
+    # The code that a call runs, where a literal gives it.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> String?
+    def self.run(node)
+      name, given = reached(node)
+      first = given.first
+      name && first && EVALS.include?(name) ? Outline.code(first) : nil
+    end
+    private_class_method :run
+
+    # The conversions that a call may make under a name that its text does
+    # not show to be another.
+    # @rbs node: Prism::CallNode
+    # @rbs quiet: Set[Prism::Node]
+    #: (Prism::CallNode, Set[Prism::Node]) -> Array[String]
+    def self.made(node, quiet)
+      name, given = reached(node)
+      return quiet.include?(node) ? [] : ALL if name.nil? || (name.to_s == COMPUTED && node.receiver.nil?)
+      # A maker handed on as a value, such as method(:define_method).
+      return MAKING.include?(Outline.spelled(given.first).to_s) ? ALL : [] if ClosedWorld::METHOD_OBJECTS.include?(name)
+
+      if EVALS.include?(name)
+        first = given.first or return []
+        code = Outline.code(first)
+        return code.nil? || !Prism.parse(code).success? ? ALL : []
+      end
+
+      receiver = node.receiver
+      last = receiver.name.to_s if receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)
+      said = RECORDS[name] == last && last ? given.reject { _1.is_a?(Prism::KeywordHashNode) } : naming(name, given)
+      said.flat_map { quiet.include?(_1) ? [] : may_be(_1) }.uniq
+    end
+    private_class_method :made
+
+    # The arguments that name what a maker makes.
+    # @rbs name: Symbol
+    # @rbs given: Array[Prism::Node]
+    #: (Symbol, Array[Prism::Node]) -> Array[Prism::Node]
+    def self.naming(name, given)
+      case MAKERS[name]
+      when :first then given.first(1)
+      when :last then given.any?(Prism::SplatNode) ? given : given.last(1)
+      when :each then given
+      else []
+      end
+    end
+    private_class_method :naming
+
+    # The conversions that an expression may name. A plain literal is for
+    # `named` to read.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Array[String]
+    def self.may_be(node)
+      said = Outline.spelled(node)
+      return computed(said) if said
+
+      like = Outline.named_like(node)
+      ALL.select { like.match?(_1) }
+    end
+    private_class_method :may_be
+
+    # The conversions that a name in a text of code may be, where the text
+    # computes a part of it.
+    # @rbs name: String
+    #: (String) -> Array[String]
+    def self.computed(name)
+      return [] unless name.include?(COMPUTED)
+
+      like = /\A#{Regexp.escape(name).gsub(COMPUTED, ".*")}\z/m
+      ALL.select { like.match?(_1) }
+    end
+    private_class_method :computed
+
+    # The reads of the parameter of a block that runs over a list of
+    # literals, as in `%i[a b].each { |name| define_method(name) }`. The
+    # list says each name.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> Array[Prism::Node]
+    def self.listed(node)
+      list = node.receiver
+      block = node.block
+      return [] unless node.name == :each && list.is_a?(Prism::ArrayNode) && list.elements.all? { Outline.spelled(_1) } && block.is_a?(Prism::BlockNode)
+
+      parameters = block.parameters
+      return [] unless parameters.is_a?(Prism::BlockParametersNode) && parameters.slice.match?(/\A\|\s*\w+\s*\|\z/)
+
+      name = parameters.slice.delete("| \n")
+      nodes = [block.body].compact #: Array[Prism::Node]
+      nodes.each { nodes.concat(_1.compact_child_nodes) }
+      reads = nodes.select { _1.is_a?(Prism::LocalVariableReadNode) && _1.name.to_s == name }
+      # A write of the local, or a parameter of its name, gives another.
+      nodes.any? { OTHERS.include?(_1.class) && _1.slice.match?(/\b#{name}\b/) } ? [] : reads
+    end
+    private_class_method :listed
 
     # A text, with each name that it hides after it, for a search.
     # @rbs text: String
@@ -135,20 +278,26 @@ module Sigfactory
     #: (Prism::Node, Set[Prism::Node], ^(Symbol) -> bool) -> Array[String]
     def self.named(node, quiet, replaced)
       case node
-      when Prism::DefNode then written(node, replaced)
+      when Prism::DefNode
+        # A part of a body that code computes makes no method of its own.
+        inside = [node.body].compact #: Array[Prism::Node]
+        inside.each { inside.concat(_1.compact_child_nodes) }
+        inside.each { quiet << _1 if _1.is_a?(Prism::CallNode) && _1.name.to_s == COMPUTED }
+        written(node, replaced) + computed(node.name.to_s)
       when Prism::BlockArgumentNode
         expression = node.expression
         quiet << expression if expression
         []
       when Prism::CallNode
         called(node).each { quiet << _1 }
-        []
+        listed(node).each { quiet << _1 }
+        made(node, quiet)
       when Prism::UndefNode
         node.names.each { quiet << _1 }
         []
       when Prism::AliasMethodNode
         quiet << node.old_name
-        []
+        may_be(node.new_name)
       when Prism::SymbolNode, Prism::StringNode, Prism::InterpolatedSymbolNode, Prism::InterpolatedStringNode
         name = Outline.spelled(node)
         name && (GIVES.key?(name) || name == MISSING) && !quiet.include?(node) ? [name] : []

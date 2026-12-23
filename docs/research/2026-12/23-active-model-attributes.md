@@ -60,7 +60,7 @@ An attribute has a type where all of these hold, for its class and for each clas
 | `:string`, `:immutable_string` | `::_ToS` | every object has one |
 | `:boolean` | `untyped` | every value gives true, false, or nil |
 
-- **C6. Every conversion the app writes shows its class.** A cast calls `to_i`, `to_f`, `to_d`, or `to_s` on a value it does not know, and keeps the answer. So the types that call one go where a text of the app gives an object that conversion, unless every end of its def shows that it gives the class of Ruby's own. An end shows it as a literal of the class, `nil`, `super`, a `raise`, `Integer(...)` and the like, or a call of the same conversion on another object, as `def to_s = value.to_s` does. Any other end takes the types away: a method, a constant, a variable, a product. So does the name of a conversion wherever a text hands it on: a member of a `Struct`, a key of an `OpenStruct`, `attr_reader`, `define_method`, an alias. A `method_missing` with an end that is not `super` takes the types that call `to_i`, `to_f`, or `to_d`. `map(&:to_i)` and `send(:to_i)` only call one, and a `delegate` is as good as the conversion it reaches, which is read where it is written.
+- **C6. Every conversion the app writes shows its class.** A cast calls `to_i`, `to_f`, `to_d`, or `to_s` on a value it does not know, and keeps the answer. So the types that call one go where a text of the app gives an object that conversion, unless every end of its def shows that it gives the class of Ruby's own. An end shows it as a literal of the class, `nil`, `super`, a `raise`, `Integer(...)` and the like, or a call of the same conversion on another object, as `def to_s = value.to_s` does. Any other end takes the types away: a method, a constant, a variable, a product. So does the name of a conversion wherever a text hands it on: a member of a `Struct`, a key of an `OpenStruct`, `attr_reader`, `define_method`, an alias. A call that makes a method, such as `define_method`, `alias_method`, `attr_reader`, or a `class_eval` of a string, counts as making each of the four unless its text shows that the name is another: a plain literal, a literal part that none of the four has, as in `define_method("#{name}?")`, or an `each` over a list of literals. A `method_missing` with an end that is not `super` takes the types that call `to_i`, `to_f`, or `to_d`. `map(&:to_i)` and `send(:to_i)` only call one, and a `delegate` is as good as the conversion it reaches, which is read where it is written.
 
 What C5 and C6 leave is a premise with a name: whatever reaches `new`, `assign_attributes`, `attributes=`, or a writer converts as Ruby's own classes do. Its `to_i` gives an `Integer`, its `to_f` a `Float`, its `to_d` a `BigDecimal`, and its `to_s` a `String`. The keys of `new` and `assign_attributes` are untyped, so a value whose type the checker does know passes there too. `sigfactory assumed` prints the sentence for each attribute that has a type. A model's columns stand on the same one today without saying so, and that is one question for both.
 
@@ -72,12 +72,12 @@ Each of the 52 classes became the files of a booted app of its own, and sigfacto
 
 | Result | Classes |
 |---|---:|
-| The attribute is untyped, with the place that takes the type away | 36 |
+| The attribute is untyped, with the place that takes the type away | 38 |
 | The attribute has its type, and every value holds it | 6 |
 | The type stays, and the check refuses the call that writes the value | 6 |
-| The type stays on the premise | 4 |
+| The type stays on the premise | 2 |
 
-The last four write an object whose `to_i` gives another class, and no text says so in a form that C6 reads: a `delegate`, an `OpenStruct` of a JSON text, and two whose methods have computed names. The checker sees an untyped value, or a `to_i` with no type.
+The last two write an object whose `to_i` gives another class, and no text says so in a form that C6 reads: a `delegate`, and an `OpenStruct` of a JSON text. The checker sees an untyped value, or a `to_i` with no type.
 
 Ten apps with ordinary code beside the form kept the type. The code was a type class of the app's own, a controller with its own `@attributes`, a class method that declares an attribute, and a method with an argument called `attribute`, among others.
 
