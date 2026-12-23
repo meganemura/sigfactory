@@ -92,6 +92,9 @@ class ShownValuesTest < Minitest::Test
       "take({ a: \"X\" }.transform_values(&:downcase))" => [],
       "take({ a: \"X\".downcase })" => %w[x],
       "take({ a: %w[x y] })" => %w[x y],
+      "take({ a: \"x\" }.merge({ a: \"y\" }) { |_, old, _| old })" => [],
+      "row = { a: \"x\" }\nrow.update({ a: \"y\" }) { |_, old, _| old }\ntake(row)" => [],
+      "row = { a: \"x\" }\nrow.merge!({ b: \"y\" }) { |_, old, _| old }\ntake(row)" => %w[x],
       "take({ a: text })" => []
     }.each { |text, expected| assert_equal [expected], shown(text).map { _1.keys.fetch("a").names }, text }
   end

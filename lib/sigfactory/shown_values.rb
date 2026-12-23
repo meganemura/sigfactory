@@ -226,7 +226,7 @@ module Sigfactory
       return revalued(held) if name == :transform_values
       return block.nil? || name == :tap ? held : UNKNOWN if SAME.include?(name)
       return block.nil? && given.empty? && !held.list ? held.with(keys: {}, names: held.names.map { _1.public_send(name) }) : UNKNOWN if TEXTS.include?(name)
-      return added(held, given).with(none: false) if ADDS.include?(name)
+      return settled(added(held, given), [held, *given], block).with(none: false) if ADDS.include?(name)
       return added(join(given), [held]).with(none: false) if DEFAULTS.include?(name)
 
       case name
@@ -294,6 +294,18 @@ module Sigfactory
 
       again = all.keys.size < [held, *given].sum { _1.keys.size }
       all.with(keys: given.reduce(held.keys) { |keys, one| keys.merge(one.keys) }, whole: all.whole && !again)
+    end
+
+    # A merge with a block asks it for the value of each key that more than
+    # one of the Hashes has.
+    # @rbs held: Shown
+    # @rbs from: Array[Shown]
+    # @rbs block: Prism::Node?
+    #: (Shown, Array[Shown], Prism::Node?) -> Shown
+    def settled(held, from, block)
+      return held unless block
+
+      held.with(keys: held.keys.to_h { |key, one| [key, from.count { _1.keys.key?(key) } > 1 ? UNKNOWN : one] })
     end
 
     # @rbs held: Shown
@@ -483,7 +495,7 @@ module Sigfactory
       end
 
       given = arguments(path, _ = node, seen)
-      if MERGED.include?(name) then added(held, given)
+      if MERGED.include?(name) then settled(added(held, given), [held, *given], (_ = node).block)
       elsif DEFAULTS.include?(name) then added(join(given), [held])
       elsif PUSHED.include?(name) then held.list ? join([held, *given]) : UNKNOWN
       elsif TAKEN.include?(name) then without(held, given)

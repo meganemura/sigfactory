@@ -227,6 +227,14 @@ module Sigfactory
     # : (Shown, Array[Shown]) -> Shown
     def added: (Shown, Array[Shown]) -> Shown
 
+    # A merge with a block asks it for the value of each key that more than
+    # one of the Hashes has.
+    # @rbs held: Shown
+    # @rbs from: Array[Shown]
+    # @rbs block: Prism::Node?
+    # : (Shown, Array[Shown], Prism::Node?) -> Shown
+    def settled: (Shown, Array[Shown], Prism::Node?) -> Shown
+
     # @rbs held: Shown
     # @rbs given: Array[Shown]
     # : (Shown, Array[Shown]) -> Shown

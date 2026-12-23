@@ -49,6 +49,7 @@ class WideArgumentsTest < Minitest::Test
     "attributes = { status: \"paid\" }.merge(status: \"padi\"); Order.new(attributes)" => "Order.status takes",
     "attributes = { total: \"x\", note: text }; Order.new(attributes)" => "Order.total takes Money or Integer, not String.",
     "filters = { status: %w[paid padi] }; Order.where(filters)" => "Order.status takes",
+    "attributes = { status: \"paid\" }.merge({ status: \"padi\" }) { |_, old, _| old }; Order.new(attributes)" => nil,
     "attributes = { quantity: 3 }; Customer.new(attributes)" => "Customer has no column quantity.",
     "attributes = { name: text }; copy = attributes; attributes[:nmae] = text; Customer.new(copy)" => "Cannot find compatible overloading",
     "attributes = { name: text }; copy = attributes; copy[:nmae] = text; Customer.new(attributes)" => "Cannot find compatible overloading",
