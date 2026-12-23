@@ -125,7 +125,7 @@ module Sigfactory
     # The macros that make a method which passes on what it gets to the
     # method they name, and the calls that run the one they name on what
     # they hold. No call of the name stands in the text for either.
-    PASSING = (%i[delegate def_delegator def_delegators def_instance_delegator def_instance_delegators instance_delegate enum_for to_enum] + Folds::NAMES).freeze #: Array[Symbol]
+    PASSING = (%i[delegate def_delegator def_delegators def_instance_delegator def_instance_delegators instance_delegate single_delegate def_single_delegator def_single_delegators enum_for to_enum] + Folds::NAMES).freeze #: Array[Symbol]
 
     # What may stand between two characters of a name: the end of a literal
     # and the next one beside it, or a line that a backslash carries on.

@@ -679,6 +679,7 @@ end
   def test_a_call_of_a_library_that_sends_a_name_opens_the_method
     typed = ->(line) { decide(method, [call], P.names_in(PATH, "class Other\n  def go(held, name, memo) = #{line}\nend\n")).fetch("item") }
     ["held.enum_for(name, memo)", "send_action(name, memo)", "assert_operator(held, name, memo)", "RubyVM::InstructionSequence.compile(name).eval", "def_delegator(:@held, name, :other)",
+     "def_single_delegator(:@held, name, :other)", "def_single_delegators(:@held, *name)", "single_delegate([name] => :@held)",
      ":enum_for.to_proc.call(held, name, memo)", "held.method(:enum_for).call(name, memo)", "Kernel.instance_method(:to_enum).bind_call(held, name, memo)", "held.send(:enum_for, name, memo)"].each do |line|
       assert_equal "a call at #{PATH}:2 names the method it calls at run time, so sigfactory leaves its parameters untyped", typed.(line), line
     end

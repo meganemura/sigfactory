@@ -357,7 +357,7 @@ module Sigfactory
 
     # The calls that make a method, or an enumerator, that runs another by
     # its name.
-    NAME_TAKERS = %i[alias_method delegate def_delegator def_delegators def_instance_delegator def_instance_delegators instance_delegate to_enum enum_for].freeze #: Array[Symbol]
+    NAME_TAKERS = %i[alias_method delegate def_delegator def_delegators def_instance_delegator def_instance_delegators instance_delegate single_delegate def_single_delegator def_single_delegators to_enum enum_for].freeze #: Array[Symbol]
 
     # The calls that run a string as Ruby.
     CODE_TAKERS = %i[eval instance_eval class_eval module_eval].freeze #: Array[Symbol]
