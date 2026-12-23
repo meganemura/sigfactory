@@ -35,6 +35,8 @@ module Sigfactory
 
     @generic_tails: bool
 
+    @own_raises: Array[Symbol]?
+
     @raise_ends: bool
 
     @steepfile: String
@@ -313,6 +315,12 @@ module Sigfactory
     # @rbs path: String
     # : (String) -> String
     def source: (String) -> String
+
+    # The names of Ruby's methods that never return which a checked file
+    # defines too, or spells where a call may define it (OrRaise). Read once,
+    # and only where some text asks.
+    # : () -> Array[Symbol]
+    def own_raises: () -> Array[Symbol]
 
     # The text with test/ and spec/ where check_tests is on, db/ where
     # check_db is on, and the app's other Ruby where check_scripts is on,
