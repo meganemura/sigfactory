@@ -79,8 +79,18 @@ module Sigfactory
   # when a file the facts depend on changed.
   class Workspace
     FACTS = ".sigfactory/facts.json" #: String
-    # What GitHub folds in a diff.
-    ATTRIBUTES = "facts.json linguist-generated=true\nfacts/*.json linguist-generated=true\n" #: String
+    # What git leaves out of a new app: the files a run makes again from the
+    # app and its code. The baseline and the signatures are not among them.
+    IGNORED = <<~TEXT #: String
+      # sigfactory makes these again from the app. Commit the rest of this
+      # folder and sig/sigfactory/.
+      /facts.json
+      /facts/
+      /facts.*.json
+      /request.*.json
+      /results.json
+      /cache/
+    TEXT
     BASELINE = ".sigfactory/baseline.json" #: String
     RESULTS = ".sigfactory/results.json" #: String
     # Research (SIGFACTORY_LEDGER=1): each decision with what it stands on
@@ -175,6 +185,11 @@ module Sigfactory
     #: (Facts) -> void
     def write_facts(facts)
       folder = File.dirname(File.join(@root, FACTS))
+      # An app that commits its facts keeps doing so: a list written there
+      # would leave out only the file of the next gem. Such an app has facts,
+      # or the .gitattributes that sigfactory once wrote for them.
+      FileUtils.mkdir_p(folder)
+      File.write(File.join(folder, ".gitignore"), IGNORED) if %w[.gitignore .gitattributes facts.json].none? { File.exist?(File.join(folder, _1)) }
       files = facts.files
       gone = Dir.glob("facts/*.json", base: folder) - files.keys
       changed = files.reject { |path, text| (full = File.join(folder, path)) && File.file?(full) && File.read(full, encoding: "UTF-8") == text }
@@ -184,10 +199,6 @@ module Sigfactory
       gone.each { FileUtils.rm_f(File.join(folder, _1)) }
       gems.each { |path, text| File.write(File.join(folder, path), text) }
       File.write(File.join(@root, FACTS), files.fetch("facts.json")) unless changed.empty? && gone.empty?
-      # A review reads what changed in the code, and these are written from
-      # it. A file the app has is the app's to keep.
-      attributes = File.join(folder, ".gitattributes")
-      File.write(attributes, ATTRIBUTES) unless File.exist?(attributes)
     end
 
     # The shelf as committed, or nil when the app has none. A file this
@@ -223,12 +234,6 @@ module Sigfactory
       full = File.expand_path(path, Dir.pwd)
       full.start_with?("#{@root}/") ? full.delete_prefix("#{@root}/") : path
     end
-
-    # The first input file that changed since the facts were written, nil
-    # when none did.
-    # @rbs facts: Facts
-    #: (Facts) -> String?
-    def changed_input(facts) = facts.inputs.reread(@root).changes_since(facts.inputs).first
 
     # Whether another Ruby wrote the facts than the one that runs now.
     # sigfactory boots the app on the Ruby it runs on itself, so this is
@@ -349,6 +354,10 @@ module Sigfactory
         FileUtils.rm_f([scratch, request])
       end
     end
+
+    # The environment bin/rails runner boots the app in, as Rails picks it.
+    #: () -> String
+    def environment = [ENV["RAILS_ENV"], ENV["RACK_ENV"]].compact.reject(&:empty?).first || "development"
 
     # Why sigfactory can read neither a Rails app nor a plain project
     # here, nil when it can.
@@ -2482,6 +2491,39 @@ module Sigfactory
       end
     end
 
+    # Runs the block, which may write the signatures, and gives the first
+    # file it left otherwise than it was. Where there is one, or the block
+    # raises, every file is put back.
+    #: () { () -> void } -> String?
+    def holding_signatures
+      texts = -> { written_signatures.to_h { [_1, File.binread(File.join(@root, _1))] } } #: ^() -> Hash[String, String]
+      before = texts.call
+      held = false #: bool
+      begin
+        yield
+        after = texts.call
+        stale = (before.keys | after.keys).sort.find { before[_1] != after[_1] }
+        held = stale.nil?
+        stale
+      ensure
+        put_back(before) unless held
+      end
+    end
+
+    # @rbs before: Hash[String, String]
+    #: (Hash[String, String]) -> void
+    def put_back(before)
+      (written_signatures - before.keys).each { File.delete(File.join(@root, _1)) }
+      before.each do |path, text|
+        full = File.join(@root, path)
+        next if File.file?(full) && File.binread(full) == text
+
+        FileUtils.mkdir_p(File.dirname(full))
+        File.binwrite(full, text)
+      end
+      remove_empty_directories
+    end
+
     # The most rounds of writing and checking before sigfactory stops
     # looking for types that no longer change.
     ROUNDS = 12 #: Integer
@@ -2868,7 +2910,7 @@ module Sigfactory
       project.exact_joins(true)
       project.generic_tails(true) if ENV["SIGFACTORY_GENERIC_TAIL"] == "1"
       checked = project.checked_files.select { _1.end_with?(".rb") }
-      key = results_key(facts, checked + project.dependency_signatures)
+      key = decisions_key(project, facts)
       writes = written_variables(project.checked_files, facts, declared)
       calls = module_calls(project.checked_files)
       if (kept = decisions(key))
@@ -3939,6 +3981,18 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
 
       ViewVariables.decide(texts, facts, Templates.viewed(facts, @contracts), variables, assignments, replaced: replaced_halts(texts, facts))
     end
+
+    # The decisions RESULTS holds for the project's code as it is now, nil
+    # when it holds none for it.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    #: (Project, Facts) -> Results::Decisions?
+    def kept_decisions(project, facts) = decisions(decisions_key(project, facts))
+
+    # @rbs project: Project
+    # @rbs facts: Facts
+    #: (Project, Facts) -> String
+    def decisions_key(project, facts) = results_key(facts, project.checked_files.select { _1.end_with?(".rb") } + project.dependency_signatures)
 
     # The decisions RESULTS holds for the key, nil when it holds none or
     # holds them for other inputs.

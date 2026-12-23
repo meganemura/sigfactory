@@ -3770,7 +3770,8 @@ module Sigfactory
         index[[owner, name]]
       end
 
-      # The public method of the name that a contract can type: one the
+      # The method of the name that a contract can type, a private one too,
+      # which a class of the app calls on itself: one the
       # skeleton of a class or module outside the app's code writes, of
       # its instances or of its own object (`Owner::<<self`), one a
       # library made on a model of the app, or one a library defines on a
@@ -3788,7 +3789,7 @@ module Sigfactory
                   end
         return unless methods
 
-        methods.find { _1.singleton == singleton && _1.name == name && _1.visibility == "public" }
+        methods.find { _1.singleton == singleton && _1.name == name && _1.visibility != "protected" }
       end
 
       # Why a def whose type names a class the booted app decides stays
