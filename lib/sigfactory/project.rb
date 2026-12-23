@@ -3522,7 +3522,7 @@ module Sigfactory
       if member.respond_to?(:overloading?) && member.overloading?
         whole = method_types_of(name)
         return overload_values(overloads) + [Overloads::Overload.new(required: 0, optional: 0, rest: true, required_keywords: [], optional_keywords: [], rest_keywords: true,
-                                                                       block: "optional", returns: "<unread>", any: true)] unless whole
+                                                                       block: "optional", returns: "<unread>", any: true, yields: nil)] unless whole
 
         overloads = whole
       end
@@ -3660,11 +3660,11 @@ module Sigfactory
             required: function.required_positionals.size + function.trailing_positionals.size,
             optional: function.optional_positionals.size, rest: !function.rest_positionals.nil?,
             required_keywords: function.required_keywords.keys.map(&:to_s), optional_keywords: function.optional_keywords.keys.map(&:to_s),
-            rest_keywords: !function.rest_keywords.nil?, block: block, returns: returns, any: false
+            rest_keywords: !function.rest_keywords.nil?, block: block, returns: returns, any: false, yields: Overloads.yields(method_type.block)
           )
         else
           Overloads::Overload.new(required: 0, optional: 0, rest: true, required_keywords: [], optional_keywords: [], rest_keywords: true,
-                                  block: block, returns: returns, any: true)
+                                  block: block, returns: returns, any: true, yields: Overloads.yields(method_type.block))
         end
       end
     end

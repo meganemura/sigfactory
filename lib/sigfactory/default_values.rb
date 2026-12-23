@@ -19,8 +19,9 @@ module Sigfactory
   # it runs the first line of the body, so a method of the class around that
   # holds nothing else gives the expression the same names. What could tell the
   # two apart is left out: a local (another parameter), a block that the
-  # method takes, `super`, and a def that stands in a block or in another
-  # def. The page is read like a template's (PageHolds), so a value that the
+  # method takes, `super`, an instance variable, which a call from
+  # `initialize` may read before its write, and a def that stands in a block or
+  # in another def. The page is read like a template's (PageHolds), so a value that the
   # checker may be wrong about, a list, a hash, and `self` have no type.
   #
   # A parameter still takes the default only where a call leaves it out, and
@@ -37,7 +38,7 @@ module Sigfactory
     # What reads the call or the def around it, not the object alone.
     AROUND = [Prism::YieldNode, Prism::SuperNode, Prism::ForwardingSuperNode, Prism::ReturnNode, Prism::DefNode, Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode,
               Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableTargetNode,
-              Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode].freeze #: Array[singleton(Prism::Node)]
+              Prism::InstanceVariableReadNode, Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode].freeze #: Array[singleton(Prism::Node)]
     CALLS_AROUND = %i[binding block_given? __method__ __callee__ caller caller_locations local_variables].freeze #: Array[Symbol]
 
     # @rbs @pages: Array[Templates::Read]
@@ -64,9 +65,7 @@ module Sigfactory
         place = @places[[call.path, call.line]] or next
         next unless call.name == "format" && call.arguments.size == 2
 
-        kind, type = call.arguments.fetch(1)
-        # A guard may hold a variable that reads with a nil here.
-        next if kind == "ivar" && Results.arms(type).include?("nil")
+        type = call.arguments.fetch(1).last
 
         found[place] = type if Results.unwritten(type).nil?
       end
@@ -139,19 +138,15 @@ module Sigfactory
     # @rbs value: Prism::Node
     #: (Prism::Node) -> bool
     def alone?(value)
-      reads = [] #: Array[Symbol]
-      bound = [] #: Array[Symbol]
-      nodes = [value] #: Array[Prism::Node]
-      nodes.each do |node|
+      nodes = [[value, []]] #: Array[[Prism::Node, Array[Symbol]]]
+      nodes.each do |node, bound|
         return false if AROUND.any? { node.is_a?(_1) } || (node.is_a?(Prism::CallNode) && CALLS_AROUND.include?(node.name)) || heredoc?(node)
+        return false if node.is_a?(Prism::LocalVariableReadNode) && !bound.include?(node.name)
 
-        case node
-        when Prism::LocalVariableReadNode then reads << node.name
-        when Prism::BlockNode, Prism::LambdaNode then bound.concat(node.locals)
-        end
-        nodes.concat(node.compact_child_nodes)
+        bound += node.locals if node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode)
+        node.compact_child_nodes.each { nodes << [_1, bound] }
       end
-      (reads - bound).empty?
+      true
     end
 
     # The text of a heredoc stands apart from the expression.

@@ -7,7 +7,8 @@ module Sigfactory
   # untyped argument fits, so its type holds for that overload alone; the
   # type is still exact when every overload the call's shape can reach
   # returns the same type, as `where(id: x)` gives the relation whichever
-  # overload takes the hash. An overload is reachable when it takes as many
+  # overload takes the hash, and, where the call has a block, hands it the
+  # same types: a block may keep what it gets in a local of the method. An overload is reachable when it takes as many
   # positional arguments as the call passes, takes its keywords, and takes
   # or leaves out a block as the call does: a parameter at a position takes
   # some value, so the shape alone decides. Return types are compared as
@@ -18,7 +19,8 @@ module Sigfactory
     # One overload: its positional parameters, its keywords, whether it
     # takes any keywords and any positionals beyond the named ones (`?` and
     # `...` take everything), its block, and the type it returns.
-    # block: nil when it takes none, "optional", or "required".
+    # block: nil when it takes none, "optional", or "required". yields is
+    # what it hands the block, as text.
     Overload = Data.define(
       :required, #: Integer
       :optional, #: Integer
@@ -28,7 +30,8 @@ module Sigfactory
       :rest_keywords, #: bool
       :block, #: String?
       :returns, #: String
-      :any #: bool
+      :any, #: bool
+      :yields #: String?
     )
 
     # What a call passes: positional arguments, with whether one is a
@@ -47,15 +50,22 @@ module Sigfactory
     # reads a `**hash` as one with symbol keys, which Ruby does not ask for.
     GENERIC = "<generic" #: String
 
-    # Whether every overload the call can reach returns the same type.
+    # What an overload hands its block, as text, nil for one that takes none.
+    # Two names of one type count as two, which only keeps a doubt.
+    # @rbs block: untyped -- the block of a method type of RBS
+    #: (untyped) -> String?
+    def self.yields(block) = block && "#{block.self_type} #{block.type.param_to_s}"
+
+    # Whether every overload the call can reach returns the same type, and
+    # hands the block of the call the same.
     # @rbs overloads: Array[Overload]
     # @rbs call: Call
     #: (Array[Overload], Call) -> bool
     def self.agree?(overloads, call)
-      reached = overloads.select { reachable?(_1, call) }.map(&:returns).uniq
-      return false if call.keyword_splat && reached.any? { _1.start_with?(GENERIC) }
+      reached = overloads.select { reachable?(_1, call) }
+      return false if call.keyword_splat && reached.any? { _1.returns.start_with?(GENERIC) }
 
-      reached.size <= 1
+      reached.uniq { [_1.returns, (_1.yields if call.block)] }.size <= 1
     end
 
     # @rbs overload: Overload

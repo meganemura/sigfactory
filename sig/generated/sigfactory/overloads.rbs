@@ -6,7 +6,8 @@ module Sigfactory
   # untyped argument fits, so its type holds for that overload alone; the
   # type is still exact when every overload the call's shape can reach
   # returns the same type, as `where(id: x)` gives the relation whichever
-  # overload takes the hash. An overload is reachable when it takes as many
+  # overload takes the hash, and, where the call has a block, hands it the
+  # same types: a block may keep what it gets in a local of the method. An overload is reachable when it takes as many
   # positional arguments as the call passes, takes its keywords, and takes
   # or leaves out a block as the call does: a parameter at a position takes
   # some value, so the shape alone decides. Return types are compared as
@@ -17,7 +18,8 @@ module Sigfactory
     # One overload: its positional parameters, its keywords, whether it
     # takes any keywords and any positionals beyond the named ones (`?` and
     # `...` take everything), its block, and the type it returns.
-    # block: nil when it takes none, "optional", or "required".
+    # block: nil when it takes none, "optional", or "required". yields is
+    # what it hands the block, as text.
     class Overload < Data
       attr_reader required(): Integer
 
@@ -37,12 +39,14 @@ module Sigfactory
 
       attr_reader any(): bool
 
-      def self.new: (Integer required, Integer optional, bool rest, Array[String] required_keywords, Array[String] optional_keywords, bool rest_keywords, String? block, String returns, bool any) -> instance
-                  | (required: Integer, optional: Integer, rest: bool, required_keywords: Array[String], optional_keywords: Array[String], rest_keywords: bool, block: String?, returns: String, any: bool) -> instance
+      attr_reader yields(): String?
 
-      def self.members: () -> [ :required, :optional, :rest, :required_keywords, :optional_keywords, :rest_keywords, :block, :returns, :any ]
+      def self.new: (Integer required, Integer optional, bool rest, Array[String] required_keywords, Array[String] optional_keywords, bool rest_keywords, String? block, String returns, bool any, String? yields) -> instance
+                  | (required: Integer, optional: Integer, rest: bool, required_keywords: Array[String], optional_keywords: Array[String], rest_keywords: bool, block: String?, returns: String, any: bool, yields: String?) -> instance
 
-      def members: () -> [ :required, :optional, :rest, :required_keywords, :optional_keywords, :rest_keywords, :block, :returns, :any ]
+      def self.members: () -> [ :required, :optional, :rest, :required_keywords, :optional_keywords, :rest_keywords, :block, :returns, :any, :yields ]
+
+      def members: () -> [ :required, :optional, :rest, :required_keywords, :optional_keywords, :rest_keywords, :block, :returns, :any, :yields ]
     end
 
     # What a call passes: positional arguments, with whether one is a
@@ -72,7 +76,14 @@ module Sigfactory
     # reads a `**hash` as one with symbol keys, which Ruby does not ask for.
     GENERIC: String
 
-    # Whether every overload the call can reach returns the same type.
+    # What an overload hands its block, as text, nil for one that takes none.
+    # Two names of one type count as two, which only keeps a doubt.
+    # @rbs block: untyped -- the block of a method type of RBS
+    # : (untyped) -> String?
+    def self.yields: (untyped) -> String?
+
+    # Whether every overload the call can reach returns the same type, and
+    # hands the block of the call the same.
     # @rbs overloads: Array[Overload]
     # @rbs call: Call
     # : (Array[Overload], Call) -> bool

@@ -14,7 +14,9 @@ FORMS = {
   "Made" => ["def stow_item(item = pick_made) = item\n  def pick_made = 1", "MadeBox.define_method(:pick_made) { \"x\" }\n    MadeBox.new.stow_item"],
   "Ahead" => ["prepend AheadPick\n  def stow_item(item = pick_ahead) = item\n  def pick_ahead = 1", "AheadBox.new.stow_item", "module AheadPick\n  def pick_ahead = \"x\"\nend"],
   "Late" => ["LATE = 1\n  def stow_item(item = LATE) = item", "LateBox.send(:remove_const, :LATE)\n    LateBox.const_set(:LATE, \"x\")\n    LateBox.new.stow_item"],
-  "Empty" => ["attr_writer :size\n  def stow_item(item = @size) = item", "box = EmptyBox.new\n    box.size = 1\n    EmptyBox.new.stow_item"]
+  "Empty" => ["attr_writer :size\n  def stow_item(item = @size) = item", "box = EmptyBox.new\n    box.size = 1\n    EmptyBox.new.stow_item"],
+  "Early" => ["def initialize\n    @first = stow_item\n    @size = 1\n  end\n  attr_reader :first\n  def stow_item(item = @size) = item", "EarlyBox.new.first"],
+  "Shade" => ["def size = 1\n  def stow_item(size = \"x\", item = size.then { |size| size }) = item", "ShadeBox.new.stow_item"]
 }.freeze
 SHOP = {
   "write" => FORMS.to_h { |name, (body, _)| ["app/models/#{name.downcase}_box.rb", "class #{name}Box\n  #{body}\nend\n"] }.merge(
@@ -32,5 +34,7 @@ CASES = [
   ["DV6 a method made while the app runs", nil, "\"x\"", "MadeBox#stow_item(item)"],
   ["DV7 a module in front", nil, "\"x\"", "AheadBox#stow_item(item)"],
   ["DV8 a constant given again", nil, "\"x\"", "LateBox#stow_item(item)"],
-  ["DV9 a variable that may be nil", nil, "nil", "EmptyBox#stow_item(item)"]
+  ["DV9 a variable that may be nil", nil, "nil", "EmptyBox#stow_item(item)"],
+  ["DV10 a variable read before its write", nil, "nil", "EarlyBox#stow_item(item)"],
+  ["DV11 a block with a parameter of the same name", nil, "\"x\"", "ShadeBox#stow_item(item)"]
 ].freeze

@@ -11,8 +11,9 @@ module Sigfactory
   # it runs the first line of the body, so a method of the class around that
   # holds nothing else gives the expression the same names. What could tell the
   # two apart is left out: a local (another parameter), a block that the
-  # method takes, `super`, and a def that stands in a block or in another
-  # def. The page is read like a template's (PageHolds), so a value that the
+  # method takes, `super`, an instance variable, which a call from
+  # `initialize` may read before its write, and a def that stands in a block or
+  # in another def. The page is read like a template's (PageHolds), so a value that the
   # checker may be wrong about, a list, a hash, and `self` have no type.
   #
   # A parameter still takes the default only where a call leaves it out, and

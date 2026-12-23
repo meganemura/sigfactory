@@ -101,14 +101,14 @@ module Sigfactory
       block = method_type.block && (method_type.block.required ? "required" : "optional")
       unless function.is_a?(::RBS::Types::Function)
         return Overloads::Overload.new(required: 0, optional: 0, rest: true, required_keywords: [], optional_keywords: [], rest_keywords: true,
-                                       block: block, returns: returns, any: true)
+                                       block: block, returns: returns, any: true, yields: Overloads.yields(method_type.block))
       end
 
       Overloads::Overload.new(
         required: function.required_positionals.size + function.trailing_positionals.size,
         optional: function.optional_positionals.size, rest: !function.rest_positionals.nil?,
         required_keywords: function.required_keywords.keys.map(&:to_s), optional_keywords: function.optional_keywords.keys.map(&:to_s),
-        rest_keywords: !function.rest_keywords.nil?, block: block, returns: returns, any: false
+        rest_keywords: !function.rest_keywords.nil?, block: block, returns: returns, any: false, yields: Overloads.yields(method_type.block)
       )
     end
 
