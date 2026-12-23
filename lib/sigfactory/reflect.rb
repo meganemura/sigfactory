@@ -5289,8 +5289,8 @@ def self.active_model_type_attributes = @active_model_type_attributes
         bases = read.any? { _1[:self_type] == VIEW } ? [VIEW] : [] #: Array[String]
         read.each do |namespace|
           klass = namespace[:superclass] && lookup(namespace[:superclass])
-          while klass.is_a?(Class) && klass.name && !klass.equal?(Object) && !klass.equal?(BasicObject)
-            bases << klass.name unless own.include?(klass.name)
+          while klass.is_a?(Class) && (name = MODULE_NAME.bind_call(klass)) && !klass.equal?(Object) && !klass.equal?(BasicObject)
+            bases << name unless own.include?(name)
             klass = klass.superclass || break
           end
         end
@@ -5613,7 +5613,7 @@ def self.active_model_type_attributes = @active_model_type_attributes
       # @rbs declared: Set[String]?
       #: (Set[String], Set[String], Set[String]?) -> Array[Hash[Symbol, untyped]]
       def views(helpers, own, declared)
-        holders = @classes.select { !_1.singleton_class? && _1.respond_to?(:_helpers) }
+        holders = helped
         generated = holders.map(&:_helpers).to_set
         gem = ->(name) { declared && !own.include?(name) && !declared.include?(name) && !name.start_with?("Sigfactory::") }
         # Rails mixes the app's helpers into a gem's controller too, as
@@ -5735,9 +5735,10 @@ def self.active_model_type_attributes = @active_model_type_attributes
       #: (untyped) -> Array[untyped]
       def nested(mod)
         expected = @expected || Set.new
-        shared = library_module?(mod.name)
+        owner = MODULE_NAME.bind_call(mod)
+        shared = library_module?(owner)
         loadable(mod).filter_map do |name, value|
-          path = "#{mod.name}::#{name}"
+          path = "#{owner}::#{name}"
           found = named(value, path)
           found if found && (!shared || expected.include?(path) || !library_module?(path) || reopened?(found))
         end
@@ -6081,9 +6082,15 @@ def self.active_model_type_attributes = @active_model_type_attributes
       # @rbs mod: untyped
       #: (untyped) -> bool
       def helper?(mod)
-        helpers = @helpers ||= @classes.select { !_1.singleton_class? && _1.respond_to?(:_helpers) }.flat_map { _1._helpers.ancestors }.to_set
+        helpers = @helpers ||= helped.flat_map { _1._helpers.ancestors }.to_set
         helpers.include?(mod)
       end
+
+      # The classes with a helper module. A class's own respond_to? would run
+      # its respond_to_missing?, which may answer any name with yes, or
+      # raise, and the app's code is not asked.
+      #: () -> Array[untyped]
+      def helped = @classes.select { !_1.singleton_class? && _1.singleton_class.method_defined?(:_helpers) }
 
       # The methods of a gem's module that the app opens which no file of
       # the app defines, as "name" or "self.name": the gem's own, which the
