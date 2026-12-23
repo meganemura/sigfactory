@@ -68,12 +68,17 @@ module Sigfactory
     #: (String, Hash[Integer, [String, String]]) -> String
     def self.locals(text, notes)
       lines = text.lines
-      notes.each do |line, (name, type)|
+      notes.each do |line, note|
         at = lines[line - 1] or next
-        lines[line - 1] = "#{at.chomp} # @type var #{name}: #{type}#{"\n" if at.end_with?("\n")}"
+        lines[line - 1] = "#{at.chomp}#{local(note)}#{"\n" if at.end_with?("\n")}"
       end
       lines.join
     end
+
+    # The note on a local, with its name and type.
+    # @rbs note: [String, String]
+    #: ([String, String]) -> String
+    def self.local(note) = " # @type var #{note[0]}: #{note[1]}"
 
     # The text with the annotations added, or the same text when no block
     # needs one.
