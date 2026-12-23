@@ -1,0 +1,51 @@
+# HTML results
+
+What Action View's helpers that build HTML give: `link_to("Order", order)`, `image_tag("logo.png")`, `content_tag(:p, "Paid")`, `"<br>".html_safe`.
+
+Without this contract each of them is untyped, so a helper of an app that ends with one has an untyped result, and so has every helper that calls it.
+
+## The rule
+
+A method of the list gives `::ActiveSupport::SafeBuffer`, or raises. SafeBuffer is a subclass of String, so a caller that needs a String takes it.
+
+It holds since each body ends in one of three ways, and in no other:
+
+1. It ends with `html_safe` on a String. Active Support defines `String#html_safe` as `ActiveSupport::SafeBuffer.new(self)`. The receiver is a string literal, but in `raw` and `safe_join`, where it is what `to_s` or `join` gives: a subclass of String may answer `html_safe` with a body of its own there.
+2. It ends with a call, on itself, of another method of the list.
+3. It adds to such a value: `SafeBuffer#+` is `dup.concat(other)`, and `concat`, `<<`, and `safe_concat` give the buffer itself.
+
+| method | how it ends | type |
+|---|---|---|
+| `String#html_safe` | `ActiveSupport::SafeBuffer.new(self)` | `() -> SafeBuffer` |
+| `TagHelper#tag` with a name | 1 | `SafeBuffer` |
+| `TagHelper#tag` with no argument, or nil | `@tag_builder \|\|= TagBuilder.new(self)` | untyped |
+| `TagHelper#content_tag` | `tag_builder.content_tag_string(...)`, which is 1 | `SafeBuffer` |
+| `UrlHelper#link_to`, `NavigationHelper#link_to` | `content_tag("a", ...)` | `SafeBuffer` |
+| `UrlHelper#button_to`, `NavigationHelper#button_to` | `prevent_content_exfiltration(content_tag("form", ...))` | `SafeBuffer` |
+| `AssetTagHelper#image_tag` | `tag("img", options)` | `SafeBuffer` |
+| `OutputSafetyHelper#raw` of a String, Symbol, number, boolean, or nil | `stringish.to_s.html_safe` | `SafeBuffer` |
+| `OutputSafetyHelper#safe_join` of an Array | `array.flatten.map! { ... }.join(sep).html_safe` | `SafeBuffer` |
+| `FormHelper#form_with` | `form_tag_with_body` or `form_tag_html`, which are 3 | `SafeBuffer` |
+
+`tag`, `raw`, and `safe_join` have a second overload that gives untyped. `tag(name)` with a name that may be nil reaches both, so it stays untyped. So do `raw` of an object, whose `to_s` the app may define, and `safe_join` of a value that may be no Array.
+
+Left out, since each can give nil or another value: `capture`, `sanitize`, `link_to_if`, `concat`, `cache`. `tag` with no name gives the builder of elements, whose `method_missing` answers any name, so `tag.div` stays untyped too.
+
+## When the type goes away
+
+1. A body on the way is not one that somebody read: `sigfactory untyped` says which.
+2. Something answers a name of the list, or a name a body calls on itself (`tag`, `content_tag`, `tag_builder`, `form_tag_html`, `form_tag_with_body`, `prevent_content_exfiltration`), ahead of the library's def: a helper of the app, a module of a gem, a def on the view class. The booted app says so, and the checked code is asked on each run for a body that comes later: a def of the name, or one in a module that is mixed in later.
+3. The app writes `@tag_builder` on an object that has TagHelper.
+4. Something else answers `new` for SafeBuffer or TagBuilder (`makes:`).
+5. For `raw` and `safe_join`, a class of the checked code answers `html_safe` with a body of its own, since the text may be of such a subclass of String: `raw` takes one, and the `join` of a subclass of Array may give one.
+
+The booted app names each module it holds ahead of the library's def, with the classes that hold it. A module that stands ahead only in classes that no signature names answers no call the checker reads, so it takes no type away. Action View needs this: it includes a module with a `content_tag` of its own in the objects that build its form fields, and no view is one of them.
+
+## What it takes for granted
+
+- A subclass of String gives a String from `to_s`, and a subclass of Array an Array from `flatten` and a String from `join`.
+- The one premise on a library's values: no code replaces them in a way that hides the name of what it writes.
+
+## What an app sees
+
+A result that was untyped is a SafeBuffer, so the checker now looks at what the code calls on it. A misspelled method on it is reported. SafeBuffer defines many methods of String again, such as `strip`, `gsub`, and `upcase`. This contract types `+`, `concat`, `safe_concat`, `html_safe?`, and `to_s`; the others are untyped on a buffer, since a body of SafeBuffer's own answers them and nobody has read it.

@@ -120,7 +120,7 @@ or "I do not know"
 **Haru**: That is the aim. But today there are two exceptions.
 
 1. Assumptions that it does not check, like "this record was saved". `sigfactory assumed` lists all of them.
-2. Holes, where it writes a wrong type. We still find them. When we find one, we fix it, or we stop writing that type. [Chat 13](the-road.md) has a story about that.
+2. Holes, where it writes a wrong type. We still find them. When we find one, we fix it, or we stop writing that type. [Chat 14](the-road.md) has a story about that.
 
 ## 5. The shape alone
 
