@@ -4476,8 +4476,7 @@ module Sigfactory
       marked = hand ? handed.marked(known) : [] #: Array[Interfaces::Decision]
       handed.hear(check.call(decisions.with(interfaces: marked)).fetch(1)) unless marked.empty?
       listed = LibraryPlaces.new(LibraryPlaces::RUBY + Contracts.places(@contracts, facts.bodies).reject { |row| row.calls.any? { replaced.call(_1.to_sym) } })
-      builds = Interfaces.replaced_on(["ActionView::Helpers::TagHelper::TagBuilder", "Object", "BasicObject"], definitions, whole, facts.namespaces)
-      targets = Interfaces.elements(targets, whole, known.everyone, builds)
+      targets = Interfaces.elements(targets, whole, known.everyone, definitions, facts.namespaces)
       library = ->(key, place) { listed.at(key, place) } #: ^(String, Needs::place) -> LibraryPlaces::Place?
       stored = stored(keeping, methods_of, targets, writer, whole)
       told = Interfaces.narrowed(calls, doubted)
@@ -4645,11 +4644,11 @@ module Sigfactory
 
     # Whether a text may give a view another controller than the one that
     # made it, or mix a controller's module of helper methods into another
-    # class. A plain word is enough: a text of an app names neither for
-    # anything else.
+    # class. A plain word is enough, but for the `data-controller=` of HTML:
+    # a text of an app names these for nothing else.
     # @rbs whole: Hash[String, String]
     #: (Hash[String, String]) -> bool
-    def self.other_controller?(whole) = whole.each_value.any? { _1.match?(/\bassign_controller\b|\.controller\s*=(?![=~>])|\bcontroller=|@_controller\b|\bHelperMethods\b|\b_helpers\b/) }
+    def self.other_controller?(whole) = whole.each_value.any? { _1.match?(/\bassign_controller\b|\.controller\s*=(?![=~>])|[:"']controller=(?=["'),\s]|\z)|@_controller\b|\bHelperMethods\b|\b_helpers\b/) }
 
     # The definitions, asked by the class they may reach.
     # @rbs definitions: Array[Redefined::Definition]

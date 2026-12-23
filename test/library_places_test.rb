@@ -96,9 +96,8 @@ class LibraryPlacesTest < Minitest::Test
   def element(body, tag: ["::ActionView::Helpers::TagHelper#tag"], own: [], text: "")
     call = Prism.parse(body).value.statements.body.first
     texts = { "r.rb" => text }
-    replaced = Sigfactory::Interfaces.replaced_on(%w[ActionView::Helpers::TagHelper::TagBuilder Object BasicObject], Sigfactory::Redefined.definitions(texts), texts, Shop.facts.namespaces)
     targets = ->(_, each) { each.name == :tag ? tag : own }
-    Sigfactory::Interfaces.elements(targets, { "q.rb" => body }, ->(name) { name == "to_query" }, replaced).call("q.rb", call)
+    Sigfactory::Interfaces.elements(targets, texts.merge("q.rb" => body), ->(name) { name == "to_query" }, Sigfactory::Redefined.definitions(texts), Shop.facts.namespaces).call("q.rb", call)
   end
 
   def test_the_element_that_a_call_on_tag_makes
@@ -116,7 +115,7 @@ class LibraryPlacesTest < Minitest::Test
   def test_an_element_that_the_app_writes_itself
     ["view.tag.class.class_eval { def card(title:) = title.name }", "t = tag\ndef t.card(title:) = title.name", "tag.define_singleton_method(:card) { |title:| title.name }",
      "view.tag.class.class_eval { def content_tag_string(_, _, o, *) = o.first.last.name }", "module MoreEscape\n  def unwrapped_html_escape(s) = s.name\nend\nERB::Util.singleton_class.prepend(MoreEscape)"].each { assert_empty element("tag.card(title: 1)", text: _1), _1 }
-    ["class Order\n  def card(title:) = title.name\nend", "view.tag.class.class_eval { def other(title:) = title.name }"].each { refute_empty element("tag.card(title: 1)", text: _1), _1 }
+    ["class Order\n  def card(title:) = title.name\nend", "view.tag.class.class_eval { def other(title:) = title.name }", "assert_select \"card\"", "belongs_to :tag"].each { refute_empty element("tag.card(title: 1)", text: _1), _1 }
   end
 
   # Ruby's own rows, on the Ruby that runs this: an object with no method
