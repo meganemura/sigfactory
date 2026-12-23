@@ -220,6 +220,20 @@ class ParametersTest < Minitest::Test
     writer = method("item=")
     assert_equal "lib/x.rb names it, and the checker gave no answer for that file, so sigfactory leaves its parameters untyped", P.unread(writer, P.words("lib/x.rb" => "self.item = 5"))
     assert_nil P.unread(writer, P.words("lib/x.rb" => "self.size = 5"))
+    end
+
+  # A template that no file holds is a string run as code too. ERB may run
+  # one apart from the object around it, so it opens a public method alone.
+  def test_a_template_in_a_string_that_may_name_it_opens_it
+    reason = { "item" => "the string run as code at app/models/crate.rb:1 may call it, so sigfactory leaves its parameters untyped" }
+    pages = ['render(inline: "<%= stow(5) %>")', 'page = { "inline" => "<%= stow(5) %>" }', "render(inline: page)", 'render inline: "<%= #{name} %>"']
+    strings = ['ERB.new("<%= stow(5) %>").result', "::ERB.new(page)"]
+    plain = ['render(inline: "<%= size %>")', "serve(inline: true)", 'ERB.new(File.read("stow.erb")).result', 'ERB.new("<%= size %>")', 'Page.new("stow(5)")']
+    typed = { "item" => "::Integer" }
+    pages.each { |text| assert_equal [reason, reason], [decide(method, [call], P.names_in(PATH, text)), public_decide(method, [call], P.names_in(PATH, text))], text }
+    strings.each { |text| assert_equal [typed, reason], [decide(method, [call], P.names_in(PATH, text)), public_decide(method, [call], P.names_in(PATH, text))], text }
+    plain.each { |text| assert_equal [typed, typed], [decide(method, [call], P.names_in(PATH, text)), public_decide(method, [call], P.names_in(PATH, text))], text }
+    assert_equal reason, public_decide(method, [call], P.names_in(PATH, 'c.instance_eval("x = stow(5)")'))
   end
 
   # An iterator of the checked code's own may run its block on any object.
@@ -477,12 +491,78 @@ end
     found = method("stow")
     on_other = call("stow", [["str", "::String"]], line: 4, receiver: "lvar", receiver_type: "::Crate")
     assert_equal({ "item" => "::Integer | ::String" }, public_decide(found, [call, on_other]))
-    untyped = call("stow", [["int", "::Integer"]], line: 5, kind: "untyped", reached: [], receiver: "lvar")
-    assert_equal "the checker could not resolve the call at app/models/crate.rb:5 (untyped), which may reach it, so sigfactory leaves its parameters untyped",
-                 public_decide(found, [call, untyped]).fetch("item")
+    # One on a value of no known class may reach it too, where Ruby would
+    # take its arguments. It may as well reach a method of another class, so
+    # it has to pass what the others do.
+    loose = call("stow", [["int", "::Integer"]], line: 5, kind: "untyped", reached: [], receiver: "lvar")
+    symbol = loose.with(arguments: [["sym", "::Symbol"]], line: 9)
+    assert_equal "::Integer", public_decide(found, [call, loose]).fetch("item")
+    assert_equal "::Integer | ::String", public_decide(found, [call, on_other, loose]).fetch("item")
+    assert_equal "the call at app/models/crate.rb:9 passes ::Symbol and may reach it, on a receiver the checker does not know, so sigfactory leaves it untyped",
+                 public_decide(found, [call, symbol]).fetch("item")
+    assert_equal "::Symbol", public_decide(found, [symbol]).fetch("item")
+    assert_match(/crate.rb:9 passes ::Symbol/, public_decide(found, [symbol, loose]).fetch("item"))
+    assert_equal "::Integer | nil", public_decide(found, [call.with(arguments: [["nil", "nil"]]), loose]).fetch("item")
+    assert_equal "::Integer", public_decide(found, [call, symbol.with(arguments: [])]).fetch("item")
+    # A hash of keywords is one more argument of a method that names none.
+    assert_match(/do not match its parameters/, public_decide(found, [call, loose.with(arguments: [], keywords: { "size" => "::Integer" })]).fetch("item"))
+    assert_match(/the value passed at app\/models\/crate.rb:5 is/, public_decide(found, [call, loose.with(arguments: [["lvar", "untyped"]])]).fetch("item"))
+    # A receiver whose type is an interface answers with the method of any class.
+    duck = call("stow", [["int", "::Integer"]], line: 6, reached: ["::Sigfactory::_Needs_stow#stow"], receiver: "lvar", receiver_type: "::Sigfactory::_Needs_stow")
+    assert_equal "::Integer", public_decide(found, [call, duck]).fetch("item")
+    assert_equal "::Integer", public_decide(found, [duck]).fetch("item")
+    # One the checker resolved to another class's method is no call of it.
+    elsewhere = call("stow", [["str", "::String"]], line: 7, reached: ["::Shelf#stow"], receiver: "lvar", receiver_type: "::Shelf")
+    assert_equal "::Integer", public_decide(found, [call, elsewhere]).fetch("item")
     assert_equal "app/views/crates/show.html.erb names it, and the check does not read that file, so sigfactory leaves its parameters untyped",
                  public_decide(found, [call], [], { "stow" => "app/views/crates/show.html.erb" }).fetch("item")
     assert_equal "a view mixes in Crate, so sigfactory leaves its parameters untyped", public_decide(method(open: "a view mixes in Crate"), [call]).fetch("item")
+  end
+
+  # A new on a value of no known class may run any initialize that takes its
+  # arguments, and a call on self that the checker did not resolve a private
+  # method. Where the caller gives the literal defaults, each is weighed by
+  # what it passes instead of leaving every parameter open.
+  def test_an_unresolved_call_has_to_pass_what_the_others_do
+    built = P::Method.new(owner: "::Crate", name: "initialize", parameters: [parameter("req", "item")], callers: ["::Crate"], open: nil, forwarders: [], above: [])
+    made = call("new", reached: ["::Crate.new"], receiver: "const", receiver_type: "singleton(::Crate)")
+    weigh = ->(method, calls, defaults = {}) { P.decide([method], calls, [], defaults:).first.then { _1.type || _1.reason } }
+    other = call("new", [], line: 8, kind: "untyped", reached: [], receiver: "ivar", keywords: { "repo" => "::Repo", "at" => "::Time" })
+    assert_match(/could not resolve the call at app\/models\/crate.rb:8/, P.decide([built], [made, other], []).first.reason)
+    assert_match(/do not match its parameters/, weigh.(built, [made, other]), "its keywords arrive as one hash")
+    assert_equal "::Integer", weigh.(built.with(parameters: [parameter("req", "item"), parameter("key", "size")]), [made, other])
+    assert_equal "::Integer", weigh.(built, [made, other.with(keywords: {}, arguments: [["int", "::Integer"]])])
+    assert_match(/crate.rb:8 passes ::String and may reach it/, weigh.(built, [made, other.with(keywords: {}, arguments: [["str", "::String"]])]))
+
+    own = call("stow", line: 8, kind: "error", reached: [], receiver: nil)
+    assert_equal "::Integer", weigh.(method, [call, own])
+    assert_equal "::Integer", weigh.(method, [call, own.with(receiver: "lvar", arguments: [["str", "::String"]])]), "a private method takes no other receiver"
+
+    # The checker holds a default to the type of its parameter.
+    optional = method("stow", [parameter("opt", "item")])
+    assert_match(/leaves it to its default/, weigh.(optional, [call.with(arguments: [])]))
+    assert_equal "::Integer | nil", weigh.(optional, [call], { ["::Crate", "stow", "item"] => "nil" })
+    assert_equal "::Integer | ::String", weigh.(optional, [call, call.with(arguments: [])], { ["::Crate", "stow", "item"] => "::String" })
+  end
+
+  def test_the_types_of_literal_defaults
+    source = <<~RUBY
+      class Crate
+        def stow(a = nil, b = "x", c: :y, d: 1.5, e: a, f: "\#{b}", g: -1, &block) = a
+        def self.pack(a = true) = a
+      end
+      class Crate
+        def self.pack(a = 1) = a
+        def lift(a = []) = a
+        def turn(a = 1) = a
+      end
+      class Crate
+        def turn = 1
+      end
+    RUBY
+    methods = Sigfactory::Needs.new({ PATH => source }, ->(_, _) { [] }).methods
+    assert_equal({ ["::Crate", "stow", "a"] => "nil", ["::Crate", "stow", "b"] => "::String", ["::Crate", "stow", "c"] => "::Symbol", ["::Crate", "stow", "d"] => "::Float",
+                   ["::Crate", "stow", "f"] => "::String", ["::Crate", "stow", "g"] => "::Integer", ["::Crate", "self.pack", "a"] => "::Integer | bool" }, P.defaults(methods))
   end
 
   def test_a_send_by_a_computed_name_opens_only_the_methods_its_arguments_fit

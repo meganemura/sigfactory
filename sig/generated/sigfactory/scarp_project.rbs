@@ -253,9 +253,27 @@ module Sigfactory
     # : (?Array[String]) -> Array[Reassigned::LocalWrite]
     def local_writes: (?Array[String]) -> Array[Reassigned::LocalWrite]
 
+    # : () -> Array[Reassigned::LocalWrite]
+    def template_local_writes: () -> Array[Reassigned::LocalWrite]
+
+    # The writes of locals in one file of scarp's document.
+    # @rbs path: String
+    # @rbs file: Hash[String, untyped]
+    # : (String, Hash[String, untyped]) -> Array[Reassigned::LocalWrite]
+    def local_writes_in: (String, Hash[String, untyped]) -> Array[Reassigned::LocalWrite]
+
     # @rbs paths: Array[String]
     # : (?Array[String]) -> Array[Parameters::Call]
     def calls: (?Array[String]) -> Array[Parameters::Call]
+
+    # : () -> Array[Parameters::Call]
+    def template_calls: () -> Array[Parameters::Call]
+
+    # The calls of one file of scarp's document.
+    # @rbs path: String
+    # @rbs file: Hash[String, untyped]
+    # : (String, Hash[String, untyped]) -> Array[Parameters::Call]
+    def calls_in: (String, Hash[String, untyped]) -> Array[Parameters::Call]
 
     # The files of scarp's document, which is the calls JSON a rename tool
     # reads, templates included: path, kind, status, calls, and

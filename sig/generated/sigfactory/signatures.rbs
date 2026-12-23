@@ -1544,11 +1544,36 @@ module Sigfactory
       # the public methods of a controller or a mailer by name, a view
       # calls a helper's, a library calls a writer by its name or a method
       # it declares, and an override shares its callers.
-      # : () -> Array[Parameters::Method]
-      def own_publics: () -> Array[Parameters::Method]
+      # every says whether the parameters are decided from the calls: then what
+      # the libraries may call by its name counts, and the class methods are
+      # there too. templates says whether the checker reads the app's
+      # templates, so that a view's calls are among them.
+      # @rbs every: bool
+      # @rbs templates: bool
+      # : (?every: bool, ?templates: bool) -> Array[Parameters::Method]
+      def own_publics: (?every: bool, ?templates: bool) -> Array[Parameters::Method]
 
-      # Research (SIGFACTORY_CLASS_METHODS=1, on top of the closed world):
-      # the public class methods of the app's own classes and modules, as
+      # Why something outside the app's text may call a method of the name on
+      # any object: Ruby does, a signature of a library declares one, or a
+      # library's text holds the name, which only every asks.
+      # @rbs name: String
+      # @rbs every: bool
+      # : (String, bool) -> String?
+      def library_runs: (String, bool) -> String?
+
+      # The library's classes that the app's own may inherit from, whose code
+      # runs a method of an object only by a name that the app gives it, or
+      # one that the library spells. Any other one may take the name from a
+      # request or a command line, as Action Cable does for a channel.
+      GIVEN_NAMES: Array[String]
+
+      # The library's class that an own class inherits from first, where it
+      # may run the methods of its objects by names from elsewhere.
+      # @rbs owner: String
+      # : (String) -> String?
+      def runs_by_name: (String) -> String?
+
+      # The public class methods of the app's own classes and modules, as
       # Parameters takes them, named `self.name`. A call reaches one on the
       # class, on a class that inherits it, or on a relation or collection
       # proxy of a model whose class answers the name with it: Active

@@ -1380,6 +1380,27 @@ module Sigfactory
     # : (Array[String], Array[String]) -> Hash[String, Array[Array[String?]?]]
     def self.library_calls: (Array[String], Array[String]) -> Hash[String, Array[Array[String?]?]]
 
+    # The names of the public methods of the app's own that take an argument.
+    # @rbs namespaces: Array[Hash[Symbol, untyped]]
+    # : (Array[Hash[Symbol, untyped]]) -> Array[String]
+    def self.taking: (Array[Hash[Symbol, untyped]]) -> Array[String]
+
+    # Which of the names stand in no file of a library as a word: not in a
+    # call, a symbol, or a string, and not in a comment either. A library that
+    # calls a method of the app spells its name, unless it is given the name
+    # or puts it together, and what it is given stands in the app's text. A
+    # compiled file holds the names that it calls as bytes.
+    # @rbs names: Array[String]
+    # @rbs files: Array[String]
+    # : (Array[String], Array[String]) -> Array[String]
+    def self.unspelled: (Array[String], Array[String]) -> Array[String]
+
+    # The files of the bundle and of Ruby that are not Ruby files and may
+    # call a method: a template, a task, and a compiled library.
+    # @rbs root: String
+    # : (String) -> Array[String]
+    def self.other_library_files: (String) -> Array[String]
+
     # The Ruby files that are neither the app's nor of the bundle: each that
     # the boot loaded or that the app requires, given as required, and each
     # that such a file requires by a path it writes, loaded or not.

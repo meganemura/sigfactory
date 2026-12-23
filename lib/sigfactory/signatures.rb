@@ -19,6 +19,7 @@ require_relative "parameters"
 require_relative "current_attributes"
 require_relative "raises"
 require_relative "registry"
+require_relative "ruby_calls"
 require_relative "results"
 require_relative "scope_bodies"
 require_relative "templates"
@@ -1468,7 +1469,7 @@ module Sigfactory
           (@parameters[[decision.owner, decision.method]] ||= {})[decision.parameter] = type if type
           reason = decision.reason or next
           asked = needs[[decision.owner, decision.method, decision.parameter]]
-          next if asked && Interfaces.at_every_call?(asked)
+          next if asked && (Interfaces.at_every_call?(asked) || Interfaces.top?(asked))
 
           leave(decision.owner.delete_prefix("::"), "parameter #{decision.parameter} of method #{decision.method}", asked && Interfaces.any?(asked) ? Interfaces::ANY : reason)
         end
@@ -2589,8 +2590,14 @@ module Sigfactory
       # the public methods of a controller or a mailer by name, a view
       # calls a helper's, a library calls a writer by its name or a method
       # it declares, and an override shares its callers.
-      #: () -> Array[Parameters::Method]
-      def own_publics
+      # every says whether the parameters are decided from the calls: then what
+      # the libraries may call by its name counts, and the class methods are
+      # there too. templates says whether the checker reads the app's
+      # templates, so that a view's calls are among them.
+      # @rbs every: bool
+      # @rbs templates: bool
+      #: (?every: bool, ?templates: bool) -> Array[Parameters::Method]
+      def own_publics(every: false, templates: false)
         own = @facts.namespaces.reject { outside?(_1.name) }.map(&:name)
         reach = own.to_h { |name| [name, lineage([name]) | lineage(namespace_of(name).extends)] }
         ran = (@facts.views || []).map(&:owner).to_set
@@ -2601,20 +2608,51 @@ module Sigfactory
 
             name = method.name
             callers = own.select { reach.fetch(_1).include?(owner) }
-            reason = if !name.match?(/\A[a-z_][a-zA-Z0-9_]*[?!]?\z/) then "Ruby or a library calls #{name} by its form"
-                     elsif (runner = callers.find { ran.include?(_1) }) then "Rails runs the public methods of #{runner} by name"
-                     elsif helpers.include?(owner) then "a view mixes in #{owner}"
-                     elsif @declared.method_named?(name) then "a signature declares a method #{name}, which a library may call"
+            reason = library_runs(name, every) ||
+                     if (runner = callers.find { ran.include?(_1) }) then "Rails runs the public methods of #{runner} by name"
+                     elsif helpers.include?(owner) && !(every && templates) then "a view mixes in #{owner}"
+                     elsif every && (runner = callers.find { runs_by_name(_1) }) then "#{runs_by_name(runner)}, which #{runner} inherits from, may run a public method by a name that the app's text does not hold"
                      else overridden(owner, name, callers)
                      end
             Parameters::Method.new(owner: "::#{owner}", name: name, parameters: method.parameters,
                                    callers: callers.sort.map { "::#{_1}" }, open: reason, forwarders: [], above: [])
           end
-        end + (ENV["SIGFACTORY_CLASS_METHODS"] == "1" ? own_class_publics(own) : [])
+        end + (every ? own_class_publics(own) : [])
       end
 
-      # Research (SIGFACTORY_CLASS_METHODS=1, on top of the closed world):
-      # the public class methods of the app's own classes and modules, as
+      # Why something outside the app's text may call a method of the name on
+      # any object: Ruby does, a signature of a library declares one, or a
+      # library's text holds the name, which only every asks.
+      # @rbs name: String
+      # @rbs every: bool
+      #: (String, bool) -> String?
+      def library_runs(name, every)
+        unspelled = @facts.unspelled
+        if !name.match?(/\A[a-z_][a-zA-Z0-9_]*[?!]?\z/) then "Ruby or a library calls #{name} by its form"
+        elsif @declared.method_named?(name) then "a signature declares a method #{name}, which a library may call"
+        elsif !every then nil
+        elsif RubyCalls.may_call?(name) then "Ruby itself may call a method named #{name}"
+        elsif unspelled.nil? then "the facts do not say which names the libraries hold"
+        elsif !unspelled.include?(name) then "a library's text holds the name #{name}"
+        end
+      end
+
+      # The library's classes that the app's own may inherit from, whose code
+      # runs a method of an object only by a name that the app gives it, or
+      # one that the library spells. Any other one may take the name from a
+      # request or a command line, as Action Cable does for a channel.
+      GIVEN_NAMES = %w[Object BasicObject StandardError Exception RuntimeError ArgumentError Struct Data ActiveRecord::Base ActiveJob::Base ActiveSupport::CurrentAttributes].freeze #: Array[String]
+
+      # The library's class that an own class inherits from first, where it
+      # may run the methods of its objects by names from elsewhere.
+      # @rbs owner: String
+      #: (String) -> String?
+      def runs_by_name(owner)
+        above = superclasses(owner).find { |name| outside?(name) || @facts.namespaces.none? { |space| space.name == name } }
+        above unless above.nil? || GIVEN_NAMES.include?(above)
+      end
+
+      # The public class methods of the app's own classes and modules, as
       # Parameters takes them, named `self.name`. A call reaches one on the
       # class, on a class that inherits it, or on a relation or collection
       # proxy of a model whose class answers the name with it: Active
@@ -2633,9 +2671,8 @@ module Sigfactory
 
             name = method.name
             heirs = below.fetch(owner)
-            reason = if !name.match?(/\A[a-z_][a-zA-Z0-9_]*[?!]?\z/) then "Ruby or a library calls #{name} by its form"
-                     elsif @declared.method_named?(name) then "a signature declares a method #{name}, which a library may call"
-                     elsif (above = ancestors_of(owner, true).find { |ancestor, kind| answers?(ancestor, kind, name) }&.first)
+            reason = library_runs(name, true) ||
+                     if (above = ancestors_of(owner, true).find { |ancestor, kind| answers?(ancestor, kind, name) }&.first)
                        "it overrides #{above}.#{name}"
                      elsif (other = heirs.find { |heir| namespace_of(heir).defined_methods.any? { _1.singleton && _1.name == name } })
                        "#{other}.#{name} overrides it"

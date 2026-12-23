@@ -1000,15 +1000,7 @@ module Sigfactory
     # from assignments, whose owners are classes of the app.
     #: () -> Array[Results::Assignment]
     def template_assignments
-      load unless @loaded
-      @templates.keys.flat_map do |name|
-        path = Pathname(name)
-        target = @steep.target_for_source_path(path)
-        next [] unless target && service.source_files.key?(path)
-
-        typecheck(path, target)
-        @failed.key?(name) ? [] : source_assignments(path)
-      end
+      template_sources.flat_map { source_assignments(_1) }
     end
 
     # Every write to a local variable Steep type checked in the given files,
@@ -1029,6 +1021,21 @@ module Sigfactory
     #: (?Array[String]) -> Array[Parameters::Call]
     def calls(paths = [])
       Interfaces.unsettled(checked_sources(paths).flat_map { source_calls(_1) })
+    end
+
+    # The same of the templates handed over (`templating`), each at the path
+    # that the checker reads it by. calls leaves them out, since their
+    # methods are none of the app's.
+    #: () -> Array[Parameters::Call]
+    def template_calls
+      Interfaces.unsettled(template_sources.flat_map { source_calls(_1) })
+    end
+
+    # The writes of locals in the templates handed over, as local_writes
+    # gives them.
+    #: () -> Array[Reassigned::LocalWrite]
+    def template_local_writes
+      template_sources.flat_map { source_local_writes(_1) }
     end
 
     # The calls with no receiver whose value the checker typed as one that a
@@ -2011,6 +2018,20 @@ module Sigfactory
           typecheck(path, target)
         end
         true
+      end
+    end
+
+    # The templates that the checker read, each checked once a load.
+    #: () -> Array[Pathname]
+    def template_sources
+      load unless @loaded
+      @templates.keys.filter_map do |name|
+        path = Pathname(name)
+        target = @steep.target_for_source_path(path)
+        next unless target && service.source_files.key?(path)
+
+        typecheck(path, target) unless @checked.include?(path)
+        path unless @failed.key?(name)
       end
     end
 

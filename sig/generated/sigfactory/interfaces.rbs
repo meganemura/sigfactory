@@ -92,8 +92,14 @@ module Sigfactory
       def members: () -> [ :owner, :method, :parameter, :asks, :passes, :body, :given, :block, :path, :line, :reason ]
     end
 
-    # The reason of a parameter that no type is missing for (AnyValue).
+    # The reason of a parameter that no type is missing for (AnyValue), and
+    # what stands for its type, `top`, among what a body asks. Beside it are
+    # the methods that some way through the body calls and every object
+    # answers, as `to_s`: a BasicObject lacks them, and a checker lets nothing
+    # be called on `top`, so such a parameter has their interface.
     ANY: String
+
+    TOP: String
 
     # How a body reads its parameter: by the interface; by that and Object,
     # where it also calls what every object answers; or untyped, where it asks
@@ -236,7 +242,8 @@ module Sigfactory
     # Whether a library says the class of the parameter at every call. Such
     # a parameter is counted with a class, one that has the type of the
     # places it is handed on to on its own (handed_on?), and any other one
-    # that has asks with an interface alone.
+    # that has asks with an interface alone. So is one that a library takes
+    # by an interface of its own, as `::String | ::_ToStr` does.
     # @rbs decision: Decision
     # : (Decision) -> bool
     def self.taken?: (Decision) -> bool
@@ -244,6 +251,11 @@ module Sigfactory
     # @rbs decision: Decision
     # : (Decision) -> bool
     def self.handed_on?: (Decision) -> bool
+
+    # Whether a type names classes and no interface.
+    # @rbs type: String
+    # : (String) -> bool
+    def self.classes?: (String) -> bool
 
     # @rbs decision: Decision
     # : (Decision) -> Array[Array[String]]
@@ -281,13 +293,19 @@ module Sigfactory
     # : (Prism::DefNode) -> bool
     def self.takes_block?: (Prism::DefNode) -> bool
 
-    # Whether a parameter takes any value. Its type stays untyped: top would
-    # hold for it, and refuse the calls of its own body. It is counted on its
-    # own, neither with the ones that have a type nor with the ones that
-    # nothing is known of.
+    # Whether a parameter takes any value. It is counted on its own, neither
+    # with the ones that have a type nor with the ones that nothing is known
+    # of.
     # @rbs decision: Decision
     # : (Decision) -> bool
     def self.any?: (Decision) -> bool
+
+    # Whether a type is written for it: `top`, or the interface of the
+    # methods that every object answers. It stays untyped where the checker
+    # reads a caller in another way with it.
+    # @rbs decision: Decision
+    # : (Decision) -> bool
+    def self.top?: (Decision) -> bool
 
     # @rbs asks: Array[String]
     # @rbs passes: Array[String]

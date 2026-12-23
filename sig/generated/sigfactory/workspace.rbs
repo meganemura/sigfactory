@@ -1323,6 +1323,14 @@ module Sigfactory
     # : (Project, Array[String], Facts) -> Hash[String, String]
     def unread_code: (Project, Array[String], Facts) -> Hash[String, String]
 
+    # The names that a file which is no Ruby may call a method by, each with
+    # the first path that holds it: a word in the ERB of a config file, which
+    # Rails runs, and a name after a dot in any such file, as a line of a
+    # schedule or a Procfile writes a call.
+    # @rbs read: Array[String]
+    # : (Array[String]) -> Hash[String, String]
+    def spoken: (Array[String]) -> Hash[String, String]
+
     # Research, for the closed-world rule: each word of the app's files
     # whose calls the rounds do not weigh (templates, and code files the
     # check does not read), with the first path that holds it.
