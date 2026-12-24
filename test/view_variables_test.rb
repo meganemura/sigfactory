@@ -134,6 +134,45 @@ class ViewVariablesTest < Minitest::Test
     assert_equal both, typed.({ "app/models/kept.rb" => "class Kept\n  def show(view) = view.render(\"parcels/row\")\nend\n" })
   end
 
+  # The facts name the callers that spell the partial. One that gets the name
+  # in a value is beside them.
+  def test_a_render_that_gets_the_name_in_a_value_counts_beside_the_known_ones
+    crates = "class CratesController < ApplicationController\n  def index = @parcel = 1\nend\n"
+    other = Sigfactory::Facts::Controller.new(name: "::CratesController", actions: %w[index], callbacks: [], defined: {})
+    shown = template("app/views/parcels/show.html.erb", "render(\"row\")\n")
+    row = template("app/views/parcels/_row.html.erb", "@parcel.weight\n", rendered_by: ["app/views/parcels/show.html.erb"])
+    typed = lambda do |code, texts: {}, rows: []|
+      page = template("app/views/crates/index.html.erb", code).with(owner: "::CratesController", owners: ["::CratesController"])
+      files = { "app/controllers/parcels_controller.rb" => PARCELS, "app/controllers/crates_controller.rb" => crates }.merge(texts)
+      decision = Sigfactory::ViewVariables::Decision.new(files, facts([controller(PARCELS, %w[show index edit update]), other]), [shown, row, page])
+      decision.variables([row("::Parcel"), row("::Integer", owner: "::CratesController"), *rows], []).to_h { [_1.owner, _1.type] }.fetch(VIEW)
+    end
+    named = ->(value) { { "app/controllers/crates_controller.rb" => crates.sub("@parcel = 1", "(@above = #{value}; @parcel = 1)") } }
+
+    assert_equal "::Parcel", typed.("1\n")
+    assert_equal "::Integer | ::Parcel", typed.("render(params[:row])\n")
+    # A variable that every write gives another name.
+    assert_equal "::Integer | ::Parcel", typed.("render(@above)\n")
+    # A path that the code spells may be rendered right there, before the write.
+    assert_equal "::Integer | ::Parcel | nil", typed.("render(@above)\n", texts: named.('"parcels/row"'))
+    assert_equal "::Integer | ::Parcel | nil", typed.("render(@above)\n", texts: named.("{ partial: \"parcels/row\" }"))
+    assert_equal "::Integer | ::Parcel", typed.("render(@above)\n", texts: named.("params[:row]"))
+    assert_equal "::Parcel", typed.("render(@above)\n", texts: named.('"crates/subnav"'))
+    assert_equal "::Parcel", typed.("render(partial: @above)\n", texts: named.("{ partial: \"subnav\", locals: {} }"))
+    # A helper that hands its argument on.
+    helper = { "app/helpers/rows_helper.rb" => "module RowsHelper\n  def rows(*given) = render(*given)\nend\n" }
+    assert_equal "::Parcel", typed.("rows(\"crates/subnav\")\n", texts: helper)
+    assert_equal "::Integer | ::Parcel | nil", typed.("rows(\"parcels/row\")\n", texts: helper)
+    assert_equal "::Integer | ::Parcel | nil", typed.("rows(@parcel)\n", texts: helper)
+    assert_equal "::Parcel", typed.("1\n", texts: helper)
+    # A helper that spells the partial, which the facts name no caller of.
+    spells = ->(name) { { "app/helpers/rows_helper.rb" => "module RowsHelper\n  def row = render(\"#{name}\")\nend\n" } }
+    assert_equal "::Integer | ::Parcel | nil", typed.("row\n", texts: spells.("parcels/row"))
+    assert_equal "::Integer | ::Parcel | nil", typed.("row\n", texts: spells.("row"))
+    assert_equal "::Parcel", typed.("row\n", texts: spells.("crates/row"))
+    assert_equal "::Parcel | nil", typed.("1\n", texts: spells.("parcels/row"))
+  end
+
   def test_a_before_action_and_a_render_after_a_write_both_count
     found = decide([template("app/views/parcels/edit.html.erb", "@parcel.weight\n")])
 

@@ -433,6 +433,7 @@ module Sigfactory
       # @rbs @locals: Hash[[String, String], [String?]]
       # @rbs @writers: ViewWriters?
       # @rbs @places: PartialPlaces?
+      # @rbs @rendered: Hash[PartialPlaces::Place, Array[String]?] -- what each open render may render
       # @rbs @lands: (^(String, String) -> bool)?
       # @rbs @settled: (^(Results::Variable) -> Results::Variable)?
       # @rbs @safe: Hash[[String, String], [Array[String]?, String?]]
@@ -491,6 +492,7 @@ module Sigfactory
         @locals = {}
         @writers = nil
         @places = nil
+        @rendered = {}
         @lands = nil
         @settled = nil
         # By identity: a Site compares by its members, nodes among them,
@@ -517,6 +519,14 @@ module Sigfactory
         @lands = lands
         @settled = settled
         @rows = rows.to_h { [[_1.owner, _1.name], _1] }
+        # What a render of a record renders hangs on the types of the round.
+        before = @rendered
+        @rendered = {}
+        places.open.each { rendered_names(_1) }
+        unless @rendered == before
+          @safe = {}
+          @may_run = {}
+        end
         @writes = assignments.group_by(&:name)
         classes = @templates.group_by { Templates.view_class(_1.owners, @facts.views) }
         classes.delete(Templates::ANY)
@@ -695,7 +705,8 @@ module Sigfactory
           renderers = template.rendered_by || []
           return placed(template, seen) if renderers.empty?
 
-          return renderers.flat_map { |one| one.start_with?("::") ? running_views(one) : views_of(one, seen) }.uniq
+          known = renderers.flat_map { |one| one.start_with?("::") ? running_views(one) : views_of(one, seen) }
+          return further_places(template).reduce(known.uniq) { |found, place| found | views_at(place.path, place.owner, place.def_node, place.module, seen, Set.new) }
         end
         owner = template.owners.first
         return @controllers.keys unless owner && template.owners.size == 1 && @controllers.key?(owner) && template.path.start_with?(VIEWS)
@@ -724,12 +735,137 @@ module Sigfactory
         owner = template.owners.first
         return @controllers.keys unless owner && template.owners.one? && @controllers.key?(owner) && template.path.start_with?(VIEWS) && @facts.templates.all?(&:code)
 
-        places = @places ||= PartialPlaces.new(@texts.merge(@templates.to_h { [_1.path, _1.code.to_s] }))
-        helpers = Set.new #: Set[Symbol]
-        name = File.basename(template.path).delete_prefix("_").sub(/\..*\z/, "")
-        places.of(name).reduce(running_views(owner)) do |found, place|
-          found | views_at(place.path, place.owner, place.def_node, place.module, seen, helpers)
+        (places.named(PartialPlaces.name(template.path)) + open_places(template)).uniq.reduce(running_views(owner)) do |found, place|
+          found | views_at(place.path, place.owner, place.def_node, place.module, seen, Set.new)
         end
+      end
+
+      #: () -> PartialPlaces
+      def places = @places ||= PartialPlaces.new(@texts.merge(@templates.to_h { [_1.path, _1.code.to_s] })) { |one| on_view?(one) }
+
+      # The places that may render the partial beside the callers in the facts,
+      # which hold each template and controller that spells it.
+      # @rbs template: Facts::Template
+      #: (Facts::Template) -> Array[PartialPlaces::Place]
+      def further_places(template)
+        full = template.path.delete_prefix(VIEWS).sub(%r{(\A|/)_([^/]*)\z}, '\1\2').sub(/\.[^\/]*\z/, "")
+        spelled = places.named(PartialPlaces.name(template.path)).select do |place|
+          text = place.given && PartialPlaces.literal(place.given)
+          next true unless text
+
+          # A name with no folder is looked up in the folders of the page's
+          # controller, which the facts have done for a template.
+          text.include?("/") ? text.delete_prefix("/").sub(/\..*\z/, "") == full : !@by_path.key?(place.path)
+        end
+        (spelled + open_places(template)).uniq
+      end
+
+      # The renders that do not spell what they render and may render the
+      # partial: not one whose value is known to name others.
+      # @rbs template: Facts::Template
+      #: (Facts::Template) -> Array[PartialPlaces::Place]
+      def open_places(template)
+        name = PartialPlaces.name(template.path)
+        places.open.reject { |place| rendered_names(place)&.none?(name) }
+      end
+
+      # Until the names of a place are known, they may be any: what a place
+      # renders can hang on the views that it is in, and those on it.
+      # @rbs place: PartialPlaces::Place
+      #: (PartialPlaces::Place) -> Array[String]?
+      def rendered_names(place)
+        return @rendered[place] if @rendered.key?(place)
+
+        @rendered[place] = nil
+        @rendered[place] = rendered_at(place)
+      end
+
+      # The names of the partials that a render of a value may render, nil
+      # where that is not known: an instance variable that every write gives a
+      # literal, or that holds records, which name the partial of their class,
+      # and a helper that hands its own argument on.
+      # @rbs place: PartialPlaces::Place
+      #: (PartialPlaces::Place) -> Array[String]?
+      def rendered_at(place)
+        given = place.given
+        if given.is_a?(Prism::InstanceVariableReadNode)
+          name = given.name.to_s
+          owners = views_at(place.path, place.owner, place.def_node, place.module, Set.new, Set.new)
+          return if owners.any? { set_by_name?(_1, name) }
+
+          return names_kept(name) || names_of_records(owners, name)
+        end
+
+        node = place.def_node
+        return unless place.module && node && @code.modules.key?(place.owner.to_s)
+        return if helper_opaque_reach?(node.name) || helper_named_elsewhere?(node.name)
+
+        callers = helper_callers(node.name)
+        return [] if callers.empty?
+
+        return unless given && hands_first_on?(node, given) && callers.all? { settled_helper_caller?(_1) }
+
+        callers.flat_map { |caller| PartialPlaces.names(caller.fetch(:call).copy(name: :render)) || (return nil) }
+      end
+
+      # Whether a def renders its own first argument, or all of them.
+      # @rbs node: Prism::DefNode
+      # @rbs given: Prism::Node
+      #: (Prism::DefNode, Prism::Node) -> bool
+      def hands_first_on?(node, given)
+        calls = [node] #: Array[Prism::Node]
+        while (one = calls.pop)
+          return forwarded_render?(node, one) if one.is_a?(Prism::CallNode) && PartialPlaces::RENDERS.include?(one.name) && one.arguments&.arguments&.any? { _1.equal?(given) }
+
+          calls.concat(one.compact_child_nodes)
+        end
+        false
+      end
+
+      # The names that the literals written to an instance variable give, as
+      # `@above = "active"` or `@above = { partial: "active" }`.
+      # @rbs name: String
+      #: (String) -> Array[String]?
+      def names_kept(name)
+        nodes = [*@texts.values, *@templates.map { _1.code.to_s }].select { _1.include?(name) }.flat_map { Assigned::Code.write_nodes(Prism.parse(_1).value) }
+        nodes = nodes.select { Assigned::Code.written_names([_1]).include?(name.to_sym) }
+        return if nodes.empty?
+
+        nodes.flat_map do |node|
+          value = node.value if node.is_a?(Prism::InstanceVariableWriteNode) || node.is_a?(Prism::InstanceVariableOrWriteNode)
+          value = value.elements.find { _1.is_a?(Prism::AssocNode) && _1.key.slice == "partial:" }&.then { _1.value if _1.is_a?(Prism::AssocNode) } if value.is_a?(Prism::HashNode)
+          text = value && PartialPlaces.literal(value) or return
+          text.empty? ? [] : [PartialPlaces.name(text)]
+        end
+      end
+
+      # The names of the partials of the records that an instance variable
+      # holds in the views of the place.
+      # @rbs owners: Array[String]
+      # @rbs name: String
+      #: (Array[String], String) -> Array[String]?
+      def names_of_records(owners, name)
+        # A class may name another partial, or an inflection its own words.
+        return if @texts.each_value.any? { _1.match?(/to_partial_path|\bacronym\b/) }
+
+        types = owners.map { |owner| row(owner, name)&.type or return }
+        types.flat_map { Results.arms(_1) }.uniq.reject { _1 == "nil" }.flat_map do |arm|
+          model = arm[/\A(?:::Array\[)?::([\w:]+?)(?:::ActiveRecord_(?:Relation|AssociationRelation|Associations_CollectionProxy))?\]?\z/, 1]
+          return unless model && @facts.models.any? { _1.name.delete_prefix("::") == model }
+
+          ["::#{model}", *@code.family("::#{model}")].uniq.map do |one|
+            one.split("::").last.to_s.gsub(/([A-Z\d]+)(?=[A-Z][a-z])|([a-z\d])(?=[A-Z])/) { "#{_1}_" }.downcase
+          end
+        end
+      end
+
+      # Whether code may write the variable of the class by its name.
+      # @rbs owner: String
+      # @rbs name: String
+      #: (String, String) -> bool
+      def set_by_name?(owner, name)
+        settled = @settled
+        !settled.nil? && settled.call(Results::Variable.new(owner:, name:, type: "nil", reason: nil)).type.nil?
       end
 
       # The controllers whose views the code at a place may render in: the
@@ -790,9 +926,7 @@ module Sigfactory
         end
         return "the write at #{write.path}:#{write.line} may land on #{owner.delete_prefix("::")}" if write
 
-        settled = @settled
-        unset = Results::Variable.new(owner:, name:, type: "nil", reason: nil)
-        return "a write by its name may land on #{owner.delete_prefix("::")}" if settled && settled.call(unset).type.nil?
+        return "a write by its name may land on #{owner.delete_prefix("::")}" if set_by_name?(owner, name)
 
         klass = owner.delete_prefix("::")
         seen = Set.new #: Set[String]
@@ -836,6 +970,17 @@ module Sigfactory
           return [nil, "#{renderer.delete_prefix("::")} renders #{template.path} from its code"] if renderer.start_with?("::")
 
           found = @by_path[renderer] or return [nil, "#{renderer} renders #{template.path} and the checker does not read it"]
+          inner, reason = safe(found, name, seen)
+          return [nil, reason] unless inner
+
+          owners |= inner
+        end
+        # A render in a helper, or one that gets the name in a value, is no
+        # caller in the facts.
+        further_places(template).each do |place|
+          next if renderers.include?(place.path)
+
+          found = @by_path[place.path] or return [nil, "#{place.path} may render #{template.path}"]
           inner, reason = safe(found, name, seen)
           return [nil, reason] unless inner
 

@@ -5,7 +5,8 @@ require "test_helper"
 # Which places of the code may render a partial of a name.
 class PartialPlacesTest < Minitest::Test
   def places(name, text, path: "app/helpers/rows_helper.rb")
-    Sigfactory::PartialPlaces.new({ path => text }).of(name).map { [_1.owner, _1.def_node&.name, _1.module] }
+    found = Sigfactory::PartialPlaces.new({ path => text }) { true }
+    [*found.named(name), *found.open].map { [_1.owner, _1.def_node&.name, _1.module] }.uniq
   end
 
   def helper(body) = "module Shop\n  module RowsHelper\n    def rows(given) = #{body}\n  end\nend\n"
@@ -20,15 +21,18 @@ class PartialPlacesTest < Minitest::Test
 
   # Each may render any partial.
   OPEN = [
-    "render(given)", "render(*given)", "render(**given)", "render(partial: given)", 'render("page", layout: given)', 'render("#{given}/page")',
+    "render(given)", "render(*given)", "render(**given)", "render(partial: given)", 'render("#{given}/page")',
     "render(collection: given)", "given.broadcast_append(partial: given)", "public_send(:render, given)", 'send("render", given)', "given.map(&:render)",
-    'render(given ? "page" : "row")', 'render("page", given)'
+    'render(given ? "page" : "row")', 'render("page", given)', "render(layout: given) { 1 }", "view_context.render(given)"
   ].freeze
+
+  # Each of them asks another object, and counts once a view is given on.
+  ASKED = ["given.render(rows)", "given.sheet.render(rows, 1)"].freeze
 
   # None of these can render the partial.
   OTHERS = [
     'render("page")', 'render(partial: "page", locals: { given: })', 'render(partial: "page", collection: given)', "render(json: given)", "given.label(:row)", '"row"',
-    "given.parse(render: { row: 1 })", 'render("page", locals: { given: })', "render"
+    "given.parse(render: { row: 1 })", 'render("page", layout: given)', 'render(action: "page", layout: !given)', 'render("page", locals: { given: })', "render"
   ].freeze
 
   def test_a_render_that_names_the_partial_is_a_place
@@ -37,6 +41,24 @@ class PartialPlacesTest < Minitest::Test
 
   def test_a_render_that_does_not_say_what_it_renders_is_a_place_of_every_partial
     OPEN.each { |body| assert_equal IN_ROWS, places("row", helper(body)), body }
+  end
+
+  def test_a_render_that_another_object_is_asked_counts_where_a_view_is_given_on
+    ASKED.each do |body|
+      assert_empty places("row", helper(body)), body
+      assert_equal IN_ROWS, places("row", helper("(Sheet.new(self) && #{body})")), body
+      assert_equal IN_ROWS, places("row", helper("(Sheet.new(view_context) && #{body})")), body
+    end
+  end
+
+  def test_an_open_render_says_the_one_value_that_names_the_partial
+    given = ->(body) { Sigfactory::PartialPlaces.new({ "a.rb" => helper(body) }) { true }.open.map { _1.given&.slice } }
+
+    assert_equal ["@above"], given.("render(@above)")
+    assert_equal ["@above"], given.("render(partial: @above, locals: { given: })")
+    assert_equal ["given.rows"], given.("render(collection: given.rows)")
+    assert_equal ["*given"], given.("render(*given)")
+    assert_equal [nil], given.("render(**given)")
   end
 
   def test_other_code_is_none

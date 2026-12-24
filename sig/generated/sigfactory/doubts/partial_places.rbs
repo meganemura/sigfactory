@@ -2,10 +2,11 @@
 
 module Sigfactory
   # Where the code of an app may render a partial of a name. The booted app
-  # says which views a partial runs in only where each caller's view is
-  # known, and one caller in a helper is enough to leave it open. The places
-  # themselves still say which code can bring it about. It is pure: the texts
-  # in, the places out. It knows Prism and nothing of files or Rails' answers.
+  # says which templates and controllers name a partial, and says nothing of
+  # a render that gets the name in a value, or of the views that the caller
+  # in a helper stands for. The places themselves still say which code can
+  # bring it about. It is pure: the texts in, the places out. It knows Prism
+  # and nothing of files or Rails' answers.
   class PartialPlaces
     # A place in the code, with the class or module and the def around it.
     class Place < Data
@@ -17,12 +18,14 @@ module Sigfactory
 
       attr_reader module(): bool
 
-      def self.new: (String path, String? owner, Prism::DefNode? def_node, bool module) -> instance
-                  | (path: String, owner: String?, def_node: Prism::DefNode?, module: bool) -> instance
+      attr_reader given(): Prism::Node?
 
-      def self.members: () -> [ :path, :owner, :def_node, :module ]
+      def self.new: (String path, String? owner, Prism::DefNode? def_node, bool module, Prism::Node? given) -> instance
+                  | (path: String, owner: String?, def_node: Prism::DefNode?, module: bool, given: Prism::Node?) -> instance
 
-      def members: () -> [ :path, :owner, :def_node, :module ]
+      def self.members: () -> [ :path, :owner, :def_node, :module, :given ]
+
+      def members: () -> [ :path, :owner, :def_node, :module, :given ]
     end
 
     # The calls that render what their arguments name.
@@ -34,20 +37,56 @@ module Sigfactory
     # The files whose paths are addresses.
     ROUTES: Regexp
 
+    # The methods that give a view as a value.
+    VIEWS: Set[Symbol]
+
+    # Where the templates are, whose self is a view.
+    FOLDER: String
+
+    # The renders that do not say what they render.
+    attr_reader open: Array[Place]
+
+    # the modules, and none for a template or a class, that give a view on
+    @handed: Set[String?]
+
+    # the ones that something other than self runs
+    @asked: Array[Place]
+
     @named: Hash[String, Array[Place]]
 
-    @open: Array[Place]
-
     # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> void
-    def initialize: (Hash[String, String]) -> void
+    # @rbs &on_view: (String) -> bool -- whether a view may have the module in it
+    # : (Hash[String, String]) { (String) -> bool } -> void
+    def initialize: (Hash[String, String]) { (String) -> bool } -> void
 
-    # The places that may render a partial of the name: each that renders by
-    # it, each path that ends in it, and each render that does not say what it
-    # renders.
+    # The places that spell the partial's name: each that renders by it, and
+    # each path that ends in it, with what they spell as given.
     # @rbs name: String -- with no folder, underscore, or ending
     # : (String) -> Array[Place]
-    def of: (String) -> Array[Place]
+    def named: (String) -> Array[Place]
+
+    # The names of the partials that the arguments of a render spell, nil
+    # where one of them does not say its name.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Array[String]?
+    def self.names: (Prism::CallNode) -> Array[String]?
+
+    # The nodes that say what a render renders, or what `partial:` gives any
+    # other call, nil where an argument may hold more of them.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Array[Prism::Node]?
+    def self.values: (Prism::CallNode) -> Array[Prism::Node]?
+
+    # What a literal names, "" where that is nothing, and nil for any other
+    # node.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> String?
+    def self.literal: (Prism::Node) -> String?
+
+    # The bare name of a partial's path.
+    # @rbs path: String
+    # : (String) -> String
+    def self.name: (String) -> String
 
     private
 
@@ -57,15 +96,14 @@ module Sigfactory
     # : (Prism::Node, Array[String], Place) -> void
     def read: (Prism::Node, Array[String], Place) -> void
 
-    # A bare name counts in a call that renders, or beside `partial:`.
+    # The nodes below one that stand for a value of their own.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def below: (Prism::Node) -> Array[Prism::Node]
+
     # @rbs call: Prism::CallNode
     # @rbs place: Place
     # : (Prism::CallNode, Place) -> void
     def read_call: (Prism::CallNode, Place) -> void
-
-    # @rbs text: String
-    # @rbs place: Place
-    # : (String, Place) -> void
-    def name: (String, Place) -> void
   end
 end

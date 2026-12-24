@@ -2,47 +2,114 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "../outside_renders"
 
 module Sigfactory
   # Where the code of an app may render a partial of a name. The booted app
-  # says which views a partial runs in only where each caller's view is
-  # known, and one caller in a helper is enough to leave it open. The places
-  # themselves still say which code can bring it about. It is pure: the texts
-  # in, the places out. It knows Prism and nothing of files or Rails' answers.
+  # says which templates and controllers name a partial, and says nothing of
+  # a render that gets the name in a value, or of the views that the caller
+  # in a helper stands for. The places themselves still say which code can
+  # bring it about. It is pure: the texts in, the places out. It knows Prism
+  # and nothing of files or Rails' answers.
   class PartialPlaces
     # A place in the code, with the class or module and the def around it.
     Place = Data.define(
       :path, #: String
       :owner, #: String?
       :def_node, #: Prism::DefNode?
-      :module #: bool
+      :module, #: bool
+      :given #: Prism::Node? -- the one value that says what is rendered
     )
 
     # The calls that render what their arguments name.
     RENDERS = %i[render render_to_string render_to_body render_to_response partial!].to_set.freeze #: Set[Symbol]
     # The options that name a partial.
     NAMES = %w[partial layout spacer_template].to_set.freeze #: Set[String]
-
     # The files whose paths are addresses.
     ROUTES = %r{\Aconfig/routes(?:\.rb\z|/)} #: Regexp
+    # The methods that give a view as a value.
+    VIEWS = %i[view_context helpers binding itself].to_set.freeze #: Set[Symbol]
+    # Where the templates are, whose self is a view.
+    FOLDER = "app/views/" #: String
+
+    # The renders that do not say what they render.
+    attr_reader :open #: Array[Place]
 
     # @rbs @named: Hash[String, Array[Place]]
-    # @rbs @open: Array[Place]
+    # @rbs @asked: Array[Place] -- the ones that something other than self runs
+    # @rbs @handed: Set[String?] -- the modules, and none for a template or a class, that give a view on
 
     # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> void
-    def initialize(texts)
+    # @rbs &on_view: (String) -> bool -- whether a view may have the module in it
+    #: (Hash[String, String]) { (String) -> bool } -> void
+    def initialize(texts, &on_view)
       @named = {}
       @open = []
-      texts.sort.each { |path, text| read(Prism.parse(text).value, [], Place.new(path:, owner: nil, def_node: nil, module: false)) }
+      @asked = []
+      @handed = Set.new
+      texts.sort.each { |path, text| read(Prism.parse(text).value, [], Place.new(path:, owner: nil, def_node: nil, module: false, given: nil)) }
+      # A Markdown renderer or a component is asked to `render` too, and runs
+      # no template unless it was given a view or a controller.
+      @open += @asked if @handed.any? { _1.nil? || on_view.call(_1) } || (@asked.any? && texts.each_value.any? { OutsideRenders.hands_on?(_1) })
     end
 
-    # The places that may render a partial of the name: each that renders by
-    # it, each path that ends in it, and each render that does not say what it
-    # renders.
+    # The places that spell the partial's name: each that renders by it, and
+    # each path that ends in it, with what they spell as given.
     # @rbs name: String -- with no folder, underscore, or ending
     #: (String) -> Array[Place]
-    def of(name) = (@named.fetch(name, []) + @open).uniq
+    def named(name) = @named.fetch(name, [])
+
+    # The names of the partials that the arguments of a render spell, nil
+    # where one of them does not say its name.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> Array[String]?
+    def self.names(call)
+      values = values(call) or return
+      values.map { |one| literal(one) or return }.reject(&:empty?).map { name(_1) }
+    end
+
+    # The nodes that say what a render renders, or what `partial:` gives any
+    # other call, nil where an argument may hold more of them.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> Array[Prism::Node]?
+    def self.values(call)
+      options, others = (call.arguments&.arguments || []).partition { _1.is_a?(Prism::KeywordHashNode) || _1.is_a?(Prism::HashNode) }
+      renders = RENDERS.include?(call.name)
+      values = renders ? others : [] #: Array[Prism::Node]
+      return if values.size > 1
+
+      pairs = {} #: Hash[String, Prism::Node]
+      options.flat_map(&:compact_child_nodes).each do |one|
+        key = one.key if one.is_a?(Prism::AssocNode)
+        if one.is_a?(Prism::AssocNode) && (key.is_a?(Prism::SymbolNode) || key.is_a?(Prism::StringNode))
+          pairs[key.unescaped] = one.value
+        elsif renders
+          return
+        end
+      end
+      # Beside a page, `layout:` names a layout and no partial.
+      partial = pairs.key?("partial") || !call.block.nil?
+      pairs.each { |key, value| values += [value] if NAMES.include?(key) && (key == "partial" || (renders && (partial || !literal(value).nil?))) }
+      # A collection with no partial of its own asks each record for one.
+      values += [pairs.fetch("collection")] if renders && values.empty? && pairs.key?("collection")
+      values
+    end
+
+    # What a literal names, "" where that is nothing, and nil for any other
+    # node.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> String?
+    def self.literal(node)
+      case node
+      when Prism::StringNode, Prism::SymbolNode then node.unescaped.scrub
+      when Prism::NilNode, Prism::FalseNode, Prism::TrueNode then ""
+      end
+    end
+
+    # The bare name of a partial's path.
+    # @rbs path: String
+    #: (String) -> String
+    def self.name(path) = path.split("/").last.to_s.delete_prefix("_").sub(/\..*\z/, "")
 
     private
 
@@ -59,54 +126,43 @@ module Sigfactory
       when Prism::DefNode
         place = place.with(def_node: node)
       when Prism::StringNode, Prism::SymbolNode
-        @open << place if node.unescaped == "render"
-        name(node.unescaped, place) if node.unescaped.scrub.include?("/") && !place.path.match?(ROUTES)
+        text = node.unescaped.scrub
+        @open << place if text == "render"
+        (@named[PartialPlaces.name(text)] ||= []) << place.with(given: node) if text.include?("/") && !place.path.match?(ROUTES)
       when Prism::CallNode
         read_call(node, place)
+        @handed << nil if VIEWS.include?(node.name) && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
+      when Prism::SelfNode
+        @handed << place.owner if place.module || place.path.start_with?(FOLDER)
       end
-      children = node.compact_child_nodes
-      # A key of a hash that says `render:` is an option of another call.
-      children.shift if node.is_a?(Prism::AssocNode) && node.key.is_a?(Prism::SymbolNode)
-      children.each { read(_1, nesting, place) }
+      below(node).each { read(_1, nesting, place) }
     end
 
-    # A bare name counts in a call that renders, or beside `partial:`.
+    # The nodes below one that stand for a value of their own.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Array[Prism::Node]
+    def below(node)
+      passed = case node
+               # A key of a hash that says `render:` is an option of another call.
+               when Prism::AssocNode then node.key if node.key.is_a?(Prism::SymbolNode)
+               when Prism::CallNode, Prism::DefNode then node.receiver if node.receiver.is_a?(Prism::SelfNode)
+               when Prism::SingletonClassNode then node.expression
+               end
+      node.compact_child_nodes.reject { _1.equal?(passed) }
+    end
+
     # @rbs call: Prism::CallNode
     # @rbs place: Place
     #: (Prism::CallNode, Place) -> void
     def read_call(call, place)
-      options, others = (call.arguments&.arguments || []).partition { _1.is_a?(Prism::KeywordHashNode) || _1.is_a?(Prism::HashNode) }
-      renders = RENDERS.include?(call.name)
-      others = [] unless renders #: Array[Prism::Node]
-      open = others.size > 1
-      keys = Set.new #: Set[String]
-      options.flat_map(&:compact_child_nodes).each do |one|
-        key = one.key if one.is_a?(Prism::AssocNode)
-        unless one.is_a?(Prism::AssocNode) && (key.is_a?(Prism::SymbolNode) || key.is_a?(Prism::StringNode))
-          open = true if renders
-          next
-        end
+      values = PartialPlaces.values(call)
+      spelled, others = (values || []).partition { PartialPlaces.literal(_1) }
+      spelled.each { |one| (@named[PartialPlaces.name(PartialPlaces.literal(one).to_s)] ||= []) << place.with(given: one) }
+      return if values && others.empty?
 
-        keys << key.unescaped
-        others += [one.value] if NAMES.include?(key.unescaped) && (renders || key.unescaped == "partial")
-      end
-      others.each do |one|
-        case one
-        when Prism::StringNode, Prism::SymbolNode then name(one.unescaped, place)
-        when Prism::NilNode, Prism::FalseNode, Prism::TrueNode then next
-        else open = true
-        end
-      end
-      # A collection with no partial of its own asks each record for one.
-      @open << place if open || (renders && others.empty? && keys.include?("collection"))
-    end
-
-    # @rbs text: String
-    # @rbs place: Place
-    #: (String, Place) -> void
-    def name(text, place)
-      found = text.scrub.split("/").last.to_s.delete_prefix("_")[/\A[^.]+/]
-      (@named[found] ||= []) << place if found
+      place = place.with(given: others.fetch(0)) if others.one?
+      asked = RENDERS.include?(call.name) && OutsideRenders.on_page?(call, place.def_node&.slice.to_s) == false
+      (asked ? @asked : @open) << place
     end
   end
 end
