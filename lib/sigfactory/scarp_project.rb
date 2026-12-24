@@ -210,12 +210,13 @@ module Sigfactory
     # type of such a literal leaves out an untyped element (Project#lossy_hash?
     # reads the elements in Steep's typing), and scarp's document gives the
     # literal's type alone, so only a literal of literals is sure to hold
-    # nothing the checker did not type.
+    # nothing the checker did not type. A call that hands on a keyword rest
+    # with no name says so too, since the document leaves that out.
     # @rbs text: String
     # @rbs calls: Array[Parameters::Call]
     #: (String, Array[Parameters::Call]) -> Array[Parameters::Call]
     def self.unread_hashes(text, calls)
-      return calls unless text.include?("{") || text.include?("=>") || text.include?(":")
+      return calls unless text.include?("{") || text.include?("=>") || text.include?(":") || text.include?("**")
 
       result = Prism.parse(text)
       return calls unless result.success?
@@ -223,6 +224,9 @@ module Sigfactory
       # Per line and name, the positions of the positional arguments and the
       # keywords that such a literal gives.
       lossy = {} #: Hash[[Integer, String], [Set[Integer], Set[String]]]
+      # The calls that hand on a `**` with no name, which the document leaves
+      # out: it shows `k.new(**)` as a call with no argument.
+      handing = Set.new #: Set[[Integer, String]]
       queue = [result.value] #: Array[Prism::Node]
       while (node = queue.pop)
         queue.concat(node.compact_child_nodes)
@@ -233,6 +237,7 @@ module Sigfactory
         positional.each_with_index do |argument, index|
           if argument.is_a?(Prism::KeywordHashNode)
             argument.elements.each do |element|
+              handing << [node.location.start_line, node.name.to_s] if element.is_a?(Prism::AssocSplatNode) && element.value.nil?
               next unless element.is_a?(Prism::AssocNode) && element.key.is_a?(Prism::SymbolNode)
 
               names << element.key.unescaped if element.value.is_a?(Prism::HashNode) && !literal?(element.value)
@@ -243,6 +248,7 @@ module Sigfactory
         end
       end
       calls.map do |call|
+        call = call.with(spread: call.spread || "forwarded arguments") if handing.include?([call.line, call.name])
         found = lossy.fetch([call.line, call.name], nil) or next call
         at, named = found
         next call if at.empty? && named.empty?

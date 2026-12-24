@@ -1162,7 +1162,7 @@ module Sigfactory
       held = @publics
       return held.last if held && held.first.zip(from).all? { |one, other| one.equal?(other) }
 
-      Signatures::Writer.new(facts, declared, sources, @workspace.contracts).own_publics.tap { @publics = [from, _1] }
+      Signatures.own_publics(facts, declared, sources, @workspace.contracts).tap { @publics = [from, _1] }
     end
 
     # What sigfactory could not take from a file Steep raised on.

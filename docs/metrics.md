@@ -249,6 +249,7 @@ two on `app`, `revision`, and `key`.
 
 [The pages workflow](../.github/workflows/pages.yml) draws these numbers on [the project page](https://meganemura.github.io/sigfactory/) after each Targets run on main, once a day, and by hand.
 `verification/metrics/dashboard.rb` reads `kpi.jsonl` on the `targets` branch: one line per main run, written by `keep_runs.rb` and never trimmed, so the charts go back further than the twenty kept runs.
+The page is in English at the root and in [Japanese](https://meganemura.github.io/sigfactory/ja/) under `ja/`, with a switch at the top right of both. `japanese.rb` makes the second from the first with the sentences of `page.ja.txt`, so both show the same numbers.
 The page draws at most ten charts, chosen to say what sigfactory gives an app, with one line per target:
 
 - Type slots: the share of the slots with a type, with the roadmap's gates at 70% (phase 2) and 100% (phase 3), and under it the counts by kind, what the typed slots stand on, and each cause with the slots it alone keeps untyped in each target (`slots`).
