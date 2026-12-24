@@ -57,6 +57,15 @@ module Sigfactory
     # The writes that also read the local.
     READ_WRITES = [Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode].freeze #: Array[singleton(Prism::Node)]
 
+    # Where the texts may write the locals of a frame. With blocks, the
+    # Binding comes from a computed name alone, as in `card.send(name)`: Ruby
+    # gives one of the frame that holds the call, or of the block that a Proc
+    # was made of, so a def with neither keeps its locals.
+    Place = Data.define(
+      :label, #: String
+      :blocks #: bool
+    )
+
     # What a text holds: the reason for each def, and each memoized helper of
     # RSpec, whose block is a method's body, by its first line, and the lines
     # of the calls and writes around the reads of its locals.
@@ -77,28 +86,67 @@ module Sigfactory
     # numbers says that every `id` of the app is a number (numbers?).
     # @rbs unread: Array[String]
     # @rbs numbers: bool
-    #: (Hash[String, String], ?Array[String], ?numbers: bool) -> String?
+    #: (Hash[String, String], ?Array[String], ?numbers: bool) -> Place?
     def self.anywhere(texts, unread = [], numbers: false)
       gives = nil #: String?
       takes = nil #: String?
+      hands = unread.any? { _1.include?("TracePoint") } #: bool
       texts.sort.each do |path, text|
         next unless text.match?(MAY)
 
         result = Trees.of(text)
         unless result.success?
-          return path if named?(text)
+          return Place.new(label: path, blocks: false) if named?(text)
 
+          hands ||= text.include?("TracePoint")
           next
         end
-        found, giver, taker = reach(result.value, numbers, GivenNames.names_in(path, text))
-        return "#{path}:#{found}" if found
+        known = GivenNames.names_in(path, text)
+        found, giver, taker = reach(result.value, numbers, known)
+        return Place.new(label: "#{path}:#{found}", blocks: false) if found
+
+        hands ||= hands_on?(result.value, known)
 
         gives ||= "#{path}:#{giver}" if giver
         takes ||= "#{path}:#{taker}" if taker
       end
-      return "a template with no Ruby read of it" if unread.any? { named?(_1) }
+      return Place.new(label: "a template with no Ruby read of it", blocks: false) if unread.any? { named?(_1) }
 
-      "#{gives} and #{takes}" if gives && takes
+      Place.new(label: "#{gives} and #{takes}", blocks: !hands) if gives && takes
+    end
+
+    SENDERS = %i[send __send__ public_send].freeze #: Array[Symbol]
+
+    # Whether a text may have a Binding made of a frame that holds no block
+    # and no computed name: by a TracePoint, or by a second name of
+    # Kernel#binding, which gives the frame that calls it.
+    # @rbs tree: Prism::Node
+    # @rbs known: Hash[Integer, Array[String]]
+    #: (Prism::Node, Hash[Integer, Array[String]]) -> bool
+    def self.hands_on?(tree, known)
+      held = got = false #: bool
+      nodes = [tree] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        return true if (node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)) && node.name == :TracePoint
+        next unless node.is_a?(Prism::CallNode)
+
+        args = node.arguments&.arguments || []
+        case node.name
+        when :alias_method then return true if args.any?(Prism::SplatNode) || computed?(args[1], known)
+        # Either by a send or a method object, whose arguments no text shows here.
+        when :send, :__send__, :public_send, :method, :public_method, :singleton_method, :instance_method, :public_instance_method
+          first = args.first
+          got = true unless SENDERS.include?(node.name)
+          return true if (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)) && %w[alias_method define_method define_singleton_method].include?(first.unescaped)
+        when :define_method, :define_singleton_method
+          body = args[1] || (block = node.block).is_a?(Prism::BlockArgumentNode) && block.expression
+          held = true if body.is_a?(Prism::LocalVariableReadNode)
+          return true if args.any?(Prism::SplatNode) || (body && !body.is_a?(Prism::LambdaNode) && !body.is_a?(Prism::LocalVariableReadNode))
+        end
+      end
+      # A local that is made a method may hold a method object of the text.
+      held && got
     end
 
     # Whether a text may put an id into the code of an assertion.
@@ -106,7 +154,7 @@ module Sigfactory
     def self.puts_id?(text) = text.include?(".id}") && BindingUses::ASSERTIONS.any? { text.include?(_1.to_s) }
 
     # A text with none of these has no call or name that counts.
-    MAY = /#{(["Binding"] + BindingUses::ASSERTIONS.map(&:to_s) + NAMES + EVALS.map(&:to_s) + BY_NAME.map(&:to_s)).uniq.map { Regexp.escape(_1) }.join("|")}/ #: Regexp
+    MAY = /#{(%w[Binding TracePoint alias_method define_method define_singleton_method] + BindingUses::ASSERTIONS.map(&:to_s) + NAMES + EVALS.map(&:to_s) + BY_NAME.map(&:to_s)).uniq.map { Regexp.escape(_1) }.join("|")}/ #: Regexp
 
     # Whether a text no one parsed names a way to a Binding: the word after
     # a dot or a colon, or as a string, as a call or a name of it stands.
@@ -145,10 +193,11 @@ module Sigfactory
           return [line, nil, nil] if asserts?(node) && !own_frame?(node, numbers)
 
           if BY_NAME.include?(node.name) && computed?(args.first, known)
-            more = args.size > 1 || args.any? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::ForwardingArgumentsNode) }
+            # Keywords make one Hash, which is no name, no code, and no Proc.
+            more = args.drop(1).any? { !_1.is_a?(Prism::KeywordHashNode) } || args.any? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::ForwardingArgumentsNode) }
             # A method object takes its arguments later.
             object = ClosedWorld::METHOD_OBJECTS.include?(node.name)
-            gives ||= line if object || !more
+            gives ||= line if object || args.drop(1).none? { ![Prism::KeywordHashNode, Prism::SplatNode, Prism::ForwardingArgumentsNode].include?(_1.class) }
             takes ||= line if object || more
           end
         end
@@ -309,9 +358,9 @@ module Sigfactory
     # the text runs a string in a frame of the text, and otherwise each one
     # that runs a string in its own frame.
     # @rbs text: String
-    # @rbs place: String?
+    # @rbs place: (Place | String)?
     # @rbs known: Hash[Integer, Array[String]]
-    #: (String, String?, ?Hash[Integer, Array[String]]) -> Found
+    #: (String, (Place | String)?, ?Hash[Integer, Array[String]]) -> Found
     def self.scan(text, place, known = {})
       defs = {} #: Hash[Integer, String]
       lines = Set.new #: Set[Integer]
@@ -334,7 +383,8 @@ module Sigfactory
         body = body_of(node)
         next unless body
 
-        at = place || own || runs_string(body, known)
+        by_place = place.is_a?(Place) ? (place.label unless place.blocks && !gives_frame?(body, known)) : place
+        at = by_place || own || runs_string(body, known)
         next unless at
 
         around = [] #: Array[Integer]
@@ -355,6 +405,26 @@ module Sigfactory
 
       block = node.block
       block if block.is_a?(Prism::BlockNode)
+    end
+
+    # Whether a Binding of the frame of a def may come from a computed name
+    # there or from a Proc: the def holds such a call, or a block. A `for`
+    # and an `END` are blocks to Ruby.
+    # @rbs body: Prism::DefNode | Prism::BlockNode
+    # @rbs known: Hash[Integer, Array[String]]
+    #: (Prism::DefNode | Prism::BlockNode, Hash[Integer, Array[String]]) -> bool
+    def self.gives_frame?(body, known)
+      return true if body.is_a?(Prism::BlockNode)
+
+      queue = body.compact_child_nodes.dup #: Array[Prism::Node]
+      while (node = queue.shift)
+        next if SCOPES.any? { node.is_a?(_1) }
+        return true if [Prism::BlockNode, Prism::LambdaNode, Prism::ForNode, Prism::PostExecutionNode].any? { node.is_a?(_1) }
+        return true if node.is_a?(Prism::CallNode) && BY_NAME.include?(node.name) && computed?(node.arguments&.arguments&.first, known)
+
+        queue.concat(node.compact_child_nodes)
+      end
+      false
     end
 
     # The line of the first call in a def or a block that runs a string there
@@ -397,6 +467,6 @@ module Sigfactory
       own
     end
 
-    private_class_method :named?, :reach, :asserts?, :own_frame?, :number?, :gives_id?, :strings, :names?, :computed?, :body_of, :runs_string, :reads
+    private_class_method :named?, :reach, :asserts?, :own_frame?, :number?, :gives_id?, :strings, :names?, :computed?, :body_of, :runs_string, :reads, :hands_on?, :gives_frame?
   end
 end

@@ -36,6 +36,12 @@ class LibraryCallsTest < Minitest::Test
     ["x.method(:public_send).call(name, row)", "x.respond_to?(:load)", "module Store; alias_method :read, :load; alias read load; end", "class_methods { def load(row) = row; alias read load; alias_method :go, :load }", "module Store; class_methods { alias_method :go, :load }; end", "x.singleton_class.alias_method(:load, :go)", "Kernel.instance_method(:method).bind_call(x, name)\ngo([:load, row])", "rows.map(&:method)\ngo(:load)", "defaults :load, mode: 1", "delegate :size, to: :load"].each { assert_empty passed(_1), _1 }
   end
 
+  # A gem's own data may be no valid text.
+  def test_a_string_of_other_bytes
+    assert_empty passed("TABLE = \"\\xff load \\xfe\"")
+    assert_equal [[nil]], passed("TABLE = \"\\xff\"\nx.load(rows)")
+  end
+
   # A private method of the app's objects runs where a library calls it on
   # its own self, which such an object may be, or by a send that asks for no
   # public one.

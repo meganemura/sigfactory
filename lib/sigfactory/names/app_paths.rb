@@ -58,14 +58,16 @@ module Sigfactory
     # it: a def on it, a stub, `class << Rails`, or `allow(Rails)`. So is
     # `Rails` where a text may move the root of its configuration.
     #: (Array[Prism::Node]) -> Set[String]
-    def self.defined(trees)
+    def self.defined(trees) = trees.reduce(Set.new) { |all, tree| all.merge(Trees.once(tree, :defined) { defined_in(tree) }) }
+
+    # @rbs tree: Prism::Node
+    #: (Prism::Node) -> Set[String]
+    def self.defined_in(tree)
       found = Set.new #: Set[String]
-      nodes = trees.dup
       # The stubs that a text writes for a constant that is not one of MAKERS.
       elsewhere = Set.new.compare_by_identity #: Set[Prism::Node]
       started = Set.new.compare_by_identity #: Set[Prism::Node?]
-      nodes.each do |node|
-        nodes.concat(node.compact_child_nodes)
+      Trees.nodes(tree).each do |node|
         elsewhere.merge(stubs_of_another(node)) if node.is_a?(Prism::CallNode)
         case node
         when Prism::ConstantWriteNode, Prism::ConstantTargetNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantOperatorWriteNode
@@ -91,6 +93,7 @@ module Sigfactory
       found.delete("")
       found
     end
+    private_class_method :defined_in
 
     # The calls that stub a method of the constant that the text names there:
     # `allow(StoryImage).to receive(:new).with(one)`, `Mailer.stubs(:new)`.

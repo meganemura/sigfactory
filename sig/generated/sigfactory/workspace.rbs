@@ -37,6 +37,9 @@ module Sigfactory
     # The file that process loads before bin/rails.
     BOOT: String
 
+    # The file that process runs where the app's bin/rails is no Ruby.
+    RAILS_COMMAND: String
+
     # The app did not boot, or Reflect failed inside it.
     class BootFailed < StandardError
       attr_reader output: String
@@ -75,6 +78,10 @@ module Sigfactory
     @closed_world_unread: Hash[String, String]?
 
     @other_texts: Hash[String, String]?
+
+    @code_texts: [ Hash[String, String], Set[String] ]?
+
+    @evaluations: Hash[String, Array[String]]
 
     @renamed: Renamed?
 
@@ -194,6 +201,12 @@ module Sigfactory
     # : () -> String
     def lookup: () -> String
 
+    # Whether Ruby takes the file as its own: a first line that starts another
+    # program, as `#!/bin/sh`, makes it look for a later line that names ruby.
+    # @rbs path: String
+    # : (String) -> bool
+    def ruby_file?: (String) -> bool
+
     # The environment bin/rails runner boots the app in, as Rails picks it.
     # : () -> String
     def environment: () -> String
@@ -244,6 +257,19 @@ module Sigfactory
     # @rbs read: Array[String]
     # : (Array[String]) -> Hash[String, String]
     def other_texts: (Array[String]) -> Hash[String, String]
+
+    # The app's files that never run beside its code (ToolFiles).
+    # : () -> Set[String]
+    def tool_files: () -> Set[String]
+
+    # Every file of other_texts with its text as written, and the ones of
+    # them that never run beside the app.
+    # : () -> [Hash[String, String], Set[String]]
+    def code_texts: () -> [ Hash[String, String], Set[String] ]
+
+    # The text of the lock that Bundler reads in the app's folder.
+    # : () -> String?
+    def bundled: () -> String?
 
     # The files of other_texts whose code runs with the checked files. The
     # tests, scripts, and examples of a plain project run apart from what a
@@ -299,9 +325,16 @@ module Sigfactory
     # Ruby's own names where the app gives another to one of Ruby's methods
     # that change a class (Renamed), and with a class that a loader hands to
     # a block under its own name (LoadedBlocks), as other_texts are already.
+    # lists is false for a reader that hands the texts to the checker.
     # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> Hash[String, String]
-    def by_own_names: (Hash[String, String]) -> Hash[String, String]
+    # @rbs lists: bool
+    # : (Hash[String, String], ?lists: bool) -> Hash[String, String]
+    def by_own_names: (Hash[String, String], ?lists: bool) -> Hash[String, String]
+
+    # The checker's calls with the names that the texts of by_own_names have.
+    # @rbs calls: Array[Parameters::Call]
+    # : (Array[Parameters::Call]) -> Array[Parameters::Call]
+    def calls_by_own_names: (Array[Parameters::Call]) -> Array[Parameters::Call]
 
     # Whether a file holds code by its kind.
     # @rbs path: String
@@ -1000,10 +1033,10 @@ module Sigfactory
     # (SettledSends). A Binding that code apart takes could give a
     # parameter another value, so none stands beside one.
     # @rbs texts: Hash[String, String]
-    # @rbs by_name: String?
+    # @rbs by_name: (FrameWrites::Place | String)?
     # @rbs outside: Assigned::Library
-    # : (Hash[String, String], String?, Assigned::Library) -> SettledSends::Found
-    def sends_seen: (Hash[String, String], String?, Assigned::Library) -> SettledSends::Found
+    # : (Hash[String, String], (FrameWrites::Place | String)?, Assigned::Library) -> SettledSends::Found
+    def sends_seen: (Hash[String, String], (FrameWrites::Place | String)?, Assigned::Library) -> SettledSends::Found
 
     # A text that does not parse, or a template of which no one reads the
     # Ruby, counts as one that may name any class it spells.
@@ -1031,8 +1064,8 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # @rbs unread: Array[String]
     # @rbs facts: Facts
-    # : (Hash[String, String], Array[String], Facts) -> String?
-    def binding_writer: (Hash[String, String], Array[String], Facts) -> String?
+    # : (Hash[String, String], Array[String], Facts) -> (FrameWrites::Place | String)?
+    def binding_writer: (Hash[String, String], Array[String], Facts) -> (FrameWrites::Place | String)?
 
     # What the changes take away of each model: the methods that Rails makes
     # for each column, association, and scope, and the types that a query
@@ -2027,7 +2060,8 @@ module Sigfactory
     # The app's files with code that the checker does not read: the ones the
     # check leaves out, and each template, less the ones whose Ruby the
     # checker is given. A template is given as its Ruby where the facts
-    # hold it, which tells a call from the text of the page.
+    # hold it, which tells a call from the text of the page. The strings
+    # that a checked class ran as code count too (StringBodies).
     # @rbs project: Project
     # @rbs checked: Array[String]
     # @rbs facts: Facts

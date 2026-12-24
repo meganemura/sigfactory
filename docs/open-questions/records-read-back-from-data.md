@@ -19,7 +19,7 @@ For columns it does not, so the two cases have two answers today.
 
 One call that may build an object of the application's classes leaves every instance variable of the application `untyped`.
 The same call takes no type of a column, an association, or an enum away.
-Nothing says so: `sigfactory assumed` does not list it as something taken for granted.
+`sigfactory assumed` says it in one line, with the number of columns: a record comes from the database or from the application's own code, and none is read back from data that holds objects.
 
 We change nothing for it until the question is answered. The safe side in full, no typed column in an application with such a load, would take the larger part of the types of that application away for a file that nobody has seen.
 
@@ -33,7 +33,7 @@ The case was run on a small program on 2026-12-24: the reader of a loaded `User`
 
 For instance variables the owner decided that sigfactory takes no premise about loaded data: they stay `untyped` behind such a load.
 That decision was about variables. For columns the question is open, and nothing is built for it: taking the types of every model's readers away because of one such line is a large loss for a rare case.
-The types of columns stay, and `sigfactory assumed` should state what they take: that no record is read back from data.
+The types of columns stay, and `sigfactory assumed` states what they take: that no record is read back from data.
 
 Our measurements of Lobsters run on a copy in which the one line that loads is changed to a load that builds only the classes it is given, so the gap does not show in them.
 
@@ -42,4 +42,4 @@ Our measurements of Lobsters run on a copy in which the one line that loads is c
 - A decision on the goals: whether a type speaks of an object that a loader built from data behind the class's own methods. The answer is one for variables and columns.
   - If such objects count, a load of this kind takes the types of the models' readers too, and `sigfactory untyped` names the line for them as it does for variables.
   - If they do not, the variables behind such a line can keep their types, and the premise is listed by `sigfactory assumed` with the places that stand on it.
-- Until then, `sigfactory assumed` should say that the types of columns take it that no record is read back from data, where the application has such a load.
+- Until then, `sigfactory assumed` says that the types of columns take it that no record is read back from data.

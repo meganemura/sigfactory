@@ -177,8 +177,10 @@ module Sigfactory
     # its name in its place, but Rails gives that method no argument.
     HANDLERS = %w[with before_add after_add before_remove after_remove reject_if constructor converter].freeze #: Array[String]
 
-    # The calls of Capybara that write `with:` for the text of a field.
-    FIELDS = %i[fill_in fill_in_rich_text_area has_field? has_no_field? have_field assert_field assert_no_field find_field].freeze #: Array[Symbol]
+    # The calls that take no name under `with:`: Capybara's take the text of
+    # a field, and Rails' `validates_format_of` raises for anything but a
+    # pattern or a callable.
+    FIELDS = %i[validates_format_of fill_in fill_in_rich_text_area has_field? has_no_field? have_field assert_field assert_no_field find_field].freeze #: Array[Symbol]
 
     # The places where a text puts a value that it computes under one of these
     # keys. Any hash counts, since it may be a macro's options later, and so

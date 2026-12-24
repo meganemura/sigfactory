@@ -368,6 +368,9 @@ module Sigfactory
     # @rbs @texts: Hash[String, String]
     # @rbs @sources: Hash[String, Array[Source]]
     # @rbs @unparsed: Hash[String, String]
+    # @rbs @clean: Hash[String, String]
+    # @rbs @commands: Hash[String, String?]
+    # @rbs @holding: Hash[String, Array[Source]]
     # @rbs @spelled: Set[String]
     # @rbs @hidden: Set[[String, String]]
     # @rbs @above: Set[String]
@@ -420,6 +423,11 @@ module Sigfactory
       @in_front = {}
       @texts = texts.select { |_, text| text.valid_encoding? }
       @unparsed = texts.select { |path, text| !path.end_with?(*PAGES) && (!text.valid_encoding? || Elsewhere.trees(path, text).empty?) }
+      # What each family asks of the same texts. An app holds many times more
+      # text that is no Ruby than Ruby, and these took 29 s for its classes.
+      (@clean = {}).compare_by_identity
+      @commands = {}
+      @holding = {}
       @itself = false
       @given = {}
       @called = {}
@@ -686,8 +694,16 @@ module Sigfactory
     # The texts that hold the word, read.
     #: (String) -> Array[Source]
     def holding(word)
-      @texts.flat_map { |path, text| text.include?(word) ? (@sources[path] ||= Elsewhere.trees(path, text).map { Source.new(path, _1) }) : [] }
+      @holding[word] ||= @texts.flat_map { |path, text| text.include?(word) ? (@sources[path] ||= Elsewhere.trees(path, text).map { Source.new(path, _1) }) : [] }
     end
+
+    # A text that no one reads, with nothing in it that is no character.
+    #: (String) -> String
+    def clean(text) = @clean[text] ||= text.scrub
+
+    # The Ruby that a file which is none hands to a program, if it hands any.
+    #: (String, String) -> String?
+    def commands(path, text) = @commands.fetch(path) { @commands[path] = LoadedFiles.commands(path, text) }
 
     # Every place that names the family, may find it by a name, or makes one
     # of it.
@@ -819,10 +835,10 @@ module Sigfactory
     # list of jobs hands to a program.
     #: (String, String) -> bool
     def tells?(path, text)
-      text = text.scrub
+      text = clean(text)
       return @last.any? { text.match?(/\b#{_1}\b/) } if code?(path)
 
-      run = LoadedFiles.commands(path, text)
+      run = commands(path, text)
       return true if run && @last.any? { run.match?(/\b#{_1}\b/) }
       return true if text.include?("!ruby/") && @last.any? { text.include?(_1) }
 
@@ -1634,7 +1650,7 @@ module Sigfactory
 
     #: (String) -> void
     def unparsed(word)
-      path, = @unparsed.find { |path, text| code?(path) && text.scrub.match?(/(?<![\w@])#{Regexp.escape(word)}(?!\w)/) }
+      path, = @unparsed.find { |path, text| code?(path) && clean(text).match?(/(?<![\w@])#{Regexp.escape(word)}(?!\w)/) }
       raise Handed, "#{path} names #{word}, and no one reads that file" if path
     end
 

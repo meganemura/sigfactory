@@ -151,6 +151,7 @@ module Sigfactory
     # @rbs @structs: Hash[String, String]
     # @rbs @named: Hash[String, Array[Redefined::Definition]]
     # @rbs @open: Array[Redefined::Definition]
+    # @rbs @first_open: Array[Redefined::Definition]
     # @rbs @made: Array[Made]
     # @rbs @unnamed: String?
 
@@ -210,6 +211,7 @@ module Sigfactory
     def initialize(texts, outlines, settled, unread: {}, hooks: [])
       @definitions = Redefined.definitions(texts)
       @open, named = @definitions.reject { _1.owners.nil? }.partition { _1.names.nil? || _1.names.any?(Regexp) }
+      @first_open = first_ones(@open)
       @named = {}
       named.each { |each| (each.names || []).each { |name| (@named[name.to_s] ||= []) << each } }
       written, any, stored = Overrides.given_constants(texts)
@@ -355,7 +357,7 @@ module Sigfactory
     #: (String, bool, ^(String) -> bool, ^(String) -> bool, ?own: String?, ?values: bool) -> String?
     def place(name, singleton, listed, below, own: nil, values: false)
       mine = own && /\Aprepend of (?:::)?(?:\w+::)*#{Regexp.escape(last(own))}\z/
-      found = [*@named[name], *@open].find do |each|
+      found = [*@named[name], *@first_open].find do |each|
         # A module that a call makes (`Module.new { def title = 1 }`) has no
         # name, so a value may be it, and gives its methods to either side.
         made = values && !each.settled && each.label != "prepend"
@@ -385,6 +387,25 @@ module Sigfactory
     end
 
     private
+
+    # The definitions that `place` can give, of those whose name no text says:
+    # it takes the first that has the side and the owner it looks for, or the
+    # first on a value. Where any call of the app may define a method, each
+    # call is one of them, and `place` is asked for each method.
+    #: (Array[Redefined::Definition]) -> Array[Redefined::Definition]
+    def first_ones(definitions)
+      seen = Set.new #: Set[[String, bool?]]
+      valued = false
+      definitions.select do |each|
+        next true if each.names
+
+        on_value = !each.settled && each.label != "prepend"
+        first = on_value && !valued
+        valued ||= on_value
+        (each.owners || []).each { |owner| first = true if seen.add?([owner, each.singleton]) }
+        first
+      end
+    end
 
     # Records the classes that a text makes with a call that gives methods by
     # name. handed says whether the text mixes a module into what is no

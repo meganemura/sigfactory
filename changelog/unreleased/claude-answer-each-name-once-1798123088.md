@@ -1,0 +1,1 @@
+- `sigfactory init`, `facts`, and `rbs` take less time on an app with many gems or many methods. What the files of the gems say is read on every processor and kept for the next run, and sigfactory no longer reads a file or asks a signature again for each name. The types it writes are the same.

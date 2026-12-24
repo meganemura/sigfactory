@@ -54,6 +54,29 @@ class CheckScriptsTest < Minitest::Test
     end
   end
 
+  # What a deploy tool runs, it runs with none of the app, so the types of
+  # the app's own code do not stand on it: here a load of any file, which
+  # could give a method another body. Any other Ruby of the app counts.
+  def test_a_deploy_file_is_read_for_a_rename_alone
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "app/models/label.rb"), "class Label\n  def title = \"Paid\"\nend\n")
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n", mode: "a")
+      FileUtils.mkdir_p(File.join(dir, "doc/deploy"))
+      File.write(File.join(dir, "doc/deploy/deploy.rb"), "Dir[File.expand_path(\"tasks/*.rb\", __dir__)].each { |file| load file }\nset :user, \"shop\"\n")
+      Shop.sigfactory(dir, "rbs")
+      assert_match(/def title: .*-> ::String$/, File.read(File.join(dir, "sig/sigfactory/label.rbs")))
+      Shop.sigfactory(dir, "checked", File.join(dir, "out"))
+      assert_includes File.read(File.join(dir, "out/Steepfile")), "doc/deploy/deploy.rb"
+      FileUtils.rm_rf(File.join(dir, "out"))
+
+      FileUtils.mkdir_p(File.join(dir, "tools"))
+      FileUtils.mv(File.join(dir, "doc/deploy/deploy.rb"), File.join(dir, "tools/deploy.rb"))
+      Shop.sigfactory(dir, "rbs")
+      assert_match(/def title: .*-> untyped$/, File.read(File.join(dir, "sig/sigfactory/label.rbs")))
+    end
+  end
+
   # A Rake file may require its tasks from a `.rb` file, whatever its name.
   # A name that Rake does not give main stays refused.
   def test_a_file_that_defines_tasks_runs_on_main_with_rakes_dsl

@@ -698,6 +698,10 @@ module Sigfactory
     # : (String) -> String
     def self.guard_interface: (String) -> String
 
+    # What the types of a table's columns take for granted. They say what the
+    # database and an assignment give, and a loader writes past both.
+    COLUMNS_PREMISE: String
+
     # What the contracts take for granted where the app gets their types:
     # each sentence of a contract with a member that is written, with the
     # member as `Owner#name`.
@@ -950,10 +954,6 @@ module Sigfactory
       # what a call on it gives.
       GIVEN: Array[String]
 
-      @facts: Facts
-
-      @models: Hash[String, Model]
-
       @shared: Hash[String, Array[String]]
 
       @nil_names: Set[String]?
@@ -990,6 +990,14 @@ module Sigfactory
       @controller_tests: Set[String]
 
       @tested_routes: Array[String]?
+
+      @booted: Set[String]
+
+      @test_lines: Raises::Lines?
+
+      @ahead_answers: Hash[[ Array[String], String ], String?]
+
+      @record_hosts: Set[String]?
 
       @handed: Hash[String, Array[[ [ String, String ], String ]]]?
 
@@ -1031,6 +1039,12 @@ module Sigfactory
 
       @library: Hash[String, Facts::Outside]
 
+      @facts: Facts
+
+      @models: Hash[String, Model]
+
+      @column_tags: Hash[bool, Hash[String, Integer]]
+
       @view_helpers: Hash[Array[String], Set[String]]
 
       @base_helpers: Array[String]
@@ -1071,12 +1085,6 @@ module Sigfactory
 
       @resting: Array[[ String, Contracts::Contract ]]
 
-      @booted: Set[String]
-
-      @test_lines: Raises::Lines?
-
-      @ahead_answers: Hash[[ Array[String], String ], String?]
-
       @late: Hash[String, Array[[ Regexp, String ]]]
 
       @below: Hash[[ String, bool ], Hash[String?, String]]
@@ -1097,6 +1105,20 @@ module Sigfactory
 
       @prepended: Set[String]?
 
+      @every_prepended: Set[String]?
+
+      @libraries_ahead: Hash[[ String, bool ], Array[String]]?
+
+      @lines_through: Hash[[ String, Symbol ], Set[[ String, Symbol ]]]?
+
+      @lines_ahead: Hash[String, Array[String]]?
+
+      @last_names_above: Hash[String, Set[String]]?
+
+      @from_modules: Hash[String, Array[String]]?
+
+      @defined_by_name: Hash[String, Set[[ String, bool ]]]?
+
       @from_calls: Hash[[ String, String ], Facts::Method]?
 
       @answers: Array[ArgumentAnswers::Row]
@@ -1106,10 +1128,6 @@ module Sigfactory
       @parameters: Hash[[ String, String ], Hash[String, String]]
 
       @writer_chains: Array[[ Array[String], Array[String] ]]?
-
-      @record_hosts: Set[String]?
-
-      @column_tags: Hash[bool, Hash[String, Integer]]
 
       attr_reader files: Hash[String, String]
 
@@ -2317,6 +2335,14 @@ module Sigfactory
       # @rbs name: String
       # : (String, bool, String) -> String?
       def library_ahead: (String, bool, String) -> String?
+
+      # Those modules in the order in which they are asked, whatever the name.
+      # Ruby's Singleton gives the class that includes it methods too, and
+      # stands behind the others of the same class.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # : (String, bool) -> Array[String]
+      def libraries_ahead: (String, bool) -> Array[String]
 
       # A method of the name in a module that a text mixes into a value: the
       # value may be a class below the owner, or an object of it. A class that

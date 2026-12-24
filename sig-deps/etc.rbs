@@ -1,0 +1,4 @@
+# RBS ships signatures of etc apart from its core, and lib/ asks one question of it.
+module Etc
+  def self.nprocessors: () -> Integer
+end

@@ -59,6 +59,14 @@ module Sigfactory
     # A word of a text that may be a method's name.
     WORD: Regexp
 
+    # How many names are looked for one at a time. More are looked up among
+    # the words of the text, which are read once.
+    FEW: Integer
+
+    # The bytes at the end of a name that say which names a piece of a
+    # compiled file may end with.
+    TAIL: Integer
+
     # The methods whose block gets one value or two. So `&:name` runs the
     # name on the first with the other as its argument, and with no more.
     YIELDING: Array[Symbol]
@@ -70,6 +78,13 @@ module Sigfactory
     # @rbs asked: Hash[String, Array[parameters]] -- what the methods of each name take
     # : (String, String, Hash[String, Array[parameters]]) -> Hash[[String, parameters], Integer]
     def self.in: (String, String, Hash[String, Array[parameters]]) -> Hash[[ String, parameters ], Integer]
+
+    # The words of a text (WORD), each once. Ruby cuts a text at spaces many
+    # times faster than it runs a pattern over it, so the pattern reads only
+    # the pieces that may hold more than one word or begin inside one.
+    # @rbs raw: String
+    # : (String) -> Set[String]
+    def self.words: (String) -> Set[String]
 
     # The methods whose name a compiled file may hold, of the ones that its
     # bytes do. In one made from C it may be the end of a longer name, since

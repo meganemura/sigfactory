@@ -110,6 +110,16 @@ module Sigfactory
     # : (Array[Redefined::Definition], Hash[String, String], Array[String]) -> Hash[String, String]
     def self.defined_names: (Array[Redefined::Definition], Hash[String, String], Array[String]) -> Hash[String, String]
 
+    # The definitions without those that say their name nowhere and are
+    # another of a kind that an earlier one has: a rule that asks for the
+    # first place and tells them by their kind alone never comes to one.
+    # Where any call of the app may define a method, each call is one of
+    # them, and a rule that asks for each name read them all each time.
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs &kind: (Redefined::Definition) -> untyped
+    # : (Array[Redefined::Definition]) { (Redefined::Definition) -> untyped } -> Array[Redefined::Definition]
+    def self.first_unnamed: (Array[Redefined::Definition]) { (Redefined::Definition) -> untyped } -> Array[Redefined::Definition]
+
     # The labels of the definitions that hand on a module or a block.
     UNSEEN_BODY: Regexp
 

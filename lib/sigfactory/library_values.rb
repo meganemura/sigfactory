@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "booted/side_by_side"
 require_relative "literal"
 
 module Sigfactory
@@ -39,18 +40,23 @@ module Sigfactory
     #: (Array[String]) -> LibraryValues
     def self.none(names) = new(names:, held: {}, any: Set.new)
 
-    # @rbs texts: Enumerable[String]
+    # Each pass reads the texts with what the passes before it found, so the
+    # answer hangs neither on their order nor on how many are read at once,
+    # and the next pass reads the ones that name something new.
+    # @rbs texts: Array[String]
     # @rbs names: Array[String]
-    #: (Enumerable[String], Array[String]) -> LibraryValues
+    #: (Array[String], Array[String]) -> LibraryValues
     def self.of(texts, names)
       found = none(names)
       about = LibraryCalls.spelling(names)
       loop do
-        fresh = Set.new #: Set[Symbol]
-        texts.each { fresh.merge(found.take(_1)) if _1.b.match?(about) }
-        return found if fresh.empty?
+        given = SideBySide.read(texts) { |part| part.filter_map { found.given(_1) if _1.b.match?(about) } }.flatten(1)
+        before = found.any.size
+        fresh = given.reduce(Set.new) { |all, one| all | found.take(one) } #: Set[Symbol]
+        return found if fresh.empty? && found.any.size == before
 
-        about = reading(fresh)
+        # What any name may hold, every constant may.
+        about = found.any.size == before ? reading(fresh) : found.read
       end
     end
 
@@ -64,21 +70,30 @@ module Sigfactory
     def read
       return /[A-Z$@]/n unless any.empty?
 
-      held.empty? ? /(?!)/ : self.class.reading(held.keys)
+      # With no \A, Ruby would try the pattern at each byte.
+      held.empty? ? /\A(?!)/ : self.class.reading(held.keys)
     end
 
-    # Takes what one text gives, and says what holds a name now and did not.
+    # What one text gives to the constants and the variables that others
+    # read, with "" for one whose name it computes.
     # @rbs text: String
-    #: (String) -> Set[Symbol]
-    def take(text)
-      fresh = Set.new #: Set[Symbol]
+    #: (String) -> Hash[Symbol, Set[String]]
+    def given(text)
       result = Prism.parse(text)
-      return fresh unless result.success?
+      none = {} #: Hash[Symbol, Set[String]]
+      return none unless result.success?
 
-      flow = Flow.new(result.value, self)
-      any.merge(flow.given.fetch(:"", []))
-      flow.given.each do |name, may|
-        next if !name.match?(/\A(?:[A-Z]|\$|@@)/) || held[name]&.superset?(may)
+      Flow.new(result.value, self).given.select { |name, _| name.match?(/\A(?:[A-Z]|\$|@@|\z)/) }
+    end
+
+    # Takes what a text gives, and says what holds a name now and did not.
+    # @rbs given: Hash[Symbol, Set[String]]
+    #: (Hash[Symbol, Set[String]]) -> Set[Symbol]
+    def take(given)
+      fresh = Set.new #: Set[Symbol]
+      given.each do |name, may|
+        next any.merge(may) if name == :""
+        next if held[name]&.superset?(may)
 
         held[name] = (held[name] || Set.new) | may
         fresh << name

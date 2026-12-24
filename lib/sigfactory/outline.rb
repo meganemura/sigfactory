@@ -1028,6 +1028,12 @@ module Sigfactory
       found
     end
 
+    # @rbs!
+    #   self.@spellings: Hash[String, [Set[String], Array[Regexp]]]
+
+    # The texts whose spellings are kept at most.
+    SPELLINGS = 4_000 #: Integer
+
     # Which names of a library's variables or methods a text spells, for a
     # write or a definition there under a name that it computes: by a symbol
     # or a string of the name, with its @ or without
@@ -1036,7 +1042,25 @@ module Sigfactory
     # @rbs root: Prism::Node
     # @rbs names: Array[String]
     #: (Prism::Node, Array[String]) -> Array[String]
-    def self.spelled_names(root, names)
+    def self.spelled_names(root, names) = spelled_among(spellings(root), names)
+
+    # spelled_names of a text. What the text spells is kept, since a caller
+    # that has one name at a time asks for hundreds of the same text, and
+    # each walked the whole tree.
+    # @rbs text: String
+    # @rbs names: Array[String]
+    #: (String, Array[String]) -> Array[String]
+    def self.spelled_in(text, names)
+      kept = @spellings ||= {} #: Hash[String, [Set[String], Array[Regexp]]]
+      kept.shift if kept.size >= SPELLINGS && !kept.key?(text)
+      spelled_among(kept[text] ||= spellings(Trees.of(text).value), names)
+    end
+
+    # The symbols and the strings of a text, and what fits each of its
+    # interpolations.
+    # @rbs root: Prism::Node
+    #: (Prism::Node) -> [Set[String], Array[Regexp]]
+    def self.spellings(root)
       written = literals([root]).to_set
       patterns = [] #: Array[Regexp]
       nodes = [root] #: Array[Prism::Node]
@@ -1046,6 +1070,15 @@ module Sigfactory
 
         patterns.concat(fitting(node.parts.map { spelled(_1) || GIVEN }.join))
       end
+      [written, patterns]
+    end
+    private_class_method :spellings
+
+    # @rbs spellings: [Set[String], Array[Regexp]]
+    # @rbs names: Array[String]
+    #: ([Set[String], Array[Regexp]], Array[String]) -> Array[String]
+    def self.spelled_among(spellings, names)
+      written, patterns = spellings
       names.select do |name|
         [name, name.delete_prefix("@"), name.delete_prefix("@_")].any? { written.include?(_1) } || patterns.any? { name.match?(_1) }
       end
@@ -1170,10 +1203,24 @@ module Sigfactory
     FORWARDERS = %w[send public_send __send__ method public_method instance_method public_instance_method singleton_method to_proc
                     instance_eval instance_exec class_eval class_exec module_eval module_exec eval].freeze #: Array[String]
 
+    # The ones that take the name of a method and nothing else that runs.
+    NAME_FORWARDERS = (FORWARDERS - %w[to_proc instance_eval instance_exec class_eval class_exec module_eval module_exec eval]).freeze #: Array[String]
+
     # The calls whose first argument variable_sets_in reads as the name of a
     # method or a variable.
     SELECTED_CALLS = %i[instance_variable_set send public_send __send__ enum_for to_enum method public_method instance_method public_instance_method singleton_method
                      respond_to? method_defined?].freeze #: Array[Symbol]
+
+    # Whether a call that is handed these names (nil for one that the text does
+    # not give), the first of them a forwarder's, may come to write a variable
+    # with them. `permit(:method, :amount)` would come to `method(:amount)` at
+    # most, where the text says all that a write by a name needs.
+    # @rbs names: Array[String?]
+    #: (Array[String?]) -> bool
+    def self.forwards_a_write?(names)
+      name = names.find { |each| each.nil? || !NAME_FORWARDERS.include?(each) }
+      name.nil? || name == "instance_variable_set" || FORWARDERS.include?(name) || ATTRIBUTE_WRITERS.include?(Literal.symbol(name))
+    end
 
     # The writes of an instance variable that the checker does not see, or
     # sees on the wrong object, each with the variable's name, or nil when
@@ -1577,7 +1624,7 @@ module Sigfactory
         # `enum_for(:instance_variable_set, :@x, 1)` does.
         if SELECTED_CALLS.include?(node.name)
           named << first if first
-        elsif name && FORWARDERS.include?(name) && args.size > 1
+        elsif name && FORWARDERS.include?(name) && args.size > 1 && forwards_a_write?(args.map { literal.(_1) })
           found << [nil, line]
         end
         case node.name
