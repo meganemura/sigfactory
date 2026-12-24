@@ -19,10 +19,10 @@ module Contracts
       "app/models/active_storage/blob.rb" => ["ActiveStorage::Blob#filename: ActiveStorage::Filename.new(self[:filename])"],
       "app/models/active_storage/filename.rb" => [
         "ActiveStorage::Filename#initialize: @filename = filename",
-        "ActiveStorage::Filename#sanitized: @filename.encode(Encoding::UTF_8, invalid: :replace, undef: :replace, replace: \"�\").strip.tr(\"\\u{202E}\\u{0000}%$|:;/<>?*\\\"\\t\\r\\n\\\\\", \"-\")",
+        ["ActiveStorage::Filename#sanitized: @filename.encode(Encoding::UTF_8, invalid: :replace, undef: :replace, replace: \"�\").strip.tr(\"\\u{202E}\\u{0000}%$|:;/<>?*\\\"\\t\\r\\n\\\\\", \"-\")", "ActiveStorage::Filename#sanitized: @filename.encode(Encoding::UTF_8, invalid: :replace, undef: :replace, replace: \"�\").strip.tr(\"\\u{202E}%$|:;/<>?*\\\"\\t\\r\\n\\\\\", \"-\")", "ActiveStorage::Filename#sanitized: @filename.encode(Encoding::UTF_8, invalid: :replace, undef: :replace, replace: \"�\").strip.tr(\"\\u{202E}%$|:;/\\t\\r\\n\\\\\", \"-\")"],
         "ActiveStorage::Filename#to_s: sanitized.to_s",
-        "ActiveStorage::Filename#base: File.basename sanitized, extension_with_delimiter",
-        "ActiveStorage::Filename#extension_with_delimiter: File.extname sanitized"
+        ["ActiveStorage::Filename#base: File.basename sanitized, extension_with_delimiter", "ActiveStorage::Filename#base: File.basename @filename, extension_with_delimiter"],
+        ["ActiveStorage::Filename#extension_with_delimiter: File.extname sanitized", "ActiveStorage::Filename#extension_with_delimiter: File.extname @filename"]
       ]
     at_run_time "@filename", guarded: "initialize alone writes it. A write of the app's, by name or by a name its text does not give, takes the types away."
     at_run_time "the text a filename holds", free: "encode, strip, and tr of a String give a String, and nil or a value with no encode raises"

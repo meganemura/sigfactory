@@ -556,8 +556,8 @@ module Contracts
     # lock lacks, such as a parser library no Rails app needs: read from
     # the archive of each version the reviewed list names for a def of the
     # file, as a generator's body is. Every version must hold every
-    # marker, and write every def with the same parameters, so the member's
-    # shape is not a pick among versions.
+    # marker, and write each def that the contract gives a type with the same
+    # parameters, so the member's shape is not a pick among versions.
     def self.archived_files(folder, files, reviewed, cache)
       files.each_with_object({}) do |(gem, paths), read|
         paths.each do |path, markers|
@@ -571,7 +571,15 @@ module Contracts
 
             source
           end
-          shapes = texts.uniq.map { |text| Sigfactory::Outline.of(text).map { |namespace| [namespace.name, namespace.defined_methods.map { [_1.name, _1.singleton, _1.parameters] }] } }
+          given = folder.implementation.gives.map { _1.fetch(:method) }
+          shapes = texts.uniq.map do |text|
+            Sigfactory::Outline.of(text).flat_map do |namespace|
+              namespace.defined_methods.filter_map do |method|
+                name = "#{namespace.name}#{"::<<self" if method.singleton}##{method.name}"
+                [name, Sigfactory::Signatures.parameters(method.parameters)] if given.include?(name)
+              end
+            end
+          end
           raise Refused, "#{folder.name} stands on #{gem} #{path}, whose defs differ among #{ids.join(', ')}: the member is read from one shape" unless shapes.uniq.size == 1
 
           read[[gem, path]] = texts.last

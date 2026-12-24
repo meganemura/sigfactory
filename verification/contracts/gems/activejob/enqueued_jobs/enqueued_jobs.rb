@@ -30,9 +30,10 @@ module Contracts
       "lib/active_job/core.rb" => ["ActiveJob::Core::ClassMethods#set: ConfiguredJob.new(self, options)"],
       "lib/active_job/configured_job.rb" => [
         "ActiveJob::ConfiguredJob#initialize: @job_class = job_class",
-        "ActiveJob::ConfiguredJob#perform_later: job = @job_class.new(...)",
-        "ActiveJob::ConfiguredJob#perform_later: enqueue_result = job.enqueue(@options)",
-        "ActiveJob::ConfiguredJob#perform_later: enqueue_result"
+        [["ActiveJob::ConfiguredJob#perform_later: job = @job_class.new(...)",
+          "ActiveJob::ConfiguredJob#perform_later: enqueue_result = job.enqueue(@options)",
+          "ActiveJob::ConfiguredJob#perform_later: enqueue_result"],
+         ["ActiveJob::ConfiguredJob#perform_later: @job_class.new(...).enqueue @options"]]
       ]
     at_run_time "the enqueue callbacks of the job's class", free: "a callback that halts leaves the job with no enqueue, so the call gives false, which the type names; no callback's value is given"
     at_run_time "the queue adapter", free: "what the adapter gives is dropped: a job it took is given back, and one it refused with an EnqueueError makes false"

@@ -42,10 +42,10 @@ module Contracts
         "FactoryBot::FactoryRunner#run: factory.run(runner_strategy, @overrides, &block)"
       ],
       "lib/factory_bot/factory.rb" => [
-        "FactoryBot::Factory#run: strategy = Strategy.lookup_strategy(build_strategy).new",
+        ["FactoryBot::Factory#run: strategy = Strategy.lookup_strategy(build_strategy).new", "FactoryBot::Factory#run: strategy = StrategyCalculator.new(build_strategy).strategy.new"],
         "FactoryBot::Factory#run: attribute_assigner = AttributeAssigner.new(evaluator, build_class, &compiled_constructor)",
-        "FactoryBot::Factory#run: evaluation = Evaluation.new(evaluator, attribute_assigner, compiled_to_create, observer)",
-        "FactoryBot::Factory#run: instance = strategy.result(evaluation).tap(&block)",
+        ["FactoryBot::Factory#run: evaluation = Evaluation.new(evaluator, attribute_assigner, compiled_to_create, observer)", "FactoryBot::Factory#run: Evaluation.new(evaluator, attribute_assigner, compiled_to_create, observer)"],
+        ["FactoryBot::Factory#run: instance = strategy.result(evaluation).tap(&block)", "FactoryBot::Factory#run: strategy.result(evaluation).tap(&block)"],
         "FactoryBot::Factory#with_traits: factory_with_traits.append_traits traits",
         "FactoryBot::Factory#compiled_to_create: hierarchy_instance.to_create",
         "FactoryBot::Factory#compiled_constructor: hierarchy_instance.constructor"
@@ -54,7 +54,7 @@ module Contracts
         "FactoryBot::Definition#to_create: aggregate_from_traits_and_self(:to_create) { @to_create }.last",
         "FactoryBot::Definition#constructor: aggregate_from_traits_and_self(:constructor) { @constructor }.last",
         "FactoryBot::Definition#callbacks: aggregate_from_traits_and_self(:callbacks) { @callbacks }",
-        "FactoryBot::Definition#aggregate_from_traits_and_self: additional_trait_names.map(&method_name)",
+        ["FactoryBot::Definition#aggregate_from_traits_and_self: additional_trait_names.map(&method_name)", "FactoryBot::Definition#aggregate_from_traits_and_self: additional_traits.map(&method_name)"],
         "FactoryBot::Definition#append_traits: @additional_traits += new_traits"
       ],
       "lib/factory_bot/definition_hierarchy.rb" => [
@@ -62,9 +62,6 @@ module Contracts
         "FactoryBot::DefinitionHierarchy.build_to_create: define_method(:to_create) do",
         "FactoryBot::DefinitionHierarchy.build_constructor: define_method(:constructor) do",
         "FactoryBot::DefinitionHierarchy.add_callbacks: super() + callbacks"
-      ],
-      "lib/factory_bot/strategy.rb" => [
-        "FactoryBot::Strategy.lookup_strategy: FactoryBot::Internal.strategy_by_name(name_or_object)"
       ],
       "lib/factory_bot/evaluation.rb" => [
         "FactoryBot::Evaluation#create: else @to_create[result_instance]"
@@ -90,6 +87,16 @@ module Contracts
         "FactoryBot::Strategy::Create#result: evaluation.create(instance)"
       ],
       "lib/factory_bot/strategy/stub.rb" => ["FactoryBot::Strategy::Stub#result: evaluation.object.tap do |instance|"]
+    # Version 6.5.6 looks a strategy up in a method of the module, and the
+    # ones before it in a class of its own.
+    stands_on "factory_bot", { "lib/factory_bot/strategy.rb" => ["FactoryBot::Strategy.lookup_strategy: FactoryBot::Internal.strategy_by_name(name_or_object)"] }, part: :lookup
+    stands_on "factory_bot", {
+      "lib/factory_bot/strategy_calculator.rb" => [
+        "FactoryBot::StrategyCalculator#strategy: strategy_name_to_object",
+        "FactoryBot::StrategyCalculator#strategy_is_object?: @name_or_object.is_a?(Class)",
+        "FactoryBot::StrategyCalculator#strategy_name_to_object: FactoryBot::Internal.strategy_by_name(@name_or_object)"
+      ]
+    }, part: :calculator
     # Active Record's new gives a record of the class, or of a subclass
     # of it that the inheritance column names.
     stands_on "activerecord",
@@ -112,7 +119,8 @@ module Contracts
     SAVED = "::%{model}"
     UNSAVED = "(::%{model} & ::%{model}::_Unsaved)"
     RUN = ["FactoryBot::FactoryRunner#initialize", "FactoryBot::FactoryRunner#run", "FactoryBot::Factory#run", "FactoryBot::Factory#compiled_constructor",
-           "FactoryBot::Strategy.lookup_strategy", "FactoryBot::AttributeAssigner#object", "FactoryBot::AttributeAssigner#build_class_instance",
+           "FactoryBot::Strategy.lookup_strategy", "FactoryBot::StrategyCalculator#strategy", "FactoryBot::StrategyCalculator#strategy_is_object?",
+           "FactoryBot::StrategyCalculator#strategy_name_to_object", "FactoryBot::AttributeAssigner#object", "FactoryBot::AttributeAssigner#build_class_instance",
            "FactoryBot::AttributeAssigner#decorated_evaluator", "FactoryBot::Decorator#method_missing", "FactoryBot::Decorator::NewConstructor#initialize",
            "FactoryBot::Configuration#initialize", "FactoryBot::Strategy::Build#result", "FactoryBot::Strategy::Create#result", "FactoryBot::Strategy::Stub#result",
            "ActiveRecord::Inheritance::ClassMethods#new", "ActiveRecord::Inheritance::ClassMethods#find_sti_class"].freeze

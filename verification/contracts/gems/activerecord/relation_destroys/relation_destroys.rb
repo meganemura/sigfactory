@@ -29,7 +29,8 @@ module Contracts
         "ActiveRecord::Relation#records: @records",
         "ActiveRecord::Relation#load: @records = exec_queries(&block)",
         "ActiveRecord::Relation#exec_queries: records = instantiate_records(rows, &block)",
-        "ActiveRecord::Relation#instantiate_records: model._load_from_sql(rows, &block).freeze"
+        ["ActiveRecord::Relation#instantiate_records: model._load_from_sql(rows, &block).freeze",
+         "ActiveRecord::Relation#instantiate_records: klass._load_from_sql(rows, &block).freeze"]
       ],
       "lib/active_record/association_relation.rb" => ["ActiveRecord::AssociationRelation#exec_queries: super do |record|"],
       "lib/active_record/scoping/named.rb" => ["ActiveRecord::Scoping::Named::ClassMethods#all: default_scoped(all_queries: all_queries)"]

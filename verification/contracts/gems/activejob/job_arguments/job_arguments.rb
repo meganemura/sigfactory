@@ -43,7 +43,8 @@ module Contracts
       ],
       "lib/active_job/configured_job.rb" => [
         "ActiveJob::ConfiguredJob#perform_now: @job_class.new(...).set(@options).perform_now",
-        "ActiveJob::ConfiguredJob#perform_later: job = @job_class.new(...)"
+        ["ActiveJob::ConfiguredJob#perform_later: job = @job_class.new(...)",
+         "ActiveJob::ConfiguredJob#perform_later: @job_class.new(...).enqueue @options"]
       ],
       "lib/active_job/arguments.rb" => [
         "ActiveJob::Arguments#serialize: arguments.map { |argument| serialize_argument(argument) }",
@@ -81,7 +82,7 @@ module Contracts
     ]
     stands_on "globalid", "lib/global_id/locator.rb" => [
       "GlobalID::Locator::<<self#locate: locator = locator_for(gid)",
-      "GlobalID::Locator::<<self#locator_for: @locators.fetch(normalize_app(gid.app)) { default_locator }",
+      ["GlobalID::Locator::<<self#locator_for: @locators.fetch(normalize_app(gid.app)) { default_locator }", "GlobalID::Locator::<<self#locator_for: @locators.fetch(normalize_app(gid.app)) { DEFAULT_LOCATOR }"],
       "GlobalID::Locator::<<self#fetch: fetch_record(gid, options.except(:only)) or raise RecordNotFound, \"Couldn't find record for \#{gid}\"",
       "GlobalID::Locator::<<self#fetch_record: locator_for(gid).locate_many([gid], options.merge(ignore_missing: true)).first",
       "GlobalID::Locator::<<self#locate_many: locator.locate_many(allowed_gids, options)",

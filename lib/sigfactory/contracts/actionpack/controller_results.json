@@ -10,6 +10,7 @@
           "path": "lib/action_controller/metal/head.rb",
           "key": "ActionController::Head#head@0",
           "bodies": [
+            "164bea95ee1581f6f629fd9eb93decb6c9737d7fddcb033fea8b924e65683593",
             "f1398fe5dee639af829644f53622a97e3215df3823a0ccc36c2b1e7daa6acaaf"
           ],
           "where_loaded": false,
@@ -84,7 +85,8 @@
           "path": "lib/action_controller/metal/redirecting.rb",
           "key": "ActionController::Redirecting#redirect_to@0",
           "bodies": [
-            "3b8a02cdffa11017c2de856c2b20e5f4870247989792ee61e5d5ddd1ec4a11d8"
+            "3b8a02cdffa11017c2de856c2b20e5f4870247989792ee61e5d5ddd1ec4a11d8",
+            "ca6303c3a666f54ee8ae0a5f88e2632408893303914fb99e5b7c77b20ec5d68b"
           ],
           "where_loaded": false,
           "where_written": false
@@ -94,7 +96,8 @@
           "path": "lib/action_controller/metal/redirecting.rb",
           "key": "ActionController::Redirecting#_extract_redirect_to_status@0",
           "bodies": [
-            "2187f4e47b315f6552e9bd29287403c30cbab22b94479b96c9922fc05122d461"
+            "2187f4e47b315f6552e9bd29287403c30cbab22b94479b96c9922fc05122d461",
+            "95afb3aaaaee8c463821d74e1c24f68087a61a64bc9f4ad405e8ac1ef904cba2"
           ],
           "where_loaded": false,
           "where_written": false
@@ -183,7 +186,8 @@
           "path": "lib/action_controller/metal/redirecting.rb",
           "key": "ActionController::Redirecting#redirect_to@0",
           "bodies": [
-            "3b8a02cdffa11017c2de856c2b20e5f4870247989792ee61e5d5ddd1ec4a11d8"
+            "3b8a02cdffa11017c2de856c2b20e5f4870247989792ee61e5d5ddd1ec4a11d8",
+            "ca6303c3a666f54ee8ae0a5f88e2632408893303914fb99e5b7c77b20ec5d68b"
           ],
           "where_loaded": false,
           "where_written": false
@@ -193,7 +197,8 @@
           "path": "lib/action_controller/metal/redirecting.rb",
           "key": "ActionController::Redirecting#_extract_redirect_to_status@0",
           "bodies": [
-            "2187f4e47b315f6552e9bd29287403c30cbab22b94479b96c9922fc05122d461"
+            "2187f4e47b315f6552e9bd29287403c30cbab22b94479b96c9922fc05122d461",
+            "95afb3aaaaee8c463821d74e1c24f68087a61a64bc9f4ad405e8ac1ef904cba2"
           ],
           "where_loaded": false,
           "where_written": false

@@ -3,6 +3,7 @@
 
 require "pathname"
 require "rbs"
+require_relative "../declarations"
 require_relative "overloads"
 
 module Sigfactory
@@ -188,8 +189,7 @@ module Sigfactory
     #: (String, String) -> Hash[String, Array[untyped]]
     def members_of(name, text)
       found = {} #: Hash[String, Array[untyped]]
-      _buffer, _directives, decls = ::RBS::Parser.parse_signature(::RBS::Buffer.new(name: Pathname(name), content: text))
-      decls.each { walk(_1, "::", found) }
+      Declarations.kept(name, text).each { walk(_1, "::", found) }
       found
     end
 

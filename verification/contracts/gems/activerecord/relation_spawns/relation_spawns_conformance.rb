@@ -138,7 +138,8 @@ Contracts::Conformance.run("relation_spawns", database: :memory, plan: :required
       row.order(:id).excluding(first).to_a == others && row.order(:id).without(row.where(id: first.id)).to_a == others && owner.rows.excluding(first).order(:id).to_a == others
     end
     check.holds("a limit that is no number raises") do
-      row.limit("few")
+      # Rails 8.0 and older raise when the relation loads.
+      row.limit("few").to_a
       false
     rescue ArgumentError
       true
