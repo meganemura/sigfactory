@@ -5,6 +5,7 @@ require "digest"
 require "prism"
 require "rbconfig"
 require "set"
+require_relative "library_cache"
 require_relative "tree_digest"
 
 module Sigfactory
@@ -245,6 +246,7 @@ module Sigfactory
       :leans #: Set[String]
     )
 
+    # @rbs @cache: LibraryCache
     # @rbs @modules: Array[Module]
     # @rbs @files: Array[String]
     # @rbs @later: Hash[String, Array[Later]]?
@@ -253,6 +255,7 @@ module Sigfactory
     # @rbs @texts: Hash[String, Prism::ParseResult]
     # @rbs @bare: Hash[String, Set[String]]
     # @rbs @leaning: Hash[String, String?]
+    # @rbs @prepended: Hash[Module, bool]
     # @rbs @own: ^(String) -> bool
     # @rbs @reads: Hash[[String, Integer, String], Read]
 
@@ -267,8 +270,10 @@ module Sigfactory
     # @rbs &shown: (String) -> String
     # @rbs files: Array[String]
     # @rbs own: (^(String) -> bool)?
-    #: (Array[Module], ?columns: Hash[String, String], ?files: Array[String], ?own: (^(String) -> bool)?) { (String) -> String } -> void
-    def initialize(modules, columns: {}, files: [], own: nil, &shown)
+    # @rbs cache: LibraryCache
+    #: (Array[Module], ?columns: Hash[String, String], ?files: Array[String], ?own: (^(String) -> bool)?, ?cache: LibraryCache) { (String) -> String } -> void
+    def initialize(modules, columns: {}, files: [], own: nil, cache: LibraryCache.new, &shown)
+      @cache = cache
       @modules = modules
       @columns = columns
       @files = files
@@ -278,6 +283,8 @@ module Sigfactory
       @reads = {} #: Hash[[String, Integer, String], Read]
       @bare = {} #: Hash[String, Set[String]]
       @leaning = {} #: Hash[String, String?]
+      @prepended = {} #: Hash[Module, bool]
+      @prepended.compare_by_identity
       @own = own || ->(_) { false }
     end
 
@@ -399,19 +406,34 @@ module Sigfactory
     # The bodies of each name in the files that are not loaded. A class below
     # one without Ruby's own methods, whose text may stand in another file,
     # answers the names by its method_missing too.
+    #
+    # Most files give no body, and which ones do hangs on their
+    # texts alone, so the ones that gave none on the last boot are not parsed
+    # again.
     #: () -> Hash[String, Array[Later]]
     def later
       @later ||= begin
         found = {} #: Hash[String, Array[Later]]
+        key = LibraryCache.key(__FILE__).hexdigest
+        kept = @cache.read("every_answer", key) || [] #: Array[String]
+        silent = kept.to_set
+        now = [] #: Array[String]
         @files.each do |file|
           text = File.binread(file)
-          next unless text.match?(CHANGES)
+          digest = Digest::SHA256.hexdigest(text)
+          next now << digest if silent.include?(digest) || !text.match?(CHANGES)
 
           result = Prism.parse(text)
-          gather(result.value, "", file, result) { |name, body| (found[name] ||= []) << body }
+          any = false
+          gather(result.value, "", file, result) do |name, body|
+            any = true
+            (found[name] ||= []) << body
+          end
+          now << digest unless any
         rescue SystemCallError
           next
         end
+        @cache.write("every_answer", key, now) unless now == kept
         unsettled = found.delete("") || []
         NAMES.each_key do |name|
           below = unsettled
@@ -588,16 +610,25 @@ module Sigfactory
     # @rbs method: UnboundMethod?
     #: (Module, UnboundMethod?) -> Array[UnboundMethod]
     def own(mod, method)
-      return [method].compact.select { _1.owner.equal?(mod) } if ask(mod, :ancestors).first.equal?(mod)
+      return [] unless method
+      return [method].select { _1.owner.equal?(mod) } unless prepended?(mod)
 
       found = [] #: Array[UnboundMethod]
-      chain = [method].compact
+      chain = [method] #: Array[UnboundMethod]
       chain.each do |each|
         found << each if each.owner.equal?(mod)
         above = each.super_method
         chain << above if above
       end
       found
+    end
+
+    # Whether a module stands in front of the module itself. Each is asked
+    # once and not once a name, since the list of ancestors is long.
+    # @rbs mod: Module
+    #: (Module) -> bool
+    def prepended?(mod)
+      @prepended.fetch(mod) { @prepended[mod] = !ask(mod, :ancestors).first.equal?(mod) }
     end
 
     # The place of a body, other than Ruby's own, that may run where a body
@@ -798,6 +829,10 @@ module Sigfactory
     # @rbs name: String
     #: (Module, String) -> UnboundMethod?
     def method_of(mod, name)
+      # Most modules have no such method, and an error costs far more than a
+      # question.
+      return unless ask(mod, :method_defined?, name) || ask(mod, :private_method_defined?, name)
+
       ask(mod, :instance_method, name)
     rescue NameError
       nil

@@ -1478,8 +1478,9 @@ module Sigfactory
     # after every class of Rails is.
     # @rbs root: String
     # @rbs models: Array[untyped]
-    # : (String, Array[untyped]) -> Hash[String, Hash[Symbol, untyped]]
-    def self.every_answers: (String, Array[untyped]) -> Hash[String, Hash[Symbol, untyped]]
+    # @rbs cache: String
+    # : (String, Array[untyped], String) -> Hash[String, Hash[Symbol, untyped]]
+    def self.every_answers: (String, Array[untyped], String) -> Hash[String, Hash[Symbol, untyped]]
 
     # The Ruby files of the libraries that this process has not loaded and
     # that a require, or the autoloader of an engine, may load by their
@@ -1500,8 +1501,9 @@ module Sigfactory
     # handed, which may be one of the asked ones (NameDefiners).
     # @rbs root: String
     # @rbs asked: Array[String]
-    # : (String, Array[String]) -> Array[Hash[Symbol, untyped]]
-    def self.name_definers: (String, Array[String]) -> Array[Hash[Symbol, untyped]]
+    # @rbs cache: String
+    # : (String, Array[String], String) -> Array[Hash[Symbol, untyped]]
+    def self.name_definers: (String, Array[String], String) -> Array[Hash[Symbol, untyped]]
 
     # The belongs_to associations of each model whose writer is Active
     # Record's own on the model and on every model below it, each with the

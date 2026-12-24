@@ -86,6 +86,7 @@ Shapes that gave real gains before:
 - Many short commands that each load the same code. Load it once and fork a process for each (`Server` in `bin/probe`, `Shop.sigfactory` in the tests): loading was 1.2 s of the 1.5 s of `sigfactory rbs` on a project of one file.
 - Threads that take items which wait on one lock, as the cases of one shop did. Hand such a group to one thread, and deal the long groups first.
 - An answer a checker gave for one file, asked again on every run. Keep it per file under `.sigfactory/cache/` (`KeptRefusals`), with a key of everything the answer reads, and give the checker only the part of the file the question is about (`AskedDefs`). On Lobsters what `check` asks Steep went from 21 s to 13 s, and to none in the next runs. Half of the 13 s is Steep reading the signatures, whatever the question.
+- An answer about the source of the libraries, which an app's own changes leave as it is (`LibraryCache`). On a copy of the shop, one read of the booted app went from 12.8 s to 5.9 s with it. Keep only what the texts alone say, and ask the process again for the rest. `Shop.copy` hands the kept file on, so the tests and the probes gain too.
 
 Measure each change alone. Drop one that does not move the number, even if it looks faster.
 
@@ -111,6 +112,7 @@ Measure each change alone. Drop one that does not move the number, even if it lo
 - A slowdown with no known cause: time `check` at the merges between a fast version and a slow one, each in a worktree of its own with a copy of the app, before you profile. The counts of what a run handles (contracted methods, namespaces, files) at both ends name the list that a profile shows being searched.
 - An app where a rule drops nothing proves nothing about the rule. To test that a faster path gives the same answers, compare it with the slow path on a file of small cases that give each answer (`test/other_overloads_test.rb`).
 - When reusing `Signatures::Writer` across rounds (`files_for`), clear `@models`: `Model` memoizes its rendered `@parts`, which include method return types from `@results`, so keeping `@models` across decisions hands back stale model signatures.
+- vernier hangs in a process that forks, as the read of the booted app does. Put `Process.clock_gettime` around the methods of `Reflect` from a file loaded with `RUBYOPT=-r` there, and use vernier for `exe/sigfactory` alone.
 
 ## Improve this skill
 
