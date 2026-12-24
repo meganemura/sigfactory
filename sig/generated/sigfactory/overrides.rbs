@@ -177,11 +177,11 @@ module Sigfactory
 
     @open: Array[Redefined::Definition]
 
+    @first_open: Array[Redefined::Definition]
+
     @made: Array[Made]
 
     @unnamed: String?
-
-    @spread: Hash[String?, String]
 
     @taken_any: String?
 
@@ -190,6 +190,8 @@ module Sigfactory
     @matchers: Set[Prism::Node]
 
     @spec_words: Set[String]
+
+    @spread: Hash[String?, String]
 
     @fresh: Hash[String, String]
 
@@ -303,6 +305,13 @@ module Sigfactory
     def member_of: (String, String) -> String?
 
     private
+
+    # The definitions that `place` can give, of those whose name no text says:
+    # it takes the first that has the side and the owner it looks for, or the
+    # first on a value. Where any call of the app may define a method, each
+    # call is one of them, and `place` is asked for each method.
+    # : (Array[Redefined::Definition]) -> Array[Redefined::Definition]
+    def first_ones: (Array[Redefined::Definition]) -> Array[Redefined::Definition]
 
     # Records the classes that a text makes with a call that gives methods by
     # name. handed says whether the text mixes a module into what is no

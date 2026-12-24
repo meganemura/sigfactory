@@ -308,6 +308,7 @@ class ImplementsTest < Minitest::Test
       "Empty = Data.define(:a) do\nend\n",
       "Point = Data.define(:x) do # a point\n  def sum = x\nend\n",
       "Point = Data.define(:x) { def sum = x }\n",
+      "Point = Data.define(:x) do # steep:ignore\n  def sum = x\nend\n",
       "module Labelled\n  class_methods do\n    def prefix = name\n  end\nend\n",
       "module Labelled\n  class_methods do\n    def prefix\n    end\n  end\nend\n"
     ]

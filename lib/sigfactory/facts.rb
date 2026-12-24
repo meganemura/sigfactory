@@ -64,6 +64,10 @@ module Sigfactory
     :core_places, #: Facts::CorePlaces?
     :every_answers, #: Hash[String, Facts::EveryAnswer]?
     :name_definers, #: Array[NameDefiners::Definer]
+    # For each string that a class body runs as code (StringBodies), by the
+    # place it opens at, the classes whose methods Ruby says are written in
+    # it. A method of a class's own object has a dot after the class.
+    :evaluations, #: Hash[String, Array[String]]
     :nil_answers, #: Array[String]?
     :class_answers, #: Array[String]?
     :other_holders, #: Array[String]
@@ -1272,6 +1276,7 @@ end
         core_places: core_places&.to_h,
         every_answers: every_answers&.transform_values(&:to_h),
         name_definers: name_definers.map(&:to_h),
+        evaluations: evaluations,
         nil_answers: nil_answers,
         class_answers: class_answers,
         other_holders: other_holders,
@@ -1418,6 +1423,7 @@ end
           core_places: self["core_places"].value.nil? ? nil : self["core_places"].then { |found| CorePlaces.new(asked: found.fetch("asked", String), replaced: found.fetch("replaced", Hash).to_h { |name, _| [name, found["replaced"].names(name)] }) },
           every_answers: self["every_answers"].value.nil? ? nil : fetch("every_answers", Hash).keys.to_h { |name| [name, self["every_answers"][name].every_answer] },
           name_definers: each("name_definers") { _1.name_definer },
+          evaluations: fetch("evaluations", Hash).to_h { |place, held| [place, Reader.new(held, "facts.evaluations[#{place.inspect}]").as(Array).map { |one| Reader.new(one, "facts.evaluations[#{place.inspect}]").as(String) }] },
           nil_answers: self["nil_answers"].value.nil? ? nil : each("nil_answers") { _1.as(String) },
           class_answers: self["class_answers"].value.nil? ? nil : each("class_answers") { _1.as(String) },
           other_holders: each("other_holders") { _1.as(String) },

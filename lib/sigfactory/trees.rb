@@ -22,6 +22,7 @@ module Sigfactory
 
     # @rbs!
     #   self.@kept: Hash[String, [String, Prism::ParseResult]]
+    #   self.@told: Hash[Prism::Node, Hash[Symbol, untyped]]
 
     # @rbs text: String
     #: (String) -> Prism::ParseResult
@@ -34,10 +35,40 @@ module Sigfactory
       before, result = kept[text]
       return result if result && before == text
 
-      kept.shift while kept.size >= KEPT
+      told = @told ||= {} #: Hash[Prism::Node, Hash[Symbol, untyped]]
+      told.compare_by_identity
+      while kept.size >= KEPT
+        past = kept.shift&.last&.last
+        told.delete(past.value) if past
+      end
+      told.delete(result.value) if result
       result = Prism.parse(text)
       kept[text] = [text.dup, result]
+      told[result.value] = {}
       result
+    end
+
+    # What the block says of a tree, asked once for each tree that `of`
+    # keeps: the same files are read again with a few others beside them for
+    # each question. The answer must follow from the tree alone, and it is
+    # shared, so no reader changes it.
+    #: [Answer] (Prism::Node, Symbol) { () -> Answer } -> Answer
+    def self.once(tree, name)
+      told = @told&.fetch(tree, nil)
+      return yield unless told
+
+      told.fetch(name) { told[name] = yield }
+    end
+
+    # Every node of a tree, a parent before its children, and the nodes that
+    # stand less deep first.
+    #: (Prism::Node) -> Array[Prism::Node]
+    def self.nodes(tree)
+      once(tree, :nodes) do
+        nodes = [tree] #: Array[Prism::Node]
+        nodes.each { nodes.concat(_1.compact_child_nodes) }
+        nodes
+      end
     end
   end
 end
