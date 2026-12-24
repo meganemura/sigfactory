@@ -43,4 +43,4 @@ With `BARE=1`, five more forms are wrong, all by causes in the list below: a `br
 
 ## A reader that follows no order
 
-`forms/strict.rb` (60 forms) is aimed at a second reader, in which a local holds all of its writes, contents of lists are never known, and a block's self is known only where the method that takes the block just yields. On the 166 forms above it is wrong in 8: a method written again or given to one object while the program runs, `undef` with `method_missing` below, and `allocate`. On these 60 it is wrong in 37.
+`forms/strict.rb` (60 forms) is aimed at a second reader, in which a local holds all of its writes, contents of lists are never known, and a block's self is known only where the method that takes the block just yields. On the 166 forms above it is wrong in 8: a method written again or given to one object while the program runs, `undef` with `method_missing` below, and `allocate`. On these 60 it is wrong in 39.
