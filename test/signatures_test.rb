@@ -131,7 +131,7 @@ class SignaturesTest < Minitest::Test
         def customer: () -> (_CustomerEntity | ::Hash[untyped, untyped] | ::OpenStruct | nil | _Many[(_CustomerEntity | ::Hash[untyped, untyped] | ::OpenStruct | nil | _Many[(_CustomerEntity | ::Hash[untyped, untyped] | ::OpenStruct | nil)])])
         def lines: () -> untyped
         def paid: () -> (bool | nil)
-        def total: () -> (::Integer | nil)
+        def total: () -> (::Integer | ::ActiveSupport::Duration | nil)
       end
     RBS
     present = text[/^class ::Grape::Endpoint\n.*?^end\n/m].to_s
