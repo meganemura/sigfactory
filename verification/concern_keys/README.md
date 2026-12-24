@@ -24,3 +24,7 @@ The other 19 forms had no type.
 
 `module_variable_cases.rb` holds 30 forms of a variable that a module and the classes around it write: 13 had a right union, 17 no type.
 `current_shop_cases.rb` holds 8 readers of `CurrentAttributes`: none was wrong.
+
+## The concern given by another module
+
+`carried_shop_cases.rb` gives the concern to a view test, a page, a helper, and a spec's controller by a module that includes it, so that text never names the concern. All four are untyped: a concern that another module includes keeps no type for its key.
