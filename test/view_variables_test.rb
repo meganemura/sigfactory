@@ -371,14 +371,19 @@ end
     kept = "module Kept\n  def keep = @parcel = 1\nend\n"
     write = Sigfactory::Results::Assignment.new(path: "app/controllers/concerns/kept.rb", line: 2, owner: "::Kept", name: "@parcel", type: "::Integer", within: "keep", singleton: false)
     crates = "class CratesController < ApplicationController\n  def index = render(\"parcels/show\")\nend\n"
+    known = facts([controller(text, %w[show]), controller(crates, %w[index]).with(name: "::CratesController")])
+    known = known.with(namespaces: [*known.namespaces, known.namespaces.first.with(name: "CratesController", superclass: "ActionController::Base", includes: [], prepends: [])])
     decided = lambda do |into|
       decision = Sigfactory::ViewVariables::Decision.new({ "app/controllers/parcels_controller.rb" => text, "app/controllers/crates_controller.rb" => crates, "app/controllers/concerns/kept.rb" => kept },
-                                                         facts([controller(text, %w[show]), controller(crates, %w[index]).with(name: "CratesController")]), [template("app/views/parcels/show.html.erb", "@parcel.weight\n")])
+                                                         known, [template("app/views/parcels/show.html.erb", "@parcel.weight\n")])
       found = decision.variables([row("::Parcel")], [write], mixed: into).find { _1.owner == VIEW && _1.name == "@parcel" }
-      [found.type, found.reason]
+      [found.type, found.reason.to_s[/the write at \S+ may land|\A\z/]]
     end
 
-    p decided.(->(_, _) { false }), decided.(->(_, _) { true })
+    assert_equal [nil, "the write at app/controllers/concerns/kept.rb:2 may land"], decided.(->(_, _) { true })
+    asked = [] #: Array[[String, String]]
+    assert_equal ["::Parcel | nil", ""], decided.(->(*pair) { (asked << pair) && false })
+    assert_equal [["::Kept"], true], [asked.map(&:last).uniq, asked.map(&:first).include?("::CratesController")]
   end
 
 def write(type, line: 4)
