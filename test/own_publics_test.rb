@@ -9,29 +9,36 @@ class OwnPublicsTest < Minitest::Test
 
   def method_fact(name, visibility) = Facts::Method.new(name: name, singleton: true, visibility: visibility, parameters: [Facts::Parameter.new(kind: "req", name: "text")])
 
-  # The booted shop's facts with one class or module more.
-  def open_of(name, methods, kind: "class", superclass: nil, extends: [])
-    space = Facts::Namespace.new(name: name, kind: kind, superclass: superclass, includes: [], extends: extends, self_type: nil, constants: [], record: nil,
+  # The booted shop's facts with one class more, and what the libraries call.
+  def open_of(name, methods, runs)
+    space = Facts::Namespace.new(name: name, kind: "class", superclass: nil, includes: [], extends: [], self_type: nil, constants: [], record: nil,
                                  url_helpers: nil, generated_methods: [], mailer_prefixes: [], mailer_actions: [], prepends: [], gem_methods: [], defined_methods: methods)
-    facts = Shop.facts.with(namespaces: Shop.facts.namespaces + [space], library_runs: [])
+    facts = Shop.facts.with(namespaces: Shop.facts.namespaces + [space], library_runs: runs)
     writer = Sigfactory::Signatures::Writer.new(facts, Shop.declarations, Shop.outlines, [])
     writer.own_publics(every: true).select { _1.owner == "::#{name}" }.to_h { [_1.name, _1.open] }
   end
 
-  # Ruby refuses a call of a private method with a receiver, so no library
-  # reaches the one of a class that stands on none, whatever name it calls.
-  def test_a_private_class_method_is_open_only_where_a_library_stands_in_its_line
-    methods = [method_fact("stow", "private"), method_fact("give", "public"), method_fact("keep", "protected")]
-    asked = "the facts do not say whether a library calls"
-    assert_equal({ "self.stow" => nil, "self.give" => "#{asked} give" }, open_of("Drawer", methods))
-    assert_equal({ "self.stow" => nil, "self.give" => "#{asked} give" }, open_of("Drawer", methods, kind: "module"))
-    assert_equal({ "self.stow" => "#{asked} stow", "self.give" => "#{asked} give" }, open_of("Drawer", methods, superclass: "ApplicationRecord"))
-    assert_equal({ "self.stow" => "#{asked} stow", "self.give" => "#{asked} give" }, open_of("Drawer", methods, extends: ["ActiveSupport::Concern"]))
+  # A module of a library that goes into the class calls a private method on
+  # self, so a private one is asked what a public one is.
+  def test_a_private_class_method_is_open_where_a_library_calls_its_name
+    methods = %w[stow give].map { method_fact(_1, "private") } + [method_fact("take", "public"), method_fact("keep", "protected")]
+    run = ->(name, place) { Facts::LibraryRun.new(name: name, parameters: methods.fetch(0).parameters, place: place) }
+    found = open_of("Drawer", methods, [run.("stow", nil), run.("give", "actionpack lib/a.rb:3"), run.("take", nil)])
+    assert_equal({ "self.stow" => nil, "self.give" => "actionpack lib/a.rb:3 may call give", "self.take" => nil }, found)
+  end
+
+  # What Reflect asks the libraries about.
+  def test_a_private_class_method_is_asked_about
+    require "sigfactory/reflect"
+    methods = [["a", :public, false], ["b", :private, false], ["c", :private, true], ["d", :public, true], ["e", :protected, true]].map do |name, visibility, singleton|
+      { name: name, visibility: visibility, singleton: singleton, parameters: [[:req, :x]] }
+    end
+    assert_equal %w[a c d], Sigfactory::Reflect.taking([{ defined_methods: methods }]).map(&:first)
   end
 
   # Ruby itself calls its hooks, private or not.
   def test_ruby_runs_a_private_hook
-    assert_equal({ "self.inherited" => "Ruby itself may call a method named inherited" }, open_of("Drawer", [method_fact("inherited", "private")]))
-    assert_equal({ "self.[]" => "Ruby or a library calls [] by its form" }, open_of("Drawer", [method_fact("[]", "private")]))
+    assert_equal({ "self.inherited" => "Ruby itself may call a method named inherited" }, open_of("Drawer", [method_fact("inherited", "private")], []))
+    assert_equal({ "self.[]" => "Ruby or a library calls [] by its form" }, open_of("Drawer", [method_fact("[]", "private")], []))
   end
 end
