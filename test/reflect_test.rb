@@ -57,6 +57,20 @@ class ReflectTest < Minitest::Test
     assert_nil reader.send(:library, Module.new)
   end
 
+  # The boot loads no test, so what stands above the class that a test
+  # inherits from is asked by the names the checked code writes.
+  def test_lineages_of_the_library_classes_that_the_checked_code_names
+    named = ->(path, *nesting) { { "path" => path, "nesting" => nesting } }
+    own = [{ name: "ReflectTest::Item", superclass: "ReflectTest::Product" }]
+    written = [named["::Minitest::Test"], named["Minitest::Test"], named["ReflectTest::Item"], named["ReflectTest::Lookup"], named["Comparable"], named["NoSuchClass"]]
+    lineages = Sigfactory::Reflect.lineages(own, reader, written)
+    assert_equal %w[Minitest::Test ReflectTest::Product], lineages.keys
+    assert_equal %w[Minitest::Runnable Object BasicObject], lineages.fetch("Minitest::Test")
+    # One path that means two classes says nothing of either.
+    assert_empty Sigfactory::Reflect.lineages([], reader, [named["Test"], named["Test", "Minitest"]])
+    assert_empty Sigfactory::Reflect.lineages([], reader, [named["Test", "Minitest"]])
+  end
+
   # A module prepended to a class, as Reflect's own recorder is to Module,
   # that defines a method the class defines too, and one of its own.
   module Stamped
