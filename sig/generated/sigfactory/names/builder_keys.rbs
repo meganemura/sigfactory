@@ -27,6 +27,29 @@ module Sigfactory
     # : (String) -> Array[String]
     def self.of: (String) -> Array[String]
 
+    # The name under which a contract asks for `handed`: no app writes a
+    # method of it, since a template's `json` is a local.
+    HANDED: String
+
+    # A call that takes a template's locals beside its name.
+    RENDERS: Regexp
+
+    # The line where a text may make a builder that answers a key its own
+    # way, or nil. A class below Jbuilder may, so any use of the class
+    # counts but a call on it and a class body that opens it: the booted app
+    # shows what those change.
+    # @rbs text: String
+    # : (String) -> Integer?
+    def self.other_builder: (String) -> Integer?
+
+    # The line where a text gives a template a `json` that may be no builder
+    # of its own: a Hash with that key, or `render "line", json: other`. A
+    # `render json: book` names no template and is none. The template's own
+    # `json` handed on is the builder, unless the text writes the local.
+    # @rbs root: Prism::Node
+    # : (Prism::Node) -> Integer?
+    def self.handed: (Prism::Node) -> Integer?
+
     # @rbs node: Prism::Node
     # @rbs builders: Array[Symbol]
     # @rbs found: Array[String]

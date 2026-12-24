@@ -1653,6 +1653,10 @@ module Sigfactory
       end
       makers = typed.reject { _1.makes.empty? }
       sources = every.merge(uncompiled)
+      if typed.any? { _1.kept_names.include?(BuilderKeys::HANDED) }
+        path, text = sources.find { |_, source| BuilderKeys.other_builder(source) }
+        found["def #{BuilderKeys::HANDED}"] = "#{path}:#{BuilderKeys.other_builder(text)}" if path && text
+      end
       # A line of a class's body that hands a method on by its name made it
       # when the app booted, unless a text of the app has a `delegate` of
       # its own. A module's line may stand ahead of the library's method in

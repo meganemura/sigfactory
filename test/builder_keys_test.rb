@@ -44,6 +44,26 @@ class BuilderKeysTest < Minitest::Test
     refute classes.answers?(refused.("::Order"))
   end
 
+  def test_a_render_that_hands_a_template_another_json_is_found
+    handed = ->(text) { Sigfactory::BuilderKeys.other_builder(text) }
+    assert_equal 1, handed.('render partial: "line", locals: { json: Other.new }')
+    assert_equal 2, handed.("json = Other.new\nrender \"line\", json:")
+    assert_equal 1, handed.('json.partial! "line", "json" => other')
+    assert_nil handed.("render json: book, status: :created")
+    assert_nil handed.("json.lines(rows) { |row| json.partial! \"line\", json: json, row: row }")
+    assert_nil handed.("post books_url, json: { title: 1 }")
+  end
+
+  def test_a_use_of_jbuilder_that_may_make_a_builder_of_another_class_is_found
+    other = ->(text) { Sigfactory::BuilderKeys.other_builder(text) }
+    assert_equal 1, other.("class LoudJson < Jbuilder\nend")
+    assert_equal 1, other.("Class.new(JbuilderTemplate) { def title = 1 }")
+    assert_equal 2, other.("base =\n  ::Jbuilder")
+    assert_equal 1, other.('"JbuilderTemplate".constantize')
+    assert_nil other.("JbuilderTemplate.prepend(Loud)\nclass Jbuilder\n  def loud = 1\nend")
+    assert_nil other.("Jbuilder.key_format camelize: :lower\nJbuilder.new { |json| json.title 1 }\njson||=JbuilderTemplate.new(self)")
+  end
+
   def test_a_text_with_no_builder_or_that_does_not_parse_has_none
     assert_empty keys("book.title")
     assert_empty keys("json.title(")

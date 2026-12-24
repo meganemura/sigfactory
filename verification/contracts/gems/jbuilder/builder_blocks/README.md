@@ -27,6 +27,8 @@ A list that may be nil reaches none of them, and the block's parameter has no ty
 
 - Another body of one of these methods in the booted app, or a method in front of one.
 - A def of `set!`, `array!`, `_set`, `_array`, or `map` anywhere in the app's texts.
+- A text that names `Jbuilder` other than to call a method on it or to open it, as `class Loud < Jbuilder` does: a class below it could answer the keys its own way. What a call or an open class changes, the booted app shows.
+- A render that hands a template a `json` of its own, as `locals: { json: other }`.
 - For one key, a def of its name on Jbuilder.
 
 ## What it assumes

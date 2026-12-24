@@ -56,14 +56,18 @@ module Contracts
     # value with no type, and a list whose elements have none: such a call
     # reaches every form, and the checker reads the first. A checker takes a
     # pair apart for `|name, price|` only where the form itself writes the
-    # pair, so a Hash has a form of its own, and a list of other Arrays says
-    # nothing of what it holds. A list that may be nil reaches the last form
+    # pair, so a Hash and a list of pairs have forms of their own. Any other
+    # pair says nothing of what it holds: `names.each_with_index` hands its
+    # block two values, and the block of the builder's own map takes one of
+    # them. So does a list of other Arrays. A list that may be nil reaches the last form
     # of a call, which says nothing either. The elements are read from `each`:
     # a model's relation is an Enumerable of its model, and by its superclass
     # one of untyped too, which would fit the first form.
-    ELEMENTS = { "" => ["bot", "untyped"], "[A, B] " => ["[A, B]", "[A, B]"], " " => ["::Array[untyped]", "untyped"], "[T] " => ["T", "T"] }
-      .transform_values { |of, element| ["::Enumerable[untyped] & ::_Each[#{of}]", element] }.freeze
-    each_of = ->(first) { ELEMENTS.map { |names, (list, element)| "#{names.lstrip}(#{first}#{list}, *untyped) { (#{element}) -> untyped } -> untyped" }.join(" | ") }
+    each = ->(of) { "::Enumerable[untyped] & ::_Each[#{of}]" }
+    ELEMENTS = [
+      ["", each.("bot"), "untyped"], ["[A, B] ", "::Hash[A, B]", "[A, B]"], ["[A, B] ", "::Array[[A, B]]", "[A, B]"], ["", each.("::Array[untyped]"), "untyped"], ["[T] ", each.("T"), "T"]
+    ].freeze
+    each_of = ->(first) { ELEMENTS.map { |names, list, element| "#{names}(#{first}#{list}, *untyped) { (#{element}) -> untyped } -> untyped" }.join(" | ") }
     KEY = "() { (self) -> untyped } -> untyped | #{each_of.("")} | #{REST}"
     LIST = "#{each_of.("")} | #{REST}"
     SET = "(untyped key) { (self) -> untyped } -> untyped | #{each_of.("untyped key, ")} | (untyped key, *untyped, **untyped) ?{ (untyped) -> untyped } -> untyped"
@@ -77,7 +81,9 @@ module Contracts
     # A name that a version lacks, or that both classes define, cannot be
     # asked of one of them alone: no text of the app may define it. Nor may
     # one define `map`, which a list of any class may answer with its own.
-    KEPT = %w[_set _array map set! array!].freeze
+    # `json=` is the name for a text that may give a template a builder of
+    # another class (Sigfactory::BuilderKeys.other_builder).
+    KEPT = %w[_set _array map set! array! json=].freeze
 
     gives "#{BASE}#array!", LIST, by: ARRAY, calls: STEPS, kept_names: KEPT
     gives "#{BASE}#call", LIST, by: ["#{BASE}#call", *WHOLE], calls: STEPS, kept_names: KEPT
