@@ -237,6 +237,7 @@ class PerformedLateTest < Minitest::Test
     ["  any.first.send(\"arguments\")\n", "  run(\"arguments\")\n", "  def weigh = 1\n"].each do |line|
       refute_equal TYPED, types(sender.merge("db/queue_schema.rb" => schema.sub("%s", line))), line
     end
+    refute_equal TYPED, types(sender.merge("db/queue_schema.rb" => schema.sub("%s", "").sub("version: 1", "version: any.first.send('arguments')")))
     refute_equal TYPED, types(sender.merge("db/queue_schema.rb" => schema.sub("%s", "") + "ActiveJob::Base.prepend(Wide)\n"))
   end
 
