@@ -2155,6 +2155,42 @@ module Sigfactory
       kind && written
     end
 
+    # Ruby's own calls that take a def and leave its method as it is.
+    PLAIN_TAKERS = %i[private public protected module_function private_class_method public_class_method].freeze #: Array[Symbol]
+
+    # The defs of a text that are an argument of a call with no receiver, as in
+    # `memoize def total = 1`, each by its first line with the call's name. The
+    # call may put another method in the def's place.
+    # @rbs text: String
+    #: (String) -> Hash[Integer, String]
+    def self.wrapped(text)
+      found = {} #: Hash[Integer, String]
+      waiting = [Prism.parse(text).value] #: Array[Prism::Node]
+      while (node = waiting.shift)
+        waiting.concat(node.compact_child_nodes)
+        taken_defs(node).each { found[_1.location.start_line] = node.name.to_s } if node.is_a?(Prism::CallNode)
+      end
+      found
+    end
+
+    # The defs that the call gets as arguments, also through a call that only
+    # sets their visibility, as in `memoize private def total = 1`.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> Array[Prism::DefNode]
+    def self.taken_defs(call)
+      return [] if !call.receiver.nil? || PLAIN_TAKERS.include?(call.name)
+
+      waiting = [*call.arguments&.arguments] #: Array[Prism::Node]
+      found = [] #: Array[Prism::DefNode]
+      while (node = waiting.shift)
+        case node
+        when Prism::DefNode then found << node
+        when Prism::CallNode then waiting.concat(node.arguments&.arguments || []) if node.receiver.nil?
+        end
+      end
+      found
+    end
+
     # The places of a text whose methods the text does not settle, each as
     # its line, the class or module it is written in (nil at the top), what
     # it is, and why the outline leaves it out: a define_method, a def in a
@@ -3587,6 +3623,10 @@ module Sigfactory
         when :private_constant
           frame.builder.private_constants.concat(arguments.filter_map { literal(_1) }) unless frame.singleton
         when :remove_method, :undef_method then arguments.each { remove(literal(_1), frame) }
+        else
+          # `memoize def total = 1`: Ruby makes the method before the call
+          # gets its name, whatever the call then does with it.
+          return arguments.flat_map { _1.is_a?(Prism::DefNode) || _1.is_a?(Prism::CallNode) ? named(_1, frame, frame.singleton) : [] }
         end
         []
       end

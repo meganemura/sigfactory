@@ -25,6 +25,13 @@ module Sigfactory
   # `(1..).each { |number| number * 2 }`: the signatures take the missing end
   # for a nil that the elements may be. They start at the number.
   #
+  # `TCPServer.new("127.0.0.1", 0)`: the host may be left out in front of the
+  # port, a form the checker cannot read, and the signatures give the `open`
+  # of a socket as the one of a file.
+  #
+  # `def label(size = 1, name)`: the checker reads no such parameter in a
+  # signature either, so it finds that none fits the def.
+  #
   # `Hash.new { |names, id| names[id] = id.to_s }`: the signature gives the
   # block's key the interface of what a hash asks of a key, `hash` and `eql?`,
   # and says nothing of its class.
@@ -37,6 +44,18 @@ module Sigfactory
     PART: Regexp
 
     MAYBE: Regexp
+
+    PARAMETERS: Regexp
+
+    REFUSED: Regexp
+
+    # How many arguments the class takes to make a socket.
+    SOCKETS: Hash[String, Range[Integer]]
+
+    SERVERS: Array[Symbol]
+
+    # What no socket takes.
+    ODD: Array[singleton(Prism::Node)]
 
     KEY: Regexp
 
@@ -128,6 +147,19 @@ module Sigfactory
     # @rbs program: Prism::Node
     # : (Array[Prism::Node], Prism::Node) -> bool
     def picked?: (Array[Prism::Node], Prism::Node) -> bool
+
+    # Whether the def has a required parameter behind one that it does not
+    # require.
+    # @rbs program: Prism::Node
+    # @rbs diagnostic: Diagnostic
+    # : (Prism::Node, Diagnostic) -> bool
+    def last_required?: (Prism::Node, Diagnostic) -> bool
+
+    # Whether the call makes a socket of as many values as Ruby takes for one.
+    # @rbs program: Prism::Node
+    # @rbs diagnostic: Diagnostic
+    # : (Prism::Node, Diagnostic) -> bool
+    def socket?: (Prism::Node, Diagnostic) -> bool
 
     # Whether the call is on a number that an endless range hands a block.
     # @rbs way: Array[Prism::Node]

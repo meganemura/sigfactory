@@ -3920,6 +3920,10 @@ module Sigfactory
         other = MisreadForms.scan(text)
         other.defs.each { |line, why| early[[path, line]] ||= why }
         other.lines.each { early_lines << [path, _1] }
+        # A booted app says which method the call left, and a text does not.
+        next unless facts.read_from == "text"
+
+        Outline.wrapped(text).each { |line, call| early[[path, line]] ||= "`#{call}` gets the def as its argument and may put another method in its place" }
       end
       # Where the checkers read `self` as another object than it was said of.
       declaring = signature_texts(project, writer)

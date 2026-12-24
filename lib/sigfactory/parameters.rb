@@ -10,6 +10,7 @@ require_relative "computed_names"
 require_relative "elsewhere"
 require_relative "facts"
 require_relative "captured_self"
+require_relative "outline"
 require_relative "results"
 require_relative "ruby_calls"
 
@@ -920,6 +921,8 @@ module Sigfactory
           note.(node.name.to_s, "taker")
         end
         given_names(node).each { note.(_1, "given") }
+        # `memoize def total(rate) = 1` hands the call the def's name.
+        Outline.taken_defs(node).each { note.(_1.name.to_s, "symbol") }
         # A super in an initialize is no such call: the class above gets
         # its values from it, and `through_super` reads it.
         note.("initialize", "again") if node.name == :initialize
