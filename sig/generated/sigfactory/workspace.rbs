@@ -1802,6 +1802,19 @@ module Sigfactory
     # Ruby leaves unnamed.
     STORED: String
 
+    # Why each writer that stays open does, by its class and the variable.
+    # @rbs decisions: Array[Parameters::Decision]
+    # : (Array[Parameters::Decision]) -> Hash[[String, String], String]
+    def self.open_writers: (Array[Parameters::Decision]) -> Hash[[ String, String ], String]
+
+    # The reason of a variable or of a reader that a writer keeps untyped, with
+    # why the writer is open.
+    # @rbs reason: String?
+    # @rbs owner: String
+    # @rbs why: Hash[[String, String], String]
+    # : (String?, String, Hash[[String, String], String]) -> String?
+    def self.with_writer: (String?, String, Hash[[ String, String ], String]) -> String?
+
     # The attribute writers that stay open, and what the others store, from
     # the types that the calls of each pass to it: one write of the variable,
     # at the place of the attribute, or none where no call reaches the writer.

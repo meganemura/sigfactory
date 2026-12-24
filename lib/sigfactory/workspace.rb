@@ -3981,6 +3981,29 @@ module Sigfactory
     # Ruby leaves unnamed.
     STORED = "value" #: String
 
+    # Why each writer that stays open does, by its class and the variable.
+    # @rbs decisions: Array[Parameters::Decision]
+    #: (Array[Parameters::Decision]) -> Hash[[String, String], String]
+    def self.open_writers(decisions)
+      decisions.reject(&:type).to_h { [[_1.owner, "@#{_1.method.delete_suffix("=")}"], _1.reason.to_s] }
+    end
+
+    # The reason of a variable or of a reader that a writer keeps untyped, with
+    # why the writer is open.
+    # @rbs reason: String?
+    # @rbs owner: String
+    # @rbs why: Hash[[String, String], String]
+    #: (String?, String, Hash[[String, String], String]) -> String?
+    def self.with_writer(reason, owner, why)
+      return reason if reason.nil? || why.empty?
+
+      writer, name = reason.match(/an attribute writer on (\S+) can store other values in (@\w+), so/)&.captures
+      return reason.sub(", so", ": #{why[[writer, name]].to_s[/\A.*?(?=, so sigfactory|\z)/]}, so") if why.key?([writer.to_s, name.to_s])
+
+      name = reason[/\Ait is Ruby's attribute reader of (@\w+), for which sigfactory decides no type,/, 1].to_s
+      why.key?([owner, name]) ? "it is Ruby's attribute reader of #{name}, which stays untyped: #{why[[owner, name]]}" : reason
+    end
+
     # The attribute writers that stay open, and what the others store, from
     # the types that the calls of each pass to it: one write of the variable,
     # at the place of the attribute, or none where no call reaches the writer.
@@ -4806,6 +4829,8 @@ module Sigfactory
         variables = Workspace.set_writes(variables, unshown, related, by: "the writer that a call makes")
         variables = Workspace.set_writes(variables, rooted, by: "a method of every object")
         variables = Workspace.mixed_writes(variables, assignments, mixins, modules, writers: attributes)
+        open_why = Workspace.open_writers(stores)
+        variables = variables.map { |row| row.type ? row : row.with(reason: Workspace.with_writer(row.reason, row.owner, open_why)) } unless open_why.empty?
         shown_writes = assignments.map { [_1.owner.to_s.delete_prefix("::"), _1.name, "#{_1.path}:#{_1.line}", _1.type] } + attributes.map { |owner, name| [owner.delete_prefix("::"), name, "an attribute writer of #{owner}", nil] } #: Array[[String, String, String, String?]]
         variables = Placed.settle(variables, shown_writes, reached_hosts, placed)
         variables = ClassState.reached(variables, assignments, reached_hosts)
@@ -4824,6 +4849,7 @@ module Sigfactory
         found = found.with(methods: found.methods.map { |row| (takes = row.singleton ? nil : handing[[row.owner, row.name]]) ? row.with(takes:) : row },
                            parameters: found.parameters.reject { handing.key?([_1.owner, _1.method]) } + delegate_rests(delegations, handing, undelegated, writer))
         found = found.with(methods: with_supers(found.methods, results, supers, facts)) unless supers.empty?
+        found = found.with(methods: found.methods.map { |row| row.type ? row : row.with(reason: Workspace.with_writer(row.reason, row.owner, open_why)) }) unless open_why.empty?
         unless reasons.empty?
           withheld = {} #: Hash[[String, String, bool], String]
           results.each do |row|

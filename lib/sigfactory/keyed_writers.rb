@@ -108,7 +108,7 @@ module Sigfactory
     #: (String, Array[String], Array[String], Hash[place, Array[Parameters::Call]]) -> String?
     def why(writer, above, family, calls)
       word = writer.delete_suffix("=")
-      place = @written.fetch(writer, []).find { !calls.key?(_1) }
+      place = @written.fetch(writer, []).find { |at| calls.fetch(at) { [] }.none? { !_1.arguments.empty? } }
       return "the write at #{place[0]}:#{place[1]} calls #{writer}, and the checker gives no type of what it passes" if place
 
       keyed = @builds || !above.all? { QUIET.include?(_1) }
