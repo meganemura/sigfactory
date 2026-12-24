@@ -3260,13 +3260,15 @@ module Sigfactory
 
       # Why a private method's calls cannot decide its parameters because
       # another method of the name stands above or below it, nil when none
-      # does: an override shares its callers.
+      # does: an override shares its callers. A def at the top of a file is
+      # one of Object, which stands among its own ancestors, and is no
+      # override of itself; a method that a signature gives Object is one.
       # @rbs owner: String
       # @rbs name: String
       # @rbs callers: Array[String]
       #: (String, String, Array[String]) -> String?
       def overridden(owner, name, callers)
-        above = ancestors_of(owner, false).find { |ancestor, _| answers?(ancestor, :instance, name) }&.first
+        above = ancestors_of(owner, false).find { |ancestor, _| ancestor == owner ? @declared.answers?(ancestor, :instance, name) : answers?(ancestor, :instance, name) }&.first
         return "it overrides #{above}##{name}" if above
 
         below = callers.find { |other| other != owner && namespace_of(other).defined_methods.any? { !_1.singleton && _1.name == name } }
