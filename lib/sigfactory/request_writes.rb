@@ -408,7 +408,8 @@ module Sigfactory
       return false unless naming.one? && path && text && !path.start_with?("app/", "config/", "lib/")
       return false if text.match?(/\b(?:include|extend|prepend|helper)\b|_eval\b|_exec\b/)
 
-      found = nodes(text).grep(Prism::ClassNode).select { _1.constant_path.slice.end_with?(constant.name.to_s) }
+      found = nodes(text).filter_map { _1 if _1.is_a?(Prism::ClassNode) } #: Array[Prism::ClassNode]
+      found = found.select { _1.constant_path.slice.end_with?(constant.name.to_s) }
       found.any? && found.all? do |node|
         node.constant_path.is_a?(Prism::ConstantReadNode) && FRAMEWORK.include?(node.superclass&.slice.to_s) && node.body.nil?
       end
