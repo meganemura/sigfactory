@@ -887,6 +887,24 @@ module Sigfactory
       # : (String, String) -> Hash[String, untyped]
       def self.dispatch: (String, String) -> Hash[String, untyped]
 
+      # The modules of the app that the dispatched controllers include and
+      # that nothing but a controller holds, each with the methods of it that
+      # a library ancestor of a controller defines too, which a library may
+      # call by name.
+      # @rbs dispatched: Hash[String, Hash[String, untyped]]
+      # @rbs root: String
+      # : (Hash[String, Hash[String, untyped]], String) -> Hash[String, Array[String]]
+      def self.shared: (Hash[String, Hash[String, untyped]], String) -> Hash[String, Array[String]]
+
+      # Where Ruby looks for a method after each of the app's controllers and
+      # of the modules they share, among those. A module's code runs on a
+      # controller, so the classes that all of its controllers have stand
+      # above it.
+      # @rbs owners: Array[String]
+      # @rbs shared: Array[String]
+      # : (Array[String], Array[String]) -> Hash[String, Array[String]]
+      def self.above: (Array[String], Array[String]) -> Hash[String, Array[String]]
+
       # The methods each class of the app defines that a library ancestor
       # of it defines too: a library may call one by its name.
       # @rbs names: Array[String]
