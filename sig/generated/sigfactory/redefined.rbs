@@ -1120,9 +1120,7 @@ module Sigfactory
       # The calls that run their block on the class they are called on.
       CLASS_BODIES: Array[Symbol]
 
-      @on_objects: Array[String]?
-
-      @handed_makers: Set[String]
+      @renamed: bool
 
       @mixing_any: bool
 
@@ -1133,6 +1131,10 @@ module Sigfactory
       @endings: Hash[String, Array[String]]
 
       @defined: Set[String]
+
+      @setter: bool
+
+      @tracer: bool
 
       @depth: Integer
 
@@ -1152,35 +1154,37 @@ module Sigfactory
 
       @below: Hash[String, Array[String]]
 
-      @busy: Set[String]
-
-      @assigned_any: bool
-
-      @strays: Array[Array[String]]
-
-      @made: Array[Array[String]?]
-
-      @plain_new: bool
-
-      @given: Array[Array[String]]
-
-      @handed: Hash[Prism::Node, Array[String]]
-
-      @assigned: Set[String]
-
-      @class_blocks: Hash[String, Array[Array[String]?]]
-
-      @bodies: Hash[Prism::Node, String]
-
-      @listed: Hash[Prism::Node, Array[String]]
-
-      @classes: Set[String]
+      @held: HeldConstants
 
       @supers: Hash[String, Array[String]]
 
-      @held: HeldConstants
+      @classes: Set[String]
 
-      @renamed: bool
+      @listed: Hash[Prism::Node, Array[String]]
+
+      @bodies: Hash[Prism::Node, String]
+
+      @class_blocks: Hash[String, Array[Array[String]?]]
+
+      @assigned: Set[String]
+
+      @handed: Hash[Prism::Node, Array[String]]
+
+      @given: Array[Array[String]]
+
+      @plain_new: bool
+
+      @made: Array[Array[String]?]
+
+      @strays: Array[Array[String]]
+
+      @assigned_any: bool
+
+      @busy: Set[String]
+
+      @on_objects: Array[String]?
+
+      @handed_makers: Set[String]
 
       # The constants that may stand for a class or module of another name.
       attr_reader held: HeldConstants
@@ -1213,6 +1217,11 @@ module Sigfactory
       # @rbs name: String
       # : (String) -> bool
       def makes_plain?: (String) -> bool
+
+      # Whether a tracer may give a local of any def another value between two
+      # statements: a text names a TracePoint, and one sets a local by its name.
+      # : () -> bool
+      def traces_locals?: () -> bool
 
       # Whether the texts leave Active Support's class_methods as it is.
       attr_reader blocks: bool

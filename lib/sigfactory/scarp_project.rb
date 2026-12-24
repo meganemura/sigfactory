@@ -823,6 +823,8 @@ module Sigfactory
       choices = Set.new #: Set[[Integer, String]]
       (file["calls"] || []).each do |entry|
         next unless entry["kind"] == "typed" && entry["return_type"] != "untyped"
+        next choices << [entry.dig("start", "line"), entry.fetch("method_name")] if (entry["method_decls"] || []).any? { NilArguments.nil_reader?(_1) }
+
         # The type of a hash literal leaves an untyped element out.
         given = (entry["arguments"] || []).map { _1["node"] == "hash" ? "untyped" : _1["type"] || "untyped" }
         given.concat((entry["keywords"] || {}).values.map { _1.nil? || _1.start_with?("{", "::Hash[") ? "untyped" : _1 })
@@ -1233,7 +1235,7 @@ module Sigfactory
 
     # Marks each value of the document that holds a call whose last arguments
     # may be nil and count as none, as `[3, 1].max(x)`, or come back as
-    # `yaml_tag(x)`: scarp weighs the
+    # `yaml_tag(x)`, or that reads what may be nil (NilArguments): scarp weighs the
     # overloads that take the arguments as they stand, and not the ones that
     # take fewer. The mark is scarp's own, of a value whose type one overload
     # of several gave.
@@ -1244,9 +1246,13 @@ module Sigfactory
       return unless file["kind"] == "ruby" && file["status"] == "typed"
 
       places = (file["calls"] || []).filter_map do |entry| #$ [Integer, Integer]
-        next unless entry["kind"] == "typed" && entry["return_type"] != "untyped" && loose_arguments(entry).positive?
+        next unless entry["kind"] == "typed" && entry["return_type"] != "untyped"
+
         reached = entry["method_decls"] || []
-        next if declared_overloads.agree?(reached, shapes_of(entry)) && !handed_back?(reached)
+        unless reached.any? { NilArguments.nil_reader?(_1) }
+          next unless loose_arguments(entry).positive?
+          next if declared_overloads.agree?(reached, shapes_of(entry)) && !handed_back?(reached)
+        end
 
         [entry.dig("start", "line").to_i, entry.dig("start", "column").to_i]
       end

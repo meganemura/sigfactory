@@ -464,7 +464,7 @@ module Sigfactory
 
     # Marks each value of the document that holds a call whose last arguments
     # may be nil and count as none, as `[3, 1].max(x)`, or come back as
-    # `yaml_tag(x)`: scarp weighs the
+    # `yaml_tag(x)`, or that reads what may be nil (NilArguments): scarp weighs the
     # overloads that take the arguments as they stand, and not the ones that
     # take fewer. The mark is scarp's own, of a value whose type one overload
     # of several gave.

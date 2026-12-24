@@ -98,4 +98,19 @@ class NilArgumentsTest < Minitest::Test
       end
     end
   end
+  # A connection has no port of its own before it starts, whatever Ruby's
+  # signature says.
+  def test_a_reader_that_gives_nil_against_its_signature
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "shop.rb"), "require \"net/http\"\nclass Shop\n  def spot = Net::HTTP.new(\"shop.example\").local_port\n  def port = Net::HTTP.new(\"shop.example\").port\nend\n")
+      File.write(File.join(dir, "shop.rbs"), "class Shop\n  def spot: () -> untyped\n  def port: () -> untyped\nend\n")
+      File.write(File.join(dir, "Steepfile"), "target :app do\n  library 'net-http'\n  check 'shop.rb'\n  signature 'shop.rbs'\nend\n")
+      [Sigfactory::Project, Sigfactory::ScarpProject].each do |project|
+        opened = project.new(dir)
+        opened.reading([])
+        found = opened.results.to_h { [_1.name, _1.body] }
+        assert_equal({ "spot" => "untyped", "port" => "::Integer" }, found.slice("spot", "port"), project.name)
+      end
+    end
+  end
 end

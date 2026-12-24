@@ -56,6 +56,19 @@ module Sigfactory
     # : (String, String) -> bool
     def self.handed_back?: (String, String) -> bool
 
+    # The readers whose signature leaves a nil out that some object of the
+    # class gives: one made with a nil, or one that has not got that far, as
+    # `Net::HTTP.new("shop.example").local_host` before it connects. They come
+    # from a run of every reader on an object of each class made with a nil
+    # for each argument (Ruby 4.0.6, rbs 4.3.0). A class, then its readers.
+    READERS: Set[String]
+
+    # Whether what a method of Ruby's returns may be nil against its
+    # signature, whatever it is given.
+    # @rbs name: String -- the method as a call names it ("::Net::HTTP#address")
+    # : (String) -> bool
+    def self.nil_reader?: (String) -> bool
+
     # Whether every overload that the call can reach returns one type that no
     # argument makes. Many a method takes a nil for an argument that was not
     # given, as `[1, 2].max(nil)` gives an element, so the overloads that take

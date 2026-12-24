@@ -3845,6 +3845,7 @@ module Sigfactory
 
       arguments = node.type == :super ? node.children : node.children.drop(2)
       return true if %i[send csend super].include?(node.type) && solved_without?(arguments, typing, holder || node)
+      return true if %i[send csend].include?(node.type) && nil_reader?(holder || node, typing)
       if %i[send csend super].include?(node.type) && arguments.any? { untyped_argument?(_1, typing) }
         call = begin
           typing.call_of(node: holder || node)
@@ -3860,6 +3861,18 @@ module Sigfactory
         return true if shape.keyword_splat && decls.any? { |decl| !Overloads.agree?(overload_values([decl.method_type]), shape) }
       end
       node.children.any? { overload_by_untyped?(_1, typing) }
+    end
+
+    # Whether a call reads what may be nil against Ruby's signature
+    # (NilArguments).
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    #: (untyped, untyped) -> bool
+    def nil_reader?(node, typing)
+      call = typing.call_of(node:)
+      call.respond_to?(:method_decls) && call.method_decls.any? { NilArguments.nil_reader?(_1.method_name.to_s) }
+    rescue StandardError
+      false
     end
 
     # Whether Steep solved a type parameter of the result and left out a value

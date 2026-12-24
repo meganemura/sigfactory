@@ -1756,6 +1756,13 @@ module Sigfactory
     # : (untyped, untyped, ?block: bool, ?holder: untyped) -> bool
     def overload_by_untyped?: (untyped, untyped, ?block: bool, ?holder: untyped) -> bool
 
+    # Whether a call reads what may be nil against Ruby's signature
+    # (NilArguments).
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    # : (untyped, untyped) -> bool
+    def nil_reader?: (untyped, untyped) -> bool
+
     # Whether Steep solved a type parameter of the result and left out a value
     # of no known type that may fill it too (FilledParameters). Where that
     # value counted, the result holds untyped, and nothing was left out.

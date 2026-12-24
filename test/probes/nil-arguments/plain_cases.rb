@@ -58,6 +58,12 @@ ALL = [
   w.("the key of an error", "KeyError.new(\"a\", key: got).key", "nil"),
   w.("the host of a built address", "URI::HTTP.build(host: got).host", "nil", pre: "require \"uri\"\n"),
   w.("the name of a script", "ERB.new(\"a\", trim_mode: got).filename", "nil", pre: "require \"erb\"\n"),
+  w.("the port of a connection not started", "Net::HTTP.new(\"a.example\").local_port", "nil", pre: "require \"net/http\"\n"),
+  w.("the text of an IO made with a nil", "StringIO.new(got, \"r\").string", "nil", pre: "require \"stringio\"\n"),
+  w.("the same through a local", "io = StringIO.new(got, \"r\"); io.string", "nil", pre: "require \"stringio\"\n"),
+  w.("the width of a printer", "PrettyPrint.new(+\"\", got).maxwidth", "nil", pre: "require \"prettyprint\"\n"),
+  w.("the reason of an error", "LocalJumpError.new(\"a\").reason", "nil"),
+  w.("the backtrace of an error not raised", "KeyError.new(\"a\").backtrace", "nil"),
   # An own body in the place of Ruby's.
   w.("an own body, included", "File.join(got, \"a\")", "1", pre: "module Loud\n  def join(*) = 1\nend\nFile.singleton_class.prepend(Loud)\n"),
   w.("a refinement", "\"a\".center(got.to_s.size, got)", "1", pre: "module Loud\n  refine(String) { def center(*) = 1 }\nend\nusing Loud\n"),

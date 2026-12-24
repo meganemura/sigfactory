@@ -66,6 +66,47 @@ module Sigfactory
     #: (String, String) -> bool
     def self.handed_back?(name, file) = HANDED_BACK.include?(name[/[^#.]+\z/].to_s) && rubys?(file)
 
+    # The readers whose signature leaves a nil out that some object of the
+    # class gives: one made with a nil, or one that has not got that far, as
+    # `Net::HTTP.new("shop.example").local_host` before it connects. They come
+    # from a run of every reader on an object of each class made with a nil
+    # for each argument (Ruby 4.0.6, rbs 4.3.0). A class, then its readers.
+    READERS = <<~NAMES.lines.flat_map { |line| (owner, *names = line.split) && names.map { "#{owner}##{_1}" } }.to_set.freeze #: Set[String]
+      ::Addrinfo canonname
+      ::Encoding::InvalidByteSequenceError destination_encoding destination_encoding_name error_bytes source_encoding source_encoding_name
+      ::Encoding::UndefinedConversionError destination_encoding destination_encoding_name error_char source_encoding source_encoding_name
+      ::File to_path
+      ::IPAddr family to_i
+      ::LocalJumpError reason
+      ::Net::HTTP address local_host local_port
+      ::Net::HTTPGenericRequest method uri
+      ::OptionParser summary_indent summary_width
+      ::PrettyPrint maxwidth newline output
+      ::Resolv::DNS::Config nameserver_port
+      ::Resolv::DNS::Message id
+      ::Resolv::DNS::Requester::ConnectedUDP::Sender data
+      ::Resolv::DNS::Requester::TCP::Sender data
+      ::Resolv::DNS::Requester::UnconnectedUDP::Sender data
+      ::Resolv::DNS::Resource ttl
+      ::Resolv::DNS::Resource::DomainName name
+      ::Resolv::DNS::Resource::Generic data
+      ::Resolv::DNS::Resource::HINFO cpu os
+      ::Resolv::DNS::Resource::MINFO emailbx
+      ::Resolv::DNS::Resource::MX exchange
+      ::Resolv::DNS::Resource::SOA expire minimum mname refresh retry rname serial
+      ::Resolv::LOC::Alt altitude
+      ::Resolv::LOC::Size scalar
+      ::StringIO string
+      ::Zlib::GzipFile to_io
+      ::Zlib::GzipFile::Error input
+    NAMES
+
+    # Whether what a method of Ruby's returns may be nil against its
+    # signature, whatever it is given.
+    # @rbs name: String -- the method as a call names it ("::Net::HTTP#address")
+    #: (String) -> bool
+    def self.nil_reader?(name) = READERS.include?(name)
+
     # Whether every overload that the call can reach returns one type that no
     # argument makes. Many a method takes a nil for an argument that was not
     # given, as `[1, 2].max(nil)` gives an element, so the overloads that take

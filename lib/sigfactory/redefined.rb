@@ -2318,6 +2318,8 @@ end
       # @rbs @singleton: Integer
       # @rbs @pending: Array[[Symbol, Array[String], Array[String]]]
       # @rbs @depth: Integer
+      # @rbs @tracer: bool
+      # @rbs @setter: bool
       # @rbs @defined: Set[String]
       # The same by the last name of each.
       # @rbs @endings: Hash[String, Array[String]]
@@ -2389,6 +2391,11 @@ end
         MADE.include?(name) && !assigned?(name) && !@handed_makers.include?(name) && !@classes.include?("Class") && ending("::Object::#{name}").empty?
       end
 
+      # Whether a tracer may give a local of any def another value between two
+      # statements: a text names a TracePoint, and one sets a local by its name.
+      #: () -> bool
+      def traces_locals? = @tracer && @setter
+
       # Whether the texts leave Active Support's class_methods as it is.
       attr_reader :blocks #: bool
 
@@ -2415,6 +2422,7 @@ end
         @mixing_any = false
         @mixed_into = {}
         @unknown_into = Set.new
+        @tracer = @setter = false
         @depth = 0
         @singleton = 0
         @pending = []
@@ -2449,7 +2457,9 @@ end
             (name = node.target.name) && @assigned << name.to_s
           when Prism::ConstantPathTargetNode
             (name = node.name) && @assigned << name.to_s
+          when Prism::ConstantReadNode, Prism::ConstantPathNode then @tracer ||= node.name == :TracePoint
           when Prism::CallNode
+            @setter ||= node.name == :local_variable_set
             by_call = [node, *(node.arguments&.arguments || [])]
             by_call.shift if Redefined::SENDS.include?(node.name)
             setter, name = by_call.first(2)
@@ -4023,7 +4033,7 @@ end
       # @rbs guard: Guard
       #: (Prism::Node, Guard) -> bool
       def unexposed?(read, guard)
-        return false if guard.loops
+        return false if guard.loops || @hierarchy.traces_locals?
 
         call = @call
         statements = guard.statements
