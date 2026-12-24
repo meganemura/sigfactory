@@ -217,6 +217,11 @@ module Sigfactory
     # a library's code, where the rest of vendor/ is the app's to load.
     INSTALLED_GEMS: Regexp
 
+    # The picks from a list written out whose value is one of its elements
+    # (PickedValues): the ones that no text of the app gives another body.
+    # : () -> Array[Symbol]
+    def picks: () -> Array[Symbol]
+
     # The endings of the files that hold the app's code by their kind.
     CODE_KINDS: Array[String]
 
@@ -394,8 +399,18 @@ module Sigfactory
     # constant, as a test that stubs it does. It stands on
     # LiteralConstants::PREMISE.
     # @rbs held: Hash[String, String]
-    # : (Hash[String, String]) -> Hash[String, String]
-    def literal_constants: (Hash[String, String]) -> Hash[String, String]
+    # @rbs beside: Hash[String, Array[String]] -- as Facts#beside_constants
+    # : (Hash[String, String], ?Hash[String, Array[String]]) -> Hash[String, String]
+    def literal_constants: (Hash[String, String], ?Hash[String, Array[String]]) -> Hash[String, String]
+
+    # The same constants, less each that shares its name with one of a library
+    # where a read may give that one: a text reads the name in a place that
+    # the booted app did not show (SameNamed), or mixes in after the boot a
+    # module that brings one of the two.
+    # @rbs found: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Facts) -> Hash[String, String]
+    def without_same_named: (Hash[String, String], Facts) -> Hash[String, String]
 
     # Every file of the app that can hold code, each with its text: the Ruby
     # ones, the templates, and the rest. The rest counts too: a file no list
@@ -1337,6 +1352,8 @@ module Sigfactory
     # The file of the rounds alone that declares what raises on nil.
     NIL_SIGNATURE: String
 
+    PICK_SIGNATURE: String
+
     # What says which calls raise on nil, nil where nothing does: only the
     # booted app says every method that nil has.
     # @rbs facts: Facts
@@ -2063,6 +2080,40 @@ module Sigfactory
     # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
     # : (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Facts) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
     def with_same: (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Facts) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+
+    # The decisions with the caller's own type for each method that is a
+    # chain of calls on its argument (ArgumentAnswers) and that nothing else
+    # types. A name of the chain that code of the app may answer in place of
+    # a library's method, or whose signature does not say all it gives,
+    # keeps the method untyped. It comes after the rounds, so no other type
+    # stands on it, and `without_new_lines` asks the checker about the callers.
+    # @rbs decisions: Results::Decisions
+    # @rbs methods: Array[Results::Method]
+    # @rbs results: Array[Results::Result]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs texts: Hash[String, String]
+    # @rbs apart: Hash[String, String] -- the app's other code
+    # @rbs writer: Signatures::Writer
+    # @rbs declaring: Array[String] -- the signatures' texts
+    # @rbs again: ^(Results::Decisions) -> Array[Parameters::Call] -- the calls with those decisions written
+    # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
+    # : (Results::Decisions, Array[Results::Method], Array[Results::Result], Array[Parameters::Call], Hash[String, String], Hash[String, String], Signatures::Writer, Array[String], ^(Results::Decisions) -> Array[Parameters::Call]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+    def with_answers: (Results::Decisions, Array[Results::Method], Array[Results::Result], Array[Parameters::Call], Hash[String, String], Hash[String, String], Signatures::Writer, Array[String], ^(Results::Decisions) -> Array[Parameters::Call]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+
+    # The methods that a call hands a value of more than one class, or one
+    # that the text does not spell.
+    # @rbs calls: Array[Parameters::Call]
+    # : (Array[Parameters::Call]) -> Set[String]
+    def mixed_callers: (Array[Parameters::Call]) -> Set[String]
+
+    # Whether a definition of the app's may answer a method of the name
+    # where the signatures speak of a library's: any but a def on a class of
+    # the app's own that no library's method of the name stands above.
+    # @rbs definition: Redefined::Definition
+    # @rbs name: String
+    # @rbs writer: Signatures::Writer
+    # : (Redefined::Definition, String, Signatures::Writer) -> bool
+    def answers_ahead?: (Redefined::Definition, String, Signatures::Writer) -> bool
 
     # The decisions with what each method hands its block (BlockTypes), as
     # the checker types it once the rounds are done. A method that another

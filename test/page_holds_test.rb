@@ -45,6 +45,7 @@ class PageHoldsTest < Minitest::Test
 
   def held(text, type, line: 1, writes: [], replaced: Set.new, written: Set.new)
     call = Sigfactory::Parameters::Call.new(path: PATH, line:, name: "pack", arguments: [["lvar", type]], keywords: {}, spread: nil, receiver: nil, receiver_type: "self", kind: "typed", reached: ["::CratesHelper#pack"])
-    Sigfactory::PageHolds.new({ PATH => text }, { PATH => written }, pure: Set.new, replaced: Silent.new(replaced), overridden: Silent.new(Set.new)).calls([call], writes)
+    Sigfactory::PageHolds.new({ PATH => text }, { PATH => written }, pure: Set.new, replaced: Silent.new(replaced), overridden: Silent.new(Set.new),
+                               tests: Sigfactory::ClassTests.new({}, [], ->(_) { false }), library: ->(_) { true }).calls([call], writes)
   end
 end

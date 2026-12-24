@@ -1,0 +1,6 @@
+- `5.minutes`, `2.months`, and the other lengths of time are an `ActiveSupport::Duration`, as are their sums, and `1.day.ago` and `3.hours.from_now` are an `ActiveSupport::TimeWithZone` where the app has a default time zone. A misspelled call on one, such as `5.minutes.agoo`, is refused.
+- `sigfactory check` no longer refuses a sum with a length of time that runs, such as `Time.now - 5.minutes`, `60 * 5.minutes`, or `at += 1.hour`.
+- `Date.today + 1.hour` was typed `Date`, and it is a time with a zone. A method that adds a value which may be a length of time to a `Date` is now untyped.
+- A value typed as an `ActiveSupport::TimeWithZone` or an `ActiveSupport::Duration` that code asks for its class, as in `at.is_a?(Time) ? at : nil`, took the type of the class it was asked for. Such a method is now untyped.
+- A constant that a class gives a sum of literals, a length of time, a size such as `5.megabytes`, another constant, a merged hash, a set, or a path below `Rails.root` has its type, and so has one whose name a library uses too, where each read shows which one it finds.
+- `[count, 0].max`, and `min`, `first`, `last`, and `sample` on any list written out with an element, no longer count as a value that may be nil.

@@ -50,9 +50,54 @@ class LiteralConstantsTest < Minitest::Test
   end
 
   def test_other_values_have_no_type
-    ["nil", "build", "60 / 7", "60.5 * 2", "ENV[\"A\"]", "[1].map { _1 }", "[1].sort.freeze", "OTHER", "1..nil", "[1]&.freeze"].each do |value|
+    ["nil", "build", "60 / 7", "60 / 7.0", "5.minutes(1)", "1.5.months", "5.minutes * 2.minutes", "5.minutes / 2", "5.minutes.ago", "[1] * 2", "{}.merge(build)", "root.join(\"a\")", "Rails.root", "{}.merge({}) { 1 }", "ENV[\"A\"]", "[1].map { _1 }", "[1].sort.freeze", "OTHER", "1..nil", "[1]&.freeze"].each do |value|
       assert_empty types("class Shop\n  NAME = #{value}\nend\n"), value
     end
+  end
+
+  DURATION = "::ActiveSupport::Duration"
+  CALLS = {
+    "60.5 * 2" => "::Float", "5.minutes" => DURATION, "(-1).day" => DURATION, "1.5.hours.freeze" => DURATION, "2.months" => DURATION, "1.day + 5.minutes" => DURATION,
+    "60 * 5.minutes" => DURATION, "5.minutes * 2.0" => DURATION, "5 - 1.minute" => DURATION, "5.minutes.to_i" => "::Integer", "10.megabytes" => "::Integer",
+    "1.5.megabytes" => "::Float", "[1] + [2]" => "::Array[untyped]", "%w[a].to_set.freeze" => "::Set[untyped]", "{ a: 1 }.merge(b: 2)" => "::Hash[untyped, untyped]",
+    "{ a: 1 }.merge({ b: 2 }).keys" => "::Array[untyped]", "Rails.root.join(\"a\", \"b\")" => "::Pathname"
+  }.freeze
+
+  # The booted app holds a value of the class under the name (Workspace).
+  def test_calls_on_a_literal
+    CALLS.each { |value, type| assert_equal({ "Shop::NAME" => type }, types("class Shop\n  NAME = #{value}\nend\n"), value) }
+  end
+
+  # Each may put another method in the place of the one the type stands on.
+  def test_another_method_of_the_name_takes_the_type
+    shop = "class Shop\n  WAIT = 5.minutes\n  ALL = { a: 1 }.merge(b: 2)\n  LIMIT = 3\nend\n"
+    all = { "Shop::WAIT" => DURATION, "Shop::ALL" => "::Hash[untyped, untyped]", "Shop::LIMIT" => "::Integer" }
+    assert_equal all, types(shop, "go(minutes: 5, merge: 1)", "[{}].map(&:merge)")
+    ["class Integer\n  def minutes = 1\nend", "Integer.define_method(:minutes) { 1 }", "class Integer\n  attr_reader :minutes\nend", "Integer.alias_method(:minutes, :to_s)",
+     "class Integer\n  alias minutes to_s\nend", "Integer.class_eval(\"def minutes = 1\")"].each { assert_equal all.except("Shop::WAIT"), types(shop, _1), _1 }
+    ["Hash.prepend(Odd)\nmodule Odd\n  def merge(*) = 1\nend", "Hash.define_method(\"merge\") { 1 }"].each { assert_equal all.except("Shop::ALL"), types(shop, _1), _1 }
+    assert_equal({ "Shop::LIMIT" => "::Integer" }, types(shop, "using Odd"))
+  end
+
+  READS = "class Shop\n  SMALL = 3\n  BIG = SMALL * 2\n  KINDS = %w[a].freeze\n  MORE = KINDS + [\"b\"]\n  SAME = KINDS\nend\n"
+
+  # A value may read a constant that no library holds and that the booted
+  # app showed.
+  def test_a_value_that_reads_a_constant
+    small = { "Shop::SMALL" => "::Integer", "Shop::KINDS" => "::Array[untyped]" }
+    every = %w[Shop::SMALL Shop::KINDS]
+    assert_equal small, types(READS)
+    assert_equal({ **small, "Shop::BIG" => "::Integer", "Shop::MORE" => "::Array[untyped]", "Shop::SAME" => "::Array[untyped]" }, types(READS, readable: every))
+    assert_equal({ **small, "Shop::BIG" => "::Integer" }, types(READS, readable: %w[Shop::SMALL]))
+    # Another class writes the name, which the booted app did not show.
+    assert_equal small.merge("Late::SMALL" => "::Integer", "Shop::MORE" => "::Array[untyped]", "Shop::SAME" => "::Array[untyped]"), types(READS, "class Late\n  SMALL = 4\nend\n", readable: every)
+    assert_empty types("class Shop\n  ONE = TWO\n  TWO = ONE\nend\n", readable: %w[Shop::ONE Shop::TWO])
+  end
+
+  # Both names give one object.
+  def test_a_method_on_an_alias_is_on_the_value
+    found = types(READS, "def SAME.first = 1\n", readable: %w[Shop::SMALL Shop::KINDS])
+    assert_equal({ "Shop::SMALL" => "::Integer", "Shop::BIG" => "::Integer" }, found)
   end
 
   def test_the_path_is_the_nesting

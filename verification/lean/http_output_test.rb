@@ -1,6 +1,12 @@
 # frozen_string_literal: true
 
 # Pass the lib directory of the Generate revision under test.
+# main does not hold the rule (YieldInputs), so a run with no revision has
+# nothing to test.
+if ARGV.empty?
+  puts "skipped: name the lib directory of a revision that has Sigfactory::YieldInputs"
+  exit
+end
 require File.join(File.expand_path(ARGV.fetch(0)), "sigfactory")
 require "tmpdir"
 require "fileutils"

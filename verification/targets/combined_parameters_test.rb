@@ -15,7 +15,7 @@ class CombinedParametersTest < Minitest::Test
       FileUtils.mkdir_p(%w[lib sig/sigfactory sig/own_results].map { File.join(root, _1) })
       File.write("#{root}/Steepfile", "target :app do\n  disable_collection\n  check 'lib'\n  signature 'sig'\nend\n")
       own = "#{root}/sig/own_results/results.rbs"
-      initial = "class ::Cart\n  private def key: (untyped item) -> ::String\nend\n"
+      initial = "class ::Cart\n  private def shelf_key: (untyped item) -> ::String\nend\n"
       File.write(own, initial)
       file = "#{root}/sig/sigfactory/cart.rbs"
       File.write(file, "class ::Cart\n  def order: (untyped) -> untyped\n  private def count: (untyped item) -> untyped\nend\n")
@@ -23,27 +23,27 @@ class CombinedParametersTest < Minitest::Test
       text = <<~RUBY
         class Cart
           def order(other)
-            key("tea")
+            shelf_key("tea")
             count("tea")
           end
           private
-          def key(item) = "tea"
+          def shelf_key(item) = "tea"
           def count(item) = item.size
         end
       RUBY
       File.write(code, text)
-      methods = %w[key count].map { method_for(_1) }
+      methods = %w[shelf_key count].map { method_for(_1) }
       decide = -> { CombinedParameters.decide(Sigfactory::Project.open(root), methods, root) }
       decisions = decide.call
       assert_equal ["::String", "::String"], decisions.map(&:type)
       assert_equal decisions, CombinedParameters.write(root, methods, decisions)
-      assert_includes File.read(own), "private def key: (::String item) -> ::String"
+      assert_includes File.read(own), "private def shelf_key: (::String item) -> ::String"
       assert_includes File.read(own), "private def count: (::String item) -> untyped"
-      File.write(code, text.sub('key("tea")', 'key(other)'))
+      File.write(code, text.sub('shelf_key("tea")', 'shelf_key(other)'))
       File.write(own, initial)
       assert_equal ["count"], decide.call.map(&:method)
       File.write(code, text)
-      assert_empty CombinedParameters.decide(Sigfactory::Project.open(root), [method_for("key").with(open: "external")], root)
+      assert_empty CombinedParameters.decide(Sigfactory::Project.open(root), [method_for("shelf_key").with(open: "external")], root)
     end
   end
 
@@ -55,7 +55,7 @@ class CombinedParametersTest < Minitest::Test
       initial = <<~RBS
         class ::Cart
           def order: (untyped other) -> untyped
-          private def pack: (label: untyped, amount: untyped) -> ::String
+          private def bundle_up: (label: untyped, amount: untyped) -> ::String
           private def display_item: (untyped item) -> untyped
         end
       RBS
@@ -63,10 +63,10 @@ class CombinedParametersTest < Minitest::Test
       text = <<~RUBY
         class Cart
           def order(other)
-            pack(label: "tea", amount: 4)
+            bundle_up(label: "tea", amount: 4)
           end
           private
-          def pack(label:, amount:)
+          def bundle_up(label:, amount:)
             display_item(label)
             display_item(amount)
             "tea"
@@ -75,23 +75,23 @@ class CombinedParametersTest < Minitest::Test
         end
       RUBY
       params = %w[label amount].map { Sigfactory::Facts::Parameter.new(kind: "keyreq", name: _1) }
-      methods = [method_for("pack").with(parameters: params), method_for("display_item")]
+      methods = [method_for("bundle_up").with(parameters: params), method_for("display_item")]
       project = -> { Sigfactory::Project.open(root) }
       File.write(code, text)
       File.write(own, initial)
       snapshots = []
       result = CombinedParameters.settle(root, methods, project.call, keep: -> { snapshots << File.read(own) }, &project)
       assert_equal 1, snapshots.size
-      assert_includes snapshots.first, "pack: (label: ::String, amount: ::Integer) -> ::String"
+      assert_includes snapshots.first, "bundle_up: (label: ::String, amount: ::Integer) -> ::String"
       assert_includes snapshots.first, "display_item: (untyped item) -> untyped"
       assert_equal "confirmed", result[:status]
       assert_equal [2, 1], result[:rounds]
-      assert_includes File.read(own), "pack: (label: ::String, amount: ::Integer) -> ::String"
+      assert_includes File.read(own), "bundle_up: (label: ::String, amount: ::Integer) -> ::String"
       assert_includes File.read(own), "display_item: (::Integer | ::String item) -> untyped"
       assert_equal [7, 8], result[:parameters].last.fetch(:sources).map { _1[1] }
       File.write(own, initial)
       result = CombinedParameters.settle(root, methods, project.call) do
-        File.write(code, text.sub('amount: 4)', 'amount: 4); pack(label: "tea", amount: "four")'))
+        File.write(code, text.sub('amount: 4)', 'amount: 4); bundle_up(label: "tea", amount: "four")'))
         File.write(own, initial)
         project.call
       end
@@ -101,7 +101,7 @@ class CombinedParametersTest < Minitest::Test
       assert_equal 2, widened[:now].size
 
       File.write(own, initial)
-      cycle = text.sub("display_item(label)", "pack(label: label, amount: amount)")
+      cycle = text.sub("display_item(label)", "bundle_up(label: label, amount: amount)")
       File.write(code, cycle)
       result = CombinedParameters.settle(root, methods, project.call) { flunk "a cycle has no independent proof" }
       assert_equal "unchanged", result[:status]

@@ -1,0 +1,104 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "yard/registry_lists: YARD::Registry::<<self#all",
+      "premises": [
+        {
+          "gem": "yard",
+          "path": "lib/yard/registry.rb",
+          "key": "YARD::Registry::<<self#all@0",
+          "bodies": [
+            "86da66006da4f904ed80d4b0afa7caff94f088570c020757d84014f5e484111a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "yard",
+          "path": "lib/yard/registry.rb",
+          "key": "YARD::Registry::<<self#thread_local_store@0",
+          "bodies": [
+            "c8d8f358427f0e5be47a981fb89775b1ad4e895db4adbfb7f5499f30cf46f59e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "yard",
+          "path": "lib/yard/registry.rb",
+          "key": "YARD::Registry::<<self#clear@0",
+          "bodies": [
+            "230f47ec2ecbcaf323cb3c568b639bca560e1ed53e37123435af4138fdf6b55f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "yard",
+          "path": "lib/yard/registry_store.rb",
+          "key": "YARD::RegistryStore#values@0",
+          "bodies": [
+            "1813abf99827e8cae98f9da7f806e04b0a8ca857c15a8b3af40b5d3f0850ee50"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "yard",
+          "path": "lib/yard/registry_store.rb",
+          "key": "YARD::RegistryStore#values_for_type@0",
+          "bodies": [
+            "c086c99682aec66ed9f153460800ce1a672c1dcff5d84e931d1c893caa3a4343"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "YARD::Registry::<<self",
+          "name": "all",
+          "gem": "yard",
+          "path": "lib/yard/registry.rb",
+          "shape": "(*untyped types)",
+          "type": "(*untyped types) -> ::Array[untyped]",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "YARD::Registry::<<self#all",
+            "YARD::Registry::<<self#thread_local_store",
+            "YARD::Registry::<<self#clear",
+            "YARD::RegistryStore#values",
+            "YARD::RegistryStore#values_for_type"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "nothing but YARD keeps an object under the thread's :__yard_registry__, and a .yardoc folder that YARD loads was written by YARD"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}
