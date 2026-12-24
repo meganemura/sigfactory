@@ -25,3 +25,4 @@
 - `customer.orders.find("12")` is accepted, as `Order.find("12")` was: Rails finds the record by the text of its id in a collection too, loaded or not.
 - With types from bodies on, `Current.session` keeps its class where the code also stores a record that `create!` just made, and a parameter whose default is `Current.user` takes the class of the user in the body.
 - With types from bodies on, a method that names an instance variable after its object's class, as `instance_variable_set "@#{self.class.name.remove("Controller").underscore}", record` in a concern does, takes the types away from the variables that the booted app's classes give there alone, and no longer from every variable of those classes.
+- With types from bodies on, a method that reads `params` keeps its type where another method hands `user_params` to `@user.update`: the parameters of a request are no list whose elements a change can make wrong.
