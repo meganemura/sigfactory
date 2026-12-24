@@ -4629,7 +4629,13 @@ module Sigfactory
       ahead = writer.answering_first(overrides, at_boot, given: elsewhere.given)
       # What a view answers from the app's helpers, and from a library.
       answering = writer.views_answering(overrides, at_boot, given: elsewhere.given)
-      inheriting = writer.views_inheriting(ahead)
+      # No contract asks the texts about a named route's method, so any other
+      # definition of its name takes the type away. A class's own delegate is
+      # where the call starts.
+      asked_routes = facts.route_helpers.to_a & delegations.map(&:method)
+      beside_routes = asked_routes.empty? ? [] : Redefined.definitions(every_text).reject { _1.label == "delegate" && _1.settled } #: Array[Redefined::Definition]
+      replaced_routes = ClosedWorld.defined_names(beside_routes, every_text, asked_routes)
+      inheriting = writer.views_inheriting(ahead, routes: asked_routes.reject { replaced_routes.key?(_1) })
       viewed = lambda do |klass, name, rows; helper, helping, library, one|
         helper = klass.delete_prefix("::")
         if (helping = answering.(helper, name))

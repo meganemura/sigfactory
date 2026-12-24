@@ -3698,9 +3698,11 @@ module Sigfactory
       # is given as a helper module that views alone mix in: a contract's, or a
       # named route's, after the module of the library that has it. nil where
       # another method may answer first, which ahead says (answering_first).
+      # routes holds the named routes whose names no text defines.
       # @rbs ahead: ^(String, bool, String, Set[[String, bool]]?, ?bool) -> String?
-      #: (^(String, bool, String, Set[[String, bool]]?, ?bool) -> String?) -> ^(String, String) -> [String, String]?
-      def views_inheriting(ahead)
+      # @rbs routes: Array[String]
+      #: (^(String, bool, String, Set[[String, bool]]?, ?bool) -> String?, ?routes: Array[String]) -> ^(String, String) -> [String, String]?
+      def views_inheriting(ahead, routes: [])
         above = lineage([VIEW])
         found = {} #: Hash[[String, String], [String, String]?]
         lambda do |helper, name|
@@ -3708,7 +3710,7 @@ module Sigfactory
             space = namespace_named(helper)
             owner = above.find { instance_method?(_1, name) }
             type = owner && @contracted[[owner, name]]
-            if owner.nil? && @facts.route_helpers.include?(name) && space && includes_route_helpers?(space) && !route_helper_declared?(name)
+            if owner.nil? && routes.include?(name) && space && includes_route_helpers?(space) && !route_helper_declared?(name)
               owner = name.end_with?("_path") ? ROUTE_PATHS : ROUTE_URLS
               type = ROUTE_TYPE if name.end_with?("_path", "_url")
             end
