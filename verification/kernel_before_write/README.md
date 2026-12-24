@@ -15,7 +15,9 @@ of `@n` and of its reader has no nil. That holds under five conditions.
 5. **The write is not skipped** by what the call raises or throws.
 
 `plain_cases.rb` has 74 forms against them, each with the value that Ruby gives.
-Conditions 2, 3, and 5 held in every form. What got past the others:
+Conditions 2, 3, and 5 held in every form. Three forms give no answer in a plain
+project, which loads no signatures of `delegate`, `openssl`, or `pp`. What got past
+the others:
 
 | Condition | Form | Way out |
 |---|---|---|
