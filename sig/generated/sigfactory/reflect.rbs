@@ -3281,6 +3281,12 @@ module Sigfactory
       # : (untyped) -> String?
       def delivered_later: (untyped) -> String?
 
+      # The place of each block of the app's that a job runs around its
+      # perform every time: one of around_perform with no condition.
+      # @rbs mod: untyped
+      # : (untyped) -> Array[String]
+      def runs_around: (untyped) -> Array[String]
+
       # The methods between the call of an action on a mailer's class and the
       # action, on the mailer, on its class, and on the message that the class
       # gives.

@@ -373,7 +373,7 @@ def self.check_scripts = @check_scripts
       graphql = graphql()
       held = reader.held_constants
       facts = {
-        sigfactory: 132,
+        sigfactory: 133,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -7796,6 +7796,7 @@ def self.check_scripts = @check_scripts
           mailer_actions: outside ? [] : mailer_actions(mod),
           mailer_prefixes: outside ? [] : mailer_prefixes(mod),
           delivered_later: outside ? nil : delivered_later(mod),
+          runs_around: outside ? [] : runs_around(mod),
           prepends: direct(prepended(mod))
         }
       end
@@ -7921,6 +7922,24 @@ def self.check_scripts = @check_scripts
         return "#{Reflect.module_text(owner)} defines the delivery job's perform" unless owner.equal?(ActionMailer::MailDeliveryJob)
 
         mailed(mod) || queued(job)
+      end
+
+      # The place of each block of the app's that a job runs around its
+      # perform every time: one of around_perform with no condition.
+      # @rbs mod: untyped
+      #: (untyped) -> Array[String]
+      def runs_around(mod)
+        return [] unless defined?(ActiveJob::Base) && Reflect.ask(mod, :<, ActiveJob::Base)
+
+        (mod.__callbacks[:perform] || []).filter_map do |callback|
+          next unless callback.kind == :around && callback.filter.is_a?(Proc)
+          # Active Support keeps the conditions in these two variables and
+          # gives no reader for them.
+          next unless %i[@if @unless].all? { Array(callback.instance_variable_get(_1)).empty? }
+
+          place = Reflect.place(callback.filter.source_location, @root)
+          "#{place[:path]}:#{place[:line]}" if place
+        end
       end
 
       # The methods between the call of an action on a mailer's class and the
