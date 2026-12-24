@@ -1,4 +1,4 @@
-# Generated from lib/sigfactory/library_files.rb with RBS::Inline
+# Generated from lib/sigfactory/checker/library_files.rb with RBS::Inline
 
 module Sigfactory
   # The files of the app that a library reads as text and runs on an object

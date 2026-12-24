@@ -1,4 +1,8 @@
-# Generated from lib/sigfactory/rake_files.rb with RBS::Inline
+# frozen_string_literal: true
+# rbs_inline: enabled
+
+require "prism"
+require_relative "../diagnosis"
 
 module Sigfactory
   # The app's Rake files, as the checker reads them. Rake loads a Rakefile
@@ -26,54 +30,66 @@ module Sigfactory
   # knows Prism, and nothing of Steep, files, or Rake's code.
   module RakeFiles
     # The feature Rake's command requires before it loads a Rake file.
-    FEATURE: String
+    FEATURE = "rake" #: String
 
     # The calls with no receiver whose block Rake runs where it is
     # written: `namespace` yields to its block in place, so a def there
     # is a def of the top level.
-    IN_PLACE: Array[String]
+    IN_PLACE = %w[namespace].freeze #: Array[String]
 
     # The globs that find the Rake files under a root.
-    PATTERNS: Array[String]
+    PATTERNS = %w[**/*.rake **/Rakefile].freeze #: Array[String]
 
     # The class the checker reads a Rake file's top level as.
-    MAIN: String
+    MAIN = "Sigfactory::RakeMain" #: String
 
     # Whether Rake loads the file at path, a path from the root: a `.rake`
     # file or a Rakefile.
     # @rbs path: String
-    # : (String) -> bool
-    def self.file?: (String) -> bool
+    #: (String) -> bool
+    def self.file?(path) = path.end_with?(".rake") || File.basename(path) == "Rakefile"
 
     # A call of Rake's at the start of a line, in a file of any name.
-    DEFINES: Regexp
+    DEFINES = /^(?:task|multitask|namespace)[ (]/ #: Regexp
 
-    TASKS: Regexp
-
-    ON_MAIN: Regexp
+    TASKS = /\AType `::Object` does not have method `(?:task|multitask|namespace)`/ #: Regexp
+    ON_MAIN = /\AType `::(?:Object|#{MAIN})` does not have method `([^`]+)`/ #: Regexp
 
     # Whether the refusals of a file say that it defines tasks.
     # @rbs refused: Array[Diagnostic]
-    # : (Array[Diagnostic]) -> bool
-    def self.tasks?: (Array[Diagnostic]) -> bool
+    #: (Array[Diagnostic]) -> bool
+    def self.tasks?(refused) = refused.any? { TASKS.match?(_1.message) }
 
     # The refusals of a file on Ruby's main that the checker takes back once
     # it reads the file as a Rake file. A name Rake does not know stays.
     # @rbs before: Array[Diagnostic]
     # @rbs after: Array[Diagnostic]
-    # : (Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
-    def self.gone: (Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
+    #: (Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
+    def self.gone(before, after)
+      left = after.to_set { |row| [row.line, row.message[ON_MAIN, 1]] }
+      before.select { |row| (name = row.message[ON_MAIN, 1]) && !left.include?([row.line, name]) }
+    end
 
     # The text the checker reads for a Rake file's text, or nil with the
     # reason it is read as it is. LibraryFiles names another class.
     # @rbs text: String
     # @rbs main: String
-    # : (String, ?String) -> [String?, String?]
-    def self.wrap: (String, ?String) -> [ String?, String? ]
+    #: (String, ?String) -> [String?, String?]
+    def self.wrap(text, main = MAIN)
+      result = Prism.parse(text)
+      return [nil, "it does not parse"] unless result.success?
+      return [nil, "it has data after __END__"] if result.data_loc
+
+      ["#{text}#{"\n" unless text.empty? || text.end_with?("\n")}# @type self: ::#{main}\n", nil]
+    end
 
     # The RBS of MAIN, given the modules main is extended with.
     # @rbs extends: Array[String]
-    # : (Array[String]) -> String
-    def self.signature: (Array[String]) -> String
+    #: (Array[String]) -> String
+    def self.signature(extends)
+      mixins = extends.map { "    include ::#{_1}\n" }.join
+      namespace, name = MAIN.split("::")
+      "module #{namespace}\n  class #{name}\n#{mixins}  end\nend\n"
+    end
   end
 end

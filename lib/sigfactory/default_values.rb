@@ -2,11 +2,11 @@
 # rbs_inline: enabled
 
 require "prism"
-require_relative "asserted"
+require_relative "checker/asserted"
 require_relative "needs"
 require_relative "parameters"
 require_relative "results"
-require_relative "templates"
+require_relative "checker/templates"
 
 module Sigfactory
   # The type of the default of a parameter that is no literal, as in

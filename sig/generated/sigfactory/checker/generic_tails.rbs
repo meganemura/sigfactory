@@ -1,4 +1,4 @@
-# Generated from lib/sigfactory/generic_tails.rb with RBS::Inline
+# Generated from lib/sigfactory/checker/generic_tails.rb with RBS::Inline
 
 module Sigfactory
   # Pure: a Ruby text in, the same text with the last statement of each

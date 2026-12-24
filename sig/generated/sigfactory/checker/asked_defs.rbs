@@ -1,4 +1,4 @@
-# Generated from lib/sigfactory/asked_defs.rb with RBS::Inline
+# Generated from lib/sigfactory/checker/asked_defs.rb with RBS::Inline
 
 module Sigfactory
   # Pure: a Ruby text and the lines of some calls in, the same text with the
