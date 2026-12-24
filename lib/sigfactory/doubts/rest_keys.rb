@@ -37,7 +37,7 @@ module Sigfactory
     def self.scan(text)
       return NextValues::NONE unless text.include?("**")
 
-      result = Trees.parse(text)
+      result = Trees.of(text)
       return NextValues::NONE unless result.success?
 
       found = {} #: Hash[Integer, [Prism::Node, Symbol, Integer]]

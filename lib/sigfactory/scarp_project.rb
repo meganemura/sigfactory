@@ -193,7 +193,7 @@ module Sigfactory
                      .to_set { [_1.line, _1.name] }
       return found if untyped.empty?
 
-      result = Trees.parse(text)
+      result = Trees.of(text)
       return found unless result.success?
 
       queue = [result.value] #: Array[Prism::Node]
@@ -234,7 +234,7 @@ module Sigfactory
     def self.unread_hashes(text, calls)
       return calls unless text.include?("{") || text.include?("=>") || text.include?(":") || text.include?("**")
 
-      result = Trees.parse(text)
+      result = Trees.of(text)
       return calls unless result.success?
 
       # Per line and name, the positions of the positional arguments and the

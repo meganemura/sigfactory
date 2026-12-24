@@ -76,7 +76,7 @@ module Sigfactory
     # @rbs &reason: (Prism::Node) -> String?
     #: (String) { (Prism::Node) -> String? } -> NextValues::Found
     def self.found(text, &reason)
-      result = Trees.parse(text)
+      result = Trees.of(text)
       return NextValues::NONE unless result.success?
 
       defs = {} #: Hash[Integer, String]

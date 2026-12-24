@@ -467,10 +467,10 @@ module Sigfactory
     # @rbs unread: Hash[String, String]
     # @rbs defaults: Hash[[String, String, String], String] -- the type of each literal default, by owner, method, and parameter
     # @rbs kept: Hash[[String, bool], UnsharedObjects::Kept] -- as decide takes it
-    #: (Array[Method], Array[Call], Array[Name], Hash[String, String], ?defaults: Hash[[String, String, String], String], ?kept: Hash[[String, bool], UnsharedObjects::Kept]) -> Array[Decision]
-    def self.decide_public(methods, calls, names, unread, defaults: {}, kept: {})
-      by_name = calls.group_by(&:name)
-      sends = by_value(calls)
+    # @rbs sorted: sorted -- the calls as sorted gives them, for a caller that asks about the same ones again
+    #: (Array[Method], Array[Call], Array[Name], Hash[String, String], ?defaults: Hash[[String, String, String], String], ?kept: Hash[[String, bool], UnsharedObjects::Kept], ?sorted: sorted) -> Array[Decision]
+    def self.decide_public(methods, calls, names, unread, defaults: {}, kept: {}, sorted: sorted(calls))
+      by_name, sends = sorted
       all = Names.new(names)
       methods.flat_map do |method|
         typed = method.parameters.select { TYPED_KINDS.include?(_1.kind) && _1.name }
@@ -1067,6 +1067,14 @@ module Sigfactory
     # @rbs calls: Array[Call]
     #: (Array[Call]) -> Array[Call]
     def self.by_value(calls) = calls.select { BY_NAME.include?(_1.name) || BUILDERS.include?(_1.name) }
+
+    # @rbs!
+    #   type sorted = [Hash[String, Array[Call]], Array[Call]]
+
+    # The calls by their name, and those that by_value gives.
+    # @rbs calls: Array[Call]
+    #: (Array[Call]) -> sorted
+    def self.sorted(calls) = [calls.group_by(&:name), by_value(calls)]
 
     # The calls that builds? may answer for.
     BUILDERS = %w[new to_set allocate].freeze #: Array[String]

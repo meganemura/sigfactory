@@ -50,7 +50,7 @@ module Sigfactory
       found = {} #: Hash[Integer, Hash[Integer, [String, String]]]
       return found if wanted.empty?
 
-      result = Trees.parse(text)
+      result = Trees.of(text)
       return found unless result.success?
 
       defs = Hash.new { |hash, key| hash[key] = [] } #: Hash[Integer, Array[Prism::DefNode]]

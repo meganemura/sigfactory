@@ -106,7 +106,7 @@ module Sigfactory
       captures = [] #: Array[Capture]
       returns = Set.new #: Set[Integer]
       copies = [] #: Array[Copy]
-      root = Trees.parse(text).value #: Prism::Node
+      root = Trees.of(text).value #: Prism::Node
       scopes = [root] #: Array[Prism::Node]
       instances = instance_defs(root)
       while (scope = scopes.shift)

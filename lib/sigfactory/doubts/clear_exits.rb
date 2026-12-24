@@ -43,7 +43,7 @@ module Sigfactory
     def self.clear?(text, line, names)
       return false if names.empty? || names.include?(Reassigned::ANY)
 
-      result = Trees.parse(text)
+      result = Trees.of(text)
       return false unless result.success?
 
       defs = nodes(result.value, into: true).filter_map { |node| node if node.is_a?(Prism::DefNode) && node.location.start_line == line } #: Array[Prism::DefNode]

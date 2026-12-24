@@ -20,7 +20,7 @@ module Sigfactory
     #: (String) -> Hash[[Integer, String], [Hash[Integer, String], Hash[String, String]]]
     def self.of(text)
       found = {} #: Hash[[Integer, String], Array[[Hash[Integer, String], Hash[String, String]]]]
-      pending = [Trees.parse(text).value] #: Array[Prism::Node]
+      pending = [Trees.of(text).value] #: Array[Prism::Node]
       while (node = pending.pop)
         (found[[node.location.start_line, node.name.to_s]] ||= []) << passed(node) if node.is_a?(Prism::CallNode)
         pending.concat(node.compact_child_nodes)
@@ -60,7 +60,7 @@ module Sigfactory
       found = Set.new #: Set[[Integer, String]]
       return found unless text.match?(/=>|#\{/)
 
-      nodes = [Trees.parse(text).value] #: Array[Prism::Node]
+      nodes = [Trees.of(text).value] #: Array[Prism::Node]
       nodes.each do |node|
         nodes.concat(node.compact_child_nodes)
         last = node.arguments&.arguments&.last if node.is_a?(Prism::CallNode)

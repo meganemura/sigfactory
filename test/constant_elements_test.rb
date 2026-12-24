@@ -60,6 +60,64 @@ class ConstantElementsTest < Minitest::Test
     assert_equal PLAIN, type("name.constantize.where", answered: ->(name, *) { name == "where" })
   end
 
+  CLASSES = "class Shop\n  class Crate\n  end\n  class Note\n  end\nend\n"
+
+  # The type of a list of classes, or of objects, where the booted app holds
+  # these in it.
+  def of(value, held, *texts, answered: ->(*) { false })
+    texts = ["class Shop\n  KINDS = #{value}\nend\n", CLASSES, *texts].each_with_index.to_h { |text, index| ["lib/#{index}.rb", text] }
+    Sigfactory::LiteralConstants.types(texts, answered:, readable: %w[Shop::KINDS], elements: { "Shop::KINDS" => held })["Shop::KINDS"]
+  end
+
+  def test_a_list_of_classes_and_one_of_objects
+    crate = "singleton(::Shop::Crate)"
+    both = %w[singleton(Shop::Crate) singleton(Shop::Note)]
+    # `KINDS[key].new(1)` runs where the class that the key picks takes one
+    # argument, and is refused where another class of the table takes none.
+    assert_equal PLAIN, of("[Crate, Shop::Note]", both)
+    assert_equal PLAIN, of("[\"a\", Crate]", both.first(1))
+    assert_equal PLAIN, of("[Crate.new, Note.new]", %w[Shop::Crate Shop::Note])
+    assert_equal "::Array[#{crate}]", of("[Crate]", both.first(1))
+    assert_equal "::Hash[untyped, (#{crate} | nil)]".sub("(#{crate} | nil)", "#{crate}?"), of("{ a: Crate, b: nil }", both.first(1))
+    assert_equal "::Array[::Shop::Crate]", of("[Crate.new, Crate.new]", %w[Shop::Crate])
+    assert_equal "::Array[singleton(::Timeout::Error)]", of("[Timeout::Error]", %w[singleton(Timeout::Error)])
+  end
+
+  # `new` with no receiver in the body of a class, and a list made of the
+  # elements of another.
+  def test_objects_of_the_class_around_and_a_table_of_them
+    texts = ->(body) { ["class Shop\n  class Crate\n    ALL = [new(1), Crate.new(2)]\n#{body}  end\nend\n"].each_with_index.to_h { |text, index| ["lib/#{index}.rb", text] } }
+    paths = %w[Shop::Crate::ALL Shop::Crate::INDEX]
+    types = lambda do |index, held = { "Shop::Crate::ALL" => %w[Shop::Crate], "Shop::Crate::INDEX" => %w[Shop::Crate] }, answered: ->(*) { false }|
+      Sigfactory::LiteralConstants.types(texts.call("    INDEX = #{index}\n"), answered:, readable: paths, elements: held).values_at(*paths)
+    end
+    list, table = "::Array[::Shop::Crate]", "::Hash[untyped, ::Shop::Crate]"
+    assert_equal [list, table], types.call("ALL.index_by(&:name)")
+    assert_equal [list, table], types.call("ALL.select { |each| each.name }.index_by { |each| each.name }.freeze")
+    assert_equal [list, list], types.call("ALL.sort_by(&:name).reverse")
+    # What the block gives is no element, and neither is a pair of a table.
+    assert_equal [list, PLAIN], types.call("ALL.map(&:name)")
+    assert_equal [list, "::Hash[untyped, untyped]"], types.call("ALL.group_by(&:name)")
+    assert_equal [list, PLAIN], types.call("ALL.index_by(&:name).sort_by(&:first)")
+    assert_equal [PLAIN, "::Hash[untyped, untyped]"], types.call("ALL.index_by { |each| ALL << 1 }")
+    assert_equal [PLAIN, "::Hash[untyped, untyped]"], types.call("ALL.index_by(&:name)", {})
+    assert_nil types.call("ALL.index_by(&:name)", answered: ->(name, *) { name == "index_by" }).last
+  end
+
+  def test_a_list_of_classes_that_another_run_may_fill_otherwise
+    held = %w[singleton(Shop::Crate)]
+    assert_equal PLAIN, of("[Crate]", [])
+    assert_equal PLAIN, of("[Crate]", %w[Shop::Crate])
+    assert_equal PLAIN, of("[Crate, OTHER]", held)
+    assert_equal PLAIN, of("[Crate, find(:note)]", held)
+    assert_equal PLAIN, of("[Crate]", [*held, "singleton(Old::Crate)"])
+    assert_equal PLAIN, of("[Crate]", held, "class Crate\nend\n")
+    assert_equal PLAIN, of("[Crate]", held, "Shop::Crate = pick\n")
+    assert_equal PLAIN, of("[Crate]", held, "Shop::KINDS << 1\n")
+    assert_equal PLAIN, of("[Crate.new]", %w[Shop::Crate], answered: ->(name, *) { name == "new" })
+    assert_equal PLAIN, of("[Crate.build]", %w[Shop::Crate])
+  end
+
   # A constant that reads another has its elements only where the other keeps
   # them.
   def test_a_table_that_adds_to_another

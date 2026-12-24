@@ -48,7 +48,7 @@ module Sigfactory
         next unless text.include?("=")
 
         places = [] #: Array[[Prism::Node, Array[Prism::DefNode]]]
-        tree = Trees.parse(text).value
+        tree = Trees.of(text).value
         nodes = [tree] #: Array[Prism::Node]
         nodes.each { nodes.concat(_1.compact_child_nodes) }
         plain = own ? [] : nodes.filter_map { default(_1) } #: Array[Prism::Node]
