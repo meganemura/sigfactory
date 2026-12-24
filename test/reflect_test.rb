@@ -223,6 +223,29 @@ class ReflectTest < Minitest::Test
   # no association, and reading it raises, so its target stays untyped. The
   # foreign key is never asked for: it raises on such an association too.
   def test_a_through_association_that_names_no_association_is_untyped
+    reflection = through_nothing
+    assert_equal "it goes through tagings, which ReflectTest::Product does not define, so Rails raises when it is read", broken(reflection)
+    # The association it goes through is there, and its model has none of the
+    # name, or is no class.
+    def reflection.through_reflection = self
+    def reflection.source_reflection = nil
+    assert_equal "it goes through tagings, whose model gives no association for it, so Rails raises when it is read", broken(reflection)
+    def reflection.source_reflection = raise(NameError, "uninitialized constant ReflectTest::Product::Tagging")
+    assert_equal "it goes through tagings, whose model gives no association for it, so Rails raises when it is read", broken(reflection)
+  end
+
+  # The reason an association stays untyped.
+  def broken(reflection)
+    left = []
+    field = Sigfactory::Reflect.association(Product, reflection, [Product], left, [])
+    refute field[:held]
+    assert_nil field[:model]
+    assert_equal [], field[:foreign_key]
+    assert_equal 1, left.size
+    left.first[:reason]
+  end
+
+  def through_nothing
     reflection = Object.new
     def reflection.name = :tag
     def reflection.macro = :has_one
@@ -235,13 +258,7 @@ class ReflectTest < Minitest::Test
     def reflection.polymorphic? = false
     def reflection.foreign_key = raise(NoMethodError, "undefined method 'klass' for nil")
     def reflection.klass = raise(NoMethodError, "undefined method 'klass' for nil")
-    left = []
-    field = Sigfactory::Reflect.association(Product, reflection, [Product], left, [])
-    refute field[:held]
-    assert_nil field[:model]
-    assert_equal [], field[:foreign_key]
-    assert_equal ["it goes through tagings, which ReflectTest::Product does not define, so Rails raises when it is read"],
-      left.map { _1[:reason] }
+    reflection
   end
 
   # The types of a model's attributes are RBS text. Each class one names
