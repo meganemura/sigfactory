@@ -3349,7 +3349,9 @@ module Sigfactory
     CURRENT_NIL = %w[nil NilClass ::NilClass].freeze #: Array[String]
 
     # An arm that a mark can go with: one plain class.
-    CURRENT_CLASS = /\A::[A-Z]\w*(::[A-Z]\w*)*\z/ #: Regexp
+    # A class, or a model's record as it is before a save, such as
+    # `::Session & ::Session::_Unsaved`, which `create!` gives.
+    CURRENT_CLASS = /\A(::[A-Z]\w*(?:::[A-Z]\w*)*)(?: & \1::_Unsaved)?\z/ #: Regexp
 
     # The hidden signature for the CurrentAttributes readers, and the
     # reader rows marked with it, from the reader decisions
@@ -3383,7 +3385,7 @@ module Sigfactory
     def self.current_plain(type)
       return type unless type.include?(CURRENT_PREFIX)
 
-      type.gsub(/\((::[\w:]+) & #{CURRENT_PREFIX}\w+\)/, '\1').gsub(/\(#{CURRENT_PREFIX}\w+ & (::[\w:]+)\)/, '\1').gsub(/ & #{CURRENT_PREFIX}\w+|#{CURRENT_PREFIX}\w+ & /, "")
+      type.gsub(/\((::[\w:]+(?: & ::[\w:]+::_Unsaved)?) & #{CURRENT_PREFIX}\w+\)/, '\1').gsub(/\(#{CURRENT_PREFIX}\w+ & (::[\w:]+(?: & ::[\w:]+::_Unsaved)?)\)/, '\1').gsub(/ & #{CURRENT_PREFIX}\w+|#{CURRENT_PREFIX}\w+ & /, "")
     end
 
     # The decisions with every method, variable, and parameter whose type
@@ -5170,7 +5172,7 @@ module Sigfactory
         open_why = Workspace.open_writers(stores)
         variables = variables.map { |row| row.type ? row : row.with(reason: Workspace.with_writer(row.reason, row.owner, open_why)) } unless open_why.empty?
         shown_writes = assignments.map { [_1.owner.to_s.delete_prefix("::"), _1.name, "#{_1.path}:#{_1.line}", _1.type] } + attributes.map { |owner, name| [owner.delete_prefix("::"), name, "an attribute writer of #{owner}", nil] } #: Array[[String, String, String, String?]]
-        variables = Placed.settle(variables, shown_writes, reached_hosts, placed)
+        variables = Placed.agreed(Placed.settle(variables, shown_writes, reached_hosts, placed), reached_hosts)
         variables = ClassState.reached(variables, assignments, reached_hosts)
         variables = ClassState.decide(variables, assignments, class_state, sets: [sets, ClassState.landing(reached_hosts, unshown)], any_writer:, hierarchy: reached_hosts)
         found = Results::Decisions.new(
