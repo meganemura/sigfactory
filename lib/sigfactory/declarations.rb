@@ -177,7 +177,7 @@ module Sigfactory
       texts.each do |text|
         next unless text.match?(OTHER_SELF)
 
-        queue = parse(RBS::Buffer.new(name: Pathname("signatures"), content: text)).last #: Array[untyped]
+        queue = kept("signatures", text) #: Array[untyped]
         while (row = queue.shift)
           queue.concat(row.members) if row.respond_to?(:members)
           names << row.name if row.is_a?(RBS::AST::Members::MethodDefinition) && row.overloads.any? { other_self?(_1.method_type) }
@@ -209,7 +209,7 @@ module Sigfactory
       texts.each do |text|
         next unless text.match?(STOPPING)
 
-        queue = parse(RBS::Buffer.new(name: Pathname("signatures"), content: text)).last #: Array[untyped]
+        queue = kept("signatures", text) #: Array[untyped]
         while (row = queue.shift)
           queue.concat(row.members) if row.respond_to?(:members)
           names << row.name if row.is_a?(RBS::AST::Members::MethodDefinition) && row.overloads.any? { _1.method_type.type.return_type.is_a?(RBS::Types::Bases::Bottom) }
@@ -229,7 +229,7 @@ module Sigfactory
       texts.each_with_object(Set.new) do |text, names|
         next unless text.match?(MIXED_BLOCK)
 
-        queue = parse(RBS::Buffer.new(name: Pathname("signatures"), content: text)).last #: Array[untyped]
+        queue = kept("signatures", text) #: Array[untyped]
         while (row = queue.shift)
           queue.concat(row.members) if row.respond_to?(:members)
           next unless row.is_a?(RBS::AST::Members::MethodDefinition)
@@ -253,7 +253,7 @@ module Sigfactory
     def self.listing(texts)
       names = {} #: Hash[Symbol, bool]
       full = Set.new #: Set[String]
-      queue = texts.flat_map { |text| parse(RBS::Buffer.new(name: Pathname("signatures"), content: text)).last.map { ["", _1] } } #: Array[[String, untyped]]
+      queue = texts.flat_map { |text| kept("signatures", text).map { ["", _1] } } #: Array[[String, untyped]]
       members = [] #: Array[[String, untyped]]
       below = Set.new(%w[Array Hash Set]) #: Set[String]
       aliases = Set.new #: Set[String]
@@ -297,7 +297,7 @@ module Sigfactory
       texts.each do |text|
         next unless text.match?(/\[[^\]]*\]\s*[({]|implicitly-returns-nil|\balias\b/)
 
-        queue = parse(RBS::Buffer.new(name: Pathname("signatures"), content: text)).last.map { [_1, ""] } #: Array[[untyped, String]]
+        queue = kept("signatures", text).map { [_1, ""] } #: Array[[untyped, String]]
         while (pair = queue.shift)
           row, space = pair
           if row.respond_to?(:members)
@@ -331,7 +331,7 @@ module Sigfactory
     #: (Array[String], Symbol) -> bool
     def self.text?(texts, name)
       texts.select { _1.match?(/\b#{name}\b/) }.all? do |text|
-        queue = parse(RBS::Buffer.new(name: Pathname("signatures"), content: text)).last #: Array[untyped]
+        queue = kept("signatures", text) #: Array[untyped]
         queue.each do |row|
           queue.concat(row.members) if row.respond_to?(:members)
         end
@@ -363,6 +363,29 @@ module Sigfactory
       [directives, decls]
     rescue RBS::BaseError => e
       raise Invalid, "#{buffer.name} does not parse: #{e.message}"
+    end
+
+    # @rbs!
+    #   self.@kept: Hash[[String, String], Array[RBS::AST::Declarations::t]]?
+
+    # How many texts `kept` holds: twice what the rounds of a small app ask
+    # about, so a run finds each again and a long process does not grow.
+    KEPT = 2_000 #: Integer
+    private_constant :KEPT
+
+    # The declarations of a text, parsed once for a name and a text. The
+    # rounds ask several questions, one after the other, of the same
+    # signatures, and most of these change in no round. The list is the
+    # caller's own, which some empty as they read it. The declarations in it
+    # are everyone's, and nothing changes one.
+    # @rbs name: String
+    # @rbs text: String
+    #: (String, String) -> Array[RBS::AST::Declarations::t]
+    def self.kept(name, text)
+      kept = @kept ||= {} #: Hash[[String, String], Array[RBS::AST::Declarations::t]]
+      found = kept[[name, text]] ||= parse(RBS::Buffer.new(name: Pathname(name), content: text)).last
+      kept.shift if kept.size > KEPT
+      found.dup
     end
 
     # Each class or module as all of its declarations together say: its

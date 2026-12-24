@@ -624,12 +624,13 @@ module Sigfactory
     # : (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract], ?written: Hash[String, String]) -> Array[Guards::Guard]
     def self.guards: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract], ?written: Hash[String, String]) -> Array[Guards::Guard]
 
-    self.@reading: [ [ Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract] ], Writer ]?
+    self.@reading: Array[[ [ Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract] ], Writer ]]?
 
     # A writer that writes no file, for the questions that `check` asks one
     # after the other of the same facts. Making one takes most of the time of
-    # such a question, so the last one answers again while it is given the
-    # very same objects, which nothing changes once they are read.
+    # such a question, so the last two answer again while they are given the
+    # very same objects, which nothing changes once they are read. It is two
+    # since the rounds ask by turns with two lists of outlines.
     # @rbs facts: Facts
     # @rbs declared: Declarations
     # @rbs outlines: Array[Outline::Namespace]
