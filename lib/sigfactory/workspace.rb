@@ -5550,8 +5550,11 @@ module Sigfactory
       told = Interfaces.narrowed(calls, doubted)
       on_lists = Interfaces.replaced_on_lists(definitions, whole, facts.namespaces)
       needs = Needs.new(texts, targets, once:, replaced:, listed: on_lists, others: apart.values, takes:, library:, told:, stored:, wants: ->(path, call, spots) { !plain? ? handed.types(path, call, spots) : [] })
+      outer = facts.outside.to_a.to_set { _1.namespace.name }
+      # `is_a?` takes any class or module, and asks the value nothing.
+      kinds = ->(name) { name.match?(/\A(?:[A-Z]\w*::)*[A-Z]\w*\z/) && (writer.declared.declared?(name) || outer.include?(name)) } #: ^(String) -> bool
       any = AnyValue.new(needs.methods, targets, everyone: known.everyone, equals: Interfaces.equals(calls, facts.models.map { "::#{_1.name}" }, replaced),
-                                                 narrowed: told, classes: Interfaces.classes(facts.namespaces.map(&:name), replaced), library:,
+                                                 narrowed: told, classes: Interfaces.classes(facts.namespaces.map(&:name), replaced), kinds:, library:,
                                                  landed: ->(key, call, place) { needs.landed(key, call, place) }, listed: on_lists, uses: ->(definition, place) { needs.uses(definition, place) }, stored:)
       only = lambda do |key, place|
         found = methods_of.fetch(key, [])

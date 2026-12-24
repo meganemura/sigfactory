@@ -79,6 +79,7 @@ module Sigfactory
     # @rbs @equals: ^(String, Prism::CallNode) -> bool
     # @rbs @narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool
     # @rbs @classes: ^(String) -> bool
+    # @rbs @kinds: ^(String) -> bool
     # @rbs @library: ^(String, Needs::place, Array[String]?) -> LibraryPlaces::Place?
     # @rbs @landed: ^(String, Prism::CallNode, String) -> Array[Needs::place?]
     # @rbs @listed: ^(Symbol) -> bool
@@ -101,13 +102,14 @@ module Sigfactory
     # @rbs equals: ^(String, Prism::CallNode) -> bool -- whether a comparison takes any object on its right
     # @rbs narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool -- whether the checker knows a class for the receiver of a call, or for the argument at a place
     # @rbs classes: ^(String) -> bool -- whether a name is a class of the app with Ruby's own `===`
+    # @rbs kinds: ^(String) -> bool -- whether a name is a class or a module of a library
     # @rbs library: ^(String, Needs::place, Array[String]?) -> LibraryPlaces::Place? -- what a method of Ruby or a library does with the value at a place of a call that has one of the shapes
     # @rbs landed: ^(String, Prism::CallNode, String) -> Array[Needs::place?] -- the parameters that a splat fills (Needs#landed)
     # @rbs listed: ^(Symbol) -> bool -- whether the app may give a list of Ruby's own another method of the name (Interfaces.replaced_on_lists)
     # @rbs uses: ^(Needs::Method, Needs::place) -> Rests::Uses? -- what a def does with each value of a rest (Needs#uses)
     # @rbs stored: Stored? -- the variables that keep a parameter
-    #: (Hash[String, Array[Needs::Method]] methods, ^(String, Prism::CallNode) -> Array[String] targets, everyone: ^(String) -> bool, ?equals: ^(String, Prism::CallNode) -> bool, ?narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool, ?classes: ^(String) -> bool, ?library: ^(String, Needs::place, Array[String]?) -> LibraryPlaces::Place?, ?landed: ^(String, Prism::CallNode, String) -> Array[Needs::place?], ?listed: ^(Symbol) -> bool, ?uses: ^(Needs::Method, Needs::place) -> Rests::Uses?, ?stored: Stored?) -> void
-    def initialize(methods, targets, everyone:, equals: ->(_, _) { false }, narrowed: ->(_, _, _) { false }, classes: ->(_) { false }, library: ->(_, _, _) {}, landed: ->(_, _, _) { [nil] }, listed: ->(_) { false }, uses: ->(definition, place) { Rests.uses(definition.node, place.to_s) }, stored: nil)
+    #: (Hash[String, Array[Needs::Method]] methods, ^(String, Prism::CallNode) -> Array[String] targets, everyone: ^(String) -> bool, ?equals: ^(String, Prism::CallNode) -> bool, ?narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool, ?classes: ^(String) -> bool, ?kinds: ^(String) -> bool, ?library: ^(String, Needs::place, Array[String]?) -> LibraryPlaces::Place?, ?landed: ^(String, Prism::CallNode, String) -> Array[Needs::place?], ?listed: ^(Symbol) -> bool, ?uses: ^(Needs::Method, Needs::place) -> Rests::Uses?, ?stored: Stored?) -> void
+    def initialize(methods, targets, everyone:, equals: ->(_, _) { false }, narrowed: ->(_, _, _) { false }, classes: ->(_) { false }, kinds: ->(_) { false }, library: ->(_, _, _) {}, landed: ->(_, _, _) { [nil] }, listed: ->(_) { false }, uses: ->(definition, place) { Rests.uses(definition.node, place.to_s) }, stored: nil)
       @uses = uses
       @landed = landed
       @listed = listed
@@ -117,6 +119,7 @@ module Sigfactory
       @equals = equals
       @narrowed = narrowed
       @classes = classes
+      @kinds = kinds
       @library = library
       @stored = stored
       @shown = stored&.shown || Set.new
@@ -612,7 +615,7 @@ module Sigfactory
       spelled = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
       return spelled && arguments.size < 3 if name == :respond_to?
 
-      arguments.one? && (name == :try ? spelled : !KINDS.include?(name) || class?(first))
+      arguments.one? && (name == :try ? spelled : !KINDS.include?(name) || class?(first) || @kinds.call(first.slice.delete_prefix("::")))
     end
 
     # Whether a node is a read of the value, or one of two of which the

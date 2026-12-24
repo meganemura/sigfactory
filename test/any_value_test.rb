@@ -138,6 +138,16 @@ class AnyValueTest < Minitest::Test
     assert_equal [true, false], %w[m n].map { found.takes?("::Q##{_1}", 0) }
   end
 
+  # What `is_a?` takes is a class or a module, a library's too. A `case`
+  # calls `===` of the class, which a library may write.
+  def test_a_class_of_a_library
+    source = "class Q\n  def m(x) = x.is_a?(Net::HTTPOK)\n  def n(x) = x.is_a?(HTTPOK)\n  def o(x) = x.is_a?(net)\n  def c(x)\n    case x\n    when Net::HTTPOK then 1\n    end\n  end\nend\n"
+    targets = ->(_, _) { [] }
+    needs = Sigfactory::Needs.new({ "q.rb" => source }, targets)
+    found = Sigfactory::AnyValue.new(needs.methods, targets, everyone: ->(_) { true }, kinds: ->(name) { name == "Net::HTTPOK" })
+    assert_equal [true, false, false, false], %w[m n o c].map { found.takes?("::Q##{_1}", 0) }
+  end
+
   def test_what_the_checker_knows_a_class_for
     call = lambda do |line, type, kind: "typed", reached: ["::String#go"], arguments: [], keywords: {}|
       Sigfactory::Parameters::Call.new(**Sigfactory::Parameters::Call.members.to_h { [_1, nil] }, path: "q.rb", line:, name: "go", kind:, receiver_type: type, reached:, arguments:, keywords:)
