@@ -1380,6 +1380,33 @@ module Sigfactory
       # : (Facts::View) -> Set[String]
       def view_helpers: (Facts::View) -> Set[String]
 
+      # The helper modules of the app that Rails mixes into views, by a self
+      # type of a view's.
+      # : () -> Array[String]
+      def view_modules: () -> Array[String]
+
+      # What an object of each helper module named gives for a name, by the
+      # module and the name. The one def among the helpers of the views that
+      # mix it in answers it, else a named route, else Rails. The module says
+      # its own names itself.
+      # @rbs name: String
+      # @rbs held: Set[String]
+      # : (String, Set[String]) -> Hash[[String, String], ViewAnswers::Answer]
+      def view_answers: (String, Set[String]) -> Hash[[ String, String ], ViewAnswers::Answer]
+
+      # @rbs helper: String
+      # @rbs name: String
+      # : (String, String) -> ViewAnswers::Answer?
+      def view_answer: (String, String) -> ViewAnswers::Answer?
+
+      # Whether each class that holds the helper module, as a test of it
+      # does, answers the name as a view does or not at all.
+      # @rbs helper: String
+      # @rbs name: String
+      # @rbs of_views: Array[String]
+      # : (String, String, Array[String]) -> bool
+      def view_like?: (String, String, Array[String]) -> bool
+
       # Whether views mix the module in and a class of the app includes it
       # too, so that neither is its self type.
       # @rbs name: String
@@ -1641,6 +1668,12 @@ module Sigfactory
       # @rbs method: Facts::Method
       # : (String, Facts::Method) -> String?
       def result_type: (String, Facts::Method) -> String?
+
+      # What a method with no type gives where it is called with no argument.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # : (String, Facts::Method) -> String?
+      def bare_result: (String, Facts::Method) -> String?
 
       # The method whose parameters one of the app's has, with its owner:
       # its own, or those of the method it hands every argument to.

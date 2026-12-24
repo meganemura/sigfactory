@@ -1,0 +1,83 @@
+# Generated from lib/sigfactory/view_answers.rb with RBS::Inline
+
+module Sigfactory
+  # What a view gives for a name that a delegate asks it for, as
+  # `delegate :tag, :link_to, to: :context` does in a class that a helper
+  # hands itself to: the method of the app's own that answers, or the type
+  # that a contract gives the method of Rails. The delegate hands its
+  # arguments on as they came, so a method of Rails with several overloads
+  # says what the delegate returns only where each returns the same, or where
+  # the delegate is called with no argument, as `tag.div` calls `tag`.
+  #
+  # An object that holds the helper is a view, or one of a class whose
+  # statement includes it, which Signatures asks too. `cart.extend(CartHelper)`
+  # gives one that no statement shows, so a text that names the module in
+  # another place than such a statement ends the answers for it (held).
+  #
+  # It is pure: the text of a method's type in, what it returns out.
+  # Signatures finds the method (Writer#view_answer), and Results gives the
+  # delegate the type.
+  module ViewAnswers
+    # home is the module of the app whose def answers, named from the root,
+    # type what every call returns, and bare what a call with no argument does.
+    class Answer < Data
+      attr_reader home(): String?
+
+      attr_reader type(): String?
+
+      attr_reader bare(): String?
+
+      def self.new: (String? home, String? type, String? bare) -> instance
+                  | (home: String?, type: String?, bare: String?) -> instance
+
+      def self.members: () -> [ :home, :type, :bare ]
+
+      def members: () -> [ :home, :type, :bare ]
+    end
+
+    # An overload with no parameter and no block it must have.
+    BARE: Regexp
+
+    # What the overloads of a method return, nil where neither every call nor
+    # a call with no argument has a type. A type that speaks of the object or
+    # of a type variable says nothing on another object.
+    # @rbs text: String
+    # : (String) -> Answer?
+    def self.of: (String) -> Answer?
+
+    # The overloads of a method type: an arm with no arrow is a part of the
+    # type that the overload before it returns.
+    # @rbs text: String
+    # : (String) -> Array[String]
+    def self.split: (String) -> Array[String]
+
+    # The modules of those named that the texts hand to nothing but an
+    # `include` or a `helper` in the body of a class or module.
+    # @rbs names: Array[String]
+    # @rbs texts: Array[String] -- every text of the app
+    # : (Array[String], Array[String]) -> Set[String]
+    def self.held: (Array[String], Array[String]) -> Set[String]
+
+    MIXES: Array[Symbol]
+
+    # The last names of the constants that a tree reads otherwise than to
+    # mix them in, and the words of its strings and symbols.
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Array[String]
+    def self.named: (Prism::Node) -> Array[String]
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.constant?: (Prism::Node) -> bool
+
+    # @rbs overload: String
+    # : (String) -> String?
+    def self.returned: (String) -> String?
+
+    # Where the arrow of the method itself stands, past its parameters and
+    # its block.
+    # @rbs overload: String
+    # : (String) -> Integer?
+    def self.arrow: (String) -> Integer?
+  end
+end

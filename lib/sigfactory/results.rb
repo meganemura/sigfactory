@@ -148,7 +148,8 @@ module Sigfactory
     # reader, so Signatures writes it as such. steady says that
     # SteadyResults read so from the body. takes names the method whose
     # parameters a delegate has, `::User#name` or `::Issue.open`, since the
-    # delegate hands its arguments on as they came.
+    # delegate hands its arguments on as they came. bare is what a method with
+    # no type returns where it is called with no argument (ViewAnswers).
     Decision = Data.define(
       :owner, #: String
       :name, #: String
@@ -157,7 +158,8 @@ module Sigfactory
       :reason, #: String?
       :pure, #: bool
       :steady, #: bool
-      :takes #: String?
+      :takes, #: String?
+      :bare #: String?
     )
 
     class Decision
@@ -169,8 +171,9 @@ module Sigfactory
       # @rbs pure: bool
       # @rbs steady: bool
       # @rbs takes: String?
-      #: (owner: String, name: String, singleton: bool, type: String?, reason: String?, pure: bool, ?steady: bool, ?takes: String?) -> void
-      def initialize(owner:, name:, singleton:, type:, reason:, pure:, steady: false, takes: nil) = super
+      # @rbs bare: String?
+      #: (owner: String, name: String, singleton: bool, type: String?, reason: String?, pure: bool, ?steady: bool, ?takes: String?, ?bare: String?) -> void
+      def initialize(owner:, name:, singleton:, type:, reason:, pure:, steady: false, takes: nil, bare: nil) = super
     end
 
     # The same for an instance variable of a class.
@@ -316,8 +319,8 @@ module Sigfactory
     # @rbs supers: Array[String]
     # @rbs under: Array[String]
     # @rbs early: Array[String]
-    #: (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?memos: Hash[[String, String], [String, String]], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String], ?aliases: Hash[[String, String, bool], String], ?writers: Set[[String, String, bool]], ?away: Array[String], ?raising: Array[String], ?supers: Array[String], ?under: Array[String], ?early: Array[String]) -> Array[Decision]
-    def self.decide(methods, results, in_blocks: [], unfollowed: [], loose: [], memos: {}, readers: {}, variables: [], forwards: {}, unforwarded: {}, class_forwards: {}, class_unforwarded: {}, delegations: [], undelegated: nil, nil_answers: Set.new, written: {}, aliases: {}, writers: Set.new, away: [], raising: [], supers: [], under: [], early: [])
+    #: (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?memos: Hash[[String, String], [String, String]], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String], ?viewed: Hash[[String, String], ViewAnswers::Answer], ?aliases: Hash[[String, String, bool], String], ?writers: Set[[String, String, bool]], ?away: Array[String], ?raising: Array[String], ?supers: Array[String], ?under: Array[String], ?early: Array[String]) -> Array[Decision]
+    def self.decide(methods, results, in_blocks: [], unfollowed: [], loose: [], memos: {}, readers: {}, variables: [], forwards: {}, unforwarded: {}, class_forwards: {}, class_unforwarded: {}, delegations: [], undelegated: nil, nil_answers: Set.new, written: {}, viewed: {}, aliases: {}, writers: Set.new, away: [], raising: [], supers: [], under: [], early: [])
       read = results.group_by { [_1.owner, _1.name, _1.singleton] }
       held = variables.to_h { [[_1.owner, _1.name], _1] } #: Hash[[String, String], Variable]
       blocks = in_blocks.to_set
@@ -331,7 +334,7 @@ module Sigfactory
         next if method.declared || method.overloaded || (method.name == "initialize" && !method.singleton)
 
         type, reason = verdict(method, read.fetch([method.owner, method.name, method.singleton], []), blocks, readers:, variables: held, unfollowed: reassigned, loose: partial, memos:, writers:, away: turned, supers: above, under: below, early: soon)
-        [method, Decision.new(owner: method.owner, name: method.name, singleton: method.singleton, type: type, reason: reason, pure: false, steady: false, takes: nil)]
+        [method, Decision.new(owner: method.owner, name: method.name, singleton: method.singleton, type: type, reason: reason, pure: false, steady: false, takes: nil, bare: nil)]
       end #: Array[[Method, Decision]]
       own = decided.map(&:last)
       asked = methods.to_h { [[_1.owner, _1.name, _1.singleton], _1] } #: Hash[[String, String, bool], Method]
@@ -381,7 +384,7 @@ module Sigfactory
           next decision if delegation.nil? || decision.singleton || read.key?([decision.owner, decision.name, false])
           next decision.with(type: nil, reason: "#{undelegated}, so sigfactory leaves its result untyped") if undelegated
 
-          delegated(decision, delegation, final, held, nil_answers, written)
+          delegated(decision, delegation, final, held, nil_answers, written, viewed)
         end #: Array[Decision]
         passes = made.size + 1 if followed == before
       end
@@ -466,8 +469,9 @@ module Sigfactory
     # @rbs variables: Hash[[String, String], Variable]
     # @rbs nil_answers: Set[String]
     # @rbs written: Hash[[String, String], String]
-    #: (Decision, Delegation, Hash[[String, String, bool], Decision], Hash[[String, String], Variable], Set[String], ?Hash[[String, String], String]) -> Decision
-    def self.delegated(decision, delegation, decisions, variables, nil_answers, written = {})
+    # @rbs viewed: Hash[[String, String], ViewAnswers::Answer]
+    #: (Decision, Delegation, Hash[[String, String, bool], Decision], Hash[[String, String], Variable], Set[String], ?Hash[[String, String], String], ?Hash[[String, String], ViewAnswers::Answer]) -> Decision
+    def self.delegated(decision, delegation, decisions, variables, nil_answers, written = {}, viewed = {})
       left = "so sigfactory leaves its result untyped"
       owner = delegation.owner
       to = delegation.to
@@ -498,11 +502,21 @@ module Sigfactory
       return untyped.("which can be nil, and the text does not settle what the delegate does then") if nilable && delegation.allow_nil.nil?
       return untyped.("which can be nil, and nil answers #{delegation.method} itself") if nilable && nil_answers.include?(delegation.method)
 
-      called = decisions.fetch([klass, delegation.method, false], nil)
+      # A view answers with what it mixes in, and may give another value the
+      # next time.
+      view = viewed.fetch([klass, delegation.method], nil)
+      home = view&.home || klass
+      called = decisions.fetch([home, delegation.method, false], nil)
       type =
-        if called
+        if view&.type
+          steady = false
+          view.type.to_s
+        elsif (bare = view&.bare)
+          given = nilable && delegation.allow_nil ? "#{bare} | nil" : bare
+          return untyped.("which gives #{bare} only where it is called with no argument").with(bare: given)
+        elsif called
           steady &&= called.pure
-          called.type or return untyped.("and #{klass}##{delegation.method} stays untyped: #{called.reason}")
+          called.type or return untyped.("and #{home}##{delegation.method} stays untyped: #{called.reason}")
 
         else
           written[[klass, delegation.method]] or return untyped.("and sigfactory decides no type for #{klass}##{delegation.method}")

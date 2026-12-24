@@ -262,6 +262,21 @@ class ResultsTest < Minitest::Test
                  decide(methods, results, variables:, delegations:, undelegated: why).drop(5).to_h { [_1[0], _1.drop(1)] }["label"]
   end
 
+  def test_a_delegate_to_a_view_gets_what_the_view_answers
+    view = "::CartHelper"
+    answer = ->(home: nil, type: nil, bare: nil) { Sigfactory::ViewAnswers::Answer.new(home:, type:, bare:) }
+    delegate = ->(name, to = "@view", allow_nil = false) { R::Delegation.new(owner: OWNER, name:, method: name, to:, allow_nil:) }
+    delegations = [delegate.("link_to"), delegate.("tag"), delegate.("badge"), delegate.("url_for"), delegate.("cart_path", "@maybe", true)]
+    methods = [method_of("badge", owner: "::BadgeHelper"), *delegations.map { method_of(_1.name) }]
+    results = [result("badge", "::Integer", owner: "::BadgeHelper")]
+    variables = [R::Variable.new(owner: OWNER, name: "@view", type: view, reason: nil), R::Variable.new(owner: OWNER, name: "@maybe", type: "#{view}?", reason: nil)]
+    viewed = { [view, "link_to"] => answer.(type: "::SafeBuffer"), [view, "tag"] => answer.(bare: "::TagBuilder"),
+               [view, "badge"] => answer.(home: "::BadgeHelper"), [view, "cart_path"] => answer.(type: "::String") }
+    decided = R.decide(methods, results, variables:, delegations:, viewed:).drop(1).to_h { [_1.name, [_1.type, _1.bare, _1.pure]] }
+    assert_equal({ "link_to" => ["::SafeBuffer", nil, false], "tag" => [nil, "::TagBuilder", false], "badge" => ["::Integer", nil, false],
+                   "url_for" => [nil, nil, false], "cart_path" => ["::String | nil", nil, false] }, decided)
+  end
+
   def test_a_delegate_reads_the_types_sigfactory_writes_for_readers
     delegations = [R::Delegation.new(owner: OWNER, name: "account_email", method: "email", to: "account", allow_nil: false),
                    R::Delegation.new(owner: OWNER, name: "maybe_email", method: "email", to: "account", allow_nil: true),
