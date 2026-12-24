@@ -194,5 +194,24 @@ module Sigfactory
     # @rbs text: String
     #: (Prism::Location, String) -> place
     def self.over(place, text) = [place.start_line, place.start_character_column, place.end_character_column, place.start_offset, place.end_offset, text]
+
+    # The places of a text in another one with the same lines, some of them
+    # written anew. A line that is not as it was says no place.
+    # @rbs places: Array[place]
+    # @rbs text: String
+    # @rbs anew: String
+    #: (Array[place], String, String) -> Array[place]
+    def self.moved(places, text, anew)
+      return places if text == anew
+
+      was = text.b.lines
+      now = anew.b.lines
+      places.filter_map do |line, first, last, from, to, put|
+        next if was[line - 1] != now[line - 1]
+
+        by = now.first(line - 1).sum(&:bytesize) - was.first(line - 1).sum(&:bytesize)
+        [line, first, last, from + by, to + by, put]
+      end
+    end
   end
 end

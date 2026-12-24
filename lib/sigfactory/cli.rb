@@ -96,6 +96,7 @@ module Sigfactory
     # @rbs @held: Hash[String, Hash[Integer, [String, String]]]?
     # @rbs @held_with_reads: Hash[String, Hash[Integer, [String, String]]]?
     # @rbs @own_reads: Hash[String, Array[FilteredLists::place]]?
+    # @rbs @own_texts: Hash[String, String]?
     # @rbs @publics: [[Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]], Array[Parameters::Method]]?
 
     # A signature file sigfactory writes: what reads? and libraries ask about.
@@ -1128,6 +1129,7 @@ module Sigfactory
       BuiltValues.edits(files, variables.select { |owner, name,| made.include?([owner, name]) }, lines).each { |path, places| reads[path] = (reads.fetch(path, []) + places).uniq }
       return if reads.empty?
 
+      @own_texts = files.slice(*reads.keys)
       @held_with_reads = noted.call(files.merge(reads.to_h { |path, places| [path, LiteralShapes.new(files.fetch(path), [], FilteredReaders::NO_QUERIES, Set.new, places).written || files.fetch(path)] }))
     end
 
@@ -1807,7 +1809,12 @@ module Sigfactory
       return checked if refused.empty?
 
       built = built_values(project, facts)
-      reads = refused.keys.to_h { |path| [path, (@own_reads || {}).fetch(path, []) + built.reader_edits(path, all.fetch(path, ""))] } #: Hash[String, Array[FilteredLists::place]]
+      # A pass before this one may have the checker read the file in another
+      # form, where the places of the file as it is written are elsewhere.
+      reads = refused.keys.to_h do |path|
+        text = all.fetch(path, "")
+        [path, FilteredLists.moved((@own_reads || {}).fetch(path, []), (@own_texts || {}).fetch(path, text), text) + built.reader_edits(path, text)]
+      end #: Hash[String, Array[FilteredLists::place]]
       files = all.slice(*refused.keys)
       return checked if files.empty?
 
