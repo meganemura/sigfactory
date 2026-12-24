@@ -26,6 +26,16 @@
           "where_written": false
         },
         {
+          "gem": "activesupport",
+          "path": "lib/active_support/hash_with_indifferent_access.rb",
+          "key": "ActiveSupport::HashWithIndifferentAccess#[]@0",
+          "bodies": [
+            "4fd9d6dfa1d88c8fff39c687f0623b4a9e474877f04bdbf9c97a8543c55361b0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
           "gem": "actionpack",
           "path": "lib/action_controller/metal/strong_parameters.rb",
           "key": "ActionController::Parameters#convert_hashes_to_parameters@0",
@@ -95,6 +105,7 @@
           "by": [
             "ActionController::StrongParameters#params",
             "ActionController::Parameters#[]",
+            "ActiveSupport::HashWithIndifferentAccess#[]",
             "ActionController::Parameters#convert_hashes_to_parameters",
             "ActionController::Parameters#convert_value_to_parameters",
             "ActionDispatch::Http::Parameters#parameters",

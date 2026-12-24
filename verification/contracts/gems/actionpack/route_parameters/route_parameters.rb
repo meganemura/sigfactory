@@ -37,6 +37,12 @@ module Contracts
         "ActionController::Parameters#convert_hashes_to_parameters: converted = convert_value_to_parameters(value)",
         "ActionController::Parameters#convert_value_to_parameters: value"
       ]
+    # The Hash that the parameters read a key of.
+    stands_on "activesupport",
+      "lib/active_support/hash_with_indifferent_access.rb" => [
+        "ActiveSupport::HashWithIndifferentAccess#[]: super(convert_key(key))",
+        "ActiveSupport::HashWithIndifferentAccess#convert_key: Symbol === key ? key.name : key"
+      ]
     at_run_time "the routes the application draws", guarded: "the conformance reads the routes of the booted application and of each engine it mounts"
     at_run_time "the classes a route dispatches to", guarded: "the conformance reads the ancestors of each dispatched class in the booted application"
     at_run_time "the key params wrapping writes", guarded: "a read of the key a dispatched class wraps its parameters in stays wide"
@@ -56,6 +62,7 @@ module Contracts
     # folders finds, so the gem asks every text for the names that a write
     # needs (RequestWrites), and not which files look harmless.
     BY = ["ActionController::StrongParameters#params", "ActionController::Parameters#[]",
+          "ActiveSupport::HashWithIndifferentAccess#[]",
           "ActionController::Parameters#convert_hashes_to_parameters", "ActionController::Parameters#convert_value_to_parameters",
           "ActionDispatch::Http::Parameters#parameters", "ActionDispatch::Journey::Router#recognize",
           "ActionController::ParamsWrapper#_perform_parameter_wrapping"].freeze

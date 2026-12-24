@@ -91,27 +91,131 @@ class RequestWritesTest < Minitest::Test
     }.each { |name, body| refute_empty places("a.rb" => "#{call}#{body}end"), name }
   end
 
-  # A controller test hands the path's keys to the action itself.
-  def test_a_controller_test_counts_for_the_keys_it_gives_a_list
-    head = "class GoodsControllerTest < ActionController::TestCase\n  def test_show\n"
-    given = ->(body) { places("test/goods_test.rb" => "#{head}    #{body}\n  end\nend").keys }
-    assert_empty given.("get :show, params: { id: 1 }")
-    assert_empty given.("get :show, params: { id: goods(:one).id }")
+  # A controller test hands the path's keys to the action itself, so each
+  # value there has to be shown to end as one String.
+  def test_a_controller_test_counts_for_the_keys_it_gives_no_text
+    texts = lambda do |body, beside = ""|
+      { "test/goods_test.rb" => "class GoodsControllerTest < ActionController::TestCase\n#{beside}  def test_show\n    #{body}\n  end\nend\n" }
+    end
+    given = ->(*parts) { places(texts.(*parts), ["slug"]).keys }
+    ["1", "goods(:one).id", ":new", "\"a-\#{name}\"", "Good.first.slug", "[1, 2].join(\"-\")"].each do |value|
+      assert_empty given.("get :show, params: { id: #{value} }"), value
+      assert_empty given.("one = #{value}\n    get :show, params: { id: one }"), value
+      assert_empty given.("@one ||= #{value}\n    get :show, params: { id: @one }"), value
+    end
+    ["[1]", "true", "nil", "good", "goods(:one, :two)", "Good.first(2)", "\"1 2\".scan(/\\d/)", "Array(1)", "1 == 1", "rows[:ids]", "Good.first&.id",
+     "one ? 1 : [2]", "Good.pluck(:slug)"].each do |value|
+      assert_equal ["id"], given.("get :show, params: { id: #{value} }"), value
+      assert_equal ["id"], given.("send(:get, :show, params: { id: #{value} })"), value
+      assert_equal ["id"], given.("public_send(verb, :show, params: { id: #{value} })"), value
+    end
     assert_empty given.("get :show, params: { name: [1] }")
-    assert_equal ["id"], given.("get :show, params: { id: [1] }")
-    assert_equal ["id"], given.("get :show, params: { id: true }")
-    assert_equal ["id"], given.("ids = Good.all.map(&:id)\n    get :show, params: { id: ids, goods_id: 2 }")
-    assert_equal %w[id goods_id], given.("get :show, params: given")
-    assert_equal %w[id goods_id], given.("get :show, params: { **given }")
+    assert_empty given.("one = 1\n    get :show, params: { id: one }", "  let(:one) { 2 }\n")
+    assert_equal ["id"], given.("one = 1\n    get :show, params: { id: one }", "  let(:one) { [2] }\n")
+    assert_equal ["id"], given.("ask([1])", "  def ask(id) = get(:show, params: { id: id })\n")
+    assert_equal ["id"], given.("[[1]].each { |one| get :show, params: { id: one } }")
+    assert_equal ["id"], given.("one, other = [1], 2\n    get :show, params: { id: one }")
+    assert_equal ["id"], given.("get :show, params: { id: one }", "  def one\n    return [1] if @many\n    1\n  end\n")
+    ["get :show, params: given", "get :show, params: { **given }", "get(:show, **given)", "get(*given)", "method(:get).call(:show, params: { id: [1] })",
+     "@controller.send(:read_id)", "subject.send(:read_id)", "controller.read_id", "read(@controller)"].each do |text|
+      assert_equal %w[id goods_id], places("spec/controllers/goods_spec.rb" => text).keys, text
+    end
+    assert_empty places("spec/controllers/goods_spec.rb" => "get :show\n@controller.view_assigns[\"goods\"]\nallow(controller).to receive(:sign_in)")
     # A test of a whole request puts them into the query.
-    assert_empty places("test/goods_test.rb" => "get \"/goods\", params: { id: [1] }")
+    assert_empty places("test/goods_test.rb" => "get \"/goods\", params: { id: [1] }\nput upload_path, params: given")
+    assert_empty places("test/goods_test.rb" => "path = one\nput path, params: given")
   end
 
-  def test_a_to_param_of_the_app_may_give_another_value
-    tests = { "test/a_test.rb" => "class T < ActionController::TestCase\n  def test_a = get(:show, params: { id: good })\nend" }
-    assert_empty places(tests)
-    assert_empty places({ **tests, "a.rb" => "class Good\n  def to_param = slug\nend" }, ["slug"])
-    assert_equal ["id"], places({ **tests, "a.rb" => "class Good\n  def to_param = slug\nend" }).keys
-    assert_equal ["id"], places({ **tests, "a.rb" => "class Good\n  def to_param = id\nend" }).keys
+  def test_a_column_that_the_app_reads_another_way_gives_what_its_def_gives
+    test = "class T < ActionController::TestCase\n  def test_a = get(:show, params: { id: good(1).slug })\nend"
+    given = ->(body) { places({ "test/a_test.rb" => test, "app/models/good.rb" => "class Good\n  def slug = #{body}\nend" }, ["slug"]).keys }
+    assert_empty given.("name.parameterize")
+    assert_empty given.("\"a\"")
+    assert_equal ["id"], given.("names")
+    assert_equal ["id"], given.("(return [1]; \"a\")")
+  end
+
+  # What gives a read another request, or runs it with no route.
+  ELSEWHERE = {
+    "another request" => "controller.request = other",
+    "another request, by its other name" => "controller.set_request!(other)",
+    "another request, by a name" => "controller.public_send(:request=, other)",
+    "the variable of the request" => "controller.instance_variable_set(:@_request, other)",
+    "the variable, written there" => "@_request = other",
+    "the request made again" => "request.send(:initialize, env)",
+    "the env put in place" => "request.env.replace(other)",
+    "the env handed on" => "fill(request.env)",
+    "the env kept" => "kept = one.env",
+    "the env by a name" => "request.public_send(:env)[key] = 1",
+    "the env of a middleware" => "def call(env) = env.merge!(other)",
+    "the header's constant" => "env[ActionDispatch::Http::Parameters::PARAMETERS_KEY] = one",
+    "an action by its name" => "one.action(:show).call(env)",
+    "an action dispatched" => "GoodsController.dispatch(:show, request, response)",
+    "an action processed" => "one.process(:show)",
+    "a controller made" => "GoodsController.new.show",
+    "routes added" => "Rails.application.routes.append { get \"all\" => \"goods#show\" }",
+    "routes drawn on a set" => "set.draw { get \"all\" => \"goods#show\" }",
+    "routes of a test" => "with_routing { |set| get \"/all\" }",
+    "the class of the parameters, opened" => "class ActionController::Parameters\n  def [](key) = 1\nend",
+    "the class, opened in its module" => "module ActionController\n  class Parameters\n    def [](key) = 1\n  end\nend",
+    "the class, refined" => "refine(ActionController::Parameters) { def [](key) = 1 }",
+    "the class, given a module" => "ActionController::Parameters.prepend(Odd)",
+    "the class, handed on" => "Odd.open(ActionController::Parameters)",
+    "the Hash behind them, opened" => "class ActiveSupport::HashWithIndifferentAccess\n  def [](key) = 1\nend",
+    "the Hash behind them, by a list" => "[ActiveSupport::HashWithIndifferentAccess].each { |one| one.class_eval { def [](key) = 1 } }",
+    "a template of its own" => "ActionView::Template.new(source, \"page\", handler, locals: [])",
+    "a resolver of its own" => "class TextResolver < ActionView::Resolver\nend",
+    "the module of the templates, opened" => "module ActionView\n  class TextResolver < Resolver\n  end\nend",
+    "a template that a value gives" => "render inline: source",
+    "a template that a value gives, by an option" => "options[:inline] = source",
+    "a text that is run" => "eval(source)",
+    "a text that is run as a template" => "ERB.new(source).result(binding)"
+  }.freeze
+  BESIDE = {
+    "a class that keeps the request" => "Current.request = request",
+    "one header of the env" => "request.env[\"HTTP_USER_AGENT\"].to_s",
+    "one header of the env, written" => "request.env[\"devise.mapping\"] = 1",
+    "the environment of Rails" => "Rails.env.replace(\"a\")",
+    "an environment of a class" => "@tasks = Tasks\nkept = @tasks.env",
+    "a tag of Turbo" => "turbo_stream.action(:replace, one)",
+    "the parsers" => "ActionDispatch::Http::Parameters::DEFAULT_PARSERS = {}.freeze",
+    "a question for the class" => "one.is_a?(ActionController::Parameters)",
+    "new parameters" => "ActionController::Parameters.new(name: 1)",
+    "the classes of a column" => "config.active_record.yaml_column_permitted_classes = [ActiveSupport::HashWithIndifferentAccess]",
+    "an error of a template" => "rescue_from ActionView::Template::Error, with: :odd",
+    "a file sent" => "send_file path, disposition: :inline",
+    "a setting of a controller" => "ApplicationController.new.cache_store",
+    "a text that is written there" => "render inline: \"<b>a</b>\"",
+    "a block that is run" => "one.instance_eval { name }"
+  }.freeze
+
+  def test_each_way_to_another_request_counts
+    ELSEWHERE.each { |name, text| assert_equal %w[id goods_id], places("lib/a.rb" => text).keys, name }
+  end
+
+  def test_what_stands_beside_them_does_not
+    BESIDE.each { |name, text| assert_empty places("lib/a.rb" => text), name }
+    draw = "Rails.application.routes.draw do\n  get \"all\" => \"goods#show\"\nend"
+    assert_empty places("config/routes.rb" => draw)
+    refute_empty places("lib/a.rb" => draw)
+    refute_empty places("config/initializers/a.rb" => "LATER = -> { Rails.application.routes.append { get \"all\" => \"goods#show\" } }")
+  end
+
+  # A def is no answer where another text may give its name another body.
+  def test_a_name_that_a_text_spells
+    call = "class A\n  def show = Good.find(own(params))\n  def own(given) = given[:id]\nend"
+    ["alias own fill", "%i[own].each { |name| define_method(name) { |given| given.clear } }", "%w[own].each { |name| define_method(name) { |given| given.clear } }"].each do |text|
+      refute_empty places("a.rb" => call, "b.rb" => text), text
+    end
+    assert_empty places("a.rb" => call, "b.rb" => "{ own: 1 }")
+  end
+
+  def test_a_template_of_another_language
+    ["- params.permit!.merge!(id: 1)", "- params[:id], other = 1, 2", "- (other, params[:id]) = 1, 2"].each do |text|
+      refute_empty places("app/views/a.html.haml" => text), text
+    end
+    ["= params[:id]", "%a{ href: params[:id], class: \"a\" }", "= link_to params[:id], class: name == \"a\""].each do |text|
+      assert_empty places("app/views/a.html.haml" => text), text
+    end
   end
 end

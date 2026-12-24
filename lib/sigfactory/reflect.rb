@@ -2318,9 +2318,10 @@ def self.check_scripts = @check_scripts
         libraries = libraries.merge(settings)
         direct = RouteReach.runs_actions?(texts) || RouteReach.runs_actions?(libraries)
         calls = RouteReach.controller_calls(views.merge(settings))
-        # Who writes the parameters from another file is asked of every text
-        # of the app on each run (RequestWrites), so a view's write and a
-        # write of a handed object are not asked here.
+        # Who writes the parameters is asked of every text of the app on each
+        # run, key by key (RequestWrites), so it is not asked here.
+        none = [] #: Array[String]
+        summary = summary.transform_values { |rows| rows.transform_values { _1.merge("writes" => none) } }
         reads = RouteReach.held(summary, observed, calls.merge("writes" => false), direct:)
         reads = reads.transform_values { |list| list.map { (_1.fetch("key") || "").match?(KEY) || _1["reason"] ? _1 : _1.merge("reason" => "the key is no plain name") } }
         parents = owners.to_h { [_1, parent(_1, root)] } #: Hash[String, String?]
@@ -2493,7 +2494,8 @@ def self.check_scripts = @check_scripts
         modules = Reflect.ancestors_of(klass).select { !_1.is_a?(Class) && own?(_1, root) }.map(&:name).sort
         options = klass.respond_to?(:_wrapper_options) ? klass._wrapper_options : nil #: untyped
         wrapper = options && options.format.any? ? options.name&.to_s : nil
-        { "ancestors" => ancestors, "modules" => modules, "wrapper" => wrapper }
+        helpers = klass.respond_to?(:_helper_methods) ? klass._helper_methods : [] #: untyped
+        { "ancestors" => ancestors, "modules" => modules, "wrapper" => wrapper, "helpers" => helpers.map(&:to_s) }
       end
 
       # The methods each class of the app defines that a library ancestor

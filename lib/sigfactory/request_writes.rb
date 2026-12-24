@@ -24,10 +24,16 @@ module Sigfactory
   # writes the header under a name that no text spells is the premise that the
   # values a library holds rest on.
   #
+  # Another request or another env gives other parameters with no name of
+  # them written, and so does an action, a view, or a route that runs outside
+  # the routes the booted app drew. A text that names a way to one counts for
+  # every key. So does one that opens the class of the parameters or of the
+  # Hash behind them, or gives Action View a template of its own.
+  #
   # A controller test hands its action the keys of the path itself, with no
-  # router. Rails calls to_param on each value and keeps a list as a list, so
-  # a value there that is a list, true, or false counts, and so does a
-  # to_param of the app that the text does not show to give a String.
+  # router, and Rails keeps a list, true, and nil there as they are. So each
+  # value has to be shown to end as one String, and a test that calls a
+  # method of the controller by itself counts for every key.
   class RequestWrites
     OBJECTS = %i[params parameters path_parameters].to_set.freeze #: Set[Symbol]
     # What a text can spell to reach them another way.
@@ -45,7 +51,27 @@ module Sigfactory
     TITLED = %i[test it specify describe context scenario].to_set.freeze #: Set[Symbol]
     # The calls that run a string.
     RUN = %i[eval instance_eval class_eval module_eval instance_exec].to_set.freeze #: Set[Symbol]
-    HINT = /param|action_dispatch|\\|["']\s*["']/ #: Regexp
+    HINT = /param|action_dispatch|\\|["']\s*["']|\benv\b|request|Controller|described_class|\baction\b|dispatch|process|routes|routing|\bdraw\b|HashWithIndifferentAccess|ActionView|inline|eval|initialize|ERB|Erubi/ #: Regexp
+
+    # What gives a controller another request, or a request another env.
+    REQUESTS = %w[request= set_request! @_request initialize].to_set.freeze #: Set[String]
+    # The calls on an env that change no more than the key they name.
+    ENV_READS = %i[[] []= fetch key? has_key? include? dig store delete slice].to_set.freeze #: Set[Symbol]
+    ENV_WRITES = %i[replace clear merge! update].to_set.freeze #: Set[Symbol]
+    # The constant of Rails that names the header of the path's parameters.
+    HEADER_NAME = :PARAMETERS_KEY #: Symbol
+    # The calls that draw routes, on the routes of the app or on a set.
+    DRAWS = %i[draw append prepend define eval_block].to_set.freeze #: Set[Symbol]
+    # The classes whose readers give the value of a key, and what a text may
+    # do with one of them and leave the readers as they are.
+    HOLDERS = %i[Parameters HashWithIndifferentAccess].to_set.freeze #: Set[Symbol]
+    HOLDER_CALLS = %i[new wrap === name action_on_unpermitted_parameters= always_permitted_parameters= permit_all_parameters=].to_set.freeze #: Set[Symbol]
+    ASKS = %i[is_a? kind_of? instance_of? === ==].to_set.freeze #: Set[Symbol]
+    TEMPLATES = /\A(?:::)?ActionView::(?:Template(?!::Error\z)|\w*Resolver\b)/ #: Regexp
+    # The calls that run a text, and the classes that make code of one.
+    EVALS = %i[eval instance_eval class_eval module_eval].to_set.freeze #: Set[Symbol]
+    ENGINES = /\A(?:::)?(?:ERB|Erubi::Engine|Erubi|ActionView::\S+)\z/ #: Regexp
+    SENDS = %i[send public_send __send__ method public_method].to_set.freeze #: Set[Symbol]
 
     # The calls on the parameters that change none of them. What a call
     # gives is a copy or a value of one key: a String that is changed in
@@ -61,12 +87,15 @@ module Sigfactory
     # The calls of Rails and of Ruby that copy what they are handed.
     COPIES = %i[merge reverse_merge url_for redirect_to].to_set.freeze #: Set[Symbol]
 
-    # The texts that hold a controller test, and the calls that run one.
-    TESTED = /ActionController::TestCase|\btype(?::|\s*=>)\s*:controller|infer_spec_type_from_file_location!/ #: Regexp
+    # The calls that run an action in a controller test, and what a test may
+    # ask of the controller itself with no reader of the app run.
     VERBS = %i[get post put patch delete head process].to_set.freeze #: Set[Symbol]
-    # The calls that give a list.
-    LISTS = %i[map flat_map filter_map collect to_a pluck ids select filter reject sort sort_by split keys values uniq compact flatten zip
-               take drop chars lines grep partition group_by each_slice shuffle sample reverse + - * & |].to_set.freeze #: Set[Symbol]
+    CONTROLLER_READS = %i[view_assigns instance_variable_get response class action_name controller_name controller_path flash headers
+                          cache_store perform_caching].to_set.freeze #: Set[Symbol]
+    # Where a class of controller tests comes from. With none in the app, a
+    # value in the place of an action is a path.
+    TESTED = /ActionController::TestCase|module ActionController\b|[=:>]\s*:controller\b|infer_spec_type_from_file_location!/ #: Regexp
+    STUBS = %i[allow expect allow_any_instance_of].to_set.freeze #: Set[Symbol]
     # The calls that give a String on any receiver.
     TEXTS = %i[to_s to_param join parameterize].to_set.freeze #: Set[Symbol]
 
@@ -89,13 +118,14 @@ module Sigfactory
     # language, names the parameters other than to read a key.
     # @rbs text: String
     #: (String) -> bool
-    def self.spelled?(text) = text.match?(/@_params\b|action_dispatch\.request|\bparam(?:s|eters)\b(?!\[[^\[\]]+\](?!\s*(?:\|\||&&|<<|[-+*\/])?=(?![=~]))|:|\.permit\b|\.key\?)|path_parameters/)
+    def self.spelled?(text) = text.match?(/@_params\b|action_dispatch\.request|\bparam(?:s|eters)\b(?!\[[^\[\]]+\](?!\)*\s*(?:(?:\|\||&&|<<|[-+*\/])?=(?![=~])|,[^\n]*[^=!<>:]=(?![=~>])))|:|\.permit\b(?!!)|\.key\?)|path_parameters/)
 
     # @rbs @texts: Hash[String, String]
     # @rbs @keys: Set[String]
     # @rbs @strings: Set[String]
-    # @rbs @made: bool?
-    # @rbs @given: Hash[Symbol, Array[Prism::Node]]?
+    # @rbs @given: Hash[[String?, Symbol], Array[Prism::Node?]]?
+    # @rbs @controller_tests: bool?
+    # @rbs @spelled: Hash[Symbol, bool]
     # @rbs @parents: Hash[Prism::Node, Prism::Node]
     # @rbs @defs: Hash[Symbol, Array[Method]]?
     # @rbs @asked: Set[[Prism::DefNode, Symbol]]
@@ -111,6 +141,7 @@ module Sigfactory
       parents = {} #: Hash[Prism::Node, Prism::Node]
       @parents = parents.compare_by_identity
       @asked = Set.new #: Set[[Prism::DefNode, Symbol]]
+      @spelled = {} #: Hash[Symbol, bool]
     end
 
     #: () -> Hash[String, String]
@@ -131,53 +162,279 @@ module Sigfactory
         return path if path.end_with?(".haml", ".slim") && RequestWrites.spelled?(text)
         next if path.end_with?(".haml", ".slim")
 
-        found = nodes(text).find { counts?(_1) }
+        found = nodes(text).find { counts?(_1) || elsewhere?(_1, path) }
         return "#{path}:#{found.location.start_line}" if found
       end
       nil
+    end
+
+    # Whether the node names a request, an action, a route, a class, or a
+    # template by which a read may find a value that no route gave.
+    # @rbs node: Prism::Node
+    # @rbs path: String
+    #: (Prism::Node, String) -> bool
+    def elsewhere?(node, path)
+      case node
+      when Prism::CallNode then request?(node, path) || action?(node) || draws?(node, path) || runs_text?(node)
+      when Prism::CallTargetNode, Prism::CallAndWriteNode, Prism::CallOrWriteNode, Prism::CallOperatorWriteNode
+        REQUESTS.include?((node.is_a?(Prism::CallTargetNode) ? node.name : node.write_name).to_s) && !constant?(node.receiver)
+      when Prism::InstanceVariableReadNode, Prism::InstanceVariableWriteNode, Prism::InstanceVariableTargetNode,
+           Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode
+        node.name == :@_request
+      when Prism::SymbolNode, Prism::StringNode then names_request?(node) || (node.unescaped == "inline" && !literal_inline?(node))
+      when Prism::ConstantReadNode, Prism::ConstantPathNode
+        node.name == HEADER_NAME || (HOLDERS.include?(node.name || :"") && !asks_class?(node)) ||
+          (node.slice.match?(TEMPLATES) && !@parents[node].is_a?(Prism::ConstantPathNode))
+      when Prism::ModuleNode then node.constant_path.slice.delete_prefix("::") == "ActionView"
+      else false
+      end
+    end
+
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def constant?(node) = node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
+
+    # The key of a pair names a value that is handed on.
+    # @rbs node: Prism::SymbolNode | Prism::StringNode
+    #: (Prism::SymbolNode | Prism::StringNode) -> bool
+    def names_request?(node)
+      around = @parents[node]
+      return false if around.is_a?(Prism::AssocNode) && around.key.equal?(node)
+      return true if REQUESTS.include?(node.unescaped)
+      return false unless node.unescaped == "env"
+
+      around.is_a?(Prism::BlockArgumentNode) || (around.is_a?(Prism::ArgumentsNode) && @parents[around].then { _1.is_a?(Prism::CallNode) && SENDS.include?(_1.name) })
+    end
+
+    # Whether a call gives a controller another request, or hands on or
+    # changes the whole env of one.
+    # @rbs call: Prism::CallNode
+    # @rbs path: String
+    #: (Prism::CallNode, String) -> bool
+    def request?(call, path)
+      # A constant holds no controller: `Current.request = request`.
+      return !constant?(call.receiver) if REQUESTS.include?(call.name.to_s)
+
+      receiver = call.receiver
+      if call.name == :env && receiver && call.arguments.nil? && !fixed?(receiver, path)
+        around = @parents[call]
+        return !(around.is_a?(Prism::CallNode) && around.receiver.equal?(call) && ENV_READS.include?(around.name) && literal?(around.arguments&.arguments&.first))
+      end
+      receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name == :env && ENV_WRITES.include?(call.name) &&
+        !(call.arguments&.arguments || []).all? { |given| hash_elements(given)&.all? { |pair| pair.is_a?(Prism::AssocNode) && literal?(pair.key) } }
+    end
+
+    # Whether a value is a class or a module: a constant, or a variable that
+    # holds nothing but one.
+    # @rbs node: Prism::Node
+    # @rbs path: String
+    #: (Prism::Node, String) -> bool
+    def fixed?(node, path)
+      return true if constant?(node)
+      return false unless node.is_a?(Prism::InstanceVariableReadNode) || node.is_a?(Prism::LocalVariableReadNode)
+
+      found = held(node.name, path)
+      found.any? && found.all? { constant?(_1) }
+    end
+
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def literal?(node) = !word(node).nil?
+
+    # What a String or a Symbol spells.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> String?
+    def word(node) = node.is_a?(Prism::StringNode) || node.is_a?(Prism::SymbolNode) ? node.unescaped : nil
+
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> Array[Prism::Node]?
+    def hash_elements(node) = node.is_a?(Prism::HashNode) || node.is_a?(Prism::KeywordHashNode) ? node.elements : nil
+
+    # Whether a call runs an action, or makes a controller, with no route.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def action?(call)
+      given = call.arguments&.arguments || []
+      receiver = call.receiver
+      case call.name
+      # turbo_stream.action(:replace, ...) writes a tag.
+      when :action then !receiver.nil? && given.any? && !(receiver.is_a?(Prism::CallNode) && receiver.name == :turbo_stream)
+      when :dispatch then given.size >= 3 || given.any?(Prism::SplatNode)
+      when :process then !receiver.nil? && !receiver.is_a?(Prism::SelfNode) && !constant?(receiver) && given.any?
+      when :process_action then !receiver.nil?
+      when :new, :allocate
+        around = @parents[call]
+        constant?(receiver) && receiver&.slice.to_s.end_with?("Controller") &&
+          !(around.is_a?(Prism::CallNode) && around.receiver.equal?(call) && CONTROLLER_READS.include?(around.name))
+      else false
+      end
+    end
+
+    # Whether a call draws routes that the booted app did not: anywhere but
+    # in the files of config/ as they load.
+    # @rbs call: Prism::CallNode
+    # @rbs path: String
+    #: (Prism::CallNode, String) -> bool
+    def draws?(call, path)
+      return true if call.name == :with_routing
+      return false unless DRAWS.include?(call.name) && call.block
+
+      receiver = call.receiver
+      return false unless call.name == :draw || (receiver.is_a?(Prism::CallNode) && receiver.name.end_with?("routes", "route_set"))
+      return true unless path.start_with?("config/")
+
+      around = @parents[call]
+      around = @parents[around] until around.nil? || around.is_a?(Prism::DefNode) || around.is_a?(Prism::LambdaNode)
+      !around.nil?
+    end
+
+    # Whether a call runs a text that no text of the app shows.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def runs_text?(call)
+      first = call.arguments&.arguments&.first or return false
+      return false if first.is_a?(Prism::StringNode) || first.is_a?(Prism::InterpolatedStringNode)
+
+      EVALS.include?(call.name) || (call.name == :new && call.receiver&.slice.to_s.match?(ENGINES))
+    end
+
+    # Whether `inline` stands where it renders no template, or one whose
+    # text is written there, which counts as any string does.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def literal_inline?(node)
+      pair = @parents[node]
+      # expect(header).to include("inline")
+      return @parents[pair].then { _1.is_a?(Prism::CallNode) && _1.receiver.nil? && _1.name == :include } if pair.is_a?(Prism::ArgumentsNode)
+      return false unless pair.is_a?(Prism::AssocNode)
+      return pair.key.slice.match?(/\A:?["']?disposition["']?:?\z/) if pair.value.equal?(node)
+
+      [Prism::StringNode, Prism::InterpolatedStringNode, Prism::TrueNode, Prism::FalseNode].any? { pair.value.is_a?(_1) }
+    end
+
+    # Whether a text only asks for the class, or makes an object of it.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def asks_class?(node)
+      around = @parents[node]
+      case around
+      when Prism::ConstantPathNode, Prism::WhenNode, Prism::RescueNode, Prism::InNode, Prism::AlternationPatternNode then true
+      when Prism::ClassNode then around.superclass.equal?(node)
+      when Prism::CallNode then HOLDER_CALLS.include?(around.name)
+      when Prism::ArgumentsNode then @parents[around].then { _1.is_a?(Prism::CallNode) && ASKS.include?(_1.name) }
+      # The classes that YAML may load.
+      when Prism::ArrayNode then permitted?(@parents[around])
+      else false
+      end
+    end
+
+    # @rbs around: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def permitted?(around)
+      return around.key.slice == "permitted_classes:" if around.is_a?(Prism::AssocNode)
+
+      call = around && @parents[around]
+      around.is_a?(Prism::ArgumentsNode) && call.is_a?(Prism::CallNode) && call.name.end_with?("permitted_classes=")
     end
 
     # The keys that a controller test may hand another value.
     #: () -> Hash[String, String]
     def tested
       found = {} #: Hash[String, String]
-      return found unless @texts.any? { |path, text| text.match?(TESTED) || path.start_with?("spec/controllers/") }
-
       @texts.sort.each do |path, text|
-        next unless text.match?(/\bparams\b/)
+        next if path.start_with?("app/", "config/") || !text.match?(/\b(?:#{VERBS.to_a.join("|")}|controller|described_class|subject|\w*send)\b/)
 
         nodes(text).each do |node|
-          next unless node.is_a?(Prism::CallNode) && VERBS.include?(node.name)
-
-          handed_keys(node).each { found[_1] ||= "#{path}:#{node.location.start_line}" }
+          keys = if node.is_a?(Prism::CallNode) then asks_controller?(node, path) ? @keys.to_a : handed_keys(node, path)
+                 elsif node.is_a?(Prism::InstanceVariableReadNode) && node.name == :@controller && !received?(node) then @keys.to_a
+                 else next
+                 end
+          keys.each { found[_1] ||= "#{path}:#{node.location.start_line}" }
         end
       end
       found
     end
 
+    # Whether the node is the receiver of a call, or what a test stubs.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def received?(node)
+      around = @parents[node]
+      return around.receiver.equal?(node) if around.is_a?(Prism::CallNode)
+
+      around.is_a?(Prism::ArgumentsNode) && @parents[around].then { _1.is_a?(Prism::CallNode) && STUBS.include?(_1.name) }
+    end
+
+    # Whether a test calls the controller itself, or makes one: a reader
+    # that it runs has the parameters of no route.
+    # @rbs call: Prism::CallNode
+    # @rbs path: String
+    #: (Prism::CallNode, String) -> bool
+    def asks_controller?(call, path)
+      receiver = call.receiver
+      return false if receiver.nil? || CONTROLLER_READS.include?(call.name)
+      return receiver.name == :@controller if receiver.is_a?(Prism::InstanceVariableReadNode)
+      return false unless receiver.is_a?(Prism::CallNode) && receiver.receiver.nil? && receiver.arguments.nil?
+      return true if receiver.name == :controller
+
+      path.include?("controller") && (receiver.name == :subject || (receiver.name == :described_class && %i[new allocate].include?(call.name)))
+    end
+
     # The keys that a call which runs an action gives a value that may be no
     # String. A test of a whole request gives a path in the action's place.
     # @rbs call: Prism::CallNode
-    #: (Prism::CallNode) -> Array[String]
-    def handed_keys(call)
-      action, *rest = call.arguments&.arguments || []
-      return [] if action.nil? || action.is_a?(Prism::InterpolatedStringNode) || (action.is_a?(Prism::StringNode) && action.unescaped.start_with?("/", "http"))
-      return [] if action.is_a?(Prism::CallNode) && action.name.end_with?("_path", "_url")
+    # @rbs path: String
+    #: (Prism::CallNode, String) -> Array[String]
+    def handed_keys(call, path)
+      given = call.arguments&.arguments || []
+      if SENDS.include?(call.name)
+        name = given.first
+        return [] if name.nil? || word(name)&.then { !VERBS.include?(_1.to_sym) }
+        # The method object of a verb takes its arguments elsewhere.
+        return literal?(name) ? @keys.to_a : [] if call.name.end_with?("method")
 
-      options = rest.last
-      return [] unless options.is_a?(Prism::KeywordHashNode) || options.is_a?(Prism::HashNode)
+        given = given.drop(1)
+      elsif !VERBS.include?(call.name) || !(call.receiver.nil? || call.receiver.is_a?(Prism::SelfNode) || given.first.is_a?(Prism::SymbolNode))
+        return []
+      end
+      action, *rest = given
+      return [] if action.nil? || path?(action) || !(action.is_a?(Prism::SymbolNode) || controller_tests?)
+      return @keys.to_a if given.any?(Prism::SplatNode) || given.any?(Prism::ForwardingArgumentsNode)
+      return [] if rest.empty?
 
-      options.elements.flat_map do |pair|
-        next @keys.to_a unless pair.is_a?(Prism::AssocNode)
-        next [] unless (key = pair.key).is_a?(Prism::SymbolNode) && key.unescaped == "params"
+      options = hash_elements(rest.last) or return @keys.to_a
+      options.flat_map do |pair|
+        next @keys.to_a unless pair.is_a?(Prism::AssocNode) && literal?(pair.key)
+        next [] unless word(pair.key) == "params"
 
-        listed(pair.value)
+        listed(pair.value, path)
+      end
+    end
+
+    #: () -> bool
+    def controller_tests?
+      found = @controller_tests
+      return found unless found.nil?
+
+      @controller_tests = @texts.any? { |path, text| !path.start_with?("app/", "config/") && (path.start_with?("spec/controllers/") || text.match?(TESTED)) }
+    end
+
+    # Whether what a test asks for is the path of a request.
+    # @rbs action: Prism::Node
+    #: (Prism::Node) -> bool
+    def path?(action)
+      case action
+      when Prism::InterpolatedStringNode then true
+      when Prism::StringNode then action.unescaped.start_with?("/", "http")
+      when Prism::CallNode then action.name.end_with?("_path", "_url")
+      else false
       end
     end
 
     # @rbs value: Prism::Node
-    #: (Prism::Node) -> Array[String]
-    def listed(value)
+    # @rbs path: String
+    #: (Prism::Node, String) -> Array[String]
+    def listed(value, path)
       return @keys.to_a unless value.is_a?(Prism::HashNode)
 
       value.elements.flat_map do |pair|
@@ -185,89 +442,94 @@ module Sigfactory
         next @keys.to_a unless pair.is_a?(Prism::AssocNode) && (key.is_a?(Prism::SymbolNode) || key.is_a?(Prism::StringNode))
 
         name = key.unescaped
-        @keys.include?(name) && (list?(pair.value, []) || (made? && !plain?(pair.value, []))) ? [name] : []
+        @keys.include?(name) && !one?(pair.value, path, []) ? [name] : []
       end
     end
 
-    # Whether a value may be a list, true, or false, as far as the texts say:
-    # a name is asked for each value that a text gives it.
+    # Whether a value surely ends as one String when Rails calls to_param on
+    # it: a literal, an id, a column that holds a String, a call that gives
+    # a String, or a name whose every value in the texts is one of these.
     # @rbs value: Prism::Node?
+    # @rbs path: String
     # @rbs asked: Array[Symbol]
-    #: (Prism::Node?, Array[Symbol]) -> bool
-    def list?(value, asked)
+    #: (Prism::Node?, String, Array[Symbol]) -> bool
+    def one?(value, path, asked)
       case value
-      when Prism::ArrayNode, Prism::TrueNode, Prism::FalseNode, Prism::SplatNode then true
-      when Prism::ParenthesesNode, Prism::StatementsNode, Prism::BeginNode then list?(last(value), asked)
-      when Prism::ImplicitNode then list?(value.value, asked)
-      when Prism::IfNode, Prism::UnlessNode, Prism::CaseNode, Prism::CaseMatchNode, Prism::AndNode, Prism::OrNode, Prism::RescueModifierNode then true
+      when Prism::StringNode, Prism::InterpolatedStringNode, Prism::SymbolNode, Prism::IntegerNode then true
+      when Prism::ParenthesesNode, Prism::StatementsNode then one?(last(value), path, asked)
+      when Prism::ImplicitNode then one?(value.value, path, asked)
       when Prism::CallNode
-        LISTS.include?(value.name) || named_list?(value.name, asked)
-      when Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode, Prism::ConstantReadNode then named_list?(value.name, asked)
-      else false
-      end
-    end
+        return named_one?(value.name, path, asked) if value.receiver.nil? && value.arguments.nil?
+        return false if value.receiver.nil? || value.safe_navigation?
 
-    # Whether a to_param of the app may give another value than a String.
-    #: () -> bool
-    def made?
-      made = @made
-      return made unless made.nil?
-
-      @made = defs.fetch(:to_param) { [] }.any? { |method| !text?(last(method.node.body)) }
-    end
-
-    # Whether the value is no object with a to_param of the app.
-    # @rbs value: Prism::Node?
-    # @rbs asked: Array[Symbol]
-    #: (Prism::Node?, Array[Symbol]) -> bool
-    def plain?(value, asked)
-      # A Hash gives its query.
-      return true if text?(value) || value.is_a?(Prism::IntegerNode) || value.is_a?(Prism::SymbolNode) || value.is_a?(Prism::HashNode)
-
-      case value
-      when Prism::CallNode, Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode
-        return true if value.is_a?(Prism::CallNode) && value.receiver && (value.name == :id || @strings.include?(value.name.to_s))
-        return false if (value.is_a?(Prism::CallNode) && value.receiver) || asked.include?(value.name)
-
-        found = given.fetch(value.name) { [] }
-        found.any? && found.all? { plain?(_1, [*asked, value.name]) }
+        own = defs.fetch(value.name) { [] }
+        own.empty? ? value.name == :id || TEXTS.include?(value.name) || @strings.include?(value.name.to_s) : own.all? { text?(last(_1.node.body)) && !returns?(_1.node) }
+      when Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode, Prism::ConstantReadNode then named_one?(value.name, path, asked)
       else false
       end
     end
 
     # @rbs name: Symbol
+    # @rbs path: String
     # @rbs asked: Array[Symbol]
-    #: (Symbol, Array[Symbol]) -> bool
-    def named_list?(name, asked)
+    #: (Symbol, String, Array[Symbol]) -> bool
+    def named_one?(name, path, asked)
       return false if asked.include?(name)
 
-      given.fetch(name) { [] }.any? { list?(_1, [*asked, name]) }
+      found = held(name, path)
+      found.any? && found.all? { one?(_1, path, [*asked, name]) }
     end
 
-    # What the texts of the tests give each name: a write, or a `let`.
-    #: () -> Hash[Symbol, Array[Prism::Node]]
+    # Every value that the texts outside app/ give a name, nil for one that
+    # the text does not show: a local or a parameter of the same file, a
+    # variable, a def, or a `let` of any.
+    # @rbs name: Symbol
+    # @rbs path: String
+    #: (Symbol, String) -> Array[Prism::Node?]
+    def held(name, path) = given.fetch([nil, name]) { [] } + given.fetch([path, name]) { [] }
+
+    #: () -> Hash[[String?, Symbol], Array[Prism::Node?]]
     def given
       @given ||= begin
-        rows = {} #: Hash[Symbol, Array[Prism::Node]]
+        rows = Hash.new { |all, key| all[key] = [] } #: Hash[[String?, Symbol], Array[Prism::Node?]]
         @texts.each do |path, text|
-          next unless path.start_with?("test/", "spec/")
+          next if path.start_with?("app/", "config/")
 
-          nodes(text).each do |node|
-            case node
-            when Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode, Prism::ConstantWriteNode then (rows[node.name] ||= []) << node.value
-            when Prism::DefNode then last(node.body)&.then { |value| (rows[node.name] ||= []) << value }
-            when Prism::CallNode
-              name = node.arguments&.arguments&.first
-              block = node.block
-              next unless %i[let let! subject].include?(node.name) && name.is_a?(Prism::SymbolNode) && block.is_a?(Prism::BlockNode)
-
-              last(block.body)&.then { |value| (rows[name.unescaped.to_sym] ||= []) << value }
-            end
-          end
+          nodes(text).each { |node| gives(node, path).each { |key, value| rows[key] << value } }
         end
         rows
       end
     end
+
+    # @rbs node: Prism::Node
+    # @rbs path: String
+    #: (Prism::Node, String) -> Array[[[String?, Symbol], Prism::Node?]]
+    def gives(node, path)
+      case node
+      when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode then [[[path, node.name], node.value]]
+      when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::ConstantWriteNode then [[[nil, node.name], node.value]]
+      when Prism::LocalVariableTargetNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode,
+           Prism::RequiredParameterNode, Prism::OptionalParameterNode, Prism::RequiredKeywordParameterNode, Prism::OptionalKeywordParameterNode
+        [[[path, node.name], nil]]
+      when Prism::RestParameterNode, Prism::KeywordRestParameterNode, Prism::BlockParameterNode, Prism::BlockLocalVariableNode
+        node.name ? [[[path, node.name], nil]] : []
+      when Prism::InstanceVariableTargetNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode,
+           Prism::ConstantTargetNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantOperatorWriteNode
+        [[[nil, node.name], nil]]
+      when Prism::DefNode then [[[nil, node.name], returns?(node) ? nil : last(node.body)]]
+      when Prism::CallNode
+        name = word(node.arguments&.arguments&.first)
+        block = node.block
+        return [] unless %i[let let! subject].include?(node.name) && name && block.is_a?(Prism::BlockNode)
+
+        [[[nil, name.to_sym], last(block.body)]]
+      else []
+      end
+    end
+
+    # @rbs body: Prism::DefNode
+    #: (Prism::DefNode) -> bool
+    def returns?(body) = under(body).any?(Prism::ReturnNode)
 
     # The value that a body ends with.
     # @rbs body: Prism::Node?
@@ -417,8 +679,14 @@ module Sigfactory
     # @rbs name: Symbol
     #: (Symbol) -> bool
     def spelled_name?(name)
-      word = Regexp.escape(name.to_s)
-      @texts.each_value.any? { _1.match?(/(?<!:):#{word}(?![\w?!])|["']#{word}["']/) }
+      @spelled.fetch(name) do
+        @spelled[name] = @texts.each_value.any? do |text|
+          text.include?(name.to_s) && nodes(text).any? do |node|
+            around = @parents[node]
+            word(node) == name.to_s && !(around.is_a?(Prism::AssocNode) && around.key.equal?(node))
+          end
+        end
+      end
     end
 
     # Whether a def only reads the value of its parameter at the place.
