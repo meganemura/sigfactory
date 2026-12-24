@@ -1497,6 +1497,8 @@ module Sigfactory
 
     PICK_SIGNATURE: String
 
+    CONVERSION_SIGNATURE: String
+
     # The file of the rounds alone that declares the mark of the value that
     # each CurrentAttributes reader gives (current_hidden).
     CURRENT_SIGNATURE: String
@@ -2791,15 +2793,16 @@ module Sigfactory
     def call_shapes: (Hash[String, String], Facts, Hash[String, String], Hash[String, String]) -> Hash[[ String, Integer ], CallShapes::Found]
 
     # What each line of the checked files hands on from the parameters of a
-    # request (RequestValues), and why a value there may be of another class;
-    # none where the contract on what a request holds does not stand in the
-    # app, or the booted app reads a request another way.
+    # request (RequestValues), why a value there may be of another class, and
+    # the conversions of such a value that give what Ruby's own give
+    # (RequestConversions); none where the contract on what a request holds
+    # does not stand in the app, or the booted app reads a request another way.
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
     # @rbs every_text: Hash[String, String]
     # @rbs written: Hash[String, String]
-    # : (Hash[String, String], Facts, Hash[String, String], Hash[String, String]) -> [Hash[String, Hash[[Integer, String], RequestValues::Handed]], Hash[String, String]]
-    def request_values: (Hash[String, String], Facts, Hash[String, String], Hash[String, String]) -> [ Hash[String, Hash[[ Integer, String ], RequestValues::Handed]], Hash[String, String] ]
+    # : (Hash[String, String], Facts, Hash[String, String], Hash[String, String]) -> [Hash[String, Hash[[Integer, String], RequestValues::Handed]], Hash[String, String], Set[[Symbol, String]]]
+    def request_values: (Hash[String, String], Facts, Hash[String, String], Hash[String, String]) -> [ Hash[String, Hash[[ Integer, String ], RequestValues::Handed]], Hash[String, String], Set[[ Symbol, String ]] ]
 
     # The calls with the type of what they hand on from the parameters of a
     # request, where the checker read `params` there as Parameters.

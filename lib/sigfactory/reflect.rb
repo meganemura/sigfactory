@@ -373,7 +373,7 @@ def self.check_scripts = @check_scripts
       graphql = graphql()
       held = reader.held_constants
       facts = {
-        sigfactory: 134,
+        sigfactory: 136,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -4037,6 +4037,7 @@ def self.check_scripts = @check_scripts
         found << "::ActiveRecord::SignedId::ClassMethods#find_signed!" unless ours
       end
       found << "::ActionDispatch::Http::Parameters#parameters" if defined?(ActionDispatch::Request) && !plain_requests?
+      found.concat(changed_conversions) if defined?(ActionDispatch::Request)
       found.sort
     end
 
@@ -4133,12 +4134,30 @@ def self.check_scripts = @check_scripts
       parsers = dispatch::Request.parameter_parsers
       builder = dispatch::ParamBuilder
       json = ::JSON.method(:parse)
-      kinds = [::String, ::Integer, ::Float, ::Array, ::TrueClass, ::FalseClass, ::NilClass, dispatch::Http::UploadedFile, Object.const_get("ActionController::Parameters")] #: Array[untyped]
-      kinds.all? { _1.instance_method(:presence).owner.equal?(::Object) } && parsers.keys == [:json] && !own.nil? && parsers[:json].source_location&.first == own && !support.parse_json_times &&
+      request_kinds.all? { _1.instance_method(:presence).owner.equal?(::Object) } && parsers.keys == [:json] && !own.nil? && parsers[:json].source_location&.first == own && !support.parse_json_times &&
         builder.default.instance_of?(builder) && builder.default.singleton_methods.empty? &&
         json.owner.equal?(::JSON.singleton_class) && json.source_location&.first.to_s.end_with?("/json/common.rb") && parser.name.to_s.start_with?("JSON::Ext::")
     rescue StandardError, LoadError
       false
+    end
+
+    # The classes of what a request holds under a key.
+    #: () -> Array[untyped]
+    def self.request_kinds
+      [::String, ::Integer, ::Float, ::Array, ::TrueClass, ::FalseClass, ::NilClass, Object.const_get("ActionDispatch::Http::UploadedFile"), Object.const_get("ActionController::Parameters")]
+    end
+
+    # The conversions of those classes that Ruby does not define itself. The
+    # one that Rails writes, on Parameters, hands it on to its Hash.
+    #: () -> Array[String]
+    def self.changed_conversions
+      request_kinds.product(%i[to_i to_f to_s]).select { |kind, name| kind.method_defined?(name) }.filter_map do |kind, name|
+        path = kind.instance_method(name).source_location&.first
+        rails = name == :to_s && kind.name == "ActionController::Parameters" && path == kind.instance_method(:permit).source_location&.first
+        "::#{kind.name}##{name}" unless path.nil? || path.start_with?("<internal:") || rails
+      end
+    rescue NameError
+      %w[::Object#to_i ::Object#to_f ::Object#to_s]
     end
 
     # Active Storage's class of blobs. Asking whether it is defined loads it,

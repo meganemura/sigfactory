@@ -67,6 +67,7 @@ require_relative "names/renamed"
 require_relative "literal_constants"
 require_relative "literal_arguments"
 require_relative "picked_values"
+require_relative "request_conversions"
 require_relative "placed_arguments"
 require_relative "unshared_objects"
 require_relative "library_calls"
@@ -3429,6 +3430,7 @@ module Sigfactory
     # The file of the rounds alone that declares what raises on nil.
     NIL_SIGNATURE = "_nil.rbs" #: String
     PICK_SIGNATURE = "_picks.rbs" #: String
+    CONVERSION_SIGNATURE = "_conversions.rbs" #: String
 
     # The file of the rounds alone that declares the mark of the value that
     # each CurrentAttributes reader gives (current_hidden).
@@ -4979,7 +4981,8 @@ module Sigfactory
         settled += pairs.reject { settled.include?(_1) }.select { |name, variable| ahead.reason(name, variable).nil? }
       end
       shapes = call_shapes(texts, facts, every_text, writes)
-      requested, request_closed = request_values(texts, facts, every_text, writes)
+      requested, request_closed, conversions = request_values(texts, facts, every_text, writes)
+      project.conversions(conversions)
       replaced = Replaced.writes(code, facts.controllers)
       lets = memoized(texts, facts).map { |path, owner, name, line, refused| [path, owner, name, line, refused || named[[path, line]]] } #: Array[[String, String, String, Integer, String?]]
       # The readers whose value the checker takes to stand (RepeatedReads).
@@ -5092,6 +5095,7 @@ module Sigfactory
         files = found.transform_values { Signatures.answering(Signatures.unmarked(_1), alike) }
         files = files.merge(NIL_SIGNATURE => Signatures::HEADER + NilCalls.signature(raising)) unless raising.empty?
         files = files.merge(PICK_SIGNATURE => Signatures::HEADER + PickedValues::SIGNATURE) unless project.picked.empty?
+        files = files.merge(CONVERSION_SIGNATURE => Signatures::HEADER + RequestConversions::SIGNATURE) unless conversions.empty?
         current_marked.call(files)
       end
       loop do
@@ -7240,34 +7244,42 @@ module Sigfactory
     end
 
     # What each line of the checked files hands on from the parameters of a
-    # request (RequestValues), and why a value there may be of another class;
-    # none where the contract on what a request holds does not stand in the
-    # app, or the booted app reads a request another way.
+    # request (RequestValues), why a value there may be of another class, and
+    # the conversions of such a value that give what Ruby's own give
+    # (RequestConversions); none where the contract on what a request holds
+    # does not stand in the app, or the booted app reads a request another way.
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
     # @rbs every_text: Hash[String, String]
     # @rbs written: Hash[String, String]
-    #: (Hash[String, String], Facts, Hash[String, String], Hash[String, String]) -> [Hash[String, Hash[[Integer, String], RequestValues::Handed]], Hash[String, String]]
+    #: (Hash[String, String], Facts, Hash[String, String], Hash[String, String]) -> [Hash[String, Hash[[Integer, String], RequestValues::Handed]], Hash[String, String], Set[[Symbol, String]]]
     def request_values(texts, facts, every_text, written)
       none = {} #: Hash[String, Hash[[Integer, String], RequestValues::Handed]]
       shut = {} #: Hash[String, String]
-      return [none, shut] if plain? || Contracts.unforwarded(@contracts, facts.bodies, RequestValues::METHOD) || facts.other_holders.include?("::#{RequestValues::METHOD}")
-      return [none, shut] if written.key?(RequestValues::METHOD) || facts.odd_defaults.nil? || facts.library_writes.nil?
+      bare = Set.new #: Set[[Symbol, String]]
+      return [none, shut, bare] if plain? || Contracts.unforwarded(@contracts, facts.bodies, RequestValues::METHOD) || facts.other_holders.include?("::#{RequestValues::METHOD}")
+      return [none, shut, bare] if written.key?(RequestValues::METHOD) || facts.odd_defaults.nil? || facts.library_writes.nil?
 
       library = RequestWrites.beside(facts.library_writes, every_text)
-      return [none, shut] if library.key?(RequestWrites::ANY)
+      return [none, shut, bare] if library.key?(RequestWrites::ANY)
 
-      handed = texts.select { |path, _| Project.ruby?(path) }.transform_values { RequestValues.of(_1) }.reject { |_, rows| rows.empty? }
-      return [none, shut] if handed.empty?
+      ruby = texts.select { |path, _| Project.ruby?(path) }
+      handed = ruby.transform_values { RequestValues.of(_1) }.reject { |_, rows| rows.empty? }
+      conversions = Set.new #: Set[[Symbol, String]]
+      ruby.each_value { |text| RequestConversions.of(text).each { conversions << [_1.name, _1.key] } }
+      return [none, shut, bare] if handed.empty? && conversions.empty?
 
       pages = every_text.merge(page_code(texts.keys, facts))
-      return [none, shut] if RequestValues.opened(pages)
+      return [none, shut, bare] if RequestValues.opened(pages)
 
-      keys = handed.each_value.flat_map { |rows| rows.each_value.flat_map(&:values) }.to_set(&:key)
+      keys = handed.each_value.flat_map { |rows| rows.each_value.flat_map(&:values) }.to_set(&:key) | conversions.map { |_, key| key }
       listed = facts.models.any? { _1.primary_key.is_a?(Array) }
       odd = keys.intersection(facts.odd_defaults).to_h { [_1, "a default of a route"] }
       closed = RequestWrites.closed(keys) { |some| RequestWrites.places(pages, some, listed: listed) }
-      [handed, library.slice(*keys.to_a).merge(odd, RequestValues.routed(every_text, keys), closed)]
+      closed = library.slice(*keys.to_a).merge(odd, RequestValues.routed(every_text, keys), closed)
+      own = RequestConversions::GIVES.keys.reject { |name| facts.other_holders.any? { _1.end_with?("##{name}") } || answered?(pages, facts, name.to_s, RequestConversions::CLASSES, false) }
+      conversions.select! { |name, key| own.include?(name) && !closed.key?(key) }
+      [handed, closed, conversions]
     end
 
     # The calls with the type of what they hand on from the parameters of a
