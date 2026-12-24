@@ -691,7 +691,7 @@ module Sigfactory
         read_from: "text", ruby: Inputs::RUBY, rails: "", inputs: Inputs.read(@root, [*Inputs::PLAIN, *Inputs::SIGNATURES]),
         routes: empty, route_extensions: empty, route_helpers: empty, route_overrides: {}, named_route_helpers: empty, namespaces: empty, models: empty, tableless: empty, unloaded: empty, required: empty,
         outside: (empty if declared), referenced: referenced, indexed: {}, lineages: {}, installations: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
-        patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, other_raises: empty, association_targets: {}, stand_ins: empty, other_holders: empty, odd_defaults: empty, core_places: nil, nil_answers: nil, class_answers: nil, every_answers: nil, name_definers: empty, answers: empty,
+        patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, other_raises: empty, association_targets: {}, stand_ins: empty, other_holders: empty, odd_defaults: empty, library_writes: {}, core_places: nil, nil_answers: nil, class_answers: nil, every_answers: nil, name_definers: empty, answers: empty,
         infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_scripts: switches.fetch("check_scripts"),
         untyped_constants: empty, constants: empty, held_constants: {}, beside_constants: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}, library_runs: nil
       )
@@ -1859,7 +1859,8 @@ module Sigfactory
       columns = facts.models.flat_map { _1.attributes }.group_by(&:name)
       strings = columns.select { |_, same| same.all? { _1.type == "string" || _1.type == "text" } }.keys.to_set
       places = RequestWrites.places(texts, keys.values.flatten.to_set, strings, listed: facts.models.any? { _1.primary_key.is_a?(Array) })
-      keys.filter_map { |name, own| own.filter_map { places[_1] }.first&.then { [name, _1] } }.to_h
+      library = facts.library_writes || { RequestWrites::ANY => "a library that the booted app does not show" }
+      keys.filter_map { |name, own| (library[RequestWrites::ANY] || own.filter_map { places[_1] || library[_1] }.first)&.then { [name, _1] } }.to_h
     end
 
     # The concerns whose params hold a key of the route on every controller,
@@ -7121,7 +7122,7 @@ module Sigfactory
       none = {} #: Hash[String, Hash[[Integer, String], RequestValues::Handed]]
       shut = {} #: Hash[String, String]
       return [none, shut] if plain? || Contracts.unforwarded(@contracts, facts.bodies, RequestValues::METHOD) || facts.other_holders.include?("::#{RequestValues::METHOD}")
-      return [none, shut] if written.key?(RequestValues::METHOD) || facts.odd_defaults.nil?
+      return [none, shut] if written.key?(RequestValues::METHOD) || facts.odd_defaults.nil? || (library = facts.library_writes).nil? || library.key?(RequestWrites::ANY)
 
       handed = texts.select { |path, _| Project.ruby?(path) }.transform_values { RequestValues.of(_1) }.reject { |_, rows| rows.empty? }
       return [none, shut] if handed.empty?
@@ -7132,8 +7133,8 @@ module Sigfactory
       keys = handed.each_value.flat_map { |rows| rows.each_value.flat_map(&:values) }.to_set(&:key)
       listed = facts.models.any? { _1.primary_key.is_a?(Array) }
       odd = keys.intersection(facts.odd_defaults).to_h { [_1, "a default of a route"] }
-      closed = RequestValues.closed(keys) { |some| RequestWrites.places(pages, some, listed: listed) }
-      [handed, odd.merge(closed)]
+      closed = RequestWrites.closed(keys) { |some| RequestWrites.places(pages, some, listed: listed) }
+      [handed, library.slice(*keys.to_a).merge(odd, RequestValues.routed(every_text, keys), closed)]
     end
 
     # The calls with the type of what they hand on from the parameters of a

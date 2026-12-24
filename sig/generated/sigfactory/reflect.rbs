@@ -1592,6 +1592,15 @@ module Sigfactory
     # : () -> Array[String]?
     def self.odd_defaults: () -> Array[String]?
 
+    # The keys of a request's parameters that a library's method on a
+    # controller may write, as rails_param's `param! :day, Date` does, each
+    # with the place: "*" stands for a key that the text does not spell. It
+    # asks the files of each module and class of a gem among the ancestors of
+    # every controller, and of the controller's own class, but Rails' own. Nil
+    # where one cannot be read.
+    # : () -> Hash[String, String]?
+    def self.library_writes: () -> Hash[String, String]?
+
     # Whether a default of a route is of a class that a request can hold.
     # @rbs value: untyped
     # : (untyped) -> bool

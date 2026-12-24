@@ -113,17 +113,6 @@ module Sigfactory
     # : (String?) -> bool
     def self.holds?: (String?) -> bool
 
-    # A key that no text reads.
-    NONE: String
-
-    # The keys that a text may write another value under, each with the place.
-    # RequestWrites gives one place for all the keys it is asked about, so the
-    # block is asked about ever fewer, unless it closes a key that none reads.
-    # @rbs keys: Set[String]
-    # @rbs &places: (Set[String]) -> Hash[String, String]
-    # : (Set[String]) { (Set[String]) -> Hash[String, String] } -> Hash[String, String]
-    def self.closed: (Set[String]) { (Set[String]) -> Hash[String, String] } -> Hash[String, String]
-
     # The first place that may put another value into the query or the body of
     # a request, or read them another way.
     # @rbs texts: Hash[String, String]
@@ -143,6 +132,45 @@ module Sigfactory
     # @rbs node: Prism::Node?
     # : (Prism::Node?) -> Symbol?
     def self.name_of: (Prism::Node?) -> Symbol?
+
+    # What a word may name for a send, a method object, or a macro: a hash
+    # that the parameters are built from, or the call that a read of a value
+    # may end with, which another class may answer.
+    NAMED: Set[String]
+
+    # The calls that ask whether a word is in a list, and compare it.
+    COMPARED: Set[Symbol]
+
+    # The words GET and POST that name the method of a request and no method
+    # of an object: under a key (`via: %i[GET]`), in a comparison, and in a
+    # case.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def self.verbs: (Prism::Node) -> Array[Prism::Node]
+
+    # What draws a route, beside a file of config/routes.
+    DRAWING: Regexp
+
+    # The keys that a route may give a value of a class that no request holds,
+    # as `get "all", to: "crates#show", size: :big` does, each with the place.
+    # The booted app shows the routes of its own environment, so this asks the
+    # text, where another one may be drawn. An option that the text does not
+    # spell counts for every key.
+    # @rbs texts: Hash[String, String]
+    # @rbs keys: Set[String]
+    # : (Hash[String, String], Set[String]) -> Hash[String, String]
+    def self.routed: (Hash[String, String], Set[String]) -> Hash[String, String]
+
+    # Whether a call of a route takes its options from a value: the last of
+    # its arguments, where that is no path and no name.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def self.options?: (Prism::CallNode) -> bool
+
+    # Whether a value is written out and is of a class that a request holds.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.held?: (Prism::Node) -> bool
 
     # @rbs node: Prism::Node
     # @rbs quiet: Set[Prism::Node]

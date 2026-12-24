@@ -38,7 +38,7 @@ module Sigfactory
                action_dispatch.request.query_parameters action_dispatch.request.request_parameters rack.request.form_hash rack.request.form_pairs
                rack.request.query_hash create_additions].to_set.freeze #: Set[String]
     # What makes a text worth a parse.
-    HINT = /query_parameters|request_parameters|\bGET\b|\bPOST\b|parameter_parsers|param_parsers|parse_json_times|param_encoding|rack\.request|create_additions/ #: Regexp
+    HINT = /query_parameters|request_parameters|\bGET\b|\bPOST\b|parameter_parsers|param_parsers|parse_json_times|param_encoding|rack\.request|create_additions|presence/ #: Regexp
     # The calls on one of those hashes that change nothing in it. What some of
     # them give may be a hash under a key, which stays a hash whatever is done
     # to it.
@@ -146,38 +146,13 @@ module Sigfactory
     #: (String?) -> bool
     def self.holds?(type) = !type.nil? && (TYPES - type.split(" | ")).empty?
 
-    # A key that no text reads.
-    NONE = "\0" #: String
-
-    # The keys that a text may write another value under, each with the place.
-    # RequestWrites gives one place for all the keys it is asked about, so the
-    # block is asked about ever fewer, unless it closes a key that none reads.
-    # @rbs keys: Set[String]
-    # @rbs &places: (Set[String]) -> Hash[String, String]
-    #: (Set[String]) { (Set[String]) -> Hash[String, String] } -> Hash[String, String]
-    def self.closed(keys, &places)
-      found = places.call(keys)
-      return found if keys.size < 2 || found.size < keys.size
-      return found unless places.call(Set[NONE]).empty?
-
-      left = [keys] #: Array[Set[String]]
-      closed = {} #: Hash[String, String]
-      while (some = left.pop)
-        found = places.call(some)
-        if some.size == 1 || found.size < some.size
-          closed.merge!(found)
-        else
-          left.concat(some.each_slice((some.size + 1) / 2).map(&:to_set))
-        end
-      end
-      closed
-    end
-
     # The first place that may put another value into the query or the body of
     # a request, or read them another way.
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> String?
     def self.opened(texts)
+      # The app that shows an exception runs a second action on the request.
+      again = texts.any? { |_, text| text.include?("exceptions_app") }
       texts.sort.each do |path, text|
         next unless text.match?(HINT)
 
@@ -193,6 +168,7 @@ module Sigfactory
           nodes.concat(node.compact_child_nodes.map { [_1, controls, stubs] })
           # The key of a pair names a value that is handed on.
           quiet << node.key if node.is_a?(Prism::AssocNode) && !stubs
+          quiet.merge(verbs(node))
           if node.is_a?(Prism::CallNode)
             receiver = node.receiver
             if receiver && READS.include?(node.name) && node.block.nil?
@@ -204,7 +180,7 @@ module Sigfactory
           end
           next unless opens?(node, quiet)
 
-          return "#{path}:#{node.location.start_line}" unless late.include?(node)
+          return "#{path}:#{node.location.start_line}" if again || !late.include?(node)
         end
       end
       nil
@@ -227,14 +203,99 @@ module Sigfactory
     #: (Prism::Node?) -> Symbol?
     def self.name_of(node) = node.is_a?(Prism::CallNode) ? node.name : nil
 
+    # What a word may name for a send, a method object, or a macro: a hash
+    # that the parameters are built from, or the call that a read of a value
+    # may end with, which another class may answer.
+    NAMED = %w[query_parameters request_parameters GET POST presence].to_set.freeze #: Set[String]
+    # The calls that ask whether a word is in a list, and compare it.
+    COMPARED = %i[include? member? exclude? in? == != === eql? casecmp casecmp? start_with? end_with?].to_set.freeze #: Set[Symbol]
+
+    # The words GET and POST that name the method of a request and no method
+    # of an object: under a key (`via: %i[GET]`), in a comparison, and in a
+    # case.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Array[Prism::Node]
+    def self.verbs(node)
+      held =
+        case node
+        when Prism::AssocNode then [node.value]
+        when Prism::WhenNode then node.conditions
+        when Prism::CallNode then COMPARED.include?(node.name) ? [node.receiver, *node.arguments&.arguments] : []
+        else []
+        end #: Array[Prism::Node?]
+      held.flat_map { _1.is_a?(Prism::ArrayNode) ? _1.elements : [_1] }.select { (_1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode)) && %w[GET POST].include?(_1.unescaped) }.compact
+    end
+
+    # What draws a route, beside a file of config/routes.
+    DRAWING = /\broutes\s*\.\s*(?:draw|append|prepend)\b|\.draw\b/ #: Regexp
+
+    # The keys that a route may give a value of a class that no request holds,
+    # as `get "all", to: "crates#show", size: :big` does, each with the place.
+    # The booted app shows the routes of its own environment, so this asks the
+    # text, where another one may be drawn. An option that the text does not
+    # spell counts for every key.
+    # @rbs texts: Hash[String, String]
+    # @rbs keys: Set[String]
+    #: (Hash[String, String], Set[String]) -> Hash[String, String]
+    def self.routed(texts, keys)
+      found = {} #: Hash[String, String]
+      texts.sort.each do |path, text|
+        next unless path.match?(%r{\Aconfig/routes(?:\.rb\z|/)}) || text.match?(DRAWING)
+
+        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes.each do |node|
+          # The value under a key of the path is what the path has to match.
+          next if node.is_a?(Prism::AssocNode) && node.key.is_a?(Prism::SymbolNode) && %w[constraints requirements].include?(node.key.unescaped)
+
+          nodes.concat(node.compact_child_nodes)
+          place = "#{path}:#{node.location.start_line}"
+          case node
+          when Prism::AssocSplatNode then keys.each { found[_1] ||= place }
+          when Prism::AssocNode
+            next if held?(node.value)
+
+            key = node.key
+            if key.is_a?(Prism::SymbolNode) || key.is_a?(Prism::StringNode) then found[key.unescaped] ||= place if keys.include?(key.unescaped)
+            elsif !key.is_a?(Prism::ConstantReadNode) && !key.is_a?(Prism::ConstantPathNode) then keys.each { found[_1] ||= place }
+            end
+          when Prism::CallNode
+            keys.each { found[_1] ||= place } if node.receiver.nil? && options?(node)
+          end
+        end
+      end
+      found
+    end
+
+    # Whether a call of a route takes its options from a value: the last of
+    # its arguments, where that is no path and no name.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def self.options?(call)
+      given = call.arguments&.arguments || [] #: Array[Prism::Node]
+      last = given.last
+      return false if last.nil? || (given.one? && !%i[scope defaults with_options].include?(call.name))
+
+      [Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode, Prism::ConstantReadNode, Prism::ConstantPathNode, Prism::CallNode, Prism::ForwardingArgumentsNode].any? { last.is_a?(_1) }
+    end
+
+    # Whether a value is written out and is of a class that a request holds.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.held?(node)
+      case node
+      when Prism::StringNode, Prism::InterpolatedStringNode, Prism::IntegerNode, Prism::FloatNode, Prism::TrueNode, Prism::FalseNode, Prism::NilNode then true
+      else false
+      end
+    end
+
     # @rbs node: Prism::Node
     # @rbs quiet: Set[Prism::Node]
     #: (Prism::Node, Set[Prism::Node]) -> bool
     def self.opens?(node, quiet)
       case node
       when Prism::CallNode then WORDS.include?(node.name.to_s) || (SOURCES.include?(node.name) && !quiet.include?(node))
-      when Prism::DefNode then WORDS.include?(node.name.to_s) || SOURCES.include?(node.name)
-      when Prism::SymbolNode, Prism::StringNode then !quiet.include?(node) && (WORDS.include?(node.unescaped) || %w[query_parameters request_parameters].include?(node.unescaped))
+      when Prism::DefNode then WORDS.include?(node.name.to_s) || SOURCES.include?(node.name) || node.name == :presence
+      when Prism::SymbolNode, Prism::StringNode then !quiet.include?(node) && (WORDS.include?(node.unescaped) || NAMED.include?(node.unescaped))
       when Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode, Prism::CallTargetNode
         WORDS.include?((node.is_a?(Prism::CallTargetNode) ? node.name : node.write_name).to_s)
       else false

@@ -160,6 +160,54 @@ module Sigfactory
     #: (Hash[String, String], Set[String], ?Set[String], ?listed: bool) -> Hash[String, String]
     def self.places(texts, keys, strings = Set.new, listed: false) = new(texts, keys, strings, listed:).places
 
+    # The key that stands for every key, in what a library may write.
+    ANY = "*" #: String
+    # A key that no text reads.
+    NONE = "\0" #: String
+
+    # The keys that a text may write another value under, each with the place.
+    # The block, which asks for the places, gets one for all of its keys at
+    # once, so it is asked about ever fewer, unless it closes a key that none
+    # reads.
+    # @rbs keys: Set[String]
+    # @rbs &places: (Set[String]) -> Hash[String, String]
+    #: (Set[String]) { (Set[String]) -> Hash[String, String] } -> Hash[String, String]
+    def self.closed(keys, &places)
+      found = places.call(keys)
+      return found if keys.size < 2 || found.size < keys.size
+      return found unless places.call(Set[NONE]).empty?
+
+      left = [keys] #: Array[Set[String]]
+      closed = {} #: Hash[String, String]
+      while (some = left.pop)
+        found = places.call(some)
+        if some.size == 1 || found.size < some.size
+          closed.merge!(found)
+        else
+          left.concat(some.each_slice((some.size + 1) / 2).map(&:to_set))
+        end
+      end
+      closed
+    end
+
+    # Each key that a file of a library may write, with the place, or ANY
+    # alone where it may write one that it does not spell.
+    # @rbs text: String
+    # @rbs path: String
+    #: (String, String) -> Hash[String, String]
+    def self.every(text, path)
+      open = places({ path => text }, Set[NONE])
+      return { ANY => open.fetch(NONE) } if open.key?(NONE)
+
+      words = Set.new #: Set[String]
+      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        words << node.unescaped if node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
+      end
+      closed(words) { |some| places({ path => text }, some) }
+    end
+
     # Whether a text that no parser reads, such as a template of another
     # language, names the parameters other than to read a key.
     # @rbs text: String

@@ -183,7 +183,7 @@ module Sigfactory
     STRUCTS: Array[String]
 
     # The calls that hand out constants, objects, or what an object holds, all
-    # at once.
+    # at once, or the value that a block of anyone was left with.
     ALL_AT_ONCE: Array[Symbol]
 
     # What gives a class, or what something stands on, to whoever asks. A text
@@ -297,8 +297,6 @@ module Sigfactory
       def note: (Prism::Node) -> void
     end
 
-    @spells: Hash[String, Symbol]
-
     @sent_modules: Set[String?]?
 
     @makers: Set[String?]?
@@ -313,6 +311,8 @@ module Sigfactory
 
     @looked: Array[[ Source, Prism::Node, [ String?, String? ] ]]
 
+    @computes: Symbol?
+
     @enumerators: Symbol?
 
     @above: Set[String]
@@ -326,6 +326,8 @@ module Sigfactory
     @sources: Hash[String, Array[Source]]
 
     @texts: Hash[String, String]
+
+    @spells: Hash[String, Symbol]
 
     @mixed_into_all: Set[String?]?
 
@@ -397,6 +399,20 @@ module Sigfactory
     # library may look the class up.
     # : () -> Set[String]
     def sent_by_value: () -> Set[String]
+
+    # What makes a text worth a look for a name that it computes.
+    COMPUTING: Regexp
+
+    # Whether some text runs a method by a name that it computes, by another
+    # way than a send: a fold, an enumerator, a delegator, or a value made a
+    # block (ComputedNames). The object may be any that a library gives back.
+    # : () -> bool
+    def computes?: () -> bool
+
+    # What the texts write under each constant, by its last name; a value that
+    # a text does not show is nil, and so is a name.
+    # : () -> Hash[String?, Array[Prism::Node?]]
+    def constant_values: () -> Hash[String?, Array[Prism::Node?]]
 
     # Whether a call may run what a literal names: a send, a fold, or a block
     # made of the word. The name of a send alone stands in many other places,

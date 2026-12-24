@@ -4,6 +4,7 @@ require_relative "test_helper"
 
 class RequestValuesTest < Minitest::Test
   V = Sigfactory::RequestValues
+  W = Sigfactory::RequestWrites
 
   # What the calls of a text hand on, as `name 0:key`.
   def handed(text)
@@ -82,10 +83,43 @@ class RequestValuesTest < Minitest::Test
     asked = 0
     places = ->(written) { ->(keys) { (asked += 1) && keys.intersect?(written) ? keys.to_h { [_1, "a.rb:1"] } : {} } }
     keys = %w[a b c d e f g].to_set
-    assert_equal({ "c" => "a.rb:1", "f" => "a.rb:1" }, V.closed(keys, &places.(Set["c", "f"])))
-    assert_empty V.closed(keys, &places.(Set[]))
+    assert_equal({ "c" => "a.rb:1", "f" => "a.rb:1" }, W.closed(keys, &places.(Set["c", "f"])))
+    assert_empty W.closed(keys, &places.(Set[]))
     asked = 0
-    assert_equal keys, V.closed(keys, &places.(keys | [V::NONE])).keys.to_set
+    assert_equal keys, W.closed(keys, &places.(keys | [W::NONE])).keys.to_set
     assert_equal 2, asked
+  end
+  def test_a_method_of_a_request_named_for_a_send_opens_it
+    ["request.public_send(:GET)[\"item\"] = 1", "%i[GET POST].each { |name| request.public_send(name)[\"item\"] = 1 }", "SOURCES = %w[GET POST]", "request.method(\"POST\").call",
+     "class String\n  def presence = to_sym\nend", "String.define_method(:presence) { to_sym }", "class String\n  alias presence to_sym\nend"].each { |text| assert opened?(text), text }
+    ["match \"a\", via: %i[GET POST]", "%w[GET HEAD].include?(request.method)", "request.request_method == \"GET\"", "request.method.in?(%w[GET POST])", "case request.method\nwhen \"GET\", \"POST\" then 1\nend",
+     "Net::HTTP.start(host, method: \"POST\")", "validates :title, presence: true", "params[:title].presence"].each { |text| refute opened?(text), text }
+  end
+
+  # The callback of a first action may change the query, and the action that
+  # shows the exception reads it again.
+  def test_a_second_action_on_the_request_reads_what_the_first_wrote
+    first = "class ParcelsController < ApplicationController\n  before_action { request.query_parameters[:item] = 1 }\nend"
+    assert_nil V.opened("a.rb" => first)
+    assert V.opened("a.rb" => first, "config/application.rb" => "config.exceptions_app = routes")
+  end
+
+  def test_a_route_that_gives_a_key_another_value_is_read_from_the_text
+    keys = Set["item", "size"]
+    routed = ->(line, path = "config/routes.rb") { V.routed({ path => "Rails.application.routes.draw do\n  #{line}\nend\n" }, keys).keys.sort }
+    ["get \"big\", to: \"crates#show\", item: :big if Rails.env.production?", "scope(item: ENV[\"BIG\"] ? 1..2 : \"small\") { get \"big\", to: \"crates#show\" }", "get \"big\", to: \"crates#show\", defaults: { \"item\" => Date.current }",
+     "with_options(item: :big) { get \"big\", to: \"crates#show\" }"].each { |line| assert_equal ["item"], routed.call(line), line }
+    ["get \"big\", to: \"crates#show\", **more", "get \"big\", more", "scope more do\nend", "defaults(more) { }", "get \"big\", to: \"crates#show\", name => :big"].each { |line| assert_equal %w[item size], routed.call(line), line }
+    ["get \"big\", to: \"crates#show\", item: \"big\", size: 1", "get \"big\", to: \"crates#show\", as: :big, via: :all", "get \"big/:item\", to: \"crates#show\", constraints: { item: /\d+/ }", "mount Desk::Engine => \"/desk\"", "mount Desk::Engine, at: \"/desk\"",
+     "resources :crates, only: %i[show]", "devise_for :users", "get path, to: \"crates#show\"", "namespace name do\nend"].each { |line| assert_empty routed.call(line), line }
+    assert_equal ["item"], V.routed({ "config/routes/desk.rb" => "get \"big\", item: :big" }, keys).keys
+    assert_empty V.routed({ "app/models/crate.rb" => "keep item: :big" }, keys)
+  end
+
+  def test_what_a_file_of_a_library_writes_is_told_by_key
+    assert_equal({ "*" => "parcel lib/parcel.rb:2" }, W.every("module Parcel\n  def param!(name, kind) = params[name] = kind.parse(params[name])\nend\n", "parcel lib/parcel.rb"))
+    assert_equal({ "*" => "parcel lib/parcel.rb:2" }, W.every("module Parcel\n  def param!(name, kind) = Reader.new(params, name, kind).read\nend\n", "parcel lib/parcel.rb"))
+    assert_equal({ "day" => "parcel lib/parcel.rb:2" }, W.every("module Parcel\n  def day! = params[:day] = Date.current\nend\n", "parcel lib/parcel.rb"))
+    assert_empty W.every("module Parcel\n  def page = params[:page].to_i\nend\n", "parcel lib/parcel.rb")
   end
 end

@@ -464,7 +464,7 @@ def self.check_scripts = @check_scripts
       facts[:library_files] = declared && library_files(asked["library_files"], reader, declared, (_ = facts[:outside]) || [])
       # In a brief read sigfactory asks again, with what this one says declared.
       if asked["brief"]
-        facts.merge!(stand_ins: [], other_holders: [], odd_defaults: nil, core_places: nil, nil_answers: nil, class_answers: nil, every_answers: nil, name_definers: [])
+        facts.merge!(stand_ins: [], other_holders: [], odd_defaults: nil, library_writes: nil, core_places: nil, nil_answers: nil, class_answers: nil, every_answers: nil, name_definers: [])
       else
         facts_of_every_class(facts, asked, root, models, cache)
       end
@@ -484,6 +484,7 @@ def self.check_scripts = @check_scripts
       facts[:stand_ins] = stand_ins
       facts[:other_holders] = other_holders
       facts[:odd_defaults] = odd_defaults
+      facts[:library_writes] = library_writes
       facts[:core_places] = asked["core_places"] && { asked: asked["core_places"].fetch("asked"), replaced: replaced_core(asked["core_places"].fetch("methods")) }
       # After all of the library code: a part of it may add a method to nil.
       facts[:nil_answers] = nil_answers
@@ -3886,6 +3887,39 @@ def self.check_scripts = @check_scripts
       nil
     end
 
+    # The keys of a request's parameters that a library's method on a
+    # controller may write, as rails_param's `param! :day, Date` does, each
+    # with the place: "*" stands for a key that the text does not spell. It
+    # asks the files of each module and class of a gem among the ancestors of
+    # every controller, and of the controller's own class, but Rails' own. Nil
+    # where one cannot be read.
+    #: () -> Hash[String, String]?
+    def self.library_writes
+      return {} unless defined?(ActionController::Metal)
+
+      require_relative "request_writes"
+      metal = Object.const_get("ActionController::Metal") #: untyped
+      gems = Gem.loaded_specs.values.filter_map { |spec| (dir = real(spec.full_gem_path)) && ["#{dir}/", spec.name] } #: Array[[String, String]]
+      controllers = ObjectSpace.each_object(Class).select { ancestors_of(_1).include?(metal) }
+      above = controllers.flat_map { ancestors_of(_1) + ancestors_of(_1.singleton_class) }.uniq - [Object, Kernel, BasicObject, Class, Module]
+      files = above.flat_map do |mod|
+        made = ask(mod, :instance_methods, false) + ask(mod, :private_instance_methods, false) #: Array[Symbol]
+        name = ask(mod, :name)
+        [*made.map { |method| ask(mod, :instance_method, method).source_location&.first }, *(Object.const_source_location(name)&.first if name)]
+      end
+      found = {} #: Hash[String, String]
+      files.compact.uniq.sort.each do |file|
+        path = real(file) or next
+        dir, gem = gems.select { path.start_with?(_1.first) }.max_by { _1.first.size }
+        next if dir.nil? || gem.nil? || RAILS_GEMS.include?(gem)
+
+        RequestWrites.every(File.read(path, encoding: "UTF-8").scrub, "#{gem} #{path.delete_prefix(dir)}").each { |key, place| found[key] ||= place }
+      end
+      found.sort.to_h
+    rescue StandardError, LoadError
+      nil
+    end
+
     # Whether a default of a route is of a class that a request can hold.
     # @rbs value: untyped
     #: (untyped) -> bool
@@ -3910,7 +3944,8 @@ def self.check_scripts = @check_scripts
       parsers = dispatch::Request.parameter_parsers
       builder = dispatch::ParamBuilder
       json = ::JSON.method(:parse)
-      parsers.keys == [:json] && !own.nil? && parsers[:json].source_location&.first == own && !support.parse_json_times &&
+      kinds = [::String, ::Integer, ::Float, ::Array, ::TrueClass, ::FalseClass, ::NilClass, dispatch::Http::UploadedFile, Object.const_get("ActionController::Parameters")] #: Array[untyped]
+      kinds.all? { _1.instance_method(:presence).owner.equal?(::Object) } && parsers.keys == [:json] && !own.nil? && parsers[:json].source_location&.first == own && !support.parse_json_times &&
         builder.default.instance_of?(builder) && builder.default.singleton_methods.empty? &&
         json.owner.equal?(::JSON.singleton_class) && json.source_location&.first.to_s.end_with?("/json/common.rb") && parser.name.to_s.start_with?("JSON::Ext::")
     rescue StandardError, LoadError
