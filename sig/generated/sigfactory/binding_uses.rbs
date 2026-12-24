@@ -61,6 +61,26 @@ module Sigfactory
     # : (String, ?asserts: bool) -> Integer?
     def self.writer: (String, ?asserts: bool) -> Integer?
 
+    # The first line that may write a local of any frame, and the first one
+    # that reaches a frame only through a block of it, as `block.binding`
+    # does: a def that holds no block keeps its locals from that one. The
+    # receiver may be a TracePoint, which has the Binding of any frame, so
+    # who asks has to see that nothing hands the text one (traces?).
+    # @rbs text: String
+    # @rbs asserts: bool
+    # : (String, ?asserts: bool) -> [Integer?, Integer?]
+    def self.places: (String, ?asserts: bool) -> [ Integer?, Integer? ]
+
+    # What gives the Binding of any frame: a trace, and the inspector of
+    # frames that the gem debug_inspector writes in C, as binding_of_caller uses.
+    ANY_FRAME: Regexp
+
+    # Whether a text names what gives the Binding of a frame that holds no
+    # block. A comment counts too: the words are rare.
+    # @rbs text: String
+    # : (String) -> bool
+    def self.traces?: (String) -> bool
+
     # The locals of a method that hold the block it takes: its parameter,
     # and each one that another of them is written to.
     # @rbs node: Prism::DefNode

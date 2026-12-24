@@ -374,7 +374,7 @@ def self.check_scripts = @check_scripts
       graphql = graphql()
       held = reader.held_constants
       facts = {
-        sigfactory: 140,
+        sigfactory: 141,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -411,7 +411,7 @@ def self.check_scripts = @check_scripts
         patches: patches,
         config_options: config_options,
         load_hooks: load_hooks,
-        binding_writer: binding_writer(root),
+        **binding_writers(root),
         other_raises: other_raises(namespaces),
         class_named: class_named(root),
         association_targets: association_targets(models),
@@ -4286,13 +4286,15 @@ def self.check_scripts = @check_scripts
       false
     end
 
-    # The first place in the library files the app has loaded that takes the
-    # Binding of a caller's block and may write a local of the app's through
-    # it (BindingUses), as "gem path:line", or nil. A file that is loaded
-    # later is not asked, and a compiled one cannot be.
+    # The first place in the library files the app has loaded that may write
+    # a local of any frame of the app's through its Binding (BindingUses), as
+    # "gem path:line", and the first that needs a block of the frame, each
+    # nil where there is none. A place of the second kind in a library that
+    # names a TracePoint is of the first. A file that is loaded later is not
+    # asked, and a compiled one cannot be.
     # @rbs root: String
-    #: (String) -> String?
-    def self.binding_writer(root)
+    #: (String) -> { binding_writer: String?, block_binding_writer: String? }
+    def self.binding_writers(root)
       require_relative "binding_uses"
       gems = Gem.loaded_specs.values.filter_map { |spec| (dir = real(spec.full_gem_path)) && ["#{dir}/", spec.name] }
       ruby = RbConfig::CONFIG.values_at("rubylibdir", "rubyarchdir").compact.filter_map { real(_1) }.map { "#{_1}/" }
@@ -4311,21 +4313,32 @@ def self.check_scripts = @check_scripts
         end
         "#{name} #{file.delete_prefix(dir)}" unless BindingUses::PROMPTS.include?(name)
       end
+      by_block = {} #: Hash[String, String]
+      traced = Set.new #: Set[String]
       $LOADED_FEATURES.sort.each do |feature|
         next unless feature.end_with?(".rb") && (file = real(feature)) && (at = placed.call(file))
 
-        line = BindingUses.writer(File.read(file, encoding: "UTF-8"), asserts: at == BindingUses::ASSERTIONS_FILE) or next
-        return "#{at}:#{line}"
+        text = File.read(file, encoding: "UTF-8")
+        library = at.split.first.to_s
+        traced << library if BindingUses.traces?(text)
+        any, block = BindingUses.places(text, asserts: at == BindingUses::ASSERTIONS_FILE)
+        return { binding_writer: "#{at}:#{any}", block_binding_writer: nil } if any
+
+        by_block[library] ||= "#{at}:#{block}" if block
       end
+      if (library, = by_block.find { |name, _| traced.include?(name) })
+        return { binding_writer: by_block[library], block_binding_writer: nil }
+      end
+
       proc_methods.each do |name, file, line|
         # A method of a string that names no file shows no text to read, so
         # it counts, unless the text that ran the string is not asked.
         ran = file[/\A\(eval at (.+):\d+\)\z/, 1]
-        path = real(ran || file) or return "#{name} #{file}"
+        path = real(ran || file) or return { binding_writer: "#{name} #{file}", block_binding_writer: nil }
         at = placed.call(path) or next
-        return "#{at}:#{line}" if ran || BindingUses.own?(File.read(path, encoding: "UTF-8"), line)
+        by_block[at] ||= "#{at}:#{line}" if ran || BindingUses.own?(File.read(path, encoding: "UTF-8"), line)
       end
-      nil
+      { binding_writer: nil, block_binding_writer: by_block.values.first }
     end
 
     # What the calls in the files of the libraries pass that may reach each
@@ -8334,8 +8347,9 @@ def self.check_scripts = @check_scripts
       def displacing(method, gems, wrapped: true)
         require_relative "hands_on"
         # Psych is Ruby's own YAML also where the bundle holds a newer one. It
-        # gives every class a `yaml_tag`.
-        folders = [*[*gems, "psych"].filter_map { gem_folder(_1) }, "#{Reflect.real(RbConfig::CONFIG.fetch("rubylibdir"))}/"]
+        # gives every class a `yaml_tag`. Singleton is another: Active Job's
+        # serializers are singletons, which have a `dup` and a `clone` from it.
+        folders = [*[*gems, "psych", "singleton"].filter_map { gem_folder(_1) }, "#{Reflect.real(RbConfig::CONFIG.fetch("rubylibdir"))}/"]
         name = method.name.to_s
         while method
           file, line = method.source_location
