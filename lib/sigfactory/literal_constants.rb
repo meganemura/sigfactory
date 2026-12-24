@@ -44,6 +44,34 @@ module Sigfactory
     FREEZE = %w[freeze].freeze #: Array[String]
     ARITHMETIC = %w[+ - *].freeze #: Array[String]
 
+    DURATION = "::ActiveSupport::Duration" #: String
+    LIST = "::Array[untyped]" #: String
+    TABLE = "::Hash[untyped, untyped]" #: String
+    SET = "::Set[untyped]" #: String
+    PATH = "::Pathname" #: String
+    # Active Support's names on every number, the ones on Integer alone, and
+    # its sizes in bytes.
+    UNITS = %w[second seconds minute minutes hour hours day days week weeks fortnight fortnights].freeze #: Array[String]
+    CALENDAR = %w[month months year years].freeze #: Array[String]
+    SIZES = %w[byte bytes kilobyte kilobytes megabyte megabytes gigabyte gigabytes terabyte terabytes petabyte petabytes exabyte exabytes zettabyte zettabytes].freeze #: Array[String]
+    # What a call with no argument gives, by the type of its receiver. The
+    # booted app holds a value of that class under the constant, so each
+    # line says only that the class does not depend on the run.
+    GIVEN = {
+      "::Integer" => { **[*UNITS, *CALENDAR].to_h { [_1, DURATION] }, **SIZES.to_h { [_1, "::Integer"] } },
+      "::Float" => { **UNITS.to_h { [_1, DURATION] }, **SIZES.to_h { [_1, "::Float"] } },
+      DURATION => { "to_i" => "::Integer" },
+      LIST => { "to_a" => LIST, "to_set" => SET },
+      SET => { "to_a" => LIST, "to_set" => SET },
+      TABLE => { "to_a" => LIST, "keys" => LIST, "values" => LIST }
+    }.freeze #: Hash[String, Hash[String, String]]
+    # The calls of GIVEN, and freeze, that give the receiver itself, so a
+    # method on one is a method on the other.
+    SAME = %i[freeze to_a to_set].freeze #: Array[Symbol]
+    # Every name but an operator that a type here stands on.
+    NAMED_METHODS = [*FREEZE, *GIVEN.values.flat_map(&:keys), "merge", "join", "root"].uniq.freeze #: Array[String]
+    NUMBERS = %w[::Integer ::Float].freeze #: Array[String]
+
     EVALS = %i[eval class_eval module_eval instance_eval].freeze #: Array[Symbol]
     # The calls that run a method by the name in their first argument.
     SENDS = %i[send public_send __send__ try try!].freeze #: Array[Symbol]
@@ -100,8 +128,8 @@ module Sigfactory
     # quotes, as a symbol, assigned, or opened as a class.
     SPELLED = /(?:["']|::)([[:upper:]]\w*)["']|(?<!:):([[:upper:]]\w*)|#{ASSIGNED}|\b([[:upper:]]\w*)\s*,[^\n=]*=(?![=~>])
                |\brescue\b[^\n;]*=>\s*(?:[\w:]*::)?([[:upper:]]\w*)|\b(?:class|module|for)\s+(?:[\w:]*::)?([[:upper:]]\w*)/x #: Regexp
-    # The methods of FREEZE and ARITHMETIC such a text defines.
-    DEFINED = /\b(?:def\s+(?:[\w:]+\.)?|alias\s+:?)(freeze\b|[-+*](?!\*))/ #: Regexp
+    # The methods of NAMED_METHODS and ARITHMETIC such a text defines.
+    DEFINED = /\b(?:def\s+(?:[\w:]+\.)?|alias\s+:?)((?:#{NAMED_METHODS.join("|")})\b|[-+*](?!\*))/ #: Regexp
     # The encodings whose bytes Prism, Ruby, and a search here read alike. In
     # another, a character may end in the byte of a quote or a backslash.
     EXACT = [Encoding::UTF_8, Encoding::US_ASCII, Encoding::BINARY].freeze #: Array[Encoding]
@@ -123,14 +151,17 @@ module Sigfactory
     # Prism takes is read as Ruby, whatever its file is called, and a
     # template is searched too, as a comment of Ruby may be code there.
     # skipped are the folders whose files are in none of the three, and
-    # linked says that some of the texts are run through a link.
+    # linked says that some of the texts are run through a link. readable are
+    # the paths whose name the booted app shows in no library, so a value of
+    # another constant may read one.
     # @rbs texts: Hash[String, String]
     # @rbs templates: Array[String]
     # @rbs others: Array[String]
     # @rbs skipped: Array[String]
     # @rbs linked: bool
-    #: (Hash[String, String], ?Array[String], ?Array[String], ?skipped: Array[String], ?linked: bool) -> Hash[String, String]
-    def self.types(texts, templates = [], others = [], skipped: [], linked: false)
+    # @rbs readable: Array[String]
+    #: (Hash[String, String], ?Array[String], ?Array[String], ?skipped: Array[String], ?linked: bool, ?readable: Array[String]) -> Hash[String, String]
+    def self.types(texts, templates = [], others = [], skipped: [], linked: false, readable: [])
       none = {} #: Hash[String, String]
       ruby, rest = others.partition { ruby?(_1) }
       trees = texts.transform_values { tree(_1) }
@@ -150,7 +181,7 @@ module Sigfactory
       templates.each { reader.template(_1) }
       rest.each { reader.search(_1) }
       reader.run
-      reader.types
+      reader.types(readable)
     end
 
     # Whether Ruby runs the text, whatever its file is called.
@@ -199,6 +230,13 @@ module Sigfactory
       # @rbs @macros: Hash[Symbol, Array[Array[Prism::Node]]]
       # @rbs @apart: Set[String]
       # @rbs @started: bool
+      # The keys of hashes, which name no method, the writes by name, the
+      # names a value may read, and the type of each name asked, nil while it
+      # is asked.
+      # @rbs @keys: Set[Prism::Node]
+      # @rbs @named: Hash[String, Array[Write]]
+      # @rbs @readable: Set[String]
+      # @rbs @settled: Hash[String, String?]
 
       # unplaced are the trees of the texts whose path says nothing here.
       # handed has the names that a read a send calls by can give
@@ -227,6 +265,10 @@ module Sigfactory
         @own = nil
 
         @known = Set.new.compare_by_identity
+        @keys = Set.new.compare_by_identity
+        @named = {}
+        @readable = Set.new
+        @settled = {}
         @spelled = Set.new(RUBYS)
         @defined = Set.new
         @writes = []
@@ -276,16 +318,19 @@ module Sigfactory
         text.scan(DEFINED) { define($1.to_s) }
       end
 
-      #: () -> Hash[String, String]
-      def types
+      # @rbs readable: Array[String]
+      #: (Array[String]) -> Hash[String, String]
+      def types(readable)
         none = {} #: Hash[String, String]
         return none if @unknown || (@passing && @elsewhere)
 
-        @writes.group_by(&:name).each_with_object(none) do |(name, writes), found|
-          kinds = writes.map { type(_1.value) }.uniq
-          type = kinds.first
-          next if type.nil? || kinds.size > 1 || @reopened.include?(name) || @spelled.include?(name)
-
+        # A method given to an alias is on the value of the other name.
+        @writes.each { |write| shared(write.value)&.then { @reopened << _1 if @reopened.include?(write.name) } }
+        @named = @writes.group_by(&:name)
+        shown = readable.to_set
+        @readable = @named.select { |_, writes| writes.all? { shown.include?(_1.path.to_s) } }.keys.to_set
+        @named.each_with_object(none) do |(name, writes), found|
+          type = settled(name) or next
           writes.each { |write| (path = write.path) && found[path] = type }
         end
       end
@@ -303,7 +348,7 @@ module Sigfactory
           path ? path.split("::").each { write(_1) } : write(nil)
           nesting = nested(nesting, path)
         when Prism::SymbolNode, Prism::StringNode, Prism::XStringNode
-          spell(node.unescaped) unless @known.include?(node)
+          spell(node.unescaped, key: @keys.include?(node)) unless @known.include?(node)
           define(node.unescaped) if node.is_a?(Prism::SymbolNode) && ARITHMETIC.include?(node.unescaped) && !@known.include?(node)
         when Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode, Prism::InterpolatedXStringNode
           unless @known.include?(node)
@@ -324,7 +369,9 @@ module Sigfactory
           nesting = nil
         when Prism::ProgramNode then @program = node
         when Prism::StatementsNode then nil
-        when Prism::AssocNode then inline(node)
+        when Prism::AssocNode
+          @keys << node.key
+          inline(node)
         when Prism::ConstantWriteNode
           write(node.name.to_s, node.value, nesting && !nesting.empty? ? [*nesting, node.name].join("::") : nil)
         when Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantOperatorWriteNode, Prism::ConstantTargetNode
@@ -371,11 +418,13 @@ module Sigfactory
       end
 
       # A string or a symbol outside the forms this class knows.
-      #: (String) -> void
-      def spell(text)
+      # @rbs text: String
+      # @rbs key: bool -- whether it is the key of a hash
+      #: (String, ?key: bool) -> void
+      def spell(text, key: false)
         text = text.scrub
         @unknown = true if WRITERS.include?(text) || text == "ERB" || Outline::STRING_RUNNERS.include?(text)
-        define(text) if FREEZE.include?(text)
+        define(text) if FREEZE.include?(text) || (NAMED_METHODS.include?(text) && !key)
         named(text)
         code(text)
       end
@@ -442,7 +491,7 @@ module Sigfactory
       # The names a call or an alias defines, of those the types stand on.
       #: (Prism::Node?) -> void
       def defines(name)
-        [*HOOKS, *FREEZE, *ARITHMETIC].each { define(_1) if runner?(name, [_1]) }
+        [*HOOKS, *NAMED_METHODS, *ARITHMETIC].each { define(_1) if runner?(name, [_1]) }
       end
 
       #: (Array[String]) -> bool
@@ -583,7 +632,7 @@ module Sigfactory
       # the name may be handed to a call that defines it, as attr_accessor.
       #: (Prism::Node?) -> void
       def runs(node)
-        known([node]) if [*FREEZE, *ARITHMETIC].include?(literal(node))
+        known([node]) if [*NAMED_METHODS, *ARITHMETIC].include?(literal(node))
       end
 
       # A string such as "-" is most often text. It counts as the name of a
@@ -598,7 +647,7 @@ module Sigfactory
       # A refinement of a library may hold another freeze or +, and no
       # method of the class then shows it.
       #: () -> void
-      def refined = [*FREEZE, *ARITHMETIC].each { define(_1) }
+      def refined = [*NAMED_METHODS, *ARITHMETIC].each { define(_1) }
 
       # `render(inline: code)` runs a template that no file holds. The key
       # counts in any hash, which a call may be handed later.
@@ -881,9 +930,32 @@ module Sigfactory
         when Prism::RangeNode
           ends = [node.left, node.right].map { type(_1) }.uniq
           "::Range[#{ends.first}]" if ends.size == 1 && ends.first
-        when Prism::ArrayNode then "::Array[untyped]"
-        when Prism::HashNode then "::Hash[untyped, untyped]"
+        when Prism::ArrayNode then LIST
+        when Prism::HashNode then TABLE
+        when Prism::ConstantReadNode then settled(node.name.to_s) if @readable.include?(node.name.to_s)
         when Prism::CallNode then called(node)
+        end
+      end
+
+      # The one type that every write of the name gives. A value that reads
+      # its own name has none.
+      #: (String) -> String?
+      def settled(name)
+        return @settled[name] if @settled.key?(name)
+
+        @settled[name] = nil
+        return if @reopened.include?(name) || @spelled.include?(name)
+
+        kinds = @named.fetch(name).map { type(_1.value) }.uniq
+        @settled[name] = kinds.size == 1 ? kinds.first : nil
+      end
+
+      # The name of the constant whose very value a value is.
+      #: (Prism::Node?) -> String?
+      def shared(node)
+        case node
+        when Prism::ConstantReadNode then node.name.to_s
+        when Prism::CallNode then SAME.include?(node.name) ? shared(node.receiver) : nil
         end
       end
 
@@ -893,12 +965,30 @@ module Sigfactory
         return nil if receiver.nil? || node.block || node.safe_navigation?
 
         arguments = node.arguments&.arguments || []
-        if node.name == :freeze && arguments.empty?
-          return nil unless rubys?(FREEZE) && !receiver.is_a?(Prism::CallNode)
+        name = node.name.to_s
+        # Rails keeps the root as a Pathname, whatever the app sets it to.
+        return name == "join" && rubys?(%w[join root]) ? PATH : nil if receiver.slice.match?(/\A(?:::)?Rails\.root\z/)
 
-          type(receiver)
-        elsif ARITHMETIC.include?(node.name.to_s) && rubys?([node.name.to_s]) && arguments.size == 1
-          "::Integer" if type(receiver) == "::Integer" && type(arguments.first) == "::Integer"
+        on = type(receiver) if rubys?([name])
+        return nil if on.nil?
+
+        if arguments.empty? then FREEZE.include?(name) ? on : GIVEN.dig(on, name)
+        elsif ARITHMETIC.include?(name) then sum(name, on, type(arguments.first)) if arguments.size == 1
+        elsif name == "merge" && on == TABLE && arguments.all? { hash?(_1) } then on
+        end
+      end
+
+      #: (Prism::Node) -> bool
+      def hash?(node) = node.is_a?(Prism::KeywordHashNode) || type(node) == TABLE
+
+      # What an operator gives. A number hands a Duration to the Duration, and
+      # a product of two durations is left out.
+      #: (String, String, String?) -> String?
+      def sum(name, left, right)
+        both = [left, right]
+        if both.all? { NUMBERS.include?(_1) } then both.include?("::Float") ? "::Float" : "::Integer"
+        elsif both.include?(DURATION) && both.all? { _1 == DURATION || NUMBERS.include?(_1) } then name == "*" && both.uniq.size == 1 ? nil : DURATION
+        elsif both == [LIST, LIST] && name != "*" then LIST
         end
       end
     end

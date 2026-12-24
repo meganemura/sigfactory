@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "changed_reads"
+require_relative "named_writes"
 require_relative "collection_flow"
 require_relative "next_values"
 require_relative "outline"
@@ -102,12 +103,13 @@ module Sigfactory
 
     # The reads of the steady results (SteadyResults) that the checker took as
     # not nil after a test, where a node between the two may give another
-    # value. The checker refuses each call on such a read with no mark on the
-    # method, so what cannot be read counts here too: the mark takes away the
-    # refusals that are false for sure and no other. Of a read that is passed
-    # on, or given back, it may have refused nothing, so there only a node
-    # that names the object counts. read_only names the methods that change
-    # nothing.
+    # value: it writes a variable that the reader's body reads, in the text or
+    # through the project's own methods (NamedWrites). Any call that cannot be
+    # read counted before, as it does for a type (of), and then
+    # `return unless note` held for nothing past a `log("sent")`. Of a read
+    # that is passed on, or given back, the checker may have refused nothing,
+    # so there only a node that names the object counts. read_only names the
+    # methods that change nothing.
     # @rbs texts: Hash[String, String]
     # @rbs calls: Array[Parameters::Call]
     # @rbs steady: Set[String]
@@ -121,7 +123,8 @@ module Sigfactory
       raises = ChangedReads.own_raise?(texts.values)
       by_place = ChangedReads.places(calls)
       effects = ChangedReads::Effects.new({}, by_place, steady, Set.new, {})
-      texts.sort.flat_map { |path, text| reading.include?(path) ? Bodies.new(path, text, by_place, steady, read_only, {}, effects).unsure(defined, raises) : [] }
+      named = NamedWrites.new(texts, by_place)
+      texts.sort.flat_map { |path, text| reading.include?(path) ? Bodies.new(path, text, by_place, steady, read_only, {}, effects).unsure(defined, raises, named) : [] }
     end
 
     # What the rounds of a run withhold. A def without its type can take the
@@ -523,25 +526,30 @@ module Sigfactory
     # One file's reads of the results that are steady by their bodies.
     class Bodies < Code
       # @rbs @object: String?
+      # @rbs @told: bool
+      # @rbs @named: NamedWrites
+      # @rbs @reads: Set[String]
+      # @rbs @locals: Hash[Symbol, Set[String]]
 
       # @rbs defined: Names
       # @rbs raises: bool
-      #: (Names, bool) -> Array[ChangedReads::Read]
-      def unsure(defined, raises)
+      # @rbs named: NamedWrites
+      #: (Names, bool, NamedWrites) -> Array[ChangedReads::Read]
+      def unsure(defined, raises, named)
         @defined = defined
+        @named = named
+        @reads = Set.new
         @raises = raises
         # A test in the body of a class, or in no class, narrows too.
         scopes = [@root, *@parents.keys].grep_v(Prism::StatementsNode).select { SCOPES.include?(_1.class) }
-        scopes.flat_map { |scope| reads_of(body_nodes(scope)) }
+        scopes.flat_map do |scope|
+          nodes = body_nodes(scope)
+          @locals = NamedWrites.locals(scope, nodes)
+          reads_of(nodes)
+        end
       end
 
       private
-
-      # Reads of Ruby's own collections that run nothing but their block.
-      LISTS = %i[[] at fetch first last take drop size length empty? any? all? none? one? each each_with_index each_pair each_key each_value reverse_each
-                 map collect flat_map filter_map select filter reject find detect partition reverse compact to_a to_h keys values].to_set.freeze #: Set[Symbol]
-      COLLECTIONS = Set["::Array", "::Hash", "::Range", "::Enumerable", "::Enumerator"].freeze #: Set[String]
-      LITERALS = [Prism::IntegerNode, Prism::StringNode, Prism::SymbolNode].freeze #: Array[singleton(Prism::Node)]
 
       # What holds code of its own.
       SCOPES = [Prism::ProgramNode, Prism::DefNode, Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode].freeze #: Array[singleton(Prism::Node)]
@@ -557,9 +565,10 @@ module Sigfactory
           # read told it so, by whatever form of a test.
           told = receiver_of(node)
           tests = reads.filter_map { |other, same| other if same == key && before?(other, node, node) && (told || test?(other)) }
-          @object = value(node.receiver) unless told
+          @object = value(node.receiver)
+          @told = told
+          @reads = read_by(node)
           test, change = change_after(nodes, key, tests, node)
-          @object = nil
           next unless test && change
 
           location = node.location
@@ -600,55 +609,147 @@ module Sigfactory
         tested?(node) || ((parent.is_a?(Prism::CaseNode) || parent.is_a?(Prism::CaseMatchNode)) && parent.predicate.equal?(node))
       end
 
-      # A body reads any variable and any text, so a write of each may change
-      # what it gives.
+      # The variables that a read stands on: those of its reader's body, and of
+      # each reader on the way to it.
+      # @rbs node: Prism::Node?
+      #: (Prism::Node?) -> Set[String]
+      def read_by(node)
+        case node
+        when Prism::CallNode then @named.reads(node.name) | read_by(node.receiver)
+        when Prism::InstanceVariableReadNode then Set[node.name.to_s]
+        else Set.new
+        end
+      end
+
+      # Whether the node writes what the read stands on, by what the project's
+      # own methods show, or hands the object to a method that no text and no
+      # signature shows.
       # @rbs node: Prism::Node
       # @rbs key: String
       #: (Prism::Node, String) -> bool
       def may_change?(node, key)
         case node
-        when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableOrWriteNode,
-             Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableTargetNode, Prism::ConstantWriteNode, Prism::ConstantPathWriteNode then true
-        when Prism::CallNode then super && names?(node)
-        else super
+        when Prism::YieldNode, Prism::SuperNode, Prism::ForwardingSuperNode then true
+        when Prism::LocalVariableWriteNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableOrWriteNode,
+             Prism::LocalVariableAndWriteNode, Prism::LocalVariableTargetNode then key.split.include?("lvar:#{node.name}") || asks?(node)
+        when Prism::CallNode then (@told || names?(node)) && (hit?(@named.written(node, @path, @locals)) || unread?(node) || behind?(node) || asks_given?(node, calls_at(node)))
+        else hit?(@named.written(node, @path, @locals)) || asks?(node)
         end
       end
 
+      # @rbs written: Set[String]
+      #: (Set[String]) -> bool
+      def hit?(written) = written.include?(NamedWrites::ANYTHING) || written.intersect?(@reads)
+
+      # Whether a def of the project by one of the names writes what the read
+      # stands on.
+      #: (Array[Symbol]) -> bool
+      def asked_hit?(names) = names.any? { @named.defines?(_1) && hit?(@named.writes(_1)) }
+
+      # Whether the call hands the object of the read to a method that nothing
+      # shows.
+      # @rbs node: Prism::CallNode
+      #: (Prism::CallNode) -> bool
+      def unread?(node)
+        return false if ChangedReads::READ_ONLY.include?(node.name) || @named.defines?(node.name) || !calls_at(node).flat_map(&:reached).empty?
+
+        (node.arguments&.arguments || []).any? { value(_1) == @object }
+      end
+
+      # Whether a library's method that the call reached runs one of the
+      # project's: each for map, <=> for `<`, to_proc for `&one`, a method by
+      # its name for `&:drop`, and method_missing for a name with no def.
+      # @rbs node: Prism::CallNode
+      #: (Prism::CallNode) -> bool
+      def behind?(node)
+        reached = calls_at(node).flat_map(&:reached)
+        names = [] #: Array[Symbol]
+        names << :each if reached.any? { _1.start_with?("::Enumerable#") }
+        names << :<=> if reached.any? { _1.start_with?("::Comparable#") }
+        names.concat(OF_ELEMENTS.fetch(node.name, [])) if reached.any? { _1.start_with?("::Array#", "::Hash#", "::Enumerable#") }
+        names << :method_missing if (reached.empty? && !@named.defines?(node.name)) || NamedWrites::SENDS.include?(node.name)
+        if (block = node.block).is_a?(Prism::BlockArgumentNode)
+          given = block.expression
+          names << (given.is_a?(Prism::SymbolNode) ? given.unescaped.to_sym : :to_proc)
+        end
+        asked_hit?(names)
+      end
+
+      # What a list asks its elements for, by the list's method.
+      OF_ELEMENTS = {
+        join: %i[to_s to_str to_ary], inspect: %i[inspect], to_s: %i[inspect], flatten: %i[to_ary], sum: %i[+ coerce],
+        sort: %i[<=>], sort_by: %i[<=>], min: %i[<=>], max: %i[<=>], minmax: %i[<=>], uniq: %i[hash eql?], tally: %i[hash eql?], group_by: %i[hash eql?],
+        include?: %i[==], index: %i[==], delete: %i[==], count: %i[==], "==": %i[==], "-": %i[hash eql? ==], "&": %i[hash eql? ==], "|": %i[hash eql? ==]
+      }.freeze #: Hash[Symbol, Array[Symbol]]
+
+      # What Ruby's own methods ask an argument for, of CONVERSIONS: a name
+      # such as call or each is one that the app calls by itself.
+      GIVEN = (CONVERSIONS - %i[+ each begin end size write call method_missing respond_to? respond_to_missing?]).freeze #: Array[Symbol]
+
       # A refusal that a method's own mark takes away is false but where such
       # a call changes the object, and most texts hold one: `check` stays
-      # quiet there.
+      # quiet but where the project's def of the asked name writes what the
+      # read stands on, as a to_s that clears the note does in `"#{self}"`.
+      # @rbs node: Prism::Node
       #: (Prism::Node) -> bool
-      def asks?(_node) = false
+      def asks?(node)
+        return false unless super
 
-      # @rbs _node: Prism::CallNode
-      # @rbs _rows: Array[Parameters::Call]
+        names, asked = asked_of(node)
+        asked_hit?(names) && (@told || asked.any? { value(_1) == @object })
+      end
+
+      # The names Ruby asks for at a node, with the values it asks.
+      # @rbs node: Prism::Node
+      #: (Prism::Node) -> [Array[Symbol], Array[Prism::Node?]]
+      def asked_of(node)
+        case node
+        when Prism::EmbeddedStatementsNode then [%i[to_s], [node.statements&.body&.last]]
+        when Prism::EmbeddedVariableNode then [%i[to_s], [node.variable]]
+        when Prism::MultiWriteNode then [%i[to_ary], [node.value]]
+        when Prism::SplatNode then [%i[to_a], [node.expression]]
+        when Prism::AssocSplatNode then [%i[to_hash], [node.value]]
+        when Prism::ForNode then [%i[each], [node.collection]]
+        when Prism::WhenNode
+          parent = @parents[node]
+          [%i[=== ==], [*node.conditions, (parent.predicate if parent.is_a?(Prism::CaseNode))]]
+        when Prism::CaseMatchNode then [%i[=== == deconstruct deconstruct_keys], [node.predicate]]
+        when Prism::MatchPredicateNode, Prism::MatchRequiredNode then [%i[=== == deconstruct deconstruct_keys], [node.value]]
+        when Prism::AssocNode then [%i[hash eql?], [node.key]]
+        when Prism::RangeNode then [%i[<=>], [node.left, node.right]]
+        else [[], []]
+        end
+      end
+
+      # @rbs node: Prism::Node
+      #: (Prism::Node) -> String
+      def describe(node)
+        name = asked_of(node).first.find { asked_hit?([_1]) }
+        name ? "#{name}, which Ruby calls for `#{node.location.slice.lines.first.to_s.strip}`," : super
+      end
+
+      # @rbs node: Prism::CallNode
+      # @rbs rows: Array[Parameters::Call]
       #: (Prism::CallNode, Array[Parameters::Call]) -> bool
-      def asks_given?(_node, _rows) = false
+      def asks_given?(node, rows)
+        return true if asked_hit?(ANSWERED_BY[node.name] || []) && (@told || value(node.receiver) == @object)
+        # What a method of the project asks stands in its own body.
+        return false unless !@named.defines?(node.name) && asked_hit?(GIVEN) && super
+
+        (node.arguments&.arguments || []).each_with_index.any? do |argument, at|
+          next false if constant?(argument) || plain?(argument)
+          # The checker says that the argument is a text or a number.
+          next false if !rows.empty? && rows.all? { |row| row.spread.nil? && of_values?(row.arguments[at]&.last) }
+
+          @told || value(argument) == @object
+        end
+      end
 
       # Whether the call is on the object of the read or takes it, where only
       # such a call counts.
       # @rbs node: Prism::CallNode
       #: (Prism::CallNode) -> bool
-      def names?(node)
-        object = @object or return true
-        value(node.receiver) == object || (node.arguments&.arguments || []).any? { value(_1) == object }
-      end
-
-      # @rbs node: Prism::CallNode
-      #: (Prism::CallNode) -> bool
-      def changes_nothing?(node)
-        return false if IN_PLACE.include?(node.name) || (node.name.end_with?("!") && node.name != :!)
-        return true if super
-        return false if node.block.is_a?(Prism::BlockArgumentNode)
-
-        reached = calls_at(node).flat_map(&:reached)
-        return true if !reached.empty? && reached.all? { @pure.include?(_1) || @read_only.include?(_1) }
-
-        # A list asks its elements nothing where it takes nothing to compare
-        # them with. What its block does is a node of its own.
-        LISTS.include?(node.name) && !@defined.include?(node.name) && !reached.empty? && reached.all? { COLLECTIONS.include?(_1.split("#").first.to_s) } &&
-          (node.arguments&.arguments || []).all? { LITERALS.include?(_1.class) }
-      end
+      def names?(node) = value(node.receiver) == @object || (node.arguments&.arguments || []).any? { value(_1) == @object }
     end
   end
 end

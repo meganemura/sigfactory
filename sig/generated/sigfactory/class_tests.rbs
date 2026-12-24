@@ -12,7 +12,9 @@ module Sigfactory
   # The whole def counts, whatever the value goes to: such tests are rare. A
   # test for nil is not, so it counts only where the def reads the value
   # again where the test says that it is nil. A value that the checker typed
-  # keeps its type, since its class is known without the test.
+  # keeps its type, since its class is known without the test, but for one
+  # typed as a TimeWithZone or a Duration: the checker takes the branch where
+  # `5.minutes.is_a?(Integer)` holds for one of an Integer.
   #
   # Which objects do so is read from Active Support (PASSES), and any class
   # counts where a text names another class of the booted app whose objects
@@ -42,6 +44,13 @@ module Sigfactory
     # A text of a project that nothing boots which may load Active Support.
     TIMED: Regexp
 
+    # The types that the checker writes for an object of one of them. A
+    # TimeWithZone says of Time alone that it is one, and a Duration of
+    # whatever its number is, a module of the app's own among them.
+    ZONED: Regexp
+
+    LENGTH: Regexp
+
     # A text that may hold such a test.
     MAY: Regexp
 
@@ -65,6 +74,10 @@ module Sigfactory
     # @rbs text: String
     # : (String) -> bool
     def may?: (String) -> bool
+
+    # Whether Active Support may be loaded.
+    # : () -> bool
+    def timed?: () -> bool
 
     # @rbs text: String
     # @rbs calls: Array[Parameters::Call]
@@ -110,6 +123,13 @@ module Sigfactory
     # @rbs &type: (Parameters::Call) -> String?
     # : (Prism::CallNode, Hash[[Integer, String], Array[Parameters::Call]], ?Prism::Node?) { (Parameters::Call) -> String? } -> bool
     def untyped?: (Prism::CallNode, Hash[[ Integer, String ], Array[Parameters::Call]], ?Prism::Node?) { (Parameters::Call) -> String? } -> bool
+
+    # Whether a value that may be a Duration is asked for any class but that.
+    # @rbs node: Prism::CallNode
+    # @rbs asked: Prism::Node?
+    # @rbs rows: Hash[[Integer, String], Array[Parameters::Call]]
+    # : (Prism::CallNode, Prism::Node?, Hash[[Integer, String], Array[Parameters::Call]]) -> bool
+    def length?: (Prism::CallNode, Prism::Node?, Hash[[ Integer, String ], Array[Parameters::Call]]) -> bool
 
     # Whether the def reads a value with no type where a `nil?` on it said
     # yes: an object of a library may say so of itself, as Mime::NullType

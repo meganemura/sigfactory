@@ -3,6 +3,7 @@
 
 require "prism"
 require "set"
+require_relative "library_cache"
 
 module Sigfactory
   # Finds the methods of the libraries that define a method by a name they are
@@ -89,6 +90,19 @@ module Sigfactory
       :library #: String
     )
 
+    # A definer as the texts alone show it, before the process says which
+    # modules it mixes in: mixed says that a text extends something with it.
+    Shown = Data.define(
+      :owner, #: String
+      :name, #: String
+      :kind, #: String
+      :hidden, #: bool
+      :keywords, #: bool
+      :mixed, #: bool
+      :places #: Array[String]
+    )
+
+    # @rbs @cache: LibraryCache
     # @rbs @files: Array[String]
     # @rbs @asked: Array[String]
     # @rbs @library: ^(String) -> String
@@ -106,9 +120,11 @@ module Sigfactory
 
     # @rbs files: Array[String]
     # @rbs asked: Array[String]
+    # @rbs cache: LibraryCache
     # @rbs &library: (String) -> String
-    #: (Array[String], Array[String]) { (String) -> String } -> void
-    def initialize(files, asked, &library)
+    #: (Array[String], Array[String], ?cache: LibraryCache) { (String) -> String } -> void
+    def initialize(files, asked, cache: LibraryCache.new, &library)
+      @cache = cache
       @files = files
       @asked = asked
       @library = library
@@ -136,40 +152,8 @@ module Sigfactory
     def definers(within, extended)
       texts = {} #: Hash[String, Hash[String, String]]
       @files.each { |file| (texts[library(file)] ||= {})[file] = File.binread(file) if File.file?(file) }
-      # A bare name may be another library's module of that name.
-      texts.each { |library, files| files.each_value { |text| text.b.scan(EXTENDS) { |(name)| @extended << (name.to_s.include?("::") ? name.to_s : "#{library} #{name}") } } }
-      seeds = [*DEFINERS.keys, *BUILT_IN.keys, *EVALS, WRITTEN]
-      words = texts.keys.to_h { [_1, seeds] } #: Hash[String, Array[String]]
-      known = texts.keys.to_h { [_1, seeds.to_set] } #: Hash[String, Set[String]]
-      found = {} #: Hash[Method, Set[String]]
-      until words.empty?
-        words.each { |library, names| open(library, texts.fetch(library), names) }
-        @owned = @methods.group_by { [_1.name, _1.owner] }
-        @lasts = @methods.group_by { [_1.name, last(_1.owner), _1.library] }
-        @inside = @methods.group_by { [_1.name, _1.library] }
-        found = reached
-        words = {}
-        found.each_key do |method|
-          name = method.name == "initialize" ? last(method.owner) : method.name
-          (CORE.include?(method.owner) ? texts.keys : [method.library]).each { |library| (words[library] ||= []) << name if !name.empty? && known.fetch(library).add?(name) }
-        end
-        @held.each { |library, name| (words[library] ||= []) << name if known.fetch(library).add?(name) }
-      end
-      made = found.group_by { |method, _| [method.owner, method.name] }.flat_map { |_, each| each.group_by { |method, _| method.singleton }.values }.filter_map do |each|
-        method = each.fetch(0).fetch(0)
-        owner = method.owner
-        name = method.name
-        next if DEFINERS.key?(name)
-
-        last = last(owner)
-        kind = if name == "initialize" || method.singleton then "singleton"
-               elsif @functions.include?([owner, name]) then "singleton"
-               elsif CORE.include?(owner) then "core"
-               else @classes.include?(owner) ? "class" : "module"
-               end
-        # An app may give String another ==, whose answer is no true or false.
-        Definer.new(owner: owner, name: name == "initialize" ? "new" : name, kind: kind, hidden: @hidden.include?([owner, name]), keywords: each.all? { |method, _| method.keywords },
-                    within: within.include?(owner), extended: last.eql?("ClassMethods") || extended.include?(owner) || @extended.include?(owner) || each.any? { |method, _| @extended.include?("#{method.library} #{last}") }, places: each.flat_map { |_, places| places.to_a }.uniq.sort)
+      made = shown(texts).map do |each|
+        Definer.new(owner: each.owner, name: each.name, kind: each.kind, hidden: each.hidden, keywords: each.keywords, within: within.include?(each.owner), extended: each.mixed || extended.include?(each.owner), places: each.places)
       end
       made += BUILT_IN.map do |full, places|
         owner, _, name = full.partition(".")
@@ -205,6 +189,64 @@ module Sigfactory
     end
 
     private
+
+    # The definers of the texts, by the library of each: read again only
+    # where a text, its library, or an asked name is another one than the last
+    # boot's. No path is part of the answer.
+    # @rbs texts: Hash[String, Hash[String, String]]
+    #: (Hash[String, Hash[String, String]]) -> Array[Shown]
+    def shown(texts)
+      key = LibraryCache.key(__FILE__)
+      LibraryCache.add(key, @asked.sort.join("\n"))
+      texts.each do |library, files|
+        LibraryCache.add(key, "#{library} #{files.size}")
+        files.each_value { LibraryCache.add(key, _1) }
+      end
+      kept = @cache.read("name_definers", key.hexdigest)
+      return kept.map { |owner, name, kind, hidden, keywords, mixed, places| Shown.new(owner:, name:, kind:, hidden:, keywords:, mixed:, places:) } if kept
+
+      read(texts).tap { |found| @cache.write("name_definers", key.hexdigest, found.map { |each| [each.owner, each.name, each.kind, each.hidden, each.keywords, each.mixed, each.places] }) }
+    end
+
+    # @rbs texts: Hash[String, Hash[String, String]]
+    #: (Hash[String, Hash[String, String]]) -> Array[Shown]
+    def read(texts)
+      # A bare name may be another library's module of that name.
+      texts.each { |library, files| files.each_value { |text| text.b.scan(EXTENDS) { |(name)| @extended << (name.to_s.include?("::") ? name.to_s : "#{library} #{name}") } } }
+      seeds = [*DEFINERS.keys, *BUILT_IN.keys, *EVALS, WRITTEN]
+      words = texts.keys.to_h { [_1, seeds] } #: Hash[String, Array[String]]
+      known = texts.keys.to_h { [_1, seeds.to_set] } #: Hash[String, Set[String]]
+      found = {} #: Hash[Method, Set[String]]
+      until words.empty?
+        words.each { |library, names| open(library, texts.fetch(library), names) }
+        @owned = @methods.group_by { [_1.name, _1.owner] }
+        @lasts = @methods.group_by { [_1.name, last(_1.owner), _1.library] }
+        @inside = @methods.group_by { [_1.name, _1.library] }
+        found = reached
+        words = {}
+        found.each_key do |method|
+          name = method.name == "initialize" ? last(method.owner) : method.name
+          (CORE.include?(method.owner) ? texts.keys : [method.library]).each { |library| (words[library] ||= []) << name if !name.empty? && known.fetch(library).add?(name) }
+        end
+        @held.each { |library, name| (words[library] ||= []) << name if known.fetch(library).add?(name) }
+      end
+      found.group_by { |method, _| [method.owner, method.name] }.flat_map { |_, each| each.group_by { |method, _| method.singleton }.values }.filter_map do |each|
+        method = each.fetch(0).fetch(0)
+        owner = method.owner
+        name = method.name
+        next if DEFINERS.key?(name)
+
+        last = last(owner)
+        kind = if name == "initialize" || method.singleton then "singleton"
+               elsif @functions.include?([owner, name]) then "singleton"
+               elsif CORE.include?(owner) then "core"
+               else @classes.include?(owner) ? "class" : "module"
+               end
+        # An app may give String another ==, whose answer is no true or false.
+        Shown.new(owner: owner, name: name == "initialize" ? "new" : name, kind: kind, hidden: @hidden.include?([owner, name]), keywords: each.all? { |method, _| method.keywords },
+                  mixed: last.eql?("ClassMethods") || @extended.include?(owner) || each.any? { |method, _| @extended.include?("#{method.library} #{last}") }, places: each.flat_map { |_, places| places.to_a }.uniq.sort)
+      end
+    end
 
     # The last part of a constant's name.
     # @rbs owner: String
@@ -301,13 +343,16 @@ module Sigfactory
     def open(library, texts, names)
       # `attr_reader :size` hands on no parameter, and most files hold one.
       pattern = /(?<![\w@])(?:#{Regexp.union(names).source})(?!\w|\s*\(?\s*:\w)/n
-      texts.select { |_, text| text.match?(pattern) }.each do |file, text|
+      # Most texts hold none of the names, and a plain search says so several
+      # times faster than the pattern does.
+      plain = names.map(&:b)
+      texts.select { |_, text| plain.any? { text.include?(_1) } && text.match?(pattern) }.each do |file, text|
         texts.delete(file)
         result = Prism.parse(text)
         walk(result.value, [], false, library) if result.success?
       end
       waiting = @waiting.fetch(library, [])
-      @waiting[library] = waiting.reject { |each| each.node.slice.b.match?(pattern) && hands(each) }
+      @waiting[library] = waiting.reject { |each| (text = each.node.slice.b) && plain.any? { text.include?(_1) } && text.match?(pattern) && hands(each) }
     end
 
     # @rbs file: String

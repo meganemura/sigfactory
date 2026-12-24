@@ -12,6 +12,15 @@ class SignaturesTest < Minitest::Test
   def collected = @collected ||= Sigfactory::Signatures.of(Shop::Collection.facts, Shop::Collection.declarations, Shop.outlines)
   def order = written.fetch("order.rbs")
 
+  # Whether a name that a text opens is no controller's, as the rule on what a
+  # controller's action gives asks it.
+  def test_what_kind_a_name_is_of
+    writer = Sigfactory::Signatures::Writer.new(Shop.facts, Shop.declarations, [], [], files: false)
+    { "Order" => "class", "ReceiptMailer" => "controller", "ReceiptMailer::HelperMethods" => "module", "String" => "class", "Comparable" => "space", "Object" => nil, "ActionMailer::Base" => nil, "ActionController::Base" => nil, "Nobody" => nil }.each do |name, kind|
+      assert_equal [name, kind], [name, writer.own_kind(name)]
+    end
+  end
+
   def test_controller_render_requires_a_namespace_to_emit_on
     rows = %w[LocalController EngineController].map do |name|
       { "controller" => name, "templates" => "bot", "partials" => "bot" }
@@ -131,7 +140,7 @@ class SignaturesTest < Minitest::Test
         def customer: () -> (_CustomerEntity | ::Hash[untyped, untyped] | ::OpenStruct | nil | _Many[(_CustomerEntity | ::Hash[untyped, untyped] | ::OpenStruct | nil | _Many[(_CustomerEntity | ::Hash[untyped, untyped] | ::OpenStruct | nil)])])
         def lines: () -> untyped
         def paid: () -> (bool | nil)
-        def total: () -> (::Integer | nil)
+        def total: () -> (::Integer | ::ActiveSupport::Duration | nil)
       end
     RBS
     present = text[/^class ::Grape::Endpoint\n.*?^end\n/m].to_s
@@ -921,5 +930,30 @@ class SignaturesTest < Minitest::Test
     # quantity has no super fact, and Order's record interface holds note.
     refute_match(/^  def quantity: \(\) -> ::Integer/, item)
     refute_match(/Generated(Attribute|Association)Methods/, on.fetch("order.rbs"))
+  end
+
+  def test_a_name_every_value_answers_alike_has_its_type_where_a_signature_gives_none
+    written = <<~RBS
+      class ::Order < ::ApplicationRecord
+        def `==`: (untyped other) ?{ (untyped) -> untyped } -> untyped
+        %a{pure} def blank?: () -> untyped
+        def present?: () -> ::String
+        def self.nil?: () -> untyped
+        def notblank?: () -> untyped
+        def == : (untyped) -> untyped
+      end
+    RBS
+
+    assert_equal <<~RBS, Sigfactory::Signatures.answering(written, { "==" => "bool?", "blank?" => "bool", "present?" => "bool", "nil?" => "bool" })
+      class ::Order < ::ApplicationRecord
+        def `==`: (untyped other) ?{ (untyped) -> untyped } -> bool?
+        %a{pure} def blank?: () -> bool
+        def present?: () -> ::String
+        def self.nil?: () -> bool
+        def notblank?: () -> untyped
+        def == : (untyped) -> untyped
+      end
+    RBS
+    assert_equal written, Sigfactory::Signatures.answering(written, {})
   end
 end

@@ -40,8 +40,9 @@ module Sigfactory
     # of there, or the one the checker gave the receiver, NONE for a value
     # that is no object of the app's, UNKNOWN for one the checker gave no type, and ANY where nothing shows it. counts
     # is how many positional arguments the call may pass, nil where that is
-    # not shown, keys says that it writes a keyword, and open that it
-    # reaches no private method.
+    # not shown, keys says that it writes a keyword, open that it
+    # reaches no private method, and apart that the receiver's text names no
+    # controller (ControllerReach).
     class Place < Data
       attr_reader name(): String
 
@@ -59,12 +60,14 @@ module Sigfactory
 
       attr_reader open(): bool
 
-      def self.new: (String name, String how, String path, Integer? line, String? owner, Array[Integer]? counts, bool keys, bool open) -> instance
-                  | (name: String, how: String, path: String, line: Integer?, owner: String?, counts: Array[Integer]?, keys: bool, open: bool) -> instance
+      attr_reader apart(): bool
 
-      def self.members: () -> [ :name, :how, :path, :line, :owner, :counts, :keys, :open ]
+      def self.new: (String name, String how, String path, Integer? line, String? owner, Array[Integer]? counts, bool keys, bool open, bool apart) -> instance
+                  | (name: String, how: String, path: String, line: Integer?, owner: String?, counts: Array[Integer]?, keys: bool, open: bool, apart: bool) -> instance
 
-      def members: () -> [ :name, :how, :path, :line, :owner, :counts, :keys, :open ]
+      def self.members: () -> [ :name, :how, :path, :line, :owner, :counts, :keys, :open, :apart ]
+
+      def members: () -> [ :name, :how, :path, :line, :owner, :counts, :keys, :open, :apart ]
     end
 
     # A method the caller asks about: where its defs open, whether it may be
@@ -123,6 +126,9 @@ module Sigfactory
 
     ANY: String
 
+    # Self in a block outside every class and def.
+    LOOSE: String
+
     NONE: String
 
     UNKNOWN: String
@@ -163,6 +169,11 @@ module Sigfactory
     # The calls whose block runs on another self.
     MOVES: Array[String]
 
+    # The words of a call or a hook that gives the names of methods.
+    LISTS: Regexp
+
+    LOOKS: Regexp
+
     # What the walk is in: the class or module written around it, the line
     # of the def, its name, whether it is directly in a class body, and
     # whether a block is around it in the def.
@@ -197,6 +208,13 @@ module Sigfactory
 
     @remade: Hash[String, bool]
 
+    @given: Hash[String, bool]
+
+    @spelled: Set[String]?
+
+    # whether some text asks a class or an object for the names of its methods, or is told each one
+    @listed: bool
+
     @texts: Hash[String, String]
 
     @holds: ^(String, String) -> bool
@@ -229,6 +247,10 @@ module Sigfactory
 
     @above: Hash[String, String?]
 
+    @reach: ControllerReach
+
+    @page: bool
+
     # texts are the app's Ruby, checked or not; pages the Ruby that its
     # templates compile to; words the texts that are not read as code; holds says whether a class of the app
     # holds a module of Rails.
@@ -238,8 +260,12 @@ module Sigfactory
     # @rbs holds: ^(String, String) -> bool
     # @rbs types: Hash[[String, Integer, String], Array[String]] -- by the path, line, and name of a call, what the checker gave its receivers
     # @rbs definitions: Array[Redefined::Definition] -- every definition the texts make
-    # : (Hash[String, String], Hash[String, String], Array[String], ^(String, String) -> bool, ?Hash[[String, Integer, String], Array[String]], ?definitions: Array[Redefined::Definition]) -> void
-    def initialize: (Hash[String, String], Hash[String, String], Array[String], ^(String, String) -> bool, ?Hash[[ String, Integer, String ], Array[String]], ?definitions: Array[Redefined::Definition]) -> void
+    # @rbs relations: Set[String] -- the names of the models' associations
+    # @rbs code: Array[String] -- the parts of words that are code and no data
+    # @rbs owned: (^(String) -> String?)? -- "class" or "module" for a name of the app's own that the booted app holds
+    # @rbs mixed: ^(String, String) -> bool -- whether the booted app shows a module on what holds another
+    # : (Hash[String, String], Hash[String, String], Array[String], ^(String, String) -> bool, ?Hash[[String, Integer, String], Array[String]], ?definitions: Array[Redefined::Definition], ?relations: Set[String], ?code: Array[String], ?owned: (^(String) -> String?)?, ?mixed: ^(String, String) -> bool) -> void
+    def initialize: (Hash[String, String], Hash[String, String], Array[String], ^(String, String) -> bool, ?Hash[[ String, Integer, String ], Array[String]], ?definitions: Array[Redefined::Definition], ?relations: Set[String], ?code: Array[String], ?owned: (^(String) -> String?)?, ?mixed: ^(String, String) -> bool) -> void
 
     # The methods whose value nobody reads: the largest set in which each
     # one is only read by another of the set, since a ring of methods that
@@ -319,6 +345,18 @@ module Sigfactory
     # : (String) -> bool
     def remade?: (String) -> bool
 
+    # Whether the app may give a method that takes a block a body by another
+    # way than a def. A name that a text computes may be spelled in any file,
+    # as in a list that a constant holds, as a word of a longer string, or as
+    # the name of a def, and a list of a module's methods may hold any.
+    # @rbs name: String
+    # : (String) -> bool
+    def given?: (String) -> bool
+
+    # The names of the calls with a block that some text spells.
+    # : () -> Set[String]
+    def spelled: () -> Set[String]
+
     # Whether an around callback of the app drops what the action gives it,
     # or gives it back to Rails, which drops it.
     # @rbs name: String
@@ -358,8 +396,9 @@ module Sigfactory
     # @rbs counts: Array[Integer]?
     # @rbs keys: bool
     # @rbs open: bool
-    # : (String, String, Integer?, Frame, ?counts: Array[Integer]?, ?keys: bool, ?open: bool) -> void
-    def note: (String, String, Integer?, Frame, ?counts: Array[Integer]?, ?keys: bool, ?open: bool) -> void
+    # @rbs apart: bool
+    # : (String, String, Integer?, Frame, ?counts: Array[Integer]?, ?keys: bool, ?open: bool, ?apart: bool) -> void
+    def note: (String, String, Integer?, Frame, ?counts: Array[Integer]?, ?keys: bool, ?open: bool, ?apart: bool) -> void
 
     # Reads a node whose value has the fate that how says.
     # @rbs node: Prism::Node?
@@ -469,6 +508,13 @@ module Sigfactory
     # @rbs frame: Frame
     # : (Prism::Node?, Frame) -> bool
     def parameters?: (Prism::Node?, Frame) -> bool
+
+    # The frame of a block outside every class and def, which a library may
+    # run on a controller, as it does one of a content security policy. A
+    # template's runs on its view.
+    # @rbs frame: Frame
+    # : (Frame) -> Frame
+    def elsewhere: (Frame) -> Frame
 
     # A block or a lambda that Rails runs on an object of the class and
     # whose value it drops.

@@ -107,6 +107,32 @@ module Sigfactory
       # : (untyped, untyped, Symbol) -> Symbol
       def exact_part: (untyped, untyped, Symbol) -> Symbol
     end
+
+    interface _Interpreter
+      def typing: () -> untyped
+
+      def guess_type_from_method: (untyped) -> untyped
+
+      def evaluate_node: (env: untyped, node: untyped, ?type: untyped) -> untyped
+    end
+
+    # What a test says of the value it asks. Steep reads `x.is_a?(String)`
+    # on an untyped x from the name, and only while the call has no type.
+    # @rbs module-self _Interpreter
+    module Tests : _Interpreter
+      # @rbs env: untyped
+      # @rbs node: untyped
+      # @rbs type: untyped
+      # : (env: untyped, node: untyped, ?type: untyped) -> untyped
+      def evaluate_node: (env: untyped, node: untyped, ?type: untyped) -> untyped
+
+      private
+
+      # Whether the call has its type from the answers alone.
+      # @rbs node: untyped
+      # : (untyped) -> bool
+      def told?: (untyped) -> bool
+    end
   end
 
   # Takes the errors Steep logs while it checks a file, while a caller
@@ -139,8 +165,6 @@ module Sigfactory
   # sits on. Steep's type check service is not a public API, so this file is
   # the one place that touches it. ScarpProject answers the same from scarp.
   class Project
-    @alias_builder: untyped
-
     @unsaved_at: Hash[String, Hash[Integer, String]]
 
     @instance_of: ^(String) -> String?
@@ -171,9 +195,13 @@ module Sigfactory
 
     @raise_ends: Set[[ String, Integer, Integer ]]
 
+    @picks: Array[Symbol]
+
     @generic_tails: bool
 
     @plain_inference: bool
+
+    @alias_builder: untyped
 
     @unmarked: String?
 
@@ -490,6 +518,11 @@ module Sigfactory
     # @rbs path: String
     # : (String) -> String
     def own_text: (String) -> String
+
+    # The text with an element in place of each pick from a list written out.
+    # @rbs text: String
+    # : (String) -> String
+    def with_picks: (String) -> String
 
     # The text with sigfactory's own notes. The notes about unsaved records
     # go in first: Implements leaves a line that has a note already.
@@ -810,6 +843,17 @@ module Sigfactory
     # @rbs notes: Hash[String, Hash[Integer, [String, String]]]
     # : (Hash[String, Hash[Integer, [String, String]]]) -> void
     def widened_at: (Hash[String, Hash[Integer, [ String, String ]]]) -> void
+
+    # The picks from a list written out that the checker reads as an element.
+    # : () -> Array[Symbol]
+    def picked: () -> Array[Symbol]
+
+    # Has the checker read a pick from a list written out as one of its
+    # elements (PickedValues), for the picks named here: those that no code
+    # of the app gives another body. Until then it reads the text as it is.
+    # @rbs names: Array[Symbol]
+    # : (Array[Symbol]) -> void
+    def picks: (Array[Symbol]) -> void
 
     # Body inference reads the last statement of a listed def as a write to
     # a local (GenericTails), so a generic call there is solved from its
@@ -1303,6 +1347,12 @@ module Sigfactory
     # : (Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def self.by_place: (Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
 
+    # The diagnostics without the refusals of a Proc in the place of a block
+    # (PassedBlocks).
+    # @rbs found: Array[[Diagnostic, (Call | Read)?]]
+    # : (Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_procs: (Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
     # @rbs path: Pathname
     # @rbs target: untyped
     # @rbs file: untyped
@@ -1614,6 +1664,23 @@ module Sigfactory
     # @rbs holder: untyped
     # : (untyped, untyped, ?block: bool, ?holder: untyped) -> bool
     def overload_by_untyped?: (untyped, untyped, ?block: bool, ?holder: untyped) -> bool
+
+    # Whether Steep solved a type parameter of the result and left out a value
+    # of no known type that may fill it too (FilledParameters). Where that
+    # value counted, the result holds untyped, and nothing was left out.
+    # @rbs arguments: Array[untyped]
+    # @rbs typing: untyped
+    # @rbs holder: untyped -- the call, or the block node around it
+    # : (Array[untyped], untyped, untyped) -> bool
+    def solved_without?: (Array[untyped], untyped, untyped) -> bool
+
+    # The places of a call whose value is not known, as FilledParameters reads
+    # them. An anonymous `*`, `**`, or `&` has no type of its own to read.
+    # @rbs arguments: Array[untyped]
+    # @rbs typing: untyped
+    # @rbs holder: untyped
+    # : (Array[untyped], untyped, untyped) -> FilledParameters::Open
+    def open_places: (Array[untyped], untyped, untyped) -> FilledParameters::Open
 
     # What a call passes, as Overloads reads it.
     # @rbs arguments: Array[untyped]

@@ -7,13 +7,16 @@ require_relative "asserted"
 require_relative "back_references"
 require_relative "self_notes"
 require_relative "generic_tails"
+require_relative "picked_values"
 require_relative "implements"
 require_relative "interfaces"
 require_relative "parameters"
+require_relative "passed_blocks"
 require_relative "diagnosis"
 require_relative "registry"
 require_relative "results"
 require_relative "nil_reads"
+require_relative "filled_parameters"
 require_relative "other_overloads"
 require_relative "overloads"
 require_relative "signatures"
@@ -199,6 +202,41 @@ module Sigfactory
     end
 
     Steep::TypeConstruction.prepend(Construction)
+
+    # What Tests calls on the class of Steep's that it is put on.
+    # @rbs!
+    #   interface _Interpreter
+    #     def typing: () -> untyped
+    #     def guess_type_from_method: (untyped) -> untyped
+    #     def evaluate_node: (env: untyped, node: untyped, ?type: untyped) -> untyped
+    #   end
+
+    # What a test says of the value it asks. Steep reads `x.is_a?(String)`
+    # on an untyped x from the name, and only while the call has no type.
+    # @rbs module-self _Interpreter
+    module Tests
+      # @rbs env: untyped
+      # @rbs node: untyped
+      # @rbs type: untyped
+      #: (env: untyped, node: untyped, ?type: untyped) -> untyped
+      def evaluate_node(env:, node:, type: typing.type_of(node: node))
+        type = Steep::AST::Types::Any.instance if type.is_a?(Steep::AST::Types::Boolean) && told?(node)
+        super
+      end
+
+      private
+
+      # Whether the call has its type from the answers alone.
+      # @rbs node: untyped
+      #: (untyped) -> bool
+      def told?(node)
+        return false unless %i[send csend].include?(node.type) && (receiver = node.children[0])
+
+        (Thread.current[SteepJoins::ANSWERS] || {}).key?(node.children[1].to_s) && typing.type_of(node: receiver).is_a?(Steep::AST::Types::Any)
+      end
+    end
+
+    Steep::TypeInference::LogicTypeInterpreter.prepend(Tests)
   end
 
   # Takes the errors Steep logs while it checks a file, while a caller
@@ -248,6 +286,7 @@ module Sigfactory
   class Project
     # @rbs @plain_inference: bool
     # @rbs @generic_tails: bool
+    # @rbs @picks: Array[Symbol]
     # @rbs @raise_ends: Set[[String, Integer, Integer]]
     # @rbs @exact_joins: bool
     # @rbs @untyped_answers: Hash[String, String]
@@ -362,6 +401,7 @@ module Sigfactory
     def initialize(root) #: void
       @plain_inference = false
       @generic_tails = false
+      @picks = []
       @raise_ends = Set.new
       @exact_joins = false
       @untyped_answers = {}
@@ -753,6 +793,11 @@ module Sigfactory
     #: (String) -> String
     def own_text(path) = @said_anew.fetch(path) { @written_out[path] || File.read(File.join(@root, path), encoding: "UTF-8") }
 
+    # The text with an element in place of each pick from a list written out.
+    # @rbs text: String
+    #: (String) -> String
+    def with_picks(text) = PickedValues.written(text, @picks, rounds: !@unmarked.nil?)
+
     # The text with sigfactory's own notes. The notes about unsaved records
     # go in first: Implements leaves a line that has a note already.
     # @rbs path: String
@@ -766,6 +811,7 @@ module Sigfactory
       return text unless path.end_with?(".rb")
 
       text = @in_place.fetch(path, text)
+      text = with_picks(text)
       told = @told_at[path]
       text = ReaderTests.written(text, told) if told
       # sigfactory's own notes go in after, so they stay.
@@ -961,7 +1007,7 @@ module Sigfactory
           found.concat(source_diagnostics(path, untyped: untyped, every: every, hints: hints))
         end
       end
-      in_templates(found)
+      in_templates(every ? found : without_procs(found))
     end
 
     # Where in the files the checker refused a call only because of the
@@ -1352,6 +1398,7 @@ module Sigfactory
       @modules_at = other.module_notes
       @templates = other.templates
       @written_out = other.texts_written_out
+      @picks = other.picked
       @service = nil
       reread
       self
@@ -1382,6 +1429,23 @@ module Sigfactory
       return if @widened_at == notes
 
       @widened_at = notes
+      @service = nil
+      reread
+    end
+
+    # The picks from a list written out that the checker reads as an element.
+    #: () -> Array[Symbol]
+    def picked = @picks
+
+    # Has the checker read a pick from a list written out as one of its
+    # elements (PickedValues), for the picks named here: those that no code
+    # of the app gives another body. Until then it reads the text as it is.
+    # @rbs names: Array[Symbol]
+    #: (Array[Symbol]) -> void
+    def picks(names)
+      return if @picks == names
+
+      @picks = names
       @service = nil
       reread
     end
@@ -2109,7 +2173,7 @@ module Sigfactory
           # input that made the block's value untyped is the one to name.
           # Naming the call would blame a library method that has a type.
           block_input = node.type == :send || node.type == :csend ? nil : unknown_input(node.children.last, evidence)
-          block_input || "result of `#{call.children[1]}` on line #{call.location.line}"
+          block_input || "result of `#{PickedValues::ELEMENTS.key(call.children[1].to_s) || call.children[1]}` on line #{call.location.line}"
         end
       end
     end
@@ -2173,7 +2237,7 @@ module Sigfactory
     # again at its dots.
     # @rbs node: untyped
     #: (untyped) -> String
-    def one_line(node) = node.location.expression.source.gsub(/\s*\n\s*(?=[.&])/, "").gsub(/\s*\n\s*/, " ")
+    def one_line(node) = PickedValues.unwritten(node.location.expression.source).gsub(/\s*\n\s*(?=[.&])/, "").gsub(/\s*\n\s*/, " ")
 
     #: () -> Hash[Pathname, Array[untyped]]
     def load
@@ -2725,6 +2789,16 @@ module Sigfactory
     #: (Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def self.by_place(found) = found.each_with_index.sort_by { |(row, _), index| [row.line, row.column, index] }.map(&:first)
     
+    # The diagnostics without the refusals of a Proc in the place of a block
+    # (PassedBlocks).
+    # @rbs found: Array[[Diagnostic, (Call | Read)?]]
+    #: (Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_procs(found)
+      rows = found.map(&:first).select { _1.path.end_with?(".rb") }.group_by(&:path)
+      gone = rows.flat_map { |path, some| PassedBlocks.procs(some) { source(path) } }.to_set
+      gone.empty? ? found : found.reject { |row, _| gone.include?(row) }
+    end
+
     # @rbs path: Pathname
     # @rbs target: untyped
     # @rbs file: untyped
@@ -3592,6 +3666,7 @@ module Sigfactory
       end
 
       arguments = node.type == :super ? node.children : node.children.drop(2)
+      return true if %i[send csend super].include?(node.type) && solved_without?(arguments, typing, holder || node)
       if %i[send csend super].include?(node.type) && arguments.any? { untyped_argument?(_1, typing) }
         call = begin
           typing.call_of(node: holder || node)
@@ -3601,8 +3676,64 @@ module Sigfactory
         decls = call.respond_to?(:method_decls) ? call.method_decls.to_a : [] #: Array[untyped]
         shape = call_shape(arguments, block)
         return true if decls.any? { |decl| !Overloads.agree?(overloads_of(decl.method_def.member, decl.method_name), shape) }
+        # `new` is written as an `initialize` that returns void: only the
+        # method the checker makes of it names what the class is made of.
+        return true if shape.keyword_splat && decls.any? { |decl| !Overloads.agree?(overload_values([decl.method_type]), shape) }
       end
       node.children.any? { overload_by_untyped?(_1, typing) }
+    end
+
+    # Whether Steep solved a type parameter of the result and left out a value
+    # of no known type that may fill it too (FilledParameters). Where that
+    # value counted, the result holds untyped, and nothing was left out.
+    # @rbs arguments: Array[untyped]
+    # @rbs typing: untyped
+    # @rbs holder: untyped -- the call, or the block node around it
+    #: (Array[untyped], untyped, untyped) -> bool
+    def solved_without?(arguments, typing, holder)
+      open = open_places(arguments, typing, holder)
+      return false if open.positionals.empty? && open.keywords.empty? && !open.splat && !open.keyword_splat && !open.block
+
+      call = typing.call_of(node: holder)
+      return false unless call.respond_to?(:method_decls) && !SteepJoins.open?(call.return_type)
+
+      call.method_decls.any? { |decl| FilledParameters.any?(decl.method_type, open) }
+    rescue Steep::Typing::UnknownNodeError
+      false
+    end
+
+    # The places of a call whose value is not known, as FilledParameters reads
+    # them. An anonymous `*`, `**`, or `&` has no type of its own to read.
+    # @rbs arguments: Array[untyped]
+    # @rbs typing: untyped
+    # @rbs holder: untyped
+    #: (Array[untyped], untyped, untyped) -> FilledParameters::Open
+    def open_places(arguments, typing, holder)
+      positionals = [] #: Array[Integer]
+      keywords = [] #: Array[String]
+      splat = nil #: Integer?
+      keyword_splat = false
+      block = %i[block numblock itblock].include?(holder.type) && !holder.children[2].nil? && untyped_value?(holder.children[2], typing)
+      arguments.each_with_index do |argument, index|
+        case argument.type
+        when :splat then splat ||= index if untyped_argument?(argument, typing)
+        when :forwarded_restarg then splat ||= index
+        when :forwarded_args
+          splat ||= index
+          keyword_splat = block = true
+        when :block_pass then block ||= argument.children.first.nil? || SteepJoins.open?(typing.type_of(node: argument.children.first))
+        when :kwargs
+          argument.children.each do |pair|
+            if pair.type != :pair then keyword_splat ||= pair.type != :kwsplat || untyped_argument?(pair, typing)
+            elsif !untyped_value?(pair.children[1], typing) then next
+            elsif %i[sym str].include?(pair.children[0].type) then keywords << pair.children[0].children[0].to_s
+            else keyword_splat = true
+            end
+          end
+        else positionals << index if untyped_argument?(argument, typing)
+        end
+      end
+      FilledParameters::Open.new(positionals:, splat:, keywords:, keyword_splat:, block:)
     end
 
     # What a call passes, as Overloads reads it.

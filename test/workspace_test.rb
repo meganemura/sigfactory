@@ -312,4 +312,21 @@ class WorkspaceTest < Minitest::Test
       assert_raises(Sigfactory::Workspace::BootFailed) { workspace.fresh_facts(declared, libraries: false) }
     end
   end
+
+  # An initializer's module stands among the classes outside the app, and
+  # counts as the app's where no library gave it anything.
+  def test_a_module_that_an_initializer_writes
+    method = Sigfactory::Facts::Method.new(name: "tell", singleton: false, visibility: "public", parameters: [])
+    space = Shop.facts.namespaces.first.with(name: "Teller", kind: "module", superclass: nil, includes: [], extends: [], prepends: [], defined_methods: [method])
+    names = lambda do |namespace, library: nil, app: [method]|
+      row = Sigfactory::Facts::Outside.new(library:, namespace:, app_methods: app)
+      Sigfactory::Workspace.new(Dir.pwd).send(:library_names, Shop.facts.with(outside: [row])).include?("Teller")
+    end
+
+    refute names.(space)
+    assert names.(space, library: "teller")
+    assert names.(space, app: [])
+    assert names.(space.with(includes: ["Kit"]))
+    assert names.(space.with(defined_methods: []), app: [])
+  end
 end

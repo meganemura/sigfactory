@@ -5,6 +5,15 @@ require "test_helper"
 # Raises reads texts: whose def a call of raise stands in, and whether a
 # text gives the name to anything.
 class RaisesTest < Minitest::Test
+  # A word of a list counts wherever the list goes: what splits a sentence
+  # again, or takes a part of it, gives the word to a method that writes one.
+  def test_a_word_of_a_list_that_goes_into_sentences_may_name_a_method
+    words = "words = %w[tip raise fill]\n"
+    ["", "puts \"a \#{words.join(\" \")}\"\n", "Order.infect_an_assertion(:taken, \" \#{words[1]}\".strip)\n"].each do |more|
+      refute_includes Sigfactory::Raises.free({ "a.rb" => "#{words}#{more}" }), "raise", more
+    end
+  end
+
   # A module that a text gives to an object may end on a Thread, whose raise
   # returns. One in the body of a class the facts hold does not count: they
   # say what its superclasses are.
@@ -28,6 +37,15 @@ class RaisesTest < Minitest::Test
       "Loud.send(:append_features, Thread)" => nil,
       "Loud.append_features(Thread)" => ["Loud"],
       "refine(Thread) { import_methods Loud }" => ["Loud"],
+      "translate(:\"import_\#{reason}\")" => [],
+      "Loud.refinements.each { |made| made.send(:\"import_\#{word}\", Loud) }" => nil,
+      "it(\"sorts 2 orders and does include them\") { 1 }" => [],
+      "it(\"sorts 2 orders and does include them\") { eval(code) }" => nil,
+      "File.write(\"a.rb\", \"sorts 2 orders and does so\\nThread.include(Loud)\".lines.last)" => ["Loud"],
+      "ERB.new(\"sorts 2 orders here <% Thread.include(Loud) %>\").result" => ["Loud"],
+      "it(\"does include order\") { 1 }" => nil,
+      "raise Invalid, \"The order's lines must include sku\"" => [],
+      "job.instance_eval \"eval'include loud\" + \"'\"" => nil,
       "Thread.include(Module.new { include Loud })" => ["Loud"],
       "made = Module.new { include Loud }\nThread.include(made)" => ["Loud"],
       "made = Loud\nThread.include(made)" => nil,

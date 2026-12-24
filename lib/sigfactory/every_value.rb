@@ -82,7 +82,8 @@ module Sigfactory
       "Molinillo" => /\bMolinillo\b/,
       "PubGrub" => /\bPubGrub\b/,
       "WebMock" => /\bNestedRSpecMatcher\b/,
-      "YARD" => /\bYARD\b/
+      "YARD" => /\bYARD\b/,
+      "Parslet" => /\bParslet\b/
     }.freeze #: Hash[String, Regexp]
 
     # The local that the compiled templates of each handler keep it in.

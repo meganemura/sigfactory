@@ -161,6 +161,7 @@ Run the pipeline first. A changed body of a contract with `OBSERVED_BY` does not
 
 | Task | Command or starting point |
 | --- | --- |
+| The layout, the counts of premises, and the shipped contracts against their folders, in seconds and without Lean | `bash verification/check.sh --fast`. CI runs it on every pull request, and all of `check.sh` once a day |
 | Every test and Lean model under `verification/` that a plain checkout can check | `bash verification/check.sh` (it finds them: never add a line to it) |
 | The methods to read after a lock changed | `ruby verification/dependencies/method_review.rb diff <Gemfile.lock> <cache>`. See [the review notes](../../../verification/dependencies/README.md#reviewed-method-bodies). |
 | The premises by kind, and the ratchet | `ruby verification/metrics/premises.rb` and `ruby verification/metrics/premises.rb --check` |

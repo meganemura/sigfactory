@@ -29,9 +29,9 @@ module Sigfactory
   # `(1..).each { |number| number * 2 }`: the signatures take the missing end
   # for a nil that the elements may be. They start at the number.
   #
-  # `digest[0, 8].upcase` and `note[..20].strip`: a slice from the start of a
-  # string or a list is there, an empty one at the least. One from any other
-  # place is nil where the value is shorter.
+  # `Hash.new { |names, id| names[id] = id.to_s }`: the signature gives the
+  # block's key the interface of what a hash asks of a key, `hash` and `eql?`,
+  # and says nothing of its class.
   #
   # It is pure: a text and a diagnostic in. It knows Prism and nothing of
   # Steep or files.
@@ -40,7 +40,7 @@ module Sigfactory
     PART = /\AType `\((?:::String \| nil|nil \| ::String)\)` does not have method/ #: Regexp
     MAYBE = /\AType `(?=[^`]*(?:\| nil\b|\(nil \|))\([^`]*\)` does not have method/ #: Regexp
 
-    SLICE = /\AType `\((?:(?:::String|::Array\[[^`]*\]) \| nil|nil \| (?:::String|::Array\[[^`]*\]))\)` does not have method/ #: Regexp
+    KEY = /\A(?:Type `::Hash::_Key` does not have method|Cannot pass a value of type `::Hash::_Key` as an argument)/ #: Regexp
 
     # Array's methods that give an element, and nil only where there is none.
     PICKS = %i[first last sample min max].freeze #: Array[Symbol]
@@ -83,6 +83,7 @@ module Sigfactory
     # @rbs diagnostic: Diagnostic
     #: (Diagnostic) -> bool
     def known?(diagnostic)
+      return true if KEY.match?(diagnostic.message)
       return false unless [OPEN3, MAYBE, NUMBER].any? { _1.match?(diagnostic.message) }
 
       program = @trees[diagnostic.path] ||= Prism.parse(@text.call(diagnostic.path) || "").value
@@ -95,7 +96,7 @@ module Sigfactory
         call.is_a?(Prism::CallNode) && call.receiver.nil? && !@defines.call(call.name.to_s, nil)
       else
         way = down(program) { |node| node.is_a?(Prism::CallNode) && at?(node.message_loc, diagnostic) }
-        !way.nil? && (picked?(way, program) || counted?(way) || (SLICE.match?(diagnostic.message) && sliced?(way)) || (PART.match?(diagnostic.message) && part?(way)))
+        !way.nil? && (picked?(way, program) || counted?(way) || (PART.match?(diagnostic.message) && part?(way)))
       end
     end
 
@@ -195,23 +196,6 @@ module Sigfactory
       list = pick.receiver
       list = frozen_list(list.name, program) if list.is_a?(Prism::ConstantReadNode)
       list.is_a?(Prism::ArrayNode) && list.elements.any? && list.elements.all? { VALUES.include?(_1.class) }
-    end
-
-    # Whether the call is on a slice that starts where the value does.
-    # @rbs way: Array[Prism::Node]
-    #: (Array[Prism::Node]) -> bool
-    def sliced?(way)
-      call = way.last
-      slice = call.receiver if call.is_a?(Prism::CallNode)
-      return false unless slice.is_a?(Prism::CallNode) && %i[[] slice].include?(slice.name) && !slice.safe_navigation?
-
-      from, size, *more = slice.arguments&.arguments || [] #: Array[Prism::Node]
-      if from.is_a?(Prism::RangeNode)
-        first = from.left
-        size.nil? && (first.nil? || (first.is_a?(Prism::IntegerNode) && first.value.zero?)) && (from.right.nil? || from.right.is_a?(Prism::IntegerNode))
-      else
-        more.empty? && from.is_a?(Prism::IntegerNode) && from.value.zero? && size.is_a?(Prism::IntegerNode) && !size.value.negative?
-      end
     end
 
     # Whether the call is on a number that an endless range hands a block.
