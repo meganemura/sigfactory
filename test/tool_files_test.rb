@@ -72,6 +72,28 @@ class ToolFilesTest < Minitest::Test
     assert_empty apart(DEPLOY.merge("lib/capistrano/sync.rb" => "Capistrano::Sync = Module.new\n"))
   end
 
+  # Any tool may run a file by a line that no reader of Ruby reads. One that
+  # is run to use the app names a constant of the app.
+  def test_a_file_that_names_a_constant_of_the_app_counts
+    app = { "app/models/order.rb" => "module Shop\nend\nclass Order\nend\nRates = Struct.new(:a)\n" }
+    ["Shop::Order.new.mark(1)", "def go = Order.new.mark(1)", "run 'Order.new.mark(1)'", "sh 'bin/mark Order now'", "run 'Order if late'", "run 'Order now.\#{go}'", "find(:Order)", "Rates.new(1)", "<% Order.new.mark(1) %>"].each do |text|
+      ["docs/late/first.rb", "cleanup", "lib/capistrano/first.rb"].each { |path| assert_empty apart(app.merge(path => "#{text}\n")), "#{path} #{text}" }
+    end
+    ["# Order.new.mark(1)\nrun(1)", "Backup::Model.new(:order) { send(name) }", "BigOrder.new", "set :application, 'order'", "desc 'Order the files again'"].each do |text|
+      ["docs/late/first.rb", "cleanup", "lib/capistrano/first.rb"].each { |path| assert_equal [path], apart(app.merge(path => "#{text}\n")), "#{path} #{text}" }
+    end
+    # A constant of a module is reached by the module's name, and a computed
+    # name may be any.
+    nested = { "app/models/order.rb" => "module Shop\n  class Order\n  end\nend\n" }
+    assert_equal ["cleanup"], apart(nested.merge("cleanup" => "Order.new.mark(1)\n"))
+    assert_equal ["cleanup"], apart("app/models/more.rb" => "base.class_eval { const_set(:TYPES, [Order]) }\n", "cleanup" => "Order.new.mark(1)\n")
+    ["class Order::Line\nend", "module Shop\n  class ::Order\n  end\nend", "module Shop\n  ::Order = 1\nend", "Object.const_set(:Order, Class.new)", "Object.send(:const_set, 'Order', Class.new)", "Order, Line = made", "Order ||= 1", "if late\n  class Order\n  end\nend"].each { |text| assert_empty apart("app/models/more.rb" => "#{text}\n", "cleanup" => "Order.new.mark(1)\n"), text }
+    # The file that counts names the folder of the others, as any text does.
+    files = { "docs/late/first.rb" => "Order.new\n", "docs/late/second.rb" => "run(1)\n" }
+    assert_equal ["docs/late/second.rb"], apart(app.merge(files))
+    assert_empty apart(app.merge(files, "docs/late/first.rb" => "Order.new\nload \"docs/late/#{name}.rb\"\n"))
+  end
+
   # A shell script gives the texts only the Ruby in it, and names the folder
   # all the same.
   def test_a_shell_script_of_the_app_names_a_folder

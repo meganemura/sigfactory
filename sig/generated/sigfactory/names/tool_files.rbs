@@ -17,6 +17,10 @@ module Sigfactory
   #   runs them in a process of its own, with none of the app. They count
   #   where a text outside of them names one, or where one starts the app.
   #
+  # One of the last three that names a constant of the app counts, whoever runs
+  # it: a shell line, a recipe, and a container have more ways to run a file
+  # than a reader can list, and what is run to use the app names a part of it.
+  #
   # It knows Prism and nothing of files, Rails, or Steep.
   module ToolFiles
     # A line of a file of settings: a key and a plain word, a section, a
@@ -48,6 +52,34 @@ module Sigfactory
     # @rbs commands: Array[String] -- the texts of COMMANDS that are no Ruby
     # : (Hash[String, String], ?lock: String?, ?commands: Array[String]) -> Set[String]
     def self.of: (Hash[String, String], ?lock: String?, ?commands: Array[String]) -> Set[String]
+
+    # A constant's name, in code or in a string.
+    CONSTANT: Regexp
+
+    # The first word of a string with a plain word behind it, as in "Link the
+    # settings": as Ruby it is a call of a method, and as a line of a shell a
+    # command, so it is no constant in either.
+    SENTENCE: Regexp
+
+    # The files whose code or strings hold the name of a constant that the
+    # app's other texts define at the top level: one in a module is reached
+    # by the module's name.
+    # @rbs paths: Array[String]
+    # @rbs texts: Hash[String, String]
+    # @rbs others: Hash[String, String]
+    # : (Array[String], Hash[String, String], Hash[String, String]) -> Array[String]
+    def self.naming: (Array[String], Hash[String, String], Hash[String, String]) -> Array[String]
+
+    # The names of constants that a text holds outside its comments.
+    # @rbs text: String
+    # : (String) -> Set[String]
+    def self.constants: (String) -> Set[String]
+
+    # The constants that a text defines at the top level, in a block too, and
+    # the ones it may set by a name.
+    # @rbs text: String
+    # : (String) -> Set[String]
+    def self.defined_in: (String) -> Set[String]
 
     # Whether a text may hand the folder to something that runs its files. A
     # file at the root has a name of its own (named?).
