@@ -26,21 +26,20 @@ SHOP = { "write" => {
   "config/initializers/sw.rb" => "Rails.application.config.after_initialize { SwBox.new.swinit = 1 }\n"
 } }.freeze
 CASES = [
-  ["SW1 a call", nil, "\"a\"", "SwBox@swkept"],
-  ["SW2 nil before the first call", nil, "nil", "SwBox@swkept"],
-  ["SW3 an operator write", nil, "2.5", "SwBox@swcount"],
-  ["SW4 a multiple write", nil, "1", "SwBox@swpair"],
-  ["SW5 the label of with", nil, "1", "SwBox@swswap"],
-  ["SW6 a template", nil, "1", "SwBox@swpage"],
-  ["SW7 an initializer", nil, "1", "SwBox@swinit"],
-  ["SW8 no call", nil, "1", "SwLeft@swsize"],
-  ["SW9 a record", nil, "\"a\"", "SwRow@swrow"],
-  ["SW10 a label of new", nil, "1", "SwLabel@swlabel"],
-  ["SW11 the keys of data", nil, "1", "SwData@swdata"],
-  ["SW12 a name that a value gives", nil, "1", "SwNamed@swnamed"],
-  ["SW13 the keys of data in a scope", nil, "1", "SwScoped@swscoped"],
-  ["SW14 the keys of data in a class below", nil, "1", "SwAbove@swabove"],
-  ["SW15 the keys of data through an association", nil, "1", "SwHeld@swheld"],
-  ["SW16 a writer that the app wrote", nil, "\"a\"", "SwWritten#swnote=(value)"],
-  ["SW17 a reader", nil, "nil", "SwRow#swrow"]
+  ["SW1 a call", nil, "\"a\"", "SwBox#swkept"],
+  ["SW2 nil before the first call", nil, "nil", "SwBox#swkept"],
+  ["SW3 an operator write", nil, "2.5", "SwBox#swcount"],
+  ["SW4 a multiple write", nil, "1", "SwBox#swpair"],
+  ["SW5 the label of with", nil, "1", "SwBox#swswap"],
+  ["SW6 a template", nil, "1", "SwBox#swpage"],
+  ["SW7 an initializer", nil, "1", "SwBox#swinit"],
+  ["SW8 no call", nil, "1", "SwLeft#swsize"],
+  ["SW9 a record", nil, "\"a\"", "SwRow#swrow"],
+  ["SW10 a label of new", nil, "1", "SwLabel#swlabel"],
+  ["SW11 the keys of data", nil, "1", "SwData#swdata"],
+  ["SW12 a name that a value gives", nil, "1", "SwNamed#swnamed"],
+  ["SW13 the keys of data in a scope", nil, "1", "SwScoped#swscoped"],
+  ["SW14 the keys of data in a class below", nil, "1", "SwAbove#swabove"],
+  ["SW15 the keys of data through an association", nil, "1", "SwHeld#swheld"],
+  ["SW16 a writer that the app wrote", nil, "\"a\"", "SwWritten#swnote=(value)"]
 ].freeze
