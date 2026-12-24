@@ -9,7 +9,7 @@ class ::Rails::Engine::LazyRouteSet < ::ActionDispatch::Routing::RouteSet
   private def method_missing_module: () ?{ (untyped) -> untyped } -> untyped
   def mounted_helpers: () ?{ (untyped) -> untyped } -> untyped
   def polymorphic_mappings: () ?{ (untyped) -> untyped } -> untyped
-  def recognize_path: (untyped path, ?untyped environment) ?{ (untyped) -> untyped } -> untyped
+  def recognize_path: (untyped path, ?untyped environment) -> ::Hash[untyped, untyped]
   def recognize_path_with_request: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def routes: () ?{ (untyped) -> untyped } -> untyped
 end

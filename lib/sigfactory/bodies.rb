@@ -218,8 +218,10 @@ module Sigfactory
         method = of(source).find { _1.key == "#{scoped[1]}#{scoped[2] || '@0'}" } or return
         first, last, text = method.first - 1, method.last - 1, scoped[3].to_s
       end
+      # By their bytes, since a file read out of an archive has no encoding.
+      text = text.b
       (first..last).find do |index|
-        line = lines.fetch(index)
+        line = lines.fetch(index).b
         part ? !line.lstrip.start_with?("#") && line.include?(text) : line.strip == text
       end
     end

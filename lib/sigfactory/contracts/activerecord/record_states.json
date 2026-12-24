@@ -50,9 +50,9 @@
         {
           "gem": "activerecord",
           "path": "lib/active_record/autosave_association.rb",
-          "key": "ActiveRecord::AutosaveAssociation#reload@0",
+          "key": "ActiveRecord::AutosaveAssociation#mark_for_destruction@0",
           "bodies": [
-            "71a811afd226fc7cb80f792a7fdf0a21a6f175f65dd04271f6c835ebd50fb68d"
+            "fad3d6ddf57e080ce12002fd24085f05aae9b22c844df84b18e22b41658b262f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -60,9 +60,9 @@
         {
           "gem": "activerecord",
           "path": "lib/active_record/autosave_association.rb",
-          "key": "ActiveRecord::AutosaveAssociation#mark_for_destruction@0",
+          "key": "ActiveRecord::AutosaveAssociation#reload@0",
           "bodies": [
-            "fad3d6ddf57e080ce12002fd24085f05aae9b22c844df84b18e22b41658b262f"
+            "71a811afd226fc7cb80f792a7fdf0a21a6f175f65dd04271f6c835ebd50fb68d"
           ],
           "where_loaded": false,
           "where_written": false
@@ -89,7 +89,6 @@
             "ActiveRecord::Core#initialize",
             "ActiveRecord::Core#init_internals",
             "ActiveRecord::Persistence#becomes",
-            "ActiveRecord::AutosaveAssociation#reload",
             "ActiveRecord::AutosaveAssociation#mark_for_destruction"
           ],
           "registry": null,
@@ -456,17 +455,6 @@
         {
           "gem": "activerecord",
           "path": "lib/active_record/persistence.rb",
-          "key": "ActiveRecord::Persistence#reload@0",
-          "bodies": [
-            "0d2994631b0051d33f60c89dc3f5190e640eabb04d3c38d8db9ed948b490cd10",
-            "0d54f78eb869b92e5830f5d48b0a70d69a5ee807d0292172f64a8e329287b595"
-          ],
-          "where_loaded": false,
-          "where_written": false
-        },
-        {
-          "gem": "activerecord",
-          "path": "lib/active_record/persistence.rb",
           "key": "ActiveRecord::Persistence#_create_record@0",
           "bodies": [
             "735a25cc2b701c2c3f96d9f624ed6416a68419073faa976a7b959c2c84af824d"
@@ -491,6 +479,17 @@
           "bodies": [
             "31bab6f31ab813df894c792f6145250a506784d725cf9bd232f46755c4c60185",
             "90812652232761abd2739d0368229102ade181277f7899315391280242dba391"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence#reload@0",
+          "bodies": [
+            "0d2994631b0051d33f60c89dc3f5190e640eabb04d3c38d8db9ed948b490cd10",
+            "0d54f78eb869b92e5830f5d48b0a70d69a5ee807d0292172f64a8e329287b595"
           ],
           "where_loaded": false,
           "where_written": false
@@ -522,7 +521,6 @@
             "ActiveRecord::Core#init_with",
             "ActiveRecord::Core#initialize_dup",
             "ActiveRecord::Persistence#becomes",
-            "ActiveRecord::Persistence#reload",
             "ActiveRecord::Persistence#_create_record",
             "ActiveRecord::Transactions#remember_transaction_record_state",
             "ActiveRecord::Transactions#restore_transaction_record_state"
@@ -706,17 +704,6 @@
         {
           "gem": "activerecord",
           "path": "lib/active_record/persistence.rb",
-          "key": "ActiveRecord::Persistence#reload@0",
-          "bodies": [
-            "0d2994631b0051d33f60c89dc3f5190e640eabb04d3c38d8db9ed948b490cd10",
-            "0d54f78eb869b92e5830f5d48b0a70d69a5ee807d0292172f64a8e329287b595"
-          ],
-          "where_loaded": false,
-          "where_written": false
-        },
-        {
-          "gem": "activerecord",
-          "path": "lib/active_record/persistence.rb",
           "key": "ActiveRecord::Persistence#_update_record@0",
           "bodies": [
             "80e6a3340fb3eab36509e0285c5814a153bd882d56ba9452e6fc9d69950b8dda"
@@ -754,6 +741,17 @@
           ],
           "where_loaded": false,
           "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence#reload@0",
+          "bodies": [
+            "0d2994631b0051d33f60c89dc3f5190e640eabb04d3c38d8db9ed948b490cd10",
+            "0d54f78eb869b92e5830f5d48b0a70d69a5ee807d0292172f64a8e329287b595"
+          ],
+          "where_loaded": false,
+          "where_written": false
         }
       ],
       "typed": [
@@ -781,7 +779,6 @@
             "ActiveRecord::Persistence#delete",
             "ActiveRecord::Persistence#destroy",
             "ActiveRecord::Persistence#becomes",
-            "ActiveRecord::Persistence#reload",
             "ActiveRecord::Persistence#_update_record",
             "ActiveRecord::Persistence#_create_record",
             "ActiveRecord::Transactions#remember_transaction_record_state",

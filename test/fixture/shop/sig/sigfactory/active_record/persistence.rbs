@@ -32,7 +32,7 @@ module ::ActiveRecord::Persistence
   def persisted?: () -> bool
   def previously_new_record?: () -> bool
   def previously_persisted?: () -> bool
-  def reload: (?untyped options) ?{ (untyped) -> untyped } -> untyped
+  def reload: (?untyped) -> self
   def save: (**untyped options) ?{ (untyped) -> untyped } -> untyped
   def save!: (**untyped options) ?{ (untyped) -> untyped } -> untyped
   private def strict_loaded_associations: () ?{ (untyped) -> untyped } -> untyped

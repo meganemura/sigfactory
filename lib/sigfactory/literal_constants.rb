@@ -4,6 +4,7 @@
 require "pathname"
 require "prism"
 require_relative "closed_world"
+require_relative "constant_elements"
 require_relative "names/folds"
 require_relative "names/given_names"
 require_relative "literal"
@@ -53,6 +54,8 @@ module Sigfactory
     DURATION = "::ActiveSupport::Duration" #: String
     LIST = "::Array[untyped]" #: String
     TABLE = "::Hash[untyped, untyped]" #: String
+    # A list or a table whose elements have a type (holding).
+    HOLDING = /\A::(?:Array\[|Hash\[untyped, )(?!untyped\])/ #: Regexp
     SET = "::Set[untyped]" #: String
     PATH = "::Pathname" #: String
     # Active Support's names on every number, the ones on Integer alone, and
@@ -218,7 +221,7 @@ module Sigfactory
       templates.each { reader.template(_1) }
       rest.each { reader.search(_1) }
       reader.run
-      reader.types(readable, held, answered)
+      reader.types(readable, held, answered, templates + rest)
     end
 
     # Whether Ruby runs the text, whatever its file is called.
@@ -278,6 +281,10 @@ module Sigfactory
       # @rbs @answered: ^(String, Array[String], bool) -> bool
       # The path of the constant whose value is read.
       # @rbs @around: String?
+      # The names whose lists and tables keep their elements, and those whose
+      # elements are asked for.
+      # @rbs @kept: Set[String]
+      # @rbs @asked: Set[String]
 
       # unplaced are the trees of the texts whose path says nothing here.
       # handed has the names that a read a send calls by can give
@@ -313,6 +320,8 @@ module Sigfactory
         @held = {}
         @answered = ->(_, _, _) { true }
         @around = nil
+        @kept = Set.new
+        @asked = Set.new
         @spelled = Set.new(RUBYS)
         @defined = Set.new
         @writes = []
@@ -365,8 +374,9 @@ module Sigfactory
       # @rbs readable: Array[String]
       # @rbs held: Hash[String, String]
       # @rbs answered: ^(String, Array[String], bool) -> bool
-      #: (Array[String], Hash[String, String], ^(String, Array[String], bool) -> bool) -> Hash[String, String]
-      def types(readable, held, answered)
+      # @rbs unparsed: Array[String]
+      #: (Array[String], Hash[String, String], ^(String, Array[String], bool) -> bool, Array[String]) -> Hash[String, String]
+      def types(readable, held, answered, unparsed)
         none = {} #: Hash[String, String]
         return none if @unknown || (@passing && @elsewhere)
 
@@ -377,8 +387,12 @@ module Sigfactory
         @named = @writes.group_by(&:name)
         shown = readable.to_set
         @readable = @named.select { |_, writes| writes.all? { shown.include?(_1.path.to_s) } }.keys.to_set
+        gathered = @named.keys.select { [LIST, TABLE].include?(settled(_1)) }
+        @kept = ConstantElements.kept(gathered, [*@trees.values, *@unplaced], unparsed, frozen: ->(name) { @named.fetch(name).all? { frozen?(_1.value) } },
+                                                                                       answered: ->(name) { answered.call(name, [*LISTS, *TABLES].uniq, false) }).to_set
         @named.each_with_object(none) do |(name, writes), found|
           type = settled(name) or next
+          type = holding(name, type)
           writes.each { |write| (path = write.path) && found[path] = type }
         end
       end
@@ -1005,6 +1019,65 @@ module Sigfactory
         type = kinds.first
         @settled[name] = kinds.size == 1 && type&.start_with?(MADE) ? named_class(type.delete_prefix(MADE), writes) : (type if kinds.size == 1)
       end
+
+      # The type of a list or a table with that of its elements, where the texts
+      # show every element and leave the constant's value where it is
+      # (ConstantElements). The keys stay untyped: a read by a key of another
+      # class is no mistake, and gives nil.
+      # @rbs name: String
+      # @rbs type: String
+      #: (String, String) -> String
+      def holding(name, type)
+        held = elements_under(name) or return type
+        return type if held.empty?
+
+        nothing, kinds = held.uniq.partition { _1 == "nil" }
+        return type if kinds.empty?
+
+        element = kinds.size == 1 ? "#{kinds.first}#{"?" if nothing.any?}" : "(#{[*kinds, *nothing].join(" | ")})"
+        type == LIST ? "::Array[#{element}]" : "::Hash[untyped, #{element}]"
+      end
+
+      # The types of the elements under a name, over every write of it, nil
+      # where one is not known. A constant that reads its own name has none.
+      #: (String) -> Array[String]?
+      def elements_under(name)
+        return unless @kept.include?(name) && !@asked.include?(name)
+
+        @asked << name
+        found = @named.fetch(name).map { elements(_1.value) }
+        @asked.delete(name)
+        found.include?(nil) ? nil : found.compact.flatten
+      end
+
+      #: (Prism::Node?) -> Array[String]?
+      def elements(node)
+        found = nil #: Array[String?]?
+        found =
+          case node
+          when Prism::ArrayNode then node.elements.map { element(_1) }
+          when Prism::HashNode, Prism::KeywordHashNode then node.elements.map { _1.is_a?(Prism::AssocNode) ? element(_1.value) : nil }
+          when Prism::ConstantReadNode then elements_under(node.name.to_s) if @readable.include?(node.name.to_s)
+          when Prism::CallNode
+            return unless %i[freeze merge].include?(node.name) && node.block.nil?
+
+            [node.receiver, *(node.arguments&.arguments || [])].flat_map { |part| part ? elements(part) || [nil] : [nil] }
+          end
+        found.filter_map(&:itself) unless found.nil? || found.include?(nil)
+      end
+
+      # The type of one element. The class of an object that `new` makes is
+      # known for a constant alone, by what the booted app holds.
+      #: (Prism::Node) -> String?
+      def element(node)
+        return "nil" if node.is_a?(Prism::NilNode)
+
+        type = type(node)
+        type unless type&.start_with?(MADE)
+      end
+
+      #: (Prism::Node?) -> bool
+      def frozen?(node) = node.is_a?(Prism::CallNode) && node.name == :freeze && node.arguments.nil?
 
       # The class that the booted app held an object of under every write, where
       # the texts make one with a class of that last name and Ruby's own `new`.
