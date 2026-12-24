@@ -94,6 +94,9 @@ Shapes that gave real gains before:
 - A search of every library file for the names of the app's methods, with a pattern that collects each word first. `String#include?` over the raw bytes is many times faster than a pattern: asked first, it cut the search from 7.5 s to 2.5 s, and kept by method in `.sigfactory/cache/libraries.json` it is 0.4 s.
 - A probe or a test that starts from a copy of the shop with a switch of `config/sigfactory.rb` changed reads the app twice. Start from a copy whose facts were read with the switch on (`ready_shop` in `bin/probe`).
 - One `Signatures::Writer` for each question of `check`. `Signatures.reading` hands the same one back while it is given the very same objects, and `DeclaredOverloads` parses a signature file once a call names a class in it: `check` on the shop fixture went from 7.5 s to 6.4 s.
+- A part of a checker's run that nobody reads. The rounds use what scarp says of the Ruby files, and the check of 1,400 signature files (`--validate=skip` leaves it out) was half of each run on Campfire: 6.4 s to 3.2 s, about 20 times. `SCARP_TIMING=1` prints when each worker of scarp is done, and one that ends long after the others names such a part.
+- A question whose inputs did not change, asked after `reread`. `reread` says that the signatures may have changed, and the key of a run says whether they did: the last document answers where it is the same (2 of 11 runs of scarp on the shop).
+- The same signature texts parsed for one question after another (`Declarations.kept`), and the members of the contracts related anew in every round of `contracted` (`Contracts.leaning`). With the two runs of scarp, `rbs` with types from bodies went from 31.4 s to 26.1 s on the shop.
 
 Measure each change alone. Drop one that does not move the number, even if it looks faster.
 

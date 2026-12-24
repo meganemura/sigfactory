@@ -28,12 +28,16 @@ module Sigfactory
     #   self.@available: bool
     #   self.@results_supported: bool
     #   self.@exact_joins_supported: bool
+    #   self.@skipping_supported: bool
     #   self.@with_fixes_supported: bool
     #   self.@untyped_answers_supported: bool
 
     # @rbs @trees: Hash[String, [untyped, Hash[untyped, untyped]]]
+    # @rbs @parsed: Hash[String, [String, [untyped, Hash[untyped, untyped]]]]
     # @rbs @files: Hash[String, Hash[String, untyped]]?
     # @rbs @with_results: bool
+    # @rbs @with_signatures: bool
+    # @rbs @last_run: [Hash[String, Hash[String, untyped]], Hash[String, [untyped, Hash[untyped, untyped]]], String?, bool, bool]?
     # @rbs @checked_key: String?
     # @rbs @refusals: KeptRefusals
     # @rbs @overloads: DeclaredOverloads
@@ -65,6 +69,7 @@ module Sigfactory
       super(root)
       @refusals = KeptRefusals.new(refusals)
       @overloads = DeclaredOverloads.new
+      @parsed = {}
     end
 
     # Whether scarp can check a project here: its gem is installed with the
@@ -141,6 +146,15 @@ module Sigfactory
       return @untyped_answers_supported if defined?(@untyped_answers_supported)
 
       @untyped_answers_supported = flags.include?(UNTYPED_ANSWERS)
+    end
+
+    # Whether the installed scarp binary can leave out the check of the
+    # signature files, as Steep's `--validate=skip` does.
+    #: () -> bool
+    def self.skipping_supported?
+      return @skipping_supported if defined?(@skipping_supported)
+
+      @skipping_supported = flags.include?("--validate=")
     end
 
     # The usage line of the installed scarp binary, which names its flags.
@@ -366,7 +380,7 @@ module Sigfactory
       # marks locals and assignments whose type came from an untyped overload
       # choice (`chosen_by_untyped`), so sigfactory does not report a column
       # mismatch on them.
-      files = check(results: self.class.results_supported?)
+      files = check(results: self.class.results_supported?, signatures: !@exact_joins || paths.empty? || paths.any? { _1.end_with?(".rbs") })
       asked = {} #: Hash[String, String]
       silent = paths.empty? ? only_read : Set.new #: Set[String]
       found = [] #: Array[[Diagnostic, (Call | Read)?]]
@@ -400,6 +414,7 @@ module Sigfactory
       files = @files
       key = @checked_key
       with_results = @with_results
+      with_signatures = @with_signatures
       trees = @trees
       begin
         super
@@ -407,6 +422,7 @@ module Sigfactory
         @files = files
         @checked_key = key
         @with_results = with_results
+        @with_signatures = with_signatures
         @trees = trees
       end
     end
@@ -892,9 +908,13 @@ module Sigfactory
     #: (Array[String]) -> void
     def reread_signatures(_paths) = reread
 
-    # The next answer runs scarp again: the signatures may have changed.
+    # The next answer asks scarp again, since the signatures may have
+    # changed. Where nothing did, which the key of the inputs says, the
+    # document of the last run answers.
     #: () -> void
     def reread
+      files = @files
+      @last_run = [files, @trees, @checked_key, @with_results, @with_signatures] if files
       @files = nil
     end
 
@@ -1128,16 +1148,31 @@ module Sigfactory
     # run of scarp took seconds on a large app, so a run whose inputs are
     # the ones of the last run gives that run's document again. A document
     # with results holds the diagnostics too.
+    #
+    # The rounds read the Ruby files alone, and what scarp says of those is
+    # the same with the check of the signature files and without. That check
+    # took half of a run on an app with 1,400 of them, so while the rounds
+    # read bodies (exact_joins) a run leaves it out.
     # @rbs results: bool
-    #: (?results: bool) -> Hash[String, Hash[String, untyped]]
-    def check(results: false)
+    # @rbs signatures: bool
+    #: (?results: bool, ?signatures: bool) -> Hash[String, Hash[String, untyped]]
+    def check(results: false, signatures: !@exact_joins)
       changed, key = checked_inputs
       files = @files
-      return files if files && key == @checked_key && (@with_results || !results)
+      signatures ||= !self.class.skipping_supported?
+      return files if files && key == @checked_key && (@with_results || !results) && (@with_signatures || !signatures)
 
+      if (last = @last_run) && last[2] == key && (last[3] || !results) && (last[4] || !signatures)
+        @files, @trees, @checked_key, @with_results, @with_signatures = last
+        return last.first
+      end
+
+      # A document of a large app takes much memory, and this one is past.
+      @last_run = nil
       @trees = {} #: Hash[String, [untyped, Hash[untyped, untyped]]]
       args = ["check", "--format=json", "--calls"]
       args << "--results" if results
+      args << "--validate=skip" unless signatures
       args << "--with-fixes" if self.class.with_fixes_supported?
       args << "--exact-joins" if @exact_joins && self.class.exact_joins_supported?
       args << "#{UNTYPED_ANSWERS}=#{@untyped_answers.map { |name, type| "#{name}:#{type}" }.join(",")}" if !@untyped_answers.empty? && self.class.untyped_answers_supported?
@@ -1155,6 +1190,7 @@ module Sigfactory
         JSON.parse(File.read(output.path, encoding: "UTF-8"))
       end
       @with_results = results
+      @with_signatures = signatures
       @checked_key = key
       @files = document.fetch("files").to_h { [_1.fetch("path"), _1] } #: Hash[String, Hash[String, untyped]]
     end
@@ -1246,17 +1282,23 @@ module Sigfactory
       end
     end
 
-    # The parser's tree of a file and each node's parent, read once a check.
+    # The parser's tree of a file and each node's parent, read once a check,
+    # and again only where the text is another than the last one: most files
+    # keep theirs through all the rounds.
     # @rbs path: String
     #: (String) -> [untyped, Hash[untyped, untyped]]
     def tree(path)
       @trees[path] ||= begin
         # The calls of scarp's document have the names of the text it read.
         text = @templates[path]&.text || with_picks(own_text(path))
-        buffer = ::Parser::Source::Buffer.new(path, 1, source: text)
-        root = Steep::Source.new_parser.parse(buffer)
-        parents = root ? parents_of(root) : {} #: Hash[untyped, untyped]
-        [root, parents]
+        read = @parsed[path]
+        unless read && read.first == text
+          buffer = ::Parser::Source::Buffer.new(path, 1, source: text)
+          root = Steep::Source.new_parser.parse(buffer)
+          parents = root ? parents_of(root) : {} #: Hash[untyped, untyped]
+          read = @parsed[path] = [text, [root, parents]]
+        end
+        read.last
       end
     end
 

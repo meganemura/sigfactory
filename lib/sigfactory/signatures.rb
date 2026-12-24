@@ -770,12 +770,13 @@ module Sigfactory
     end
 
     # @rbs!
-    #   self.@reading: [[Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]], Writer]?
+    #   self.@reading: Array[[[Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]], Writer]]?
 
     # A writer that writes no file, for the questions that `check` asks one
     # after the other of the same facts. Making one takes most of the time of
-    # such a question, so the last one answers again while it is given the
-    # very same objects, which nothing changes once they are read.
+    # such a question, so the last two answer again while they are given the
+    # very same objects, which nothing changes once they are read. It is two
+    # since the rounds ask by turns with two lists of outlines.
     # @rbs facts: Facts
     # @rbs declared: Declarations
     # @rbs outlines: Array[Outline::Namespace]
@@ -783,10 +784,11 @@ module Sigfactory
     #: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]) -> Writer
     def self.reading(facts, declared, outlines, contracts)
       from = [facts, declared, outlines, contracts] #: [Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]]
-      held = @reading
-      return held.last if held && held.first.zip(from).all? { |one, other| one.equal?(other) }
+      held = @reading || [] #: Array[[[Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]], Writer]]
+      same = held.find { |given, _| given.zip(from).all? { |one, other| one.equal?(other) } }
+      return same.last if same
 
-      Writer.new(facts, declared, outlines, contracts, files: false).tap { @reading = [from, _1] }
+      Writer.new(facts, declared, outlines, contracts, files: false).tap { @reading = [[from, _1], *held.first(1)] }
     end
     private_class_method :reading
 
@@ -5088,6 +5090,7 @@ module Sigfactory
         # once so the order of the answers cannot decide the reason. A
         # cycle of equal types needs no member removed.
         members = standing.flat_map { _1.contract.typed }
+        leaning = Contracts.leaning(members, members)
         loop do
           drop = [] #: Array[[String, String]]
           (answers || []).each do |answer|
@@ -5098,7 +5101,7 @@ module Sigfactory
             leave(answer.owner.delete_suffix(SINGLETON), "method #{"self." if answer.owner.end_with?(SINGLETON)}#{answer.name}", message, fix)
             drop << [answer.owner, answer.name]
           end
-          Contracts.withdrawn(members.select { types.key?([_1.owner, _1.name]) }, members).each do |member, other|
+          Contracts.fallen(leaning, types.keys.to_set { |owner, name| "#{owner}##{name}" }).each do |member, other|
             next if drop.include?([member.owner, member.name])
 
             leave(member.owner.delete_suffix(SINGLETON), "method #{"self." if member.owner.end_with?(SINGLETON)}#{member.name}",
