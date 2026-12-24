@@ -93,6 +93,7 @@ module Sigfactory
       BOT = Steep::AST::Types::Bot #: untyped
       UNION = Steep::AST::Types::Union #: untyped
       HASH = Steep::AST::Builtin::Hash #: untyped
+      FOLDS = %i[inject reduce].freeze #: Array[Symbol]
 
       # The arms of an `if` and a `case`. Steep keeps the larger of two
       # types where one holds the other. `::Array[untyped]` and
@@ -137,6 +138,7 @@ module Sigfactory
       def type_send(node, **options)
         pair = super
         send_node = options.fetch(:send_node)
+        return pair.constr.add_typing(node, type: ANY.instance) if folds_open?(pair, send_node, options[:block_body])
         return pair unless pair.type.is_a?(ANY) && %i[send csend].include?(send_node.type) && (receiver = send_node.children[0])
 
         type = (Thread.current[SteepJoins::ANSWERS] || {})[send_node.children[1].to_s]
@@ -164,6 +166,22 @@ module Sigfactory
       end
 
       private
+
+      # Whether a fold hands on a value that its type leaves out. Steep solves
+      # the type from the first value alone, and takes any untyped part of what
+      # the block gives to fit it.
+      # @rbs pair: untyped
+      # @rbs send_node: untyped
+      # @rbs body: untyped
+      #: (untyped, untyped, untyped) -> bool
+      def folds_open?(pair, send_node, body)
+        return false unless Thread.current[KEY] && body && FOLDS.include?(send_node.children[1]) && !pair.type.is_a?(ANY)
+
+        given = pair.constr.typing.type_of(node: body)
+        SteepJoins.open?(given) && given != pair.type
+      rescue Steep::Typing::UnknownNodeError
+        true
+      end
 
       # Two types of which one holds the other, as one type that leaves no
       # untyped part of either out. nil where neither can stand for both, as

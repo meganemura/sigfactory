@@ -56,6 +56,8 @@ module Sigfactory
 
       HASH: untyped
 
+      FOLDS: Array[Symbol]
+
       # The arms of an `if` and a `case`. Steep keeps the larger of two
       # types where one holds the other. `::Array[untyped]` and
       # `::Array[::String]` hold each other for it, so it may keep either:
@@ -87,6 +89,15 @@ module Sigfactory
       def type_hash: (untyped, hint: untyped) -> untyped
 
       private
+
+      # Whether a fold hands on a value that its type leaves out. Steep solves
+      # the type from the first value alone, and takes any untyped part of what
+      # the block gives to fit it.
+      # @rbs pair: untyped
+      # @rbs send_node: untyped
+      # @rbs body: untyped
+      # : (untyped, untyped, untyped) -> bool
+      def folds_open?: (untyped, untyped, untyped) -> bool
 
       # Two types of which one holds the other, as one type that leaves no
       # untyped part of either out. nil where neither can stand for both, as
