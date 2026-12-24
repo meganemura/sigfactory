@@ -19,7 +19,9 @@ module Sigfactory
   # of them, alone or with `nil?`, `present?`, or `blank?`. Between the two
   # blocks only calls stand that hand on some of the same elements (KEEPS).
   # A query for a column that is no nil says nothing of an association of the
-  # name, whose row may be gone.
+  # name, whose row may be gone, and a `joins` or a `where.associated` of the
+  # association says that the row is there. A scope that the project's texts
+  # write once stands for the query it is written with (`scopes`).
   #
   # It is pure: a call, the names of the associations, and what the calls of
   # the text reach in, the places of its text and what to write there out
@@ -34,6 +36,10 @@ module Sigfactory
       where order reorder reverse_order limit offset includes preload eager_load joins left_joins distinct references strict_loading readonly lock load records
     ].freeze #: Array[Symbol]
 
+    # The queries that leave the rows out whose association is not there. A
+    # `left_joins` of the same one next to them changes nothing of it.
+    JOINS = %i[joins associated].freeze #: Array[Symbol]
+
     # The methods whose block takes an element first.
     TAKES = %i[
       map collect flat_map filter_map each find_each sum sort_by min_by max_by group_by index_by index_with partition any? all? none? count each_with_index each_with_object to_h
@@ -44,18 +50,90 @@ module Sigfactory
     # and of a model.
     OWNERS = /\A::(?:Array|Enumerable|Set)\z|\A::ActiveRecord::|::(?:ActiveRecord_\w+|_WhereChain)\z/ #: Regexp
 
+    # A scope's body runs on a query, where the project has no method of its
+    # own under the names above (`scopes`).
+    IN_A_SCOPE = ->(node) { ["::ActiveRecord::Relation##{node.name}"] } #: ^(Prism::CallNode) -> Array[String]
+
     ELEMENT = "_e" #: String
+
+    # What the facts and the texts say of the models: the names of their
+    # associations, the methods of each class that are Active Record's own
+    # (`::Order.where`, where no class or module of the app has its own), and
+    # the query of each scope (`scopes`).
+    Queries = Data.define(
+      :associations, #: Set[String]
+      :starts, #: Set[String]
+      :scopes #: Hash[Symbol, Prism::CallNode]
+    )
+
+    NO_QUERIES = Queries.new(associations: Set.new, starts: Set.new, scopes: {}) #: Queries
+
+    # The class methods of the models that start a query, by the names of the
+    # models and of the methods that some class or module of the app defines.
+    # @rbs models: Array[String]
+    # @rbs own: Set[String]
+    #: (Array[String], Set[String]) -> Set[String]
+    def self.starts(models, own) = models.flat_map { |model| [*KEEPS, *JOINS, :pluck].filter_map { "::#{model}.#{_1}" unless own.include?(_1.to_s) } }.to_set
+
+    # The query of each scope that the texts write once, by its name:
+    #
+    #     scope :placed, -> { where.not(placed_at: nil) }
+    #
+    # defines says whether a method of the name is written somewhere, which
+    # may answer in its place.
+    # @rbs texts: Hash[String, String]
+    # @rbs &defines: (String) -> bool
+    #: (Hash[String, String]) { (String) -> bool } -> Hash[Symbol, Prism::CallNode]
+    def self.scopes(texts, &defines)
+      written = Hash.new { |all, name| all[name] = [] } #: Hash[String, Array[Prism::Node?]]
+      texts.each_value do |text|
+        next unless text.match?(/\bscope\b/)
+
+        waiting = [Prism.parse(text).value] #: Array[Prism::Node]
+        while (node = waiting.shift)
+          waiting.concat(node.compact_child_nodes)
+          next unless node.is_a?(Prism::CallNode) && node.name == :scope && node.receiver.nil?
+
+          name, body = node.arguments&.arguments
+          # One whose name the text does not give may be any of them.
+          return {} unless name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode)
+
+          asked = query(body)
+          written[name.unescaped] << (asked unless asked.nil? || names(asked).any?(&defines))
+        end
+      end
+      written.filter_map do |name, bodies|
+        only = bodies.first
+        [name.to_sym, only] if bodies.size == 1 && only.is_a?(Prism::CallNode) && !defines.call(name)
+      end.to_h
+    end
+
+    # The one call a lambda's body holds.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> Prism::Node?
+    def self.query(node)
+      body = node.is_a?(Prism::LambdaNode) ? node.body : nil
+      body.body.first if body.is_a?(Prism::StatementsNode) && body.body.one?
+    end
+    private_class_method :query
+
+    # The names of a chain of calls.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> Array[String]
+    def self.names(node) = node.is_a?(Prism::CallNode) ? [node.name.to_s, *names(node.receiver)] : []
+    private_class_method :names
 
     # Each place is as FilteredLists gives it.
     # @rbs call: Prism::CallNode
-    # @rbs associations: Set[String]
+    # @rbs queries: Queries
     # @rbs &reached: (Prism::CallNode) -> Array[String]
-    #: (Prism::CallNode, Set[String]) { (Prism::CallNode) -> Array[String] } -> Array[FilteredLists::place]
-    def self.edits(call, associations, &reached)
-      return [] unless TAKES.include?(call.name) && call.receiver.is_a?(Prism::CallNode)
+    #: (Prism::CallNode, Queries) { (Prism::CallNode) -> Array[String] } -> Array[FilteredLists::place]
+    def self.edits(call, queries, &reached)
+      return [] unless (TAKES.include?(call.name) || call.name == :pluck) && call.receiver.is_a?(Prism::CallNode)
 
-      asked = questions(call.receiver, associations, reached)
+      asked = questions(call.receiver, queries, reached)
       return [] if asked.empty?
+      return plucked(call, asked, queries, reached) if call.name == :pluck
 
       case block = call.block
       when Prism::BlockNode
@@ -81,23 +159,42 @@ module Sigfactory
     def self.head(asked, name) = "raise unless(#{asked.uniq.map { |question| question.gsub("\0") { name } }.join("&&")})"
     private_class_method :head
 
+    # `Order.where.not(note: nil).pluck(:note)` holds no nil, so `compact`
+    # behind it changes nothing.
+    # @rbs call: Prism::CallNode
+    # @rbs asked: Array[String]
+    # @rbs queries: Queries
+    # @rbs reached: ^(Prism::CallNode) -> Array[String]
+    #: (Prism::CallNode, Array[String], Queries, ^(Prism::CallNode) -> Array[String]) -> Array[FilteredLists::place]
+    def self.plucked(call, asked, queries, reached)
+      only, *more = call.arguments&.arguments || []
+      return [] unless only.is_a?(Prism::SymbolNode) && more.empty? && call.block.nil? && known?(call, queries, reached) && (asked & ["!\0.#{only.unescaped}.nil?", "\0.#{only.unescaped}"]).any?
+
+      [FilteredLists.behind(call.location, "#{call.safe_navigation? ? "&." : "."}compact")]
+    end
+    private_class_method :plucked
+
     # What the calls in front have asked of each element, each question with
     # "\0" for the element.
     # @rbs node: Prism::Node?
-    # @rbs associations: Set[String]
+    # @rbs queries: Queries
     # @rbs reached: ^(Prism::CallNode) -> Array[String]
-    #: (Prism::Node?, Set[String], ^(Prism::CallNode) -> Array[String]) -> Array[String]
-    def self.questions(node, associations, reached)
+    #: (Prism::Node?, Queries, ^(Prism::CallNode) -> Array[String]) -> Array[String]
+    def self.questions(node, queries, reached)
       found = [] #: Array[String]
       # @type var node: Prism::Node?
       while node.is_a?(Prism::CallNode)
-        if node.name == :not
-          found.concat(columns(node, associations)) if known?(node, reached)
-          break
-        end
-        break unless KEEPS.include?(node.name) && known?(node, reached)
+        if queries.scopes.key?(node.name)
+          break unless of_model?(node, reached)
 
-        found.concat(picked(node)) if PICKS.include?(node.name)
+          found.concat(questions(queries.scopes[node.name], queries.with(scopes: queries.scopes.except(node.name)), IN_A_SCOPE))
+        else
+          break unless [:not, *JOINS, *KEEPS].include?(node.name) && known?(node, queries, reached)
+
+          found.concat(columns(node, queries.associations)) if node.name == :not
+          found.concat(joined(node, queries.associations)) if JOINS.include?(node.name)
+          found.concat(picked(node)) if PICKS.include?(node.name)
+        end
         node = node.receiver
       end
       found
@@ -105,13 +202,35 @@ module Sigfactory
     private_class_method :questions
 
     # @rbs node: Prism::CallNode
+    # @rbs queries: Queries
     # @rbs reached: ^(Prism::CallNode) -> Array[String]
-    #: (Prism::CallNode, ^(Prism::CallNode) -> Array[String]) -> bool
-    def self.known?(node, reached)
+    #: (Prism::CallNode, Queries, ^(Prism::CallNode) -> Array[String]) -> bool
+    def self.known?(node, queries, reached)
       names = reached.call(node)
-      !names.empty? && names.all? { OWNERS.match?(_1.split(/[#.](?=[^#.]*\z)/).first.to_s) }
+      !names.empty? && names.all? { queries.starts.include?(_1) || OWNERS.match?(_1.split(/[#.](?=[^#.]*\z)/).first.to_s) }
     end
     private_class_method :known?
+
+    # Whether a model or a query answers a call by a scope's name, and none of
+    # Ruby's own classes.
+    # @rbs node: Prism::CallNode
+    # @rbs reached: ^(Prism::CallNode) -> Array[String]
+    #: (Prism::CallNode, ^(Prism::CallNode) -> Array[String]) -> bool
+    def self.of_model?(node, reached)
+      names = reached.call(node)
+      !names.empty? && names.none? { _1.match?(/\A::(?:Array|Enumerable|Hash|Set|Object|Kernel|BasicObject)[#.]/) }
+    end
+    private_class_method :of_model?
+
+    # The associations that `joins(:customer)` or `where.associated(:customer)`
+    # names, whose rows are there.
+    # @rbs node: Prism::CallNode
+    # @rbs associations: Set[String]
+    #: (Prism::CallNode, Set[String]) -> Array[String]
+    def self.joined(node, associations)
+      (node.arguments&.arguments || []).filter_map { "!\0.#{_1.unescaped}.nil?" if _1.is_a?(Prism::SymbolNode) && associations.include?(_1.unescaped) }
+    end
+    private_class_method :joined
 
     # The column that `where.not(note: nil)` asks for. With two of them, a row
     # may still lack one.

@@ -1088,7 +1088,7 @@ module Sigfactory
       BuiltValues.edits(files, variables.select { |owner, name,| made.include?([owner, name]) }, lines).each { |path, places| reads[path] = (reads.fetch(path, []) + places).uniq }
       return if reads.empty?
 
-      @held_with_reads = noted.call(files.merge(reads.to_h { |path, places| [path, LiteralShapes.new(files.fetch(path), [], Set.new, Set.new, places).written || files.fetch(path)] }))
+      @held_with_reads = noted.call(files.merge(reads.to_h { |path, places| [path, LiteralShapes.new(files.fetch(path), [], FilteredReaders::NO_QUERIES, Set.new, places).written || files.fetch(path)] }))
     end
 
     # The variables whose type holds a nil only for an object that no `new`
@@ -1514,7 +1514,7 @@ module Sigfactory
       settled = settled.select(&:refused)
       return checked if settled.empty?
 
-      read = settled.group_by(&:path).to_h { |path, taken| [path, LiteralShapes.new(files.fetch(path), [], Set.new, Set.new, taken.flat_map { HandedNils.edits(_1) })] }
+      read = settled.group_by(&:path).to_h { |path, taken| [path, LiteralShapes.new(files.fetch(path), [], FilteredReaders::NO_QUERIES, Set.new, taken.flat_map { HandedNils.edits(_1) })] }
       texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
       texts, after = read_again(project, texts, checked)
       gone = texts.keys.flat_map { |path| read.fetch(path).gone(checked.map(&:first).select { _1.path == path }, after.select { _1.path == path }) }.select { HandedNils.may?(_1) }.to_set
@@ -1768,11 +1768,25 @@ module Sigfactory
     def literal_shapes(project, facts, files, reads = {}, calls: project.calls(files.keys))
       saved = files.any? { |_, text| SavedRecords::CALLED.match?(text) } ? saved_models(ruby_texts(project), facts) : Set.new #: Set[String]
       found = calls.group_by(&:path)
-      associations = facts.models.flat_map { |model| model.associations.map(&:name) }.to_set
       writers = writers(facts)
       defines = ->(name) { writers.call(name, nil) } #: ^(String) -> bool
+      queries = queries(ruby_texts(project), facts, defines)
       tested = tested_values(project, facts, calls) { files[_1] }
-      files.to_h { |path, text| [path, LiteralShapes.new(text, found.fetch(path, []), associations, saved, reads.fetch(path, []) + tested.edits(path), defines:)] }
+      files.to_h { |path, text| [path, LiteralShapes.new(text, found.fetch(path, []), queries, saved, reads.fetch(path, []) + tested.edits(path), defines:)] }
+    end
+
+    # What FilteredReaders asks of the models. A class method that a module or
+    # a class of the app defines may stand in front of Active Record's own of
+    # the name.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs defines: ^(String) -> bool
+    #: (Hash[String, String], Facts, ^(String) -> bool) -> FilteredReaders::Queries
+    def queries(texts, facts, defines)
+      own = facts.namespaces.flat_map { |one| one.defined_methods.select { _1.singleton || one.kind == "module" }.map(&:name) }.to_set
+      FilteredReaders::Queries.new(
+        associations: facts.models.flat_map { |model| model.associations.map(&:name) }.to_set, starts: FilteredReaders.starts(facts.models.map(&:name), own), scopes: FilteredReaders.scopes(texts, &defines)
+      )
     end
 
     # What is left of the refusals that a text with a nil ruled out has once

@@ -684,6 +684,15 @@ module Sigfactory
     # : (Project, Facts, Hash[String, String], ?Hash[String, Array[FilteredLists::place]], ?calls: Array[Parameters::Call]) -> Hash[String, LiteralShapes]
     def literal_shapes: (Project, Facts, Hash[String, String], ?Hash[String, Array[FilteredLists::place]], ?calls: Array[Parameters::Call]) -> Hash[String, LiteralShapes]
 
+    # What FilteredReaders asks of the models. A class method that a module or
+    # a class of the app defines may stand in front of Active Record's own of
+    # the name.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs defines: ^(String) -> bool
+    # : (Hash[String, String], Facts, ^(String) -> bool) -> FilteredReaders::Queries
+    def queries: (Hash[String, String], Facts, ^(String) -> bool) -> FilteredReaders::Queries
+
     # What is left of the refusals that a text with a nil ruled out has once
     # its literals are read for what they say too. The checker says nothing of
     # them ahead of the nil: `@text.scan(/\d+/).map(&:to_i)`, or
