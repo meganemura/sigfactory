@@ -859,8 +859,10 @@ module Sigfactory
     # fine. Paths count superclasses, includes, prepends, and extends alike,
     # so a class that both includes and extends the module is refused,
     # though RBS keeps those two apart. Every class the module lands on must
-    # be one the hierarchy holds: a library class that mixes it in, or a
-    # module that code outside the app may mix in, leaves the paths unknown.
+    # be one the hierarchy holds: a library class that mixes it in leaves the
+    # paths unknown. A mixin that only a text says, while the app runs, is no
+    # path of RBS, since no signature is written from it. What such a class
+    # writes on the module's variables, Placed.settle asks.
     # Rails mixes a view's helpers in through modules of its own, so a
     # module that lands on a view keeps the narrower rule (lone_path?).
     # @rbs hierarchy: Receivers::Hierarchy
@@ -870,8 +872,6 @@ module Sigfactory
       landed = Set[name]
       queue = [name]
       while (at = queue.pop)
-        return false if hierarchy.open.include?(at)
-
         hierarchy.hosts.fetch(at, []).each do |host|
           return lone_path?(hierarchy, name) if hierarchy.views.include?(host)
 
