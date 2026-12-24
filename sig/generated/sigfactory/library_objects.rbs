@@ -25,7 +25,8 @@ module Sigfactory
     # The classes of Ruby's own whose `new` gives a new class.
     MAKERS: Array[String]
 
-    # What a text gives a constant: a class or a module, or a value.
+    # What a text that is no Ruby, or a string, gives a constant: a class or a
+    # module, or a value. The parse says it of Ruby (given).
     GIVEN: Regexp
 
     # @rbs names: Array[String] -- classes of libraries, as the booted app holds them
@@ -39,6 +40,29 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # : (Hash[String, String]) -> Set[String]?
     def self.values: (Hash[String, String]) -> Set[String]?
+
+    # The names that a text gives a class or a module, each part of them, and
+    # those that it gives a value, by an assignment of any form: a target may
+    # stand in a list, in a list of one, or in a `for`. A string may be code
+    # that runs, so what it says counts too, with its escapes read.
+    # @rbs text: String
+    # : (String) -> [Set[String], Set[String]]
+    def self.given: (String) -> [ Set[String], Set[String] ]
+
+    # @rbs text: String
+    # @rbs found: [Set[String], Set[String]]
+    # : (String, [Set[String], Set[String]]) -> void
+    def self.scanned: (String, [ Set[String], Set[String] ]) -> void
+
+    # The last part of the constant that a node writes.
+    # @rbs node: Prism::node
+    # : (Prism::node) -> String?
+    def self.written: (Prism::node) -> String?
+
+    # The text of a string, whole where literals stand side by side.
+    # @rbs node: Prism::node
+    # : (Prism::node) -> String?
+    def self.coded: (Prism::node) -> String?
 
     # The last parts of the names that the texts give to `const_set` and its
     # like. nil where one is computed.
@@ -63,8 +87,8 @@ module Sigfactory
     # : (Prism::node) -> String?
     def self.spelled: (Prism::node) -> String?
 
-    # Whether a text may give the name another class, or the class another
-    # `new`, by a def or by a module that goes into the class itself.
+    # Whether a text may give the class another `new`, by a def or by a module
+    # that goes into the class itself.
     # @rbs text: String
     # @rbs name: String
     # : (String, String) -> bool
