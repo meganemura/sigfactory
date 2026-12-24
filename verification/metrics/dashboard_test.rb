@@ -151,8 +151,8 @@ class DashboardTest < Minitest::Test
     assert_includes found, "25 + 15 of 100"
     causes = found[found.index("What would raise it")..]
     assert_operator causes.index(">Redefined<"), :<, causes.index(">Dynamic finders<"), "the cause that frees the most comes first"
-    assert_includes causes, %(<th scope="row" class="cause">Redefined</th><td class="num">+2</td><td class="num">+12</td><td class="num dim">40</td>)
-    assert_includes causes, %(<th scope="row" class="cause">Dynamic finders</th><td class="num dim">–</td><td class="num">+5</td>)
+    assert_includes causes, %(<th scope="row" class="cause" translate="no">Redefined</th><td class="num">+2</td><td class="num">+12</td><td class="num dim">40</td>)
+    assert_includes causes, %(<th scope="row" class="cause" translate="no">Dynamic finders</th><td class="num dim">–</td><td class="num">+5</td>)
     refute_includes Dashboard.page(Dashboard.runs(history)), "What would raise it", "no run counted the slots yet"
   end
 

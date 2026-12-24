@@ -9,13 +9,13 @@
 利用者が Lean をインストールする必要はありません。
 実行時の情報収集、RBS のパース、その他の生成経路はこの証明の対象外です。
 
-[![Verified share of all generated shop methods](https://img.shields.io/endpoint?url=https://meganemura.github.io/sigfactory/badge-verified.json)](https://meganemura.github.io/sigfactory/#verified)
-[![Methods with a type](https://img.shields.io/endpoint?url=https://meganemura.github.io/sigfactory/badge-typed-methods.json)](https://meganemura.github.io/sigfactory/)
-[![False findings](https://img.shields.io/endpoint?url=https://meganemura.github.io/sigfactory/badge-false-lines.json)](https://meganemura.github.io/sigfactory/)
-[![Lean theorems](https://img.shields.io/endpoint?url=https://meganemura.github.io/sigfactory/badge-theorems.json)](https://meganemura.github.io/sigfactory/)
+[![Verified share of all generated shop methods](https://img.shields.io/endpoint?url=https://meganemura.github.io/sigfactory/badge-verified.json)](https://meganemura.github.io/sigfactory/ja/#verified)
+[![Methods with a type](https://img.shields.io/endpoint?url=https://meganemura.github.io/sigfactory/badge-typed-methods.json)](https://meganemura.github.io/sigfactory/ja/)
+[![False findings](https://img.shields.io/endpoint?url=https://meganemura.github.io/sigfactory/badge-false-lines.json)](https://meganemura.github.io/sigfactory/ja/)
+[![Lean theorems](https://img.shields.io/endpoint?url=https://meganemura.github.io/sigfactory/badge-theorems.json)](https://meganemura.github.io/sigfactory/ja/)
 
 検証率のバッジは、サンプルアプリ（shop）で生成した全メソッドのうち、出力まで直接検証した割合です。
-その他のバッジと[ダッシュボード](https://meganemura.github.io/sigfactory/)の数値は、コミットを固定した[対象アプリ](docs/goals.md#target-applications)で定期的に計測した結果です。
+その他のバッジと[ダッシュボード](https://meganemura.github.io/sigfactory/ja/)の数値は、コミットを固定した[対象アプリ](docs/goals.md#target-applications)で定期的に計測した結果です。
 その他のバッジには、1 つ目の対象アプリである CodeTriage の値を表示しています。
 各指標の定義は [docs/metrics.md](docs/metrics.md) にあります。
 
