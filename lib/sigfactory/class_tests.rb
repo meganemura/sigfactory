@@ -42,6 +42,9 @@ module Sigfactory
     # The classes whose answers PASSES holds.
     READ = %w[ActiveSupport::TimeWithZone ActiveSupport::Duration].freeze #: Array[String]
 
+    # The nodes whose text may be just a value's though they read nothing.
+    SAID = [Prism::StatementsNode, Prism::ParametersNode, Prism::RequiredParameterNode].freeze #: Array[singleton(Prism::Node)]
+
     # A mock with nothing behind it. Asked for its class, it raises, but
     # where it is told to expect the question (TOLD).
     MOCK = /\bMinitest::Mock\.new(?:\(\s*\))?(?=\s*(?:$|[.;)}\]]))/ #: Regexp
@@ -294,7 +297,7 @@ module Sigfactory
       nodes = [part] #: Array[Prism::Node]
       nodes.any? do |node|
         nodes.concat(node.is_a?(Prism::CallNode) && node.name == :nil? ? [] : node.compact_child_nodes)
-        !node.is_a?(Prism::StatementsNode) && !node.is_a?(Prism::RequiredParameterNode) && node.slice == value
+        !SAID.include?(node.class) && node.slice == value
       end
     end
 
