@@ -1358,7 +1358,9 @@ module Sigfactory
     # runs the def around the call has to take the method from Kernel
     # (Signatures::Writer#raising_owners). A definition whose name no text
     # gives is outside what a library's type stands on
-    # (Contracts::LIBRARY_VALUES).
+    # (Contracts::LIBRARY_VALUES). A method of a library that ends in raise
+    # (Raises::LIBRARY) is held to the same question of its name, and the
+    # checker says which calls reach it.
     # @rbs checked: Array[String]
     # @rbs facts: Facts
     # @rbs writer: Signatures::Writer
@@ -1372,6 +1374,13 @@ module Sigfactory
     # @rbs writer: Signatures::Writer
     # : (Array[String], Facts, Signatures::Writer) -> Array[String]
     def raising_defs: (Array[String], Facts, Signatures::Writer) -> Array[String]
+
+    # The names of the methods of Raises::LIBRARY that nothing in the app, and
+    # no gem on a class it did not make, gives to another method.
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    # : (Array[String], Facts) -> Array[String]
+    def library_raises: (Array[String], Facts) -> Array[String]
 
     # The names of raise and fail that nothing in the app gives to a method,
     # whose methods run only on objects that take them from Kernel, the

@@ -69,7 +69,7 @@ module Contracts
     # Which hash it is, one with indifferent access or a plain empty one,
     # depends on whether the record was saved, so the type is Ruby's Hash.
     { "#{DIRTY}#changes" => "from_database", "#{DIRTY}#previous_changes" => "before_last_save", "#{AR_DIRTY}#saved_changes" => "before_last_save" }.each do |method, tracker|
-      gives method, HASH, by: [method, *WRITERS, TRACKER, NONE], calls: ["#{DIRTY}#mutations_#{tracker}"],
+      gives method, HASH, by: [method, *WRITERS, TRACKER, NONE], calls: ["#{DIRTY}#mutations_#{tracker}", TRACKER, NONE],
         variables: %w[@mutations_from_database @mutations_before_last_save]
     end
     gives "ActiveRecord::Querying#count_by_sql", "(untyped sql) -> ::Integer",

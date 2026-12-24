@@ -173,7 +173,9 @@
           "registry": null,
           "partial": false,
           "calls": [
-            "ActiveModel::Dirty#mutations_from_database"
+            "ActiveModel::Dirty#mutations_from_database",
+            "ActiveModel::AttributeMutationTracker#changes",
+            "ActiveModel::NullMutationTracker#changes"
           ],
           "closed": false,
           "variables": [
@@ -368,7 +370,9 @@
           "registry": null,
           "partial": false,
           "calls": [
-            "ActiveModel::Dirty#mutations_before_last_save"
+            "ActiveModel::Dirty#mutations_before_last_save",
+            "ActiveModel::AttributeMutationTracker#changes",
+            "ActiveModel::NullMutationTracker#changes"
           ],
           "closed": false,
           "variables": [
@@ -563,7 +567,9 @@
           "registry": null,
           "partial": false,
           "calls": [
-            "ActiveModel::Dirty#mutations_before_last_save"
+            "ActiveModel::Dirty#mutations_before_last_save",
+            "ActiveModel::AttributeMutationTracker#changes",
+            "ActiveModel::NullMutationTracker#changes"
           ],
           "closed": false,
           "variables": [

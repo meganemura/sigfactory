@@ -238,8 +238,12 @@
           "calls": [],
           "closed": false,
           "core": [
-            "Hash#key?"
+            "Hash#key?",
+            "Hash#include?"
           ],
+          "core_as": {
+            "Hash#include?": "ActiveSupport::HashWithIndifferentAccess#key?"
+          },
           "variables": [
             "@parameters"
           ],
@@ -366,8 +370,12 @@
           "calls": [],
           "closed": false,
           "core": [
-            "Hash#key?"
+            "Hash#key?",
+            "Hash#include?"
           ],
+          "core_as": {
+            "Hash#include?": "ActiveSupport::HashWithIndifferentAccess#key?"
+          },
           "variables": [
             "@parameters"
           ]
@@ -493,8 +501,12 @@
           "calls": [],
           "closed": false,
           "core": [
-            "Hash#key?"
+            "Hash#key?",
+            "Hash#include?"
           ],
+          "core_as": {
+            "Hash#include?": "ActiveSupport::HashWithIndifferentAccess#key?"
+          },
           "variables": [
             "@parameters"
           ],
@@ -621,8 +633,12 @@
           "calls": [],
           "closed": false,
           "core": [
-            "Hash#key?"
+            "Hash#key?",
+            "Hash#include?"
           ],
+          "core_as": {
+            "Hash#include?": "ActiveSupport::HashWithIndifferentAccess#key?"
+          },
           "variables": [
             "@parameters"
           ],
