@@ -74,6 +74,9 @@ module Sigfactory
 
     WRITER: Regexp
 
+    # A writer that a signature declares.
+    DECLARED: Regexp
+
     NO_OVERLOAD: Regexp
 
     # @rbs text: String
@@ -136,6 +139,13 @@ module Sigfactory
     # : (Parameters::Call) -> bool
     def self.kept?: (Parameters::Call) -> bool
 
+    # The names that the signatures of the libraries declare a writer of. An
+    # object of the app's own has its values from the app's writes, whose
+    # types the rounds read, so a write of any other name says nothing here.
+    # @rbs signatures: Hash[String, String]
+    # : (Hash[String, String]) -> Set[String]
+    def self.writers: (Hash[String, String]) -> Set[String]
+
     # The readers that give a Duration where the signatures of a library say
     # a number, since code writes one there: `http.open_timeout = 5.seconds`,
     # or the same in a multiple write, an addition, a loop, or a send, for
@@ -144,8 +154,9 @@ module Sigfactory
     # @rbs calls: Array[Parameters::Call]
     # @rbs texts: Hash[String, String]
     # @rbs library: ^(String) -> bool -- as scan takes it
-    # : (Array[Parameters::Call], Hash[String, String], library: ^(String) -> bool) -> Set[String]
-    def self.given: (Array[Parameters::Call], Hash[String, String], library: ^(String) -> bool) -> Set[String]
+    # @rbs writers: Set[String] -- the names a library has a writer of
+    # : (Array[Parameters::Call], Hash[String, String], library: ^(String) -> bool, writers: Set[String]) -> Set[String]
+    def self.given: (Array[Parameters::Call], Hash[String, String], library: ^(String) -> bool, writers: Set[String]) -> Set[String]
 
     # The readers whose value a write with no call of the writer may make a
     # Duration. A value written out as a literal is none, and so is a time

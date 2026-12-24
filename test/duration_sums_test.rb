@@ -88,7 +88,7 @@ class DurationSumsTest < Minitest::Test
   end
 
   def test_the_readers_that_give_a_length
-    given = ->(calls, text = "") { Sums.given(calls, { "a.rb" => text }, library: ->(name) { name == "Net::HTTP" }).to_a }
+    given = ->(calls, text = "") { Sums.given(calls, { "a.rb" => text }, library: ->(name) { name == "Net::HTTP" }, writers: Set["port", "host", "open_timeout"]).to_a }
     write = call("open_timeout=", "::Net::HTTP", LENGTH, reached: ["::Net::HTTP#open_timeout="])
     assert_equal ["open_timeout"], given.([write])
     assert_equal ["open_timeout"], given.([call("open_timeout=", "untyped", LENGTH)])
@@ -100,6 +100,8 @@ class DurationSumsTest < Minitest::Test
     assert_equal %w[port host], given.([], "v.port, v.host = *lengths, 1.hour")
     assert_empty given.([], "v.version, v.start = 2, 1.minute.ago")
     assert_empty given.([], "v.port, rest = 1, 2")
+    # No library has a writer of the name, so the app's own does it.
+    assert_empty given.([], "v.token ||= 1.hour")
     # The value may stand on another line, or under a name.
     assert_equal %w[port], given.([], "v.port, rest =\n  1.hour,\n  2")
     assert_equal %w[port], given.([], "wait = 1.hour\nother = wait\nv.port, rest = other, 2")
@@ -160,5 +162,11 @@ class DurationSumsTest < Minitest::Test
     refute runs?(refused("*", "::Integer"), [call("minutes", "::Crate", nil, reached: ["::Crate#minutes"])], text: "\nv *= w.minutes\n", column: 5)
     refute runs?(refused("*", "::Integer"), [], text: "\nv *= w\n", column: 5)
     refute runs?(passed("::String"), [], text: "\nv += w\n", column: 5)
+  end
+
+  def test_the_writers_that_signatures_declare
+    texts = { "a.rbs" => "class Line\n  attr_accessor port: Integer?\n  attr_writer host: String\n  attr_reader name: String\n  def wait=: (Integer) -> Integer\n  def size: () -> Integer\nend\n" }
+
+    assert_equal %w[port host wait], Sums.writers(texts).to_a
   end
 end

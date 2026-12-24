@@ -4994,6 +4994,7 @@ module Sigfactory
       class_tests = ClassTests.new(whole, facts.stand_ins, Interfaces.replaced(Redefined.definitions(whole), whole, held_names))
       tested = texts.select { |_, text| class_tests.may?(text) }.keys
       declared_library = ->(name) { declared.library?(name) } #: ^(String) -> bool
+      library_writers = nil #: Set[String]?
       # Files that may hold an enumerator of two values (YieldedValues).
       paired = texts.select { |_, text| text.match?(YieldedValues::MAY) }
       with_types = nil #: Set[String]?
@@ -5456,7 +5457,7 @@ module Sigfactory
         turned_calls, turned_lines = blocks.affected(observed)
         by_file = observed.group_by(&:path)
         dated = DurationSums.dated([*project.local_writes(typed), *assigned])
-        lengths = DurationSums.given(observed, every_text, library: declared_library)
+        lengths = DurationSums.given(observed, every_text, library: declared_library, writers: (library_writers ||= DurationSums.writers(project.library_texts)))
         (by_file.keys | tested | dated.keys).each do |path|
           found_there = by_file.fetch(path) { [] } #: Array[Parameters::Call]
           text = texts[path] or next
