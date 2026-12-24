@@ -1082,6 +1082,21 @@ module Sigfactory
       variables.select { _1.type.nil? && _1.reason != NO_WRITE_TYPED && names.include?(_1.name) }
     end
 
+    # The variables that have a type in one of two rounds and none in the
+    # other, each with its type.
+    # @rbs before: Array[Variable]
+    # @rbs after: Array[Variable]
+    #: (Array[Variable], Array[Variable]) -> Array[Variable]
+    def self.taking_turns(before, after)
+      rows = before.to_h { [[_1.owner, _1.name], _1] }
+      after.filter_map do |row|
+        other = rows.fetch([row.owner, row.name], nil)
+        next if other.nil? || row.type.nil? == other.type.nil?
+
+        row.type.nil? ? other : row
+      end
+    end
+
     # The reason a variable of a cycle keeps while no write gets a type.
     NO_WRITE_TYPED = "no write was typed: each write reads a variable of its cycle that no write from outside the cycle types, so sigfactory leaves it untyped" #: String
 

@@ -4964,12 +4964,12 @@ module Sigfactory
       model_names = facts.models.to_set { "::#{_1.name}" } | ["::ActiveRecord::Relation"] #: Set[String]
       record_named = ->(name) { model_names.include?(name) } #: ^(String) -> bool
       made = CollectionFlow::UNTYPED
-      collections = CollectionFlow.new(code, exposed, related, sent_names, unheld, texts:, result_flow: ENV["SIGFACTORY_RESULT_FLOW"] == "1")
+      collections = CollectionFlow.new(code, exposed, related, sent_names, unheld, texts:)
       filled = collections.filled(code, texts, exposed) if ENV["SIGFACTORY_FILLED_COLLECTIONS"] == "1"
       # A def that reads a changed collection keeps its types where the
       # checker can be told that the elements are in doubt.
       widened = Widened.new(constants: class_constants(code, apart.merge(texts), hierarchy), apart: lone_objects(hierarchy, elsewhere))
-      apart_writes = ENV["SIGFACTORY_COLLECTION_WRITES"] == "1"
+
       concerns = Assigned.concerns(code, facts.controllers, hierarchy)
       ahead = nil #: WrittenFirst?
       unless plain?
@@ -5144,7 +5144,7 @@ module Sigfactory
         grown = made.with_more(now)
         if grown != made
           made = grown
-          collections = CollectionFlow.new(code, exposed, related, sent_names, unheld, texts:, result_flow: ENV["SIGFACTORY_RESULT_FLOW"] == "1", typed: grown)
+          collections = CollectionFlow.new(code, exposed, related, sent_names, unheld, texts:, typed: grown)
           filled = collections.filled(code, texts, exposed) if ENV["SIGFACTORY_FILLED_COLLECTIONS"] == "1"
         end
         bases = collections.doubtful.keys.map(&:first).uniq.to_h { [_1, project.noted_text(_1)] } #: Hash[String, String]
@@ -5169,8 +5169,8 @@ module Sigfactory
         unfollowed, unfollowed_lines, loose = unfollowed_locals(project, reassigned, typed, literal_exits, local_notes)
         captured, captured_lines = captured_selves(project, capturing, observed)
         # The holds of every rule but the collections': a write that stands
-        # apart from its def's collections, a new literal or, with
-        # SIGFACTORY_COLLECTION_WRITES=1, a parameter, still answers to them.
+        # apart from its def's collections, or an argument that does, still
+        # answers to them.
         other_lines = unfollowed_lines | early_lines | repeat_lines | captured_lines
         unfollowed_lines.merge(doubts)
         unfollowed_lines.merge(early_lines)
@@ -5240,7 +5240,7 @@ module Sigfactory
         assignments = Replaced.applied(assigned, replaced).map do |write|
           place = [write.path, write.line] #: [String, Integer]
           keeps_type = !other_lines.include?(place) &&
-                       ((apart_writes && collections.apart?(write.path, write.line, write.name)) ||
+                       (collections.apart?(write.path, write.line, write.name) ||
                         (collections.fresh?(write.path, write.line, write.name) && widened.wide?(write.type)))
           unfollowed_lines.include?(place) && !keeps_type ? write.with(type: "untyped") : write
         end
@@ -5256,7 +5256,8 @@ module Sigfactory
           # An if keeps the block one value; `next call` made the checkers
           # read a break of the block type unsolved.
           if unfollowed_lines.include?([call.path, call.line])
-            LiteralArguments.kept(call, (spelled_there[call.path] ||= LiteralArguments.of(texts.fetch(call.path, "")))[[call.line, call.name]] || LiteralArguments::NONE)
+            emptied = LiteralArguments.kept(call, (spelled_there[call.path] ||= LiteralArguments.of(texts.fetch(call.path, "")))[[call.line, call.name]] || LiteralArguments::NONE)
+            !other_lines.include?([call.path, call.line]) ? collections.clear_arguments(emptied, call) : emptied
           elsif !call.keywords.empty? && computed_keys[call.path].include?([call.line, call.name])
             LiteralArguments.keyless(call)
           else
@@ -5450,6 +5451,22 @@ module Sigfactory
         # last one's again: a type that takes its own reason away comes and
         # goes, and more rounds settle nothing.
         circles = named_same && !again && !earlier.nil? && Results.settled?(earlier, found)
+        if circles
+          # Two variables that read each other may take turns: each round
+          # gives a type to the one that read the other's type in the round
+          # before. The rounds go on once from the types of both, and stand
+          # on them only if a round then gives the same ones.
+          turns = Results.taking_turns(decisions.variables, found.variables).reject { restarted.include?([_1.owner, _1.name]) }
+          unless turns.empty?
+            restarted.merge(turns.map { [_1.owner, _1.name] })
+            typed_rows = turns.to_h { [[_1.owner, _1.name], _1] }
+            decisions = found.with(variables: found.variables.map { typed_rows.fetch([_1.owner, _1.name], _1) })
+            project.locals_at(local_notes.notes)
+            earlier = nil
+            last = rounds + ROUNDS
+            next
+          end
+        end
         if (rounds >= last || circles) && unhanded && !yielded.empty?
           # What the blocks are handed did not settle, so nothing stands on it.
           decisions = unhanded
@@ -7108,8 +7125,8 @@ module Sigfactory
     KEYED_SWITCHES = %w[
       SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS
       SIGFACTORY_IVAR_MEMO SIGFACTORY_LEDGER
-      SIGFACTORY_RESULT_FLOW SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STORED_WRITERS
-      SIGFACTORY_COLLECTION_WRITES SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_LITERAL_RESULTS
+      SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STORED_WRITERS
+      SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_LITERAL_RESULTS
     ].freeze #: Array[String]
 
     # The switches whose value names a file the rounds read.

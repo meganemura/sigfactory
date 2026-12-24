@@ -4,35 +4,39 @@ module Sigfactory
   # A container type at construction is not evidence for its contents
   # after mutation. Keep aliases of local and memoized literals together.
   class CollectionFlow
-    @doubtful: Hash[[ String, Integer ], Widened::Held]
-
-    @shared: Set[[ String, Integer, String ]]
-
-    @fresh: Hash[[ String, Integer, String ], Prism::Node]
-
-    @held: Set[[ String, Integer, String ]]
-
-    @apart: Hash[[ String, Integer, String ], Prism::Node]
-
-    @result_flow: bool
-
-    @typed: Typed
-
-    @named: Set[String]
-
-    @hashes: Set[[ String, Integer, String, Integer ]]
-
-    @keys: Set[[ String, Integer, String, String ]]
-
-    @literal: Set[Prism::Node]
-
-    @code: Assigned::Code
-
-    @unsure: Set[Prism::Node]
+    @alike: Hash[[ String, Integer, String ], Integer]
 
     @apiece: Set[Prism::Node]
 
-    @alike: Hash[[ String, Integer, String ], Integer]
+    @unsure: Set[Prism::Node]
+
+    @code: Assigned::Code
+
+    @literal: Set[Prism::Node]
+
+    @keys: Set[[ String, Integer, String, String ]]
+
+    @hashes: Set[[ String, Integer, String, Integer ]]
+
+    @named: Set[String]
+
+    @typed: Typed
+
+    @apart: Hash[[ String, Integer, String ], Prism::Node]
+
+    @clear: Set[[ [ String, Integer, String ], Integer | String ]]
+
+    @carried: Set[[ [ String, Integer, String ], Integer | String ]]
+
+    @spread: Set[[ String, Integer, String ]]
+
+    @held: Set[[ String, Integer, String ]]
+
+    @fresh: Hash[[ String, Integer, String ], Prism::Node]
+
+    @shared: Set[[ String, Integer, String ]]
+
+    @doubtful: Hash[[ String, Integer ], Widened::Held]
 
     MUTATORS: Array[Symbol]
 
@@ -311,6 +315,17 @@ module Sigfactory
     # : (String, Integer, String) -> bool
     def apart?: (String, Integer, String) -> bool
 
+    # A call on a line of a held def, with the type of each argument that the
+    # def's collections cannot reach given back from the call as the checker
+    # read it.
+    # @rbs held: Parameters::Call
+    # @rbs read: Parameters::Call
+    # : (Parameters::Call, Parameters::Call) -> Parameters::Call
+    def clear_arguments: (Parameters::Call, Parameters::Call) -> Parameters::Call
+
+    # : ([[String, Integer, String], Integer | String]) -> bool
+    def clear?: ([ [ String, Integer, String ], Integer | String ]) -> bool
+
     # Whether the write of an instance variable on a line of a held def
     # stores a new literal (fresh_value?). What the checker says of one comes
     # from no collection of the def, so the write keeps its type where that
@@ -419,10 +434,9 @@ module Sigfactory
     # @rbs named: Set[String]
     # @rbs unheld: Set[String]
     # @rbs texts: Hash[String, String] -- the texts of code, for the defs it does not list
-    # @rbs result_flow: bool
     # @rbs typed: Typed
-    # : (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?texts: Hash[String, String], ?result_flow: bool, ?typed: Typed) -> void
-    def initialize: (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?texts: Hash[String, String], ?result_flow: bool, ?typed: Typed) -> void
+    # : (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?texts: Hash[String, String], ?typed: Typed) -> void
+    def initialize: (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?texts: Hash[String, String], ?typed: Typed) -> void
 
     # @rbs methods: Array[Assigned::Def]
     # @rbs exposed: Set[String]
@@ -533,8 +547,19 @@ module Sigfactory
     # Every node that names a variable and is no plain write is held.
     # @rbs entry: Assigned::Def
     # @rbs arrays: Set[String]
-    # : (Assigned::Def, Set[String]) -> void
-    def part_writes: (Assigned::Def, Set[String]) -> void
+    # @rbs unsafe: Set[String]
+    # : (Assigned::Def, Set[String], Set[String]) -> void
+    def part_writes: (Assigned::Def, Set[String], Set[String]) -> void
+
+    # Sorts the arguments of a call of a held def as part_writes sorts its
+    # writes. The checker's row says a call's line and name, and the place
+    # or the keyword of each argument, so one that is not clear in any call
+    # of the name on the line holds the place, and so does each one after a
+    # splat, whose place the text does not say.
+    # @rbs entry: Assigned::Def
+    # @rbs call: Prism::CallNode
+    # : (Assigned::Def, Prism::CallNode) { (Prism::Node) -> bool } -> void
+    def part_arguments: (Assigned::Def, Prism::CallNode) { (Prism::Node) -> bool } -> void
 
     # A literal that holds nothing has its type whatever the def does. A
     # parameter does where the def names it and the variable at this write
@@ -546,6 +571,20 @@ module Sigfactory
     # @rbs arrays: Set[String]
     # : (Prism::DefNode, Prism::InstanceVariableWriteNode, Hash[Symbol, Integer], Set[Symbol], Set[String]) -> bool
     def apart_value?: (Prism::DefNode, Prism::InstanceVariableWriteNode, Hash[Symbol, Integer], Set[Symbol], Set[String]) -> bool
+
+    # Whether a value reads nothing that one of the unsafe collections can
+    # reach (carries?), so the checker types it as in a def that changes
+    # none. What a frame handed out or a name sent may write in a local is
+    # not known, so a value that reads one is not clear in such a def, and a
+    # new list or hash takes its type from its elements, which later code
+    # may change.
+    # @rbs fn: Prism::DefNode
+    # @rbs value: Prism::Node
+    # @rbs unsafe: Set[String]
+    # @rbs tainted: Set[String]
+    # @rbs open: bool
+    # : (Prism::DefNode, Prism::Node, Set[String], Set[String], bool) -> bool
+    def clear_value?: (Prism::DefNode, Prism::Node, Set[String], Set[String], bool) -> bool
 
     # Whether a value is a literal that holds nothing of the def: a scalar,
     # an empty list or hash, or a new Hash, whose block makes elements and
@@ -569,10 +608,47 @@ module Sigfactory
     # a block's parameter, or yield or super, which hand over values the
     # text does not show, or it sends a name or reflects. Everything else
     # is a value the checker types without the collection.
+    # @rbs path: String
     # @rbs fn: Prism::DefNode
     # @rbs unsafe: Set[String]
-    # : (Prism::DefNode, Set[String]) -> bool
-    def carried?: (Prism::DefNode, Set[String]) -> bool
+    # : (String, Prism::DefNode, Set[String]) -> bool
+    def carried?: (String, Prism::DefNode, Set[String]) -> bool
+
+    # The locals of a def that may hold one of the unsafe collections or a
+    # value from one, as references: each that a block's parameters, a rescue,
+    # a for, or a multiple write names, and each written from such a value.
+    # @rbs path: String
+    # @rbs fn: Prism::DefNode
+    # @rbs unsafe: Set[String]
+    # : (String, Prism::DefNode, Set[String]) -> Set[String]
+    def tainted_by: (String, Prism::DefNode, Set[String]) -> Set[String]
+
+    # The values that meet in a call, the ones among them that may keep
+    # another, and the block. The receiver or an argument that the checker
+    # says holds no collection keeps nothing: the types of its methods are
+    # the same whatever it was given. The checker may say so of an element
+    # that is wrong, so such a value still counts among the first.
+    # @rbs path: String
+    # @rbs node: Prism::Node
+    # : (String, Prism::Node) -> [Array[Prism::Node], Array[Prism::Node], Prism::Node?]
+    def meeting: (String, Prism::Node) -> [ Array[Prism::Node], Array[Prism::Node], Prism::Node? ]
+
+    # Whether the body of a block reads a value of an unsafe collection by a
+    # name from outside it. What it reads by a name that a block's
+    # parameters alone bind came from a call, whose own values are met there.
+    # @rbs fn: Prism::DefNode
+    # @rbs block: Prism::Node
+    # @rbs unsafe: Set[String]
+    # @rbs tainted: Set[String]
+    # @rbs bound: Hash[Symbol, Integer]
+    # : (Prism::DefNode, Prism::Node, Set[String], Set[String], Hash[Symbol, Integer]) -> bool
+    def lends?: (Prism::DefNode, Prism::Node, Set[String], Set[String], Hash[Symbol, Integer]) -> bool
+
+    # The locals and instance variables that a node reads, as references.
+    # @rbs fn: Prism::DefNode
+    # @rbs node: Prism::Node
+    # : (Prism::DefNode, Prism::Node) -> Array[String]
+    def names_in: (Prism::DefNode, Prism::Node) -> Array[String]
 
     # @rbs fn: Prism::DefNode
     # @rbs node: Prism::Node?
@@ -580,6 +656,13 @@ module Sigfactory
     # @rbs tainted: Set[String]
     # : (Prism::DefNode, Prism::Node?, Set[String], Set[String]) -> bool
     def carries?: (Prism::DefNode, Prism::Node?, Set[String], Set[String]) -> bool
+
+    # @rbs fn: Prism::DefNode
+    # @rbs part: Prism::Node
+    # @rbs unsafe: Set[String]
+    # @rbs tainted: Set[String]
+    # : (Prism::DefNode, Prism::Node, Set[String], Set[String]) -> bool
+    def carrier?: (Prism::DefNode, Prism::Node, Set[String], Set[String]) -> bool
 
     # A hash literal is typed by its elements as an array literal is. An
     # empty one is `::Hash[untyped, untyped]` to the checker, which no

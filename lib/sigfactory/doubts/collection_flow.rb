@@ -21,8 +21,10 @@ module Sigfactory
     # @rbs @hashes: Set[[String, Integer, String, Integer]]
     # @rbs @named: Set[String]
     # @rbs @typed: Typed
-    # @rbs @result_flow: bool
     # @rbs @apart: Hash[[String, Integer, String], Prism::Node]
+    # @rbs @clear: Set[[[String, Integer, String], Integer | String]]
+    # @rbs @carried: Set[[[String, Integer, String], Integer | String]]
+    # @rbs @spread: Set[[String, Integer, String]]
     # @rbs @held: Set[[String, Integer, String]]
     # @rbs @fresh: Hash[[String, Integer, String], Prism::Node]
     # @rbs @shared: Set[[String, Integer, String]]
@@ -448,6 +450,25 @@ module Sigfactory
     #: (String, Integer, String) -> bool
     def apart?(path, line, name) = @apart.key?([path, line, name]) && !@held.include?([path, line, name])
 
+    # A call on a line of a held def, with the type of each argument that the
+    # def's collections cannot reach given back from the call as the checker
+    # read it.
+    # @rbs held: Parameters::Call
+    # @rbs read: Parameters::Call
+    #: (Parameters::Call, Parameters::Call) -> Parameters::Call
+    def clear_arguments(held, read)
+      place = [read.path, read.line, read.name] #: [String, Integer, String]
+      return held if @spread.include?(place)
+
+      held.with(
+        arguments: held.arguments.zip(read.arguments).each_with_index.map { |(kept, given), at| given && clear?([place, at]) ? given : kept },
+        keywords: held.keywords.to_h { |key, type| [key, clear?([place, key]) ? read.keywords.fetch(key) : type] }
+      )
+    end
+
+    #: ([[String, Integer, String], Integer | String]) -> bool
+    def clear?(place) = @clear.include?(place) && !@carried.include?(place)
+
     # Whether the write of an instance variable on a line of a held def
     # stores a new literal (fresh_value?). What the checker says of one comes
     # from no collection of the def, so the write keeps its type where that
@@ -833,10 +854,9 @@ module Sigfactory
     # @rbs named: Set[String]
     # @rbs unheld: Set[String]
     # @rbs texts: Hash[String, String] -- the texts of code, for the defs it does not list
-    # @rbs result_flow: bool
     # @rbs typed: Typed
-    #: (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?texts: Hash[String, String], ?result_flow: bool, ?typed: Typed) -> void
-    def initialize(code, exposed = {}, related = {}, named = Set.new, unheld = Set.new, texts: {}, result_flow: false, typed: UNTYPED)
+    #: (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?texts: Hash[String, String], ?typed: Typed) -> void
+    def initialize(code, exposed = {}, related = {}, named = Set.new, unheld = Set.new, texts: {}, typed: UNTYPED)
       @code = code
       @typed = typed
       listed = [*code.classes.values, *code.modules.values].flat_map { _1.defs.values } #: Array[Assigned::Def]
@@ -846,10 +866,12 @@ module Sigfactory
       @unsure = unsure(written)
       @apiece = apiece(written)
       @named = named
-      @result_flow = result_flow
       @defs = Set.new
       @lines = Set.new
       @apart = {} #: Hash[[String, Integer, String], Prism::Node]
+      @clear = Set.new #: Set[[[String, Integer, String], Integer | String]]
+      @carried = Set.new #: Set[[[String, Integer, String], Integer | String]]
+      @spread = Set.new #: Set[[String, Integer, String]]
       @held = Set.new #: Set[[String, Integer, String]]
       @fresh = {} #: Hash[[String, Integer, String], Prism::Node]
       @shared = Set.new #: Set[[String, Integer, String]]
@@ -1148,12 +1170,12 @@ module Sigfactory
         independent = last && %i[integer_node float_node string_node symbol_node true_node false_node nil_node].include?(last.type) &&
                       !entry.node.breadth_first_search { _1.is_a?(Prism::ReturnNode) }
         (loc.start_line..loc.end_line).each { @lines << [entry.path, _1] }
-        part_writes(entry, arrays)
+        part_writes(entry, arrays, unsafe)
         next if independent
-        # Research (SIGFACTORY_RESULT_FLOW): the def's own calls and writes
-        # stay untyped through lines, so its result can carry a changed
-        # collection only through the values it ends with or returns.
-        next if @result_flow && !carried?(entry.node, unsafe)
+        # The def's own calls and writes stay untyped through lines, so its
+        # result can carry a changed collection only through the values it
+        # ends with or returns.
+        next unless carried?(entry.path, entry.node, unsafe)
 
         @defs << [entry.path, loc.start_line]
       end
@@ -1452,8 +1474,9 @@ module Sigfactory
     # Every node that names a variable and is no plain write is held.
     # @rbs entry: Assigned::Def
     # @rbs arrays: Set[String]
-    #: (Assigned::Def, Set[String]) -> void
-    def part_writes(entry, arrays)
+    # @rbs unsafe: Set[String]
+    #: (Assigned::Def, Set[String], Set[String]) -> void
+    def part_writes(entry, arrays, unsafe)
       nodes = [entry.node] #: Array[Prism::Node]
       nodes.each { nodes.concat(_1.compact_child_nodes) }
       named = nodes.filter_map { naming(_1) }.tally
@@ -1464,14 +1487,17 @@ module Sigfactory
           (node.is_a?(Prism::CallNode) && (FRAMES.include?(node.name) || SENDS.include?(node.name)))
       end
       required = open ? Set.new : plain_parameters(entry.node) #: Set[Symbol]
+      tainted = tainted_by(entry.path, entry.node, unsafe)
       nodes.each do |node|
+        part_arguments(entry, node) { |value| clear_value?(entry.node, value, unsafe, tainted, open) } if node.is_a?(Prism::CallNode)
         case node
         when Prism::InstanceVariableWriteNode
           place = [entry.path, node.location.start_line, node.name.to_s] #: [String, Integer, String]
           @shared << place unless fresh_value?(node.value) && (@fresh[place] ||= node).equal?(node)
           # A class is scanned twice, so the same node may come again; a
           # second one on the line cannot be told from it by the checker's row.
-          if apart_value?(entry.node, node, named, required, arrays) && (@apart[place] ||= node).equal?(node)
+          free = apart_value?(entry.node, node, named, required, arrays) || clear_value?(entry.node, node.value, unsafe, tainted, open)
+          if free && (@apart[place] ||= node).equal?(node)
             next
           end
 
@@ -1480,6 +1506,32 @@ module Sigfactory
              Prism::InstanceVariableOperatorWriteNode
           @held << [entry.path, node.location.start_line, node.name.to_s]
           @shared << [entry.path, node.location.start_line, node.name.to_s]
+        end
+      end
+    end
+
+    # Sorts the arguments of a call of a held def as part_writes sorts its
+    # writes. The checker's row says a call's line and name, and the place
+    # or the keyword of each argument, so one that is not clear in any call
+    # of the name on the line holds the place, and so does each one after a
+    # splat, whose place the text does not say.
+    # @rbs entry: Assigned::Def
+    # @rbs call: Prism::CallNode
+    #: (Assigned::Def, Prism::CallNode) { (Prism::Node) -> bool } -> void
+    def part_arguments(entry, call)
+      place = [entry.path, call.location.start_line, call.name.to_s] #: [String, Integer, String]
+      given = call.arguments&.arguments || []
+      given.each_with_index do |value, index|
+        break @spread << place if value.is_a?(Prism::SplatNode) || value.is_a?(Prism::ForwardingArgumentsNode)
+
+        if value.is_a?(Prism::KeywordHashNode)
+          value.elements.each do |pair|
+            next @spread << place unless pair.is_a?(Prism::AssocNode) && (key = pair.key).is_a?(Prism::SymbolNode)
+
+            (yield(pair.value) ? @clear : @carried) << [place, key.unescaped]
+          end
+        else
+          (yield(value) ? @clear : @carried) << [place, index]
         end
       end
     end
@@ -1501,6 +1553,24 @@ module Sigfactory
       # The parameter itself and this read are the two nodes that name it.
       named[value.name] == 2 && named[write.name] == 1 &&
         !arrays.include?("#{fn.name}:#{value.name}") && !arrays.include?(write.name.to_s)
+    end
+
+    # Whether a value reads nothing that one of the unsafe collections can
+    # reach (carries?), so the checker types it as in a def that changes
+    # none. What a frame handed out or a name sent may write in a local is
+    # not known, so a value that reads one is not clear in such a def, and a
+    # new list or hash takes its type from its elements, which later code
+    # may change.
+    # @rbs fn: Prism::DefNode
+    # @rbs value: Prism::Node
+    # @rbs unsafe: Set[String]
+    # @rbs tainted: Set[String]
+    # @rbs open: bool
+    #: (Prism::DefNode, Prism::Node, Set[String], Set[String], bool) -> bool
+    def clear_value?(fn, value, unsafe, tainted, open)
+      return false if container?(value) || carries?(fn, value, unsafe, tainted)
+
+      !open || value.breadth_first_search { _1.is_a?(Prism::LocalVariableReadNode) }.nil?
     end
 
     # Whether a value is a literal that holds nothing of the def: a scalar,
@@ -1549,10 +1619,28 @@ module Sigfactory
     # a block's parameter, or yield or super, which hand over values the
     # text does not show, or it sends a name or reflects. Everything else
     # is a value the checker types without the collection.
+    # @rbs path: String
     # @rbs fn: Prism::DefNode
     # @rbs unsafe: Set[String]
-    #: (Prism::DefNode, Set[String]) -> bool
-    def carried?(fn, unsafe)
+    #: (String, Prism::DefNode, Set[String]) -> bool
+    def carried?(path, fn, unsafe)
+      tainted = tainted_by(path, fn, unsafe)
+      nodes = [fn] #: Array[Prism::Node]
+      nodes.each { nodes.concat(_1.compact_child_nodes) }
+      body = fn.body
+      last = body.is_a?(Prism::StatementsNode) ? body.body.last : body
+      outs = [last] + nodes.filter_map { _1.arguments if _1.is_a?(Prism::ReturnNode) } #: Array[Prism::Node?]
+      outs.any? { carries?(fn, _1, unsafe, tainted) }
+    end
+
+    # The locals of a def that may hold one of the unsafe collections or a
+    # value from one, as references: each that a block's parameters, a rescue,
+    # a for, or a multiple write names, and each written from such a value.
+    # @rbs path: String
+    # @rbs fn: Prism::DefNode
+    # @rbs unsafe: Set[String]
+    #: (String, Prism::DefNode, Set[String]) -> Set[String]
+    def tainted_by(path, fn, unsafe)
       nodes = [fn] #: Array[Prism::Node]
       nodes.each { nodes.concat(_1.compact_child_nodes) }
       # Every local a block's parameters, a rescue, a for, or a multiple
@@ -1575,21 +1663,94 @@ module Sigfactory
         end
       end
       writes = [] #: Array[[String, Prism::Node]]
+      meetings = [] #: Array[[Array[Prism::Node], Array[Prism::Node], Prism::Node?]]
+      plain = nodes.filter_map { naming(_1) unless _1.is_a?(Prism::LocalVariableReadNode) || _1.is_a?(Prism::InstanceVariableReadNode) }.tally #: Hash[Symbol, Integer]
       nodes.each do |node|
         case node
         when Prism::LocalVariableWriteNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode
           writes << ["#{fn.name}:#{node.name}", node.value]
+        when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode
+          writes << [node.name.to_s, node.value]
+        when Prism::CallTargetNode, Prism::IndexTargetNode
+          tainted.merge(names_in(fn, node.receiver))
+        when Prism::CallNode, Prism::IndexOrWriteNode, Prism::IndexAndWriteNode, Prism::IndexOperatorWriteNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode
+          meetings << meeting(path, node)
         end
       end
       loop do
         size = tainted.size
-        writes.each { |name, value| tainted << name if carries?(fn, value, unsafe, tainted) }
+        # A value may be the object that a name it reads holds, so what is
+        # put in through one name is read through the other.
+        writes.each do |name, value|
+          tainted << name if carries?(fn, value, unsafe, tainted)
+          tainted.merge(names_in(fn, value)) if tainted.include?(name)
+        end
+        # What a call is given may be kept in any object that the call sees.
+        meetings.each do |given, takers, block|
+          next unless given.any? { carries?(fn, _1, unsafe, tainted) } || (block && lends?(fn, block, unsafe, tainted, plain))
+
+          takers.each { tainted.merge(names_in(fn, _1)) }
+        end
         break if tainted.size == size
       end
-      body = fn.body
-      last = body.is_a?(Prism::StatementsNode) ? body.body.last : body
-      outs = [last] + nodes.filter_map { _1.arguments if _1.is_a?(Prism::ReturnNode) } #: Array[Prism::Node?]
-      outs.any? { carries?(fn, _1, unsafe, tainted) }
+      tainted
+    end
+
+    # The values that meet in a call, the ones among them that may keep
+    # another, and the block. The receiver or an argument that the checker
+    # says holds no collection keeps nothing: the types of its methods are
+    # the same whatever it was given. The checker may say so of an element
+    # that is wrong, so such a value still counts among the first.
+    # @rbs path: String
+    # @rbs node: Prism::Node
+    #: (String, Prism::Node) -> [Array[Prism::Node], Array[Prism::Node], Prism::Node?]
+    def meeting(path, node)
+      return [node.compact_child_nodes, node.compact_child_nodes, nil] unless node.is_a?(Prism::CallNode)
+
+      flat = flat_arguments(path, node)
+      given = (node.arguments&.arguments || []).flat_map { |part| part.is_a?(Prism::KeywordHashNode) ? part.elements.map { |pair| pair.is_a?(Prism::AssocNode) ? pair.value : pair } : [part] } #: Array[Prism::Node]
+      block = node.block
+      given << block if block.is_a?(Prism::BlockArgumentNode)
+      receiver = node.receiver
+      takers = given.reject { flat.include?(_1) }
+      takers << receiver if receiver && !says?(path, node, :on)
+      [[receiver, *given].compact, takers, (block if block.is_a?(Prism::BlockNode))]
+    end
+
+    # Whether the body of a block reads a value of an unsafe collection by a
+    # name from outside it. What it reads by a name that a block's
+    # parameters alone bind came from a call, whose own values are met there.
+    # @rbs fn: Prism::DefNode
+    # @rbs block: Prism::Node
+    # @rbs unsafe: Set[String]
+    # @rbs tainted: Set[String]
+    # @rbs bound: Hash[Symbol, Integer]
+    #: (Prism::DefNode, Prism::Node, Set[String], Set[String], Hash[Symbol, Integer]) -> bool
+    def lends?(fn, block, unsafe, tainted, bound)
+      nodes = [block] #: Array[Prism::Node]
+      nodes.each { nodes.concat(_1.compact_child_nodes) }
+      own = nodes.flat_map { _1.is_a?(Prism::BlockNode) ? block_names(_1) : [] }.tally
+      nodes.any? do |part|
+        next false if part.is_a?(Prism::ItLocalVariableReadNode)
+        next false if part.is_a?(Prism::LocalVariableReadNode) && own.key?(part.name) && bound.fetch(part.name, 0) <= own.fetch(part.name)
+
+        carrier?(fn, part, unsafe, tainted)
+      end
+    end
+
+    # The locals and instance variables that a node reads, as references.
+    # @rbs fn: Prism::DefNode
+    # @rbs node: Prism::Node
+    #: (Prism::DefNode, Prism::Node) -> Array[String]
+    def names_in(fn, node)
+      nodes = [node] #: Array[Prism::Node]
+      nodes.each { nodes.concat(_1.compact_child_nodes) }
+      nodes.filter_map do |part|
+        case part
+        when Prism::LocalVariableReadNode then "#{fn.name}:#{part.name}"
+        when Prism::InstanceVariableReadNode then part.name.to_s
+        end
+      end
     end
 
     # @rbs fn: Prism::DefNode
@@ -1602,20 +1763,29 @@ module Sigfactory
 
       found = [node] #: Array[Prism::Node]
       found.each { found.concat(_1.compact_child_nodes) }
-      found.any? do |part|
-        case part
-        when Prism::YieldNode, Prism::SuperNode, Prism::ForwardingSuperNode, Prism::InstanceVariableReadNode,
-             Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode
-          !part.is_a?(Prism::InstanceVariableReadNode) || unsafe.include?(part.name.to_s)
-        when Prism::LocalVariableReadNode
-          name = "#{fn.name}:#{part.name}"
-          unsafe.include?(name) || tainted.include?(name)
-        when Prism::CallNode
-          SENDS.include?(part.name) || REFLECTS.include?(part.name) || FRAMES.include?(part.name) ||
-            ((part.receiver.nil? || part.receiver.is_a?(Prism::SelfNode)) && unsafe.include?(part.name.to_s))
-        else
-          false
-        end
+      found.any? { carrier?(fn, _1, unsafe, tainted) }
+    end
+
+    # @rbs fn: Prism::DefNode
+    # @rbs part: Prism::Node
+    # @rbs unsafe: Set[String]
+    # @rbs tainted: Set[String]
+    #: (Prism::DefNode, Prism::Node, Set[String], Set[String]) -> bool
+    def carrier?(fn, part, unsafe, tainted)
+      case part
+      when Prism::YieldNode, Prism::SuperNode, Prism::ForwardingSuperNode, Prism::InstanceVariableReadNode,
+           Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode
+        !part.is_a?(Prism::InstanceVariableReadNode) || unsafe.include?(part.name.to_s) || tainted.include?(part.name.to_s)
+      # The parameter of a block that names none.
+      when Prism::ItLocalVariableReadNode then true
+      when Prism::LocalVariableReadNode
+        name = "#{fn.name}:#{part.name}"
+        part.name.match?(/\A_[1-9]\z/) || unsafe.include?(name) || tainted.include?(name)
+      when Prism::CallNode
+        SENDS.include?(part.name) || REFLECTS.include?(part.name) || FRAMES.include?(part.name) ||
+          ((part.receiver.nil? || part.receiver.is_a?(Prism::SelfNode)) && unsafe.include?(part.name.to_s))
+      else
+        false
       end
     end
 

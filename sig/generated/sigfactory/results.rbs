@@ -689,6 +689,13 @@ module Sigfactory
     # : (Array[Assignment], Array[[String, Integer, String, String]], Array[Variable]) -> Array[Variable]
     def self.stuck: (Array[Assignment], Array[[ String, Integer, String, String ]], Array[Variable]) -> Array[Variable]
 
+    # The variables that have a type in one of two rounds and none in the
+    # other, each with its type.
+    # @rbs before: Array[Variable]
+    # @rbs after: Array[Variable]
+    # : (Array[Variable], Array[Variable]) -> Array[Variable]
+    def self.taking_turns: (Array[Variable], Array[Variable]) -> Array[Variable]
+
     # The reason a variable of a cycle keeps while no write gets a type.
     NO_WRITE_TYPED: String
 
