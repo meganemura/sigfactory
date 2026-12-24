@@ -175,7 +175,7 @@ Each answer of the theorem also holds `nil`, because an instance variable that n
 | The rules for instance variables and return values, as written in Lean | Proved on small Ruby |
 | The rules in Ruby that sigfactory normally uses | Tests |
 | Making a new object | Small Ruby cannot do it yet |
-| That a value is never `nil` | Lean does not check it. Ruby rules and tests |
+| That no variable is read before it is written | Lean does not check it. Ruby rules and tests |
 | The translation from Ruby to small Ruby | Tests |
 | The type of an expression, like `total` in `@used = total` | We trust the type checker. It is an "if" of the theorem |
 | Premises with a name | Not proved. We record which types rely on them |
@@ -184,7 +184,7 @@ Each answer of the theorem also holds `nil`, because an instance variable that n
 
 **Haru**: sigfactory has switches that use this. They are for experiments, and off by default. You also have to build the Lean program yourself.
 
-**Haru**: When they are on, sigfactory keeps a type only when Lean gives the same answer. Whether `nil` is in it is not compared.
+**Haru**: When they are on, sigfactory keeps a type only when Lean gives the same answer. Only the `nil` of a variable that nothing has written yet is not compared.
 
 **Sora**: Can Lean add a new type?
 
