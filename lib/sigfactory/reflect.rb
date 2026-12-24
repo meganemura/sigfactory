@@ -4339,9 +4339,15 @@ def self.check_scripts = @check_scripts
       above = lines.transform_values { classes.related(_1) } if lines.each_value.any? { |each| each.all? { _1.size > 1 } }
       parts = SideBySide.read(texts.each_with_index.to_a) do |part|
         part = part.select { |text, index| open.include?(index) || (raw = text.b).match?(spelling) || raw.match?(read) }
-        part.map { |text, _| LibraryCalls.in(text, names, selves, sends, values, about, shared.tables, shared.injectors, above) }
+        calls = part.map { |text, _| LibraryCalls.in(text, names, selves, sends, values, about, shared.tables, shared.injectors, above) }
+        [calls, classes.looked_up] #: [Array[Hash[String, Array[LibraryCalls::passed]]], Hash[String, Hash[String, Array[String]]]]
       end
-      parts.flatten(1).each { |calls| calls.each { |name, passed| found.fetch(name).merge(passed) } }
+      parts.each do |read_calls, looked_up|
+        # A class is looked up when a call asks for it, so in a child, while
+        # the caller keeps the answers under all that was looked up.
+        classes.looked_up.merge!(looked_up)
+        read_calls.each { |calls| calls.each { |name, passed| found.fetch(name).merge(passed) } }
+      end
       named.transform_values { |name| found.fetch(name).sort_by(&:to_json) }
     end
 

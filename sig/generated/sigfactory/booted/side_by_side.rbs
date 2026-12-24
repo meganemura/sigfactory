@@ -6,8 +6,8 @@ module Sigfactory
   # one a processor, since what an app's libraries say takes minutes to read
   # on one. A thread would gain nothing, as Ruby runs one at a time.
   #
-  # The block may only read: what it changes stays in the child, and what it
-  # gives comes back as a copy. It knows nothing of what the parts are.
+  # The block may only read: what it changes stays in the child, so it gives
+  # back what it remembered too, and that comes as a copy. It knows nothing of what the parts are.
   module SideBySide
     # A shorter list is read here, since a copy of a large app costs more.
     SHORT: Integer

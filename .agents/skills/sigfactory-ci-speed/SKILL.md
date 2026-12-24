@@ -132,7 +132,9 @@ Measure each change alone. Drop one that does not move the number, even if it lo
 
 - A regular expression that finds declarations by their keyword can take a word of the comment above for the keyword and pass over the real one. Compare the lazy reader with the eager one on every method of the libraries (16,665 on the shop): that showed 491 wrong answers no test had.
 - `actions/download-artifact` with `merge-multiple` writes the artifacts side by side. Files of one name in two of them can end up as a mix of both. Download to a folder each and copy them in turn.
+- What a child of `SideBySide` remembers dies with it. `ClassesAbove` kept what it had looked up in the process, a cache was held to that record, and three quarters of it was gone: the facts were the same, while the next boot could have taken stale answers. Compare `.sigfactory/cache/` of both runs too, not only the output.
 
 ## Improve this skill
+
 
 After the work, follow [Keep a skill current](../README.md#keep-a-skill-current): add the speed-ups that worked, the ones that did not, and the traps you hit, with numbers.
