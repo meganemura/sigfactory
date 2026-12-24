@@ -218,6 +218,7 @@ class PublicCallersTest < Minitest::Test
       assert_equal({ "crate_from_a_page" => "::String",
                      "crate_from_two_pages" => "::Integer | ::String",
                      "crate_from_code_and_a_page" => "::String",
+                     "crate_with_the_list_of_a_page" => "::Array[untyped]",
                      "crate_from_a_helper" => "::String" },
                    types.reject { |_, type| %w[untyped Value].include?(type) }, "[Value] (Value) -> Value says that a method gives back what it takes")
       assert_equal 10, types.size
