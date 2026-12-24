@@ -54,18 +54,21 @@ require_relative "projected_scopes"
 require_relative "replaced_calls"
 require_relative "clear_exits"
 require_relative "class_tests"
+require_relative "duration_sums"
 require_relative "closed_world"
 require_relative "controller_tests"
 require_relative "redefined"
 require_relative "renamed"
 require_relative "literal_constants"
 require_relative "literal_arguments"
+require_relative "picked_values"
 require_relative "placed_arguments"
 require_relative "unshared_objects"
 require_relative "library_calls"
 require_relative "data_names"
 require_relative "default_values"
 require_relative "self_arguments"
+require_relative "same_named"
 require_relative "settled_sends"
 require_relative "local_notes"
 require_relative "written_out"
@@ -480,6 +483,15 @@ module Sigfactory
     # a library's code, where the rest of vendor/ is the app's to load.
     INSTALLED_GEMS = %r{(?:\A|/)ruby/\d+\.\d+\.\d+/(?:bin|build_info|bundler|cache|doc|extensions|gems|plugins|specifications)/} #: Regexp
 
+    # The picks from a list written out whose value is one of its elements
+    # (PickedValues): the ones that no text of the app gives another body.
+    #: () -> Array[Symbol]
+    def picks
+      texts = other_texts([])
+      own = ClosedWorld.defined_names(Redefined.definitions(texts), texts, PickedValues::NAMES.map(&:to_s))
+      PickedValues::NAMES.reject { own.key?(_1.to_s) }
+    end
+
     # The endings of the files that hold the app's code by their kind.
     CODE_KINDS = %w[.rb .erb .rake .haml .slim .jbuilder .builder .ru .rabl].freeze #: Array[String]
 
@@ -667,7 +679,7 @@ module Sigfactory
         outside: (empty if declared), referenced: referenced, indexed: {}, lineages: {}, installations: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
         patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, other_raises: empty, association_targets: {}, stand_ins: empty, core_places: nil, nil_answers: nil, every_answers: nil, name_definers: empty, answers: empty,
         infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_scripts: switches.fetch("check_scripts"),
-        untyped_constants: empty, constants: empty, held_constants: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}, library_runs: nil
+        untyped_constants: empty, constants: empty, held_constants: {}, beside_constants: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}, library_runs: nil
       )
       write_facts(facts)
       facts
@@ -776,7 +788,7 @@ module Sigfactory
     #: (Facts, Array[String], Declarations) -> Facts
     def with_checked(facts, checked, declared)
       before = facts
-      facts = facts.with(held_constants: knowing(checked, facts, declared) { literal_constants(facts.held_constants) })
+      facts = facts.with(held_constants: knowing(checked, facts, declared) { without_same_named(literal_constants(facts.held_constants, facts.beside_constants), facts) })
       local = SpecConstants.new if facts.reads_tests?
       names = [] #: Array[String]
       rows = {} #: Hash[String, Array[Hash[String, String]]]
@@ -825,14 +837,38 @@ module Sigfactory
     # constant, as a test that stubs it does. It stands on
     # LiteralConstants::PREMISE.
     # @rbs held: Hash[String, String]
-    #: (Hash[String, String]) -> Hash[String, String]
-    def literal_constants(held)
+    # @rbs beside: Hash[String, Array[String]] -- as Facts#beside_constants
+    #: (Hash[String, String], ?Hash[String, Array[String]]) -> Hash[String, String]
+    def literal_constants(held, beside = {})
       none = {} #: Hash[String, String]
       return none if held.empty? || !@literal_constants
 
       texts, templates, others = code_files
-      types = LiteralConstants.types(texts, templates.values, others.values, skipped: NOT_CODE, linked: @linked)
+      types = LiteralConstants.types(texts, templates.values, others.values, skipped: NOT_CODE, linked: @linked, readable: held.keys - beside.keys)
       held.filter_map { |path, name| (type = types[path]) && (type == "bool" ? name.match?(/\A(?:True|False)Class\z/) : type.match?(/\A::#{name}\b/)) ? [path, type] : nil }.to_h
+    end
+
+    # The same constants, less each that shares its name with one of a library
+    # where a read may give that one: a text reads the name in a place that
+    # the booted app did not show (SameNamed), or mixes in after the boot a
+    # module that brings one of the two.
+    # @rbs found: Hash[String, String]
+    # @rbs facts: Facts
+    #: (Hash[String, String], Facts) -> Hash[String, String]
+    def without_same_named(found, facts)
+      beside = facts.beside_constants.slice(*found.keys)
+      return found if beside.empty?
+
+      texts, templates, others = code_files
+      every = texts.merge(templates, others).transform_values(&:scrub)
+      unplaced = SameNamed.unplaced(every.except(*templates.keys).values, every.slice(*templates.keys).values,
+        names: beside.keys.to_set { _1.split("::").last.to_s }, held: facts.namespaces.to_set(&:name))
+      boot = ClosedWorld.boot(every, facts.load_hooks.to_h { [_1.name, _1.base] }, Redefined.definitions(every))
+      mixed = ClosedWorld.mixed_later(every, ran: ran(facts), held: booted_names(facts), boot:)
+      found.reject do |path, _|
+        names = beside[path] or next false
+        mixed.nil? || names.any? { mixed.include?(_1) } || unplaced.include?(path.split("::").last.to_s)
+      end
     end
 
     # Every file of the app that can hold code, each with its text: the Ruby
@@ -3058,6 +3094,7 @@ module Sigfactory
 
     # The file of the rounds alone that declares what raises on nil.
     NIL_SIGNATURE = "_nil.rbs" #: String
+    PICK_SIGNATURE = "_picks.rbs" #: String
 
     # What says which calls raise on nil, nil where nothing does: only the
     # booted app says every method that nil has.
@@ -4229,6 +4266,7 @@ module Sigfactory
       held_names = facts.namespaces.flat_map { [*_1.defined_methods, *_1.generated_methods] }.to_set(&:name)
       class_tests = ClassTests.new(whole, facts.stand_ins, Interfaces.replaced(Redefined.definitions(whole), whole, held_names))
       tested = texts.select { |_, text| class_tests.may?(text) }.keys
+      declared_library = ->(name) { declared.library?(name) } #: ^(String) -> bool
       # Files that may hold an enumerator of two values (YieldedValues).
       paired = texts.select { |_, text| text.match?(YieldedValues::MAY) }
       with_types = nil #: Set[String]?
@@ -4339,7 +4377,8 @@ module Sigfactory
         page_texts = read_there.to_h { [_1.checked, _1.text] }
         page_holds = PageHolds.new(page_texts, page_texts.transform_values { FrameWrites.scan(_1, by_name).lines }, pure: declared.pure | RepeatedReads::KNOWN,
           replaced: ReplacedCalls.new(every_text, page_texts, hierarchy, ->(name) { declared.library?(name) }, booted: booted_app(facts)),
-          overridden: OverriddenCalls.new(page_texts, methods.to_set { "#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}" }, writer.answering_first(overrides, at_boot)))
+          overridden: OverriddenCalls.new(page_texts, methods.to_set { "#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}" }, writer.answering_first(overrides, at_boot)),
+          tests: class_tests, library: declared_library)
       end
       code = Assigned::Code.new(texts, facts.templates, library: outside, replaced: replaced_halts(texts, facts), sends: seen_sends.reads)
       handing = undelegated ? {} : delegate_takes(delegations, methods, writer, facts, apart.merge(texts)) #: Hash[[String, String], String]
@@ -4444,6 +4483,7 @@ module Sigfactory
       taken = Set.new #: Set[String]
       read = lambda do |found|
         files = found.transform_values { Signatures.unmarked(_1) }
+        files = files.merge(PICK_SIGNATURE => Signatures::HEADER + PickedValues::SIGNATURE) unless project.picked.empty?
         raising.empty? ? files : files.merge(NIL_SIGNATURE => Signatures::HEADER + NilCalls.signature(raising))
       end
       loop do
@@ -4542,11 +4582,14 @@ module Sigfactory
         end
         turned_calls, turned_lines = blocks.affected(observed)
         by_file = observed.group_by(&:path)
-        (by_file.keys | tested).each do |path|
+        dated = DurationSums.dated([*project.local_writes(typed), *assigned])
+        spoken = observed.to_set(&:name)
+        (by_file.keys | tested | dated.keys).each do |path|
           found_there = by_file.fetch(path) { [] } #: Array[Parameters::Call]
           text = texts[path] or next
           defs, on = paired.key?(path) ? YieldedValues.new(text, found_there).misread : [{}, Set.new]
-          [MisreadForms.hashes(text, found_there), SpreadBlocks.scan(text, found_there, mixed), class_tests.scan(text, found_there)].each do |found|
+          [MisreadForms.hashes(text, found_there), SpreadBlocks.scan(text, found_there, mixed), class_tests.scan(text, found_there),
+           DurationSums.scan(text, found_there, dated.fetch(path, Set.new), timed: class_tests.timed?, library: declared_library, read: spoken)].each do |found|
             defs = found.defs.merge(defs)
             on |= found.lines
           end

@@ -34,6 +34,15 @@ class ClassTestsTest < Minitest::Test
     assert held?("v.is_a?(Time)", type: "untyped")
   end
 
+  # Both answer for themselves, and the checker reads the signatures alone.
+  def test_a_value_typed_as_one_that_answers_for_itself
+    assert held?("v.is_a?(Time)", type: "::ActiveSupport::TimeWithZone")
+    assert held?("Time === v", type: "(::ActiveSupport::TimeWithZone | nil)")
+    refute held?("v.nil? ? v : 1", type: "::ActiveSupport::TimeWithZone")
+    ["v.is_a?(Integer)", "v.kind_of?(Comparable)", "v.instance_of?(Float)", "v.is_a?(Priced)"].each { assert held?(_1, type: "(::ActiveSupport::Duration | nil)"), _1 }
+    ["v.is_a?(ActiveSupport::Duration)", "Integer === v", "case v when Integer then v end", "v.nil? ? v : 1"].each { refute held?(_1, type: "::ActiveSupport::Duration"), _1 }
+  end
+
   def test_a_constant_that_a_text_gives_the_class
     assert held?("v.is_a?(Moment)", others: { "b.rb" => "Moment = ::Time" })
     assert held?("v.is_a?(Later)", others: { "b.rb" => "Moment = Time\nLater ||= Moment" })

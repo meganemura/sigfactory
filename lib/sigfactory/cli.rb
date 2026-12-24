@@ -33,6 +33,7 @@ require_relative "open_structs"
 require_relative "past_columns"
 require_relative "needed"
 require_relative "or_raise"
+require_relative "duration_sums"
 require_relative "first_values"
 require_relative "ranged_rand"
 require_relative "set_up"
@@ -336,6 +337,7 @@ module Sigfactory
       before = @project
       project = Project.open(@workspace.root, refusals: File.join(@workspace.root, Workspace::REFUSALS))
       @project = project
+      project.picks(@workspace.picks)
       left = project.unshipped_libraries
       unless left.empty? || left == before&.unshipped_libraries
         @err.puts "sigfactory: rbs #{RBS::VERSION} ships no signatures for #{left.map(&:inspect).join(", ")}, which #{Init::STEEPFILE} names as a library; " \
@@ -1371,6 +1373,11 @@ module Sigfactory
         files = ruby_texts(project)
         lists = WrappedLists.new(project.calls(paths), Assigned.run(@workspace.other_texts(files.keys)).merge(files)) { text_of(_1) }
         found = found.reject { |diagnostic,| lists.element?(diagnostic) }
+      end
+      if found.any? { |diagnostic,| DurationSums.speaks?(diagnostic) }
+        on_line = project.calls(paths).group_by { [_1.path, _1.line] }
+        library = ->(name) { (declared ||= declarations(project)).library?(name) } #: ^(String) -> bool
+        found = found.reject { |diagnostic,| DurationSums.speaks?(diagnostic) && DurationSums.runs?(diagnostic, on_line.fetch([diagnostic.path, diagnostic.line], []), text_of(diagnostic.path).to_s, library:) }
       end
       rows = found.map(&:first)
       return found if rows.none? { ReaderTests.nil?(_1) }

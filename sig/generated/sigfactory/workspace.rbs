@@ -217,6 +217,11 @@ module Sigfactory
     # a library's code, where the rest of vendor/ is the app's to load.
     INSTALLED_GEMS: Regexp
 
+    # The picks from a list written out whose value is one of its elements
+    # (PickedValues): the ones that no text of the app gives another body.
+    # : () -> Array[Symbol]
+    def picks: () -> Array[Symbol]
+
     # The endings of the files that hold the app's code by their kind.
     CODE_KINDS: Array[String]
 
@@ -394,8 +399,18 @@ module Sigfactory
     # constant, as a test that stubs it does. It stands on
     # LiteralConstants::PREMISE.
     # @rbs held: Hash[String, String]
-    # : (Hash[String, String]) -> Hash[String, String]
-    def literal_constants: (Hash[String, String]) -> Hash[String, String]
+    # @rbs beside: Hash[String, Array[String]] -- as Facts#beside_constants
+    # : (Hash[String, String], ?Hash[String, Array[String]]) -> Hash[String, String]
+    def literal_constants: (Hash[String, String], ?Hash[String, Array[String]]) -> Hash[String, String]
+
+    # The same constants, less each that shares its name with one of a library
+    # where a read may give that one: a text reads the name in a place that
+    # the booted app did not show (SameNamed), or mixes in after the boot a
+    # module that brings one of the two.
+    # @rbs found: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Facts) -> Hash[String, String]
+    def without_same_named: (Hash[String, String], Facts) -> Hash[String, String]
 
     # Every file of the app that can hold code, each with its text: the Ruby
     # ones, the templates, and the rest. The rest counts too: a file no list
@@ -1336,6 +1351,8 @@ module Sigfactory
 
     # The file of the rounds alone that declares what raises on nil.
     NIL_SIGNATURE: String
+
+    PICK_SIGNATURE: String
 
     # What says which calls raise on nil, nil where nothing does: only the
     # booted app says every method that nil has.

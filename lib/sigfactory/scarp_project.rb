@@ -1243,7 +1243,8 @@ module Sigfactory
     #: (String) -> [untyped, Hash[untyped, untyped]]
     def tree(path)
       @trees[path] ||= begin
-        text = @templates[path]&.text || own_text(path)
+        # The calls of scarp's document have the names of the text it read.
+        text = @templates[path]&.text || with_picks(own_text(path))
         buffer = ::Parser::Source::Buffer.new(path, 1, source: text)
         root = Steep::Source.new_parser.parse(buffer)
         parents = root ? parents_of(root) : {} #: Hash[untyped, untyped]

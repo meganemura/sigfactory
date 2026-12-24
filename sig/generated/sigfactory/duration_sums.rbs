@@ -1,0 +1,160 @@
+# Generated from lib/sigfactory/duration_sums.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: a Ruby text and the calls the checker found in it in, the defs
+  # where a method of Ruby's own may be handed a length of time out, with the
+  # lines of the calls and instance variable writes in each. It also says
+  # which refusals of the checker stand only on such a call.
+  #
+  # Active Support lets a number, a Time, and a Date take an
+  # ActiveSupport::Duration, and the signatures of Ruby know nothing of it.
+  # `60 * 5.minutes` is a Duration, where they say Integer, and
+  # `Date.today + 1.hour` is a time with a zone, where they say Date. So the
+  # checker refuses code that runs, and goes on with the type that the
+  # signature gives: Results leaves such a def untyped, and Workspace a value
+  # written or passed on one of those lines.
+  #
+  # It asks what the argument is and never which method would give another
+  # class, but for the few in PLAIN, so a method of Ruby that nobody thought
+  # of is held too. It knows Prism and nothing of Steep or files.
+  module DurationSums
+    DURATION: String
+
+    # The methods whose result says nothing of the class of what they are
+    # handed.
+    PLAIN: Set[String]
+
+    # Those that a Date answers with a Date in the signatures, whatever they
+    # are handed: an argument with no type may be a Duration.
+    DATED: Hash[String, Regexp?]
+
+    # The writes that add: the checker gives no call for one.
+    ADDS: Array[singleton(Prism::Node)]
+
+    # The values that are no Duration by their looks.
+    LITERALS: Array[singleton(Prism::Node)]
+
+    # What the calls that give a Duration reach.
+    LENGTHS: Regexp
+
+    # What Active Support makes take a Duration: a number hands a sum to the
+    # Duration's coerce, whose Scalar has these five and no other.
+    SIGNS: Hash[String, Array[String]]
+
+    NUMBERS: Set[String]
+
+    PASSED: Regexp
+
+    # A method of Ruby's own that asks for a whole number gets one from a
+    # Duration, which hands to_int on to its value: `[1, 2].first(1.second)`.
+    # One that takes a Float alone, as Math.sqrt, raises. The signature of
+    # Timeout.timeout names its number by a letter, and its body only adds
+    # to it.
+    ASKED: Regexp
+
+    WHOLE: Set[String]
+
+    COUNTED: Set[String]
+
+    LETTER: Regexp
+
+    NO_OVERLOAD: Regexp
+
+    # @rbs text: String
+    # @rbs calls: Array[Parameters::Call] -- the calls of the text
+    # @rbs dated: Set[Integer] -- the lines where a variable is given a Date
+    # @rbs timed: bool -- whether Active Support may be loaded
+    # @rbs library: ^(String) -> bool -- whether a signature of Ruby's or of a library declares the class, by its name
+    # @rbs read: Set[String]? -- the names of every call of the app, nil where they are not known
+    # : (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool, ?read: Set[String]?) -> NextValues::Found
+    def self.scan: (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool, ?read: Set[String]?) -> NextValues::Found
+
+    # Whether the node adds to a variable or a reader that may hold a Date
+    # what may be a Duration.
+    # @rbs node: Prism::Node
+    # @rbs dated: Set[Integer]
+    # : (Prism::Node, Set[Integer]) -> bool
+    def self.adds?: (Prism::Node, Set[Integer]) -> bool
+
+    # The lines where the rows say that a variable is given a Date.
+    # @rbs rows: Array[Reassigned::LocalWrite | Results::Assignment]
+    # : (Array[Reassigned::LocalWrite | Results::Assignment]) -> Hash[String, Set[Integer]]
+    def self.dated: (Array[Reassigned::LocalWrite | Results::Assignment]) -> Hash[String, Set[Integer]]
+
+    # Whether the call shows no value of another class: one on a value with
+    # no type has none itself, and a write such as `http.open_timeout = 5.seconds`
+    # is the Duration, as the checker says, and is read by its name alone.
+    # @rbs call: Parameters::Call
+    # @rbs read: Set[String]?
+    # : (Parameters::Call, Set[String]?) -> bool
+    def self.kept?: (Parameters::Call, Set[String]?) -> bool
+
+    # Why the value of the call may be of another class than the checker says,
+    # or nil.
+    # @rbs call: Parameters::Call
+    # @rbs timed: bool
+    # @rbs library: ^(String) -> bool
+    # : (Parameters::Call, bool, ^(String) -> bool) -> String?
+    def self.why: (Parameters::Call, bool, ^(String) -> bool) -> String?
+
+    # Whether the call is Ruby's Timeout.timeout, which waits that long and
+    # gives what its block gives.
+    # @rbs call: Parameters::Call
+    # : (Parameters::Call) -> bool
+    def self.bounds?: (Parameters::Call) -> bool
+
+    # Whether the checker refuses a sum with a Duration that runs. A call has
+    # no column, so every call of the name on the line must agree.
+    # @rbs diagnostic: Diagnostic
+    # @rbs calls: Array[Parameters::Call] -- the calls on the diagnostic's line
+    # @rbs text: String -- the text of its file
+    # @rbs library: ^(String) -> bool -- as scan takes it
+    # : (Diagnostic, Array[Parameters::Call], String, library: ^(String) -> bool) -> bool
+    def self.runs?: (Diagnostic, Array[Parameters::Call], String, library: ^(String) -> bool) -> bool
+
+    # Whether the message refuses a Duration where a method of a library asks
+    # for a whole number. A number's own methods are SIGNS's to answer: they
+    # look at the class of what they get.
+    # @rbs message: String
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs library: ^(String) -> bool
+    # : (String, Array[Parameters::Call], ^(String) -> bool) -> bool
+    def self.counts?: (String, Array[Parameters::Call], ^(String) -> bool) -> bool
+
+    # The write such as `at += 1.hour` where the diagnostic stands: on its
+    # value, as both checkers say it, or on the whole.
+    # @rbs diagnostic: Diagnostic
+    # @rbs text: String
+    # : (Diagnostic, String) -> untyped
+    def self.write_at: (Diagnostic, String) -> untyped
+
+    # Whether such a write runs: `at += 1.hour`. The message names the type
+    # of the value, or the class that it is written on.
+    # @rbs write: untyped
+    # @rbs message: String
+    # @rbs calls: Array[Parameters::Call]
+    # : (untyped, String, Array[Parameters::Call]) -> bool
+    def self.write_runs?: (untyped, String, Array[Parameters::Call]) -> bool
+
+    # Whether the message may be such a refusal, by its words alone.
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> bool
+    def self.speaks?: (Diagnostic) -> bool
+
+    # Whether the type is a Duration, or one or a number: a nil is refused
+    # for itself.
+    # @rbs type: String
+    # : (String) -> bool
+    def self.lengths?: (String) -> bool
+
+    # @rbs type: String?
+    # @rbs name: String
+    # : (String?, String) -> bool
+    def self.takes?: (String?, String) -> bool
+
+    # The class of one arm of a type: a literal is of its own.
+    # @rbs arm: String
+    # : (String) -> String
+    def self.plain: (String) -> String
+  end
+end
