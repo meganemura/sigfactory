@@ -101,13 +101,16 @@ module Sigfactory
     #: (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[String, String]]) -> Array[Note]
     def self.notes(files, controllers, variables, taken: {}, seen: Set.new, written: Set.new, writes: [], truths: Set.new, others: {}, replaced: nil, built: Set.new)
       code = Assigned::Code.new(files, replaced:)
-      truths = library_only(truths, files, others)
       modules = module_defs(files)
       unwalked = unwalked(files, others)
       # What can run a def of a controller, for an owner whose objects are all
       # controllers.
       running = controllers.empty? ? unwalked : unwalked(files, others, controllers:)
       named = controllers.to_set(&:name)
+      # The caller knows what answers a call on a controller, which says more
+      # than whether some text spells the name.
+      ends = truths.select { ENDERS.include?(_1.last) && !replaced.include?(_1.last.to_sym) }.to_set if replaced
+      left = library_only(truths, files, others) if ends.nil? || !variables.all? { |owner,| code.family(owner).all? { named.include?(_1) } }
       callbacks = controllers.empty? ? Set.new : callback_names([*files.values, *others.values]) #: Set[Symbol]
       used = taken.transform_values(&:dup)
       groups = writes.group_by { [_1.owner.to_s, _1.name] }
@@ -115,7 +118,7 @@ module Sigfactory
         held = held(type)
         next [] unless code.classes.key?(owner)
 
-        ways = code.family(owner).all? { named.include?(_1) } ? running : unwalked
+        ways, truths = code.family(owner).all? { named.include?(_1) } ? [running, ends || left || Set.new] : [unwalked, left || Set.new]
         rows = groups.fetch([owner, name], [])
         lasting = rows.any? && rows.all? { written.include?([_1.path, _1.line, _1.name]) } && lasting?(name, code, files, others, written)
         walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:, truths:, unwalked: ways, callbacks:, lasting:)

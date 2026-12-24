@@ -137,6 +137,19 @@ class GuardedTest < Minitest::Test
      "class Low < Shelf\n  def quiet = nil\n  alias render quiet\nend\n"].each { refute noted.("render :empty and return", _1), _1 }
   end
 
+  # On a controller, the caller says whether a text may answer the call.
+  def test_a_name_that_a_text_only_spells_keeps_the_end_of_an_action
+    text = "class Shelf\n  def pack\n    if !@box\n      render :empty and return\n    end\n    @box.size\n  end\nend\n"
+    noted = ->(controllers, replaced) {
+      Sigfactory::Guarded.notes({ "shop.rb" => text, "words.rb" => "HOW = [:render]\nform_with(url:, method: :define_all)\n" }, controllers, [["::Shelf", "@box", "::Box | nil"]], truths: Set[["shop.rb", 4, 6, "render"]], replaced:).any?
+    }
+    shelf = PARCELS_CONTROLLER.with(name: "::Shelf")
+    assert noted.([shelf], Set.new)
+    refute noted.([shelf], Set[:render])
+    refute noted.([shelf], nil)
+    refute noted.([], Set.new), "a class that is no controller"
+  end
+
   def test_the_guarded_defs_take_the_type_without_nil
     assert_equal [
       ["courier.rb", 2, "@folder", "::String"],
