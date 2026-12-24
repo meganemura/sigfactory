@@ -1797,7 +1797,7 @@ module Sigfactory
       writers = writers(facts)
       defines = ->(name) { writers.call(name, nil) } #: ^(String) -> bool
       queries = queries(ruby_texts(project), facts, defines)
-      tested = tested_values(project, facts, calls) { files[_1] }
+      tested = tested_values(project, facts, calls) { text_of(_1) }
       files.to_h { |path, text| [path, LiteralShapes.new(text, found.fetch(path, []), queries, saved, reads.fetch(path, []) + tested.edits(path), defines:)] }
     end
 
@@ -2049,9 +2049,10 @@ module Sigfactory
       rows = checked.map(&:first).group_by(&:path)
       settled = SettledLocals.new(writers(facts)) { text_of(_1) }
       gaps = LibraryGaps.new(writers(facts)) { text_of(_1) }
+      built = built_values(project, facts)
       nils = checked.map(&:first).select { TestNils.nil?(_1) }.map(&:path).uniq
       tested = tested_values(project, facts, nils.empty? ? [] : project.calls(nils)) { text_of(_1) }
-      shown = ->(row) { TestNils.nil?(row) && (settled.settled?(row) || gaps.known?(row) || tested.given?(row)) } #: ^(Diagnostic) -> bool
+      shown = ->(row) { TestNils.nil?(row) && (settled.settled?(row) || gaps.known?(row) || tested.given?(row) || built.given?(row)) } #: ^(Diagnostic) -> bool
       refused = checked.map(&:first).select { TestNils.may?(_1) || shown.call(_1) }.group_by(&:path)
       return checked if refused.empty?
 
@@ -2078,7 +2079,7 @@ module Sigfactory
     #: (Project, Facts) -> BuiltValues
     def built_values(project, facts)
       built = @built || Set.new
-      return BuiltValues.new(Set.new, {}, []) if built.empty?
+      return BuiltValues.new(Set.new, {}, []) { nil } if built.empty?
 
       files = ruby_texts(project)
       readers = files.each_value.flat_map { Outline.attribute_readers(_1, hooks: Workspace::HOOKS) }.to_h { |owner, name, variable| ["#{owner}##{name}", [owner, variable]] } #: Hash[String, [String, String]]
@@ -2086,7 +2087,7 @@ module Sigfactory
         variable = BuiltValues.read_in(node)
         readers[name] ||= [name.split("#").first.to_s, variable] if variable
       end
-      BuiltValues.new(built, readers, project.calls(files.keys))
+      BuiltValues.new(built, readers, project.calls(files.keys)) { files[_1] }
     end
 
     # What says whether a test in front of a call rules its nil out.
