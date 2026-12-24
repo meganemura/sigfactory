@@ -1496,7 +1496,10 @@ module Sigfactory
           @shared << place unless fresh_value?(node.value) && (@fresh[place] ||= node).equal?(node)
           # A class is scanned twice, so the same node may come again; a
           # second one on the line cannot be told from it by the checker's row.
-          free = apart_value?(entry.node, node, named, required, arrays) || clear_value?(entry.node, node.value, unsafe, tainted, open)
+          # The type of a variable that holds a changed collection says what
+          # its elements are, whatever wrote it.
+          free = apart_value?(entry.node, node, named, required, arrays) ||
+                 (!unsafe.include?(node.name.to_s) && !tainted.include?(node.name.to_s) && clear_value?(entry.node, node.value, unsafe, tainted, open))
           if free && (@apart[place] ||= node).equal?(node)
             next
           end
@@ -1558,9 +1561,9 @@ module Sigfactory
     # Whether a value reads nothing that one of the unsafe collections can
     # reach (carries?), so the checker types it as in a def that changes
     # none. What a frame handed out or a name sent may write in a local is
-    # not known, so a value that reads one is not clear in such a def, and a
-    # new list or hash takes its type from its elements, which later code
-    # may change.
+    # not known, so a value that reads one is not clear in such a def. A new
+    # list or hash takes its type from its elements, which later code may
+    # change, wherever in the value it stands.
     # @rbs fn: Prism::DefNode
     # @rbs value: Prism::Node
     # @rbs unsafe: Set[String]
@@ -1568,9 +1571,9 @@ module Sigfactory
     # @rbs open: bool
     #: (Prism::DefNode, Prism::Node, Set[String], Set[String], bool) -> bool
     def clear_value?(fn, value, unsafe, tainted, open)
-      return false if container?(value) || carries?(fn, value, unsafe, tainted)
+      return false if carries?(fn, value, unsafe, tainted)
 
-      !open || value.breadth_first_search { _1.is_a?(Prism::LocalVariableReadNode) }.nil?
+      value.breadth_first_search { container?(_1) || (open && _1.is_a?(Prism::LocalVariableReadNode)) }.nil?
     end
 
     # Whether a value is a literal that holds nothing of the def: a scalar,

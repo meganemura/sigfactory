@@ -575,9 +575,9 @@ module Sigfactory
     # Whether a value reads nothing that one of the unsafe collections can
     # reach (carries?), so the checker types it as in a def that changes
     # none. What a frame handed out or a name sent may write in a local is
-    # not known, so a value that reads one is not clear in such a def, and a
-    # new list or hash takes its type from its elements, which later code
-    # may change.
+    # not known, so a value that reads one is not clear in such a def. A new
+    # list or hash takes its type from its elements, which later code may
+    # change, wherever in the value it stands.
     # @rbs fn: Prism::DefNode
     # @rbs value: Prism::Node
     # @rbs unsafe: Set[String]
