@@ -164,11 +164,10 @@ example :
 
 ## 5. 本物で見る
 
-**ハル**: 本物の sigfactory を動かしてみよう。`infer_types` をオンにして、スイッチを 2 つつける。どちらも、初期設定ではオフ。
+**ハル**: 本物の sigfactory を動かしてみよう。`infer_types` をオンにして、第9話のスイッチをつける。どちらも、初期設定ではオフ。
 
 ```
 $ SIGFACTORY_INTERFACES=1 \
-  SIGFACTORY_HANDED_ON=1 \
     bundle exec sigfactory rbs
 ```
 

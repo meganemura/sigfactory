@@ -123,8 +123,9 @@ Some can come from missing types, such as the report that `resources` is unknown
 sigfactory reads the app's views and routes, each compiled to Ruby, and reports on the lines of the original files.
 To leave them out, set `Sigfactory.check_templates = false`.
 
-With `infer_types` on, a parameter of a public method still has no type, since any code may call the method.
-As an experiment, sigfactory can write what the method needs from it instead.
+With `infer_types` on, a parameter of an app's method gets the type of what its calls pass, where sigfactory can find every call.
+It stays `untyped` where a gem may call a method of the same name, and where a call passes a value with no known type.
+As an experiment, sigfactory can write what the method needs from such a parameter instead.
 Set the environment variable `SIGFACTORY_INTERFACES=1` for each command, and a parameter whose body always calls `name` gets an RBS interface with `name`:
 
 ```rbs
@@ -133,7 +134,8 @@ def greeting: (::Sigfactory::_Needs_name person) ?{ (?) -> untyped } -> ::String
 
 `check` then refuses a call where sigfactory is sure that it fails, such as one that passes an `Order`, which has no `name`.
 If the body calls `name` only when another argument is true, sigfactory writes an overload for each value of that argument.
-Where it is not sure, as with a record that may be `nil` or a plain number, the parameter stays `untyped` and no call is refused.
+Where a call may pass `nil`, the parameter takes `nil` too, and that call is not refused.
+Where a call passes something else that sigfactory is not sure about, such as a plain string, the parameter stays `untyped` and no call is refused.
 The interface does not say which class the value is, so `sigfactory stats` counts the calls on it on a line of their own, `interface only`, and not as typed.
 See [Parameters with an interface of what the body asks](docs/signatures/README.md#parameters-with-an-interface-of-what-the-body-asks).
 
