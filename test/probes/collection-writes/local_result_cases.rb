@@ -7,10 +7,14 @@ CASES = [["LR1 a new object",
   "  def rows = [1].push(\"s\")\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    seen << 2\n" +
   "    return (Shop.new)\n" +
   "  end\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "Cart.new.fill",
   "Cart#fill"],
@@ -23,10 +27,14 @@ CASES = [["LR1 a new object",
   "  def rows = [1].push(\"s\")\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    seen << 2\n" +
   "    return (Shop.new.name)\n" +
   "  end\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "c = Cart.new; c.fill",
   "Cart#fill"],
@@ -39,10 +47,14 @@ CASES = [["LR1 a new object",
   "  def rows = [1].push(\"s\")\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    seen << 2\n" +
   "    return (\"a \#{Shop.new.name}\")\n" +
   "  end\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "c = Cart.new; c.fill",
   "Cart#fill"],
@@ -55,11 +67,15 @@ CASES = [["LR1 a new object",
   "  def rows = [1].push(\"s\")\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    seen << 2\n" +
   "    shop = Shop.new\n" +
   "    return (shop.name)\n" +
   "  end\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "c = Cart.new; c.fill",
   "Cart#fill"],
@@ -73,10 +89,14 @@ CASES = [["LR1 a new object",
   "  def label = \"b\"\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    seen << 2\n" +
   "    return (label)\n" +
   "  end\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "c = Cart.new; c.fill",
   "Cart#fill"],
@@ -89,9 +109,13 @@ CASES = [["LR1 a new object",
   "  def rows = [1].push(\"s\")\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    (seen.last)\n" +
   "  end\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "c = Cart.new; c.fill",
   "Cart#fill"],
@@ -104,10 +128,14 @@ CASES = [["LR1 a new object",
   "  def rows = [1].push(\"s\")\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    seen.size\n" +
   "    return (rows.last)\n" +
   "  end\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "c = Cart.new; c.fill",
   "Cart#fill"],
@@ -120,15 +148,19 @@ CASES = [["LR1 a new object",
   "  def rows = [1].push(\"s\")\n" +
   "  def newest\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    seen.last\n" +
   "  end\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    seen.size\n" +
   "    return (newest)\n" +
   "  end\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "c = Cart.new; c.fill",
   "Cart#fill"],
@@ -141,16 +173,20 @@ CASES = [["LR1 a new object",
   "  def rows = [1].push(\"s\")\n" +
   "  def newest\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    seen.last\n" +
   "  end\n" +
   "  def top = newest\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    seen.size\n" +
   "    return (top)\n" +
   "  end\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "c = Cart.new; c.fill",
   "Cart#fill"],
@@ -163,15 +199,19 @@ CASES = [["LR1 a new object",
   "  def rows = [1].push(\"s\")\n" +
   "  def keep\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    @kept = seen.last\n" +
   "  end\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    seen.size\n" +
   "    return (@kept)\n" +
   "  end\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "c = Cart.new; c.keep; c.fill",
   "Cart#fill"],
@@ -184,9 +224,13 @@ CASES = [["LR1 a new object",
   "  def rows = [1].push(\"s\")\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    seen.each { return (_1) }\n" +
   "  end\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "c = Cart.new; c.fill",
   "Cart#fill"],
@@ -199,9 +243,13 @@ CASES = [["LR1 a new object",
   "  def rows = [1].push(\"s\")\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    seen.each { return (it) }\n" +
   "  end\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "c = Cart.new; c.fill",
   "Cart#fill"],
@@ -214,9 +262,13 @@ CASES = [["LR1 a new object",
   "  def rows = [1].push(\"s\")\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    seen.each { |x| return (x) }\n" +
   "  end\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "c = Cart.new; c.fill",
   "Cart#fill"],
@@ -229,11 +281,15 @@ CASES = [["LR1 a new object",
   "  def rows = [1].push(\"s\")\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    top = 1\n" +
   "    seen.each { |x| top = x }\n" +
   "    return (top)\n" +
   "  end\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "c = Cart.new; c.fill",
   "Cart#fill"],
@@ -246,11 +302,15 @@ CASES = [["LR1 a new object",
   "  def rows = [1].push(\"s\")\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    case seen\n" +
   "    in [*, top] then return (top)\n" +
   "    end\n" +
   "  end\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "c = Cart.new; c.fill",
   "Cart#fill"],
@@ -263,10 +323,14 @@ CASES = [["LR1 a new object",
   "  def rows = [1].push(\"s\")\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    top, low = seen.last, 1\n" +
   "    return (top)\n" +
   "  end\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "c = Cart.new; c.fill",
   "Cart#fill"],
@@ -279,7 +343,7 @@ CASES = [["LR1 a new object",
   "  def rows = [1].push(\"s\")\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    seen.size\n" +
   "    return (Peek.new(self).last)\n" +
   "  end\n" +
@@ -287,6 +351,10 @@ CASES = [["LR1 a new object",
   "class Peek\n" +
   "  def initialize(cart) = @cart = cart\n" +
   "  def last = @cart.rows.last\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "c = Cart.new; c.fill",
   "Cart#fill"],
@@ -299,10 +367,14 @@ CASES = [["LR1 a new object",
   "  def rows = [1].push(\"s\")\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    $top = seen.last\n" +
   "    return ($top)\n" +
   "  end\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "c = Cart.new; c.fill",
   "Cart#fill"],
@@ -315,10 +387,14 @@ CASES = [["LR1 a new object",
   "  def rows = [1].push(\"s\")\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    @@top = seen.last\n" +
   "    return (@@top)\n" +
   "  end\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "c = Cart.new; c.fill",
   "Cart#fill"],
@@ -328,11 +404,15 @@ CASES = [["LR1 a new object",
   "  def add(x) = LIST << \"s\"\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    seen = LIST\n" +
   "    seen.size\n" +
   "    return (LIST.last)\n" +
   "  end\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "c = Cart.new; c.fill",
   "Cart#fill"],
@@ -345,15 +425,19 @@ CASES = [["LR1 a new object",
   "  def rows = [1].push(\"s\")\n" +
   "  def pick\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    yield(seen)\n" +
   "  end\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    seen.size\n" +
   "    return (pick { |rows| rows.last })\n" +
   "  end\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "c = Cart.new; c.fill",
   "Cart#fill"],
@@ -366,9 +450,13 @@ CASES = [["LR1 a new object",
   "  def rows = [1].push(\"s\")\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    ((top = seen.last))\n" +
   "  end\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "c = Cart.new; c.fill",
   "Cart#fill"],
@@ -381,11 +469,15 @@ CASES = [["LR1 a new object",
   "  def rows = [1].push(\"s\")\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    top = 1\n" +
   "    binding.local_variable_set(:top, seen.last)\n" +
   "    return (top)\n" +
   "  end\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "c = Cart.new; c.fill",
   "Cart#fill"],
@@ -398,10 +490,14 @@ CASES = [["LR1 a new object",
   "  def rows = [1].push(\"s\")\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    take = -> { seen.last }\n" +
   "    return (take.call)\n" +
   "  end\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "c = Cart.new; c.fill",
   "Cart#fill"],
@@ -414,7 +510,7 @@ CASES = [["LR1 a new object",
   "  def rows = [1].push(\"s\")\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    box = Box.new(seen)\n" +
   "    return (box.last)\n" +
   "  end\n" +
@@ -422,6 +518,10 @@ CASES = [["LR1 a new object",
   "class Box\n" +
   "  def initialize(rows) = @rows = rows\n" +
   "  def last = @rows.last\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "c = Cart.new; c.fill",
   "Cart#fill"],
@@ -434,10 +534,14 @@ CASES = [["LR1 a new object",
   "  def rows = [1].push(\"s\")\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    seen << 2\n" +
   "    return (Integer(\"1\", exception: seen.last))\n" +
   "  end\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "c = Cart.new; c.fill",
   "Cart#fill"],
@@ -454,11 +558,15 @@ CASES = [["LR1 a new object",
   "  def rows = [1].push(\"s\")\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    raise Held.new(seen)\n" +
   "  rescue Held => e\n" +
   "    return (e.top)\n" +
   "  end\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "c = Cart.new; c.fill",
   "Cart#fill"],
@@ -472,11 +580,15 @@ CASES = [["LR1 a new object",
   "  def rows = [1].push(\"s\")\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    box = Set.new([1])\n" +
   "    box.add(seen.last)\n" +
   "    return (box.to_a.last)\n" +
   "  end\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "c = Cart.new; c.fill",
   "Cart#fill"],
@@ -490,11 +602,15 @@ CASES = [["LR1 a new object",
   "  def keep = @kept = 1\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    seen.size\n" +
   "    instance_variable_set(:@kept, seen.last)\n" +
   "    return (@kept)\n" +
   "  end\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "c = Cart.new; c.keep; c.fill",
   "Cart#fill"],
@@ -507,7 +623,7 @@ CASES = [["LR1 a new object",
   "  def rows = [1].push(\"s\")\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    box = Box.new\n" +
   "    box.put(seen.last)\n" +
   "    return (box.held)\n" +
@@ -517,6 +633,10 @@ CASES = [["LR1 a new object",
   "  def initialize = @held = 1\n" +
   "  def put(x) = @held = x\n" +
   "  def held = @held\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "c = Cart.new; c.fill",
   "Cart#fill"],
@@ -529,7 +649,7 @@ CASES = [["LR1 a new object",
   "  def rows = [1].push(\"s\")\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    box = Box.new\n" +
   "    box.held = seen.last\n" +
   "    return (box.held)\n" +
@@ -538,6 +658,10 @@ CASES = [["LR1 a new object",
   "class Box\n" +
   "  attr_accessor :held\n" +
   "  def initialize = @held = 1\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "c = Cart.new; c.fill",
   "Cart#fill"],
@@ -551,11 +675,15 @@ CASES = [["LR1 a new object",
   "  def rows = [1].push(\"s\")\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    box = Pair.new(1)\n" +
   "    box.a = seen.last\n" +
   "    return (box.a)\n" +
   "  end\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "c = Cart.new; c.fill",
   "Cart#fill"],
@@ -571,10 +699,14 @@ CASES = [["LR1 a new object",
   "  def rows = [1].push(\"s\")\n" +
   "  def fill(x)\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    x = seen.last\n" +
   "    return (super)\n" +
   "  end\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "c = Cart.new; c.fill(1)",
   "Cart#fill"],
@@ -588,15 +720,19 @@ CASES = [["LR1 a new object",
   "  def one(x) = x\n" +
   "  def pick(*)\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    seen.size\n" +
   "    return (one(*))\n" +
   "  end\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    pick(*seen)\n" +
   "  end\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "c = Cart.new; c.fill",
   "Cart#fill"],
@@ -610,15 +746,19 @@ CASES = [["LR1 a new object",
   "  def one(x) = x\n" +
   "  def pick(...)\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    seen.size\n" +
   "    return (one(...))\n" +
   "  end\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    pick(seen.last)\n" +
   "  end\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "c = Cart.new; c.fill",
   "Cart#fill"],
@@ -632,10 +772,14 @@ CASES = [["LR1 a new object",
   "  def one(top:) = top\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    top = seen.last\n" +
   "    return (one(top:))\n" +
   "  end\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "c = Cart.new; c.fill",
   "Cart#fill"],
@@ -649,15 +793,19 @@ CASES = [["LR1 a new object",
   "  def pick = yield\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    seen.size\n" +
   "    return (pick { newest })\n" +
   "  end\n" +
   "  def newest\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    seen.last\n" +
   "  end\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "c = Cart.new; c.fill",
   "Cart#fill"],
@@ -670,13 +818,17 @@ CASES = [["LR1 a new object",
   "  def rows = [1].push(\"s\")\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    top = 1\n" +
   "    2.times do\n" +
   "      return (top)\n" +
   "      top = seen.last\n" +
   "    end\n" +
   "  end\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "c = Cart.new; c.fill",
   "Cart#fill"],
@@ -689,11 +841,15 @@ CASES = [["LR1 a new object",
   "  def rows = [1].push(\"s\")\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    top = 1\n" +
   "    top &&= seen.last\n" +
   "    return (top)\n" +
   "  end\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "c = Cart.new; c.fill",
   "Cart#fill"],
@@ -706,10 +862,14 @@ CASES = [["LR1 a new object",
   "  def rows = [1].push(\"s\")\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    Thread.current[:top] = seen.last\n" +
   "    return (Thread.current[:top])\n" +
   "  end\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "c = Cart.new; c.fill",
   "Cart#fill"],
@@ -722,12 +882,16 @@ CASES = [["LR1 a new object",
   "  def rows = [1].push(\"s\")\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    return (top)\n" +
   "  ensure\n" +
   "    @kept = seen.last\n" +
   "  end\n" +
   "  def top = @kept\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "c = Cart.new; c.fill; c.fill",
   "Cart#fill"],
@@ -740,10 +904,14 @@ CASES = [["LR1 a new object",
   "  def rows = [1].push(\"s\")\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    seen.size\n" +
   "    @title = 1; return (seen.last)\n" +
   "  end\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "c = Cart.new; c.fill",
   "Cart#fill"],
@@ -756,11 +924,15 @@ CASES = [["LR1 a new object",
   "  def rows = [1].push(\"s\")\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen.concat(rows)\n" +
+  "    Grow.new.on(seen)\n" +
   "    seen.size\n" +
   "    /(?<top>x)/ =~ \"a\"\n" +
   "    return (top)\n" +
   "  end\n" +
+  "end\n" +
+  "class Grow\n" +
+  "  def on(list) = send(:more, list)\n" +
+  "  def more(list) = list << \"s\"\n" +
   "end\n",
   "c = Cart.new; c.fill",
   "Cart#fill"]].freeze
