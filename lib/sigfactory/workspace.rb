@@ -4215,8 +4215,9 @@ module Sigfactory
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs late: Array[Redefined::Definition]
     # @rbs booted: Set[String]
-    #: (Hash[String, String], Facts, Receivers::Hierarchy, Array[Redefined::Definition], Set[String]) -> Hash[[String, Integer], Hash[String, String]]
-    def self.class_named(texts, facts, hierarchy, late, booted)
+    # @rbs hosted: Receivers::Hierarchy -- hierarchy, with each module open that unseen code may take
+    #: (Hash[String, String], Facts, Receivers::Hierarchy, Array[Redefined::Definition], Set[String], Receivers::Hierarchy) -> Hash[[String, Integer], Hash[String, String]]
+    def self.class_named(texts, facts, hierarchy, late, booted, hosted)
       return {} if facts.class_named.empty?
 
       kinds = facts.namespaces.to_h { [_1.name, _1.kind] }
@@ -4225,9 +4226,7 @@ module Sigfactory
       definitions = Redefined.definitions(texts)
       lent = definitions.select { |each| each.owners&.any? { kinds[_1.delete_prefix("::")] == "module" } }
       aliases = texts.each_value.map { ClassNamed.aliases(_1) }.reduce(Set.new, :|) #: Set[String]
-      # A record that an association gives is no class, unless a text gives the
-      # name another method.
-      values = facts.models.flat_map { |model| model.associations.map(&:name) }.uniq.reject { |name| definitions.any? { ClosedWorld.gives?(_1, name) } }.to_set #: Set[String]
+      values = association_holders(facts, hosted, definitions)
       pages = facts.templates.filter_map { |one| [one.path, one.code] if one.code }.to_h #: Hash[String, String]
       shown = ValueCopies.scan(pages.merge(texts), values) do |name|
         rows = facts.namespaces.flat_map(&:defined_methods).select { _1.name == name }
@@ -4243,7 +4242,7 @@ module Sigfactory
           next unless (below - hosts).empty?
 
           last = hosts.to_set { _1.split("::").last.to_s }
-          next if texts.any? { |at, each| ClassNamed.adds?(each, write.owner.split("::").last.to_s, last, booted: booted.include?(at), aliases:, values:, shown: shown.fetch(at, Set.new)) }
+          next if texts.any? { |at, each| ClassNamed.adds?(each, write.owner.split("::").last.to_s, last, booted: booted.include?(at), aliases:, shown: shown.fetch(at, Set.new)) }
           next if write.calls.intersect?(ClassNamed::INFLECTED) && texts.any? { |at, each| ClassNamed.inflects?(each, booted: booted.include?(at)) }
 
           names = [*write.calls, "class", *write.through.keys, write.method]
@@ -4255,6 +4254,22 @@ module Sigfactory
           [[path, write.offset], row.names] #: [[String, Integer], Hash[String, String]]
         end
       end.to_h
+    end
+
+    # The classes and modules whose objects all hold an association, by its
+    # name: the models that the booted app shows with it, and the modules that
+    # only those take. A record that an association gives is no class, unless
+    # a text gives the name another method.
+    # @rbs facts: Facts
+    # @rbs hosted: Receivers::Hierarchy
+    # @rbs definitions: Array[Redefined::Definition]
+    #: (Facts, Receivers::Hierarchy, Array[Redefined::Definition]) -> Hash[String, Set[String]]
+    def self.association_holders(facts, hosted, definitions)
+      found = {} #: Hash[String, Set[String]]
+      facts.models.each { |model| model.associations.each { (found[_1.name] ||= Set.new) << model.name.delete_prefix("::") } }
+      found.reject! { |name, _| definitions.any? { ClosedWorld.gives?(_1, name) } }
+      takers = hosted.modules.to_h { [_1, Receivers.takers(hosted, _1)] }.compact #: Hash[String, Array[String]]
+      found.to_h { |name, models| [name, models | takers.select { |_, classes| classes.all? { models.include?(_1) } }.keys] }
     end
 
     # What answers the calls that make a name from a class's.
@@ -4794,7 +4809,17 @@ module Sigfactory
       everywhere = Workspace.on_every_object(hierarchy, facts, ->(name) { declared.library?(name) })
       libraries = library_names(facts)
       patched_writes = BlockSelf.library_writes(every_text, ->(name) { declared.library?(name) || libraries.include?(name) || libraries.include?("::#{name}") })
-      class_named = Workspace.class_named(every_text, facts, hierarchy, late.reject { at_boot.(_1) }, booted)
+      mixins = texts.sort.flat_map { |path, text| Outline.dynamic_mixins(text, known: shown.fetch(path, Set.new)).map { |name, line| [name, "#{path}:#{line}"] } } #: Array[[String?, String]]
+      seconds = every_text.each_value.map { Outline.second_names(_1) }.reduce(Set.new) { _1 | _2 } #: Set[String?]
+      stated = facts.namespaces.map { _1.name.split("::").last.to_s }.to_set #: Set[String]
+      renamed = texts.sort.flat_map { |path, text| Outline.renamed_mixins(text, seconds, stated, known: shown.fetch(path, Set.new)).map { |name, line| [name, "#{path}:#{line}"] } } #: Array[[String?, String]]
+      mixins += renamed
+      mixins += page_mixins(facts, hierarchy)
+      # What the booted app says of its classes stands; the rest is as the
+      # texts settle it.
+      placed = Placed.scan(every_text, hierarchy, templates: facts.templates.filter_map { |one| [one.path, one.code] if one.code }.to_h, second: seconds, booted: facts.read_from == "text" ? Set.new : facts.namespaces.to_set(&:name), known: shown)
+      reached_hosts = Placed.loosened(Workspace.patched(hierarchy, facts), placed, mixins)
+      class_named = Workspace.class_named(every_text, facts, hierarchy, late.reject { at_boot.(_1) }, booted, reached_hosts)
       # The blocks that run with the self around them change what a write
       # reaches, and the checker's word on a call may change with a round.
       # @type var sets_of: ^(Hash[String, Set[Integer]]) -> [Hash[String, String], String?, Hash[[String, String?], String]]
@@ -4815,16 +4840,6 @@ module Sigfactory
       # an instance's variable, as in a def.
       test_writes = texts.transform_values { |text| BlockSelf.test_writes(text).to_h { [_1.line, _1] } }.reject { _2.empty? }
       test_calls = test_writes.flat_map { |path, found| found.each_value.map { [path, _1.call, _1.name] } }.to_set #: Set[[String, Integer, String]]
-      mixins = texts.sort.flat_map { |path, text| Outline.dynamic_mixins(text, known: shown.fetch(path, Set.new)).map { |name, line| [name, "#{path}:#{line}"] } } #: Array[[String?, String]]
-      seconds = every_text.each_value.map { Outline.second_names(_1) }.reduce(Set.new) { _1 | _2 } #: Set[String?]
-      stated = facts.namespaces.map { _1.name.split("::").last.to_s }.to_set #: Set[String]
-      renamed = texts.sort.flat_map { |path, text| Outline.renamed_mixins(text, seconds, stated, known: shown.fetch(path, Set.new)).map { |name, line| [name, "#{path}:#{line}"] } } #: Array[[String?, String]]
-      mixins += renamed
-      mixins += page_mixins(facts, hierarchy)
-      # What the booted app says of its classes stands; the rest is as the
-      # texts settle it.
-      placed = Placed.scan(every_text, hierarchy, templates: facts.templates.filter_map { |one| [one.path, one.code] if one.code }.to_h, second: seconds, booted: facts.read_from == "text" ? Set.new : facts.namespaces.to_set(&:name), known: shown)
-      reached_hosts = Placed.loosened(Workspace.patched(hierarchy, facts), placed, mixins)
       # A macro whose names no text gives may make a writer of any variable
       # that a class holds itself, where its methods may run on a class.
       any_writer = Redefined.definitions(every_text).any? do |one|

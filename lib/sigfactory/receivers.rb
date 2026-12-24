@@ -89,6 +89,26 @@ module Sigfactory
       pending.drop(1)
     end
 
+    # The classes that take a module, by way of other modules too, nil where
+    # code that the hierarchy does not hold may take it, or where nothing does.
+    # One that a class or a module extends is taken by that object's own class,
+    # under the name that ends in SINGLETON.
+    # @rbs hierarchy: Hierarchy
+    # @rbs source: String
+    #: (Hierarchy, String) -> Array[String]?
+    def self.takers(hierarchy, source)
+      seen = Set[source]
+      queue = [source]
+      found = [] #: Array[String]
+      queue.each do |at|
+        hosts = hierarchy.hosts.fetch(at, []) - [at]
+        return if hierarchy.open.include?(at) || hosts.empty?
+
+        hosts.each { |host| hierarchy.modules.include?(host) ? (queue << host if seen.add?(host)) : found << host }
+      end
+      found.uniq.sort
+    end
+
     # A class and its ancestors as far as they are known, the first unknown
     # one included, and whether the walk ended above a known root.
     # @rbs parents: Hash[String, String?]

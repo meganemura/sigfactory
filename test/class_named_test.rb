@@ -73,16 +73,16 @@ class ClassNamedTest < Minitest::Test
 
   # A copy of the class takes the name of the constant that it is put in.
   def test_a_text_that_may_copy_the_class_or_the_module_is_named
-    adds = ->(text, booted: true) { Sigfactory::ClassNamed.adds?(text, "MarksCard", Set["GiftCard"], booted:, aliases: Set["Base"], values: Set["parcel"]) }
+    adds = ->(text, booted: true) { Sigfactory::ClassNamed.adds?(text, "MarksCard", Set["GiftCard"], booted:, aliases: Set["Base"]) }
 
     ["class GiftCard; def self.twin = clone; end", "def make; from = GiftCard; from.dup; end", "Twin = MarksCard.clone", "all.map(&:dup)", "GiftCard.public_send(:clone)",
-     "Base.dup", "card.class.clone", "class LateCard < Base\nend", "Class.new(Base)"].each { |text| assert adds.(text), text }
-    ["parcel.dup", "\"a\".dup", "Other.dup", "class LateCard < Other\nend"].each { |text| refute adds.(text), text }
+     "Base.dup", "parcel.dup", "card.class.clone", "class LateCard < Base\nend", "Class.new(Base)"].each { |text| assert adds.(text), text }
+    ["\"a\".dup", "Other.dup", "class LateCard < Other\nend"].each { |text| refute adds.(text), text }
   end
 
   # A private method that every caller hands a record copies a record.
   def test_a_copy_of_what_a_private_method_takes_is_followed_to_its_callers
-    copies = ->(text, others = {}) { Sigfactory::ValueCopies.scan({ "a.rb" => text, **others }, Set["parcel"]) { |name| name == "twin_of" } }
+    copies = ->(text, others = {}) { Sigfactory::ValueCopies.scan({ "a.rb" => text, **others }, { "parcel" => Set["Boxes", "Crate"] }) { |name| name == "twin_of" } }
     text = "module Boxes\n  def ship = twin_of(parcel)\n\n  private\n\n  def twin_of(one)\n    one.dup.tap { |two| two.send(name) }\n  end\nend\n"
 
     assert_equal({ "a.rb" => Set[text.index("one.dup")] }, copies.(text))
@@ -94,6 +94,17 @@ class ClassNamedTest < Minitest::Test
     assert_empty copies.(text.sub("one.dup", "one = Box\n    one.dup")), "a write of the parameter"
     assert_empty copies.(text.sub("one.dup.tap { |two|", "all.each { |one| one.dup }.tap { |two|")), "a parameter of a block"
     assert_empty copies.(text.gsub("twin_of", "twin")), "a method the app does not hold as private"
+    assert_empty copies.(text.sub("module Boxes", "module Late")), "a class that holds no such association"
+    assert_empty copies.("Late = Struct.new(:parcel) do\n#{text.lines[1..].join}"), "a def in the block of a Struct"
+    assert_empty copies.("module Boxes\n  Late = Struct.new(:parcel) do\n#{text.lines[1..].join}end\n"), "such a block in the module"
+  end
+
+  def test_a_copy_of_the_records_own_association_is_none_of_a_class
+    shown = ->(text) { Sigfactory::ValueCopies.scan({ "a.rb" => text }, { "parcel" => Set["Crate"] }) { true }.size }
+
+    assert_equal 1, shown.("class Crate\n  def twin = parcel.dup\nend\n")
+    ["class Report\n  def twin = parcel.dup\nend\n", "class Crate\n  def self.twin = parcel.dup\nend\n", "class Crate\n  def twin = all.instance_eval { parcel.dup }\nend\n",
+     "class Crate\n  Late = Struct.new(:parcel) { def twin = parcel.dup }\nend\n", "parcel.dup\n"].each { |text| assert_equal 0, shown.(text), text }
   end
 
   def test_the_constants_that_say_nothing_of_their_class_are_named

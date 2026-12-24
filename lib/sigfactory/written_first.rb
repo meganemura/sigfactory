@@ -398,19 +398,8 @@ module Sigfactory
     # @rbs hosted: Receivers::Hierarchy
     #: (String, String, Receivers::Hierarchy) -> String?
     def module_reason(source, name, hosted)
-      first = source.delete_prefix("::")
-      seen = Set[first]
-      queue = [first]
-      takers = [] #: Array[String]
-      queue.each do |at|
-        return "code outside the app may mix in #{at}" if hosted.open.include?(at)
-
-        hosts = hosted.hosts.fetch(at, []) - [at]
-        return "no class of the app takes #{at}" if hosts.empty?
-
-        hosts.each { |host| hosted.modules.include?(host) ? (queue << host if seen.add?(host)) : takers << host }
-      end
-      takers.uniq.sort.each do |taker|
+      takers = Receivers.takers(hosted, source.delete_prefix("::")) or return "code outside the app may take the module, or nothing does"
+      takers.each do |taker|
         return "#{taker} takes the module and is no controller" unless controller?("::#{taker}")
 
         why = reason("::#{taker}", name)

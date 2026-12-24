@@ -1917,8 +1917,19 @@ module Sigfactory
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs late: Array[Redefined::Definition]
     # @rbs booted: Set[String]
-    # : (Hash[String, String], Facts, Receivers::Hierarchy, Array[Redefined::Definition], Set[String]) -> Hash[[String, Integer], Hash[String, String]]
-    def self.class_named: (Hash[String, String], Facts, Receivers::Hierarchy, Array[Redefined::Definition], Set[String]) -> Hash[[ String, Integer ], Hash[String, String]]
+    # @rbs hosted: Receivers::Hierarchy -- hierarchy, with each module open that unseen code may take
+    # : (Hash[String, String], Facts, Receivers::Hierarchy, Array[Redefined::Definition], Set[String], Receivers::Hierarchy) -> Hash[[String, Integer], Hash[String, String]]
+    def self.class_named: (Hash[String, String], Facts, Receivers::Hierarchy, Array[Redefined::Definition], Set[String], Receivers::Hierarchy) -> Hash[[ String, Integer ], Hash[String, String]]
+
+    # The classes and modules whose objects all hold an association, by its
+    # name: the models that the booted app shows with it, and the modules that
+    # only those take. A record that an association gives is no class, unless
+    # a text gives the name another method.
+    # @rbs facts: Facts
+    # @rbs hosted: Receivers::Hierarchy
+    # @rbs definitions: Array[Redefined::Definition]
+    # : (Facts, Receivers::Hierarchy, Array[Redefined::Definition]) -> Hash[String, Set[String]]
+    def self.association_holders: (Facts, Receivers::Hierarchy, Array[Redefined::Definition]) -> Hash[String, Set[String]]
 
     # What answers the calls that make a name from a class's.
     CLASS_NAMING: Array[String]

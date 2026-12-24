@@ -150,17 +150,15 @@ module Sigfactory
     # or of the module, or give the module to a class, that the booted app does
     # not hold. hosts and owner are last names, and booted says that the app
     # ran the text as it loaded. aliases names the constants that say nothing
-    # of their class (aliases), and values the methods with no receiver that
-    # give no class.
+    # of their class (aliases).
     # @rbs text: String
     # @rbs owner: String
     # @rbs hosts: Set[String]
     # @rbs booted: bool
     # @rbs aliases: Set[String]
-    # @rbs values: Set[String]
     # @rbs shown: Set[Integer] -- where the copies stand that copy no class (ValueCopies)
-    #: (String, String, Set[String], booted: bool, ?aliases: Set[String], ?values: Set[String], ?shown: Set[Integer]) -> bool
-    def self.adds?(text, owner, hosts, booted:, aliases: Set.new, values: Set.new, shown: Set.new)
+    #: (String, String, Set[String], booted: bool, ?aliases: Set[String], ?shown: Set[Integer]) -> bool
+    def self.adds?(text, owner, hosts, booted:, aliases: Set.new, shown: Set.new)
       return false unless [owner, *hosts, *aliases, *COPIES, "Class"].any? { text.include?(_1) } || aliases.include?(ANY)
 
       # A class that a text opens, or a constant that it names, by what may be
@@ -180,7 +178,7 @@ module Sigfactory
         when Prism::AliasMethodNode then [node.old_name, node.new_name].any? { COPIES.include?(_1.slice.delete(":")) }
         when Prism::CallNode
           receiver = node.receiver
-          next !shown.include?(node.location.start_offset) && copies?(receiver, owner, host, values) if COPIES.include?(node.name.to_s)
+          next !shown.include?(node.location.start_offset) && copies?(receiver, owner, host) if COPIES.include?(node.name.to_s)
           next false unless node.name == :new && (receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)) && receiver.name == :Class
 
           (node.arguments&.arguments || []).any? do |parent|
@@ -192,17 +190,15 @@ module Sigfactory
     end
 
     # Whether a copy may be one of a host or of the module: any receiver but a
-    # literal, a constant of another class, and a method that gives no class.
+    # literal and a constant of another class.
     # @rbs receiver: Prism::Node?
     # @rbs owner: String
     # @rbs host: ^(untyped) -> bool
-    # @rbs values: Set[String]
-    #: (Prism::Node?, String, ^(untyped) -> bool, Set[String]) -> bool
-    def self.copies?(receiver, owner, host, values)
+    #: (Prism::Node?, String, ^(untyped) -> bool) -> bool
+    def self.copies?(receiver, owner, host)
       case receiver
       when Prism::ConstantReadNode, Prism::ConstantPathNode then receiver.name.to_s == owner || host.(receiver)
       when Prism::StringNode, Prism::InterpolatedStringNode, Prism::ArrayNode, Prism::HashNode then false
-      when Prism::CallNode then !(receiver.receiver.nil? && receiver.arguments.nil? && receiver.block.nil? && values.include?(receiver.name.to_s))
       else true
       end
     end
