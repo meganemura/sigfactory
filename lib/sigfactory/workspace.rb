@@ -4268,7 +4268,8 @@ module Sigfactory
     # The mixers of each text that the booted app ran and shows the hosts of,
     # by path (Outline.boot_mixers). One in a file the boot did not load, or
     # in a part of one that it may have left out, may run later. With them,
-    # where the name stands that a send which mixes in nothing takes.
+    # where the name stands that a send which mixes in nothing takes, and
+    # RSpec's matchers of the name, `expect(page).to include(title)`.
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
     #: (Hash[String, String], Facts) -> Hash[String, Set[Integer]]
@@ -4276,12 +4277,14 @@ module Sigfactory
       booted = ran(facts)
       held = booted_names(facts)
       boot = ClosedWorld.boot(texts, hooks(facts), Redefined.definitions(texts))
+      expected = HandedModules.expects?(texts, boot)
       texts.to_h do |path, text|
         found = booted.include?(path) ? Outline.boot_mixers(text, held) : Set.new #: Set[Integer]
         unless found.empty?
           skipped = ClosedWorld.skipped(text, boot)
           found = found.reject { |offset| skipped.any? { _1.cover?(offset) } }.to_set
         end
+        found |= HandedModules.matchers(Prism.parse(text).value).map { _1.location.start_offset } if expected && ClosedWorld.spec?(path)
         # A send whose every name the callers write, none of them a mixer's.
         [path, found | GivenNames.names_in(path, text).reject { |_, names| names.any? { Outline::MIXING.include?(_1.to_sym) } }.keys]
       end

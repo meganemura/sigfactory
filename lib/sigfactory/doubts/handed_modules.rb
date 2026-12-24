@@ -64,6 +64,47 @@ module Sigfactory
     # @rbs @locals: Hash[Symbol, Array[Prism::Node?]]
     # @rbs @matchers: Set[Prism::Node]
 
+    # Whether `expect` and `is_expected` are RSpec's alone, and given to
+    # examples alone.
+    # @rbs texts: Hash[String, String]
+    # @rbs boot: ClosedWorld::Boot
+    #: (Hash[String, String], ClosedWorld::Boot) -> bool
+    def self.expects?(texts, boot)
+      ClosedWorld::EXPECTING.none? { boot.own.include?(_1.name) } && texts.none? { |_, text| text.scrub.match?(EXPECTS_ANYWHERE) }
+    end
+
+    # The calls of `include` that are RSpec's matcher: those in what an
+    # expectation is given, as `expect(page).to include(card.title)`. Ruby
+    # runs `expect` first, and on a class, where `include` would mix a module
+    # in, that raises.
+    # @rbs tree: Prism::Node
+    #: (Prism::Node) -> Array[Prism::Node]
+    def self.matchers(tree)
+      found = [] #: Array[Prism::Node]
+      nodes = [tree] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        next unless node.is_a?(Prism::CallNode) && expectation?(node.receiver)
+
+        given = [node.arguments].compact #: Array[Prism::Node]
+        given.each do |each|
+          given.concat(each.compact_child_nodes.reject { |part| APART.any? { part.is_a?(_1) } })
+          found << each if each.is_a?(Prism::CallNode) && each.name == :include && each.receiver.nil?
+        end
+      end
+      found
+    end
+
+    # Whether a call on the node runs an expectation's first word before all
+    # else.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def self.expectation?(node)
+      return false unless node.is_a?(Prism::CallNode)
+
+      node.receiver.nil? ? ClosedWorld::EXPECTING.include?(node.name) : expectation?(node.receiver)
+    end
+
     # spaces are the classes and modules that the texts open, library says
     # of a name whether the signatures of a library declare it, and boot is
     # what the texts make modules with.
@@ -86,9 +127,9 @@ module Sigfactory
       @mirrors = trees.each_value.flat_map { mirrors(_1, nil) }.to_set
       @locals = {}
       @matchers = Set.new.compare_by_identity
-      plain = ClosedWorld::EXPECTING.none? { @boot.own.include?(_1.name) } && texts.none? { |_, text| text.scrub.match?(EXPECTS_ANYWHERE) }
+      plain = HandedModules.expects?(texts, @boot)
       trees.each do |path, tree|
-        @matchers.merge(matchers(tree)) if plain && ClosedWorld.spec?(path)
+        @matchers.merge(HandedModules.matchers(tree)) if plain && ClosedWorld.spec?(path)
         @locals = ClosedWorld.locals(texts.fetch(path))
         walk(tree, :any, [])
       end
@@ -193,38 +234,6 @@ module Sigfactory
       arguments += [node.block].compact unless block
       arguments.each { walk(_1, home, around) unless (mixed || matcher || ASKING.include?(node.name)) && (plain?(_1) || word?(_1)) }
       walk(block, block_home(node, home), around) if block
-    end
-
-    # The calls of `include` that are RSpec's matcher: those in what an
-    # expectation is given, as `expect(page).to include(card.title)`. Ruby
-    # runs `expect` first, and on a class, where `include` would mix a module
-    # in, that raises.
-    # @rbs tree: Prism::Node
-    #: (Prism::Node) -> Array[Prism::Node]
-    def matchers(tree)
-      found = [] #: Array[Prism::Node]
-      nodes = [tree] #: Array[Prism::Node]
-      nodes.each do |node|
-        nodes.concat(node.compact_child_nodes)
-        next unless node.is_a?(Prism::CallNode) && expects?(node.receiver)
-
-        given = [node.arguments].compact #: Array[Prism::Node]
-        given.each do |each|
-          given.concat(each.compact_child_nodes.reject { |part| APART.any? { part.is_a?(_1) } })
-          found << each if each.is_a?(Prism::CallNode) && each.name == :include && each.receiver.nil?
-        end
-      end
-      found
-    end
-
-    # Whether a call on the node runs an expectation's first word before all
-    # else.
-    # @rbs node: Prism::Node?
-    #: (Prism::Node?) -> bool
-    def expects?(node)
-      return false unless node.is_a?(Prism::CallNode)
-
-      node.receiver.nil? ? ClosedWorld::EXPECTING.include?(node.name) : expects?(node.receiver)
     end
 
     # The block of a concern runs on the classes that the concern lands on.
