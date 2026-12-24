@@ -6,33 +6,41 @@ module Sigfactory
   class CLI
     USAGE: String
 
-    @said_anew: Hash[String, String]
-
-    @left_to_tests: Array[Diagnostic]
-
-    @unanswered: Hash[String, String]
-
-    @built: Set[[ String, String ]]?
-
-    @test_classes: TestHelperSelf::Known?
-
-    @decisions: Results::Decisions?
-
-    @steady_results: Hash[String, bool]?
-
-    @pure_results: Array[String]?
-
-    @queried: Set[String]?
-
-    @guards: Array[Guards::Guard]?
-
-    @project: Project?
-
-    @workspace: Workspace
+    @out: IO
 
     @err: IO
 
-    @out: IO
+    @workspace: Workspace
+
+    @project: Project?
+
+    @guards: Array[Guards::Guard]?
+
+    @queried: Set[String]?
+
+    @pure_results: Array[String]?
+
+    @steady_results: Hash[String, bool]?
+
+    @decisions: Results::Decisions?
+
+    @test_classes: TestHelperSelf::Known?
+
+    @built: Set[[ String, String ]]?
+
+    @unanswered: Hash[String, String]
+
+    @left_to_tests: Array[Diagnostic]
+
+    @said: Array[[ Diagnostic, (Call | Read)? ]]
+
+    @said_anew: Hash[String, String]
+
+    @held: Hash[String, Hash[Integer, [ String, String ]]]?
+
+    @held_with_reads: Hash[String, Hash[Integer, [ String, String ]]]?
+
+    @own_reads: Hash[String, Array[FilteredLists::place]]?
 
     # A signature file sigfactory writes: what reads? and libraries ask about.
     SIGNATURE: String
@@ -550,6 +558,29 @@ module Sigfactory
     # : (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def checked: (Project, Facts, Array[String], untyped: bool) -> Array[[ Diagnostic, (Call | Read)? ]]
 
+    # What the checker says of the files once the texts stand in their place,
+    # without what an earlier pass settled: the texts do not hold that pass's
+    # edits, so the checker says it again, and the pass that reads them would
+    # take it for a new refusal and give up what it settles in the same def.
+    # Gives the texts that the checker could read too: a file it fails on has
+    # no refusal left, and shows none gone.
+    # @rbs project: Project
+    # @rbs texts: Hash[String, String]
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # : (Project, Hash[String, String], Array[[Diagnostic, (Call | Read)?]]) -> [Hash[String, String], Array[Diagnostic]]
+    def read_again: (Project, Hash[String, String], Array[[ Diagnostic, (Call | Read)? ]]) -> [ Hash[String, String], Array[Diagnostic] ]
+
+    # What the passes so far took out of the checker's own refusals. One that
+    # stands beside a kept one with the same words on its line is left out,
+    # since nothing tells the two apart in another text.
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # : (Array[[Diagnostic, (Call | Read)?]]) -> Set[[String, Integer, String?, String]]
+    def settled_before: (Array[[ Diagnostic, (Call | Read)? ]]) -> Set[[ String, Integer, String?, String ]]
+
+    # @rbs row: Diagnostic
+    # : (Diagnostic) -> [String, Integer, String?, String]
+    def told_as: (Diagnostic) -> [ String, Integer, String?, String ]
+
     # The diagnostics of the files, where one that holds a form the checker
     # does not follow is read as a text that says the same in another form:
     # `note ||= raise("no note")` where it refused a `bot` (OrRaise), and a
@@ -578,6 +609,14 @@ module Sigfactory
     # : (Project, Array[[Diagnostic, (Call | Read)?]], Array[String]) -> Array[[Diagnostic, (Call | Read)?]]
     def without_ranged_rand: (Project, Array[[ Diagnostic, (Call | Read)? ]], Array[String]) -> Array[[ Diagnostic, (Call | Read)? ]]
 
+    # The diagnostics without the refusals of a call on an element of an
+    # `Array(value)` with an untyped value (WrappedLists). The checker reads
+    # the files that hold one again, with the list written another way.
+    # @rbs project: Project
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # : (Project, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_wrapped_lists: (Project, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
     # The diagnostics without the refusals of a Pathname that Ruby takes
     # (GivenPaths). The checker reads the files that hold one again, with a
     # String in its place, to say which method each call reaches.
@@ -591,9 +630,18 @@ module Sigfactory
     # signature (LiteralShapes). The checker reads the files that hold one
     # again, with a call of the exact type in its place.
     # @rbs project: Project
+    # @rbs facts: Facts
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
-    # : (Project, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
-    def without_literal_shapes: (Project, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+    # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_literal_shapes: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # The models whose `save` is that of Active Record, where one that raises
+    # nothing has written the row, with every column that holds no nil read
+    # back (SavedRecords), and whose `first!` has the type of its record.
+    # @rbs files: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Facts) -> Set[String]
+    def saved_models: (Hash[String, String], Facts) -> Set[String]
 
     # The diagnostics without the refusals that hold a local to the value
     # it was first given (FirstValues). The checker reads the files that may
@@ -664,7 +712,7 @@ module Sigfactory
 
     # The diagnostics without the calls that are refused for a nil alone, in
     # a test (TestNils) or behind lines that rule the nil out (SettledLocals,
-    # LibraryGaps, MatchValues, TestedValues, BuiltValues). The checker reads the files
+    # LibraryGaps, TestedValues, BuiltValues). The checker reads the files
     # that hold one again, with the nil ruled out of each such receiver, so a
     # misspelled call stays. What goes only because a test makes the call is
     # kept in @left_to_tests, since nothing shows that the value is there.

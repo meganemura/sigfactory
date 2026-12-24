@@ -17,9 +17,9 @@ module Sigfactory
   # booted Rails app answers are empty.
   # held_constants are the constants of the app's classes that hold a plain
   # value, or an object that Ruby's own `new` made, each with the value's
-  # class, where no library's constant of the name is one that a read of the
-  # app could find. constant_holders has the other modules that hold one
-  # (Reflect#holders). The class is no type yet: Workspace#with_checked puts the type
+  # class, where no read that finds it can find
+  # a library's constant of the name. beside_constants names, for each, the
+  # modules that would bring one with a later mixin. The class is no type yet: Workspace#with_checked puts the type
   # the texts settle in its place for a run (LiteralConstants), and drops
   # the rest.
   Facts = Data.define(
@@ -34,7 +34,7 @@ module Sigfactory
     :namespaces, #: Array[Facts::Namespace]
     :constants, #: Array[String]
     :held_constants, #: Hash[String, String]
-    :constant_holders, #: Hash[String, Array[String]]
+    :beside_constants, #: Hash[String, Array[String]]
     :models, #: Array[Facts::Model]
     :tableless, #: Array[Facts::Tableless]
     :unloaded, #: Array[String]
@@ -84,7 +84,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 124 #: Integer
+    FORMAT = 126 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -162,7 +162,10 @@ module Sigfactory
     # main_app, as an engine's controller does.
     # generated_methods are what Rails gives a class that is not a model and
     # no library signature can know, and mailer_actions are a mailer's
-    # actions, which the class answers too.
+    # actions, which the class answers too. delivered_later is, for a
+    # mailer, "exact" where deliver_later gives its action the arguments
+    # of the class call as Active Job gives them back, and for a job where
+    # its perform gets those of the call that names it, else why not.
     Namespace = Data.define(
       :name, #: String
       :kind, #: String
@@ -178,7 +181,8 @@ module Sigfactory
       :mailer_actions, #: Array[Method]
       :mailer_prefixes, #: Array[String]
       :prepends, #: Array[String]
-      :gem_methods #: Array[String]
+      :gem_methods, #: Array[String]
+      :delivered_later #: String?
     )
 
     class Namespace
@@ -197,9 +201,10 @@ module Sigfactory
       # @rbs mailer_prefixes: Array[String]
       # @rbs prepends: Array[String]
       # @rbs gem_methods: Array[String]
-      #: (name: String, kind: String, superclass: String?, includes: Array[String], extends: Array[String], self_type: String?, constants: Array[String], defined_methods: Array[Method], record: Record?, url_helpers: String?, generated_methods: Array[Method], mailer_actions: Array[Method], mailer_prefixes: Array[String], prepends: Array[String], gem_methods: Array[String]) -> void
+      # @rbs delivered_later: String?
+      #: (name: String, kind: String, superclass: String?, includes: Array[String], extends: Array[String], self_type: String?, constants: Array[String], defined_methods: Array[Method], record: Record?, url_helpers: String?, generated_methods: Array[Method], mailer_actions: Array[Method], mailer_prefixes: Array[String], prepends: Array[String], gem_methods: Array[String], ?delivered_later: String?) -> void
       def initialize(name:, kind:, superclass:, includes:, extends:, self_type:, constants:, defined_methods:, record:, url_helpers:, generated_methods:, mailer_actions:, mailer_prefixes:,
-                     prepends:, gem_methods:)
+                     prepends:, gem_methods:, delivered_later: nil)
         super
       end
 
@@ -476,7 +481,7 @@ module Sigfactory
       "reader" => /\A[a-z_]\w*\z/, "text" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
       "application" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "accessor" => /\A[a-z_]\w*\z/,
       "names" => /\A(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*\z/,
-      "statement" => /\A[a-z_]\w*[?!]?\z/, "element" => /\A[a-z]\w*\z/, "void" => /\A[a-z]\w*\z/, "strategy" => /\A[a-z_]\w*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
+      "statement" => %r{\A(?:[a-z_]\w*[?!]?|\*\*|[<>]=?|<<|>>|\[\]|[&|^~+\-*/%])\z}, "element" => /\A[a-z]\w*\z/, "void" => /\A[a-z]\w*\z/, "strategy" => /\A[a-z_]\w*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
       "templates" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
       "traits" => /\A(?:untyped|\((?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*\))\z/,
       "partials" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
@@ -1198,7 +1203,7 @@ end
         namespaces: namespaces.map { Facts.namespace_value(_1) },
         constants: constants,
         held_constants: held_constants,
-        constant_holders: constant_holders,
+        beside_constants: beside_constants,
         models: models.map do |model|
           model.to_h.merge(
             attributes: model.attributes.map { _1.to_h.compact.merge(reads: _1.reads, writes: _1.writes) },
@@ -1347,7 +1352,7 @@ end
           namespaces: each("namespaces") { _1.namespace },
           constants: names("constants"),
           held_constants: fetch("held_constants", Hash).to_h { |path, name| [path, Reader.new(name, "facts.held_constants[#{path.inspect}]").as(String)] },
-          constant_holders: dependencies("constant_holders"),
+          beside_constants: fetch("beside_constants", Hash).to_h { |path, names| [path, Reader.new(names, "facts.beside_constants[#{path.inspect}]").as(Array).map { |name| Reader.new(name, "facts.beside_constants[#{path.inspect}]").as(String) }] },
           models: each("models") { _1.model },
           tableless: each("tableless") { Tableless.new(name: _1.fetch("name", String), table: _1.fetch("table", String)) },
           unloaded: each("unloaded") { _1.as(String) },
@@ -1490,7 +1495,8 @@ end
           mailer_actions: each("mailer_actions") { _1.defined_method },
           mailer_prefixes: each("mailer_prefixes") { _1.as(String) },
           prepends: each("prepends") { _1.as(String) },
-          gem_methods: each("gem_methods") { _1.as(String) }
+          gem_methods: each("gem_methods") { _1.as(String) },
+          delivered_later: optional("delivered_later", String)
         )
       end
 

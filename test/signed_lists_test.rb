@@ -37,6 +37,30 @@ class SignedListsTest < Minitest::Test
     assert_includes held("1", src: SRC.sub(/end\n\z/, "  def add(v) = @items << v\nend\n")).keys, ["a.rb", 2]
   end
 
+  # The def that reads the list of a library's object, on line 2.
+  def shared(change, reached: "::Exception#backtrace")
+    texts = { "a.rb" => "class Q\n  def get(e) = e.backtrace.last\nend\n", "b.rb" => change }
+    listed = Sigfactory::Declarations.listing(["class Exception\n  def backtrace: () -> Array[String]?\nend\nclass Array[T]\n  def rotate: () -> Array[String]\nend\n"])
+    calls = [row("backtrace", "::Exception", reached), row("last", "::Array[::String]", "::Array#last")]
+    Sigfactory::SignedLists.new(texts, {}, {}, Set.new, shared: listed).affected(calls, Set.new).first
+  end
+
+  def test_a_list_that_a_library_hands_out_is_asked_the_same
+    assert_equal [["a.rb", 2], ["b.rb", 1]], shared("def add(e) = e.backtrace << 1").keys
+    assert_empty shared("def size(e) = e.backtrace.size")
+    assert_empty shared("def add(e) = e.backtrace << 1", reached: "::Own#backtrace")
+  end
+
+  def test_the_methods_that_make_a_new_list_each_time_do
+    { "::Module#ancestors" => -> { String.ancestors }, "::Method#parameters" => -> { method(:puts).parameters }, "::Thread#keys" => -> { Thread.current.keys },
+      "::Process.groups" => -> { Process.groups }, "::Encoding#names" => -> { Encoding::UTF_8.names }, "::String#split" => -> { "a b".split },
+      "::Kernel#caller" => -> { caller }, "::Dir.glob" => -> { Dir.glob("*") }, "::Signal.list" => -> { Signal.list } }.each do |name, call|
+      assert_match Sigfactory::SignedLists::NEW, name
+      refute_same call.call, call.call, name
+    end
+    ["::Exception#backtrace", "::Exception#backtrace_locations", "::Method#source_location", "::Gem.path", "::Fiber#storage", "::CSV#headers", "::CGI#params"].each { refute_match Sigfactory::SignedLists::NEW, _1 }
+  end
+
   def test_an_element_that_is_a_list_counts
     assert_empty held("x = o.items.first\nx << 1")
     assert_includes held("x = o.items.first\nx << 1", nested: true).keys, ["a.rb", 2]

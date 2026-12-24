@@ -3,7 +3,6 @@
 
 require "prism"
 require "set"
-require_relative "asked_first"
 require_relative "closed_world"
 require_relative "literal"
 require_relative "outline"
@@ -61,6 +60,15 @@ module Sigfactory
     # A name that a text writes for a class or a module.
     CONSTANT = /\A(?:::)?[A-Z]\w*(?:::[A-Z]\w*)*\z/ #: Regexp
 
+    # A class made in place with nothing above it.
+    FRESH = /\A(?:::)?Class\.new(?:\(\))?\z/ #: Regexp
+
+    # The classes whose methods a module answers.
+    HOLDERS = %w[Module Object Kernel BasicObject].freeze #: Array[String]
+
+    # What Ruby calls on a module to mix it in. A module with one of its own
+    # may go anywhere from there.
+    HOOKS = %w[append_features included extend_object extended].freeze #: Array[String]
 
     # A class or module that an unread text states: the last names of what it
     # stands below and of what it mixes in, and its methods with the side of
@@ -111,12 +119,6 @@ module Sigfactory
     # binds a method of a module to an object of any class.
     DEFINES = %i[define_method define_singleton_method].freeze #: Array[Symbol]
 
-    # The classes and modules whose methods make a class and mix a module in,
-    # and the names of the methods that `apart` reads. A method of the texts by
-    # such a name may do something else.
-    MADE_BY = %w[BasicObject Class Kernel Module Object].freeze #: Array[String]
-    APART = %w[configure include new].freeze #: Array[String]
-
     # The names of those calls where a text spells one apart from a call.
     HANDED = %w[instance_method public_instance_method unbind].to_set.freeze #: Set[String]
 
@@ -148,8 +150,10 @@ module Sigfactory
     # @rbs @taken: Hash[String, String]
     # @rbs @taken_any: String?
     # @rbs @spread: Hash[String?, String]
-    # @rbs @apart: Hash[String?, String]
-    # @rbs @replaced: Set[String]
+    # @rbs @fresh: Hash[String, String]
+    # @rbs @class_known: bool
+    # @rbs @hooked: Set[String]?
+    # @rbs @main: bool
     # @rbs @spread_first: Set[String?]
 
     # The classes and modules of the unread texts.
@@ -165,12 +169,12 @@ module Sigfactory
     # nil for a module that no constant names either.
     attr_reader :spread #: Hash[String?, String]
 
-    # The same for a value that no class of the project's own but Object stands
-    # above: main at the top of a file, a `Class.new` with no superclass, and
-    # the example groups that `RSpec.configure` gives a module to. What such a
-    # value gets answers ahead of a module's methods, and of what `super` in a
-    # class reaches, but never ahead of a class's own.
-    attr_reader :apart #: Hash[String?, String]
+    # The one module that a text mixes into a class it has just made with
+    # nothing above it, as `Class.new.include(Loud)` does, by the last name,
+    # each with the place. No other class stands above that one but Object. What
+    # the top of a text mixes in, as `include Loud` in a script does, is one too:
+    # it goes into Object, behind the methods of every other class.
+    attr_reader :fresh #: Hash[String, String]
 
     # The ones among them that a text prepends. Such a module stands ahead of a
     # class that holds it already, where an include or an extend adds nothing.
@@ -215,14 +219,16 @@ module Sigfactory
         settled.include?(each.host) || (!each.host.include?("::") && !held.include?(each.host) && known.include?(each.host)) || told.dig(each.host, each.how)&.include?(each.mixed)
       end
       @spread = {}
-      @apart = {}
-      makers = @definitions.select { |each| each.owners.nil? ? each.names : each.owners.intersect?(MADE_BY) || each.owners.any?(/\ARSpec\b/) }
-      @replaced = APART.to_set if written.intersect?(%w[Class RSpec].to_set)
-      @replaced ||= APART.select { |name| makers.any? { |each| each.names.nil? || each.names.any? { _1 === name } } }.to_set
+      @fresh = {}
+      @class_known = !held.include?("Class")
+      hooks = @definitions.select { |each| each.names.nil? ? !each.owners.nil? : HOOKS.any? { |name| each.names.any? { _1 === name } } }
+      # One that no module's own body holds is in reach of each of them.
+      @hooked = hooks.any? { |each| each.owners.nil? || (!each.singleton && (each.names || each.owners.intersect?(HOLDERS))) } ? nil : hooks.select(&:singleton).flat_map { |each| each.owners.to_a.map { |owner| last(owner) } }.to_set
       @spread_first = Set.new
+      @main = texts.each_value.none? { Redefined.runs_text?(_1) }
       @matchers = Set.new.compare_by_identity
       trees.each { |path, tree| @matchers.merge(ClosedWorld.matchers(path, tree)) }
-      trees.each { |path, tree| spread_in(path, tree, nil, false, []) }
+      trees.each { |path, tree| spread_in(path, tree, nil, false) }
       # A constant that is written with a value names a class made there, or
       # another name of any.
       trees.each { |path, tree| mixins_in(tree, [], false).each { |each| @spread[each.mixed] ||= path if written.include?(last(each.host)) } }
@@ -623,21 +629,19 @@ module Sigfactory
     # that a def or a block stands between the call and its body. In the block
     # of a hook that runs for each class that includes the module, such as
     # `included do`, self stands below the module as any other host does.
-    # groups holds the names of the block parameters around that RSpec gives
-    # its configuration to.
     # @rbs path: String
     # @rbs node: Prism::Node
     # @rbs home: String?
     # @rbs moved: bool
-    # @rbs groups: Array[Symbol]
-    #: (String, Prism::Node, String?, bool, Array[Symbol]) -> void
-    def spread_in(path, node, home, moved, groups)
+    #: (String, Prism::Node, String?, bool) -> void
+    def spread_in(path, node, home, moved)
       case node
       when Prism::ClassNode, Prism::ModuleNode
         home = last(node.constant_path.slice)
         moved = false
       when Prism::DefNode, Prism::BlockNode, Prism::LambdaNode
         moved = true
+      when Prism::SingletonClassNode then moved ||= home.nil?
       when Prism::CallNode
         receiver = node.receiver
         given = node.arguments&.arguments || [] #: Array[Prism::Node]
@@ -653,49 +657,17 @@ module Sigfactory
           sent ? given.drop(1) : given
         end
         mixed = nil if @matchers.include?(node)
-        found = !sent && apart?(node, !moved && home.nil?, groups) ? @apart : @spread
+        made = @class_known && !sent && given.one? && Outline::MIXERS.include?(mixer) && FRESH.match?(receiver&.slice.to_s)
+        made ||= @main && !sent && own && home.nil? && !moved && %i[include extend].include?(mixer)
         mixed&.each do |each|
-          # RSpec takes what says which groups get the module there.
-          next if each.is_a?(Prism::KeywordHashNode) || each.is_a?(Prism::SymbolNode)
-
           module_name = each.nil? || each.is_a?(Prism::SelfNode) ? home : (last(each.slice) if CONSTANT.match?(each.slice))
-          found[module_name] ||= "#{path}:#{node.location.start_line}"
+          into = module_name && made && @hooked&.include?(module_name) == false ? @fresh : @spread #: Hash[untyped, String]
+          into[module_name] ||= "#{path}:#{node.location.start_line}"
           @spread_first << module_name if FIRST.include?(mixer)
         end
         spread_in_code(path, first, node.location.start_line) if Redefined::EVALS.include?(node.name)
-        groups += [configuration(node)].compact
       end
-      node.compact_child_nodes.each { spread_in(path, _1, home, moved, groups) }
-    end
-
-    # Whether the call mixes a module into a value that `apart` speaks of. main
-    # says that self is main where the call stands. A text that has a method of
-    # its own in place of one of these calls settles nothing.
-    # @rbs call: Prism::CallNode
-    # @rbs main: bool
-    # @rbs groups: Array[Symbol]
-    #: (Prism::CallNode, bool, Array[Symbol]) -> bool
-    def apart?(call, main, groups)
-      return false unless call.name == :include && !@replaced.include?("include")
-
-      case receiver = call.receiver
-      when nil, Prism::SelfNode then main
-      when Prism::LocalVariableReadNode then groups.include?(receiver.name)
-      else !@replaced.include?("new") && receiver.slice.match?(/\A(?:::)?Class\.new\z/)
-      end
-    end
-
-    # The name of the parameter that a block of `RSpec.configure` takes the
-    # configuration in, where nothing in the block writes the name again.
-    # @rbs call: Prism::CallNode
-    #: (Prism::CallNode) -> Symbol?
-    def configuration(call)
-      return unless call.name == :configure && call.receiver&.slice&.match?(/\A(?:::)?RSpec\z/) && !@replaced.include?("configure")
-
-      block = call.block
-      parameters = block.is_a?(Prism::BlockNode) && block.parameters
-      parameter = parameters.is_a?(Prism::BlockParametersNode) && parameters.parameters&.requireds&.first
-      parameter.name if block && parameter.is_a?(Prism::RequiredParameterNode) && AskedFirst.writes(block, parameter.name) == 1
+      node.compact_child_nodes.each { spread_in(path, _1, home, moved) }
     end
 
     # The same in a string of code. A string with a part that the text does not
@@ -710,7 +682,7 @@ module Sigfactory
         return unless code.unescaped.match?(MIXES)
 
         inner = Prism.parse(code.unescaped, line:).value
-        spread_in(path, inner, nil, true, [])
+        spread_in(path, inner, nil, true)
         mixins_in(inner, [], false).each { @spread[_1.mixed] ||= "#{path}:#{line}" }
         @spread[nil] ||= "#{path}:#{line}" unless given_unnamed(inner).empty? && unnamed_mixins(inner, []).empty?
       when Prism::InterpolatedStringNode

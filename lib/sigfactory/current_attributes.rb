@@ -79,6 +79,10 @@ module Sigfactory
                  instance_variable_set remove_instance_variable instance_variables define_singleton_method singleton_class extend class instance
                  itself tap then yield_self binding eval dup clone].freeze #: Array[String]
 
+    # The methods and the callbacks of a test that a framework runs and
+    # whose value it drops.
+    HOOKS = %w[setup teardown before after before_setup after_setup before_teardown after_teardown before_reset after_reset resets].freeze #: Array[String]
+
     LEFT = "so sigfactory leaves it untyped" #: String
 
     # The methods of a Hash that read it and give another value, never
@@ -142,31 +146,79 @@ module Sigfactory
     # known by the last name of its path, as every mention of it ends.
     # @rbs texts: Hash[String, String]
     # @rbs known: Hash[String, Set[String]] -- the names of each class's attributes and own methods
-    #: (Hash[String, String], Hash[String, Set[String]]) -> Hash[String, String]
-    def self.loose(texts, known)
+    # @rbs unread: Set[String] -- the paths of the texts whose calls the checker does not show, where a write is more than a mention too
+    #: (Hash[String, String], Hash[String, Set[String]], ?unread: Set[String]) -> Hash[String, String]
+    def self.loose(texts, known, unread: Set.new)
       found = {} #: Hash[String, String]
       last = known.keys.group_by { _1.split("::").last.to_s }
       mention = /\b(?:#{Regexp.union("CurrentAttributes", *last.keys)})\b/
+      # In a string, the name that code may stand around: a word after it
+      # that no code has there makes it prose ("Current password"). The name
+      # alone gives the class at most, and a call on that has no type.
+      coded = /(?!\A(?:::)?\w+\z)\b(#{Regexp.union("CurrentAttributes", *last.keys)})\b(?! +(?!(?:if|unless|and|or|then|while|until|do|rescue|in)\b)\w)/
       texts.each do |path, text|
         next unless text.match?(mention)
 
-        pending = [[Prism.parse(text).value, nil, nil]] #: Array[[Prism::Node, Prism::Node?, Prism::Node?]]
-        pending.each do |node, parent, above|
+        root = Prism.parse(text).value
+        dropped = dropped(root)
+        pending = [[root, nil]] #: Array[[Prism::Node, Prism::Node?]]
+        pending.each do |node, parent|
           name = node.name.to_s if node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
           at = "line #{node.location.start_line} of #{path}"
+          if node.is_a?(Prism::StringNode) || node.is_a?(Prism::XStringNode)
+            node.unescaped.scrub.scan(coded).flatten.uniq.each do |said|
+              last.fetch(said.to_s, known.keys).each { found[_1] ||= "the string at #{at} names #{said}, and may be run as code" }
+            end
+          end
           if name == "CurrentAttributes" && !parent.is_a?(Prism::ClassNode) && !(parent.is_a?(Prism::CallNode) && parent.name == :reset_all)
             known.each_key { found[_1] ||= "#{at} takes the class of every such class" }
           end
           last.fetch(name.to_s, []).each do |owner|
             next if node.is_a?(Prism::ConstantPathNode) && another?(node, owner, texts)
 
-            found[owner] ||= "#{at} does more with #{owner} than read and write it" unless plain_mention?(node, parent, above, known.fetch(owner))
+            found[owner] ||= "#{at} does more with #{owner} than read and write it" unless plain_mention?(node, parent, dropped, known.fetch(owner))
+            found[owner] ||= "#{at} writes an attribute of #{owner} where the checker does not read" if unread.include?(path) && parent.is_a?(Prism::CallNode) && (parent.name.end_with?("=") || BY_KEYWORD.include?(parent.name.to_s))
           end
           if node.is_a?(Prism::ClassNode) && (owners = last[node.constant_path.slice.split("::").last.to_s])
-            line = own_reach(node)
+            line = own_reach(node, dropped)
             owners.each { found[_1] ||= "line #{line} of #{path} may reach every attribute of #{_1}" } if line
           end
-          pending.concat(node.compact_child_nodes.map { [_1, node, parent] })
+          pending.concat(node.compact_child_nodes.map { [_1, node] })
+        end
+      end
+      found
+    end
+
+    # The calls of a text whose value nothing takes. The last statement of a
+    # def or a block is its value, but where a test's framework runs it, and
+    # one in brackets or in a branch is the value of what holds it.
+    # @rbs root: Prism::Node
+    #: (Prism::Node) -> Set[Prism::Node]
+    def self.dropped(root)
+      found = Set.new.compare_by_identity #: Set[Prism::Node]
+      pending = [[root, true]] #: Array[[Prism::Node, bool]]
+      pending.each do |node, unused|
+        found << node if unused && node.is_a?(Prism::CallNode)
+        case node
+        when Prism::StatementsNode
+          pending.concat(node.body.map { |each| [each, unused || !each.equal?(node.body.last)] })
+        when Prism::ProgramNode, Prism::ParenthesesNode, Prism::ElseNode, Prism::ClassNode, Prism::ModuleNode
+          pending.concat(node.compact_child_nodes.map { |each| [each, unused && !each.is_a?(Prism::ConstantPathNode)] })
+        when Prism::IfNode, Prism::UnlessNode
+          pending.concat(node.compact_child_nodes.map { |each| [each, unused && !each.equal?(node.predicate)] })
+        when Prism::BeginNode
+          pending.concat(node.compact_child_nodes.map { |each| [each, unused || each.is_a?(Prism::EnsureNode)] })
+        when Prism::EnsureNode then pending.concat(node.compact_child_nodes.map { |each| [each, true] })
+        when Prism::RescueNode
+          pending.concat(node.compact_child_nodes.map { |each| [each, unused && (each.equal?(node.statements) || each.equal?(node.subsequent))] })
+        when Prism::DefNode
+          pending.concat(node.compact_child_nodes.map { |each| [each, each.equal?(node.body) && HOOKS.include?(node.name.to_s)] })
+        when Prism::CallNode
+          pending.concat((node.compact_child_nodes - [node.block]).map { |each| [each, false] })
+          block = node.block or next
+          hook = node.receiver.nil? && HOOKS.include?(node.name.to_s) && block.is_a?(Prism::BlockNode)
+          pending.concat(block.is_a?(Prism::BlockNode) ? block.compact_child_nodes.map { |each| [each, hook && each.equal?(block.body)] } : [[block, false]])
+        else pending.concat(node.compact_child_nodes.map { |each| [each, false] })
         end
       end
       found
@@ -214,10 +266,10 @@ module Sigfactory
     # `Current.user, one = both`, so neither is such a mention.
     # @rbs node: Prism::Node
     # @rbs parent: Prism::Node?
-    # @rbs above: Prism::Node?
+    # @rbs dropped: Set[Prism::Node]
     # @rbs known: Set[String]
-    #: (Prism::Node, Prism::Node?, Prism::Node?, Set[String]) -> bool
-    def self.plain_mention?(node, parent, above, known)
+    #: (Prism::Node, Prism::Node?, Set[Prism::Node], Set[String]) -> bool
+    def self.plain_mention?(node, parent, dropped, known)
       case parent
       when Prism::ClassNode then node.equal?(parent.constant_path)
       when Prism::ConstantPathNode then true
@@ -225,7 +277,7 @@ module Sigfactory
         name = parent.name.to_s
         return false unless node.equal?(parent.receiver) && !parent.block.is_a?(Prism::BlockArgumentNode)
         # What reset gives back is the Hash that holds the attributes.
-        return above.is_a?(Prism::StatementsNode) if name.start_with?("reset") && name != "resets"
+        return dropped.include?(parent) if name.start_with?("reset") && name != "resets"
 
         known.include?(name) || ON_CLASS.include?(name)
 
@@ -237,8 +289,9 @@ module Sigfactory
     # a key, hand its object out, or define a method by a call, nil when
     # none does.
     # @rbs node: Prism::ClassNode
-    #: (Prism::ClassNode) -> Integer?
-    def self.own_reach(node)
+    # @rbs dropped: Set[Prism::Node]
+    #: (Prism::ClassNode, Set[Prism::Node]) -> Integer?
+    def self.own_reach(node, dropped)
       body = node.body
       return unless body
 
@@ -252,6 +305,7 @@ module Sigfactory
           return each.location.start_line unless parent.is_a?(Prism::DefNode) || (parent.is_a?(Prism::CallNode) && parent.receiver.equal?(each))
         when Prism::CallNode
           own = each.receiver.nil? || each.receiver.is_a?(Prism::SelfNode)
+          return each.location.start_line if own && each.name.start_with?("reset") && each.name != :resets && !dropped.include?(each)
           return each.location.start_line if own && (inside ? ON_SELF.include?(each.name.to_s) : !IN_BODY.include?(each.name.to_s))
         end
         within = inside || each.is_a?(Prism::DefNode) || each.is_a?(Prism::BlockNode)
@@ -464,6 +518,9 @@ module Sigfactory
       # it; a write by name spells the writer.
       named = names.find { %w[symbol string].include?(_1.how) && _1.name == writer }
       return "#{named.name} is named at #{named.path}:#{named.line}, and something may write it by that name, #{LEFT}" if named
+
+      ran = names.find { _1.how == "run" && [nil, writer].include?(_1.name) }
+      return "the code run at #{ran.path}:#{ran.line} may write it, #{LEFT}" if ran
 
       # A send with no receiver runs on the class it is written in; one with
       # a receiver is a call that `sent` weighs by the receiver's type.

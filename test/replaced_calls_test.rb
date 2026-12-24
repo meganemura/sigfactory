@@ -160,11 +160,14 @@ class ReplacedCallsTest < Minitest::Test
     assert_equal [["a.rb", 2]], reasons.keys
   end
 
-  def test_outside_a_def_the_rest_of_the_file_is_held
-    reasons, lines = affected("#{BOX}class Array\n  def count = 7\nend\n", call("count", 7, ["::Array#count"]))
+  def test_outside_a_def_the_statement_is_held_and_the_file_where_it_has_a_local
+    text = "#{BOX}class Array\n  def count = 7\nend\n"
+    reasons, lines = affected(text, call("count", 7, ["::Array#count"]))
 
     assert_empty reasons
-    assert_equal [1, 7, 8, 9, 11], lines.map(&:last).sort
+    assert_equal [7], lines.map(&:last)
+    _, lines = affected("#{text}total = 1\n", call("count", 7, ["::Array#count"]))
+    assert_equal [1, 7, 8, 9, 11, 12], lines.map(&:last).sort
   end
 
   def test_a_module_mixed_in_while_the_code_runs_answers_for_any_class

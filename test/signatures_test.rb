@@ -140,7 +140,7 @@ class SignaturesTest < Minitest::Test
         def customer: () -> (_CustomerEntity | ::Hash[untyped, untyped] | ::OpenStruct | nil | _Many[(_CustomerEntity | ::Hash[untyped, untyped] | ::OpenStruct | nil | _Many[(_CustomerEntity | ::Hash[untyped, untyped] | ::OpenStruct | nil)])])
         def lines: () -> untyped
         def paid: () -> (bool | nil)
-        def total: () -> (::Integer | nil)
+        def total: () -> (::Integer | ::ActiveSupport::Duration | nil)
       end
     RBS
     present = text[/^class ::Grape::Endpoint\n.*?^end\n/m].to_s
@@ -930,5 +930,30 @@ class SignaturesTest < Minitest::Test
     # quantity has no super fact, and Order's record interface holds note.
     refute_match(/^  def quantity: \(\) -> ::Integer/, item)
     refute_match(/Generated(Attribute|Association)Methods/, on.fetch("order.rbs"))
+  end
+
+  def test_a_name_every_value_answers_alike_has_its_type_where_a_signature_gives_none
+    written = <<~RBS
+      class ::Order < ::ApplicationRecord
+        def `==`: (untyped other) ?{ (untyped) -> untyped } -> untyped
+        %a{pure} def blank?: () -> untyped
+        def present?: () -> ::String
+        def self.nil?: () -> untyped
+        def notblank?: () -> untyped
+        def == : (untyped) -> untyped
+      end
+    RBS
+
+    assert_equal <<~RBS, Sigfactory::Signatures.answering(written, { "==" => "bool?", "blank?" => "bool", "present?" => "bool", "nil?" => "bool" })
+      class ::Order < ::ApplicationRecord
+        def `==`: (untyped other) ?{ (untyped) -> untyped } -> bool?
+        %a{pure} def blank?: () -> bool
+        def present?: () -> ::String
+        def self.nil?: () -> bool
+        def notblank?: () -> untyped
+        def == : (untyped) -> untyped
+      end
+    RBS
+    assert_equal written, Sigfactory::Signatures.answering(written, {})
   end
 end

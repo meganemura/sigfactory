@@ -9,7 +9,10 @@ module Sigfactory
   #   a def does. Its methods stand ahead of those that the class inherits,
   #   and any class may be in `kind`. The caller says which modules
   #   (ReplacedCalls#given). A module that the texts name only where they mix
-  #   it into a class they name (`Crate.prepend(Extra)`) is Redefined's.
+  #   it into a class they name (`Crate.prepend(Extra)`) is Redefined's. One
+  #   that they mix in at the top of a text alone, as a script does with
+  #   `include Extra`, goes into Object, behind the methods of every other
+  #   class.
   # - A class or module opened again under another constant: after
   #   `Other = M`, a def in `module Other` is one of M. A def there counts
   #   for the class that the constant was given, and for any where the text
@@ -33,12 +36,28 @@ module Sigfactory
     # : (Hash[String, String], Array[Redefined::Definition], Set[String]?) -> Hash[[String, Integer], String]
     def self.reasons: (Hash[String, String], Array[Redefined::Definition], Set[String]?) -> Hash[[ String, Integer ], String]
 
+    # The last names of the modules that the texts read only to mix them into
+    # a class that stands there, or into Object at the top of a text. alone
+    # asks for the ones that go into Object and nowhere else: a class that a
+    # test opens to mix one in finds it ahead of what it inherits, and the
+    # booted app does not show it there.
+    # @rbs texts: Hash[String, String]
+    # @rbs alone: bool
+    # : (Hash[String, String], ?alone: bool) -> Set[String]
+    def self.behind: (Hash[String, String], ?alone: bool) -> Set[String]
+
     # The name that the text writes for the class or module around each def,
     # by its path and offset. Redefined gives a def no owner where that name
     # may stand for another class, and which class is the question here.
     # @rbs trees: Hash[String, Prism::Node]
     # : (Hash[String, Prism::Node]) -> Hash[[String, Integer], Array[String]]
     def self.headers: (Hash[String, Prism::Node]) -> Hash[[ String, Integer ], Array[String]]
+
+    # The full names that the texts open as a class each time, but for Ruby's
+    # own roots, which an include at the top of a text goes into.
+    # @rbs trees: Hash[String, Prism::Node]
+    # : (Hash[String, Prism::Node]) -> Set[String]
+    def self.classes: (Hash[String, Prism::Node]) -> Set[String]
 
     # Whether code puts a module into a class that the text does not name. The
     # class methods of a concern go where the concern goes.
@@ -63,12 +82,16 @@ module Sigfactory
     # a class that stands there: one written before the call, by a name that
     # no text gives another class or a module, or the one whose body holds the call. The
     # call is a statement of that body, or of the top of a text: one in a def
-    # runs after the signatures are read.
+    # runs after the signatures are read. root asks for the ones that the top
+    # of a text mixes into Object by an include or an extend with no receiver,
+    # and stand for the ones of a class.
     # @rbs trees: Hash[String, Prism::Node]
     # @rbs renamed: Array[String]
     # @rbs any: Set[String]?
-    # : (Hash[String, Prism::Node], Array[String], Set[String]?) -> Set[String]
-    def self.placed: (Hash[String, Prism::Node], Array[String], Set[String]?) -> Set[String]
+    # @rbs root: bool
+    # @rbs stand: bool
+    # : (Hash[String, Prism::Node], Array[String], Set[String]?, ?root: bool, ?stand: bool) -> Set[String]
+    def self.placed: (Hash[String, Prism::Node], Array[String], Set[String]?, ?root: bool, ?stand: bool) -> Set[String]
 
     # @rbs receiver: Prism::Node?
     # @rbs place: Symbol?

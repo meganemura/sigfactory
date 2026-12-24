@@ -84,6 +84,9 @@ module Sigfactory
 
     @code_files: [ Hash[String, String], Hash[String, String], Hash[String, String] ]?
 
+    # the shell scripts and the JSON that Ruby cannot read, whose lines may still start a job
+    @command_files: Hash[String, String]
+
     @linked: bool
 
     @all_definitions: [ Hash[String, String], Array[Redefined::Definition] ]?
@@ -216,6 +219,11 @@ module Sigfactory
     # A file of a bundle installed inside the app, as under vendor/bundle:
     # a library's code, where the rest of vendor/ is the app's to load.
     INSTALLED_GEMS: Regexp
+
+    # The picks from a list written out whose value is one of its elements
+    # (PickedValues): the ones that no text of the app gives another body.
+    # : () -> Array[Symbol]
+    def picks: () -> Array[Symbol]
 
     # The endings of the files that hold the app's code by their kind.
     CODE_KINDS: Array[String]
@@ -394,9 +402,8 @@ module Sigfactory
     # constant, as a test that stubs it does. It stands on
     # LiteralConstants::PREMISE.
     # @rbs facts: Facts
-    # @rbs declared: Declarations
-    # : (Facts, Declarations) -> Hash[String, String]
-    def literal_constants: (Facts, Declarations) -> Hash[String, String]
+    # : (Facts) -> Hash[String, String]
+    def literal_constants: (Facts) -> Hash[String, String]
 
     # Whether a definition of the texts may answer a method that Ruby or a
     # library defines, on an object of one of the classes, or with itself on
@@ -418,6 +425,15 @@ module Sigfactory
     # : (Hash[String, String], String) -> bool
     def module_text?: (Hash[String, String], String) -> bool
 
+    # The same constants, less each that shares its name with one of a library
+    # where a read may give that one: a text reads the name in a place that
+    # the booted app did not show (SameNamed), or mixes in after the boot a
+    # module that brings one of the two.
+    # @rbs found: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Facts) -> Hash[String, String]
+    def without_same_named: (Hash[String, String], Facts) -> Hash[String, String]
+
     # Every file of the app that can hold code, each with its text: the Ruby
     # ones, the templates, and the rest. The rest counts too: a file no list
     # names, such as `config/limits.rules`, may be loaded all the same, so a
@@ -431,6 +447,11 @@ module Sigfactory
     # finding of another rule away, so only this rule reads the wider one.
     # : () -> [Hash[String, String], Hash[String, String], Hash[String, String]]
     def code_files: () -> [ Hash[String, String], Hash[String, String], Hash[String, String] ]
+
+    # The texts of the app that are no Ruby and may name a class to be run:
+    # a schedule, a shell script, a line of a Procfile.
+    # : () -> Hash[String, String]
+    def spoken_files: () -> Hash[String, String]
 
     # Each file under a folder, through links to folders too, which a glob
     # does not follow: its path from the root as it is reached, and its real
@@ -707,6 +728,13 @@ module Sigfactory
     # : (Hash[String, String]) -> Hash[String, String]
     def uncompiled_code: (Hash[String, String]) -> Hash[String, String]
 
+    # Every template as Ruby, by path. One that no handler gave the facts
+    # code of, and that is no ERB, is a string that holds its text.
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    # : (Array[String], Facts) -> Hash[String, String]
+    def page_code: (Array[String], Facts) -> Hash[String, String]
+
     # The variables a template writes, each with the template's path. A write
     # on self is on the view, so it counts only where a view may hold the
     # variable: where it answers the reader of it. A method that reads the
@@ -848,10 +876,17 @@ module Sigfactory
     # : (Facts) -> Hash[String, String]
     def defining_templates: (Facts) -> Hash[String, String]
 
-    # The classes and modules of the facts that a library defines.
+    # The classes and modules of the facts that a library defines. A module
+    # that an initializer writes stands outside the app's namespaces, and the
+    # booted app shows that nothing but the app's files gave it a method or a
+    # module.
     # @rbs facts: Facts
     # : (Facts) -> Set[String]
     def library_names: (Facts) -> Set[String]
+
+    # @rbs row: Facts::Outside
+    # : (Facts::Outside) -> bool
+    def own_outside?: (Facts::Outside) -> bool
 
     # Runs the block with the names that the sends of the app's code call by
     # (GivenNames#sent), which take every caller in the app to see, and with
@@ -1389,6 +1424,8 @@ module Sigfactory
     # The file of the rounds alone that declares what raises on nil.
     NIL_SIGNATURE: String
 
+    PICK_SIGNATURE: String
+
     # The file of the rounds alone that declares the mark of the value that
     # each CurrentAttributes reader gives (current_hidden).
     CURRENT_SIGNATURE: String
@@ -1680,6 +1717,18 @@ module Sigfactory
     # @rbs variables: Array[Results::Variable]
     # : (Array[Results::Variable]) -> Hash[[String, String], String]
     def self.held_by: (Array[Results::Variable]) -> Hash[[ String, String ], String]
+
+    # The models whose records Active Job gives back as a record of their
+    # class: the Global ID locator asks the class for them, so a model with
+    # one of those methods of the app's own, on itself, on a superclass of
+    # the app's, or from a module that one of them extends, is left out.
+    # Each comes with the last names of those classes and modules.
+    # @rbs facts: Facts
+    # : (Facts) -> Hash[String, Set[String]]
+    def self.found_records: (Facts) -> Hash[String, Set[String]]
+
+    # What a Global ID locator calls on a model's class.
+    LOCATES: Array[String]
 
     # The methods that code outside Ruby gives a class of Ruby's own, as
     # "Array#sum", and the name of a class that some module is prepended to,

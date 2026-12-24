@@ -103,34 +103,16 @@ class OverridesTest < Minitest::Test
     ["class Late\n  include Loud\nend", "class Late\n  include Loud if big\nend", "Late.include(Loud)"].each { assert_empty spread.(_1), _1 }
   end
 
-  # No class of the texts but Object stands above main, a new class with no
-  # superclass, or the example groups of RSpec.
-  def test_the_modules_that_a_text_mixes_into_a_value_apart_from_the_classes
-    found = ->(code) { overrides(code).then { [_1.spread.keys, _1.apart.keys] } }
-    ["include Loud", "self.include Loud if big", "Class.new.include(Loud).new", "RSpec.configure do |config|\n  config.include Loud, type: :model\nend", "RSpec.configure { |c| [1].each { c.include Loud } }"].each do |code|
-      assert_equal [[], ["Loud"]], found.(code), code
-      ["class Class\n  def new = Late\nend", "def include(mod) = Late.prepend(mod)", "RSpec.define_singleton_method(:configure) { |&block| block.call(Late) }"].each do |other|
-        word = other[/new|include|configure/]
-        assert_equal code.include?(word) ? [["Loud"], []] : [[], ["Loud"]], found.("#{code}\n#{other}"), "#{code}\n#{other}"
-      end
-    end
-    assert_equal [["Loud"], []], found.("RSpec = Late\nRSpec.configure { |config| config.include Loud }")
-    ["def go = include(Loud)", "[1].each { include Loud }", "extend Loud", "prepend Loud", "Class.new(Late).include(Loud)", "Class.new { nil }.include(Loud)", "Module.new.include(Loud)", "Setup.configure { |config| config.include Loud }",
-     "RSpec.configure do |config|\n  config = Late\n  config.include Loud\nend", "RSpec.configure do |config|\n  Late.tap { |config| config.include Loud }\nend", "RSpec.configure { |config| config.prepend Loud }",
-     "RSpec.configure { |config| nil }\nconfig = Late.new\nconfig.include Loud"].each { assert_equal [["Loud"], []], found.(_1), _1 }
+  # A script's own include goes into Object, behind each other class.
+  def test_the_modules_that_the_top_of_a_text_mixes_in
+    ["include Loud", "extend Loud", "include Loud if big", "self.extend(Loud)"].each { assert_equal [["Loud"], []], [overrides(_1).fresh.keys, overrides(_1).spread.keys], _1 }
+    # Code that the text holds, but for the names it fills in, and a method of the app's own.
+    ["include Loud\nPage.load(rows, :up, 1)", "include Loud\nLate.class_eval(\"def \#{name} = @\#{name}\")"].each { assert_equal [["Loud"], []], [overrides(_1).fresh.keys, overrides(_1).spread.keys], _1 }
+    ["include Loud\nKernel.load(path, Late)", "include Loud\nLate.class_eval(\"\#{name}\")", "include Loud\nLate.class_eval(\"x = 1\n\#{name}\")"].each { assert_equal [[], ["Loud"]], [overrides(_1).fresh.keys, overrides(_1).spread.keys], _1 }
+    ["go { include Loud }", "def go = extend(Loud)", "class << late\n  include Loud\nend", "include(Loud)\nlate.class_eval(File.read(path))", "include Loud\nload(path, Late)"].each { assert_equal [[], ["Loud"]], [overrides(_1).fresh.keys, overrides(_1).spread.keys], _1 }
   end
 
   # Ruby's own methods behind include and extend, and code in a string.
-  # RSpec's matcher of the name mixes nothing in.
-  def test_an_include_that_a_spec_expects_is_no_mixin
-    spread = ->(path, code) { Sigfactory::Overrides.new({ path => code }, [], Set.new).spread.keys }
-    matcher = "RSpec.describe Late do\n  it { expect(all).to include(loud) }\nend"
-    assert_empty spread.("spec/late_spec.rb", matcher)
-    assert_equal [nil], spread.("app/late.rb", matcher)
-    assert_equal [nil], spread.("spec/late_spec.rb", "RSpec.describe Late do\n  it { late.extend(loud) }\nend")
-    assert_equal ["Loud"], spread.("spec/late_spec.rb", "RSpec.describe Late do\n  it { Class.new(Late) { include Loud } }\nend")
-  end
-
   def test_other_ways_to_mix_a_module_into_a_value
     ["def go(late) = Loud.extend_object(late)", "module Loud\n  def self.on(late) = append_features(late)\nend", "Late.class_eval(\"include Loud\")", "def go(late) = Loud.send(:prepend_features, late)"].each { assert_includes overrides(_1).spread.keys, "Loud", _1 }
     ["eval(\"Late.include(Loud)\")", "eval(\"class Late\\n  include Loud\\nend\")", "Late = Class.new(Box)\nLate.include(Loud)"].each { assert_equal ["Loud"], overrides(_1).spread.keys, _1 }

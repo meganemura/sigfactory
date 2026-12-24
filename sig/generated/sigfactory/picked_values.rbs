@@ -1,0 +1,52 @@
+# Generated from lib/sigfactory/picked_values.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: a Ruby text in, the same text with a call that gives an element in
+  # place of each pick from a list written out (`[soon, ends_at].min` as
+  # `[soon, ends_at][0] `), every line and column kept, out. Ruby gives nil
+  # there for an empty list alone, and its signatures cannot say that this
+  # one is not empty. The value is one of the elements, which is what the
+  # call gives by the signatures: an element that may be nil stays one.
+  #
+  # A check reads an index. The rounds of body inference read an index as
+  # one that may give nil, so they read a method of SIGNATURE, which only
+  # they declare.
+  #
+  # The rule is an allowlist: the list is an array literal with an element
+  # that is no splat, and the pick takes no argument and no block and stands
+  # right behind the bracket. The caller names the picks, without those that
+  # some code of the app gives another body. It knows Prism and nothing of
+  # Steep or files.
+  module PickedValues
+    # Array's methods that give one element, and nil only where there is none.
+    NAMES: Array[Symbol]
+
+    # What a text holds that has such a pick, for a look that parses nothing.
+    LIKELY: Regexp
+
+    INDEX: String
+
+    # The methods of the rounds, each no longer than the pick it stands for,
+    # so a reason can say the pick as the app wrote it.
+    ELEMENTS: Hash[Symbol, String]
+
+    SIGNATURE: String
+
+    STAND_IN: Regexp
+
+    # @rbs text: String
+    # @rbs names: Array[Symbol]
+    # @rbs rounds: bool
+    # : (String, Array[Symbol], ?rounds: bool) -> String
+    def self.written: (String, Array[Symbol], ?rounds: bool) -> String
+
+    # A quote from the text of the rounds, as the app wrote it.
+    # @rbs quote: String
+    # : (String) -> String
+    def self.unwritten: (String) -> String
+
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def self.pick?: (Prism::CallNode) -> bool
+  end
+end

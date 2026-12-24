@@ -194,7 +194,9 @@ module Sigfactory
     # unfollowed gives, by the kind of a rest (`rest`, `keyrest`), why the
     # body may change the list of values or hand it on whole (Rests), nil
     # where it does neither: a type of each value then says nothing of what
-    # the body reads.
+    # the body reads. unasked names what may run the method with no argument
+    # where no call says so, and the method then leaves each value to its
+    # default.
     class Method < Data
       attr_reader owner(): String
 
@@ -212,12 +214,14 @@ module Sigfactory
 
       attr_reader unfollowed(): Hash[String, String]
 
-      def self.new: (String owner, String name, Array[Facts::Parameter] parameters, Array[String] callers, String? open, Array[String] forwarders, Array[String] above, Hash[String, String] unfollowed) -> instance
-                  | (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, forwarders: Array[String], above: Array[String], unfollowed: Hash[String, String]) -> instance
+      attr_reader unasked(): String?
 
-      def self.members: () -> [ :owner, :name, :parameters, :callers, :open, :forwarders, :above, :unfollowed ]
+      def self.new: (String owner, String name, Array[Facts::Parameter] parameters, Array[String] callers, String? open, Array[String] forwarders, Array[String] above, Hash[String, String] unfollowed, String? unasked) -> instance
+                  | (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, forwarders: Array[String], above: Array[String], unfollowed: Hash[String, String], unasked: String?) -> instance
 
-      def members: () -> [ :owner, :name, :parameters, :callers, :open, :forwarders, :above, :unfollowed ]
+      def self.members: () -> [ :owner, :name, :parameters, :callers, :open, :forwarders, :above, :unfollowed, :unasked ]
+
+      def members: () -> [ :owner, :name, :parameters, :callers, :open, :forwarders, :above, :unfollowed, :unasked ]
     end
 
     class Method
@@ -229,8 +233,9 @@ module Sigfactory
       # @rbs forwarders: Array[String]
       # @rbs above: Array[String]
       # @rbs unfollowed: Hash[String, String]
-      # : (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String], ?above: Array[String], ?unfollowed: Hash[String, String]) -> void
-      def initialize: (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String], ?above: Array[String], ?unfollowed: Hash[String, String]) -> void
+      # @rbs unasked: String?
+      # : (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String], ?above: Array[String], ?unfollowed: Hash[String, String], ?unasked: String?) -> void
+      def initialize: (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String], ?above: Array[String], ?unfollowed: Hash[String, String], ?unasked: String?) -> void
     end
 
     # Where a node is written: the kind of the body around it, and the def

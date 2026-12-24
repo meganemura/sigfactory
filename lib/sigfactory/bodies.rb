@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
-require "digest"
 require "prism"
 require_relative "tree_digest"
 
@@ -42,7 +41,8 @@ module Sigfactory
     Placed = Data.define(
       :defs, #: Array[Method]
       :nodes, #: Hash[String, Prism::DefNode]
-      :encoding #: Encoding
+      :encoding, #: Encoding
+      :root #: Prism::Node
     )
 
     # Every def of a source, in the order it is written. A text is read
@@ -51,7 +51,7 @@ module Sigfactory
     #: (String) -> Array[Method]
     def self.of(source)
       read = (@read ||= {}) #: Hash[String, Array[Method]]
-      read[Digest::SHA256.hexdigest(source)] ||= begin
+      read[source] ||= begin
         result = Prism.parse(source)
         found = [] #: Array[Method]
         gather(result.value, [], result.source.encoding, found)
@@ -77,7 +77,7 @@ module Sigfactory
       node = found.nodes[key] or return nil
 
       digests = (@digests ||= {}) #: Hash[[String, String], [String?, String?]]
-      digests[[Digest::SHA256.hexdigest(source), key]] ||= begin
+      digests[[source, key]] ||= begin
         [TreeDigest.of(node, found.encoding), nil]
       rescue TreeDigest::Unknown => e
         [nil, e.message]
@@ -88,12 +88,12 @@ module Sigfactory
     #: (String) -> Placed
     def self.placed(source)
       placed = (@placed ||= {}) #: Hash[String, Placed]
-      placed[Digest::SHA256.hexdigest(source)] ||= begin
+      placed[source] ||= begin
         result = Prism.parse(source)
         found = [] #: Array[Method]
         nodes = {} #: Hash[String, Prism::DefNode]
         gather(result.value, [], result.source.encoding, found, {}, nodes)
-        Placed.new(defs: found, nodes:, encoding: result.source.encoding)
+        Placed.new(defs: found, nodes:, encoding: result.source.encoding, root: result.value)
       end
     end
 
@@ -148,10 +148,11 @@ module Sigfactory
     # @rbs key: String
     #: (String, String) -> Array[String]
     def self.made_in(source, key)
-      node = placed(source).nodes[key] or return []
+      found = placed(source)
+      node = found.nodes[key] or return []
 
       names = [] #: Array[String]
-      pending = [Prism.parse(source).value] #: Array[Prism::Node]
+      pending = [found.root] #: Array[Prism::Node]
       until pending.empty?
         around = pending.pop or break
         if around.is_a?(Prism::ConstantWriteNode) && (made = around.value).is_a?(Prism::CallNode) && MAKERS.include?("#{made.receiver&.slice}.#{made.name}") && made.block
@@ -199,8 +200,9 @@ module Sigfactory
     # A marker written as "Owner#name: line" is looked up in that method
     # alone, so the same line in another method of the file is not taken for
     # it. Owner is the whole nesting, as in a method's key; "@1" after the
-    # name picks the second def of that name.
-    SCOPED = /\A((?:<<\w+|[A-Z]\w*)(?:::(?:<<\w+|[A-Z]\w*))*[#.][^\s@:]+)(@\d+)?: (.+)\z/m #: Regexp
+    # name picks the second def of that name, and a sign with no operand ends
+    # in an "@" of its own.
+    SCOPED = /\A((?:<<\w+|[A-Z]\w*)(?:::(?:<<\w+|[A-Z]\w*))*[#.](?:[-+!~]@|[^\s@:]+))(@\d+)?: (.+)\z/m #: Regexp
 
     # The 0-based line a marker is on, or nil. A plain marker is the first
     # line that is the text, anywhere in the file. With part, a line that

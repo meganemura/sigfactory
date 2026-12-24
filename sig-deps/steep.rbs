@@ -74,6 +74,10 @@ module Steep
   end
 
   module TypeInference
+    # What a test says of the value it asks (SteepJoins::Tests).
+    class LogicTypeInterpreter
+    end
+
     module MethodCall
       # A call Steep found a method for, and whose arguments fit it.
       class Typed

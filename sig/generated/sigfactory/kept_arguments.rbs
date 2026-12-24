@@ -48,6 +48,14 @@ module Sigfactory
     # : (Array[Results::Method], Array[Redefined::Definition], open: Set[String], ?ancestors: Hash[String, Array[String]], ?booted: Hash[[String, String], bool]) -> Set[[String, String, bool]]
     def self.decide: (Array[Results::Method], Array[Redefined::Definition], open: Set[String], ?ancestors: Hash[String, Array[String]], ?booted: Hash[[ String, String ], bool]) -> Set[[ String, String, bool ]]
 
+    # The parameters with the type of the argument on the one of each such
+    # writer, as its signature has it. No other type stands on that row,
+    # since the writer has no body the checker reads.
+    # @rbs methods: Array[Results::Decision]
+    # @rbs parameters: Array[Parameters::Decision]
+    # : (Array[Results::Decision], Array[Parameters::Decision]) -> Array[Parameters::Decision]
+    def self.taken: (Array[Results::Decision], Array[Parameters::Decision]) -> Array[Parameters::Decision]
+
     # The names of the writers that some text assigns a value which the
     # checker may read in another way once the parameter has a type. The
     # receiver says nothing here: which class it is of is the checker's to
