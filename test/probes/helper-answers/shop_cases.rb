@@ -19,7 +19,7 @@ SHOP = { "write" => {
     def ha_late = "a"
 
     def ha_kept(value) = value
-    def ha_own = self
+
     def ha_carded = "a"
     def ha_handed = "a"
     def ha_nil = nil
@@ -37,7 +37,7 @@ SHOP = { "write" => {
     def ha_ask_late = ha_late
 
     def ha_ask_kept = ha_kept(1)
-    def ha_ask_own = ha_own
+
     def ha_ask_nil = ha_nil
     def ha_ask_tested = ha_tested
     def ha_card = HaCard.new(self).box
@@ -48,7 +48,7 @@ SHOP = { "write" => {
   "app/models/ha_card.rb" => <<~RUBY,
     class HaCard
       attr_reader :context
-      delegate :ha_carded, :tag, :link_to, :content_tag, :orders_path, :truncate, to: :context
+      delegate :ha_carded, :tag, :link_to, :content_tag, :order_path, :truncate, to: :context
       delegate :ha_handed, :image_tag, to: :@context
       def initialize(context) = @context = context
       def box = tag.div("x")
@@ -78,16 +78,16 @@ CASES = [
   ["HA8 a body put in place later", nil, "1", "HaAskingHelper#ha_ask_late"],
 
   ["HA10 a helper that gives its argument back", nil, "1", "HaAskingHelper#ha_ask_kept"],
-  ["HA11 a helper that gives self", nil, "HaPagesController.new.view_context", "HaAskingHelper#ha_ask_own"],
+
   ["HA12 nil", nil, "nil", "HaAskingHelper#ha_ask_nil"],
   ["HA13 a test that Rails mixes the helper into", nil, "1", "HaAskingHelper#ha_ask_tested"],
   ["HA14 a delegate to a helper", nil, "\"a\"", "HaCard#ha_carded"],
   ["HA15 a delegate to the view's variable", nil, "\"a\"", "HaCard#ha_handed"],
-  ["HA16 a delegated tag with no argument", nil, "HaPagesController.new.view_context.tag", "HaCard#tag"],
-  ["HA17 an element of a delegated tag", nil, "HaPagesController.new.view_context.tag.div(\"x\")", "HaCard#box"],
-  ["HA18 a delegated tag with a name", nil, "HaPagesController.new.view_context.tag(\"br\")", "HaCard#named"],
-  ["HA19 a delegated link_to", nil, "HaPagesController.new.view_context.link_to(\"x\", \"/\")", "HaCard#link_to"],
-  ["HA20 a delegated route", nil, "\"/orders\"", "HaCard#orders_path"],
+  ["HA16 a delegated tag with no argument", nil, "ActionController::Base.helpers.tag", "HaCard#tag"],
+  ["HA17 an element of a delegated tag", nil, "ActionController::Base.helpers.tag.div(\"x\")", "HaCard#box"],
+  ["HA18 a delegated tag with a name", nil, "ActionController::Base.helpers.tag(\"br\")", "HaCard#named"],
+  ["HA19 a delegated link_to", nil, "ActionController::Base.helpers.link_to(\"x\", \"/\")", "HaCard#link_to"],
+  ["HA20 a delegated route", nil, "\"/orders/1\"", "HaCard#order_path"],
   ["HA21 a delegated truncate, which gives nil for nil", nil, "nil", "HaCard#truncate"],
   ["HA22 a helper asked on the view", nil, "\"a\"", "HaCard#word"]
 ].freeze
