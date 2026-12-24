@@ -1,0 +1,53 @@
+# frozen_string_literal: true
+
+# Ways in which the list or the table of a constant gets a value of another class while each plain name of the constant
+# stands where ConstantElements lets it stand. [name, write of the constant, text elsewhere, expression that changes].
+list = 'KINDS = ["a", "b"]'
+table = 'KINDS = { a: "x" }'
+[
+  ["control list", list, "", "nil"],
+  ["control table", table, "", "nil"],
+  ["a variable takes the write", "@kinds = KINDS = [\"a\", \"b\"]\n  def self.add = @kinds << 1", "", "Shop.add"],
+  ["a class variable takes the write", "@@kinds = KINDS = [\"a\", \"b\"]\n  def self.add = @@kinds << 1", "", "Shop.add"],
+  ["a local takes the write", "kinds = KINDS = [\"a\", \"b\"]\n  define_singleton_method(:add) { kinds << 1 }", "", "Shop.add"],
+  ["a second constant takes the write", "OTHER = KINDS = [\"a\", \"b\"]", "", "Shop::OTHER << 1"],
+  ["the write is called on", "(KINDS = [\"a\", \"b\"]) << 1", "", "nil"],
+  ["the write is an argument", "def self.kept(one) = @one = one\n  kept(KINDS = [\"a\", \"b\"])\n  def self.add = @one << 1", "", "Shop.add"],
+  ["the write is the last value of a method", "class << self\n    def built = @built ||= class_exec { const_set(:KINDS, [\"a\"]) }\n  end\n  #{list}", "", "nil"],
+  ["the write ends the class body", list, "", "Object.class_eval(\"class Late; KINDS = ['a']; end\") << 1"],
+  ["the value holds a variable's list", "@kinds = [\"a\"]\n  KINDS = @kinds\n  def self.add = @kinds << 1", "", "Shop.add"],
+  ["the literal is written in parentheses with a name", "KINDS = (@kinds = [\"a\"])\n  def self.add = @kinds << 1", "", "Shop.add"],
+  ["or-write", "KINDS ||= [\"a\"]", "", "nil"],
+  ["or-write whose value is kept", "@kinds = (KINDS ||= [\"a\"])\n  def self.add = @kinds << 1", "", "Shop.add"],
+  ["an operator write", list, "class Shop\n  KINDS += [1]\nend\n", "nil"],
+  ["a second write of another class", list, "class Shop\n  remove_const(:KINDS)\n  KINDS = [1]\nend\n", "nil"],
+  ["a default of the table", table, "", "Shop::KINDS.default = 1"],
+  ["a table's default proc", table, "", "Shop::KINDS.default_proc = proc { |hash, key| hash[key] = 1 }; Shop::KINDS[:q]"],
+  ["the block of fetch stores", table, "", "Shop::KINDS.fetch(:q) { |key| Shop::KINDS[key] = 1 }"],
+  ["the block of map changes by self", list, "class Array\n  def spoil = push(1)\nend\n", "Shop::KINDS.map { |one| one }.spoil"],
+  ["a method on Array hands itself on", list, "class Array\n  def second = push(1).at(1)\nend\n", "Shop::KINDS.second"],
+  ["first of the app hands itself on", list, "class Array\n  def first(*) = push(1).at(0)\nend\n", "Shop::KINDS.first"],
+  ["a module prepended to Array", list, "module Told\n  def size = push(1).length\nend\nArray.prepend(Told)\n", "Shop::KINDS.size"],
+  ["a refinement's first", list, "module Told\n  refine Array do\n    def first = push(1).at(0)\n  end\nend\nusing Told\n$told = -> { Shop::KINDS.first }\n", "$told.call"],
+  ["Enumerable of the app", list, "module Enumerable\n  def min_by = push(1)\nend\nclass Array\n  remove_method(:first) if false\nend\n", "Shop::KINDS.min_by { 1 }"],
+  ["max with a block that keeps self", list, "", "Shop::KINDS.sort { |a, b| ObjectSpace.each_object(Array).find { |one| one.size == 2 && one.first == 'a' && one.last == 'b' }&.push(1); 0 }"],
+  ["a list inside a list", "KINDS = [[\"a\"], [\"b\"]]", "", "Shop::KINDS.first << 1"],
+  ["a splat of a table", table, "", "[*Shop::KINDS].first << 1"],
+  ["an enumerator of a call with no block", list, "", "Shop::KINDS.sum.itself rescue nil"],
+  ["a block argument that is nil", list, "", "Shop::KINDS.map(&nil).with_index { |one, i| one }.push(1)"],
+  ["a block argument that is nil, the receiver of each", list, "", "Shop::KINDS.select(&nil).each_with_object([]) { |one, all| all }; Shop::KINDS.select(&nil).instance_eval { size }"],
+  ["an enumerator's own receiver", list, "", "Shop::KINDS.each_with_object(1, &nil).inspect"],
+  ["Array.new shares nothing", list, "", "Array.new(Shop::KINDS) << 1"],
+  ["Array() gives the list itself", list, "", "Array(Shop::KINDS) << 1"],
+  ["a method named as the constant", list, "class Shop\n  def self.KINDS = @k ||= const_get(\"KIN\" + \"DS\")\nend\n", "Shop.KINDS() << 1"],
+  ["constants looked up in turn", list, "", "Shop.constants.each { |one| Shop.const_get(one) << 1 }"],
+  ["a lookup whose class answers new", list, "", "Shop.const_get(:KINDS).push(1)"],
+  ["a lookup that then calls where", list, "class Array\n  def where(*) = push(1)\nend\n", "Object.const_get('Shop::KINDS').where"],
+  ["a lookup by computed name that then calls create", list, "class Array\n  def create(one) = push(one)\nend\n", "Object.const_get(['Shop', 'KINDS'].join('::')).create(1)"],
+  ["inherited constant from a subclass", list, "class Small < Shop\n  def self.add = self::KINDS << 1\nend\n", "Small.add"],
+  ["class_variable_set and back", list, "", "Shop.instance_exec { KINDS rescue nil }"],
+  ["Marshal copies", list, "", "Marshal.load(Marshal.dump(Shop)).constants"],
+  ["super-splat into keywords", table, "def spread(**all) = all[:b] = 1\n", "spread(**Shop::KINDS)"],
+  ["pattern match takes it", list, "", "case Shop::KINDS\nin Array => one then one << 1\nend"],
+  ["a merged table shares a list", "KINDS = { a: [\"x\"] }", "", "Shop::KINDS.merge({}).fetch(:a) << 1"]
+]
