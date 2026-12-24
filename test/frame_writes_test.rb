@@ -173,13 +173,13 @@ class FrameWritesTest < Minitest::Test
 
   # What gives a Binding of a frame with neither.
   def test_a_trace_and_a_second_name_of_binding_reach_every_frame
-    ["TracePoint.trace(:line) { |at| seen << at }", "alias_method :late, name", "alias_method(*names)", "define_method(:late, instance_method(name))", "define_method(name, body(name))",
+    ["TracePoint.trace(:line) { |at| seen << at }", "alias_method :late, name", "alias_method(*names)", "Order.send(:alias_method, :late, name)", "Order.method(:alias_method).call(:late, name)", "Order.instance_method(:define_method).bind_call(Order, :late, body)", "body = instance_method(name)\ndefine_method(:late, body)", "define_method(:late, instance_method(name))", "define_method(name, body(name))",
      "define_method(:late, &method(name))"].each do |line|
       place = Sigfactory::FrameWrites.anywhere({ "a.rb" => "box.send(name)\nbox.send(name, 1, 2)\n", "b.rb" => "#{line}\n" })
       refute place.blocks, line
       assert_equal [1], scan(ONE, place).defs.keys, line
     end
-    ["alias_method :late, :early", "define_method(name) { 1 }", "define_method(:late, -> { 1 })"].each do |line|
+    ["alias_method :late, :early", "define_method(name) { 1 }", "define_method(:late, -> { 1 })", "body = -> { 1 }\ndefine_method(:late, body)", "Order.send(:total)"].each do |line|
       assert Sigfactory::FrameWrites.anywhere({ "a.rb" => "box.send(name)\nbox.send(name, 1, 2)\n", "b.rb" => "#{line}\n" }).blocks, line
     end
   end

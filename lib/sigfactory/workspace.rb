@@ -575,7 +575,8 @@ module Sigfactory
           added = paths.filter_map { |path| (text = code_of(path)) && [path, text] }.to_h
           found.merge!(added)
         end
-        [found, ToolFiles.of(found, lock: bundled)] #: [Hash[String, String], Set[String]]
+        commands = files.select { _1.match?(ToolFiles::COMMANDS) && !found.key?(_1) && File.file?(File.join(@root, _1)) }.map { File.binread(File.join(@root, _1)) }
+        [found, ToolFiles.of(found, lock: bundled, commands:)] #: [Hash[String, String], Set[String]]
       end
     end
 

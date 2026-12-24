@@ -47,6 +47,7 @@ module Sigfactory
     # @rbs @writes: Hash[Symbol, Array[Prism::Node]]
     # @rbs @seen: Set[Symbol]
     # @rbs @lists: Array[String]
+    # @rbs @given: Set[Symbol]
 
     # @rbs tree: Prism::Node
     #: (Prism::Node) -> void
@@ -61,6 +62,7 @@ module Sigfactory
         end
       end
       @seen = Set.new
+      @given = given
       @lists = calls(LISTS).filter_map { |call| list(call) }
     end
 
@@ -106,7 +108,25 @@ module Sigfactory
     #: (Prism::Node) -> Array[String]
     def run(node)
       written = shape(node)
-      written == EVERY ? listed : [written]
+      return [written] unless written == EVERY
+
+      # A list gives its paths to the block of a call. A value from anywhere
+      # else, as `ENV.fetch("PATCH")`, may be any path beside the list.
+      node.is_a?(Prism::ItLocalVariableReadNode) || (node.is_a?(Prism::LocalVariableReadNode) && @given.include?(node.name) && !@writes.key?(node.name)) ? listed : [EVERY]
+    end
+
+    # The names of the parameters of blocks that no def has too.
+    #: () -> Set[Symbol]
+    def given
+      blocks = Set[:_1, :_2] #: Set[Symbol]
+      defs = Set.new #: Set[Symbol]
+      @nodes.each do |node|
+        case node
+        when Prism::BlockNode, Prism::LambdaNode then blocks.merge(node.locals)
+        when Prism::DefNode then defs.merge(node.locals)
+        end
+      end
+      blocks - defs
     end
 
     # The pattern of a call that lists files, nil for a call of the same name

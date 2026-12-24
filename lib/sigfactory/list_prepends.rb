@@ -122,7 +122,8 @@ module Sigfactory
       receiver = call.receiver
       return false if call.name != :prepend || receiver.nil? || receiver.is_a?(Prism::SelfNode)
 
-      (call.arguments&.arguments || []).any? { |each| ClosedWorld::NOT_MODULES.any? { each.is_a?(_1) } } || list?(receiver, scope, text)
+      # `prepend(Late, **{})` hands on no hash.
+      (call.arguments&.arguments || []).any? { |each| ClosedWorld::NOT_MODULES.any? { each.is_a?(_1) } && !(each.is_a?(Prism::KeywordHashNode) && each.elements.none?(Prism::AssocNode)) } || list?(receiver, scope, text)
     end
 
     # Whether the value is a list, a hash, or a string.
