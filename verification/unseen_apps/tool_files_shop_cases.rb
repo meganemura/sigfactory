@@ -1,0 +1,43 @@
+# frozen_string_literal: true
+
+# A file that ToolFiles leaves out, where the booted app or one of its processes runs it all the
+# same.
+# `Pack#packmark(given)` and `Pack#packset=(given)` get "a" there and 1 in the file. In the form of bin/probe, one form a shop:
+# ONLY names it.
+PACK = "class Pack\n  attr_accessor :packword\n  def self.kept = new.tap { |pack| pack.packword = \"a\" }.tap { |pack| pack.packmark(\"a\") }.tap { |pack| pack.packset = \"a\" }\n  def packmark(given) = given.to_s\n  def packset=(given)\n    given.to_s\n  end\nend\n"
+CODE = "Pack.new.tap { |pack| pack.packword = 1 }.tap { |pack| pack.packmark(1) }"
+LATE = "class LatePack\n  def self.go = #{CODE}\nend\n".freeze
+SHOP_ROOT = File.expand_path("test/fixture/shop", defined?(ProbeTool) ? ProbeTool::ROOT : ".")
+gemfile = File.read(File.join(SHOP_ROOT, "Gemfile"))
+lock = File.read(File.join(SHOP_ROOT, "Gemfile.lock"))
+before = "    overrides = "
+app = "config/application.rb"
+FORMS = {
+  "right" => { "write" => { "docs/late/late_pack.rb" => LATE } },
+  "vendored" => { "write" => {
+    "Gemfile" => "#{gemfile}gem \"late_pack\", path: \"vendor/late_pack\"\n",
+    "Gemfile.lock" => "PATH\n  remote: vendor/late_pack\n  specs:\n    late_pack (1.0.0)\n\n#{lock.sub("  rails (=", "  late_pack!\n  rails (=").sub(/^CHECKSUMS\n(  action_text.*?)(?=  loofah)/m) { "#{$&}  late_pack (1.0.0)\n" }}",
+    "vendor/late_pack/late_pack.gemspec" => "Gem::Specification.new { |spec| spec.name = \"late_pack\"; spec.version = \"1.0.0\"; spec.summary = \"Late\"; spec.authors = [\"Shop\"]; spec.files = [\"lib/late_pack.rb\"] }\n",
+    "vendor/late_pack/lib/late_pack.rb" => LATE
+  } },
+  "autoloaded" => { "write" => { "docs/late/late_pack.rb" => LATE }, "insert" => [[app, before, "    config.autoload_paths << \"\#{root}/docs/late\"\n"]] },
+  "pushed" => { "write" => { "docs/late/late_pack.rb" => LATE, "config/initializers/late.rb" => "Zeitwerk::Loader.new.tap { |loader| loader.push_dir(Rails.root.join(\"docs/late\").to_s) }.setup\n" } },
+  "initializers" => { "write" => { "docs/late/late_pack.rb" => LATE }, "insert" => [[app, before, "    config.paths[\"config/initializers\"] << \"docs/late\"\n"]] },
+  "lazily" => { "write" => { "docs/late/late_pack.rb" => LATE, "config/initializers/late.rb" => "autoload :LatePack, File.join(__dir__, \"..\", \"..\", \"docs\", \"late\", \"late_pack\")\n" } },
+  "dependency" => { "write" => { "docs/late/late_pack.rb" => LATE, "config/initializers/late.rb" => "require_dependency Rails.root.join(\"docs\", \"late\", \"late_pack\").to_s\n" } },
+  "rake" => { "write" => { "docs/late/late.rake" => "task(late: :environment) { #{CODE} }\n" }, "insert" => [["Rakefile", "Rails.application.load_tasks", "Rake.add_rakelib \"docs/late\"\n"]] },
+  "viewed" => { "write" => { "docs/late/show.html.erb" => "<% #{CODE} %>\n", "app/controllers/late_controller.rb" => "class LateController < ActionController::Base\n  prepend_view_path Rails.root.join(\"docs\")\n  def show = render(template: \"late/show\")\nend\n" } },
+  "view_path" => { "write" => { "docs/late/show.html.erb" => "<% #{CODE} %>\n", "app/controllers/late_controller.rb" => "class LateController < ActionController::Base\n  def show = render(template: \"late/show\")\nend\n" }, "insert" => [[app, before, "    config.paths[\"app/views\"] << \"docs\"\n"]] },
+  "rendered" => { "write" => { "docs/late/show.html.erb" => "<% #{CODE} %>\n", "app/controllers/late_controller.rb" => "class LateController < ActionController::Base\n  def show = render(file: Rails.root.join(\"docs\", \"late\", \"show.html.erb\").to_s)\nend\n" } },
+  "erb" => { "write" => { "docs/late/show.html.erb" => "<% #{CODE} %>\n", "app/models/late_text.rb" => "class LateText\n  def show = ERB.new(Rails.root.join(\"docs\", \"late\", \"show.html.erb\").read).result\nend\n" } },
+  "settings" => { "write" => { "script/reset" => "#!/usr/bin/env ruby\n# Run with bin/rails runner\nPack.latest.packset = Pack.count\n", "app/models/pack.rb" => PACK.sub("attr_accessor :packword", "attr_accessor :packword\n  def self.latest = @latest ||= new\n  def self.count = 1") } },
+  "jbuilder" => { "write" => { "app/views/packs/show.html.ruby" => "@pack.packset = @pack.class.name.size\n" } },
+  "thor" => { "write" => { "lib/started.rb" => "require_relative \"../config/environment\"\n", "Thorfile" => "require \"./lib/started\"\n#{CODE}\n" } },
+  "runner" => { "write" => { "bin/examples" => "#!/bin/sh\nfor f in docs/late/*.rb; do bin/rails runner \"$f\"; done\n", "docs/late/first.rb" => "#{CODE}\n" } },
+  "named" => { "write" => { "config/initializers/late.rb" => "Dir[Rails.root.join(\"lib/ext/*.rb\")].each { require _1 }\nload ENV[\"LATE\"] if ENV[\"LATE\"]\n", "docs/late/late_pack.rb" => LATE } }
+}.freeze
+only = ENV.fetch("ONLY", "right")
+spec = FORMS.fetch(only)
+SHOP = { "config" => "Sigfactory.infer_types = true\n", "write" => { "app/models/pack.rb" => PACK }.merge(spec["write"]), "insert" => spec["insert"] || [] }.freeze
+value = only == "right" ? "\"a\"" : "1"
+CASES = [[only, nil, value, %w[settings jbuilder].include?(only) ? "Pack#packset=(given)" : "Pack#packmark(given)"]].freeze
