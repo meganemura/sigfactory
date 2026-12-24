@@ -479,6 +479,19 @@ class InterfacesShopTest < Minitest::Test
       assert_equal [true, "top", nil], rows.fetch("card").values_at("any", "takes", "reason")
       refute rows.fetch("saved").key?("any")
 
+      # A parameter with an interface alone is listed apart from the untyped
+      # ones. One that takes any value, or has a class, is in neither list.
+      status, out, err = Shop.sigfactory(dir, "untyped", "--all")
+      assert_equal 0, status, err
+      known, left = out.lines(chomp: true).select { _1.match?(/\AGreeting parameter person of method (?:heading|opening|saved|plain|titled|shown)\b/) }.partition { _1.include?(" has an interface alone, ") }
+      assert_equal ["heading has an interface alone, ::Sigfactory::_Needs_name", "opening has an interface alone, (::Sigfactory::_Needs_name & ::Object)?",
+                    "shown has an interface alone, ::Sigfactory::_Needs_name or ::Sigfactory::_Needs_name_and_shoe_size"], known.map { _1[/(?<=method ).*(?=, since its class is not known: )/] }
+      assert_equal "the value passed at app/models/greeting.rb:10 is untyped", known.first[/(?<=known: ).*/]
+      assert_equal ["Greeting parameter person of method saved:"], left.map { _1[/.*?:/] }
+      _, out, = Shop.sigfactory(dir, "untyped", "--json")
+      heading = out.lines.map { JSON.parse(_1) }.select { _1["owner"] == "Greeting" && _1["subject"] == "parameter person of method heading" }
+      assert_equal [{ "owner" => "Greeting", "subject" => "parameter person of method heading", "interface" => "::Sigfactory::_Needs_name", "reason" => "the value passed at app/models/greeting.rb:10 is untyped" }], heading
+
       # The setting is part of the key of what is kept, so turning it off
       # takes the interfaces away again.
       File.write(config, without)

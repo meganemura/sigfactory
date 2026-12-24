@@ -97,6 +97,25 @@ module Sigfactory
       def members: () -> [ :owner, :method, :parameter, :asks, :passes, :body, :given, :block, :path, :line, :reason, :kept ]
     end
 
+    # A parameter that is counted with an interface alone, as `sigfactory
+    # untyped` lists it: the type it has, and why no class is known.
+    class Alone < Data
+      attr_reader owner(): String
+
+      attr_reader subject(): String
+
+      attr_reader interface(): String
+
+      attr_reader reason(): String
+
+      def self.new: (String owner, String subject, String interface, String reason) -> instance
+                  | (owner: String, subject: String, interface: String, reason: String) -> instance
+
+      def self.members: () -> [ :owner, :subject, :interface, :reason ]
+
+      def members: () -> [ :owner, :subject, :interface, :reason ]
+    end
+
     # The reason of a parameter that no type is missing for (AnyValue), and
     # what stands for its type, `top`, among what a body asks. Beside it are
     # the methods that some way through the body calls and every object
@@ -256,6 +275,13 @@ module Sigfactory
     # @rbs decision: Decision
     # : (Decision) -> bool
     def self.handed_on?: (Decision) -> bool
+
+    # Every parameter that is counted with an interface alone. One that takes
+    # a type with a flag and another without has both. The reason says why no
+    # class is known, without the end that calls the parameter untyped.
+    # @rbs decisions: Results::Decisions
+    # : (Results::Decisions) -> Array[Alone]
+    def self.alone: (Results::Decisions) -> Array[Alone]
 
     # Whether a type names classes and no interface.
     # @rbs type: String

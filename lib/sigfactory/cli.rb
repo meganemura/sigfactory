@@ -2273,7 +2273,9 @@ module Sigfactory
     # the rest, unless all asks for each: an app with no RBS collection has
     # hundreds, and they would hide what the app can do something about.
     # A reason that holds many entries is printed once, at the first, for
-    # the same cause: one line of code can hold every method of a gem.
+    # the same cause: one line of code can hold every method of a gem. A
+    # parameter with an interface alone is not untyped, so those stand apart,
+    # after the rest of the app's own.
     # @rbs json: bool
     # @rbs all: bool
     #: (json: bool, ?all: bool) -> Integer
@@ -2326,8 +2328,10 @@ module Sigfactory
       end
       entries = owned + unread + tests + raking + running + groups + guarding + unsettled(project, facts) + Signatures.untyped(facts, declared, sources, @workspace.contracts, decisions, written: written(project, facts, declared), calls: @workspace.module_calls(project.checked_files))
       sorted = entries.each_with_index.sort_by { |(owner, _), index| [owner, index] }.map(&:first)
+      alone = Interfaces.alone(decisions)
       if json
         sorted.each { |owner, entry| @out.puts JSON.generate({ owner: owner, subject: entry.subject, reason: entry.reason, fix: entry.fix, library: entry.library }) }
+        alone.each { |entry| @out.puts JSON.generate(entry.to_h) }
         return 0
       end
 
@@ -2342,6 +2346,7 @@ module Sigfactory
         @out.puts "  fix: #{entry.fix}" if entry.fix
         causes[cause] = [] if held
       end
+      alone.each { @out.puts "#{_1.owner} #{_1.subject} has an interface alone, #{_1.interface}, since its class is not known: #{_1.reason}" }
       counted.group_by { |_, entry| entry.library.to_s }.sort.each do |library, found|
         @out.puts "#{library}: #{found.size} #{found.size == 1 ? "class or module" : "classes and modules"} that no signature the app reads declares, written untyped as the booted app reports them"
       end

@@ -77,6 +77,15 @@ module Sigfactory
       :kept #: bool
     )
 
+    # A parameter that is counted with an interface alone, as `sigfactory
+    # untyped` lists it: the type it has, and why no class is known.
+    Alone = Data.define(
+      :owner, #: String
+      :subject, #: String
+      :interface, #: String
+      :reason #: String
+    )
+
     # The reason of a parameter that no type is missing for (AnyValue), and
     # what stands for its type, `top`, among what a body asks. Beside it are
     # the methods that some way through the body calls and every object
@@ -236,6 +245,23 @@ module Sigfactory
     # @rbs decision: Decision
     #: (Decision) -> bool
     def self.handed_on?(decision) = at_every_call?(decision) && !taken?(decision) && ways(decision).all? { |asks| taken(asks).any? { wanted?(_1) || classes?(_1) } }
+
+    # Every parameter that is counted with an interface alone. One that takes
+    # a type with a flag and another without has both. The reason says why no
+    # class is known, without the end that calls the parameter untyped.
+    # @rbs decisions: Results::Decisions
+    #: (Results::Decisions) -> Array[Alone]
+    def self.alone(decisions)
+      names = names(decisions.interfaces)
+      reasons = decisions.parameters.to_h { [[_1.owner, _1.method, _1.parameter], _1.reason] } #: Hash[[String, String, String], String?]
+      decisions.interfaces.filter_map do |decision|
+        next if !at_every_call?(decision) || taken?(decision) || handed_on?(decision)
+
+        reason = reasons.fetch([decision.owner, decision.method, decision.parameter], nil) or next
+        types = ways(decision).filter_map { spelled(_1, decision.passes, decision.body, names) }.uniq
+        Alone.new(owner: decision.owner.delete_prefix("::"), subject: "parameter #{decision.parameter} of method #{decision.method}", interface: types.join(" or "), reason: reason.sub(/, so sigfactory leaves (?:it|its parameters) untyped\z/, ""))
+      end.sort_by { [_1.owner, _1.subject] }
+    end
 
     # Whether a type names classes and no interface.
     # @rbs type: String
