@@ -465,6 +465,10 @@ class ContractsTest < Minitest::Test
       railties/environment_reader: Rails::<<self#env
       svg-graph/graph_data: SVG::Graph::Plot#add_data
       svg-graph/graph_data: SVG::Graph::TimeSeries#add_data
+      turbo-rails/turbo_elements: Turbo::FramesHelper#turbo_frame_tag
+      turbo-rails/turbo_elements: Turbo::Streams::ActionHelper#turbo_stream_action_tag
+      turbo-rails/turbo_elements: Turbo::Streams::ActionHelper#turbo_stream_refresh_tag
+      turbo-rails/turbo_elements: Turbo::StreamsHelper#turbo_stream_from
     TYPES
     assert_empty C.standing(withdrawn, []).select(&:stands?)
   end

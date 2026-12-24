@@ -538,12 +538,10 @@ module Contracts
       end
       locked = Inventory.packages(lock, cache).map { _1[:name] }
       absent = files.keys - locked
-      unless absent.empty?
-        raise Refused, "#{folder.name} stands on #{absent.join(', ')}, which the shop's lock lacks, and on #{(files.keys & locked).join(', ')}, which it holds: stand on one or the other" unless absent == files.keys
+      read = absent.empty? ? {} : archived_files(folder, files.slice(*absent), reviewed, cache)
+      files = files.except(*absent)
+      return read if files.empty?
 
-        return archived_files(folder, files, reviewed, cache)
-      end
-      read = {}
       by_path = stood(folder).to_h { |gem, path, _| [path, gem] }
       evidence = LockedFiles.evidence(lock, cache, files:) do |path, source|
         read[[by_path.fetch(path), path]] = source
@@ -558,8 +556,8 @@ module Contracts
     # lock lacks, such as a parser library no Rails app needs: read from
     # the archive of each version the reviewed list names for a def of the
     # file, as a generator's body is. Every version must hold every
-    # marker, and give the one text, so the member's shape is not a pick
-    # among versions.
+    # marker, and write every def with the same parameters, so the member's
+    # shape is not a pick among versions.
     def self.archived_files(folder, files, reviewed, cache)
       files.each_with_object({}) do |(gem, paths), read|
         paths.each do |path, markers|
@@ -573,9 +571,10 @@ module Contracts
 
             source
           end
-          raise Refused, "#{folder.name} stands on #{gem} #{path}, whose text differs among #{ids.join(', ')}: the member is read from one text" unless texts.uniq.size == 1
+          shapes = texts.uniq.map { |text| Sigfactory::Outline.of(text).map { |namespace| [namespace.name, namespace.defined_methods.map { [_1.name, _1.singleton, _1.parameters] }] } }
+          raise Refused, "#{folder.name} stands on #{gem} #{path}, whose defs differ among #{ids.join(', ')}: the member is read from one shape" unless shapes.uniq.size == 1
 
-          read[[gem, path]] = texts.first
+          read[[gem, path]] = texts.last
         end
       end
     end
