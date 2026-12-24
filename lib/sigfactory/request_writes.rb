@@ -3,6 +3,7 @@
 
 require "prism"
 require "set"
+require_relative "bodies"
 
 module Sigfactory
   # Which text of the app may put another value into the parameters of a
@@ -190,6 +191,14 @@ module Sigfactory
       closed
     end
 
+    # The methods of libraries that hand the parameters on, each read by hand
+    # with what it hands them to, by the digest of the body. Another body
+    # counts as any place does.
+    REVIEWED = {
+      # Its filter fills a new hash (Sentry::DataCollection::KeyValueCollection#filter).
+      "Sentry::Rails::ControllerTransaction#sentry_around_action@0" => %w[c583991ecfa7c3d232598f105083262b44bc5d87c14365a13da2474b5854dadb]
+    }.freeze #: Hash[String, Array[String]]
+
     # Each key that a file of a library may write, with the place, or ANY
     # alone where it may write one that it does not spell. The block gives the
     # files of that library that may define a class of the name. A class that
@@ -204,6 +213,13 @@ module Sigfactory
     # @rbs &library: (String) -> Array[String]
     #: (String, String) ?{ (String) -> Array[String] } -> Hash[String, String]
     def self.every(text, path, &library)
+      REVIEWED.each do |key, digests|
+        next unless text.include?(key[/[#.](\w+)/, 1].to_s)
+
+        read = Bodies.of(text).find { |each| each.key == key && digests.include?(each.digest) } or next
+        # Every line stays where it was.
+        text = text.lines.each_with_index.map { |line, at| (read.first..read.last).cover?(at + 1) ? "\n" : line }.join
+      end
       one = new({ path => text }, Set[NONE], library:)
       place = one.written
       return { ANY => place } if place

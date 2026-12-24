@@ -147,6 +147,12 @@ class RequestValuesTest < Minitest::Test
     assert_equal({ "day" => "parcel lib/day.rb:1", "*" => "parcel lib/parcel.rb" }, W.beside(found, "app/models/box.rb" => "class Box < Parcel::Sorter\nend\n"))
   end
 
+  # The reviewed list holds one body of this method, and this is another.
+  def test_another_body_of_a_reviewed_method_counts
+    text = "module Sentry\n  module Rails\n    module ControllerTransaction\n      def sentry_around_action = Report.new.keep(request.params)\n    end\n  end\nend\n"
+    assert_equal ["*"], W.every(text, "sentry-rails lib/a.rb") { [] }.keys
+  end
+
   # What page caching does: the controller stands in a variable, as in a test.
   def test_a_library_may_keep_the_controller
     assert_empty W.every("class Pages\n  def initialize(controller) = @controller = controller\n  def folder = @controller.send(@folder)\nend\n", "pages lib/pages.rb") { [] }

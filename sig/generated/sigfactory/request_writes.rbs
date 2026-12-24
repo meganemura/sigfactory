@@ -216,6 +216,11 @@ module Sigfactory
     # : (Set[String]) { (Set[String]) -> Hash[String, String] } -> Hash[String, String]
     def self.closed: (Set[String]) { (Set[String]) -> Hash[String, String] } -> Hash[String, String]
 
+    # The methods of libraries that hand the parameters on, each read by hand
+    # with what it hands them to, by the digest of the body. Another body
+    # counts as any place does.
+    REVIEWED: Hash[String, Array[String]]
+
     # Each key that a file of a library may write, with the place, or ANY
     # alone where it may write one that it does not spell. The block gives the
     # files of that library that may define a class of the name. A class that
