@@ -67,6 +67,7 @@ require_relative "unshared_objects"
 require_relative "library_calls"
 require_relative "data_names"
 require_relative "default_values"
+require_relative "named_constants"
 require_relative "self_arguments"
 require_relative "settled_sends"
 require_relative "local_notes"
@@ -4475,9 +4476,11 @@ module Sigfactory
       seen_sends = sends_seen(every.merge(unseen), by_name, outside)
       names = Parameters.settled(names, seen_sends)
       page_names = page_names.flat_map { |name| seen_sends.names.key?([name.path, name.line]) && %w[dynamic public].include?(name.how) ? page_names.take(0) : [name] }
+      all = every.merge(unseen)
+      renamed = Elsewhere.renamed(all)
+      constants = NamedConstants.new(every, all, renamed, (facts.namespaces + outlines).map(&:name))
       unless plain? && unseen.empty?
-        all = every.merge(unseen)
-        unread_calls = Elsewhere.new(unseen, settled: seen_sends.reads, own_new: all.any? { |path, text| Elsewhere.own_new?(path, text) }, renamed: Elsewhere.renamed(all))
+        unread_calls = Elsewhere.new(unseen, settled: seen_sends.reads, own_new: all.any? { |path, text| Elsewhere.own_new?(path, text) }, renamed: renamed)
       end
       macro_sends = macro_sends.merge(seen_sends.names) { |_, one, other| one | other }
       named = {} #: Hash[[String, Integer], String]
@@ -4634,7 +4637,7 @@ module Sigfactory
         keeping = SelfArguments.kept(found_calls, iterators + macros.keys, own_roots)
         observed = found_calls.map do |found|
           of_self = SelfArguments.type(selves[[found.path, found.line, found.name]], found.path, keeping)
-          call = SelfArguments.building(SelfArguments.named(found, of_self), of_self)
+          call = constants.building(SelfArguments.building(SelfArguments.named(found, of_self), of_self))
           # An if keeps the block one value, as below.
           if call.spread
             call.with(placed: (placed_there[call.path] ||= PlacedArguments.of(texts.fetch(call.path, "")))[[call.line, call.name]])
