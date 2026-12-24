@@ -3355,6 +3355,8 @@ module Sigfactory
       #: (String, String, bool, Hash[String, Set[String]]) -> bool
       def behind?(owner, other, singleton, mixing)
         return true if superclasses(owner).include?(other)
+        # The facts name no superclass where it is Object.
+        return true if other == "Object" && namespace_named(owner)&.kind == "class" && !OBJECT_ANCESTORS.include?(owner)
         return false if singleton || !lineage([owner]).include?(other)
 
         carrying = holders.fetch([other, :instance], Set.new).select { _2 == :instance }.to_set(&:first)
