@@ -78,10 +78,12 @@ class BlockTypesTest < Minitest::Test
   end
 
   # The blocks sigfactory writes for a project with this text, by method.
+  # The parameters of each block, whether or not the method gives back what the
+  # block gives.
   def blocks_of(text)
     in_project(text) do |root|
       blocks = lambda do
-        written(root).scan(/def (\w+[?!]?): .*?\?\{ \((.*?)\) -> untyped \}/).reject { _2 == "?" }.to_h
+        written(root).scan(/def (\w+[?!]?): .*?\{ \((.*?)\) -> (?:untyped|Given) \}/).reject { _2 == "?" }.to_h
       end
       found = blocks.call
       assert_equal found, blocks.call, "from the decisions on disk"

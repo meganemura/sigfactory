@@ -196,9 +196,9 @@ end
 
 Where a `true` or `false` argument changes which methods are needed, sigfactory writes overloads.
 This is part of finding types in the app's code ([chat 9](what-it-needs.md)), so it is off by default.
-On four public apps, 454 of 1,430 parameters got an `interface`.
-306 got a class or the like, and the rest are `untyped`.
-These 306 include the ones shown to take any value (`top`).
+On four public apps, 451 of 1,430 parameters got an `interface`.
+356 got a class or the like, and the rest are `untyped`.
+These 356 include the ones shown to take any value (`top`).
 
 We want to ask people only for types that someone who knows the app can write without a doubt.
 The class of a value that comes from outside is one example.
@@ -243,5 +243,5 @@ If something about another tool is wrong or missing, please tell us in [an issue
 
 The numbers of sigfactory were measured at these commits.
 The size of the file for `Order` is from [commit 5267e3a](https://github.com/meganemura/sigfactory/blob/5267e3a5f7f96bc716a69c25c6d7a6a9099c58cc/test/fixture/shop/sig/sigfactory/order.rbs).
-Renames and findings are from [commit ae938c0](https://github.com/meganemura/sigfactory/commit/ae938c034504386a4ea21ea0b55dc65823feaaad), and `interface` is from [commit bdd2cb8](https://github.com/meganemura/sigfactory/commit/bdd2cb8041c666bdfcfacd61af28f6ce195792a9).
-By app, the parameters with an `interface` are 47 of 191 in CodeTriage, 76 of 271 in Writebook, 192 of 482 in Lobsters, and 139 of 486 in Campfire.
+Renames and findings are from [commit 3a77dd4](https://github.com/meganemura/sigfactory/commit/3a77dd4da542f0a16a6f36ee28d4aa3affde90a3), and `interface` is from [commit 73dae12](https://github.com/meganemura/sigfactory/commit/73dae1239ea3cb97e81527778fc0368e475605c7).
+By app, the parameters with an `interface` are 48 of 191 in CodeTriage, 77 of 271 in Writebook, 195 of 482 in Lobsters, and 131 of 486 in Campfire.

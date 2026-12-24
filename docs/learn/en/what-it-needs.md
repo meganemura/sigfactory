@@ -44,12 +44,22 @@ If it can find every call in the app, it writes the type of what they pass.
 
 **Sora**: Every call? There is one!
 
-**Haru**: In your app, yes. But the name `greeting` is also in the code of a gem, `net-imap`.
-So sigfactory cannot be sure that the gem never calls your method.
+**Haru**: In your app, yes. But what about the gems that you use?
+`sigfactory untyped` says why there is no class.
 
-**Sora**: That is a gem for mail. It does not know my class.
+```
+ThankYouNote parameter person of
+method greeting has an interface
+alone, ::Sigfactory::_Needs_name,
+since its class is not known:
+net-imap lib/net/imap.rb:1005
+may call greeting
+```
 
-**Haru**: Probably not. But sigfactory writes no class on a "probably".
+**Sora**: net-imap? That is a gem for mail. It does not know my class.
+
+**Haru**: Probably not. But the name `greeting` is in the code of that gem too.
+sigfactory writes no class on a "probably".
 
 **Sora**: And with a name that nobody else uses?
 
@@ -61,10 +71,6 @@ def for_customer:
 ```
 
 **Sora**: Now it is a `Customer`!
-
-::: note
-`.sigfactory/results.json` says which gem it was, and which line.
-:::
 
 ::: note
 This is for a Rails app. If you write a gem, sigfactory cannot see the code of the people who use it, so the arguments of a `public` method stay `untyped`.
@@ -374,11 +380,11 @@ If the method only tests the argument in an `if`, sigfactory writes `top`.
 gave 5 parameters an interface
 of what the body needs, …
 4 the type of the place it is
-handed on to; 3 more take
+handed on to; 6 more take
 any value
 ```
 
-**Sora**: Five have an `interface`, four have the type of the place they go to, and three more can be anything.
+**Sora**: Five have an `interface`, four have the type of the place they go to, and six more can be anything.
 
 **Haru**: All the types in this chat come with `infer_types`, which is off by default.
 We sometimes find code where an `interface` asks for too much, and fix that. This is one reason why it is not on by default yet.

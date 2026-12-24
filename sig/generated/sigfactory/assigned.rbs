@@ -332,7 +332,6 @@ module Sigfactory
       def apart_from_kernel?: (Prism::Node, ?Set[String]) -> bool
 
       # Whether a call of the name with no receiver ends the path. raise and
-      # Whether a call of the name with no receiver ends the path. raise and
       # fail end it, and render and the redirects end a before_action's,
       # only as the library defines them: a definition of the name anywhere in
       # the app's texts, by any way ClosedWorld reads, may be the one the

@@ -600,7 +600,9 @@ class OutlineTest < Minitest::Test
     RUBY
     output, status = Open3.capture2e(RbConfig.ruby, "-e", report, stdin_data: text)
     assert status.success?, output
-    assert_equal output.lines(chomp: true).sort, %w[Probe Settings Both].flat_map { methods_of(text, _1) }.sort
+    # Ruby 3.4's own file names the parameters, and a later one does not.
+    kinds = ->(lines) { lines.map { |line| line.gsub(/\["(\w+)", "[^"]*"\]/, '\1') }.sort }
+    assert_equal kinds.call(output.lines(chomp: true)), kinds.call(%w[Probe Settings Both].flat_map { methods_of(text, _1) })
     # Active Support's delegate is another one, and a name of no literal is skipped.
     assert_equal [], methods_of("class Probe\n  delegate size: :@list\n  def_delegators :@list, *NAMES\n  def_delegator :@list, name\n  def_delegators\nend\n", "Probe")
   end
