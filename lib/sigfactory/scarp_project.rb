@@ -15,6 +15,7 @@ require_relative "checker/asked_defs"
 require_relative "assigned"
 require_relative "declarations"
 require_relative "checker/declared_overloads"
+require_relative "checker/nil_arguments"
 
 module Sigfactory
   # A project that scarp type checks: a checker that reports what Steep
@@ -918,8 +919,34 @@ module Sigfactory
       return false if !entries.empty? && raise_ends?(call) && entries.all? { _1["return_type"] == "bot" && raising_entry?(_1) }
 
       entries.empty? || entries.any? { |entry|
-        (entry["kind"] != "typed" && !(entry["kind"] == "untyped" && @untyped_answers.key?(call.children[1].to_s))) || !entry["return_type"] || %w[bot untyped].include?(entry["return_type"])
+        (entry["kind"] != "typed" && !(entry["kind"] == "untyped" && @untyped_answers.key?(call.children[1].to_s)) && !entry["nil_refused"]) || !entry["return_type"] || %w[bot untyped].include?(entry["return_type"])
       }
+    end
+
+    # Marks the refused calls that still give what their method declares
+    # (NilArguments). A call with another diagnostic anywhere in it keeps its
+    # doubt.
+    # @rbs file: Hash[String, untyped]
+    #: (Hash[String, untyped]) -> void
+    def mark_nil_refused(file)
+      return if file["nil_refused_marked"]
+
+      file["nil_refused_marked"] = true
+      refused = (file["calls"] || []).select { _1["kind"] == "error" && !["untyped", "bot", nil].include?(_1["return_type"]) }
+      refused.each do |entry|
+        first, last = range_in(entry).each_slice(2).to_a
+        found = (file["diagnostics"] || []).select do |row|
+          from, to = range_in(row).each_slice(2).to_a
+          (first <=> from).to_i <= 0 && (to <=> last).to_i <= 0
+        end
+        next if found.empty? || !found.all? { _1["code"] == NilArguments::ID && (type = NilArguments.refused_type(_1["header"].to_s)) && NilArguments.plain?(type) }
+
+        names = entry["method_decls"] || [] #: Array[String]
+        entry["nil_refused"] = !names.empty? && names.all? do |name|
+          overloads = declared_overloads.of(name)
+          overloads && NilArguments.settled?(overloads, shapes_of(entry)) && declared_overloads.files_of(name).all? { NilArguments.rubys?(_1) }
+        end
+      end
     end
 
     # Whether scarp typed the call untyped, by every entry at its place.
@@ -946,6 +973,7 @@ module Sigfactory
     # @rbs parents: Hash[untyped, untyped]
     #: (Hash[String, untyped], untyped, Hash[untyped, untyped]) -> Hash[String, untyped]
     def with_compound_writes(file, root, parents)
+      mark_nil_refused(file)
       calls = (file["calls"] || []).reject { _1["built"] }.group_by { [range_in(_1), _1["method_name"]] }
       held = Set.new #: Set[[Integer, Integer, String]]
       [root, *parents.keys].each do |node|
@@ -1015,6 +1043,7 @@ module Sigfactory
 
         partial_writes << [entry.dig("start", "line"), entry.dig("start", "column"), entry.fetch("name")]
       end
+      mark_nil_refused(file)
       calls = (file["calls"] || []).reject { _1["built"] }.group_by { [range_in(_1), _1["method_name"]] }
       writes = Set.new #: Set[[Integer, Integer, String]]
       (file["assignments"] || []).each do |entry|

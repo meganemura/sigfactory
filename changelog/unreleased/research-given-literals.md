@@ -16,3 +16,4 @@
   - A length of time that a class body hands to a call (`retry_on Timeout::Error, wait: 5.seconds`) keeps only the lines of that statement untyped, not every line of the class.
   - A method that raises where a value is nil (`if token.nil? then raise ... else token end`) keeps the type of its other branch, also where the test is of a parameter.
   - A variable that a module of the app writes has a type where a text mixes the module into a library's class while the app starts (`controller.include Authentication` in an initializer). What any class writes to a variable of that name joins the type.
+  - A method that ends with a call of Ruby's own that the checker refuses only because an argument may be nil (`URI.parse(name)`) has the type that the call gives. The refused argument is still reported.

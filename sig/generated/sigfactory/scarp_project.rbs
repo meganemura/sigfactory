@@ -361,6 +361,13 @@ module Sigfactory
     # : (untyped, untyped, bool) -> bool
     def partial_send?: (untyped, untyped, bool) -> bool
 
+    # Marks the refused calls that still give what their method declares
+    # (NilArguments). A call with another diagnostic anywhere in it keeps its
+    # doubt.
+    # @rbs file: Hash[String, untyped]
+    # : (Hash[String, untyped]) -> void
+    def mark_nil_refused: (Hash[String, untyped]) -> void
+
     # Whether scarp typed the call untyped, by every entry at its place.
     # @rbs n: untyped
     # @rbs calls: untyped

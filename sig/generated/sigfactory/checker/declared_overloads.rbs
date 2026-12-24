@@ -49,6 +49,12 @@ module Sigfactory
     # : (Array[String], Array[Overloads::Call]) -> bool
     def agree?: (Array[String], Array[Overloads::Call]) -> bool
 
+    # The texts that write the class or module of a method as a call names
+    # it: the ones whose declarations can hold the method.
+    # @rbs name: String
+    # : (String) -> Array[String]
+    def files_of: (String) -> Array[String]
+
     # The overloads of a method as a call names it ("::Shop#price",
     # "::Shop.new"), nil where the texts do not settle them.
     # @rbs name: String
