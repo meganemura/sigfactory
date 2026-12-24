@@ -242,6 +242,27 @@ module Sigfactory
       written.start_with?("::") ? written.delete_prefix("::") : [nesting, written].compact.join("::")
     end
 
+    # A text without one of these words runs no other as code.
+    RUNS = /\b(?:#{EVALS.join("|")}|load)\b/ #: Regexp
+
+    # Whether a text may run another one, such as a file that it reads, with a
+    # class or a module as self: an eval of code that is no literal, or a load
+    # into a module. The top of a text is then no proof that self is Ruby's main.
+    # @rbs text: String
+    #: (String) -> bool
+    def self.runs_text?(text)
+      return false unless text.match?(RUNS)
+
+      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes.any? do |node|
+        nodes.concat(node.compact_child_nodes)
+        next false unless node.is_a?(Prism::CallNode)
+
+        name, given = sent(node)
+        name == :load ? given.size > 1 : EVALS.include?(name) && !given.empty? && !given.first.is_a?(Prism::StringNode)
+      end
+    end
+
     # The full names of the modules a text defines, and the last names of the
     # constants it writes: a constant may hold a module of a library under a
     # name of the app's.

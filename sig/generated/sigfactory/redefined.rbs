@@ -151,6 +151,16 @@ module Sigfactory
     # : (Prism::ModuleNode | Prism::ClassNode, String?) -> String
     def self.nested_name: (Prism::ModuleNode | Prism::ClassNode, String?) -> String
 
+    # A text without one of these words runs no other as code.
+    RUNS: Regexp
+
+    # Whether a text may run another one, such as a file that it reads, with a
+    # class or a module as self: an eval of code that is no literal, or a load
+    # into a module. The top of a text is then no proof that self is Ruby's main.
+    # @rbs text: String
+    # : (String) -> bool
+    def self.runs_text?: (String) -> bool
+
     # The full names of the modules a text defines, and the last names of the
     # constants it writes: a constant may hold a module of a library under a
     # name of the app's.

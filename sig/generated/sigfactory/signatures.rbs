@@ -2055,12 +2055,14 @@ module Sigfactory
       # A method of the name in a module that a text mixes into a value: the
       # value may be a class below the owner, or an object of it. A class that
       # the text has just made is below no other class than Object, and a module
-      # that the owner holds already moves ahead of it only by a prepend.
+      # that the owner holds already moves ahead of it only by a prepend. behind
+      # asks for the ones that stand on Object alone too, where a super looks.
       # @rbs owner: String
       # @rbs name: String
       # @rbs overrides: Overrides
-      # : (String, String, Overrides) -> String?
-      def spread_ahead: (String, String, Overrides) -> String?
+      # @rbs behind: bool
+      # : (String, String, Overrides, ?behind: bool) -> String?
+      def spread_ahead: (String, String, Overrides, ?behind: bool) -> String?
 
       # What the texts mix into the class or module where no outline holds it.
       # @rbs name: String

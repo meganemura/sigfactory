@@ -3586,14 +3586,16 @@ module Sigfactory
       # A method of the name in a module that a text mixes into a value: the
       # value may be a class below the owner, or an object of it. A class that
       # the text has just made is below no other class than Object, and a module
-      # that the owner holds already moves ahead of it only by a prepend.
+      # that the owner holds already moves ahead of it only by a prepend. behind
+      # asks for the ones that stand on Object alone too, where a super looks.
       # @rbs owner: String
       # @rbs name: String
       # @rbs overrides: Overrides
-      #: (String, String, Overrides) -> String?
-      def spread_ahead(owner, name, overrides)
+      # @rbs behind: bool
+      #: (String, String, Overrides, ?behind: bool) -> String?
+      def spread_ahead(owner, name, overrides, behind: false)
         spread = overrides.spread
-        spread = overrides.fresh.merge(spread) if OBJECT_ANCESTORS.include?(owner) || namespace_named(owner)&.kind != "class"
+        spread = overrides.fresh.merge(spread) if behind || OBJECT_ANCESTORS.include?(owner) || namespace_named(owner)&.kind != "class"
         return if spread.empty?
 
         own = [owner, *ancestors_of(owner, false).map(&:first)].to_set { last_name(_1) }
@@ -3636,7 +3638,7 @@ module Sigfactory
         open = line.find { |held, _| loose.include?(held) }
         return "what #{open[0]} mixes in or inherits" if open
 
-        handed = spread_ahead(owner, name, overrides)
+        handed = spread_ahead(owner, name, overrides, behind: true)
         return handed.delete_suffix(",") if handed
 
         late = line.find { |held, kind| late_mixins(held).any? { (_1.how == :extend) == (kind == :singleton) } }
