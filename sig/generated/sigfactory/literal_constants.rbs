@@ -113,6 +113,9 @@ module Sigfactory
     # defined again, may write a constant: some call runs it.
     WRITERS: Array[String]
 
+    # The calls that make one class for a constant.
+    MAKES: Array[String]
+
     # The calls that make a method, or an enumerator, that runs another by
     # its name.
     FORWARDERS: Array[Symbol]
@@ -178,7 +181,8 @@ module Sigfactory
 
     # One write of a constant. path is its full name where the text settles
     # it: a statement of a class or module body, nested by plain names.
-    # value is the node written, nil where the text does not show it.
+    # value is the node written, nil where the text does not show it, and
+    # opened says that a class or module statement writes it.
     class Write < Data
       attr_reader name(): String
 
@@ -186,12 +190,14 @@ module Sigfactory
 
       attr_reader value(): Prism::Node?
 
-      def self.new: (String name, String? path, Prism::Node? value) -> instance
-                  | (name: String, path: String?, value: Prism::Node?) -> instance
+      attr_reader opened(): bool
 
-      def self.members: () -> [ :name, :path, :value ]
+      def self.new: (String name, String? path, Prism::Node? value, bool opened) -> instance
+                  | (name: String, path: String?, value: Prism::Node?, opened: bool) -> instance
 
-      def members: () -> [ :name, :path, :value ]
+      def self.members: () -> [ :name, :path, :value, :opened ]
+
+      def members: () -> [ :name, :path, :value, :opened ]
     end
 
     # The type of each constant, by its path, that the texts settle.
@@ -334,8 +340,9 @@ module Sigfactory
       # @rbs name: String?
       # @rbs value: Prism::Node?
       # @rbs path: String?
-      # : (String?, ?Prism::Node?, ?String?) -> void
-      def write: (String?, ?Prism::Node?, ?String?) -> void
+      # @rbs opened: bool
+      # : (String?, ?Prism::Node?, ?String?, ?opened: bool) -> void
+      def write: (String?, ?Prism::Node?, ?String?, ?opened: bool) -> void
 
       # : (String) -> void
       def define: (String) -> void
@@ -559,6 +566,14 @@ module Sigfactory
       # @rbs writes: Array[Write]
       # : (String, Array[Write]) -> String?
       def named_class: (String, Array[Write]) -> String?
+
+      # Whether the texts give the name to a class by class statements alone or
+      # by one write of a class made there. What another write gives may turn on the
+      # run, as `Pause = ENV["A"] ? ::Rest : ::Pause` does, and the booted app
+      # says only what it gave there.
+      # @rbs name: String
+      # : (String) -> bool
+      def one_class?: (String) -> bool
 
       # The name of the constant whose very value a value is.
       # : (Prism::Node?) -> String?

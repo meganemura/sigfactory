@@ -112,6 +112,8 @@ module Sigfactory
     # defined again, may write a constant: some call runs it.
     WRITERS = %w[const_set eval class_eval module_eval instance_eval stub_const stub_consts as_stubbed_const const_missing const_added
                  autoload concerning define_method define_singleton_method load].freeze #: Array[String]
+    # The calls that make one class for a constant.
+    MAKES = %w[Struct.new Data.define Class.new].freeze #: Array[String]
     # The calls that make a method, or an enumerator, that runs another by
     # its name.
     FORWARDERS = %i[delegate def_delegator def_delegators def_instance_delegator def_instance_delegators instance_delegate def_single_delegator
@@ -166,11 +168,13 @@ module Sigfactory
 
     # One write of a constant. path is its full name where the text settles
     # it: a statement of a class or module body, nested by plain names.
-    # value is the node written, nil where the text does not show it.
+    # value is the node written, nil where the text does not show it, and
+    # opened says that a class or module statement writes it.
     Write = Data.define(
       :name, #: String
       :path, #: String?
-      :value #: Prism::Node?
+      :value, #: Prism::Node?
+      :opened #: bool
     )
 
     # The type of each constant, by its path, that the texts settle.
@@ -389,7 +393,7 @@ module Sigfactory
         when Prism::ClassNode, Prism::ModuleNode
           path = Outline.written(node.constant_path)
           # `class A::B` opens A as well, a class or a module and no literal.
-          path ? path.split("::").each { write(_1) } : write(nil)
+          path ? path.split("::").each { write(_1, opened: true) } : write(nil)
           nesting = nested(nesting, path)
         when Prism::SymbolNode, Prism::StringNode, Prism::XStringNode
           spell(node.unescaped, key: @keys.include?(node)) unless @known.include?(node)
@@ -450,9 +454,10 @@ module Sigfactory
       # @rbs name: String?
       # @rbs value: Prism::Node?
       # @rbs path: String?
-      #: (String?, ?Prism::Node?, ?String?) -> void
-      def write(name, value = nil, path = nil)
-        name ? @writes << Write.new(name:, path:, value:) : @unknown = true
+      # @rbs opened: bool
+      #: (String?, ?Prism::Node?, ?String?, ?opened: bool) -> void
+      def write(name, value = nil, path = nil, opened: false)
+        name ? @writes << Write.new(name:, path:, value:, opened:) : @unknown = true
       end
 
       #: (String) -> void
@@ -1009,9 +1014,23 @@ module Sigfactory
       def named_class(written, writes)
         names = writes.map { |write| (path = write.path) && @held[path] }.uniq
         name = names.first
-        return if name.nil? || names.size > 1
+        return if name.nil? || names.size > 1 || !one_class?(written.split("::").last.to_s)
 
         "::#{name}" if "::#{name}".end_with?("::#{written.delete_prefix("::")}") && !@answered.call("new", [name], true)
+      end
+
+      # Whether the texts give the name to a class by class statements alone or
+      # by one write of a class made there. What another write gives may turn on the
+      # run, as `Pause = ENV["A"] ? ::Rest : ::Pause` does, and the booted app
+      # says only what it gave there.
+      # @rbs name: String
+      #: (String) -> bool
+      def one_class?(name)
+        given = @named.fetch(name) { return true }
+        return true if given.all?(&:opened)
+
+        made = given.first&.value
+        given.one? && made.is_a?(Prism::CallNode) && MAKES.include?("#{made.receiver&.slice.to_s.delete_prefix("::")}.#{made.name}")
       end
 
       # The name of the constant whose very value a value is.
