@@ -1981,6 +1981,31 @@ module Sigfactory
     # : (Results::Decisions, Array[Results::Method], Array[Results::Result], Array[Parameters::Call], Hash[String, String], Signatures::Writer, Facts, Declarations) -> Results::Decisions
     def with_void: (Results::Decisions, Array[Results::Method], Array[Results::Result], Array[Parameters::Call], Hash[String, String], Signatures::Writer, Facts, Declarations) -> Results::Decisions
 
+    # The reader of the places that name the app's methods.
+    # @rbs texts: Hash[String, String]
+    # @rbs writer: Signatures::Writer
+    # @rbs facts: Facts
+    # @rbs types: Hash[[String, Integer, String], Array[String]] -- what the checker gave the receiver of each call
+    # : (Hash[String, String], Signatures::Writer, Facts, Hash[[String, Integer, String], Array[String]]) -> VoidResults
+    def void_reader: (Hash[String, String], Signatures::Writer, Facts, Hash[[ String, Integer, String ], Array[String]]) -> VoidResults
+
+    # Whether one object may answer the methods of both of two classes or
+    # modules.
+    # @rbs writer: Signatures::Writer
+    # : (Signatures::Writer) -> ^(String?, String) -> bool
+    def meeting: (Signatures::Writer) -> ^(String?, String) -> bool
+
+    # Which reads of a controller's variables come after a write.
+    # @rbs code: Assigned::Code
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs writer: Signatures::Writer
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs replaced: Set[[String, Integer]] -- the defs that other code may give another body
+    # @rbs mixed: Set[String?] -- the modules that code mixes in while it runs, nil for one it does not name
+    # : (Assigned::Code, Hash[String, String], Facts, Signatures::Writer, Receivers::Hierarchy, Set[[String, Integer]], Set[String?]) -> WrittenFirst
+    def written_first: (Assigned::Code, Hash[String, String], Facts, Signatures::Writer, Receivers::Hierarchy, Set[[ String, Integer ]], Set[String?]) -> WrittenFirst
+
     # The methods typed as an Array whose def gives a new list of one fixed
     # length and that were not asked about before, each with that length
     # and its type. A method with a family keeps its Array type: the family
@@ -2428,8 +2453,9 @@ module Sigfactory
     # contract that reads those bodies stands in the app, nil elsewhere.
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
-    # : (Hash[String, String], Facts) -> ViewVariables::Decision?
-    def view_variables: (Hash[String, String], Facts) -> ViewVariables::Decision?
+    # @rbs ahead: WrittenFirst?
+    # : (Hash[String, String], Facts, ?WrittenFirst?) -> ViewVariables::Decision?
+    def view_variables: (Hash[String, String], Facts, ?WrittenFirst?) -> ViewVariables::Decision?
 
     # The decisions RESULTS holds for the project's code as it is now, nil
     # when it holds none for it.

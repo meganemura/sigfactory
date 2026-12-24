@@ -104,6 +104,7 @@ require_relative "view_variables"
 require_relative "block_self"
 require_relative "bot_results"
 require_relative "void_results"
+require_relative "written_first"
 require_relative "written_values"
 require_relative "jar_writes"
 require_relative "view_writes"
@@ -4506,6 +4507,13 @@ module Sigfactory
       widened = Widened.new
       apart_writes = ENV["SIGFACTORY_COLLECTION_WRITES"] == "1"
       concerns = Assigned.concerns(code, facts.controllers, hierarchy)
+      ahead = nil #: WrittenFirst?
+      unless plain?
+        ahead = written_first(code, texts, facts, writer, hierarchy, redefined.keys.to_set, mixins.map(&:first).to_set)
+        concerns = concerns.map { |row| row.reason && ahead.reason(row.owner, row.name).nil? ? row.with(reason: nil) : row }
+        pairs = code.classes.keys.select { ahead.controller?(_1) }.flat_map { |name| code.written(name).map { [name, _1.to_s] } } #: Array[[String, String]]
+        settled += pairs.reject { settled.include?(_1) }.select { |name, variable| ahead.reason(name, variable).nil? }
+      end
       shapes = call_shapes(texts, facts, every_text, writes)
       replaced = Replaced.writes(code, facts.controllers)
       lets = memoized(texts, facts).map { |path, owner, name, line, refused| [path, owner, name, line, refused || named[[path, line]]] } #: Array[[String, String, String, Integer, String?]]
@@ -4828,7 +4836,7 @@ module Sigfactory
         variables = Workspace.set_writes(variables, sets, related, hierarchy: reached_hosts, unread: written_apart)
         variables = Workspace.set_writes(variables, unshown, related, by: "the writer that a call makes")
         variables = Workspace.set_writes(variables, rooted, by: "a method of every object")
-        views ||= view_variables(texts, facts)
+        views ||= view_variables(texts, facts, ahead)
         variables += views.variables(variables, assignments) if views
         variables = foreign_writes(variables)
         variables = Workspace.set_writes(variables, sets, related, hierarchy: reached_hosts, unread: written_apart)
@@ -5171,22 +5179,68 @@ module Sigfactory
                                 through: moves ? VoidResults::RUNS_MIGRATION : VoidResults::RUNS_ACTION, arounds: found.flat_map { actions.fetch(_1, []) }.uniq)
       end
       types = calls.group_by { [_1.path, _1.line, _1.name] }.transform_values { |rows| rows.map { _1.receiver_type || "untyped" }.uniq } #: Hash[[String, Integer, String], Array[String]]
+      reader = void_reader(texts, writer, facts, types)
+      related = meeting(writer)
+      dropped = reader.dropped(asked, related).to_set { [_1.owner, _1.name, _1.singleton] } & untyped
+      decisions.with(methods: decisions.methods.map { |row| dropped.include?([row.owner, row.name, row.singleton]) ? row.with(type: "void", reason: nil) : row })
+    end
+
+    # The reader of the places that name the app's methods.
+    # @rbs texts: Hash[String, String]
+    # @rbs writer: Signatures::Writer
+    # @rbs facts: Facts
+    # @rbs types: Hash[[String, Integer, String], Array[String]] -- what the checker gave the receiver of each call
+    #: (Hash[String, String], Signatures::Writer, Facts, Hash[[String, Integer, String], Array[String]]) -> VoidResults
+    def void_reader(texts, writer, facts, types)
       others = other_texts(texts.keys + facts.templates.map(&:path))
       ruby, words = others.partition { |path, text| !path.end_with?(".erb", ".haml", ".slim", ".yml", ".yaml") && Prism.parse(text).success? }
       pages, unread = facts.templates.partition { |page| page.code && Prism.parse(page.code.to_s).success? }
       raw = unread.filter_map { |page| (file = File.join(@root, page.path)) && File.file?(file) ? File.read(file, encoding: "UTF-8").scrub : nil }
-      reader = VoidResults.new(texts.merge(ruby.to_h), pages.to_h { [_1.path, _1.code.to_s] }, words.map(&:last) + raw, ->(owner, above) { writer.held_with?(owner.delete_prefix("::"), above) }, types,
+      VoidResults.new(texts.merge(ruby.to_h), pages.to_h { [_1.path, _1.code.to_s] }, words.map(&:last) + raw, ->(owner, above) { writer.held_with?(owner.delete_prefix("::"), above) }, types,
                                relations: facts.models.flat_map { |model| model.associations.map(&:name) }.to_set,
                                owned: ->(name) { writer.own_kind(name.delete_prefix("::")) }, mixed: ->(owner, above) { writer.written_on?(owner.delete_prefix("::"), above) },
                                code: words.map { |path, text| path.end_with?(".yml", ".yaml", ".json", ".md") ? text.scan(/<%.*?%>/m).join("\n") : text } + raw)
-      related = lambda do |one, other|
+    end
+
+    # Whether one object may answer the methods of both of two classes or
+    # modules.
+    # @rbs writer: Signatures::Writer
+    #: (Signatures::Writer) -> ^(String?, String) -> bool
+    def meeting(writer)
+      lambda do |one, other|
         next true if one.nil?
 
         near, far = [one, other].map { _1.delete_prefix("::") } #: [String, String]
         %i[instance singleton].any? { |kind| writer.meet?(near, far, kind) }
       end
-      dropped = reader.dropped(asked, related).to_set { [_1.owner, _1.name, _1.singleton] } & untyped
-      decisions.with(methods: decisions.methods.map { |row| dropped.include?([row.owner, row.name, row.singleton]) ? row.with(type: "void", reason: nil) : row })
+    end
+
+    # Which reads of a controller's variables come after a write.
+    # @rbs code: Assigned::Code
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs writer: Signatures::Writer
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs replaced: Set[[String, Integer]] -- the defs that other code may give another body
+    # @rbs mixed: Set[String?] -- the modules that code mixes in while it runs, nil for one it does not name
+    #: (Assigned::Code, Hash[String, String], Facts, Signatures::Writer, Receivers::Hierarchy, Set[[String, Integer]], Set[String?]) -> WrittenFirst
+    def written_first(code, texts, facts, writer, hierarchy, replaced, mixed)
+      others = Assigned.run(other_texts(texts.keys + facts.templates.map(&:path))).select { |path, text| !path.end_with?(".yml", ".yaml") && Prism.parse(text).success? }
+      hidden = facts.namespaces.flat_map { |space| space.defined_methods.select { _1.visibility == "private" && !_1.singleton }.map { |one| ["::#{space.name.delete_prefix("::")}", one.name] } }.to_set
+      bare = mixed.to_set { _1&.delete_prefix("::") }
+      # The reader takes a second or two, so it waits until a def is asked for.
+      reader = nil #: VoidResults?
+      related = meeting(writer)
+      WrittenFirst.new(code, Assigned.run(texts).merge(others), facts.controllers, hierarchy,
+        runs: ->(owner, other) { bare.include?(nil) || bare.include?(other.delete_prefix("::")) || writer.holds?(owner.delete_prefix("::"), other.delete_prefix("::")) },
+        hidden: ->(owner, name) { hidden.include?([owner, name]) },
+        library: ->(owner, name) { writer.library_above?(owner.delete_prefix("::"), false, name) },
+        replaced:,
+        callers: lambda do |controller, row, private|
+          asks = (reader ||= void_reader(texts, writer, facts, {})) #: VoidResults
+          asked = VoidResults::Asked.new(owner: controller.name, name: row.name.to_s, singleton: false, places: [[row.path, row.line]], hidden: private, action: true, through: VoidResults::RUNS_ACTION, arounds: [])
+          asks.callers(asked, related)&.map { [_1.path, _1.line] }
+        end)
     end
 
     # The methods typed as an Array whose def gives a new list of one fixed
@@ -6288,11 +6342,12 @@ module Sigfactory
     # contract that reads those bodies stands in the app, nil elsewhere.
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
-    #: (Hash[String, String], Facts) -> ViewVariables::Decision?
-    def view_variables(texts, facts)
+    # @rbs ahead: WrittenFirst?
+    #: (Hash[String, String], Facts, ?WrittenFirst?) -> ViewVariables::Decision?
+    def view_variables(texts, facts, ahead = nil)
       return if facts.templates.none?(&:code) || Contracts.unrendered(@contracts, facts.bodies, Templates::RENDER)
 
-      ViewVariables::Decision.new(texts, facts, Templates.viewed(facts, @contracts), replaced: replaced_halts(texts, facts))
+      ViewVariables::Decision.new(texts, facts, Templates.viewed(facts, @contracts), replaced: replaced_halts(texts, facts), ahead:)
     end
 
     # The decisions RESULTS holds for the project's code as it is now, nil

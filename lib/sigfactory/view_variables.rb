@@ -397,6 +397,7 @@ module Sigfactory
       # @rbs @templates: Array[Facts::Template]
       # @rbs @rows: Hash[[String, String], Results::Variable]
       # @rbs @code: Assigned::Code
+      # @rbs @ahead: WrittenFirst?
       # @rbs @texts: Hash[String, String]
       # @rbs @sites: Array[Site]
       # @rbs @actions: Hash[String, Set[[String, Integer]]]
@@ -413,8 +414,10 @@ module Sigfactory
       # @rbs facts: Facts
       # @rbs templates: Array[Facts::Template]
       # @rbs replaced: Set[Symbol]?
-      #: (Hash[String, String], Facts, Array[Facts::Template], ?replaced: Set[Symbol]?) -> void
-      def initialize(texts, facts, templates, replaced: nil)
+      # @rbs ahead: WrittenFirst? -- which before_action writes a variable, by the def the booted app runs
+      #: (Hash[String, String], Facts, Array[Facts::Template], ?replaced: Set[Symbol]?, ?ahead: WrittenFirst?) -> void
+      def initialize(texts, facts, templates, replaced: nil, ahead: nil)
+        @ahead = ahead
         @writes = {}
         @facts = facts
         @templates = templates.select(&:code)
@@ -589,9 +592,12 @@ module Sigfactory
         mailer = mailer?(owner)
         return safe_layout(template, name, owner, mailer) if full.match?(LAYOUT)
         family = family(owner)
+        others = running(template, controller, action, family)
+        return [nil, others] if others.is_a?(String)
+
         @sites.each do |site|
           next unless renders?(site, full, action, family)
-          next if in_action?(site, owner)
+          next if [controller, *others].any? { |each| in_action?(site, each.name) }
           next if allowed_outside?(site, name, owner, full, action)
           helper = allowed_helper?(site, name, owner, template, full, action)
           next if helper == true
@@ -602,12 +608,43 @@ module Sigfactory
 
           return [nil, "#{place} renders #{template.path} outside an action of #{owner.delete_prefix("::")}"]
         end
-        descendant = @controllers.values.find { _1.name != owner && family.include?(_1.name) && _1.actions.include?(action) }
-        if descendant
-          return [nil, "#{descendant.name.delete_prefix("::")} runs the action #{action} too"]
+        owners, reason = page_actions(controller, full, action, name, mailer, template.path)
+        return [nil, reason] unless owners
+
+        others.each do |each|
+          found, reason = page_actions(each, full, action, name, mailer, template.path)
+          return [nil, reason] if found.nil? && reason != unrendered(each.name, template.path)
+
+          owners += found.to_a
         end
-        page_actions(controller, full, action, name, mailer, template.path)
+        [owners, nil]
       end
+
+      # The other controllers that render the owner's page, or the reason one
+      # may that the facts do not name. A controller finds a page in its own
+      # folder and in those of the classes above it, so one below the owner
+      # may render the page and one above it may not, and the booted app says
+      # which do for an action of the page's name.
+      # @rbs template: Facts::Template
+      # @rbs controller: Facts::Controller
+      # @rbs action: String
+      # @rbs family: Set[String]
+      #: (Facts::Template, Facts::Controller, String, Set[String]) -> (Array[Facts::Controller] | String)
+      def running(template, controller, action, family)
+        owner = controller.name
+        near = @controllers.values.select { _1.name != owner && family.include?(_1.name) }.sort_by(&:name)
+        listed = template.default_render
+        unless listed.include?("#{owner}##{action}")
+          first = near.find { _1.actions.include?(action) }
+          return "#{first.name.delete_prefix("::")} runs the action #{action} too" if first
+        end
+        near.select { |each| listed.include?("#{each.name}##{action}") || (!each.actions.include?(action) && @code.descends?(each.name, owner)) }
+      end
+
+      # @rbs owner: String
+      # @rbs path: String
+      #: (String, String) -> String
+      def unrendered(owner, path) = "no action of #{owner.delete_prefix("::")} renders #{path}"
 
       # @rbs controller: Facts::Controller
       # @rbs full: String
@@ -639,7 +676,7 @@ module Sigfactory
           reached = true
           return [nil, "the action #{action}, which only the template makes, can render it before a write"] unless entered?(controller, action, name)
         end
-        return [nil, "no action of #{owner.delete_prefix("::")} renders #{path}"] unless reached
+        return [nil, unrendered(owner, path)] unless reached
 
         [[owner], nil]
       end
@@ -678,6 +715,8 @@ module Sigfactory
       # @rbs name: String
       #: (Facts::Controller, String) -> bool
       def always_entered?(controller, name)
+        return true if @ahead&.enters?(controller.name, nil, name)
+
         verdict = Assigned::Verdict.new(@code, @facts.controllers, controller.name, name.to_sym)
         constructor = @code.find(controller.name, :initialize)
         if constructor
@@ -763,6 +802,8 @@ module Sigfactory
       # @rbs name: String
       #: (Facts::Controller, String, String) -> bool
       def entered?(controller, action, name)
+        return true if @ahead&.enters?(controller.name, action, name)
+
         verdict = Assigned::Verdict.new(@code, @facts.controllers, controller.name, name.to_sym)
         constructor = @code.find(controller.name, :initialize)
         if constructor
