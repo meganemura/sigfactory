@@ -5095,7 +5095,7 @@ module Sigfactory
         variables = Workspace.set_writes(variables, rooted, by: "a method of every object")
         variables = Workspace.mixed_writes(variables, assignments, mixins, modules, writers: attributes)
         shown_writes = assignments.map { [_1.owner.to_s.delete_prefix("::"), _1.name, "#{_1.path}:#{_1.line}", _1.type] } + attributes.map { |owner, name| [owner.delete_prefix("::"), name, "an attribute writer of #{owner}", nil] } #: Array[[String, String, String, String?]]
-        variables = Placed.settle(variables, shown_writes, reached_hosts, placed)
+        variables = Placed.agreed(Placed.settle(variables, shown_writes, reached_hosts, placed), reached_hosts)
         variables = ClassState.reached(variables, assignments, reached_hosts)
         variables = ClassState.decide(variables, assignments, class_state, sets: [sets, ClassState.landing(reached_hosts, unshown)], any_writer:, hierarchy: reached_hosts)
         found = Results::Decisions.new(

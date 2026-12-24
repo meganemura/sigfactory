@@ -1455,6 +1455,8 @@ module Sigfactory
     CURRENT_NIL: Array[String]
 
     # An arm that a mark can go with: one plain class.
+    # A class, or a model's record as it is before a save, such as
+    # `::Session & ::Session::_Unsaved`, which `create!` gives.
     CURRENT_CLASS: Regexp
 
     # The hidden signature for the CurrentAttributes readers, and the
