@@ -13,7 +13,7 @@
 #   bin/probe --ref origin/research/r2-x CASES.rb   the cases on a branch
 #   bin/probe --ref BRANCH --base main DIR   only the verdicts BRANCH changed
 #   bin/probe --ref BRANCH --all             the same over $SIGFACTORY_PROBE_GATE
-#   bin/probe --base HEAD^1 --shard 0/4 test/probes   a quarter of the known cases, as CI runs them
+#   bin/probe --base HEAD^1 --shard 0/12 --new-holes test/probes   a twelfth of the known cases, as CI runs them
 #
 # Each row is kept in ~/.cache/sigfactory/probe ($SIGFACTORY_PROBE_CACHE), by
 # the trees of lib/, exe/, and the lock, the case, the checker, and the
@@ -134,9 +134,12 @@ module ProbeTool
   KEYS = Hash.new { |locks, key| locks[key] = Mutex.new }
   KEYS_LOCK = Mutex.new
 
-  def cached(kase, checker, sigfactory:, commit:, config:, env:)
+  # With kept_only, a row that no earlier run kept is nil.
+  def cached(kase, checker, sigfactory:, commit:, config:, env:, kept_only: false)
     shop = shop?(kase) ? shop_inputs : ""
-    return run(kase, checker, sigfactory: sigfactory, config: config, env: env) unless commit && shop
+    unless commit && shop
+      return kept_only ? nil : run(kase, checker, sigfactory: sigfactory, config: config, env: env)
+    end
 
     key = Digest::SHA256.hexdigest(JSON.generate([VERDICTS, commit, shop, kase.source, kase.expression, kase.target, checker, config, env.sort, SWITCHES]))
     path = File.join(CACHE, "#{key}.json")
@@ -149,6 +152,8 @@ module ProbeTool
         row.name = kase.name
         return row
       end
+      return if kept_only
+
       row = run(kase, checker, sigfactory: sigfactory, config: config, env: env)
       # An error may be the machine's, as when the run was cut off.
       return row if row.verdict == "error"
@@ -721,6 +726,7 @@ parser = OptionParser.new do |o|
   o.on("-j N", Integer, "cases at once (default #{Etc.nprocessors})") { options[:jobs] = _1 }
 o.on("--holes", "print only HOLE and error rows") { options[:holes_only] = true }
 o.on("--base REF", "run the cases on REF too and print only the verdicts that changed") { options[:base] = ProbeTool.checkout(_1) }
+o.on("--new-holes", "with --base: run REF only for the cases that are a HOLE or an error here, which are all that can fail the run") { options[:new_holes] = true }
 o.on("--shard I/N", "only every Nth case from the Ith (from 0), so N machines share a gate") { i, n = _1.split("/").map { |part| Integer(part) }; options[:shard] = [i, n] }
 o.on("--changes FILE", "with --base: write every row whose verdict or type changed as JSON, for the review queue") { options[:changes] = _1 }
 o.on("--all", "the whole gate folder that $SIGFACTORY_PROBE_GATE names, against origin/main unless --base names another") { options[:all] = true }
@@ -741,6 +747,7 @@ if options[:all]
   options[:base] ||= ProbeTool.checkout("origin/main")
   args << gate
 end
+abort "bin/probe: --new-holes needs --base, and --changes compares every row" if options[:new_holes] && (options[:base].nil? || options[:changes])
 files = args.flat_map do |arg|
   next [arg] unless File.directory?(arg)
 
@@ -771,18 +778,21 @@ abort "bin/probe: no cases" if cases.empty?
 sides = { head: options[:sigfactory] }
 sides[:base] = options[:base] if options[:base]
 commits = sides.transform_values { ProbeTool.commit_of(_1) }
-work = Queue.new
+bad = %w[HOLE error]
+rows = { head: [], base: [] }
+lock = Mutex.new
 # Side by side, not case by case: where the two sides share their code
 # the rows share keys, and a thread that waits on the other side's run of
 # the same key would leave a processor idle.
 # The shops go first, so no processor ends a run alone with one, and a
 # shop's cases go to one thread, since the others would wait for its copy.
-[shops, plain].each do |groups|
-  sides.each_key { |side| groups.each { |group| options[:checkers].each { |checker| work << group.map { [_1, checker, side] } } } }
+work = [shops, plain].flat_map do |groups|
+  sides.keys.flat_map { |side| groups.flat_map { |group| options[:checkers].map { |checker| group.map { [_1, checker, side] } } } }
 end
-work.close
-rows = { head: [], base: [] }
-lock = Mutex.new
+# A case that holds here cannot be a new hole, whatever the base says of
+# it, so its base is read where a row was kept and not run. Which cases
+# those are is known once every one has run here.
+rounds = options[:new_holes] ? work.partition { |group| group.first.last == :head } : [work]
 show = lambda do |row|
   next if options[:holes_only] && !%w[HOLE error].include?(row.verdict)
 
@@ -797,21 +807,27 @@ end
 $stdout.sync = true
 total = cases.size * options[:checkers].size * sides.size
 done = 0
-Array.new([options[:jobs], 1].max) do
-  Thread.new do
-    while (group = work.pop)
-      group.each do |kase, checker, side|
-        row = ProbeTool.cached(kase, checker, sigfactory: sides[side], commit: commits[side], config: options[:config], env: options[:env])
-        lock.synchronize do
-          rows[side] << row
-          done += 1
-          show.call(row) unless $stdout.tty? || options[:base]
-          $stderr.print("\r#{done}/#{total}") if $stderr.tty?
+holed = Set.new
+rounds.each do |groups|
+  queue = Queue.new(groups).close
+  Array.new([options[:jobs], 1].max) do
+    Thread.new do
+      while (group = queue.pop)
+        group.each do |kase, checker, side|
+          spared = options[:new_holes] && side == :base && !holed.include?([kase.name, checker])
+          row = ProbeTool.cached(kase, checker, sigfactory: sides[side], commit: commits[side], config: options[:config], env: options[:env], kept_only: spared)
+          lock.synchronize do
+            rows[side] << row if row
+            holed << [row.name, checker] if side == :head && bad.include?(row.verdict)
+            done += 1
+            show.call(row) unless $stdout.tty? || options[:base]
+            $stderr.print("\r#{done}/#{total}") if $stderr.tty?
+          end
         end
       end
     end
-  end
-end.each(&:join)
+  end.each(&:join)
+end
 ProbeTool::Server.stop
 $stderr.print("\r") if $stderr.tty?
 
@@ -821,7 +837,7 @@ if options[:base]
   before = rows[:base].to_h { [[_1.name, _1.checker], _1] }
   changed = sorted.(rows[:head]).filter_map do |row|
     old = before[[row.name, row.checker]]
-    next if old.verdict == row.verdict && old.type == row.type
+    next if old.nil? || old.verdict == row.verdict && old.type == row.type
 
     line = format("%-7s -> %-7s %-5s %s: %s -> %s", old.verdict, row.verdict, row.checker, row.name, old.type, row.type)
     line += "  (run time: #{row.value})" if row.value
@@ -842,14 +858,13 @@ if options[:changes]
   end
   File.write(options[:changes], JSON.pretty_generate("rows" => rows[:head].size, "changed" => moved))
 end
-bad = %w[HOLE error]
 added = changed.count { !bad.include?(_1) && bad.include?(_2) }
   # The job's log holds every changed row; a new HOLE or error is what
   # stops a change, so it is said again at the end, with the case's file
   # and target, and on GitHub as an annotation and in the job's summary.
   fresh = sorted.(rows[:head]).filter_map do |row|
     old = before[[row.name, row.checker]]
-    [cases.find { _1.name == row.name }, old, row] if !bad.include?(old.verdict) && bad.include?(row.verdict)
+    [cases.find { _1.name == row.name }, old, row] if bad.include?(row.verdict) && !bad.include?(old.verdict)
   end
   said = ->(row) { [row.verdict, row.type].compact.uniq.join(" ") }
   unless fresh.empty?
@@ -868,6 +883,7 @@ added = changed.count { !bad.include?(_1) && bad.include?(_2) }
   end
   gone = changed.count { bad.include?(_1) && !bad.include?(_2) }
   puts "#{rows[:head].size} rows, #{changed.size} changed: #{added} new HOLE or error, #{gone} gone; base has #{rows[:base].count { bad.include?(_1.verdict) }} HOLE or error"
+  puts "#{rows[:head].size - rows[:base].size} rows hold here and were not run on the base" if options[:new_holes]
   puts "skipped #{skipped.size} file#{"s" unless skipped.size == 1} (above)" unless skipped.empty?
   exit(added.zero? ? 0 : 1)
 end
