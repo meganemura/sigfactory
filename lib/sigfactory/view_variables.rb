@@ -660,7 +660,7 @@ module Sigfactory
           found = @facts.namespace(klass) if seen.add?(klass)
           return "#{klass}, a class of a library, may write it" unless found
 
-          mixed = [*found.includes, *found.prepends].map { "::#{_1.delete_prefix("::")}" }.find { !@code.modules.key?(_1) }
+          mixed = [*found.includes, *found.prepends].map { "::#{_1.delete_prefix("::")}" }.find { !@code.modules.key?(_1) && !@facts.namespace(_1.delete_prefix("::")) }
           return "#{mixed.delete_prefix("::")}, a module of a library, may write it" if mixed
 
           klass = found.superclass.to_s.delete_prefix("::")
