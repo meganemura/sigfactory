@@ -241,6 +241,25 @@ class HelperSelfTest < Minitest::Test
     refute_match(/def content_tag:/, interface.([tag]))
   end
 
+  # The interface of a helper asks each view for the methods of helper_method.
+  # Where a view takes no argument for one, an interface that takes any is
+  # more than the view answers, and the checker refused each helper of each
+  # view. Where one view differs from another, the interface stays wide.
+  def test_the_interface_of_a_helper_takes_what_the_views_take
+    shop = Shop.facts
+    read = shop.with(views: shop.views.select { _1.owner == "::ReceiptMailer" })
+    taking = Sigfactory::Results::Decision.new(owner: "::ReceiptMailer::HelperMethods", name: "store_name", singleton: false, type: "::String", reason: nil, pure: false, takes: "::ReceiptMailer#store_name")
+    asked = lambda do |facts, decisions|
+      written = Sigfactory::Signatures.of(facts, Shop.declarations, Shop.outlines, [], decisions)
+      written.fetch("money_helper.rbs")[/^ *interface ::MoneyHelper::_View\n.*?^ *end/m].to_s[/def store_name: (\(.*?\)) \?/, 1]
+    end
+    known = Sigfactory::Results::NONE.with(methods: [taking])
+    assert_equal "(*untyped, **untyped)", asked.(read, Sigfactory::Results::NONE)
+    assert_equal "()", asked.(read, known)
+    other = read.views.first.with(owner: "::OrdersController", helpers: read.views.first.helpers - ["ReceiptMailer::HelperMethods"])
+    assert_equal "(*untyped, **untyped)", asked.(read.with(views: read.views + [other]), known)
+  end
+
   def write(dir, path, text)
     FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
     File.write(File.join(dir, path), text)
