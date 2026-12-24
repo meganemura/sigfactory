@@ -4333,7 +4333,7 @@ module Sigfactory
       macros = Signatures.callback_macros.reject { |name, _| definitions.any? { ClosedWorld.gives?(_1, name) } }
       macros.clear unless SelfArguments.callbacks_stand?(apart.merge(texts)) { defined.include?(_1) }
       selves = passed_selves(texts, written_defs, facts, declared, outlines, iterators, macros)
-      built = LibraryObjects.built(facts.untyped_constants, texts, apart)
+      built = LibraryObjects.built(facts.untyped_constants, facts.templates.filter_map { |one| (code = one.code) && [one.path, code] }.to_h.merge(texts), apart)
       own_roots = (facts.namespaces + outlines).filter_map { _1.name.delete_prefix("::")[/\A\w+/] }.to_set
       placed_there = {} #: Hash[String, Hash[[Integer, String], PlacedArguments::Placed]]
       core_hypotheses = {} #: Hash[String, Array[String]]
@@ -4547,6 +4547,7 @@ module Sigfactory
         of_defaults, paged = paged.partition { default_values.own?(_1) }
         literals = Parameters.defaults(written_defs, default_values.types(of_defaults)) if @closed_world
         paged = paged.map { !_1.keywords.empty? && computed_keys[_1.path].include?([_1.line, _1.name]) ? LiteralArguments.keyless(_1) : _1 }
+        paged = paged.map { LibraryObjects.building(_1, built) }
         unless macro_sends.empty?
           by_macro = lambda do |call|
             first = call.arguments.first
