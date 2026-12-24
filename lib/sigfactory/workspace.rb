@@ -2116,6 +2116,21 @@ module Sigfactory
       row.library.nil? && !methods.empty? && (methods - row.app_methods.map { [_1.name, _1.singleton] }).empty? && [space.includes, space.extends, space.prepends].all?(&:empty?)
     end
 
+    # The modules that only files of the app define, though no autoloader
+    # loads them, as one that an initializer writes and prepends to a class
+    # of a gem: no gem holds the module, a file of the app defines each of
+    # its methods, and it mixes in nothing that could bring others.
+    # @rbs facts: Facts
+    #: (Facts) -> Set[String]
+    def app_modules(facts)
+      found = (facts.outside || []).select do |each|
+        held = each.namespace
+        each.library.nil? && held.kind == "module" && held.includes.empty? && held.prepends.empty? &&
+          held.defined_methods.reject(&:singleton).all? { |method| each.app_methods.any? { _1.name == method.name && !_1.singleton } }
+      end
+      found.to_set { _1.namespace.name }
+    end
+
     # Runs the block with the names that the sends of the app's code call by
     # (GivenNames#sent), which take every caller in the app to see, and with
     # the modules of its libraries, as the facts name them and the signatures
@@ -2703,7 +2718,7 @@ module Sigfactory
       trees = every.transform_values { Prism.parse(_1).value }
       found = [Set.new, Set.new] #: [Set[String], Set[String]]
       trees.each_value { Redefined.modules_in(_1, nil, found) }
-      theirs = library_names(facts)
+      theirs = library_names(facts) - app_modules(facts)
       modules = found[0].reject { |name| theirs.include?(name) || found[1].include?(name.split("::").last.to_s) }.to_set
       ahead = facts.namespaces.to_h { |namespace| [namespace.name.delete_prefix("::"), namespace.prepends.map { _1.delete_prefix("::") }] }
       lines = ancestries(facts, every)
