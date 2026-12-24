@@ -147,7 +147,7 @@ end
 決まったクラスだけを受け取るなら、クラスの名前。いろいろなクラスを受け取るなら、`interface`。
 
 ::: note
-sigfactory にも、引数の `interface` を書く実験中の機能がある。[第9話](what-it-needs.md) の話。
+sigfactory も、引数の `interface` を書くことがある。[第9話](what-it-needs.md) の話。
 :::
 
 ::: summary ソラのまとめ

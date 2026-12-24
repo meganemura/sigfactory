@@ -3,7 +3,7 @@ title: "How it works · Chat 9: What an argument needs"
 ---
 
 ::: summary In this chat
-The type of an argument comes from what the calls pass. When sigfactory cannot find every call, it can write what the value must have, and not what it is. That second part is still an experiment.
+The type of an argument comes from what the calls pass. When sigfactory cannot find every call, it can write what the value must have, and not what it is.
 :::
 
 ## 1. Collect the calls
@@ -28,27 +28,28 @@ ThankYouNote.new
   .greeting(Customer.find(1))
 ```
 
-**Sora**: sigfactory wrote that it returns a `String`. But `person` is still `untyped`.
+**Sora**: In the RBS, it returns a `String`. But `person` has a type I have never seen.
+
+```rbs
+def greeting:
+    (_Needs_name person) -> ::String
+```
+
+**Sora**: I pass only a `Customer`. Why does it not say `Customer`?
+
+**Haru**: We come to `_Needs_name` in part 2. First, why it is not `Customer`.
 
 **Haru**: For an argument, sigfactory first collects the calls of the method.
 If it can find every call in the app, it writes the type of what they pass.
 
 **Sora**: Every call? There is one!
 
-**Haru**: `sigfactory untyped` says why.
+**Haru**: In your app, yes. But the name `greeting` is also in the code of a gem, `net-imap`.
+So sigfactory cannot be sure that the gem never calls your method.
 
-```
-ThankYouNote parameter person of
-method greeting: net-imap
-lib/net/imap.rb:1005 may call
-greeting, so sigfactory leaves its
-parameters untyped
-```
+**Sora**: That is a gem for mail. It does not know my class.
 
-**Sora**: net-imap? That is a gem for mail. It does not know my class.
-
-**Haru**: Probably not. But the name `greeting` is in the code of that gem too.
-sigfactory writes no type on a "probably".
+**Haru**: Probably not. But sigfactory writes no class on a "probably".
 
 **Sora**: And with a name that nobody else uses?
 
@@ -60,6 +61,10 @@ def for_customer:
 ```
 
 **Sora**: Now it is a `Customer`!
+
+::: note
+`.sigfactory/results.json` says which gem it was, and which line.
+:::
 
 ::: note
 This is for a Rails app. If you write a gem, sigfactory cannot see the code of the people who use it, so the arguments of a `public` method stay `untyped`.
@@ -90,7 +95,7 @@ class ::ThankYouNote
 end
 ```
 
-**Haru**: sigfactory wrote this RBS, with one more switch on. We come to that switch at the end.
+**Haru**: This is the `_Needs_name` from before, in the RBS that sigfactory wrote.
 I left out the parts that do not matter here, such as the `::Sigfactory::` in front of `_Needs_name`.
 
 **Haru**: An `interface` is a type for "anything that has these methods". It does not ask for a class.
@@ -129,7 +134,7 @@ a value that answers `name`
 
 **Sora**: An `Order` has no `name`. I meant `order.customer`!
 
-**Haru**: While `person` was `untyped`, nothing said that the order was wrong.
+**Haru**: If `person` were `untyped`, nothing would say that the order is wrong.
 
 **Sora**: So now sigfactory knows that `person` is a `Customer`?
 
@@ -375,9 +380,8 @@ any value
 
 **Sora**: Five have an `interface`, four have the type of the place they go to, and three more can be anything.
 
-**Haru**: The `interface`, and the rules that look at where the value goes, are still an experiment. We sometimes find code where it asks for too much, and fix that.
-
-**Haru**: Both come with `infer_types`, as the types from the calls do. It is off by default. Turn it off again, and every `interface` goes away.
+**Haru**: All the types in this chat come with `infer_types`, which is off by default.
+We sometimes find code where an `interface` asks for too much, and fix that. This is one reason why it is not on by default yet.
 
 ::: summary What Sora learned
 - When sigfactory finds every call in the app, an argument gets the type of what the calls pass.
@@ -385,7 +389,8 @@ any value
 - When a method only passes a value on, the place it goes to can tell the type.
 - When a `true` or `false` argument changes what is needed, it writes one line for each way to call.
 - It stops only calls that surely fail. A value that may be `nil` gets through. To find those too, write the type yourself.
-- An `interface` is counted apart from the types that name a class. It is still an experiment, and off by default.
+- An `interface` is counted apart from the types that name a class.
+- All of this comes with `infer_types`, which is off by default.
 :::
 
 **Sora**: How do you know that the rule for "always" has no hole?
