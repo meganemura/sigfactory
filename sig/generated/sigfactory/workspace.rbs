@@ -76,7 +76,7 @@ module Sigfactory
 
     @renamed: Renamed?
 
-    @kernels_raises: [ [ Array[String], Integer, Integer ], [ Array[String], Set[[ String, Symbol ]], Hash[String, String] ] ]?
+    @kernels_raises: [ [ Array[String], Integer, Integer ], [ Array[String], Set[[ String, Symbol ]], Hash[String, String], bool ] ]?
 
     @loaded_blocks: bool?
 
@@ -1249,19 +1249,19 @@ module Sigfactory
     def raising_defs: (Array[String], Facts, Signatures::Writer) -> Array[String]
 
     # The names of raise and fail that nothing in the app gives to a method,
-    # whose methods run only on objects that take them from Kernel, and the
-    # checked texts.
+    # whose methods run only on objects that take them from Kernel, the
+    # checked texts, and whether `class_methods` is Rails's in each.
     # @rbs checked: Array[String]
     # @rbs facts: Facts
     # @rbs writer: Signatures::Writer
-    # : (Array[String], Facts, Signatures::Writer) -> [Array[String], Set[[String, Symbol]], Hash[String, String]]
-    def kernels_raises: (Array[String], Facts, Signatures::Writer) -> [ Array[String], Set[[ String, Symbol ]], Hash[String, String] ]
+    # : (Array[String], Facts, Signatures::Writer) -> [Array[String], Set[[String, Symbol]], Hash[String, String], bool]
+    def kernels_raises: (Array[String], Facts, Signatures::Writer) -> [ Array[String], Set[[ String, Symbol ]], Hash[String, String], bool ]
 
     # @rbs checked: Array[String]
     # @rbs facts: Facts
     # @rbs writer: Signatures::Writer
-    # : (Array[String], Facts, Signatures::Writer) -> [Array[String], Set[[String, Symbol]], Hash[String, String]]
-    def read_kernels_raises: (Array[String], Facts, Signatures::Writer) -> [ Array[String], Set[[ String, Symbol ]], Hash[String, String] ]
+    # : (Array[String], Facts, Signatures::Writer) -> [Array[String], Set[[String, Symbol]], Hash[String, String], bool]
+    def read_kernels_raises: (Array[String], Facts, Signatures::Writer) -> [ Array[String], Set[[ String, Symbol ]], Hash[String, String], bool ]
 
     # What each module of the checked files can call on its self
     # (Outline.module_calls), over every file that opens it: nil for a

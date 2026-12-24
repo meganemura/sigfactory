@@ -1,0 +1,70 @@
+# Generated from lib/sigfactory/run_strings.rb with RBS::Inline
+
+module Sigfactory
+  # Which strings of the texts may run as code. Nearly every sentence is
+  # valid Ruby, as `"include all the files"` is, so a reader that takes each
+  # string for code finds calls that no one wrote.
+  #
+  # A string runs where a text hands it to `eval` and its kind. One that
+  # stands elsewhere may still reach such a call: any of them where the call
+  # is given a value that is not written there, and where it is given a text
+  # with a hole, as `class_eval "def #{name} = 1"`, those that make code of
+  # that text when they fill the hole. A string with an ERB tag always counts,
+  # since a template may be made of it. A library may run a string it is
+  # handed, and no text says so: the caller gets every string, and decides what
+  # it takes from one that no text runs.
+  #
+  # Pure: texts in, trees out. It knows Prism and nothing of Steep, Rails, or
+  # files.
+  class RunStrings
+    # The calls that run a string, which is their first argument.
+    RUNNERS: Array[Symbol]
+
+    @open: bool
+
+    @frames: Array[Array[String?]]
+
+    @handed: Set[Prism::Node]
+
+    # The trees of the texts, each with what it is: :text, or of a string that
+    # a text may run (:run) or that none runs (:said).
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Array[[Prism::ProgramNode, Symbol]]
+    def self.trees: (Hash[String, String]) -> Array[[ Prism::ProgramNode, Symbol ]]
+
+    # : () -> void
+    def initialize: () -> void
+
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Array[[Prism::ProgramNode, Symbol]]
+    def trees: (Hash[String, String]) -> Array[[ Prism::ProgramNode, Symbol ]]
+
+    private
+
+    # The strings of a tree, with their code. What the tree hands to a runner
+    # is noted on the way.
+    # @rbs tree: Prism::ProgramNode
+    # : (Prism::ProgramNode) -> Array[[Prism::Node, String]]
+    def strings: (Prism::ProgramNode) -> Array[[ Prism::Node, String ]]
+
+    # @rbs node: Prism::Node
+    # @rbs code: String
+    # : (Prism::Node, String) -> bool
+    def runs?: (Prism::Node, String) -> bool
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> void
+    def note: (Prism::Node) -> void
+
+    # What a runner is handed: a string written there, one with holes, or a
+    # value that may be any string.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> void
+    def given: (Prism::CallNode) -> void
+
+    # The text of a string with holes, nil for each hole.
+    # @rbs string: Prism::InterpolatedStringNode
+    # : (Prism::InterpolatedStringNode) -> Array[String?]
+    def parts: (Prism::InterpolatedStringNode) -> Array[String?]
+  end
+end

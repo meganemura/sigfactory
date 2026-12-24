@@ -5,9 +5,11 @@ require "prism"
 require "set"
 require_relative "closed_world"
 require_relative "conversions"
+require_relative "elsewhere"
 require_relative "literal"
 require_relative "outline"
 require_relative "redefined"
+require_relative "run_strings"
 
 module Sigfactory
   # Where a call of raise or fail is surely Ruby's own Kernel's, which never
@@ -273,6 +275,7 @@ module Sigfactory
     LENDERS = (ClosedWorld::MIXERS + %i[import_methods]).freeze #: Array[Symbol]
     # Those that hand a method out as an object, which `bind` runs on any.
     HANDS_OUT = %i[instance_method public_instance_method].freeze #: Array[Symbol]
+
     # The blocks that run on a class that takes a concern in, which the
     # booted app says.
     CONCERNS = %i[included prepended class_methods].freeze #: Array[Symbol]
@@ -294,12 +297,17 @@ module Sigfactory
       found = Set.new #: Set[String]
       later = {} #: Hash[String, Array[Prism::Node]]
       # The code of a string runs in a class its text does not show.
-      trees = texts.each_value.flat_map { |text| trees(text).each_with_index.map { |tree, i| [tree, i.zero? ? "" : nil] } } #: Array[[Prism::Node, String?]]
-      trees.each do |tree, top|
+      # The page around the tags of a template is no Ruby.
+      code = texts.to_h { |path, text| [path, path.end_with?(".erb") && Elsewhere.ruby?(path, text) ? Elsewhere.ruby_of(text) : text] }
+      trees = RunStrings.trees(code)
+      # `import_methods` is for the block of a `refine` alone.
+      names = LENDERS + HANDS_OUT
+      names -= %i[import_methods] if texts.each_value.none? { _1.b.include?("refine") }
+      trees.each do |tree, kind|
         matchers = Set.new.compare_by_identity #: Set[Prism::Node]
-        queue = [[tree, top]] #: Array[[Prism::Node, String?]]
+        queue = [[tree, kind == :text ? "" : nil]] #: Array[[Prism::Node, String?]]
         queue.each do |node, body|
-          return nil if hands_out?(node)
+          return nil if hands_out?(node, names)
 
           matchers.merge(matchers_in(node)) if node.is_a?(Prism::CallNode)
           if node.is_a?(Prism::CallNode) && body && body != "" && node.receiver.nil? && CONCERNS.include?(node.name) && (block = node.block)
@@ -311,6 +319,7 @@ module Sigfactory
             into = ClosedWorld::MIXES_INTO.include?(node.name)
             unless body && body != "" && !into && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
               given = into ? [node.receiver].compact : lent_by(node, tree)
+              given = given.reject { word?(_1) } if kind == :said && node.receiver.nil?
               return nil if (into && given.empty?) || !given.all? { constant?(_1) }
 
               found.merge(given.map { last_name(_1) })
@@ -364,13 +373,14 @@ module Sigfactory
 
     # Whether a node hands on a method as an object, or spells the name of a
     # call that lends a module's methods, for a send to take.
-    #: (Prism::Node) -> bool
-    def self.hands_out?(node)
+    # @rbs names: Array[Symbol]
+    #: (Prism::Node, Array[Symbol]) -> bool
+    def self.hands_out?(node, names)
       return HANDS_OUT.include?(node.name) if node.is_a?(Prism::CallNode)
       return false unless node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode) || node.is_a?(Prism::InterpolatedStringNode) || node.is_a?(Prism::InterpolatedSymbolNode)
 
       said = Conversions.pattern(node).gsub(Conversions::COMPUTED, ".*")
-      said.match?(/[a-z]{2}/) && (LENDERS + HANDS_OUT).any? { _1.to_s.match?(/\A#{said}\z/m) }
+      said.match?(/[a-z]{2}/) && names.any? { _1.to_s.match?(/\A#{said}\z/m) }
     end
     private_class_method :hands_out?
 
@@ -403,6 +413,12 @@ module Sigfactory
       given.reject { |each| new_module?(each) || (each.is_a?(Prism::LocalVariableReadNode) && made_in_place?(each.name, tree)) }
     end
     private_class_method :lent_by
+
+    # Whether a node is a word of a sentence as Ruby reads it: `all the files`
+    # is a call of `all` with what `the` gives.
+    #: (Prism::Node) -> bool
+    def self.word?(node) = node.is_a?(Prism::CallNode) && node.receiver.nil? && node.block.nil?
+    private_class_method :word?
 
     #: (Prism::Node) -> bool
     def self.new_module?(node) = node.is_a?(Prism::CallNode) && node.name == :new && node.receiver&.slice == "Module"
@@ -459,14 +475,16 @@ module Sigfactory
     # and modules. A def in a block, in a def, in `class << other`, or on
     # another object is on no class the text shows, and is left out. So is a
     # class written as a path inside another one, whose name the text does
-    # not settle.
+    # not settle. concerns says that `class_methods` is Rails's, whose block is
+    # the body of the module ClassMethods.
     # @rbs text: String
-    #: (String) -> Array[Call]
-    def self.calls(text)
+    # @rbs concerns: bool
+    #: (String, ?concerns: bool) -> Array[Call]
+    def self.calls(text, concerns: false)
       return [] unless NAMES.any? { text.include?(_1) }
 
       found = [] #: Array[Call]
-      gather(Prism.parse(text).value, nil, false, found)
+      gather(Prism.parse(text).value, nil, false, found, concerns)
       found
     end
 
@@ -474,23 +492,30 @@ module Sigfactory
     # @rbs around: String? -- the class or module whose body this is, nil where none is settled
     # @rbs own: bool -- whether the body is of `class << self`
     # @rbs found: Array[Call]
-    #: (Prism::Node, String?, bool, Array[Call]) -> void
-    def self.gather(node, around, own, found)
+    # @rbs concerns: bool
+    #: (Prism::Node, String?, bool, Array[Call], bool) -> void
+    def self.gather(node, around, own, found, concerns)
       case node
       when Prism::ClassNode, Prism::ModuleNode
         path = node.constant_path.slice
         name = path.delete_prefix("::") if around == "" || path.start_with?("::")
         name = "#{around}::#{path}" if name.nil? && around && !own && !path.include?("::")
-        node.body&.then { gather(_1, name, false, found) }
+        node.body&.then { gather(_1, name, false, found, concerns) }
       when Prism::SingletonClassNode
-        node.body&.then { gather(_1, around, true, found) } if node.expression.is_a?(Prism::SelfNode) && !own && around != ""
+        node.body&.then { gather(_1, around, true, found, concerns) } if node.expression.is_a?(Prism::SelfNode) && !own && around != ""
       when Prism::DefNode
         return if around.nil? || around == "" || (node.receiver && (own || !node.receiver.is_a?(Prism::SelfNode)))
 
         kernel(node, around, own || !node.receiver.nil?, found)
+      when Prism::CallNode
+        block = node.block
+        if concerns && around && around != "" && !own && node.name == :class_methods && node.receiver.nil? && node.arguments.nil? && block.is_a?(Prism::BlockNode)
+          block.body&.then { gather(_1, "#{around}::ClassMethods", false, found, concerns) }
+        else node.compact_child_nodes.each { gather(_1, around, own, found, concerns) }
+        end
       when Prism::BlockNode, Prism::LambdaNode then nil
-      when Prism::ProgramNode then gather(node.statements, "", false, found)
-      else node.compact_child_nodes.each { gather(_1, around, own, found) }
+      when Prism::ProgramNode then gather(node.statements, "", false, found, concerns)
+      else node.compact_child_nodes.each { gather(_1, around, own, found, concerns) }
       end
     end
     private_class_method :gather

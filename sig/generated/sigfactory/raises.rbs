@@ -197,8 +197,9 @@ module Sigfactory
 
     # Whether a node hands on a method as an object, or spells the name of a
     # call that lends a module's methods, for a send to take.
-    # : (Prism::Node) -> bool
-    def self.hands_out?: (Prism::Node) -> bool
+    # @rbs names: Array[Symbol]
+    # : (Prism::Node, Array[Symbol]) -> bool
+    def self.hands_out?: (Prism::Node, Array[Symbol]) -> bool
 
     # Values that are no module.
     NO_MODULE: Array[singleton(Prism::Node)]
@@ -217,6 +218,11 @@ module Sigfactory
     # @rbs tree: Prism::Node
     # : (Prism::CallNode, Prism::Node) -> Array[Prism::Node]
     def self.lent_by: (Prism::CallNode, Prism::Node) -> Array[Prism::Node]
+
+    # Whether a node is a word of a sentence as Ruby reads it: `all the files`
+    # is a call of `all` with what `the` gives.
+    # : (Prism::Node) -> bool
+    def self.word?: (Prism::Node) -> bool
 
     # : (Prism::Node) -> bool
     def self.new_module?: (Prism::Node) -> bool
@@ -250,17 +256,20 @@ module Sigfactory
     # and modules. A def in a block, in a def, in `class << other`, or on
     # another object is on no class the text shows, and is left out. So is a
     # class written as a path inside another one, whose name the text does
-    # not settle.
+    # not settle. concerns says that `class_methods` is Rails's, whose block is
+    # the body of the module ClassMethods.
     # @rbs text: String
-    # : (String) -> Array[Call]
-    def self.calls: (String) -> Array[Call]
+    # @rbs concerns: bool
+    # : (String, ?concerns: bool) -> Array[Call]
+    def self.calls: (String, ?concerns: bool) -> Array[Call]
 
     # @rbs node: Prism::Node
     # @rbs around: String? -- the class or module whose body this is, nil where none is settled
     # @rbs own: bool -- whether the body is of `class << self`
     # @rbs found: Array[Call]
-    # : (Prism::Node, String?, bool, Array[Call]) -> void
-    def self.gather: (Prism::Node, String?, bool, Array[Call]) -> void
+    # @rbs concerns: bool
+    # : (Prism::Node, String?, bool, Array[Call], bool) -> void
+    def self.gather: (Prism::Node, String?, bool, Array[Call], bool) -> void
 
     # The calls in one def, blocks included: a block that another object
     # runs has that object as its self only where the checker says so.

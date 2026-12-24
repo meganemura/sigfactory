@@ -57,6 +57,26 @@ class RaisesTest < Minitest::Test
     }.each { |text, names| names.nil? ? assert_nil(lent.(text), text) : assert_equal(names, lent.(text)&.to_a, text) }
   end
 
+  # A sentence is valid Ruby, and mixes nothing in as long as nothing runs it.
+  def test_a_sentence_lends_no_module_unless_a_text_may_run_it
+    lent = ->(*texts) { Sigfactory::Raises.lent(texts.each_with_index.to_h { |text, i| [i.zero? ? "a.rb" : "b#{i}.erb", text] }, Set["Order"]) }
+    said = "raise Closed, \"the types must include authorization_code\""
+    assert_empty lent.(said)
+    assert_empty lent.("#{said}\nclass_eval \"def order = 1\"")
+    assert_empty lent.("#{said}\nclass_eval <<~CODE\n  def \#{name}\n    1\n  end\nCODE")
+    assert_empty lent.("#{said}\njob.class_eval { 1 }")
+    assert_empty lent.(said, "<p title=\"include all the files\">Please <%= order %> include all \"the files\"</p>")
+    assert_empty lent.("tag(:\"import_\#{kind}\")")
+    ["class_eval text", "class_eval(\"\#{text}\")", "class_eval <<~CODE\n  \#{text}\nCODE", "job.send(:instance_eval, text)", "texts.each(&job.method(:eval))",
+     "class_eval \"the types must include authorization_code\"", "class_eval \"class_eval 'include authorization_code'\"", "RubyVM::InstructionSequence.compile(text).eval"].each do |runner|
+      assert_nil lent.("#{said}\n#{runner}"), runner
+    end
+    assert_nil lent.(said, "<% class_eval(text) %>")
+    # A library may run what it is handed, so any other form counts.
+    ["run \"include Loud.itself\"", "run \"job.extend(loud)\"", "run \"include(*loud)\"", "run \"include @loud\"", "run \"append_features(job)\""].each { |text| assert_nil lent.(text), text }
+    assert_nil lent.("tag(:\"import_\#{kind}\")\nrefine(Order) { 1 }")
+  end
+
   def test_a_call_is_its_classs_only_in_a_def_of_the_body
     text = <<~'RUBY'
       module Shop
@@ -91,6 +111,17 @@ class RaisesTest < Minitest::Test
       [12, 11, "raise", "Shop::Order", false],
       [22, 12, "raise", "Cart", false]
     ], calls
+  end
+
+  # Active Support runs the block of `class_methods` in the module
+  # ClassMethods of the concern.
+  def test_a_def_of_class_methods_is_of_the_concerns_module
+    owners = ->(text, concerns: true) { Sigfactory::Raises.calls(text, concerns: concerns).map { [_1.owner, _1.own] } }
+    text = "module Scoped\n  class_methods do\n    def one = raise\n  end\nend"
+    assert_equal [["Scoped::ClassMethods", false]], owners.(text)
+    assert_empty owners.(text, concerns: false)
+    ["class_methods { def one = raise }", "module Scoped\n  class << self\n    class_methods { def one = raise }\n  end\nend", "module Scoped\n  other.class_methods { def one = raise }\nend",
+     "module Scoped\n  class_methods(1) { def one = raise }\nend", "module Scoped\n  included { def one = raise }\nend"].each { |other| assert_empty owners.(other), other }
   end
 
   def test_the_column_counts_characters
