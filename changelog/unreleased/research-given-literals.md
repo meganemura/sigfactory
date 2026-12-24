@@ -9,3 +9,5 @@
   - A parameter of a method defined at the top of a file, as a script does, has the types that its calls pass.
   - A method that a send by a computed name may run with no argument (`Time.current.public_send(unit)`) keeps the types of its parameters: a parameter with a default takes the default as well, and a rest is empty.
   - A value that comes from an attribute of `ActiveSupport::CurrentAttributes` (`Current.user.books`) keeps its type where a page shows the name of the class in its text, as a link that says "Current" does.
+  - A call of another helper's method in a helper module has the type of what may answer it: the method of each helper that the views mix in, of `helper_method`, and of a test of the helper.
+  - A method that an object delegates to the view it was handed (`delegate :link_to, :tag, to: :context`) has the type of the helper's method, of Rails' own, or of the route helper. `tag` with no argument gives the tag builder.
