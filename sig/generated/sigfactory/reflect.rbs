@@ -1572,9 +1572,13 @@ module Sigfactory
     # The first place in the files of the libraries that may run each of the
     # methods with what it passes (LibraryNames), nil where none does.
     # @rbs methods: Array[[String, Array[[String, String?]]]]
+    # What one method gets does not hang on the others, so each answer is kept
+    # by the method, under all the texts in their order, and a boot after a
+    # change of the app reads them for the methods that are new.
     # @rbs files: Array[String]
-    # : (Array[[String, Array[[String, String?]]]], Array[String]) -> Array[Hash[Symbol, untyped]]
-    def self.library_runs: (Array[[ String, Array[[ String, String? ]] ]], Array[String]) -> Array[Hash[Symbol, untyped]]
+    # @rbs cache: LibraryCache
+    # : (Array[[String, Array[[String, String?]]]], Array[String], LibraryCache) -> Array[Hash[Symbol, untyped]]
+    def self.library_runs: (Array[[ String, Array[[ String, String? ]] ]], Array[String], LibraryCache) -> Array[Hash[Symbol, untyped]]
 
     # The files of the bundle and of Ruby that are not Ruby files and may
     # call a method: a template, a task, and a compiled library.

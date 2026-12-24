@@ -2,6 +2,7 @@
 
 require "test_helper"
 require "sigfactory/library_cache"
+require "sigfactory/reflect"
 require "sigfactory/every_answer"
 require "sigfactory/name_definers"
 
@@ -96,7 +97,32 @@ class LibraryCacheTest < Minitest::Test
     end
   end
 
+  def test_a_place_that_runs_a_method_is_read_for_the_methods_that_are_new
+    in_dir do |dir|
+      cache = Sigfactory::LibraryCache.new
+      files = %w[one.rb two.rb].map { File.join(dir, _1) }
+      File.write(files[0], "x.size\n")
+      File.write(files[1], "\nx.fetch!(1)\ny.store!(2)\n")
+      one = ["fetch!", [%w[req key]]]
+      two = ["store!", [%w[req key]]]
+      none = ["drop!", [%w[req key]]]
+      places = ->(*methods) { Sigfactory::Reflect.library_runs(methods, files, cache).to_h { [_1[:name], _1[:place]&.delete_prefix("a library ")&.then { |at| at[/\S+\z/] }] } }
+
+      assert_equal({ "drop!" => nil, "fetch!" => "two.rb:2" }, places.call(one, none))
+      kept = cache.read("library_runs", key_of(cache))
+
+      assert_equal({ "fetch!" => "two.rb:2" }, places.call(one))
+      assert_same kept, cache.read("library_runs", key_of(cache)), "no method is new"
+      assert_equal({ "fetch!" => "two.rb:2", "store!" => "two.rb:3" }, places.call(one, two))
+      File.write(files[0], "x.fetch!(1)\n")
+
+      assert_equal({ "fetch!" => "one.rb:1", "store!" => "two.rb:3" }, places.call(one, two))
+    end
+  end
+
   private
+
+  def key_of(cache) = cache.instance_variable_get(:@held).fetch("library_runs").fetch("key")
 
   def kept(cache) = cache.instance_variable_get(:@held).fetch("name_definers").fetch("key")
 

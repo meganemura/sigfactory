@@ -433,6 +433,8 @@ def self.check_scripts = @check_scripts
       facts[:test_libraries] = declared && test_libraries(asked["test_libraries"], reader, declared, (_ = facts[:outside]) || [], missing)
       facts[:rake_files] = declared && rake_files(asked["rake_files"], reader, declared, (_ = facts[:outside]) || [], missing)
       facts[:required_constants] = (_ = required_constants(asked["requires"] || [], reader, declared ? missing : []))
+      # Beside the facts, where a run keeps what it can make again.
+      cache = File.join(File.dirname(path), "cache/libraries.json")
       facts[:library_calls] = {}
       facts[:library_runs] = nil
       sent = asked["library_calls"] || [] #: Array[String]
@@ -443,15 +445,13 @@ def self.check_scripts = @check_scripts
         outside = outside(root, required, bundled)
         texts = bundled.select { |_, runs| runs }.keys | outside
         facts[:library_calls] = (_ = library_calls(sent, texts)) unless sent.empty?
-        facts[:library_runs] = library_runs(taking(namespaces) | checked, texts | other_library_files(root)) if checked
+        facts[:library_runs] = library_runs(taking(namespaces) | checked, texts | other_library_files(root), LibraryCache.new(cache)) if checked
         facts[:inputs] = inputs.and(root, unpinned(root, required, outside)).to_h
       end
       facts[:library_files] = declared && library_files(asked["library_files"], reader, declared, (_ = facts[:outside]) || [])
       # It loads every class of Rails, which no other fact may see.
       facts[:stand_ins] = stand_ins
       facts[:core_places] = asked["core_places"] && { asked: asked["core_places"].fetch("asked"), replaced: replaced_core(asked["core_places"].fetch("methods")) }
-      # Beside the facts, where a run keeps what it can make again.
-      cache = File.join(File.dirname(path), "cache/libraries.json")
       # After all of the library code: a part of it may add a method to nil.
       facts[:nil_answers] = nil_answers
       facts[:every_answers] = answers = (_ = every_answers(root, models, cache)) #: Hash[String, Hash[Symbol, untyped]]
@@ -3858,23 +3858,41 @@ def self.check_scripts = @check_scripts
     # The first place in the files of the libraries that may run each of the
     # methods with what it passes (LibraryNames), nil where none does.
     # @rbs methods: Array[[String, Array[[String, String?]]]]
+    # What one method gets does not hang on the others, so each answer is kept
+    # by the method, under all the texts in their order, and a boot after a
+    # change of the app reads them for the methods that are new.
     # @rbs files: Array[String]
-    #: (Array[[String, Array[[String, String?]]]], Array[String]) -> Array[Hash[Symbol, untyped]]
-    def self.library_runs(methods, files)
+    # @rbs cache: LibraryCache
+    #: (Array[[String, Array[[String, String?]]]], Array[String], LibraryCache) -> Array[Hash[Symbol, untyped]]
+    def self.library_runs(methods, files, cache)
       require_relative "library_names"
-      left = methods.group_by(&:first).transform_values { |rows| rows.map(&:last) }
-      found = {} #: Hash[[String, Array[[String, String?]]], String]
+      key = LibraryCache.key(File.join(__dir__.to_s, "library_names.rb"))
+      LibraryCache.add(key, File.binread(File.join(__dir__.to_s, "closed_world.rb")))
+      files.each do |file|
+        LibraryCache.add(key, File.extname(file))
+        LibraryCache.add(key, File.binread(file))
+      end
+      known = (cache.read("library_runs", key.hexdigest) || []).to_h #: Hash[[String, Array[[String, String?]]], [Integer, Integer]?]
+      left = methods.reject { known.key?(_1) }.group_by(&:first).transform_values { |rows| rows.map(&:last) }
+      unless left.empty?
+        files.each_with_index do |file, index|
+          LibraryNames.in(File.read(file, encoding: "UTF-8"), File.extname(file), left).each do |(name, parameters), line|
+            known[[name, parameters]] = [index, line]
+            left[name] = left.fetch(name) - [parameters]
+            left.delete(name) if left.fetch(name).empty?
+          end
+          break if left.empty?
+        end
+        cache.write("library_runs", key.hexdigest, methods.map { [_1, known[_1]] })
+      end
       gems = Gem.loaded_specs.values.filter_map { |spec| (dir = real(spec.full_gem_path)) && ["#{dir}/", spec.name] }.sort_by { -_1.first.to_s.size } #: Array[[String, String]]
       gems += RbConfig::CONFIG.values_at("rubylibdir", "vendorlibdir", "sitelibdir").filter_map { real(_1.to_s) }.map { ["#{_1}/", "ruby"] }
-      files.each do |file|
-        LibraryNames.in(File.read(file, encoding: "UTF-8"), File.extname(file), left).each do |(name, parameters), line|
-          home = gems.find { file.start_with?(_1.first) } || ["#{File.dirname(file)}/", "a library"] #: [String, String]
-          found[[name, parameters]] = "#{home.last} #{file.delete_prefix(home.first)}#{":#{line}" if line.positive?}"
-          left[name] = left.fetch(name) - [parameters]
-          left.delete(name) if left.fetch(name).empty?
-        end
+      methods.sort_by(&:to_json).map do |name, parameters|
+        index, line = known[[name, parameters]]
+        file = files.fetch(index) if index
+        home = gems.find { file.start_with?(_1.first) } || ["#{File.dirname(file)}/", "a library"] if file #: [String, String]?
+        { name:, parameters: parameters.map(&:compact), place: ("#{home.last} #{file.delete_prefix(home.first)}#{":#{line}" if line.to_i.positive?}" if file && home) }
       end
-      methods.sort_by(&:to_json).map { |name, parameters| { name:, parameters: parameters.map(&:compact), place: found[[name, parameters]] } }
     end
 
     # The files of the bundle and of Ruby that are not Ruby files and may
