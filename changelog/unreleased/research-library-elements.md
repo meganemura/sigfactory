@@ -1,0 +1,1 @@
+- A gem that sends an element of its own settings, as pagy does with `model.send(DEFAULT[:searchkick_search], term)`, no longer counts as a call of every class method of the app, where its texts write the name out. The same for a name that a method answers, as in rspec-expectations.

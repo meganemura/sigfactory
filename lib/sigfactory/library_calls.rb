@@ -7,6 +7,7 @@ require_relative "literal"
 require_relative "closed_world"
 require_relative "names/folds"
 require_relative "library_values"
+require_relative "library_elements"
 
 module Sigfactory
   # Pure: a library's Ruby text and the names of class methods of the app,
@@ -166,6 +167,9 @@ module Sigfactory
       "|\\b(?:#{Regexp.union(Folds::NAMES.map(&:to_s)).source})[ (]+(?:[^\\n]*,[ \\n]*)?#{HELD}[ \\n]*(?:&?\\.|\\[)|\\b[A-Z][\\w:]*(?:&?\\.\\w+[?!]?)+\\.to_proc\\b", Regexp::NOENCODING
     ) #: Regexp
 
+    # The last call of such a value, where it takes nothing.
+    SENT = /\b(?:#{Regexp.union(SENDS.map(&:to_s)).source})[ (]+#{HELD}(?:&?\.\w+[?!]?)*&?\.([a-z_]\w*[?!]?)[ \n]*[,)]/n #: Regexp
+
     # A second name for a method: an alias, or a method made of the first.
     RENAMES = /\balias(?:_method)?[ (]+:?["']?(\w+[?!]?)["']?,?\s+:?["']?(\w+[?!]?)|\bdefine_method[ (]+:?["']?(\w+[?!]?)["']?\s*,([^\n]*)/n #: Regexp
 
@@ -258,6 +262,7 @@ module Sigfactory
       settled = Set.new.compare_by_identity #: Set[Prism::Node]
       modules = Set.new.compare_by_identity #: Set[Prism::Node?]
       near = Set.new.compare_by_identity #: Set[Prism::Node?]
+      near.merge(LibraryElements.reads(result.value, tables))
       folds = Set.new.compare_by_identity #: Set[Prism::Node]
       nodes = [result.value] #: Array[Prism::Node]
       nodes.each do |node|
@@ -463,7 +468,9 @@ module Sigfactory
       open = SideBySide.read(texts.each_with_index.to_a) do |part|
         part.filter_map { |text, index| index if (raw = text.b).match?(PARTLY) || raw.match?(ANSWERED) }
       end
-      Shared.new(renames: renames(texts), tables: tables(texts), injectors: injectors(texts), open: open.flatten.sort)
+      sent = Set.new #: Set[String]
+      texts.each { |text| text.b.scan(SENT) { sent << Regexp.last_match(1).to_s } }
+      Shared.new(renames: renames(texts), tables: tables(texts).merge(LibraryElements.answers(texts, sent)), injectors: injectors(texts), open: open.flatten.sort)
     end
 
     # The texts whose literals may spell one of the names: whole, by escapes,
@@ -609,6 +616,7 @@ module Sigfactory
       case by
       when Prism::CallNode
         from = by.receiver
+        return false if by.arguments.nil? && by.block.nil? && !from.nil? && tables[LibraryElements.answer(by.name)]
         return false if ELEMENTS.include?(by.name) && by.block.nil? && constant?(from) && (near.include?(from) || tables[(_ = from).name])
 
         GETS.include?(by.name) || (!from.nil? && (LibraryValues::WIDE.any? { from.is_a?(_1) } || answered?(from)))
@@ -750,13 +758,16 @@ module Sigfactory
     # The calls on a list or a hash that put nothing in it.
     READS = %i[[] fetch dig key key? value? keys values values_at include? has_key? has_value? member? index invert each each_key each_value each_pair each_with_index
                map flat_map filter_map to_h to_a select reject find any? all? none? sort size length count empty? first last freeze frozen? dup slice except
+               merge reverse_merge deep_merge transform_values transform_keys compact deep_dup fetch_values to_json & | - + each_with_object group_by partition sum min max
                == != ! nil? is_a? hash inspect to_s].to_set.freeze #: Set[Symbol]
 
     # The constants, by their last names, of which some text sends an element
     # and that each text that writes one gives a list or a hash of names that
     # stand there. A name that is a class or a module somewhere is left out,
     # since a class can answer `[]` with anything. It is false where a text
-    # may put a name in that it computes, whichever constant it means.
+    # may put a name in that it computes, whichever constant it means. The
+    # elements that stand in the texts all the same are beside them
+    # (LibraryElements).
     # @rbs texts: Enumerable[String]
     #: (Enumerable[String]) -> Hash[Symbol, bool]
     def self.tables(texts)
@@ -789,7 +800,8 @@ module Sigfactory
           end
         end
       end
-      asked.map(&:to_sym).select { filled.include?(_1) || written.fetch(_1, [false]).all? }.to_h { [_1, !filled.include?(_1)] }
+      tables = asked.map(&:to_sym).select { filled.include?(_1) || written.fetch(_1, [false]).all? }.to_h { [_1, !filled.include?(_1)] } #: Hash[Symbol, bool]
+      LibraryElements.settled(texts, asked.reject { tables[_1.to_sym] }.to_set).merge(tables)
     end
 
     # The reads, in the block of `instance_methods(false).each` that a class
@@ -849,7 +861,6 @@ module Sigfactory
       else false
       end
     end
-    private_class_method :stands?
 
     # Whether the call makes a hash that fills itself with names whose text
     # stands there, as `Hash.new { |all, type| all[type] = :"on_#{type}" }`
@@ -1023,6 +1034,5 @@ module Sigfactory
     # @rbs node: Prism::Node?
     #: (Prism::Node?) -> String?
     def self.literal(node) = node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode) ? node.unescaped : nil
-    private_class_method :literal
   end
 end

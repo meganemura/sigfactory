@@ -111,6 +111,9 @@ module Sigfactory
 
     ANSWERED: Regexp
 
+    # The last call of such a value, where it takes nothing.
+    SENT: Regexp
+
     # A second name for a method: an alias, or a method made of the first.
     RENAMES: Regexp
 
@@ -377,7 +380,9 @@ module Sigfactory
     # and that each text that writes one gives a list or a hash of names that
     # stand there. A name that is a class or a module somewhere is left out,
     # since a class can answer `[]` with anything. It is false where a text
-    # may put a name in that it computes, whichever constant it means.
+    # may put a name in that it computes, whichever constant it means. The
+    # elements that stand in the texts all the same are beside them
+    # (LibraryElements).
     # @rbs texts: Enumerable[String]
     # : (Enumerable[String]) -> Hash[Symbol, bool]
     def self.tables: (Enumerable[String]) -> Hash[Symbol, bool]

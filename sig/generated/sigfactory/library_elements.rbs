@@ -1,0 +1,130 @@
+# Generated from lib/sigfactory/library_elements.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: the texts of the libraries in, the reads of an element by a written
+  # key (`DEFAULT[:search]`) of a hash that a constant holds, out, each with
+  # whether every text that may write that element gives it what stands there.
+  # A library sends such an element, as `model.send(DEFAULT[:search], term)`
+  # does where `DEFAULT[:search] ||= :search` stands above it, and
+  # LibraryValues reads the names that stand in the texts.
+  #
+  # LibraryCalls.tables asks the same of a whole constant by its last name.
+  # A name such as DEFAULT is a constant of many libraries, and one of them
+  # that computes any element would answer for all. Here a read goes to the
+  # constant of the class that the text around it opens, as Ruby looks it up,
+  # and the elements of other keys do not count. A send of what a method
+  # answers, as `actual.send(handler.should_method, matcher)`, is settled in
+  # the same way by the defs of the name (answers).
+  #
+  # It knows Prism and nothing of gems, files, or the booted app.
+  module LibraryElements
+    # The calls that take or give a constant by a name.
+    BY_NAME: Array[Symbol]
+
+    # One use of a constant: the classes and modules around it, innermost
+    # first, the constant as written, and the key it reads or writes there,
+    # nil for any key.
+    class Use < Data
+      attr_reader around(): Array[String]
+
+      attr_reader written(): String?
+
+      attr_reader key(): String?
+
+      attr_reader kept(): bool
+
+      def self.new: (Array[String] around, String? written, String? key, bool kept) -> instance
+                  | (around: Array[String], written: String?, key: String?, kept: bool) -> instance
+
+      def self.members: () -> [ :around, :written, :key, :kept ]
+
+      def members: () -> [ :around, :written, :key, :kept ]
+    end
+
+    # The reads of the texts whose element is one that stands in a text, each
+    # by its word (word).
+    # @rbs texts: Enumerable[String]
+    # @rbs asked: Set[String] -- the last names of the constants
+    # : (Enumerable[String], Set[String]) -> Hash[Symbol, bool]
+    def self.settled: (Enumerable[String], Set[String]) -> Hash[Symbol, bool]
+
+    # The nodes of a tree that read an element which `settled` says stands in
+    # a text: the constant that each is read of.
+    # @rbs tree: Prism::Node
+    # @rbs settled: Hash[Symbol, bool]
+    # : (Prism::Node, Hash[Symbol, bool]) -> Array[Prism::Node]
+    def self.reads: (Prism::Node, Hash[Symbol, bool]) -> Array[Prism::Node]
+
+    # The methods whose every def in the texts gives a name that stands there,
+    # as `def self.should_method = :should` does, and that no text makes in
+    # another way that shows its name, each by its word (answer).
+    # @rbs texts: Enumerable[String]
+    # @rbs asked: Set[String]
+    # : (Enumerable[String], Set[String]) -> Hash[Symbol, bool]
+    def self.answers: (Enumerable[String], Set[String]) -> Hash[Symbol, bool]
+
+    # What names a method in the answers.
+    # @rbs name: String | Symbol
+    # : (String | Symbol) -> Symbol
+    def self.answer: (String | Symbol) -> Symbol
+
+    # Whether a def gives one name that stands in its body.
+    # : (Prism::Node?) -> bool
+    def self.names?: (Prism::Node?) -> bool
+
+    # What names a read in the answers.
+    # @rbs read: Use
+    # : (Use) -> Symbol
+    def self.word: (Use) -> Symbol
+
+    # @rbs read: Use
+    # @rbs paths: Set[String]
+    # @rbs hashes: Hash[String, Array[Prism::Node?]]
+    # @rbs fills: Hash[String, Array[Use]]
+    # @rbs lost: Set[String]
+    # : (Use, Set[String], Hash[String, Array[Prism::Node?]], Hash[String, Array[Use]], Set[String]) -> bool
+    def self.stands?: (Use, Set[String], Hash[String, Array[Prism::Node?]], Hash[String, Array[Use]], Set[String]) -> bool
+
+    # Whether a value is a hash with written keys whose element of the key
+    # stands in the text, or that has none.
+    # @rbs value: Prism::Node?
+    # @rbs key: String? -- nil for any
+    # : (Prism::Node?, String?) -> bool
+    def self.gives?: (Prism::Node?, String?) -> bool
+
+    # The path of the constant that a use names: the first class around it
+    # under which one of the path stands, as Ruby asks them, or the one of
+    # that very path. nil where a class above may give it.
+    # @rbs use: Use
+    # @rbs paths: Set[String]
+    # : (Use, Set[String]) -> String?
+    def self.held: (Use, Set[String]) -> String?
+
+    # @rbs of: Prism::Node?
+    # @rbs around: Array[String]
+    # @rbs key: Prism::Node?
+    # @rbs value: Prism::Node?
+    # : (Prism::Node?, Array[String], Prism::Node?, Prism::Node?) -> Use?
+    def self.use: (Prism::Node?, Array[String], Prism::Node?, Prism::Node?) -> Use?
+
+    # A constant as the text writes it, nil where a part of it is computed.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> String?
+    def self.written: (Prism::Node) -> String?
+
+    # The last name of a constant, also where the rest of it is computed.
+    # : (Prism::Node?) -> String
+    def self.last: (Prism::Node?) -> String
+
+    # @rbs around: Array[String]
+    # @rbs name: String
+    # : (Array[String], String) -> String
+    def self.path: (Array[String], String) -> String
+
+    # Each node of a tree with the paths of the classes and modules around it,
+    # innermost first.
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) { (Prism::Node, Array[String]) -> void } -> void
+    def self.within: (Prism::Node) { (Prism::Node, Array[String]) -> void } -> void
+  end
+end
