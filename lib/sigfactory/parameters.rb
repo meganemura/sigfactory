@@ -6,16 +6,16 @@ require "set"
 require_relative "assigned"
 require_relative "literal"
 require_relative "closed_world"
-require_relative "computed_names"
-require_relative "data_names"
-require_relative "elsewhere"
+require_relative "names/computed_names"
+require_relative "names/data_names"
+require_relative "names/elsewhere"
 require_relative "facts"
 require_relative "doubts/captured_self"
 require_relative "outline"
 require_relative "results"
 require_relative "placed_arguments"
-require_relative "ruby_calls"
-require_relative "settled_sends"
+require_relative "names/ruby_calls"
+require_relative "names/settled_sends"
 require_relative "specs"
 
 module Sigfactory
@@ -527,10 +527,13 @@ module Sigfactory
     private_class_method :run_with
 
     # The parameters of a method whose object, or whose class for a method of
-    # its own, no library holds (UnsharedObjects). Only the calls on a value that
-    # the texts show to be one run it, so a name that some text spells, a send
-    # by a computed name, or a call of the name on an unknown value counts
-    # only where it is one of those.
+    # its own, no library holds (UnsharedObjects). So a name that some text
+    # spells, and a send by a computed name, count only where the texts show
+    # that they run on one. A call of the name on a value that nobody knows
+    # counts as it does for any public method: the texts are followed by a list
+    # of ways, and such a call may be the end of one that is not on it. A matcher
+    # of RSpec counts too: a group makes its subject from the class it is told,
+    # so no text shows the object that the matcher runs the predicate on.
     # @rbs method: Method
     # @rbs typed: Array[Facts::Parameter]
     # @rbs held: UnsharedObjects::Kept
@@ -542,21 +545,43 @@ module Sigfactory
     def self.settle(method, typed, held, by_name, names, defaults, public:)
       bare = called_as(method)
       left = "so sigfactory leaves its parameters untyped"
-      sites = held.calls.select { _3 == bare }
+      sites = (held.calls | held.maybe).select { _3 == bare }
       there = by_name.fetch(bare, [])
       sure = reaching(method, { bare => there })
       read = there.to_set { [_1.path, _1.line, _1.name] }
-      loose = there.select { |call| held.calls.include?([call.path, call.line, call.name]) && !sure.include?(call) && (call.kind != "typed" || call.reached.empty?) && takes?(method, call) }
+      open = unsettled(method, held, by_name, names, public:) - sure
       reason = if method.open then method.open.to_s.end_with?(left) ? method.open : "#{method.open}, #{left}"
                elsif held.named.include?(bare) then "a text calls #{bare} on it by its name, #{left}"
                elsif (place = sites.find { !read.include?(_1) }) then "the check does not read the call at #{place[0]}:#{place[1]}, #{left}"
                elsif (why = through_super(method, names) || in_a_string(method, names)) then "#{why}, #{left}"
-               elsif sure.empty? && loose.empty? then "no call the checker read reaches it, #{left}"
+               elsif public && (matcher = names.spelled(%w[matcher], [bare]).first) then "a matcher at #{matcher.path}:#{matcher.line} may run #{bare}, #{left}"
+               elsif sure.empty? && open.empty? then "no call the checker read reaches it, #{left}"
                end
       return typed.map { Decision.new(owner: method.owner, method: method.name, parameter: _1.name.to_s, type: nil, reason: reason) } if reason
 
-      types(method, sure, loose:, defaults:, public:).map do |parameter, (type, why)|
+      types(method, sure, loose: open, defaults:, public:).map do |parameter, (type, why)|
         Decision.new(owner: method.owner, method: method.name, parameter: parameter, type: type, reason: why)
+      end
+    end
+
+    # The calls of the name that may reach a method of a kept object, though the
+    # checker does not say what they reach. A private method runs on self alone.
+    # A `new` says which other class it builds. A call on self runs on a kept
+    # object only where the texts say that it may.
+    # @rbs method: Method
+    # @rbs held: UnsharedObjects::Kept
+    # @rbs by_name: Hash[String, Array[Call]]
+    # @rbs names: Names
+    # @rbs public: bool
+    #: (Method, UnsharedObjects::Kept, Hash[String, Array[Call]], Names, public: bool) -> Array[Call]
+    def self.unsettled(method, held, by_name, names, public:)
+      known = held.calls | held.maybe
+      loose(method, by_name, names).reject do |call|
+        alone = call.receiver.nil? || call.receiver == "self"
+        if method.name == "initialize" then builds_another?(call, method.callers.to_set, method.above)
+        elsif !public then !alone
+        else alone && !known.include?([call.path, call.line, call.name])
+        end
       end
     end
 
@@ -980,21 +1005,26 @@ module Sigfactory
       nil
     end
 
+    # The calls that copy an object, or a class with its methods.
+    COPIES = %w[clone dup].freeze #: Array[String]
+
     # The owners whose methods every class and module answers.
     EVERYONES = %w[::Object ::Kernel ::BasicObject].freeze #: Array[String]
 
     # Why a call on any receiver may reach a private method: some class, a
     # subclass of the owner for one, makes the name public again. The
     # receiver of an unresolved call is unknown, so the name counts wherever
-    # the class that makes it public runs the method.
+    # the class that makes it public runs the method, and in any class where
+    # some text copies one (`Shelf = Crate.clone`).
     # @rbs method: Method
     # @rbs names: Names
     #: (Method, Names) -> String?
     def self.published(method, names)
       return if method.name == "initialize"
 
+      anywhere = EVERYONES.include?(method.owner) || names.said(%w[copied]).any?
       name = names.spelled(["published", "published here"], [nil, method.name]).find do |each|
-        each.how == "published" || EVERYONES.include?(method.owner) || method.callers.include?(each.owner.to_s)
+        anywhere || each.how == "published" || method.callers.include?(each.owner.to_s)
       end
       return unless name
 
@@ -1603,6 +1633,9 @@ module Sigfactory
         # the objects of that one and of the ones below it.
         here = own && !blocked && frame.sure && frame.name.nil? && %w[class module].include?(frame.kind)
         publishes(node).each { note.(_1, here ? "published here" : "published") }
+        # A copy of a class is another class with the same methods.
+        copied = COPIES.include?(node.name.to_s) && (own ? frame.name.nil? || frame.kind != "class" : node.receiver.is_a?(Prism::ConstantReadNode) || node.receiver.is_a?(Prism::ConstantPathNode))
+        note.(nil, "copied") if copied && !node.receiver&.slice&.match?(/(?:\A|::)[A-Z][A-Z\d_]{4,}\z/)
         note.("new", "builds") if (node.receiver.nil? ? !ACTION_TAKERS.include?(node.name.to_s) : HANDS_ON.include?(node.name.to_s)) && node.arguments&.arguments&.any? { _1.is_a?(Prism::StringNode) && _1.unescaped == "new" && !frame.data.key?(_1) }
         run_words(node).each { note.(_1, "run") }
         page_words(node).each { note.(_1, "run") }

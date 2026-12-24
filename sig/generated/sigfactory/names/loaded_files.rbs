@@ -1,0 +1,112 @@
+# Generated from lib/sigfactory/names/loaded_files.rb with RBS::Inline
+
+module Sigfactory
+  module LoadedFiles
+    # A text of these nodes alone runs nothing: JSON and a list of words parse
+    # as Ruby too.
+    VALUES: Array[singleton(Prism::Node)]
+
+    # What Ruby finds in JSON beyond values: a null, which is a bare name, and
+    # `#{name}` in a string that quotes code.
+    QUOTED: Array[singleton(Prism::Node)]
+
+    # Whether Ruby would run the text and it does something. A report in JSON
+    # can quote code, as a list of ignored warnings does; one that calls a
+    # method on something, or with something, is code all the same.
+    # @rbs text: String
+    # : (String) -> bool
+    def self.code?: (String) -> bool
+
+    # The files that tell people what to run and run nothing themselves.
+    PAGES: Array[String]
+
+    # A program that runs Ruby it is given on its command line.
+    GIVEN: Regexp
+
+    # The code of a job that a scheduler runs from a list of them, as Solid
+    # Queue does with config/recurring.yml.
+    COMMAND: Regexp
+
+    SCHEDULE: Regexp
+
+    # The Ruby that a file which is none hands to a program on a command
+    # line, as a Procfile, a Makefile, and a workflow do, or to a scheduler:
+    # each piece on its own line, without the quotes around it, and nothing
+    # else of the text but its lines. nil where it hands on none.
+    # @rbs path: String
+    # @rbs text: String
+    # : (String, String) -> String?
+    def self.commands: (String, String) -> String?
+
+    # What stands after a program's name: a quoted word, over lines, a
+    # heredoc, or else the rest of the line, and how much of the text that
+    # is. What follows the quoted word on its line may hold names the code
+    # is given, so it stays as a comment.
+    # : (String) -> [String, Integer]
+    def self.argument: (String) -> [ String, Integer ]
+
+    # The value of a key in YAML, and how much of the text it is: its line,
+    # and those below that stand deeper than the key.
+    # : (String, Integer) -> [String, Integer]
+    def self.value: (String, Integer) -> [ String, Integer ]
+
+    # Whether a text is a script of another language, as its first line says.
+    # It says what it runs in its own words alone.
+    # @rbs text: String
+    # : (String) -> bool
+    def self.foreign?: (String) -> bool
+
+    # Whether a text is JSON, or a log with one value of JSON on each line.
+    # @rbs text: String
+    # : (String) -> bool
+    def self.json?: (String) -> bool
+
+    # @rbs text: String
+    # : (String) -> bool
+    def self.value?: (String) -> bool
+
+    # The paths whose base name one of the texts spells, or a Ruby file's name
+    # as `require` takes it. It is for a folder where tools write, whose files
+    # are no code of the app until the app names one.
+    # @rbs paths: Array[String]
+    # @rbs texts: Array[String]
+    # : (Array[String], Array[String]) -> Array[String]
+    def self.named: (Array[String], Array[String]) -> Array[String]
+
+    # The methods of Ruby that run a file, and those that run a string, which
+    # may be a file's. `import` is Rake's.
+    RUNS: Set[Symbol]
+
+    PRIVATE: Set[Symbol]
+
+    RUN_NAMES: Set[String]
+
+    # The methods by which a library takes a folder or a list of files whose
+    # Ruby it runs.
+    TAKES: Set[Symbol]
+
+    # The words without which a text runs no file.
+    WORDS: Regexp
+
+    # What builds a path out of others and keeps the end that is spelled.
+    BUILDS: Set[Symbol]
+
+    # Whether a text may run a file whose name it does not spell, such as each
+    # file of a folder. Where Ruby cannot read the text, as a template, the
+    # word is enough.
+    # @rbs text: String
+    # : (String) -> bool
+    def self.unspelled?: (String) -> bool
+
+    # Whether the receiver of a call is one that Kernel's private methods
+    # answer on.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.own?: (Prism::Node?) -> bool
+
+    # Whether an expression ends with a name that the text spells out.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.spelled?: (Prism::Node) -> bool
+  end
+end

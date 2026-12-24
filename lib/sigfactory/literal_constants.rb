@@ -4,12 +4,12 @@
 require "pathname"
 require "prism"
 require_relative "closed_world"
-require_relative "folds"
-require_relative "given_names"
+require_relative "names/folds"
+require_relative "names/given_names"
 require_relative "literal"
 require_relative "outline"
-require_relative "app_paths"
-require_relative "own_scripts"
+require_relative "names/app_paths"
+require_relative "names/own_scripts"
 require_relative "redefined"
 
 module Sigfactory

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/own_loads"
+require "sigfactory/names/own_loads"
 
 # A `load` that a def of the class answers runs no file. Ruby says which def
 # answers each call: a class of the case runs with a Kernel#load that keeps

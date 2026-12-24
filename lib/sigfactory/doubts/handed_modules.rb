@@ -4,7 +4,7 @@
 require "prism"
 require "set"
 require_relative "../closed_world"
-require_relative "../held_constants"
+require_relative "../names/held_constants"
 require_relative "../outline"
 
 module Sigfactory

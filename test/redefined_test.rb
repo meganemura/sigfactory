@@ -393,7 +393,10 @@ class RedefinedTest < Minitest::Test
     "result where a string names a template class" => "class Box\n  def x = 1\nend\nObject.const_get(\"ERB\").new(code)\nview.result\n",
     "result where a string of code makes a template" => "class Box\n  def x = 1\nend\nt = eval(\"ERB.new code\")\nview.result\n",
     "result where a sent string of code makes a template" => "class Box\n  def x = 1\nend\nt = view.send(:instance_eval, \"ERB.new code\")\nview.result\n",
-    "result where a value in a text makes a template" => "class Box\n  def x = 1\nend\nputs \"ERB files: \#{@t = ERB.new(code)}\"\nview.result\n"
+    "result where a value in a text makes a template" => "class Box\n  def x = 1\nend\nputs \"ERB files: \#{@t = ERB.new(code)}\"\nview.result\n",
+    "result where a class's name is cut out of a list" => "class Box\n  def x = 1\nend\n\"ERB,Haml\".split(\",\").map { Object.const_get(_1).new(code) }\nview.result\n",
+    "result where a class's name is cut out of a setting" => "class Box\n  def x = 1\nend\nObject.const_get(YAML.load(\"engine: ERB\")[\"engine\"]).new(code)\nview.result\n",
+    "result where a method of the app takes a text with a class's name" => "class Box\n  def x = 1\nend\ndef step(text) = Object.const_get(text.split.last).new(code)\nstep(\"Style: ERB\")\nview.result\n"
   }.freeze
 
   def test_a_receiver_the_text_does_not_name_may_hold_any_class

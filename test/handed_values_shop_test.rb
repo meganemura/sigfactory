@@ -54,7 +54,9 @@ class HandedValuesShopTest < Minitest::Test
     class HandedStart
       def self.found(token) = Customer.find_signed!(token)
 
-      def self.right = found("a--b")
+      def self.called(token) = Customer.find_signed!(token)
+
+      def self.right = called("a--b")
 
       def self.checked(token)
         verifier = ActiveSupport::MessageVerifier.new("key")
@@ -90,7 +92,8 @@ class HandedValuesShopTest < Minitest::Test
       assert_equal({ "refuse" => "((::Symbol | ::_ToI) | false)? status", "download" => "(::String | ::_ToPath | ::_ToStr) path" },
                    taken(dir, "handed_controller").slice("refuse", "download"))
       signed = "::Sigfactory::_Needs_index_and_length_and_valid_encoding_p token"
-      assert_equal({ "self.found" => signed, "self.checked" => signed, "self.right" => "" }, taken(dir, "handed_start"))
+      # The class goes nowhere, so the one call of called says what it takes.
+      assert_equal({ "self.found" => signed, "self.called" => "::String token", "self.checked" => signed, "self.right" => "" }, taken(dir, "handed_start"))
       _status, after, = Shop.sigfactory(dir, "check", "--no-baseline")
       assert_equal "", after.lines.grep(/handed/).join
     end

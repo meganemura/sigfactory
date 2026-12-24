@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/elsewhere"
+require "sigfactory/names/elsewhere"
 
 # What a file that the checker does not read may call. The calls are run by
 # test/probes/unread-templates; here each way to write one is told apart.

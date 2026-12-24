@@ -3,7 +3,7 @@
 
 require "prism"
 require "set"
-require_relative "mentions"
+require_relative "names/mentions"
 require_relative "needs"
 require_relative "results"
 

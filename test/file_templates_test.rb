@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/file_templates"
+require "sigfactory/names/file_templates"
 require "sigfactory/redefined"
 
 # A template of a file of the app runs what the file says, so the readers of

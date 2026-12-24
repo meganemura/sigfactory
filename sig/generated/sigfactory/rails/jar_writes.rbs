@@ -1,0 +1,29 @@
+# Generated from lib/sigfactory/rails/jar_writes.rb with RBS::Inline
+
+module Sigfactory
+  # Which text of the app may put another object in place of a request's
+  # cookie jar. It is pure: the app's texts in, the first place out. The jar
+  # sits in the request's env under a header's name, so a text that writes the
+  # request's cookie_jar, defines one, hands that name on, or spells the
+  # header counts. `cookie_jar ||= other` does not, since the reader always
+  # gives a jar. It knows Prism and nothing of files, Rails, or Steep.
+  module JarWrites
+    HEADER: String
+
+    NAMES: Set[String]
+
+    # The same in a text that the tree does not show as code, such as a
+    # string that is run.
+    SPELLED: Regexp
+
+    # A name can also be written with an escape, or as literals side by side.
+    HINT: Regexp
+
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> String?
+    def self.place: (Hash[String, String]) -> String?
+
+    # : (Prism::Node) -> bool
+    def self.written?: (Prism::Node) -> bool
+  end
+end

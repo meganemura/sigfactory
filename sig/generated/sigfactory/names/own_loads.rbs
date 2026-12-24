@@ -1,0 +1,91 @@
+# Generated from lib/sigfactory/names/own_loads.rb with RBS::Inline
+
+module Sigfactory
+  # The calls of `load` that run a method of the app, and no file:
+  #
+  #     class Import
+  #       def run(path) = load(path)
+  #
+  #       def load(path) = File.read(path)
+  #     end
+  #
+  # Kernel#load stands behind every class, so a def of the name in the class
+  # of self answers ahead of it. That holds for a call with no receiver, or on
+  # self, in a def of a class body that has such a def beside it, or whose
+  # superclass has one wherever the texts open it. The def must be one that
+  # super leaves alone, since the class above may be Kernel's. A block may run
+  # on another object, but for those of the iterators, and a module's methods
+  # may run on an object of any class.
+  #
+  # It is pure: trees in, nodes out. It knows Prism and nothing of files.
+  class OwnLoads
+    NAME: Symbol
+
+    # The calls that may take a method away from a class.
+    REMOVERS: Array[Symbol]
+
+    # The calls that a name may be given to and leave its method as it is.
+    HARMLESS: Array[Symbol]
+
+    # A call of load, with the class around it by its full name, the names
+    # of the superclass that the class statement writes, and the side its def
+    # is on.
+    class Place < Data
+      attr_reader node(): Prism::CallNode
+
+      attr_reader body(): Prism::ClassNode
+
+      attr_reader singleton(): bool
+
+      def self.new: (Prism::CallNode node, Prism::ClassNode body, bool singleton) -> instance
+                  | (node: Prism::CallNode, body: Prism::ClassNode, singleton: bool) -> instance
+
+      def self.members: () -> [ :node, :body, :singleton ]
+
+      def members: () -> [ :node, :body, :singleton ]
+    end
+
+    # @rbs trees: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> void
+    def initialize: (Array[Prism::Node]) -> void
+
+    @places: Array[Place]
+
+    @classes: Hash[String, Array[Prism::ClassNode]]
+
+    @said: Set[Prism::Node]
+
+    @removed: bool
+
+    # The calls that reach a def of the app.
+    # : () -> Set[Prism::Node]
+    def calls: () -> Set[Prism::Node]
+
+    private
+
+    # @rbs node: Prism::Node
+    # @rbs body: Prism::ClassNode? -- the class statement around it, nil where self is unknown
+    # @rbs side: bool? -- whether the def around it is on the class itself, nil outside one
+    # @rbs own: bool? -- whether the node is in `class << self` of the class
+    # : (Prism::Node, Prism::ClassNode?, bool?, bool?) -> void
+    def read: (Prism::Node, Prism::ClassNode?, bool?, bool?) -> void
+
+    # Whether the class, or one above it, defines the name for the side.
+    # @rbs body: Prism::ClassNode
+    # @rbs singleton: bool
+    # @rbs seen: Array[String]
+    # : (Prism::ClassNode, bool, ?Array[String]) -> bool
+    def answers?: (Prism::ClassNode, bool, ?Array[String]) -> bool
+
+    # Whether a class body has a def of the name that calls no super, as a
+    # statement of its own or handed to a call that says who may call it.
+    # @rbs body: Prism::Node?
+    # @rbs singleton: bool
+    # : (Prism::Node?, bool) -> bool
+    def defines?: (Prism::Node?, bool) -> bool
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def supers?: (Prism::Node) -> bool
+  end
+end
