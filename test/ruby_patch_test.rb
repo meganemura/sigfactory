@@ -70,6 +70,26 @@ class RubyPatchTest < Minitest::Test
                   "app/probe.rb:9:8: [error] Type `::Array[::Integer]` does not have method `excludng`"], found
   end
 
+  # Active Support's Kernel#suppress and ERB::Util's json_escape are private
+  # methods that code calls with no receiver.
+  def test_a_library_method_that_module_function_made_is_called_with_no_receiver
+    kernel = Shop.facts.patches.find { _1.name == "Kernel" }
+    assert_equal %w[private], kernel.library_methods.select { _1.name == "suppress" && !_1.singleton }.map(&:visibility)
+    found = Probe.check(<<~PROBE, rbs: "class Probe\n  include ERB::Util\n  def run: () -> untyped\nend\n", facts: Shop.facts).map(&:to_s)
+      class Probe
+        def run
+          suppress(ArgumentError) { 1 }
+          silence_warnings { 1 }
+          json_escape("a")
+          supress(ArgumentError) { 1 }
+          jsn_escape("a")
+        end
+      end
+    PROBE
+    assert_equal ["app/probe.rb:6:4: [error] Type `::Probe` does not have method `supress`",
+                  "app/probe.rb:7:4: [error] Type `::Probe` does not have method `jsn_escape`"], found
+  end
+
   # Signatures that give a class under its old name as an alias, as rbs 4.4
   # gives Monitor. The booted app still calls the class by the old name.
   MOVED = <<~RBS

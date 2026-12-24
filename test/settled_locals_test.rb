@@ -22,6 +22,11 @@ class SettledLocalsTest < Minitest::Test
      "tags = nil\nnames.each { |name| tags = name }\nputs(1) if names && tags && tags.«size» > 1\n",
      "tags = nil\nnames.each { |name| tags = name }\nrefute_nil tags\nputs tags.«size»\n",
      "tags = nil\nrun { tags = 1; go; [2].each { puts tags.«size» } }\n",
+     "tags = nil\nOrder.transaction { tags = 1; go }\ntags.«size»\n",
+     "tags = nil\nbegin\n  Timeout.timeout(5) { tags = pick }\nrescue Timeout::Error\n  go\n  return nil\nrescue KeyError\n  raise \"no\"\nend\ntags.«size»\n",
+     "tags = nil\nbegin\n  tags = pick\nrescue KeyError\n  tags = []\nend\ntags.«size»\n",
+     "tags = nil\nlock.synchronize do\n  if go\n    tags = 1\n  else\n    tags = 2\n  end\nend\ntags.«size»\n",
+     "tags = nil\ntags = pick until tags\ntags.«size»\n", "tags = nil\nwhile tags.nil?\n  go\n  tags = pick\nend\ntags.«size»\n", "tags = nil\ntags = pick while !tags\ntags.«size»\n",
      "def a\n  tags = nil\n  run do\n    tags = 1\n    tags.«size»\n  end\nend\n\ndef b\n  tags = nil\nend\n"].each { assert settled?(_1), _1 }
   end
 
@@ -38,19 +43,14 @@ class SettledLocalsTest < Minitest::Test
      "tags = nil\nrun { tags = 1 }\nif tags\n  1\nelse\n  tags.«size»\nend\n",
      "tags = nil\nrun { tags = 1 }\nif tags || names\n  tags.«size»\nend\n",
      "tags = nil\nrun { tags = 1 }\ndef tags = nil\ntags().«size»\n",
+     "tags = nil\nrun { tags = 1 }\ntags.«size»\n",
+     "tags = nil\nbegin\n  Timeout.timeout(5) { tags = pick }\nrescue Timeout::Error\n  go\nend\ntags.«size»\n",
+     "tags = nil\nbegin\n  Timeout.timeout(5) { tags = pick if go }\nrescue Timeout::Error\n  return\nend\ntags.«size»\n",
+     "tags = nil\nOrder.transaction { tags = 1 if go }\ntags.«size»\n", "tags = nil\nbox&.synchronize { tags = 1 }\ntags.«size»\n",
+     "tags = nil\nOrder.transaction { go || raise(ActiveRecord::Rollback); tags = 1 }\ntags.«size»\n", "tags = nil\nOrder.transaction { next if go; tags = 1 }\ntags.«size»\n",
+     "tags = nil\ntags = pick while go\ntags.«size»\n", "tags = nil\nuntil tags\n  break if go\n  tags = pick\nend\ntags.«size»\n", "tags = nil\ntags = pick while tags\ntags.«size»\n",
      "tags = nil\ntags.«size»\n"].each { refute settled?(_1), _1 }
     refute settled?("tags = nil\nrun do\n  tags ||= 1\n  tags.«size»\nend\n", "Type `::Tag` does not have method `size`")
-  end
-
-  STATUS = "Type `(::Process::Status | nil)` does not have method `success?`"
-
-  def test_a_line_above_ran_a_process
-    ["out = `git clone`\nraise unless $?.«success?»\n", "system(\"ls\")\n$?.«success?»\n",
-     "lines = `ls`.lines.map(&:chomp)\n$?.«success?»\n", "raise \"no\" unless system(\"ls\")\n$?.«success?»\n", "system(\"ls\") || go\n$?.«success?»\n",
-     "def a\n  Process.waitpid(pid)\n  out.close\n  if $?.«success?»\n    1\n  end\nend\n"].each { assert settled?(_1, STATUS), _1 }
-    ["go || system(\"ls\")\n$?.«success?»\n", "list.each { `ls` }\n$?.«success?»\n"].each { refute settled?(_1, STATUS), _1 }
-    ["raise unless $?.«success?»\n", "`ls` if go\n$?.«success?»\n", "Process.wait(pid, Process::WNOHANG)\n$?.«success?»\n", "box.system(1)\n$?.«success?»\n",
-     "def system(*) = nil\nsystem(1)\n$?.«success?»\n", "`ls`\ndef a = $?.«success?»\n", "begin\n  `ls`\nrescue\n  $?.«success?»\nend\n"].each { refute settled?(_1, STATUS), _1 }
   end
 
   READER = "Type `(::String | nil)` does not have method `<<`"

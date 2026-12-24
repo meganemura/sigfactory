@@ -6835,6 +6835,34 @@ def self.check_scripts = @check_scripts
 
             Reflect.method_fact(name, singleton, :public, method)
           end
+        end + own_copies(klass)
+      end
+
+      # The private methods that a library's module answers on itself too, by
+      # the same def, as module_function leaves Active Support's json_escape
+      # in ERB::Util: code that mixes the module in calls each of them with
+      # no receiver, as every view does. Another private method is the
+      # library's inside.
+      # @rbs klass: untyped
+      #: (untyped) -> Array[Hash[Symbol, untyped]]
+      def own_copies(klass)
+        return [] if klass.is_a?(Class)
+
+        singleton = klass.singleton_class
+        answered = Reflect.ask(singleton, :public_instance_methods, false)
+        (Reflect.ask(klass, :private_instance_methods, false) & answered).sort.filter_map do |name|
+          own, on_itself = [klass, singleton].map do |owner|
+            method = Reflect.ask(owner, :instance_method, name) #: untyped
+            method = method.super_method while method && !method.owner.equal?(owner)
+            method
+          end
+          next unless own && on_itself && !name.start_with?("_")
+
+          place = own.source_location
+          file, = place
+          next if file.nil? || file.start_with?("<internal:") || place != on_itself.source_location || app_file?(file) || shipped?(file)
+
+          Reflect.method_fact(name, false, :private, own)
         end
       end
 
