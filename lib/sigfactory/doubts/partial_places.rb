@@ -30,8 +30,6 @@ module Sigfactory
     # The methods that give a view as a value.
     VIEWS = %i[view_context helpers binding itself].to_set.freeze #: Set[Symbol]
 
-    # Where the templates are, whose self is a view.
-    FOLDER = "app/views/" #: String
 
     # The renders that do not say what they render.
     attr_reader :open #: Array[Place]
@@ -39,10 +37,10 @@ module Sigfactory
     # @rbs @named: Hash[String, Array[Place]]
     # @rbs @asked: Array[Place] -- the ones that something other than self runs
     # @rbs @lent: Array[Prism::Node?] -- the views given to one that keeps them nowhere
-    # @rbs @handed: Set[String?] -- the modules, and none for a template or a class, that give a view on
+    # @rbs @handed: Set[String?] -- the classes and modules that give self on, and nil for other code that may give a view on
 
     # @rbs texts: Hash[String, String]
-    # @rbs &on_view: (String) -> bool -- whether a view may have the module in it
+    # @rbs &on_view: (String) -> bool -- whether a view or a controller may have the class or module in it
     #: (Hash[String, String]) { (String) -> bool } -> void
     def initialize(texts, &on_view)
       @named = {}
@@ -139,9 +137,7 @@ module Sigfactory
         @lent << lent(node)
         @handed << nil if VIEWS.include?(node.name) && @lent.none? { _1.equal?(node) } && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
       when Prism::SelfNode
-        # In a module, self is a view in the defs that a view mixes in alone.
-        a_view = place.module ? place.def_node && !place.def_node.receiver : place.path.start_with?(FOLDER)
-        @handed << place.owner if a_view && @lent.none? { _1.equal?(node) }
+        @handed << place.owner if @lent.none? { _1.equal?(node) }
       end
       below(node).each { read(_1, nesting, place) }
     end
@@ -168,6 +164,8 @@ module Sigfactory
     def lent(call)
       from = call.receiver
       given = call.arguments&.arguments || []
+      # `extend self` gives a module its own methods.
+      return given.first if call.name == :extend && from.nil?
       return given.first if call.name == :new && from.is_a?(Prism::ConstantReadNode) && from.name == :JbuilderTemplate
       return unless call.name == :to_json && from.is_a?(Prism::CallNode) && from.name == :importmap && from.receiver&.slice == "Rails.application"
 

@@ -4,8 +4,8 @@ require "test_helper"
 
 # Which places of the code may render a partial of a name.
 class PartialPlacesTest < Minitest::Test
-  def places(name, text, path: "app/helpers/rows_helper.rb")
-    found = Sigfactory::PartialPlaces.new({ path => text }) { true }
+  def places(name, text, path: "app/helpers/rows_helper.rb", &on_view)
+    found = Sigfactory::PartialPlaces.new({ path => text }, &on_view || ->(_) { true })
     [*found.named(name), *found.open].map { [_1.owner, _1.def_node&.name, _1.module] }.uniq
   end
 
@@ -53,7 +53,11 @@ class PartialPlacesTest < Minitest::Test
       assert_equal IN_ROWS, places("row", helper("(Rails.application.importmap.to_json(resolver: 1, other: helpers) && #{body})")), body
       assert_empty places("row", "json||=JbuilderTemplate.new(self); #{body}", path: "app/views/rows/show.json.jbuilder"), body
       assert_equal [[nil, nil, false]], places("row", "json||=Sheet.new(self); #{body}", path: "app/views/rows/show.json.jbuilder"), body
+      assert_empty places("row", "#{helper(body)}module Sheet\n  extend self\nend\n"), body
       assert_equal IN_ROWS, places("row", "#{helper(body)}class Sheet\n  def render_in(view) = @view = view\nend\n"), body
+      assert_equal IN_ROWS, places("row", "#{helper(body)}module Pages\n  included { define_method(:sheet) { Sheet.new(self) } }\nend\n"), body
+      assert_equal IN_ROWS, places("row", "#{helper(body)}class ParcelsController\n  def show = Sheet.new(self)\nend\n"), body
+      assert_empty places("row", "#{helper(body)}class Parcel\n  def show = Sheet.new(self)\nend\n") { _1 != "::Parcel" }, body
     end
   end
 

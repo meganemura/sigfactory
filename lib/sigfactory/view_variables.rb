@@ -661,7 +661,7 @@ module Sigfactory
         [given, nil]
       end
 
-      # Whether one of the views may have the module in it.
+      # Whether self in the class or module may be a view.
       # @rbs one: String
       #: (String) -> bool
       def on_view?(one)
@@ -742,7 +742,11 @@ module Sigfactory
       end
 
       #: () -> PartialPlaces
-      def places = @places ||= PartialPlaces.new(@texts.merge(@templates.to_h { [_1.path, _1.code.to_s] })) { |one| on_view?(one) }
+      def places
+        @places ||= PartialPlaces.new(@texts.merge(@templates.to_h { [_1.path, _1.code.to_s] })) do |one|
+          on_view?(one) || @facts.views.any? { |view| @lands&.call(view.owner, one) }
+        end
+      end
 
       # The places that may render the partial beside the callers in the facts,
       # which hold each template and controller that spells it.
