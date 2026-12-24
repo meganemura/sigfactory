@@ -67,7 +67,7 @@ Array.new(Etc.nprocessors) {
           written = row ? (row["type"].to_s.include?("untyped") || row["type"].nil? ? "untyped: #{row["reason"]}" : row["type"]) : "no row"
         end
         snap = "#{root}/snap.bin"
-        said, st = Open3.capture2e(ruby, "-W0", "#{here}/snapshot.rb", file, snap, "json", "forwardable", "set")
+        said, st = Open3.capture2e(ruby, "-W0", *(ENV["LOOKUP"] ? ["-r", "json", "-r", "forwardable", "-r", "set", "-r", ENV["LOOKUP"], "-r", file, "-e", "Sigfactory::Lookup.write(ARGV[0])", snap] : ["#{here}/snapshot.rb", file, snap, "json", "forwardable", "set"]))
         read, = st.success? ? Open3.capture2e(ruby, "-W0", "-rjson", "-e", ask, snap, root, target) : ["no snapshot: #{said.lines.first}"]
         read = read.lines.reject { |l| l.start_with?("BOT from", " ") && !ENV["D"] }.join.strip
         rows[i] = [name, real, read, written]

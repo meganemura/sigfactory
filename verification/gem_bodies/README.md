@@ -44,3 +44,31 @@ With `BARE=1`, five more forms are wrong, all by causes in the list below: a `br
 ## A reader that follows no order
 
 `forms/strict.rb` (60 forms) is aimed at a second reader, in which a local holds all of its writes, contents of lists are never known, and a block's self is known only where the method that takes the block just yields. On the 166 forms above it is wrong in 8: a method written again or given to one object while the program runs, `undef` with `method_missing` below, and `allocate`. On these 60 it is wrong in 39.
+
+## The reader in lib/
+
+`SIGFACTORY_READ_BODIES=1` turns on `lib/sigfactory/reading.rb`. `lib_reader/ev.rb` asks that reader directly:
+
+```
+READER=lib_reader LOOKUP=<checkout>/lib/sigfactory/booted/lookup.rb CHECKOUT=<checkout> bundle exec ruby run.rb forms/*.rb
+```
+
+`LOOKUP` makes the snapshot with the code that the booted app runs. A definition that the text runs later is left out by `Redefined`, as `Workspace` does it.
+
+`shop_run.rb` runs `shop_forms.rb` over the whole path, one booted copy of the shop a form: the class Ruby gives, the type with the switch, and the type without it.
+
+At sigfactory 4373577fe, one of the 226 forms above is wrong, `allocate` called outside the texts, and it is wrong without the reader too. `forms/head.rb` holds 64 new forms. Its causes, each with a way out:
+
+1. A string key counts as a keyword (`pick('a' => 's')`). Only a symbol key does.
+2. `super` in a method reached by an alias looks for the alias. Ruby looks for the name the def was written with.
+3. A body whose value is unknown is not read again, so the variables it writes keep the first round's part of a chain. Read it again, or make those variables open.
+4. An object that YAML or Marshal builds holds any class in any variable.
+5. `&`, `|`, and `^` of an Integer ask `coerce`, as `+` does.
+6. `Exception#message` calls the object's own `to_s`.
+7. A method given while the app boots to one living object (`def (Rails.backtrace_cleaner).remove_silencers!`, `extend` in `to_prepare`) is in no class of the lookup, and the definition is then dropped as one the boot ran. Keep the definitions on an object among the late ones, or put the singleton classes of living objects in the lookup.
+8. A writer that a library makes by a send of a computed name (`attr_internal_writer`) is not seen: `action_has_layout?` is `true` and `self.action_has_layout = false` makes it false.
+9. `class << self` in the block of `included` is read as the module's own singleton class. Self there is the class that includes: `local_stored_attributes` is `nil` and holds a Hash after `store_accessor`.
+10. RBS's annotation `%a{implicitly-returns-nil}` is not read: `Module#name`, `Exception#backtrace`, `Array#first`, `Hash#[]`, and 17 more of Ruby's core can give nil.
+11. A method of a module is read only for the classes that had the module at boot. Where each of them writes its own, the module's body is never read, and a class made later gets it.
+
+Way to find 8 to 11: put the names of all methods the booted app holds in one file of the app as words, so that each typed library method gets a row, then run the app with a TracePoint on `:return` and compare each value with its row.
