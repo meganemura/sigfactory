@@ -163,7 +163,11 @@ module Sigfactory
     #: (Array[Decision]) -> Hash[Array[String], String]
     def self.names(decisions)
       taken = {} #: Hash[String, Integer]
-      decisions.flat_map { |each| [each.asks, *each.given.map(&:asks)] }.map { _1 - taken(_1) }.reject(&:empty?).uniq.sort.to_h do |asks|
+      ways = decisions.flat_map { |each| [each.asks, *each.given.map(&:asks)] }
+      # A library that takes a class or what answers one method has no name
+      # for the second, so its row uses the one that is given here.
+      single = ways.flatten.flat_map { |ask| ask.scan(/::#{NAMESPACE}::#{PREFIX}([a-z]\w*)/).map { |found| [found.fetch(0).to_s] } }
+      (ways.map { _1 - taken(_1) } + single).reject(&:empty?).uniq.sort.to_h do |asks|
         words = asks.first(SPELLED).map { word(_1) }
         words << "#{asks.size - SPELLED}_more" if asks.size > SPELLED
         name = "#{PREFIX}#{words.join("_and_")}"

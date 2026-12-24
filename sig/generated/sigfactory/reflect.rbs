@@ -1542,6 +1542,20 @@ module Sigfactory
     # : () -> Array[String]
     def self.stand_ins: () -> Array[String]
 
+    # The methods of Rails that hand their argument to an object which an
+    # app can put another in the place of, where some class of the app holds
+    # one that is not Rails' own: the sanitizer of a view, and the verifier
+    # of the signed ids of a model. What Rails' object asks of the argument
+    # says nothing of that one. Each class can hold its own.
+    # : () -> Array[String]
+    def self.other_holders: () -> Array[String]
+
+    # Whether each of these classes holds an object of Rails' own. One that
+    # cannot say counts as one that does not.
+    # @rbs classes: Array[untyped]
+    # : (Array[untyped]) { (untyped) -> boolish } -> bool
+    def self.own_holders?: (Array[untyped]) { (untyped) -> boolish } -> bool
+
     # Each of the methods of Ruby's own that something outside Ruby has
     # written again, on the class or on one below it, as SafeBuffer does
     # with String#+, with the names of what answers in its place. What is
@@ -1712,6 +1726,15 @@ module Sigfactory
     # first use, so they are loaded here first.
     # : () -> Array[String]
     def self.route_helpers: () -> Array[String]
+
+    # The route helpers whose method Rails makes from a named route. One of
+    # `direct` runs the app's own block on its arguments, so nothing is
+    # known of what it asks of them. Both are blocks of Rails' own file, and
+    # Rails says which is which nowhere in public, so each is told by the
+    # def its block is written in, for the helper Ruby runs now.
+    # @rbs names: Array[String]
+    # : (Array[String]) -> Array[String]
+    def self.named_route_helpers: (Array[String]) -> Array[String]
 
     # The names of route helpers that a method of the process has besides
     # the ones a set of routes makes, each with the modules that hold it:

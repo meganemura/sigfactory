@@ -1874,6 +1874,14 @@ module Sigfactory
         end
       end
 
+      # The helpers of named routes that no other method of the booted app
+      # may answer for, as the checker names their methods.
+      #: () -> Array[String]
+      def plain_routes
+        names = @facts.named_route_helpers.reject { @facts.route_overrides.key?(_1) }
+        names.map { |name| "::#{name.end_with?("_path") ? ROUTE_PATHS : ROUTE_URLS}##{name}" }
+      end
+
       # Whether the signature of a model shows a method.
       # @rbs name: String
       # @rbs method: String
