@@ -451,8 +451,9 @@ module Sigfactory
     # const_set of a name that the text does not spell may give each.
     # @rbs texts: Array[String]
     # @rbs names: Array[String]
-    # : (Array[String], Array[String]) -> Array[String]
-    def self.constants_given: (Array[String], Array[String]) -> Array[String]
+    # @rbs beside: bool -- whether a word counts only in a text that holds const_set
+    # : (Array[String], Array[String], ?beside: bool) -> Array[String]
+    def self.constants_given: (Array[String], Array[String], ?beside: bool) -> Array[String]
 
     # Whether a text may give classes a `delegate` of the app's own: it
     # defines one, or it spells the name where a call may write it. The name

@@ -831,8 +831,9 @@ module Sigfactory
     # const_set of a name that the text does not spell may give each.
     # @rbs texts: Array[String]
     # @rbs names: Array[String]
-    #: (Array[String], Array[String]) -> Array[String]
-    def self.constants_given(texts, names)
+    # @rbs beside: bool -- whether a word counts only in a text that holds const_set
+    #: (Array[String], Array[String], ?beside: bool) -> Array[String]
+    def self.constants_given(texts, names, beside: false)
       word = /\b(?:const_set|#{Regexp.union(names)})\b/
       found = Set.new #: Set[String]
       texts.each do |text|
@@ -842,7 +843,7 @@ module Sigfactory
         nodes.each do |node|
           case node
           when Prism::SymbolNode, Prism::StringNode
-            found << node.unescaped.scrub.split("::").last.to_s
+            found << node.unescaped.scrub.split("::").last.to_s if !beside || text.include?("const_set")
           when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantOperatorWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantTargetNode
             found << node.name.to_s
           when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathOperatorWriteNode, Prism::ConstantPathAndWriteNode

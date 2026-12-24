@@ -1,0 +1,167 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "sigfactory/written_first"
+require "sigfactory/void_results"
+require "sigfactory/redefined"
+require "sigfactory/receivers"
+
+# Whether every read of a variable on a controller comes after the write of
+# a before_action, on an invented controller whose callback a concern
+# brings: the shape that holds, and one change at a time that breaks it or
+# that must not.
+class WrittenFirstTest < Minitest::Test
+  SCOPED = <<~RUBY
+    module OrderScoped
+      extend ActiveSupport::Concern
+
+      included do
+        before_action :set_order
+      end
+
+      private
+
+      def set_order
+        @order = Order.find(params[:order_id])
+      end
+
+      def ensure_open
+        head :forbidden unless @order.open?
+      end
+    end
+  RUBY
+
+  PARCELS = <<~RUBY
+    class ParcelsController < ApplicationController
+      include OrderScoped
+      before_action :ensure_open, only: :update
+
+      def show
+        weigh
+      end
+
+      def update
+        @order.update(params[:order])
+      end
+
+      private
+
+      def weigh
+        @order.weight
+      end
+    end
+  RUBY
+
+  PRIVATE = %w[set_order ensure_open weigh].freeze
+
+  CALLBACKS = [["set_order", nil, [], false], ["ensure_open", ["update"], [], false]].freeze
+
+  def test_a_variable_that_a_callback_of_a_concern_writes_first_holds
+    assert_nil reason
+  end
+
+  def test_code_that_cannot_reach_the_controller_changes_nothing
+    {
+      "a computed name on a record" => "class Order < ApplicationRecord\n  def copy(other, name) = other.send(name, public_send(name))\nend",
+      "a call of the action's name on a record" => "class Order < ApplicationRecord\n  def touch(line)\n    line.update(1)\n    line.show\n  end\nend",
+      "a copy handed to a block" => "class Order < ApplicationRecord\n  def again(name) = parcel.dup.tap { |copy| copy.send(name) }\nend",
+      "a class method that skips a callback" => "module Open\n  extend ActiveSupport::Concern\n  class_methods do\n    def allow_everyone = skip_before_action(:authenticate)\n  end\nend\nclass HomeController < ApplicationController\n  include Open\n  allow_everyone\nend",
+      "a symbol of the name on another class" => "class Order < ApplicationRecord\n  after_save :weigh\n  def weigh = 1\nend"
+    }.each { |what, text| assert_nil reason("app/models/more.rb" => text), what }
+    assert_nil reason("config/initializers/storage.rb" => "Rails.application.config.to_prepare do\n  [StorageController].each { |one| one.before_action :authenticate }\nend"), "a callback that the boot adds"
+    assert_nil reason("config/routes.rb" => "Rails.application.routes.draw { resources :weigh }"), "a route of the name"
+  end
+
+  def test_a_way_to_a_read_ahead_of_the_write_is_seen
+    {
+      "a handler of an error" => "rescue_from(KeyError) { @order.close }",
+      "a handler by name" => "rescue_from KeyError, with: :weigh",
+      "a callback after the action" => "after_action :weigh",
+      "a helper method" => "helper_method :weigh",
+      "a public method that is no action" => "public def weight = @order.weight",
+      "a generated reader" => "attr_reader :order",
+      "a computed call on self" => "def index = send(params[:name])",
+      "a string that is run" => "def index = instance_eval(params[:code])",
+      "an action that calls another" => "def index = update",
+      "a controller that is handed on" => "def index = Report.new(self).print",
+      "a def that picks the action" => "def method_for_action(name) = \"show\"",
+      "a callback dropped while an action runs" => "def index = self.class.skip_before_action(:set_order)",
+      "a chain changed" => "def index = _process_action_callbacks.clear",
+      "a variable taken away" => "def index = remove_instance_variable(:@order)"
+    }.each do |what, line|
+      refute_nil reason("app/controllers/parcels_controller.rb" => PARCELS.sub("  def show", "  #{line}\n\n  def show"), actions: %w[show update index]), what
+    end
+  end
+
+  def test_code_elsewhere_that_reaches_the_controller_is_seen
+    {
+      "a class that inherits and calls the action" => "class SmallController < ParcelsController\n  def small = show\nend",
+      "a block on the class" => "ParcelsController.class_eval { around_action { @order.close } }",
+      "a method object" => "class Probe\n  def run(controller) = controller.method(:show).call\nend",
+      "a callback dropped later" => "class Probe\n  def run = ParcelsController.skip_before_action(:set_order)\nend",
+      "a class method that drops one, called later" => "module Open\n  def self.free(one) = one.skip_before_action(:set_order)\nend\nclass Probe\n  def run(one) = Open.free(one)\nend"
+    }.each { |what, text| refute_nil reason("app/models/more.rb" => text), what }
+  end
+
+  def test_the_order_and_the_conditions_of_the_callbacks_count
+    set, open = CALLBACKS
+    refute_nil reason(callbacks: [open, set]), "a read ahead of the write"
+    refute_nil reason(callbacks: [["set_order", nil, [], true], open]), "a write with a condition"
+    refute_nil reason(callbacks: [["set_order", ["update"], [], false], open]), "a write for one action"
+    refute_nil reason(callbacks: [["set_order", nil, ["show"], false], open]), "a write but for one action"
+    refute_nil reason(callbacks: [["set_order", nil, ["other"], false], ["ensure_open", nil, ["other"], false]]), "an action that only a template makes"
+    refute_nil reason(callbacks: [open]), "no write at all"
+    refute_nil reason("app/controllers/concerns/order_scoped.rb" => SCOPED.sub("@order = ", "return if params[:all]\n    @order = ")), "a write that can be passed over"
+    assert_nil reason("app/controllers/concerns/order_scoped.rb" => SCOPED.sub("@order = Order.find(params[:order_id])", "params[:all] ? redirect_to(\"/\") : (@order = Order.first)")), "one that ends the request instead"
+  end
+
+  # The booted app says what a macro did in a body that it loaded, and
+  # nothing of a class made later or of a file loaded later.
+  def test_a_macro_that_the_boot_did_not_run
+    skip = "skip_before_action :set_order"
+    { "app/models/more.rb" => ["class More\n  def self.small = Class.new(ParcelsController) { #{skip} }\nend\n", "class More\n  SMALL = -> { Class.new(ParcelsController) { #{skip} } }\nend\n",
+                               "class More\n  def run = ParcelsController._process_action_callbacks = nil\nend\n", "class More\n  def run = ParcelsController.__callbacks = {}\nend\n", "class More\n  def run = ParcelsController.__callbacks ||= {}\nend\n"],
+      "lib/late.rb" => ["class ParcelsController\n  #{skip}\nend\n", "ParcelsController.class_eval { #{skip} }\n"] }.each do |path, texts|
+      texts.each { refute_nil reason(path => _1), _1 }
+    end
+    ["class OtherController < ApplicationController\n  #{skip}\nend\n", "class OtherController < ApplicationController\n  with_options(only: :a) { #{skip} }\nend\n", "module Other\n  included { #{skip} }\nend\n"].each { assert_nil reason("app/controllers/other_controller.rb" => _1), _1 }
+    assert_nil reason("test/more_test.rb" => "class MoreTest\n  one = Class.new(ParcelsController) { #{skip} }\nend\n")
+  end
+
+  def test_the_classes_that_hand_a_call_on
+    { "class A < SimpleDelegator\nend" => ["::A"], "module B\n  class A < DelegateClass(C)\n  end\nend" => ["::B::A"], "class A\n  delegate_missing_to :b\nend" => ["::A"], "A = DelegateClass(B)" => [nil], "D = SimpleDelegator" => [nil], "class A < B\nend" => [] }
+      .each { |text, names| assert_equal names, Sigfactory::WrittenFirst.handing(text), text }
+  end
+
+  def test_a_def_that_other_code_may_replace_writes_nothing
+    line = SCOPED.lines.index { _1.include?("def set_order") } + 1
+    refute_nil reason(replaced: Set[["app/controllers/concerns/order_scoped.rb", line]])
+  end
+
+  private
+
+  def reason(callbacks: CALLBACKS, actions: %w[show update], replaced: Set.new, **changed)
+    texts = { "app/controllers/concerns/order_scoped.rb" => SCOPED, "app/controllers/parcels_controller.rb" => PARCELS }.merge(changed)
+    code = Sigfactory::Assigned::Code.new(texts)
+    controller = Sigfactory::Facts::Controller.new(name: "::ParcelsController", actions:, defined: defined_in(texts),
+      callbacks: callbacks.map { |method, only, except, conditional| Sigfactory::Facts::ActionCallback.new(method:, only:, except:, conditional:) })
+    held = { "::ParcelsController" => ["::ParcelsController", "::OrderScoped"], "::SmallController" => ["::SmallController", "::ParcelsController", "::OrderScoped"] }
+    hierarchy = Sigfactory::Receivers.hierarchy(parents: { "ParcelsController" => nil, "ApplicationController" => nil }, modules: Set["OrderScoped"], mixins: { "ParcelsController" => ["OrderScoped"] })
+    reader = Sigfactory::VoidResults.new(texts, {}, [], ->(owner, above) { owner.end_with?("Controller", "Scoped") && above == Sigfactory::VoidResults::ACTION })
+    related = ->(one, other) { one.nil? || held.values.any? { _1.include?(one) && _1.include?(other) } }
+    Sigfactory::WrittenFirst.new(code, texts, [controller], hierarchy,
+      runs: ->(owner, other) { held.fetch(owner).include?(other) }, hidden: ->(_, name) { PRIVATE.include?(name) }, library: ->(_, _) { false }, replaced:, loaded: ->(path) { path.start_with?("app/") },
+      callers: lambda do |on, row, hidden|
+        asked = Sigfactory::VoidResults::Asked.new(owner: on.name, name: row.name.to_s, singleton: false, places: [[row.path, row.line]], hidden:, action: true, through: Sigfactory::VoidResults::RUNS_ACTION, arounds: [])
+        reader.callers(asked, related)&.map { [_1.path, _1.line] }
+      end).reason("::ParcelsController", "@order")
+  end
+
+  def defined_in(texts)
+    found = {}
+    texts.values_at("app/controllers/concerns/order_scoped.rb", "app/controllers/parcels_controller.rb").zip(texts.keys.first(2)) do |text, path|
+      text.lines.each_with_index { |line, index| found[line[/def (\w+)/, 1]] = Sigfactory::Facts::Place.new(path:, line: index + 1) if line.match?(/def \w/) }
+    end
+    found
+  end
+end

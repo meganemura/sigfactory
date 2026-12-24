@@ -80,6 +80,8 @@ module Sigfactory
     ITERATORS = %w[each map flat_map collect select filter filter_map reject find detect each_with_index each_with_object each_slice each_cons each_entry
                    each_key each_value each_pair each_index sort_by min_by max_by sum any? all? none? one? count partition group_by times upto downto step
                    find_index take_while drop_while to_h inject reduce zip cycle].freeze #: Array[String]
+    # Those that hand it the receiver.
+    ITSELF = %w[tap then yield_self].freeze #: Array[String]
     # The calls of Ruby and Rails, in a def, that run their block where it is
     # written, so its self is the def's.
     IN_PLACE = (ITERATORS + %w[transaction with_lock synchronize find_each find_in_batches in_batches each_line open create create! build find_or_create_by find_or_create_by!
@@ -668,6 +670,8 @@ module Sigfactory
       name = node.name.to_s
       on = node.receiver
       own = on.nil? || on.is_a?(Prism::SelfNode)
+      # `order.dup.tap { |copy| ... }` hands its block what stands before it.
+      itself = ITSELF.include?(name) && !own && !@defs.key?(name) && other?(@path, on) #: bool
       given = node.arguments&.arguments || []
       @leaks << ANY if odd?(node, name, own, given, value)
       @leaks << ANY if kept?(node)
@@ -691,7 +695,7 @@ module Sigfactory
       block = node.block
       return read(block, scope, true) unless block.is_a?(Prism::BlockNode)
 
-      foreign(block) if !ITERATORS.include?(name) || own || (on.is_a?(Prism::CallNode) && names?(on))
+      foreign(block) if !(itself || ITERATORS.include?(name)) || own || (on.is_a?(Prism::CallNode) && names?(on))
       loaded = loaded(node)
       inner = loaded ? scope.with(owner: loaded, object: false, name: nil, given: Set.new, hook: Set.new) : around(scope, name, on)
       read(block.parameters, inner, true)

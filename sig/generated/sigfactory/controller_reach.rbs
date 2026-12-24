@@ -82,6 +82,9 @@ module Sigfactory
     # Ruby's own calls that hand their block what the receiver holds.
     ITERATORS: Array[String]
 
+    # Those that hand it the receiver.
+    ITSELF: Array[String]
+
     # The calls of Ruby and Rails, in a def, that run their block where it is
     # written, so its self is the def's.
     IN_PLACE: Array[String]
