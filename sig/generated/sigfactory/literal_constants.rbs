@@ -300,6 +300,8 @@ module Sigfactory
 
       @elements: Hash[String, Array[String]]
 
+      @classes: Set[String]
+
       @answered: ^(String, Array[String], bool) -> bool
 
       @around: String?

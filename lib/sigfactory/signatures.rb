@@ -2156,7 +2156,7 @@ module Sigfactory
 
       # A list or a table with the type of its elements, or with none where one
       # is of a class that no signature declares. An element's class has its
-      # own type parameters untyped.
+      # own type parameters untyped; those of a list or a table are there.
       #: (String) -> String
       def elements_known(type)
         head = type[/\A::(?:Array\[|Hash\[untyped, )/] or return type
@@ -2164,7 +2164,7 @@ module Sigfactory
         names = held.scan(/::((?:\w|::)+)/).flatten
         return "#{head}untyped]" unless names.all? { known?(_1) }
 
-        head + held.gsub(/(singleton\()?::((?:\w|::)+)/) { $1 ? $& : instance($2.to_s) }
+        head + held.gsub(/(singleton\()?::((?:\w|::)+)(\[)?/) { $1 || $3 ? $& : instance($2.to_s) }
       end
 
       # The helper module Rails includes in a test of Action View

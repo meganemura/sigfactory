@@ -70,12 +70,15 @@ class ConstantElementsTest < Minitest::Test
   end
 
   def test_a_list_of_classes_and_one_of_objects
-    crate, note = "singleton(::Shop::Crate)", "singleton(::Shop::Note)"
+    crate = "singleton(::Shop::Crate)"
     both = %w[singleton(Shop::Crate) singleton(Shop::Note)]
+    # `KINDS[key].new(1)` runs where the class that the key picks takes one
+    # argument, and is refused where another class of the table takes none.
+    assert_equal PLAIN, of("[Crate, Shop::Note]", both)
+    assert_equal PLAIN, of("[\"a\", Crate]", both.first(1))
+    assert_equal PLAIN, of("[Crate.new, Note.new]", %w[Shop::Crate Shop::Note])
     assert_equal "::Array[#{crate}]", of("[Crate]", both.first(1))
-    assert_equal "::Array[(#{crate} | #{note})]", of("[Crate, Shop::Note]", both)
     assert_equal "::Hash[untyped, (#{crate} | nil)]".sub("(#{crate} | nil)", "#{crate}?"), of("{ a: Crate, b: nil }", both.first(1))
-    assert_equal "::Array[(::String | #{crate})]", of("[\"a\", Crate]", both.first(1))
     assert_equal "::Array[::Shop::Crate]", of("[Crate.new, Crate.new]", %w[Shop::Crate])
     assert_equal "::Array[singleton(::Timeout::Error)]", of("[Timeout::Error]", %w[singleton(Timeout::Error)])
   end

@@ -283,6 +283,8 @@ module Sigfactory
       # @rbs @settled: Hash[String, String?]
       # @rbs @held: Hash[String, String]
       # @rbs @elements: Hash[String, Array[String]]
+      # The types of elements that are a class or an object of one.
+      # @rbs @classes: Set[String]
       # @rbs @answered: ^(String, Array[String], bool) -> bool
       # The path of the constant whose value is read.
       # @rbs @around: String?
@@ -389,6 +391,7 @@ module Sigfactory
 
         @held = held
         @elements = elements
+        @classes = Set.new #: Set[String]
         @answered = answered
         # A method given to an alias is on the value of the other name.
         @writes.each { |write| shared(write.value)&.then { @reopened << _1 if @reopened.include?(write.name) } }
@@ -1046,7 +1049,10 @@ module Sigfactory
         return type if held.empty?
 
         nothing, kinds = held.uniq.partition { _1 == "nil" }
-        return type if kinds.empty?
+        # A call on an element of one class or another is refused where only
+        # one of them answers it, and code tells them apart in ways that the
+        # checker does not follow, as by the key it read.
+        return type if kinds.empty? || (kinds.size > 1 && kinds.any? { @classes.include?(_1) })
 
         element = kinds.size == 1 ? "#{kinds.first}#{"?" if nothing.any?}" : "(#{[*kinds, *nothing].join(" | ")})"
         type == LIST ? "::Array[#{element}]" : "::Hash[untyped, #{element}]"
@@ -1111,9 +1117,9 @@ module Sigfactory
         last = written.split("::").last.to_s
         return if name.nil? || found.size > 1 || !one_class?(last)
         return if @named.fetch(last) { [] }.any? { _1.path.nil? || (_1.path != name && "::#{_1.path}".end_with?("::#{written}")) }
-        return "singleton(::#{name})" if itself
+        return if !itself && @answered.call("new", [name], true)
 
-        "::#{name}" unless @answered.call("new", [name], true)
+        (itself ? "singleton(::#{name})" : "::#{name}").tap { @classes << _1 }
       end
 
       #: (Prism::Node?) -> bool
