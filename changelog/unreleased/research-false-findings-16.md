@@ -1,0 +1,2 @@
+- With types from bodies on, `sigfactory check` no longer reports a parameter that may be nil where every caller rules that out: `ship(words.first) if words.any?` had `word.upcase` in `ship` refused, since the parameter's type is what the callers' values are by their own types. A caller that asks nothing keeps the finding.
+- `sigfactory check` knows that `words.first` and `words.last` of an array are there behind `words.any?`, `words.size > 0`, or `return if words.empty?`, as it did for a relation. It matters where the Steepfile has `implicitly_returns_nil!`.
