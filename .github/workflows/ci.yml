@@ -84,9 +84,9 @@ jobs:
         # request has no inputs, so it runs scarp alone.
         checker: ${{ fromJSON(inputs.steep && '["scarp", "steep"]' || '["scarp"]') }}
         # Most of the tests' time goes to booting the shop, and a machine
-        # runs four processes, so the tests are split between four machines
-        # (bin/test --shard). Each part runs a quarter of every Ruby's tests.
-        shard: [0, 1, 2, 3]
+        # runs four processes, so the tests are split between six machines
+        # (bin/test --shard). Each part runs a sixth of every Ruby's tests.
+        shard: [0, 1, 2, 3, 4, 5]
     env:
       SIGFACTORY_CHECKER: ${{ matrix.checker }}
       SIGFACTORY_FIXTURE: required
@@ -103,7 +103,7 @@ jobs:
         run: bundle install
         env:
           BUNDLE_FROZEN: "true"
-      - run: bundle exec bin/test --shard=${{ matrix.shard }}/4
+      - run: bundle exec bin/test --shard=${{ matrix.shard }}/6
       - run: bundle exec ruby verification/contracts/contracts_test.rb
         if: matrix.shard == 0
       # The types of a Grape endpoint's params and the names of a Grape

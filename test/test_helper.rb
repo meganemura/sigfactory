@@ -104,7 +104,7 @@ module Shop
     Dir[File.join(dir, ".sigfactory/cache/*.json")].each { FileUtils.rm_f(_1) unless File.basename(_1) == "libraries.json" }
     FileUtils.rm_f(Dir[File.join(dir, "db/*.sqlite3*")])
     Collection.lay(dir) if collection
-    FileUtils.cp(@database ||= load_schema, File.join(dir, "db/development.sqlite3")) if database
+    FileUtils.cp(ShopFacts.database, File.join(dir, "db/development.sqlite3")) if database
     dir
   end
 
@@ -179,18 +179,6 @@ module Shop
       FileUtils.rm_rf(File.join(to, "facts"))
       %w[facts.json facts].each { FileUtils.cp_r(File.join(from, _1), File.join(to, _1)) }
     end
-  end
-
-  # A database with the shop's schema and no rows, which every copy that
-  # boots starts from: loading the schema boots the app, a second a copy.
-  def self.load_schema
-    dir = Dir.mktmpdir
-    at_exit { FileUtils.remove_entry(dir) }
-    copy(dir)
-    output, status = Open3.capture2e(UNBUNDLED, RbConfig.ruby, "bin/rails", "db:schema:load", chdir: dir, unsetenv_others: true)
-    raise "db:schema:load failed in #{dir}:\n#{output}" unless status.success?
-
-    File.join(dir, "db/development.sqlite3")
   end
 
   # Runs the sigfactory command in dir, in sigfactory's own bundle. Returns the
