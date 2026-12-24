@@ -111,6 +111,21 @@ class CoverageHistoryTest < Minitest::Test
     refute rows[0].key?("on")
   end
 
+  # The patch gives types by itself, so the step must not read as a gain.
+  def test_a_patched_app_is_said_and_marked_from_its_first_sample
+    patched = sample("b", "2026-12-21T01:00:00Z").merge("patch" => "da9bb43d3e5b")
+    text = history({ "lobsters" => sample("a", "2026-12-20T01:00:00Z") }, { "lobsters" => patched }, { "lobsters" => patched.merge("sha" => "c" * 40, "at" => "2026-12-22T01:00:00Z") })
+    assert_equal [nil, "da9bb43d3e5b", "da9bb43d3e5b"], text.lines.map { JSON.parse(_1)["patch"] }
+
+    page = Dashboard.page([], samples: { "lobsters" => patched }, history: Dashboard.coverage_runs(text))
+    found = figure(page, "coverage-slots-lobsters")
+    assert_equal 1, found.scan('class="recount"').size
+    assert_includes found, "measured with one line changed, which gives it types by itself"
+    assert_includes page, %(/blob/#{"b" * 40}/verification/targets/lobsters.patch">one line patched</a>)
+    refute_includes Dashboard.page([], samples: { "lobsters" => sample("a", "2026-12-20T01:00:00Z") }), "one line"
+    assert_raises(ArgumentError) { history({ "lobsters" => patched.merge("patch" => "<b>") }) }
+  end
+
   def test_a_sample_that_is_not_counts_is_refused
     bad = sample("a", "2026-12-20T01:00:00Z").merge("sha" => "<b>")
 

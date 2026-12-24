@@ -5,6 +5,20 @@ The research goals measure sigfactory on them ([docs/goals.md](../../docs/goals.
 
 In a comparison run, the templates job also checks the disposable copy with both body inference and template checking on. Read `full_check.json` in the templates artifact for the pinned target commit, both switches, the checker, counts and every diagnostic, including the reads folded under an earlier one. The run table still measures the individual settings.
 
+## The patch of a target
+
+A target is measured at its pinned commit, with one exception.
+Lobsters is always measured with [lobsters.patch](lobsters.patch), which changes one line.
+Its task that loads a database dump calls `YAML.load_stream`, which can build an object of any class with any values inside, so that line alone leaves every instance variable of the app `untyped`.
+sigfactory takes no premise about what a file holds: `sigfactory untyped` names the line and the load that frees the variables.
+The patch makes that change, so the numbers show the app of a user who followed the advice.
+Its `permitted_classes` name what the task's own dump holds, and `safe_load_stream` is in the Psych of the Ruby that Lobsters pins.
+
+- A patch is `<target>.patch` beside the submodule. The submodule stays as it is, and every copy that `run.sh`, `gem_app.sh`, `rename_app.sh`, or `verification/metrics/types.sh` makes has the patch, in CI and by hand (`target_patch.rb`).
+- A run stops when the patch does not apply, as after the pin moves past the line.
+- The kept numbers name the patch by a digest (`target_patch` in a document, `patch` in a row of `kpi.jsonl` and `generation.jsonl`). The page draws a vertical line where it came or changed: the step there is the patch's, and no gain of sigfactory.
+- To put it on a copy of your own: `ruby verification/targets/target_patch.rb apply verification/targets/lobsters <copy>`.
+
 ## Run the static portable check on a target
 
 `run.sh` prepares any of the four targets and runs `pipeline/run.sh` on it:
@@ -28,7 +42,7 @@ The script needs:
   Lobsters needs no server: its booted copy loads its schema into SQLite.
 
 The script leaves the submodule unchanged.
-It keeps its folders under `SIGFACTORY_TARGET_WORK` (`/tmp/sigfactory-targets` by default), one set per pinned commit, and makes them again when the pin moves:
+It keeps its folders under `SIGFACTORY_TARGET_WORK` (`/tmp/sigfactory-targets` by default), one set per pinned commit, and makes them again when the pin moves. A target with a patch has the patch's digest behind the commit in the first two names:
 
 - `static-<commit>`: the files at the pinned commit, which the pipeline reads.
 - `booted-<commit>`: a copy with the target's bundle installed, for the conformances that boot the target's own gems (`SIGFACTORY_TARGET_GEMFILE`).

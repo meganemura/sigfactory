@@ -780,6 +780,11 @@ end
     assert_equal({ "item" => "the check does not read the call at bin/run:2, #{left}" }, decide.([call], held.([PATH, 3, "stow"], ["bin/run", 2, "stow"])))
     assert_equal({ "item" => "no call the checker read reaches it, #{left}" }, decide.([], held.()))
     assert_equal({ "item" => "Kernel is open, #{left}" }, decide.([call], held.([PATH, 3, "stow"]), open: "Kernel is open"))
+    # A copy of the class has a private method too, which it may make public.
+    opened = P.names_in(PATH, "Shelf = Crate.clone\nclass Shelf\n  public(*NAMES)\nend")
+    own = ->(names) { P.decide([method], [call], names, kept: held.([PATH, 3, "stow"])).to_h { [_1.parameter, _1.type || _1.reason] } }
+    assert_equal({ "item" => "::Integer" }, own.([]))
+    assert_equal({ "item" => "a visibility call at #{PATH}:3 may make it public, #{left}" }, own.(opened))
     # A call on self in a block runs on it where the texts say that it may.
     alone = call("stow", [["str", "::String"]], line: 9, kind: "untyped", reached: [], receiver: nil)
     assert_equal({ "item" => "::Integer" }, decide.([call, alone], held.([PATH, 3, "stow"])))

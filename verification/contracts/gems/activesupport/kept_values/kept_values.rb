@@ -52,7 +52,10 @@ module Contracts
 
     def self.write(page)
       page.observed(**SEEN)
-      page.add("class ::Object\n#{gives.map { "  def #{_1.fetch(:method).delete_prefix("Object#")}: #{_1.fetch(:type)}\n" }.join}end\n")
+      # The contract on a controller's params declares presence too, and RBS
+      # takes a method once: the one that writes first writes it.
+      left = page.wrote("strong_parameters") ? gives.reject { _1.fetch(:method) == "Object#presence" } : gives
+      page.add("class ::Object\n#{left.map { "  def #{_1.fetch(:method).delete_prefix("Object#")}: #{_1.fetch(:type)}\n" }.join}end\n")
     end
 
     # Lean holds what each call gave, and the written returns, to the

@@ -36,6 +36,20 @@ module Dashboard
     "<strong>#{format('%.2f%%', 100.0 * found.all / found.total)}</strong><span>#{found.all} / #{found.total}</span>#{parts.join}"
   end
 
+  # The patch an app is measured with, and why. Said only from the first
+  # sample that has it, since the numbers before it are of the plain app.
+  def self.patch_said(samples)
+    return "" unless samples.dig("lobsters", "patch")
+
+    "<p class=\"note\">Lobsters is measured with <a href=\"#{patch_url('lobsters', samples.dig('lobsters', 'sha'))}\">one line changed</a>. " \
+      "Its task that loads a database dump calls <code>YAML.load_stream</code>, which can build an object of any class with any values inside. " \
+      "Because of that one line, every instance variable of the app would stay <code>untyped</code>. " \
+      "The patch calls <code>YAML.safe_load_stream</code> with the classes the dump needs. " \
+      "sigfactory never assumes what a file holds: <code>sigfactory untyped</code> names such a line, and the types come once the app changes it.</p>"
+  end
+
+  def self.patch_url(app, sha) = "#{REPOSITORY}/blob/#{sha.to_s[/\A\h{40}\z/] || 'main'}/verification/targets/#{app}.patch"
+
   def self.generation_table(samples, setting)
     rows = APPS.map do |app|
       sample = samples[app]
@@ -53,6 +67,7 @@ module Dashboard
       end
       pin = sample["pin"].to_s[/\A[0-9a-f]{40}\z/]
       source = pin && %(<a href="https://github.com/#{SOURCES.fetch(app)}/commit/#{pin}"><code>#{pin[0, 8]}</code></a>)
+      source = "#{source} · <a href=\"#{patch_url(app, sample['sha'])}\">one line patched</a>" if sample["patch"]
       stamp = "<br>#{h(sample['at'])} · #{revision(sample['sha'])}"
       "<tr><th scope=\"row\">#{NAMES.fetch(app)} #{source}<br><small>#{status}#{stamp}</small></th>#{cells.join}</tr>"
     end
@@ -191,6 +206,7 @@ module Dashboard
         <h3 id="typed">Places with a type</h3>
         <p><strong>Higher is better, and the goal is 100%.</strong> A place is a method's result, a parameter, or an instance variable of the app. In the empty part of each bar the signature still says <code>untyped</code>.</p>
         #{typed_cards(samples)}
+        #{patch_said(samples)}
         <p class="note">Class or value also counts a parameter shown to take any value (<code>top</code>). An interface names only the methods a value needs. <code>void</code> says that no caller reads the result.</p>
         <h3 id="defaults">With the defaults</h3>
         #{generation_table(samples, "default")}
