@@ -561,6 +561,18 @@ end
     assert_equal loop, R.variables([write("@x", "untyped", line: 9)], reads: [["app/models/parcel.rb", 9, "@x", "@x"]], before: loop)
   end
 
+  # Of a cycle, the rows to look at again are the untyped ones that a typed
+  # write could start; one with none has nothing to start from.
+  def test_a_cycle_that_lost_its_type_to_a_late_value_is_stuck
+    reads = [["app/models/parcel.rb", 6, "@copy", "@user"], ["app/models/parcel.rb", 7, "@user", "@copy"], ["app/models/parcel.rb", 9, "@x", "@x"]]
+    writes = [write("@user", "::User", line: 5), write("@copy", "untyped", line: 6), write("@user", "untyped", line: 7), write("@x", "untyped", line: 9), write("@name", "untyped", line: 10)]
+    lost = %w[@copy @user @x @name].map { R::Variable.new(owner: OWNER, name: _1, type: nil, reason: "why") }
+    assert_equal %w[@copy @user], R.stuck(writes, reads, lost).map(&:name)
+    assert_empty R.stuck(writes, reads, lost.map { _1.with(type: "::User") })
+    assert_empty R.stuck(writes, reads, lost.map { _1.with(reason: R::NO_WRITE_TYPED) })
+    assert_empty R.stuck(writes.map { _1.with(type: "untyped") }, reads, lost)
+  end
+
   def test_a_round_that_changes_nothing_is_settled
     one = R::Decision.new(owner: OWNER, name: "weight", singleton: false, type: "::Integer", reason: nil, pure: false)
     two = R::Decision.new(owner: OWNER, name: "label", singleton: false, type: nil, reason: "why", pure: false)

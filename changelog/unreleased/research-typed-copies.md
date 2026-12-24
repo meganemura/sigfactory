@@ -1,0 +1,2 @@
+- With types from method bodies, instance variables whose writes read each other (`@copy = @user.dup` in one action, `@user = @copy` in another) get their types also where a write from outside takes its value from a method that is typed in a later round. Before, the first untyped round kept all of them `untyped`.
+- A concern's method that another concern of the model calls has the type that the concern's own signature gives it. It was `untyped` there, though the method was typed.

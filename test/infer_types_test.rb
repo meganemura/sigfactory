@@ -325,7 +325,8 @@ end
   CYCLES = {
     "app/models/shelf_pair.rb" => "class ShelfPair\n  def load = @first = 1\n  def copy = @second = @first.dup\n  def back = @first = @second\nend\n",
     "app/models/shelf_loose.rb" => "class ShelfLoose\n  def load = @first = 1\n  def copy(value) = @second = (value || @first)\n  def back = @first = @second\nend\n",
-    "app/models/shelf_grow.rb" => "class ShelfGrow\n  def grow = @count = @count.dup\nend\n"
+    "app/models/shelf_grow.rb" => "class ShelfGrow\n  def grow = @count = @count.dup\nend\n",
+    "app/models/shelf_late.rb" => "class ShelfLate\n  def one = 1\n  def two = one\n  def late = two\n  def load = @first = late\n  def copy = @second = @first.dup\n  def back = @first = @second\nend\n"
   }.freeze
 
   # Variables whose writes read each other start from what their other
@@ -343,6 +344,11 @@ end
       pair = read.("shelf_pair")
       assert_includes pair, "  @first: ::Integer | nil\n"
       assert_includes pair, "  @second: ::Integer | nil\n"
+      # A value from outside that gets its type in a later round comes in
+      # as well as one the first round types.
+      late = read.("shelf_late")
+      assert_includes late, "  @first: ::Integer | nil\n"
+      assert_includes late, "  @second: ::Integer | nil\n"
       # One untyped write keeps the whole cycle untyped.
       loose = read.("shelf_loose")
       refute_match(/@first|@second/, loose)
