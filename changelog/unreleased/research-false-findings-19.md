@@ -1,0 +1,4 @@
+- `sigfactory check` no longer reports a nil on a slice of a text or a list that a test in front of it shows to be long enough: `name[1..].upcase if name.start_with?("@")`, `name[0].upcase unless name.empty?`, `words[1..].map(&:strip) if words.size > 1`, `name[/\d+/].size if name.match?(/\d+/)`, `case line[0] when "+" then line[1..].strip end`, and `at = line.index(":") or return` followed by `line[at + 1..].strip`. A slice that asks for more than the test shows stays reported.
+- The same holds for an argument: `File.basename(ENV["LOG"]) if ENV["LOG"]`, and `File.basename(name[1..]) if name.start_with?("/")`.
+- `name[0..size]` and `name.byteslice(0, 9)` are never nil, whatever the size is.
+- `order.line_items.first.sku if order.line_items.any? && order.line_items.delete_all` is reported: what a condition runs behind the test may change the value too.

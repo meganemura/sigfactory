@@ -791,9 +791,10 @@ module Sigfactory
     # What says whether a test in front of a call rules its nil out.
     # @rbs project: Project
     # @rbs facts: Facts
-    # @rbs paths: Array[String]
-    # : (Project, Facts, Array[String]) -> TestedValues
-    def tested_values: (Project, Facts, Array[String]) -> TestedValues
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs &text: (String) -> String?
+    # : (Project, Facts, Array[Parameters::Call]) { (String) -> String? } -> TestedValues
+    def tested_values: (Project, Facts, Array[Parameters::Call]) { (String) -> String? } -> TestedValues
 
     # Whether each definition the app has of the writer is a def that takes a
     # nil as Rails' own writer does.

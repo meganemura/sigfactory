@@ -10,6 +10,10 @@ module Sigfactory
   # and, behind `return if counts.empty?`, `top.first` where the line in
   # between is `top = counts.max_by { |_, count| count }`.
   #
+  # What is given as an argument counts too, as `File.basename(ENV["LOG"])` if
+  # `ENV["LOG"]`, and so does a slice behind a test of how long the text is
+  # (TestedSlices). `edits` gives the places to write those without a nil.
+  #
   # The checker follows a test of a local and of a reader that signatures
   # call pure. It takes each other call for a new value, so it says that
   # `first` may be nil in the branch where the association has records.
@@ -94,7 +98,40 @@ module Sigfactory
     # : (Diagnostic) -> bool
     def given?: (Diagnostic) -> bool
 
+    # The values of a file that a test in front of them settles, each written
+    # with its nil ruled out: the slices of a text or a list, and what is
+    # given as an argument, where no call on the value is refused (`given?`).
+    # Each place is as FilteredLists gives it.
+    # @rbs path: String
+    # : (String) -> Array[FilteredLists::place]
+    def edits: (String) -> Array[FilteredLists::place]
+
     private
+
+    # Each slice and each call that is an argument, with the nodes from the
+    # def around it down to it.
+    # @rbs node: Prism::Node
+    # @rbs above: Array[Prism::Node]
+    # @rbs handed: bool
+    # @rbs &block: (Array[Prism::Node]) -> void
+    # : (Prism::Node, Array[Prism::Node], bool) { (Array[Prism::Node]) -> void } -> void
+    def values: (Prism::Node, Array[Prism::Node], bool) { (Array[Prism::Node]) -> void } -> void
+
+    # Whether a test that holds where the value is read says that it is there,
+    # with nothing between them that changes it.
+    # @rbs path: Array[Prism::Node]
+    # @rbs value: Prism::CallNode
+    # @rbs file: String
+    # : (Array[Prism::Node], Prism::CallNode, String) -> bool
+    def settled?: (Array[Prism::Node], Prism::CallNode, String) -> bool
+
+    # Whether the value is a slice in the branch of a `case` that asks for
+    # another slice of the same text.
+    # @rbs path: Array[Prism::Node]
+    # @rbs value: Prism::CallNode
+    # @rbs file: String
+    # : (Array[Prism::Node], Prism::CallNode, String) -> bool
+    def chosen?: (Array[Prism::Node], Prism::CallNode, String) -> bool
 
     # @rbs node: Prism::Node
     # @rbs diagnostic: Diagnostic
@@ -139,6 +176,22 @@ module Sigfactory
     # @rbs other: Prism::Node?
     # : (Prism::Node?, Prism::Node?) -> bool
     def same?: (Prism::Node?, Prism::Node?) -> bool
+
+    # Whether the value is a slice of a text or a list that is long enough by
+    # the test, which the block asks. An element of a list may be nil itself.
+    # @rbs value: Prism::CallNode
+    # @rbs path: String
+    # @rbs &there: (bool) -> bool
+    # : (Prism::CallNode, String) { (bool) -> bool } -> bool
+    def sliced?: (Prism::CallNode, String) { (bool) -> bool } -> bool
+
+    # Whether the value is a slice from a place that `index` found in the same
+    # text, held in a local that a line above wrote or a test writes.
+    # @rbs path: Array[Prism::Node]
+    # @rbs value: Prism::CallNode
+    # @rbs file: String
+    # : (Array[Prism::Node], Prism::CallNode, String) -> bool
+    def found?: (Array[Prism::Node], Prism::CallNode, String) -> bool
 
     # `order.placed_at?` for `order.placed_at`, where both are of a column.
     # @rbs test: Prism::CallNode

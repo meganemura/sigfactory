@@ -30,7 +30,9 @@ module Sigfactory
   # handed on where there may be none (PassedBlocks), what a match gave behind
   # that match (MatchValues), what a process left behind (ChildStatus), a slice
   # from the start (LeadingSlices), a StringIO in the place of `$stdout`
-  # (StringStreams), and the path of a Tempfile (TempPaths).
+  # (StringStreams), and the path of a Tempfile (TempPaths). The caller hands
+  # in what else is to be written, as a value that a test in front of it
+  # settles (TestedValues).
   #
   # `written` gives the text with another chain of Ruby's own methods in
   # place of each such call, one that the checker gives the exact type:

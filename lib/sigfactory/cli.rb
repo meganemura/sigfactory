@@ -1743,7 +1743,7 @@ module Sigfactory
       refused = checked.map(&:first).select { LiteralShapes.may?(_1) }.group_by(&:path)
       all = ruby_texts(project)
       reads = @own_reads || {} #: Hash[String, Array[FilteredLists::place]]
-      files = all.slice(*refused.keys).select { |path, text| LiteralShapes::CALLED.match?(text) || SavedRecords::CALLED.match?(text) || reads.key?(path) }
+      files = all.slice(*refused.keys)
       return checked if files.empty?
 
       read = literal_shapes(project, facts, files, reads)
@@ -1771,7 +1771,8 @@ module Sigfactory
       associations = facts.models.flat_map { |model| model.associations.map(&:name) }.to_set
       writers = writers(facts)
       defines = ->(name) { writers.call(name, nil) } #: ^(String) -> bool
-      files.to_h { |path, text| [path, LiteralShapes.new(text, found.fetch(path, []), associations, saved, reads.fetch(path, []), defines:)] }
+      tested = tested_values(project, facts, calls) { files[_1] }
+      files.to_h { |path, text| [path, LiteralShapes.new(text, found.fetch(path, []), associations, saved, reads.fetch(path, []) + tested.edits(path), defines:)] }
     end
 
     # What is left of the refusals that a text with a nil ruled out has once
@@ -1787,7 +1788,7 @@ module Sigfactory
     def behind_nils(project, facts, texts, after, checked)
       said = checked.to_set { |row,| told_as(row) }
       came = after.select { LiteralShapes.may?(_1) && !TestNils.nil?(_1) && !said.include?(told_as(_1)) }.group_by(&:path)
-      files = texts.slice(*came.keys).select { |_, text| LiteralShapes::CALLED.match?(text) }
+      files = texts.slice(*came.keys)
       return after if files.empty?
 
       # A call behind the nil is found in these texts alone.
@@ -2008,7 +2009,8 @@ module Sigfactory
       settled = SettledLocals.new(writers(facts)) { text_of(_1) }
       gaps = LibraryGaps.new(writers(facts)) { text_of(_1) }
       built = built_values(project, facts)
-      tested = tested_values(project, facts, checked.map(&:first).select { TestNils.nil?(_1) }.map(&:path).uniq)
+      nils = checked.map(&:first).select { TestNils.nil?(_1) }.map(&:path).uniq
+      tested = tested_values(project, facts, nils.empty? ? [] : project.calls(nils)) { text_of(_1) }
       shown = ->(row) { TestNils.nil?(row) && (settled.settled?(row) || gaps.known?(row) || tested.given?(row) || built.given?(row)) } #: ^(Diagnostic) -> bool
       refused = checked.map(&:first).select { TestNils.may?(_1) || shown.call(_1) }.group_by(&:path)
       return checked if refused.empty?
@@ -2050,9 +2052,10 @@ module Sigfactory
     # What says whether a test in front of a call rules its nil out.
     # @rbs project: Project
     # @rbs facts: Facts
-    # @rbs paths: Array[String]
-    #: (Project, Facts, Array[String]) -> TestedValues
-    def tested_values(project, facts, paths)
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs &text: (String) -> String?
+    #: (Project, Facts, Array[Parameters::Call]) { (String) -> String? } -> TestedValues
+    def tested_values(project, facts, calls, &text)
       columns = facts.models.flat_map { |model| (model.attributes.map(&:name) + model.associations.map(&:name)).map { "::#{model.name}##{_1}" } }.to_set
       pure, = readers(facts)
       known = nil #: Array[Redefined::Definition]?
@@ -2061,7 +2064,7 @@ module Sigfactory
         # A def in a class of the app is none of another class.
         owner ? definitions.any? { _1.label != "def" || (_1.owners || []).empty? || (_1.owners || []).intersect?([owner, "Object", "Kernel", "BasicObject"]) } : definitions.any?
       end #: ^(String, String?) -> bool
-      TestedValues.new(paths.empty? ? [] : project.calls(paths), ->(name) { columns.include?(name) }, ->(name) { pure.include?(name) }, defines) { text_of(_1) }
+      TestedValues.new(calls, ->(name) { columns.include?(name) }, ->(name) { pure.include?(name) }, defines, &text)
     end
 
     # Whether each definition the app has of the writer is a def that takes a

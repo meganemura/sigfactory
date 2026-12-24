@@ -1,0 +1,391 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+# A slice of a text or a list behind a test that says how long it is, and what
+# is handed on behind a test of the same value. A line marked wrong can meet a
+# nil, or names a method that nothing answers; each other one cannot.
+class TestedSlicesTest < Minitest::Test
+  LABEL = <<~'RUBY'
+    class Label
+      HASH = "#"
+
+      def cut_a(text)
+        name = "#{text}"
+        at = name.index(":") or return
+        name[at + 1..].strip + name[0...at].strip + name[(at + 1)..-1].strip
+      end
+
+      def cut_b(text)
+        name = "#{text}"
+        if (at = name.rindex("::"))
+          name[at + 2..].strip
+        end
+      end
+
+      def cut_c(text)
+        name = "#{text}"
+        if (at = name.rindex("::"))
+          name[at + 3..].strip # wrong
+        end
+      end
+
+      def cut_d(text)
+        name = "#{text}"
+        at = name.index(/:+/)
+        return unless at
+        name[at..].strip + name[at + 1..].strip # wrong
+      end
+
+      def cut_e(text)
+        name = "#{text}"
+        at = name.index(":")
+        return unless at
+        name.slice!(0, 2)
+        name[at..].strip # wrong
+      end
+
+      def cut_f(text)
+        name = "#{text}"
+        at = name.index(":")
+        at = 90 if name.size > 3
+        return unless at
+        name[at..].strip # wrong
+      end
+
+      def cut_g(text, other)
+        name = "#{text}"
+        other = "#{other}"
+        at = other.index(":")
+        name[at..].strip if at # wrong
+      end
+
+      def cut_h(text)
+        name = "#{text}"
+        name.byteslice(0, 9).strip + name[0..name.size].strip
+      end
+
+      def cut_i(text)
+        name = "#{text}"
+        return name if name.length <= 10
+        name[-10..].strip + name[10].strip + name[-11].strip
+      end
+
+      def cut_j(text)
+        name = "#{text}"
+        return name if name.length <= 10
+        name[11].strip # wrong
+      end
+
+      def cut_k(text)
+        name = "#{text}"
+        return name if name.length < 10
+        name[10].strip # wrong
+      end
+
+      def cut_l(text)
+        words = "#{text}".split(",")
+        words[4..].map(&:upcase) if words.include?("http") # wrong
+      end
+
+      def cut_m(text)
+        words = "#{text}".split(",")
+        words[1..].map(&:upcase) if words.include?("http")
+      end
+
+      def cut_n(text)
+        words = "#{text}".split(",")
+        words[1..].map(&:upcase) if words[0] == "http"
+      end
+
+      def cut_o(text)
+        words = "#{text}".split(",")
+        words[2..].map(&:upcase) if words[0] == "http" # wrong
+      end
+
+      def cut_p(text)
+        name = "#{text}"
+        name[4..].upcase if name[0..3] == "http"
+      end
+
+      def cut_q(text)
+        name = "#{text}"
+        name[1..].upcsae if name.start_with?("@") # wrong
+      end
+
+      def cut_r(text)
+        name = "#{text}"
+        name[1..].upcase unless name.start_with?("@") # wrong
+      end
+
+      def cut_s(text)
+        name = "#{text}"
+        name[1..].upcase if name.start_with?("@", "") # wrong
+      end
+
+      def cut_t(text)
+        name = "#{text}"
+        name[HASH.size..].upcase if name.start_with?(HASH)
+      end
+
+      def cut_u(text, part)
+        name = "#{text}"
+        part = "#{part}"
+        return unless name.start_with?(part)
+        part << "abc"
+        name[part.size..].upcase # wrong
+      end
+
+      def cut_v(text)
+        name = "#{text}"
+        [1].each { name[1..].upcase; name.clear } if name.start_with?("@") # wrong
+      end
+
+      def cut_w(text)
+        name = "#{text}"
+        top = name[1..] if name.start_with?("@")
+        top.upcase # wrong
+      end
+
+      def cut_x(text)
+        name = "#{text}"
+        return unless name.start_with?("@")
+        top = name[1..]
+        top.upcase
+      end
+
+      def cut_y(text)
+        name = "#{text}"
+        name[/a+/].upcase if name =~ /a+/
+      end
+
+      def cut_z(text)
+        name = "#{text}"
+        name[/a+/].upcase if name =~ /b+/ # wrong
+      end
+
+      def cut_za(text)
+        name = "#{text}"
+        puts name.start_with?("@") && File.basename(name[1..])
+      end
+
+      def cut_zb(text)
+        name = "#{text}"
+        name[/(a)|b/, 1].upcase if name =~ /(a)|b/ # wrong
+      end
+
+      def cut_zc(text)
+        @name = "#{text}"
+        @name[1..].upcase if @name.start_with?("@")
+      end
+
+      def cut_zd(text)
+        name = "#{text}"
+        case name[0]
+        when "@" then name[1..].upcase
+        else name
+        end
+      end
+
+      def cut_ze(text)
+        name = "#{text}"
+        name.start_with?("a") || name.start_with?("b") ? name[1..].upcase : name
+      end
+
+      def cut_zf(text)
+        lines = "#{text}".lines
+        lines.shift if lines[0]
+        lines[1..].map(&:chomp) # wrong
+      end
+
+      def kept_a(text)
+        line = "#{text}"
+        case line[0]
+        when "+", "-" then line[1..].strip
+        when " " then line[2..].strip # wrong
+        else line[1..].strip # wrong
+        end
+      end
+
+      def kept_b(text)
+        line = "#{text}"
+        case line[0]
+        when "+" then [1].map { line[1..].strip } # wrong
+        when "-"
+          line.clear
+          line[1..].strip # wrong
+        end
+      end
+
+      def kept_c(text)
+        File.basename(ENV["LABEL"]) if ENV["LABEL"]
+      end
+
+      def kept_d(text)
+        File.basename(ENV["LABEL"]) if ENV["SHELF"] # wrong
+      end
+
+      def kept_e(text)
+        File.join("/a", ENV["LABEL"]) if ENV.key?("LABEL")
+        File.join("/a", ENV.fetch("LABEL", 1)) if ENV.key?("LABEL") # wrong
+      end
+
+      def kept_f(text)
+        words = "#{text}".split(",")
+        File.basename(words.max_by(&:size)) unless words.empty?
+      end
+
+      def kept_g(text)
+        words = "#{text}".split(",")
+        File.basename(words.max_by(&:size)) # wrong
+      end
+
+      def kept_h(text)
+        words = "#{text}".split(",")
+        top = words.max_by(&:size)
+        File.basename(top) unless words.empty? # wrong
+      end
+
+      def kept_i(text)
+        name = "#{text}"
+        File.basename(name[1..]) if name.start_with?("#")
+        File.basename(name[1..]) if name.end_with?("#") && name.sub!(/a/, "") # wrong
+      end
+
+      def kept_j(text)
+        name = "#{text}"
+        tag = name.start_with?("#") ? name[1..] : name
+        File.basename(tag)
+      end
+
+      def kept_k(text)
+        name = "#{text}"
+        tag = name[1..] if name.start_with?("#")
+        File.basename(tag) # wrong
+      end
+
+      def kept_l(text)
+        name = "#{text}"
+        return name if name.size < 3
+        "#{name[0]}#{name[1, 1].upcase}#{name[2].upcase}#{name[-3..].upcase}"
+      end
+
+      def kept_m(text)
+        name = "#{text}"
+        return name if name.size < 3
+        name[3].upcase # wrong
+      end
+
+      def kept_n(list)
+        words = "#{list}".split(",").map { |w| w.empty? ? nil : w }
+        File.basename(words[0]) if words.size > 1 # wrong
+      end
+
+      def kept_o(text)
+        words = "#{text}".split(",")
+        head, tail = words[0], words[1..]
+        tail.map(&:upcase) # wrong
+      end
+
+      def kept_p(text)
+        words = "#{text}".split(",")
+        raise ArgumentError if words.length != 2
+        words[1..].map(&:upcase) + words[2..].map(&:upcase)
+      end
+
+      def kept_q(text)
+        name = "#{text}"
+        while name.start_with?("/")
+          name = name[1..]
+        end
+        name.upcase
+      end
+
+      def kept_r(text)
+        name = "#{text}"
+        name = name[1..] while name.start_with?("/")
+        name.upcase
+      end
+
+      def kept_s(text)
+        name = "#{text}"
+        name = name[1..] until name.empty?
+        name.upcase
+      end
+
+      def said_a(text)
+        name = "#{text}"
+        name[0].upcase + name[1..].downcase + name[-1].upcase unless name.empty?
+      end
+
+      def said_b(text)
+        words = "#{text}".split(",")
+        return if words.empty?
+        words[1..].map(&:upcase)
+      end
+
+      def said_c(text)
+        name = "#{text}"
+        name[4..].upcase + name[1, 3].upcase if name.start_with?("http")
+      end
+
+      def said_d(text)
+        name = "#{text}"
+        prefix = "a" * name.size
+        name[prefix.length..].upcase if name.start_with?(prefix)
+      end
+
+      def said_e(text)
+        name = "#{text}"
+        name[name.size - 3..].upcase if name.size > 3
+      end
+    end
+  RUBY
+
+  def test_a_slice_is_there_where_the_value_is_long_enough
+    Dir.mktmpdir do |dir|
+      root = File.realpath(dir)
+      { "labels.gemspec" => "Gem::Specification.new { |s| s.name = %(labels) }",
+        "Steepfile" => "target :lib do\n  signature \"sig\"\n  check \"lib\"\nend\n",
+        "lib/label.rb" => LABEL }.each { |path, text| Probe.write(root, path, text) }
+      status, out, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, out + err
+      _, out, err = Shop.sigfactory(root, "check", "--no-baseline")
+      lines = LABEL.lines
+      assert_equal lines.each_index.select { lines[_1].include?("# wrong") }.map { [_1 + 1, lines[_1].strip] },
+                   out.scan(/label\.rb:(\d+):\d+: \[error\]/).map { [Integer(_1[0]), lines[Integer(_1[0]) - 1].strip] }.uniq, out + err
+    end
+  end
+
+  # Whether the test, with how it came out, says that the slice is there.
+  def there?(test, slice, truth: true, list: false)
+    asked, sliced = [test, slice].map { Prism.parse("a = b = n = nil; #{_1}").value.statements.body.last }
+    Sigfactory::TestedSlices.there?(asked, truth, sliced, list)
+  end
+
+  def test_what_a_test_says_of_the_size
+    { "a.size > 2" => 3, "a.size >= 2" => 2, "a.size == 2" => 2, "a.length != 0" => 1, "a.count.positive?" => 1, "a.present?" => 1, "a.any?" => 1, 'a.start_with?("ab", "abc")' => 2, 'a[1] == "b"' => 2, 'a[-2..] == "bc"' => 2 }.each do |test, least|
+      assert there?(test, "a[#{least}..]"), test
+      assert there?(test, "a[-#{least}]"), test
+      refute there?(test, "a[#{least + 1}..]"), test
+      refute there?(test, "a[#{least}]"), test
+      refute there?(test, "b[0]"), test
+    end
+    { "a.size < 2" => 2, "a.size <= 2" => 3, "a.size == 0" => 1, "a.size != 2" => 2, "a.size.zero?" => 1, "a.empty?" => 1, "a.blank?" => 1, "a.none?" => 1 }.each do |test, least|
+      assert there?(test, "a[#{least - 1}]", truth: false), test
+      refute there?(test, "a[#{least}]", truth: false), test
+      refute there?(test, "a[0]"), test
+    end
+    ["a.size > n", "a.size < 9", "a.size.even?", "a.any? { _1 }", "a&.size", "a.start_with?(b)", "a.start_with?", "a", "a == b", "a.bytesize > 9"].each { refute there?(_1, "a[1..]"), _1 }
+  end
+
+  # An element may be a long text in a short list.
+  def test_a_list_is_not_as_long_as_what_it_holds
+    ['a.include?("http")', 'a[0] == "http"'].each do |test|
+      assert there?(test, "a[1..]", list: true), test
+      refute there?(test, "a[2..]", list: true), test
+    end
+    refute there?("a.include?(b)", "a[b.size..]", list: true)
+    assert there?("a.include?(b)", "a[b.size..]")
+  end
+end

@@ -75,7 +75,7 @@ module Sigfactory
         only = body.body.first if body.is_a?(Prism::StatementsNode) && body.body.size == 1
         return said(only, holds) if only
       when Prism::AndNode then return holds ? said(condition.left, true) + said(condition.right, true) : []
-      when Prism::OrNode then return holds ? [] : said(condition.left, false) + said(condition.right, false)
+      when Prism::OrNode then return said(condition.left, false) + said(condition.right, false) unless holds
       when Prism::CallNode
         receiver = condition.receiver
         return receiver ? said(receiver, !holds) : [] if condition.name == :!

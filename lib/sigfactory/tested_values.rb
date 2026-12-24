@@ -5,8 +5,10 @@ require "prism"
 require_relative "conditions"
 require_relative "diagnosis"
 require_relative "parameters"
+require_relative "filtered_lists"
 require_relative "results"
 require_relative "test_nils"
+require_relative "tested_slices"
 
 module Sigfactory
   # The refusals of a nil on a value that the code tested right before:
@@ -17,6 +19,10 @@ module Sigfactory
   #
   # and, behind `return if counts.empty?`, `top.first` where the line in
   # between is `top = counts.max_by { |_, count| count }`.
+  #
+  # What is given as an argument counts too, as `File.basename(ENV["LOG"])` if
+  # `ENV["LOG"]`, and so does a slice behind a test of how long the text is
+  # (TestedSlices). `edits` gives the places to write those without a nil.
   #
   # The checker follows a test of a local and of a reader that signatures
   # call pure. It takes each other call for a new value, so it says that
@@ -112,10 +118,69 @@ module Sigfactory
       value = path.last if value.is_a?(Prism::LocalVariableReadNode)
       return false unless value.is_a?(Prism::CallNode)
 
-      Conditions.holding(path).any? { |held| !held.outside && settles?(held, value, diagnostic.path) && !between(path, held.test, value).any? { changes?(_1, value) } }
+      settled?(path, value, diagnostic.path)
+    end
+
+    # The values of a file that a test in front of them settles, each written
+    # with its nil ruled out: the slices of a text or a list, and what is
+    # given as an argument, where no call on the value is refused (`given?`).
+    # Each place is as FilteredLists gives it.
+    # @rbs path: String
+    #: (String) -> Array[FilteredLists::place]
+    def edits(path)
+      found = [] #: Array[FilteredLists::place]
+      values(@trees[path] ||= Prism.parse(@text.call(path) || "").value, [], false) do |way|
+        value = way.last
+        next unless value.is_a?(Prism::CallNode) && settled?(way, value, path)
+
+        found.push(FilteredLists.front(value.location, "("), FilteredLists.behind(value.location, "||::Kernel.raise)"))
+      end
+      found
     end
 
     private
+
+    # Each slice and each call that is an argument, with the nodes from the
+    # def around it down to it.
+    # @rbs node: Prism::Node
+    # @rbs above: Array[Prism::Node]
+    # @rbs handed: bool
+    # @rbs &block: (Array[Prism::Node]) -> void
+    #: (Prism::Node, Array[Prism::Node], bool) { (Array[Prism::Node]) -> void } -> void
+    def values(node, above, handed, &block)
+      way = node.is_a?(Prism::DefNode) ? [node] : [*above, node]
+      yield way if node.is_a?(Prism::CallNode) && (handed || TestedSlices.slice?(node))
+      inside = node.is_a?(Prism::ArgumentsNode) || (handed && [Prism::KeywordHashNode, Prism::AssocNode].any? { _1 === node })
+      node.compact_child_nodes.each { values(_1, way, inside, &block) }
+    end
+
+    # Whether a test that holds where the value is read says that it is there,
+    # with nothing between them that changes it.
+    # @rbs path: Array[Prism::Node]
+    # @rbs value: Prism::CallNode
+    # @rbs file: String
+    #: (Array[Prism::Node], Prism::CallNode, String) -> bool
+    def settled?(path, value, file)
+      Conditions.holding(path).any? { |held| !held.outside && settles?(held, value, file) && !between(path, held.test, value).any? { changes?(_1, value) } } || found?(path, value, file) || chosen?(path, value, file)
+    end
+
+    # Whether the value is a slice in the branch of a `case` that asks for
+    # another slice of the same text.
+    # @rbs path: Array[Prism::Node]
+    # @rbs value: Prism::CallNode
+    # @rbs file: String
+    #: (Array[Prism::Node], Prism::CallNode, String) -> bool
+    def chosen?(path, value, file)
+      return false unless TestedSlices.slice?(value)
+
+      # A block runs later, on what the value is by then.
+      inside = path.drop((path.rindex { Conditions::BLOCKS.include?(_1.class) } || -1) + 1)
+      inside.each_cons(2).any? do |node, branch|
+        next false unless node.is_a?(Prism::CaseNode) && branch.is_a?(Prism::WhenNode) && (asked = node.predicate)
+
+        sliced?(value, file) { TestedSlices.chosen?(asked, branch, value, _1) } && between(path, asked, value).none? { changes?(_1, value) }
+      end
+    end
 
     # @rbs node: Prism::Node
     # @rbs diagnostic: Diagnostic
@@ -175,6 +240,7 @@ module Sigfactory
     def settles?(held, value, path)
       test = held.test
       return held.truth && steady?(value, path) if same?(test, value)
+      return true if sliced?(value, path) { |list| TestedSlices.there?(test, held.truth, value, list) }
       return false unless test.is_a?(Prism::CallNode) && !test.safe_navigation?
 
       of = test.receiver
@@ -217,6 +283,43 @@ module Sigfactory
     # @rbs other: Prism::Node?
     #: (Prism::Node?, Prism::Node?) -> bool
     def same?(one, other) = !one.nil? && !other.nil? && one.class == other.class && one.slice == other.slice
+
+    # Whether the value is a slice of a text or a list that is long enough by
+    # the test, which the block asks. An element of a list may be nil itself.
+    # @rbs value: Prism::CallNode
+    # @rbs path: String
+    # @rbs &there: (bool) -> bool
+    #: (Prism::CallNode, String) { (bool) -> bool } -> bool
+    def sliced?(value, path, &there)
+      return false unless TestedSlices.slice?(value)
+
+      names = reached(value, path).uniq
+      list = names.all? { _1.start_with?("::Array#") }
+      return false unless names.one? && TestedSlices::OWN.include?(names.first) && there.call(list)
+      return false if TestedSlices::ASKED.any? { |name| %w[String Array].any? { @defines.call(name.to_s, _1) } }
+
+      steady?(value.receiver, path) && (!list || !TestedSlices.element?(value) || whole?(value, path, "Array"))
+    end
+
+    # Whether the value is a slice from a place that `index` found in the same
+    # text, held in a local that a line above wrote or a test writes.
+    # @rbs path: Array[Prism::Node]
+    # @rbs value: Prism::CallNode
+    # @rbs file: String
+    #: (Array[Prism::Node], Prism::CallNode, String) -> bool
+    def found?(path, value, file)
+      return false unless TestedSlices.slice?(value)
+
+      Conditions.holding(path).any? do |held|
+        next false if held.outside || !held.truth
+
+        test = held.test
+        test = written(path, test)&.at(-2) if test.is_a?(Prism::LocalVariableReadNode)
+        next false unless test.is_a?(Prism::LocalVariableWriteNode) && sliced?(value, file) { TestedSlices.from?(value, test, _1) }
+
+        between(path, test, value).none? { changes?(_1, value) }
+      end
+    end
 
     # `order.placed_at?` for `order.placed_at`, where both are of a column.
     # @rbs test: Prism::CallNode
@@ -356,10 +459,17 @@ module Sigfactory
     def between(path, test, value)
       from = test.location.end_offset
       upto = value.location.start_offset
-      # `value if test` runs from its own start.
-      from = path.grep(Prism::StatementsNode).last&.location&.start_offset || upto if from > upto
-      inside = path.select { AGAIN.include?(_1.class) && !(_1.location.start_offset..._1.location.end_offset).cover?(test.location.start_offset) }
       found = [] #: Array[Prism::Node]
+      if from > upto
+        # `value if test && more` runs what is behind the test, and then goes
+        # on from its own start.
+        path.each do |node|
+          condition = node.predicate if node.is_a?(Prism::IfNode) || node.is_a?(Prism::UnlessNode)
+          each(condition) { found << _1 if _1.location.start_offset >= from } if condition
+        end
+        from = path.grep(Prism::StatementsNode).last&.location&.start_offset || upto
+      end
+      inside = path.select { AGAIN.include?(_1.class) && !(_1.location.start_offset..._1.location.end_offset).cover?(test.location.start_offset) }
       path.first&.then do |around|
         each(around) { found << _1 if _1.location.start_offset >= from && _1.location.end_offset <= upto }
       end
@@ -373,6 +483,8 @@ module Sigfactory
     #: (Prism::Node, Prism::CallNode) -> bool
     def changes?(node, value)
       root = root_of(value)
+      return true if TestedSlices.part?(value, node)
+
       case node
       when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableTargetNode
         value.slice.match?(/(?<!\w)#{Regexp.escape(node.name.to_s)}(?!\w)/)
