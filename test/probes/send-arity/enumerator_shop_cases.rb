@@ -12,7 +12,7 @@ FORMS = {
 }.freeze
 SHOP = {
   "write" => FORMS.values.zip("a"..).to_h do |body, name|
-    ["app/models/row_#{name}.rb", "class Row#{name.upcase}\n  def go = held(1)\n  def poke(way, odd) = #{body}\n  def held(item = 2) = @item = item\nend\n"]
+    ["app/models/row_#{name}.rb", "class Row#{name.upcase}\n  def go = kept_row(1)\n  def poke(way, odd) = #{body}\n  def kept_row(item = 2) = @item = item\nend\n"]
   end
 }.freeze
-CASES = FORMS.keys.zip("A"..).map { |name, one| [name, nil, "\"x\"", "Row#{one}#held(item)"] }.freeze
+CASES = FORMS.keys.zip("A"..).map { |name, one| [name, nil, "\"x\"", "Row#{one}#kept_row(item)"] }.freeze
