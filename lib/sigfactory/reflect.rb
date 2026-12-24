@@ -8351,7 +8351,9 @@ def self.check_scripts = @check_scripts
         record = mod #: untyped
         if Reflect.ask(mod, :<, Data)
           { kind: "data", fields: record.members.map(&:to_s), keyword_init: nil }
-        elsif Reflect.ask(mod, :<, Struct)
+        # `class Row < Struct` has no members until a call of its new makes a
+        # class with some.
+        elsif Reflect.ask(mod, :<, Struct) && Reflect.ask(mod, :singleton_class).method_defined?(:members)
           { kind: "struct", fields: record.members.map(&:to_s), keyword_init: record.keyword_init? }
         end
       end

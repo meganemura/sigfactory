@@ -24,6 +24,10 @@ module Sigfactory
   # method_missing may take the call and hand on another argument, so with one
   # every call stays too.
   #
+  # The checker reads the files as they are and answers with `prepend`, and the
+  # readers find a call by its line and its name, so #called gives the calls the
+  # name that the texts have.
+  #
   # It is pure: texts in, texts out, each place where it was. It knows Prism
   # and nothing of Steep or files.
   class ListPrepends
@@ -49,6 +53,7 @@ module Sigfactory
 
     # @rbs @texts: Hash[String, String]
     # @rbs @own: Hash[String, bool]
+    # @rbs @lines: Hash[String, Set[Integer]]
 
     # Takes every text of the app, since any may define a name.
     # @rbs texts: Hash[String, String]
@@ -56,6 +61,7 @@ module Sigfactory
     def initialize(texts)
       @texts = texts
       @own = {}
+      @lines = {}
     end
 
     # @rbs texts: Hash[String, String]
@@ -64,8 +70,17 @@ module Sigfactory
       held = texts.select { |_, text| text.valid_encoding? && text.match?(HINT) }
       return texts if held.empty? || own?("prepend") || own?("unshift") || own?("method_missing")
 
-      changed = held.to_h { |path, text| [path, plain_text(text)] }
+      changed = held.to_h { |path, text| [path, plain_text(path, text)] }
       changed.all? { |path, text| text.equal?(texts[path]) } ? texts : texts.merge(changed)
+    end
+
+    # The checker's calls with the names that the texts of #plain have.
+    # @rbs calls: Array[Parameters::Call]
+    #: (Array[Parameters::Call]) -> Array[Parameters::Call]
+    def called(calls)
+      return calls if @lines.empty?
+
+      calls.map { |call| call.name == "prepend" && @lines[call.path]&.include?(call.line) ? call.with(name: "unshift") : call }
     end
 
     private
@@ -82,24 +97,39 @@ module Sigfactory
       @own[name] = @texts.any? { |_, text| text.b.match?(spelled) }
     end
 
+    # A line that also holds a prepend that stays is left as it is, since a
+    # call of the checker says its line and its name alone.
+    # @rbs path: String
     # @rbs text: String
-    #: (String) -> String
-    def plain_text(text)
+    #: (String, String) -> String
+    def plain_text(path, text)
       program = Prism.parse(text).value
-      places = [] #: Array[Prism::Location]
+      found = [] #: Array[Prism::CallNode]
+      stay = Set.new #: Set[Integer]
       nodes = [[program, program]] #: Array[[Prism::Node, Prism::Node]]
       nodes.each do |node, scope|
         scope = node if node.is_a?(Prism::DefNode)
-        places << node.message_loc if node.is_a?(Prism::CallNode) && node.message_loc && harmless?(node, scope, text)
+        if node.is_a?(Prism::CallNode) && node.name == :prepend
+          harmless?(node, scope, text) ? found << node : stay.merge(lines(node))
+        end
         node.compact_child_nodes.each { nodes << [_1, scope] }
       end
-      return text if places.empty?
+      # What stays on one line of a call keeps its other lines too.
+      loop { found.reject! { |call| lines(call).any? { stay.include?(_1) } && stay.merge(lines(call)) } or break }
+      return text if found.empty?
+
+      (@lines[path] ||= Set.new).merge(found.flat_map { lines(_1) })
 
       # The offsets are bytes.
       bytes = text.b
-      places.each { bytes[_1.start_offset...(_1.end_offset)] = "unshift" }
+      found.filter_map(&:message_loc).each { bytes[_1.start_offset...(_1.end_offset)] = "unshift" }
       bytes.force_encoding(text.encoding)
     end
+
+    # The lines a checker may say a call is on.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> Array[Integer]
+    def lines(call) = [call.location.start_line, (call.message_loc || call.location).start_line].uniq
 
     # @rbs call: Prism::CallNode
     # @rbs scope: Prism::Node
@@ -107,7 +137,7 @@ module Sigfactory
     #: (Prism::CallNode, Prism::Node, String) -> bool
     def harmless?(call, scope, text)
       receiver = call.receiver
-      return false if call.name != :prepend || receiver.nil? || receiver.is_a?(Prism::SelfNode)
+      return false if call.message_loc.nil? || receiver.nil? || receiver.is_a?(Prism::SelfNode)
 
       # `prepend(Late, **{})` hands on no hash.
       (call.arguments&.arguments || []).any? { |each| ClosedWorld::NOT_MODULES.any? { each.is_a?(_1) } && !(each.is_a?(Prism::KeywordHashNode) && each.elements.none?(Prism::AssocNode)) } || list?(receiver, scope, text)

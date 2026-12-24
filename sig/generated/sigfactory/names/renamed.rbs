@@ -81,10 +81,18 @@ module Sigfactory
     def initialize: (Hash[String, String], ?Hash[String, Array[String]]) -> void
 
     # The texts with Ruby's names in place of the app's. The same object
-    # where the app gives none and hides none.
+    # where the app gives none and hides none. lists is false for a reader
+    # that hands the texts on to a checker, for which String has no unshift
+    # (ListPrepends).
     # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> Hash[String, String]
-    def plain: (Hash[String, String]) -> Hash[String, String]
+    # @rbs lists: bool
+    # : (Hash[String, String], ?lists: bool) -> Hash[String, String]
+    def plain: (Hash[String, String], ?lists: bool) -> Hash[String, String]
+
+    # The checker's calls with the names that the texts of #plain have.
+    # @rbs calls: Array[Parameters::Call]
+    # : (Array[Parameters::Call]) -> Array[Parameters::Call]
+    def called: (Array[Parameters::Call]) -> Array[Parameters::Call]
 
     private
 

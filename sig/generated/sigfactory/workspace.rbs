@@ -318,9 +318,16 @@ module Sigfactory
     # Ruby's own names where the app gives another to one of Ruby's methods
     # that change a class (Renamed), and with a class that a loader hands to
     # a block under its own name (LoadedBlocks), as other_texts are already.
+    # lists is false for a reader that hands the texts to the checker.
     # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> Hash[String, String]
-    def by_own_names: (Hash[String, String]) -> Hash[String, String]
+    # @rbs lists: bool
+    # : (Hash[String, String], ?lists: bool) -> Hash[String, String]
+    def by_own_names: (Hash[String, String], ?lists: bool) -> Hash[String, String]
+
+    # The checker's calls with the names that the texts of by_own_names have.
+    # @rbs calls: Array[Parameters::Call]
+    # : (Array[Parameters::Call]) -> Array[Parameters::Call]
+    def calls_by_own_names: (Array[Parameters::Call]) -> Array[Parameters::Call]
 
     # Whether a file holds code by its kind.
     # @rbs path: String

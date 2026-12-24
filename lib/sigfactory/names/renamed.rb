@@ -106,14 +106,22 @@ module Sigfactory
     end
 
     # The texts with Ruby's names in place of the app's. The same object
-    # where the app gives none and hides none.
+    # where the app gives none and hides none. lists is false for a reader
+    # that hands the texts on to a checker, for which String has no unshift
+    # (ListPrepends).
     # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> Hash[String, String]
-    def plain(texts)
+    # @rbs lists: bool
+    #: (Hash[String, String], ?lists: bool) -> Hash[String, String]
+    def plain(texts, lists: true)
       texts = shown(texts)
       texts = texts.to_h { |path, text| [path, plain_text(path, text)] } unless @names.empty? && @open.empty?
-      @lists.plain(texts)
+      lists ? @lists.plain(texts) : texts
     end
+
+    # The checker's calls with the names that the texts of #plain have.
+    # @rbs calls: Array[Parameters::Call]
+    #: (Array[Parameters::Call]) -> Array[Parameters::Call]
+    def called(calls) = @lists.called(calls)
 
     private
 
