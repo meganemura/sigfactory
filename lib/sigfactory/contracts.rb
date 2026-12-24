@@ -403,6 +403,10 @@ end
     # instances answer the app's route helpers through method_missing, as
     # ActionDispatch::IntegrationTest does: only where such a contract
     # stands does the gem give a test of a subclass the route helpers.
+    # tested_views names the modules of a library for spec groups whose
+    # `helper` gives the view that Action View makes for a test, as RSpec's
+    # HelperExampleGroup does: only where such a contract stands does the gem
+    # type `helper` with that view (Facts#tested_view).
     #
     # keeps_self names the methods of the library, as `Owner#name`, that
     # keep the block they are given, and the blocks given to the calls on
@@ -427,6 +431,7 @@ end
       :answered, #: Array[Answered]
       :helper_tests, #: Array[String]
       :routed_tests, #: Array[String]
+      :tested_views, #: Array[String]
       :keeps_self, #: Array[String]
       :raises, #: Array[String]
       :places, #: Array[LibraryPlaces::Place]
@@ -449,12 +454,13 @@ end
       # @rbs answered: Array[Answered]
       # @rbs helper_tests: Array[String]
       # @rbs routed_tests: Array[String]
+      # @rbs tested_views: Array[String]
       # @rbs keeps_self: Array[String]
       # @rbs raises: Array[String]
       # @rbs places: Array[LibraryPlaces::Place]
       # @rbs withdrawn: String?
-      #: (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?string_ids: bool, ?forwards: Array[String], ?spec_shared: Array[String], ?spec_groups: Hash[String, String], ?spec_folders: Hash[String, String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered], ?helper_tests: Array[String], ?routed_tests: Array[String], ?keeps_self: Array[String], ?raises: Array[String], ?places: Array[LibraryPlaces::Place], ?withdrawn: String?) -> void
-      def initialize(name:, premises:, typed:, guards:, assumed:, string_ids: false, forwards: [], spec_shared: [], spec_groups: {}, spec_folders: {}, renders: [], writes: [], answered: [], helper_tests: [], routed_tests: [], keeps_self: [], raises: [], places: [], withdrawn: nil) = super
+      #: (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?string_ids: bool, ?forwards: Array[String], ?spec_shared: Array[String], ?spec_groups: Hash[String, String], ?spec_folders: Hash[String, String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered], ?helper_tests: Array[String], ?routed_tests: Array[String], ?tested_views: Array[String], ?keeps_self: Array[String], ?raises: Array[String], ?places: Array[LibraryPlaces::Place], ?withdrawn: String?) -> void
+      def initialize(name:, premises:, typed:, guards:, assumed:, string_ids: false, forwards: [], spec_shared: [], spec_groups: {}, spec_folders: {}, renders: [], writes: [], answered: [], helper_tests: [], routed_tests: [], tested_views: [], keeps_self: [], raises: [], places: [], withdrawn: nil) = super
     end
 
     # The methods of one file of a gem that the booted app is asked about.
@@ -684,7 +690,7 @@ end
     # Each with the keys of its values, as Reflect::EXPANSION_FILLS gives
     # them for the values the app fills.
     CHECKED_EXPANSIONS = { "predicate_matchers" => %w[accessor], "custom_matchers" => %w[accessor], "negated_matchers" => %w[accessor],
-                            "environment_questions" => %w[accessor], "text_questions" => %w[accessor] }.freeze #: Hash[String, Array[String]]
+                            "environment_questions" => %w[accessor], "text_questions" => %w[accessor], "custom_tags" => %w[accessor] }.freeze #: Hash[String, Array[String]]
 
     # The names of the values the booted app fills the contracts'
     # templates with.
@@ -1014,7 +1020,7 @@ end
       rows = contracts.sort_by(&:name).map do |contract|
         { name: contract.name, premises: contract.premises.map(&:to_h), typed: contract.typed.map(&:to_row), guards: contract.guards.map(&:to_h),
           answered: contract.answered.map(&:to_row), assumed: contract.assumed, string_ids: contract.string_ids, forwards: contract.forwards, renders: contract.renders,
-          writes: contract.writes, spec_shared: contract.spec_shared, spec_groups: contract.spec_groups, spec_folders: contract.spec_folders, helper_tests: contract.helper_tests, routed_tests: contract.routed_tests }.merge(contract.keeps_self.empty? ? {} : { keeps_self: contract.keeps_self }).merge(contract.raises.empty? ? {} : { raises: contract.raises }).merge(contract.places.empty? ? {} : { places: contract.places.map(&:to_h) })
+          writes: contract.writes, spec_shared: contract.spec_shared, spec_groups: contract.spec_groups, spec_folders: contract.spec_folders, helper_tests: contract.helper_tests, routed_tests: contract.routed_tests }.merge(contract.tested_views.empty? ? {} : { tested_views: contract.tested_views }).merge(contract.keeps_self.empty? ? {} : { keeps_self: contract.keeps_self }).merge(contract.raises.empty? ? {} : { raises: contract.raises }).merge(contract.places.empty? ? {} : { places: contract.places.map(&:to_h) })
       end
       "#{JSON.pretty_generate({ sigfactory_contracts: FORMAT, digests: TreeDigest.form_name, contracts: rows })}\n"
     end
@@ -1131,6 +1137,7 @@ end
           helper_tests: list(contract["helper_tests"], "#{at}.helper_tests").map { string(_1, "#{at}.helper_tests") },
           routed_tests: list(contract["routed_tests"], "#{at}.routed_tests").map { string(_1, "#{at}.routed_tests") },
           # Written only where a contract names one, so older rows read as none.
+          tested_views: list(contract.fetch("tested_views", []), "#{at}.tested_views").map { string(_1, "#{at}.tested_views") },
           keeps_self: list(contract.fetch("keeps_self", []), "#{at}.keeps_self").map { string(_1, "#{at}.keeps_self") },
           raises: list(contract.fetch("raises", []), "#{at}.raises").map { string(_1, "#{at}.raises") },
           places: list(contract.fetch("places", []), "#{at}.places").each_with_index.map { |row, place| library_place(row, "#{at}.places[#{place}]") },

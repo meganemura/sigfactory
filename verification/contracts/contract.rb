@@ -84,6 +84,7 @@ module Contracts
         contract.instance_variable_set(:@writes, [])
         contract.instance_variable_set(:@helper_tests, [])
         contract.instance_variable_set(:@routed_tests, [])
+        contract.instance_variable_set(:@tested_views, [])
         contract.instance_variable_set(:@keeps_self, [])
         contract.instance_variable_set(:@raises, [])
         contract.instance_variable_set(:@places, [])
@@ -269,6 +270,11 @@ module Contracts
       # `_run_destroy_callbacks` or `is_a?`: a text of the app that defines
       # one, on any class, takes the type away. What a gem defines there is
       # for `assumes`. With expands:, a name may hold a value's keys.
+      # `writers_by:` names more methods whose bodies the type stands on, for
+      # what they write and not for what they give, as Persistence#reload
+      # writes the variable that new_record? reads. Their bodies are
+      # premises as those of by: are, but where another contract types the
+      # result of one and an app loses that type, this one stays.
       # `moved_from:` names the method under the module that defines it in an
       # earlier version of the gem, where a newer version moved the def to
       # this one. The shop's lock holds the earlier version, so the member
@@ -280,7 +286,7 @@ module Contracts
       # names: the gem asks the booted app and the app's texts who answers
       # `new` there, and what else may stand under the class's name.
 def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads: nil, writers: [], through: nil, keeps: nil, generator: nil, expands: nil, answered_by: nil,
-                registry: nil, partial: false, assumes: [], calls: [], closed: false, makes: [], library_value: false, core: [], core_as: {}, variables: [], alias_of: nil, compiled: [], kept_names: [], moved_from: nil)
+                registry: nil, partial: false, assumes: [], calls: [], closed: false, makes: [], library_value: false, core: [], core_as: {}, variables: [], alias_of: nil, compiled: [], kept_names: [], writers_by: [], moved_from: nil)
         return @gives if method.nil? && type.nil? && by.nil?
 
         form = if answered_by then ANSWERED_METHOD
@@ -298,6 +304,7 @@ def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads:
         raise ArgumentError, "gives #{method}: by: names the methods the type stands on, and is not empty" if by.empty?
         wrong = by.reject { _1.is_a?(String) && _1.match?(PREMISE_METHOD) }
         raise ArgumentError, "gives #{method}: by: names each method as Owner#name, Owner::<<self#name for a method of class << self, or Owner.name for one of def self.name, not #{wrong.map(&:inspect).join(', ')}" unless wrong.empty?
+        raise ArgumentError, "gives #{method}: writers_by: names methods as by: does, and none of by:" unless (writers_by & by).empty? && writers_by.all? { _1.is_a?(String) && _1.match?(GIVEN_METHOD) }
         raise ArgumentError, "gives #{method}: defined_by: and shape: go together, or shape: goes with compiled:" unless (defined_by.nil? && compiled.empty?) == shape.nil?
         raise ArgumentError, "gives #{method}: defined_by: is the text of one statement" unless defined_by.nil? || (defined_by.is_a?(String) && !defined_by.strip.empty?)
 
@@ -331,7 +338,7 @@ def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads:
         assumes = Array(assumes)
         raise ArgumentError, "gives #{method}: assumes: is a list of sentences" unless assumes.all? { _1.is_a?(String) && !_1.strip.empty? }
         calls = Array(calls)
-        raise ArgumentError, "gives #{method}: calls: names methods of by: that its bodies call on self, as Owner#name, or with keeps: or a gate a reader of its owner" unless calls.all? { (by.include?(_1) || ((keeps || expands) && _1.to_s.start_with?("#{method.split("#").first}#"))) && _1.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*#[^\s#.]+\z/) }
+        raise ArgumentError, "gives #{method}: calls: names methods of by: that its bodies call on self, as Owner#name, or with keeps: or a gate a reader of its owner" unless calls.all? { |call| (by.any? { |body| body.sub(/@\d+\z/, "") == call } || ((keeps || expands) && call.to_s.start_with?("#{method.split("#").first}#"))) && call.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*#[^\s#.]+\z/) }
 
         raise ArgumentError, "gives #{method}: closed: is true or false" unless [true, false].include?(closed)
         raise ArgumentError, "gives #{method}: library_value: goes with closed: true or variables:" unless [true, false].include?(library_value) && (closed || Array(variables).any? || !library_value)
@@ -352,7 +359,7 @@ def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads:
         makes = Array(makes)
         raise ArgumentError, "gives #{method}: makes: names classes, as Arel::Table" unless makes.all? { _1.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*\z/) }
 
-        @gives << { method:, type:, by:, defined_by:, shape:, reads:, writers:, through:, keeps:, generator:, expands:, answered_by:, registry:, partial:, assumes:, calls:, closed:, makes:, library_value:, core:, core_as:, variables:, alias_of:, compiled:, kept_names:, moved_from: }
+        @gives << { method:, type:, by:, defined_by:, shape:, reads:, writers:, through:, keeps:, generator:, expands:, answered_by:, registry:, partial:, assumes:, calls:, closed:, makes:, library_value:, core:, core_as:, variables:, alias_of:, compiled:, kept_names:, writers_by:, moved_from: }
 
       end
 
@@ -582,6 +589,13 @@ def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads:
       # helpers to the tests of its subclasses, where the app holds the
       # reviewed bodies of `by:`, which names every method on the way.
       def routed_tests(klass = nil, by: nil) = test_rule(:routed_tests, @routed_tests, klass, by)
+
+      # A module of a library for spec groups whose `helper` gives the view
+      # that Action View makes for a test, with the helpers that a direct
+      # subclass of Action Controller's base gets, as RSpec's helper specs
+      # do. The gem then types `helper` with that view, where the app holds
+      # the reviewed bodies of `by:`, which names every method on the way.
+      def tested_views(klass = nil, by: nil) = test_rule(:tested_views, @tested_views, klass, by)
 
       def test_rule(word, rows, klass, by)
         return rows if klass.nil?

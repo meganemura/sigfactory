@@ -19,7 +19,7 @@ module ::ActiveRecord::Querying
   def average: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def calculate: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def count: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def count_by_sql: (untyped sql) ?{ (untyped) -> untyped } -> untyped
+  def count_by_sql: (untyped sql) -> ::Integer
   def create_or_find_by: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def create_or_find_by!: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def create_with: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped

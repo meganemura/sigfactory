@@ -22,8 +22,14 @@ class WorkspaceTest < Minitest::Test
     Dir.mktmpdir do |dir|
       FileUtils.mkdir_p(File.join(dir, "app/helpers"))
       File.write(File.join(dir, "app/helpers/a.rb"), "module A\n  def a = [tag.order_card, tag.public_send(:div), tag.tap { }, tag.presence, tag.format, tag.test]\nend\n")
-      made = Sigfactory::Workspace.new(dir).outlines(Shop.facts, ["app/helpers/a.rb"]).find { _1.name == Sigfactory::Workspace::TAG_BUILDER } or flunk
+      made = Sigfactory::Workspace.new(dir, contracts: []).outlines(Shop.facts, ["app/helpers/a.rb"]).find { _1.name == Sigfactory::Workspace::TAG_BUILDER } or flunk
       assert_equal %w[format order_card test], made.defined_methods.map(&:name)
+      # The shipped contract gives the elements their type, so the facts of
+      # the run hold their names and no outline says them again.
+      shipped = Sigfactory::Workspace.new(dir)
+      assert_nil shipped.outlines(Shop.facts, ["app/helpers/a.rb"]).find { _1.name == Sigfactory::Workspace::TAG_BUILDER }
+      facts = shipped.with_checked(Shop.facts, ["app/helpers/a.rb"], Shop.declarations)
+      assert_equal %w[format order_card test], facts.expansions.to_h.fetch("custom_tags").map { _1.fetch("accessor") }
     end
   end
 

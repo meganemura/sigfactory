@@ -45,7 +45,7 @@ class ::ActionDispatch::Routing::RouteSet
   def path_for: (untyped options, ?untyped route_name, ?untyped reserved) ?{ (untyped) -> untyped } -> untyped
   def polymorphic_mappings: () ?{ (untyped) -> untyped } -> untyped
   def prepend: () ?{ (untyped) -> untyped } -> untyped
-  def recognize_path: (untyped path, ?untyped environment) ?{ (untyped) -> untyped } -> untyped
+  def recognize_path: (untyped path, ?untyped environment) -> ::Hash[untyped, untyped]
   def recognize_path_with_request: (untyped req, untyped path, untyped extras, ?raise_on_missing: untyped) ?{ (untyped) -> untyped } -> untyped
   def relative_url_root: () ?{ (untyped) -> untyped } -> untyped
   def request_class: () ?{ (untyped) -> untyped } -> untyped

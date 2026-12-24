@@ -165,6 +165,9 @@ module Sigfactory
     # ancestor of Object.
     OBJECT_ANCESTORS: Array[String]
 
+    # The method_missing that answers any name that no class of the object has.
+    ANSWERS_ANY: Array[String]
+
     # The methods of Ruby that give back, unchanged, what another method of an
     # object gives, whatever their signature says: Exception#message calls
     # to_s, and Array#<=> the <=> of the elements.
@@ -494,6 +497,11 @@ module Sigfactory
 
     # The view classes the checker reads the app's templates in.
     VIEWS_PATH: String
+
+    # The view that `helper` gives in a spec group, and the reader's name.
+    TESTED_VIEW: String
+
+    TESTED_READER: String
 
     # The modules that stand for the app's concerns with no name.
     CONCERNS_PATH: String
@@ -3420,6 +3428,23 @@ module Sigfactory
       # helpers and the route helpers all of them include.
       # : () -> String?
       def view_classes: () -> String?
+
+      # Whether `helper` of the library's spec groups gives the view the
+      # facts hold (Facts#tested_view). A spec may add methods to it that no
+      # signature shows (TestedViews), and the helper that a group names may
+      # be a module the view of every test does not hold.
+      # @rbs group: String
+      # : (String) -> bool
+      def tested_view?: (String) -> bool
+
+      # Why the view of a test may not be the one the facts hold, or nil.
+      # : () -> String?
+      def tested_view_doubt: () -> String?
+
+      # The class of the view of a test, in RBS alone: Ruby makes one for each
+      # test, and each holds these.
+      # : () -> String?
+      def tested_view_class: () -> String?
 
       # A view of what every one of the views answers: the helpers, the
       # helper methods, and the route helpers all of them include.

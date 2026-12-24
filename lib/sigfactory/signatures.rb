@@ -229,6 +229,8 @@ module Sigfactory
     # What every object is: a module mixed into one of these is an
     # ancestor of Object.
     OBJECT_ANCESTORS = %w[Object Kernel BasicObject].freeze #: Array[String]
+    # The method_missing that answers any name that no class of the object has.
+    ANSWERS_ANY = ["ActiveSupport::StringInquirer#method_missing", "ActionView::Helpers::TagHelper::TagBuilder#method_missing"].freeze #: Array[String]
     # The methods of Ruby that give back, unchanged, what another method of an
     # object gives, whatever their signature says: Exception#message calls
     # to_s, and Array#<=> the <=> of the elements.
@@ -658,6 +660,9 @@ module Sigfactory
 
     # The view classes the checker reads the app's templates in.
     VIEWS_PATH = "_views.rbs" #: String
+    # The view that `helper` gives in a spec group, and the reader's name.
+    TESTED_VIEW = "Sigfactory::TestedView" #: String
+    TESTED_READER = "helper" #: String
 
     # The modules that stand for the app's concerns with no name.
     CONCERNS_PATH = "_concerns.rbs" #: String
@@ -1631,7 +1636,7 @@ module Sigfactory
         # bodies seen there can establish how the group answers a call.
         libraries = facts.test_libraries || []
         modules = libraries.flat_map(&:group_modules)
-        group_rules = contracts.select { (_1.helper_tests + _1.routed_tests).intersect?(modules) }
+        group_rules = contracts.select { (_1.helper_tests + _1.routed_tests + _1.tested_views).intersect?(modules) }
         held = Contracts.standing(group_rules, libraries.flat_map(&:group_bodies)).select(&:stands?).map(&:contract)
         untested = Contracts.untested(contracts, facts.bodies, VIEW_TEST_CASE)
         @mailer_forwards = Contracts.unforwarded(contracts, facts.bodies, "ActionMailer::Base::<<self#method_missing").nil?
@@ -1768,6 +1773,7 @@ module Sigfactory
           end
         end
         @contracted = contracted(standing, patch_methods.empty? ? merged.typed_methods : patch_methods + (merged.typed_methods || []))
+        held.flat_map(&:tested_views).uniq.each { @contracted[[_1, TESTED_READER]] = "() -> ::#{TESTED_VIEW}" if tested_view?(_1) }
         @answered_names = answered_names(standing, outlines, merged.typed_methods)
         @guards = [] #: Array[Guards::Guard]
         @guard_types = {} #: Hash[String, String]
@@ -2099,6 +2105,7 @@ module Sigfactory
         return application_object? if name == Facts::APPLICATION_OBJECT
         return application_routes.any? { known?(_1.fetch("routes")) } if name == APPLICATION_ROUTES
         return true if @facts.views.any? { "#{Templates::VIEWS}#{_1.owner}" == "::#{name}" }
+        return !@facts.tested_view.nil? if name == TESTED_VIEW
         return true if endpoint_names.include?(name) || name.start_with?("Sigfactory::Endpoints::Route")
         # The class a controller's params returns, which route_parameter_classes
         # declares as a subclass of Parameters.
@@ -4281,7 +4288,9 @@ module Sigfactory
         return false unless namespace_named(owner)&.kind == "module"
 
         classes = holders.fetch([owner, :instance], Set.new).filter_map { |name, side| name if side == :instance && namespace_named(name)&.kind == "class" }
-        classes.any? && classes.all? { holds?(_1, above) }
+        # A class of a library that mixes the module in runs its text too.
+        classes += mixed_outside(owner).filter_map { |name, side| name if side == :instance }
+        classes.any? && classes.all? { _1 == above || holds?(_1, above) }
       end
 
       # "class", "module", or "controller" for one of the app's own that the
@@ -6004,7 +6013,7 @@ module Sigfactory
             end
 
             # method_missing answers no name that a class of the object has.
-            next if answer.answered_by == "ActiveSupport::StringInquirer#method_missing" && lineage([answer.owner, *OBJECT_ANCESTORS]).any? { instance_method?(_1, answer.name) }
+            next if ANSWERS_ANY.include?(answer.answered_by) && lineage([answer.owner, *OBJECT_ANCESTORS]).any? { instance_method?(_1, answer.name) }
 
             subject = "method #{answer.name}"
             reason, fix = broken_premise(stood)
@@ -6414,6 +6423,7 @@ module Sigfactory
         end
         (options = config_options) && (texts[Signatures.path_of(CONFIGURATION)] ||= []) << options
         (views = view_classes) && texts[VIEWS_PATH] = [views]
+        (tested = tested_view_class) && (texts[VIEWS_PATH] ||= ["module ::Sigfactory\nend\n"]) << tested
         (interfaces = guard_interfaces) && texts[GUARDS_PATH] = [interfaces]
         (needs = Interfaces.declarations(@needs || {}, opened: @overloads.any? { |_, each| each.any?(&:alone) })) && texts[NEEDS_PATH] = [needs]
         (answers = ArgumentAnswers.declarations(@answers)) && texts[ANSWERS_PATH] = [answers]
@@ -6532,6 +6542,42 @@ module Sigfactory
         end
         shared_module = shared.empty? ? [] : ["module #{Templates::SHARED}\nend\n", *shared] #: Array[String]
         ["module ::Sigfactory\nend\n", any, "module #{Templates::VIEWS}\nend\n", *namespaces.uniq, *owned, *shared_module].join("\n")
+      end
+
+      # Whether `helper` of the library's spec groups gives the view the
+      # facts hold (Facts#tested_view). A spec may add methods to it that no
+      # signature shows (TestedViews), and the helper that a group names may
+      # be a module the view of every test does not hold.
+      # @rbs group: String
+      #: (String) -> bool
+      def tested_view?(group)
+        why = tested_view_doubt
+        leave(group, "method #{TESTED_READER}", "#{why}, so it stays untyped") if why
+        why.nil?
+      end
+
+      # Why the view of a test may not be the one the facts hold, or nil.
+      #: () -> String?
+      def tested_view_doubt
+        view = @facts.tested_view or return "a method that makes the view of a test is not Rails' own in the booted app"
+        return "no signature the check reads declares #{VIEW}" unless view_class?
+
+        place = @written[TESTED_VIEW]
+        return "#{place} may give the view a method that its class does not have" if place
+
+        named = @tested.filter_map { |test, helper| helper if test.start_with?("#{Specs::NAMESPACE}::") }
+        apart = named.find { !view_helpers(view).include?(_1) }
+        apart && "the view of a test holds #{apart} only in the group that names it"
+      end
+
+      # The class of the view of a test, in RBS alone: Ruby makes one for each
+      # test, and each holds these.
+      #: () -> String?
+      def tested_view_class
+        view = @facts.tested_view
+        return nil unless view && @contracted.value?("() -> ::#{TESTED_VIEW}")
+
+        view_class("::#{TESTED_VIEW}", view.helpers, view.helper_methods, ROUTE_HELPERS.fetch("paths"), [view])
       end
 
       # A view of what every one of the views answers: the helpers, the

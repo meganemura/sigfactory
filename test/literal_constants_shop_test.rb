@@ -30,7 +30,7 @@ class LiteralConstantsShopTest < Minitest::Test
       Shop.copy(root, database: true)
       File.unlink(File.join(root, Sigfactory::Workspace::FACTS))
       FILES.each { |path, text| Probe.write(root, path, text) }
-      assert_equal({ "SHELF_DAYS" => "::Integer", "SHELF_KIND" => "untyped", "SHELF_NAMES" => "::Array[untyped]", "SHELF_OWNER" => "untyped", "SHELF_ROOM" => "::Integer", "SHELF_TEXT" => "untyped", "VERSION" => "::String" }, constants(root))
+      assert_equal({ "SHELF_DAYS" => "::Integer", "SHELF_KIND" => "untyped", "SHELF_NAMES" => "::Array[::String]", "SHELF_OWNER" => "untyped", "SHELF_ROOM" => "::Integer", "SHELF_TEXT" => "untyped", "VERSION" => "::String" }, constants(root))
       _, out, = Shop.sigfactory(root, "assumed")
       assert_includes out, "written with a literal: #{Sigfactory::LiteralConstants::PREMISE}"
       config = File.join(root, "config/sigfactory.rb")

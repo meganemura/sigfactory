@@ -759,7 +759,10 @@ module Sigfactory
       return nil unless Module === found
 
       base == name ? found : Kernel.instance_method(:singleton_class).bind_call(found)
-    rescue NameError, LoadError
+    # A hook that the file runs may raise what it likes, as Active Storage
+    # does where the app has no config/storage.yml. Ruby then loads the file
+    # again at the next use, so the app cannot load it either.
+    rescue LoadError, StandardError
       nil
     end
 
