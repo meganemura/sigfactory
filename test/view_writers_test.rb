@@ -30,6 +30,12 @@ class ViewWritersTest < Minitest::Test
     assert_equal %w[drop], names("class ShownController\n  helper Module.new { def drop = @shown = nil }\nend\n") { false }, "a module with no name"
   end
 
+  def test_a_method_of_the_module_itself_is_none_of_the_view
+    assert_equal %w[drop_shown], names(DROP, "module RunHelper\n  def self.run(name) = 1.public_send(name)\nend\n", "class Sheet\n  def show = RunHelper.run(:ago)\nend\n")
+    assert_equal %w[drop_shown clear], names(DROP, "module RunHelper\n  def self.included(base)\n    base.class_eval { def clear = drop_shown }\n  end\nend\n")
+    assert_nil names(DROP, "module RunHelper\n  def self.run(view) = view.drop_shown\nend\n")
+  end
+
   def test_a_method_that_computes_a_name_may_run_it
     assert_equal %w[drop_shown run], names(DROP, "module RunHelper\n  def run(name) = public_send(name)\n\n  def known = public_send(:known_one)\nend\n")
     assert_equal [], names("module RunHelper\n  def run(name) = public_send(name)\nend\n")

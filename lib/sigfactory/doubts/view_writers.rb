@@ -146,8 +146,11 @@ module Sigfactory
         around += [node.constant_path.slice.delete_prefix("::")]
       when Prism::SymbolNode, Prism::StringNode then @named << node.unescaped
       when Prism::DefNode
+        # `def self.start` is the module's own, and no view answers it. A def
+        # that it writes in a block stands in what it is given.
+        view_def = module_of && node.receiver.nil?
         words = node.slice.scan(WORD).filter_map { |one| one if one.is_a?(String) }.to_set
-        @entries << Entry.new(owner:, name: node.name.to_s, node:, words:, computed: node.slice.match?(COMPUTING) && ViewWriters.computed?(node)) if module_of
+        @entries << Entry.new(owner:, name: node.name.to_s, node:, words:, computed: node.slice.match?(COMPUTING) && ViewWriters.computed?(node)) if view_def
       when Prism::CallNode
         # An object that holds the view may run its methods.
         @called << node.name.to_s if !told && (passes || !(node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)))
@@ -160,7 +163,7 @@ module Sigfactory
       else
         Assigned::Code.written_names([node]).each { (@loose[_1.to_s] ||= Set.new) << owner } if module_of
       end
-      if module_of && node.is_a?(Prism::DefNode)
+      if view_def
         module_of = false
         told = true
       end
