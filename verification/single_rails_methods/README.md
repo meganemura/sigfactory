@@ -26,9 +26,9 @@ A name put together while the app runs (`%w[price list].join("_")`) stays a prem
 
 ## Right uses
 
-`right_uses.rb` has 214 lines that Ruby runs, but for two that raise there (`given(**params.permit(:a, :b).to_h)` and the `url_for` of a route the app has not).
+`right_uses.rb` has 200 lines that Ruby runs, but for two that raise there (`given(**params.permit(:a, :b).to_h)` and the `url_for` of a route the app has not).
 Steep and scarp refuse the same two calls: `tag.price_list(*["a"], **{ id: 1 })`, which is right and which nobody writes so, and `secure_compare(ENV["PATH"], "b")`, which raises where the variable is not set.
-`{}` given to `each_with_object` or `inject` on one of the new hashes is a warning now, as it is on every typed list.
+The warning on `{}` given to `each_with_object` or `inject` comes on an untyped receiver too, so it is not new.
 
 ## Types that are lost
 
