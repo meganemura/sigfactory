@@ -1545,6 +1545,12 @@ module Sigfactory
       # : (String) -> Model
       def model_of: (String) -> Model
 
+      # The method of a module that each copy of it on a model's interface
+      # stands for (Model#copied), as the checkers name both. The checker
+      # names the copy as reached, which says nothing of whose def runs.
+      # : () -> Hash[String, String]
+      def module_copies: () -> Hash[String, String]
+
       # The instance methods a record of the model answers from an ancestor
       # whose result can be the record itself, each with :returns_self where
       # it is always the receiver and :mentions_self where it may be. A
@@ -4417,6 +4423,8 @@ module Sigfactory
 
       @parts: [ Array[String], Array[String], Array[String], Array[String] ]?
 
+      @copied: Hash[String, String]
+
       # @rbs model: Facts::Model
       # @rbs facts: Facts
       # @rbs skeleton: Skeleton
@@ -4462,6 +4470,11 @@ module Sigfactory
       # with disable_joins, whose relation is not one the types name.
       # : () -> bool
       def unextended?: () -> bool
+
+      # The module whose method each copy on the interface stands for, by the
+      # method's name.
+      # : () -> Hash[String, String]
+      def copied: () -> Hash[String, String]
 
       private
 

@@ -1062,6 +1062,26 @@ module Sigfactory
       end
     end
 
+    # The rows of a cycle that lost their type for another reason than the
+    # wait for the cycle's own variables, though a write of the variable has
+    # a type. A write that reads something an earlier round had no type for
+    # yet, such as the result of a method, keeps its variable untyped, and
+    # the rest of the cycle then reads an untyped value for good. Once all
+    # else has settled, the rounds may look for the cycle's fixpoint again
+    # without these rows, as if no write had been read.
+    # @rbs assignments: Array[Assignment]
+    # @rbs reads: Array[[String, Integer, String, String]]
+    # @rbs variables: Array[Variable]
+    #: (Array[Assignment], Array[[String, Integer, String, String]], Array[Variable]) -> Array[Variable]
+    def self.stuck(assignments, reads, variables)
+      cycles = cycles_of(assignments, reading_of(reads)).reject { |_, names| names.empty? }
+      return [] if cycles.empty?
+
+      typed = assignments.select { cycles.key?(_1.name) && _1.type != "untyped" }.to_set(&:name)
+      names = cycles.select { |_, each| each.intersect?(typed) }.keys.to_set
+      variables.select { _1.type.nil? && _1.reason != NO_WRITE_TYPED && names.include?(_1.name) }
+    end
+
     # The reason a variable of a cycle keeps while no write gets a type.
     NO_WRITE_TYPED = "no write was typed: each write reads a variable of its cycle that no write from outside the cycle types, so sigfactory leaves it untyped" #: String
 

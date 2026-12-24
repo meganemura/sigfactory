@@ -5025,6 +5025,10 @@ module Sigfactory
       stored_calls = listed.empty? && keyed.empty? ? Set.new : texts.each_value.reduce(Set.new) { |names, text| names | TupleEnds.stored(text) } #: Set[String]
       asked = Set.new #: Set[[String, String, bool]]
       last = ROUNDS
+      restarted = Set.new #: Set[[String, String]]
+      # A call that reaches a model's copy of a concern's method runs the
+      # concern's def, which the methods and their families go by.
+      copied = writer.module_copies
       opened = [] #: Array[Results::Result]
       called = [] #: Array[Parameters::Call]
       project.returning_nil(true)
@@ -5085,6 +5089,7 @@ module Sigfactory
         results = project.is_a?(ScarpProject) ? project.results(typed, literal_exits: literal_exits, replaced: displaced) : project.results(typed)
         results = with_known_keys(project, results, sure) unless sure.empty?
         found_calls = project.calls(typed)
+        found_calls = found_calls.map { |call| call.with(reached: call.reached.map { |name| copied.fetch(name, name) }) } unless copied.empty?
         keeping = SelfArguments.kept(found_calls, iterators + macros.keys, own_roots)
         observed = found_calls.map do |found|
           of_self = SelfArguments.type(selves[[found.path, found.line, found.name]], found.path, keeping)
@@ -5349,6 +5354,16 @@ module Sigfactory
         named_same = raising_next == raising
         raising = raising_next
         if named_same && had_notes == local_notes.notes && Results.settled?(decisions, found) && !again
+          # A cycle of variables that met a value with no type yet starts
+          # again now that what it reads has settled, once for each.
+          stuck = Results.stuck(assignments, reads, decisions.variables).reject { restarted.include?([_1.owner, _1.name]) }
+          unless stuck.empty?
+            restarted.merge(stuck.map { [_1.owner, _1.name] })
+            decisions = decisions.with(variables: decisions.variables - stuck)
+            earlier = nil
+            last = rounds + ROUNDS
+            next
+          end
           # The types of a list's elements are asked for once the types
           # they read have settled, and the rounds go on from the tuples,
           # since a caller of one may gain a type or lose one.

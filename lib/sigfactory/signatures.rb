@@ -2503,6 +2503,16 @@ module Sigfactory
         @models[name] ||= Model.new(@facts.model(name) || raise(ArgumentError, name), @facts, Skeleton.new(namespace_of(name), self))
       end
 
+      # The method of a module that each copy of it on a model's interface
+      # stands for (Model#copied), as the checkers name both. The checker
+      # names the copy as reached, which says nothing of whose def runs.
+      #: () -> Hash[String, String]
+      def module_copies
+        @facts.models.map(&:name).select { record_host?(_1) }.flat_map do |name|
+          model_of(name).copied.map { |method, mod| ["#{Signatures.record_interface(name)}##{method}", "::#{mod}##{method}"] } #: Array[[String, String]]
+        end.to_h
+      end
+
       # The instance methods a record of the model answers from an ancestor
       # whose result can be the record itself, each with :returns_self where
       # it is always the receiver and :mentions_self where it may be. A
@@ -8300,6 +8310,7 @@ module Sigfactory
       # @rbs @supered: Hash[String, Array[String]]
       # @rbs @supered_unsaved: Array[String]
       # @rbs @parts: [Array[String], Array[String], Array[String], Array[String]]?
+      # @rbs @copied: Hash[String, String]
 
 
       # @rbs model: Facts::Model
@@ -8466,6 +8477,14 @@ module Sigfactory
             association.collection && association.model == @model.name && association.extended
           end
         end
+      end
+
+      # The module whose method each copy on the interface stands for, by the
+      # method's name.
+      #: () -> Hash[String, String]
+      def copied
+        parts
+        @copied
       end
 
       private
@@ -8657,6 +8676,7 @@ module Sigfactory
       # @rbs written: Array[String]
       #: (Array[String]) -> Array[String]
       def module_methods(written)
+        @copied = {}
         names = written.filter_map { _1[DECLARED, 1] }.to_set
         own = @facts.namespace(@model.name) or return []
         modules = own.includes.filter_map { @facts.namespace(_1) }.select { _1.kind == "module" }
@@ -8670,7 +8690,9 @@ module Sigfactory
             name = Signatures.method_name(method.name)
             next unless names.add?(name)
 
-            (@skeleton.line_on(mod, method) if givers.fetch(method.name) == 1) || "def #{name}: #{Signatures.parameters(method.parameters)} #{BLOCK} -> untyped"
+            line = @skeleton.line_on(mod, method) if givers.fetch(method.name) == 1
+            @copied[method.name] = mod.name if line
+            line || "def #{name}: #{Signatures.parameters(method.parameters)} #{BLOCK} -> untyped"
           end
         end
       end
