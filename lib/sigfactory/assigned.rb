@@ -448,6 +448,8 @@ module Sigfactory
         if ComputedNames::BY_NAME.include?(name)
           first, *given = given
           return false unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+          # Bytes that are no text name no mixin.
+          return false unless first.unescaped.valid_encoding?
 
           name = first.unescaped.to_sym
         end
