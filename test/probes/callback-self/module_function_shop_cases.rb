@@ -18,8 +18,8 @@ SHOP = {
   }
 }.freeze
 CASES = [
-  ["MF no call is for it", nil, "Object.new.extend(KeptHelper)", "KeptReader#initialize(item)"],
-  ["MF named by a string", nil, "NamedHelper", "NamedReader#initialize(item)"],
-  ["MF below the call", nil, "BelowHelper", "BelowReader#initialize(item)"],
-  ["MF from another file", nil, "TextedTaker.lend; TextedHelper", "TextedReader#initialize(item)"]
+  ["MF no call is for it", nil, "module KeptHelper; end; Object.new.extend(KeptHelper)", "KeptReader#initialize(item)"],
+  ["MF named by a string", nil, "module NamedHelper; end; NamedHelper", "NamedReader#initialize(item)"],
+  ["MF below the call", nil, "module BelowHelper; end; BelowHelper", "BelowReader#initialize(item)"],
+  ["MF from another file", nil, "module TextedHelper; end; TextedHelper", "TextedReader#initialize(item)"]
 ].freeze

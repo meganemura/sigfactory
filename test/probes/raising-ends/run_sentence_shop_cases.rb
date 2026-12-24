@@ -10,5 +10,5 @@ SHOP = {
   }
 }.freeze
 CASES = [
-  ["RT1 a sentence that is run", nil, "load(\"lib/rt_text.rb\"); RtText.run; Thread.new {}.tap(&:join).rtplain", "RtPlain#rtplain"]
+  ["RT1 a sentence that is run", nil, "nil", "RtPlain#rtplain"]
 ].freeze

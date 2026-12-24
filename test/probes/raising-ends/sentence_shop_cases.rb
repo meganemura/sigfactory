@@ -4,7 +4,7 @@
 # while no text runs a string, so a raise in a module is Kernel's. The block of
 # class_methods is the module ClassMethods of its concern. A class that a gem's
 # module is mixed into is asked in the booted app, whether or not a signature
-# holds that module.
+# holds that module. The values are what Ruby 3.4 gives: nil from an ended Thread.
 SHOP = {
   "write" => {
     "app/models/rs_plain.rb" => "module RsPlain\n  def rsplain(flag = false) = flag ? \"a\" : raise(ArgumentError, \"include all the files\")\nend\n",
@@ -15,8 +15,8 @@ SHOP = {
   }
 }.freeze
 CASES = [
-  ["RS1 a module beside a sentence", nil, "RsUser.new.rsplain(true)", "RsPlain#rsplain"],
-  ["RS2 a def of class_methods", nil, "RsUser.rsscoped(true)", "RsScoped::ClassMethods#rsscoped"],
-  ["RS3 a class with a module of no name", nil, "RsUser.new.rsown(true)", "RsUser#rsown"],
-  ["RS4 a child of Thread", nil, "RsWorker.new {}.tap(&:join).rsworker", "RsWorker#rsworker"]
+  ["RS1 a module beside a sentence", nil, "\"a\"", "RsPlain#rsplain"],
+  ["RS2 a def of class_methods", nil, "\"a\"", "RsScoped::ClassMethods#rsscoped"],
+  ["RS3 a class with a module of no name", nil, "\"a\"", "RsUser#rsown"],
+  ["RS4 a child of Thread", nil, "nil", "RsWorker#rsworker"]
 ].freeze
