@@ -249,6 +249,10 @@ module Sigfactory
                       "or the root is no Pathname, so it stays untyped",
       "rails_environment" => "sigfactory types it as Active Support's own class of an environment, and here Rails.env is another object, " \
                              "or something put a method or a module on it, so it stays untyped",
+      "mail_delivery_jobs" => "sigfactory types it as the Active Job that a mailer's delivery_job makes, and here a mailer has no class of Active Job there, or a file of the app names delivery_job, " \
+        "so it stays untyped",
+      "text_inquirer" => "sigfactory types it as Active Support's own class of a text that answers questions, and here a module or a method of its own stands before String's methods, " \
+        "so it stays untyped",
       "content_sanitizer" => "sigfactory types it as a safe list sanitizer of rails-html-sanitizer, and here Action Text holds another object, something put a method on it, " \
                              "or a text writes its class variable, so it stays untyped",
       "migration_tables" => "sigfactory types its block with what the adapter of the app's database makes, and the booted app does not settle one adapter " \
@@ -1457,6 +1461,7 @@ module Sigfactory
       # @rbs @asked: Hash[String, Array[String]]
       # @rbs @contracted: Hash[[String, String], String]
       # @rbs @answered: Hash[String, Array[String]]
+      # @rbs @run_on_the_class: Hash[String, Array[String]] -- by model, what its relations run on it
       # @rbs @registered: Hash[[String, String], String]
       # @rbs @answered_names: Hash[String, Array[[String, String]]]
       # @rbs @guard_types: Hash[String, String]
@@ -2534,6 +2539,20 @@ module Sigfactory
       def answered(owner)
         found = [] #: Array[[String, String]]
         @answered.fetch(owner, []).each { |name| (type = @contracted[[owner, name]]) && found << [name, type] }
+        found.sort
+      end
+
+      # The class methods of a model that a contract types and that a
+      # relation of it runs: those whose member stands on the method that a
+      # relation hands such a call on with. The booted app has said that no
+      # relation class answers the name itself.
+      # @rbs model: String
+      #: (String) -> Array[[String, String]]
+      def run_on_the_class(model)
+        found = [] #: Array[[String, String]]
+        return found unless @relation_forwards
+
+        @run_on_the_class.fetch(model, []).each { |name| (type = @contracted[["#{model}#{SINGLETON}", name]]) && found << [name, type] }
         found.sort
       end
 
@@ -4997,6 +5016,7 @@ module Sigfactory
         # By owner: a member is made for each model and association, and the
         # signature of each class asks for its own.
         @answered = {}
+        @run_on_the_class = {}
         @registered = {}
         standing.each do |stood|
           stood.contract.typed.each do |member|
@@ -5013,6 +5033,7 @@ module Sigfactory
               method = Facts::Method.new(name: member.name, singleton: singleton, visibility: "public", attribute_writer: false, parameters: answer&.parameters || [])
               (@answered[member.owner] ||= []) << member.name
               @registered[[member.owner, member.name]] = member.registry if member.registry
+              (@run_on_the_class[owner] ||= []) << member.name if singleton && member.by.include?(RELATION_FORWARD)
             else
               method = contracted_method(member.owner, member.name) or next
             end
@@ -5144,7 +5165,8 @@ module Sigfactory
         base = owner.delete_suffix(SINGLETON)
         singleton = base != owner
         methods = if outside?(base) then namespace_of(base).defined_methods
-                  elsif !singleton && (model = @facts.model(base)) then model.generated_methods
+                  # Beside its readers, what a library's macro defined on the model's own object.
+                  elsif (model = @facts.model(base)) then model.generated_methods
                   elsif (patch = patch_named(base)) then patch.library_methods
                   end
         return unless methods
@@ -5693,6 +5715,17 @@ module Sigfactory
             if reason.nil? && (call = answer.overridden_by.find { @written.key?(_1) })
               reason = "#{answer.answered_by} answers it as the library sets it up, and a file of the app calls #{call} (#{@written.fetch(call)}), which can change that, so it stays untyped"
               fix = "declare #{answer.name} on #{answer.owner} in the app's own signature files if you know its type there"
+            end
+            if reason.nil? && answer.where_typed && (place = @written["#{answer.owner}##{answer.name}"])
+              reason = "#{answer.answered_by} answers it while nothing defines it there, and #{place} may, so it stays untyped"
+              fix = "give that method another name"
+            end
+            if reason.nil? && (beside = answer.where_typed)
+              owner, _, name = beside.rpartition("#")
+              unless @contracted.key?([owner, name])
+                reason = "#{answer.answered_by} gives it what #{beside} rests on too, which stays untyped here, so it stays untyped"
+                fix = "see the reason of #{beside}"
+              end
             end
             reason ||= answer.untyped
             leave(answer.owner, subject, reason, fix) if reason
@@ -6630,6 +6663,10 @@ module Sigfactory
       #: (String) -> Array[String]
       def unanswered(owner) = @writer.unanswered(owner)
 
+      # @rbs model: String
+      #: (String) -> Array[[String, String]]
+      def run_on_the_class(model) = @writer.run_on_the_class(model)
+
       # Where a text reads a value of the model from before a change
       # (Writer#earlier_read).
       # @rbs model: String
@@ -6655,7 +6692,12 @@ module Sigfactory
       # @rbs owner: Facts::MethodOwner
       # @rbs method: Facts::Method
       #: (Facts::MethodOwner, Facts::Method) -> String?
-      def class_method_type(owner, method) = @writer.result_type(owner.owner, method.with(singleton: owner.singleton))
+      def class_method_type(owner, method)
+        asked = method.with(singleton: owner.singleton)
+        # A contract gives the whole method, and only its result is asked for.
+        contracted = @writer.contract_type(owner.owner, asked)
+        contracted ? contracted[/\A\([^()]*\) -> (\S+)\z/, 1] : @writer.result_type(owner.owner, asked)
+      end
 
       # The result type the checker's answers give an instance method that
       # the class's own files define, or nil.
@@ -8856,6 +8898,12 @@ module Sigfactory
         answered = @skeleton.answered(key)
         methods += answered.map do |name, type|
           define(name, registered(key, name, receiver, type) || [type], singleton: singleton, owner: owner)
+        end
+        # A relation answers what the model's object does, and a record does not.
+        if %i[relation associated proxy].include?(receiver)
+          run = @skeleton.run_on_the_class(@model.name).reject { |name, _| answered.any? { _1.first == name } }
+          answered += run
+          methods += run.map { |name, type| "%a{forwards_to: ::#{@model.name}.#{name}} #{define(name, [type], singleton: false, owner: owner)}" }
         end
         withheld = @skeleton.unanswered(key)
         # What a contract types on the relation and on no member of the

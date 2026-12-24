@@ -930,6 +930,36 @@ module Sigfactory
       def self.plain?: (untyped, untyped) -> bool
     end
 
+    # The models with a password, as the booted app answers the finders that
+    # Active Record and has_secure_password give them.
+    module Passwords
+      FINDER: Regexp
+
+      # The models that Active Record's own authenticate_by can find a record
+      # of: each has an attribute that ends in _digest, and none of its
+      # relation classes answers the name itself, so a relation runs the
+      # model's.
+      # : () -> Array[Hash[String, String]]
+      def self.models: () -> Array[Hash[String, String]]
+
+      # The names that has_secure_password made a finder by token for, on
+      # each model's own object, where Active Record's own definitions make
+      # and read the tokens.
+      # : () -> Array[Hash[String, String]]
+      def self.tokens: () -> Array[Hash[String, String]]
+
+      # Whether each relation class of the model hands the name to the
+      # model. A call may have made the method that does, in a module of
+      # Active Record's.
+      # @rbs model: untyped
+      # @rbs name: Symbol
+      # : (untyped, Symbol) -> bool
+      def self.forwarded?: (untyped, Symbol) -> bool
+
+      # : () -> Array[untyped]
+      def self.each_model: () -> Array[untyped]
+    end
+
     # What the booted app holds of the values that methods of Active Support
     # and Action Text read before they give a String or a list. Each question
     # lists the library's own answer, so whatever a gem or the app puts there

@@ -377,6 +377,16 @@ module Sigfactory
     # : (Facts, Array[String], Declarations) -> Facts
     def with_checked: (Facts, Array[String], Declarations) -> Facts
 
+    # The questions the checked files ask of any value (Outline.questions),
+    # where one of them makes a text that answers each. No text says which
+    # value is asked, and such a text answers every one.
+    # @rbs checked: Array[String]
+    # : (Array[String]) -> Array[String]
+    def text_questions: (Array[String]) -> Array[String]
+
+    # What a text says that makes a text which answers questions.
+    INQUIRY: Regexp
+
     # The files that Ruby reads as they are, by their ending and by their name.
     RUBY_KINDS: Array[String]
 
@@ -836,6 +846,8 @@ module Sigfactory
     # definition of a computed name that its text does not spell counts for
     # every other. alone names the classes of the texts with nothing between
     # them and Object (plain_classes), so a definition in one is its own.
+    # questions holds the names with a type that a library's method_missing
+    # answers, each of which a definition of the name takes over.
     # @rbs typed: Array[Contracts::Member]
     # @rbs resting: Set[String]
     # @rbs texts: Hash[String, String]
@@ -844,8 +856,9 @@ module Sigfactory
     # @rbs boot: ClosedWorld::Boot
     # @rbs mixed: Set[String]?
     # @rbs alone: Array[String]
-    # : (Array[Contracts::Member], Set[String], Hash[String, String], Facts, Array[Redefined::Definition], ClosedWorld::Boot, Set[String]?, Array[String]) -> Hash[String, String]
-    def replaced_readers: (Array[Contracts::Member], Set[String], Hash[String, String], Facts, Array[Redefined::Definition], ClosedWorld::Boot, Set[String]?, Array[String]) -> Hash[String, String]
+    # @rbs questions: Array[Contracts::Answered]
+    # : (Array[Contracts::Member], Set[String], Hash[String, String], Facts, Array[Redefined::Definition], ClosedWorld::Boot, Set[String]?, Array[String], Array[Contracts::Answered]) -> Hash[String, String]
+    def replaced_readers: (Array[Contracts::Member], Set[String], Hash[String, String], Facts, Array[Redefined::Definition], ClosedWorld::Boot, Set[String]?, Array[String], Array[Contracts::Answered]) -> Hash[String, String]
 
     # Whether the boot ran a definition of the texts for sure, asked of the
     # files that it ran unless the call names others.

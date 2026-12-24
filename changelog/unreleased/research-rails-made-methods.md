@@ -1,0 +1,3 @@
+- `"draft".inquiry` has a type: the result is Active Support's own text that answers questions, and each question the code asks of one, such as `state.draft?`, gives `bool`. A definition of such a question, on that class, on `String`, or on every object, takes its type away.
+- `ReceiptMailer.receipt(order).deliver_later` and `deliver_later!` have a type: the Active Job that waits, or `false` where the queue did not take it. They stay untyped where a file of the app names `delivery_job`, which may put another class there.
+- A model with `has_secure_password` has types for its finders: `Customer.authenticate_by(...)` and `Customer.find_by_password_reset_token(token)` give a customer or `nil`, on the class and on its relations.

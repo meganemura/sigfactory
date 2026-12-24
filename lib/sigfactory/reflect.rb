@@ -1195,7 +1195,7 @@ def self.check_scripts = @check_scripts
     # go into a method's name, and a model and a listed class are class
     # names, as is an application.
     EXPANSION_FORMS = {
-      "scope" => /\A[a-z_]\w*\z/, "model" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
+      "attribute" => /\A[a-z_]\w*\z/, "scope" => /\A[a-z_]\w*\z/, "model" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
       "listed" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "singular" => /\A[a-z_]\w*\z/,
       "reader" => /\A[a-z_]\w*\z/, "text" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
       "application" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "accessor" => /\A[a-z_]\w*\z/,
@@ -1221,6 +1221,8 @@ def self.check_scripts = @check_scripts
       "application_routes" => %w[application routes],
       "rails_root" => [], #: Array[String]
       "rails_environment" => [], #: Array[String]
+      "text_inquirer" => [], #: Array[String]
+      "mail_delivery_jobs" => [], #: Array[String]
       "content_sanitizer" => [], #: Array[String]
       "fixture_sets" => %w[accessor model names],
       "unsettled_fixture_sets" => %w[accessor],
@@ -1246,6 +1248,8 @@ def self.check_scripts = @check_scripts
       "whole_responses" => [], #: Array[String]
       "plain_verifiers" => [], #: Array[String]
       "token_models" => %w[model],
+      "password_models" => %w[model],
+      "password_tokens" => %w[attribute model],
       "tag_elements" => %w[element],
       "void_tag_elements" => %w[void],
       "plain_strings" => [], #: Array[String]
@@ -1421,6 +1425,32 @@ def self.check_scripts = @check_scripts
 
         own = Module.instance_method(:instance_methods).bind_call(singleton, false) + Module.instance_method(:private_instance_methods).bind_call(singleton, false)
         own.empty? ? [{}] : [] #: Array[Hash[String, String]]
+      rescue NameError, TypeError
+        [] #: Array[Hash[String, String]]
+      end,
+      # Whether String#inquiry gives an object that has String's own methods
+      # alone, beside the questions that Active Support's class answers: no
+      # module stands between the two, and the class has no public method.
+      "text_inquirer" => lambda do
+        inquirer = ActiveSupport::StringInquirer
+        next [] unless Module.instance_method(:ancestors).bind_call(inquirer).first(2) == [inquirer, String]
+
+        Module.instance_method(:instance_methods).bind_call(inquirer, false).empty? ? [{}] : [] #: Array[Hash[String, String]]
+      rescue NameError
+        [] #: Array[Hash[String, String]]
+      end,
+      # Whether each mailer hands its deliveries to a class of Active Job.
+      # A mailer's delivery_job is a class attribute that any code may set,
+      # so no file of the app names it but as a setting of the application,
+      # which the boot has read.
+      "mail_delivery_jobs" => lambda do
+        next [] unless Object.const_defined?(:ActionMailer) && Object.const_defined?(:ActiveJob)
+
+        base = Object.const_get("ActionMailer::Base")
+        job = Object.const_get("ActiveJob::Base")
+        next [] unless [base, *base.descendants].all? { |mailer| Class === (held = mailer.delivery_job) && held <= job }
+
+        Subclasses.unspelled?(/(?<!action_mailer\.)\b_?delivery_job\b/) ? [{}] : [] #: Array[Hash[String, String]]
       rescue NameError, TypeError
         [] #: Array[Hash[String, String]]
       end,
@@ -1615,6 +1645,11 @@ def self.check_scripts = @check_scripts
         none = [] #: Array[Hash[String, String]]
         Signing.definitions? ? EXPANSIONS.fetch("models").call : none
       end,
+      # The models that a password can be asked of (Passwords.models).
+      "password_models" => -> { Passwords.models },
+      # The passwords whose reset a model's token allows, for each model
+      # that has_secure_password gave the finder of one.
+      "password_tokens" => -> { Passwords.tokens },
       # Where some template does not end with the buffer, a render still
       # gives the String body in each controller whose renders reach none
       # of them, with a template named by a literal that holds no `/`
@@ -2587,6 +2622,61 @@ def self.check_scripts = @check_scripts
       def self.plain?(object, klass)
         klass.instance_method(:instance_of?).bind_call(object, klass) && Kernel.instance_method(:singleton_methods).bind_call(object).empty?
       end
+    end
+
+    # The models with a password, as the booted app answers the finders that
+    # Active Record and has_secure_password give them.
+    module Passwords
+      FINDER = /\Afind_by_(\w+)_reset_token\z/ #: Regexp
+
+      # The models that Active Record's own authenticate_by can find a record
+      # of: each has an attribute that ends in _digest, and none of its
+      # relation classes answers the name itself, so a relation runs the
+      # model's.
+      #: () -> Array[Hash[String, String]]
+      def self.models
+        finders = Object.const_get("ActiveRecord::SecurePassword::ClassMethods") #: untyped
+        held = each_model.select do |model|
+          [*model.attribute_types.keys, *model.attribute_aliases.keys].any? { _1.end_with?("_digest") } &&
+            Object.instance_method(:method).bind_call(model, :authenticate_by).owner.equal?(finders) && forwarded?(model, :authenticate_by)
+        end
+        held.map { { "model" => _1.name } }
+      rescue StandardError
+        [] #: Array[Hash[String, String]]
+      end
+
+      # The names that has_secure_password made a finder by token for, on
+      # each model's own object, where Active Record's own definitions make
+      # and read the tokens.
+      #: () -> Array[Hash[String, String]]
+      def self.tokens
+        none = [] #: Array[Hash[String, String]]
+        return none unless Signing.definitions?
+
+        each_model.flat_map do |model|
+          made = Object.instance_method(:singleton_class).bind_call(model).instance_methods(false).grep(FINDER).sort
+          made.select { forwarded?(model, _1) }.map { { "model" => model.name, "attribute" => _1.to_s[FINDER, 1].to_s } }
+        end
+      rescue StandardError
+        [] #: Array[Hash[String, String]]
+      end
+
+      # Whether each relation class of the model hands the name to the
+      # model. A call may have made the method that does, in a module of
+      # Active Record's.
+      # @rbs model: untyped
+      # @rbs name: Symbol
+      #: (untyped, Symbol) -> bool
+      def self.forwarded?(model, name)
+        generated = Object.const_get("ActiveRecord::Delegation::GeneratedRelationMethods") #: untyped
+        %w[ActiveRecord::Relation ActiveRecord::AssociationRelation ActiveRecord::Associations::CollectionProxy].all? do |base|
+          relation = model.relation_delegate_class(Object.const_get(base))
+          !Reflect.ask(relation, :method_defined?, name) && !Reflect.ask(relation, :private_method_defined?, name) || generated === Reflect.ask(relation, :instance_method, name).owner
+        end
+      end
+
+      #: () -> Array[untyped]
+      def self.each_model = EXPANSIONS.fetch("models").call.map { Object.const_get(_1.fetch("model")) }
     end
 
     # What the booted app holds of the values that methods of Active Support
