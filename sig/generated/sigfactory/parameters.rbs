@@ -446,7 +446,9 @@ module Sigfactory
     # spells, and a send by a computed name, count only where the texts show
     # that they run on one. A call of the name on a value that nobody knows
     # counts as it does for any public method: the texts are followed by a list
-    # of ways, and such a call may be the end of one that is not on it.
+    # of ways, and such a call may be the end of one that is not on it. A matcher
+    # of RSpec counts too: a group makes its subject from the class it is told,
+    # so no text shows the object that the matcher runs the predicate on.
     # @rbs method: Method
     # @rbs typed: Array[Facts::Parameter]
     # @rbs held: UnsharedObjects::Kept
@@ -469,7 +471,8 @@ module Sigfactory
     # : (Method, UnsharedObjects::Kept, Hash[String, Array[Call]], Names, public: bool) -> Array[Call]
     def self.unsettled: (Method, UnsharedObjects::Kept, Hash[String, Array[Call]], Names, public: bool) -> Array[Call]
 
-    # How many positional arguments a call of the send family hands the    # method it names, when that count is plain: no splat, no keyword, and
+    # How many positional arguments a call of the send family hands the
+    # method it names, when that count is plain: no splat, no keyword, and
     # a call that consumes its selector at once (IMMEDIATE). nil otherwise,
     # as for a method object, which takes its arguments later.
     # @rbs call: Call
