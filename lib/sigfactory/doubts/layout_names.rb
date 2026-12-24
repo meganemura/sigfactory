@@ -54,6 +54,9 @@ module Sigfactory
         nesting += [node.constant_path.slice.delete_prefix("::")]
         open = node.is_a?(Prism::ModuleNode)
       when Prism::DefNode then found << Found.new(owner:, name: nil) if ANSWERS.include?(node.name)
+      # `render(template: "layouts/site")` takes the file for a page.
+      when Prism::StringNode, Prism::SymbolNode then found << Found.new(owner: nil, name: plain(node.unescaped.scrub)) if node.unescaped.scrub.match?(/#{FOLDER}./)
+      when Prism::InterpolatedStringNode then found << Found.new(owner: nil, name: nil) if node.parts.first.then { _1.is_a?(Prism::StringNode) && _1.unescaped.scrub.match?(FOLDER) }
       when Prism::AssocNode then found.concat(named(node.value, owner)) if word?(node.key)
       when Prism::CallNode
         first = node.arguments&.arguments&.first

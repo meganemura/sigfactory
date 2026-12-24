@@ -27,6 +27,14 @@ module Sigfactory
     # What a test calls a stub on. The method it names runs all the same where
     # the stub says so.
     STUBS = %i[allow expect].to_set.freeze #: Set[Symbol]
+    # What such a call is given to stand for a method. Any other matcher may
+    # call one: `be_shown` runs `shown?`, and an own one what its block says.
+    DOUBLES = %i[receive receive_messages receive_message_chain have_received].to_set.freeze #: Set[Symbol]
+    # The classes of Rails that a test inherits from. One of another file may
+    # have a setup, or tests, that render.
+    PARENTS = /\A(?:::)?(?:ActionController|ActionDispatch|ActionMailer|ActionView|ActiveJob|ActiveSupport)::(?:TestCase|IntegrationTest|SystemTestCase)\z/ #: Regexp
+    # The variable in which Action View's test keeps the view.
+    HELD = "@_view" #: String
     RUNS_ON = /\band_(?:call|wrap)_original\b/ #: Regexp
     # The names of what runs a template, and what may run any method of self.
     RENDER = /\Arender(?:_in|_template|_to_string|_to_body)?\z/ #: Regexp
@@ -66,6 +74,7 @@ module Sigfactory
     # @rbs @made: Hash[Symbol, Array[Redefined::Definition]]
     # @rbs @patterns: Array[Regexp] -- the forms of names that a text computes for one
     # @rbs @any: bool -- whether a method of any name may be put on a view
+    # @rbs @elsewhere: Hash[Symbol, Array[Redefined::Definition]] -- what a test may have from a module that no view has
     # @rbs @quiet: Set[Symbol]
     # @rbs @defs: Hash[String, Hash[Integer, Prism::DefNode]]
 
@@ -89,6 +98,13 @@ module Sigfactory
       @patterns = on.flat_map { |one| (one.names || []).grep(Regexp) }
       @made = Hash.new([]) #: Hash[Symbol, Array[Redefined::Definition]]
       on.each { |one| (one.names || []).grep(String).each { |name| @made[name.to_sym] += [one] } }
+      mixed = modules(Set.new)
+      @elsewhere = Hash.new([]) #: Hash[Symbol, Array[Redefined::Definition]]
+      definitions.each do |one|
+        next if one.owners&.none? { mixed.include?(_1.split("::").last.to_s) || mixed.include?(_1.delete_prefix("::")) }
+
+        (one.names || []).grep(String).each { |name| @elsewhere[name.to_sym] += [one] }
+      end
       @quiet = Set.new
       @defs = {}
     end
@@ -102,7 +118,7 @@ module Sigfactory
       # A method that renders nothing may call one of these.
       return none unless (HOOKS | PLAIN).all? { !given?(_1) || quiet?(_1) }
 
-      tests.select { |_, text| text.scrub.match?(/\bassign\b/) && quiet_test?(text) }.keys.to_set
+      tests.select { |_, text| text.scrub.match?(/\bassign\b/) && !inherits?(text) && quiet_test?(text) }.keys.to_set
     end
 
     private
@@ -153,10 +169,14 @@ module Sigfactory
           next if held.any? { _1.equal?(node) }
 
           said = node.unescaped.scrub
-          return false if VIEWS.include?(said.to_sym) || said.match?(RENDER)
+          return false if VIEWS.include?(said.to_sym) || said == HELD || said.match?(RENDER)
+        when Prism::InstanceVariableReadNode then return false if node.name == HELD.to_sym
         when Prism::CallNode
           on = node.receiver
           hold(on, held)
+          if on.is_a?(Prism::CallNode) && on.receiver.nil? && STUBS.include?(on.name) && doubled?(node) && !text.match?(RUNS_ON)
+            held.concat((on.arguments&.arguments || []).select { view?(_1) })
+          end
           if view?(on)
             held << on if on
             return false unless node.name == :assign || quiet_call?(node)
@@ -165,13 +185,37 @@ module Sigfactory
 
             # A group may include a module of helpers and call them itself.
             return false unless !given?(node.name) || quiet?(node.name)
-
-            held.concat((node.arguments&.arguments || []).select { view?(_1) }) if STUBS.include?(node.name) && !text.match?(RUNS_ON)
+            return false unless @elsewhere[node.name].all? { |one| (body = one.def && defs(one.path)[one.offset]) && calls(body)&.none? { |name| name.match?(RENDER) || OPENS.include?(name) || VIEWS.include?(name) } }
+          elsif node.name == :assign || node.name == :view_context
+            # A view that is not the test's own.
+            return false
           end
         end
       end
       true
     end
+
+    # Whether a class of the text takes tests from another class of the app.
+    # @rbs text: String
+    #: (String) -> bool
+    def inherits?(text)
+      every(Trees.of(text).value) { |node| return true if node.is_a?(Prism::ClassNode) && (parent = node.superclass) && !parent.slice.match?(PARENTS) }
+      false
+    end
+
+    # Whether a call gives a stub on the view what stands for a method.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def doubled?(call)
+      first = call.arguments&.arguments&.first or return false
+      given = head(first)
+      given.is_a?(Prism::CallNode) && DOUBLES.include?(given.name)
+    end
+
+    # The first call of a chain.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Prism::Node
+    def head(node) = node.is_a?(Prism::CallNode) && (on = node.receiver) ? head(on) : node
 
     # A node and all below it, each before the ones it holds.
     # @rbs tree: Prism::Node

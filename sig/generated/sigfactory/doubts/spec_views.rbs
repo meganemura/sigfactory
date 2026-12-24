@@ -25,6 +25,17 @@ module Sigfactory
     # the stub says so.
     STUBS: Set[Symbol]
 
+    # What such a call is given to stand for a method. Any other matcher may
+    # call one: `be_shown` runs `shown?`, and an own one what its block says.
+    DOUBLES: Set[Symbol]
+
+    # The classes of Rails that a test inherits from. One of another file may
+    # have a setup, or tests, that render.
+    PARENTS: Regexp
+
+    # The variable in which Action View's test keeps the view.
+    HELD: String
+
     RUNS_ON: Regexp
 
     # The names of what runs a template, and what may run any method of self.
@@ -58,6 +69,9 @@ module Sigfactory
     @defs: Hash[String, Hash[Integer, Prism::DefNode]]
 
     @quiet: Set[Symbol]
+
+    # what a test may have from a module that no view has
+    @elsewhere: Hash[Symbol, Array[Redefined::Definition]]
 
     # whether a method of any name may be put on a view
     @any: bool
@@ -101,6 +115,21 @@ module Sigfactory
     # @rbs text: String
     # : (String) -> bool
     def quiet_test?: (String) -> bool
+
+    # Whether a class of the text takes tests from another class of the app.
+    # @rbs text: String
+    # : (String) -> bool
+    def inherits?: (String) -> bool
+
+    # Whether a call gives a stub on the view what stands for a method.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def doubled?: (Prism::CallNode) -> bool
+
+    # The first call of a chain.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Prism::Node
+    def head: (Prism::Node) -> Prism::Node
 
     # A node and all below it, each before the ones it holds.
     # @rbs tree: Prism::Node
