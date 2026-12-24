@@ -65,10 +65,16 @@ module Sigfactory
 
     # Whether a string is a sentence and no code, not even a part of some:
     # two words stand side by side where Ruby takes one, as in `sorts 2
-    # orders and does include them`. A line, or what stands in a tag of a
-    # template, can be taken out of a longer text and run.
+    # orders and does include them`. A part of a text can be taken out of it
+    # and run, such as a line, what stands in a tag of a template, or a call
+    # after a few words (lends?), so none of these may stand in it.
     # : (String) -> bool
     def self.sentence?: (String) -> bool
+
+    # Whether code in a sentence gives a module to something: a lender called
+    # on a receiver or with a constant, or its name for a send to take.
+    # : (Prism::Node) -> bool
+    def self.lends?: (Prism::Node) -> bool
 
     # The settings of Rails that take :raise as a word of their own, by the
     # reader of `config` and the writer. Rails compares the value and writes
