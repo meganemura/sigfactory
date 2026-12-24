@@ -54,6 +54,14 @@ class SpecsTest < Minitest::Test
     assert_equal paths.map { Sigfactory::Specs.name(_1, 14) }, names
   end
 
+  # A comment for a linter speaks to nobody else, so the note takes its
+  # place, and the group is no reason to open every group's helpers.
+  def test_a_group_whose_line_speaks_to_a_linter_gets_a_class
+    text = "describe Order do # rubocop:disable Metrics/BlockLength\n  let(:price) { 3 }\nend\n"
+    assert_equal group(1), Sigfactory::Outline.of(text, path: PATH).last.name
+    assert_equal text.sub("rubocop:disable Metrics/BlockLength", "@implements ::#{group(1)}"), Sigfactory::Implements.annotate(text, ->(_) { true }, ->(_) {}, ->(_) {}, PATH)
+  end
+
   # A group gets a class named by the file and its line, a subclass of the
   # group around it or of RSpec's. Its lets and defs are its methods. A
   # constant in its block is the place's, not the group's, and a group

@@ -17,6 +17,13 @@ module Sigfactory
     # The module the classes of the groups are written in.
     NAMESPACE: String
 
+    # A comment at the end of a line that speaks to RDoc or to a linter alone,
+    # as in `def quote(value) # :nodoc:`, which Rails writes on most of its
+    # internal methods, and `describe Order do # rubocop:disable Metrics/BlockLength`.
+    # A note takes its place, since the checker reads a note only
+    # where the comment starts with it, and the comment tells it nothing.
+    DIRECTIVE: Regexp
+
     MATCHER: String
 
     DECLARATION: String
@@ -118,7 +125,8 @@ module Sigfactory
     def self.name: (String, Integer) -> String
 
     # The line a block opens on, when it opens with `do` on a line that
-    # ends with its parameters, where a comment can say its self.
+    # ends with its parameters, where a comment can say its self. One for a
+    # linter gives its place to that note (DIRECTIVE).
     # @rbs block: Prism::Node?
     # : (Prism::Node?) -> Integer?
     def self.do_line: (Prism::Node?) -> Integer?
