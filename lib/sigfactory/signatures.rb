@@ -5748,7 +5748,7 @@ module Sigfactory
           text = patched(patch)
           (texts[Signatures.path_of(patch.name)] ||= []) << text if text
         end
-        unsaid_methods.each { |name, text| (texts[Signatures.path_of(name)] ||= []) << text }
+        (unsaid_methods + process_methods).each { |name, text| (texts[Signatures.path_of(name)] ||= []) << text }
         if @facts.reads_tests?
           # What a contract types on the class stands beside the app's code
           # already, and the tests read that file too.
@@ -6097,6 +6097,21 @@ module Sigfactory
                 "add the missing methods to the library's signature")
           [name, "class ::#{name}\n#{Signatures.indent(found)}\nend\n"]
         end
+      end
+
+      # The methods of Kernel that the checked code calls on Process, where
+      # the booted app holds Ruby's own there, which take any arguments and
+      # name none, and no signature declares them (UnsaidMethods::PROCESS).
+      #: () -> Array[[String, String]]
+      def process_methods
+        answer = @facts.answers.find { _1.name == "Process" }
+        found = (answer&.singleton_methods || {}).filter_map do |name, reply|
+          types = UnsaidMethods::PROCESS[name] or next
+          next unless reply.is_a?(Facts::Method) && reply.visibility == "public" && reply.parameters.all? { _1.kind == "rest" && _1.name.nil? }
+
+          "def self.#{Signatures.method_name(name)}: #{types.join(" | ")}" unless @declared.member?("Process", :singleton, name)
+        end
+        found.empty? ? [] : [["Process", "module ::Process\n#{Signatures.indent(found)}\nend\n"]]
       end
 
       # @rbs name: String

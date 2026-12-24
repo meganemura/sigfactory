@@ -3112,6 +3112,12 @@ module Sigfactory
       # : () -> Array[[String, String]]
       def unsaid_methods: () -> Array[[ String, String ]]
 
+      # The methods of Kernel that the checked code calls on Process, where
+      # the booted app holds Ruby's own there, which take any arguments and
+      # name none, and no signature declares them (UnsaidMethods::PROCESS).
+      # : () -> Array[[String, String]]
+      def process_methods: () -> Array[[ String, String ]]
+
       # @rbs name: String
       # : (String) -> bool
       def configured?: (String) -> bool

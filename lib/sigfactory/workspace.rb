@@ -762,7 +762,7 @@ module Sigfactory
     def asking(declared, checked)
       return declared.claims if plain?
 
-      texts = checked.select { _1.end_with?(".rb") }.sort.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }
+      texts = checked.select { Project.ruby?(_1) }.sort.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }
       declared.claims.with(unsaid: UnsaidMethods.of(texts, declared))
     end
 

@@ -64,8 +64,8 @@ module Sigfactory
     def self.apostrophe?: (Prism::Node) -> bool
 
     # Whether a string is a sentence and no code, not even a part of some:
-    # two words stand side by side where Ruby takes one, as in `does not
-    # include orders of the shop`.
+    # two words stand side by side where Ruby takes one, as in `sorts 2
+    # orders and does include them`.
     # : (String) -> bool
     def self.sentence?: (String) -> bool
 
