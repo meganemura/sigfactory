@@ -1368,6 +1368,12 @@ module Sigfactory
       # : (String) -> String
       def constant_type: (String) -> String
 
+      # A list or a table with the type of its elements, or with none where one
+      # is of a class that no signature declares. An element's class has its
+      # own type parameters untyped; those of a list or a table are there.
+      # : (String) -> String
+      def elements_known: (String) -> String
+
       # The helper module Rails includes in a test of Action View
       # (Signatures.helpers_under_test), nil for any other class.
       # @rbs name: String
@@ -4277,6 +4283,15 @@ module Sigfactory
     # @rbs text: String
     # : (String) -> String
     def self.unmarked: (String) -> String
+
+    # The text of a signature file with a `find` that takes a nil id. Rails
+    # raises RecordNotFound on it, so what `Story.find(comment.story_id)` gives
+    # is a Story also where the column may be nil. The checker refuses the
+    # call with the signatures as written, and gives a refused call no type,
+    # so only the rounds read it.
+    # @rbs text: String
+    # : (String) -> String
+    def self.finding_nil: (String) -> String
 
     # The text of a signature file with what every value gives by a name
     # (EveryValue) on each method of the name that has no type. Whichever

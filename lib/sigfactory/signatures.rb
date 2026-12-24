@@ -2160,9 +2160,23 @@ module Sigfactory
         return "untyped" unless type && (type == "bool" || type.start_with?("::"))
 
         name = type[/\A::((?:\w|::)+)\z/, 1]
-        return type if name.nil? || type == "bool"
+        return type if type == "bool"
+        return elements_known(type) if name.nil?
 
         known?(name) ? instance(name) : "untyped"
+      end
+
+      # A list or a table with the type of its elements, or with none where one
+      # is of a class that no signature declares. An element's class has its
+      # own type parameters untyped; those of a list or a table are there.
+      #: (String) -> String
+      def elements_known(type)
+        head = type[/\A::(?:Array\[|Hash\[untyped, )/] or return type
+        held = type.delete_prefix(head)
+        names = held.scan(/::((?:\w|::)+)/).flatten
+        return "#{head}untyped]" unless names.all? { known?(_1) }
+
+        head + held.gsub(/(singleton\()?::((?:\w|::)+)(\[)?/) { $1 || $3 ? $& : instance($2.to_s) }
       end
 
       # The helper module Rails includes in a test of Action View
@@ -8133,6 +8147,15 @@ module Sigfactory
     # @rbs text: String
     #: (String) -> String
     def self.unmarked(text) = text.gsub(/%a\{pure\}\s+/, "")
+
+    # The text of a signature file with a `find` that takes a nil id. Rails
+    # raises RecordNotFound on it, so what `Story.find(comment.story_id)` gives
+    # is a Story also where the column may be nil. The checker refuses the
+    # call with the signatures as written, and gives a refused call no type,
+    # so only the rounds read it.
+    # @rbs text: String
+    #: (String) -> String
+    def self.finding_nil(text) = text.gsub(/^(\s*def (?:self\.)?find: \(\([^()]*)\) id\) -> /) { "#{$1} | nil) id) -> " }
 
     # The text of a signature file with what every value gives by a name
     # (EveryValue) on each method of the name that has no type. Whichever

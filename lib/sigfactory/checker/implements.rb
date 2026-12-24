@@ -3,6 +3,7 @@
 
 require "prism"
 require_relative "../specs"
+require_relative "../trees"
 
 module Sigfactory
   # Tells the type checker which class or module the defs of a block
@@ -143,7 +144,7 @@ module Sigfactory
     def self.annotate(text, known, self_of = ->(_) {}, instance_of = ->(_) {}, path = nil)
       return text unless text.include?(" do") || text.include?("module ")
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return text unless result.success?
 
       plain = text

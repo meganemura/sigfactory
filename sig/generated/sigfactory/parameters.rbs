@@ -439,8 +439,9 @@ module Sigfactory
     # @rbs unread: Hash[String, String]
     # @rbs defaults: Hash[[String, String, String], String] -- the type of each literal default, by owner, method, and parameter
     # @rbs kept: Hash[[String, bool], UnsharedObjects::Kept] -- as decide takes it
-    # : (Array[Method], Array[Call], Array[Name], Hash[String, String], ?defaults: Hash[[String, String, String], String], ?kept: Hash[[String, bool], UnsharedObjects::Kept]) -> Array[Decision]
-    def self.decide_public: (Array[Method], Array[Call], Array[Name], Hash[String, String], ?defaults: Hash[[ String, String, String ], String], ?kept: Hash[[ String, bool ], UnsharedObjects::Kept]) -> Array[Decision]
+    # @rbs sorted: sorted -- the calls as sorted gives them, for a caller that asks about the same ones again
+    # : (Array[Method], Array[Call], Array[Name], Hash[String, String], ?defaults: Hash[[String, String, String], String], ?kept: Hash[[String, bool], UnsharedObjects::Kept], ?sorted: sorted) -> Array[Decision]
+    def self.decide_public: (Array[Method], Array[Call], Array[Name], Hash[String, String], ?defaults: Hash[[ String, String, String ], String], ?kept: Hash[[ String, bool ], UnsharedObjects::Kept], ?sorted: sorted) -> Array[Decision]
 
     # The method with the first of what runs it with no argument.
     # @rbs method: Method
@@ -715,6 +716,13 @@ module Sigfactory
     # @rbs calls: Array[Call]
     # : (Array[Call]) -> Array[Call]
     def self.by_value: (Array[Call]) -> Array[Call]
+
+    type sorted = [ Hash[String, Array[Call]], Array[Call] ]
+
+    # The calls by their name, and those that by_value gives.
+    # @rbs calls: Array[Call]
+    # : (Array[Call]) -> sorted
+    def self.sorted: (Array[Call]) -> sorted
 
     # The calls that builds? may answer for.
     BUILDERS: Array[String]

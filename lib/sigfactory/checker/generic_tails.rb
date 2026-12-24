@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "../trees"
 
 module Sigfactory
   # Pure: a Ruby text in, the same text with the last statement of each
@@ -45,13 +46,24 @@ module Sigfactory
       unchanged = Rewritten.new(text: text, defs: [])
       return unchanged unless text.include?("def ")
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return unchanged unless result.success?
 
+      # Each round asks again for the same files, and one text for them all
+      # lets its readers share a tree. The answer holds no text it did not
+      # write: with the tree it would keep the text it was read from.
+      Trees.once(result.value, :generic_tails) { written(result.value, text) } || unchanged
+    end
+
+    # The text with the writes in place, nil where the rule lists no def.
+    # @rbs tree: Prism::ProgramNode
+    # @rbs text: String
+    #: (Prism::ProgramNode, String) -> Rewritten?
+    def self.written(tree, text)
       bytes = text.b
       defs = [] #: Array[Integer]
       edits = [] #: Array[[Integer, Integer, String]]
-      queue = [result.value] #: Array[Prism::Node]
+      queue = [tree] #: Array[Prism::Node]
       while (node = queue.pop)
         queue.concat(node.compact_child_nodes)
         next unless node.is_a?(Prism::DefNode)
@@ -67,7 +79,7 @@ module Sigfactory
         edits << [range.first - 2, 2, "#{name}="] << [range.last, 0, ";#{name}"]
         defs << node.location.start_line
       end
-      return unchanged if defs.empty?
+      return if defs.empty?
 
       edits.sort_by { -_1.first }.each { |at, length, written| bytes[at, length] = written }
       Rewritten.new(text: bytes.force_encoding(text.encoding), defs: defs.sort)

@@ -48,6 +48,12 @@ module Sigfactory
     # : (String) -> Rewritten
     def self.rewrite: (String) -> Rewritten
 
+    # The text with the writes in place, nil where the rule lists no def.
+    # @rbs tree: Prism::ProgramNode
+    # @rbs text: String
+    # : (Prism::ProgramNode, String) -> Rewritten?
+    def self.written: (Prism::ProgramNode, String) -> Rewritten?
+
     # The byte offsets where the def's last statement starts and ends,
     # where the rule lists the def, else nil.
     # @rbs node: Prism::DefNode
