@@ -1,0 +1,200 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "svg-graph/graph_data: SVG::Graph::Plot#add_data",
+      "premises": [
+        {
+          "gem": "svg-graph",
+          "path": "lib/SVG/Graph/Graph.rb",
+          "key": "SVG::Graph::Graph#initialize@0",
+          "bodies": [
+            "0e648acdd1a45af0b239f88bc0848f2d88f51de98fe5725f3637a8878781f11f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "svg-graph",
+          "path": "lib/SVG/Graph/Graph.rb",
+          "key": "SVG::Graph::Graph#add_data@0",
+          "bodies": [
+            "5c8f8e9cfb63a22fbe016891832226bc2ca845c6b15e81146e7511ac3f2c0754"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "svg-graph",
+          "path": "lib/SVG/Graph/Graph.rb",
+          "key": "SVG::Graph::Graph#clear_data@0",
+          "bodies": [
+            "25d27305097623098e94cd47bc286694d30d4f80438bc7a8c1c2edf442d93c55"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "svg-graph",
+          "path": "lib/SVG/Graph/Plot.rb",
+          "key": "SVG::Graph::Plot#add_data@0",
+          "bodies": [
+            "9eb2ffe1ab4bb00991a5527889108adcba778613e8bc9ed55df6ccd8ecde7c4d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "SVG::Graph::Plot",
+          "name": "add_data",
+          "gem": "svg-graph",
+          "path": "lib/SVG/Graph/Plot.rb",
+          "shape": "(untyped conf)",
+          "type": "(untyped conf) -> ::Array[untyped]?",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": "@data",
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "SVG::Graph::Graph#initialize",
+            "SVG::Graph::Graph#add_data",
+            "SVG::Graph::Graph#clear_data",
+            "SVG::Graph::Plot#add_data"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false,
+          "core": [
+            "Array#<<"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "svg-graph/graph_data: SVG::Graph::TimeSeries#add_data",
+      "premises": [
+        {
+          "gem": "svg-graph",
+          "path": "lib/SVG/Graph/TimeSeries.rb",
+          "key": "SVG::Graph::TimeSeries#add_data@0",
+          "bodies": [
+            "712e9bba6634ba64645ba752e0919959eb58d660ff6d7b85dfe914f2de065cb9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "svg-graph",
+          "path": "lib/SVG/Graph/Graph.rb",
+          "key": "SVG::Graph::Graph#initialize@0",
+          "bodies": [
+            "0e648acdd1a45af0b239f88bc0848f2d88f51de98fe5725f3637a8878781f11f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "svg-graph",
+          "path": "lib/SVG/Graph/Graph.rb",
+          "key": "SVG::Graph::Graph#add_data@0",
+          "bodies": [
+            "5c8f8e9cfb63a22fbe016891832226bc2ca845c6b15e81146e7511ac3f2c0754"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "svg-graph",
+          "path": "lib/SVG/Graph/Graph.rb",
+          "key": "SVG::Graph::Graph#clear_data@0",
+          "bodies": [
+            "25d27305097623098e94cd47bc286694d30d4f80438bc7a8c1c2edf442d93c55"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "svg-graph",
+          "path": "lib/SVG/Graph/Plot.rb",
+          "key": "SVG::Graph::Plot#add_data@0",
+          "bodies": [
+            "9eb2ffe1ab4bb00991a5527889108adcba778613e8bc9ed55df6ccd8ecde7c4d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "SVG::Graph::TimeSeries",
+          "name": "add_data",
+          "gem": "svg-graph",
+          "path": "lib/SVG/Graph/TimeSeries.rb",
+          "shape": "(untyped data)",
+          "type": "(untyped data) -> ::Array[untyped]?",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "SVG::Graph::TimeSeries#add_data",
+            "SVG::Graph::Graph#initialize",
+            "SVG::Graph::Graph#add_data",
+            "SVG::Graph::Graph#clear_data",
+            "SVG::Graph::Plot#add_data"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false,
+          "core": [
+            "Array#<<"
+          ],
+          "variables": [
+            "@data"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

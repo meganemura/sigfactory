@@ -17,7 +17,8 @@ module Sigfactory
     # The same in a text that the tree does not show as code, such as a
     # string that is run.
     SPELLED = /action_dispatch\.cookies\b|\bcookie_jar\s*=(?![=~])|["':]cookie_jar\b|\bdef\s+(?:\w+\.)?cookie_jar\b/ #: Regexp
-    HINT = /cookie|action_dispatch|\\/ #: Regexp
+    # A name can also be written with an escape, or as literals side by side.
+    HINT = /cookie|action_dispatch|\\|["']\s*["']/ #: Regexp
 
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> String?

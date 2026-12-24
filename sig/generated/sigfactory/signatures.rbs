@@ -186,6 +186,12 @@ module Sigfactory
     # Where Ruby looks for a class method after the class's own.
     CLASS_ANCESTORS: Array[String]
 
+    # The reader of a column that a member calls on self, by the member.
+    # Active Record makes it in a module of its own, so the owner has no def
+    # of it, and the member's gate says that each class of the owner answers
+    # the name with that reader (library_rich_text).
+    GATED_CALLS: Hash[String, String]
+
     # Why the booted app gave no class to fill a type with, by the name of
     # the values (Reflect::EXPANSIONS).
     UNFILLED: Hash[String, String]
@@ -270,6 +276,31 @@ module Sigfactory
     # @rbs written: Hash[String, String]
     # : (Facts, Hash[String, String]) -> Facts
     def self.unsettled: (Facts, Hash[String, String]) -> Facts
+
+    # The facts without the type of each column that Action Text's content
+    # loads, where the app may not hold the bodies that give it: one that a
+    # contract stands on, or one that code after the boot may replace.
+    # @rbs facts: Facts
+    # @rbs contracts: Array[Contracts::Contract]
+    # @rbs written: Hash[String, String]
+    # : (Facts, Array[Contracts::Contract], Hash[String, String]) -> Facts
+    def self.loaded: (Facts, Array[Contracts::Contract], Hash[String, String]) -> Facts
+
+    # @rbs facts: Facts
+    # : (Facts) -> bool
+    def self.rich_texts?: (Facts) -> bool
+
+    # @rbs attribute: Facts::Attribute
+    # : (Facts::Attribute) -> bool
+    def self.rich_text?: (Facts::Attribute) -> bool
+
+    # The method whose contract says what such a column gives, and what a
+    # call of it runs, each with the class or module that answers it.
+    CONTENT_LOADER: String
+
+    CONTENT_READER: String
+
+    CONTENT_LOADS: Array[[ String, String ]]
 
     # The names of the instance methods of a model that are not the ones Rails
     # makes for its columns, associations, and enums: the defs of the model
@@ -1504,6 +1535,17 @@ module Sigfactory
       # : (String) -> bool
       def expanded_owner?: (String) -> bool
 
+      # Whether the class is a controller whose `helpers` gives a view of
+      # its own (Reflect::ControllerHelpers), one that sigfactory writes a
+      # class for.
+      # @rbs owner: String
+      # : (String) -> bool
+      def controller_helpers?: (String) -> bool
+
+      # The values of the controller helpers expansion.
+      # : () -> Array[Hash[String, String]]
+      def controller_helpers: () -> Array[Hash[String, String]]
+
       # Whether the class is the application's, whose routes hold the route
       # helpers of the facts.
       # @rbs owner: String
@@ -1540,7 +1582,9 @@ module Sigfactory
       def configured_application?: (String) -> bool
 
       # Whether the contract's type of the method is written pure: the
-      # reader of a guard that stands, whose body the contract checked.
+      # reader of a guard that stands, whose body the contract checked, or
+      # the reader of a model's rich text, which reads a has_one and keeps
+      # what it builds there.
       # Two reads of it in a row give the same value, so the checker keeps
       # what `if current_user` found for the reads after the test, and
       # ChangedReads names a read where a call between can change it.
@@ -1811,6 +1855,16 @@ module Sigfactory
       # @rbs given: Set[String]?
       # : (Overrides, ^(Redefined::Definition) -> bool, ?given: Set[String]?) -> ^(String, bool, String, Set[[String, bool]]?, ?bool) -> String?
       def answering_first: (Overrides, ^(Redefined::Definition) -> bool, ?given: Set[String]?) -> ^(String, bool, String, Set[[ String, bool ]]?, ?bool) -> String?
+
+      # Where another body may answer a class method on the class of an object
+      # that runs a module's methods: one that a class of the project's own, or
+      # a module it extends, has under the name, or one that answers says stands
+      # ahead (answering_first). It takes the module, the name, and the owners
+      # the checker found. Any class counts, not those that hold the module
+      # alone: `box.extend(Shown)` gives it to an object of a class that does not.
+      # @rbs answers: ^(String, bool, String, Set[[String, bool]]?, ?bool) -> String?
+      # : (^(String, bool, String, Set[[String, bool]]?, ?bool) -> String?) -> ^(String, String, Set[[String, bool]]) -> String?
+      def answering_classes: (^(String, bool, String, Set[[ String, bool ]]?, ?bool) -> String?) -> ^(String, String, Set[[ String, bool ]]) -> String?
 
       # The classes that an object of a struct is of.
       OF_STRUCTS: Array[String]
@@ -2227,9 +2281,9 @@ module Sigfactory
       def sole_model: (String) -> String?
 
       # The one class that includes the module named, a model or not, when
-      # nothing else does; nil otherwise. The module's methods and blocks
-      # run on it, so a controller concern of ApplicationController reaches
-      # the controller's private methods.
+      # nothing else does and none extends itself with it; nil otherwise. The
+      # module's methods and blocks run on it, so a controller concern of
+      # ApplicationController reaches the controller's private methods.
       # @rbs name: String
       # : (String) -> String?
       def sole_class: (String) -> String?
@@ -2542,8 +2596,8 @@ module Sigfactory
       # its instances or of its own object (`Owner::<<self`), one a
       # library made on a model of the app, or one a library defines on a
       # class of Ruby's own or of another library, as Active Support
-      # defines present? on NilClass. A private def counts where the
-      # contract names it, as a controller's cookies: a class of the app that
+      # defines present? on NilClass. A private or a protected def counts
+      # where the contract names it, as a controller's cookies: a class of the app that
       # answers the name, private or public, is ahead of it in the facts.
       # @rbs owner: String
       # @rbs name: String
@@ -2873,9 +2927,15 @@ module Sigfactory
       # : () -> String?
       def top_constants: () -> String?
 
+      # Whether a signature holds the class that every view class inherits
+      # from.
+      # : () -> bool
+      def view_class?: () -> bool
+
       # The view class of each controller and mailer, and the view of no
-      # one owner, when the app compiled a template: the classes the checker
-      # reads the templates in (Templates). Each is an ActionView::Base with
+      # one owner, when the app compiled a template or a controller's helpers
+      # gives a view: the classes the checker reads the templates in
+      # (Templates). Each is an ActionView::Base with
       # what the facts say the owner's views mix in, the helper modules in
       # the order Ruby looks them up, and the route helpers its owner has.
       # The view of no one owner answers what every view answers: the
@@ -2920,8 +2980,9 @@ module Sigfactory
       # add to it. A module that takes type arguments cannot be mixed in
       # without them, and one no signature knows has no skeleton to mix in.
       # @rbs patch: Facts::Patch
-      # : (Facts::Patch) -> String?
-      def patched: (Facts::Patch) -> String?
+      # @rbs answers: bool
+      # : (Facts::Patch, ?answers: bool) -> String?
+      def patched: (Facts::Patch, ?answers: bool) -> String?
 
       # The methods the app's own files define on a library class, untyped,
       # leaving out each one the signatures declare.
@@ -2932,9 +2993,12 @@ module Sigfactory
       # The methods the library defines on the class itself that no signature
       # declares, here or where Ruby would find them, untyped, so a call to one
       # is not a missing method. One the app also defines is the app's.
+      # What a contract types on a method the class only inherits is left out
+      # without answers.
       # @rbs patch: Facts::Patch
-      # : (Facts::Patch) -> Array[String]
-      def library_methods: (Facts::Patch) -> Array[String]
+      # @rbs answers: bool
+      # : (Facts::Patch, answers: bool) -> Array[String]
+      def library_methods: (Facts::Patch, answers: bool) -> Array[String]
 
       # Each class of a library that the checked code calls a method of which
       # no signature declares, with that method, untyped, as the booted app
@@ -3053,6 +3117,11 @@ module Sigfactory
       # @rbs method: Facts::Method
       # : (Facts::Method) -> String?
       def contract_type: (Facts::Method) -> String?
+
+      # Whether that type is written pure (Writer#pure_reader?).
+      # @rbs method: Facts::Method
+      # : (Facts::Method) -> bool
+      def pure_reader?: (Facts::Method) -> bool
 
       # The methods a contract gives a class Active Record made for a
       # model, or the model's own object, with their types
@@ -3333,9 +3402,15 @@ module Sigfactory
 
       # The names a library answers in method_missing on this class, which
       # no def of it holds (Writer#answered): a def of the name, the
-      # class's own or a signature's, answers first.
+      # class's own or a signature's, answers first. A contract may type a
+      # method of the class's own object too.
       # : () -> Array[String]
       def answered_methods: () -> Array[String]
+
+      # @rbs singleton: bool
+      # @rbs methods: Array[[String, String]]
+      # : (bool, Array[[String, String]]) -> Array[String]
+      def answered_lines: (bool, Array[[ String, String ]]) -> Array[String]
 
       # : () -> Array[String]
       def defined_methods: () -> Array[String]
@@ -3650,6 +3725,11 @@ module Sigfactory
     # @rbs text: String
     # : (String) -> String
     def self.unmarked: (String) -> String
+
+    # The model and the name of each reader that has_rich_text made.
+    # @rbs facts: Facts
+    # : (Facts) -> Array[[String, String]]
+    def self.rich_text_readers: (Facts) -> Array[[ String, String ]]
 
     # The declarations of the readers marked pure, and of the methods
     # Rails generates for a model that change nothing of the record, each

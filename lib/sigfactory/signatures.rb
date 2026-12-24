@@ -245,6 +245,11 @@ module Sigfactory
     BACK = { "message" => "to_s", "<=>" => "<=>" }.freeze #: Hash[String, String]
     # Where Ruby looks for a class method after the class's own.
     CLASS_ANCESTORS = %w[Class Module Object Kernel BasicObject].freeze #: Array[String]
+    # The reader of a column that a member calls on self, by the member.
+    # Active Record makes it in a module of its own, so the owner has no def
+    # of it, and the member's gate says that each class of the owner answers
+    # the name with that reader (library_rich_text).
+    GATED_CALLS = { "ActionText::RichText#to_plain_text" => "ActionText::RichText#body" }.freeze #: Hash[String, String]
     # Why the booted app gave no class to fill a type with, by the name of
     # the values (Reflect::EXPANSIONS).
     UNFILLED = {
@@ -272,6 +277,7 @@ module Sigfactory
       "library_json" => "sigfactory types it where Active Support's own encoder writes the text, and here ActiveSupport.json_encoder or the generator of the json gem is another one, so it stays untyped",
       "library_base64" => "sigfactory types it where Base64's own methods encode the message, and here a file may define one of them again, so it stays untyped",
       "library_plain_text" => "sigfactory types it where Action Text's own rules make the text of each node, and here a file may define a plain_text_for_ method of its own, so it stays untyped",
+      "library_rich_text" => "sigfactory types it where the body of a rich text is Action Text's own column and its own rules make the text of each node, and here one of them may be another, so it stays untyped",
       "whole_responses" => "sigfactory types it where the library alone makes a response, and here a class of the app or its tests may inherit from ActionDispatch::Response, " \
                            "or a text hands that class on, so it stays untyped",
       "retried_requests" => "sigfactory types a request that is sent at least once, and here GitHubBub::Request::RETRIES is no Integer above zero, so it stays untyped",
@@ -396,6 +402,43 @@ module Sigfactory
         model.with(attributes: model.attributes.map(&open), virtual_attributes: model.virtual_attributes.map(&open), associations:)
       end)
     end
+
+    # The facts without the type of each column that Action Text's content
+    # loads, where the app may not hold the bodies that give it: one that a
+    # contract stands on, or one that code after the boot may replace.
+    # @rbs facts: Facts
+    # @rbs contracts: Array[Contracts::Contract]
+    # @rbs written: Hash[String, String]
+    #: (Facts, Array[Contracts::Contract], Hash[String, String]) -> Facts
+    def self.loaded(facts, contracts, written)
+      return facts unless rich_texts?(facts)
+
+      reason = Contracts.unforwarded(contracts, facts.bodies, CONTENT_LOADER)
+      reason ||= "#{written.fetch(CONTENT_LOADER)} may replace a method that loads the content of a rich text" if written.key?(CONTENT_LOADER)
+      return facts unless reason
+
+      facts.with(models: facts.models.map do |model|
+        model.with(attributes: model.attributes.map { |attribute| rich_text?(attribute) ? attribute.with(reads: nil, untyped: reason) : attribute })
+      end)
+    end
+
+    # @rbs facts: Facts
+    #: (Facts) -> bool
+    def self.rich_texts?(facts) = facts.models.any? { |model| model.attributes.any? { rich_text?(_1) } }
+
+    # @rbs attribute: Facts::Attribute
+    #: (Facts::Attribute) -> bool
+    def self.rich_text?(attribute) = attribute.type == "ActiveRecord::Type::Serialized" && attribute.reads == "::ActionText::Content"
+
+    # The method whose contract says what such a column gives, and what a
+    # call of it runs, each with the class or module that answers it.
+    CONTENT_LOADER = "ActionText::Serialization#load" #: String
+    CONTENT_READER = "ActionText::RichText#body" #: String
+    CONTENT_LOADS = [
+      ["load", "ActionText::Content::<<self"], ["load", "ActionText::Serialization::ClassMethods"], ["new", "ActionText::Content::<<self"],
+      ["deserialize", "ActiveRecord::Type::Serialized"], ["default_value?", "ActiveRecord::Type::Serialized"], ["serialize", "ActiveRecord::Type::Serialized"],
+      ["cast", "ActiveModel::Type::Helpers::Mutable"]
+    ].freeze #: Array[[String, String]]
 
     # The names of the instance methods of a model that are not the ones Rails
     # makes for its columns, associations, and enums: the defs of the model
@@ -1443,7 +1486,7 @@ module Sigfactory
       # @rbs files: bool
       # @rbs hypotheses: Array[String]
       def initialize(facts, declared, outlines = [], contracts = [], decisions = Results::NONE, written: {}, calls: nil, files: true, hypotheses: []) #: void
-        facts = Signatures.unsettled(facts, written)
+        facts = Signatures.loaded(Signatures.unsettled(facts, written), contracts, written)
         @module_calls = calls
         @hypotheses = hypotheses
         # The modules of the test libraries matter only where a spec group
@@ -1911,6 +1954,7 @@ module Sigfactory
       def known?(name)
         return application_object? if name == Facts::APPLICATION_OBJECT
         return application_routes.any? { known?(_1.fetch("routes")) } if name == APPLICATION_ROUTES
+        return true if @facts.views.any? { "#{Templates::VIEWS}#{_1.owner}" == "::#{name}" }
         return true if endpoint_names.include?(name) || name.start_with?("Sigfactory::Endpoints::Route")
         # The class a controller's params returns, which route_parameter_classes
         # declares as a subclass of Parameters.
@@ -2423,7 +2467,22 @@ module Sigfactory
       # booted app's value alone, though a library's module or class answers it.
       # @rbs owner: String
       #: (String) -> bool
-      def expanded_owner?(owner) = configured_application?(owner) || application_routes?(owner) || route_parameters?(owner) || controller_renders?(owner)
+      def expanded_owner?(owner) = configured_application?(owner) || application_routes?(owner) || route_parameters?(owner) || controller_renders?(owner) || controller_helpers?(owner)
+
+      # Whether the class is a controller whose `helpers` gives a view of
+      # its own (Reflect::ControllerHelpers), one that sigfactory writes a
+      # class for.
+      # @rbs owner: String
+      #: (String) -> bool
+      def controller_helpers?(owner)
+        return false unless view_class? && namespace_named(owner) && @facts.views.any? { _1.owner == "::#{owner}" }
+
+        controller_helpers.any? { _1["controller"] == owner }
+      end
+
+      # The values of the controller helpers expansion.
+      #: () -> Array[Hash[String, String]]
+      def controller_helpers = @facts.expansions&.fetch("controller_helpers", nil) || []
 
       # Whether the class is the application's, whose routes hold the route
       # helpers of the facts.
@@ -2474,7 +2533,9 @@ module Sigfactory
       end
 
       # Whether the contract's type of the method is written pure: the
-      # reader of a guard that stands, whose body the contract checked.
+      # reader of a guard that stands, whose body the contract checked, or
+      # the reader of a model's rich text, which reads a has_one and keeps
+      # what it builds there.
       # Two reads of it in a row give the same value, so the checker keeps
       # what `if current_user` found for the reads after the test, and
       # ChangedReads names a read where a call between can change it.
@@ -2482,7 +2543,9 @@ module Sigfactory
       # @rbs method: Facts::Method
       #: (String, Facts::Method) -> bool
       def pure_reader?(owner, method)
-        !method.singleton && @guards.any? { _1.owner == owner && _1.reader == method.name } && !contract_type(owner, method).nil?
+        return false if method.singleton || contract_type(owner, method).nil?
+
+        @guards.any? { _1.owner == owner && _1.reader == method.name } || Signatures.rich_text_readers(@facts).include?([owner, method.name])
       end
 
       # What the method hands its block, where that is decided (BlockTypes).
@@ -3107,6 +3170,35 @@ module Sigfactory
                 open = loose.include?(own) || holders.fetch(own, Set.new).intersect?(loose) || (namespace_named(owner)&.kind == "module" && (given.nil? || given.include?(last_name(owner))))
                 overrides.unlisted(name, above | beside, ->(one, side) { listed.(one, side, name) || found.include?([one, side]) }, ran, of_class: !any && (singleton || other_class?(owner))) || (overrides.anywhere(name) if open)
               end
+          end
+        end
+      end
+
+      # Where another body may answer a class method on the class of an object
+      # that runs a module's methods: one that a class of the project's own, or
+      # a module it extends, has under the name, or one that answers says stands
+      # ahead (answering_first). It takes the module, the name, and the owners
+      # the checker found. Any class counts, not those that hold the module
+      # alone: `box.extend(Shown)` gives it to an object of a class that does not.
+      # @rbs answers: ^(String, bool, String, Set[[String, bool]]?, ?bool) -> String?
+      #: (^(String, bool, String, Set[[String, bool]]?, ?bool) -> String?) -> ^(String, String, Set[[String, bool]]) -> String?
+      def answering_classes(answers)
+        found = {} #: Hash[[String, Set[[String, bool]]], String?]
+        lambda do |name, method, seen|
+          kind = namespace_named(name)&.kind
+          # Some modules of Ruby's own give their methods to any object, and the
+          # checkers type `self.class` there as Object's.
+          next unless name == "Object" || (kind ? kind == "module" : @declared.module?(name))
+
+          asked = [method, seen] #: [String, Set[[String, bool]]]
+          found.fetch(asked) do
+            found[asked] = @facts.namespaces.lazy.filter_map do |space|
+              next if space.kind == "module"
+
+              above, = surroundings([space.name, :singleton])
+              own = above.find { |one, side| !outside?(one) && (namespace_named(one)&.defined_methods || []).any? { _1.name == method && _1.singleton == side } }
+              own ? "#{own[0]}#{own[1] ? "." : "#"}#{method}" : answers.(space.name, true, method, seen)
+            end.first
           end
         end
       end
@@ -3890,13 +3982,13 @@ module Sigfactory
       end
 
       # The one class that includes the module named, a model or not, when
-      # nothing else does; nil otherwise. The module's methods and blocks
-      # run on it, so a controller concern of ApplicationController reaches
-      # the controller's private methods.
+      # nothing else does and none extends itself with it; nil otherwise. The
+      # module's methods and blocks run on it, so a controller concern of
+      # ApplicationController reaches the controller's private methods.
       # @rbs name: String
       #: (String) -> String?
       def sole_class(name)
-        return nil if @outside.include?(name)
+        return nil if @outside.include?(name) || @facts.namespaces.any? { _1.extends.include?(name) }
 
         includers = @facts.namespaces.select { _1.mixes_in?(name) }
         return nil unless includers.size == 1 && (includer = includers.first) && includer.kind == "class"
@@ -4408,7 +4500,7 @@ module Sigfactory
             singleton = owner != member.owner
             answer = answer_to(answers, member.owner, member.name)
             if member.answered_by
-              next unless model_made?(owner, singleton) || (!singleton && (expanded_owner?(owner) || inherits_in_core?(owner)))
+              next unless model_made?(owner, singleton) || (singleton ? controller_helpers?(owner) : expanded_owner?(owner) || inherits_in_core?(owner))
 
               # The model's class answers with a def its facts do not list,
               # so the app's answer gives the def's parameters.
@@ -4536,8 +4628,8 @@ module Sigfactory
       # its instances or of its own object (`Owner::<<self`), one a
       # library made on a model of the app, or one a library defines on a
       # class of Ruby's own or of another library, as Active Support
-      # defines present? on NilClass. A private def counts where the
-      # contract names it, as a controller's cookies: a class of the app that
+      # defines present? on NilClass. A private or a protected def counts
+      # where the contract names it, as a controller's cookies: a class of the app that
       # answers the name, private or public, is ahead of it in the facts.
       # @rbs owner: String
       # @rbs name: String
@@ -4551,7 +4643,7 @@ module Sigfactory
                   end
         return unless methods
 
-        methods.find { _1.singleton == singleton && _1.name == name && _1.visibility != "protected" }
+        methods.find { _1.singleton == singleton && _1.name == name }
       end
 
       # Why a def whose type names a class the booted app decides stays
@@ -5137,14 +5229,15 @@ module Sigfactory
         end
         # A variable name starts with @, so a writer's name never meets one.
         if (writer = member.writers.find { @written.key?(_1) })
-          return ["sigfactory has a type for it #{as}, and a file of the app calls #{writer} (#{@written.fetch(writer)}), " \
+          return ["sigfactory has a type for it#{" #{as}" if variable}, and a file of the app calls #{writer} (#{@written.fetch(writer)}), " \
                   "which writes any value it is given there, so it stays untyped",
                   "leave #{writer} to #{member.gem}, or declare #{member.name} on the app's class in the app's own signature files if you know its type there"]
         end
 
-        if member.closed || member.answered_by
+        if member.closed || member.answered_by || member.core.any?
           # A model's own def of the member's name is in its signature already.
-          ahead = [*(member.name if member.closed), *(member.calls + member.core).map { _1.split("#", 2).last }, *("new" if member.closed && member.makes.any?)].find { @written.key?("##{_1}") }
+          calls = member.closed || member.answered_by ? member.calls : [] #: Array[String]
+          ahead = [*(member.name if member.closed), *(calls + member.core).map { _1.split("#", 2).last }, *("new" if member.closed && member.makes.any?)].find { @written.key?("##{_1}") }
           if ahead
             return ["#{member.gem}'s #{member.name} has a type only where nothing answers #{ahead} ahead of the method it read after the app booted, " \
                     "and #{@written.fetch("##{ahead}")} may (a module mixed in where the boot does not run it, or a definition of #{ahead}), so it stays untyped",
@@ -5154,6 +5247,19 @@ module Sigfactory
         if (kept = member.kept_names.find { @written.key?("def #{_1}") })
           return ["#{member.gem}'s #{member.name} has a type only where the app defines no #{kept}, whose value it gives, and #{@written.fetch("def #{kept}")} may, so it stays untyped",
                   "give that method another name, or declare #{member.name} on the app's class in the app's own signature files if you know its type there"]
+        end
+        # What reads the body of a rich text reads the content that its
+        # column loads.
+        if member.calls.include?(CONTENT_READER) && @written.key?(CONTENT_LOADER)
+          return ["#{member.gem}'s #{member.name} has a type only while Action Text's own code loads the body, and #{@written.fetch(CONTENT_LOADER)} may replace a method that does, so it stays untyped",
+                  "leave the loading of a body to Action Text, or declare #{member.name} on #{member.owner} in the app's own signature files if you know its type there"]
+        end
+        # An association may stand under a name that a method gives on: Rails
+        # makes it, so another one is no def, and changes the model alone.
+        member.kept_names.each do |name|
+          later = late(member.owner, false, name) or next
+          return ["#{member.gem}'s #{member.name} has a type only while #{name}, whose value it gives, is the one the app booted with, and #{later}, so it stays untyped",
+                  "declare #{name} in the body of the model alone, or declare #{member.name} on the app's class in the app's own signature files if you know its type there"]
         end
         member.makes.each do |made|
           maker = made_elsewhere(made, answers)
@@ -5225,6 +5331,8 @@ module Sigfactory
           owner, name = call.split("#", 2)
           answer = answer_to(answers, owner, name)
           return "the app has not answered for #{call}, which it calls on self" unless answer
+          next if answer.state == "absent" && GATED_CALLS[member.method_name] == call
+
           return "#{owner} does not define #{name} itself, which it calls on self" unless answer.state == "defined"
 
           read = premises.find { _1.key.start_with?("#{call}@") }
@@ -5473,8 +5581,11 @@ module Sigfactory
         end
         unsaid_methods.each { |name, text| (texts[Signatures.path_of(name)] ||= []) << text }
         if @facts.check_tests
+          # What a contract types on the class stands beside the app's code
+          # already, and the tests read that file too.
+          told = @facts.patches.to_set(&:name)
           @facts.test_patches.each do |patch|
-            text = patched(patch)
+            text = patched(patch, answers: !told.include?(patch.name))
             (texts[File.join(TESTS_PATH, Signatures.path_of(patch.name))] ||= []) << text if text
           end
         end
@@ -5539,16 +5650,22 @@ module Sigfactory
         names.empty? ? nil : names.map { "::#{_1}: untyped\n" }.join
       end
 
+      # Whether a signature holds the class that every view class inherits
+      # from.
+      #: () -> bool
+      def view_class? = @declared.declared?(VIEW) || outside?(VIEW)
+
       # The view class of each controller and mailer, and the view of no
-      # one owner, when the app compiled a template: the classes the checker
-      # reads the templates in (Templates). Each is an ActionView::Base with
+      # one owner, when the app compiled a template or a controller's helpers
+      # gives a view: the classes the checker reads the templates in
+      # (Templates). Each is an ActionView::Base with
       # what the facts say the owner's views mix in, the helper modules in
       # the order Ruby looks them up, and the route helpers its owner has.
       # The view of no one owner answers what every view answers: the
       # helpers and the route helpers all of them include.
       #: () -> String?
       def view_classes
-        return nil if @facts.templates.none?(&:code) || !(@declared.declared?(VIEW) || outside?(VIEW))
+        return nil unless view_class? && (@facts.templates.any?(&:code) || controller_helpers.any?)
 
         views = @facts.views
         any = common_view(Templates::ANY, views)
@@ -5641,8 +5758,9 @@ module Sigfactory
       # add to it. A module that takes type arguments cannot be mixed in
       # without them, and one no signature knows has no skeleton to mix in.
       # @rbs patch: Facts::Patch
-      #: (Facts::Patch) -> String?
-      def patched(patch)
+      # @rbs answers: bool
+      #: (Facts::Patch, ?answers: bool) -> String?
+      def patched(patch, answers: true)
         # The skeleton of one that sigfactory writes has all of it.
         return nil if !@declared.declared?(patch.name) || outside?(patch.name)
 
@@ -5674,7 +5792,7 @@ module Sigfactory
           end
         end
         lines = patch.includes.select(&mixable.(:include)).map { "include ::#{_1}" } + patch.extends.select(&mixable.(:extend)).map { "extend ::#{_1}" } +
-                patch.prepends.select(&mixable.(:prepend)).map { "prepend ::#{_1}" } + patched_methods(patch) + library_methods(patch)
+                patch.prepends.select(&mixable.(:prepend)).map { "prepend ::#{_1}" } + patched_methods(patch) + library_methods(patch, answers:)
         # Every declaration of a class gives the same type parameters.
         params = @declared.type_params(patch.name)
         lines.empty? ? nil : "#{patch.kind} ::#{name}#{"[#{params.join(", ")}]" unless params.empty?}\n#{Signatures.indent(lines)}\nend\n"
@@ -5707,9 +5825,12 @@ module Sigfactory
       # The methods the library defines on the class itself that no signature
       # declares, here or where Ruby would find them, untyped, so a call to one
       # is not a missing method. One the app also defines is the app's.
+      # What a contract types on a method the class only inherits is left out
+      # without answers.
       # @rbs patch: Facts::Patch
-      #: (Facts::Patch) -> Array[String]
-      def library_methods(patch)
+      # @rbs answers: bool
+      #: (Facts::Patch, answers: bool) -> Array[String]
+      def library_methods(patch, answers:)
         # A model's own signature writes what Rails defines on it, such as
         # its scopes.
         return [] if @facts.model(patch.name)
@@ -5739,7 +5860,8 @@ module Sigfactory
         end
         # What a contract types on the class of an ancestor's def says more
         # than the ancestor, whose own signature holds for every other class.
-        written += answered(patch.name).filter_map do |name, type|
+        typed_here = answers ? answered(patch.name) : [] #: Array[[String, String]]
+        written += typed_here.filter_map do |name, type|
           next if @declared.member?(patch.name, :instance, name) || [*patch.library_methods, *patch.defined_methods].any? { _1.name == name && !_1.singleton }
 
           typed += 1
@@ -5948,6 +6070,11 @@ module Sigfactory
       # @rbs method: Facts::Method
       #: (Facts::Method) -> String?
       def contract_type(method) = @writer.contract_type(@name, method)
+
+      # Whether that type is written pure (Writer#pure_reader?).
+      # @rbs method: Facts::Method
+      #: (Facts::Method) -> bool
+      def pure_reader?(method) = @writer.pure_reader?(@name, method)
 
       # The methods a contract gives a class Active Record made for a
       # model, or the model's own object, with their types
@@ -6396,12 +6523,21 @@ module Sigfactory
 
       # The names a library answers in method_missing on this class, which
       # no def of it holds (Writer#answered): a def of the name, the
-      # class's own or a signature's, answers first.
+      # class's own or a signature's, answers first. A contract may type a
+      # method of the class's own object too.
       #: () -> Array[String]
       def answered_methods
-        @writer.answered_on(@name).filter_map do |name, type|
+        own = @writer.controller_helpers?(@name) ? @writer.answered("#{@name}#{SINGLETON}") : [] #: Array[[String, String]]
+        answered_lines(false, @writer.answered_on(@name)) + answered_lines(true, own)
+      end
+
+      # @rbs singleton: bool
+      # @rbs methods: Array[[String, String]]
+      #: (bool, Array[[String, String]]) -> Array[String]
+      def answered_lines(singleton, methods)
+        methods.filter_map do |name, type|
           spelled = spell(name) or next
-          "def #{spelled}: #{type}" unless written?(false, name)
+          "def #{"self." if singleton}#{spelled}: #{type}" unless written?(singleton, name)
         end
       end
 
@@ -7009,6 +7145,11 @@ module Sigfactory
     #: (String) -> String
     def self.unmarked(text) = text.gsub(/%a\{pure\}\s+/, "")
 
+    # The model and the name of each reader that has_rich_text made.
+    # @rbs facts: Facts
+    #: (Facts) -> Array[[String, String]]
+    def self.rich_text_readers(facts) = (facts.expansions&.fetch("rich_texts", nil) || []).map { [_1.fetch("model"), _1.fetch("reader")] }
+
     # The declarations of the readers marked pure, and of the methods
     # Rails generates for a model that change nothing of the record, each
     # as the checker names what a call reached (`::Story::_Record#domain`).
@@ -7042,6 +7183,7 @@ module Sigfactory
         names.concat(model.accessors)
         (names - own.to_a).each { |name| holders.each { read_only << "#{_1}##{name}" } }
       end
+      rich_text_readers(facts).each { |model, name| [pure, read_only].each { _1 << "::#{model}##{name}" } }
       [pure, read_only]
     end
 
@@ -7822,8 +7964,10 @@ module Sigfactory
           next if @skeleton.outside?(@model.name) && @skeleton.defines?(method.singleton, method.name)
 
           type = @skeleton.contract_type(method) || "#{Signatures.parameters(method.parameters)} #{BLOCK} -> untyped"
-          line = define(method.name, [type], singleton: method.singleton)
-          line && method.visibility == "private" ? "private #{line}" : line
+          line = define(method.name, [type], singleton: method.singleton) or next
+          next "private #{line}" if method.visibility == "private"
+
+          @skeleton.pure_reader?(method) ? Signatures.pure(line) : line
         end
       end
 

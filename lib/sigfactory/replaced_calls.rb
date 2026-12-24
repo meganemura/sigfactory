@@ -24,10 +24,13 @@ module Sigfactory
   # a rule that asks for the receiver would have to know every such object.
   class ReplacedCalls
     # The classes whose methods an object of a class made from nothing runs.
-    EVERY_OBJECT = %w[Object BasicObject Struct Data].freeze #: Array[String]
+    # A class made so is an object of Class itself, every object holds Kernel,
+    # and a struct Enumerable.
+    EVERY_OBJECT = %w[Object BasicObject Struct Data Class Module Kernel Enumerable].freeze #: Array[String]
 
     # @rbs @library: ^(String) -> bool
     # @rbs @later: Set[String]?
+    # @rbs @unseen: Set[String]?
     # @rbs @giving: Array[Redefined::Definition]
     # @rbs @mixed: Array[Redefined::Definition]
     # @rbs @definitions: Array[Redefined::Definition]
@@ -39,6 +42,7 @@ module Sigfactory
     # @rbs @made: Array[Redefined::Definition]
     # @rbs @around: Set[String]?
     # @rbs @modules: Hash[String, Array[[Integer, Integer]]]
+    # @rbs @hierarchy: Receivers::Hierarchy
     # @rbs @bare: bool
     # @rbs @confined: Hash[String, ConfinedCalls]
     # @rbs @stops: Set[Symbol]
@@ -66,7 +70,8 @@ module Sigfactory
     # checker answers. library says of the name of a class or module
     # whether the signatures of a library declare it. booted is what the
     # booted app says, nil for a project that nothing boots: the files it
-    # ran, the last names of its classes, and the load hooks it ran. stops
+    # ran, the last names of its classes, the load hooks it ran, and what
+    # each class and module there mixes in, on itself or not. stops
     # holds the names that some signature says never return, and readers the
     # methods that one says change nothing, as the checkers name them: a call
     # of either tells the checker more than its value.
@@ -74,15 +79,16 @@ module Sigfactory
     # @rbs checked: Hash[String, String]
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs library: ^(String) -> bool
-    # @rbs booted: { ran: Set[String], held: Set[String], hooks: Hash[String, String?] }?
+    # @rbs booted: { ran: Set[String], held: Set[String], hooks: Hash[String, String?], holds: Hash[String, Hash[bool, Array[String]]] }?
     # @rbs stops: Set[Symbol]
     # @rbs readers: Set[String]
-    #: (Hash[String, String], Hash[String, String], Receivers::Hierarchy, ^(String) -> bool, ?booted: { ran: Set[String], held: Set[String], hooks: Hash[String, String?] }?, ?stops: Set[Symbol], ?readers: Set[String]) -> void
+    #: (Hash[String, String], Hash[String, String], Receivers::Hierarchy, ^(String) -> bool, ?booted: { ran: Set[String], held: Set[String], hooks: Hash[String, String?], holds: Hash[String, Hash[bool, Array[String]]] }?, ?stops: Set[Symbol], ?readers: Set[String]) -> void
     def initialize(texts, checked, hierarchy, library, booted: nil, stops: Set.new, readers: Set.new)
       @confined = {} #: Hash[String, ConfinedCalls]
       @stops = stops
       @readers = readers
       @library = library
+      @hierarchy = hierarchy
       @places = {} #: Hash[[Symbol, String], Array[Redefined::Definition]]
       @spans = {} #: Hash[String, Array[[Integer, Integer]]]
       @lengths = {} #: Hash[String, Integer]
@@ -101,7 +107,13 @@ module Sigfactory
       @mixed = @definitions.select { |each| !each.names.nil? && (each.owners || []).any? { |owner| mixed?(each, owner, @later, hierarchy.modules) } }
       # A module that code gives to the texts' own class counts here too.
       later = booted ? @later : handed(texts, hierarchy, Set.new, opened.to_set { last(_1) }, {})
-      @given = later && holding(later | on_objects(texts, spaces.to_set { last(_1.name) }) | on_made_classes(texts), hierarchy)
+      handing = later && (later | on_objects(texts, spaces.to_set { last(_1.name) }))
+      made = on_made_classes(texts)
+      @given = handing && holding(handing | made, hierarchy)
+      # The booted app shows a module that a text hands to a class it names
+      # on that class already: that object is in sight.
+      in_sight = booted && handing ? shown(texts, handing, booted[:holds]) : Set.new #: Set[String]
+      @unseen = handing && holding((handing - in_sight) | made, hierarchy)
       inside = in_made(texts, hierarchy)
       given = @given
       @around = given | inside if given && inside
@@ -115,6 +127,21 @@ module Sigfactory
     # nil for any module.
     #: () -> Set[String]?
     def mixed = @later
+
+    # Whether an object whose class no text shows may hold the module named:
+    # Integer holds Comparable, and any object a module that code gives it
+    # while it runs. What such an object is, its known holders do not say.
+    # library says that a library's signatures declare the module.
+    # @rbs name: String
+    # @rbs library: bool
+    #: (String, bool) -> bool
+    def held_unseen?(name, library)
+      concern = name.delete_suffix("::ClassMethods")
+      return library unless @hierarchy.modules.include?(name) || @hierarchy.modules.include?(concern)
+
+      given = @unseen
+      library || given.nil? || [name, concern].any? { given.include?(last(_1)) }
+    end
 
     # Whether a definition of the texts may give an object one of the names.
     # @rbs names: Array[String]
@@ -281,6 +308,64 @@ module Sigfactory
         end
       end
       found
+    end
+
+    # Those of the modules that every mixer of the texts hands to a class or
+    # module by its name, or to its singleton class, where the booted app
+    # shows the module on it: `ActiveModel::Errors.singleton_class.prepend(
+    # Blank)` in a file that the boot loaded, whether the facts name the file
+    # or not. A name that two classes end with says neither.
+    # @rbs texts: Hash[String, String]
+    # @rbs names: Set[String]
+    # @rbs holds: Hash[String, Hash[bool, Array[String]]]
+    #: (Hash[String, String], Set[String], Hash[String, Hash[bool, Array[String]]]) -> Set[String]
+    def shown(texts, names, holds)
+      sites = Hash.new { |found, name| found[name] = [] } #: Hash[String, Array[bool]]
+      written = texts.each_value.flat_map { Outline.constant_writes(_1).to_a }.to_set { _1.to_s } #: Set[String]
+      texts.each_value do |text|
+        next unless names.any? { text.include?(_1) } && text.match?(/\b(?:#{ClosedWorld::MIXERS.join("|")})\b/)
+
+        pending = [[Prism.parse(text).value, []]] #: Array[[Prism::Node, Array[String]?]]
+        pending.each do |node, nesting|
+          inner = nesting
+          case node
+          when Prism::ClassNode, Prism::ModuleNode then inner = nesting && [*nesting, node.constant_path.slice.delete_prefix("::")]
+          when Prism::DefNode, Prism::BlockNode, Prism::LambdaNode, Prism::SingletonClassNode then inner = nil
+          when Prism::CallNode
+            (ClosedWorld.handed_modules(node) || []).each do |each|
+              name = each && last(each.slice)
+              sites[name] << shown_on?(node, nesting, name, holds, written) if name && names.include?(name)
+            end
+          end
+          pending.concat(node.compact_child_nodes.map { [_1, inner] })
+        end
+      end
+      sites.select { |_, all| all.all? }.keys.to_set
+    end
+
+    # Whether the class or module that a call mixes a module into holds it.
+    # nesting is that of the body whose statement the call is, or nil in a
+    # def or a block, where self may be any.
+    # @rbs call: Prism::CallNode
+    # @rbs nesting: Array[String]?
+    # @rbs name: String
+    # @rbs holds: Hash[String, Hash[bool, Array[String]]]
+    # @rbs written: Set[String]
+    #: (Prism::CallNode, Array[String]?, String, Hash[String, Hash[bool, Array[String]]], Set[String]) -> bool
+    def shown_on?(call, nesting, name, holds, written)
+      return false unless Outline::MIXERS.include?(call.name)
+
+      on = call.receiver
+      singleton = call.name == :extend
+      if on.is_a?(Prism::CallNode) && on.name == :singleton_class && on.arguments.nil? && !singleton
+        on = on.receiver
+        singleton = true
+      end
+      host = on.nil? || on.is_a?(Prism::SelfNode) ? nesting&.join("::") : (on.slice.delete_prefix("::") if on.is_a?(Prism::ConstantReadNode) || on.is_a?(Prism::ConstantPathNode))
+      return false if host.to_s.empty? || written.include?(last(host.to_s))
+
+      hosts = holds.keys.select { |each| each == host || each.end_with?("::#{host}") }
+      hosts.size == 1 && hosts.all? { |each| holds.dig(each, singleton)&.any? { last(_1) == name } }
     end
 
     # The last names of the modules whose methods a text gives to objects that
@@ -455,7 +540,7 @@ module Sigfactory
         nodes.concat(node.compact_child_nodes)
         line = node.location.start_line
         case node
-        when Prism::ModuleNode then (@modules[path] ||= []) << [line, node.location.end_line] if around.nil? || around.include?(last(node.constant_path.slice))
+        when Prism::ModuleNode then (@modules[path] ||= []) << [line, node.location.end_line] if around.nil? || [*EVERY_OBJECT, *around].include?(last(node.constant_path.slice))
         when Prism::ClassNode then (@modules[path] ||= []) << [line, node.location.end_line] if EVERY_OBJECT.include?(last(node.constant_path.slice))
         when Prism::ProgramNode
           # Ruby makes a def at the top of a file a method of Object.

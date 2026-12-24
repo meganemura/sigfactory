@@ -543,6 +543,20 @@ module Sigfactory
       @instance_of = instance_of
     end
 
+    # Takes the self given to implementing away from the modules that other
+    # objects may hold too: a type is written for every object that runs the
+    # method, and what the classes that the texts name answer says nothing of
+    # another. A check only looks for what none of the known ones answers, so
+    # it is given each self again.
+    # @rbs elsewhere: ^(String) -> bool
+    #: (^(String) -> bool) -> void
+    def held_elsewhere(elsewhere)
+      self_of = @self_of
+      instance_of = @instance_of
+      @self_of = ->(name) { self_of.call(name) unless elsewhere.call(name) }
+      @instance_of = ->(name) { instance_of.call(name) unless elsewhere.call(name) }
+    end
+
     # Names the lines where a def or a block that runs before its model's
     # row is written opens, by path, each with the type of that model's
     # record when it may not be saved. The checker then reads self there

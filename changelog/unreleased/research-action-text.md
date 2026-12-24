@@ -1,0 +1,5 @@
+- `has_rich_text` readers give an `ActionText::RichText`, their predicates a bool, `body` an `ActionText::Content` or nil, and `to_plain_text` a String.
+- `ActionText::Fragment.wrap`, `from_html`, `update`, and `replace` give a fragment, as the `fragment` of a content does.
+- With `infer_types`, a method whose every branch ends with a literal of one class has that class, whatever an untyped argument before it chose.
+- With `infer_types`, a line that the checker reads in another way with the interfaces takes away the ones of its own file first, and the others only where the line stays.
+- With `infer_types`, a macro such as `belongs_to` that code outside the boot runs on a class below a model takes the type of the model's reader away too.

@@ -599,7 +599,8 @@ module Sigfactory
       after_start && before_end
     end
 
-    # An independent terminal literal survives an earlier overload choice.
+    # An independent terminal literal survives an earlier overload choice, and
+    # so do the literals of one class that every branch at the end gives.
     # @rbs file: Hash[String, untyped]
     # @rbs rows: Array[Results::Result]
     # @rbs root: untyped
@@ -617,19 +618,32 @@ module Sigfactory
         next row unless definitions && definitions.one?
 
         body = definitions.first.children.last
-        next row unless body && body.type == :begin
+        next row unless body
 
         pending = [body] #: Array[untyped]
         pending.each { |node| pending.concat(node.children.grep(::Parser::AST::Node)) }
         next row if pending.any? { |node| %i[block numblock itblock rescue ensure retry redo break next return yield super zsuper def defs class module sclass].include?(node.type) }
 
-        last = body.children.last
-        next row unless last
+        types = terminal_values(body).map { _1 && LITERALS[_1.type] }.uniq
+        # Not one?, which passes over the nil of a branch that is no literal.
+        next row unless types.size == 1 && types.first && entry["body_type"] == types.first
 
-        type = { str: "::String", dstr: "::String", int: "::Integer", sym: "::Symbol", float: "::Float" }[last.type]
-        next row unless type && entry["body_type"] == type
+        row.with(body: types.first)
+      end
+    end
 
-        row.with(body: type)
+    LITERALS = { str: "::String", dstr: "::String", int: "::Integer", sym: "::Symbol", float: "::Float" }.freeze #: Hash[Symbol, String]
+
+    # The nodes a body may end with, one for each branch at its end, and nil
+    # for a branch that the text leaves out, which gives nil.
+    # @rbs node: untyped
+    #: (untyped) -> Array[untyped]
+    def terminal_values(node)
+      case node&.type
+      when :begin then terminal_values(node.children.last)
+      when :if then node.children.drop(1).flat_map { terminal_values(_1) }
+      when :case then [*node.children[1..-2].map { _1.children.last }, node.children.last].flat_map { terminal_values(_1) }
+      else [node]
       end
     end
 
