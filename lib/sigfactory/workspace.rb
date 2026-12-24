@@ -5101,7 +5101,8 @@ module Sigfactory
           facts.views.any? { Receivers.lands?(reached_hosts, "#{Templates::VIEWS}#{_1.owner}".delete_prefix("::"), one.delete_prefix("::")) }
         end
       end
-      on_views = ViewAssigns.written(apart_texts.reject { |path, _| silent.include?(path) })
+      # A template's own `assign` writes on its view too.
+      on_views = ViewAssigns.written(facts.templates.to_h { [_1.path, _1.code.to_s] }.merge(apart_texts.reject { |path, _| silent.include?(path) }))
       # What a spec gives a view that renders nothing is read by the methods
       # of the helpers, and by no page.
       off_pages = [{}, nil, ViewAssigns.written(apart_texts.select { |path, _| silent.include?(path) }).to_h { |name, place| [["::#{Receivers::VIEW}", name], place] }] #: [Hash[String, String], String?, Hash[[String, String?], String]]

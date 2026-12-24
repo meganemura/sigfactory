@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require_relative "doubts/captured_self"
+require_relative "doubts/layout_names"
 require_relative "doubts/partial_places"
 require_relative "doubts/view_writers"
 require_relative "literal"
@@ -433,6 +434,7 @@ module Sigfactory
       # @rbs @early: Hash[[String, String], String]
       # @rbs @locals: Hash[[String, String], [String?]]
       # @rbs @writers: ViewWriters?
+      # @rbs @layouts: Array[LayoutNames::Found]?
       # @rbs @places: PartialPlaces?
       # @rbs @rendered: Hash[PartialPlaces::Place, Array[String]?] -- what each open render may render
       # @rbs @lands: (^(String, String) -> bool)?
@@ -493,6 +495,7 @@ module Sigfactory
         @early = {}
         @locals = {}
         @writers = nil
+        @layouts = nil
         @places = nil
         @rendered = {}
         @lands = nil
@@ -719,7 +722,7 @@ module Sigfactory
         return @controllers.keys unless owner && template.owners.size == 1 && @controllers.key?(owner) && template.path.start_with?(VIEWS)
 
         full = template.path.delete_prefix(VIEWS).sub(/\.[^\/]*\z/, "")
-        return @controllers.keys.select { mailer?(_1) == mailer?(owner) } if full.match?(LAYOUT)
+        return layout_users(full, owner) if full.match?(LAYOUT)
 
         family = family(owner)
         action = File.basename(full)
@@ -1015,7 +1018,7 @@ module Sigfactory
         full = template.path.delete_prefix(VIEWS).sub(/\.[^\/]*\z/, "")
         action = File.basename(full)
         mailer = mailer?(owner)
-        return safe_layout(template, name, owner, mailer) if full.match?(LAYOUT)
+        return safe_layout(template, name, layout_users(full, owner)) if full.match?(LAYOUT)
         family = family(owner)
         others = running(template, controller, action, family)
         return [nil, others] if others.is_a?(String)
@@ -1111,17 +1114,15 @@ module Sigfactory
       # a render outside an action, as a callback's or a rescue handler's:
       # any controller may name it (`layout`, `render layout:`), and one that
       # inherits it renders it with no site of its own. So its variable is
-      # typed only where every controller of the app of the kind writes the
-      # variable before any action runs (always_entered?), and no render
+      # typed only where every controller that may take the file (layout_users)
+      # writes the variable before any action runs (always_entered?), and no render
       # outside an action and a template can run before that.
       # @rbs template: Facts::Template
       # @rbs name: String
-      # @rbs owner: String
-      # @rbs mailer: bool
-      #: (Facts::Template, String, String, bool) -> [Array[String]?, String?]
-      def safe_layout(template, name, owner, mailer)
-        @controllers.values.sort_by(&:name).each do |controller|
-          next unless mailer?(controller.name) == mailer
+      # @rbs users: Array[String]
+      #: (Facts::Template, String, Array[String]) -> [Array[String]?, String?]
+      def safe_layout(template, name, users)
+        @controllers.values_at(*users.sort).compact.each do |controller|
           next if always_entered?(controller, name)
 
           return [nil, "#{controller.name.delete_prefix("::")} can render #{template.path} as its layout before a callback writes #{name}"]
@@ -1129,7 +1130,24 @@ module Sigfactory
         outside = @sites.find { |site| !@by_path.key?(site.path) && !(site.owner && in_action?(site, site.owner)) }
         return [nil, "#{outside.path}:#{outside.call.location.start_line} can render #{template.path} as a layout outside an action"] if outside
 
-        [[owner], nil]
+        [users, nil]
+      end
+
+      # The controllers that may take a layout: each of its owner's kind, and
+      # each of the other kind where a text of that kind names the file, or
+      # names a layout by a value. A mailer and a controller look a layout up
+      # in the same folder.
+      # @rbs full: String
+      # @rbs owner: String
+      #: (String, String) -> Array[String]
+      def layout_users(full, owner)
+        named = @layouts ||= LayoutNames.read(@texts) #: Array[LayoutNames::Found]
+        file = LayoutNames.plain(full)
+        own = mailer?(owner)
+        @controllers.keys.select do |one|
+          kind = mailer?(one)
+          kind == own || LayoutNames.implied(one) == file || named.any? { |each| (each.name.nil? || each.name == file) && (each.owner.nil? || mailer?(each.owner.to_s) == kind) }
+        end
       end
 
       # Whether every request the controller handles writes the variable
