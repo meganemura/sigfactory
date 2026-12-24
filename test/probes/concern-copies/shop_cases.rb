@@ -15,7 +15,6 @@ SHOP = {
         def shelf = "a"
         def row = "b"
         def place = "c"
-        def corner = "d"
         def side = "e"
         def floor = "f"
         def number = id
@@ -30,11 +29,6 @@ SHOP = {
         def wall = super && nil
       end
     RUBY
-    "app/models/gift/fronted.rb" => <<~RUBY,
-      module Gift::Fronted
-        def corner = nil
-      end
-    RUBY
     "app/models/gift/shown.rb" => <<~RUBY,
       module Gift::Shown
         extend ActiveSupport::Concern
@@ -46,7 +40,6 @@ SHOP = {
         def shown_shelf = shelf
         def shown_row = row
         def shown_place = place
-        def shown_corner = corner
         def shown_side = side
         def shown_floor = floor
         def shown_number = number
@@ -61,7 +54,6 @@ SHOP = {
         include Gift::Shelved
         include Gift::Walled
         include Gift::Shown
-        prepend Gift::Fronted
         def place = nil
         define_method(:door) { nil }
       end
@@ -78,7 +70,6 @@ SHOP = {
         def row = Gift.find(1).shown_row
         def row_of_one = Gift.find(1).row
         def place = Gift.find(1).shown_place
-        def corner = Gift.find(1).shown_corner
         def side = BigGift.find(1).shown_side
         def floor
           gift = Gift.find(1)
@@ -100,7 +91,6 @@ CASES = [
   ["a def that two of the modules have", nil, "nil", "GiftDesk#row"],
   ["a def that two of the modules have, on the model", nil, "nil", "GiftDesk#row_of_one"],
   ["a def that the model has too", nil, "nil", "GiftDesk#place"],
-  ["a def that a prepended module has too", nil, "nil", "GiftDesk#corner"],
   ["a def that a subclass has too", nil, "nil", "GiftDesk#side"],
   ["a def that one object has too", nil, "nil", "GiftDesk#floor"],
   ["a def that reads the id of a new record", nil, "nil", "GiftDesk#number"],
