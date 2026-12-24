@@ -107,9 +107,9 @@ class OverridesTest < Minitest::Test
   def test_a_module_that_main_includes_stands_behind_every_class
     found = ->(text, path = "bin/release") { Sigfactory::Overrides.new({ path => text }, [], Set.new).then { [_1.spread.keys, _1.fresh.keys] } }
     ["include Loud", "include Loud if big", "include Loud, Deep"].each { assert_equal [[], ["Loud"]], found.(_1).map { |names| names - ["Deep"] }, _1 }
-    ["lib/a.rb", "lib/tasks/a.rake", "Rakefile"].each { assert_equal [[], ["Loud"]], found.("include Loud", _1), _1 }
+    ["lib/a.rb", "lib/tasks/a.rake", "Rakefile", "script/admin/fill"].each { assert_equal [[], ["Loud"]], found.("include Loud", _1), _1 }
     # A library runs such a file on an object of its own.
-    ["app/a.jbuilder", "app/show.html.erb"].each { assert_equal [["Loud"], []], found.("include Loud", _1), _1 }
+    ["app/a.jbuilder", "app/show.html.erb", "config/puma.rb", "engine/config/a.rb", "Thorfile"].each { assert_equal [["Loud"], []], found.("include Loud", _1), _1 }
     ["extend Loud", "low.include Loud", "def go = include(Loud)", "[1].each { include Loud }", "singleton_class.include Loud", "send(:include, Loud)"].each { assert_equal [["Loud"], []], found.(_1), _1 }
   end
 

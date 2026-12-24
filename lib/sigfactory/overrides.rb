@@ -63,9 +63,9 @@ module Sigfactory
     # A class made in place with nothing above it.
     FRESH = /\A(?:::)?Class\.new(?:\(\))?\z/ #: Regexp
 
-    # The files that Ruby runs with its own main as self: a library runs one
-    # with another ending on an object of its own.
-    RUN = %r{(?:\.rb|\.rake|(?:\A|/)[^./]+)\z} #: Regexp
+    # The files that Ruby runs with its own main as self. A library may run a
+    # config file, or a file of its own name as a Thorfile, on another object.
+    RUN = %r{\A(?!(?:.*/)?config/).*\.(?:rb|rake)\z|(?:\A|/)(?:(?:bin|exe|scripts?)/(?:[^./]+/)*[^./]+|Rakefile)\z} #: Regexp
 
     # A class or module that an unread text states: the last names of what it
     # stands below and of what it mixes in, and its methods with the side of

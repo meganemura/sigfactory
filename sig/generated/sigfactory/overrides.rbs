@@ -57,8 +57,8 @@ module Sigfactory
     # A class made in place with nothing above it.
     FRESH: Regexp
 
-    # The files that Ruby runs with its own main as self: a library runs one
-    # with another ending on an object of its own.
+    # The files that Ruby runs with its own main as self. A library may run a
+    # config file, or a file of its own name as a Thorfile, on another object.
     RUN: Regexp
 
     # A class or module that an unread text states: the last names of what it
