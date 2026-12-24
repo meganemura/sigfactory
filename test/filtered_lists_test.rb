@@ -68,4 +68,18 @@ class FilteredListsTest < Minitest::Test
   def test_each_line_that_is_let_through_runs
     RUNS.each_line { |line| eval(line) } # rubocop:disable Security/Eval, Style/EvalWithLocation
   end
+
+  # Another pass may have written a line of the file anew, so what stands
+  # behind it has moved.
+  def test_places_move_with_the_lines_in_front_of_them
+    lists = Sigfactory::FilteredLists
+    text = "# é\nship(size)\ntext.upcase\n"
+    place = [3, 0, 4, 16, 20, "@text"]
+    assert_equal "text", text.byteslice(16...20)
+    assert_equal [place], lists.moved([place], text, text)
+    anew = "# é\nship((size.to_s))\ntext.upcase\n"
+    (_, _, _, from, to, put), = lists.moved([place], text, anew)
+    assert_equal ["text", "@text"], [anew.byteslice(from...to), put]
+    assert_equal [], lists.moved([place], text, "# é\nship(size)\n(text).upcase\n")
+  end
 end

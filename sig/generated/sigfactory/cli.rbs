@@ -44,6 +44,8 @@ module Sigfactory
 
     @own_reads: Hash[String, Array[FilteredLists::place]]?
 
+    @own_texts: Hash[String, String]?
+
     @publics: [ [ Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract] ], Array[Parameters::Method] ]?
 
     # A signature file sigfactory writes: what reads? and libraries ask about.
