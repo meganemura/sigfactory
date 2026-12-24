@@ -271,6 +271,7 @@ of class `Customer`
 | If it returned, the type was right | A proof in Lean |
 | The model matches Rails | Read the code, run the real one, and compare |
 | The Rails in my app has the same code | Compare fingerprints in the running app |
+| My app has no `customer=` or `create!` of its own | Ruby code that looks at the running app and its code, checked by tests |
 | `place` always hands the value to `create!` | Ruby code of sigfactory, checked by tests |
 | No object lies when asked `is_a?` | A premise. We take it for granted |
 

@@ -125,7 +125,7 @@ theorem present_is_true (record : Rec) :
 | What we want to know | Proof | How we check it |
 | --- | --- | --- |
 | Are the facts of the app right? | No | Tests |
-| Is the type of a contract right for its model? | Yes | A theorem for each contract |
+| Is the type of a contract right for its model? | For many | A theorem for the contract. For some, we only hold what we saw against the model |
 | Does the model match the real Rails? | No | Run the real one and compare |
 | When types are taken back, is nothing left over and nothing lost? | Yes | The two theorems of chat 11 |
 | Did the chosen types reach the RBS unchanged? | Yes | Read the RBS again and look for differences. A theorem says that this check misses none |
@@ -133,7 +133,7 @@ theorem present_is_true (record : Rec) :
 | The RBS parser and the type checker | No | We trust them |
 :::
 
-**Sora**: "Yes" is there three times. All three are about the types of contracts.
+**Sora**: "Yes" and "for many" make three. All three are about the types of contracts.
 
 **Haru**: Right. And the proofs are about the rules. Tests check that the Ruby program follows those rules.
 
@@ -157,7 +157,7 @@ and trust begins
 
 ::: summary What Sora learned
 - A proof speaks about the model in Lean. To see if the model matches the real thing, you run the real thing.
-- The types of contracts, and the rules that choose them and take them back, have proofs.
+- The rules that choose the types of contracts and take them back have proofs, and so do the types of many contracts.
 - Reading the app, and the types of your own code, are still mostly tested.
 :::
 

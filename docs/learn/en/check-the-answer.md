@@ -105,7 +105,7 @@ flowchart TB
 
 **Sora**: So nothing disappears by mistake, and nothing changes on the way.
 
-**Haru**: For the methods that are written directly, yes. A few are written in another form, and those have checks of their own.
+**Haru**: For the methods that are written directly, yes. A few are written in another form, and those have checks of their own. For an app other than the sample shop, some of those compare only the return type.
 
 ::: unpin
 :::
@@ -122,7 +122,9 @@ flowchart TB
 
 **Sora**: Empty and empty. That is a perfect match.
 
-**Haru**: So we also hand over answers that are wrong on purpose: one type too many, one too few, or a type that is blank.
+**Haru**: So the real test first checks that the list is not empty, and that certain methods are on it.
+
+**Haru**: Then we also hand over answers that are wrong on purpose. For the choosing, these are one type too many, one too few, or a type that is blank.
 If one of them gets `true`, the test fails.
 
 ::: big accent
@@ -162,7 +164,7 @@ When we change sigfactory, CI makes the RBS of the sample shop app and checks th
 
 **Haru**: Even with the checking, we trust some parts.
 
-- The Ruby code that reads the lists of contracts and facts from an app.
+- The Ruby code that reads the lists of contracts and facts from an app. Ruby also decides some of the conditions, and hands Lean only the outcome.
 - The parser that reads the RBS.
 - The part that makes "the RBS without the contract" to compare with.
 

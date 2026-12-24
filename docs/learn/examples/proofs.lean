@@ -135,17 +135,23 @@ theorem step_same (rows : List Row) (same : ¬(step rows).length < rows.length) 
   simp only [step] at same
   omega
 
+theorem step_sub (rows : List Row) : step rows ⊆ rows :=
+  fun _ kept => (List.mem_filter.mp kept).1
+
+-- The middle claim keeps out a row that nobody gave.
 theorem run_is_greatest (rows : List Row) :
     Closed (run rows) ∧
+    run rows ⊆ rows ∧
     ∀ good, good ⊆ rows → Closed good →
       good ⊆ run rows := by
   induction rows using run.induct with
   | case1 rows changed ih =>
     rw [run, ite_eq_left changed]
-    exact ⟨ih.1, fun good sub closed => ih.2 good (step_keeps rows good sub closed) closed⟩
+    exact ⟨ih.1, ih.2.1.trans (step_sub rows),
+      fun good sub closed => ih.2.2 good (step_keeps rows good sub closed) closed⟩
   | case2 rows same =>
     rw [run, ite_eq_right same]
-    refine ⟨?_, fun _ sub _ => sub⟩
+    refine ⟨?_, fun _ given => given, fun _ sub _ => sub⟩
     intro r hr n hn
     have kept := step_same rows same
     simp only [step, List.filter_eq_self, List.all_eq_true, decide_eq_true_eq] at kept
@@ -174,8 +180,8 @@ end Removal
 
 /-! ## Extra 4: a value that is only handed on
 
-From verification/interface_parameters/HandedOn.lean, without its loops of
-"other" steps. -/
+From verification/interface_parameters/HandedOn.lean, without its
+`other` steps. -/
 
 namespace HandOn
 

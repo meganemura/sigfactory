@@ -148,12 +148,16 @@ and no proof
 
 **Sora**: Then one `eval` makes my whole app `untyped`!
 
-**Haru**: As it stands, yes. So we can add a premise with a name, such as "this call does not write the instance variables of the app".
+**Haru**: It does. An `eval` always stays "anything can happen".
+
+**Sora**: What about a call of a library method? Its code is not in my app either.
+
+**Haru**: As it stands, that is "anything can happen" too. But there we can add a premise with a name, such as "a call of a library does not change the classes or the instance variables of the app".
 
 **Haru**: A premise with a name becomes an "if" of the theorem. So we can see which type relies on which premise.
 
 ::: note
-Each answer also holds `nil`, because an instance variable that nothing has written yet reads as `nil`. I left it out of the table.
+Each answer of the theorem also holds `nil`, because an instance variable that nothing has written yet reads as `nil`. I left it out of the table.
 :::
 
 ::: unpin
@@ -163,12 +167,15 @@ Each answer also holds `nil`, because an instance variable that nothing has writ
 
 **Sora**: When this is done, can you say that the types of my code are proved?
 
-**Haru**: For the rules, yes. But it is not done, and we will still have to trust some parts.
+**Haru**: For the rules written in Lean, yes. But it is not done, and we will still have to trust some parts.
 
 ::: pin
 | Part | Today |
 | --- | --- |
-| The rules for instance variables and return values | Proved on small Ruby |
+| The rules for instance variables and return values, as written in Lean | Proved on small Ruby |
+| The rules in Ruby that sigfactory normally uses | Tests |
+| Making a new object | Small Ruby cannot do it yet |
+| That a value is never `nil` | Lean does not check it. Ruby rules and tests |
 | The translation from Ruby to small Ruby | Tests |
 | The type of an expression, like `total` in `@used = total` | We trust the type checker. It is an "if" of the theorem |
 | Premises with a name | Not proved. We record which types rely on them |
@@ -177,7 +184,7 @@ Each answer also holds `nil`, because an instance variable that nothing has writ
 
 **Haru**: sigfactory has switches that use this. They are for experiments, and off by default. You also have to build the Lean program yourself.
 
-**Haru**: When they are on, sigfactory keeps a type only when Lean gives the same answer.
+**Haru**: When they are on, sigfactory keeps a type only when Lean gives the same answer. Whether `nil` is in it is not compared.
 
 **Sora**: Can Lean add a new type?
 

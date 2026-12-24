@@ -123,6 +123,7 @@ The answer of `run` is the largest of them.
 theorem run_is_greatest
     (rows : List Row) :
     Closed (run rows) ∧
+    run rows ⊆ rows ∧
     ∀ good, good ⊆ rows →
       Closed good →
       good ⊆ run rows
@@ -131,25 +132,28 @@ theorem run_is_greatest
 | --- | --- |
 | `Closed (run rows)` | The answer is closed |
 | `∧` | And |
+| `run rows ⊆ rows` | The answer is chosen from the first list |
 | `good ⊆ rows` | For any choice `good` from the first list |
 | `Closed good →` | If it is closed |
 | `good ⊆ run rows` | All of it is in the answer |
 :::
 
-**Sora**: The first half is "nothing is left over". The second half is "nothing is lost".
+**Sora**: The first line is "nothing is left over". The end is "nothing is lost". What is the middle one?
+
+**Haru**: "No type is added that was not on the first list." Without it, an answer with a type that nobody handed over would pass too.
 
 **Sora**: So "a type that could stay" means "a type that is in some closed choice".
 
 **Haru**: :ok:
 
-**Haru**: Only one set of types meets both. So this settles what "the result of taking types back" is.
+**Haru**: Only one set of types meets all three. So this settles what "the result of taking types back" is.
 
 ::: unpin
 :::
 
 ## 5. Why is nothing lost?
 
-**Sora**: How do you prove the second half?
+**Sora**: How do you prove that nothing is lost?
 
 **Haru**: You only have to think about one round. Say `good` is a closed choice, and all of it is on the list now. Does a `step` remove a type of `good`?
 
@@ -183,7 +187,7 @@ With that condition, the answer is still the largest. That is proved as well.
 ::: pin
 | Outside the theorem | What we have instead |
 | --- | --- |
-| Is the type of a contract right? | A proof for each contract, and runs of the real thing |
+| Is the type of a contract right? | A proof for many of the contracts, and runs of the real thing |
 | Was the first list built correctly? | Another proof, and tests. See the next chat |
 | Does our Ruby code do the same as `run`? | See the next chat |
 :::
@@ -197,7 +201,7 @@ With that condition, the answer is still the largest. That is proved as well.
 
 ::: summary What Sora learned
 - The rounds always end, because the list gets shorter each time we go on. Lean checks that reason too.
-- The answer is the largest closed list. That gives both promises: nothing left over, and nothing lost.
+- The answer is the largest closed list, with no type that was not on the first list. That gives both promises: nothing left over, and nothing lost.
 - It holds even when types rely on each other in a circle. But it does not say that the types themselves are right.
 :::
 

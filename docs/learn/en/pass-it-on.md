@@ -65,7 +65,7 @@ inductive Body (V : Type) where
 
 **Haru**: +👍
 
-**Haru**: `(next : Body V)` says that the rest is one of these forms again. So it can describe a method of any length. `V` is the kind of value, and it can be anything.
+**Haru**: `(next : Body V)` says that the rest is one of these forms again. So it can describe a long method too. But it has no form for a loop or a `rescue`. `V` is the kind of value, and it can be anything.
 
 **Haru**: Next, a function that asks "may we say it for this form?"
 

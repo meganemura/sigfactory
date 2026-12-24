@@ -269,6 +269,7 @@ of class `Customer`
 | 戻れば型どおり | Lean の証明 |
 | 模型が Rails と合う | コードを読み、本物を動かして比べた |
 | アプリの Rails が同じ中身 | 起動したアプリで、指紋を比べる |
+| アプリが `customer=` や `create!` を自分で書いていない | 起動したアプリとコードを見る Ruby。テストで確かめる |
 | `place` が必ず `create!` に渡す | sigfactory の Ruby。テストで確かめる |
 | `is_a?` でうそをつくオブジェクトはない | 前提(premise)として置いている |
 

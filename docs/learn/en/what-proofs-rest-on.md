@@ -160,20 +160,21 @@ empty promise
 ::: pin
 | Proved in Lean | About which world |
 | --- | --- |
-| The type of a contract fits what the method answers | The model of that contract |
+| For many contracts, the type fits what the method answers | The model of that contract |
 | After taking types back, what is left is the largest closed list | Any list |
 | The checker of the answers misses no mistake | Any list |
 | An argument that is only passed on has the type of the next place | A model of methods. An experiment |
-| The rules for instance variables and return values | Small Ruby. An experiment |
+| The rules for instance variables and return values, as written in Lean | Small Ruby. An experiment |
 :::
 
 ::: pin
 | Not proved | What we have instead |
 | --- | --- |
 | The model matches the real Rails | People read the code, and we run the real one |
+| The types of the other contracts | We run the real one and hold the results against a model |
 | The facts of the app are read correctly | Tests |
 | Ruby code is read correctly into the form of a model | Tests, and checked answers |
-| Most rules for the types of your own code | Tests and probes |
+| The Ruby rules that normally choose the types of your own code | Tests and probes |
 | The `interface` rule (chat 9) | Tests |
 | The RBS parser and the type checker | We trust them |
 | The RBS of your app | Lean does not see it |
@@ -181,7 +182,7 @@ empty promise
 
 **Sora**: So if someone asks me "what does sigfactory prove in Lean?"...
 
-**Sora**: "The types of contracts, and the rules that choose them, take them back, and check what is written. It proves them about models. Between the model and the real thing, it runs the real thing."
+**Sora**: "That the rules are right that choose the types of contracts, take them back, and check what is written. And for many contracts, that the type fits what the model answers. Between the model and the real thing, it runs the real thing."
 
 **Haru**: +🎉
 
