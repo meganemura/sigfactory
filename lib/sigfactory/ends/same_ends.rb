@@ -2,7 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
-require_relative "kept_arguments"
+require_relative "../kept_arguments"
 require_relative "tuple_ends"
 
 module Sigfactory

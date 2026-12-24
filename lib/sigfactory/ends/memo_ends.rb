@@ -3,7 +3,7 @@
 
 require "prism"
 require "set"
-require_relative "next_values"
+require_relative "../next_values"
 
 module Sigfactory
   # Pure: a Ruby text in, the defs whose body ends with a memo of an

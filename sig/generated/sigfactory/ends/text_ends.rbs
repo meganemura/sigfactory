@@ -1,4 +1,4 @@
-# Generated from lib/sigfactory/text_ends.rb with RBS::Inline
+# Generated from lib/sigfactory/ends/text_ends.rb with RBS::Inline
 
 module Sigfactory
   # The defs whose text alone says what they give: every way out ends with a

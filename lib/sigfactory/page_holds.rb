@@ -4,7 +4,7 @@
 require "set"
 require_relative "class_tests"
 require_relative "duration_sums"
-require_relative "memo_ends"
+require_relative "ends/memo_ends"
 require_relative "next_values"
 require_relative "doubts/reassigned"
 require_relative "repeated_reads"

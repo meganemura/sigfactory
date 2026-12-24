@@ -4,7 +4,7 @@
 require "prism"
 require "rbs"
 require "set"
-require_relative "results"
+require_relative "../results"
 require_relative "tuple_ends"
 
 module Sigfactory

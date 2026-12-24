@@ -4,7 +4,7 @@
 require "prism"
 require "set"
 require_relative "collection_flow"
-require_relative "../memo_ends"
+require_relative "../ends/memo_ends"
 require_relative "../next_values"
 require_relative "../repeated_reads"
 

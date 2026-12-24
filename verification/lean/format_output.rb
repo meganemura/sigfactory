@@ -3,7 +3,7 @@
 # Syntax screen only. Callers must independently establish dispatch to
 # MimeResponds and the standard Collector methods. Never evaluate input.
 require "steep"
-require_relative "../../lib/sigfactory/format_arms"
+require_relative "../../lib/sigfactory/ends/format_arms"
 
 module FormatOutput
   extend self

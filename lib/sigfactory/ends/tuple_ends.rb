@@ -3,7 +3,7 @@
 
 require "prism"
 require "set"
-require_relative "results"
+require_relative "../results"
 
 module Sigfactory
   # Pure: a Ruby text in, the defs whose every exit is a new list of one

@@ -3,7 +3,7 @@
 
 require "prism"
 require "set"
-require_relative "closed_world"
+require_relative "../closed_world"
 
 module Sigfactory
   # The defs whose text alone says what they give: every way out ends with a

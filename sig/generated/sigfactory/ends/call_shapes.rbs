@@ -1,4 +1,4 @@
-# Generated from lib/sigfactory/call_shapes.rb with RBS::Inline
+# Generated from lib/sigfactory/ends/call_shapes.rb with RBS::Inline
 
 module Sigfactory
   # Pure: a Ruby text in, the defs whose one exit is a call written in a
