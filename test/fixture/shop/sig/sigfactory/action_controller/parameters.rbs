@@ -94,7 +94,7 @@ class ::ActionController::Parameters
   def to_hash: () ?{ (untyped) -> untyped } -> untyped
   def to_param: (*untyped args) ?{ (untyped) -> untyped } -> untyped
   def to_query: (*untyped args) ?{ (untyped) -> untyped } -> untyped
-  def to_s: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
+  def to_s: () -> ::String
   def to_unsafe_h: () ?{ (untyped) -> untyped } -> untyped
   def to_unsafe_hash: () ?{ (untyped) -> untyped } -> untyped
   def transform_keys: () ?{ (untyped) -> untyped } -> untyped
