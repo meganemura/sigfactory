@@ -10,7 +10,7 @@ CASES = [["LA1 a new object",
   "  private :take\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    seen << 2\n" +
   "    take((Shop.new))\n" +
   "  end\n" +
@@ -29,7 +29,7 @@ CASES = [["LA1 a new object",
   "  private :take\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    seen << 2\n" +
   "    take((Shop.new.name))\n" +
   "  end\n" +
@@ -48,7 +48,7 @@ CASES = [["LA1 a new object",
   "  private :take\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    seen << 2\n" +
   "    take((\"a \#{Shop.new.name}\"))\n" +
   "  end\n" +
@@ -67,7 +67,7 @@ CASES = [["LA1 a new object",
   "  private :take\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    seen << 2\n" +
   "    shop = Shop.new\n" +
   "    take((shop.name))\n" +
@@ -88,7 +88,7 @@ CASES = [["LA1 a new object",
   "  def label = \"b\"\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    seen << 2\n" +
   "    take((label))\n" +
   "  end\n" +
@@ -107,7 +107,7 @@ CASES = [["LA1 a new object",
   "  private :take\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    take((seen.last))\n" +
   "  end\n" +
   "end\n",
@@ -125,7 +125,7 @@ CASES = [["LA1 a new object",
   "  private :take\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    seen.size\n" +
   "    take((rows.last))\n" +
   "  end\n" +
@@ -144,12 +144,12 @@ CASES = [["LA1 a new object",
   "  private :take\n" +
   "  def newest\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    seen.last\n" +
   "  end\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    seen.size\n" +
   "    take((newest))\n" +
   "  end\n" +
@@ -168,13 +168,13 @@ CASES = [["LA1 a new object",
   "  private :take\n" +
   "  def newest\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    seen.last\n" +
   "  end\n" +
   "  def top = newest\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    seen.size\n" +
   "    take((top))\n" +
   "  end\n" +
@@ -193,12 +193,12 @@ CASES = [["LA1 a new object",
   "  private :take\n" +
   "  def keep\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    @kept = seen.last\n" +
   "  end\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    seen.size\n" +
   "    take((@kept))\n" +
   "  end\n" +
@@ -217,7 +217,7 @@ CASES = [["LA1 a new object",
   "  private :take\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    seen.each { take((_1)) }\n" +
   "  end\n" +
   "end\n",
@@ -235,7 +235,7 @@ CASES = [["LA1 a new object",
   "  private :take\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    seen.each { take((it)) }\n" +
   "  end\n" +
   "end\n",
@@ -253,7 +253,7 @@ CASES = [["LA1 a new object",
   "  private :take\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    seen.each { |x| take((x)) }\n" +
   "  end\n" +
   "end\n",
@@ -271,7 +271,7 @@ CASES = [["LA1 a new object",
   "  private :take\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    top = 1\n" +
   "    seen.each { |x| top = x }\n" +
   "    take((top))\n" +
@@ -291,7 +291,7 @@ CASES = [["LA1 a new object",
   "  private :take\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    case seen\n" +
   "    in [*, top] then take((top))\n" +
   "    end\n" +
@@ -311,7 +311,7 @@ CASES = [["LA1 a new object",
   "  private :take\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    top, low = seen.last, 1\n" +
   "    take((top))\n" +
   "  end\n" +
@@ -330,7 +330,7 @@ CASES = [["LA1 a new object",
   "  private :take\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    seen.size\n" +
   "    take((Peek.new(self).last))\n" +
   "  end\n" +
@@ -353,7 +353,7 @@ CASES = [["LA1 a new object",
   "  private :take\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    $top = seen.last\n" +
   "    take(($top))\n" +
   "  end\n" +
@@ -372,7 +372,7 @@ CASES = [["LA1 a new object",
   "  private :take\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    @@top = seen.last\n" +
   "    take((@@top))\n" +
   "  end\n" +
@@ -388,7 +388,7 @@ CASES = [["LA1 a new object",
   "  private :take\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    seen = LIST\n" +
   "    seen.size\n" +
   "    take((LIST.last))\n" +
@@ -408,12 +408,12 @@ CASES = [["LA1 a new object",
   "  private :take\n" +
   "  def pick\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    yield(seen)\n" +
   "  end\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    seen.size\n" +
   "    take((pick { |rows| rows.last }))\n" +
   "  end\n" +
@@ -432,7 +432,7 @@ CASES = [["LA1 a new object",
   "  private :take\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    take(((top = seen.last)))\n" +
   "  end\n" +
   "end\n",
@@ -450,7 +450,7 @@ CASES = [["LA1 a new object",
   "  private :take\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    top = 1\n" +
   "    binding.local_variable_set(:top, seen.last)\n" +
   "    take((top))\n" +
@@ -470,7 +470,7 @@ CASES = [["LA1 a new object",
   "  private :take\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    take = -> { seen.last }\n" +
   "    take((take.call))\n" +
   "  end\n" +
@@ -489,7 +489,7 @@ CASES = [["LA1 a new object",
   "  private :take\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    box = Box.new(seen)\n" +
   "    take((box.last))\n" +
   "  end\n" +
@@ -512,7 +512,7 @@ CASES = [["LA1 a new object",
   "  private :take\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    seen << 2\n" +
   "    take((Integer(\"1\", exception: seen.last)))\n" +
   "  end\n" +
@@ -535,7 +535,7 @@ CASES = [["LA1 a new object",
   "  private :take\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    raise Held.new(seen)\n" +
   "  rescue Held => e\n" +
   "    take((e.top))\n" +
@@ -556,7 +556,7 @@ CASES = [["LA1 a new object",
   "  private :take\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    box = Set.new([1])\n" +
   "    box.add(seen.last)\n" +
   "    take((box.to_a.last))\n" +
@@ -577,7 +577,7 @@ CASES = [["LA1 a new object",
   "  def keep = @kept = 1\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    seen.size\n" +
   "    instance_variable_set(:@kept, seen.last)\n" +
   "    take((@kept))\n" +
@@ -597,7 +597,7 @@ CASES = [["LA1 a new object",
   "  private :take\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    box = Box.new\n" +
   "    box.put(seen.last)\n" +
   "    take((box.held))\n" +
@@ -622,7 +622,7 @@ CASES = [["LA1 a new object",
   "  private :take\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    box = Box.new\n" +
   "    box.held = seen.last\n" +
   "    take((box.held))\n" +
@@ -647,7 +647,7 @@ CASES = [["LA1 a new object",
   "  private :take\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    box = Pair.new(1)\n" +
   "    box.a = seen.last\n" +
   "    take((box.a))\n" +
@@ -670,7 +670,7 @@ CASES = [["LA1 a new object",
   "  private :take\n" +
   "  def fill(x)\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    x = seen.last\n" +
   "    take((super))\n" +
   "  end\n" +
@@ -690,13 +690,13 @@ CASES = [["LA1 a new object",
   "  def one(x) = x\n" +
   "  def pick(*)\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    seen.size\n" +
   "    take((one(*)))\n" +
   "  end\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    pick(*seen)\n" +
   "  end\n" +
   "end\n",
@@ -715,13 +715,13 @@ CASES = [["LA1 a new object",
   "  def one(x) = x\n" +
   "  def pick(...)\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    seen.size\n" +
   "    take((one(...)))\n" +
   "  end\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    pick(seen.last)\n" +
   "  end\n" +
   "end\n",
@@ -740,7 +740,7 @@ CASES = [["LA1 a new object",
   "  def one(top:) = top\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    top = seen.last\n" +
   "    take((one(top:)))\n" +
   "  end\n" +
@@ -760,13 +760,13 @@ CASES = [["LA1 a new object",
   "  def pick = yield\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    seen.size\n" +
   "    take((pick { newest }))\n" +
   "  end\n" +
   "  def newest\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    seen.last\n" +
   "  end\n" +
   "end\n",
@@ -784,7 +784,7 @@ CASES = [["LA1 a new object",
   "  private :take\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    top = 1\n" +
   "    2.times do\n" +
   "      take((top))\n" +
@@ -806,7 +806,7 @@ CASES = [["LA1 a new object",
   "  private :take\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    top = 1\n" +
   "    top &&= seen.last\n" +
   "    take((top))\n" +
@@ -826,7 +826,7 @@ CASES = [["LA1 a new object",
   "  private :take\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    Thread.current[:top] = seen.last\n" +
   "    take((Thread.current[:top]))\n" +
   "  end\n" +
@@ -845,7 +845,7 @@ CASES = [["LA1 a new object",
   "  private :take\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    take((top))\n" +
   "  ensure\n" +
   "    @kept = seen.last\n" +
@@ -866,7 +866,7 @@ CASES = [["LA1 a new object",
   "  private :take\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    seen.size\n" +
   "    @title = 1; take((seen.last))\n" +
   "  end\n" +
@@ -885,7 +885,7 @@ CASES = [["LA1 a new object",
   "  private :take\n" +
   "  def fill\n" +
   "    seen = [1]\n" +
-  "    seen << \"s\"\n" +
+  "    seen.concat(rows)\n" +
   "    seen.size\n" +
   "    /(?<top>x)/ =~ \"a\"\n" +
   "    take((top))\n" +
