@@ -150,7 +150,8 @@ module Sigfactory
     #: (Prism::CallNode) -> Array[Symbol]
     def sent(node)
       first = node.arguments&.arguments&.first
-      SENDS.include?(node.name) && (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)) ? [first.unescaped.to_sym] : []
+      # Bytes that are no text name no method.
+      SENDS.include?(node.name) && (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)) && first.unescaped.valid_encoding? ? [first.unescaped.to_sym] : []
     end
 
     # The names of the defs that a call may run: its own, the one it sends, the
@@ -318,7 +319,7 @@ module Sigfactory
     def made(node)
       return [] unless node.receiver.nil?
 
-      names = (node.arguments&.arguments || []).filter_map { _1.unescaped if _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) }
+      names = (node.arguments&.arguments || []).filter_map { _1.unescaped if _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) }.select(&:valid_encoding?)
       case node.name
       when :attr_reader, :attr then readers = true
       when :attr_writer then writers = true
