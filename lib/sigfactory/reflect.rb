@@ -4321,7 +4321,7 @@ def self.check_scripts = @check_scripts
       $LOADED_FEATURES.sort.each do |feature|
         next unless feature.end_with?(".rb") && (file = real(feature)) && (at = placed.call(file))
 
-        text = File.read(file, encoding: "UTF-8")
+        text = Inputs.text(file)
         library = at.split.first.to_s
         traced << library if BindingUses.traces?(text)
         any, block = BindingUses.places(text, asserts: at == BindingUses::ASSERTIONS_FILE)
@@ -4339,7 +4339,7 @@ def self.check_scripts = @check_scripts
         ran = file[/\A\(eval at (.+):\d+\)\z/, 1]
         path = real(ran || file) or return { binding_writer: "#{name} #{file}", block_binding_writer: nil }
         at = placed.call(path) or next
-        by_block[at] ||= "#{at}:#{line}" if ran || BindingUses.own?(File.read(path, encoding: "UTF-8"), line)
+        by_block[at] ||= "#{at}:#{line}" if ran || BindingUses.own?(Inputs.text(path), line)
       end
       { binding_writer: nil, block_binding_writer: by_block.values.first }
     end

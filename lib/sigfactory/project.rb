@@ -831,7 +831,7 @@ module Sigfactory
     def own_text(path)
       @said_anew.fetch(path) do
         @written_out[path] || begin
-          text = File.read(File.join(@root, path), encoding: "UTF-8")
+          text = Inputs.text(File.join(@root, path))
           # One object while the file says the same: Trees knows a text by it.
           @read_texts[path] == text ? @read_texts.fetch(path) : @read_texts[path] = text
         end

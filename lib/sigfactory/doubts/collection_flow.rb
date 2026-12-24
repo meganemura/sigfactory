@@ -8,7 +8,6 @@ require_relative "../results"
 require_relative "widened"
 require_relative "../trees"
 require "set"
-require_relative "../trees"
 
 module Sigfactory
   # A container type at construction is not evidence for its contents
