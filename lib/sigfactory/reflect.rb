@@ -5218,6 +5218,12 @@ def self.check_scripts = @check_scripts
     CHAINS = { validate: %i[before after around], validation: %i[before after], save: %i[before around],
                create: %i[before around], update: %i[before around], initialize: %i[after] }.freeze #: Hash[Symbol, Array[Symbol]]
 
+    # The callbacks of a class by their chain; none where it has no
+    # callbacks, as a controller right below ActionController::Metal.
+    # @rbs klass: untyped
+    #: (untyped) -> untyped
+    def self.chains(klass) = klass.respond_to?(:__callbacks) ? klass.__callbacks : {}
+
     # The callbacks of CHAINS that the model holds, from its own class
     # body, its concerns, its superclasses, and gems alike: the booted
     # class is the one place that has them all. A callback that is a
@@ -5232,7 +5238,7 @@ def self.check_scripts = @check_scripts
     #: (untyped, String) -> Array[Hash[Symbol, untyped]]
     def self.callbacks(klass, root)
       CHAINS.flat_map do |chain, kinds|
-        chain_of = klass.__callbacks[chain] or next []
+        chain_of = chains(klass)[chain] or next []
         chain_of.flat_map do |callback|
           next [] unless kinds.include?(callback.kind)
 
@@ -5930,7 +5936,7 @@ def self.check_scripts = @check_scripts
     #: (untyped, Symbol) ?{ (untyped) -> bool } -> Array[Hash[Symbol, untyped]]
     def self.action_callbacks(klass, kind)
       filter = defined?(AbstractController::Callbacks::ActionFilter) ? AbstractController::Callbacks::ActionFilter : nil #: Class?
-      chain = klass.__callbacks[:process_action] or return []
+      chain = chains(klass)[:process_action] or return []
       chain.filter_map do |callback|
         next unless callback.kind == kind && (!block_given? || yield(callback))
 
@@ -5962,7 +5968,7 @@ def self.check_scripts = @check_scripts
     def self.after_raise?(klass, root)
       return true if klass.respond_to?(:rescue_handlers) && !klass.rescue_handlers.empty?
 
-      chain = klass.__callbacks[:process_action] or return false
+      chain = chains(klass)[:process_action] or return false
       chain.any? { _1.kind == :around && !library_callback?(klass, _1, root) }
     end
 

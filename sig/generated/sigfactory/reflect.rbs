@@ -2097,6 +2097,12 @@ module Sigfactory
     # and after initialize. A record from `new` is in this state too.
     CHAINS: Hash[Symbol, Array[Symbol]]
 
+    # The callbacks of a class by their chain; none where it has no
+    # callbacks, as a controller right below ActionController::Metal.
+    # @rbs klass: untyped
+    # : (untyped) -> untyped
+    def self.chains: (untyped) -> untyped
+
     # The callbacks of CHAINS that the model holds, from its own class
     # body, its concerns, its superclasses, and gems alike: the booted
     # class is the one place that has them all. A callback that is a

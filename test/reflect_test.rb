@@ -219,6 +219,15 @@ class ReflectTest < Minitest::Test
     assert_equal [field[:untyped]], left.map { _1[:reason] }
   end
 
+  # A controller right below ActionController::Metal, as one that only
+  # redirects may be, has no callbacks.
+  def test_a_class_without_callbacks_has_none
+    bare = Class.new
+    assert_empty Sigfactory::Reflect.callbacks(bare, "/app")
+    assert_empty Sigfactory::Reflect.action_callbacks(bare, :before)
+    refute Sigfactory::Reflect.after_raise?(bare, "/app")
+  end
+
   # Rails defines the reader of a through association whose through: names
   # no association, and reading it raises, so its target stays untyped. The
   # foreign key is never asked for: it raises on such an association too.
