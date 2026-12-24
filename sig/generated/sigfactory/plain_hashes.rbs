@@ -1,0 +1,123 @@
+# Generated from lib/sigfactory/plain_hashes.rb with RBS::Inline
+
+module Sigfactory
+  # The reads of a hash that ask the key for `hash` and `eql?` alone, which
+  # every object answers. A hash of Ruby's own does more only where it was
+  # made with a block, which gets the key. So the hash has to be one that the
+  # texts show: a literal, or a constant or an instance variable that every text
+  # writes as one. One that is not frozen counts only where no text hands it to
+  # other code, since `replace` gives it the block of another hash. It is pure: the app's texts in, whether a call is such a read
+  # out. It knows Prism and nothing of the checker or files.
+  class PlainHashes
+    # The methods of a hash that look for a key. What `fetch` gives in place
+    # of a missing one is another place of the call. With nothing there, it
+    # refuses every key that the hash does not hold, so a class could be written.
+    READS: Set[Symbol]
+
+    # Methods of a list that give a new hash, made with no block of its own.
+    MADE: Set[Symbol]
+
+    # What gives a hash a block after it was made.
+    CHANGED: Regexp
+
+    # What gives back the hash itself, and to no other code.
+    SELVES: Set[Symbol]
+
+    # What a text may call on such a hash and still be the only one to have it.
+    USES: Set[Symbol]
+
+    # What gives a class the methods of a module.
+    MIXERS: Set[Symbol]
+
+    WRITERS: Set[Symbol]
+
+    # What may run its block on an object of another class.
+    ELSEWHERE: Set[Symbol]
+
+    @replaced: ^(Symbol) -> bool
+
+    @owners: Set[String]
+
+    @reads: Set[[ Symbol, Integer ]]
+
+    @lists: Set[String]
+
+    @names: Set[String]
+
+    # @rbs texts: Hash[String, String] -- every text of the app
+    # @rbs replaced: ^(Symbol) -> bool -- whether the app may give a name of Ruby's own a method of its own
+    # @rbs held: ^() -> Set[String]? -- the instance variables that code writes with no such line, nil where it may be any
+    # : (Hash[String, String] texts, ^(Symbol) -> bool replaced, ?held: ^() -> Set[String]?) -> void
+    def initialize: (Hash[String, String] texts, ^(Symbol) -> bool replaced, ?held: ^() -> Set[String]?) -> void
+
+    # Whether a call only looks for its first argument in such a hash.
+    # : (Prism::CallNode call) -> bool
+    def reads?: (Prism::CallNode call) -> bool
+
+    private
+
+    # : (Prism::node? node) -> bool
+    def hash?: (Prism::node? node) -> bool
+
+    # Those of the constants that some text does more with than USES.
+    # : (Hash[String, String] texts, Set[String] names) -> Set[String]
+    def handed_constants: (Hash[String, String] texts, Set[String] names) -> Set[String]
+
+    # Whether the hash at the end of the path may reach other code there.
+    # : (Array[Prism::node] path) -> bool
+    def handed?: (Array[Prism::node] path) -> bool
+
+    # Whether the value at the end of the path goes on to anything.
+    # : (Array[Prism::node] path) -> bool
+    def given?: (Array[Prism::node] path) -> bool
+
+    # The reads of an instance variable that holds such a hash, each by its name
+    # and where it starts, which has to be so in every text that reads the name
+    # there. The variable is one of a class that takes nothing from another
+    # and gives nothing to one, so its objects run the lines of its own
+    # statements alone. A line that may run on an object of any class, as one of
+    # a module does, counts on each of them.
+    # : (Hash[String, String] texts, ^() -> Set[String]? held) -> Set[[Symbol, Integer]]
+    def reads: (Hash[String, String] texts, ^() -> Set[String]? held) -> Set[[ Symbol, Integer ]]
+
+    # Adds the last part of the name of each class, and of each one that takes
+    # something from another or gives something to one.
+    # : (Prism::node tree, Set[String] classes, Set[String] shared) -> void
+    def shared: (Prism::node tree, Set[String] classes, Set[String] shared) -> void
+
+    # Adds what each line does with an instance variable, by the class it
+    # stands in, and to loose what it writes on an object of a class that it
+    # does not show, and each one that it hands on. False where a writer hides its name there.
+    # : (Prism::node tree, Set[String] classes, Hash[[String, Symbol], Array[bool]] writes, Hash[[Symbol, Integer], Array[String?]] reads, Set[Symbol] loose, Set[String] shared) -> bool
+    def stored: (Prism::node tree, Set[String] classes, Hash[[ String, Symbol ], Array[bool]] writes, Hash[[ Symbol, Integer ], Array[String?]] reads, Set[Symbol] loose, Set[String] shared) -> bool
+
+    # Adds the variables of a line such as `attr_accessor :name`, whose value
+    # is what the writer is called with. False where no text shows the class,
+    # and the line does not name them.
+    # : (Prism::CallNode call, String? owner, Hash[[String, Symbol], Array[bool]] writes, Set[Symbol] loose, Set[String] shared) -> bool
+    def written_by: (Prism::CallNode call, String? owner, Hash[[ String, Symbol ], Array[bool]] writes, Set[Symbol] loose, Set[String] shared) -> bool
+
+    # Whether the body of a class mixes nothing in.
+    # : (Prism::node? body) -> bool
+    def alone?: (Prism::node? body) -> bool
+
+    # A hash written out, `Hash.new` with no block, or one that a list is made to.
+    # : (Prism::node node) -> bool
+    def made?: (Prism::node node) -> bool
+
+    # Each constant that a text writes, with its value where that is one node.
+    # : (Prism::node node) -> Array[[String, Prism::node?]]
+    def writes: (Prism::node node) -> Array[[ String, Prism::node? ]]
+
+    # A hash that is written out, or one that a list written out is made to.
+    # : (Prism::node? node) -> bool
+    def plain?: (Prism::node? node) -> bool
+
+    # A list that is written out, or a constant that every text writes as one.
+    # : (Prism::node? node) -> bool
+    def list?: (Prism::node? node) -> bool
+
+    # : (Prism::CallNode node) -> bool
+    def frozen?: (Prism::CallNode node) -> bool
+  end
+end

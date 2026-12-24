@@ -196,6 +196,11 @@ module Sigfactory
     # : (untyped) -> Array[untyped]
     def self.ancestors_of: (untyped) -> Array[untyped]
 
+    # The name a sentence gives a module, or what it is when it has none.
+    # @rbs value: untyped
+    # : (untyped) -> String
+    def self.module_text: (untyped) -> String
+
     # Whether the value is a class or a module, by what Ruby says of it.
     # @rbs value: untyped
     # : (untyped) -> bool
@@ -1403,10 +1408,16 @@ module Sigfactory
     # of the app inherits from, so a reader of two families of the app's
     # classes knows that no class of the app stands above that class. A
     # superclass never changes, so what the boot shows holds on. A class
-    # with no name is left out: no text names it.
+    # with no name is left out: no text names it. The boot loads no test, so
+    # a class that the checked code names counts too, where each place that
+    # writes its path means that class: a test inherits from
+    # ActionDispatch::IntegrationTest, and with no word of what stands above
+    # it, a variable of a test could be one of a controller.
     # @rbs namespaces: Array[Hash[Symbol, untyped]]
-    # : (Array[Hash[Symbol, untyped]]) -> Hash[String, Array[String]]
-    def self.lineages: (Array[Hash[Symbol, untyped]]) -> Hash[String, Array[String]]
+    # @rbs reader: Namespaces
+    # @rbs referenced: Array[Hash[String, untyped]]
+    # : (Array[Hash[Symbol, untyped]], Namespaces, Array[Hash[String, untyped]]) -> Hash[String, Array[String]]
+    def self.lineages: (Array[Hash[Symbol, untyped]], Namespaces, Array[Hash[String, untyped]]) -> Hash[String, Array[String]]
 
     # The name Signatures gives the singleton class of Rails.application
     # where the object answers methods of its own (Facts::APPLICATION_OBJECT).
@@ -1458,6 +1469,12 @@ module Sigfactory
     # : () -> Array[String]
     def self.nil_answers: () -> Array[String]
 
+    # The name of every public method that any class answers, and
+    # method_missing where a library gives classes one. A class of the app
+    # answers its own beside them, and any other name raises.
+    # : () -> Array[String]
+    def self.class_answers: () -> Array[String]
+
     # Which classes of the app give their objects another raise or fail than
     # Kernel's, as `Shop::Job#raise`, and which classes and modules answer
     # another one themselves, as `Shop::Job.raise`. Each is written with
@@ -1478,8 +1495,9 @@ module Sigfactory
     # after every class of Rails is.
     # @rbs root: String
     # @rbs models: Array[untyped]
-    # : (String, Array[untyped]) -> Hash[String, Hash[Symbol, untyped]]
-    def self.every_answers: (String, Array[untyped]) -> Hash[String, Hash[Symbol, untyped]]
+    # @rbs cache: String
+    # : (String, Array[untyped], String) -> Hash[String, Hash[Symbol, untyped]]
+    def self.every_answers: (String, Array[untyped], String) -> Hash[String, Hash[Symbol, untyped]]
 
     # The Ruby files of the libraries that this process has not loaded and
     # that a require, or the autoloader of an engine, may load by their
@@ -1500,8 +1518,9 @@ module Sigfactory
     # handed, which may be one of the asked ones (NameDefiners).
     # @rbs root: String
     # @rbs asked: Array[String]
-    # : (String, Array[String]) -> Array[Hash[Symbol, untyped]]
-    def self.name_definers: (String, Array[String]) -> Array[Hash[Symbol, untyped]]
+    # @rbs cache: String
+    # : (String, Array[String], String) -> Array[Hash[Symbol, untyped]]
+    def self.name_definers: (String, Array[String], String) -> Array[Hash[Symbol, untyped]]
 
     # The belongs_to associations of each model whose writer is Active
     # Record's own on the model and on every model below it, each with the
@@ -1529,6 +1548,20 @@ module Sigfactory
     # as it does when an app boots in production.
     # : () -> Array[String]
     def self.stand_ins: () -> Array[String]
+
+    # The methods of Rails that hand their argument to an object which an
+    # app can put another in the place of, where some class of the app holds
+    # one that is not Rails' own: the sanitizer of a view, and the verifier
+    # of the signed ids of a model. What Rails' object asks of the argument
+    # says nothing of that one. Each class can hold its own.
+    # : () -> Array[String]
+    def self.other_holders: () -> Array[String]
+
+    # Whether each of these classes holds an object of Rails' own. One that
+    # cannot say counts as one that does not.
+    # @rbs classes: Array[untyped]
+    # : (Array[untyped]) { (untyped) -> boolish } -> bool
+    def self.own_holders?: (Array[untyped]) { (untyped) -> boolish } -> bool
 
     # Each of the methods of Ruby's own that something outside Ruby has
     # written again, on the class or on one below it, as SafeBuffer does
@@ -1561,8 +1594,10 @@ module Sigfactory
     # : (Array[String], Array[String]) -> Hash[String, Array[Array[String?]?]]
     def self.library_calls: (Array[String], Array[String]) -> Hash[String, Array[Array[String?]?]]
 
-    # The public methods of the app's own that take an argument, each as its
-    # name and what it takes.
+    # The methods of the app's own that take an argument and that code outside
+    # the app may run, each as its name and what it takes: the public ones, and
+    # a class's own private ones, since a library's module that goes into the
+    # class, or its block of `included`, calls them on self.
     # @rbs namespaces: Array[Hash[Symbol, untyped]]
     # : (Array[Hash[Symbol, untyped]]) -> Array[[String, Array[[String, String?]]]]
     def self.taking: (Array[Hash[Symbol, untyped]]) -> Array[[ String, Array[[ String, String? ]] ]]
@@ -1570,9 +1605,13 @@ module Sigfactory
     # The first place in the files of the libraries that may run each of the
     # methods with what it passes (LibraryNames), nil where none does.
     # @rbs methods: Array[[String, Array[[String, String?]]]]
+    # What one method gets does not hang on the others, so each answer is kept
+    # by the method, under all the texts in their order, and a boot after a
+    # change of the app reads them for the methods that are new.
     # @rbs files: Array[String]
-    # : (Array[[String, Array[[String, String?]]]], Array[String]) -> Array[Hash[Symbol, untyped]]
-    def self.library_runs: (Array[[ String, Array[[ String, String? ]] ]], Array[String]) -> Array[Hash[Symbol, untyped]]
+    # @rbs cache: LibraryCache
+    # : (Array[[String, Array[[String, String?]]]], Array[String], LibraryCache) -> Array[Hash[Symbol, untyped]]
+    def self.library_runs: (Array[[ String, Array[[ String, String? ]] ]], Array[String], LibraryCache) -> Array[Hash[Symbol, untyped]]
 
     # The files of the bundle and of Ruby that are not Ruby files and may
     # call a method: a template, a task, and a compiled library.
@@ -1700,6 +1739,15 @@ module Sigfactory
     # first use, so they are loaded here first.
     # : () -> Array[String]
     def self.route_helpers: () -> Array[String]
+
+    # The route helpers whose method Rails makes from a named route. One of
+    # `direct` runs the app's own block on its arguments, so nothing is
+    # known of what it asks of them. Both are blocks of Rails' own file, and
+    # Rails says which is which nowhere in public, so each is told by the
+    # def its block is written in, for the helper Ruby runs now.
+    # @rbs names: Array[String]
+    # : (Array[String]) -> Array[String]
+    def self.named_route_helpers: (Array[String]) -> Array[String]
 
     # The names of route helpers that a method of the process has besides
     # the ones a set of routes makes, each with the modules that hold it:
@@ -2621,6 +2669,8 @@ module Sigfactory
 
       @files: Set[String]
 
+      @given_back: String?
+
       VISIBILITIES: Array[Symbol]
 
       MODULE_NAME: UnboundMethod
@@ -2658,8 +2708,9 @@ module Sigfactory
       LITERAL_METHODS: Hash[Class, Array[Symbol]]
 
       # The constants the app's files set in the classes and modules read,
-      # by path, with the class of the value, where it is one of PLAIN with
-      # no method of its own. One is left out where a read that can find it
+      # by path, with the class of the value, where it has no method of its
+      # own and is one of PLAIN, a Duration, or of a class that Ruby's own
+      # `new` makes. One is left out where a read that can find it
       # can find a constant of the name from outside the app's files too: a
       # read before the app's assignment runs, or after a later mixin, could
       # give that one. So is a name that holds a value of another class in
@@ -2667,6 +2718,18 @@ module Sigfactory
       # read, or one around it, answers const_missing itself.
       # : () -> Hash[String, String]
       def held_constants: () -> Hash[String, String]
+
+      # Whether each object of the class that a call of `new` gives is one of
+      # that very class: `new` is Ruby's own. A text has a `new` of its own, also
+      # Ruby's, and one marked as safe is made by its class too.
+      #
+      # A class with a `coerce` or a `method_missing` of its own is left out:
+      # its object stands in for another, as a Duration does for its number in
+      # `Time.now - 5.minutes`, and signatures have no word for that. Only the
+      # sums of a Duration are known (DurationSums), so it is asked by name.
+      # @rbs kind: untyped
+      # : (untyped) -> bool
+      def made_plainly?: (untyped) -> bool
 
       # For each of the held constants whose name a module outside the app's
       # files holds too, by path, the last names of the modules that bring
@@ -2824,6 +2887,15 @@ module Sigfactory
       # : (untyped) -> Array[Hash[Symbol, untyped]]
       def library_methods: (untyped) -> Array[Hash[Symbol, untyped]]
 
+      # The private methods that a library's module answers on itself too, by
+      # the same def, as module_function leaves Active Support's json_escape
+      # in ERB::Util: code that mixes the module in calls each of them with
+      # no receiver, as every view does. Another private method is the
+      # library's inside.
+      # @rbs klass: untyped
+      # : (untyped) -> Array[Hash[Symbol, untyped]]
+      def own_copies: (untyped) -> Array[Hash[Symbol, untyped]]
+
       # @rbs modules: Array[untyped]
       # : (Array[untyped]) -> Array[String]
       def names_of: (Array[untyped]) -> Array[String]
@@ -2956,10 +3028,12 @@ module Sigfactory
       # The constants of the module with their values, sorted by name,
       # leaving out each one that cannot load: a gem's autoload under a
       # namespace the app opens can require a library the bundle does not
-      # hold, and such a constant is the gem's, not the app's.
+      # hold, and such a constant is the gem's, not the app's. hidden are the
+      # names of private constants to ask it for as well.
       # @rbs mod: untyped
-      # : (untyped) -> Array[[Symbol, untyped]]
-      def loadable: (untyped) -> Array[[ Symbol, untyped ]]
+      # @rbs hidden: Array[Symbol]
+      # : (untyped, ?Array[Symbol]) -> Array[[Symbol, untyped]]
+      def loadable: (untyped, ?Array[Symbol]) -> Array[[ Symbol, untyped ]]
 
       # The value when it is a class or module whose name is the path: not an
       # alias of one named elsewhere. A constant can hold any object, one
@@ -3033,6 +3107,76 @@ module Sigfactory
       # @rbs mod: untyped
       # : (untyped) -> Array[Hash[Symbol, untyped]]
       def forwarded: (untyped) -> Array[Hash[Symbol, untyped]]
+
+      # deliver_later hands an action's arguments to the mailer's delivery
+      # job, and the job calls the class method again with what Active Job
+      # gives back. That is what the contract on it says only where the job
+      # is Action Mailer's own and Action Mailer runs the action (queued).
+      # "exact" then, else why not; for a job, what queued says of it; nil
+      # for any other class.
+      # @rbs mod: untyped
+      # : (untyped) -> String?
+      def delivered_later: (untyped) -> String?
+
+      # The methods between the call of an action on a mailer's class and the
+      # action, on the mailer, on its class, and on the message that the class
+      # gives.
+      ACTED: Array[Symbol]
+
+      ASKED: Array[Symbol]
+
+      SENT: Array[Symbol]
+
+      # What may hand an action other arguments than the call on the class
+      # passes, nil for none.
+      # @rbs mod: untyped
+      # : (untyped) -> String?
+      def mailed: (untyped) -> String?
+
+      # The methods of Active Job between a call that names a job and its
+      # perform. HANDED take the arguments themselves, so no other
+      # definition may stand in front of them; THROUGH may be wrapped by one
+      # that hands on what it was given (HandsOn).
+      HANDED: Array[Symbol]
+
+      THROUGH: Array[Symbol]
+
+      BUILDS: Array[Symbol]
+
+      # Whether a job's perform gets the arguments of the call that names the
+      # job, as Active Job gives them back where the call goes through the
+      # queue: every method on the way is Active Job's own, the app registers
+      # no Global ID locator, and every serializer is Active Job's own, since
+      # one of the app may claim a subclass of String. "exact", else why not.
+      # @rbs job: untyped
+      # : (untyped) -> String
+      def queued: (untyped) -> String
+
+      # What may give back another value than the one that went through the
+      # queue, though every method of the job is Active Job's own: a method
+      # put in front of one of the modules that read and write the arguments,
+      # or a model that gives the Global ID of another record.
+      # @rbs locator: untyped
+      # : (untyped) -> String?
+      def given_back: (untyped) -> String?
+
+      # @rbs mod: untyped
+      # @rbs name: Symbol
+      # : (untyped, Symbol) -> bool
+      def found?: (untyped, Symbol) -> bool
+
+      # What stands in front of the gems' own method, or in its place, nil
+      # when nothing does that may change what it takes. Ruby's own
+      # definitions at the end of the chain, as Class#new, are no change.
+      # @rbs method: untyped
+      # @rbs gems: Array[String]
+      # @rbs wrapped: bool
+      # : (untyped, Array[String], ?wrapped: bool) -> String?
+      def displacing: (untyped, Array[String], ?wrapped: bool) -> String?
+
+      # @rbs name: String
+      # : (String) -> String?
+      def gem_folder: (String) -> String?
 
       # Only Rails knows the lookup order, including inherited views.
       # : (untyped) -> Array[String]

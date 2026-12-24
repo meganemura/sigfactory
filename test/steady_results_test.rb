@@ -203,6 +203,303 @@ class SteadyResultsTest < Minitest::Test
     end
   end
 
+  # Ruby calls to_s, to_ary, ==, and others where the text names no method. One
+  # that writes is a change, and one that only reads is none.
+  def test_a_method_that_ruby_calls_by_itself_is_a_change_where_it_writes
+    forms = { "text" => ["to_s", "\"\#{self}\""], "symbol" => ["to_s", ":\"\#{self}\""], "written" => ["to_s", "format(\"%s\", self)"], "name" => ["to_s", "one = self\n\"\#{one}\""],
+              "parts" => ["to_ary", "a, b = self"], "splat" => ["to_a", "[*self]"], "unequal" => ["==(o)", "self != 1"], "asked" => ["===(o)", "case 1\nwhen self then 1\nend"],
+              "pattern" => ["deconstruct", "case self\nin [x] then 1\nend"], "keys" => ["deconstruct_keys(_)", "self => { a: }"], "key" => ["hash", "{ self => 1 }"] }
+    [["clear.to_s", forms.keys.sort], ["1.to_s", []], ["(@seen ||= 1).to_s", []]].each do |body, told|
+      text = forms.map do |name, (asked, code)|
+        "class #{name.capitalize}\n  attr_reader :note\n  def set = @note = \"abc\"\n  def clear = @note = nil\n  def #{asked} = #{body}\n  def #{name}\n    return \"\" unless note\n    #{code}\n    note.upcase\n  end\nend\n"
+      end.join
+      run_on(text) { |_, _, output| assert_equal told, output.lines.grep(/can be nil here/).map { |line| text.lines.first(line[/:(\d+):/, 1].to_i).join.scan(/def (\w+)$/).flatten.last }.sort, output }
+    end
+  end
+
+  # Ruby calls some methods with no call in the text. Such a place counts only
+  # where the project's own method of that name changes something: most texts
+  # hold one that does not, as the to_s of this desk.
+  def test_a_method_that_ruby_calls_itself_and_that_changes_something_is_refused
+    text = <<~'APP'
+      class Desk
+        attr_reader :note
+
+        def initialize(size) = @note = ("a b" if size > 1)
+        def drop = @note = nil
+        def to_s = "desk #{note}"
+        def to_ary = [drop, 1]
+        def to_a = [drop]
+        def to_str = drop.to_s
+        def ===(other) = other.nil? && drop.nil?
+        def self.===(desk) = desk.drop.nil?
+        def deconstruct_keys(_) = { size: drop }
+        def exception(*) = StandardError.new(drop.to_s)
+
+        def bad_pair
+          return "" unless note
+
+          a, b = self
+          note.upcase
+        end
+
+        def bad_splat
+          return "" unless note
+
+          [*self]
+          note.upcase
+        end
+
+        def bad_join
+          return "" unless note
+
+          "a" + self
+          note.upcase
+        end
+
+        def bad_when
+          return "" unless note
+
+          case 1
+          when self then 1
+          end
+          note.upcase
+        end
+
+        def bad_class
+          return "" unless note
+
+          case self
+          when self.class then 1
+          end
+          note.upcase
+        end
+
+        def bad_pattern
+          return "" unless note
+
+          self => { size: }
+          note.upcase
+        end
+
+        def bad_raise
+          return "" unless note
+
+          begin
+            raise self
+          rescue StandardError
+            note.upcase
+          end
+        end
+
+        def ok_text
+          return "" unless note
+
+          "#{self}"
+          note.upcase
+        end
+
+        def ok_format
+          return "" unless note
+
+          "#{note} #{1 + 1}"
+          a, b = [1, 2]
+          case a
+          when 1, String then b
+          end
+          note.upcase
+        end
+      end
+    APP
+    run_on(text) { |_, refused, output| assert_equal %w[bad_class bad_join bad_pair bad_pattern bad_raise bad_splat bad_when], refused, output }
+  end
+
+  def test_a_to_s_that_changes_something_is_refused_in_a_text
+    text = <<~'APP'
+      class Desk
+        attr_reader :note
+
+        def initialize(size) = @note = ("a b" if size > 1)
+        def drop = @note = nil
+        def to_s = drop.to_s
+
+        def bad_text
+          return "" unless note
+
+          "#{self}"
+          note.upcase
+        end
+
+        def bad_format
+          return "" unless note
+
+          format("%s", self)
+          note.upcase
+        end
+
+        def bad_different
+          desk = Desk.new(2)
+          return "" unless desk.note
+
+          print(desk)
+          desk.note.upcase
+        end
+
+        def ok_text
+          return "" unless note
+
+          "#{1 + 1} #{"a".upcase}"
+          note.upcase
+        end
+      end
+    APP
+    run_on(text) do |_, refused, output|
+      assert_equal %w[bad_different bad_format bad_text], refused, output
+      assert_includes output, "It was checked on line 9, but to_s, which Ruby calls for `\#{self}`, on line 11 can change it."
+    end
+  end
+
+  # A call between the two counts where the project's own methods show that it
+  # writes what the reader reads, whatever way it goes, and no other does.
+  def test_only_a_call_that_writes_what_the_reader_reads_is_refused
+    text = <<~'APP'
+      class Desk
+        attr_reader :note
+
+        def initialize(size)
+          @note = ("a b" if size > 1)
+          @name = "a b"
+          @out = $stdout
+        end
+
+        def last = @name.split.first
+        def lines = @name
+        def log(text) = @out.puts("[#{Time.now}] #{text}")
+        def heading(text, level) = "#{"#" * level} #{text.to_s.strip}"
+        def add(line) = @name.replace("b")
+        def check! = (raise ArgumentError if @name.empty?)
+        def lock = @lock ||= Mutex.new
+        def collect(out) = out << 1
+        def drop = @note = nil
+        def far = heading(near, 1)
+        def near = (drop; 1)
+        def swap(desk) = desk.drop
+        def cut(list) = list.clear
+        alias toss drop
+
+        def ok_helpers
+          return "" unless note
+
+          log("x")
+          title = heading("x", 2)
+          add("x")
+          check!
+          collect([])
+          Shelf.new(2).items.each { |item| log(item) }
+          note.upcase + title
+        end
+
+        def ok_block
+          return "" unless note
+
+          lock.synchronize { note.upcase }
+        end
+
+        def ok_new
+          return "" unless note
+
+          File.write("x", note)
+          shelf = Shelf.new(1)
+          shelf.fill
+          note.upcase
+        end
+
+        def ok_other_list
+          return "" unless last
+
+          cut(+"b")
+          last.upcase
+        end
+
+        def bad_add
+          return "" unless last
+
+          add("x")
+          last.upcase
+        end
+
+        def bad_far
+          return "" unless note
+
+          far
+          note.upcase
+        end
+
+        def bad_alias
+          return "" unless note
+
+          toss
+          note.upcase
+        end
+
+        def bad_argument
+          return "" unless note
+
+          swap(self)
+          note.upcase
+        end
+
+        def bad_send
+          return "" unless note
+
+          send(:drop)
+          note.upcase
+        end
+
+        def bad_list
+          return "" unless last
+
+          cut(@name)
+          last.upcase
+        end
+
+        def bad_reader
+          return "" unless last
+
+          lines.clear
+          last.upcase
+        end
+
+        def bad_local
+          held = @name
+          return "" unless last
+
+          held.clear
+          last.upcase
+        end
+
+        def bad_inspect
+          return "" unless note
+
+          [self].inspect
+          note.upcase
+        end
+
+        def inspect = drop.to_s
+      end
+
+      class Shelf
+        attr_reader :items
+
+        def initialize(count) = @items = Array.new(count) { "a" }
+        def fill = @items.push("b")
+      end
+    APP
+    run_on(text) do |_, refused, output|
+      assert_equal %w[bad_add bad_alias bad_argument bad_far bad_inspect bad_list bad_local bad_reader bad_send], refused, output
+    end
+  end
+
   # An object of the class may be one of the subclass, whose method answers.
   def test_an_override_that_changes_takes_the_mark_away
     text = <<~'APP'

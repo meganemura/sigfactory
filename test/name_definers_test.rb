@@ -111,8 +111,13 @@ class NameDefinersTest < Minitest::Test
         FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
         File.write(File.join(dir, path), text)
       end
-      definers = Sigfactory::NameDefiners.new(texts.keys.map { File.join(dir, _1) }, ["nil?"]) { |file| file.delete_prefix("#{dir}/").split("/").first.to_s }
-      definers.definers(within, extended).reject { %w[Data Struct].include?(_1.owner) }
+      path = File.join(dir, "kept/libraries.json")
+      cold, warm = Array.new(2) do
+        definers = Sigfactory::NameDefiners.new(texts.keys.map { File.join(dir, _1) }, ["nil?"], cache: Sigfactory::LibraryCache.new(path)) { |file| file.delete_prefix("#{dir}/").split("/").first.to_s }
+        definers.definers(within, extended).reject { %w[Data Struct].include?(_1.owner) }
+      end
+      assert_equal cold, warm, "what the last boot kept"
+      cold
     end
   end
 end

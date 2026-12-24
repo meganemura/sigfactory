@@ -52,7 +52,7 @@ class PagesSampleTest < Minitest::Test
     end
   end
 
-  def test_the_interfaces_are_measured_apart_after_the_inference
+  def test_the_forms_behind_switches_are_measured_after_the_inference
     Dir.mktmpdir do |app|
       %w[app sig/sigfactory config].each { FileUtils.mkdir_p(File.join(app, _1)) }
       File.write("#{app}/Gemfile.lock", "    steep (2.1.0)\n")
@@ -61,7 +61,7 @@ class PagesSampleTest < Minitest::Test
       stats = JSON.generate(type_coverage: { typed: 1, total: 1 }, call_coverage: { typed: 2, total: 3, incomplete: false })
       ran = []
       responses = lambda do |_, command, *, switches: {}, **|
-        ran << [command, switches["SIGFACTORY_INTERFACES"]]
+        ran << [command, switches["SIGFACTORY_BOT_RESULTS"]]
         if command == "rbs" && !switches.empty?
           File.write("#{app}/sig/sigfactory/a.rbs", "module Sigfactory\n interface _Needs_b\n  def b: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped\n end\nend\nclass A\n def f: (::Sigfactory::_Needs_b) -> String\nend")
         end
@@ -71,9 +71,9 @@ class PagesSampleTest < Minitest::Test
       sampler = PagesSample.dup
       sampler.define_singleton_method(:read, responses)
       capture_io { sampler.run(app, "a", "b", output) }
-      assert_equal [["stats", nil], ["check", nil], ["rbs", nil], ["stats", nil], ["check", nil], ["rbs", "1"], ["stats", "1"], ["check", "1"], ["rbs", "1"], ["stats", "1"], ["check", "1"]], ran
+      assert_equal [["stats", nil], ["check", nil], ["rbs", nil], ["stats", nil], ["check", nil], ["rbs", "1"], ["stats", "1"], ["check", "1"]], ran
       report = JSON.parse(File.read(output))
-      assert_equal [[1, 0, 2], [1, 0, 2], [1, 1, 2], [1, 1, 2]], report.values_at("default", "body", "interfaces", "forms").map { _1["total"].values_at("typed", "interface", "total") }
+      assert_equal [[1, 0, 2], [1, 0, 2], [1, 1, 2]], report.values_at("default", "body", "forms").map { _1["total"].values_at("typed", "interface", "total") }
     end
   end
 end

@@ -15,7 +15,10 @@ module Sigfactory
   #   a def does. Its methods stand ahead of those that the class inherits,
   #   and any class may be in `kind`. The caller says which modules
   #   (ReplacedCalls#given). A module that the texts name only where they mix
-  #   it into a class they name (`Crate.prepend(Extra)`) is Redefined's.
+  #   it into a class they name (`Crate.prepend(Extra)`) is Redefined's. One
+  #   that they mix in at the top of a text alone, as a script does with
+  #   `include Extra`, goes into Object, behind the methods of every other
+  #   class.
   # - A class or module opened again under another constant: after
   #   `Other = M`, a def in `module Other` is one of M. A def there counts
   #   for the class that the constant was given, and for any where the text
@@ -43,15 +46,19 @@ module Sigfactory
       mixed = held(trees, mixed) if mixed
       given, any = given(texts)
       placed = placed(trees, given.keys + modules.map { last(_1) }, any) #: Set[String]
-      ahead = {} #: Hash[String, Array[[Redefined::Definition, Set[String]?, String]]]
+      ahead = {} #: Hash[String, Array[[Redefined::Definition, Set[String]?, String, bool]]]
       headers = headers(trees)
+      behind = behind(texts)
+      classes = classes(trees)
       written = ->(each) { (each.owners || (headers[[each.path, each.offset]] if each.def) || []) } #: ^(Redefined::Definition) -> Array[String]
       definitions.each do |each|
         owners = written.(each).map { _1.delete_prefix("::") }
         why = nil #: String?
         on = nil #: Set[String]?
+        rooted = false
         if each.singleton != true && owners.any? { |owner| modules.include?(owner) && put?(owner, mixed, placed) }
           why = "in a module that code mixes in while it runs"
+          rooted = owners.all? { |owner| !put?(owner, mixed, placed | behind) }
         elsif (name = owners.find { |owner| owner.split("::").any? { given.key?(_1) } })
           why = "under another name of its class"
           # A namespace under another name has each class in it under one.
@@ -62,7 +69,7 @@ module Sigfactory
         end
         next unless why
 
-        (each.names || []).each { |name| (ahead[name] ||= []) << [each, on, why] if name.is_a?(String) }
+        (each.names || []).each { |name| (ahead[name] ||= []) << [each, on, why, rooted] if name.is_a?(String) }
       end
       return {} if ahead.empty?
 
@@ -71,12 +78,29 @@ module Sigfactory
         next unless (mine.def || Redefined.copy?(mine)) && (name = mine.names&.first).is_a?(String)
 
         owners = written.(mine).to_set { _1.delete_prefix("::") }
-        other, _, why = (ahead[name] || []).find do |each, on, _|
-          written.(each).none? { owners.include?(_1.delete_prefix("::")) } && (on.nil? || on.include?(ANY) || owners.any? { on.include?(last(_1)) })
+        below = !owners.empty? && owners.all? { classes.include?(_1) }
+        other, _, why = (ahead[name] || []).find do |each, on, _, rooted|
+          !(rooted && below) && written.(each).none? { owners.include?(_1.delete_prefix("::")) } && (on.nil? || on.include?(ANY) || owners.any? { on.include?(last(_1)) })
         end
         found[[mine.path, mine.line]] ||= "#{other.label} at #{other.path}:#{other.line}, #{why}, may answer for it" if other
       end
       found
+    end
+
+    # The last names of the modules that the texts read only to mix them into
+    # a class that stands there, or into Object at the top of a text. alone
+    # asks for the ones that go into Object and nowhere else: a class that a
+    # test opens to mix one in finds it ahead of what it inherits, and the
+    # booted app does not show it there.
+    # @rbs texts: Hash[String, String]
+    # @rbs alone: bool
+    #: (Hash[String, String], ?alone: bool) -> Set[String]
+    def self.behind(texts, alone: false)
+      return Set.new if texts.each_value.any? { Redefined.runs_text?(_1) }
+
+      trees = texts.transform_values { Prism.parse(_1).value }
+      given, any = given(texts)
+      placed(trees, given.keys + trees.each_value.flat_map { Redefined.modules_in(_1).first.map { |name| last(name) } }, any, root: true, stand: !alone)
     end
 
     # The name that the text writes for the class or module around each def,
@@ -101,6 +125,27 @@ module Sigfactory
       found
     end
 
+    # The full names that the texts open as a class each time, but for Ruby's
+    # own roots, which an include at the top of a text goes into.
+    # @rbs trees: Hash[String, Prism::Node]
+    #: (Hash[String, Prism::Node]) -> Set[String]
+    def self.classes(trees)
+      found = Set.new #: Set[String]
+      others = Set.new(%w[Object Kernel BasicObject]) #: Set[String]
+      trees.each_value do |tree|
+        pending = [[tree, nil]] #: Array[[Prism::Node, String?]]
+        pending.each do |node, around|
+          if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
+            name = node.constant_path.slice
+            around = name.start_with?("::") ? name.delete_prefix("::") : [around, name].compact.join("::")
+            (node.is_a?(Prism::ClassNode) ? found : others) << around
+          end
+          node.compact_child_nodes.each { pending << [_1, around] }
+        end
+      end
+      found - others
+    end
+
     # Whether code puts a module into a class that the text does not name. The
     # class methods of a concern go where the concern goes.
     # @rbs owner: String
@@ -119,6 +164,17 @@ module Sigfactory
     # @rbs mixed: Set[String]
     #: (Hash[String, Prism::Node], Set[String]) -> Set[String]?
     def self.held(trees, mixed)
+      inside = inside(trees)
+      found = mixed.to_a
+      found.each { |name| found.concat(inside.fetch(name, Set.new).to_a - found) }
+      found.include?(ANY) ? nil : found.to_set
+    end
+
+    # The last names of what the texts mix into each class or module, by its
+    # last name, with ANY for what no constant names.
+    # @rbs trees: Hash[String, Prism::Node]
+    #: (Hash[String, Prism::Node]) -> Hash[String, Set[String]]
+    def self.inside(trees)
       inside = {} #: Hash[String, Set[String]]
       trees.each_value do |tree|
         pending = [[tree, nil]] #: Array[[Prism::Node, String?]]
@@ -132,9 +188,7 @@ module Sigfactory
           node.compact_child_nodes.each { pending << [_1, name] }
         end
       end
-      found = mixed.to_a
-      found.each { |name| found.concat(inside.fetch(name, Set.new).to_a - found) }
-      found.include?(ANY) ? nil : found.to_set
+      inside
     end
 
     # @rbs node: Prism::Node?
@@ -145,12 +199,16 @@ module Sigfactory
     # a class that stands there: one written before the call, by a name that
     # no text gives another class or a module, or the one whose body holds the call. The
     # call is a statement of that body, or of the top of a text: one in a def
-    # runs after the signatures are read.
+    # runs after the signatures are read. root asks for the ones that the top
+    # of a text mixes into Object by an include or an extend with no receiver,
+    # and stand for the ones of a class.
     # @rbs trees: Hash[String, Prism::Node]
     # @rbs renamed: Array[String]
     # @rbs any: Set[String]?
-    #: (Hash[String, Prism::Node], Array[String], Set[String]?) -> Set[String]
-    def self.placed(trees, renamed, any)
+    # @rbs root: bool
+    # @rbs stand: bool
+    #: (Hash[String, Prism::Node], Array[String], Set[String]?, ?root: bool, ?stand: bool) -> Set[String]
+    def self.placed(trees, renamed, any, root: false, stand: true)
       found = Set.new #: Set[String]
       elsewhere = Set.new #: Set[String]
       trees.each_value do |tree|
@@ -164,7 +222,7 @@ module Sigfactory
             pending << [node.body, node.is_a?(Prism::ClassNode) ? :body : nil, false] if node.body
             next
           end
-          here = node.is_a?(Prism::CallNode) && MIXES.include?(node.name) && stands?(node.receiver, place, renamed, any)
+          here = node.is_a?(Prism::CallNode) && MIXES.include?(node.name) && ((stand && stands?(node.receiver, place, renamed, any)) || (root && place == :top && node.name != :prepend && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))))
           inside = node.is_a?(Prism::StatementsNode) || node.is_a?(Prism::ProgramNode) ? place : nil
           node.compact_child_nodes.each do |child|
             pending << [child, inside, node.is_a?(Prism::ArgumentsNode) ? mixed : here && child.is_a?(Prism::ArgumentsNode)]

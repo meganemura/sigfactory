@@ -20,7 +20,9 @@ module Sigfactory
   # caller says changes only some readers, as a column writer of Rails
   # changes its column and the belongs_to keyed by it, is a change of
   # those alone, and a method of the app is a change of what its body can
-  # change (Effects). When the read is inside a loop or a block that the
+  # change (Effects), or, where that body cannot be followed to its end, of
+  # what the texts show it to write (NamedWrites), as a save is of what the
+  # callbacks write. When the read is inside a loop or a block that the
   # test is not in, a change anywhere in that loop or block counts, since
   # it can run before the next read. Where the read is the
   # receiver of a call, it is named only when the checker gave that call a
@@ -118,8 +120,9 @@ module Sigfactory
     # @rbs writes: Hash[String, Set[String]]
     # @rbs keys: Hash[String, Set[String]]
     # @rbs guessed: bool
-    # : (Hash[String, String], Array[Parameters::Call], Set[String], Set[String], ?Hash[String, Set[String]], ?keys: Hash[String, Set[String]], ?guessed: bool) -> Array[Read]
-    def self.of: (Hash[String, String], Array[Parameters::Call], Set[String], Set[String], ?Hash[String, Set[String]], ?keys: Hash[String, Set[String]], ?guessed: bool) -> Array[Read]
+    # @rbs named: NamedWrites? -- what the methods of the whole app write, where files is a part of it
+    # : (Hash[String, String], Array[Parameters::Call], Set[String], Set[String], ?Hash[String, Set[String]], ?keys: Hash[String, Set[String]], ?guessed: bool, ?named: NamedWrites?) -> Array[Read]
+    def self.of: (Hash[String, String], Array[Parameters::Call], Set[String], Set[String], ?Hash[String, Set[String]], ?keys: Hash[String, Set[String]], ?guessed: bool, ?named: NamedWrites?) -> Array[Read]
 
     # Whether one of the texts gives a method the name raise.
     # @rbs texts: Array[String]
@@ -158,6 +161,8 @@ module Sigfactory
       # Names whose call on self runs code that sigfactory does not read.
       DYNAMIC: Set[Symbol]
 
+      @named: NamedWrites?
+
       @own_raise: bool?
 
       @memo: Hash[[ String, Integer ], Set[String]?]
@@ -186,8 +191,18 @@ module Sigfactory
       # @rbs read_only: Set[String]
       # @rbs writes: Hash[String, Set[String]]
       # @rbs keys: Hash[String, Set[String]]
-      # : (Hash[String, String], Hash[[String, Integer, String], Array[Parameters::Call]], Set[String], Set[String], Hash[String, Set[String]], ?Hash[String, Set[String]]) -> void
-      def initialize: (Hash[String, String], Hash[[ String, Integer, String ], Array[Parameters::Call]], Set[String], Set[String], Hash[String, Set[String]], ?Hash[String, Set[String]]) -> void
+      # @rbs named: NamedWrites?
+      # : (Hash[String, String], Hash[[String, Integer, String], Array[Parameters::Call]], Set[String], Set[String], Hash[String, Set[String]], ?Hash[String, Set[String]], ?NamedWrites?) -> void
+      def initialize: (Hash[String, String], Hash[[ String, Integer, String ], Array[Parameters::Call]], Set[String], Set[String], Hash[String, Set[String]], ?Hash[String, Set[String]], ?NamedWrites?) -> void
+
+      # What each method of the app writes, by its name, where the caller
+      # gave it.
+      # : () -> NamedWrites?
+      def named: () -> NamedWrites?
+
+      # The columns that key the association of the name.
+      # : (String) -> Set[String]
+      def keyed: (String) -> Set[String]
 
       # Whether a text gives a method the name raise: with a def, or in a
       # symbol or a string that a call may define it by.
@@ -611,6 +626,14 @@ module Sigfactory
       # @rbs read: Prism::Node
       # : (Prism::Node, String, Prism::Node) -> bool
       def changes?: (Prism::Node, String, Prism::Node) -> bool
+
+      # Whether one of the variables or attributes written is a part of the
+      # path to the read, or keys an association on it.
+      # @rbs written: Set[String]
+      # @rbs path: String
+      # @rbs on: String
+      # : (Set[String], String, String) -> bool
+      def writes_name?: (Set[String], String, String) -> bool
 
       # Whether the call passes the record the read is on, or one the record
       # was read from, to a method of the app that can change what the read

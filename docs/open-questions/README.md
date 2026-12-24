@@ -40,5 +40,6 @@ The finding that lets the code change: a number, a counterexample, a proof, or a
 
 - A file states facts about sigfactory and the [target applications](../goals.md#target-applications). It names no other application.
 - A question is closed by the change that settles it: that pull request deletes the file, and says in its description what settled it. Where the goals had to change, the same pull request changes them.
+- A question answered with "leave it as it is" keeps its file, with the decision and its day at the head, so that nobody asks it again.
 - A question nobody measured is still worth a file. Write "Not measured" and what would measure it.
 - A file is not a plan and not a log. What was tried goes into the commit that tried it.

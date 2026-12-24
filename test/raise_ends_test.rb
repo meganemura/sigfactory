@@ -45,6 +45,23 @@ class RaiseEndsTest < Minitest::Test
     end
   end
 
+  # Active Record mixes a private module into each model, which nothing
+  # declares. The booted app says whose raise the model answers, but not for
+  # a class of a library that a text opens.
+  def test_the_booted_app_says_whose_raise_a_class_with_an_unknown_module_answers
+    facts = Shop.facts.with(namespaces: Shop.facts.namespaces.map { _1.name == "Order" ? _1.with(includes: [*_1.includes, "Hidden::Part"]) : _1 })
+    owners = lambda do |given|
+      booted = (given.namespaces + given.outside.map(&:namespace)).to_set(&:name)
+      Sigfactory::Signatures::Writer.new(given, Shop.declarations, Shop.outlines, files: false)
+        .raising_owners(booted, Sigfactory::Raises.lines({}), Set.new).select { |name, _| name == "Order" }.map(&:last).sort
+    end
+
+    assert_equal %i[instance singleton], owners.(facts)
+    assert_equal %i[singleton], owners.(facts.with(other_raises: ["Order#raise"]))
+    opened = facts.with(outside: [*facts.outside, facts.outside.first.with(namespace: facts.namespaces.find { _1.name == "Order" })])
+    assert_equal %i[singleton], owners.(opened)
+  end
+
   private
 
   # The type each method of Gate gets, by name.

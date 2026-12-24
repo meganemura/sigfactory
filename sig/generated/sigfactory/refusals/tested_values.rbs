@@ -1,0 +1,194 @@
+# Generated from lib/sigfactory/refusals/tested_values.rb with RBS::Inline
+
+module Sigfactory
+  # The refusals of a nil on a value that the code tested right before:
+  #
+  #     order.line_items.first.sku if order.line_items.any?
+  #     order.placed_at.to_date if order.placed_at?
+  #     ENV["PORT"].to_i if ENV["PORT"]
+  #
+  # The checker follows a test of a local and of a reader that signatures
+  # call pure. It takes each other call for a new value, so it says that
+  # `first` may be nil in the branch where the association has records.
+  #
+  # Three tests settle the value. The same call, as written, that gave
+  # something: only calls that ask and take nothing away count, so
+  # `queue.shift.size if queue.shift` stays. A column's own question, `placed_at?`,
+  # which is true for no nil. And a question of how many records a
+  # relation holds, for `first`, `last`, and the like on it: a relation holds no
+  # nil, as a list may.
+  #
+  # What runs between the test and the call may change the answer. So the
+  # text between may not write what the value is read from, hand it on, or
+  # call anything on it that is not a question or a read; where the value is
+  # read from self, it may call nothing on self.
+  #
+  # It is pure: a text, a diagnostic, and the calls the checker found in. It
+  # knows Prism and nothing of Steep or files.
+  class TestedValues
+    MAYBE: Regexp
+
+    # The methods of Ruby and Rails that give the same value for the same
+    # receiver and arguments, or ask the database again.
+    STEADY: Array[Symbol]
+
+    # What gives a record of a relation, and nil only where it has none.
+    PICKS: Array[Symbol]
+
+    RELATION: Regexp
+
+    # The questions that say a relation holds a record, and that it holds
+    # none.
+    SOME: Array[Symbol]
+
+    NONE: Array[Symbol]
+
+    COUNTS: Array[Symbol]
+
+    # The tests of a value itself that hold for no nil, and that hold for one.
+    THERE: Array[Symbol]
+
+    GONE: Array[Symbol]
+
+    KEYS: Array[Symbol]
+
+    PLAIN: Array[Class]
+
+    # The nodes whose body may run again after its end.
+    AGAIN: Array[Class]
+
+    @trees: Hash[String, Prism::Node]
+
+    @text: ^(String) -> String?
+
+    @defines: ^(String, String?) -> bool
+
+    @reader: ^(String) -> bool
+
+    @column: ^(String) -> bool
+
+    @calls: Hash[[ String, Integer, String ], Array[Parameters::Call]]
+
+    # column says whether a method, by the name the checker gives it, reads a
+    # column or an association of a model; reader whether one gives the same value until its
+    # object changes; and defines whether the app may define a method of a
+    # name itself, on a class where that is given.
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs column: ^(String) -> bool
+    # @rbs reader: ^(String) -> bool
+    # @rbs defines: ^(String, String?) -> bool
+    # @rbs &text: (String) -> String?
+    # : (Array[Parameters::Call], ^(String) -> bool, ^(String) -> bool, ^(String, String?) -> bool) { (String) -> String? } -> void
+    def initialize: (Array[Parameters::Call], ^(String) -> bool, ^(String) -> bool, ^(String, String?) -> bool) { (String) -> String? } -> void
+
+    # Whether the diagnostic refuses a call for a nil that a test in front of
+    # it rules out.
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> bool
+    def given?: (Diagnostic) -> bool
+
+    private
+
+    # @rbs node: Prism::Node
+    # @rbs diagnostic: Diagnostic
+    # : (Prism::Node, Diagnostic) -> Array[Prism::Node]?
+    def path_to: (Prism::Node, Diagnostic) -> Array[Prism::Node]?
+
+    # Whether the test, as it came out, says that the value is there.
+    # @rbs held: Conditions::Held
+    # @rbs value: Prism::CallNode
+    # @rbs path: String
+    # : (Conditions::Held, Prism::CallNode, String) -> bool
+    def settles?: (Conditions::Held, Prism::CallNode, String) -> bool
+
+    # @rbs one: Prism::Node?
+    # @rbs other: Prism::Node?
+    # : (Prism::Node?, Prism::Node?) -> bool
+    def same?: (Prism::Node?, Prism::Node?) -> bool
+
+    # `order.placed_at?` for `order.placed_at`, where both are of a column.
+    # @rbs test: Prism::CallNode
+    # @rbs value: Prism::CallNode
+    # @rbs path: String
+    # : (Prism::CallNode, Prism::CallNode, String) -> bool
+    def question?: (Prism::CallNode, Prism::CallNode, String) -> bool
+
+    # `ENV.key?("PORT")` for `ENV["PORT"]`.
+    # @rbs test: Prism::CallNode
+    # @rbs value: Prism::CallNode
+    # : (Prism::CallNode, Prism::CallNode) -> bool
+    def key?: (Prism::CallNode, Prism::CallNode) -> bool
+
+    # Whether the test says that the relation the value is picked from has a
+    # record.
+    # @rbs held: Conditions::Held
+    # @rbs value: Prism::CallNode
+    # @rbs path: String
+    # : (Conditions::Held, Prism::CallNode, String) -> bool
+    def some?: (Conditions::Held, Prism::CallNode, String) -> bool
+
+    # @rbs value: Prism::CallNode
+    # @rbs path: String
+    # : (Prism::CallNode, String) -> bool
+    def relation?: (Prism::CallNode, String) -> bool
+
+    # Whether the node, read again, gives what it gave: a local, a constant,
+    # self, or an instance variable, and calls on it that only read.
+    # @rbs node: Prism::Node?
+    # @rbs path: String
+    # : (Prism::Node?, String) -> bool
+    def steady?: (Prism::Node?, String) -> bool
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def plain?: (Prism::Node) -> bool
+
+    # @rbs node: Prism::CallNode
+    # @rbs path: String
+    # : (Prism::CallNode, String) -> Array[String]
+    def reached: (Prism::CallNode, String) -> Array[String]
+
+    # The code that may run after the test and before the value is read: what
+    # stands between them, and all of a loop that holds the value
+    # and not the test.
+    # @rbs path: Array[Prism::Node]
+    # @rbs test: Prism::Node
+    # @rbs value: Prism::Node
+    # : (Array[Prism::Node], Prism::Node, Prism::Node) -> Array[Prism::Node]
+    def between: (Array[Prism::Node], Prism::Node, Prism::Node) -> Array[Prism::Node]
+
+    # Whether the node may change what the value is read from.
+    # @rbs node: Prism::Node
+    # @rbs value: Prism::CallNode
+    # : (Prism::Node, Prism::CallNode) -> bool
+    def changes?: (Prism::Node, Prism::CallNode) -> bool
+
+    # @rbs node: Prism::CallNode
+    # @rbs value: Prism::CallNode
+    # @rbs root: Prism::Node?
+    # : (Prism::CallNode, Prism::CallNode, Prism::Node?) -> bool
+    def call_changes?: (Prism::CallNode, Prism::CallNode, Prism::Node?) -> bool
+
+    # The value and each value on the way to it.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Array[Prism::Node]
+    def parts: (Prism::Node?) -> Array[Prism::Node]
+
+    # What the chain of calls starts at, nil for self.
+    # @rbs value: Prism::CallNode
+    # : (Prism::CallNode) -> Prism::Node?
+    def root_of: (Prism::CallNode) -> Prism::Node?
+
+    # Whether the arguments hand on the value or one on the way to it. What a
+    # call on one of them gave is another value.
+    # @rbs node: Prism::Node
+    # @rbs value: Prism::CallNode
+    # : (Prism::Node, Prism::CallNode) -> bool
+    def hands?: (Prism::Node, Prism::CallNode) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs &block: (Prism::Node) -> void
+    # : (Prism::Node) { (Prism::Node) -> void } -> void
+    def each: (Prism::Node) { (Prism::Node) -> void } -> void
+  end
+end

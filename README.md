@@ -123,9 +123,9 @@ Some can come from missing types, such as the report that `resources` is unknown
 sigfactory reads the app's views and routes, each compiled to Ruby, and reports on the lines of the original files.
 To leave them out, set `Sigfactory.check_templates = false`.
 
-With `infer_types` on, a parameter of a public method still has no type, since any code may call the method.
-As an experiment, sigfactory can write what the method needs from it instead.
-Set the environment variable `SIGFACTORY_INTERFACES=1` for each command, and a parameter whose body always calls `name` gets an RBS interface with `name`:
+With `infer_types` on, a parameter of an app's method gets the type of what its calls pass, where sigfactory can find every call.
+Where a gem may call a method of the same name, or a call passes a value with no known type, sigfactory writes what the method needs from the parameter instead.
+A parameter whose body always calls `name` gets an RBS interface with `name`:
 
 ```rbs
 def greeting: (::Sigfactory::_Needs_name person) ?{ (?) -> untyped } -> ::String
@@ -133,7 +133,8 @@ def greeting: (::Sigfactory::_Needs_name person) ?{ (?) -> untyped } -> ::String
 
 `check` then refuses a call where sigfactory is sure that it fails, such as one that passes an `Order`, which has no `name`.
 If the body calls `name` only when another argument is true, sigfactory writes an overload for each value of that argument.
-Where it is not sure, as with a record that may be `nil` or a plain number, the parameter stays `untyped` and no call is refused.
+Where a call may pass `nil`, the parameter takes `nil` too, and that call is not refused.
+Where a call passes something else that sigfactory is not sure about, such as a plain string, the parameter stays `untyped` and no call is refused.
 The interface does not say which class the value is, so `sigfactory stats` counts the calls on it on a line of their own, `interface only`, and not as typed.
 See [Parameters with an interface of what the body asks](docs/signatures/README.md#parameters-with-an-interface-of-what-the-body-asks).
 
@@ -205,7 +206,7 @@ Run each command from the app's root. See [Commands](docs/commands/README.md) fo
 | `sigfactory baseline` | Record existing unrewritten diagnostics and untyped calls in `.sigfactory/baseline.json` |
 | `sigfactory unchecked [PATH ...]` | List query calls sigfactory could not check because the receiver is `untyped`, with candidate models |
 | `sigfactory untyped` | List what sigfactory leaves `untyped`, why, and how to fix it. The classes of gems that no signature declares are counted by gem; `--all` lists each |
-| `sigfactory untyped --roots` | Rank first causes by the number of calls with an untyped receiver. Each call counts once, at the first loss of type in its receiver chain. One line of code can hold back every instance variable of an app; the calls on those variables count at that line. This does not predict how many calls a signature would fix. Use `--json` for one object per row. |
+| `sigfactory untyped --roots` | Rank first causes by the number of calls with an untyped receiver. Each call counts once, at the first loss of type in its receiver chain. One line of code can hold back every instance variable of an app; the calls on those variables count at that line. Where the line is a load of YAML that may build any class, as `YAML.load_stream`, the fix names the load to write instead, which holds nothing back. This does not predict how many calls a signature would fix. Use `--json` for one object per row. |
 | `sigfactory untyped --lines [--passed REPORT]` | List the methods where one line of RBS would settle calls. The ones where you only have to say yes come first, then the ones with a few types to choose from, and in each group the line that would settle the most calls: the calls with an untyped receiver that lead back to the method's parameters, the line to start from with the types its own calls pass, whether making the method private would do, and up to three classes that have every method the code calls on a parameter, as a question. `--passed` takes what `sigtap report DIR --json` prints after `sigtap run --untyped --dir DIR -- COMMAND` ran your tests, and puts what they passed beside each question: the classes, how many calls, and the test line of the first. A suggested class is a guess and is never written as a type: a test shows some of the values a method takes. Each count is the most a line can settle. Use `--json` for one object per row. |
 | `sigfactory assumed [PATH ...]` | List what `check` let pass on something it took for granted, such as that a method of a model runs on a saved record, the calls in tests on a value that may be nil, which the test itself shows when it runs, and what each shipped type takes for granted. Where one of those does not hold in the app, copy its sentence into `config/sigfactory.rb` as `Sigfactory.does_not_hold "..."`, and the types that stand on it stay untyped |
 | `sigfactory templates DIR` | Write the app's templates as Ruby, each line at its template line, and the Ruby files the checker reads with notes, with the calls the checker found in them, for a rename tool to read (`templates.json`, the compiled files, `noted/`, `calls.json`) |

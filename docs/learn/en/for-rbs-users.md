@@ -3,7 +3,7 @@ title: "sigfactory for people who use RBS"
 description: "For readers who know rbs, Steep, rbs_rails, or TypeProf: the ideas behind it, what it does today, and what it cannot do yet."
 ---
 
-December 23, 2026
+December 24, 2026
 
 sigfactory boots a Rails app once and writes RBS for that app.
 Steep then checks the app against it.
@@ -99,11 +99,12 @@ end
 In TypeProf too, the type of one method leads to the type of the next.
 It gave these four methods the same types.
 
-For parameters, the two made different choices.
 If some code passes a `Customer` to `greeting(person)`, TypeProf tells you that `person` is a `Customer`.
 That helps a lot when you want to understand the code.
-sigfactory uses the types it writes to refuse calls that do not fit.
-So that it does not refuse a call it has not seen yet, it leaves the parameters of public methods `untyped`.
+sigfactory too takes the types of an app's parameters from the calls.
+But it uses the types it writes to refuse calls that do not fit, so it writes one only when it can find every call.
+Where a gem may call a method of the same name, or a call passes a value with no known type, it writes no class.
+In the code of a gem it cannot see the calls of the people who use it, so it leaves the parameters of public methods `untyped`.
 The price of this caution is that it tells you less.
 
 ## Idea 3: leave what is unknown untyped
@@ -155,10 +156,10 @@ Lean runs only while sigfactory is developed, and it does not check the RBS of y
 
 ## What it cannot do yet
 
-- **Some findings are false.** In each of the three public apps we measure, false findings outnumber the true ones.
+- **Some findings are false.** In one of the three public apps we measure, false findings outnumber the true ones.
   This was measured with types from the app's code on, and with views, tests, and migrations checked too. [Chat 13](how-far.md) has the numbers.
 - **Finding types in the app's code is off by default.** With it on, sigfactory still reports some correct code as wrong.
-- **Most parameters of public methods are `untyped`.**
+- **Many parameters have no type yet.** A parameter stays `untyped` when sigfactory cannot find every call, and the body does not show which methods it needs.
 - **Outside Rails, few types are found yet.** sigfactory runs on gems and other plain Ruby projects, but what it can do there is limited.
 - **It has to boot the Rails app to write the RBS.** A tool that needs no boot is easier to start with.
 - **It supports Steep 2.2 only.** Other minor versions of Steep are not supported.
@@ -194,16 +195,17 @@ end
 ```
 
 Where a `true` or `false` argument changes which methods are needed, sigfactory writes overloads.
-This is still [an experiment](what-it-needs.md), and it is off by default.
-On four public apps, 402 of 1,429 parameters got an `interface`.
-None got a class, and the rest are `untyped`.
+This is part of finding types in the app's code ([chat 9](what-it-needs.md)), so it is off by default.
+On four public apps, 454 of 1,430 parameters got an `interface`.
+306 got a class or the like, and the rest are `untyped`.
+These 306 include the ones shown to take any value (`top`).
 
 We want to ask people only for types that someone who knows the app can write without a doubt.
 The class of a value that comes from outside is one example.
 
 To see whether the types are enough, we rename methods.
 The goal is to rename 90% of the names that an app is free to change, safely, with these types alone.
-Today it is 61% to 71% on three public apps.
+Today it is 62% to 75% on three public apps.
 This too was measured with types from the app's code on, and with views, tests, and migrations checked too.
 Some of these names still leave something for a person to check.
 The other goal is to have no false findings.
@@ -226,7 +228,7 @@ sigfactory writes RBS only inside `sig/sigfactory/`.
 
 ## Versions and sources
 
-We checked this page on December 23, 2026, with the versions below.
+We checked the other tools on December 23, 2026, in the versions below.
 If something about another tool is wrong or missing, please tell us in [an issue](https://github.com/meganemura/sigfactory/issues).
 
 | Tool | Version | What we read |
@@ -239,7 +241,7 @@ If something about another tool is wrong or missing, please tell us in [an issue
 | rbs-inline | 0.14.0 | [README](https://github.com/soutaro/rbs-inline) |
 | rbs-trace | 0.7.0 | [README](https://github.com/sinsoku/rbs-trace) |
 
-The numbers of sigfactory are from the same day, Japan time.
+The numbers of sigfactory were measured at these commits.
 The size of the file for `Order` is from [commit 5267e3a](https://github.com/meganemura/sigfactory/blob/5267e3a5f7f96bc716a69c25c6d7a6a9099c58cc/test/fixture/shop/sig/sigfactory/order.rbs).
-Renames and findings are from [commit 91cb041](https://github.com/meganemura/sigfactory/commit/91cb041e9d0f3c01c6931b9a0ddc07824db2be7d), and `interface` is from [commit 74c7dff](https://github.com/meganemura/sigfactory/commit/74c7dff2590c0eef37e51995ef9bc477c3650f73).
-By app, the parameters with an `interface` are 43 of 196 in CodeTriage, 59 of 265 in Writebook, 173 of 484 in Lobsters, and 127 of 484 in Campfire.
+Renames and findings are from [commit ae938c0](https://github.com/meganemura/sigfactory/commit/ae938c034504386a4ea21ea0b55dc65823feaaad), and `interface` is from [commit bdd2cb8](https://github.com/meganemura/sigfactory/commit/bdd2cb8041c666bdfcfacd61af28f6ce195792a9).
+By app, the parameters with an `interface` are 47 of 191 in CodeTriage, 76 of 271 in Writebook, 192 of 482 in Lobsters, and 139 of 486 in Campfire.

@@ -57,6 +57,20 @@ class ReflectTest < Minitest::Test
     assert_nil reader.send(:library, Module.new)
   end
 
+  # The boot loads no test, so what stands above the class that a test
+  # inherits from is asked by the names the checked code writes.
+  def test_lineages_of_the_library_classes_that_the_checked_code_names
+    named = ->(path, *nesting) { { "path" => path, "nesting" => nesting } }
+    own = [{ name: "ReflectTest::Item", superclass: "ReflectTest::Product" }]
+    written = [named["::Minitest::Test"], named["Minitest::Test"], named["ReflectTest::Item"], named["ReflectTest::Lookup"], named["Comparable"], named["NoSuchClass"]]
+    lineages = Sigfactory::Reflect.lineages(own, reader, written)
+    assert_equal %w[Minitest::Test ReflectTest::Product], lineages.keys
+    assert_equal %w[Minitest::Runnable Object BasicObject], lineages.fetch("Minitest::Test")
+    # One path that means two classes says nothing of either.
+    assert_empty Sigfactory::Reflect.lineages([], reader, [named["Test"], named["Test", "Minitest"]])
+    assert_empty Sigfactory::Reflect.lineages([], reader, [named["Test", "Minitest"]])
+  end
+
   # A module prepended to a class, as Reflect's own recorder is to Module,
   # that defines a method the class defines too, and one of its own.
   module Stamped
@@ -95,6 +109,27 @@ class ReflectTest < Minitest::Test
   def test_a_method_under_a_prepended_module_and_an_alias_of_a_c_method_are_the_classes_own
     assert_equal %w[kind label weight], reader.send(:library_methods, Parcel).map { _1[:name] }
     assert_empty reader.send(:library_methods, Comparable)
+  end
+
+  # What module_function makes: a private method for code that mixes the
+  # module in, and its copy on the module itself.
+  module Escape
+    def json(text) = text
+    module_function :json
+
+    def self.version = 1
+    def self.inside = 2
+    def itself_only = 3
+
+    private
+
+    def inside = 4
+    def hidden = 5
+  end
+
+  def test_a_private_method_counts_only_where_the_module_answers_it_by_the_same_def
+    assert_equal [["itself_only", false, "public"], ["inside", true, "public"], ["json", true, "public"], ["version", true, "public"], ["json", false, "private"]],
+                 reader.send(:library_methods, Escape).map { _1.values_at(:name, :singleton, :visibility) }
   end
 
   # A class of Ruby's own has no file, a file Ruby ships, or line 0 of

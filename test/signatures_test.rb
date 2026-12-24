@@ -367,6 +367,19 @@ class SignaturesTest < Minitest::Test
     assert_includes order, "  def self.find: ((::Order::Id | ::Integer | ::String) id) -> ::Order\n"
   end
 
+  # A test of a value of several models holds only where each reader is pure.
+  def test_a_reader_with_no_nil_is_pure_beside_one_of_the_name_that_reads_nil
+    models = Shop.facts.models.map do |model|
+      next model unless model.name == "Comment"
+
+      model.with(attributes: model.attributes.map { _1.name == "created_at" ? _1.with(null: true) : _1 })
+    end
+    facts = Shop.facts.with(models: models)
+    ruby = "row = [Order.first!, Comment.first!].sample or raise\nrow.created_at && row.created_at.year\n"
+    assert_empty Probe.check(ruby, facts: facts).map(&:to_s)
+    refute_includes order, "%a{pure} def customer_id: () -> ::Customer::Id\n"
+  end
+
   # The database holds a NOT NULL column to a value once the row is
   # written. A record from new has no row yet, so it is the model with an
   # interface where each such reader can be nil. A column that can be
@@ -930,5 +943,30 @@ class SignaturesTest < Minitest::Test
     # quantity has no super fact, and Order's record interface holds note.
     refute_match(/^  def quantity: \(\) -> ::Integer/, item)
     refute_match(/Generated(Attribute|Association)Methods/, on.fetch("order.rbs"))
+  end
+
+  def test_a_name_every_value_answers_alike_has_its_type_where_a_signature_gives_none
+    written = <<~RBS
+      class ::Order < ::ApplicationRecord
+        def `==`: (untyped other) ?{ (untyped) -> untyped } -> untyped
+        %a{pure} def blank?: () -> untyped
+        def present?: () -> ::String
+        def self.nil?: () -> untyped
+        def notblank?: () -> untyped
+        def == : (untyped) -> untyped
+      end
+    RBS
+
+    assert_equal <<~RBS, Sigfactory::Signatures.answering(written, { "==" => "bool?", "blank?" => "bool", "present?" => "bool", "nil?" => "bool" })
+      class ::Order < ::ApplicationRecord
+        def `==`: (untyped other) ?{ (untyped) -> untyped } -> bool?
+        %a{pure} def blank?: () -> bool
+        def present?: () -> ::String
+        def self.nil?: () -> bool
+        def notblank?: () -> untyped
+        def == : (untyped) -> untyped
+      end
+    RBS
+    assert_equal written, Sigfactory::Signatures.answering(written, {})
   end
 end

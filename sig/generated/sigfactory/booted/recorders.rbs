@@ -1,0 +1,79 @@
+# Generated from lib/sigfactory/booted/recorders.rb with RBS::Inline
+
+# Records what Rails is given and keeps no record of: the options of an
+# enum, the body and the extension of a scope, and the target of
+# delegate_missing_to. It must see the calls while the app boots, since an
+# app may load its models then: every app that eager loads does, as a new
+# Rails app does in the test environment where CI is set. So it runs from
+# the first line of the process (boot.rb), before the app's bundle is
+# set up, and requires nothing: a default gem loaded here could be another
+# version than the app's lock names, which Bundler refuses.
+#
+# It watches Rails' own defs with a trace of each, and puts no module in
+# front of them. A library that keeps the old def under another name and
+# calls it from its own would call a prepended module again, without end.
+# A trace also sees what Rails is given in the end, after any def that
+# stands in front of it.
+module Sigfactory
+  module Reflect
+    # The options of each enum call, by class and enum name. Rails keeps only
+    # the mapping, and the method names depend on the options.
+    # A class hashes by identity, so two classes of one name stay apart.
+    ENUM_OPTIONS: Hash[untyped, Hash[String, Hash[Symbol, untyped]]]
+
+    # The target of each delegate_missing_to call, by class. Rails keeps it
+    # only inside the method_missing it writes.
+    MISSING_TARGETS: Hash[untyped, String]
+
+    # The module each scope's block makes, by class and scope name, nil for
+    # a scope with no block. Rails keeps it only inside the method it
+    # defines for the scope.
+    SCOPE_EXTENSIONS: Hash[untyped, Hash[String, Module?]]
+
+    # The file and line of each scope's body, by class and scope name, nil
+    # for a body that is not a block. Rails keeps the body only inside the
+    # method it defines, and the method's own place is Rails's file.
+    SCOPE_BODIES: Hash[untyped, Hash[String, [ String, Integer ]?]]
+
+    # The traces that record, empty until Active Record is there.
+    RECORDING: Array[TracePoint]
+
+    # Records from the moment ActiveRecord::Base is defined, which is
+    # before any model can be.
+    # : () -> void
+    def self.record_from_boot: () -> void
+
+    # Records every call from here on. It does nothing the second time.
+    # : () -> void
+    def self.record: () -> void
+
+    # Rails' own def of a method that another module or the class itself
+    # may answer ahead of it, nil where Rails has none of that name there:
+    # what it defines is then not recorded, and stays untyped.
+    # @rbs method: untyped
+    # @rbs owner: String
+    # : (untyped, String) -> untyped
+    def self.rails_def: (untyped, String) -> untyped
+
+    # Traces one def, which hands the block self and the arguments by
+    # the names the def gives them, as they are when it is called.
+    # @rbs method: untyped
+    # : (untyped) { (untyped, Hash[Symbol, untyped]) -> void } -> void
+    def self.traced: (untyped) { (untyped, Hash[Symbol, untyped]) -> void } -> void
+
+    # An enum call with no list of values takes its keywords for the
+    # values, so they are no options.
+    # @rbs model: untyped
+    # @rbs given: Hash[Symbol, untyped]
+    # : (untyped, Hash[Symbol, untyped]) -> void
+    def self.recorded_enum: (untyped, Hash[Symbol, untyped]) -> void
+
+    # The extension is built from the block as Rails builds it. A scope with
+    # no block is recorded too, as it replaces a superclass's scope of the
+    # same name.
+    # @rbs model: untyped
+    # @rbs given: Hash[Symbol, untyped]
+    # : (untyped, Hash[Symbol, untyped]) -> void
+    def self.recorded_scope: (untyped, Hash[Symbol, untyped]) -> void
+  end
+end

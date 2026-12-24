@@ -354,6 +354,38 @@
     end
   end
 
+  # What a raise under a modifier leaves of a value stays with it on the lines
+  # after, so a result that ends with the value is not wider than the test.
+  def test_a_raise_under_a_modifier_narrows_the_value_it_tests
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p(File.join(dir, "app/models"))
+      FileUtils.mkdir_p(File.join(dir, "sig"))
+      File.write(File.join(dir, "Steepfile"), "target :app do\n  check %(app)\n  signature %(sig)\nend\n")
+      File.write(File.join(dir, "sig/probe_kept.rbs"), "class ProbeKept\n  def kept: (untyped) -> untyped\n  def held: (::String | nil) -> untyped\nend\n")
+      File.write(File.join(dir, PATH), <<~CODE)
+        class ProbeKept
+          def kept(x)
+            raise unless x.is_a?(String)
+            x
+          end
+          def held(x)
+            raise "no" if x.nil?
+            x
+          end
+        end
+      CODE
+      checkers = [Sigfactory::Project]
+      checkers << Sigfactory::ScarpProject if Sigfactory::ScarpProject.results_supported?
+      checkers.product([Set.new, Set[[PATH, 3, 4], [PATH, 7, 4]]]).each do |checker, raising|
+        project = checker.new(dir)
+        project.reading([])
+        project.raise_ends(raising)
+        bodies = project.results([PATH]).to_h { [_1.name, _1.body] }
+        assert_equal %w[::String ::String], bodies.values_at("kept", "held"), "#{checker.name} #{raising.size}"
+      end
+    end
+  end
+
   def test_a_literal_of_only_untyped_calls_leaves_nothing_out
     Dir.mktmpdir do |dir|
       FileUtils.mkdir_p(File.join(dir, "app/models"))
@@ -1250,6 +1282,37 @@ end
 
         assert_equal [[2, "let", "::Integer"], [3, "let", "::Array[(::Integer | ::String)]"], [6, "let", "untyped"]], rows.map { [_1.line, _1.name, _1.body] }, checker.name
         assert_equal [nil], rows.map(&:owner).uniq
+      end
+    end
+  end
+
+  # A test of its class says what a local holds, whatever the write before
+  # gave. A write between the test and the read ends that, and so may a block.
+  def test_a_local_is_of_the_class_that_a_test_has_just_found
+    test = "x.is_a?(String)"
+    typed = {
+      "arm" => "#{test} ? x : ''", "guard" => "return '' unless #{test}\nx", "kind" => "case x\nwhen String then x\nelse ''\nend",
+      "both" => "h && #{test} ? x : ''", "refused" => "!#{test} ? '' : x"
+    }
+    untyped = {
+      "other" => "#{test} ? '' : x", "either" => "h || #{test} ? x : ''", "written" => "if #{test}\n  x = h[1]\n  x\nend",
+      "after" => "return '' unless #{test}\nx = h[1] if h\nx", "again" => "return '' unless #{test}\nx = h ? h[1] : 'a'\nx", "block" => "again = -> { x = h[1] }\nreturn '' unless #{test}\nagain.call\nx",
+      "round" => "return '' unless #{test}\nwhile h\n  x = h[1]\nend\nx", "matched" => "return '' unless #{test}\n/(?<x>a)/ =~ h\nx"
+    }
+    Dir.mktmpdir do |dir|
+      Dir.mkdir(File.join(dir, "sig"))
+      File.write(File.join(dir, "Steepfile"), "target :app do\n  signature 'sig'\n  check 'a.rb'\nend\n")
+      bodies = typed.merge(untyped)
+      File.write(File.join(dir, "sig/a.rbs"), "class Shelf\n#{bodies.keys.map { "  def #{_1}: (untyped) -> untyped\n" }.join}end\n")
+      File.write(File.join(dir, "a.rb"), "class Shelf\n#{bodies.map { |name, body| "  def #{name}(h)\n    x = h[0]\n#{body}\n  end\n" }.join}end\n")
+      checkers = [Sigfactory::Project]
+      checkers << Sigfactory::ScarpProject if Sigfactory::ScarpProject.results_supported?
+      checkers.each do |checker|
+        project = checker.new(dir)
+        project.reading([])
+        found = project.results(["a.rb"]).to_h { [_1.name, _1.body] }
+        assert_equal typed.keys.to_h { [_1, "::String"] }, found.slice(*typed.keys), checker.name
+        assert_equal untyped.keys.to_h { [_1, "untyped"] }, found.slice(*untyped.keys), checker.name
       end
     end
   end

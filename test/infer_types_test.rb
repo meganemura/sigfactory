@@ -444,4 +444,39 @@ end
       assert_includes out, "Sigfactory::Views::ReceiptMailer instance variable @note: app/mailers/receipt_mailer.rb:11 renders before ReceiptMailer#receipt writes @note, so sigfactory leaves it untyped"
     end
   end
+
+  VISIT = <<~VISIT
+    # A visit stores the current customer and reads it back.
+    class Visit
+      def self.start = Current.customer = Customer.first!
+
+      def who = Current.customer&.name
+    end
+  VISIT
+
+  # A CurrentAttributes reader typed from its writes serves the rounds but
+  # not the file: a value read straight from it stays untyped, so a guarded
+  # call on it is no finding, while a read that goes on to call a method
+  # (customer&.name) keeps the type the rounds gave it.
+  def test_a_current_attributes_reader_types_a_downstream_read_not_the_reader
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "app/models/visit.rb", VISIT)
+      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
+
+      status, _out, err = Shop.sigfactory(dir, "rbs")
+      assert_equal 0, status, err
+      current = File.read(File.join(dir, "sig/sigfactory/current.rbs"))
+      # No marker class, or a reference to one, reaches the file.
+      refute_includes current, "CurrentHeld"
+      # The reader itself is untyped, so Current.customer.save! is no finding.
+      assert_match(/def customer: \(\)(?: \?\{[^}]*\})? -> untyped\n/, current)
+      assert_match(/def self\.customer: \(\)(?: \?\{[^}]*\})? -> untyped\n/, current)
+      # A read that goes on to call a method keeps the type (customer&.name).
+      assert_match(/def customer_name: .* -> \(::String \| nil\)\n/, current)
+      visit = section_of(File.read(File.join(dir, "sig/sigfactory/visit.rbs")), "class ::Visit")
+      assert_match(/def who: .* -> \(::String \| nil\)\n/, visit)
+    end
+  end
 end

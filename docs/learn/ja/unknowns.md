@@ -94,7 +94,7 @@ end
 **ソラ**: 今回は `@order.customer&.name` にして、`note` も直した。
 
 ```
-0 diagnostics (39 in the baseline)
+0 diagnostics (31 in the baseline)
 ```
 
 **ハル**: :ok:

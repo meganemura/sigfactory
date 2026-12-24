@@ -85,7 +85,7 @@ facts とアプリ自身の RBS ファイルから `sig/sigfactory/` を生成�
 型を付けたメソッド・変数・引数の件数と、繰り返した回数を 1 行で出力します。
 推論結果は `.sigfactory/results.json` に保存されるため、入力が変わっていなければ再計算しません。
 詳しくは [メソッドの本体から結果の型を書く](../signatures/README.ja.md#メソッドの本体から結果の型を書く) を参照してください。
-`SIGFACTORY_INTERFACES=1` を指定すると、未解決のまま残った引数に [本体が必要とするメソッドの interface](../signatures/README.ja.md#本体が必要とするメソッドの-interface-を引数につける) を付けます。
+そのあと、未解決のまま残った引数に [本体が必要とするメソッドの interface](../signatures/README.ja.md#本体が必要とするメソッドの-interface-を引数につける) を付けます。
 そのために、同じファイルをさらに数回検査します。
 インターフェースが付いた引数の数、[Active Record が受け取るクラス](../signatures/README.ja.md#active-record-が受け取るクラス) が付いた引数の数、[渡した先が受け取る型](../signatures/README.ja.md#渡した先が受け取る型) が付いた引数の数、どんな値でも受け入れる引数の数も併せて出力します。
 メソッドがインスタンス変数に代入した引数についても、[変数を経由した読み取りを追跡します](../signatures/README.ja.md#インスタンス変数に入れた値)。
@@ -228,6 +228,15 @@ sigfactory が `untyped` のまま残した箇所、その理由、アプリ側�
 同じ理由が 4 項目以上に当てはまる場合は、最初の項目の位置に 1 度だけ、3 項目の名前と全体の件数を付けて表示します。
 `--all` を付けると 1 項目ずつ表示します。
 `--json` を付けると 1 項目につき 1 オブジェクトを出力し、`owner`、`subject`、`reason`、`fix` を含みます。
+
+interface だけが付き、クラスが決まらない引数は `untyped` ではありません。
+アプリの `untyped` の項目の後に、interface 名とクラスが決まらない理由を 1 行ずつ表示します。
+
+```
+Greeting parameter person of method heading has an interface alone, ::Sigfactory::_Needs_name, since its class is not known: the value passed at app/models/greeting.rb:10 is untyped
+```
+
+`--json` ではこれらを最後に、`owner`、`subject`、`interface`、`reason` を持つオブジェクトとして出力します。
 
 ## `sigfactory assumed [--json] [PATH ...]`
 

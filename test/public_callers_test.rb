@@ -142,8 +142,9 @@ class PublicCallersTest < Minitest::Test
                      "verified?" => "::Integer",
                      "packed_in_an_action" => "::Integer",
                      "packed_with_a_label" => "::String",
+                     "packed_in_an_action_that_needs_nothing" => "::Integer | nil",
                      "self.packed_on_the_class" => "::Integer" },
-                   given(dir).reject { |_, type| %w[untyped Value].include?(type) })
+                   given(dir).reject { |_, type| %w[top untyped Value].include?(type) })
       _status, out, = Shop.sigfactory(dir, "assumed")
       assert_match(/^\d+ parameters of public methods: #{Regexp.escape(Sigfactory::Parameters::CLOSED_WORLD)}$/, out)
       # A check reads the tasks in a `.rb` file as Rake does, so what Rake gives them stays.
@@ -218,18 +219,20 @@ class PublicCallersTest < Minitest::Test
       assert_equal({ "crate_from_a_page" => "::String",
                      "crate_from_two_pages" => "::Integer | ::String",
                      "crate_from_code_and_a_page" => "::String",
+                     "crate_with_the_list_of_a_page" => "::Array[untyped]",
                      "crate_from_a_helper" => "::String" },
-                   types.reject { |_, type| %w[untyped Value].include?(type) }, "[Value] (Value) -> Value says that a method gives back what it takes")
+                   types.reject { |_, type| %w[top untyped Value].include?(type) }, "[Value] (Value) -> Value says that a method gives back what it takes")
       assert_equal 10, types.size
     end
   end
 
-  # The type of the first parameter of each method that the files write.
+  # The type of the first parameter of each method that the files write, where
+  # the calls give one: `top` comes from a body that takes any value.
   def given(dir, names = %w[crate_packer small_crate_packer crate_channel crate_sizes_controller])
     status, _out, err = Shop.sigfactory(dir, "rbs")
     assert_equal 0, status, err
     names.flat_map do |name|
       File.read(File.join(dir, "sig/sigfactory/#{name}.rbs")).scan(/def ((?:self\.)?[\w\[\]?]+): (?:\[Value\] )?\(\??(.*?) size[,)]/)
-    end.to_h
+    end.to_h.reject { |_, type| type == "top" }
   end
 end

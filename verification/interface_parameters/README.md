@@ -1,6 +1,6 @@
 # Interface parameters
 
-The paper and the first trial behind `SIGFACTORY_INTERFACES=1`, which gives a parameter with no type an RBS interface of the methods its body needs.
+The paper and the first trial of the rule that gives a parameter with no type an RBS interface of the methods its body needs.
 The rule as built, with an example, is in [the signatures](../../docs/signatures/README.md#parameters-with-an-interface-of-what-the-body-asks).
 `lib/sigfactory/needs.rb` reads the bodies, and `lib/sigfactory/interfaces.rb` asks the callers.
 
@@ -129,7 +129,7 @@ tydy, asked to rename `Book#press`, stopped at both calls through the interface,
 
 ## What the rule gives as built
 
-With `SIGFACTORY_INTERFACES=1` and types from bodies on, on the same four applications, but with Campfire changed in one line. As it is, `controller.prepend ActiveStorageProcessedRepresentations` in `config/initializers/active_storage_processed_representations.rb` names a class that the text does not show, so every method of the app may have another one ahead, and **no parameter of the untouched Campfire gets an interface**. The row below is a copy where `nil` stands in place of that line, to see what the rule gives once such a line is read more finely:
+With types from bodies on, on the same four applications, but with Campfire changed in one line. As it is, `controller.prepend ActiveStorageProcessedRepresentations` in `config/initializers/active_storage_processed_representations.rb` names a class that the text does not show, so every method of the app may have another one ahead, and **no parameter of the untouched Campfire gets an interface**. The row below is a copy where `nil` stands in place of that line, to see what the rule gives once such a line is read more finely:
 
 | application | parameters | one signature only | with overloads | of these counted |
 | --- | ---: | ---: | ---: | ---: |

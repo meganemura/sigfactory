@@ -11,6 +11,7 @@ require_relative "picked_values"
 require_relative "implements"
 require_relative "interfaces"
 require_relative "parameters"
+require_relative "passed_blocks"
 require_relative "diagnosis"
 require_relative "registry"
 require_relative "results"
@@ -201,6 +202,41 @@ module Sigfactory
     end
 
     Steep::TypeConstruction.prepend(Construction)
+
+    # What Tests calls on the class of Steep's that it is put on.
+    # @rbs!
+    #   interface _Interpreter
+    #     def typing: () -> untyped
+    #     def guess_type_from_method: (untyped) -> untyped
+    #     def evaluate_node: (env: untyped, node: untyped, ?type: untyped) -> untyped
+    #   end
+
+    # What a test says of the value it asks. Steep reads `x.is_a?(String)`
+    # on an untyped x from the name, and only while the call has no type.
+    # @rbs module-self _Interpreter
+    module Tests
+      # @rbs env: untyped
+      # @rbs node: untyped
+      # @rbs type: untyped
+      #: (env: untyped, node: untyped, ?type: untyped) -> untyped
+      def evaluate_node(env:, node:, type: typing.type_of(node: node))
+        type = Steep::AST::Types::Any.instance if type.is_a?(Steep::AST::Types::Boolean) && told?(node)
+        super
+      end
+
+      private
+
+      # Whether the call has its type from the answers alone.
+      # @rbs node: untyped
+      #: (untyped) -> bool
+      def told?(node)
+        return false unless %i[send csend].include?(node.type) && (receiver = node.children[0])
+
+        (Thread.current[SteepJoins::ANSWERS] || {}).key?(node.children[1].to_s) && typing.type_of(node: receiver).is_a?(Steep::AST::Types::Any)
+      end
+    end
+
+    Steep::TypeInference::LogicTypeInterpreter.prepend(Tests)
   end
 
   # Takes the errors Steep logs while it checks a file, while a caller
@@ -971,7 +1007,7 @@ module Sigfactory
           found.concat(source_diagnostics(path, untyped: untyped, every: every, hints: hints))
         end
       end
-      in_templates(found)
+      in_templates(every ? found : without_procs(found))
     end
 
     # Where in the files the checker refused a call only because of the
@@ -1562,9 +1598,6 @@ module Sigfactory
       nil
     end
 
-    # The class of a literal, by the name the checkers give its node.
-    LITERALS = { "int" => "::Integer", "float" => "::Float", "str" => "::String", "dstr" => "::String", "sym" => "::Symbol", "dsym" => "::Symbol" }.freeze #: Hash[String, String]
-
     # Whether what a call returns may hang on the untyped part of an
     # argument, as `pick([x])` does where one overload of pick takes a list
     # of integers and another a list of strings. The checker takes the first
@@ -1580,7 +1613,7 @@ module Sigfactory
       load unless @loaded
       subtyping = service.signature_services.values.first&.current_subtyping or return true
       # scarp gives no type of a literal beside a block it could not type.
-      call = call.with(arguments: call.arguments.map { |node, type| [node, type == "untyped" ? LITERALS.fetch(node, type) : type] })
+      call = call.with(arguments: call.arguments.map { |node, type| [node, type == "untyped" ? Interfaces::LITERALS.fetch(node, type) : type] })
       call.reached.any? do |name|
         types = method_types_named(name) or next true
         next false if types.size < 2
@@ -2468,7 +2501,8 @@ module Sigfactory
       Parameters::Call.new(
         path: path, line: node.location.line, name: node.children[1].to_s, kind: kind,
         receiver: receiver&.type&.to_s, receiver_type: receiver && call.respond_to?(:receiver_type) ? call.receiver_type.to_s : nil,
-        reached: reached, arguments: arguments, keywords: keywords, spread: spread, placed: nil
+        reached: reached, arguments: arguments, keywords: keywords, spread: spread, placed: nil,
+        gives: %w[typed untyped].include?(kind) && !overload_by_untyped?(holder, typing) && call.respond_to?(:return_type) ? call.return_type.to_s : nil
       )
     end
 
@@ -2753,6 +2787,16 @@ module Sigfactory
     #: (Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def self.by_place(found) = found.each_with_index.sort_by { |(row, _), index| [row.line, row.column, index] }.map(&:first)
     
+    # The diagnostics without the refusals of a Proc in the place of a block
+    # (PassedBlocks).
+    # @rbs found: Array[[Diagnostic, (Call | Read)?]]
+    #: (Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_procs(found)
+      rows = found.map(&:first).select { _1.path.end_with?(".rb") }.group_by(&:path)
+      gone = rows.flat_map { |path, some| PassedBlocks.procs(some) { source(path) } }.to_set
+      gone.empty? ? found : found.reject { |row, _| gone.include?(row) }
+    end
+
     # @rbs path: Pathname
     # @rbs target: untyped
     # @rbs file: untyped
@@ -3133,13 +3177,104 @@ module Sigfactory
       opened = open_literals(body, pending, untyped)
       open = ->(node) { opened.any? { _1.equal?(node) } }
       follow = ->(part) {
-        pending.concat(writes.delete(part.children.first) || []) if %i[lvar ivar gvar].include?(part.type)
+        pending.concat(writes.delete(part.children.first) || []) if %i[ivar gvar].include?(part.type) || (part.type == :lvar && !tested_local?(part, parents))
         check.call(part, false)
       }
       until pending.empty?
         return true if partial_exit?(pending.pop, follow, false, open)
       end
       false
+    end
+
+    # The tests of a class that a checker narrows a value by.
+    CLASS_TESTS = %i[is_a? kind_of? instance_of?].freeze #: Array[Symbol]
+
+    # Whether the read stands where a test of the class has just answered yes
+    # of the very local, as in `text.is_a?(String) ? text : ""` or after
+    # `return "" unless text.is_a?(String)`. The checker's type is then what
+    # the test says, whatever a write gave before, as it is for a parameter.
+    # A write between the two ends that, and so may a block, which can run
+    # at any time.
+    # @rbs read: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    #: (untyped, Hash[untyped, untyped]) -> bool
+    def tested_local?(read, parents)
+      name = read.children.first
+      node = read
+      while (parent = parents[node]) && !LOCAL_SCOPES.include?(parent.type) && !%i[block numblock itblock].include?(parent.type)
+        from = case parent.type
+               when :if then parent if tests_class?(parent.children[0], name, parent.children[1].equal?(node)) && !parent.children[0].equal?(node)
+               when :when then parents[parent] if class_arm?(parent, node, parents[parent], name)
+               when :begin, :kwbegin then parent.children.take_while { !_1.equal?(node) }.reverse.find { leaves_unless?(_1, name) }
+               end #: untyped
+        if from
+          after = from.equal?(parent) || parent.type == :when ? [from] : parent.children.drop_while { !_1.equal?(from) }.take_while { !_1.equal?(node) } + [node]
+          return after.none? { |each| [each, *within(each)].any? { writes_name?(_1, name) } } && !written_in_block?(read, name, parents)
+        end
+        node = parent
+      end
+      false
+    end
+
+    # Whether the condition says that the local is of a class, where it
+    # answers yes, or no for holds false.
+    # @rbs condition: untyped
+    # @rbs name: Symbol
+    # @rbs holds: bool
+    #: (untyped, Symbol, bool) -> bool
+    def tests_class?(condition, name, holds)
+      return false unless condition.is_a?(::Parser::AST::Node)
+
+      parts = condition.children
+      case condition.type
+      when :begin then parts.one? && tests_class?(parts.first, name, holds)
+      when :and then holds && parts.any? { tests_class?(_1, name, true) }
+      when :or then !holds && parts.any? { tests_class?(_1, name, false) }
+      when :send
+        return tests_class?(parts[0], name, !holds) if parts[1] == :! && parts.size == 2
+
+        holds && parts.size == 3 && CLASS_TESTS.include?(parts[1]) && local_read?(parts[0], name) && parts[2].is_a?(::Parser::AST::Node) && parts[2].type == :const
+      else false
+      end
+    end
+
+    # @rbs arm: untyped
+    # @rbs node: untyped
+    # @rbs around: untyped
+    # @rbs name: Symbol
+    #: (untyped, untyped, untyped, Symbol) -> bool
+    def class_arm?(arm, node, around, name)
+      arm.children.last.equal?(node) && local_read?(around.children.first, name) && arm.children[0...-1].all? { _1.type == :const }
+    end
+
+    # Whether the statement gives the method's result, or raises, but where
+    # the local is of a class.
+    # @rbs statement: untyped
+    # @rbs name: Symbol
+    #: (untyped, Symbol) -> bool
+    def leaves_unless?(statement, name)
+      return false unless statement.is_a?(::Parser::AST::Node) && statement.type == :if
+
+      condition, yes, no = statement.children
+      out = ->(arm) { arm.is_a?(::Parser::AST::Node) && (arm.type == :return || (arm.type == :send && raise_ends?(arm))) } #: ^(untyped) -> bool
+      (yes.nil? && out.(no) && tests_class?(condition, name, true)) || (no.nil? && out.(yes) && tests_class?(condition, name, false))
+    end
+
+    #: (untyped, Symbol) -> bool
+    def local_read?(node, name) = node.is_a?(::Parser::AST::Node) && node.type == :lvar && node.children.first == name
+
+    # `/(?<x>a)/ =~ text` writes x, and says so in the pattern alone.
+    #: (untyped, Symbol) -> bool
+    def writes_name?(node, name) = node.type == :match_with_lvasgn || (%i[lvasgn match_var].include?(node.type) && node.children.first == name)
+
+    # @rbs read: untyped
+    # @rbs name: Symbol
+    # @rbs parents: Hash[untyped, untyped]
+    #: (untyped, Symbol, Hash[untyped, untyped]) -> bool
+    def written_in_block?(read, name, parents)
+      scope = read
+      scope = parents[scope] while parents[scope] && !LOCAL_SCOPES.include?(scope.type)
+      [scope, *within(scope)].any? { |block| %i[block numblock itblock].include?(block.type) && within(block).any? { writes_name?(_1, name) } }
     end
 
     # @rbs body: untyped

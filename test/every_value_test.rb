@@ -39,9 +39,14 @@ class EveryValueTest < Minitest::Test
     "a string that takes a method away" => "Order.class_eval(\"undef to_s\")\n",
     "an undefined method by its name" => "class Order\n  undef_method :nil?\nend\n",
     "an undef" => "class Order\n  undef nil?\nend\n",
+    "a struct in the place of ENV" => "Object::ENV = OpenStruct.new(a: 1)\nENV[key] = 1\n",
+    "a struct that a stub puts in the place of ENV" => "stub_const(\"ENV\", OpenStruct.new(a: 1))\nENV[key] = 1\n",
     "a struct written by send" => "row = OpenStruct.new(a: 1)\nrow.send(:[]=, key, 1)\n",
     "a struct written by a list" => "row = OpenStruct.new(a: 1)\nrow.public_send(*list)\n",
     "a struct written by a method object" => "row = OpenStruct.new(a: 1)\nrow.method(:[]=).call(key, 1)\n",
+    "a struct under the name of Ruby's ENV" => "ENV = OpenStruct.new(a: 1)\nENV[key] = 1\n",
+    "a struct set as ENV" => "Crate.const_set(:ENV, OpenStruct.new(a: 1))\nENV[key] = 1\n",
+    "a struct in a constant" => "ROWS = OpenStruct.new(a: 1)\nROWS[key] ||= 1\n",
     "a struct in a block of a Hash" => "Hash.new { |row, key| row = OpenStruct.new(a: 1); row[key] = 1; row }\n",
     "a struct in a text of YAML" => "YAML.unsafe_load(text)\n",
     "a struct in marshaled data" => "Marshal.load(text)\n",
@@ -75,7 +80,10 @@ class EveryValueTest < Minitest::Test
     "another string" => "\"nil? is a method\"\n",
     "a string of code with a name written elsewhere" => "class Order\n  def self.make(name) = class_eval(\"def \#{name} = 3\")\n  make :size\nend\n",
     "a call by a name written elsewhere" => "def call(name, given) = Order.public_send(name, given)\ncall(:sum, 1)\n",
+    "a string of bytes" => "BYTES = [\"\\xff\\xfe\", \"A\\xff\"]\nOpenStruct.new(a: 1)\n",
+    "a struct beside an ENV and a hash that a constant names" => "ROWS = {}\nOpenStruct.new(a: 1)\nENV[key] ||= key\nROWS[key] = 1\n",
     "a struct with its names" => "OpenStruct.new(a: 1)\ncounts = Hash.new { |hash, key| hash[key] = 0 }\ncounts[key] = 1\n",
+    "a struct, and ENV by a name in hand" => "OpenStruct.new(a: 1)\nENV[key] ||= \"a\"\nENV[key] = \"b\"\n",
     "a factory" => "FactoryBot.define do\n  factory :order do\n    number { nil }\n    sequence(:name) { |n| n }\n    after(:create) { |order, held| order.save if held.nil? }\n    trait(:paid) { paid { true } }\n  end\nend\n"
   }.freeze
 
@@ -88,6 +96,8 @@ class EveryValueTest < Minitest::Test
     "ScoutApm" => ["ScoutApm::Environment.instance.app_server_integration\n"],
     "XPath" => ["XPath.descendant(:a)\n", "Capybara.add_selector(:row) { xpath { |a| a } }\n"],
     "YARD" => ["YARD::Registry.all\n"],
+    "Parslet" => ["class Query < Parslet::Parser\n  rule(:word) { match(\"a\").present? }\nend\n"],
+    "RSpec::Be" => ["def three = (be == 3)\n", "x = be\n", "keep(a_value)\n", "RSpec::Matchers.alias_matcher :a_flag, :be\n", "send(\"be\")\n", "RSpec::Matchers::BuiltIn::Be.new\n", "be(*list)\n", "other.to be\n"],
     "RSpec::Mocks" => ["x = allow_any_instance_of(Order).to receive(:a)\nkeep(x)\n", "def stub = allow_any_instance_of(Order).to(receive(:a))\n"],
     "ActiveRecord::Transaction" => [
       "ActiveSupport::Notifications.subscribe(\"sql.active_record\") { |*, payload| keep(payload[:transaction]) }\n", "ActiveSupport::Notifications.subscribe(/active_record/) { |*, payload| keep(payload) }\n",
@@ -120,6 +130,7 @@ class EveryValueTest < Minitest::Test
   NAMED = {
     "Jbuilder" => ["test \"Jbuilder keeps its cache\" do\nend\n", "# Jbuilder keeps its own cache\nrequire \"jbuilder/jbuilder_template\"\n", "module Kept\n  private\n\n  def keep(key) = @context.cache.write(key, yield)\nend\nJbuilderTemplate.prepend(Kept)\n"],
     "ScoutApm" => ["ScoutApm::Context.add(user: 1)\n"],
+    "RSpec::Be" => ["it \"has to be three\" do\n  expect(size).to be > 3\n  expect(size).not_to be\n  expect(size).to be(3)\n  expect(size).to be_nil\nend\n"],
     "RSpec::Mocks" => ["it \"a\" do\n  allow_any_instance_of(Order).to receive(:a)\n  allow_any_instance_of(Order).to receive(:a).and_return(1)\nend\n"],
     "ActiveRecord::Transaction" => [
       "ActiveSupport::Notifications.subscribe(\"sql.active_record\") { |event| warn(event.payload[:sql]) if event.duration > 1 }\n",

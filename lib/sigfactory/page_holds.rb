@@ -64,14 +64,15 @@ module Sigfactory
     # The calls with the path of the template itself.
     # @rbs calls: Array[Parameters::Call]
     # @rbs writes: Array[Reassigned::LocalWrite]
-    #: (Array[Parameters::Call], Array[Reassigned::LocalWrite]) -> Array[Parameters::Call]
-    def calls(calls, writes)
+    # @rbs lengths: Set[String] -- the readers that may give a Duration (DurationSums.given)
+    #: (Array[Parameters::Call], Array[Reassigned::LocalWrite], ?Set[String]) -> Array[Parameters::Call]
+    def calls(calls, writes, lengths = Set.new)
       held = @held | @replaced.affected(calls, below: @overridden.found([], calls)).last
       RepeatedReads.of(@texts, calls, @pure).each { |(path, _), found| found.lines.each { held << [path, _1] } }
       dated = DurationSums.dated(writes)
       calls.group_by(&:path).each do |path, found|
         text = @texts.fetch(path)
-        [@tests.scan(text, found), DurationSums.scan(text, found, dated.fetch(path, Set.new), timed: @tests.timed?, library: @library)].each { |one| one.lines.each { held << [path, _1] } }
+        [@tests.scan(text, found), DurationSums.scan(text, found, dated.fetch(path, Set.new), timed: @tests.timed?, library: @library, given: lengths)].each { |one| one.lines.each { held << [path, _1] } }
       end
       writes.select(&:loose).group_by(&:path).each do |path, rows|
         Reassigned.loose(@texts.fetch(path), rows.to_set { [_1.line, _1.column] }).lines.each { held << [path, _1] }

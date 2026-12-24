@@ -1,8 +1,8 @@
 # Generated from lib/sigfactory/set_up.rb with RBS::Inline
 
 module Sigfactory
-  # Finds the refusals of a nil that a test cannot read, since the class's
-  # `setup` writes the instance variable before each test:
+  # Finds the refusals of a nil that a test cannot read, since the instance
+  # variable was written before, as the class's `setup` does for each test:
   #
   #     class OrderTest < ActiveSupport::TestCase
   #       def setup
@@ -20,12 +20,23 @@ module Sigfactory
   # variable without nil. No read moves. The checker then says what is left
   # of its refusals, so a method that an Order lacks stays refused.
   #
-  # `setup` counts where it is a def in the body of the class, since a
-  # variable that a `setup` block writes gets no type, and writes the variable
-  # in a statement of its own that nothing before it can skip. A read counts in
+  # `setup` counts where it is a def in the body of the class or a call there
+  # with a block, and writes the variable in a statement of its own that
+  # nothing before it can skip. Rails runs the blocks one after another and
+  # passes over the rest where one throws `:abort`, so the caller says whether
+  # a text of the tests may do that. A read counts in
   # a `test` block or a `test_` def of that body, and in a block there only of a
   # call that is known to run it on the test. The caller names the variables
   # that no write gives nil.
+  #
+  # So a variable that holds a value once holds one from then on. A read counts
+  # too behind a write in the same body (`@dir = Dir.mktmpdir` and then
+  # `File.join(@dir, "a")` in `setup` itself), and where a test of the variable
+  # leads to it (`Process.kill("TERM", @child) if @child`).
+  #
+  # `teardown` reads what `setup` wrote. It also runs after a `setup` that
+  # raised, with the variable still nil: that test has failed by then, and says
+  # so, so a finding there would ask for nothing more.
   #
   # It is pure: a text and the diagnostics in. It knows Prism and nothing of
   # Steep, files, or Rails.
@@ -71,6 +82,8 @@ module Sigfactory
     # : (String) -> bool
     def self.may?: (String) -> bool
 
+    @blocks: bool
+
     @tests: Array[Test]
 
     @text: String
@@ -80,8 +93,9 @@ module Sigfactory
     # name nowhere else.
     # @rbs text: String
     # @rbs known: ^(String, String) -> bool
-    # : (String, ^(String, String) -> bool) -> void
-    def initialize: (String, ^(String, String) -> bool) -> void
+    # @rbs blocks: bool -- whether each block given to `setup` runs before the tests
+    # : (String, ^(String, String) -> bool, ?blocks: bool) -> void
+    def initialize: (String, ^(String, String) -> bool, ?blocks: bool) -> void
 
     # The text the checker is to read, or nil where it holds no such read.
     # : () -> String?
@@ -116,8 +130,7 @@ module Sigfactory
     # : (String, Array[Prism::Node], ^(String, String) -> bool) -> Array[Test]
     def tests: (String, Array[Prism::Node], ^(String, String) -> bool) -> Array[Test]
 
-    # The variables that the def of `setup` writes before the test, whatever
-    # it does.
+    # The variables that `setup` writes before the test, whatever it does.
     # @rbs node: Prism::Node
     # : (Prism::Node) -> Array[Symbol]
     def first_writes: (Prism::Node) -> Array[Symbol]
@@ -132,6 +145,17 @@ module Sigfactory
     # : (Prism::Node) -> Prism::Node?
     def test_body: (Prism::Node) -> Prism::Node?
 
+    # What runs before or after a test on the test itself: the body of a
+    # `setup` or a `teardown`, as a def or as a block.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Prism::Node?
+    def around_body: (Prism::Node) -> Prism::Node?
+
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> bool
+    def named?: (Prism::Node, Symbol) -> bool
+
     # The place at the end of the line that a test opens on, where nothing
     # but the opening is on it.
     # @rbs node: Prism::Node
@@ -143,11 +167,17 @@ module Sigfactory
     # : (Prism::CallNode) -> bool
     def keeps?: (Prism::CallNode) -> bool
 
-    # The reads of the variables that run on the test.
+    # The reads that run on the test and that a value reaches: held names the
+    # variables that hold one when the node starts.
     # @rbs node: Prism::Node
     # @rbs held: Array[Symbol]
     # @rbs found: Array[Prism::InstanceVariableReadNode]
     # : (Prism::Node, Array[Symbol], Array[Prism::InstanceVariableReadNode]) -> void
     def reads: (Prism::Node, Array[Symbol], Array[Prism::InstanceVariableReadNode]) -> void
+
+    # The variables that hold a value where the condition is true.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Symbol]
+    def shown: (Prism::Node) -> Array[Symbol]
   end
 end

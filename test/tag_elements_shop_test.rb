@@ -54,12 +54,8 @@ class TagElementsShopTest < Minitest::Test
 
   # The parameters of the helpers that have an interface.
   def taken(dir)
-    kept = ENV.fetch("SIGFACTORY_INTERFACES", nil)
-    ENV["SIGFACTORY_INTERFACES"] = "1"
     status, _out, err = Shop.sigfactory(dir, "rbs")
     assert_equal 0, status, err
     File.read(File.join(dir, "sig/sigfactory/badge_helper.rbs")).scan(/def (\w+): \((.*?)\) \?\{/).to_h.select { _2.include?("_Needs_") || _2.include?("top") }
-  ensure
-    ENV["SIGFACTORY_INTERFACES"] = kept
   end
 end

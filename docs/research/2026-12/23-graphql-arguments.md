@@ -164,7 +164,7 @@ So `resolve` and the readers of input objects came first. The text cannot say ho
 
 ## What is built
 
-- `lib/sigfactory/graphql_arguments.rb` asks the booted app: A1 to A8, C2, C3, and the schema's part of N1.
+- `lib/sigfactory/booted/graphql_arguments.rb` asks the booted app: A1 to A8, C2, C3, and the schema's part of N1.
 - `lib/sigfactory/graphql_uses.rb` reads the texts: B3 to B6, C1, and the rest of N1.
 - The contract [graphql_arguments](../../../verification/contracts/gems/graphql/graphql_arguments/) holds the 58 bodies of graphql-ruby between the query and the method. Where the app's lock holds another body, nothing has a type.
   The bodies were read in 2.6.17 and 2.6.16, which differ in two of the 58. Eight more are unread in 2.6.15, 18 in 2.5.26, and 21 in 2.4.18. The setting for variables exists from 2.6.13, so an earlier version could give a type to optional arguments alone.

@@ -130,6 +130,9 @@ module Sigfactory
     # The calls that find a class by a name that the text may not show.
     LOOKUPS: Array[Symbol]
 
+    # What a class made by Struct or Data answers beside every class.
+    STRUCTS: Array[String]
+
     # The calls that hand out constants, objects, or what an object holds, all
     # at once.
     ALL_AT_ONCE: Array[Symbol]
@@ -221,7 +224,9 @@ module Sigfactory
 
     @above: Set[String]
 
-    @lookup: String?
+    @looked: Array[[ Source, Prism::Node, [ String?, String? ] ]]
+
+    @answered: Set[String]?
 
     @bodies: Set[String]?
 
@@ -230,8 +235,6 @@ module Sigfactory
     @fronted: Hash[String, bool]
 
     @family: Family
-
-    @any: bool
 
     @itself: bool
 
@@ -255,8 +258,11 @@ module Sigfactory
     # may read a method that gives a kept object. hidden are the private
     # methods of the app, by class and name, which no library calls by itself.
     # above are the classes and modules that others of the app stand below.
-    # : (Hash[String, String], Set[String], Set[[String, String]], Set[String]) -> void
-    def initialize: (Hash[String, String], Set[String], Set[[ String, String ]], Set[String]) -> void
+    # answered are the names that every class of the app's process answers, or
+    # nil where no process said so.
+    # @rbs answered: Set[String]?
+    # : (Hash[String, String], Set[String], Set[[String, String]], Set[String], ?answered: Set[String]?) -> void
+    def initialize: (Hash[String, String], Set[String], Set[[ String, String ]], Set[String], ?answered: Set[String]?) -> void
 
     # The families that stay in the app's hands, each with what the texts do
     # with it, and the reason for each other one. A result of a public method
@@ -270,10 +276,8 @@ module Sigfactory
     class Handed < StandardError
     end
 
-    # @rbs family: Family
-    # @rbs any: Array[[Source, Prism::Node]]? -- the values to follow that may be any class of the app
-    # : (Family, ?any: Array[[Source, Prism::Node]]?) -> (Kept | String)
-    def follow: (Family, ?any: Array[[ Source, Prism::Node ]]?) -> (Kept | String)
+    # : (Family) -> (Kept | String)
+    def follow: (Family) -> (Kept | String)
 
     # : (Source, Prism::Node, String) -> bot
     def handed: (Source, Prism::Node, String) -> bot
@@ -282,7 +286,8 @@ module Sigfactory
     # : (String) -> Array[Source]
     def holding: (String) -> Array[Source]
 
-    # Every place that names the family or makes one of it.
+    # Every place that names the family, may find it by a name, or makes one
+    # of it.
     # : () -> void
     def start: () -> void
 
@@ -309,10 +314,59 @@ module Sigfactory
     # : () -> Set[String]
     def bodies: () -> Set[String]
 
-    # What a class found by a computed name does, which may be any class of
-    # the app, or why the app does not keep it to itself.
-    # : () -> (Kept | String)
-    def lookup: () -> (Kept | String)
+    # Why the texts may reach any class or object of the app: a call that
+    # gives them all at once, or a text that a value gives. Nil where none may.
+    # : () -> String?
+    def everywhere: () -> String?
+
+    # The calls that find a class by a name that no text writes, each with
+    # what the text shows of the name: what it starts with and what it ends in.
+    # : () -> Array[[Source, Prism::Node, [String?, String?]]]
+    def lookups: () -> Array[[ Source, Prism::Node, [ String?, String? ] ]]
+
+    # The first and the last words of a string that the text writes in parts.
+    # A local gives its own where it is written once and each read of it
+    # leaves the string as it is.
+    # : (Source, Prism::Node?) -> [String?, String?]
+    def shown: (Source, Prism::Node?) -> [ String?, String? ]
+
+    # Whether a read of a string cannot change it: in another string, in a
+    # question of a list, or as the name that a lookup takes.
+    # : (Source, Prism::Node) -> bool
+    def reads_only?: (Source, Prism::Node) -> bool
+
+    # Whether a lookup may find a class of the family by a name of its own.
+    # Ruby finds a class by a path as the last word of it, in the module that
+    # the path in front names, in one that this module includes, or in one
+    # that its class inherits from.
+    # : ([String?, String?]) -> bool
+    def finds_by?: ([ String?, String? ]) -> bool
+
+    # Whether another path may lead to the module that a class is written in:
+    # one through a class or a module that stands below it, or one that some
+    # text makes, since it does more with the module than to write a path
+    # through it.
+    # : (String) -> bool
+    def other_path?: (String) -> bool
+
+    # Whether a constant stands as a part of a longer path, or names what a
+    # `module` or a `class` opens.
+    # : (Source, Prism::Node) -> bool
+    def only_a_path?: (Source, Prism::Node) -> bool
+
+    # Whether the body of a module hands the module on, as `base.include(self)`.
+    # : (Source, Prism::ClassNode | Prism::ModuleNode) -> bool
+    def gives_itself?: (Source, Prism::ClassNode | Prism::ModuleNode) -> bool
+
+    # Whether a call on a class that a name found raises, since no class of the
+    # process answers the name and no text of the app gives one a method of it.
+    # : (Prism::CallNode) -> bool
+    def raises?: (Prism::CallNode) -> bool
+
+    # Whether a def gives its method to a class outside the family and to no
+    # module, which may be mixed into any class.
+    # : (Source, Prism::DefNode) -> bool
+    def elsewhere?: (Source, Prism::DefNode) -> bool
 
     # What self does in a body of the family.
     # : (Source, Prism::ClassNode | Prism::ModuleNode) -> void
@@ -415,10 +469,6 @@ module Sigfactory
     def listed: (Source, Prism::CallNode, Symbol) -> void
 
     NOT_OWN: ::Array[::Symbol]
-
-    # Whether the call gives its receiver on, whatever the receiver is.
-    # : (Symbol) -> bool
-    def carries?: (Symbol) -> bool
 
     # A call that runs a method of the family's own.
     # : (Source, Prism::Node, Symbol, Symbol) -> void

@@ -1,0 +1,1 @@
+- A method of a class keeps its type where a script or a test setup mixes a module with a method of the same name into something else: `include` at the top of a file, `Class.new.include(...)`, or `config.include` in `RSpec.configure`.

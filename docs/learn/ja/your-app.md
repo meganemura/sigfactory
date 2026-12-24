@@ -59,13 +59,13 @@ Rails 8.1 以上で SQLite か PostgreSQL を使うアプリなら、データ�
 wrote Steepfile
 wrote config/sigfactory.rb
 wrote .sigfactory/facts.json (8 models)
-wrote 568 files in sig/sigfactory
+wrote 636 files in sig/sigfactory
 wrote .sigfactory/baseline.json
 ```
 
-**ハル**: サンプルの Shop アプリでは、こうなる。15 秒くらいだった。
+**ハル**: サンプルの Shop アプリでは、こうなる。1 分もかからなかった。
 
-**ソラ**: 568 個もファイルができてる。読まなきゃだめ?
+**ソラ**: 636 個もファイルができてる。読まなきゃだめ?
 
 **ハル**: 読まなくていい。sigfactory が書いて、sigfactory が直すファイルだから。手で直すこともない。
 
@@ -81,10 +81,10 @@ wrote .sigfactory/baseline.json
 ```
 Order has no column staus.
 Did you mean status?
-1 diagnostic (41 in the baseline)
+1 diagnostic (33 in the baseline)
 ```
 
-**ソラ**: diagnostic は「指摘」のことかな。打ち間違いは直すとして……「41 in the baseline」って何?
+**ソラ**: diagnostic は「指摘」のことかな。打ち間違いは直すとして……「33 in the baseline」って何?
 
 **ハル**: 前からあるアプリに検査を入れると、最初はたくさん出ることが多い。
 その全部を直すまで使えないとしたら?
@@ -114,12 +114,12 @@ Did you mean status?
 
 ```
 $ bundle exec sigfactory check
-0 diagnostics (39 in the baseline)
+0 diagnostics (31 in the baseline)
 ```
 
 **ハル**: +🎉
 
-**ソラ**: 41 が 39 になってる。
+**ソラ**: 33 が 31 になってる。
 
 **ハル**: 直した行は、こうなっていた。
 
@@ -166,7 +166,7 @@ run sigfactory rbs and commit sig/sigfactory/
 
 **ハル**: だから、`Steepfile`、`config/sigfactory.rb`、`.sigfactory/`、`sig/sigfactory/` はコミットしておく。
 
-**ソラ**: 568 個のファイルも?
+**ソラ**: 636 個のファイルも?
 
 **ハル**: うん。そうすれば、アプリを起動しなくても型を読めるし、型がどう変わったかも差分で見える。
 アプリに聞いたメモの `facts.json` は git に入れない。なければ sigfactory が作り直す。

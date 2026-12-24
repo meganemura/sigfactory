@@ -1,0 +1,154 @@
+# Generated from lib/sigfactory/keyed_writers.rb with RBS::Inline
+
+module Sigfactory
+  # What the texts say of the calls of an attribute writer that no call of it
+  # shows. `Order.new(note: "x")` runs `note=`, and Active Model makes that name
+  # of the hash's key, so a writer of such a class takes what every hash with
+  # that key holds. `order.note += 1` and `order.note, x = pair` run it too, and
+  # a checker may read neither as a call.
+  #
+  # A key stands in a text as a symbol, a string, or a label, which is why any
+  # of them that spells the attribute keeps the writer open. Data has keys that
+  # no text spells: a call that may hand such a hash to a record (FILLS) keeps
+  # the writers of that record open, unless the checker says that the hash is
+  # the parameters of a request, whose keys Action Controller takes only where
+  # the text permits them by name.
+  #
+  # Pure: texts and calls in, reasons out. It knows Prism and nothing of Steep,
+  # Rails, or files.
+  class KeyedWriters
+    # The methods of Active Record and Active Model that write each key of the
+    # hash they are given, on the object or on one that they make.
+    FILLS: Regexp
+
+    # The ones that take the name of one attribute.
+    NAMED: Array[String]
+
+    # Calls of a class body that name an attribute and write none.
+    DECLARES: Regexp
+
+    # Libraries that write to an object of any class by the names a text spells.
+    BUILDERS: Regexp
+
+    # Text that lets a request choose the keys.
+    PERMITS_ANY: Regexp
+
+    # What a library class above brings that writes no attribute from a hash.
+    QUIET: Set[String]
+
+    # Calls that run a block on an object that they are given, so that the class
+    # around the block says nothing of its self.
+    ELSEWHERE: Array[Symbol]
+
+    type place = [ String, Integer, String ]
+
+    @permits: String?
+
+    @mixed: Set[String]
+
+    @modules: Set[String]
+
+    @around: String?
+
+    @nesting: Array[String]
+
+    # with the class the call stands in, nil where the text does not say one
+    @fills: Hash[place, String?]
+
+    @written: Hash[String, Array[place]]
+
+    @swapped: Hash[String, String]
+
+    @words: Hash[String, String]
+
+    @builds: bool
+
+    # mixed names each module that the booted app mixes into something. A
+    # module that is not one of them may still be put into any class.
+    # @rbs texts: Hash[String, String]
+    # @rbs mixed: Set[String]
+    # : (Hash[String, String], ?mixed: Set[String]) -> void
+    def initialize: (Hash[String, String], ?mixed: Set[String]) -> void
+
+    # The methods with a reason where one is a writer that a call the checker
+    # does not show may run. around gives, for each writer, what
+    # stands above the classes that hold it, outside the app and in it, and
+    # nothing for a writer of a class itself, which no hash reaches.
+    # @rbs methods: Array[Parameters::Method]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs around: Hash[[String, String], [Array[String], Array[String]]]
+    # : (Array[Parameters::Method], Array[Parameters::Call], Hash[[String, String], [Array[String], Array[String]]]) -> Array[Parameters::Method]
+    def opened: (Array[Parameters::Method], Array[Parameters::Call], Hash[[ String, String ], [ Array[String], Array[String] ]]) -> Array[Parameters::Method]
+
+    # Why a call that the checker does not show may run the writer, nil where
+    # none may. above names what the classes that hold the writer inherit from
+    # and mix in outside the app, and family the app's classes whose objects or
+    # whose own methods may stand for them.
+    # @rbs writer: String
+    # @rbs above: Array[String]
+    # @rbs family: Array[String]
+    # @rbs calls: Hash[place, Array[Parameters::Call]]
+    # : (String, Array[String], Array[String], Hash[place, Array[Parameters::Call]]) -> String?
+    def why: (String, Array[String], Array[String], Hash[place, Array[Parameters::Call]]) -> String?
+
+    private
+
+    # Whether the call may give a hash of unknown keys to an object of the
+    # family. A call with no answer of the checker may.
+    # @rbs place: place
+    # @rbs family: Array[String]
+    # @rbs calls: Hash[place, Array[Parameters::Call]]
+    # : (place, Array[String], Hash[place, Array[Parameters::Call]]) -> bool
+    def fills?: (place, Array[String], Hash[place, Array[Parameters::Call]]) -> bool
+
+    # Whether the receiver may be of the family. A call with no receiver is on
+    # the class around it, or on an object of it.
+    # @rbs call: Parameters::Call
+    # @rbs around: String?
+    # @rbs family: Array[String]
+    # : (Parameters::Call, String?, Array[String]) -> bool
+    def on?: (Parameters::Call, String?, Array[String]) -> bool
+
+    # @rbs type: String
+    # : (String) -> bool
+    def hash?: (String) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs path: String
+    # : (Prism::Node, String) -> void
+    def read: (Prism::Node, String) -> void
+
+    # Keeps the class whose body or whose method the node's parts stand in. A
+    # path in a nesting, as `class A::B` in a module, may name a class that
+    # stands elsewhere.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> void
+    def stand: (Prism::Node) -> void
+
+    # @rbs name: Symbol
+    # @rbs path: String
+    # @rbs line: Integer
+    # : (Symbol, String, Integer) -> void
+    def written: (Symbol, String, Integer) -> void
+
+    # @rbs node: Prism::CallNode
+    # @rbs path: String
+    # : (Prism::CallNode, String) -> void
+    def declared: (Prism::CallNode, String) -> void
+
+    # @rbs node: Prism::CallNode
+    # @rbs path: String
+    # : (Prism::CallNode, String) -> void
+    def called: (Prism::CallNode, String) -> void
+
+    # Whether the value holds no key that the text does not spell: a hash with
+    # each key written out, or a value that is no hash.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def spelled?: (Prism::Node) -> bool
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def nested?: (Prism::Node) -> bool
+  end
+end

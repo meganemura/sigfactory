@@ -3,7 +3,7 @@ title: "More Lean · Extra 4: An argument you only pass on"
 ---
 
 ::: summary In this chat
-Some methods take an argument and only pass it on to another method. Then its type can be the type of the place it goes to. We show in Lean that this is not too wide and not too narrow. It is still an experiment.
+Some methods take an argument and only pass it on to another method. Then its type can be the type of the place it goes to. We show in Lean that this is not too wide and not too narrow.
 :::
 
 ## 1. Pass it on
@@ -165,12 +165,10 @@ example :
 
 ## 5. The real thing
 
-**Haru**: Let's run the real sigfactory. `infer_types` is on, and we set two switches. All of them are off by default.
+**Haru**: Let's run the real sigfactory. I turned on `infer_types`, the switch from chat 8. It is off by default.
 
 ```
-$ SIGFACTORY_INTERFACES=1 \
-  SIGFACTORY_HANDED_ON=1 \
-    bundle exec sigfactory rbs
+$ bundle exec sigfactory rbs
 ```
 
 ```rbs
@@ -180,7 +178,7 @@ def polite: (_Needs_to_s name) -> …
 
 **Sora**: `start` takes a `String`. `polite` takes "something that has `to_s`".
 
-**Haru**: Now write `start(7)` and `polite(7)`, and run `check` with the same switches.
+**Haru**: Now write `start(7)` and `polite(7)`, and run `check`.
 
 ```
 app/services/desk.rb:4:21: [error]
@@ -224,7 +222,7 @@ So sigfactory does not write this type when the method also uses the argument fo
 - When a method only passes an argument on, it can have the type of the next place. The `↔` says that this is not too wide and not too narrow.
 - A counterexample shows that the conditions cannot be weaker.
 - The type is a request to the caller. It is no promise about the value.
-- Both switches are off by default. The `interface` rule of chat 9 has no proof yet.
+- These types come with `infer_types`, which is off by default. The `interface` rule of chat 9 has no proof yet.
 :::
 
 **Sora**: Can Lean get closer to the part that reads the Ruby code?

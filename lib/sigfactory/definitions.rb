@@ -209,9 +209,7 @@ module Sigfactory
         ancestor = row["answered_by"]&.then { |answered_by| constant(answered_by) }
         row["name"] == "new" && Class.equal?(ancestor) ? maker(holders[index]) : ancestor
       end
-      modules = ObjectSpace.each_object(Module).to_a
-      under = {} #: Hash[Module, Array[Module]]
-      under.compare_by_identity
+      under = below_each(holders.compact)
       asked.each_with_index.map do |row, index|
         holder = holders[index]
         ancestor = ancestors[index]
@@ -235,7 +233,7 @@ module Sigfactory
                                  else definition(file, line, name, original: own.original_name.to_s, reader: !reads(own).nil?)
                                  end
         answer = { owner: owner, name: name, state: state, gem: gem, path: path, defined_as: defined_as, defined_by: defined_by, reads: own && reads(own),
-                   ahead: own && !row["public_call"] ? ahead(holder, name.to_sym, ancestor || holder, under[holder] ||= below(holder, modules)) : [] } #: Hash[Symbol, untyped]
+                   ahead: own && !row["public_call"] ? ahead(holder, name.to_sym, ancestor || holder, under.fetch(holder)) : [] } #: Hash[Symbol, untyped]
         answer[:parameters] = own.parameters.map { |kind, parameter| parameter ? [kind.to_s, parameter.to_s] : [kind.to_s] } if own && (row["answered_by"] || row["public_call"])
         answer
       end
@@ -482,9 +480,10 @@ module Sigfactory
       full = file && real(file)
       return ["unread", nil] unless full && line && File.file?(full)
 
-      source = File.read(full)
-      # Many typed methods are written in one file of a gem, and a parse
-      # of it for each took most of the time this method took.
+      # Many typed methods are written in one file of a gem, and a read and
+      # a parse of it for each took most of the time this method took.
+      sources = (@sources ||= {}) #: Hash[String, String]
+      source = sources[full] ||= File.read(full)
       parsed = (@parsed ||= {}) #: Hash[String, Prism::ParseResult]
       result = parsed[source] ||= Prism.parse(source)
       return ["def", nil] if def_at?(result.value, line, name)
@@ -671,6 +670,20 @@ module Sigfactory
       names.include?(nil) ? nil : names.compact.sort
     end
 
+    # The same as below for many owners. A large app holds 28,000 modules
+    # and is asked about 500 owners, so each module's ancestors are looked
+    # up among the owners once, in place of a question for each pair.
+    # @rbs owners: Array[Module]
+    #: (Array[Module]) -> Hash[Module, Array[Module]]
+    def self.below_each(owners)
+      found = {} #: Hash[Module, Array[Module]]
+      found.compare_by_identity
+      owners.each { found[_1] = [] }
+      above = Module.instance_method(:ancestors)
+      ObjectSpace.each_object(Module) { |mod| above.bind_call(mod).each { |owner| found[owner]&.push(mod) } }
+      found
+    end
+
     # Each of the modules that has the owner among its ancestors, the
     # owner itself among them. Every class and module the process holds is
     # asked unless the caller lists them.
@@ -732,6 +745,7 @@ module Sigfactory
     # @rbs!
     #   self.@resolved: Hash[String, String]?
     #   self.@parsed: Hash[String, Prism::ParseResult]?
+    #   self.@sources: Hash[String, String]?
 
     # The real path of a file, nil where there is none, kept for the rest
     # of the process where it resolves: each answer asks it of the folder

@@ -38,6 +38,25 @@ class OtherBodiesTest < Minitest::Test
     assert_equal [2, 3], lines("#{placed}Y = Q\nY.include(M)\n", mixed: Set["M"])
     assert_equal [2, 3], lines("#{placed}[M].each { Q.include(_1) }\n", mixed: Set["M"])
   end
+  # The include of a script goes into Object, behind the class, but may stand
+  # ahead of another module and of a method of Object's.
+  def test_a_module_that_the_top_of_a_text_mixes_in
+    loud = "module Loud\n  def go = 1\nend\ninclude Loud\n"
+    assert_empty lines("#{loud}class Crate\n  def go = 2\nend\n", mixed: Set["Loud"])
+    ["module Crate\n  def go = 2\nend\n", "class Object\n  def go = 2\nend\n", "class Crate\n  def go = 2\nend\nlate.include(Loud)\n", "class Crate\n  def go = 2\nend\nlate.class_eval(File.read(path))\n"].each { assert_equal [6], lines("#{loud}#{_1}", mixed: Set["Loud"]) - [2], _1 }
+  end
+
+  # A test may open a class to mix the module in, which the booted app does
+  # not show.
+  def test_what_goes_into_object_alone
+    loud = "module Loud\n  def go = 1\nend\n"
+    alone = ->(text) { Sigfactory::OtherBodies.behind({ "a.rb" => "#{loud}#{text}" }, alone: true) }
+
+    assert_equal Set["Loud"], alone.("include Loud\n")
+    ["class Crate\n  include Loud\nend\n", "class Crate\nend\nCrate.include(Loud)\n", "include Loud\nclass Crate\n  include Loud\nend\n"].each { |text| assert_empty alone.(text), text }
+    assert_equal Set["Loud"], Sigfactory::OtherBodies.behind({ "a.rb" => "#{loud}class Crate\n  include Loud\nend\n" })
+  end
+
   def test_a_module_takes_its_own_modules_and_class_methods_along
     assert_equal [2, 3], lines("#{BASE}module Outer\n  include M\nend\n", mixed: Set["Outer"])
     assert_equal [2, 3], lines("#{BASE}module Outer\nend\nOuter.include(M)\n", mixed: Set["Outer"])

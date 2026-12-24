@@ -1,0 +1,2 @@
+- An instance variable that a test writes in a block of `setup`, `teardown`, or `test` has a type, as one that `def setup` writes has. A write there no longer takes the type of a variable of the same name in another class away.
+- `sigfactory check` no longer refuses a nil that a test cannot read since a `setup` block writes the variable first.

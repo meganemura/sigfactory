@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Holds what lib/sigfactory/schema_file.rb reads from a schema file to what
+# Holds what lib/sigfactory/booted/schema_file.rb reads from a schema file to what
 # a database made from that file lists: the name, the type with its options,
 # the null, the default, and the array of each column, the primary key, and
 # the foreign keys. It reads the file as it is written in tables.rb, as
@@ -17,7 +17,7 @@ require "rails"
 require "active_record/railtie"
 require "tempfile"
 require "tmpdir"
-require_relative "../../../lib/sigfactory/schema_file"
+require_relative "../../../lib/sigfactory/booted/schema_file"
 
 given = ARGV.fetch(0)
 adapter = given == "sqlite3" ? "sqlite3" : "postgresql"
