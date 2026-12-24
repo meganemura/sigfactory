@@ -36,9 +36,7 @@ module Sigfactory
     # @rbs @with_results: bool
     # @rbs @checked_key: String?
     # @rbs @refusals: KeptRefusals
-    # @rbs @overloads: DeclaredOverloads
     # @rbs @overloads_key: String?
-    # @rbs @library_texts: [untyped, Hash[String, String]]?
 
     # Tells sigfactory which checker to use whatever is installed: "steep" or
     # "scarp".
@@ -64,7 +62,6 @@ module Sigfactory
     def initialize(root, refusals: nil)
       super(root)
       @refusals = KeptRefusals.new(refusals)
-      @overloads = DeclaredOverloads.new
     end
 
     # Whether scarp can check a project here: its gem is installed with the
@@ -831,16 +828,11 @@ module Sigfactory
     # What the signatures of this check say of the overloads of a method.
     #: () -> DeclaredOverloads
     def declared_overloads
-      return @overloads if @overloads_key == @checked_key
+      kept = @overloads
+      return kept if kept && @overloads_key == @checked_key
 
-      # Another Steepfile text may name other libraries (Project#reading).
-      steep, texts = @library_texts
-      unless texts && steep.equal?(@steep)
-        texts = Declarations.library_files(@steep.targets.map(&:new_env_loader)).to_h { |path, text| [path.to_s, text] }
-        @library_texts = [@steep, texts]
-      end
       @overloads_key = @checked_key
-      @overloads.read(texts.merge(signature_files.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }))
+      (@overloads ||= DeclaredOverloads.new).read(library_texts.merge(signature_files.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }))
     end
 
     # The files of scarp's document, which is the calls JSON a rename tool

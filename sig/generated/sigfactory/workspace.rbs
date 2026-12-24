@@ -2569,6 +2569,16 @@ module Sigfactory
     # : (Array[Diagnostic]) -> Hash[[String, Integer, Integer, String], Interfaces::Line]
     def said: (Array[Diagnostic]) -> Hash[[ String, Integer, Integer, String ], Interfaces::Line]
 
+    # The defs held for a collection that they change whose result no element
+    # of it decides (CalledEnds), by path and line.
+    # @rbs project: Project | ScarpProject
+    # @rbs results: Array[Results::Result]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs held: Hash[[String, Integer], Widened::Held]
+    # @rbs given: Hash[[String, String], Array[String]]
+    # : (Project | ScarpProject, Array[Results::Result], Array[Parameters::Call], Hash[[String, Integer], Widened::Held], Hash[[String, String], Array[String]]) -> Set[[String, Integer]]
+    def apart_results: (Project | ScarpProject, Array[Results::Result], Array[Parameters::Call], Hash[[ String, Integer ], Widened::Held], Hash[[ String, String ], Array[String]]) -> Set[[ String, Integer ]]
+
     # The defs that read a local the checker does not follow, as
     # "path:line", and the lines around its reads, by path: each local of
     # Reassigned's, but those whose writes the checker typed at the type of

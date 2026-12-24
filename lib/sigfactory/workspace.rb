@@ -11,6 +11,7 @@ require_relative "argument_answers"
 require_relative "assigned"
 require_relative "baseline"
 require_relative "ends/call_shapes"
+require_relative "ends/called_ends"
 require_relative "doubts/collection_flow"
 require_relative "contracts"
 require_relative "declarations"
@@ -5088,6 +5089,7 @@ module Sigfactory
         given = decisions.parameters.group_by { [_1.method, _1.parameter] }.transform_values { |rows| rows.map { _1.type || "untyped" } } #: Hash[[String, String], Array[String]]
         again = widened.read(collections.doubtful, bases, project.local_writes(typed), observed, given, ->(call) { now.changes?(call) })
         changed_defs, doubts = collections.without { widened.stands?(_1) }
+        result_apart = apart_results(project, results, observed, collections.doubtful.select { |place, _| changed_defs.include?(place) }, given)
         released = collections.lines - doubts #: Set[[String, Integer]]
         wide = ->(type) { type.nil? ? nil : widened.type(type) || "untyped" } #: ^(String?) -> String?
         results = results.map { |row| released.include?([row.path, row.line]) ? row.with(body: wide.(row.body).to_s, returns: row.returns.map { wide.(_1).to_s }) : row }
@@ -5100,7 +5102,12 @@ module Sigfactory
           end
         end
         results = results.map do |row|
-          changed_defs.include?([row.path, row.line]) ? row.with(body: "untyped", input: "mutable array") : row
+          place = [row.path, row.line] #: [String, Integer]
+          if result_apart.include?(place)
+            row.with(body: wide.(row.body).to_s, returns: row.returns.map { wide.(_1).to_s })
+          else
+            changed_defs.include?(place) ? row.with(body: "untyped", input: "mutable array") : row
+          end
         end
         had_notes = local_notes.notes
         unfollowed, unfollowed_lines, loose = unfollowed_locals(project, reassigned, typed, literal_exits, local_notes)
@@ -6696,6 +6703,32 @@ module Sigfactory
         message = row.message.gsub(/\(\d+\)/, "()")
         [[row.path, row.line, row.column, message.scan(/[\w:]+|[^\w\s]/).sort.join(" ")], Interfaces::Line.new(path: row.path, line: row.line, column: row.column, message:, gone: false, plain: false)]
       end
+    end
+
+    # The defs held for a collection that they change whose result no element
+    # of it decides (CalledEnds), by path and line.
+    # @rbs project: Project | ScarpProject
+    # @rbs results: Array[Results::Result]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs held: Hash[[String, Integer], Widened::Held]
+    # @rbs given: Hash[[String, String], Array[String]]
+    #: (Project | ScarpProject, Array[Results::Result], Array[Parameters::Call], Hash[[String, Integer], Widened::Held], Hash[[String, String], Array[String]]) -> Set[[String, Integer]]
+    def apart_results(project, results, calls, held, given)
+      found = Set.new #: Set[[String, Integer]]
+      return found if held.empty?
+
+      rows = results.group_by { [_1.path, _1.line] } #: Hash[[String, Integer], Array[Results::Result]]
+      by_path = calls.group_by(&:path)
+      declared = project.declared_overloads
+      held.each do |place, row|
+        said = rows.fetch(place, [])
+        next if row.open || said.size != 1
+
+        node = row.entry.node
+        types = given.filter_map { |(method, parameter), each| [parameter, each] if method == node.name.to_s }.to_h
+        found << place if CalledEnds.stands?(node, said.fetch(0), by_path.fetch(place.first, []), types, declared)
+      end
+      found
     end
 
     # The defs that read a local the checker does not follow, as

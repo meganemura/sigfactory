@@ -165,8 +165,6 @@ module Sigfactory
   # sits on. Steep's type check service is not a public API, so this file is
   # the one place that touches it. ScarpProject answers the same from scarp.
   class Project
-    @unsaved_at: Hash[String, Hash[Integer, String]]
-
     @instance_of: ^(String) -> String?
 
     @self_of: ^(String) -> String?
@@ -200,6 +198,10 @@ module Sigfactory
     @generic_tails: bool
 
     @plain_inference: bool
+
+    @library_texts: [ untyped, Hash[String, String] ]?
+
+    @overloads: DeclaredOverloads?
 
     @alias_builder: untyped
 
@@ -236,6 +238,8 @@ module Sigfactory
     @widened_at: Hash[String, Hash[Integer, [ String, String ]]]
 
     @held_at: Hash[String, Hash[Integer, [ String, String ]]]
+
+    @unsaved_at: Hash[String, Hash[Integer, String]]
 
     # The diagnostics about a call's arguments. Any other diagnostic is about
     # something else, even when it sits inside the arguments.
@@ -654,6 +658,16 @@ module Sigfactory
     # own included.
     # : () -> Array[String]
     def signature_paths: () -> Array[String]
+
+    # What the signatures say of the overloads of a method, as they stand on
+    # disk now.
+    # : () -> DeclaredOverloads
+    def declared_overloads: () -> DeclaredOverloads
+
+    # The library signatures by their paths. Another Steepfile text may name
+    # other libraries (reading).
+    # : () -> Hash[String, String]
+    def library_texts: () -> Hash[String, String]
 
     # Every Ruby file some target of the Steepfile type checks, by its path
     # from the root, found as Steep finds them: by the check patterns.

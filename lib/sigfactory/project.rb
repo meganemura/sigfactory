@@ -23,6 +23,7 @@ require_relative "signatures"
 require_relative "checker/steepfile"
 require_relative "default_values"
 require_relative "checker/templates"
+require_relative "checker/declared_overloads"
 require_relative "checker/library_files"
 require_relative "checker/rake_files"
 require_relative "reader_tests"
@@ -284,6 +285,8 @@ module Sigfactory
   # sits on. Steep's type check service is not a public API, so this file is
   # the one place that touches it. ScarpProject answers the same from scarp.
   class Project
+    # @rbs @overloads: DeclaredOverloads?
+    # @rbs @library_texts: [untyped, Hash[String, String]]?
     # @rbs @plain_inference: bool
     # @rbs @generic_tails: bool
     # @rbs @picks: Array[Symbol]
@@ -399,6 +402,8 @@ module Sigfactory
 
     # @rbs root: String
     def initialize(root) #: void
+      @overloads = nil
+      @library_texts = nil
       @plain_inference = false
       @generic_tails = false
       @picks = []
@@ -1041,6 +1046,23 @@ module Sigfactory
     #: () -> Array[String]
     def signature_paths
       Dir.glob("**/*.rbs", base: @root).select { |file| @steep.targets.any? { _1.possible_signature_file?(Pathname(file)) } }.sort
+    end
+
+    # What the signatures say of the overloads of a method, as they stand on
+    # disk now.
+    #: () -> DeclaredOverloads
+    def declared_overloads
+      (@overloads ||= DeclaredOverloads.new).read(library_texts.merge(signature_paths.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }))
+    end
+
+    # The library signatures by their paths. Another Steepfile text may name
+    # other libraries (reading).
+    #: () -> Hash[String, String]
+    def library_texts
+      steep, texts = @library_texts
+      return texts if texts && steep.equal?(@steep)
+
+      Declarations.library_files(@steep.targets.map(&:new_env_loader)).to_h { |path, text| [path.to_s, text] }.tap { @library_texts = [@steep, _1] }
     end
 
     # Every Ruby file some target of the Steepfile type checks, by its path

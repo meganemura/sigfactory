@@ -18,11 +18,7 @@ module Sigfactory
 
     self.@untyped_answers_supported: bool
 
-    @library_texts: [ untyped, Hash[String, String] ]?
-
     @overloads_key: String?
-
-    @overloads: DeclaredOverloads
 
     @refusals: KeptRefusals
 
