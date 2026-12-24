@@ -231,12 +231,51 @@ class WriterCallsTest < Minitest::Test
     assert_nil why("Cap = Struct.new(:depth) { def deep = depth }; Cap.new(row)")
     ["class Lid < ApplicationRecord; send(:accepts_nested_attributes_for, :box); end", "#{lid}class Desk; Lid.accepts_nested_attributes_for(:box); end",
      "#{lid}class Desk; [Lid].each { |one| one.accepts_nested_attributes_for(:box) }; end", "class Lid; class << self; delegate :new, to: :Box; end; end",
-     "class Lid; extend Forwardable; singleton_class.def_delegators :Box, :new; end", "class Lid; def self.method_missing(name, *all) = Box.public_send(name, *all); end",
+     "class Lid; extend Forwardable; singleton_class.def_delegators :Box, :new; end", "class Lid; def self.method_missing(name, *all) = Box.go(name, *all); end",
      "class Lid; delegate_missing_to :box; end", "class Lid < SimpleDelegator; end", "class Lid < Gem::Base; end", "class Lid; extend Gem::Forwards; end",
-     "module Lid; def self.method_missing(name, *all) = Box.public_send(name, *all); end"].each { |text| assert_equal HELD, why("#{base}#{text}; Lid.new(row)"), text }
+     "module Lid; def self.method_missing(name, *all) = Box.go(name, *all); end"].each { |text| assert_equal HELD, why("#{base}#{text}; Lid.new(row)"), text }
     # The checker's own word for the receiver says no more than the constant.
     rows = [[1, "new", "const", "singleton(::Lid)", "untyped"]]
     assert_equal HELD, why("class Lid; class << self; delegate :new, to: :Box; end; end; Lid.new(row)", rows:)
+  end
+
+  # The methods that fill a record also run by a `super`, by a send, and by a
+  # name that is handed on, with no call of theirs in the text.
+  def test_a_call_under_another_name_fills_a_record
+    box = ->(body) { "class Box < ApplicationRecord; attr_accessor :size; #{body}; end" }
+    ["def initialize(text) = super(parse(text))", "def self.build(text) = super(parse(text))", "def initialize(row); row[text] = 1; super; end", "def initialize(row); row = other; super(row); end",
+     "def go(row) = public_send(:assign_attributes, row)", "def go(row) = public_send(name, row)", "def go = send(:update_attribute, name, 1)",
+     "def go(row); self.attributes, rest = row, 1; end", "def go(row) = [row].map(&method(:new))", "def go(row) = [row].map(&method(name))",
+     "def go(row) = [row].reduce(self, :update)", "def go(row) = to_enum(:create, row)", "alias make update", "alias_method :make, :update", "def go(row) = [row].each_with_index(&:update)",
+     "def go(one) = update_attribute([one].join, 1)", "def go(row) = lid.boxes_attributes = row", "def go(row) = Lid.new(boxes_attributes: [row])",
+     "def go(row) = Lid.new(\"boxes_attributes\" => { \"0\" => row })", "def go(row) = Lid.new(name => 1)"].each do |body|
+      refute_nil why("class Lid < ApplicationRecord; accepts_nested_attributes_for :boxes; end; #{box.(body)}", rows: [[1, "new", "const", "singleton(::Lid)"]]), body
+    end
+    ["def initialize(row) = super", "def initialize(row = {}) = super(row)", "def initialize(*all, **row); super(*all, **row); @lid = 1; end", "def initialize(...) = super(...)",
+     "def initialize(row) = super(colour: row)", "def go(row) = public_send(:lid, row)", "def go = public_send(:update, colour: 1)", "def go = lids.map(&:build)", "def show = super", "def go(row) = request.method"].each do |body|
+      assert_nil why(box.(body)), body
+    end
+  end
+
+  def test_a_key_joined_from_parts_opens_the_writers_that_it_may_spell
+    held = /may hand it a hash whose keys no text spells/
+    text = "class Box < ApplicationRecord; def self.go(kind) = where(\"\#{kind}_id\": nil).new; end"
+    assert_nil why(text)
+    assert_match held, why(text, writer: "lid_id=").to_s
+    ["\"\#{kind}\": 1", "\"\#{kind}ze\": 1", "\"\#{kind}_attributes\": row", "\"\#{kind}_id\": 1, kind => 2", "\"\#{kind}_id\": 1, **row", "\"si\#{kind}\" => 1"].each do |keys|
+      assert_match held, why("class Box < ApplicationRecord; def self.go(kind, row) = new(#{keys}); end").to_s, keys
+    end
+  end
+
+  # Object#with writes to an object of any class, and a mock has a `with` of its own.
+  def test_a_with_whose_keys_no_text_spells_opens_every_writer
+    ["box.with(**row) { 1 }", "box.with(name => 1) { 1 }", "box.public_send(:with, **row)", "box.send(name, **row)", "def go(...) = box.with(...)"].each do |text|
+      assert_match(/may hand it to size= by a key that no text spells/, why(text, above: ["Object"]).to_s, text)
+    end
+    ["box.with(**{ size: 1 }) { 1 }", "box.with(\"size\" => 1)", "box.public_send(:with, size: 1)"].each do |text|
+      assert_equal "a hash may hand it to size= by the name at a.rb:1", why(text, above: ["Object"]), text
+    end
+    ["box.with(colour: 1) { 1 }", "expect(box).to receive(:go).with(**row)", "box.expects(:go).with(**row)"].each { |text| assert_nil why(text, above: ["Object"]), text }
   end
 
   # A macro of a library may give the attribute a value by the name.
