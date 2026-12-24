@@ -382,6 +382,8 @@ def generate!: (name: ::String, ?email: ::String?) ?{ (?) -> untyped } -> (::Cus
 
 `generate!` は `name` をそのまま渡すだけなので、`Customer.create!` が `name:` に受け取る型が、そのまま `generate!` の受け取る型になります。
 アプリのこうした引数に渡し先の型を付けます。
+これは `generate!` の呼び出しから型が決まらない場合です。
+渡される値の型がすべてわかっていれば、引数の型はそれらのユニオンになり、呼び出しが `generate!(name: 7)` だけなら `create!` の行がエラーになります。
 この型は interface とは保証の性質が異なります。
 interface のメソッドを持たない値を渡すと実行時に例外になりますが、`create!(name: :aki)` は Active Record が `Symbol` を `String` に変換するため動作します。
 それでも `sigfactory check` は `create!` のこの呼び出しをエラーとして報告します。`generate!` に付く型は、それと同じ要件を伝えるものです。
