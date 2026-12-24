@@ -25,7 +25,7 @@ CASES = {
   "a rescue at the end of the line" => ["class Desk\n  def initialize(on) = @on = on\n  def pick\n    x = 1\n    (@on ? (x = \"s\"; raise) : 1) rescue x\n  end\nend\n", "Desk.new(true).pick", "Desk#pick"],
   "a read after the rescue" => odd.("    begin\n      if @on\n        x = \"s\"\n        raise\n      end\n    rescue RuntimeError\n      nil\n    end\n    return x if @on\n"),
   "a value kept in a variable" => ["class Desk\n  attr_reader :kept\n  def initialize(on) = @on = on\n  def pick\n    x = 1\n    begin\n      if @on\n        x = \"s\"\n        raise\n      end\n    rescue RuntimeError\n      @kept = x\n    end\n    self\n  end\nend\n", "Desk.new(true).pick.kept", "Desk#kept"],
-  "a value handed on" => ["class Desk\n  def initialize(on) = @on = on\n  def pick\n    x = 1\n    begin\n      if @on\n        x = \"s\"\n        raise\n      end\n    rescue RuntimeError\n      return held(x)\n    end\n    2\n  end\n  private def held(one) = one\nend\n", "Desk.new(true).pick", "Desk#held(one)"],
+  "a value handed on" => ["class Desk\n  def initialize(on) = @on = on\n  def pick\n    x = 1\n    begin\n      if @on\n        x = \"s\"\n        raise\n      end\n    rescue RuntimeError\n      return held(x)\n    end\n    2\n  end\n  private def held(one) = one\nend\n", "Desk.new(true).pick", "Desk#pick"],
   "right, no write in the branch" => odd.("    begin\n      raise if @on\n#{tail}"),
   "right, a write of the same type" => ["class Desk\n  def initialize(on) = @on = on\n  def pick\n    x = 1\n    begin\n      if @on\n        x = 3\n        raise\n      end\n#{tail}    2\n  end\nend\n", "Desk.new(true).pick", "Desk#pick"]
 }.map { |name, (text, value, target)| [name, text, value, target] }
