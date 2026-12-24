@@ -54,6 +54,28 @@ class DeclaredOverloadsTest < Minitest::Test
     refute Sigfactory::DeclaredOverloads.new.agree?([], [])
   end
 
+  # A text is parsed once a call names a class that it declares, however
+  # the declaration is written.
+  def test_a_declaration_is_found_in_every_form
+    text = <<~RBS
+      # What a base gives its class
+      class Plain
+        def x: () -> Integer
+      end
+      class # why
+        # and why again
+        ::Outer::Commented
+        def x: () -> Integer
+      end
+      module Outer module Joined[T]: Plain def x: () -> Integer end interface _Asked[T] def x: () -> Integer end end
+      class Outer::Below<Plain def x: () -> Integer end
+    RBS
+    overloads = Sigfactory::DeclaredOverloads.new.read("a.rbs" => text)
+    %w[::Plain#x ::Outer::Commented#x ::Outer::Joined#x ::Outer::_Asked#x ::Outer::Below#x].each do |name|
+      assert_equal ["Integer"], overloads.of(name)&.map(&:returns), name
+    end
+  end
+
   def test_a_changed_text_is_read_again
     overloads = Sigfactory::DeclaredOverloads.new.read("a.rbs" => "class A\n  def x: () -> Integer\nend\n", "b.rbs" => "class B\nend\n")
     assert_equal ["Integer"], overloads.of("::A#x")&.map(&:returns)

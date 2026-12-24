@@ -133,6 +133,9 @@ jobs:
         with:
           name: kept-rows
           path: ${{ env.SIGFACTORY_PROBE_CACHE }}
+      # A row that does not parse stops bin/probe, and a kept cache cannot be
+      # written again. Without the row, the case runs.
+      - run: ruby -rjson -e 'Dir[File.join(ENV.fetch("SIGFACTORY_PROBE_CACHE"), "*.json")].each { |row| JSON.parse(File.read(row)) rescue (warn(row); File.delete(row)) }'
       - run: touch "$RUNNER_TEMP/started"
       # The review issues open also when this fails: the changes file is
       # written before the exit, and the open job runs always.
@@ -176,8 +179,13 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: probe-rows-*
-          path: ${{ env.SIGFACTORY_PROBE_CACHE }}
-          merge-multiple: true
+          path: ${{ runner.temp }}/shards
+      # Two shards can hold a row of one name, where two cases are the same but
+      # for what they are called. Merged by the download, both were written at
+      # once, and the longer one's end stayed behind the shorter one.
+      - run: |
+          mkdir -p "$SIGFACTORY_PROBE_CACHE"
+          for shard in "$RUNNER_TEMP"/shards/*/; do cp -r "$shard." "$SIGFACTORY_PROBE_CACHE"; done
       - id: key
         run: |
           trees=$(for path in lib exe Gemfile.lock; do git rev-parse "HEAD:$path"; done | sha256sum | cut -c1-16)

@@ -287,7 +287,7 @@ A file of `lib/sigfactory/` goes into the folder of its job, and its constant ke
 
 This repository is intended for public release.
 Write all committed text in English: code, comments, docs, commit messages.
-Japanese is for two places. The chats of `docs/learn/ja/` follow `docs/learn/en/` in the same commit (`docs/learn/README.md`). `README.ja.md` follows `README.md` in the same commit, in natural Japanese, one sentence per line, with no em dash.
+Japanese is for three places. The chats of `docs/learn/ja/` follow `docs/learn/en/` in the same commit (`docs/learn/README.md`). `README.ja.md` follows `README.md` in the same commit, in natural Japanese, one sentence per line, with no em dash. `verification/metrics/page.ja.txt` holds the Japanese of the project page, and a change to an English sentence of the page changes it in the same commit; `verification/metrics/japanese_test.rb` names each sentence that has none.
 Do not reference private tools, private repositories, or internal working documents in committed content. Fixtures use the invented shop, never a real app's names, code, or schema.
 
 ## Rules
@@ -340,5 +340,5 @@ The whole suite takes about 40 minutes on 4 cores, and a full round of CI about 
 - `bin/gem-src Gemfile.lock --into DIR` unpacks the source of every gem a lock pins (or of each `NAME-VERSION` given) into DIR, one folder with a gemspec per gem, so `bin/typediff` and `sigfactory rbs` read each as a plain project; a gem already there is not fetched again.
 - `bin/lean-run verification/lean/FILE.lean ARGS` compiles the files of `verification/lean/` that FILE imports, in order, into a cache keyed by their texts and the Lean version, and runs FILE with ARGS; `--check` only elaborates it.
 - `bundle exec rbs-inline --output=sig/generated lib` writes `sig/generated/` from the comments in `lib/`.
-- `bundle exec steep check` checks `lib/` against `sig/` and `sig-deps/`.
+- `bundle exec steep check` checks `lib/` against `sig/` and `sig-deps/`. `bundle exec scarp check --severity-level=hint` is the check of another CI job: it takes 3 s where Steep takes 40, and it also refuses an instance variable that no type names, so run it first.
 - `bundle exec ruby -I<checkout>/lib <checkout>/exe/sigfactory <command>`, from an app's root and in its bundle, runs the command from the checkout.
