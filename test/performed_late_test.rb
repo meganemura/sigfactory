@@ -321,9 +321,20 @@ class PerformedLateTest < Minitest::Test
     assert_nil wrapped(more: [call("PackJob", "::Numeric", "perform_now")]).fetch("PackJob")
     # The block writes the argument that the call left out.
     assert_nil wrapped(more: [call("PackJob", nil)]).fetch("PackJob")
+    # So may a bare call where the text does not say what self is.
+    bare = call("PackJob", nil).with(kind: "untyped", receiver: nil, receiver_type: nil, reached: [])
+    assert_nil wrapped(more: [bare]).fetch("PackJob")
+    assert_equal "::Crate", wrapped(more: [bare.with(name: "perform_now", receiver: "lvar", receiver_type: "untyped")]).fetch("PackJob")
     # The booted app runs no such block, or runs it on a condition.
     assert_nil wrapped(places: []).fetch("PackJob")
     assert_nil wrapped(places: ["app/jobs/pack_job.rb:3"]).fetch("PackJob")
+  end
+
+  # A test makes the job with nothing, and hands perform the record itself.
+  def test_a_job_that_a_test_makes_and_performs
+    made = call("PackJob", nil, "new")
+    assert_equal "::Crate", wrapped(line: "PackJob.new.perform(Crate.first!)", more: [made]).fetch("PackJob")
+    assert_nil wrapped(line: "PackJob.new.enqueue", more: [made]).fetch("PackJob")
   end
 
   def test_code_that_changes_what_the_block_does

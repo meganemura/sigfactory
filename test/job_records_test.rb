@@ -60,6 +60,27 @@ class JobRecordsTest < Minitest::Test
     assert_empty scan("around_perform(")
   end
 
+  TEST = "class PackTest\n  def setup\n    @job = PackJob.new\n  end\n\n  def test_pack\n    def @job.ready? = true\n    @job.perform(1)\n    PackJob.new.perform(2)\n  end\nend\n"
+
+  def test_a_job_that_only_gets_perform
+    assert_equal Set[["test/a.rb", 3], ["test/a.rb", 9]], Sigfactory::JobRecords.performed_alone({ "test/a.rb" => TEST })
+    ["    @job.perform_now\n", "    run(@job)\n", "    @job.enqueue\n", "    @job ||= 1\n", "    instance_variable_get(:@job)\n", "    @job, b = 1, 2\n", "    @job\n"].each do |line|
+      assert_equal Set[["test/a.rb", 10]], Sigfactory::JobRecords.performed_alone({ "test/a.rb" => TEST.sub("    @job.perform(1)\n", "    @job.perform(1)\n#{line}") }), line
+    end
+    assert_equal Set[["test/a.rb", 9]], Sigfactory::JobRecords.performed_alone({ "test/a.rb" => TEST, "test/b.rb" => "class B\n  def job = @job\nend\n" })
+    assert_equal Set[["test/a.rb", 3]], Sigfactory::JobRecords.performed_alone({ "test/a.rb" => TEST.sub("PackJob.new.perform(2)", "PackJob.new.perform_now") })
+    assert_equal Set[["test/a.rb", 3]], Sigfactory::JobRecords.performed_alone({ "test/a.rb" => TEST.sub("PackJob.new.perform(2)", "[PackJob.new.perform(2), PackJob.new]") })
+  end
+
+  # A job that puts itself in the queue again runs the block with no
+  # argument.
+  def test_a_job_that_runs_itself_again
+    ["def perform(a) = retry_job(wait: 1)", "def perform(a) = enqueue(wait: 1)", "def perform(a) = self.perform_now"].each do |line|
+      assert_empty Sigfactory::JobRecords.performed_alone({ "test/a.rb" => TEST, "app/jobs/pack_job.rb" => "class PackJob\n  #{line}\nend\n" }), line
+    end
+    refute_empty Sigfactory::JobRecords.performed_alone({ "test/a.rb" => TEST, "app/models/a.rb" => "PackJob.new(1).enqueue\nPackJob.perform_now(1)\n" })
+  end
+
   private
 
   def scan(text) = Sigfactory::JobRecords.scan(text)

@@ -18,6 +18,9 @@ module Sigfactory
   # change it cannot follow, as before. The write has to run before anything
   # names the block that goes on to `perform`, and each local has one value.
   #
+  # A job that code makes with no argument and only sends `perform` to runs
+  # no such block, as a test does. performed_alone names the lines of those.
+  #
   # Whether the app runs the block around the job, and what `find` gives, is
   # the caller's to know. It knows Prism and nothing of files or Rails.
   module JobRecords
@@ -52,6 +55,25 @@ module Sigfactory
     # @rbs text: String
     # : (String) -> Array[Swap]
     def self.scan: (String) -> Array[Swap]
+
+    # A job that puts itself in the queue again, or runs itself, whatever
+    # made it.
+    AGAIN: Regexp
+
+    # What reads a variable by its name.
+    BY_NAME: Regexp
+
+    # The places, as path and line, where a `new` with no argument makes an
+    # object that only gets `perform`: `PackJob.new.perform(order)`, or an
+    # instance variable of a test that is written so and only sent perform.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Set[[String, Integer]]
+    def self.performed_alone: (Hash[String, String]) -> Set[[ String, Integer ]]
+
+    # @rbs call: Prism::Node?
+    # @rbs receiver: Prism::Node
+    # : (Prism::Node?, Prism::Node) -> bool
+    def self.performs?: (Prism::Node?, Prism::Node) -> bool
 
     # @rbs call: Prism::Node
     # : (Prism::Node) -> Swap?

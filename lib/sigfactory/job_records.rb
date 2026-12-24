@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require "set"
 
 module Sigfactory
   # Pure: the text of a job's class in, the blocks of `around_perform` that
@@ -20,6 +21,9 @@ module Sigfactory
   # every other block out: Performed then takes a write of an argument as a
   # change it cannot follow, as before. The write has to run before anything
   # names the block that goes on to `perform`, and each local has one value.
+  #
+  # A job that code makes with no argument and only sends `perform` to runs
+  # no such block, as a test does. performed_alone names the lines of those.
   #
   # Whether the app runs the block around the job, and what `find` gives, is
   # the caller's to know. It knows Prism and nothing of files or Rails.
@@ -62,6 +66,59 @@ module Sigfactory
       end
       found
     end
+
+    # A job that puts itself in the queue again, or runs itself, whatever
+    # made it.
+    AGAIN = /\bretry_job\b|(?<![.\w:&])(?:self\.)?(?:enqueue|perform_now)\b(?!:)/ #: Regexp
+
+    # What reads a variable by its name.
+    BY_NAME = /\b(?:instance_variable_get|instance_variables|instance_values|binding|eval|instance_eval)\b/ #: Regexp
+
+    # The places, as path and line, where a `new` with no argument makes an
+    # object that only gets `perform`: `PackJob.new.perform(order)`, or an
+    # instance variable of a test that is written so and only sent perform.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Set[[String, Integer]]
+    def self.performed_alone(texts)
+      found = Set.new #: Set[[String, Integer]]
+      return found if texts.each_value.any? { _1.scrub.match?(AGAIN) }
+
+      texts.each do |path, text|
+        next unless text.include?(".perform")
+
+        result = Prism.parse(text)
+        next unless result.success?
+
+        made = Hash.new { |hash, line| hash[line] = [] } #: Hash[Integer, Array[bool]]
+        kept = Hash.new { |hash, name| hash[name] = true } #: Hash[Symbol, bool]
+        writes = [] #: Array[[Symbol, Integer]]
+        queue = [[result.value, nil]] #: Array[[Prism::Node, Prism::Node?]]
+        while (node, parent = queue.pop)
+          node.compact_child_nodes.each { queue << [_1, node] }
+          case node
+          when Prism::CallNode
+            next unless node.name == :new
+
+            line = node.location.start_line
+            to = parent.is_a?(Prism::InstanceVariableWriteNode) && parent
+            writes << [to.name, line] if to
+            made[line] << (node.arguments.nil? && node.block.nil? && (to || performs?(parent, node)) ? true : false)
+          when Prism::InstanceVariableWriteNode then kept[node.name] = false unless parent.is_a?(Prism::StatementsNode) && (value = node.value).is_a?(Prism::CallNode) && value.name == :new
+          when Prism::InstanceVariableReadNode then kept[node.name] = false unless performs?(parent, node) || (parent.is_a?(Prism::DefNode) && node.equal?(parent.receiver))
+          when Prism::InstanceVariableTargetNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode then kept[node.name] = false
+          end
+        end
+        lines = made.select { |_, all| all == [true] }.keys
+        lines -= writes.reject { |name, _| kept[name] && !text.match?(BY_NAME) && texts.none? { |other, one| other != path && one.scrub.match?(/#{Regexp.escape(name.to_s)}\b/) } }.map(&:last)
+        lines.each { found << [path, _1] }
+      end
+      found
+    end
+
+    # @rbs call: Prism::Node?
+    # @rbs receiver: Prism::Node
+    #: (Prism::Node?, Prism::Node) -> bool
+    def self.performs?(call, receiver) = call.is_a?(Prism::CallNode) && call.name == :perform && receiver.equal?(call.receiver)
 
     # @rbs call: Prism::Node
     #: (Prism::Node) -> Swap?
@@ -210,6 +267,6 @@ module Sigfactory
         queue.concat(one.compact_child_nodes)
       end
     end
-    private_class_method :swap, :names, :written, :place, :chosen, :only, :local_write, :once?, :count, :reads?, :each
+    private_class_method :performs?, :swap, :names, :written, :place, :chosen, :only, :local_write, :once?, :count, :reads?, :each
   end
 end

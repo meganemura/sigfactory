@@ -1157,7 +1157,10 @@ module Sigfactory
       written = assignments.group_by { [_1.path, _1.line, _1.name] }
                            .select { |_, rows| rows.all? { holds_value?(_1.type) } }
                            .keys.to_set #: Set[[String, Integer, String]]
-      names = files.flat_map { |path, text| Parameters.names_in(path, text) }
+      # The name that a test gives `expects`, or `only:` gives a callback,
+      # runs nothing, as the rounds read it (DataNames).
+      names = files.flat_map { |path, text| Parameters.names_in(path, text, data: true) }
+      names = DataNames.settled(names, DataNames.lost(names, @workspace.other_texts(files.keys + facts.templates.map(&:path)).merge(files)))
       [Parameters.seen(own_publics(facts, declared, sources), calls, names, unread_names(files.keys.to_set - failed.keys)), written, assignments, truths]
     end
 

@@ -289,6 +289,7 @@ module Sigfactory
     # @rbs @quiet: Hash[[String, Integer, String], Integer]
     # @rbs @wrapped: Hash[String, Array[String]]
     # @rbs @swaps: Hash[String, Swapped]
+    # @rbs @alone: Set[[String, Integer]]
 
     # jobs_of and mailers_of say which classes are jobs and mailers, lent why a
     # library may run a mailer's action once it holds the class, by owner
@@ -379,6 +380,7 @@ module Sigfactory
       @free = mailers.reject { handed(_1, spoken) || lent?(_1) }.to_set #: Set[Parameters::Method]
       changed = every.keys.any? { |path| (texts[path] || unread[path]).to_s.scrub.match?(UNWRAPS) } || pages.each_value.any? { _1.scrub.match?(UNWRAPS) }
       @swaps = changed ? {} : swapped(texts) #: Hash[String, Swapped]
+      @alone = @swaps.empty? ? Set.new : JobRecords.performed_alone(texts.merge(unread)) #: Set[[String, Integer]]
     end
 
     # @rbs calls: Array[Parameters::Call]
@@ -436,8 +438,12 @@ module Sigfactory
 
         classes, loose = named_by(call)
         named = classes.filter_map { @performs[_1] }.uniq
-        # A block that writes an argument the call left out makes it one.
-        short = (loose ? @jobs : named).select { |job| !call.spread && @swaps.key?(job.owner) && call.arguments.size <= @swaps.fetch(job.owner).swap.at }
+        # A block that writes an argument the call left out makes it one. An
+        # unknown receiver is a job that is made already, or a class that
+        # goes somewhere, which closes the job. Self may be any job's class.
+        # One that only gets perform itself runs no block.
+        alone = call.name == "new" && @alone.include?([call.path, call.line])
+        short = (loose && (call.receiver.nil? || call.receiver == "self") ? @jobs : named).select { |job| !alone && !call.spread && @swaps.key?(job.owner) && call.arguments.size <= @swaps.fetch(job.owner).swap.at }
         methods = named.select { Parameters.takes?(_1, call) } - short
         next [] if methods.empty? && short.empty? && !loose
 

@@ -369,6 +369,8 @@ module Sigfactory
 
     @swaps: Hash[String, Swapped]
 
+    @alone: Set[[ String, Integer ]]
+
     # jobs_of and mailers_of say which classes are jobs and mailers, lent why a
     # library may run a mailer's action once it holds the class, by owner
     # and name, selves the type of self in a def of each class and module of
