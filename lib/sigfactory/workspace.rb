@@ -5141,7 +5141,11 @@ module Sigfactory
       # The names that raise on nil (NilCalls), which the rounds alone
       # declare so: the files written at the end hold no such line.
       nil_calls = nil_calls(facts, declared, texts, apart, elsewhere.mixed, project)
-      library_class = ->(name) { declared.library?(name) && declared.declared?(name) && !declared.alias?(name) && !declared.module?(name) } #: ^(String) -> bool
+      outside_kinds = ((facts.outside || []).map(&:namespace) + facts.patches).to_h { [_1.name.delete_prefix("::"), _1.kind] } #: Hash[String, String]
+      library_class = lambda do |name|
+        kind = outside_kinds.fetch(name, nil)
+        kind ? kind == "class" : declared.library?(name) && !declared.alias?(name) && !declared.module?(name)
+      end #: ^(String) -> bool
       stops = NilStops.new(every_text, Redefined.definitions(every_text), related, library_class) { nil_calls&.raises?(_1) || false }
       publics = Workspace.following(bodies, publics).map { _1.with(stops:) }
       # What runs a job or a mailer's action is written on its class
