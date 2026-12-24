@@ -134,9 +134,9 @@ module Sigfactory
       of = test.receiver
       return steady?(value, path) if same?(of, value) && (held.truth ? THERE : GONE).include?(test.name)
       return held.truth && question?(test, value, path) if test.name.to_s == "#{value.name}?"
-      return held.truth && key?(test, value) if KEYS.include?(test.name)
+      return held.truth && key?(test, value, path) if KEYS.include?(test.name)
 
-      PICKS.include?(value.name) && value.arguments.nil? && value.block.nil? && (relation?(value, path) || list?(value, path)) && steady?(value.receiver, path) && some?(held, value, path)
+      PICKS.include?(value.name) && value.arguments.nil? && value.block.nil? && (relation?(value, path) || whole?(value, path, "Array")) && steady?(value.receiver, path) && some?(held, value, path)
     end
 
     # @rbs one: Prism::Node?
@@ -157,13 +157,17 @@ module Sigfactory
       asked.any? && asked.all? { @column.call(_1.delete_suffix("?")) } && (value.receiver.nil? || steady?(value.receiver, path))
     end
 
-    # `ENV.key?("PORT")` for `ENV["PORT"]`.
+    # `ENV.key?("PORT")` for `ENV["PORT"]`, and `prices.key?(id)` for
+    # `prices[id]` of a hash whose type holds no nil.
     # @rbs test: Prism::CallNode
     # @rbs value: Prism::CallNode
-    #: (Prism::CallNode, Prism::CallNode) -> bool
-    def key?(test, value)
+    # @rbs path: String
+    #: (Prism::CallNode, Prism::CallNode, String) -> bool
+    def key?(test, value, path)
       root = test.receiver
-      root.is_a?(Prism::ConstantReadNode) && root.name == :ENV && value.name == :[] && same?(root, value.receiver) && same?(test.arguments, value.arguments)
+      return false unless value.name == :[] && same?(root, value.receiver) && same?(test.arguments, value.arguments)
+
+      root.is_a?(Prism::ConstantReadNode) && root.name == :ENV || (steady?(value, path) && whole?(value, path, "Hash"))
     end
 
     # Whether the test says that the relation the value is picked from has a
@@ -204,15 +208,18 @@ module Sigfactory
       names.any? && names.all? { RELATION.match?(_1) }
     end
 
-    # Whether the value is picked from an array whose type holds no nil.
+    # Whether the value is picked from an array, or a hash, whose type holds
+    # no nil among its values.
     # @rbs value: Prism::CallNode
     # @rbs path: String
-    #: (Prism::CallNode, String) -> bool
-    def list?(value, path)
+    # @rbs holder: String
+    #: (Prism::CallNode, String, String) -> bool
+    def whole?(value, path, holder)
       rows = calls_of(value, path)
-      rows.any? && !@defines.call(value.name.to_s, "Array") && rows.all? do |row|
-        element = row.receiver_type.to_s[/\A::Array\[(.+)\]\z/, 1]
-        row.reached == ["::Array##{value.name}"] && !element.nil? && Results.arms(element).none? { %w[nil untyped top bool].include?(_1) || _1.end_with?("?") }
+      rows.any? && !@defines.call(value.name.to_s, holder) && rows.all? do |row|
+        type = row.receiver_type.to_s
+        inside = Results.arms_of_arguments(type).last if type.start_with?("::#{holder}[") && type.end_with?("]") && Results.arms(type).one?
+        row.reached == ["::#{holder}##{value.name}"] && !inside.nil? && Results.arms(inside).none? { %w[nil untyped top bool].include?(_1) || _1.end_with?("?") }
       end
     end
 

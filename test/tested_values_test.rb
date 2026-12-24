@@ -111,8 +111,8 @@ class TestedValuesTest < Minitest::Test
   # The app's Steepfile may leave the nil of `Array#first` out, so this asks
   # the rule itself.
   def test_a_pick_of_a_list_whose_type_holds_no_nil
-    settled = lambda do |type, text = "puts list.first.size if list.any?\n", defines: false|
-      call = Sigfactory::Parameters::Call.new(path: "a.rb", line: 1, name: "first", kind: "typed", receiver: "lvar", receiver_type: type, reached: ["::Array#first"], arguments: [], keywords: {}, spread: nil, placed: nil)
+    settled = lambda do |type, text = "puts list.first.size if list.any?\n", defines: false, name: "first", reached: "::Array#first"|
+      call = Sigfactory::Parameters::Call.new(path: "a.rb", line: 1, name:, kind: "typed", receiver: "lvar", receiver_type: type, reached: [reached], arguments: [], keywords: {}, spread: nil, placed: nil)
       row = Sigfactory::Diagnostic.new(path: "a.rb", line: 1, column: text.index("size"), severity: "error", id: "Ruby::NoMethod", message: "Type `(::String | nil)` does not have method `size`",
                                        model: nil, kind: nil, name: nil, nil_read: nil, suggestion: nil)
       Sigfactory::TestedValues.new([call], ->(_) { false }, ->(_) { false }, ->(_, _) { defines }) { "list = []; #{text}" }.given?(row.with(column: row.column + 11))
@@ -123,5 +123,10 @@ class TestedValuesTest < Minitest::Test
     refute settled.call("::Array[::String]", "puts list.first.size if list.empty?\n")
     refute settled.call("::Array[::String]", "list.clear && list.first.size if list.any?\n")
     refute settled.call("::Array[::String]", defines: true)
+    price = ->(type, text) { settled.call(type, text, name: "[]", reached: "::Hash#[]") } #: ^(String?, String) -> bool
+    assert price.call("::Hash[::Symbol, ::String]", "puts list[:a].size if list.key?(:a)\n")
+    refute price.call("::Hash[::Symbol, ::String]", "puts list[:a].size if list.key?(:b)\n")
+    refute price.call("::Hash[::Symbol, (::String | nil)]", "puts list[:a].size if list.key?(:a)\n")
+    refute price.call("::Hash[::Symbol, ::String]", "list.delete(:a) && list[:a].size if list.key?(:a)\n")
   end
 end

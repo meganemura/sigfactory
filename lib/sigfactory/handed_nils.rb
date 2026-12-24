@@ -276,7 +276,8 @@ module Sigfactory
     #: (Prism::Node) -> bool
     def plain?(value)
       case value
-      when Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode, Prism::ConstantReadNode, Prism::SelfNode, Prism::StringNode, Prism::SymbolNode, Prism::IntegerNode then true
+      when Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode, Prism::ConstantReadNode, Prism::SelfNode, Prism::StringNode, Prism::SymbolNode, Prism::IntegerNode,
+           Prism::NumberedReferenceReadNode, Prism::BackReferenceReadNode then true
       when Prism::CallNode
         given = value.arguments&.arguments || [] #: Array[Prism::Node]
         value.block.nil? && (given.empty? || !value.closing_loc.nil?) && (value.message_loc.nil? || value.name == :[] || PLAIN.match?(value.name.to_s)) &&

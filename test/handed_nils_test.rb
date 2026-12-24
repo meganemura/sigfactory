@@ -67,6 +67,14 @@ class HandedNilsTest < Minitest::Test
         reopen(list.first) if list.any?
       end
 
+      def matched(line)
+        prices = { "a" => "#{line}" }
+        price(prices["a"]) if prices.key?("a")
+        found = "#{line}".match(/(?<word>\w+)(?<rest> x)?/) or return
+        head(found[:word])
+        tail(found[:rest])
+      end
+
       private
 
       def ship(word)
@@ -87,6 +95,10 @@ class HandedNilsTest < Minitest::Test
       def mark(word) = word.upcase # stays
       def relay(word) = relayed(word)
       def relayed(word) = word.upcase # stays
+
+      def price(word) = word.upcase
+      def head(word) = word.upcase
+      def tail(word) = word.upcase # stays
 
       def sealed(word)
         puts word.upcase

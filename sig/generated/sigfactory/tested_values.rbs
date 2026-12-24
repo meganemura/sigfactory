@@ -113,11 +113,13 @@ module Sigfactory
     # : (Prism::CallNode, Prism::CallNode, String) -> bool
     def question?: (Prism::CallNode, Prism::CallNode, String) -> bool
 
-    # `ENV.key?("PORT")` for `ENV["PORT"]`.
+    # `ENV.key?("PORT")` for `ENV["PORT"]`, and `prices.key?(id)` for
+    # `prices[id]` of a hash whose type holds no nil.
     # @rbs test: Prism::CallNode
     # @rbs value: Prism::CallNode
-    # : (Prism::CallNode, Prism::CallNode) -> bool
-    def key?: (Prism::CallNode, Prism::CallNode) -> bool
+    # @rbs path: String
+    # : (Prism::CallNode, Prism::CallNode, String) -> bool
+    def key?: (Prism::CallNode, Prism::CallNode, String) -> bool
 
     # Whether the test says that the relation the value is picked from has a
     # record.
@@ -132,11 +134,13 @@ module Sigfactory
     # : (Prism::CallNode, String) -> bool
     def relation?: (Prism::CallNode, String) -> bool
 
-    # Whether the value is picked from an array whose type holds no nil.
+    # Whether the value is picked from an array, or a hash, whose type holds
+    # no nil among its values.
     # @rbs value: Prism::CallNode
     # @rbs path: String
-    # : (Prism::CallNode, String) -> bool
-    def list?: (Prism::CallNode, String) -> bool
+    # @rbs holder: String
+    # : (Prism::CallNode, String, String) -> bool
+    def whole?: (Prism::CallNode, String, String) -> bool
 
     # Whether the node, read again, gives what it gave: a local, a constant,
     # self, or an instance variable, and calls on it that only read.
