@@ -88,8 +88,9 @@ class InferTypesTest < Minitest::Test
       status, out, err = Shop.sigfactory(dir, "rbs")
       assert_equal 0, status, err
       # The chain settles in three rounds that change a type, and a fourth
-      # that changes none.
-      assert_includes out, "from their calls, in 4 rounds"
+      # that changes none. The bodies that the booted app runs are read then,
+      # and a fifth round follows what they gave.
+      assert_includes out, "from their calls, in 5 rounds"
 
       shelf = File.read(File.join(dir, "sig/sigfactory/shelf_tag.rbs"))
       %w[first second third].each { assert_match(/-> ::String\z/, line_of(shelf, _1)) }
@@ -100,7 +101,7 @@ class InferTypesTest < Minitest::Test
       # A gift tag may answer label in place of a shelf tag, never the other
       # way round.
       assert_match(/-> ::String\z/, line_of(shelf, "kind"))
-      assert_match(/-> untyped\z/, line_of(shelf, "names"))
+      assert_match(/-> ::Array\[untyped\]\z/, line_of(shelf, "names"))
       assert_match(/-> bool\z/, line_of(shelf, "untagged?"))
       assert_match(/-> untyped\z/, line_of(shelf, "size_of"))
       assert_match(/-> ::String \| ::Symbol\z/, line_of(shelf, "label").tr("()", ""))
@@ -121,7 +122,7 @@ class InferTypesTest < Minitest::Test
       Probe.write(dir, "app/models/shelf_tag.rb", TAGS.sub('def third = "tag"', "def third = 3"))
       status, out, err = Shop.sigfactory(dir, "rbs")
       assert_equal 0, status, err
-      assert_includes out, "from their calls, in 4 rounds"
+      assert_includes out, "from their calls, in 5 rounds"
       assert_match(/-> ::Integer\z/, line_of(File.read(File.join(dir, "sig/sigfactory/shelf_tag.rbs")), "first"))
     end
   end

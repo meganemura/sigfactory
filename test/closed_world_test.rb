@@ -278,9 +278,22 @@ end
   def test_what_a_module_mixed_in_later_goes_into
     { "class Low\n  include Loud\nend\n" => [%w[Low Loud]], "class Low\n  class << self\n    include Loud\n  end\nend\n" => [%w[Low Loud]],
       "class Low\n  def go = self.class.include(Loud)\n  def self.gone = include(Loud)\nend\n" => [[nil, "Loud"]], "Shop::Low.prepend(Loud)\n" => [%w[Low Loud]],
-      "Low.class_eval { include Loud }\n" => [[nil, "Loud"]], "Other = Low\nOther.include(Loud)\n" => [[nil, "Loud"]], "class Low\n  def self.go(any) = include(any)\nend\n" => nil }.each do |text, wanted|
+      "Low.class_eval { include Loud }\n" => [[nil, "Loud"]],
+      "Object.extend(Loud)\n" => [[nil, "Loud"]], "class Object\n  class << self\n    include Loud\n  end\nend\n" => [[nil, "Loud"]], "include Loud\n" => [%w[Object Loud]], "Other = Low\nOther.include(Loud)\n" => [[nil, "Loud"]], "class Low\n  def self.go(any) = include(any)\nend\n" => nil }.each do |text, wanted|
       boot = Sigfactory::ClosedWorld.boot({ "lib/late.rb" => text }, {}, [])
-      assert_equal [wanted], [Sigfactory::ClosedWorld.mixins_later({ "lib/late.rb" => text }, ran: Set.new, held: Set["Low"], boot: boot)&.uniq], text
+      assert_equal [wanted], [Sigfactory::ClosedWorld.mixins_later({ "lib/late.rb" => text }, ran: Set.new, held: Set["Low", "Object"], boot: boot)&.uniq], text
+    end
+  end
+
+  def test_the_classes_that_a_text_joins_to_others
+    text = "class Low < Other\nend\nclass Own\n  def one = 1\nend\nclass Script\n  include Loud\nend\nShop::Late.extend(Loud)\n"
+    assert_equal Set["Low", "Script", "Late"], Sigfactory::ClosedWorld.joined({ "lib/late.rb" => text })
+  end
+
+  def test_the_modules_that_a_relation_is_given
+    { "has_many :a, extend: Shop::Loud" => ["Loud"], "has_many :a, extend: [Loud, Odd]" => %w[Loud Odd], "scope :a, -> { extending(Loud) }" => ["Loud"],
+      "def a(any) = all.extending(any)" => [nil], "class A\n  extend Loud\nend" => [] }.each do |text, wanted|
+      assert_equal wanted, Sigfactory::ClosedWorld.extending({ "app/models/a.rb" => text }), text
     end
   end
 end

@@ -5191,7 +5191,9 @@ module Sigfactory
         mixed_in = ClosedWorld.mixins_later(every_text, ran: ran(facts), held: booted_names(facts), boot: ClosedWorld.boot(every_text, hooks(facts), Redefined.definitions(every_text)))
         mixed_in = OtherBodies.carried(every_text, mixed_in) if mixed_in
         helpers = facts.namespaces.map(&:name).select { writer.viewed?(_1) }.to_set { _1.delete_prefix("::") } unless kept_views
-        ahead_later = Reading::Late.new(late.reject { at_boot.(_1) }, mixins: mixed_in, derived: ClosedWorld.derived(every_text), helpers:)
+        extending = ClosedWorld.extending(every_text)
+        extending = OtherBodies.carried(every_text, extending.compact.map { [nil, _1] }).map(&:last) | extending.reject { _1 }
+        ahead_later = Reading::Late.new(late.reject { at_boot.(_1) }, mixins: mixed_in, joined: ClosedWorld.joined(every_text), extending:, helpers:)
         decisions = decisions.with(library: library_types(texts, apart, writer, project, facts, ahead_later))
       end
       opened = [] #: Array[Results::Result]

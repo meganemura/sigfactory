@@ -131,10 +131,11 @@ class ReadingTest < Minitest::Test
   AHEAD = {
     "nothing" => ["", {}, %w[String Shelf::Wide Integer]],
     "a def below the owner" => ["class Shelf::Wide\n  def to_s = 1\nend", {}, [nil, "Shelf::Wide", "Integer"]],
-    "a def of the class above" => ["class Object\n  def to_s = 1\nend", {}, [nil, "Shelf::Wide", "Integer"]],
+    "a def of a class above the owner" => ["class Object\n  def to_s = 1\nend", {}, %w[String Shelf::Wide Integer]],
+    "a def of the owner" => ["class Shelf::Label\n  def to_s = 1\nend", {}, [nil, "Shelf::Wide", "Integer"]],
     "a def on another class" => ["class Array\n  def to_s = 1\nend", {}, %w[String Shelf::Wide Integer]],
     "a def of a class of its own" => ["class Unseen\n  def to_s = 1\nend", {}, %w[String Shelf::Wide Integer]],
-    "a def of a class below that the booted app lacks" => ["class Unseen < Shelf::Wide\n  def to_s = 1\nend", { derived: Set["Unseen"] }, [nil, "Shelf::Wide", "Integer"]],
+    "a def of a class below that the booted app lacks" => ["class Unseen < Shelf::Wide\n  def to_s = 1\nend", { joined: Set["Unseen"] }, [nil, "Shelf::Wide", "Integer"]],
     "a def on the class itself" => ["def (Shelf::Wide).new(_) = 7", {}, [nil, nil, "Integer"]],
     "a def on another class itself" => ["class Array\n  def self.new = 7\nend", {}, %w[String Shelf::Wide Integer]],
     "a def on some object" => ["def any(it) = it.define_singleton_method(:to_s) { 1 }", {}, [nil, "Shelf::Wide", "Integer"]],
@@ -146,10 +147,11 @@ class ReadingTest < Minitest::Test
     "a module that goes into the class" => ["", { mixins: [["Wide", "Loud"]] }, [nil, "Shelf::Wide", "Integer"]],
     "a module that goes into the class above" => ["", { mixins: [["Label", "Loud"]] }, [nil, "Shelf::Wide", "Integer"]],
     "a module that goes into another class" => ["", { mixins: [["Array", "Loud"]] }, %w[String Shelf::Wide Integer]],
-    "a module that goes into a class below one" => ["", { mixins: [["Wider", "Loud"]], derived: Set["Wider"] }, [nil, "Shelf::Wide", "Integer"]],
+    "a module that goes into a class below one" => ["", { mixins: [["Wider", "Loud"]], joined: Set["Wider"] }, [nil, "Shelf::Wide", "Integer"]],
     "a module that goes into a class of its own" => ["", { mixins: [["Wider", "Loud"]] }, %w[String Shelf::Wide Integer]],
     "a module that the booted app lacks" => ["", { mixins: [[nil, "Unseen"]] }, [nil, nil, nil]],
     "such a module into the class" => ["", { mixins: [["Wide", "Unseen"]] }, [nil, nil, "Integer"]],
+    "such a module at the top of a script" => ["", { mixins: [%w[Object Unseen]] }, ["String", "Shelf::Wide", nil]],
     "such a module into another class" => ["", { mixins: [["Array", "Unseen"]] }, %w[String Shelf::Wide Integer]],
     "any module" => ["", { mixins: nil }, [nil, nil, nil]],
     "a helper of another view" => ["", { helpers: Set["Shelf::Wide"] }, [nil, "Shelf::Wide", "Integer"]]
@@ -175,7 +177,7 @@ class ReadingTest < Minitest::Test
       end
     RUBY
     given = AHEAD.transform_values do |text, others, _|
-      late = Sigfactory::Reading::Late.new(Sigfactory::Redefined.definitions({ "lib/late.rb" => text }), mixins: [], derived: Set.new, helpers: nil, **others)
+      late = Sigfactory::Reading::Late.new(Sigfactory::Redefined.definitions({ "lib/late.rb" => text }), mixins: [], joined: Set.new, extending: [], helpers: nil, **others)
       read = nil
       read = reader(app_text: app) { |entry, on| :late if late.answers?(entry, on, read.classes) }
       %i[text pick none].map { names(read.result("Cart", false, _1))&.first }

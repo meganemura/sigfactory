@@ -368,43 +368,78 @@ module Sigfactory
     end
 
     # What each call of the text would mix into, by its last name, where the
-    # text shows it. A call is known by its place: a short text is parsed
+    # text shows it: at its top, into Object. A call is known by its place: a short text is parsed
     # anew each time it is asked for.
     # @rbs text: String
     #: (String) -> Hash[[Integer, Integer], String]
     def self.hosts(text)
       found = {} #: Hash[[Integer, Integer], String]
-      pending = [[Trees.of(text).value, nil]] #: Array[[Prism::Node, String?]]
+      pending = [[Trees.of(text).value, "Object", true]] #: Array[[Prism::Node, String?, bool]]
       until pending.empty?
-        node, around = pending.pop || break
+        node, around, top = pending.pop || break
         case node
-        when Prism::ClassNode, Prism::ModuleNode then around = node.name.to_s
-        when Prism::SingletonClassNode then around = nil unless node.expression.is_a?(Prism::SelfNode)
+        when Prism::ClassNode, Prism::ModuleNode
+          around = node.name.to_s
+          top = false
+        when Prism::SingletonClassNode then around = nil unless node.expression.is_a?(Prism::SelfNode) && around != "Object"
         when Prism::DefNode, Prism::BlockNode, Prism::LambdaNode then around = nil
         when Prism::CallNode
           receiver = node.receiver
-          host = receiver.nil? || receiver.is_a?(Prism::SelfNode) ? around : (receiver.name.to_s if receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode))
+          own = receiver.nil? || receiver.is_a?(Prism::SelfNode)
+          host = own ? around : (receiver.name.to_s if receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode))
+          # A module that Object is extended with stands on every class. At
+          # the top of a text it goes on the main object alone.
+          host = nil if host == "Object" && node.name != :include && !(own && top)
           found[[node.location.start_offset, node.location.end_offset]] = host if host && !%i[append_features prepend_features extend_object].include?(node.name)
         end
-        node.compact_child_nodes.each { pending << [_1, around] }
+        node.compact_child_nodes.each { pending << [_1, around, top] }
       end
       found
     end
     private_class_method :hosts
 
-    # The last names of the classes that a text puts below another.
+    # The last names of the classes that a text puts below another, and of
+    # the ones that it mixes a module into.
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> Set[String]
-    def self.derived(texts)
+    def self.joined(texts)
       found = Set.new #: Set[String]
       texts.each_value do |text|
+        hosts = nil #: Hash[[Integer, Integer], String]?
         pending = [Trees.of(text).value] #: Array[Prism::Node]
         while (node = pending.pop)
           found << node.name.to_s if node.is_a?(Prism::ClassNode) && node.superclass
+          if node.is_a?(Prism::CallNode) && handed_modules(node)
+            host = (hosts ||= hosts(text))[[node.location.start_offset, node.location.end_offset]]
+            found << host if host
+          end
           pending.concat(node.compact_child_nodes)
         end
       end
       found
+    end
+
+    # The last names of the modules that the texts give to relations, by
+    # `extending` and by the `extend:` of an association, nil for any.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Array[String?]
+    def self.extending(texts)
+      found = Set.new #: Set[String?]
+      texts.each_value do |text|
+        next unless text.match?(/\bextending\b|\bextend\b *(?::|=>)/)
+
+        pending = [Trees.of(text).value] #: Array[Prism::Node]
+        while (node = pending.pop)
+          given = [] #: Array[Prism::Node]
+          given = node.arguments&.arguments || [] if node.is_a?(Prism::CallNode) && node.name == :extending
+          given = [node.value] if node.is_a?(Prism::AssocNode) && node.key.is_a?(Prism::SymbolNode) && node.key.unescaped == "extend"
+          given.flat_map { _1.is_a?(Prism::ArrayNode) ? _1.elements : [_1] }.each do |each|
+            found << (each.name.to_s if each.is_a?(Prism::ConstantReadNode) || each.is_a?(Prism::ConstantPathNode))
+          end
+          pending.concat(node.compact_child_nodes)
+        end
+      end
+      found.to_a
     end
 
     # The key of variables_written that says which modules code run after the

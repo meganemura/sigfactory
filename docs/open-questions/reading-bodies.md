@@ -12,6 +12,7 @@ These changes no text shows, and the reading takes for granted that none of them
 - `allocate` is called on a class by code outside the texts, such as a compiled file, so an object exists that never ran `initialize`.
 - A library builds an object from data (Marshal, YAML) whose variables hold what no text writes into them. Where the application's own text has such a load, no variable is read.
 - An object gets a method of its own, or a module, after the boot and by a text of a library. One that a living object got while the application booted is read.
+- A module that a script includes at its top, and that the booted application does not hold, gives the classes no method of their own from its `included` hook.
 - A `method_missing` runs the block of a call that is named like one of Ruby's iterators on another object than the caller's self.
 
 ## What the code does now
