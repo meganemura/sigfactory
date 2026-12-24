@@ -301,6 +301,29 @@ class RequestWritesTest < Minitest::Test
     refute_empty places("config/initializers/a.rb" => "LATER = -> { Rails.application.routes.append { get \"all\" => \"goods#show\" } }")
   end
 
+  # A bench that renders with a controller of its own runs no method of a
+  # controller that has a route.
+  def test_a_controller_of_a_script_stands_apart
+    own = "class BenchController < ActionController::Base\nend\n"
+    run = "BenchController.new.view_context.render(\"row\")"
+    assert_empty places("bench/rows.rb" => own + run)
+    { "one of the app" => { "bench/rows.rb" => "GoodsController.new.view_context" }, "one below the app's" => { "bench/rows.rb" => own.sub("ActionController::Base", "GoodsController") + run },
+      "one in app/" => { "app/a.rb" => own + run }, "one that another text names" => { "bench/rows.rb" => own + run, "app/a.rb" => "class A < BenchController\nend" },
+      "one with a body" => { "bench/rows.rb" => own.sub("\n", "\n  include Goods\n") + run }, "one that takes a module later" => { "bench/rows.rb" => own + "BenchController.include(Goods)\n" + run },
+      "an object that takes one" => { "bench/rows.rb" => own + "BenchController.new.extend(Goods)" }, "one of a module" => { "bench/rows.rb" => own.sub("Bench", "One::Bench") + "One::" + run } }.each do |name, texts|
+      assert_equal %w[id goods_id], places(texts).keys, name
+    end
+  end
+
+  # What a compiled template writes out is the text of its page.
+  def test_the_text_of_a_page_is_no_code
+    text = "<p class=\"a\">The parameters are removed; see params[:id] = 1</p>"
+    ["@output_buffer.safe_append='#{text}'.freeze;", "@output_buffer.safe_concat('#{text}')"].each { assert_empty places("app/views/a.html.erb" => _1), _1 }
+    ["@output_buffer.append=( render inline: '#{text}' )", "one.safe_append='#{text}'", "@output_buffer.safe_append=eval('#{text}')", "@output_buffer.safe_append='a'; params[:id] = 1"].each do |code|
+      refute_empty places("app/views/a.html.erb" => code), code
+    end
+  end
+
   # A def is no answer where another text may give its name another body.
   def test_a_name_that_a_text_spells
     call = "class A\n  def show = Good.find(own(params))\n  def own(given) = given[:id]\nend"
