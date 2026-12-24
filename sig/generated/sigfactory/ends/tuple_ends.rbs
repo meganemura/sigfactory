@@ -8,8 +8,7 @@ module Sigfactory
   # `count, word = pair`, which runs. Declared as `[untyped, untyped]`, the
   # method has the checker read each element at its place.
   #
-  # The rule is an allowlist (SIGFACTORY_TUPLE_RESULTS=1, off by default).
-  # Every value the def ends with or returns is written there as `[a, b]`
+  # The rule is an allowlist. Every value the def ends with or returns is written there as `[a, b]`
   # or `return a, b`, with no splat and the same number of elements, two or
   # more, or is nil, or the exit raises. Such a list has no other name when
   # the caller gets it, so nothing has put another value in it. A list in a

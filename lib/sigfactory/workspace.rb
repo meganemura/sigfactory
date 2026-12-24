@@ -5163,7 +5163,6 @@ module Sigfactory
       record_named = ->(name) { model_names.include?(name) } #: ^(String) -> bool
       made = CollectionFlow::UNTYPED
       collections = CollectionFlow.new(code, exposed, related, sent_names, unheld, texts:)
-      filled = collections.filled(code, texts, exposed) if ENV["SIGFACTORY_FILLED_COLLECTIONS"] == "1"
       # A def that reads a changed collection keeps its types where the
       # checker can be told that the elements are in doubt.
       widened = Widened.new(constants: class_constants(code, apart.merge(texts), hierarchy), kept: kept_lists(facts), apart: lone_objects(hierarchy, elsewhere))
@@ -5219,13 +5218,11 @@ module Sigfactory
       listed = {} #: Hash[[String, Integer, String], Integer]
       passed = Set.new #: Set[[String, Integer, String]]
       scopes = {} #: Hash[String, Array[TupleEnds::Scope]]
-      if ENV["SIGFACTORY_TUPLE_RESULTS"] == "1"
-        spread = texts.each_value.flat_map { TupleEnds.spread(_1) }.to_set #: Set[String]
-        texts.each { |path, text| TupleEnds.scan(text).each { listed[[path, _1.line, _1.name]] = _1.size unless spread.include?(_1.name) } }
-        unless listed.empty?
-          texts.each { |path, text| TupleEnds.passed(text).each { |line, name| passed << [path, line, name] } }
-          scopes = texts.transform_values { TupleEnds.scopes(_1) }
-        end
+      spread = texts.each_value.flat_map { TupleEnds.spread(_1) }.to_set #: Set[String]
+      texts.each { |path, text| TupleEnds.scan(text).each { listed[[path, _1.line, _1.name]] = _1.size unless spread.include?(_1.name) } }
+      unless listed.empty?
+        texts.each { |path, text| TupleEnds.passed(text).each { |line, name| passed << [path, line, name] } }
+        scopes = texts.transform_values { TupleEnds.scopes(_1) }
       end
       tuples = {} #: Hash[[String, String, bool], [Integer, String]]
       # What the methods hand their blocks (BlockTypes), and the decisions that
@@ -5352,7 +5349,6 @@ module Sigfactory
         if grown != made
           made = grown
           collections = CollectionFlow.new(code, exposed, related, sent_names, unheld, texts:, typed: grown)
-          filled = collections.filled(code, texts, exposed) if ENV["SIGFACTORY_FILLED_COLLECTIONS"] == "1"
         end
         bases = collections.doubtful.keys.map(&:first).uniq.to_h { [_1, project.noted_text(_1)] } #: Hash[String, String]
         given = decisions.parameters.group_by { [_1.method, _1.parameter] }.transform_values { |rows| rows.map { _1.type || "untyped" } } #: Hash[[String, String], Array[String]]
@@ -5458,12 +5454,6 @@ module Sigfactory
                         (collections.fresh?(write.path, write.line, write.name) && widened.wide?(write.type)))
           if !unfollowed_lines.include?(place) || keeps_type then write
           else write.with(type: !other_lines.include?(place) && write_apart.include?([write.path, write.line, write.name]) ? wide.(write.type).to_s : "untyped")
-          end
-        end
-        if filled
-          assignments = assignments.map do |write|
-            type = filled[[write.path, write.line, write.owner.to_s, write.name]]
-            type && write.within == "initialize" && !write.singleton ? write.with(type: type, input: nil) : write
           end
         end
         spelled_there = {} #: Hash[String, Hash[[Integer, String], [Hash[Integer, String], Hash[String, String]]]]
@@ -5735,7 +5725,7 @@ module Sigfactory
         heard = [tried, rows]
         rows
       end #: ^(Results::Decisions) -> Array[Diagnostic]
-      decisions = with_bot(decisions, methods, opened, texts, writer, facts, &hinted) if check && ENV["SIGFACTORY_BOT_RESULTS"] == "1"
+      decisions = with_bot(decisions, methods, opened, texts, writer, facts, &hinted) if check
       decisions = fitting_requests(decisions, texts, &hinted) if check && !requested.empty?
       if check && seen
         open = redefined.merge(named, wrapped)
@@ -5762,7 +5752,7 @@ module Sigfactory
       end
       ruled = decisions
       decisions = with_void(decisions, methods, opened, called, texts, writer, facts, declared) unless plain?
-      decisions = with_literals(decisions, methods, opened, texts, &hinted) if check && ENV["SIGFACTORY_LITERAL_RESULTS"] == "1"
+      decisions = with_literals(decisions, methods, opened, texts, &hinted) if check
       decisions = with_same(decisions, methods, opened, texts, writer, facts, &hinted) if check
       decisions = decisions.with(parameters: KeptArguments.taken(decisions.methods, decisions.parameters))
       if check
@@ -7487,10 +7477,10 @@ module Sigfactory
     end
 
     KEYED_SWITCHES = %w[
-      SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS
+      SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_FOREIGN_IVARS
       SIGFACTORY_IVAR_MEMO SIGFACTORY_LEDGER
       SIGFACTORY_STATIC_HYPOTHESIS
-      SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_LITERAL_RESULTS
+      SIGFACTORY_SPELLED_CALLERS
     ].freeze #: Array[String]
 
     # The switches whose value names a file the rounds read.

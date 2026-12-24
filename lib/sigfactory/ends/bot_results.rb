@@ -10,8 +10,7 @@ module Sigfactory
   # empty where every way ends in a raise.
   # Such a def gives its caller no value, which `-> bot` says.
   #
-  # It reads what one text decides (SIGFACTORY_BOT_RESULTS=1, off by
-  # default). Whether `raise` is Kernel's for each object, whether another
+  # It reads what one text decides. Whether `raise` is Kernel's for each object, whether another
   # def answers the call, and whether the methods named raise too, is the
   # caller's question (Workspace#with_bot).
   #
