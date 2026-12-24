@@ -495,6 +495,12 @@ class InterfacesTest < Minitest::Test
                   handed.with(arguments: [%w[lvar untyped], ["int", "::Integer"]], keywords: { "to" => "untyped", "of" => "::String" }), call(8)], found
   end
 
+  # The checkers give a literal the type of the parameter that takes it.
+  def test_a_literal_keeps_its_class_where_an_interface_takes_it
+    given = call(2).with(arguments: [["str", "::Sigfactory::_Needs_name"], %w[int top], %w[lvar top], ["sym", ":big"]])
+    assert_equal [%w[str ::String], %w[int ::Integer], %w[lvar top], %w[sym :big]], Interfaces.unsettled([given]).fetch(0).arguments
+  end
+
   # Whether a call with a block, reached by this method, surely runs it once.
   def once?(name, reached, text = "")
     found = Interfaces.once([call(1, name, reached)], { "c.rb" => "row.#{name} { 1 }\n", "a.rb" => text })
