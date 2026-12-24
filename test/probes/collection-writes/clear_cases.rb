@@ -3,7 +3,7 @@
 # instance variable whose value reads nothing that the collection can reach.
 # CV1 to CV5 are the ones typed for that; in each other case the value
 # comes from the collection by a way of its own.
-OPEN = "class Shop\n  def name = \"a\"\n  def find(x) = \"b\"\nend\nclass Cart\n  def initialize = @seen = [1]\n  def add(x) = @seen << x\n  def rows = @seen\n  def title = @title\n"
+OPEN = "class Shop\n  def name = \"a\"\n  def find(x) = \"b\"\nend\nclass Cart\n  def initialize = @seen = [1]\n  def add(x) = @seen << \"s\"\n  def rows = @seen\n  def title = @title\n"
 RUN = "c = Cart.new; c.add(nil); c.fill; c.title"
 CASES = [
   ["CV1 a new object", "#{OPEN}  def fill\n    @seen << 2\n    @title = Shop.new\n  end\nend\n", "Cart.new.tap(&:fill).title", "Cart#title"],
@@ -25,7 +25,7 @@ CASES = [
   ["CV17 an element through another object", "#{OPEN}  def fill\n    @seen.size\n    @title = Peek.new(self).last\n  end\nend\nclass Peek\n  def initialize(cart) = @cart = cart\n  def last = @cart.rows.last\nend\n", RUN, "Cart#title"],
   ["CV18 a global variable", "#{OPEN}  def fill\n    $top = @seen.last\n    @title = $top\n  end\nend\n", RUN, "Cart#title"],
   ["CV19 a class variable", "#{OPEN}  def fill\n    @@top = @seen.last\n    @title = @@top\n  end\nend\n", RUN, "Cart#title"],
-  ["CV20 a constant's list that changes", "class Cart\n  LIST = [1]\n  def add(x) = LIST << x\n  def title = @title\n  def fill\n    @seen = LIST\n    @seen.size\n    @title = LIST.last\n  end\nend\n", RUN, "Cart#title"],
+  ["CV20 a constant's list that changes", "class Cart\n  LIST = [1]\n  def add(x) = LIST << \"s\"\n  def title = @title\n  def fill\n    @seen = LIST\n    @seen.size\n    @title = LIST.last\n  end\nend\n", RUN, "Cart#title"],
   ["CV21 a method with a block that gives an element", "#{OPEN}  def pick = yield(@seen)\n  def fill\n    @seen.size\n    @title = pick { |rows| rows.last }\n  end\nend\n", RUN, "Cart#title"],
   ["CV22 the value of an assignment in the value", "#{OPEN}  def fill = @title = (top = @seen.last)\nend\n", RUN, "Cart#title"],
   ["CV23 a frame that writes a local", "#{OPEN}  def fill\n    top = 1\n    binding.local_variable_set(:top, @seen.last)\n    @title = top\n  end\nend\n", RUN, "Cart#title"],
