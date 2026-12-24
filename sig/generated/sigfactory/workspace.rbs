@@ -2810,6 +2810,13 @@ module Sigfactory
     # : (Array[Parameters::Call], Array[Parameters::Call], Hash[String, Hash[[Integer, String], RequestValues::Handed]], Hash[String, String]) -> Array[Parameters::Call]
     def requesting: (Array[Parameters::Call], Array[Parameters::Call], Hash[String, Hash[[ Integer, String ], RequestValues::Handed]], Hash[String, String]) -> Array[Parameters::Call]
 
+    # The decisions without the type of a request's value for each of the
+    # parameters named.
+    # @rbs decisions: Results::Decisions
+    # @rbs refused: Set[[String, String, String]]
+    # : (Results::Decisions, Set[[String, String, String]]) -> Results::Decisions
+    def without_requests: (Results::Decisions, Set[[ String, String, String ]]) -> Results::Decisions
+
     # The decisions without the type of a request's value for the parameters
     # of each method whose body the checker then refuses: a body may take it
     # that a String is all that comes, and what it does for another value is

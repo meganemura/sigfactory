@@ -5041,6 +5041,9 @@ module Sigfactory
       stored_calls = listed.empty? && keyed.empty? ? Set.new : texts.each_value.reduce(Set.new) { |names, text| names | TupleEnds.stored(text) } #: Set[String]
       asked = Set.new #: Set[[String, String, bool]]
       last = ROUNDS
+      # The parameters that take no value of a request, since the body hands it
+      # to a call that the checker then refuses.
+      refused_values = Set.new #: Set[[String, String, String]]
       opened = [] #: Array[Results::Result]
       called = [] #: Array[Parameters::Call]
       project.returning_nil(true)
@@ -5260,6 +5263,7 @@ module Sigfactory
         end
         reached = reached.map { collections.arguments(_1) }
         reached = requesting(reached, found_calls, requested, request_closed) unless requested.empty?
+        refused_values.merge(RequestValues.refused(found_calls, decisions.parameters, texts)) unless requested.empty?
         paged = page_holds ? page_holds.calls(project.template_calls, project.template_local_writes, lengths) : [] #: Array[Parameters::Call]
         of_defaults, paged = paged.partition { default_values.own?(_1) }
         literals = Parameters.defaults(written_defs, default_values.types(of_defaults))
@@ -5349,6 +5353,7 @@ module Sigfactory
         )
         found = found.with(methods: found.methods.map { |row| (takes = row.singleton ? nil : handing[[row.owner, row.name]]) ? row.with(takes:) : row },
                            parameters: found.parameters.reject { handing.key?([_1.owner, _1.method]) } + delegate_rests(delegations, handing, undelegated, writer))
+        found = without_requests(found, refused_values) unless refused_values.empty?
         found = found.with(methods: with_supers(found.methods, results, supers, facts)) unless supers.empty?
         found = found.with(methods: found.methods.map { |row| row.type ? row : row.with(reason: Workspace.with_writer(row.reason, row.owner, open_why)) }) unless open_why.empty?
         unless reasons.empty?
@@ -7280,6 +7285,17 @@ module Sigfactory
       end
     end
 
+    # The decisions without the type of a request's value for each of the
+    # parameters named.
+    # @rbs decisions: Results::Decisions
+    # @rbs refused: Set[[String, String, String]]
+    #: (Results::Decisions, Set[[String, String, String]]) -> Results::Decisions
+    def without_requests(decisions, refused)
+      decisions.with(parameters: decisions.parameters.map do |row|
+        RequestValues.holds?(row.type) && refused.include?([row.owner, row.method, row.parameter]) ? row.with(type: nil, reason: RequestValues::REFUSED) : row
+      end)
+    end
+
     # The decisions without the type of a request's value for the parameters
     # of each method whose body the checker then refuses: a body may take it
     # that a String is all that comes, and what it does for another value is
@@ -7293,7 +7309,8 @@ module Sigfactory
       return decisions if left.empty?
 
       without = lambda do |some|
-        decisions.with(parameters: decisions.parameters.map { |row| some.include?(row) ? row.with(type: nil, reason: RequestValues::REFUSED) : row })
+        named = some.to_set { [_1.owner, _1.method, _1.parameter] } #: Set[[String, String, String]]
+        without_requests(decisions, named)
       end #: ^(Array[Parameters::Decision]) -> Results::Decisions
       place = ->(line) { [line.path, line.line, line.column, line.id] } #: ^(Diagnostic) -> [String, Integer, Integer, String]
       known = check.call(without.call(left)).to_set(&place)

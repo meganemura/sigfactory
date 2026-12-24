@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "new_lines"
 
 module Sigfactory
   # The arguments that a text reads from the parameters of a request, as
@@ -145,6 +146,28 @@ module Sigfactory
     # @rbs type: String?
     #: (String?) -> bool
     def self.holds?(type) = !type.nil? && (TYPES - type.split(" | ")).empty?
+
+    # The parameters with the type of a request's value that the body passes
+    # to a call that the checker refuses. Workspace#fitting_requests finds the other
+    # refusals after the rounds, but the result of such a call is untyped, and
+    # so is all that the rounds make of it.
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs parameters: Array[Parameters::Decision]
+    # @rbs texts: Hash[String, String]
+    #: (Array[Parameters::Call], Array[Parameters::Decision], Hash[String, String]) -> Array[[String, String, String]]
+    def self.refused(calls, parameters, texts)
+      held = parameters.select { holds?(_1.type) }
+      return [] if held.empty?
+
+      calls.select { _1.kind == "error" }.group_by(&:path).flat_map do |path, rows|
+        scopes = NewLines.scopes(texts.fetch(path, ""))
+        rows.flat_map do |call|
+          passed = call.arguments.map(&:last) + call.keywords.values
+          inside = scopes.select { _1.lines.cover?(call.line) }.min_by { _1.lines.count }&.name
+          held.select { |row| passed.include?(row.type) && row.method.delete_prefix("self.") == inside }.map { [_1.owner, _1.method, _1.parameter] }
+        end
+      end
+    end
 
     # The first place that may put another value into the query or the body of
     # a request, or read them another way.

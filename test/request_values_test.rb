@@ -56,6 +56,20 @@ class RequestValuesTest < Minitest::Test
     refute V.holds?(nil)
   end
 
+  # A call that the checker refuses takes the type away from the parameter
+  # that the same method hands to it, and from no other.
+  def test_a_parameter_that_a_refused_call_takes
+    text = "class Token\n  def self.make(code, note)\n    create!(code: code)\n    note.to_s\n  end\n\n  def other(code) = keep(code)\nend\n"
+    row = ->(method, name, type = V::TYPE) { Sigfactory::Parameters::Decision.new(owner: "::Token", method:, parameter: name, type:, reason: nil) }
+    rows = [row.("self.make", "code"), row.("self.make", "note", "#{V::TYPE} | ::Symbol"), row.("other", "code")]
+    refused = ->(given) { V.refused([given.with(path: "a.rb", line: 3)], rows, { "a.rb" => text }) }
+    assert_equal [["::Token", "self.make", "code"]], refused.(call([], { "code" => V::TYPE }).with(kind: "error"))
+    assert_equal [["::Token", "self.make", "code"]], refused.(call([["lvar", V::TYPE]]).with(kind: "error"))
+    assert_empty refused.(call([], { "code" => V::TYPE }))
+    assert_empty refused.(call([%w[lvar ::String]]).with(kind: "error"))
+    assert_empty V.refused([call([["lvar", V::TYPE]]).with(path: "a.rb", line: 3, kind: "error")], [row.("self.make", "code", "::String")], { "a.rb" => text })
+  end
+
   def opened?(text) = !V.opened({ "a.rb" => text }).nil?
 
   def test_code_that_changes_the_query_or_the_body_closes_every_key
