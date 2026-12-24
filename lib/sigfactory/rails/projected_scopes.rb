@@ -129,8 +129,10 @@ module Sigfactory
     # @rbs @defs: Hash[Symbol, Array[Written]]
     # @rbs @parts: Array[Part]
     # @rbs @held: Hash[key, Set[String]]
-    # @rbs @seen: Hash[[Prism::Node, kind], Set[String]]
-    # @rbs @before: Hash[[Prism::Node, kind], Set[String]]
+    # @rbs @seen: Hash[kind, Hash[Prism::Node, Set[String]]]
+    # @rbs @before: Hash[kind, Hash[Prism::Node, Set[String]]]
+    # @rbs @exits: Hash[Integer, Array[Prism::Node]]
+    # @rbs @placed: Hash[Prism::ParametersNode, Hash[Prism::Node, Array[[Symbol, Prism::Node]]]]
     # @rbs @reads: Hash[[String, Symbol], bool]
     # @rbs @unread: Set[Symbol]
     # @rbs @direct: Hash[Integer, Set[Prism::Node]]
@@ -172,8 +174,11 @@ module Sigfactory
       @defs = Hash.new { |all, name| all[name] = [] }
       @parts = []
       @held = Hash.new { |all, key| all[key] = Set.new }
-      @seen = {}
-      @before = {}
+      @seen = unseen
+      @before = unseen
+      # What a part and a call say by themselves, asked again in each round.
+      @exits = {}
+      (@placed = {}).compare_by_identity
       @reads = {}
       @unread = Set.new
       @direct = {}
@@ -188,7 +193,7 @@ module Sigfactory
       loop do
         before = @held.each_value.sum(&:size)
         @before = @seen
-        @seen = {}
+        @seen = unseen
         @parts.each { hold(_1) }
         break if @held.each_value.sum(&:size) == before && @seen == @before
       end
@@ -200,6 +205,15 @@ module Sigfactory
     end
 
     private
+
+    # A round reads each node of the app, so a node is found by its identity.
+    #: () -> Hash[kind, Hash[Prism::Node, Set[String]]]
+    def unseen
+      ALL_KINDS.to_h do |kind|
+        seen = {} #: Hash[Prism::Node, Set[String]]
+        [kind, seen.compare_by_identity]
+      end
+    end
 
     # The models whose records the call may load with some of their columns.
     # @rbs node: Prism::CallNode
@@ -349,12 +363,13 @@ module Sigfactory
     def value(node, part, kind)
       return kind == :whole ? part.models : Set.new if node.nil? || node.is_a?(Prism::SelfNode)
 
-      key = [node, kind] #: [Prism::Node, kind]
-      return @seen.fetch(key) if @seen.key?(key)
+      seen = @seen.fetch(kind)
+      known = seen[node]
+      return known if known
 
       # A method that calls itself gives what the rounds before found.
-      @seen[key] = @before.fetch(key, Set.new)
-      @seen[key] = ends(node, part, kind)
+      seen[node] = @before.fetch(kind)[node] || Set.new
+      seen[node] = ends(node, part, kind)
     end
 
     # A branch may give any of its ends, and a body its last statement.
@@ -470,8 +485,8 @@ module Sigfactory
     # @rbs kind: kind
     #: (Part, kind) -> Set[String]
     def handed_out(part, kind)
-      exits = part.nodes.filter_map { _1.arguments if _1.is_a?(Prism::NextNode) || _1.is_a?(Prism::ReturnNode) }
-      union([part.body, *exits].compact.map { value(_1, part, kind) })
+      exits = @exits[part.object_id] ||= [part.body, *part.nodes.filter_map { _1.arguments if _1.is_a?(Prism::NextNode) || _1.is_a?(Prism::ReturnNode) }].compact
+      union(exits.map { value(_1, part, kind) })
     end
 
     # @rbs sets: Array[Set[String]]
@@ -555,7 +570,9 @@ module Sigfactory
       reached(node, part).each do |one|
         next unless (written = one.parameters)
 
-        taken(written, given(node)).each do |name, argument|
+        calls = {} #: Hash[Prism::Node, Array[[Symbol, Prism::Node]]]
+        placed = @placed[written] ||= calls.compare_by_identity
+        (placed[node] ||= taken(written, given(node))).each do |name, argument|
           KINDS.each { add(variable(_1, one.part, name), value(argument, part, _1)) }
         end
         # What no parameter names is in the collection of the rest.
