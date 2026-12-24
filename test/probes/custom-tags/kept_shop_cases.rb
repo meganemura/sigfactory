@@ -23,10 +23,10 @@ SHOP = {
   }
 }.freeze
 CASES = [
-  ["content", nil, "ActiveSupport::SafeBuffer.new", "PartsHelper#price_list"],
-  ["block", nil, "ActiveSupport::SafeBuffer.new", "PartsHelper#with_block"],
-  ["options", nil, "ActiveSupport::SafeBuffer.new", "PartsHelper#spread"],
-  ["private in Kernel", nil, "ActiveSupport::SafeBuffer.new", "PartsHelper#private_name"],
+  ["content", nil, "module ActiveSupport; class SafeBuffer < String; end; end; ActiveSupport::SafeBuffer.new", "PartsHelper#price_list"],
+  ["block", nil, "module ActiveSupport; class SafeBuffer < String; end; end; ActiveSupport::SafeBuffer.new", "PartsHelper#with_block"],
+  ["options", nil, "module ActiveSupport; class SafeBuffer < String; end; end; ActiveSupport::SafeBuffer.new", "PartsHelper#spread"],
+  ["private in Kernel", nil, "module ActiveSupport; class SafeBuffer < String; end; end; ActiveSupport::SafeBuffer.new", "PartsHelper#private_name"],
   ["every object", nil, "7", "PartsHelper#of_every_object"],
-  ["the builder's own", nil, "ActiveSupport::SafeBuffer.new", "PartsHelper#of_the_builder"]
+  ["the builder's own", nil, "module ActiveSupport; class SafeBuffer < String; end; end; ActiveSupport::SafeBuffer.new", "PartsHelper#of_the_builder"]
 ].freeze

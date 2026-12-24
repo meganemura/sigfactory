@@ -840,7 +840,7 @@ module Sigfactory
       end
       questions = text_questions(checked)
       rows["text_questions"] = questions.map { { "accessor" => _1 } } unless questions.empty?
-      tags = before.read_from == "text" ? [] : tags.uniq.sort.reject { any_object_answers?(before, _1) }
+      tags = tags.uniq.sort.reject { before.read_from == "text" || any_object_answers?(before, _1) }
       rows["custom_tags"] = tags.map { { "accessor" => _1 } } unless tags.empty?
       rows["predicate_matchers"] = names.uniq.sort.map { { "accessor" => _1 } } unless names.empty?
       if local
@@ -1334,7 +1334,7 @@ module Sigfactory
       # The contract that types an element declares the ones that no method
       # of the builder makes.
       declares = @contracts.any? { |contract| contract.answered.any? { _1.expands == "custom_tags" } } && facts.outside&.any? { _1.namespace.name == TAG_BUILDER }
-      tags = declares ? [] : tags.uniq.reject { any_object_answers?(facts, _1) }
+      tags = tags.uniq.reject { declares || any_object_answers?(facts, _1) }
       tags.empty? || facts.read_from == "text" ? found : [*found, tag_builder(tags.sort)]
     end
 
@@ -2096,7 +2096,8 @@ module Sigfactory
           asked << [name, owner, Signatures.call_key(member, name), in_sight]
         end
       end
-      questions.each { asked << [_1.name, _1.owner, "#{_1.owner}##{_1.name}", true] }
+      # Another method_missing of the class answers in place of the library's.
+      questions.each { |row| [row.name, row.answered_by.rpartition("#").last].each { asked << [_1, row.owner, "#{row.owner}##{row.name}", true] } }
       # A form's reader stands on the bodies of Active Model between it and
       # the class (Signatures::FORM_READER).
       standing = @contracts.select { !facts.forms.nil? && _1.forwards.include?(Signatures::FORM_READER) }
