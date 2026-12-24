@@ -252,7 +252,7 @@ class StoredTest < Minitest::Test
       "def one = two\nprivate\ndef two = @x.title" => %w[title kept],
       "def one = @x.title if true\nprivate\ndef two = @x.name" => nil,
       "def one = rand > 2 ? @x.title : 1\ndef two = @x.name" => %w[name kept],
-      "def one = raise(NotImplementedError)" => nil,
+      "def one = raise(NotImplementedError)" => [Interfaces::TOP],
       "private\ndef two = @x.title" => nil,
       "protected\ndef two = @x.title" => nil
     }.each do |body, expected|
