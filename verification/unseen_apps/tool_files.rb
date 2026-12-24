@@ -5,7 +5,7 @@
 # `counted` is right. Run with `ruby -I<checkout>/lib tool_files.rb`.
 require "prism"
 require "set"
-require "sigfactory/tool_files"
+require "sigfactory"
 
 LATE = { "docs/late/patch.rb" => "class Order\n  def total = 1\nend\n" }.freeze
 RUNS = {

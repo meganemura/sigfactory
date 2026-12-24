@@ -20,3 +20,20 @@ What was wrong on d576223e4:
 - A def with a fixed name in a string that a checked class body runs calls a method, and neither the checker nor the rules count the call (`call_fixed`, `call_fixed_self`, `new_fixed`).
 - `Order.prepend(Late, **{})` is taken for a list.
 - A string with a separator or a space in it, as `"ERB,Haml"`, is taken for prose although the app splits it into names.
+
+## The rule of tool files again, at a3b35884f
+
+`tool_files.rb`: 39 of the 40 forms from before count. The last is a shell file, which reaches the rule through `commands:` and counts in the booted shop.
+Of the 17 booted forms that were wrong before, 16 are right now. `view_path`, a view folder outside `app/`, is wrong on main too (`view_lib` shows it with a folder below `lib/`).
+`tool_files_again.rb` asks the rule about 33 more ways that a process of the app runs a file it leaves out: 19 are let go.
+In the booted shop two of them give a wrong type that main does not:
+
+- `shell_def`: a Rake task runs `sh "for f in docs/late/*.rb; do bin/rails runner $f; done"`, and the script holds its call in a method.
+- `goes_def`: a shell file does `cd docs` first.
+
+A call at the top of such a script counts all the same (`code_only`, `shell_line`, `goes_into`), and so do folders that the app loads by itself (`lib_folders`), a workflow that names the file, and a file at the root (`root_file`, `root_def`).
+
+The lists of who may run a file have no end: package.json, a Dockerfile, a justfile, `.rspec`, a heredoc.
+One question about the file itself closes them: a file that spells the name of a constant which the app's texts define counts as read, whoever runs it.
+A file that needs the app names something of the app; a deploy recipe, an Aptfile, and prose name nothing of it.
+The questions about the folder's name stay for the files that name no constant, such as a view's template.

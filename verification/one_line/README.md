@@ -12,3 +12,7 @@ The seventh, a method object of a def that defines a method, is counted by the `
 
 `chosen_names_cases.rb` has 28 sends (bin/probe). With `:extend` in an arm the result stayed `::String` and held 1, where `x.send(:extend, a)` alone takes the type away.
 Every other name does what it does alone.
+
+`given_back.rb` asks the built rule (fd7daa7b2), which now keeps the block unknown where a text writes a definer's symbol as a value.
+Ten of twelve ways give the symbol back from a place that the rule takes for no value: a key, a keyword, a method object's name, a string made a symbol, a def's own name, an error's name.
+Each still needs a method of the same name in a class below, defined by a name that no text spells.
