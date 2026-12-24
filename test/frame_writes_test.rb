@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/frame_writes"
+require "sigfactory/doubts/frame_writes"
 
 # Which texts of an app may write a local by its name, and which defs then
 # hold a local that the checkers type from its writes alone.

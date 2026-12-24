@@ -24,6 +24,15 @@ class RevivedTest < Minitest::Test
     end
   end
 
+  # A record keeps its state in variables, which a text can fill so with no
+  # word of them (Workspace::RECORD_BUILDER).
+  def test_the_first_line_that_fills_variables_with_no_name_is_found
+    line = ->(text) { Sigfactory::Loaders.unnamed(Prism.parse(text).value, Set["Q"]) }
+    ["\nMarshal.load(bytes)", "\nYAML.unsafe_load(text)", "\nitem.instance_variable_set(name, nil)", "\nitem.instance_variable_set(*pair)",
+     "\nitem.send(:instance_variable_set, :@x, 1)", "\nitem.method(:instance_variable_set)"].each { assert_equal 2, line.(_1), _1 }
+    ["", "YAML.load_file(path)", "Marshal.dump(item)", "item.instance_variable_set(:@x, 1)", "item.instance_variable_get(name)"].each { assert_nil line.(_1), _1 }
+  end
+
   # A class the app does not define holds no variable of the app's. One that
   # the app may define under a name it does not spell can be any.
   def test_a_loader_told_to_build_classes_outside_the_app_writes_nothing

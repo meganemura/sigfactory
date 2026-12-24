@@ -2,7 +2,7 @@
 
 require "test_helper"
 require "steep"
-require "sigfactory/format_arms"
+require "sigfactory/ends/format_arms"
 
 # The value of a respond_to block that a def ends with, from the types the
 # checker gave the calls its arms end with.

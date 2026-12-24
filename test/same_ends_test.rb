@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/same_ends"
+require "sigfactory/ends/same_ends"
 require "hegel"
 
 # Which defs give back what they are handed, and what is written for them.

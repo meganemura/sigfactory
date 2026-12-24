@@ -373,7 +373,7 @@ def self.check_scripts = @check_scripts
       graphql = graphql()
       held = reader.held_constants
       facts = {
-        sigfactory: 128,
+        sigfactory: 129,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -2331,6 +2331,8 @@ def self.check_scripts = @check_scripts
         # test environment does, at the first request.
         app.reload_routes_unless_loaded if app.respond_to?(:reload_routes_unless_loaded)
         found = routes(app.routes, [], root)
+        return [] if found.fetch("handed")
+
         dispatched = found.fetch("routes").map { _1.fetch("class") }.uniq.sort.to_h { [_1, dispatch(_1, root)] }
         owners = dispatched.values.flat_map { _1.fetch("ancestors") }.uniq
         observed = found.merge("classes" => dispatched, "hooks" => hooks(owners, root))
@@ -2348,12 +2350,11 @@ def self.check_scripts = @check_scripts
         libraries = libraries.merge(settings)
         direct = RouteReach.runs_actions?(texts) || RouteReach.runs_actions?(libraries)
         calls = RouteReach.controller_calls(views.merge(settings))
-        code = [*texts.values, *libraries.values]
-        senders = [] #: Array[String]
-        senders = senders(dispatched) if code.none? { RouteReach.redefines_sending?(_1) }
-        calls = calls.merge("writes" => calls.fetch("writes") || !stock_handlers?(root) || code.any? { _1.match?(RouteReach::HANDLER_CHANGE) || RouteReach.inline_writes?(_1, senders:) })
-        reads = RouteReach.held(summary, observed, calls, direct:,
-          handed: RouteReach.changes_handed?(texts) || RouteReach.changes_handed?(libraries))
+        # Who writes the parameters is asked of every text of the app on each
+        # run, key by key (RequestWrites), so it is not asked here.
+        none = [] #: Array[String]
+        summary = summary.transform_values { |rows| rows.transform_values { _1.merge("writes" => none) } }
+        reads = RouteReach.held(summary, observed, calls.merge("writes" => false), direct:)
         reads = reads.transform_values { |list| list.map { (_1.fetch("key") || "").match?(KEY) || _1["reason"] ? _1 : _1.merge("reason" => "the key is no plain name") } }
         parents = owners.to_h { [_1, parent(_1, root)] } #: Hash[String, String?]
         classes = summary.fetch("classes")
@@ -2365,39 +2366,6 @@ def self.check_scripts = @check_scripts
         end
       rescue StandardError, ScriptError
         []
-      end
-
-      # The app's classes and modules in the ancestors of the dispatched
-      # controllers, where send_file and send_data are Rails' own in each.
-      # @rbs dispatched: Hash[String, Hash[String, untyped]]
-      #: (Hash[String, Hash[String, untyped]]) -> Array[String]
-      def self.senders(dispatched)
-        own = %w[ActionController::DataStreaming ActionController::Instrumentation]
-        stock = dispatched.keys.all? do |name|
-          klass = Object.const_get(name) #: untyped
-          RouteReach::SENDERS.all? { |method| own.include?(Module.instance_method(:name).bind_call(klass.instance_method(method).owner)) }
-        rescue NameError
-          false
-        end
-        stock ? dispatched.values.flat_map { _1.fetch("ancestors") + _1.fetch("modules") }.uniq : []
-      end
-
-      # Whether each handler of a template that RouteReach reads by its
-      # text is the one it takes it for: Action View's own for ERB, with
-      # Erubi, and for the others one that no file of the app defines.
-      # @rbs root: String
-      #: (String) -> bool
-      def self.stock_handlers?(root)
-        return true unless defined?(ActionView::Template)
-
-        kind = Object.const_get("ActionView::Template::Handlers::ERB") #: untyped
-        erb = ActionView::Template.registered_template_handler("erb") #: untyped
-        return false unless erb.instance_of?(kind) && erb.singleton_methods.empty? && kind.erb_implementation.equal?(kind.const_get(:Erubi))
-
-        [erb, *RouteReach::RUBY_TEMPLATES.filter_map { ActionView::Template.registered_template_handler(_1.delete_prefix(".")) }].all? do |handler|
-          place = handler.is_a?(Proc) ? handler.source_location : handler.method(:call).source_location
-          place.nil? || !within?(place.first, root)
-        end
       end
 
       # Whether a file is the app's own.
@@ -2466,7 +2434,9 @@ def self.check_scripts = @check_scripts
       # in the route set of each engine it mounts; whether a route takes
       # its controller or action from the path; and how many run a block,
       # a method, or a controller's action that the routes do not name.
-      # Any other Rack application runs no controller of the app.
+      # Any other Rack application runs no controller of the app. And whether
+      # a constraint takes two arguments, since the first is then the Hash
+      # that the router wrote, which it may change under any name.
       # @rbs set: untyped
       # @rbs seen: Array[untyped]
       # @rbs root: String
@@ -2475,8 +2445,10 @@ def self.check_scripts = @check_scripts
         rows = [] #: Array[Hash[String, untyped]]
         dynamic = false
         blocks = 0
+        handed = false
         set.routes.each do |route|
           app = route.app
+          handed ||= constraints(app).any? { takes_parameters?(_1) }
           inner = app.respond_to?(:app) ? app.app : app #: untyped
           if route.dispatcher?
             defaults = route.defaults
@@ -2505,13 +2477,29 @@ def self.check_scripts = @check_scripts
             rows.concat(nested.fetch("routes"))
             dynamic ||= nested.fetch("dynamic")
             blocks += nested.fetch("blocks")
+            handed ||= nested.fetch("handed")
           elsif inner.is_a?(ActionDispatch::Routing::Redirect)
             next
           elsif inner.is_a?(Proc) || inner.is_a?(Method) || (inner.is_a?(Class) && inner < Object.const_get("ActionController::Metal"))
             blocks += 1
           end
         end
-        { "routes" => rows.uniq, "dynamic" => dynamic, "blocks" => blocks }
+        { "routes" => rows.uniq, "dynamic" => dynamic, "blocks" => blocks, "handed" => handed }
+      end
+
+      # The constraints around the endpoint of a route.
+      # @rbs app: untyped
+      #: (untyped) -> Array[untyped]
+      def self.constraints(app) = app.respond_to?(:constraints) ? [*app.constraints, *constraints(app.app)] : []
+
+      # Whether Rails hands the constraint the parameters of the path, as
+      # Constraints#constraint_args does.
+      # @rbs constraint: untyped
+      #: (untyped) -> bool
+      def self.takes_parameters?(constraint)
+        return false unless constraint.respond_to?(:call)
+
+        (constraint.respond_to?(:arity) ? constraint.arity : constraint.method(:call).arity) > 1
       end
 
       # @rbs mod: untyped
@@ -2538,7 +2526,8 @@ def self.check_scripts = @check_scripts
         modules = Reflect.ancestors_of(klass).select { !_1.is_a?(Class) && own?(_1, root) }.map(&:name).sort
         options = klass.respond_to?(:_wrapper_options) ? klass._wrapper_options : nil #: untyped
         wrapper = options && options.format.any? ? options.name&.to_s : nil
-        { "ancestors" => ancestors, "modules" => modules, "wrapper" => wrapper }
+        helpers = klass.respond_to?(:_helper_methods) ? klass._helper_methods : [] #: untyped
+        { "ancestors" => ancestors, "modules" => modules, "wrapper" => wrapper, "helpers" => helpers.map(&:to_s) }
       end
 
       # The methods each class of the app defines that a library ancestor

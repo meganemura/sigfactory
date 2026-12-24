@@ -206,6 +206,15 @@ module Sigfactory
     # : (String, String | Regexp) -> String
     def self.late_key: (String, String | Regexp) -> String
 
+    # The key, among what the app's files write, of a method that a member's
+    # own body calls, or of its own name, where another body may answer it.
+    # The member is part of it: what counts as another body depends on the
+    # premises of the member, so one member's answer holds for no other.
+    # @rbs member: Contracts::Member
+    # @rbs name: String
+    # : (Contracts::Member, String) -> String
+    def self.call_key: (Contracts::Member, String) -> String
+
     # The key, among what the app's files write, of an instance method that
     # one of them defines and that a test may answer ahead of the route
     # helpers: its owner, "*" where the text does not say one, and the name
@@ -3955,6 +3964,12 @@ module Sigfactory
     # : (Facts::Model model, Facts facts) -> Hash[String, String]
     def self.column_values: (Facts::Model model, Facts facts) -> Hash[String, String]
 
+    # Whether the column is Rails' own Integer, which a query casts a String
+    # to. A typed id or a custom attribute takes what its own type says.
+    # @rbs attribute: Facts::Attribute
+    # : (Facts::Attribute) -> bool
+    def self.casts_text?: (Facts::Attribute) -> bool
+
     # Each keyword a query condition takes, with its type: a column or an
     # alias of one, a belongs_to by its record, and an association or a
     # table for nested conditions.
@@ -4193,29 +4208,31 @@ module Sigfactory
       # takes. pluck and pick, whose results differ by column, take READS.
       HASHES: Hash[String, String]
 
-      @model: Facts::Model
-
-      @facts: Facts
-
-      @skeleton: Skeleton
-
-      @name: String
-
-      @relation: String
-
-      @proxy: String
-
-      @associated: String
-
-      @either: String
-
-      @joinless: bool
-
-      @extended: ExtendedRelations
+      @string_id: bool
 
       @key_reads: String
 
-      @string_id: bool
+      @extended: ExtendedRelations
+
+      @joinless: bool
+
+      @either: String
+
+      @associated: String
+
+      @proxy: String
+
+      @relation: String
+
+      @name: String
+
+      @skeleton: Skeleton
+
+      @facts: Facts
+
+      @model: Facts::Model
+
+      @string_keys: Array[String]
 
       @scanned: bool
 

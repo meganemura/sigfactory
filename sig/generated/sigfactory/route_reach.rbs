@@ -63,6 +63,12 @@ module Sigfactory
     # : (Prism::Node?) -> Array[Prism::Node]
     def self.statements: (Prism::Node?) -> Array[Prism::Node]
 
+    # The names of the methods that a body has Rails call for the name of the
+    # layout, which every render of a view asks, a render with no request
+    # included.
+    # : (Prism::Node?) -> Array[String]
+    def self.layouts_in: (Prism::Node?) -> Array[String]
+
     # : (Prism::ClassNode, Hash[String, untyped]) -> void
     def self.read_class: (Prism::ClassNode, Hash[String, untyped]) -> void
 
@@ -272,6 +278,18 @@ module Sigfactory
     # the key params wrapping writes.
     # : (Hash[String, Hash[String, Hash[String, untyped]]], Hash[String, untyped], Hash[String, untyped], ?direct: bool, ?handed: bool) -> Hash[String, Array[Hash[String, untyped]]]
     def self.held: (Hash[String, Hash[String, Hash[String, untyped]]], Hash[String, untyped], Hash[String, untyped], ?direct: bool, ?handed: bool) -> Hash[String, Array[Hash[String, untyped]]]
+
+    # The methods of the controllers that a view may run, each with its
+    # class: `GoodsController.render(:show)` and a broadcast render a view
+    # with a controller that no route reached, whose parameters are empty.
+    # The view runs what `helper_method` names and what it calls on its
+    # controller, and the render itself asks for the layout and runs the
+    # methods that a library calls by name.
+    # : (Hash[String, Hash[String, Hash[String, untyped]]], Hash[String, untyped], Hash[String, untyped]) -> Set[[String, String]]
+    def self.unrouted: (Hash[String, Hash[String, Hash[String, untyped]]], Hash[String, untyped], Hash[String, untyped]) -> Set[[ String, String ]]
+
+    # What Rails calls by name only for the action of a request.
+    RUN_BY_REQUEST: Array[String]
 
     # The reason no read holds in this application, or nil.
     # : (Hash[String, untyped], Hash[String, untyped]) -> String?
