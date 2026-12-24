@@ -1,0 +1,105 @@
+# frozen_string_literal: true
+
+require_relative "test_helper"
+
+class SelfArgumentsTest < Minitest::Test
+  # The class of self at each call in the text, by the name of the method
+  # called, where each def of the text is one of a method of Order.
+  def types(text, iterators: %w[each], **)
+    tree = Prism.parse(text).value
+    owners = {}
+    pending = [tree]
+    while (node = pending.pop)
+      owners[["a.rb", node.location.start_offset]] = node.receiver ? "singleton(::Order)" : "::Order" if node.is_a?(Prism::DefNode)
+      pending.concat(node.compact_child_nodes)
+    end
+    Sigfactory::SelfArguments.of({ "a.rb" => text }, owners, iterators, **).to_h { |(_, _, name), passed| [name, passed&.type] }
+  end
+
+  def test_self_in_a_def_of_a_class_is_an_object_of_the_class
+    assert_equal "::Order", types("class Order\n  def close = Ledger.note(self)\nend\n").fetch("note")
+    assert_equal "singleton(::Order)", types("class Order\n  def self.close = Ledger.note(self)\nend\n").fetch("note")
+  end
+
+  # A block of each keeps the self around it. Another method, or a lambda,
+  # may run the block on another object.
+  def test_a_block_keeps_self_only_where_an_iterator_takes_it
+    assert_equal "::Order", types("class Order\n  def close\n    lines.each { |line| line.note(self) }\n  end\nend\n").fetch("note")
+    assert_nil types("class Order\n  def close\n    lines.run { |line| line.note(self) }\n  end\nend\n").fetch("note")
+    assert_nil types("class Order\n  def close = -> { Ledger.note(self) }\nend\n").fetch("note")
+    assert_nil types("class Order\n  def close\n    lines.run { lines.each { |line| line.note(self) } }\n  end\nend\n").fetch("note")
+  end
+
+  # A builder that answers any name may run the block on itself, so the call
+  # of the iterator has to reach a method of Ruby or Rails.
+  def test_an_iterator_keeps_self_only_where_the_checker_reached_it
+    owners = { ["a.rb", 12] => "::Order" }
+    passed = Sigfactory::SelfArguments.of({ "a.rb" => "class Order;def close = lines.each { note(self) };end" }, owners, %w[each]).fetch(["a.rb", 1, "note"])
+    call = Sigfactory::Parameters::Call.new(path: "a.rb", line: 1, name: "each", kind: "typed", receiver: nil, receiver_type: nil, reached: ["::Array#each"], arguments: [], keywords: {}, spread: nil)
+    type = ->(*calls, own: Set.new) { Sigfactory::SelfArguments.type(passed, "a.rb", Sigfactory::SelfArguments.kept(calls, %w[each], own)) }
+    assert_equal "::Order", type.(call)
+    assert_equal "::Order", type.(call.with(reached: ["::Order::Relation#each"]), own: Set["Order"])
+    assert_nil type.(call.with(kind: "untyped", reached: []))
+    assert_nil type.(call.with(reached: ["::Nokogiri::XML::Builder#each"]))
+    assert_nil type.(call, call.with(kind: "untyped", reached: []))
+    assert_nil type.()
+  end
+
+  def test_a_default_value_reads_the_self_of_its_method
+    assert_equal "::Order", types("class Order\n  def close(by = Ledger.note(self)) = by\nend\n").fetch("note")
+    text = "class Order\n  def close(o) = (def o.shut(n = Ledger.note(self)) = n; Ledger.note(self))\nend\n"
+    assert_nil types(text).fetch("note")
+  end
+
+  def test_no_class_is_known_outside_of_a_def_of_a_class
+    assert_nil types("class Order\n  after_save -> { Ledger.note(self) }\n  Ledger.keep(self)\nend\n").fetch("note")
+    assert_nil types("class Order\n  included do\n    def close = Ledger.note(self)\n  end\nend\n").fetch("note")
+    assert_nil types("class Order\n  def close\n    Class.new { attach(self) }\n  end\nend\n").fetch("attach")
+  end
+
+  # Rails runs a callback's lambda, its block, and its conditions on the
+  # object that the callback is about.
+  def test_a_callback_runs_on_an_object_of_the_class
+    note = ->(line, **options) { types("class Shop::Order\n  #{line}\nend\n", classes: Set["Shop::Order"], macros: { "after_save" => true, "validates" => false }, **options)["note"] }
+    ["after_save -> { note(self) }", "after_save { note(self) }", "after_save :close, if: -> { note(self) }", "after_save(->(order) { note(self) }, unless: :closed?)",
+     "validates :name, presence: true, if: -> { note(self) }", "after_save -> { lines.each { note(self) } }"].each { assert_equal "::Shop::Order", note.(_1), _1 }
+    ["after_save -> { run { note(self) } }", "after_save on: -> { note(self) }", "after_save note(self)", "other -> { note(self) }", "validates -> { note(self) }",
+     "Audit.after_save -> { note(self) }", "class << self\n    after_save -> { note(self) }\n  end", "def self.run = after_save(-> { note(self) })",
+     "included { after_save -> { note(self) } }", "module Part\n    after_save -> { note(self) }\n  end"].each { assert_nil note.(_1), _1 }
+    assert_nil note.("after_save -> { note(self) }", classes: Set.new)
+    assert_equal "::Shop::Order", types("module Shop\n  class Order\n    after_save -> { note(self) }\n  end\nend\n", classes: Set["Shop::Order"], macros: { "after_save" => true })["note"]
+  end
+
+  # A text that defines what a callback runs through, or names the lists that
+  # hold the lambdas, may run one on another object.
+  def test_the_app_may_run_the_callbacks_itself
+    stand = ->(text, *defined) { Sigfactory::SelfArguments.callbacks_stand?({ "a.rb" => text }) { defined.include?(_1) } }
+    assert stand.("order.run_callbacks(:save) { keep }")
+    assert stand.("def after_callbacks = 1")
+    refute stand.("", :set_callback)
+    refute stand.("", :instance_exec)
+    ["_save_callbacks.each { }", "__callbacks[:save]", "get_callbacks(:save)", 'send("_#{event}_callbacks")', "public_send(:_save_callbacks)"].each { refute stand.(_1), _1 }
+  end
+
+  # The document of the checker names a call by its line, so two calls of a
+  # name on one line have to say the same.
+  def test_two_calls_on_a_line_agree_or_say_nothing
+    assert_nil types("class Order\n  def close = (Ledger.note(self); run { Ledger.note(self) })\nend\n").fetch("note")
+  end
+
+  def test_the_class_stands_in_the_place_of_each_self
+    call = Sigfactory::Parameters::Call.new(path: "a.rb", line: 1, name: "note", kind: "typed", receiver: nil, receiver_type: nil, reached: [], arguments: [["self", "self"], ["send", "::Integer"]], keywords: { "by" => "self | nil", "all" => "::Array[self]" }, spread: nil)
+    named = Sigfactory::SelfArguments.named(call, "::Order")
+    assert_equal [[["self", "::Order"], ["send", "::Integer"]], { "by" => "::Order | nil", "all" => "::Array[self]" }], [named.arguments, named.keywords]
+    assert_equal call, Sigfactory::SelfArguments.named(call, nil)
+  end
+
+  def test_a_new_on_self_builds_the_class_of_self
+    call = Sigfactory::Parameters::Call.new(path: "a.rb", line: 1, name: "new", kind: "error", receiver: nil, receiver_type: nil, reached: [], arguments: [], keywords: {}, spread: "a keyword splat")
+    built = ->(call, type = "singleton(::Order)") { Sigfactory::SelfArguments.building(call, type).receiver_type }
+    assert_equal "singleton(::Order)", built.(call)
+    assert_equal "singleton(::Order)", built.(call.with(receiver: "self"))
+    assert_nil built.(call, nil)
+    [call.with(kind: "typed"), call.with(receiver: "lvar"), call.with(name: "note")].each { assert_nil built.(_1) }
+  end
+end

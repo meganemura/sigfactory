@@ -60,6 +60,9 @@ module Sigfactory
     # A name that a text writes for a class or a module.
     CONSTANT = /\A(?:::)?[A-Z]\w*(?:::[A-Z]\w*)*\z/ #: Regexp
 
+    # A class made in place with nothing above it.
+    FRESH = /\A(?:::)?Class\.new(?:\(\))?\z/ #: Regexp
+
     # A class or module that an unread text states: the last names of what it
     # stands below and of what it mixes in, and its methods with the side of
     # each.
@@ -121,6 +124,12 @@ module Sigfactory
     # constant does that is written with a value.
     attr_reader :loose #: Set[String]
 
+    # The ones among them whose superclass no text settles.
+    attr_reader :rootless #: Set[String]
+
+    # The ones that mix in what no text names, which may give any method.
+    attr_reader :carrying #: Set[String]
+
     # @rbs @definitions: Array[Redefined::Definition]
     # @rbs @unspelled: Hash[String, String]
     # @rbs @structs: Hash[String, String]
@@ -130,9 +139,12 @@ module Sigfactory
     # @rbs @unnamed: String?
 
     # @rbs @spec_words: Set[String]
+    # @rbs @matchers: Set[Prism::Node]
     # @rbs @taken: Hash[String, String]
     # @rbs @taken_any: String?
     # @rbs @spread: Hash[String?, String]
+    # @rbs @fresh: Hash[String, String]
+    # @rbs @class_known: bool
     # @rbs @spread_first: Set[String?]
 
     # The classes and modules of the unread texts.
@@ -147,6 +159,11 @@ module Sigfactory
     # name, each with the place. That class or object may be any. The key is
     # nil for a module that no constant names either.
     attr_reader :spread #: Hash[String?, String]
+
+    # The one module that a text mixes into a class it has just made with
+    # nothing above it, as `Class.new.include(Loud)` does, by the last name,
+    # each with the place. No other class stands above that one but Object.
+    attr_reader :fresh #: Hash[String, String]
 
     # The ones among them that a text prepends. Such a module stands ahead of a
     # class that holds it already, where an include or an extend adds nothing.
@@ -178,9 +195,12 @@ module Sigfactory
       held = outlines.to_set { last(_1.name) }
       numbered = held | stored #: Set[String]
       copied = imported(texts)
-      @loose = outlines.reject { settled.include?(_1.name) }.select { loose?(_1, written, held, numbered, any) }.to_set(&:name)
+      @rootless = outlines.reject { settled.include?(_1.name) }.select { rootless?(_1, written, held, numbered, any) }.to_set(&:name)
+      @carrying = outlines.reject { settled.include?(_1.name) }.select { mixes_value?(_1, written) }.to_set(&:name)
+      @loose = @rootless | @carrying
       @loose.merge(outlines.map(&:name).select { copied.nil? || copied.include?(last(_1)) })
-      texts.each_value { |text| @loose.merge(unnamed_mixins(Prism.parse(text).value, []) - settled.to_a) if text.match?(MIXES) }
+      texts.each_value { |text| @carrying.merge(unnamed_mixins(Prism.parse(text).value, []) - settled.to_a) if text.match?(MIXES) }
+      @loose.merge(@carrying)
       known = settled.to_set { last(_1) }
       told = outlines.group_by(&:name).transform_values { |parts| { include: parts.flat_map(&:includes), extend: parts.flat_map(&:extends) }.transform_values { |each| each.to_set { |one| last(one.path) } } }
       trees = texts.select { |_, text| text.match?(MIXES) || text.match?(OPENS) }.transform_values { Prism.parse(_1).value }
@@ -188,7 +208,11 @@ module Sigfactory
         settled.include?(each.host) || (!each.host.include?("::") && !held.include?(each.host) && known.include?(each.host)) || told.dig(each.host, each.how)&.include?(each.mixed)
       end
       @spread = {}
+      @fresh = {}
+      @class_known = !held.include?("Class")
       @spread_first = Set.new
+      @matchers = Set.new.compare_by_identity
+      trees.each { |path, tree| @matchers.merge(ClosedWorld.matchers(path, tree)) }
       trees.each { |path, tree| spread_in(path, tree, nil, false) }
       # A constant that is written with a value names a class made there, or
       # another name of any.
@@ -196,7 +220,8 @@ module Sigfactory
       # The constant may hold any module.
       aliased = @mixins.select { written.include?(_1.mixed) }.to_set { last(_1.host) } #: Set[String]
       trees.each_value { aliased.merge(given_unnamed(_1)) }
-      @loose.merge(outlines.map(&:name).select { aliased.include?(last(_1)) && !settled.include?(_1) })
+      @carrying.merge(outlines.map(&:name).select { aliased.include?(last(_1)) && !settled.include?(_1) })
+      @loose.merge(@carrying)
       # A class that a block opens stands in no outline.
       names = outlines.to_set(&:name) | settled
       hidden = trees.flat_map { |path, tree| opened_in(path, tree, []) }.reject { names.include?(_1.name) }
@@ -214,8 +239,12 @@ module Sigfactory
       @made = []
 
       # RSpec's words that a text defines itself, as a macro that makes a class.
+      # A group is a class, and what a module answers itself (`Alerts.context`)
+      # no other object does.
+      kinds = outlines.group_by(&:name).transform_values { |parts| parts.map(&:kind).uniq }
       macros = outlines.select { |outline| outline.kind == "module" || outline.name == "Object" }
-      @spec_words = (macros.flat_map { |outline| outline.defined_methods.map(&:name) } + @named.keys).to_set
+      words = @named.select { |_, found| found.any? { |each| each.singleton != true || (owners = each.owners || []).empty? || owners.any? { kinds[_1.delete_prefix("::")] != ["module"] } } }.keys
+      @spec_words = (macros.flat_map { |outline| outline.defined_methods.reject { _1.singleton && outline.kind == "module" }.map(&:name) } + words).to_set
       @taken = {}
       @taken_any = nil
       @unnamed = nil
@@ -287,20 +316,25 @@ module Sigfactory
     # owner, and below whether an owner may stand in one ancestry with it. own
     # is the module of the method where the text settles which one a prepend of
     # its name takes: what such a prepend puts ahead is the method itself.
+    # values says that a class or module below mixes in what no text names.
     # @rbs name: String
     # @rbs singleton: bool
     # @rbs listed: ^(String) -> bool
     # @rbs below: ^(String) -> bool
     # @rbs own: String?
-    #: (String, bool, ^(String) -> bool, ^(String) -> bool, ?own: String?) -> String?
-    def place(name, singleton, listed, below, own: nil)
+    # @rbs values: bool
+    #: (String, bool, ^(String) -> bool, ^(String) -> bool, ?own: String?, ?values: bool) -> String?
+    def place(name, singleton, listed, below, own: nil, values: false)
       mine = own && /\Aprepend of (?:::)?(?:\w+::)*#{Regexp.escape(last(own))}\z/
       found = [*@named[name], *@open].find do |each|
-        next unless each.singleton.nil? || each.singleton == singleton
+        # A module that a call makes (`Module.new { def title = 1 }`) has no
+        # name, so a value may be it, and gives its methods to either side.
+        made = values && !each.settled && each.label != "prepend"
+        next unless made || each.singleton.nil? || each.singleton == singleton
         next unless each.names.nil? || ClosedWorld.gives?(each, name)
         next if mine && each.names && each.label.match?(mine)
 
-        (each.owners || []).any? { |owner| !listed.(owner) && below.(owner) }
+        made || (each.owners || []).any? { |owner| !listed.(owner) && below.(owner) }
       end
       return "#{found.label} at #{found.path}:#{found.line}" if found
 
@@ -606,9 +640,12 @@ module Sigfactory
         elsif sent || (Outline::MIXERS.include?(mixer) && (own ? moved || home.nil? : !CONSTANT.match?(receiver&.slice.to_s)))
           sent ? given.drop(1) : given
         end
+        mixed = nil if @matchers.include?(node)
+        made = @class_known && !sent && given.one? && Outline::MIXERS.include?(mixer) && FRESH.match?(receiver&.slice.to_s)
         mixed&.each do |each|
           module_name = each.nil? || each.is_a?(Prism::SelfNode) ? home : (last(each.slice) if CONSTANT.match?(each.slice))
-          @spread[module_name] ||= "#{path}:#{node.location.start_line}"
+          into = module_name && made ? @fresh : @spread #: Hash[untyped, String]
+          into[module_name] ||= "#{path}:#{node.location.start_line}"
           @spread_first << module_name if FIRST.include?(mixer)
         end
         spread_in_code(path, first, node.location.start_line) if Redefined::EVALS.include?(node.name)
@@ -684,6 +721,13 @@ module Sigfactory
       (call.arguments&.arguments || []).any? { |each| [Prism::ConstantReadNode, Prism::ConstantPathNode, Prism::SelfNode].none? { each.is_a?(_1) } }
     end
 
+    # Whether a class or module mixes in a constant that a text writes a value
+    # to: `Fields = Labels` may make `include Fields` mix in any module.
+    # @rbs outline: Outline::Namespace
+    # @rbs written: Set[String]
+    #: (Outline::Namespace, Set[String]) -> bool
+    def mixes_value?(outline, written) = [*outline.includes, *outline.extends].any? { written.include?(last(_1.path)) }
+
     # Whether no text settles the superclass of a class. held is what the
     # texts define, numbered those names and the ones that they write any
     # value to, as `ROWS[0]` may be a class that a list holds, and any says
@@ -695,10 +739,8 @@ module Sigfactory
     # @rbs numbered: Set[String]
     # @rbs any: bool
     #: (Outline::Namespace, Set[String], Set[String], Set[String], bool) -> bool
-    def loose?(outline, written, held, numbered, any)
+    def rootless?(outline, written, held, numbered, any)
       return true if outline.kind == "class" && written.include?(last(outline.name))
-      # `Fields = Labels` may make `include Fields` mix in any module.
-      return true if [*outline.includes, *outline.extends].any? { written.include?(last(_1.path)) }
 
       parent = outline.superclass&.path
       return false if parent.nil?

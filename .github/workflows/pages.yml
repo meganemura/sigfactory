@@ -39,7 +39,8 @@ jobs:
   # Each target runs in isolation without credentials or deployment rights.
   measure:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # Lobsters needs more than 45 minutes with every form of a type measured.
+    timeout-minutes: 90
     permissions:
       contents: read
     strategy:

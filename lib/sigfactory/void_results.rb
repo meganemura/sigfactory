@@ -4,6 +4,8 @@
 require "prism"
 require "set"
 
+require_relative "literal"
+
 module Sigfactory
   # Pure: the app's Ruby texts in, the methods whose value no call by name
   # reads, out. `-> void` says that much and no more: it names no class, and it
@@ -205,10 +207,10 @@ module Sigfactory
         walk(Prism.parse(text).value.statements, "read", TOP)
       end
       words.each do |text|
-        text.scan(/[a-zA-Z_]\w*[?!]?/).uniq.each { |word| note(word.to_s, "read", nil, TOP) }
+        text.scan(/#{Literal::WORD}[?!]?/o).uniq.each { |word| note(word.to_s, "read", nil, TOP) }
         # Self is no controller there, and what stands before a dot may be
         # one, but for a class, as in `Password.create`.
-        text.scan(/(\b[A-Z]\w*)?\s*\.\s*([a-zA-Z_]\w*[?!]?)/) do
+        text.scan(/(\b[A-Z]\w*)?\s*\.\s*(#{Literal::WORD}[?!]?)/o) do
           before, word = $1.to_s, $2.to_s
           held = before.match?(/[a-z]/) && !@assigned.include?(before)
           note(word, "read", nil, TOP.with(owner: held ? "singleton(#{ANY})" : ANY))
@@ -722,7 +724,7 @@ module Sigfactory
     # @rbs text: String
     # @rbs frame: Frame
     #: (String, Frame) -> void
-    def said(text, frame) = text.scan(/[a-zA-Z_]\w*[?!]?/) { |word| note(word.to_s, "read", nil, frame) }
+    def said(text, frame) = text.scan(/#{Literal::WORD}[?!]?/o) { |word| note(word.to_s, "read", nil, frame) }
 
     # Whether the call is Rails' own macro, in a class or in a def that a
     # class runs, as a concern's `allow_everyone`. No object of those classes

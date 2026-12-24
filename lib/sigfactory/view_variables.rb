@@ -134,7 +134,7 @@ module Sigfactory
     # @rbs replaced: Set[Symbol]?
     #: (Hash[String, String], Facts, Array[Facts::Template], Array[Results::Variable], Array[Results::Assignment], ?replaced: Set[Symbol]?) -> Array[Results::Variable]
     def self.decide(texts, facts, templates, variables, assignments, replaced: nil)
-      Decision.new(texts, facts, templates, variables, assignments, replaced:).variables
+      Decision.new(texts, facts, templates, replaced:).variables(variables, assignments)
     end
 
     # What a call of `render` renders, from its arguments.
@@ -410,15 +410,13 @@ module Sigfactory
       # @rbs texts: Hash[String, String]
       # @rbs facts: Facts
       # @rbs templates: Array[Facts::Template]
-      # @rbs variables: Array[Results::Variable]
-      # @rbs assignments: Array[Results::Assignment]
       # @rbs replaced: Set[Symbol]?
-      #: (Hash[String, String], Facts, Array[Facts::Template], Array[Results::Variable], Array[Results::Assignment], ?replaced: Set[Symbol]?) -> void
-      def initialize(texts, facts, templates, variables, assignments, replaced: nil)
-        @writes = assignments.group_by(&:name)
+      #: (Hash[String, String], Facts, Array[Facts::Template], ?replaced: Set[Symbol]?) -> void
+      def initialize(texts, facts, templates, replaced: nil)
+        @writes = {}
         @facts = facts
         @templates = templates.select(&:code)
-        @rows = variables.to_h { [[_1.owner, _1.name], _1] }
+        @rows = {}
         @texts = texts
         @code = Assigned::Code.new(texts, @templates, replaced:)
         @controllers = facts.controllers.to_h { [_1.name, _1] }
@@ -458,8 +456,15 @@ module Sigfactory
         @helper_callers = {}
       end
 
-      #: () -> Array[Results::Variable]
-      def variables
+      # The rounds ask again with the rows and the writes of each round.
+      # What the texts say of the renders does not change with them, and to
+      # read it took seconds a round on a large app.
+      # @rbs rows: Array[Results::Variable]
+      # @rbs assignments: Array[Results::Assignment]
+      #: (Array[Results::Variable], Array[Results::Assignment]) -> Array[Results::Variable]
+      def variables(rows, assignments)
+        @rows = rows.to_h { [[_1.owner, _1.name], _1] }
+        @writes = assignments.group_by(&:name)
         classes = @templates.group_by { Templates.view_class(_1.owners, @facts.views) }
         classes.delete(Templates::ANY)
         classes.sort.flat_map do |view, members|

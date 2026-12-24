@@ -30,6 +30,12 @@ class LoadedBlocksTest < Minitest::Test
     end
   end
 
+  def test_the_paths_are_those_that_a_loader_waits_for
+    text = "Rails.autoloaders.once.on_load(\"Shop::Shelf\") { it.prepend Loud }\nRails.autoloaders.main.on_load(name) { }\nloader.on_load(\"Box\") { }\nActiveSupport.on_load(:active_record) { }\n"
+    assert_equal ["Shop::Shelf"], Sigfactory::LoadedBlocks.paths(text)
+    assert_empty Sigfactory::LoadedBlocks.paths("on_load(")
+  end
+
   def test_an_app_that_may_have_another_on_load_is_not_plain
     ["class Zeitwerk::Loader\n  def on_load(path) = yield(Array)\nend", "module Rails\n  def self.autoloaders = LOADERS\nend", "Rails.define_singleton_method(:autoloaders) { LOADERS }",
      "class << Rails.autoloaders\n  def main = LOADER\nend", "Zeitwerk::Loader.alias_method(\"on_load\", :other)"].each do |text|

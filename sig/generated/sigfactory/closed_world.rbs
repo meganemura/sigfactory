@@ -229,6 +229,10 @@ module Sigfactory
 
     ANY_MODULE: String
 
+    # What an example of RSpec's begins an expectation with. An example
+    # answers it, and no class does.
+    EXPECTING: Array[Symbol]
+
     # What the boot ran of the blocks that a text hands to a call: the load
     # hooks it ran, each with the one class it ran on or nil for several,
     # and the names of the calls with a block and of the constants, of those
@@ -487,6 +491,15 @@ module Sigfactory
     # its module or after what is no constant.
     # : (Prism::ConstantPathNode | Prism::ConstantPathTargetNode, String?, String?) -> bool
     def self.written_path?: (Prism::ConstantPathNode | Prism::ConstantPathTargetNode, String?, String?) -> bool
+
+    # The calls of RSpec's matcher `include` in a spec: the ones with no
+    # receiver that stand for a value, as in `expect(names).to include("a")`
+    # or `include(1).and include(2)`. As a statement, in a class's body or in
+    # `Class.new { }`, it mixes in, and a spec may open a class of the app.
+    # @rbs path: String
+    # @rbs root: Prism::Node
+    # : (String, Prism::Node) -> Set[Prism::Node]
+    def self.matchers: (String, Prism::Node) -> Set[Prism::Node]
 
     # RSpec's blocks, in a spec file: a group's block is the body of a new
     # example group class, and an example's or a hook's block runs on an

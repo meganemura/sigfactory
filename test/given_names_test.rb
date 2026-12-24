@@ -140,6 +140,10 @@ class GivenNamesTest < Minitest::Test
     assert_equal ["page.rb"], held(texts, { "bin/task.rb" => "say(:load)\n" }).keys
     assert_empty held(texts, { "bin/task.rb" => "Page.send(:load, rows, side, 2)\n" })
     assert_empty held(texts, { "bin/task.rb" => "Page.load(rows, side, 2)\n" })
+    # It may hand the name to a file that mentions the class and sends it.
+    send = "def ask(name, ...) = Page.public_send(name, ...)\n"
+    assert_empty held(texts, { "bin/task.rb" => "ask(:load, rows, side, 2)\n", "test/helper.rb" => send })
+    assert_equal ["page.rb"], held(texts, { "bin/task.rb" => "say(:load)\n", "test/helper.rb" => "Page.load(rows, :last, 2)\n" }).keys
   end
 
   # The method may write its parameter by the name, where nothing in the

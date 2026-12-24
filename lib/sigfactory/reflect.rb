@@ -291,6 +291,8 @@ def self.check_scripts = @check_scripts
       config = File.join(root, "config/sigfactory.rb")
       load config if File.file?(config)
       eager_load(root, roots)
+      # Before a question below can load one more.
+      ran = required(root, [])
 
       asked = JSON.parse(File.read(request, encoding: "UTF-8"))
       # Before anything below looks a constant up: a lookup can load a
@@ -347,6 +349,8 @@ def self.check_scripts = @check_scripts
       # skeletons, so RBS can spell the constant's name.
       resolved = declared ? named_in_templates.filter_map { reader.resolve(_1, []) }.uniq : [] #: Array[String]
       answering, typed = resolved.partition { answers_any?(_1) }
+      # That holds where a Ruby file names the class too, as an initializer
+      # does to mix a module into JbuilderTemplate.
       # So is a name that means another constant until a library drops it.
       untyped_constants = (answering | old_names).reject { declared&.include?(_1) || own.include?(_1) }.sort
       enclosing = untyped_constants.flat_map { |name| parts = name.split("::"); (1...parts.size).map { parts.take(_1).join("::") } }
@@ -358,7 +362,7 @@ def self.check_scripts = @check_scripts
       forms = forms(root)
       graphql = graphql()
       facts = {
-        sigfactory: 120,
+        sigfactory: 123,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -372,8 +376,9 @@ def self.check_scripts = @check_scripts
         held_constants: reader.held_constants,
         models: read.map(&:last),
         tableless: tableless.map { { name: _1.name, table: _1.table_name } },
-        unloaded: unloaded(root, inputs),
-        outside: declared && reader.outside(namespaces, declared, (referenced || []).filter_map { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) } +
+        unloaded: (ignored = unloaded(root, inputs)),
+        required: ignored & ran,
+        outside: declared && reader.outside(namespaces, declared, (referenced || []).filter_map { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) } - untyped_constants +
                                                                     patches.flat_map { [*_1[:includes], *_1[:extends]] } +
                                                                     view_classes.flat_map { _1[:helpers] } + value_classes(read.map(&:last)) +
                                                                     library.map { Namespaces::MODULE_NAME.bind_call(_1) } +
@@ -429,11 +434,16 @@ def self.check_scripts = @check_scripts
       facts[:rake_files] = declared && rake_files(asked["rake_files"], reader, declared, (_ = facts[:outside]) || [], missing)
       facts[:required_constants] = (_ = required_constants(asked["requires"] || [], reader, declared ? missing : []))
       facts[:library_calls] = {}
-      unless (sent = asked["library_calls"] || []).empty?
+      facts[:library_runs] = nil
+      sent = asked["library_calls"] || [] #: Array[String]
+      checked = (_ = Sigfactory.infer_types ? asked["library_runs"] : nil) #: Array[[String, Array[[String, String]]]]?
+      if checked || !sent.empty?
         bundled = bundled(root)
         required = asked["outside"] || [] #: Array[String]
         outside = outside(root, required, bundled)
-        facts[:library_calls] = (_ = library_calls(sent, bundled.select { |_, runs| runs }.keys | outside))
+        texts = bundled.select { |_, runs| runs }.keys | outside
+        facts[:library_calls] = (_ = library_calls(sent, texts)) unless sent.empty?
+        facts[:library_runs] = library_runs(taking(namespaces) | checked, texts | other_library_files(root)) if checked
         facts[:inputs] = inputs.and(root, unpinned(root, required, outside)).to_h
       end
       facts[:library_files] = declared && library_files(asked["library_files"], reader, declared, (_ = facts[:outside]) || [])
@@ -1196,6 +1206,7 @@ def self.check_scripts = @check_scripts
       "application_routes" => %w[application routes],
       "rails_root" => [], #: Array[String]
       "rails_environment" => [], #: Array[String]
+      "content_sanitizer" => [], #: Array[String]
       "fixture_sets" => %w[accessor model names],
       "unsettled_fixture_sets" => %w[accessor],
       "factory_attributes" => %w[accessor],
@@ -1397,10 +1408,30 @@ def self.check_scripts = @check_scripts
       rescue NameError, TypeError
         [] #: Array[Hash[String, String]]
       end,
+      # The sanitizer of Action Text's helper, which the engine writes once
+      # Action View loads: an object of a safe list sanitizer's own class
+      # that nothing changed, where no text writes the class variable that
+      # holds it. The value is a gate.
+      "content_sanitizer" => lambda do
+        next [] unless Object.const_defined?(:ActionText) && Object.const_defined?(:ActionView)
+
+        Object.const_get("ActionView::Base")
+        held = Module.instance_method(:class_variable_get).bind_call(Object.const_get("ActionText::ContentHelper"), :@@sanitizer)
+        klass = %w[Rails::HTML4::SafeListSanitizer Rails::HTML5::SafeListSanitizer].map { Object.const_get(_1) }.find { |each| Object.instance_method(:instance_of?).bind_call(held, each) }
+        next [] unless klass
+
+        singleton = Object.instance_method(:singleton_class).bind_call(held)
+        own = Module.instance_method(:instance_methods).bind_call(singleton, false) + Module.instance_method(:private_instance_methods).bind_call(singleton, false)
+        next [] unless own.empty? && Module.instance_method(:ancestors).bind_call(singleton)[1].equal?(klass)
+
+        Subclasses.unspelled?(/@@sanitizer\b|class_variable_set/) ? [{}] : [] #: Array[Hash[String, String]]
+      rescue NameError, TypeError
+        [] #: Array[Hash[String, String]]
+      end,
       # The block runs on the actual receiver. A replacement of either
       # call, even on just the one object, can change that receiver.
       "configured_application" => lambda do
-        next [] unless Sigfactory.check_scripts && defined?(Rails::Railtie)
+        next [] unless (Sigfactory.check_scripts || Sigfactory.infer_types) && defined?(Rails::Railtie)
 
         app = Rails.application
         next [] unless app
@@ -3773,38 +3804,86 @@ def self.check_scripts = @check_scripts
     end
 
     # What the calls in the files of the libraries pass that may reach each
-    # asked method, given as `Box.load`, or as `Box#load` for a private one
-    # of the class's objects, with the classes above it where the app's texts
-    # settle them, as `Crate?<Box#load` (LibraryCalls, GivenNames.asked).
+    # asked method, given as `Box.load`, as `Box#load` for a private one of
+    # the class's objects, with the classes above it where the app's texts
+    # settle them, as `Crate?<Box#load`, or as `Box*load` for a method of
+    # either (LibraryCalls, GivenNames.asked). The answers for one name hold
+    # the calls of every method asked by it, so the last kind is read apart,
+    # and widens no answer of the others.
     # @rbs asked: Array[String]
     # @rbs files: Array[String]
     #: (Array[String], Array[String]) -> Hash[String, Array[Array[String?]?]]
     def self.library_calls(asked, files)
       require_relative "library_calls"
-      names = {} #: Hash[String, Array[String]]
-      lines = {} #: Hash[String, Array[Array[String]]]
-      named = asked.to_h do |method|
-        owner, kind, name = method.partition(/[.#]/)
-        names[name] = (names[name] || []) | [kind == "#" ? LibraryCalls::OBJECTS : owner]
-        (lines[name] ||= []) << owner.split("<") if kind == "#"
-        [method, name]
-      end
       selves = Class.ancestors.filter_map { Namespaces::MODULE_NAME.bind_call(_1)&.split("::")&.last }.to_set
-      found = names.transform_values { Set.new } #: Hash[String, Set[Array[String?]?]]
-
       texts = files.lazy.map { File.read(_1, encoding: "UTF-8") }
       sends = LibraryCalls::SENDS | LibraryCalls.renames(texts)
-      values = LibraryValues.of(texts, names.keys)
-      about = LibraryCalls.about(values)
-      above = {} #: Hash[String, ClassesAbove::Related?]
-      if lines.each_value.any? { |each| each.all? { _1.size > 1 } }
-        classes = ClassesAbove.new(texts, superclasses)
-        above = lines.transform_values { classes.related(_1) }
+      tables = LibraryCalls.tables(texts)
+      injectors = LibraryCalls.injectors(texts)
+      asked.partition { !_1.include?("*") }.reject(&:empty?).map do |methods|
+        names = {} #: Hash[String, Array[String]]
+        lines = {} #: Hash[String, Array[Array[String]]]
+        named = methods.to_h do |method|
+          owner, kind, name = method.partition(/[.#*]/)
+          names[name] = (names[name] || []) | { "." => [owner], "#" => [LibraryCalls::OBJECTS] }.fetch(kind, [owner, LibraryCalls::OBJECTS])
+          (lines[name] ||= []) << owner.split("<") if kind == "#"
+          [method, name]
+        end
+        found = names.transform_values { Set.new } #: Hash[String, Set[Array[String?]?]]
+        values = LibraryValues.of(texts, names.keys)
+        about = LibraryCalls.about(values)
+        above = {} #: Hash[String, ClassesAbove::Related?]
+        if lines.each_value.any? { |each| each.all? { _1.size > 1 } }
+          classes = ClassesAbove.new(texts, superclasses)
+          above = lines.transform_values { classes.related(_1) }
+        end
+        texts.each do |text|
+          LibraryCalls.in(text, names, selves, sends, values, about, tables, injectors, above).each { |name, passed| found.fetch(name).merge(passed) }
+        end
+        named.transform_values { |name| found.fetch(name).sort_by(&:to_json) }
+      end.reduce({}, :merge)
+    end
+
+    # The public methods of the app's own that take an argument, each as its
+    # name and what it takes.
+    # @rbs namespaces: Array[Hash[Symbol, untyped]]
+    #: (Array[Hash[Symbol, untyped]]) -> Array[[String, Array[[String, String?]]]]
+    def self.taking(namespaces)
+      methods = namespaces.flat_map { _1.fetch(:defined_methods) } #: Array[Hash[Symbol, untyped]]
+      methods = methods.select { _1.fetch(:visibility).to_s == "public" && !_1.fetch(:parameters).empty? }
+      rows = methods.map { |method| [method.fetch(:name).to_s, method.fetch(:parameters).map { |kind, name| [kind.to_s, name&.to_s] }] } #: Array[[String, Array[[String, String?]]]]
+      rows.uniq
+    end
+
+    # The first place in the files of the libraries that may run each of the
+    # methods with what it passes (LibraryNames), nil where none does.
+    # @rbs methods: Array[[String, Array[[String, String?]]]]
+    # @rbs files: Array[String]
+    #: (Array[[String, Array[[String, String?]]]], Array[String]) -> Array[Hash[Symbol, untyped]]
+    def self.library_runs(methods, files)
+      require_relative "library_names"
+      left = methods.group_by(&:first).transform_values { |rows| rows.map(&:last) }
+      found = {} #: Hash[[String, Array[[String, String?]]], String]
+      gems = Gem.loaded_specs.values.filter_map { |spec| (dir = real(spec.full_gem_path)) && ["#{dir}/", spec.name] }.sort_by { -_1.first.to_s.size } #: Array[[String, String]]
+      gems += RbConfig::CONFIG.values_at("rubylibdir", "vendorlibdir", "sitelibdir").filter_map { real(_1.to_s) }.map { ["#{_1}/", "ruby"] }
+      files.each do |file|
+        LibraryNames.in(File.read(file, encoding: "UTF-8"), File.extname(file), left).each do |(name, parameters), line|
+          home = gems.find { file.start_with?(_1.first) } || ["#{File.dirname(file)}/", "a library"] #: [String, String]
+          found[[name, parameters]] = "#{home.last} #{file.delete_prefix(home.first)}#{":#{line}" if line.positive?}"
+          left[name] = left.fetch(name) - [parameters]
+          left.delete(name) if left.fetch(name).empty?
+        end
       end
-      texts.each do |text|
-        LibraryCalls.in(text, names, selves, sends, values, about, above).each { |name, passed| found.fetch(name).merge(passed) }
-      end
-      named.transform_values { |name| found.fetch(name).sort_by(&:to_json) }
+      methods.sort_by(&:to_json).map { |name, parameters| { name:, parameters: parameters.map(&:compact), place: found[[name, parameters]] } }
+    end
+
+    # The files of the bundle and of Ruby that are not Ruby files and may
+    # call a method: a template, a task, and a compiled library.
+    # @rbs root: String
+    #: (String) -> Array[String]
+    def self.other_library_files(root)
+      own = own_folders
+      library_folders(root).flat_map { |dir| Dir.glob("**/*.{erb,haml,slim,jbuilder,builder,ruby,rake,ru,so,bundle,dylib}", base: dir).map { "#{dir}/#{_1}" } }.uniq.reject { _1.start_with?(*own) || !File.file?(_1) }
     end
 
     # The classes that the process holds, each with the ones above it.

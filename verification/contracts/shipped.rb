@@ -94,6 +94,8 @@ module Contracts
                       generated(folder, row, reviewed, cache)
                     elsif row.fetch(:compiled, []).any?
                       compiled(folder, row, reviewed)
+                    elsif row[:moved_from]
+                      moved(folder, row, sources ||= locked(folder, lock, cache, reviewed), lock, cache, reviewed)
                     else
                       member(folder, row, sources ||= locked(folder, lock, cache, reviewed), lock, cache)
                     end
@@ -194,7 +196,7 @@ module Contracts
           raise Refused, "#{folder.folder}: a contract under shapes/ stands on no gem, so it says nothing of what one asks" unless folder.gem
 
           premises = row.fetch(:by).map { premise(folder, _1, reviewed) }
-          place = Sigfactory::LibraryPlaces::Place.new(method: "::#{method}", shapes: nil, **row.slice(:place, :asks, :passes, :any))
+          place = Sigfactory::LibraryPlaces::Place.new(method: "::#{method}", shapes: nil, **row.slice(:place, :asks, :passes, :any, :calls))
           Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: asks #{method} #{row.fetch(:place)}", premises:, typed: [], guards: [], assumed: assumed(folder),
                                               places: [place])
         end
@@ -631,6 +633,20 @@ module Contracts
                                         answered_by:, by: row.fetch(:by), registry: row[:registry])
     end
 
+    # The member of a method that a newer version of the gem defines in
+    # another module: the shop's lock holds the earlier def alone, whose
+    # parameters it takes, and the reviewed list names the file of its own.
+    # An app that holds the newer version is asked for the def in that
+    # file, and other parameters there leave the method untyped.
+    def self.moved(folder, row, sources, lock, cache, reviewed)
+      method = row.fetch(:method)
+      own = premise(folder, method, reviewed)
+      earlier = member(folder, row.merge(method: row.fetch(:moved_from)), sources, lock, cache)
+      raise Refused, "#{folder.name} gives #{method}, which moved from #{row.fetch(:moved_from)} within #{own.path}: name it with no moved_from:" if own.path == earlier.path
+
+      earlier.with(owner: method.split("#", 2).first, path: own.path)
+    end
+
     # The calls whose methods Ruby says are defined on one shared line of
     # Active Support, which does not say which variable a reader reads:
     # the booted app says that, so a type of one names it with reads:.
@@ -669,7 +685,7 @@ module Contracts
                        "which does not say which variable it reads: name the variable with reads:, and the app answers which one its reader reads"
       end
       Sigfactory::Contracts::Member.new(owner:, name:, gem:, path:, shape: row.fetch(:shape), type: row.fetch(:type),
-                                        defined_by: Sigfactory::TreeDigest.of(node, encoding), statement: text, reads: nil, reaches: nil, writers: [], generator: nil,
+                                        defined_by: Sigfactory::TreeDigest.of(node, encoding), statement: text, reads: nil, reaches: nil, writers: row.fetch(:writers), generator: nil,
                                         expands: row[:expands], answered_by: row[:answered_by], by: row.fetch(:by))
 
     end

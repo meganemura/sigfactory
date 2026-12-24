@@ -1552,13 +1552,35 @@ module Sigfactory
     def self.binding_writer: (String) -> String?
 
     # What the calls in the files of the libraries pass that may reach each
-    # asked method, given as `Box.load`, or as `Box#load` for a private one
-    # of the class's objects, with the classes above it where the app's texts
-    # settle them, as `Crate?<Box#load` (LibraryCalls, GivenNames.asked).
+    # asked method, given as `Box.load`, as `Box#load` for a private one of
+    # the class's objects, with the classes above it where the app's texts
+    # settle them, as `Crate?<Box#load`, or as `Box*load` for a method of
+    # either (LibraryCalls, GivenNames.asked). The answers for one name hold
+    # the calls of every method asked by it, so the last kind is read apart,
+    # and widens no answer of the others.
     # @rbs asked: Array[String]
     # @rbs files: Array[String]
     # : (Array[String], Array[String]) -> Hash[String, Array[Array[String?]?]]
     def self.library_calls: (Array[String], Array[String]) -> Hash[String, Array[Array[String?]?]]
+
+    # The public methods of the app's own that take an argument, each as its
+    # name and what it takes.
+    # @rbs namespaces: Array[Hash[Symbol, untyped]]
+    # : (Array[Hash[Symbol, untyped]]) -> Array[[String, Array[[String, String?]]]]
+    def self.taking: (Array[Hash[Symbol, untyped]]) -> Array[[ String, Array[[ String, String? ]] ]]
+
+    # The first place in the files of the libraries that may run each of the
+    # methods with what it passes (LibraryNames), nil where none does.
+    # @rbs methods: Array[[String, Array[[String, String?]]]]
+    # @rbs files: Array[String]
+    # : (Array[[String, Array[[String, String?]]]], Array[String]) -> Array[Hash[Symbol, untyped]]
+    def self.library_runs: (Array[[ String, Array[[ String, String? ]] ]], Array[String]) -> Array[Hash[Symbol, untyped]]
+
+    # The files of the bundle and of Ruby that are not Ruby files and may
+    # call a method: a template, a task, and a compiled library.
+    # @rbs root: String
+    # : (String) -> Array[String]
+    def self.other_library_files: (String) -> Array[String]
 
     # The classes that the process holds, each with the ones above it.
     # : () -> Hash[String, Array[String]]
