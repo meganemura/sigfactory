@@ -57,6 +57,7 @@ module Sigfactory
     :config_options, #: Array[String]
     :load_hooks, #: Array[Facts::LoadHook]
     :binding_writer, #: String?
+    :block_binding_writer, #: String?
     :other_raises, #: Array[String]
     :class_named, #: Array[Facts::ClassNamedWrite]
     :association_targets, #: Hash[String, Hash[String, String]]
@@ -95,7 +96,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 139 #: Integer
+    FORMAT = 141 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -1273,6 +1274,7 @@ end
         config_options: config_options,
         load_hooks: load_hooks.map(&:to_h),
         binding_writer: binding_writer,
+        block_binding_writer: block_binding_writer,
         other_raises: other_raises,
         class_named: class_named.map(&:to_h),
         association_targets: association_targets,
@@ -1417,6 +1419,7 @@ end
           config_options: each("config_options") { _1.as(String) },
           load_hooks: each("load_hooks") { LoadHook.new(name: _1.fetch("name", String), base: _1.optional("base", String)) },
           binding_writer: self["binding_writer"].value.nil? ? nil : fetch("binding_writer", String),
+          block_binding_writer: self["block_binding_writer"].value.nil? ? nil : fetch("block_binding_writer", String),
           other_raises: each("other_raises") { _1.as(String) },
           class_named: each("class_named") do |row|
             ClassNamedWrite.new(owner: row.fetch("owner", String), wording: row.fetch("wording", String),
