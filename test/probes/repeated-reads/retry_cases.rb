@@ -2,7 +2,7 @@
 
 # A reader of Ruby's library that is read again in a def with a `retry`, and
 # one whose second read only a writer of another URI gets.
-SHAPE = ->(rows) { "require \"uri\"\nclass Q\n  def note(uri) = uri.host = nil\n  def get(uri = URI(\"http://a/b\"), tries = [])\n#{rows.gsub(/^/, "    ")}\n  end\nend\n" }
+SHAPE = ->(rows) { "require \"uri\"\nclass Q\n  def note(uri) = uri.host = nil\n  def get(tries = [])\n    uri = URI(\"http://a/b\")\n#{rows.gsub(/^/, "    ")}\n  end\nend\n" }
 CASES = [
   ["RR1 a retry before both reads", SHAPE.("begin\n  tries << 1\n  raise ArgumentError if tries.size < 2\nrescue ArgumentError\n  retry\nend\nreturn \"\" unless uri.host\nuri.host"), "Q.new.get", "Q#get"],
   ["RR2 a retry around the second read", SHAPE.("return \"\" unless uri.host\nbegin\n  seen = uri.host\n  note(uri)\n  tries << 1\n  raise ArgumentError if tries.size < 2\n  seen\nrescue ArgumentError\n  retry\nend"), "Q.new.get", "Q#get"],
