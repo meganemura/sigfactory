@@ -62,6 +62,12 @@ class TestedValuesTest < Minitest::Test
           lines.delete_all
         end
         3.times { lines.first.sku; lines.delete_all } # wrong
+        lines.first.sku if lines.any? && lines.delete_all # wrong
+        if lines.any?
+          lines.map(&:sku)
+          lines.each { |line| line.destroy }
+          lines.first.sku # wrong
+        end
         -> { lines.first.sku } # wrong
       end
 
@@ -92,6 +98,45 @@ class TestedValuesTest < Minitest::Test
         queue.reload.first.note if queue.reload.first # wrong
       end
 
+      # A local that is written once, from a list that the line above says
+      # holds something.
+      def longest
+        counts = { "a" => 1 }.to_h { |word, count| [word.to_s, count + 1] }
+        words = ["a"].map(&:to_s)
+        return "none" if counts.empty? || words.none?
+
+        top = counts.max_by { |_, count| count }
+        first = words.min
+        first.upcase + top.first + words.max_by(&:size).upcase
+      end
+
+      def shortest
+        counts = { "a" => 1 }.to_h { |word, count| [word.to_s, count + 1] }
+        top = counts.max_by { |_, count| count }
+        return "none" if counts.empty?
+
+        low = counts.min_by { |_, count| break if count > 1 }
+        low.first # wrong
+        high = counts.max_by { |_, count| count }
+        high.frist # wrong
+        top.first # wrong
+      end
+
+      def twice
+        words = ["a"].map(&:to_s)
+        return if words.empty?
+
+        first = words.min
+        first = words.find { |word| word == "b" } if words.size > 1
+        first.upcase # wrong
+        last = words.max
+        [nil, "a"].each { |last| last.upcase } # wrong
+        last.upcase
+        words.clear
+        gone = words.max_by(&:size)
+        gone.upcase # wrong
+      end
+
       def clear(order) = order.line_items.delete_all
     end
   RUBY
@@ -106,5 +151,37 @@ class TestedValuesTest < Minitest::Test
       assert_equal lines.each_index.select { lines[_1].include?("# wrong") }.map { [_1 + 1, lines[_1].strip] },
                    out.scan(/desk\.rb:(\d+):\d+: \[error\]/).map { [Integer(_1[0]), lines[Integer(_1[0]) - 1].strip] }.uniq, out + err
     end
+  end
+
+  # The app's Steepfile may leave the nil of `Array#first` out, so this asks
+  # the rule itself.
+  def test_a_pick_of_a_list_whose_type_holds_no_nil
+    settled = lambda do |type, text = "puts list.first.size if list.any?\n", defines: false, name: "first", reached: "::Array#first"|
+      call = Sigfactory::Parameters::Call.new(path: "a.rb", line: 1, name:, kind: "typed", receiver: "lvar", receiver_type: type, reached: [reached], arguments: [], keywords: {}, spread: nil, placed: nil)
+      row = Sigfactory::Diagnostic.new(path: "a.rb", line: 1, column: text.index("size"), severity: "error", id: "Ruby::NoMethod", message: "Type `(::String | nil)` does not have method `size`",
+                                       model: nil, kind: nil, name: nil, nil_read: nil, suggestion: nil)
+      Sigfactory::TestedValues.new([call], ->(_) { false }, ->(_) { false }, ->(_, _) { defines }) { "list = []; #{text}" }.given?(row.with(column: row.column + 11))
+    end
+    assert settled.call("::Array[::String]")
+    assert settled.call("::Array[::String]", "puts list.first.size if list.size > 0\n")
+    ["::Array[(::String | nil)]", "::Array[::String?]", "::Array[untyped]", "::Hash[::String, ::String]", nil].each { refute settled.call(_1), _1 }
+    refute settled.call("::Array[::String]", "puts list.first.size if list.empty?\n")
+    refute settled.call("::Array[::String]", "list.clear && list.first.size if list.any?\n")
+    refute settled.call("::Array[::String]", defines: true)
+    top = ->(type, text) { settled.call(type, "return if list.empty?; #{text}", name: "max", reached: "::Enumerable#max") } #: ^(String?, String) -> bool
+    assert top.call("::Array[::String]", "top = list.max; top.size")
+    assert top.call("::Hash[::Symbol, ::String]", "top = list.max; [1].each { top.size }")
+    refute top.call("::Array[::String]", "top = list.max; top = nil if list.one?; top.size")
+    refute top.call("::Array[::String]", "top = list.max; [nil].each { |top| top.size }")
+    refute top.call("::Array[::String]", "top = list.max if list.one?; top.size")
+    refute top.call("::Array[::String]", "list.clear; top = list.max; top.size")
+    refute top.call("::Array[::String]", "top = list.max { break }; top.size")
+    refute top.call("::Array[::String]", "top = list.max(2); top.size")
+    refute top.call("::Array[(::String | nil)]", "top = list.max; top.size")
+    price = ->(type, text) { settled.call(type, text, name: "[]", reached: "::Hash#[]") } #: ^(String?, String) -> bool
+    assert price.call("::Hash[::Symbol, ::String]", "puts list[:a].size if list.key?(:a)\n")
+    refute price.call("::Hash[::Symbol, ::String]", "puts list[:a].size if list.key?(:b)\n")
+    refute price.call("::Hash[::Symbol, (::String | nil)]", "puts list[:a].size if list.key?(:a)\n")
+    refute price.call("::Hash[::Symbol, ::String]", "list.delete(:a) && list[:a].size if list.key?(:a)\n")
   end
 end

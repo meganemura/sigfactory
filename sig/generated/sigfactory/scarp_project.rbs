@@ -126,7 +126,8 @@ module Sigfactory
     # type of such a literal leaves out an untyped element (Project#lossy_hash?
     # reads the elements in Steep's typing), and scarp's document gives the
     # literal's type alone, so only a literal of literals is sure to hold
-    # nothing the checker did not type.
+    # nothing the checker did not type. A call that hands on a keyword rest
+    # with no name says so too, since the document leaves that out.
     # @rbs text: String
     # @rbs calls: Array[Parameters::Call]
     # : (String, Array[Parameters::Call]) -> Array[Parameters::Call]
@@ -175,9 +176,9 @@ module Sigfactory
     # The document of the files as they are is kept for the next question.
     # @rbs places: Hash[String, Array[ReaderTests::Place]]
     # @rbs in_place: Hash[String, String]
-    # @rbs &block: () -> Array[Diagnostic]
-    # : (Hash[String, Array[ReaderTests::Place]], ?in_place: Hash[String, String]) { () -> Array[Diagnostic] } -> Array[Diagnostic]
-    def telling: (Hash[String, Array[ReaderTests::Place]], ?in_place: Hash[String, String]) { () -> Array[Diagnostic] } -> Array[Diagnostic]
+    # @rbs &block: () -> T
+    # : [T] (Hash[String, Array[ReaderTests::Place]], ?in_place: Hash[String, String]) { () -> T } -> T
+    def telling: [T] (Hash[String, Array[ReaderTests::Place]], ?in_place: Hash[String, String]) { () -> T } -> T
 
     # @rbs paths: Array[String]
     # @rbs roots: bool
@@ -606,6 +607,13 @@ module Sigfactory
     # @rbs file: Hash[String, untyped]
     # : (Hash[String, untyped]) -> Array[Integer]
     def lines_of_choice: (Hash[String, untyped]) -> Array[Integer]
+
+    # The block whose body a diagnostic refuses, which Steep reports from its
+    # brace or `do` on.
+    # @rbs reported: Hash[String, untyped]
+    # @rbs parents: Hash[untyped, untyped]
+    # : (Hash[String, untyped], Hash[untyped, untyped]) -> untyped
+    def block_at: (Hash[String, untyped], Hash[untyped, untyped]) -> untyped
 
     # The name of a type alias, which starts with a small letter.
     TYPE_ALIAS: Regexp

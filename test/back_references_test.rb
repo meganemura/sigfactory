@@ -2,7 +2,7 @@
 
 require "test_helper"
 require "hegel"
-require "sigfactory/back_references"
+require "sigfactory/checker/back_references"
 
 # Steep raises on a read of "$&" and leaves the whole file unchecked, so the
 # checker reads `$1` in its place.

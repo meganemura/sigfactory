@@ -24,7 +24,7 @@ Start from a number, not from a guess.
     --jq '.jobs[] | [.name, .started_at, .completed_at] | @tsv'
   ~~~
 
-  `.github/workflows/ci.yml` has the jobs: `changes`, `test` (four shards for each Ruby), `collection`, `types`, `scarp`, `probes` (twelve shards), and `CI passed`, which waits for all of them. The longest job sets the wait.
+  `.github/workflows/ci.yml` has the jobs: `changes`, `test` (six shards for each Ruby), `collection`, `types`, `scarp`, `probes` (twelve shards), and `CI passed`, which waits for all of them. The longest job sets the wait.
 - The test suite: `bundle exec bin/test` keeps each test's time in `tmp/test-times.json`. Sort it to see the slowest tests.
 
   ~~~sh
@@ -39,7 +39,7 @@ Start from a number, not from a guess.
 
   Most of the time goes to booting the shop fixture and to the type checker. A test that boots a copy of the shop costs seconds; a pure test costs milliseconds.
 - `sigfactory rbs` on an app: the run has stages (the facts boot, the rounds of types from bodies, the checked files). Time each before you choose one. On a large app the rounds take most of the time.
-- The probes job: `bin/probe` keeps each row in a cache keyed by the trees of `lib/`, `exe/`, the lock, and the text of `bin/probe`. A change to `bin/probe` itself makes every row cold. The Reviews workflow saves the rows of each push to main, and a pull request reads them for its base side. CI runs with `--new-holes`: a case that holds on the change cannot fail the job, so its base is read from the kept rows and never run, and only a hole here runs there too. Reviews runs both sides in full. Read the log of the cache steps too: a cache that is refused only prints a warning, and once no row was saved for days (`Relative pathing '.' and '..' is not allowed`).
+- The probes job: `bin/probe` keeps each row in a cache keyed by the trees of `lib/`, `exe/`, the lock, and the text of `bin/probe`. A change to `bin/probe` itself makes every row cold. The Reviews workflow saves the rows of each push to main, and a pull request reads them for its base side. CI runs with `--new-holes`: a case that holds on the change cannot fail the job, so its base is read from the kept rows and never run, and only a hole here runs there too. Reviews reads both sides in full, from the rows that the pull request's own CI kept as artifacts under the code's name, and runs only the ones it does not find there. Before, two or three pushes close together held 36 machines for 20 minutes each, and the pull requests waited in the queue: look at the runs that are open before you make a job shorter. Read the log of the cache steps too: a cache that is refused only prints a warning, and once no row was saved for days (`Relative pathing '.' and '..' is not allowed`).
 
 ## 2. Reproduce the slow run here
 
@@ -81,6 +81,7 @@ Shapes that gave real gains before:
 - The same file parsed or the same path resolved many times in a run. Keep the result for the run.
 - A child process run again with the same inputs, such as the type checker inside one round. Reuse its answer while a digest of all its inputs is the same.
 - A writer or builder constructed from the same facts, declarations, outlines, and contracts on every round of `settle` (`Signatures::Writer#files_for` reuses one `Writer` across rounds and reuses round 0's `writer.files` directly, cutting `sigfactory rbs` on the shop fixture from 1.98s to 1.67s).
+- Work dealt out ahead by times that are a day old. One process of a machine had 640 s of tests and another 430 s. The processes now take the next test from one queue, the slow ones first (`test/spread.rb`), and only the split between machines needs the times.
 - Tests that one machine runs in a row. `bin/test --shard=I/N` splits them over N machines, and the times file deals the slow ones out first. On one machine, do not run the shards one after the other: a shard that passes adds its times to `tmp/test-times.json`, so the next one deals other hands and some tests run in none. Run `bin/test` with no shard there, and add up the runs of every summary.
 
 - Many short commands that each load the same code. Load it once and fork a process for each (`Server` in `bin/probe`, `Shop.sigfactory` in the tests): loading was 1.2 s of the 1.5 s of `sigfactory rbs` on a project of one file.
@@ -90,6 +91,7 @@ Shapes that gave real gains before:
 
 - A search of every library file for the names of the app's methods, with a pattern that collects each word first. `String#include?` over the raw bytes is many times faster than a pattern: asked first, it cut the search from 7.5 s to 2.5 s, and kept by method in `.sigfactory/cache/libraries.json` it is 0.4 s.
 - A probe or a test that starts from a copy of the shop with a switch of `config/sigfactory.rb` changed reads the app twice. Start from a copy whose facts were read with the switch on (`ready_shop` in `bin/probe`).
+- One `Signatures::Writer` for each question of `check`. `Signatures.reading` hands the same one back while it is given the very same objects, and `DeclaredOverloads` parses a signature file once a call names a class in it: `check` on the shop fixture went from 7.5 s to 6.4 s.
 
 Measure each change alone. Drop one that does not move the number, even if it looks faster.
 
@@ -107,7 +109,6 @@ Measure each change alone. Drop one that does not move the number, even if it lo
 
 ## Traps
 
-- In `bin/test`, a local variable at the top level that has the name of a block parameter is captured by every `runnable_methods` closure. Give top-level locals names of their own.
 - `ObjectSpace::WeakMap` has no signature in rbs 4.2, so Steep refuses code that uses it unless you add one under `sig-deps/`.
 - A `Data` instance is frozen. A memo on one needs a holder made outside it.
 - A cache of many small files on a network folder is slow and can hit the folder's file limit. Keep such caches on the local disk, as `bin/probe` does by default (`~/.cache/sigfactory/probe`).
@@ -118,6 +119,9 @@ Measure each change alone. Drop one that does not move the number, even if it lo
 - vernier hangs in a process that forks, as the read of the booted app does. Put `Process.clock_gettime` around the methods of `Reflect` from a file loaded with `RUBYOPT=-r` there, and use vernier for `exe/sigfactory` alone.
 
 - A parsed text kept for several readers: hand out a copy of the lists. A reader that takes rows out of its list (`queue.shift`) empties the kept one, and types were lost without an error. Compare the rows of a few hundred probes before and after a change of `bin/probe`.
+
+- A regular expression that finds declarations by their keyword can take a word of the comment above for the keyword and pass over the real one. Compare the lazy reader with the eager one on every method of the libraries (16,665 on the shop): that showed 491 wrong answers no test had.
+- `actions/download-artifact` with `merge-multiple` writes the artifacts side by side. Files of one name in two of them can end up as a mix of both. Download to a folder each and copy them in turn.
 
 ## Improve this skill
 

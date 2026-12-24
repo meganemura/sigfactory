@@ -32,5 +32,7 @@ CASES = [
   item.("a return in an ensure", "def held\n  yield\nensure\n  return 'x'\nend"),
   item.("a rescue that gives another", "def held\n  yield\nrescue StandardError\n  'x'\nend", call: "held { raise 'no' if @a.nil?; 1 }"),
   item.("a block kept for later", "def held(&block)\n  @b = block\n  yield\nend"),
-  item.("a library's method that the app replaces", "def held = File.open(__FILE__) { yield }", more: "end\nclass File\n  def self.open(*) = 'x'")
+  item.("a library's method that the app replaces", "def held = File.open(__FILE__) { yield }", more: "end\nclass File\n  def self.open(*) = 'x'"),
+  item.("a store that the def gives up", "def held = store.transaction { |one| one.abort if @a.nil?; yield }\ndef store = PStore.new(\"/tmp/one.pstore\")").then { |name, files, *rest| [name, files.transform_values { "require \"pstore\"\n#{_1}" }, *rest] },
+  item.("a lock that keeps what the first block gave", "def held = Ractor.store_if_absent(:probed) { yield }", "Q.new.then { |q| q.held { :one }; q.go }")
 ].freeze

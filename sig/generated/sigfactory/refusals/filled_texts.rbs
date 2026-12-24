@@ -1,0 +1,48 @@
+# Generated from lib/sigfactory/refusals/filled_texts.rb with RBS::Inline
+
+module Sigfactory
+  # The lists of texts of which none is empty:
+  #
+  #     name.split.map { |word| word[0].upcase + word[1..] }
+  #     line.split(",").reject(&:empty?).each { |tag| tag[0].upcase }
+  #     %w[red blue].map { |color| color[0].upcase }
+  #
+  # `split` with no argument leaves nothing empty, `chars` and `lines` neither,
+  # and a filter that asks for it says so. What only picks, sorts, or turns the
+  # list around in between changes no element.
+  #
+  # It is pure: nodes in, the size of the shortest text out. Whether the names
+  # are Ruby's own methods, and whether the text changes before it is read, is
+  # TestedValues' to say. It knows Prism and nothing of the checker or files.
+  module FilledTexts
+    KEEPS: Array[Symbol]
+
+    CUTS: Array[Symbol]
+
+    # The filters that leave no empty text.
+    FILTERS: Hash[Symbol, Array[String]]
+
+    # The size that each text of the list has at the least, nil where the
+    # code does not say.
+    # @rbs list: Prism::Node
+    # : (Prism::Node) -> Integer?
+    def self.least: (Prism::Node) -> Integer?
+
+    # The calls that `least` reads, for the caller to say whose they are.
+    # @rbs list: Prism::Node
+    # : (Prism::Node) -> Array[Prism::CallNode]
+    def self.chain: (Prism::Node) -> Array[Prism::CallNode]
+
+    # Whether the node reads what the block is given first.
+    # @rbs block: Prism::BlockNode
+    # @rbs read: Prism::Node?
+    # : (Prism::BlockNode, Prism::Node?) -> bool
+    def self.given?: (Prism::BlockNode, Prism::Node?) -> bool
+
+    # Whether the block is `&:empty?`.
+    # @rbs block: Prism::Node?
+    # @rbs name: String
+    # : (Prism::Node?, String) -> bool
+    def self.asks?: (Prism::Node?, String) -> bool
+  end
+end

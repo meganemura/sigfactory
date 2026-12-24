@@ -41,7 +41,7 @@ CASES = [
       end
     end
   RUBY
-  ["LE4 a guard before the literals", <<~RUBY, 'Ago.new.told(0)', 'Ago#told']
+  ["LE4 a guard before the literals", <<~RUBY, 'Ago.new.told(0)', 'Ago#told'],
     class Ago
       def told(time)
         left = (1 - time).to_i
@@ -51,6 +51,24 @@ CASES = [
         else
           "later"
         end
+      end
+    end
+  RUBY
+  ["LE5 a local written where a def names its receiver", <<~RUBY, 'Shelf.new.count("s")', 'Shelf#count'],
+    class Shelf
+      def count(given)
+        found = 1
+        def (found = given).label = 1
+        found
+      end
+    end
+  RUBY
+  ["LE6 a local written where a class << names its object", <<~RUBY, 'Shelf.new.count("s")', 'Shelf#count'],
+    class Shelf
+      def count(given)
+        found = 1
+        class << (found = given); end
+        found
       end
     end
   RUBY

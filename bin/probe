@@ -703,7 +703,8 @@ module ProbeTool
   end
 
   def emit(verdict, type: nil, value: nil, detail: nil)
-    puts JSON.generate("verdict" => verdict, "type" => type, "value" => value, "detail" => detail)
+    # Never `puts`: a case can replace Kernel#puts in this process.
+    $stdout.write(JSON.generate("verdict" => verdict, "type" => type, "value" => value, "detail" => detail), "\n")
   end
 end
 

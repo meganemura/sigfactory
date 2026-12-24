@@ -604,6 +604,19 @@ module Sigfactory
     # : (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract], ?written: Hash[String, String]) -> Array[Guards::Guard]
     def self.guards: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract], ?written: Hash[String, String]) -> Array[Guards::Guard]
 
+    self.@reading: [ [ Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract] ], Writer ]?
+
+    # A writer that writes no file, for the questions that `check` asks one
+    # after the other of the same facts. Making one takes most of the time of
+    # such a question, so the last one answers again while it is given the
+    # very same objects, which nothing changes once they are read.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs contracts: Array[Contracts::Contract]
+    # : (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]) -> Writer
+    def self.reading: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]) -> Writer
+
     # The view helpers of the app that a class includes too, each with who
     # holds it, for HelperSelf to say what self is in their defs.
     # @rbs facts: Facts
@@ -633,6 +646,14 @@ module Sigfactory
     # @rbs contracts: Array[Contracts::Contract]
     # : (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]) -> TestHelperSelf::Known
     def self.test_helpers: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]) -> TestHelperSelf::Known
+
+    # The public methods of the app's own (Writer#own_publics).
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs contracts: Array[Contracts::Contract]
+    # : (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]) -> Array[Parameters::Method]
+    def self.own_publics: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]) -> Array[Parameters::Method]
 
     # The names of INSTANCE_MACROS, each with whether it runs a lambda that
     # it is handed by place, and its block, on an object of the class.
@@ -782,6 +803,8 @@ module Sigfactory
     # @rbs known: ^(String) -> bool
     # : (Outline::Namespace, ^(String) -> bool) -> String?
     def self.parent_of: (Outline::Namespace, ^(String) -> bool) -> String?
+
+    OF_SINGLETON: String
 
     # One outline as a namespace of the facts. A Struct or Data class is a
     # record only when its superclass resolves to Struct or Data itself.

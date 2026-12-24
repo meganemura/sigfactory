@@ -8,6 +8,9 @@ module Sigfactory
   # for a test that asks more of what `&.` gave, as `hat&.name.present?` or
   # `hat&.kind == "top"` (SafeNavigation).
   #
+  # `placed_at?`, which Rails gives each column, is a test of that kind too:
+  # it reads the column and gives true for no nil.
+  #
   # It decides nothing about the flow. For such a test C it gives an
   # expression R, `hat` or the body of `rotated?`, that is true wherever C
   # is, so `R && C` says what C says. Where C is true on a nil, as
@@ -59,19 +62,24 @@ module Sigfactory
     # The nodes whose body runs later or on another object.
     BLOCKS: Array[singleton(Prism::Node)]
 
+    # The questions that a value answers, which holds no record.
+    ASKS: Regexp
+
     # The places of each file that has any, only in the defs that hold a
     # refusal of a nil after the test. changes_nothing says whether a call
     # of the methods with these names changes nothing the test could speak
     # of, and body gives the def the checker reached by its name, where no
-    # other def can answer.
+    # other def can answer. queries are the declarations of the `placed_at?`
+    # that Rails gives the columns, where no code of the app may stand in.
     # @rbs files: Hash[String, String]
     # @rbs calls: Array[Parameters::Call]
     # @rbs pure: Set[String]
     # @rbs found: Array[Diagnostic]
     # @rbs changes_nothing: ^(Array[String]) -> bool
     # @rbs body: ^(String) -> Prism::DefNode?
-    # : (Hash[String, String], Array[Parameters::Call], Set[String], Array[Diagnostic], ^(Array[String]) -> bool, ^(String) -> Prism::DefNode?) -> Hash[String, Array[Place]]
-    def self.of: (Hash[String, String], Array[Parameters::Call], Set[String], Array[Diagnostic], ^(Array[String]) -> bool, ^(String) -> Prism::DefNode?) -> Hash[String, Array[Place]]
+    # @rbs queries: Set[String]
+    # : (Hash[String, String], Array[Parameters::Call], Set[String], Array[Diagnostic], ^(Array[String]) -> bool, ^(String) -> Prism::DefNode?, ?Set[String]) -> Hash[String, Array[Place]]
+    def self.of: (Hash[String, String], Array[Parameters::Call], Set[String], Array[Diagnostic], ^(Array[String]) -> bool, ^(String) -> Prism::DefNode?, ?Set[String]) -> Hash[String, Array[Place]]
 
     # The places in turns, in each of which a def has places in one block
     # alone, or outside of all. A read in a block that is kept runs later,
@@ -164,6 +172,10 @@ module Sigfactory
 
     # One file's tests.
     class Code
+      @queried: Set[String]
+
+      @queries: Set[String]
+
       @safe: SafeNavigation
 
       @body: ^(String) -> Prism::DefNode?
@@ -188,8 +200,9 @@ module Sigfactory
       # @rbs changes_nothing: ^(Array[String]) -> bool
       # @rbs body: ^(String) -> Prism::DefNode?
       # @rbs safe: SafeNavigation
-      # : (String, String, Hash[[String, Integer, String], Array[Parameters::Call]], Set[String], Array[Integer], ^(Array[String]) -> bool, ^(String) -> Prism::DefNode?, SafeNavigation) -> void
-      def initialize: (String, String, Hash[[ String, Integer, String ], Array[Parameters::Call]], Set[String], Array[Integer], ^(Array[String]) -> bool, ^(String) -> Prism::DefNode?, SafeNavigation) -> void
+      # @rbs queries: Set[String]
+      # : (String, String, Hash[[String, Integer, String], Array[Parameters::Call]], Set[String], Array[Integer], ^(Array[String]) -> bool, ^(String) -> Prism::DefNode?, SafeNavigation, Set[String]) -> void
+      def initialize: (String, String, Hash[[ String, Integer, String ], Array[Parameters::Call]], Set[String], Array[Integer], ^(Array[String]) -> bool, ^(String) -> Prism::DefNode?, SafeNavigation, Set[String]) -> void
 
       # : () -> Array[Place]
       def places: () -> Array[Place]
@@ -223,6 +236,30 @@ module Sigfactory
       # : (Prism::Node?, Range[Integer]?) { (Prism::Node, Prism::WhenNode, Prism::Location, Range[Integer]?) -> void } -> void
       def branches_in: (Prism::Node?, Range[Integer]?) { (Prism::Node, Prism::WhenNode, Prism::Location, Range[Integer]?) -> void } -> void
 
+      # What to write in front of a test that calls a method of a model whose
+      # name alone says what it holds for, or in front of one that asks for
+      # its no.
+      # @rbs test: Prism::CallNode
+      # @rbs locals: Set[Symbol]
+      # @rbs joined: Symbol?
+      # : (Prism::CallNode, Set[Symbol], Symbol?) -> String?
+      def said_by: (Prism::CallNode, Set[Symbol], Symbol?) -> String?
+
+      # What to write behind `order&.placed_at?`. The checker forgets the
+      # column with the call, so in front of it the column would say nothing.
+      # @rbs test: Prism::CallNode
+      # @rbs locals: Set[Symbol]
+      # @rbs joined: Symbol?
+      # : (Prism::CallNode, Set[Symbol], Symbol?) -> String?
+      def filled: (Prism::CallNode, Set[Symbol], Symbol?) -> String?
+
+      # The column that `placed_at?` or `order&.placed_at?` finds filled, as
+      # a test that says so.
+      # @rbs test: Prism::CallNode
+      # @rbs locals: Set[Symbol]
+      # : (Prism::CallNode, Set[Symbol]) -> String?
+      def column_of: (Prism::CallNode, Set[Symbol]) -> String?
+
       # What to write in front of a test that a nil under a `&.` in it
       # settles: the readers R that are not nil where the test is true, or
       # `R.nil?` for each where it is true on a nil. Nothing the test calls
@@ -249,7 +286,9 @@ module Sigfactory
       def reader_in: (Prism::Node?, Set[Symbol]) -> String?
 
       # Whether no call of the test changes what a reader gives. What nil and
-      # plain values answer, as `present?`, changes nothing.
+      # plain values answer, as `present?`, changes nothing, and neither does
+      # what Ruby's and Active Support's own values ask of themselves, as
+      # `past?`.
       # @rbs node: Prism::Node
       # : (Prism::Node) -> bool
       def quiet?: (Prism::Node) -> bool
@@ -263,6 +302,13 @@ module Sigfactory
       # @rbs locals: Set[Symbol]
       # : (Prism::CallNode, Set[Symbol]) -> String?
       def body_of: (Prism::CallNode, Set[Symbol]) -> String?
+
+      # The text of a body with the column in front of each `placed_at?` that
+      # stands where only yes or no counts.
+      # @rbs node: Prism::Node
+      # @rbs locals: Set[Symbol]
+      # : (Prism::Node, Set[Symbol]) -> String
+      def told: (Prism::Node, Set[Symbol]) -> String
 
       # A call on self with nothing passed.
       # @rbs node: Prism::CallNode

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/self_notes"
+require "sigfactory/checker/self_notes"
 
 # A local that holds `self` keeps its class in a block that runs on another
 # object.

@@ -14,6 +14,7 @@ require_relative "../passed_blocks"
 require_relative "rescued_locals"
 require_relative "saved_records"
 require_relative "string_streams"
+require_relative "temp_paths"
 
 module Sigfactory
   # The refusals of a call on what a method of Ruby's gives, where the literal
@@ -44,8 +45,10 @@ module Sigfactory
   # tests that ask for a nil in other words (AskedNils), and a block that is
   # handed on where there may be none (PassedBlocks), what a match gave behind
   # that match (MatchValues), what a process left behind (ChildStatus), a slice
-  # from the start (LeadingSlices), and a StringIO in the place of `$stdout`
-  # (StringStreams).
+  # from the start (LeadingSlices), a StringIO in the place of `$stdout`
+  # (StringStreams), and the path of a Tempfile (TempPaths). The caller hands
+  # in what else is to be written, as a value that a test in front of it
+  # settles (TestedValues).
   #
   # `written` gives the text with another chain of Ruby's own methods in
   # place of each such call, one that the checker gives the exact type:
@@ -58,8 +61,6 @@ module Sigfactory
     # What the checker says of a value whose class is another one.
     REFUSALS = %w[Ruby::NoMethod Ruby::ArgumentTypeMismatch Ruby::BlockTypeMismatch Ruby::UnresolvedOverloading].freeze #: Array[String]
 
-    CALLED = /\b(?:scan|each_cons|each_slice|combination|permutation|step|CSV|not|unpack1|rescue|ensure|#{FilteredLists::NAMES.join("|")})\b|#{AskedNils::CALLED}|#{PassedBlocks::CALLED}|#{MatchValues::CALLED}|#{LeadingSlices::CALLED}|#{ChildStatus::CALLED}|#{StringStreams::CALLED}/ #: Regexp
-
     # Ruby's own methods, as the checker names them.
     OWN = {
       scan: ["::String#scan"], each_cons: ["::Enumerable#each_cons"], each_slice: ["::Enumerable#each_slice"],
@@ -68,7 +69,7 @@ module Sigfactory
     }.freeze #: Hash[Symbol, Array[String]]
 
     # The methods whose owner a text here is written by.
-    NAMES = [*OWN.keys, *FilteredLists::NAMES, *FilteredReaders::KEEPS, *LeadingSlices::NAMES, :not].to_set.freeze #: Set[Symbol]
+    NAMES = [*OWN.keys, *FilteredLists::NAMES, *FilteredReaders::KEEPS, *FilteredReaders::JOINS, :pluck, *LeadingSlices::NAMES, :not].to_set.freeze #: Set[Symbol]
 
     # What gives the type of a `scan` by how many groups its pattern has, and
     # what gives the pairs of a list.
@@ -99,7 +100,7 @@ module Sigfactory
     # @rbs @text: String
     # @rbs @program: Prism::Node
     # @rbs @edits: Array[Edit]
-    # @rbs @associations: Set[String]
+    # @rbs @queries: FilteredReaders::Queries
     # @rbs @saved: Set[String]
 
     # Whether the diagnostic may stand on such a call.
@@ -108,30 +109,31 @@ module Sigfactory
     def self.may?(diagnostic) = REFUSALS.include?(diagnostic.id)
 
     # The text of a file, and the calls the checker found in it, with the
-    # names of the associations and the models that SavedRecords may follow,
+    # queries of the models and the models that SavedRecords may follow,
     # and what else is to be written in it. defines says whether a file of the
     # project defines a method of a name.
     # @rbs text: String
     # @rbs calls: Array[Parameters::Call]
-    # @rbs associations: Set[String]
+    # @rbs queries: FilteredReaders::Queries
     # @rbs saved: Set[String]
     # @rbs more: Array[FilteredLists::place]
     # @rbs defines: ^(String) -> bool
-    #: (String, Array[Parameters::Call], ?Set[String], ?Set[String], ?Array[FilteredLists::place], ?defines: ^(String) -> bool) -> void
-    def initialize(text, calls, associations = Set.new, saved = Set.new, more = [], defines: ->(_) { false })
+    #: (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?defines: ^(String) -> bool) -> void
+    def initialize(text, calls, queries = FilteredReaders::NO_QUERIES, saved = Set.new, more = [], defines: ->(_) { false })
       @text = text
-      @associations = associations
+      @queries = queries
       @saved = saved
       @program = Prism.parse(text).value
       # A call has no column, so every one of the name in a line must agree.
       reached = {} #: Hash[[Integer, Symbol], Array[String]]
       calls.each do |call|
         name = call.name.to_sym
-        (reached[[call.line, name]] ||= []).concat(call.reached) if NAMES.include?(name) || (!saved.empty? && SavedRecords.name?(name))
+        (reached[[call.line, name]] ||= []).concat(call.reached) if NAMES.include?(name) || queries.scopes.key?(name) || (!saved.empty? && SavedRecords.name?(name))
       end
       more += MatchValues.new(defines).edits(@program)
       more += ChildStatus.edits(@program) if ChildStatus::CALLED.match?(text)
       more += StringStreams.edits(@program) if StringStreams::CALLED.match?(text)
+      more += TempPaths.edits(@program) if TempPaths::CALLED.match?(text)
       @edits = edits(reached, more)
     end
 
@@ -209,7 +211,7 @@ module Sigfactory
         names = reached_by(node, reached)
         places = FilteredLists::NAMES.include?(node.name) ? FilteredLists.edits(node, names) : [] #: Array[FilteredLists::place]
         # The question stands ahead of what the block then gives.
-        places += FilteredReaders.edits(node, @associations) { reached_by(_1, reached) }
+        places += FilteredReaders.edits(node, @queries) { reached_by(_1, reached) }
         places.each { found << placed(_1) }
         next unless OWN.key?(node.name)
 

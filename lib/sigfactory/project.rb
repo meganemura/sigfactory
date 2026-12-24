@@ -3,12 +3,12 @@
 
 require "set"
 require "steep"
-require_relative "asserted"
-require_relative "back_references"
-require_relative "self_notes"
-require_relative "generic_tails"
+require_relative "checker/asserted"
+require_relative "checker/back_references"
+require_relative "checker/self_notes"
+require_relative "checker/generic_tails"
 require_relative "picked_values"
-require_relative "implements"
+require_relative "checker/implements"
 require_relative "interfaces"
 require_relative "parameters"
 require_relative "passed_blocks"
@@ -18,13 +18,13 @@ require_relative "results"
 require_relative "nil_reads"
 require_relative "filled_parameters"
 require_relative "other_overloads"
-require_relative "overloads"
+require_relative "checker/overloads"
 require_relative "signatures"
-require_relative "steepfile"
+require_relative "checker/steepfile"
 require_relative "default_values"
-require_relative "templates"
-require_relative "library_files"
-require_relative "rake_files"
+require_relative "checker/templates"
+require_relative "checker/library_files"
+require_relative "checker/rake_files"
 require_relative "reader_tests"
 require_relative "reassigned"
 require_relative "unchecked"
@@ -710,8 +710,8 @@ module Sigfactory
     # which reads them again when it is asked next.
     # @rbs places: Hash[String, Array[ReaderTests::Place]]
     # @rbs in_place: Hash[String, String]
-    # @rbs &block: () -> Array[Diagnostic]
-    #: (Hash[String, Array[ReaderTests::Place]], ?in_place: Hash[String, String]) { () -> Array[Diagnostic] } -> Array[Diagnostic]
+    # @rbs &block: () -> T
+    #: [T] (Hash[String, Array[ReaderTests::Place]], ?in_place: Hash[String, String]) { () -> T } -> T
     def telling(places, in_place: {}, &block)
       @told_at = places
       @in_place = in_place

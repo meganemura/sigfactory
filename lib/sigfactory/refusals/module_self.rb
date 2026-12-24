@@ -3,7 +3,7 @@
 
 require "prism"
 require_relative "../diagnosis"
-require_relative "../implements"
+require_relative "../checker/implements"
 
 module Sigfactory
   # What self is in the defs of a module that classes with nothing in common
