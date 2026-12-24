@@ -4954,6 +4954,7 @@ module Sigfactory
       # A def that reads a changed collection keeps its types where the
       # checker can be told that the elements are in doubt.
       widened = Widened.new(constants: class_constants(code, apart.merge(texts), hierarchy), apart: lone_objects(hierarchy, elsewhere))
+      clear_arguments = ENV["SIGFACTORY_CLEAR_ARGUMENTS"] == "1"
       apart_writes = ENV["SIGFACTORY_COLLECTION_WRITES"] != "0"
       concerns = Assigned.concerns(code, facts.controllers, hierarchy)
       ahead = nil #: WrittenFirst?
@@ -5240,7 +5241,8 @@ module Sigfactory
           # An if keeps the block one value; `next call` made the checkers
           # read a break of the block type unsolved.
           if unfollowed_lines.include?([call.path, call.line])
-            LiteralArguments.kept(call, (spelled_there[call.path] ||= LiteralArguments.of(texts.fetch(call.path, "")))[[call.line, call.name]] || LiteralArguments::NONE)
+            emptied = LiteralArguments.kept(call, (spelled_there[call.path] ||= LiteralArguments.of(texts.fetch(call.path, "")))[[call.line, call.name]] || LiteralArguments::NONE)
+            clear_arguments && !other_lines.include?([call.path, call.line]) ? collections.clear_arguments(emptied, call) : emptied
           elsif !call.keywords.empty? && computed_keys[call.path].include?([call.line, call.name])
             LiteralArguments.keyless(call)
           else

@@ -23,6 +23,9 @@ module Sigfactory
     # @rbs @typed: Typed
     # @rbs @result_flow: bool
     # @rbs @apart: Hash[[String, Integer, String], Prism::Node]
+    # @rbs @clear: Set[[[String, Integer, String], Integer | String]]
+    # @rbs @carried: Set[[[String, Integer, String], Integer | String]]
+    # @rbs @spread: Set[[String, Integer, String]]
     # @rbs @held: Set[[String, Integer, String]]
     # @rbs @fresh: Hash[[String, Integer, String], Prism::Node]
     # @rbs @shared: Set[[String, Integer, String]]
@@ -448,6 +451,25 @@ module Sigfactory
     #: (String, Integer, String) -> bool
     def apart?(path, line, name) = @apart.key?([path, line, name]) && !@held.include?([path, line, name])
 
+    # A call on a line of a held def, with the type of each argument that the
+    # def's collections cannot reach given back from the call as the checker
+    # read it.
+    # @rbs held: Parameters::Call
+    # @rbs read: Parameters::Call
+    #: (Parameters::Call, Parameters::Call) -> Parameters::Call
+    def clear_arguments(held, read)
+      place = [read.path, read.line, read.name] #: [String, Integer, String]
+      return held if @spread.include?(place)
+
+      held.with(
+        arguments: held.arguments.zip(read.arguments).each_with_index.map { |(kept, given), at| given && clear?([place, at]) ? given : kept },
+        keywords: held.keywords.to_h { |key, type| [key, clear?([place, key]) ? read.keywords.fetch(key) : type] }
+      )
+    end
+
+    #: ([[String, Integer, String], Integer | String]) -> bool
+    def clear?(place) = @clear.include?(place) && !@carried.include?(place)
+
     # Whether the write of an instance variable on a line of a held def
     # stores a new literal (fresh_value?). What the checker says of one comes
     # from no collection of the def, so the write keeps its type where that
@@ -850,6 +872,9 @@ module Sigfactory
       @defs = Set.new
       @lines = Set.new
       @apart = {} #: Hash[[String, Integer, String], Prism::Node]
+      @clear = Set.new #: Set[[[String, Integer, String], Integer | String]]
+      @carried = Set.new #: Set[[[String, Integer, String], Integer | String]]
+      @spread = Set.new #: Set[[String, Integer, String]]
       @held = Set.new #: Set[[String, Integer, String]]
       @fresh = {} #: Hash[[String, Integer, String], Prism::Node]
       @shared = Set.new #: Set[[String, Integer, String]]
@@ -1467,6 +1492,7 @@ module Sigfactory
       required = open ? Set.new : plain_parameters(entry.node) #: Set[Symbol]
       tainted = tainted_by(entry.node, unsafe)
       nodes.each do |node|
+        part_arguments(entry, node) { |value| clear_value?(entry.node, value, unsafe, tainted, open) } if node.is_a?(Prism::CallNode)
         case node
         when Prism::InstanceVariableWriteNode
           place = [entry.path, node.location.start_line, node.name.to_s] #: [String, Integer, String]
@@ -1483,6 +1509,32 @@ module Sigfactory
              Prism::InstanceVariableOperatorWriteNode
           @held << [entry.path, node.location.start_line, node.name.to_s]
           @shared << [entry.path, node.location.start_line, node.name.to_s]
+        end
+      end
+    end
+
+    # Sorts the arguments of a call of a held def as part_writes sorts its
+    # writes. The checker's row says a call's line and name, and the place
+    # or the keyword of each argument, so one that is not clear in any call
+    # of the name on the line holds the place, and so does each one after a
+    # splat, whose place the text does not say.
+    # @rbs entry: Assigned::Def
+    # @rbs call: Prism::CallNode
+    #: (Assigned::Def, Prism::CallNode) { (Prism::Node) -> bool } -> void
+    def part_arguments(entry, call)
+      place = [entry.path, call.location.start_line, call.name.to_s] #: [String, Integer, String]
+      given = call.arguments&.arguments || []
+      given.each_with_index do |value, index|
+        break @spread << place if value.is_a?(Prism::SplatNode) || value.is_a?(Prism::ForwardingArgumentsNode)
+
+        if value.is_a?(Prism::KeywordHashNode)
+          value.elements.each do |pair|
+            next @spread << place unless pair.is_a?(Prism::AssocNode) && (key = pair.key).is_a?(Prism::SymbolNode)
+
+            (yield(pair.value) ? @clear : @carried) << [place, key.unescaped]
+          end
+        else
+          (yield(value) ? @clear : @carried) << [place, index]
         end
       end
     end
