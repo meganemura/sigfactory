@@ -10,9 +10,11 @@ module Sigfactory
   # A key stands in a text as a symbol, a string, or a label, which is why any
   # of them that spells the attribute keeps the writer open. Data has keys that
   # no text spells: a call that may hand such a hash to a record (FILLS) keeps
-  # the writers of that record open, unless the checker says that the hash is
-  # the parameters of a request, whose keys Action Controller takes only where
-  # the text permits them by name.
+  # the writers of that record open, unless the checker says that the value is
+  # no hash (PLAIN), or that it is the parameters of a request, whose keys
+  # Action Controller takes only where the text permits them by name. A `super`
+  # in a def that such a call runs is one too, and so is a send of its name. What
+  # hands the name on for a later call shows no value, so it opens every writer.
   #
   # Pure: texts and calls in, reasons out. It knows Prism and nothing of Steep,
   # Rails, or files.
@@ -20,6 +22,24 @@ module Sigfactory
     # The methods of Active Record and Active Model that write each key of the
     # hash they are given, on the object or on one that they make.
     FILLS: Regexp
+
+    # The defs whose `super` hands on what such a call was given.
+    FILLED: Regexp
+
+    # The types of values that hold no key. Active Model takes any object that
+    # answers `each_pair`, which a class of the app may define.
+    PLAIN: Regexp
+
+    # The calls that run the method they are given the name of at once, with the
+    # rest of what they are given.
+    SENDS: Set[Symbol]
+
+    # The calls that take the name of a method for a later call, or give it
+    # another name. Which value that call hands on shows nowhere near.
+    HANDS: Set[Symbol]
+
+    # What gives a class a writer that takes the hashes of other records.
+    NESTS: Regexp
 
     # The ones that take the name of one attribute.
     NAMED: Array[String]
@@ -42,6 +62,16 @@ module Sigfactory
 
     type place = [ String, Integer, String ]
 
+    # a call of Object#with whose keys no text spells
+    @swaps: String?
+
+    # a place that hands on the name of such a call
+    @handed: String?
+
+    @nests: bool
+
+    @builds: bool
+
     @permits: String?
 
     @mixed: Set[String]
@@ -61,7 +91,7 @@ module Sigfactory
 
     @words: Hash[String, String]
 
-    @builds: bool
+    @within: Prism::DefNode?
 
     # mixed names each module that the booted app mixes into something. A
     # module that is not one of them may still be put into any class.
@@ -109,6 +139,11 @@ module Sigfactory
     # : (Parameters::Call, String?, Array[String]) -> bool
     def on?: (Parameters::Call, String?, Array[String]) -> bool
 
+    # @rbs around: String?
+    # @rbs family: Array[String]
+    # : (String?, Array[String]) -> bool
+    def own?: (String?, Array[String]) -> bool
+
     # @rbs type: String
     # : (String) -> bool
     def hash?: (String) -> bool
@@ -131,6 +166,22 @@ module Sigfactory
     # : (Symbol, String, Integer) -> void
     def written: (Symbol, String, Integer) -> void
 
+    # A `super` that hands on what a call of FILLS may have been given.
+    # @rbs path: String
+    # @rbs line: Integer
+    # : (String, Integer) -> void
+    def above: (String, Integer) -> void
+
+    # Whether the node spells the name of a call that fills an object.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def fills_named?: (Prism::Node?) -> bool
+
+    # Whether the name is a writer of nested records.
+    # @rbs name: String
+    # : (String) -> bool
+    def nested_name?: (String) -> bool
+
     # @rbs node: Prism::CallNode
     # @rbs path: String
     # : (Prism::CallNode, String) -> void
@@ -140,6 +191,14 @@ module Sigfactory
     # @rbs path: String
     # : (Prism::CallNode, String) -> void
     def called: (Prism::CallNode, String) -> void
+
+    # Active Support's Object#with and CurrentAttributes.set write to an object
+    # of any class, each by the labels that it is given. A key that the text does
+    # not spell is one of any writer.
+    # @rbs given: Array[Prism::Node]
+    # @rbs place: String
+    # : (Array[Prism::Node], String) -> void
+    def swapping: (Array[Prism::Node], String) -> void
 
     # Whether the value holds no key that the text does not spell: a hash with
     # each key written out, or a value that is no hash.

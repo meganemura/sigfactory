@@ -60,6 +60,35 @@ class WriterCallsTest < Minitest::Test
     assert_nil why("Box.new(colour: 1, lids_attributes: [{ depth: 1 }])")
   end
 
+  # Each hands a hash of unknown keys on, though it is no call of the name.
+  def test_a_call_in_another_form_may_fill_the_record_too
+    hash = "JSON.parse(text)"
+    ["class Box; def initialize(text) = super(#{hash}); end", "class Box; def self.build(text) = super(#{hash}); end", "class Box; def initialize(given) = (given.merge!(#{hash}); super); end",
+     "rows.map(&Box.method(:new))", "rows.each_with_object(row, &:new)", "class Box; class << self; alias make new; end; end", "delegate :create, to: :boxes", "m = Box.method(name)",
+     "box.attributes, _ = #{hash}, 1", "accepts_nested_attributes_for :boxes\nShelf.new(boxes_attributes: [#{hash}])", "def boxes_attributes=(list) = list\nshelf.boxes_attributes = [#{hash}]",
+     "accepts_nested_attributes_for :boxes\nclass Shelf; def initialize(text) = super(#{hash}); end"].each { |text| refute_nil why(text), text }
+    rows = [[1, "public_send", "const", "singleton(::Box)", "::Symbol", "::Hash[::String, untyped]"]]
+    ["Box.public_send(:new, row)", "Box.public_send(way, row)"].each { |text| refute_nil why(text, rows:), text }
+    refute_nil why("accepts_nested_attributes_for :boxes\nShelf.new(row)", rows: [[2, "new", "const", "singleton(::Shelf)", "untyped"]])
+
+    ["class Lid; def initialize(text) = super(#{hash}); end", "class Box; def initialize = super; end", "class Box; def go(row) = super(row); end", "class Box; def initialize(row) = super(colour: 1); end",
+     "Box.public_send(:new, colour: 1)", "rows.map(&:name)", "row.method(:name)", "get :new", "before_action :load, only: [:new]", "rows.inject(:+)"].each { |text| assert_nil why(text), text }
+    assert_nil why("Box.public_send(way, row)", rows: [[1, "public_send", "const", "singleton(::Lid)", "::Symbol", "untyped"]])
+  end
+
+  # Active Model fills a record from any object that answers `each_pair`.
+  def test_a_value_that_is_surely_no_hash_fills_nothing
+    new = ->(type) { why("Box.new(row)", rows: [[1, "new", "const", "singleton(::Box)", type]]) }
+    ["::Row", "(::Row | nil)", "::Array[untyped]", "{ size: ::Integer }", "T", "::_ToH", "top"].each { refute_nil new.(_1), _1 }
+    ["::String", "(::Integer | nil)", "bool", "nil", ":a", "\"a\"", "1"].each { assert_nil new.(_1), _1 }
+  end
+
+  def test_with_by_keys_that_no_text_spells_writes_to_an_object_of_any_class
+    ["box.with(**row) { go }", "box.with(**{ size: 1 }) { go }", "box.with(name => 1) { go }", "box.with(...)", "box.with(*rows) { go }", "box.public_send(:with, size: 1) { go }",
+     "box.public_send(way, size: 1) { go }", "box.public_send(:with, **row) { go }"].each { |text| refute_nil why(text, above: ["Object"]), text }
+    ["box.with(colour: 1) { go }", "box.with(row)", "box.public_send(:go, size: 1)"].each { |text| assert_nil why(text, above: ["Object"]), text }
+  end
+
   def test_parameters_that_permit_any_key_are_a_hash_of_unknown_keys
     rows = [[1, "new", "const", "singleton(::Box)", "::ActionController::Parameters"]]
     assert_equal "the call of new at a.rb:1 may hand it a hash whose keys no text spells", why("Box.new(params.permit!)", rows:)
