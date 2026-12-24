@@ -113,8 +113,11 @@ module Sigfactory
     # a factory takes a record that an association gives
     @records: bool
 
-    # a hash given to one record may write to another
-    @nested: bool
+    # the last names of the classes whose hash writes to another record too, nil where a text does not show them
+    @nested: Set[String]?
+
+    # the last names of the classes, each with those of the classes written above it
+    @supers: Hash[String, Set[String]]
 
     # the associations that give one record, and that no text defines a method for
     @linked: Set[String]
@@ -205,6 +208,13 @@ module Sigfactory
     # : (Parameters::Call, String?, Array[String]) -> bool
     def on?: (Parameters::Call, String?, Array[String]) -> bool
 
+    # Whether a hash given to an object of the class writes to other records
+    # too, by the attributes that it nests.
+    # @rbs name: String
+    # @rbs seen: Array[String]
+    # : (String, ?Array[String]) -> bool
+    def nested?: (String, ?Array[String]) -> bool
+
     # @rbs type: String
     # : (String) -> bool
     def hash?: (String) -> bool
@@ -220,6 +230,11 @@ module Sigfactory
     # @rbs node: Prism::Node
     # : (Prism::Node) -> void
     def stand: (Prism::Node) -> void
+
+    # Keeps the class around a call that lets its hash write to other records.
+    # A module or a block may lend it to any class.
+    # : () -> void
+    def nests: () -> void
 
     # @rbs name: Symbol
     # @rbs path: String
@@ -390,6 +405,6 @@ module Sigfactory
 
     # @rbs node: Prism::Node
     # : (Prism::Node) -> bool
-    def nested?: (Prism::Node) -> bool
+    def inner?: (Prism::Node) -> bool
   end
 end

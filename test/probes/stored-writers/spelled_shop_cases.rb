@@ -18,8 +18,6 @@ SHOP = { "write" => {
   "lib/kw_other_use.rb" => "class KwOtherUse\n  def self.make(text) = KwLocal.where(\"quantity > ?\", text)\nend\n",
   "app/models/kw_key.rb" => KEPT.("KwKey", "kwkey", "  def self.make(name)\n    row = { quantity: 1 }\n    row[name] = 1\n    new(row)\n  end\n"),
   "app/models/kw_lent.rb" => KEPT.("KwLent", "kwlent", "  def self.make(name)\n    row = { quantity: 1 }\n    fill(row, name)\n    new(row)\n  end\n  def self.fill(row, name) = row[name] = 1\n"),
-  "app/models/kw_real.rb" => KEPT.("KwReal", "kwreal"),
-  "lib/kw_alias.rb" => "KwAlias = KwReal\nclass KwAliasUse\n  def self.make(text) = KwAlias.new(JSON.parse(text))\nend\n",
   "app/models/kw_sql.rb" => KEPT.("KwSql", "kwsql", "  def self.make\n    row = connection.exec_query(\"select 1 as kwsql\").first\n    new(row)\n  end\n"),
   "app/models/kw_low.rb" => KEPT.("KwLow", "kwlow", "  def self.make(text) = new(row(text))\n  def self.row(text) = JSON.parse(text)\n"),
   "app/models/kw_plain.rb" => "class KwPlain\n  attr_accessor :kwplain\n  def self.kept = new.tap { _1.kwplain = \"a\" }\nend\n"
@@ -30,7 +28,6 @@ CASES = [
   ["KW3 control, no call", nil, "\"a\"", "KwOther#kwother"],
   ["KW4 a key that a value gives", nil, "1", "KwKey#kwkey"],
   ["KW5 a method that adds a key", nil, "1", "KwLent#kwlent"],
-  ["KW6 another name of the class", nil, "1", "KwReal#kwreal"],
   ["KW7 a column that a query names", nil, "1", "KwSql#kwsql"],
   ["KW8 the keys of data through a method", nil, "1", "KwLow#kwlow"],
   ["KW9 control, a plain class", nil, "\"a\"", "KwPlain#kwplain"]

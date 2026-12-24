@@ -127,9 +127,11 @@ class WriterCallsTest < Minitest::Test
     held = "the call of new at a.rb:1 may hand it a hash whose keys no text spells"
     assert_nil why("Lid.new(row)")
     assert_nil why("Shelf::Lid.new(row)")
+    assert_nil why("class Cap; accepts_nested_attributes_for :box; end; Lid.new(row)")
     assert_nil why("stub_const(\"Lid::SIZE\", 3); stub_const(Lid, :SIZE, 3); Lid.new(row)")
     ["Box.new(row)", "Shelf::Box.new(row)", "Lid = Box; Lid.new(row)", "Object.const_set(:Lid, Box); Lid.new(row)", "stub_const(\"Lid\", Box); Lid.new(row)", "Object.const_set(name, Box); Lid.new(row)", "Shelf = Store; Shelf::Lid.new(row)", "Lid.new(row); lids.new(row)",
-     "class Lid; accepts_nested_attributes_for :box; end; Lid.new(row)"].each { |text| assert_equal held, why(text), text }
+     "class Lid; accepts_nested_attributes_for :box; end; Lid.new(row)", "class Lid < Cap; end; class Cap; accepts_nested_attributes_for :box; end; Lid.new(row)",
+     "module Caps; def self.included(to) = to.accepts_nested_attributes_for(:box); end; Lid.new(row)"].each { |text| assert_equal held, why(text), text }
   end
 
   def test_a_query_and_a_connection_take_no_hash_of_attributes

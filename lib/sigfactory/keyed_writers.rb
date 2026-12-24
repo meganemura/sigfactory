@@ -101,7 +101,8 @@ module Sigfactory
     # @rbs @inside: bool -- in a method of a class of the app, outside every block
     # @rbs @assigned: Set[String]
     # @rbs @records: bool -- a factory takes a record that an association gives
-    # @rbs @nested: bool -- a hash given to one record may write to another
+    # @rbs @nested: Set[String]? -- the last names of the classes whose hash writes to another record too, nil where a text does not show them
+    # @rbs @supers: Hash[String, Set[String]] -- the last names of the classes, each with those of the classes written above it
     # @rbs @linked: Set[String] -- the associations that give one record, and that no text defines a method for
     # @rbs @asked: Hash[place, String] -- the constant that the call is written on
     # @rbs @scope: Prism::Node?
@@ -134,7 +135,8 @@ module Sigfactory
       @inside = false
       @built = texts.any? { |_, text| text.match?(OTHERS) } ? nil : []
       @records = false
-      @nested = texts.any? { |_, text| text.include?("accepts_nested_attributes_for") }
+      @nested = Set.new
+      @supers = {}
       @asked = {}
       @scope = nil
       @iterated = nil
@@ -256,10 +258,10 @@ module Sigfactory
     #: (place, Array[String], Hash[place, Array[Parameters::Call]]) -> bool
     def fills?(place, family, calls)
       asked = @asked[place]
-      return false if asked && !@nested && !assigned?(asked) && family.none? { _1.split("::").last == asked.split("::").last }
+      return false if asked && !nested?(asked.split("::").last.to_s) && !assigned?(asked) && family.none? { _1.split("::").last == asked.split("::").last }
 
       calls.fetch(place) { return true }.any? do |call|
-        next false unless call.kind != "typed" || @nested || on?(call, @fills[place], family)
+        next false unless call.kind != "typed" || on?(call, @fills[place], family)
 
         given = [*call.arguments.map(&:last), *call.keywords.values_at("**").compact, call.spread].compact
         given.any? { hash?(_1) }
@@ -274,11 +276,23 @@ module Sigfactory
     #: (Parameters::Call, String?, Array[String]) -> bool
     def on?(call, around, family)
       if [nil, "self"].include?(call.receiver)
-        return around.nil? || family.include?(around) || (@modules.include?(around) && !@mixed.include?(around))
+        return around.nil? || nested?(around.split("::").last.to_s) || family.include?(around) || (@modules.include?(around) && !@mixed.include?(around))
       end
 
       type = call.receiver_type.to_s
-      type.empty? || type.match?(/\buntyped\b/) || family.any? { type.match?(/::#{Regexp.escape(_1)}(?!\w)/) }
+      type.empty? || type.match?(/\buntyped\b/) || type.scan(/\w+/).any? { nested?(_1.to_s) } || family.any? { type.match?(/::#{Regexp.escape(_1)}(?!\w)/) }
+    end
+
+    # Whether a hash given to an object of the class writes to other records
+    # too, by the attributes that it nests.
+    # @rbs name: String
+    # @rbs seen: Array[String]
+    #: (String, ?Array[String]) -> bool
+    def nested?(name, seen = [])
+      return true if (nested = @nested).nil?
+      return false if nested.empty? || seen.include?(name)
+
+      nested.include?(name) || @supers.fetch(name, []).any? { nested?(_1, seen + [name]) }
     end
 
     # @rbs type: String
@@ -310,6 +324,7 @@ module Sigfactory
         @built = nil if node.slice.match?(/\bFactoryBot\b/) && !node.slice.match?(/\A(?:::)?FactoryBot::Syntax::Methods\z/)
         return
       when Prism::CallNode
+        nests if node.name == :accepts_nested_attributes_for
         return declared(node, path) if node.receiver.nil? && node.name.match?(DECLARES) && !@defined.include?(node.name.to_s)
 
 
@@ -350,6 +365,8 @@ module Sigfactory
       when Prism::LambdaNode then @inside = false
       when Prism::ClassNode, Prism::ModuleNode
         written = node.constant_path.slice
+        above = node.is_a?(Prism::ClassNode) ? node.superclass : nil
+        (@supers[written.split("::").last.to_s] ||= Set.new) << above.slice.split("::").last.to_s if above
         sure = @nesting.empty? || !written.include?("::")
         @nesting += [written.delete_prefix("::")]
         @around = sure ? @nesting.join("::") : nil
@@ -363,6 +380,16 @@ module Sigfactory
         elsif ELSEWHERE.include?(node.name)
           @around = nil
         end
+      end
+    end
+
+    # Keeps the class around a call that lets its hash write to other records.
+    # A module or a block may lend it to any class.
+    #: () -> void
+    def nests
+      name = @around
+      if name && !@modules.include?(name) && !@nesting.empty? then @nested&.add(name.split("::").last.to_s)
+      else @nested = nil
       end
     end
 
@@ -630,7 +657,7 @@ module Sigfactory
     #: (Prism::Node, Prism::Node?, String, Array[String]) -> bool
     def held?(node, parent, name, seen)
       fine = case node
-             when Prism::LocalVariableWriteNode then node.name.to_s != name || ends?(node.value, seen)
+             when Prism::LocalVariableWriteNode then node.name.to_s != name || (!node.value.slice.include?("_attributes") && ends?(node.value, seen))
              when Prism::LocalVariableReadNode then node.name.to_s != name || kept?(node, parent)
              else !named?(node, name)
              end
@@ -662,7 +689,7 @@ module Sigfactory
       when Prism::ArgumentsNode then @given.key?(parent)
       when Prism::AssocSplatNode then true
       when Prism::CallNode
-        return false if @nested || !parent.receiver.equal?(node) || @defined.include?(parent.name.to_s)
+        return false if !parent.receiver.equal?(node) || @defined.include?(parent.name.to_s)
 
         key, value = parent.arguments&.arguments || []
         case parent.name
@@ -710,7 +737,7 @@ module Sigfactory
           key = pair.key
           name = key.is_a?(Prism::SymbolNode) || key.is_a?(Prism::StringNode) ? key.unescaped : nil
           # The hashes of nested records stand under a key of this form.
-          !name.nil? && (!name.end_with?("_attributes") || nested?(pair.value))
+          !name.nil? && (!name.end_with?("_attributes") || inner?(pair.value))
         end
       when Prism::CallNode then sql?(node) || permitted?(node, seen) || answered?(node, seen) || row?(node) || transient?(node)
       when Prism::LocalVariableReadNode then local?(node.name.to_s, seen)
@@ -769,6 +796,6 @@ module Sigfactory
 
     # @rbs node: Prism::Node
     #: (Prism::Node) -> bool
-    def nested?(node) = node.is_a?(Prism::ArrayNode) ? node.elements.all? { nested?(_1) } : node.is_a?(Prism::HashNode) && spelled?(node)
+    def inner?(node) = node.is_a?(Prism::ArrayNode) ? node.elements.all? { inner?(_1) } : node.is_a?(Prism::HashNode) && spelled?(node)
   end
 end
