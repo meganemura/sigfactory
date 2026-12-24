@@ -830,7 +830,7 @@ class ::Coupon::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Asso
                 | (::String sql) -> ::Coupon::ActiveRecord_AssociationRelation
   def left_outer_joins: (*(:orders | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Coupon::ActiveRecord_AssociationRelation
                       | (::String sql) -> ::Coupon::ActiveRecord_AssociationRelation
-  def find: (::Integer id) -> ::Coupon
+  def find: ((::Integer | ::String) id) -> ::Coupon
           | (::Array[::Integer] ids) -> ::Array[::Coupon]
           | (::Integer, ::Integer, *::Integer) -> ::Array[::Coupon]
           | () { (::Coupon) -> boolish } -> ::Coupon?
