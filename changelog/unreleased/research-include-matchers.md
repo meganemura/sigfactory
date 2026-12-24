@@ -1,1 +1,3 @@
 - With `infer_types`, an app tested with RSpec keeps more types. sigfactory read the matcher in `expect(names).to include(name)`, and the options in `config.include Helpers, type: :request`, as code that may mix any module into any class, so an instance variable or a method of a module lost its type.
+- With `infer_types`, a model's `as_json` and `serializable_hash` give `Hash[untyped, untyped]`, unless the app or a gem answers one of them itself.
+- With `infer_types`, the values of `params` have types in an app that turned off the parsing of a request's body too (`DEFAULT_PARSERS = {}`).
