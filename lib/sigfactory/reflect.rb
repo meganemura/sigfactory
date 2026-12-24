@@ -2346,9 +2346,10 @@ def self.check_scripts = @check_scripts
         classes = summary.fetch("classes")
         # A class that defines params itself keeps its own.
         writable = parents.keys.reject { classes.dig(_1, "methods")&.key?("params") || classes.dig(_1, "methods")&.key?("params=") }
-        # So does one whose own code, or a class's above or below it, gives
-        # it another params than Rails' own.
-        writable += shared.keys if summary.each_value.all? { |rows| rows.each_value.none? { |entry| entry.fetch("methods").key?("params") || entry.fetch("methods").key?("params=") } }
+        # Any controller may hold a shared module, so one controller or one
+        # module with params of its own keeps them all as they are.
+        own = [*classes.slice(*parents.keys).values, *summary.fetch("modules").values].any? { |entry| %w[params params=].any? { entry.fetch("methods").key?(_1) } }
+        writable += shared.keys unless own
         RouteReach.typed(reads, parents, writable, above: above(owners, shared.keys)).sort.map do |owner, keys|
           { "controller" => owner, "names" => keys.sort.flat_map { [":#{_1}", "\"#{_1}\""] }.join(" | "),
             "parameters" => "#{PARAMETERS}::#{owner.gsub("::", "_")}" }
