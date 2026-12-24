@@ -1749,7 +1749,8 @@ module Sigfactory
           side = method.singleton ? "." : "#"
           key = "#{method.owner}#{side}#{method.name}"
           open[key] = "another definition may answer in its place (#{method.replaced})" if method.replaced
-          [key, method.family.map { "#{_1}#{side}#{method.name}" }]
+          # One that stands behind the method answers no call that names it.
+          [key, method.ahead.map { "#{_1}#{side}#{method.name}" }]
         end #: Hash[String, Array[String]]
         makers = own_parameters.select { _1.name == "initialize" }
         makers.each do |method|
@@ -1887,6 +1888,14 @@ module Sigfactory
 
           APART.include?(value) && APART.include?(taken) ? value == taken : may_be?(type, taken)
         end
+      end
+
+      # The helpers of named routes that no other method of the booted app
+      # may answer for, as the checker names their methods.
+      #: () -> Array[String]
+      def plain_routes
+        names = @facts.named_route_helpers.reject { @facts.route_overrides.key?(_1) }
+        names.map { |name| "::#{name.end_with?("_path") ? ROUTE_PATHS : ROUTE_URLS}##{name}" }
       end
 
       # Whether the signature of a model shows a method.
@@ -3476,6 +3485,8 @@ module Sigfactory
       #: (String, String, bool, Hash[String, Set[String]]) -> bool
       def behind?(owner, other, singleton, mixing)
         return true if superclasses(owner).include?(other)
+        # The facts name no superclass where it is Object.
+        return true if other == "Object" && namespace_named(owner)&.kind == "class" && !OBJECT_ANCESTORS.include?(owner)
         return false if singleton || !lineage([owner]).include?(other)
 
         carrying = holders.fetch([other, :instance], Set.new).select { _2 == :instance }.to_set(&:first)

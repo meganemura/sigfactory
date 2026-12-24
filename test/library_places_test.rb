@@ -14,7 +14,7 @@ class LibraryPlacesTest < Minitest::Test
   ROWS = [
     ["::Kernel#keep", 0, [], [], true], ["::Kernel#digest", 0, %w[bytesize], [], false], ["::Kernel#lines_of", 0, %w[each_line], %w[nil], false],
     ["::Kernel#tag", "label", [], [], true], ["::Kernel#either", 0, %w[bytesize size], [], false],
-    ["::Kernel#read_at", 0, ["::String | ::_ToPath"], [], false]
+    ["::Kernel#shown", 0, %w[to_s], [], false], ["::Kernel#read_at", 0, ["::String | ::_ToPath"], [], false]
   ].map { |method, place, asks, passes, any| Places::Place.new(method:, place:, asks:, passes:, any:, calls: [], shapes: nil) }
 
   def places = @places ||= Places.new(ROWS)
@@ -79,6 +79,9 @@ class LibraryPlacesTest < Minitest::Test
     assert takes?("keep(x)")
     assert takes?("tag(label: x)")
     assert takes?("keep(x)\nx.to_s")
+    # Every object answers all that this one asks for, and the type says it.
+    assert takes?("shown(x)")
+    assert_includes needs("shown(x)").some("::Q#m", 0).fetch(:value), "to_s"
     refute takes?("tag(name: x)")
     refute takes?("keep(1, x)")
     refute takes?("keep([x])")
@@ -130,6 +133,16 @@ class LibraryPlacesTest < Minitest::Test
     ["view.tag.class.class_eval { def card(title:) = title.name }", "t = tag\ndef t.card(title:) = title.name", "tag.define_singleton_method(:card) { |title:| title.name }",
      "view.tag.class.class_eval { def content_tag_string(_, _, o, *) = o.first.last.name }", "module MoreEscape\n  def unwrapped_html_escape(s) = s.name\nend\nERB::Util.singleton_class.prepend(MoreEscape)"].each { assert_empty element("tag.card(title: 1)", text: _1), _1 }
     ["class Order\n  def card(title:) = title.name\nend", "view.tag.class.class_eval { def other(title:) = title.name }", "assert_select \"card\"", "belongs_to :tag"].each { refute_empty element("tag.card(title: 1)", text: _1), _1 }
+  end
+
+  # The helper of a named route hands each argument, and the anchor, to one
+  # method of Rails. Its other options may do more, and a helper that the
+  # caller does not name is one that something else may answer.
+  def test_the_helper_of_a_named_route_takes_the_row_of_rails
+    rows = [0, "anchor"].map { |place| Places::Place.new(method: Places::ROUTE, place:, asks: [], passes: [], any: true, calls: [], shapes: nil) }
+    places = Places.new(rows, routes: ["::Kernel#order_path"])
+    assert_equal [rows[0], rows[0], rows[1], nil, nil], [["order_path", 0], ["order_path", 3], %w[order_path anchor], %w[order_path page], ["brand_path", 0]].map { |name, place| places.at("::Kernel##{name}", place, nil) }
+    assert_nil Places.new([], routes: ["::Kernel#order_path"]).at("::Kernel#order_path", 0, nil)
   end
 
   # Ruby's own rows that take any value, on the Ruby that runs this: an

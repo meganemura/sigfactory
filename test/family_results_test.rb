@@ -39,6 +39,14 @@ class FamilyResultsTest < Minitest::Test
       prepend Ahead
       def step = "crate"
     end
+    class Object
+      def far = :object
+      def self.near = :object
+    end
+    class Base
+      def far = "base"
+      def self.near = "base"
+    end
   RUBY
 
   def test_a_method_takes_the_bodies_that_may_answer_ahead_of_it
@@ -57,7 +65,8 @@ class FamilyResultsTest < Minitest::Test
         "::Marked#mark" => "::String | ::Symbol", "::Page#mark" => "::String",
         "::Kept#kept" => "::String | ::Symbol", "::Page#kept" => "::String",
         "::Page#to_s" => "::Symbol",
-        "::Ahead#step" => "::Symbol"
+        "::Ahead#step" => "::Symbol",
+        "::Base#far" => "::String", "::Object#far" => "::String | ::Symbol"
       }
       assert_equal expected, types.slice(*expected.keys)
     end

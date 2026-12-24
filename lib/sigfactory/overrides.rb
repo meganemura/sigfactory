@@ -60,6 +60,10 @@ module Sigfactory
     # A name that a text writes for a class or a module.
     CONSTANT = /\A(?:::)?[A-Z]\w*(?:::[A-Z]\w*)*\z/ #: Regexp
 
+    # The files that Ruby runs with its own main as self. A library may run a
+    # config file, or a file of its own name as a Thorfile, on another object.
+    RUN = %r{\A(?!(?:.*/)?config/).*\.(?:rb|rake)\z|(?:\A|/)(?:(?:bin|exe|scripts?)/(?:[^./]+/)*[^./]+|Rakefile)\z} #: Regexp
+
     # A class made in place with nothing above it.
     FRESH = /\A(?:::)?Class\.new(?:\(\))?\z/ #: Regexp
 
@@ -658,7 +662,7 @@ module Sigfactory
         end
         mixed = nil if @matchers.include?(node)
         made = @class_known && !sent && given.one? && Outline::MIXERS.include?(mixer) && FRESH.match?(receiver&.slice.to_s)
-        made ||= @main && !sent && own && home.nil? && !moved && %i[include extend].include?(mixer)
+        made ||= @main && !sent && own && home.nil? && !moved && %i[include extend].include?(mixer) && path.match?(RUN)
         mixed&.each do |each|
           module_name = each.nil? || each.is_a?(Prism::SelfNode) ? home : (last(each.slice) if CONSTANT.match?(each.slice))
           into = module_name && made && @hooked&.include?(module_name) == false ? @fresh : @spread #: Hash[untyped, String]
