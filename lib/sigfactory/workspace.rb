@@ -3328,6 +3328,23 @@ module Sigfactory
       type.gsub(/\((::[\w:]+) & #{CURRENT_PREFIX}\w+\)/, '\1').gsub(/\(#{CURRENT_PREFIX}\w+ & (::[\w:]+)\)/, '\1').gsub(/ & #{CURRENT_PREFIX}\w+|#{CURRENT_PREFIX}\w+ & /, "")
     end
 
+    # The decisions with a row for each method that a helper module asks its
+    # view for and that the app's own helpers answer, under the name of the
+    # module's interface: the call gives what one of them gives. The rows of
+    # an earlier round are taken out first.
+    # @rbs decisions: Results::Decisions
+    # @rbs asked: Array[[String, String, Array[String]]] -- each module, the name, and the modules that answer
+    #: (Results::Decisions, Array[[String, String, Array[String]]]) -> Results::Decisions
+    def self.answering_views(decisions, asked)
+      own = decisions.methods.reject { _1.owner.end_with?(Signatures::VIEW_ANSWERS) }
+      by_name = own.to_h { [[_1.owner, _1.name, _1.singleton], _1] } #: Hash[[String, String, bool], Results::Decision]
+      rows = asked.filter_map do |helper, name, owners|
+        type = Results.answered_by(owners, name, by_name) or next
+        Results::Decision.new(owner: "::#{helper}#{Signatures::VIEW_ANSWERS}", name:, singleton: false, type:, reason: nil, pure: false, steady: false, takes: nil)
+      end
+      decisions.with(methods: own + rows)
+    end
+
     # The decisions with every method, variable, and parameter whose type
     # still names a mark of the rounds written untyped: a reader of such
     # an attribute, and a value read straight from one (`@u = Current.user`).
@@ -4610,6 +4627,19 @@ module Sigfactory
       every_text = apart.merge(texts)
       at_boot = plain? ? ->(_) { false } : at_boot(every_text, ClosedWorld.boot(every_text, hooks(facts), Redefined.definitions(every_text)), ran(facts)) #: ^(Redefined::Definition) -> bool
       ahead = writer.answering_first(overrides, at_boot, given: elsewhere.given)
+      # What a view answers from the app's helpers, and from a library.
+      answering = writer.views_answering(overrides, at_boot, given: elsewhere.given)
+      inheriting = writer.views_inheriting(ahead)
+      viewed = lambda do |klass, name, rows; helper, helping, library, one|
+        helper = klass.delete_prefix("::")
+        if (helping = answering.(helper, name))
+          Results::ViewAnswer.new(type: Results.answered_by(helping, name, rows), takes: nil)
+        elsif (library = inheriting.(helper, name))
+          one = Signatures.one_result(library.last)
+          Results::ViewAnswer.new(type: one, takes: one ? nil : "::#{library.first}##{name}") unless one == "untyped"
+        end
+      end #: ^(String, String, Hash[[String, String, bool], Results::Decision]) -> Results::ViewAnswer?
+      asked_of_views = writer.view_calls.flat_map { |helper, names| names.filter_map { |name| answering.(helper, name)&.then { [helper, name, _1] } } } #: Array[[String, String, Array[String]]]
       overridden = OverriddenCalls.new(texts, methods.to_set { "#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}" }, ahead,
                                        groups: facts.namespaces.map(&:name).select { _1.start_with?("#{Specs::NAMESPACE}::") }.to_set, hosted: writer.answering_classes(ahead), written: writer.written_for(overrides, at_boot))
       # A def whose name the texts define again on its owner is not
@@ -5105,7 +5135,7 @@ module Sigfactory
           methods: Results.decide(methods, results, away: away, in_blocks: in_blocks, raising: ending, supers: module_supers, under: under, early: called_early, unfollowed: unfollowed, loose: loose, memos: Workspace.memos(memo_ends, assignments), readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
                                    class_forwards: class_forwards, class_unforwarded: class_unforwarded,
                                    delegations: delegations, undelegated: undelegated, nil_answers: nil_methods, written: readers_written, aliases: aliases,
-                                   writers: kept_arguments) + current_rows,
+                                   writers: kept_arguments, viewed: viewed) + current_rows,
           variables: variables,
           parameters: Parameters.decide(takers, reached + paged, names + page_names, elsewhere: unread_calls, unchecked: unchecked,
                                                                      fitted: fitted, defaults: literals, kept: unshared) + public_rows +
@@ -5129,6 +5159,7 @@ module Sigfactory
             why ? row.with(type: nil, reason: why, pure: false) : row
           end)
         end
+        found = Workspace.answering_views(found, asked_of_views)
         named_same = raising_next == raising
         raising = raising_next
         if named_same && had_notes == local_notes.notes && Results.settled?(decisions, found) && !again
@@ -5281,6 +5312,7 @@ module Sigfactory
       end
       decisions = steadied(decisions, methods, opened, called, texts, readers, declared, facts) if seen
       decisions = Workspace.clear_current(decisions) unless current.empty?
+      decisions = Workspace.answering_views(decisions, asked_of_views)
       marked = write_wanted(needed(writer.files_for(decisions, hypotheses: @hypotheses), facts, declared, outlines, decisions, writes, project))
       project.reread_signatures(marked) unless marked.empty?
       # The rounds write files that the end writes back.
