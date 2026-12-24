@@ -168,6 +168,9 @@ module Sigfactory
     RENAMES = %i[alias_method delegate def_delegator def_delegators def_instance_delegator def_instance_delegators def_single_delegator def_single_delegators
                  instance_delegate single_delegate define_method define_singleton_method remove_method undef_method].to_set.freeze #: Set[Symbol]
 
+    # What runs a block on another self.
+    RUNNERS = %i[instance_exec instance_eval class_exec class_eval module_exec module_eval define_method define_singleton_method].freeze #: Array[Symbol]
+
     # What makes a class of the block it takes.
     MADE = [["Struct", :new], ["Class", :new], ["Data", :define]].freeze #: Array[[String, Symbol]]
     # The blocks of a concern, whose defs are the ones of what mixes it in.
@@ -512,19 +515,40 @@ module Sigfactory
       end.to_set
     end
 
+    # Whether some text runs a block on a value that it does not show, which may
+    # be of the family: what the block calls on self then runs on that.
+    #: () -> bool
+    def moves?
+      RUNNERS.any? { |name| holding(name.to_s).any? { |source| source.calls.fetch(name, []).any? { !shows?(source, _1) } || source.symbols.key?(name.to_s) } }
+    end
+
     # The calls of a name of the family on a value that the text does not show.
     # The checker says what most of them reach; where it read no such call, no
     # one does.
     #: () -> Set[[String, Integer, String]]
     def unknown
+      moved = moves?
       (@family.objects | @family.classes).flat_map do |name|
         holding(name).flat_map do |source|
           source.calls.fetch(name.to_sym, []).filter_map do |call|
             place = [source.path, call.location.start_line, name] #: [String, Integer, String]
-            place unless shows?(source, call)
+            place unless shows?(source, call) || (!moved && self_apart?(source, call))
           end
         end
       end.to_set
+    end
+
+    # Whether a call on self stands outside the family, in a block too, which
+    # keeps the self around it or runs on an object of what it is handed to.
+    #: (Source, Prism::Node) -> bool
+    def self_apart?(source, call)
+      on = call.receiver if call.is_a?(Prism::CallNode)
+      return false unless on.nil? || on.is_a?(Prism::SelfNode)
+
+      around = source.class_of(call)
+      return source.def_of(call).nil? if around.empty?
+
+      !@family.names.include?(around) && !EVERYONE.include?(around) && !mixes?(around)
     end
 
     # Whether a text shows what a call runs on: a value that was followed, a

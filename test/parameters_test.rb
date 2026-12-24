@@ -658,6 +658,10 @@ end
     assert_equal({ "item" => "the check does not read the call at bin/run:2, #{left}" }, decide.([call], held.([PATH, 3, "stow"], ["bin/run", 2, "stow"])))
     assert_equal({ "item" => "no call the checker read reaches it, #{left}" }, decide.([], held.()))
     assert_equal({ "item" => "Kernel is open, #{left}" }, decide.([call], held.([PATH, 3, "stow"]), open: "Kernel is open"))
+    # A call on self in a block runs on it where the texts say that it may.
+    alone = call("stow", [["str", "::String"]], line: 9, kind: "untyped", reached: [], receiver: nil)
+    assert_equal({ "item" => "::Integer" }, decide.([call, alone], held.([PATH, 3, "stow"])))
+    assert_equal({ "item" => may }, decide.([call, alone], held.([PATH, 3, "stow"], maybe: [[PATH, 9, "stow"]])))
   end
 
   def public_decide(method, calls, names = [], unread = {}) = P.decide_public([method], calls, names, unread).to_h { [_1.parameter, _1.type || _1.reason] }

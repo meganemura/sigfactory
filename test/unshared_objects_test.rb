@@ -345,6 +345,11 @@ class UnsharedObjectsTest < Minitest::Test
     assert_equal [], maybe.("Till.put(1)")
     assert_equal [], maybe.("cart = Cart.new\ncart.put(1)")
     assert_equal [], maybe.("class Till\n  def go = put(1)\nend")
+    # A block may run on it only where some text runs one on a value like it.
+    assert_equal [], maybe.("draw { put 1 }")
+    assert_equal [["1.rb", 1, "put"]], maybe.("draw { put 1 }", "x.instance_exec(&block)")
+    assert_equal [], maybe.("draw { put 1 }", "Till.class_eval { }")
+    assert_equal [["1.rb", 2, "put"]], cart("Cart.new", "module Extra\n  def go = put(1)\nend", "x.extend(Extra)").maybe.to_a
   end
 
   # A constant may hold an object, be another name of a class, or name one

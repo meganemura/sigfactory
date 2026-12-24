@@ -449,8 +449,19 @@ module Sigfactory
     # : (Method, Array[Facts::Parameter], UnsharedObjects::Kept, Hash[String, Array[Call]], Names, Hash[[String, String, String], String], public: bool) -> Array[Decision]
     def self.settle: (Method, Array[Facts::Parameter], UnsharedObjects::Kept, Hash[String, Array[Call]], Names, Hash[[ String, String, String ], String], public: bool) -> Array[Decision]
 
-    # How many positional arguments a call of the send family hands the
-    # method it names, when that count is plain: no splat, no keyword, and
+    # The calls of the name that may reach a method of a kept object, though the
+    # checker does not say what they reach. A private method runs on self alone.
+    # A `new` says which other class it builds. A call on self runs on a kept
+    # object only where the texts say that it may.
+    # @rbs method: Method
+    # @rbs held: UnsharedObjects::Kept
+    # @rbs by_name: Hash[String, Array[Call]]
+    # @rbs names: Names
+    # @rbs public: bool
+    # : (Method, UnsharedObjects::Kept, Hash[String, Array[Call]], Names, public: bool) -> Array[Call]
+    def self.unsettled: (Method, UnsharedObjects::Kept, Hash[String, Array[Call]], Names, public: bool) -> Array[Call]
+
+    # How many positional arguments a call of the send family hands the    # method it names, when that count is plain: no splat, no keyword, and
     # a call that consumes its selector at once (IMMEDIATE). nil otherwise,
     # as for a method object, which takes its arguments later.
     # @rbs call: Call

@@ -512,7 +512,7 @@ module Sigfactory
       there = by_name.fetch(bare, [])
       sure = reaching(method, { bare => there })
       read = there.to_set { [_1.path, _1.line, _1.name] }
-      open = loose(method, by_name, names) - sure
+      open = unsettled(method, held, by_name, names, public:) - sure
       reason = if method.open then method.open.to_s.end_with?(left) ? method.open : "#{method.open}, #{left}"
                elsif held.named.include?(bare) then "a text calls #{bare} on it by its name, #{left}"
                elsif (place = sites.find { !read.include?(_1) }) then "the check does not read the call at #{place[0]}:#{place[1]}, #{left}"
@@ -526,8 +526,28 @@ module Sigfactory
       end
     end
 
-    # How many positional arguments a call of the send family hands the
-    # method it names, when that count is plain: no splat, no keyword, and
+    # The calls of the name that may reach a method of a kept object, though the
+    # checker does not say what they reach. A private method runs on self alone.
+    # A `new` says which other class it builds. A call on self runs on a kept
+    # object only where the texts say that it may.
+    # @rbs method: Method
+    # @rbs held: UnsharedObjects::Kept
+    # @rbs by_name: Hash[String, Array[Call]]
+    # @rbs names: Names
+    # @rbs public: bool
+    #: (Method, UnsharedObjects::Kept, Hash[String, Array[Call]], Names, public: bool) -> Array[Call]
+    def self.unsettled(method, held, by_name, names, public:)
+      known = held.calls | held.maybe
+      loose(method, by_name, names).reject do |call|
+        alone = call.receiver.nil? || call.receiver == "self"
+        if method.name == "initialize" then builds_another?(call, method.callers.to_set, method.above)
+        elsif !public then !alone
+        else alone && !known.include?([call.path, call.line, call.name])
+        end
+      end
+    end
+
+    # How many positional arguments a call of the send family hands the    # method it names, when that count is plain: no splat, no keyword, and
     # a call that consumes its selector at once (IMMEDIATE). nil otherwise,
     # as for a method object, which takes its arguments later.
     # @rbs call: Call
