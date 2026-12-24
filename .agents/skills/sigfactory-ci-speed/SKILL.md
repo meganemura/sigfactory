@@ -88,6 +88,7 @@ Shapes that gave real gains before:
 
 - Many short commands that each load the same code. Load it once and fork a process for each (`Server` in `bin/probe`, `Shop.sigfactory` in the tests): loading was 1.2 s of the 1.5 s of `sigfactory rbs` on a project of one file.
 - Threads that take items which wait on one lock, as the cases of one shop did. Hand such a group to one thread, and deal the long groups first.
+- The texts of the libraries, about 13,000 files on a large app, asked one name at a time. `library_runs` took a second for each 30 methods of the app until it cut each text into words once, and what the texts say whatever is asked (`LibraryCalls.shared`) is kept in LibraryCache. What is left has no hot place, so `SideBySide` reads the files on every processor. On the gems of a large app `library_calls` went from about 90 s to 30 s.
 - An answer a checker gave for one file, asked again on every run. Keep it per file under `.sigfactory/cache/` (`KeptRefusals`), with a key of everything the answer reads, and give the checker only the part of the file the question is about (`AskedDefs`). On Lobsters what `check` asks Steep went from 21 s to 13 s, and to none in the next runs. Half of the 13 s is Steep reading the signatures, whatever the question.
 - An answer about the source of the libraries, which an app's own changes leave as it is (`LibraryCache`). On a copy of the shop, one read of the booted app went from 12.8 s to 5.9 s with it. Keep only what the texts alone say, and ask the process again for the rest. `Shop.copy` hands the kept file on, so the tests and the probes gain too.
 
@@ -99,6 +100,9 @@ Shapes that gave real gains before:
 - The same signature texts parsed for one question after another (`Declarations.kept`), and the members of the contracts related anew in every round of `contracted` (`Contracts.leaning`). With the two runs of scarp, `rbs` with types from bodies went from 31.4 s to 26.1 s on the shop.
 - The checks after the rounds (interfaces, answers, blocks), about 400 s of 995 s on Campfire. Each step began by asking what a check says of the decisions the step before had just checked, so the last answer is kept (3 of 13 pairs of checks). The two checks of a pair run side by side, since one run of scarp uses about one core. The project that asks Steep about the other overloads stays, and is given only the signature files that changed: 1.3 s in place of 4.5 s a question.
 - The same texts parsed by one rule after another. Before the first round on Campfire `Prism.parse` ran 140,232 times on 9,560 texts, and `Trees.of` keeps the tree by the String object. With the ancestors that a writer looks up (`ancestors_of`) and the sets that `Redefined.read` keeps, the time to the first round went from 225 s to 183 s. On the shop the parsing was 2% of a run, so a large app shows what a small one hides.
+- A question about a class and the classes around it, asked again for each of its methods (`Signatures::Writer#own_methods`, 45% of a run on an app with many classes). Keep the answer per class for the time of the call: 4.6 s to 1.7 s on Campfire.
+- An app where any call may define a method, as one with `mailer.send(name, self, *args)`: each of its calls is then a definition with no name (27,175 in place of 1,304 on Campfire), and a rule that takes the first one for each name reads them all. A rule that tells them by their owner, side, or text alone needs the first of each kind (`Overrides#first_ones`, `ClosedWorld.first_unnamed`).
+- What a rule says of one file, worked out again for each set of files that holds it. `Trees.once` keeps it with the tree: `Redefined.analyze` runs 14 times on nearly the same files before the first round.
 
 Measure each change alone. Drop one that does not move the number, even if it looks faster.
 
@@ -116,11 +120,14 @@ Measure each change alone. Drop one that does not move the number, even if it lo
 
 ## Traps
 
+- A profile taken by a thread that wakes in the process shows waits and file reads far too large, since the thread gets its turn when Ruby gives the lock away. Reading 77 MB of gems takes 0.2 s, not the third of the run that such a profile gave. Use vernier.
+- To time what sigfactory does with the libraries of an app that you may not run, unpack the gems of its lock as text (`bin/gem-src`) and call the method of `Reflect` on them.
 - `ObjectSpace::WeakMap` has no signature in rbs 4.2, so Steep refuses code that uses it unless you add one under `sig-deps/`.
 - A `Data` instance is frozen. A memo on one needs a holder made outside it.
 - A cache of many small files on a network folder is slow and can hit the folder's file limit. Keep such caches on the local disk, as `bin/probe` does by default (`~/.cache/sigfactory/probe`).
 - A PR's CI runs on the merge with its base. A speed number from your branch alone can differ from what CI shows after a rebase.
 - A slowdown with no known cause: time `check` at the merges between a fast version and a slow one, each in a worktree of its own with a copy of the app, before you profile. The counts of what a run handles (contracted methods, namespaces, files) at both ends name the list that a profile shows being searched.
+- To see how an app that you may not run behaves, add the one line that makes it slow to a copy of an app that you may run, and profile that.
 - An app where a rule drops nothing proves nothing about the rule. To test that a faster path gives the same answers, compare it with the slow path on a file of small cases that give each answer (`test/other_overloads_test.rb`).
 - When reusing `Signatures::Writer` across rounds (`files_for`), clear `@models`: `Model` memoizes its rendered `@parts`, which include method return types from `@results`, so keeping `@models` across decisions hands back stale model signatures.
 - vernier hangs in a process that forks, as the read of the booted app does. Put `Process.clock_gettime` around the methods of `Reflect` from a file loaded with `RUBYOPT=-r` there, and use vernier for `exe/sigfactory` alone.
@@ -129,6 +136,7 @@ Measure each change alone. Drop one that does not move the number, even if it lo
 
 - A regular expression that finds declarations by their keyword can take a word of the comment above for the keyword and pass over the real one. Compare the lazy reader with the eager one on every method of the libraries (16,665 on the shop): that showed 491 wrong answers no test had.
 - `actions/download-artifact` with `merge-multiple` writes the artifacts side by side. Files of one name in two of them can end up as a mix of both. Download to a folder each and copy them in turn.
+- What a child of `SideBySide` remembers dies with it. `ClassesAbove` kept what it had looked up in the process, a cache was held to that record, and what the children had looked up was gone: the facts were the same, while the next boot could have taken stale answers. Compare `.sigfactory/cache/` of both runs too, not only the output.
 
 ## Improve this skill
 

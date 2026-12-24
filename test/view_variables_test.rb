@@ -333,6 +333,16 @@ end
     assert_match(/renders app\/views\/parcels\/show.html.erb outside an action of ParcelsController, #{LEFT}\z/, found.fetch([VIEW, "@parcel"]).last)
   end
 
+  # A text hands the controller on, so a render on any object may be its own,
+  # but not one that a class of the app writes.
+  def test_a_render_that_a_class_of_the_app_writes_runs_no_page
+    show = [template("app/views/parcels/show.html.erb", "@parcel.weight\n")]
+    files = { "test/kept_test.rb" => "keep(ParcelsController)\n", "app/helpers/labels_helper.rb" => "module LabelsHelper\n  def label = Label.new(self).render\nend\n" }
+
+    assert_equal ["::Parcel", nil], decide(show, files: { **files, "app/helpers/label.rb" => "class Label\n  def render = nil\nend\n" }).fetch([VIEW, "@parcel"])
+    assert_match(/labels_helper.rb:2 renders .* outside an action/, decide(show, files:).fetch([VIEW, "@parcel"]).last)
+  end
+
   def test_a_partial_takes_the_views_of_the_templates_that_render_it
     show = template("app/views/parcels/show.html.erb", "render \"row\"\n")
     row = template("app/views/parcels/_row.html.erb", "@parcel.weight\n", rendered_by: ["app/views/parcels/show.html.erb"])

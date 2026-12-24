@@ -63,6 +63,8 @@ class RubySignaturesTest < Minitest::Test
     assert_nil reason("map", "::Enumerable#map", parents: { "Rows" => "Array" })
     assert_equal "`map` on line 2 gives another Lazy, which Ruby's signature does not say", reason("map", "::Enumerable#map", type: "::Shop::rows")
     assert_nil reason("map", "::Enumerable#map", type: "::Order::ActiveRecord_Relation")
+    # nil and the booleans are no names that a signature file gives.
+    assert_nil reason("map", "::Enumerable#map", type: "(::Hash[untyped, untyped] | nil)")
   end
 
   def test_a_list_of_enumerators

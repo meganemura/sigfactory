@@ -300,7 +300,7 @@ module Sigfactory
         when Prism::SymbolNode, Prism::StringNode, Prism::InterpolatedSymbolNode, Prism::InterpolatedStringNode
           written.merge(named(node, names.keys)) unless settled.include?(node)
           handed.merge(spells(node, sends)) unless settled.include?(node)
-          codes.merge(names.keys.select { whole.fetch(_1).match?(node.unescaped.b) }.map { [_1, node.unescaped.strip == _1 ? [] : nil] }) if node.is_a?(Prism::StringNode)
+          codes.merge(names.keys.select { whole.fetch(_1).match?(node.unescaped.b) }.map { [_1, node.unescaped.b.strip == _1 ? [] : nil] }) if node.is_a?(Prism::StringNode)
 
         when Prism::CallNode
           folds << node if (_ = node.receiver) && constant?(node.receiver) && injectors.include?([node.receiver&.slice.to_s.delete_prefix("::"), node.name])
@@ -431,6 +431,40 @@ module Sigfactory
     # @rbs values: LibraryValues
     #: (LibraryValues) -> Array[Regexp]
     def self.about(values) = [values.read, spelling(values.names), PARTLY, ANSWERED]
+
+    # What the texts of the libraries say whatever names are asked about: the
+    # names they give a send (renames), the constants that hold a list or a
+    # hash (tables), the modules with a fold's name of their own (injectors),
+    # and which texts, by their place, may call by a name that stands
+    # elsewhere.
+    Shared = Data.define(
+      :renames, #: Array[Symbol]
+      :tables, #: Hash[Symbol, bool]
+      :injectors, #: Set[[String, Symbol]]
+      :open #: Array[Integer]
+    )
+
+    class Shared
+      # From what `kept` gave, as JSON gives it back.
+      # @rbs row: Hash[String, untyped]
+      #: (Hash[String, untyped]) -> Shared
+      def self.from(row)
+        injectors = row.fetch("injectors").to_set { |path, name| [path, name.to_sym] } #: Set[[String, Symbol]]
+        new(renames: row.fetch("renames").map(&:to_sym), tables: row.fetch("tables").transform_keys(&:to_sym), injectors:, open: row.fetch("open"))
+      end
+
+      #: () -> Hash[String, untyped]
+      def kept = { "renames" => renames.map(&:to_s), "tables" => tables.transform_keys(&:to_s), "injectors" => injectors.map { |path, name| [path, name.to_s] }, "open" => open }
+    end
+
+    # @rbs texts: Array[String]
+    #: (Array[String]) -> Shared
+    def self.shared(texts)
+      open = SideBySide.read(texts.each_with_index.to_a) do |part|
+        part.filter_map { |text, index| index if (raw = text.b).match?(PARTLY) || raw.match?(ANSWERED) }
+      end
+      Shared.new(renames: renames(texts), tables: tables(texts), injectors: injectors(texts), open: open.flatten.sort)
+    end
 
     # The texts whose literals may spell one of the names: whole, by escapes,
     # or in part, as `"lo\#{x}"` does.
@@ -609,6 +643,8 @@ module Sigfactory
     # A fold's name called on a constant, as `Rails::Injector.inject(entry)`.
     INJECTED = /((?:[A-Z]\w*::)*[A-Z]\w*)[ \n]*&?\.(?:#{Regexp.union(Folds::NAMES.map(&:to_s)).source})\b/n #: Regexp
 
+    FOLDS = Folds::NAMES.map(&:to_s).freeze #: Array[String]
+
     # The modules and classes, by the paths that calls write, that define an
     # `inject` or a `reduce` of their own for themselves. A call on one is no
     # fold. Each module of the texts that a path can name has to define it,
@@ -617,7 +653,11 @@ module Sigfactory
     #: (Enumerable[String]) -> Set[[String, Symbol]]
     def self.injectors(texts)
       asked = Set.new #: Set[String]
-      texts.each { |text| text.b.scan(INJECTED) { asked << Regexp.last_match(1).to_s } }
+      # A piece of a text is found many times faster than the pattern.
+      texts.each do |text|
+        raw = text.b
+        raw.scan(INJECTED) { asked << Regexp.last_match(1).to_s } if FOLDS.any? { raw.include?(_1) }
+      end
       return Set.new if asked.empty?
 
       about = Regexp.new("\\b(?:#{asked.map { _1.split("::").last.to_s }.uniq.join("|")})\\b", Regexp::NOENCODING)

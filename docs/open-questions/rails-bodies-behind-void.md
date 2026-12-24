@@ -3,7 +3,8 @@
 ## What is unsure
 
 `-> void` says that no call by name reads what a method gives.
-For an action, a callback, a job's `perform`, and a migration's `change`, that rests on Rails: `ActionController` runs an action as a statement, and `ActiveRecord::Migration#exec_migration` runs `change` as one.
+For an action, a callback, a job's `perform`, a channel's action, and a migration's `change`, that rests on Rails: `ActionController` runs an action as a statement, and `ActiveRecord::Migration#exec_migration` runs `change` as one.
+`ActiveJob::Base.execute` and `ActionCable::Channel::Base#perform_action` do give the value on, to the adapter of the queue and to the connection, which drop it.
 A gem may put a body of its own in front, as one that prepends to `exec_migration` and keeps what `super` gives.
 A shipped contract states such a premise as a digest of the body, and stops standing where the app holds another one.
 
@@ -16,7 +17,8 @@ Nothing false follows for a caller: `void` holds every value, no checker gives i
 ## Size
 
 At 2026-12-23, `void` stands on Rails for 307 migration methods on Writebook, Lobsters, and CodeTriage (17, 203, and 87).
-No gem of these applications was seen to read such a value; that was not searched for.
+GoodJob 4.24.3 is a gem that reads what a job gives: it takes the value of `ActiveJob::Base.execute` and asks whether it is an exception. Solid Queue, Sidekiq, Resque, and Delayed Job drop it.
+No gem of these applications was seen to read what an action or a migration gives; that was not searched for.
 
 ## What would settle it
 

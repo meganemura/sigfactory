@@ -30,6 +30,11 @@ module Sigfactory
   module Raises
     NAMES = %w[raise fail].freeze #: Array[String]
 
+    # The methods of a library whose every run ends in Kernel's raise. A
+    # shipped contract holds the body of each and types it bot, and where the
+    # contract does not stand the call is untyped and nothing here counts.
+    LIBRARY = %w[ActionCable::Connection::Authorization#reject_unauthorized_connection].freeze #: Array[String]
+
     # What every object inherits from, so its methods run on any object.
     ROOTS = %w[Object Kernel BasicObject].freeze #: Array[String]
 
@@ -44,14 +49,15 @@ module Sigfactory
       :own #: bool
     )
 
-    # The names that no text of the app gives to a method.
+    # The names of them that no text of the app gives to a method.
     # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> Array[String]
-    def self.free(texts)
+    # @rbs names: Array[String]
+    #: (Hash[String, String], ?Array[String]) -> Array[String]
+    def self.free(texts, names = NAMES)
       definitions = Redefined.definitions(texts)
       trees = texts.each_value.flat_map { trees(_1) }
-      inert = SETTINGS.select { |reader, writer| inert?(trees, definitions, reader.to_s, writer.to_s) }
-      NAMES.reject { |name| definitions.any? { ClosedWorld.gives?(_1, name) } || trees.any? { spelled?(_1, name, inert) } }
+      inert = trees.any? { other_rails?(_1) } ? [] : SETTINGS.select { |reader, writer| inert?(trees, definitions, reader.to_s, writer.to_s) } #: Array[[Symbol, Symbol]]
+      names.reject { |name| definitions.any? { ClosedWorld.gives?(_1, name) } || trees.any? { spelled?(_1, name, inert) } }
     end
 
     # The tree of a text, and one for each string in it that may be code,
@@ -146,25 +152,48 @@ module Sigfactory
     # @rbs node: Prism::Node
     # @rbs name: String
     #: (Prism::Node, String) -> bool
-    def self.names?(node, name)
+    def self.names?(node, name) = names_one?(node, [name])
+    private_class_method :names?
+
+    # The calls that run a string, as a text spells them.
+    EVAL_NAMES = ClosedWorld::STRING_EVALS.map(&:to_s).freeze #: Array[String]
+
+    # The same for any of several names.
+    #: (Prism::Node, Array[String]) -> bool
+    def self.names_one?(node, names)
+      said = said(node)
+      said.is_a?(Regexp) ? names.any? { said.match?(_1) } : !said.nil? && names.include?(said)
+    end
+    private_class_method :names_one?
+
+    # What a node says of a name: the name that it spells, a pattern where
+    # code computes a part of it, or nil where it says nothing. The callers
+    # ask every node of an app about name after name, and most of the nodes
+    # that say something spell a word, which needs no pattern.
+    #: (Prism::Node) -> (String | Regexp | nil)
+    def self.said(node)
       added = false
       case node
       when Prism::DefNode then said = node.name.to_s.scrub
       when Prism::LocalVariableOperatorWriteNode, Prism::InstanceVariableOperatorWriteNode, Prism::ClassVariableOperatorWriteNode, Prism::GlobalVariableOperatorWriteNode
         said = ".*#{Conversions.pattern(node.value)}"
         added = true
-      else said = Conversions.pattern(node)
+      else
+        word = Outline.spelled(node)&.scrub
+        return word if word && !word.include?(Conversions::COMPUTED)
+
+        said = Conversions.pattern(node)
       end
-      return false if said == ".*"
+      return if said == ".*"
 
       like = said.gsub(Conversions::COMPUTED, ".*")
-      like.match?(added || node.is_a?(Prism::CallNode) ? /[a-z]{2}/i : /[a-z]/i) && name.match?(/\A#{like}\z/m)
+      /\A#{like}\z/m if like.match?(added || node.is_a?(Prism::CallNode) ? /[a-z]{2}/i : /[a-z]/i)
     end
-    private_class_method :names?
+    private_class_method :said
 
     # Whether a setting is Rails's own in the app, and its value stays
-    # there: no text defines a name on the way to it, defines a constant
-    # named Rails, or reads the setting back.
+    # there: no text defines a name on the way to it or reads the setting
+    # back. The caller asks whether one defines a constant named Rails.
     # @rbs trees: Array[Prism::ProgramNode]
     # @rbs definitions: Array[Redefined::Definition]
     # @rbs reader: String
@@ -175,8 +204,6 @@ module Sigfactory
       return false if definitions.any? { |each| ["application", "config", "configure", reader, writer, setting].any? { ClosedWorld.gives?(each, _1) } }
 
       trees.none? do |tree|
-        next true if other_rails?(tree)
-
         nodes = [tree] #: Array[Prism::Node]
         nodes.any? do |node|
           nodes.concat(node.compact_child_nodes)
@@ -233,7 +260,7 @@ module Sigfactory
     # does, or hands on one of the calls that do.
     #: (Prism::Node) -> bool
     def self.runs_unread?(node)
-      return ClosedWorld::STRING_EVALS.any? { names?(node, _1.to_s) } unless node.is_a?(Prism::CallNode) && ClosedWorld::STRING_EVALS.include?(node.name)
+      return names_one?(node, EVAL_NAMES) unless node.is_a?(Prism::CallNode) && ClosedWorld::STRING_EVALS.include?(node.name)
 
       code = node.arguments&.arguments&.first
       !code.nil? && Outline.spelled(code).nil?
@@ -429,7 +456,7 @@ module Sigfactory
       nodes = trees.dup
       nodes.any? do |node|
         nodes.concat(node.compact_child_nodes)
-        REFINERS.any? { |name| (node.is_a?(Prism::CallNode) && node.name.to_s == name) || names?(node, name) }
+        (node.is_a?(Prism::CallNode) && REFINERS.include?(node.name.to_s)) || names_one?(node, REFINERS)
       end
     end
     private_class_method :refines?
@@ -442,6 +469,9 @@ module Sigfactory
     def self.hands_out?(node, lenders)
       return HANDS_OUT.include?(node.name) if node.is_a?(Prism::CallNode)
       return false unless node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode) || node.is_a?(Prism::InterpolatedStringNode) || node.is_a?(Prism::InterpolatedSymbolNode)
+
+      word = Outline.spelled(node)&.scrub
+      return (lenders + HANDS_OUT).any? { _1.name == word } if word && !word.include?(Conversions::COMPUTED)
 
       said = Conversions.pattern(node).gsub(Conversions::COMPUTED, ".*")
       said.match?(/[a-z]{2}/) && (lenders + HANDS_OUT).any? { _1.to_s.match?(/\A#{said}\z/m) }
@@ -529,6 +559,28 @@ module Sigfactory
     #: (Prism::Node?) -> bool
     def self.constant?(node) = node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
     private_class_method :constant?
+
+    # The places, as the line and the column of the name, of the calls of
+    # the given names with no receiver, wherever they stand: the caller asks
+    # that nothing else in the app has such a name, so the checker's word on
+    # which method a call reached is the whole answer.
+    # @rbs text: String
+    # @rbs names: Array[String]
+    #: (String, Array[String]) -> Array[[Integer, Integer]]
+    def self.bare(text, names)
+      return [] unless names.any? { text.include?(_1) }
+
+      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      found = [] #: Array[[Integer, Integer]]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        next unless node.is_a?(Prism::CallNode) && node.receiver.nil? && names.include?(node.name.to_s)
+
+        place = node.message_loc
+        found << [place.start_line, place.start_character_column] if place
+      end
+      found
+    end
 
     # The calls of raise and fail on self in the defs of the text's classes
     # and modules. A def in a block, in a def, in `class << other`, or on

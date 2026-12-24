@@ -8,7 +8,7 @@ require "sigfactory/doubts/frame_writes"
 class FrameWritesTest < Minitest::Test
   ONE = "def a\n  x = 1\n  take(x)\n  x\nend\n"
 
-  def anywhere(text, unread = [], numbers: false) = Sigfactory::FrameWrites.anywhere({ "app/models/a.rb" => text }, unread, numbers:)
+  def anywhere(text, unread = [], numbers: false) = Sigfactory::FrameWrites.anywhere({ "app/models/a.rb" => text }, unread, numbers:)&.label
 
   def scan(text, place = nil) = Sigfactory::FrameWrites.scan(text, place)
 
@@ -146,6 +146,54 @@ class FrameWritesTest < Minitest::Test
     assert_empty scan("def a(x) = box.public_send(\"\#{name}=\", x)\n").defs
   end
 
+  # Ruby is the judge of which frames a computed name reaches: one def below
+  # writes a local through Kernel#binding or a block's Proc, and in KEPT no
+  # name that the caller picks does.
+  REACHED = {
+    "a call by the name" => "x = 1\nsend(name).local_variable_set(:x, 2)\nx",
+    "a block" => "x = 1\nproc { }.public_send(name).local_variable_set(:x, 2)\nx",
+    "a lambda" => "x = 1\n-> { }.then(&pass(name))\nx",
+    "a block that a method keeps" => "x = 1\nkeep(name) { }\nx",
+    "a for loop" => "x = 1\nfor _ in each_kept(name) do end\nx"
+  }.freeze #: Hash[String, String]
+
+  def test_a_computed_name_writes_the_locals_of_a_frame_with_the_call_or_a_block_alone
+    place = Sigfactory::FrameWrites.anywhere({ "a.rb" => "box.send(name)\nbox.send(name, 1, 2)\n" })
+    assert place.blocks
+    REACHED.each do |what, body|
+      text = "def run(name)\n#{body}\nend\n"
+      assert_equal 2, ruby(text).run(:binding), what
+      assert_equal [1], scan(text, place).defs.keys, what
+    end
+    kept = "def run(name)\n  x = 1\n  hold(name)\n  x\nend\n"
+    assert_equal 1, ruby(kept).run(:binding)
+    assert_empty scan(kept, place).defs
+    assert_equal [1], scan("let(:x) { |y| y }\n", place).defs.keys
+  end
+
+  # What gives a Binding of a frame with neither.
+  def test_a_trace_and_a_second_name_of_binding_reach_every_frame
+    ["TracePoint.trace(:line) { |at| seen << at }", "alias_method :late, name", "alias_method(*names)", "Order.send(:alias_method, :late, name)", "Order.method(:alias_method).call(:late, name)", "Order.instance_method(:define_method).bind_call(Order, :late, body)", "body = instance_method(name)\ndefine_method(:late, body)", "define_method(:late, instance_method(name))", "define_method(name, body(name))",
+     "define_method(:late, &method(name))"].each do |line|
+      place = Sigfactory::FrameWrites.anywhere({ "a.rb" => "box.send(name)\nbox.send(name, 1, 2)\n", "b.rb" => "#{line}\n" })
+      refute place.blocks, line
+      assert_equal [1], scan(ONE, place).defs.keys, line
+    end
+    ["alias_method :late, :early", "define_method(name) { 1 }", "define_method(:late, -> { 1 })", "body = -> { 1 }\ndefine_method(:late, body)", "Order.send(:total)"].each do |line|
+      assert Sigfactory::FrameWrites.anywhere({ "a.rb" => "box.send(name)\nbox.send(name, 1, 2)\n", "b.rb" => "#{line}\n" }).blocks, line
+    end
+  end
+
+  # Ruby refuses the one Hash that keywords make as a name, code, or a Proc.
+  def test_a_send_with_keywords_alone_writes_no_local
+    assert_nil anywhere("box.send(name)\nbox.send(name, **rest)\nbox.send(name, size: 1)\n")
+    refute_nil anywhere("box.send(name)\nbox.send(name, 1, size: 1)\n")
+    refute_nil anywhere("box.send(*names)\nbox.send(name, 1)\n")
+    [-> { send(:eval, code: 1) }, -> { binding.send(:local_variable_set, x: 1) }, -> { send(:set_trace_func, x: 1) }, -> { binding.send(:eval, x: 1) }, -> { send(:instance_eval, x: 1) }].each do |call|
+      assert_raises(TypeError, ArgumentError, &call)
+    end
+  end
+
   # GivenNames says which names a local holds, by the offset of its read.
   def test_a_send_by_a_name_that_every_caller_shows_is_read_by_that_name
     text = "def a(name, x) = box.public_send(name, x)\ndef b = send(step)\n"
@@ -162,5 +210,20 @@ class FrameWritesTest < Minitest::Test
     text = "RSpec.describe Box do\n  let(:a) do\n    x = 1\n    x\n  end\n  let(:b) { 1 }\n  subject { |x = 1| x }\nend\n"
     assert_equal [2, 7], scan(text, "app/models/b.rb:3").defs.keys.sort
     assert_empty scan(text).defs
+  end
+
+  private
+
+  # An object with the def, and with what the bodies of REACHED call.
+  def ruby(text)
+    Object.new.tap do |box|
+      box.instance_eval(<<~CODE)
+        def pass(name) = ->(value) { value.public_send(name).local_variable_set(:x, 2) }
+        def keep(name, &kept) = kept.public_send(name).local_variable_set(:x, 2)
+        def hold(name) = send(name).local_variable_set(:x, 2)
+        def each_kept(name) = Object.new.tap { |list| list.define_singleton_method(:each) { |&kept| kept.public_send(name).local_variable_set(:x, 2) } }
+        #{text}
+      CODE
+    end
   end
 end

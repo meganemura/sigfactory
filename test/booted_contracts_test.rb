@@ -585,6 +585,7 @@ class BootedContractsTest < Minitest::Test
       assert_equal 1, status
       assert_equal ["app/models/app_settings.rb:2:41: [error] Type `::Shop::Application` does not have method `confg`\n"], out.lines.grep(/app_settings/)
       _, out, = Shop.sigfactory(dir, "assumed")
+      assert_match(/^\d+ columns of the app's tables: #{Regexp.escape(Sigfactory::Signatures::COLUMNS_PREMISE)}$/, out)
       assert_includes out, "Rails.application: The application installed at boot stays the instance of the class found in the application file."
 
       # The app can say that a premise does not hold, in the words of

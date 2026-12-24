@@ -127,11 +127,26 @@ module Sigfactory
         found[path] = Outline.words(Trees.of(texts.fetch(path)).value, names).to_set
       end #: Hash[String, Set[String]]
       found = {} #: Hash[String, String]
+      # What such a definition may give hangs on its text alone.
+      definitions = first_unnamed(definitions, &:path)
       names.each do |name|
         given = definitions.find { |each| gives?(each, name) || (each.names.nil? && texts.fetch(each.path, "").include?(name) && spelled[each.path].include?(name)) }
         found[name] = "#{given.path}:#{given.line}" if given
       end
       found
+    end
+
+    # The definitions without those that say their name nowhere and are
+    # another of a kind that an earlier one has: a rule that asks for the
+    # first place and tells them by their kind alone never comes to one.
+    # Where any call of the app may define a method, each call is one of
+    # them, and a rule that asks for each name read them all each time.
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs &kind: (Redefined::Definition) -> untyped
+    #: (Array[Redefined::Definition]) { (Redefined::Definition) -> untyped } -> Array[Redefined::Definition]
+    def self.first_unnamed(definitions, &kind)
+      seen = Set.new #: Set[untyped]
+      definitions.select { |each| each.names || seen.add?(kind.call(each)) }
     end
 
     # The labels of the definitions that hand on a module or a block.

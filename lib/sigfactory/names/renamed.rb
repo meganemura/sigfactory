@@ -8,6 +8,8 @@ require_relative "folds"
 require_relative "given_names"
 require_relative "../literal"
 require_relative "../outline"
+require_relative "list_prepends"
+require_relative "string_bodies"
 
 module Sigfactory
   # The app's other names for the methods of Ruby that change a class or
@@ -30,7 +32,9 @@ module Sigfactory
   #
   # One of Ruby's names that a literal gives in parts or by an escape, as
   # `:"ex\x74end"` does, is written out first, since each reader looks for
-  # the word before it parses a text.
+  # the word before it parses a text. And a `prepend` that adds to a list or
+  # a string goes by another word (ListPrepends), and a string that a class
+  # body ran as code is the block that does the same (StringBodies).
   class Renamed
     # The methods of Ruby that the readers look for by name. GivenNames gives
     # its own list, since a name missing here hides a caller from it.
@@ -74,14 +78,20 @@ module Sigfactory
     # @rbs @names: Hash[Symbol, Symbol]
     # @rbs @open: Set[String]
     # @rbs @shown: Hash[String, String]
+    # @rbs @lists: ListPrepends
+    # @rbs @bodies: StringBodies
 
+    # evaluations is what the booted app says of the strings (Facts).
     # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> void
-    def initialize(texts)
+    # @rbs evaluations: Hash[String, Array[String]]
+    #: (Hash[String, String], ?Hash[String, Array[String]]) -> void
+    def initialize(texts, evaluations = {})
       @names = {}
       @open = Set.new
       @shown = {}
+      @bodies = StringBodies.new(evaluations)
       texts = shown(texts)
+      @lists = ListPrepends.new(texts)
       trees = texts.filter_map { |path, text| [path, Prism.parse(text).value] if text.valid_encoding? && text.match?(HINT) && text.match?(WORDS) } #: Array[[String, Prism::Node]]
       trees.each { |path, tree| read(path, tree) }
       # A name may be given to a name of the app's own.
@@ -96,15 +106,22 @@ module Sigfactory
     end
 
     # The texts with Ruby's names in place of the app's. The same object
-    # where the app gives none and hides none.
+    # where the app gives none and hides none. lists is false for a reader
+    # that hands the texts on to a checker, for which String has no unshift
+    # (ListPrepends).
     # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> Hash[String, String]
-    def plain(texts)
+    # @rbs lists: bool
+    #: (Hash[String, String], ?lists: bool) -> Hash[String, String]
+    def plain(texts, lists: true)
       texts = shown(texts)
-      return texts if @names.empty? && @open.empty?
-
-      texts.to_h { |path, text| [path, plain_text(path, text)] }
+      texts = texts.to_h { |path, text| [path, plain_text(path, text)] } unless @names.empty? && @open.empty?
+      lists ? @lists.plain(texts) : texts
     end
+
+    # The checker's calls with the names that the texts of #plain have.
+    # @rbs calls: Array[Parameters::Call]
+    #: (Array[Parameters::Call]) -> Array[Parameters::Call]
+    def called(calls) = @lists.called(calls)
 
     private
 
@@ -112,6 +129,7 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> Hash[String, String]
     def shown(texts)
+      texts = @bodies.plain(texts)
       changed = texts.filter_map do |path, text|
         next unless text.valid_encoding? && text.match?(HIDDEN)
 

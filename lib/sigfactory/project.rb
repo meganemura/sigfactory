@@ -27,6 +27,7 @@ require_relative "checker/templates"
 require_relative "checker/declared_overloads"
 require_relative "checker/library_files"
 require_relative "checker/rake_files"
+require_relative "raises"
 require_relative "reader_tests"
 require_relative "doubts/reassigned"
 require_relative "unchecked"
@@ -320,6 +321,7 @@ module Sigfactory
     # @rbs @silent: { tests: bool, scripts: bool }
     # @rbs @db: bool
     # @rbs @scripts: bool
+    # @rbs @beside: Set[String]
     # @rbs @known: ^(String) -> bool
     # @rbs @self_of: ^(String) -> String?
     # @rbs @instance_of: ^(String) -> String?
@@ -446,6 +448,7 @@ module Sigfactory
       @apart = false
       @db = false
       @scripts = false
+      @beside = Set.new #: Set[String]
       @tests_unread = nil
       @silent = { tests: false, scripts: false }
       @known = ->(_) { false } #: ^(String) -> bool
@@ -540,14 +543,18 @@ module Sigfactory
 
     # Reads the app's other Ruby too (Project#scripts), in the same target
     # as the tests, as config/sigfactory.rb's check_scripts says. Whether it
-    # changed what the checker reads.
+    # changed what the checker reads. The files that never run beside the
+    # app (ToolFiles) are left out: a deploy script calls the names of its
+    # tool, and what it defines answers nothing in the app.
     # @rbs on: bool
-    #: (bool) -> bool
-    def checking_scripts(on)
-      return false if on == @scripts
+    # @rbs beside: Set[String]
+    #: (bool, ?beside: Set[String]) -> bool
+    def checking_scripts(on, beside: Set.new)
+      return false if on == @scripts && beside == @beside
 
       before = @steepfile
       @scripts = on
+      @beside = beside
       @tests_unread = nil
       reading(@libraries)
       @steepfile != before
@@ -570,7 +577,7 @@ module Sigfactory
     def only_read
       return Set.new if @silent.values.none?
 
-      told = widen(written_steepfile, tests: @tests && !@silent[:tests], db: @db, scripts: @scripts && !@silent[:scripts]).first
+      told = widen(written_steepfile, tests: @tests && !@silent[:tests], db: @db, scripts: @scripts && !@silent[:scripts], beside: @beside).first
       read = checked_files
       kept = @only_read
       return kept.last if kept && kept.first == [told, read]
@@ -905,7 +912,7 @@ module Sigfactory
     # @rbs text: String
     #: (String) -> String
     def with_tests(text)
-      widened, reason = widen(text, tests: @tests, db: @db, scripts: @scripts)
+      widened, reason = widen(text, tests: @tests, db: @db, scripts: @scripts, beside: @beside)
       @tests_unread = reason
       widened
     end
@@ -926,8 +933,9 @@ module Sigfactory
     # @rbs tests: bool
     # @rbs db: bool
     # @rbs scripts: bool
-    #: (String, tests: bool, db: bool, scripts: bool) -> [String, String?]
-    def widen(text, tests:, db:, scripts:)
+    # @rbs beside: Set[String] -- the scripts to leave out
+    #: (String, tests: bool, db: bool, scripts: bool, ?beside: Set[String]) -> [String, String?]
+    def widen(text, tests:, db:, scripts:, beside: Set.new)
       steep = steep_of(text)
       loader = Steep::Services::FileLoader.new(base_dir: Pathname(@root))
       checked = steep.targets.to_h do |target|
@@ -940,7 +948,7 @@ module Sigfactory
       wanted = [*(%w[test spec] if tests), *("db" if db)] #: Array[String]
       folders = wanted.select { |folder| File.directory?(File.join(@root, folder)) && checked.values.flatten.none? { _1.start_with?("#{folder}/") } }
       read = checked.values.flatten.to_set
-      files = scripts ? self.scripts.reject { read.include?(_1) } : [] #: Array[String]
+      files = scripts ? self.scripts.reject { read.include?(_1) || beside.include?(_1) } : [] #: Array[String]
       tests = folders & %w[test spec]
       return [Steepfile.with_checks(text, app.first, folders + files), nil] if tests.empty? || !@apart
 
@@ -2429,8 +2437,10 @@ module Sigfactory
 
     # The methods whose bot says the call never returns: Kernel#raise and
     # its alias fail raise in every case, so nothing after one runs and it
-    # gives no value. Other bot calls, such as loop, can end and give one.
-    RAISING = %w[::Kernel#raise ::Kernel#fail].freeze #: Array[String]
+    # gives no value. So does a method of a library whose body, which a
+    # shipped contract holds, ends in raise (Raises::LIBRARY). Other bot
+    # calls, such as loop, can end and give one.
+    RAISING = (%w[::Kernel#raise ::Kernel#fail] + Raises::LIBRARY.map { "::#{_1}" }).freeze #: Array[String]
 
     # The kinds of call Steep's typing records, as Parameters names them.
     CALL_KINDS = {

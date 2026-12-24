@@ -494,8 +494,9 @@ module Sigfactory
     # @rbs aliases: Hash[Symbol | Regexp, Symbol]?
     # @rbs procs: bool
     # @rbs gem_bin: bool
-    # : (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?, ?aliases: Hash[Symbol | Regexp, Symbol]?, ?procs: bool, ?gem_bin: bool) -> Array[Definition]
-    def self.runners: (Array[[ String, Prism::Node ]], Hash[String, Array[Symbol]]?, ?aliases: Hash[Symbol | Regexp, Symbol]?, ?procs: bool, ?gem_bin: bool) -> Array[Definition]
+    # @rbs own: ^(String) -> bool
+    # : (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?, ?aliases: Hash[Symbol | Regexp, Symbol]?, ?procs: bool, ?gem_bin: bool, ?own: ^(String) -> bool) -> Array[Definition]
+    def self.runners: (Array[[ String, Prism::Node ]], Hash[String, Array[Symbol]]?, ?aliases: Hash[Symbol | Regexp, Symbol]?, ?procs: bool, ?gem_bin: bool, ?own: ^(String) -> bool) -> Array[Definition]
 
     # The places that make a proc of a value whose name the texts do not
     # show (BlockSymbols), each a definition of any name on any owner, since
@@ -566,11 +567,28 @@ module Sigfactory
     # call or the value of a local that is read only as the receiver of
     # calls, where the write is a statement whose value nothing takes. Any
     # other mention, as a subclass, a constant held in a value,
-    # or the class's name in a string or a comment, may hand a template to
-    # any receiver.
+    # or the class's name in a string, may hand a template to
+    # any receiver. The word that opens and closes a heredoc (`<<~ERB`) is no
+    # part of its string and names nothing, and neither does a word in a text
+    # for people or a shell (`step "Style: ERB"`).
     # @rbs trees: Array[[String, Prism::Node]]
     # : (Array[[String, Prism::Node]]) -> Hash[String, Array[Symbol]]?
     def self.templates: (Array[[ String, Prism::Node ]]) -> Hash[String, Array[Symbol]]?
+
+    # The words that open and close the heredocs of a text.
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Array[String]
+    def self.heredoc_words: (Prism::Node) -> Array[String]
+
+    # The strings of a text that name no class: a command for a shell, and a
+    # text for people. A constant's name holds no space, but code can cut one
+    # out of a longer string (`"ERB,Haml".split(",")`), so a text for people
+    # is only what stands as an argument of a call with no receiver whose
+    # method the app does not write (`step "Style: ERB"`, `raise "No ERB"`).
+    # @rbs tree: Prism::Node
+    # @rbs trees: Array[[String, Prism::Node]]
+    # : (Prism::Node, Array[[String, Prism::Node]]) -> Array[String]
+    def self.prose: (Prism::Node, Array[[ String, Prism::Node ]]) -> Array[String]
 
     # The local writes of a text whose own value nothing takes: a statement
     # that is not the last of its body, or any statement at the top of the
@@ -964,6 +982,10 @@ module Sigfactory
     # @rbs trees: Array[Prism::Node]
     # : (Array[Prism::Node]) -> Set[Symbol]
     def self.assigned_constants: (Array[Prism::Node]) -> Set[Symbol]
+
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Set[Symbol]
+    def self.assigned_in: (Prism::Node) -> Set[Symbol]
 
     # The constants written once in all the texts, each to a frozen
     # literal array, by name. A constant written twice, anywhere,

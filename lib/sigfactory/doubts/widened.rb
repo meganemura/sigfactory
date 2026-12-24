@@ -34,6 +34,7 @@ module Sigfactory
     # @rbs @stands: Set[[String, Integer]]
     # @rbs @lines: Hash[String, Hash[Integer, [String, String]]]
     # @rbs @constants: Set[Symbol]
+    # @rbs @kept: Set[Symbol]
     # @rbs @apart: ^(String) -> bool
 
     # A def that reads a changed collection: unsafe has the names, as
@@ -102,10 +103,12 @@ module Sigfactory
     TESTED = /\A::(?:Array|Hash|Set|Range|Enumerable|Enumerator(?:::Lazy)?|ActiveRecord::[\w:]+|[\w:]+::ActiveRecord_(?:Relation|AssociationRelation|Associations_CollectionProxy))#/ #: Regexp
 
     # @rbs constants: Set[Symbol] -- the constants whose name, on any owner, is a class or a module
+    # @rbs kept: Set[Symbol] -- the constants whose list or table the texts leave as it is written (ConstantElements)
     # @rbs apart: ^(String) -> bool -- whether an object of the class is no collection and gives none unasked
-    #: (?constants: Set[Symbol], ?apart: ^(String) -> bool) -> void
-    def initialize(constants: Set.new, apart: ->(_) { false })
+    #: (?constants: Set[Symbol], ?kept: Set[Symbol], ?apart: ^(String) -> bool) -> void
+    def initialize(constants: Set.new, kept: Set.new, apart: ->(_) { false })
       @constants = constants
+      @kept = kept
       @apart = apart
       @types = {}
       @notes = {}
@@ -516,7 +519,8 @@ module Sigfactory
     # Whether a node gives a value that something outside the def may hold:
     # a constant, a global, what a block or a method above gives, or a call
     # that is not one of Ruby's own. What Ruby's own give comes from their
-    # receiver and arguments, which are nodes of their own here.
+    # receiver and arguments, which are nodes of their own here. A constant
+    # whose list no code changes or hands on is no changed collection.
     # @rbs node: Prism::Node
     # @rbs above: Hash[Prism::Node, Prism::Node]
     # @rbs rows: Hash[[Integer, String], Array[Parameters::Call]]
@@ -524,7 +528,7 @@ module Sigfactory
     def outside?(node, above, rows)
       case node
       when Prism::ConstantReadNode, Prism::ConstantPathNode
-        !above[node].is_a?(Prism::ConstantPathNode)
+        !above[node].is_a?(Prism::ConstantPathNode) && !(node.name && @kept.include?(node.name))
       when Prism::GlobalVariableReadNode, Prism::ClassVariableReadNode, Prism::YieldNode, Prism::SuperNode, Prism::ForwardingSuperNode
         true
       when Prism::CallNode

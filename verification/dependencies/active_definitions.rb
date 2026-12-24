@@ -47,7 +47,8 @@ module ActiveDefinitions
   #              of its own when it is on the list. A reached method is
   #              displaced in this case, since its marker sits in a def that
   #              does not run, unless the owner answers another name with
-  #              that def (aliased)
+  #              that def (aliased), or the two defs are the arms of one `if`
+  #              and the one that answers is reached too (other_arm?)
   #   absent     the owner is not loaded in this process
   #   unsettled  the key's nesting does not say which object owns the method,
   #              as for a def in a block
@@ -116,7 +117,8 @@ module ActiveDefinitions
     return result.("displaced", "defined again at #{at}, by something that is not a def of that name") unless found&.key&.sub(/@\d+\z/, "") == base
     if found.key != method
       kept = reached && aliased(active, target, method)
-      return result.(reached ? "displaced" : "inactive", "#{found.key} answers") unless kept
+      other = reached&.key?("#{gem} #{path} #{found.key}") && other_arm?(File.read(file), method, found.key)
+      return result.(reached && !other ? "displaced" : "inactive", "#{found.key} answers") unless kept
       found = kept
     end
     if reached && reached.fetch(key) != found.digest
@@ -145,6 +147,29 @@ module ActiveDefinitions
       return found if found && found.key == method
     end
     nil
+  end
+
+  # Whether two defs of a file are the arms of one `if`, as Active Support
+  # writes SecurityUtils#fixed_length_secure_compare once for an openssl that
+  # has the method and once for none. A process holds only one of them, so
+  # the one that answers displaced nothing. A contract that reads the method
+  # names both, and the one that runs has a finding of its own.
+  def self.other_arm?(source, one, other)
+    lines = MethodDigests.methods(source).to_h { [_1.key, _1.first] }
+    pair = [lines[one], lines[other]]
+    return false unless pair.all?
+    nodes = [Prism.parse(source).value] #: Array[Prism::Node]
+    nodes.each do |node|
+      nodes.concat(node.compact_child_nodes)
+      after = case node
+      when Prism::IfNode then node.subsequent
+      when Prism::UnlessNode then node.else_clause
+      end
+      next unless after.is_a?(Prism::ElseNode)
+      arms = [node.statements, after.statements].map { |arm| arm ? arm.body.grep(Prism::DefNode).map { _1.location.start_line } : [] }
+      return true if pair.zip(arms).all? { |line, arm| arm.include?(line) } || pair.zip(arms.reverse).all? { |line, arm| arm.include?(line) }
+    end
+    false
   end
 
   # A module prepended to the owner answers the name first. That leaves the

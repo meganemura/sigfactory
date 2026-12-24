@@ -1755,14 +1755,24 @@ module Sigfactory
     # : (Array[String], Array[String], ?LibraryCache) -> Hash[String, Array[Array[String?]?]]
     def self.library_calls: (Array[String], Array[String], ?LibraryCache) -> Hash[String, Array[Array[String?]?]]
 
+    # What the texts say whatever methods are asked about. One run reads the
+    # app up to three times, each time with more methods, and a change of the
+    # app asks about others, while the texts stay the same.
+    # @rbs texts: Array[String]
+    # @rbs key: String
+    # @rbs cache: LibraryCache
+    # : (Array[String], String, LibraryCache) -> LibraryCalls::Shared
+    def self.shared_of: (Array[String], String, LibraryCache) -> LibraryCalls::Shared
+
     # The same for methods whose answers may widen one another, from the
     # texts.
     # @rbs methods: Array[String]
-    # @rbs texts: Enumerable[String]
+    # @rbs texts: Array[String]
     # @rbs selves: Set[String]
     # @rbs classes: ClassesAbove
-    # : (Array[String], Enumerable[String], Set[String], ClassesAbove) -> Hash[String, Array[Array[String?]?]]
-    def self.calls_among: (Array[String], Enumerable[String], Set[String], ClassesAbove) -> Hash[String, Array[Array[String?]?]]
+    # @rbs shared: LibraryCalls::Shared
+    # : (Array[String], Array[String], Set[String], ClassesAbove, LibraryCalls::Shared) -> Hash[String, Array[Array[String?]?]]
+    def self.calls_among: (Array[String], Array[String], Set[String], ClassesAbove, LibraryCalls::Shared) -> Hash[String, Array[Array[String?]?]]
 
     # The methods of the app's own that take an argument and that code outside
     # the app may run, each as its name and what it takes: the public ones, and
@@ -1863,15 +1873,53 @@ module Sigfactory
     # : (String, Inputs) -> Hash[String, String]
     def self.installations: (String, Inputs) -> Hash[String, String]
 
+    # The line that opens a heredoc for a class to run as code, with the word
+    # that closes it.
+    EVALUATED: Regexp
+
+    # For each such string of the files that the app loads, by the line it
+    # opens on, the classes that hold a method made on its lines. The place
+    # of a method is the one the string is given (`__FILE__, __LINE__ + 1`),
+    # or "(eval at file:line)". A string is left out where nothing it made is
+    # left, or where a class with no name holds a method of it.
+    # @rbs root: String
+    # @rbs inputs: Inputs
+    # : (String, Inputs) -> Hash[String, Array[String]]
+    def self.evaluations: (String, Inputs) -> Hash[String, Array[String]]
+
+    # The class or module, with a dot after the name of the one whose own
+    # object the methods are on, or nil where it has no name.
+    # @rbs mod: Module
+    # : (Module) -> String?
+    def self.holder: (Module) -> String?
+
     # The options the app sets on Rails.application.config that no class
     # defines, such as `config.app_version = ...`: Rails keeps them in one
     # table and answers each by method_missing.
     # : () -> Array[String]
     def self.config_options: () -> Array[String]
 
+    self.@stopped: Array[String]?
+
+    # The files that raised as their constant was asked for, by real path.
+    # : () -> Array[String]
+    def self.stopped: () -> Array[String]
+
+    # Whether the constant of a file or a folder that the autoloaders know
+    # is there. eager_load loaded all that production loads, so one that
+    # raises is under a directory that is only an autoload path, such as
+    # `lib` with a script of a deploy tool in it. No process loads the file
+    # until its constant is asked for, so it is left out, with a line that
+    # says so, and read as source.
+    # @rbs path: String
+    # @rbs cpath: String
+    # : (String, String) -> bool
+    def self.loads?: (String, String) -> bool
+
     # The files under the autoloaded directories that the autoloaders
-    # ignore, such as lib/ext with `autoload_lib(ignore: ...)`. The app
-    # requires them itself, if at all, so sigfactory reads them as source.
+    # ignore, such as lib/ext with `autoload_lib(ignore: ...)`, and those
+    # that raise. The app requires them itself, if at all, so sigfactory
+    # reads them as source.
     # @rbs root: String
     # @rbs inputs: Inputs
     # : (String, Inputs) -> Array[String]
@@ -3138,6 +3186,29 @@ module Sigfactory
       # @rbs declared: Set[String]?
       # : (Set[String], Set[String], Set[String]?) -> Array[Hash[Symbol, untyped]]
       def views: (Set[String], Set[String], Set[String]?) -> Array[Hash[Symbol, untyped]]
+
+      # The view Action View makes for a test. Its controller stands right
+      # below Action Controller's base, so it holds what Rails gives every such
+      # class: the helpers of the base and, where the app includes all of them,
+      # each helper of its folders (ActionController::Railties::Helpers). The
+      # test class may not be loaded here, so the modules are put together as
+      # that hook does, on a module of our own. RSpec puts ApplicationHelper on
+      # the view where there is one. nil where another def than Rails' own
+      # makes the view of the base.
+      # @rbs helpers: Set[String]
+      # @rbs own: Set[String]
+      # @rbs declared: Set[String]?
+      # : (Set[String], Set[String], Set[String]?) -> Hash[Symbol, untyped]?
+      def tested_view: (Set[String], Set[String], Set[String]?) -> Hash[Symbol, untyped]?
+
+      # What a view answers whose helper module has these ancestors.
+      # @rbs owner: String
+      # @rbs ancestors: Array[untyped]
+      # @rbs helpers: Set[String]
+      # @rbs own: Set[String]
+      # @rbs declared: Set[String]?
+      # : (String, Array[untyped], Set[String], Set[String], Set[String]?) -> Hash[Symbol, untyped]
+      def view_row: (String, Array[untyped], Set[String], Set[String], Set[String]?) -> Hash[Symbol, untyped]
 
       # Whether the name is a class or module the process holds by it.
       # @rbs name: String

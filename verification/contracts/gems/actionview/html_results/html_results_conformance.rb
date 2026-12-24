@@ -44,11 +44,12 @@ Contracts::Conformance.run("html_results", plan: :required) do |check|
       "html_safe" => ["<br>".html_safe],
       "plus" => [buffer + "&", "<i>".html_safe.concat("&"), "<i>".html_safe.safe_concat("&")],
       "tag" => [page.tag("br"), page.tag(:form, { id: "order" }, true), page.tag],
-      "elements" => [page.tag.div("Paid", class: "note"), page.tag.div { "Paid" }, page.tag.br, page.tag.circle],
+      "elements" => [page.tag.div("Paid", class: "note"), page.tag.div { "Paid" }, page.tag.br, page.tag.circle, page.tag.price_list("Paid", id: 1), page.tag.price_list { "Paid" }],
       "content_tag" => [page.content_tag(:p, "Paid", class: "note"), page.content_tag(:p) { "Paid" }],
       "raw" => [page.raw("<b>"), page.raw(:paid), page.raw(nil), page.raw(buffer)],
       "safe_join" => [page.safe_join(["<b>", buffer], ", "), page.safe_join([])],
       "link_to" => [page.link_to("Order", "/orders/1"), page.link_to("/orders/1", class: "row") { "Order" }],
+      "button_tag" => [page.button_tag, page.button_tag("Pay", class: "row"), page.button_tag(class: "row") { "Pay" }],
       "image_tag" => [page.image_tag("/logo.png", alt: "Shop")],
       "button_to" => [page.button_to("Pay", "/orders/1"), page.button_to("/orders/1", method: :get) { "Pay" }, prevented.() { page.button_to("Pay", "/orders/1") }],
       "form_with" => [page.form_with(url: "/orders"), page.form_with(url: "/orders") { "Pay" }, prevented.() { page.form_with(url: "/orders") }]
@@ -66,6 +67,10 @@ Contracts::Conformance.run("html_results", plan: :required) do |check|
       builder = page.tag
       made = builder.public_methods(false) - %i[attributes tag_options content_tag_string]
       made.size > 100 && made.all? { |name| [builder.public_send(name), builder.public_send(name, class: nil) { nil }].all? { _1.instance_of?(ActiveSupport::SafeBuffer) } }
+    end
+    check.holds("a name that HTML does not have, and one that Kernel keeps private, is an element that no method of the builder answers") do
+      builder = page.tag
+      !builder.class.method_defined?(:price_list) && !builder.class.method_defined?(:format) && builder.format == "<format></format>"
     end
     check.holds("the block of an element decides what is in the buffer, and not what the element gives") do
       [nil, 7, page].all? { |value| page.tag.div { value }.instance_of?(ActiveSupport::SafeBuffer) }

@@ -70,6 +70,13 @@ Contracts::Conformance.run("spec_groups", on: :archives, dependencies_of: %w[rsp
     controller = example.controller
     controller.extend(routes.url_helpers)
     check.holds("a route of the test controller reaches the group") { example.parcel_path == "/parcel" }
+    # The module the group names is on the view, and so is what a class right
+    # below Action Controller's base has: the test controller's own helpers.
+    view = example.helper
+    check.holds("helper gives the view of the test, with the helper of the group") { view.is_a?(ActionView::Base) && view.parcel_label == "parcel" && view.equal?(example.send(:view)) }
+    held = ActionView::TestCase::TestController._helpers.ancestors
+    check.holds("the view holds each helper of the test controller") { held.all? { view.singleton_class.include?(_1) || _1.instance_methods(false).empty? } }
+    check.holds("the test controller stands right below the base") { ActionView::TestCase::TestController.superclass.equal?(ActionController::Base) }
   end
   explicit = { file_path: "./spec/requests/parcel_spec.rb", type: :helper }
   config.apply_derived_metadata_to(explicit)

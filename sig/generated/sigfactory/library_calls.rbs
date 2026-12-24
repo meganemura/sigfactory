@@ -221,6 +221,42 @@ module Sigfactory
     # : (LibraryValues) -> Array[Regexp]
     def self.about: (LibraryValues) -> Array[Regexp]
 
+    # What the texts of the libraries say whatever names are asked about: the
+    # names they give a send (renames), the constants that hold a list or a
+    # hash (tables), the modules with a fold's name of their own (injectors),
+    # and which texts, by their place, may call by a name that stands
+    # elsewhere.
+    class Shared < Data
+      attr_reader renames(): Array[Symbol]
+
+      attr_reader tables(): Hash[Symbol, bool]
+
+      attr_reader injectors(): Set[[ String, Symbol ]]
+
+      attr_reader open(): Array[Integer]
+
+      def self.new: (Array[Symbol] renames, Hash[Symbol, bool] tables, Set[[ String, Symbol ]] injectors, Array[Integer] open) -> instance
+                  | (renames: Array[Symbol], tables: Hash[Symbol, bool], injectors: Set[[ String, Symbol ]], open: Array[Integer]) -> instance
+
+      def self.members: () -> [ :renames, :tables, :injectors, :open ]
+
+      def members: () -> [ :renames, :tables, :injectors, :open ]
+    end
+
+    class Shared
+      # From what `kept` gave, as JSON gives it back.
+      # @rbs row: Hash[String, untyped]
+      # : (Hash[String, untyped]) -> Shared
+      def self.from: (Hash[String, untyped]) -> Shared
+
+      # : () -> Hash[String, untyped]
+      def kept: () -> Hash[String, untyped]
+    end
+
+    # @rbs texts: Array[String]
+    # : (Array[String]) -> Shared
+    def self.shared: (Array[String]) -> Shared
+
     # The texts whose literals may spell one of the names: whole, by escapes,
     # or in part, as `"lo\#{x}"` does.
     # @rbs names: Array[String]
@@ -297,6 +333,8 @@ module Sigfactory
 
     # A fold's name called on a constant, as `Rails::Injector.inject(entry)`.
     INJECTED: Regexp
+
+    FOLDS: Array[String]
 
     # The modules and classes, by the paths that calls write, that define an
     # `inject` or a `reduce` of their own for themselves. A call on one is no

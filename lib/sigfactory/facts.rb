@@ -51,6 +51,7 @@ module Sigfactory
     :expansions, #: Hash[String, Array[Hash[String, String]]]?
     :patches, #: Array[Facts::Patch]
     :views, #: Array[Facts::View]
+    :tested_view, #: Facts::View?
     :controllers, #: Array[Facts::Controller]
     :templates, #: Array[Facts::Template]
     :config_options, #: Array[String]
@@ -63,6 +64,10 @@ module Sigfactory
     :core_places, #: Facts::CorePlaces?
     :every_answers, #: Hash[String, Facts::EveryAnswer]?
     :name_definers, #: Array[NameDefiners::Definer]
+    # For each string that a class body runs as code (StringBodies), by the
+    # place it opens at, the classes whose methods Ruby says are written in
+    # it. A method of a class's own object has a dot after the class.
+    :evaluations, #: Hash[String, Array[String]]
     :nil_answers, #: Array[String]?
     :class_answers, #: Array[String]?
     :other_holders, #: Array[String]
@@ -90,7 +95,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 135 #: Integer
+    FORMAT = 137 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -896,11 +901,19 @@ end
     # the app's helper modules they mix in, by name, nearest first, and the
     # methods helper_method hands them from the controller. owner is the
     # controller or the mailer, as "::Name".
+    # The tested view of the facts is the one that Action View makes for a
+    # test, whose controller is ActionView::TestCase::TestController: nil
+    # where a method that makes it is not Rails's own.
     View = Data.define(
       :owner, #: String
       :helpers, #: Array[String]
       :helper_methods #: Array[Method]
     )
+
+    class View
+      #: () -> Hash[Symbol, untyped]
+      def to_json_value = { owner: owner, helpers: helpers, helper_methods: helper_methods.map(&:to_json_value) }
+    end
 
     # Something sigfactory leaves untyped, why, and what the app can do about
     # it. A class or module of a library that no signature the app reads
@@ -1263,12 +1276,14 @@ end
         core_places: core_places&.to_h,
         every_answers: every_answers&.transform_values(&:to_h),
         name_definers: name_definers.map(&:to_h),
+        evaluations: evaluations,
         nil_answers: nil_answers,
         class_answers: class_answers,
         other_holders: other_holders,
         odd_defaults: odd_defaults,
         library_writes: library_writes,
-        views: views.map { { owner: _1.owner, helpers: _1.helpers, helper_methods: _1.helper_methods.map(&:to_json_value) } },
+        views: views.map(&:to_json_value),
+        tested_view: tested_view&.to_json_value,
         controllers: controllers.map { _1.to_h.merge(callbacks: _1.callbacks.map(&:to_h), arounds: _1.arounds.map(&:to_h), defined: _1.defined.transform_values(&:to_h)) },
         templates: templates.map(&:to_h),
         answers: answers.map(&:to_json_value),
@@ -1408,12 +1423,14 @@ end
           core_places: self["core_places"].value.nil? ? nil : self["core_places"].then { |found| CorePlaces.new(asked: found.fetch("asked", String), replaced: found.fetch("replaced", Hash).to_h { |name, _| [name, found["replaced"].names(name)] }) },
           every_answers: self["every_answers"].value.nil? ? nil : fetch("every_answers", Hash).keys.to_h { |name| [name, self["every_answers"][name].every_answer] },
           name_definers: each("name_definers") { _1.name_definer },
+          evaluations: fetch("evaluations", Hash).to_h { |place, held| [place, Reader.new(held, "facts.evaluations[#{place.inspect}]").as(Array).map { |one| Reader.new(one, "facts.evaluations[#{place.inspect}]").as(String) }] },
           nil_answers: self["nil_answers"].value.nil? ? nil : each("nil_answers") { _1.as(String) },
           class_answers: self["class_answers"].value.nil? ? nil : each("class_answers") { _1.as(String) },
           other_holders: each("other_holders") { _1.as(String) },
           odd_defaults: self["odd_defaults"].value.nil? ? nil : each("odd_defaults") { _1.as(String) },
           library_writes: self["library_writes"].value.nil? ? nil : self["library_writes"].then { |found| fetch("library_writes", Hash).keys.to_h { [_1, found.fetch(_1, String)] } },
-          views: each("views") { View.new(owner: _1.fetch("owner", String), helpers: _1.each("helpers") { |name| name.as(String) }, helper_methods: _1.each("helper_methods") { |method| method.defined_method }) },
+          views: each("views") { _1.view },
+          tested_view: self["tested_view"].value.nil? ? nil : self["tested_view"].view,
           controllers: each("controllers") { _1.controller },
           templates: each("templates") { _1.template },
           answers: each("answers") { _1.answer },
@@ -1533,6 +1550,11 @@ end
           gem_methods: each("gem_methods") { _1.as(String) },
           delivered_later: optional("delivered_later", String)
         )
+      end
+
+      #: () -> View
+      def view
+        View.new(owner: fetch("owner", String), helpers: each("helpers") { _1.as(String) }, helper_methods: each("helper_methods", &:defined_method))
       end
 
       #: () -> Method

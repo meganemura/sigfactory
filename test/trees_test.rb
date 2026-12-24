@@ -27,4 +27,28 @@ class TreesTest < Minitest::Test
     text = "#{LONG}class"
     2.times { refute_predicate Sigfactory::Trees.of(text), :success? }
   end
+  # The answer goes with the tree, so a changed text is asked again.
+  def test_what_is_said_of_a_tree_is_asked_once
+    text = LONG.dup
+    asked = 0
+    names = -> { Sigfactory::Trees.once(Sigfactory::Trees.of(text).value, :name) { asked += 1 } }
+    2.times { names.call }
+    assert_equal 1, asked
+    text.sub!("Order", "Basket")
+    names.call
+    assert_equal 2, asked
+  end
+
+  # A tree that nothing keeps has nowhere to keep an answer.
+  def test_a_tree_of_its_own_is_asked_each_time
+    tree = Prism.parse(LONG).value
+    asked = 0
+    2.times { Sigfactory::Trees.once(tree, :name) { asked += 1 } }
+    assert_equal 2, asked
+  end
+
+  def test_nodes_gives_each_node_after_the_one_around_it
+    nodes = Sigfactory::Trees.nodes(Prism.parse("a(b { c })").value)
+    assert_equal %i[a b c], nodes.grep(Prism::CallNode).map(&:name)
+  end
 end

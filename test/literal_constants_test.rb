@@ -15,10 +15,10 @@ class LiteralConstantsTest < Minitest::Test
   VALUES = {
     "90" => "::Integer", "-1" => "::Integer", "1.5" => "::Float", "60 * 60 + 1" => "::Integer", "(2 - 1)" => "::Integer",
     '"a"' => "::String", '"a#{1}"' => "::String", '"a".freeze' => "::String", ":a" => "::Symbol", "/a/" => "::Regexp", "true" => "bool",
-    "1..2" => "::Range[::Integer]", "[1]" => "::Array[untyped]", "[1].freeze" => "::Array[untyped]",
-    '[1, "a"].freeze' => "::Array[untyped]", "[].freeze" => "::Array[untyped]", "[1, *LIST].freeze" => "::Array[untyped]",
-    "[build].freeze" => "::Array[untyped]", "[[1].freeze].freeze" => "::Array[untyped]", "[[1]].freeze" => "::Array[untyped]",
-    "{ a: 1 }" => "::Hash[untyped, untyped]", "{ a: 1 }.freeze" => "::Hash[untyped, untyped]", "{ a: 1, **rest }.freeze" => "::Hash[untyped, untyped]"
+    "1..2" => "::Range[::Integer]", "[1]" => "::Array[::Integer]", "[1].freeze" => "::Array[::Integer]",
+    '[1, "a"].freeze' => "::Array[(::Integer | ::String)]", "[].freeze" => "::Array[untyped]", "[1, *LIST].freeze" => "::Array[untyped]",
+    "[build].freeze" => "::Array[untyped]", "[[1].freeze].freeze" => "::Array[::Array[untyped]]", "[[1]].freeze" => "::Array[::Array[untyped]]",
+    "{ a: 1 }" => "::Hash[untyped, ::Integer]", "{ a: 1 }.freeze" => "::Hash[untyped, ::Integer]", '{ a: "b", c: nil }' => "::Hash[untyped, ::String?]", "{ a: 1, **rest }.freeze" => "::Hash[untyped, untyped]"
   }.freeze
 
   def test_the_type_of_each_literal
@@ -104,7 +104,7 @@ class LiteralConstantsTest < Minitest::Test
   CALLS = {
     "60.5 * 2" => "::Float", "5.minutes" => DURATION, "(-1).day" => DURATION, "1.5.hours.freeze" => DURATION, "2.months" => DURATION, "1.day + 5.minutes" => DURATION,
     "60 * 5.minutes" => DURATION, "5.minutes * 2.0" => DURATION, "5 - 1.minute" => DURATION, "5.minutes.to_i" => "::Integer", "10.megabytes" => "::Integer",
-    "1.5.megabytes" => "::Float", "[1] + [2]" => "::Array[untyped]", "%w[a].to_set.freeze" => "::Set[untyped]", "{ a: 1 }.merge(b: 2)" => "::Hash[untyped, untyped]",
+    "1.5.megabytes" => "::Float", "[1] + [2]" => "::Array[untyped]", "%w[a].to_set.freeze" => "::Set[untyped]", "{ a: 1 }.merge(b: 2)" => "::Hash[untyped, ::Integer]",
     "{ a: 1 }.merge({ b: 2 }).keys" => "::Array[untyped]", "Rails.root.join(\"a\", \"b\")" => "::Pathname", "Rails.public_path.join(\"a\").freeze" => "::Pathname"
   }.freeze
 
@@ -116,7 +116,7 @@ class LiteralConstantsTest < Minitest::Test
   # Each may put another method in the place of the one the type stands on.
   def test_another_method_of_the_name_takes_the_type
     shop = "class Shop\n  WAIT = 5.minutes\n  ALL = { a: 1 }.merge(b: 2)\n  LIMIT = 3\nend\n"
-    all = { "Shop::WAIT" => DURATION, "Shop::ALL" => "::Hash[untyped, untyped]", "Shop::LIMIT" => "::Integer" }
+    all = { "Shop::WAIT" => DURATION, "Shop::ALL" => "::Hash[untyped, ::Integer]", "Shop::LIMIT" => "::Integer" }
     assert_equal all, types(shop, "go(minutes: 5, merge: 1)", "[{}].map(&:merge)")
     ["class Integer\n  def minutes = 1\nend", "Integer.define_method(:minutes) { 1 }", "class Integer\n  attr_reader :minutes\nend", "Integer.alias_method(:minutes, :to_s)",
      "class Integer\n  alias minutes to_s\nend", "Integer.class_eval(\"def minutes = 1\")"].each { assert_equal all.except("Shop::WAIT"), types(shop, _1), _1 }
@@ -316,14 +316,18 @@ class LiteralConstantsTest < Minitest::Test
   # two names on three owners, then run: every read, whenever it runs,
   # gives a value of the type.
   OWNERS = %w[Base Kid Outer].freeze
-  SAMPLES = ["1", "2", ":a", '"s"', "[1].freeze", '["x"].freeze', "[]", "nil", "3 * 4", "{ a: 1 }.freeze"].freeze
+  SAMPLES = ["1", "2", ":a", '"s"', "[1].freeze", '["x"].freeze', "[]", "nil", "3 * 4", "{ a: 1 }.freeze", '["y", nil]', '{ a: "z" }'].freeze
 
   def holds?(type, value)
     case type
+    when "untyped" then true
+    when "nil" then value.nil?
     when "bool" then [true, false].include?(value)
-    when /\A::(Array)\[(.*)\]\z/ then value.is_a?(Array) && (::Regexp.last_match(2) == "untyped" || value.all? { holds?(::Regexp.last_match(2), _1) })
-    when /\A::Hash\[(.*), (.*)\]\z/ then value.is_a?(Hash)
-    else type.split(" | ").any? { value.is_a?(Object.const_get(_1)) }
+    when /\A::Array\[(.*)\]\z/ then value.is_a?(Array) && value.all? { holds?($1, _1) }
+    when /\A::Hash\[untyped, (.*)\]\z/ then value.is_a?(Hash) && value.values.all? { holds?($1, _1) }
+    when /\A\((.*)\)\z/ then $1.split(" | ").any? { holds?(_1, value) }
+    when /\A(.*)\?\z/ then value.nil? || holds?($1, value)
+    else value.is_a?(Object.const_get(type))
     end
   end
 
@@ -334,11 +338,13 @@ class LiteralConstantsTest < Minitest::Test
         owner = tc.draw(sampled_from(OWNERS))
         name = tc.draw(sampled_from(%w[ONE TWO]))
         value = tc.draw(sampled_from(SAMPLES))
-        kind = tc.draw(sampled_from(%i[body body body set path send remove]))
+        kind = tc.draw(sampled_from(%i[body body body set path send remove change hand]))
         case kind
         when :body then "class #{owner}\n  #{name} = #{value}\nend"
         when :set then "#{owner}.const_set(:#{name}, #{value})"
         when :path then "#{owner}::#{name} = #{value}"
+        when :change then "(#{owner}::#{name}.is_a?(Hash) ? #{owner}::#{name}.store(:late, :late) : #{owner}::#{name}.push(:late)) rescue nil"
+        when :hand then "[#{owner}.const_get(:#{name})].each { |held| held.is_a?(Hash) ? held.store(:late, :late) : held.push(:late) } rescue nil"
         when :send then "#{owner}.send(:const_set, :#{name}, #{value})"
         else "#{owner}.send(:remove_const, :#{name}) if #{owner}.const_defined?(:#{name}, false)"
         end

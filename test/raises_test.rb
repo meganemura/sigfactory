@@ -211,4 +211,18 @@ class RaisesTest < Minitest::Test
     refute Sigfactory::Raises.lines("a.rb" => "Tag.create!(tag: \"\#{word}_\#{i}\")").open
     assert Sigfactory::Raises.lines("a.rb" => "Object.send(\"const_\#{verb}\", :Q, Thread)").open
   end
+
+  def test_a_name_of_a_library_is_free_where_no_text_gives_it
+    names = %w[reject_unauthorized_connection]
+    assert_equal names, Sigfactory::Raises.free({ "a.rb" => "class Gate\n  def known = @guest || reject_unauthorized_connection\nend\n" }, names)
+    ["def reject_unauthorized_connection = :refused", "define_method(:reject_unauthorized_connection) { :refused }", "gate.stub(\"reject_unauthorized_connection\")"].each do |text|
+      assert_empty Sigfactory::Raises.free({ "a.rb" => "class Gate\n  #{text}\nend\n" }, names), text
+    end
+  end
+
+  def test_a_bare_call_of_a_name_counts_in_a_block_too
+    text = "def known\n  é = 1; reject\n  each { reject }\n  gate.reject\n  :reject\nend\n"
+    assert_equal [[2, 9], [3, 9]], Sigfactory::Raises.bare(text, ["reject"]).sort
+    assert_empty Sigfactory::Raises.bare("def known = 1\n", ["reject"])
+  end
 end
