@@ -714,13 +714,18 @@ module Sigfactory
     # : (Decisions, Decisions) -> bool
     def self.settled?: (Decisions, Decisions) -> bool
 
-    # Whether a round only gave a type to rows that had none. As many such
-    # rounds can follow each other as there are rows, so a chain of them ends
-    # by itself, where a type that grows or comes and goes may never.
+    # Whether a round kept each type and gave one to a row that had none. As
+    # many such rounds can follow each other as there are rows, so a chain of
+    # them ends by itself, where a type that grows or comes and goes may never.
+    # Rows that come and go with no type say nothing.
     # @rbs before: Decisions
     # @rbs after: Decisions
     # : (Decisions, Decisions) -> bool
     def self.grew?: (Decisions, Decisions) -> bool
+
+    # The rows with a type, each with it.
+    # : (Decisions) -> Set[Array[String | bool | nil]]
+    def self.with_types: (Decisions) -> Set[Array[String | bool | nil]]
 
     # The type, or nil and the reason when RBS cannot read it: the checker
     # prints some types it keeps for itself.

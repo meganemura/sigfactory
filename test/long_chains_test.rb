@@ -22,6 +22,8 @@ class LongChainsTest < Minitest::Test
     assert Sigfactory::Results.grew?(none, one)
     refute Sigfactory::Results.grew?(one, one)
     refute Sigfactory::Results.grew?(one, none)
+    # Rows with no type that come and go are no growth.
+    refute Sigfactory::Results.grew?(none, decisions(c: nil))
     refute Sigfactory::Results.grew?(one, decisions(a: "::Integer", b: "::String"))
   end
 

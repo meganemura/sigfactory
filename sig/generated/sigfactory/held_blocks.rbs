@@ -12,21 +12,28 @@ module Sigfactory
   # A block may know the object by another name than self, as in
   # `desk = self; -> { desk.clear }`, so a call in one counts whatever it is on.
   # An object of the app's that answers `call` may keep the object too, so the
-  # body of a `def call` counts as a block does. Where a class hands its self on
+  # body of a `def call` counts as a block does, and so do the defs of each name
+  # that either calls. Where a class hands its self on
   # as a value, what gets it may hold it anywhere, and any call may write.
   # Pure: it knows Prism and nothing of the checker, Rails, or files.
   class HeldBlocks
-    @texts: Array[String]
+    @reached: Set[Symbol]?
 
-    @written: Set[Symbol]
+    @opens: Set[Symbol]
 
-    @called: Set[Symbol]
+    @runs: Hash[Symbol, Set[Symbol]]
 
-    @open: bool
+    @loose: bool
 
     @handed: Set[String]
 
-    @loose: bool
+    @open: bool
+
+    @called: Set[Symbol]
+
+    @written: Set[Symbol]
+
+    @texts: Array[String]
 
     # The calls that hand their receiver to their block.
     PASSING: Set[Symbol]
@@ -46,6 +53,11 @@ module Sigfactory
 
     private
 
+    # The names that a held block's run may call: the ones in it, and the ones
+    # in each def of a name reached, whatever class it is of.
+    # : () -> Set[Symbol]
+    def reached: () -> Set[Symbol]
+
     # : () -> void
     def read: () -> void
 
@@ -57,9 +69,15 @@ module Sigfactory
     # : (Prism::CallNode) -> bool
     def own?: (Prism::CallNode) -> bool
 
+    # The calls of the defs of a name. A line in no def runs when its file is
+    # loaded, and no held block runs it.
+    # : (Symbol?) -> Set[Symbol]
+    def runs: (Symbol?) -> Set[Symbol]
+
     # @rbs node: Prism::CallNode
     # @rbs held: bool
-    # : (Prism::CallNode, bool) -> void
-    def call: (Prism::CallNode, bool) -> void
+    # @rbs inside: Symbol? -- the def around it
+    # : (Prism::CallNode, bool, Symbol?) -> void
+    def call: (Prism::CallNode, bool, Symbol?) -> void
   end
 end

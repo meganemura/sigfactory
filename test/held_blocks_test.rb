@@ -50,6 +50,13 @@ class HeldBlocksTest < Minitest::Test
     end
     assert blocks("class Clearer\n  def initialize(desk) = @desk = desk\n  def call = @desk.reset\nend\n").write?(:@x, &clear)
     refute blocks("class Clearer\n  def run = @desk.reset\nend\n").write?(:@x, &clear)
+    # The way from call to the write may go through other defs.
+    ["def run = @desk.reset", "def run = go\n  def go = @desk.send(:reset)", "def run = other.go\nend\nclass Other\n  def go = desk.reset += 1", "def run = @desk.public_send(name)", "def run = @desk.instance_eval(code)"].each do |line|
+      assert blocks("class Clearer\n  def call = run\n  #{line}\nend\n").write?(:@x, &clear), line
+    end
+    ["def run = @desk.other", "def run = instance_variable_set(:@y, 1)", "def run = 1\n  def go = @desk.reset"].each do |line|
+      refute blocks("class Clearer\n  def call = run\n  #{line}\nend\n").write?(:@x, &clear), line
+    end
   end
 
   def test_a_class_that_hands_its_self_on
