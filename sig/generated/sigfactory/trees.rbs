@@ -14,13 +14,24 @@ module Sigfactory
     # the code that may be code themselves.
     SHORT: Integer
 
-    # The texts kept at most, the last ones asked for the first time.
+    # The trees kept at most, the last ones made.
     KEPT: Integer
 
-    self.@kept: Hash[String, [ String, Prism::ParseResult ]]
+    # After how many new trees the ones of dropped texts go.
+    SWEPT: Integer
 
-    self.@told: Hash[Prism::Node, Hash[Symbol, untyped]]
+    type kept = [ String, Prism::ParseResult, Hash[Symbol, untyped] ]
 
+    self.@found: ObjectSpace::WeakMap[String, kept]
+
+    self.@told: ObjectSpace::WeakMap[Prism::Node, Hash[Symbol, untyped]]
+
+    self.@kept: Array[kept]
+
+    # The rounds write notes into the texts, so each round has new ones and
+    # drops the last. Nobody can ask for the tree of a dropped text, and a
+    # tree is many times as large as its text. So the text is held weakly
+    # here, and @kept alone keeps a tree, until a sweep finds its text gone.
     # @rbs text: String
     # : (String) -> Prism::ParseResult
     def self.of: (String) -> Prism::ParseResult

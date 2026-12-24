@@ -11,6 +11,19 @@ class TreesTest < Minitest::Test
     assert_same Sigfactory::Trees.of(text), Sigfactory::Trees.of(text)
   end
 
+  # A round's texts go when the round is over, and their trees with them.
+  def test_the_tree_of_a_dropped_text_goes
+    texts = Array.new(20) { "#{LONG}# #{_1}\n" }
+    trees = texts.map { Sigfactory::Trees.of(_1) }
+    dropped = Array.new(Sigfactory::Trees::SWEPT) { |index| Sigfactory::Trees.of("#{LONG}# dropped #{index}\n".then { |text| index.even? ? text : text.freeze }).object_id }
+    GC.start
+    others = Array.new(Sigfactory::Trees::SWEPT) { "#{LONG}# other #{_1}\n" }
+    others.each { Sigfactory::Trees.of(_1) }
+    kept = Sigfactory::Trees.instance_variable_get(:@kept).map { _1.fetch(1).object_id }
+    assert_operator (kept & dropped).size, :<, 50
+    texts.zip(trees) { |text, tree| assert_same tree, Sigfactory::Trees.of(text) }
+  end
+
   # The rules keep what they know of a node by the node itself, with its file.
   def test_two_files_that_say_the_same_have_two_trees
     refute_same Sigfactory::Trees.of(LONG.dup), Sigfactory::Trees.of(LONG.dup)
