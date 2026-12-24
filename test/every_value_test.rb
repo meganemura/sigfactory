@@ -42,6 +42,9 @@ class EveryValueTest < Minitest::Test
     "a struct written by send" => "row = OpenStruct.new(a: 1)\nrow.send(:[]=, key, 1)\n",
     "a struct written by a list" => "row = OpenStruct.new(a: 1)\nrow.public_send(*list)\n",
     "a struct written by a method object" => "row = OpenStruct.new(a: 1)\nrow.method(:[]=).call(key, 1)\n",
+    "a struct under the name of Ruby's ENV" => "ENV = OpenStruct.new(a: 1)\nENV[key] = 1\n",
+    "a struct set as ENV" => "Crate.const_set(:ENV, OpenStruct.new(a: 1))\nENV[key] = 1\n",
+    "a struct in a constant" => "ROWS = OpenStruct.new(a: 1)\nROWS[key] ||= 1\n",
     "a struct in a block of a Hash" => "Hash.new { |row, key| row = OpenStruct.new(a: 1); row[key] = 1; row }\n",
     "a struct in a text of YAML" => "YAML.unsafe_load(text)\n",
     "a struct in marshaled data" => "Marshal.load(text)\n",
@@ -75,6 +78,7 @@ class EveryValueTest < Minitest::Test
     "another string" => "\"nil? is a method\"\n",
     "a string of code with a name written elsewhere" => "class Order\n  def self.make(name) = class_eval(\"def \#{name} = 3\")\n  make :size\nend\n",
     "a call by a name written elsewhere" => "def call(name, given) = Order.public_send(name, given)\ncall(:sum, 1)\n",
+    "a struct beside an ENV and a hash that a constant names" => "ROWS = {}\nOpenStruct.new(a: 1)\nENV[key] ||= key\nROWS[key] = 1\n",
     "a struct with its names" => "OpenStruct.new(a: 1)\ncounts = Hash.new { |hash, key| hash[key] = 0 }\ncounts[key] = 1\n",
     "a factory" => "FactoryBot.define do\n  factory :order do\n    number { nil }\n    sequence(:name) { |n| n }\n    after(:create) { |order, held| order.save if held.nil? }\n    trait(:paid) { paid { true } }\n  end\nend\n"
   }.freeze
