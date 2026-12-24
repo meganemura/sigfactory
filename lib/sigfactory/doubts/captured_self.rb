@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "../next_values"
+require_relative "../trees"
 
 module Sigfactory
   # Pure: a Ruby text in, two places where the checkers' word `self` may
@@ -105,7 +106,7 @@ module Sigfactory
       captures = [] #: Array[Capture]
       returns = Set.new #: Set[Integer]
       copies = [] #: Array[Copy]
-      root = Prism.parse(text).value #: Prism::Node
+      root = Trees.of(text).value #: Prism::Node
       scopes = [root] #: Array[Prism::Node]
       instances = instance_defs(root)
       while (scope = scopes.shift)

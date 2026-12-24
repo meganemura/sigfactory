@@ -1739,13 +1739,15 @@ module Sigfactory
     # : (String, String?) -> bool
     def self.strings_own?: (String, String?) -> bool
 
-    # The first place in the library files the app has loaded that takes the
-    # Binding of a caller's block and may write a local of the app's through
-    # it (BindingUses), as "gem path:line", or nil. A file that is loaded
-    # later is not asked, and a compiled one cannot be.
+    # The first place in the library files the app has loaded that may write
+    # a local of any frame of the app's through its Binding (BindingUses), as
+    # "gem path:line", and the first that needs a block of the frame, each
+    # nil where there is none. A place of the second kind in a library that
+    # names a TracePoint is of the first. A file that is loaded later is not
+    # asked, and a compiled one cannot be.
     # @rbs root: String
-    # : (String) -> String?
-    def self.binding_writer: (String) -> String?
+    # : (String) -> { binding_writer: String?, block_binding_writer: String? }
+    def self.binding_writers: (String) -> { binding_writer: String?, block_binding_writer: String? }
 
     # What the calls in the files of the libraries pass that may reach each
     # asked method, given as `Box.load`, as `Box#load` for a private one of
@@ -2898,6 +2900,8 @@ module Sigfactory
 
       @root: String
 
+      @held_elements: Hash[String, Array[String]]?
+
       @beside_constants: Hash[String, Array[String]]?
 
       @read: Hash[String, untyped]
@@ -2958,6 +2962,14 @@ module Sigfactory
       # : () -> Hash[String, String]
       def held_constants: () -> Hash[String, String]
 
+      # The classes of the objects that a list or a table holds, where Ruby's
+      # own `new` makes such an object, and each class or module it holds, as
+      # `singleton(Shop)`. A plain value is left out: the text says its class.
+      # @rbs value: untyped
+      # @rbs kind: untyped
+      # : (untyped, untyped) -> Array[String]
+      def element_classes: (untyped, untyped) -> Array[String]
+
       # Whether each object of the class that a call of `new` gives is one of
       # that very class: `new` is Ruby's own. A text has a `new` of its own, also
       # Ruby's, and one marked as safe is made by its class too.
@@ -2977,6 +2989,10 @@ module Sigfactory
       # change that.
       # : () -> Hash[String, Array[String]]
       def beside_constants: () -> Hash[String, Array[String]]
+
+      # What element_classes gives for each of the held constants, by path.
+      # : () -> Hash[String, Array[String]]
+      def held_elements: () -> Hash[String, Array[String]]
 
       # The paths, of these with the name each ends with, whose constant some
       # read finds from a place where it finds a holder of the name too. Ruby
