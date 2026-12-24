@@ -496,8 +496,9 @@ module Sigfactory
         rescues(node.rescue_clause).each do |clause|
           other = before.copy
           # What lands here came out of that call or came later, and no missing
-          # method raises it: so the value had the method.
-          read(first, other) if first && taken?(clause)
+          # method raises it: so the value had the method. A method that gets
+          # the value may raise anything for it, so only a call on it counts.
+          read(first, other) if first && taken?(clause) && asks?(first, other)
           read_children(clause, other) if clause.exceptions.empty?
           clause.exceptions.each { read(_1, other) }
           read(clause.statements, other)
@@ -507,6 +508,23 @@ module Sigfactory
         # An ensure that leaves by itself drops the exception.
         @ends << before.copy if leaves?(ensured)
         read(ensured, way)
+      end
+
+      # Whether a call asks the value alone, and hands it to nothing.
+      #: (Prism::CallNode call, Way way) -> bool
+      def asks?(call, way)
+        receiver = call.receiver
+        return false unless receiver && holds?(receiver, way)
+
+        (call.arguments&.arguments || []).none? { reads?(_1, way.names) }
+      end
+
+      # Whether a part of the code reads one of the names.
+      #: (Prism::node node, Set[Symbol] names) -> bool
+      def reads?(node, names)
+        return names.include?(node.name) if node.is_a?(Prism::LocalVariableReadNode) || node.is_a?(Prism::InstanceVariableReadNode)
+
+        node.compact_child_nodes.any? { reads?(_1, names) }
       end
 
       # Whether a clause takes only classes that a missing method raises none of.

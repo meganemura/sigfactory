@@ -268,6 +268,14 @@ module Sigfactory
       # : (Prism::BeginNode node, Way way) -> void
       def read_begin: (Prism::BeginNode node, Way way) -> void
 
+      # Whether a call asks the value alone, and hands it to nothing.
+      # : (Prism::CallNode call, Way way) -> bool
+      def asks?: (Prism::CallNode call, Way way) -> bool
+
+      # Whether a part of the code reads one of the names.
+      # : (Prism::node node, Set[Symbol] names) -> bool
+      def reads?: (Prism::node node, Set[Symbol] names) -> bool
+
       # Whether a clause takes only classes that a missing method raises none of.
       # : (Prism::RescueNode clause) -> bool
       def taken?: (Prism::RescueNode clause) -> bool

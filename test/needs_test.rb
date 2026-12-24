@@ -66,6 +66,9 @@ class NeedsTest < Minitest::Test
       "x.title\nrescue\nnil" => [],
       "x.title\nrescue *other\nnil" => [],
       "x.title\nrescue Later\nnil" => [],
+      # What gets the value may raise anything for it.
+      "Order.create!(customer: x)\nrescue Late\nnil" => [],
+      "x.title(x)\nrescue Late\nnil" => [],
       # The exception may come from what runs ahead of the call.
       "other.go\nx.title\nrescue Late\nnil" => [],
       "x.title(other.go)\nrescue Late\nnil" => [],
