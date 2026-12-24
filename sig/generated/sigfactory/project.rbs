@@ -107,6 +107,32 @@ module Sigfactory
       # : (untyped, untyped, Symbol) -> Symbol
       def exact_part: (untyped, untyped, Symbol) -> Symbol
     end
+
+    interface _Interpreter
+      def typing: () -> untyped
+
+      def guess_type_from_method: (untyped) -> untyped
+
+      def evaluate_node: (env: untyped, node: untyped, ?type: untyped) -> untyped
+    end
+
+    # What a test says of the value it asks. Steep reads `x.is_a?(String)`
+    # on an untyped x from the name, and only while the call has no type.
+    # @rbs module-self _Interpreter
+    module Tests : _Interpreter
+      # @rbs env: untyped
+      # @rbs node: untyped
+      # @rbs type: untyped
+      # : (env: untyped, node: untyped, ?type: untyped) -> untyped
+      def evaluate_node: (env: untyped, node: untyped, ?type: untyped) -> untyped
+
+      private
+
+      # Whether the call has its type from the answers alone.
+      # @rbs node: untyped
+      # : (untyped) -> bool
+      def told?: (untyped) -> bool
+    end
   end
 
   # Takes the errors Steep logs while it checks a file, while a caller
