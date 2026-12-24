@@ -39,3 +39,17 @@ A trial on the same commit: `Parameters.settle` takes `loose = loose(method, by_
 Each call of the name that the checker did not resolve then counts, wherever its object came from.
 The controls keep `::Integer`. `b_`, `e_`, `g_`, `h_`, `i_`, `j_`, `l_`, `m_`, `n_`, `o_`, `q_`, and `s_` end in `untyped` or in a union that holds the value.
 Still wrong with it: `d_` (`d_op_shift` shows it), `c_`, and `k_`. In the shop `d_` with `+` turns untyped by accident, since the shop itself has a `+` with an untyped value.
+
+## At commit ea8b7f6b3b9cc5956526fe0eecf45d477d001667 (Ruby 3.4.10, scarp)
+
+All 82 forms above end in `untyped` or in a union that holds the value, but for the controls.
+
+`forms_second.rb` has 118 more. The follower gives most of them up by itself. 19 are written `::Integer` where Ruby gives `:odd`; each comes to the class, or to an object of it, by a way that the text spells in another form than a call, and then runs `public_send(*MSG)`:
+
+- a lookup by a symbol, a send, a method object, or an alias: `l_map_constantize`, `l_try`, `l_then`, `l_const_get_send`, `l_const_get_method`, `l_inflector`, `l_alias`, `m_parent_other`
+- a lookup of a library's own: `l_polymorphic`, `l_on_load`
+- a question that gives classes or objects, by a symbol or a send: `l_subclasses_send`, `l_superclass`, `m_map_parent`, `v_receiver`, `l_receiver_send`
+- data that a loader makes an object of: `l_yaml`, `l_marshal`
+- a hook that is handed the class: `v_inherited`, `v_inherited_lib`
+
+With the switch off, the four that were run (`l_map_constantize`, `m_map_parent`, `v_inherited`, `z_control`) are untyped, so the rule is what types them. `z_control` and `m_control` are typed with it.
