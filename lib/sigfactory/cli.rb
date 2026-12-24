@@ -2194,7 +2194,8 @@ module Sigfactory
     def roots(json:)
       prepared = prepare(frozen: false) or return 2
       project, _, _, _, _, _, decisions = prepared
-      ranked = Unchecked.roots(project.queries(roots: true), Workspace.held_by(decisions.variables))
+      held = Workspace.held_by(decisions.variables)
+      ranked = Unchecked.roots(project.queries(roots: true), held, held.empty? ? {} : @workspace.safer_loads(project.checked_files))
       ranked.each do |row|
         @out.puts(json ? JSON.generate(row.to_h) : "#{row.count}  #{row.root}  #{row.reason}. #{row.fix}")
       end
@@ -2304,6 +2305,14 @@ module Sigfactory
         guarding << [owner.delete_prefix("::"), Facts::Untyped.new(subject: "method #{name} (#{read.path}:#{read.line})", reason: read.reason, fix: nil, library: nil)]
       end
       entries = owned + unread + tests + raking + running + groups + guarding + unsettled(project, facts) + Signatures.untyped(facts, declared, sources, @workspace.contracts, decisions, written: written(project, facts, declared), calls: @workspace.module_calls(project.checked_files))
+      held_back = Workspace.held_by(decisions.variables)
+      safer = held_back.empty? ? {} : @workspace.safer_loads(project.checked_files) #: Hash[String, String]
+      unless safer.empty?
+        entries = entries.map do |owner, entry|
+          place = held_back.fetch([owner, entry.subject.delete_prefix("instance variable ")], nil)
+          [owner, place ? entry.with(fix: Workspace.freed_by(place, safer)) : entry] #: [String, Facts::Untyped]
+        end
+      end
       sorted = entries.each_with_index.sort_by { |(owner, _), index| [owner, index] }.map(&:first)
       if json
         sorted.each { |owner, entry| @out.puts JSON.generate({ owner: owner, subject: entry.subject, reason: entry.reason, fix: entry.fix, library: entry.library }) }
