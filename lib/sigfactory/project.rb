@@ -7,6 +7,7 @@ require_relative "asserted"
 require_relative "back_references"
 require_relative "self_notes"
 require_relative "generic_tails"
+require_relative "picked_values"
 require_relative "implements"
 require_relative "interfaces"
 require_relative "parameters"
@@ -248,6 +249,7 @@ module Sigfactory
   class Project
     # @rbs @plain_inference: bool
     # @rbs @generic_tails: bool
+    # @rbs @picks: Array[Symbol]
     # @rbs @raise_ends: Set[[String, Integer, Integer]]
     # @rbs @exact_joins: bool
     # @rbs @untyped_answers: Hash[String, String]
@@ -362,6 +364,7 @@ module Sigfactory
     def initialize(root) #: void
       @plain_inference = false
       @generic_tails = false
+      @picks = []
       @raise_ends = Set.new
       @exact_joins = false
       @untyped_answers = {}
@@ -753,6 +756,11 @@ module Sigfactory
     #: (String) -> String
     def own_text(path) = @said_anew.fetch(path) { @written_out[path] || File.read(File.join(@root, path), encoding: "UTF-8") }
 
+    # The text with an element in place of each pick from a list written out.
+    # @rbs text: String
+    #: (String) -> String
+    def with_picks(text) = PickedValues.written(text, @picks, rounds: !@unmarked.nil?)
+
     # The text with sigfactory's own notes. The notes about unsaved records
     # go in first: Implements leaves a line that has a note already.
     # @rbs path: String
@@ -766,6 +774,7 @@ module Sigfactory
       return text unless path.end_with?(".rb")
 
       text = @in_place.fetch(path, text)
+      text = with_picks(text)
       told = @told_at[path]
       text = ReaderTests.written(text, told) if told
       # sigfactory's own notes go in after, so they stay.
@@ -1352,6 +1361,7 @@ module Sigfactory
       @modules_at = other.module_notes
       @templates = other.templates
       @written_out = other.texts_written_out
+      @picks = other.picked
       @service = nil
       reread
       self
@@ -1382,6 +1392,23 @@ module Sigfactory
       return if @widened_at == notes
 
       @widened_at = notes
+      @service = nil
+      reread
+    end
+
+    # The picks from a list written out that the checker reads as an element.
+    #: () -> Array[Symbol]
+    def picked = @picks
+
+    # Has the checker read a pick from a list written out as one of its
+    # elements (PickedValues), for the picks named here: those that no code
+    # of the app gives another body. Until then it reads the text as it is.
+    # @rbs names: Array[Symbol]
+    #: (Array[Symbol]) -> void
+    def picks(names)
+      return if @picks == names
+
+      @picks = names
       @service = nil
       reread
     end
@@ -2109,7 +2136,7 @@ module Sigfactory
           # input that made the block's value untyped is the one to name.
           # Naming the call would blame a library method that has a type.
           block_input = node.type == :send || node.type == :csend ? nil : unknown_input(node.children.last, evidence)
-          block_input || "result of `#{call.children[1]}` on line #{call.location.line}"
+          block_input || "result of `#{PickedValues::ELEMENTS.key(call.children[1].to_s) || call.children[1]}` on line #{call.location.line}"
         end
       end
     end
@@ -2173,7 +2200,7 @@ module Sigfactory
     # again at its dots.
     # @rbs node: untyped
     #: (untyped) -> String
-    def one_line(node) = node.location.expression.source.gsub(/\s*\n\s*(?=[.&])/, "").gsub(/\s*\n\s*/, " ")
+    def one_line(node) = PickedValues.unwritten(node.location.expression.source).gsub(/\s*\n\s*(?=[.&])/, "").gsub(/\s*\n\s*/, " ")
 
     #: () -> Hash[Pathname, Array[untyped]]
     def load

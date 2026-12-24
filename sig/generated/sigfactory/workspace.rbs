@@ -217,6 +217,11 @@ module Sigfactory
     # a library's code, where the rest of vendor/ is the app's to load.
     INSTALLED_GEMS: Regexp
 
+    # The picks from a list written out whose value is one of its elements
+    # (PickedValues): the ones that no text of the app gives another body.
+    # : () -> Array[Symbol]
+    def picks: () -> Array[Symbol]
+
     # The endings of the files that hold the app's code by their kind.
     CODE_KINDS: Array[String]
 
@@ -394,9 +399,8 @@ module Sigfactory
     # constant, as a test that stubs it does. It stands on
     # LiteralConstants::PREMISE.
     # @rbs facts: Facts
-    # @rbs declared: Declarations
-    # : (Facts, Declarations) -> Hash[String, String]
-    def literal_constants: (Facts, Declarations) -> Hash[String, String]
+    # : (Facts) -> Hash[String, String]
+    def literal_constants: (Facts) -> Hash[String, String]
 
     # Whether a definition of the texts may answer a method that Ruby or a
     # library defines, on an object of one of the classes, or with itself on
@@ -417,6 +421,15 @@ module Sigfactory
     # @rbs name: String
     # : (Hash[String, String], String) -> bool
     def module_text?: (Hash[String, String], String) -> bool
+
+    # The same constants, less each that shares its name with one of a library
+    # where a read may give that one: a text reads the name in a place that
+    # the booted app did not show (SameNamed), or mixes in after the boot a
+    # module that brings one of the two.
+    # @rbs found: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Facts) -> Hash[String, String]
+    def without_same_named: (Hash[String, String], Facts) -> Hash[String, String]
 
     # Every file of the app that can hold code, each with its text: the Ruby
     # ones, the templates, and the rest. The rest counts too: a file no list
@@ -1357,6 +1370,8 @@ module Sigfactory
 
     # The file of the rounds alone that declares what raises on nil.
     NIL_SIGNATURE: String
+
+    PICK_SIGNATURE: String
 
     # The file of the rounds alone that declares the mark of the value that
     # each CurrentAttributes reader gives (current_hidden).

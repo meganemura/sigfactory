@@ -350,6 +350,34 @@ class ContractsTest < Minitest::Test
       activemodel/model_errors: ActiveModel::Validations#errors
       activerecord/signed_tokens: ActiveRecord::SignedId#signed_id
       activerecord/signed_tokens: ActiveRecord::TokenFor#generate_token_for
+      activesupport/durations: ActiveSupport::Duration#%
+      activesupport/durations: ActiveSupport::Duration#*
+      activesupport/durations: ActiveSupport::Duration#+
+      activesupport/durations: ActiveSupport::Duration#-
+      activesupport/durations: ActiveSupport::Duration#-@
+      activesupport/durations: ActiveSupport::Duration#after
+      activesupport/durations: ActiveSupport::Duration#ago
+      activesupport/durations: ActiveSupport::Duration#before
+      activesupport/durations: ActiveSupport::Duration#from_now
+      activesupport/durations: ActiveSupport::Duration#since
+      activesupport/durations: ActiveSupport::Duration#to_i
+      activesupport/durations: ActiveSupport::Duration#until
+      activesupport/durations: Integer#month
+      activesupport/durations: Integer#months
+      activesupport/durations: Integer#year
+      activesupport/durations: Integer#years
+      activesupport/durations: Numeric#day
+      activesupport/durations: Numeric#days
+      activesupport/durations: Numeric#fortnight
+      activesupport/durations: Numeric#fortnights
+      activesupport/durations: Numeric#hour
+      activesupport/durations: Numeric#hours
+      activesupport/durations: Numeric#minute
+      activesupport/durations: Numeric#minutes
+      activesupport/durations: Numeric#second
+      activesupport/durations: Numeric#seconds
+      activesupport/durations: Numeric#week
+      activesupport/durations: Numeric#weeks
       activesupport/made_texts: ActiveSupport::Digest::<<self#hexdigest
       activesupport/made_texts: ActiveSupport::JSON::<<self#encode
       activesupport/made_texts: ActiveSupport::MessageVerifier#generate

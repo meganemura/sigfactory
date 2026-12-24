@@ -2,6 +2,8 @@
 # rbs_inline: enabled
 
 require "set"
+require_relative "class_tests"
+require_relative "duration_sums"
 require_relative "memo_ends"
 require_relative "next_values"
 require_relative "reassigned"
@@ -16,7 +18,7 @@ module Sigfactory
   #
   # The same rules hold an argument in a template and in the app's Ruby
   # files (Reassigned, NextValues, RepeatedReads, FrameWrites, ReplacedCalls,
-  # OverriddenCalls). Two more hold here alone, since no rule follows them
+  # OverriddenCalls, ClassTests, DurationSums). Two more hold here alone, since no rule follows them
   # through a page: a collection, which the page may change after a line
   # that the checker typed it at, and a type that names a class of
   # sigfactory's own, such as the class of the view.
@@ -30,6 +32,8 @@ module Sigfactory
     # @rbs @pure: Set[String]
     # @rbs @replaced: ReplacedCalls
     # @rbs @overridden: OverriddenCalls
+    # @rbs @tests: ClassTests
+    # @rbs @library: ^(String) -> bool
     # @rbs @held: Set[[String, Integer]]
 
     # texts holds the Ruby of each template by the path that the checker reads
@@ -40,12 +44,16 @@ module Sigfactory
     # @rbs pure: Set[String]
     # @rbs replaced: ReplacedCalls
     # @rbs overridden: OverriddenCalls
-    #: (Hash[String, String], Hash[String, Set[Integer]], pure: Set[String], replaced: ReplacedCalls, overridden: OverriddenCalls) -> void
-    def initialize(texts, written, pure:, replaced:, overridden:)
+    # @rbs tests: ClassTests
+    # @rbs library: ^(String) -> bool
+    #: (Hash[String, String], Hash[String, Set[Integer]], pure: Set[String], replaced: ReplacedCalls, overridden: OverriddenCalls, tests: ClassTests, library: ^(String) -> bool) -> void
+    def initialize(texts, written, pure:, replaced:, overridden:, tests:, library:)
       @texts = texts
       @pure = pure
       @replaced = replaced
       @overridden = overridden
+      @tests = tests
+      @library = library
       @held = Set.new
       texts.each do |path, text|
         lines = [NextValues.scan(text), MemoEnds.used(text), RestKeys.scan(text)].map(&:lines) + Reassigned.scan(text).checks.map(&:lines) + [written.fetch(path)]
@@ -60,6 +68,11 @@ module Sigfactory
     def calls(calls, writes)
       held = @held | @replaced.affected(calls, below: @overridden.found([], calls)).last
       RepeatedReads.of(@texts, calls, @pure).each { |(path, _), found| found.lines.each { held << [path, _1] } }
+      dated = DurationSums.dated(writes)
+      calls.group_by(&:path).each do |path, found|
+        text = @texts.fetch(path)
+        [@tests.scan(text, found), DurationSums.scan(text, found, dated.fetch(path, Set.new), timed: @tests.timed?, library: @library)].each { |one| one.lines.each { held << [path, _1] } }
+      end
       writes.select(&:loose).group_by(&:path).each do |path, rows|
         Reassigned.loose(@texts.fetch(path), rows.to_set { [_1.line, _1.column] }).lines.each { held << [path, _1] }
       end

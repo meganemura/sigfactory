@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "json"
+require "pathname"
 require "ripper"
 require "yaml"
 require_relative "inputs"
@@ -363,7 +364,7 @@ def self.check_scripts = @check_scripts
       graphql = graphql()
       held = reader.held_constants
       facts = {
-        sigfactory: 124,
+        sigfactory: 125,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -374,13 +375,13 @@ def self.check_scripts = @check_scripts
         routes: routes(root),
         namespaces: namespaces,
         constants: reader.values,
-        held_constants: held[0],
-        constant_holders: held[1],
+        held_constants: held,
+        beside_constants: reader.beside_constants,
         models: read.map(&:last),
         tableless: tableless.map { { name: _1.name, table: _1.table_name } },
         unloaded: (ignored = unloaded(root, inputs)),
         required: ignored & ran,
-        outside: declared && reader.outside(namespaces, declared, (held[0].values.uniq - Namespaces::PLAIN.map(&:name)) + (referenced || []).filter_map { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) } - untyped_constants +
+        outside: declared && reader.outside(namespaces, declared, (held.values.uniq - Namespaces::PLAIN.map(&:name)) + (referenced || []).filter_map { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) } - untyped_constants +
                                                                     patches.flat_map { [*_1[:includes], *_1[:extends]] } +
                                                                     view_classes.flat_map { _1[:helpers] } + value_classes(read.map(&:last)) +
                                                                     library.map { Namespaces::MODULE_NAME.bind_call(_1) } +
@@ -1188,7 +1189,7 @@ def self.check_scripts = @check_scripts
       "traits" => /\A(?:untyped|\((?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*\))\z/,
       "templates" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
       "partials" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
-      "statement" => /\A[a-z_]\w*[?!]?\z/, "element" => /\A[a-z]\w*\z/, "void" => /\A[a-z]\w*\z/, "controller" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "parameters" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "strategy" => /\A[a-z_]\w*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
+      "statement" => %r{\A(?:[a-z_]\w*[?!]?|\*\*|[<>]=?|<<|>>|\[\]|[&|^~+\-*/%])\z}, "element" => /\A[a-z]\w*\z/, "void" => /\A[a-z]\w*\z/, "controller" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "parameters" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "strategy" => /\A[a-z_]\w*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
       "routes" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/
     }.freeze #: Hash[String, Regexp]
 
@@ -1219,6 +1220,7 @@ def self.check_scripts = @check_scripts
       "migration_statements" => %w[statement],
       "migration_tables" => %w[definition table],
       "forwarded_time_methods" => %w[statement],
+      "forwarded_number_methods" => %w[statement],
       "route_parameters" => %w[controller names parameters],
       "plain_renders" => [], #: Array[String]
       "controller_renders" => %w[controller partials templates],
@@ -1483,6 +1485,16 @@ def self.check_scripts = @check_scripts
 
         zoned = Object.const_get("ActiveSupport::TimeWithZone") #: untyped
         Time.public_instance_methods.reject { zoned.public_method_defined?(_1) }.map { { "statement" => _1.to_s } }
+      rescue NameError
+        [] #: Array[Hash[String, String]]
+      end,
+      # A Duration sends each name that it has no public method of to its
+      # number, in method_missing: an Integer, or a Float for 1.5.hours.
+      "forwarded_number_methods" => lambda do
+        next [] unless Object.const_defined?(:ActiveSupport)
+
+        duration = Object.const_get("ActiveSupport::Duration") #: untyped
+        (Integer.public_instance_methods | Float.public_instance_methods).reject { duration.public_method_defined?(_1) }.map { { "statement" => _1.to_s } }
       rescue NameError
         [] #: Array[Hash[String, String]]
       end,
@@ -6292,6 +6304,7 @@ def self.check_scripts = @check_scripts
       # @rbs @partial: Set[String]
       # @rbs @dirs: Array[String]
       # @rbs @read: Hash[String, untyped]
+      # @rbs @beside_constants: Hash[String, Array[String]]?
       # @rbs @root: String
       # @rbs @real: Hash[String, String?]
       # @rbs @classes: Array[untyped]
@@ -6375,31 +6388,30 @@ def self.check_scripts = @check_scripts
         end
       end
 
-      # The classes whose value a literal writes.
-      PLAIN = [Integer, Float, String, Symbol, Regexp, Range, Array, Hash, TrueClass, FalseClass].freeze #: Array[Class]
+      # The classes whose value a literal, or a call on one, writes.
+      PLAIN = [Integer, Float, String, Symbol, Regexp, Range, Array, Hash, Set, Pathname, TrueClass, FalseClass].freeze #: Array[Class]
       # What the types of a literal stand on: Ruby's own, not a gem's.
-      LITERAL_METHODS = { Array => %i[freeze], Hash => %i[freeze], String => %i[freeze], Integer => %i[+ - *] }.freeze #: Hash[Class, Array[Symbol]]
+      LITERAL_METHODS = { Array => %i[freeze + -], Hash => %i[freeze merge keys values], String => %i[freeze], Integer => %i[+ - *], Float => %i[+ - *] }.freeze #: Hash[Class, Array[Symbol]]
 
       # The constants the app's files set in the classes and modules read,
       # by path, with the class of the value, where it has no method of its
-      # own and is one of PLAIN or of a class that Ruby's own `new` makes. A
-      # name that a module holds from outside the app's files is left out
-      # where a read of the app could find that one (near): before the app's
-      # assignment runs, a class above or around answers. Any other such
-      # module stands in the second table, by the constant's name, with the
-      # ones that mix it in or inherit from it: code that the boot did not
-      # run may still name one of them. A name that holds a value of another
-      # class anywhere in the app is left out, and so is every name where a
-      # class read, or one around it, answers const_missing itself.
-      #: () -> [Hash[String, String], Hash[String, Array[String]]]
+      # own and is one of PLAIN, a Duration, or of a class that Ruby's own
+      # `new` makes. One is left out where a read that can find it
+      # can find a constant of the name from outside the app's files too: a
+      # read before the app's assignment runs, or after a later mixin, could
+      # give that one. So is a name that holds a value of another class in
+      # the app's own files, wherever that is, and every name where a class
+      # read, or one around it, answers const_missing itself.
+      #: () -> Hash[String, String]
       def held_constants
-        none = [{}, {}] #: [Hash[String, String], Hash[String, Array[String]]]
+        none = {} #: Hash[String, String]
         return none unless LITERAL_METHODS.all? { |owner, names| names.all? { Reflect.ask(owner, :instance_method, _1).source_location.nil? } }
 
         around = @read.keys.flat_map { |name| parts = name.split("::"); (1..parts.size).map { parts.take(_1).join("::") } }.uniq.filter_map { lookup(_1) }
         ask = Kernel.instance_method(:method)
         return none unless around.all? { |mod| (missing = ask.bind_call(mod, :const_missing)).owner.equal?(Module) && missing.source_location.nil? }
 
+        duration = lookup("ActiveSupport::Duration")
         # A module tells no list of its private constants, so the texts give
         # the names.
         hidden = Subclasses.texts.flat_map { |text| text.b.scan(/\bprivate_constant\b.*/n).flat_map { |line| line.to_s.scan(/:([A-Z]\w*)/n).flatten.map(&:to_sym) } }.uniq
@@ -6407,7 +6419,7 @@ def self.check_scripts = @check_scripts
         @read.each do |path, mod|
           loadable(mod, hidden).each do |name, value|
             kind = Kernel.instance_method(:class).bind_call(value)
-            next unless PLAIN.include?(kind) || made_plainly?(kind)
+            next unless PLAIN.include?(kind) || kind.equal?(duration) || made_plainly?(kind)
             next unless Kernel.instance_method(:singleton_methods).bind_call(value).empty?
 
             found["#{path}::#{name}"] = [name, kind.name.to_s] if app_constant?(mod, name)
@@ -6415,22 +6427,23 @@ def self.check_scripts = @check_scripts
         end
         kinds = found.values.group_by(&:first).transform_values { |all| all.map(&:last).uniq }
         defined = Module.instance_method(:const_defined?)
-        elsewhere = Set.new #: Set[Symbol]
-        far = Hash.new { |hash, key| hash[key] = [] } #: Hash[Symbol, Array[untyped]]
-        modules = Reflect.modules
-        near = nil #: Set[untyped]?
-        modules.each do |mod|
+        mixed = Set.new #: Set[Symbol]
+        holders = {} #: Hash[Symbol, Array[untyped]]
+        every = Reflect.modules
+        every.each do |mod|
           kinds.each_key do |name|
-            next if elsewhere.include?(name) || !defined.bind_call(mod, name, false)
+            next unless defined.bind_call(mod, name, false)
 
-            if app_constant?(mod, name) then elsewhere << name unless kinds[name] == [kind_of(mod, name)]
-            elsif (near ||= near(modules, around)).include?(mod) then elsewhere << name
-            else far[name] << mod
+            if !app_constant?(mod, name) then (holders[name] ||= []) << mod
+            elsif kinds[name] != [kind_of(mod, name)] then mixed << name
             end
           end
         end
-        kept = found.reject { |_, (name, _)| elsewhere.include?(name) }
-        [kept.transform_values(&:last).sort.to_h, holders(modules, far.slice(*kept.values.map(&:first)))]
+        kept = found.reject { |_, (name, _)| mixed.include?(name) }
+        found_with = reached_with(kept.transform_values(&:first), holders, every)
+        kept = kept.reject { |path, _| found_with.include?(path) }.sort.to_h
+        @beside_constants = kept.filter_map { |path, (name, _)| (all = holders[name]) && [path, mixable([*all, @read.fetch(path.rpartition("::").first)], every)] }.to_h
+        kept.transform_values(&:last)
       end
 
       # Whether each object of the class that a call of `new` gives is one of
@@ -6438,8 +6451,9 @@ def self.check_scripts = @check_scripts
       # Ruby's, and one marked as safe is made by its class too.
       #
       # A class with a `coerce` or a `method_missing` of its own is left out:
-      # `Time.now - 5.minutes` and `1.5 + 5.seconds` run, since a Duration
-      # stands in for its number, and signatures have no word for that.
+      # its object stands in for another, as a Duration does for its number in
+      # `Time.now - 5.minutes`, and signatures have no word for that. Only the
+      # sums of a Duration are known (DurationSums), so it is asked by name.
       # @rbs kind: untyped
       #: (untyped) -> bool
       def made_plainly?(kind)
@@ -6451,48 +6465,82 @@ def self.check_scripts = @check_scripts
         found.owner.equal?(Class) || (name == "ActiveSupport::SafeBuffer" && found.source_location.nil?)
       end
 
-      # The classes and modules whose constants a read in the app's code may
-      # find: the ones read and the ones around them, all that a class or
-      # module with one of them in its line descends from or mixes in, as a
-      # view with the app's helpers does, the lines that these have as
-      # objects, which a body of `class << self` reads, and the lines of
-      # Object, of a view, and of a class itself.
-      # @rbs modules: Array[untyped]
-      # @rbs around: Array[untyped]
-      #: (Array[untyped], Array[untyped]) -> Set[untyped]
-      def near(modules, around)
-        read = Set.new.compare_by_identity.merge(around)
-        found = Set.new.compare_by_identity.merge(Reflect.ask(Class, :ancestors))
-        view = lookup("ActionView::Base")
-        found.merge(Reflect.ask(view, :ancestors)) if view
-        modules.each do |mod|
-          line = Reflect.ask(mod, :ancestors)
-          next unless line.any? { read.include?(_1) }
-
-          found.merge(line)
-          found.merge(Reflect.ask(Kernel.instance_method(:singleton_class).bind_call(mod), :ancestors))
-        end
-        found.merge(read)
+      # For each of the held constants whose name a module outside the app's
+      # files holds too, by path, the last names of the modules that bring
+      # one of the two to what mixes them in. No read in a class of the
+      # booted app finds both now, and a mixin that runs after the boot may
+      # change that.
+      #: () -> Hash[String, Array[String]]
+      def beside_constants
+        held_constants unless @beside_constants
+        @beside_constants || {}
       end
 
-      # The names of the modules, and of the ones with one of them in their
-      # line.
-      # @rbs modules: Array[untyped]
-      # @rbs far: Hash[Symbol, Array[untyped]]
-      #: (Array[untyped], Hash[Symbol, Array[untyped]]) -> Hash[String, Array[String]]
-      def holders(modules, far)
-        return {} if far.empty?
+      # The paths, of these with the name each ends with, whose constant some
+      # read finds from a place where it finds a holder of the name too. Ruby
+      # looks for a name in the classes and modules around the read, in the
+      # ancestors of the innermost, which `class << self` makes its singleton
+      # class, and in Object; a read of `Shop::LIMIT` in the ancestors of
+      # Shop. The order does not count, since the app's assignment may not
+      # have run.
+      # @rbs paths: Hash[String, Symbol]
+      # @rbs holders: Hash[Symbol, Array[untyped]]
+      # @rbs every: Array[untyped]
+      #: (Hash[String, Symbol], Hash[Symbol, Array[untyped]], Array[untyped]) -> Set[String]
+      def reached_with(paths, holders, every)
+        both = Set.new #: Set[String]
+        owners = {} #: Hash[untyped, Array[[String, Symbol]]]
+        owners.compare_by_identity
+        paths.each do |path, name|
+          (owners[@read.fetch(path.rpartition("::").first)] ||= []) << [path, name] if holders.key?(name)
+        end
+        return both if owners.empty?
 
-        all = Set.new.compare_by_identity.merge(far.values.flatten(1))
-        below = Hash.new { |hash, key| hash[key] = [] }.compare_by_identity #: Hash[untyped, Array[String]]
-        modules.each do |mod|
-          held = Reflect.ask(mod, :ancestors).select { all.include?(_1) }
+        beside = {} #: Hash[untyped, Array[Symbol]]
+        beside.compare_by_identity
+        owners.each_value { |held| held.each { |_, name| holders.fetch(name).each { |mod| (beside[mod] ||= []) << name } } }
+        top = Object.ancestors
+        above = Module.instance_method(:ancestors)
+        single = Kernel.instance_method(:singleton_class)
+        own = {} #: Hash[untyped, bool]
+        own.compare_by_identity
+        @read.each_value { own[_1] = true }
+        every.each do |mod|
+          found = [*above.bind_call(mod), *above.bind_call(single.bind_call(mod))]
+          # Only a class of the app's own stands in the name of another.
+          next unless own.key?(mod) || found.any? { owners.key?(_1) }
+
+          found.concat(around(mod), top)
+          held = found.flat_map { owners.fetch(_1, []) }
           next if held.empty?
 
-          name = MODULE_NAME.bind_call(mod) or next
-          held.each { below[_1] << name }
+          names = found.flat_map { beside.fetch(_1, []) }
+          held.each { |path, name| both << path if names.include?(name) }
         end
-        far.to_h { |name, mods| [name.to_s, mods.flat_map { below[_1] }.uniq.sort] }.sort.to_h
+        both
+      end
+
+      # The classes and modules that the name of this one stands in, itself
+      # among them.
+      # @rbs mod: untyped
+      #: (untyped) -> Array[untyped]
+      def around(mod)
+        parts = MODULE_NAME.bind_call(mod).to_s.split("::")
+        [mod, *(1...parts.size).filter_map { lookup(parts.take(_1).join("::")) }]
+      end
+
+      # The last names of these that a class can mix in, and of the
+      # modules that have one of them among their ancestors.
+      # @rbs holders: Array[untyped]
+      # @rbs every: Array[untyped]
+      #: (Array[untyped], Array[untyped]) -> Array[String]
+      def mixable(holders, every)
+        modules = holders.reject { Class === _1 }
+        return [] if modules.empty?
+
+        above = Module.instance_method(:ancestors)
+        bring = every.select { |mod| !(Class === mod) && above.bind_call(mod).any? { |one| modules.any? { _1.equal?(one) } } }
+        bring.map { MODULE_NAME.bind_call(_1).to_s.split("::").last.to_s }.uniq.sort
       end
 
       # The class of the value the module's own constant holds, "" for one
