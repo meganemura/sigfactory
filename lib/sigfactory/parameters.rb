@@ -122,7 +122,9 @@ module Sigfactory
     # method: the word is a value of many a hash and comparison, so no other
     # string of it counts. An "again" name is a call of initialize written
     # out, which runs it on an object that new has built already. A "taker"
-    # is a call that takes `new` as the name of an action (ACTION_TAKERS), and
+    # is a call that takes `new` as the name of an action (ACTION_TAKERS), a
+    # "builder" one a computed send on a self that may be a class, in owner or,
+    # where it is nil, anywhere, and
     # a "given" name is one that an alias or a delegator makes a method of.
     #
     # passes is, for a call of the send family, how many positional
@@ -425,7 +427,7 @@ module Sigfactory
     # @rbs names: Array[Name]
     #: (Array[Name]) -> Array[Name]
     def self.spelled(names)
-      names.reject { _1.name.nil? && %w[dynamic loose relay public published run].include?(_1.how) }
+      names.reject { _1.name.nil? && %w[dynamic loose relay public published run builder].include?(_1.how) }
     end
 
     # Why a name put together from the texts may be the method's, nil when
@@ -906,6 +908,8 @@ module Sigfactory
 
         hands?(method, name.passes, empty, run_at(name))
       end
+      # `def self.build(way) = public_send(way, 1)` runs it where way is "new".
+      dynamic ||= names.said(%w[builder]).find { |name| (name.owner.nil? || selves.include?(name.owner)) && accepts?(method, name.passes) } if method.name == "initialize"
       return "a call at #{dynamic.path}:#{dynamic.line} names the method it calls at run time, #{left}" if dynamic
 
       # `Order.public_send(way, 1)` runs initialize where way is "new".
@@ -1346,7 +1350,7 @@ module Sigfactory
     def self.settled(names, settled)
       computed, plain = names.partition { _1.name.nil? }
       run, sends = computed.partition { _1.how == "run" }
-      left = sends.reject { %w[dynamic public loose].include?(_1.how) && settled.names.key?([_1.path, _1.line]) }
+      left = sends.reject { %w[dynamic public loose builder].include?(_1.how) && settled.names.key?([_1.path, _1.line]) }
       ran = run.flat_map { |name| (settled.code[[name.path, name.line]]&.flat_map { code_names(_1) } || [nil]).map { name.with(name: _1) } }
       named = settled.names.flat_map { |(path, line), sent| sent.map { Name.new(path: path, line: line, owner: nil, name: _1, how: "symbol", passes: nil, around: []) } }
       partly = settled.ends.flat_map { |(path, line), parts| parts.map { |head, tail, count| Name.new(path: path, line: line, owner: nil, name: "#{head}\0#{tail}", how: "partly", passes: count, around: []) } }
@@ -1501,6 +1505,12 @@ module Sigfactory
             argument.is_a?(Prism::SplatNode) || argument.is_a?(Prism::KeywordHashNode) || argument.is_a?(Prism::ForwardingArgumentsNode)
           end
           found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: how, passes: plain ? given.arguments.size - 1 : nil, around: [])
+          # Where self may be a class, the name may be `new`. A module may
+          # extend one, whatever class that is, and a block may run on one.
+          unless (frame.kind == "class" && frame.name && !blocked&.include?(ANY_CALL)) || Elsewhere.ends(given.arguments.first)
+            anywhere = blocked&.include?(ANY_CALL) || %w[module concern].include?(frame.kind)
+            found << Name.new(path: path, line: node.location.start_line, owner: anywhere ? nil : owner, name: nil, how: "builder", passes: plain ? given.arguments.size - 1 : nil, around: [])
+          end
           if blocked&.include?(ANY_CALL) && how == "dynamic"
             found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: "loose", passes: plain ? given.arguments.size - 1 : nil, around: [])
           end

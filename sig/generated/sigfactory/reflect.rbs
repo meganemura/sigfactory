@@ -1726,10 +1726,25 @@ module Sigfactory
     # either (LibraryCalls, GivenNames.asked). The answers for one name hold
     # the calls of every method asked by it, so the last kind is read apart,
     # and widens no answer of the others.
+    #
+    # Reading the texts took 19 s on the shop, so the answers are kept under
+    # all the texts, the asked methods, and sigfactory's own code. What they
+    # take from the classes of the process stands beside them and is looked up
+    # again: an app gains a class more often than one above an asked class.
     # @rbs asked: Array[String]
     # @rbs files: Array[String]
-    # : (Array[String], Array[String]) -> Hash[String, Array[Array[String?]?]]
-    def self.library_calls: (Array[String], Array[String]) -> Hash[String, Array[Array[String?]?]]
+    # @rbs cache: LibraryCache
+    # : (Array[String], Array[String], ?LibraryCache) -> Hash[String, Array[Array[String?]?]]
+    def self.library_calls: (Array[String], Array[String], ?LibraryCache) -> Hash[String, Array[Array[String?]?]]
+
+    # The same for methods whose answers may widen one another, from the
+    # texts.
+    # @rbs methods: Array[String]
+    # @rbs texts: Enumerable[String]
+    # @rbs selves: Set[String]
+    # @rbs classes: ClassesAbove
+    # : (Array[String], Enumerable[String], Set[String], ClassesAbove) -> Hash[String, Array[Array[String?]?]]
+    def self.calls_among: (Array[String], Enumerable[String], Set[String], ClassesAbove) -> Hash[String, Array[Array[String?]?]]
 
     # The methods of the app's own that take an argument and that code outside
     # the app may run, each as its name and what it takes: the public ones, and
