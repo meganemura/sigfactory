@@ -3127,13 +3127,14 @@ end
         # definers still put a method ahead of its class's: a singleton
         # method, a module it extends, or a string it runs.
         name = Redefined::SAME_AS.fetch(name, name)
-        if on_self && scope.instance
-          if OBJECT_DEFINERS.include?(name)
-            first = %i[define_singleton_method].include?(name) ? names(arguments.first, scope) : nil
-            add(node, scope, Redefined.here(scope.nesting)&.then { @hierarchy.descendants(_1) }, false, first, "#{name} on the object")
-          end
-          return
+        # A block in a class body may run on an object, as a callback's does,
+        # and the text does not say which blocks do.
+        lent = on_self && !scope.instance && !scope.settled && !@body && @def.nil?
+        if on_self && (scope.instance || lent) && OBJECT_DEFINERS.include?(name)
+          first = %i[define_singleton_method].include?(name) ? names(arguments.first, scope) : nil
+          add(node, scope, Redefined.here(scope.nesting)&.then { @hierarchy.descendants(_1) }, false, first, "#{name} on the object")
         end
+        return if on_self && scope.instance
 
         # A call of an alias of a runner runs that runner; one of an alias
         # the texts do not settle may run any of them.

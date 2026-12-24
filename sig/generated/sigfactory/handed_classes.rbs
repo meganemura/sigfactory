@@ -14,9 +14,12 @@ module Sigfactory
   # the body of a class and in its class methods is the class, and so is
   # `self.class` in its other methods.
   #
-  # What it leaves out: `box.class` handed on, where the text does not say of
-  # which class box is, and a name of one word in a string, which a library may
-  # look a class up by.
+  # `box.class` handed on may be any class, so it opens each one. One made
+  # into a String (`"\#{error.class}"`) gives no class away.
+  #
+  # What it leaves out: the class of what a library's own constant gives, as
+  # `ActionText::ContentHelper.sanitizer.class`, which is the library's, and a
+  # name of one word in a string, which a library may look a class up by.
   #
   # Pure: texts in, the last name of each such class with the first place out.
   # It knows Prism, and nothing of the checker, files, or Rails.
@@ -28,8 +31,12 @@ module Sigfactory
     # The checks of Minitest and Active Support, by the start of the name.
     CHECKS: Regexp
 
-    # The calls on a class that give it back or something that holds it.
+    # The calls on a class that give it back or something that holds it, and
+    # `extend`, whose module may build one by `new`.
     GIVES: Set[Symbol]
+
+    # The calls that give the class of an object.
+    CLASSES: Set[Symbol]
 
     # What runs a block over a list and gives only what the block gives.
     RUNS: Set[Symbol]
@@ -58,6 +65,10 @@ module Sigfactory
       def members: () -> [ :around, :host, :itself ]
     end
 
+    @unnamed: Array[[ String, String? ]]
+
+    @written: Set[String]
+
     @found: Hash[String, String]
 
     # The place each class is handed on at first, by its last name.
@@ -73,6 +84,10 @@ module Sigfactory
     # : (Parameters::Method) -> Parameters::Method
     def opening: (Parameters::Method) -> Parameters::Method
 
+    # The first place that hands on a class which the text does not name.
+    # : () -> String?
+    def unnamed: () -> String?
+
     private
 
     # @rbs path: String
@@ -87,6 +102,17 @@ module Sigfactory
     # @rbs place: Place
     # : (Prism::Node, Place) -> String?
     def named: (Prism::Node, Place) -> String?
+
+    # The last name of the constant that a chain of calls starts at, nil
+    # where it starts at another value.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> String?
+    def root: (Prism::Node) -> String?
+
+    # Whether the value goes into a String.
+    # @rbs around: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> bool
+    def spelled?: (Array[Prism::Node]) -> bool
 
     # Whether the place leaves the class with the code around it.
     # @rbs node: Prism::Node
