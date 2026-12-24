@@ -99,7 +99,7 @@ class CurrentAttributesTest < Minitest::Test
     head = "class Current < ActiveSupport::CurrentAttributes\n  attribute :shopper\n"
     loose = ->(**texts) { C.loose(texts.transform_keys(&:to_s), { "Current" => Set["shopper", "shopper=", "shop"] })["Current"] }
     ["Current.shopper", "Current.shopper = 1", "Current.set(shopper: 1) { go }", "Current.shop", "Current.reset", "Current::LIMIT", "\"Current\"", "\"Current password\"",
-     "if late\n  Current.reset\nend", "def teardown\n  Current.reset\nend", "setup { Current.reset }", "def go\n  Current.reset\n  1\nend",
+     "if late\n  Current.reset\nend", "Current.after_reset { self.shopper = 1 }", "Current.resets { Time.zone = nil }", "def go\n  Current.reset\n  1\nend",
      "ActiveStorage::Current.set(url_options: {}) { go }", "ActiveSupport::CurrentAttributes.reset_all"].each { |line| assert_nil loose.(a: line), line }
     ["Current.shopper ||= 1", "Current.shopper &&= 1", "Current.shopper += 1", "Current.shopper, one = 1, 2", "Current.instance", "Current.attributes", "keep(Current)", "one = Current", "Current.reset[:shopper] = 1", "one = Current.reset", "Current.class_eval { attribute :shopper, default: 1 }", "Current.prepend(Loud)",
      "Current.define_method(\"shop\#{1}\") { 1 }", "class Low < Current\nend", "[Current].each { _1.instance }", "Current.send(:shopper)", "Current.stubs(:shopper)", "Current.set(shopper: 1, &:instance)", "Current.shopper(&Current)",
@@ -107,6 +107,14 @@ class CurrentAttributesTest < Minitest::Test
     ["eval(\"Current.shopper = 1\")", "eval(\"one = Current if late\")", "eval <<~CODE\n  Current.shopper = \#{one}\nCODE", "one = (Current.reset)", "def clean\n  Current.reset\nend", "one = if late\n  Current.reset\nend",
      "go { Current.reset }", "one = begin\n  Current.reset\nrescue StandardError\n  1\nend"].each { |text| assert loose.(a: text), text }
     # A write in a page counts where the checker does not show its calls.
+    # The value of a hook of the tests, which no code but the framework runs.
+    test = ->(text, other = "") { C.loose({ "test/a_test.rb" => text, "app/b.rb" => other }, { "Current" => Set["shopper"] })["Current"] }
+    ["def teardown\n  Current.reset\nend", "setup { Current.reset }", "def setup\n  super\n  Current.reset\nend"].each do |text|
+      assert_nil test.(text), text
+      assert loose.(a: text), text
+    end
+    ["def setup = yield", "def setup(&one) = one.call", "one = setup", "setup.store(:shopper, 1)", "def setup\n  one = super\nend", "define_method(:setup) { 1 }", "it.send(:setup)", "alias_method :kept, :setup"].each { |text| assert test.("setup { Current.reset }", text), text }
+    ["Current.after_reset { @attributes[:shopper] = 1 }", "Current.resets { keep(self) }", "Current.before_reset(-> { attributes.clear })", "Current.before_reset(one)"].each { |text| assert loose.(a: text), text }
     assert_nil C.loose({ "a" => "Current.shopper" }, { "Current" => Set["shopper"] }, unread: Set["a"])["Current"]
     ["Current.shopper = 1", "Current.set(shopper: 1) { go }"].each { |text| assert C.loose({ "a" => text }, { "Current" => Set["shopper", "shopper="] }, unread: Set["a"])["Current"], text }
     # A path names another class, but where Object may stand before it.
@@ -114,7 +122,7 @@ class CurrentAttributesTest < Minitest::Test
     ["Object::Current.instance", "Top = Object\nTop::Current.instance", "Object.const_set(:Top, Object)\nTop::Current.instance",
      "Object.const_set(\"T\" + \"op\", Object)\nTop::Current.instance", "Top, Other = Object, 1\nTop::Current.instance"].each { |text| assert loose.(a: text), text }
     ["def shop = Account.first", "def shopper=(one)\n  super\n  self.other = one.name\nend", "resets { self.shopper = nil }", "delegate :name, to: :shopper", "private", "def self.shop = new_shop"].each { |body| assert_nil loose.(a: "#{head}#{body}\nend"), body }
-    ["def shop = attributes[:shopper] = 1", "def shop = self", "def shop = keep(self)", "def shop = @attributes", "include Loud", "class << self\nend", "define_method(:shop) { 1 }", "def shop = send(\"shopper=\", 1)", "def shop = reset", "def shop = reset.store(:shopper, 1)",
+    ["def shop = attributes[:shopper] = 1", "delegate :store, to: :reset", "delegate :store, to: :attributes", "delegate :store, to: \"reset.itself\"", "delegate :store, to: one", "delegate :store, **one", "def shop = instance_values[\"attributes\"]", "def shop = self", "def shop = keep(self)", "def shop = @attributes", "include Loud", "class << self\nend", "define_method(:shop) { 1 }", "def shop = send(\"shopper=\", 1)", "def shop = reset", "def shop = reset.store(:shopper, 1)",
      "resets { attributes.clear }"].each { |body| assert_includes loose.(a: "#{head}#{body}\nend").to_s, "line 3 of a may reach", body }
   end
 

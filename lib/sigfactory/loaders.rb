@@ -38,6 +38,13 @@ module Sigfactory
     # The names that count wherever a text spells them.
     WORDS = (PERMITS + UNSAFE + HOOKS + %i[unsafe_load_file load_stream parse_stream to_ruby yaml_tag]).freeze #: Set[Symbol]
 
+    # The loads of YAML that build any class, each with the one of LOADS that
+    # takes the same text and builds no class it is not given.
+    SAFER = { load_stream: :safe_load_stream, unsafe_load: :safe_load, unsafe_load_file: :safe_load_file }.freeze #: Hash[Symbol, Symbol]
+
+    # safe_load_stream is newer than the other two: Ruby 3.4 comes without it.
+    SINCE = { safe_load_stream: " (Psych 5.2.5 or later, which Ruby 4.0 has)" }.freeze #: Hash[Symbol, String]
+
     # A tag of a YAML text that names a class. Rails reads the configuration
     # files of the app with a loader that builds any class.
     TAG = %r{!ruby/(?!sym|regexp|range)|tag:ruby\.yaml\.org} #: Regexp
@@ -72,13 +79,58 @@ module Sigfactory
       name.unescaped if name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode)
     end
 
+    # What to write where a load of YAML may build any class, by its place,
+    # "lib/box.rb:3": the texts by path in. Only a line with nothing else on
+    # it that lets a loader build one is here, and only a call that load?
+    # would take under the other name. Marshal has no such load: its data has
+    # to be written in another form first.
+    #: (Hash[String, String]) -> Hash[String, String]
+    def self.safer(texts)
+      found = {} #: Hash[String, String]
+      texts.sort.each do |path, text|
+        next unless SAFER.each_key.any? { text.include?(_1.to_s) }
+
+        result = Prism.parse(text)
+        next unless result.success?
+
+        loaders = new(Set[nil])
+        known = Set.new #: Set[Prism::Node]
+        known.compare_by_identity
+        lines = {} #: Hash[Integer, String?]
+        nodes = [result.value] #: Array[Prism::Node]
+        nodes.each do |node|
+          nodes.concat(node.compact_child_nodes)
+          next if !loaders.builds?(node) || known.include?(node)
+
+          line = node.location.start_line
+          instead = node.is_a?(Prism::CallNode) ? instead_of(node) : nil
+          known << node.receiver if instead && node.is_a?(Prism::CallNode) && node.receiver
+          lines[line] = lines.key?(line) ? nil : instead
+        end
+        lines.each { |line, instead| found["#{path}:#{line}"] = instead if instead }
+      end
+      found
+    end
+
+    #: (Prism::CallNode) -> String?
+    def self.instead_of(call)
+      name = SAFER[call.name]
+      return unless name && yaml?(call.receiver) && plain?(call)
+
+      "#{call.receiver&.slice}.#{name}#{SINCE[name]} in place of #{call.name}"
+    end
+
     # Whether the call is a load of YAML whose arguments the text spells. A
     # second positional argument was the list of permitted classes before
     # Psych 4, and a splat can hold the keyword that is the list now.
     #: (Prism::CallNode) -> bool
     def self.load?(call)
-      return false unless LOADS.include?(call.name) && yaml?(call.receiver)
+      LOADS.include?(call.name) && yaml?(call.receiver) && plain?(call)
+    end
 
+    # Whether the text spells what a load of YAML is told.
+    #: (Prism::CallNode) -> bool
+    def self.plain?(call)
       first, *rest = call.arguments&.arguments || []
       return false if first.nil? || first.is_a?(Prism::SplatNode) || first.is_a?(Prism::ForwardingArgumentsNode) || first.is_a?(Prism::KeywordHashNode)
 

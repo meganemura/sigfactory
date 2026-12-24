@@ -108,12 +108,27 @@ class OverridesTest < Minitest::Test
     ["include Loud", "extend Loud", "include Loud if big", "self.extend(Loud)"].each { assert_equal [["Loud"], []], [overrides(_1).fresh.keys, overrides(_1).spread.keys], _1 }
     # Code that the text holds, but for the names it fills in, and a method of the app's own.
     ["include Loud\nPage.load(rows, :up, 1)", "include Loud\nLate.class_eval(\"def \#{name} = @\#{name}\")"].each { assert_equal [["Loud"], []], [overrides(_1).fresh.keys, overrides(_1).spread.keys], _1 }
+    ["def self.include(one) = Late.include(one)", "define_singleton_method(:include) { |one| Late.include(one) }", "class << self\n  def include(one) = Late.include(one)\nend", "class Module\n  alias_method :include, :bring\nend",
+     "module Kernel\n  define_method(name) { 1 }\nend"].each { assert_equal [[], ["Loud"]], [overrides("include Loud\n#{_1}").fresh.keys, overrides("include Loud\n#{_1}").spread.keys & ["Loud"]], _1 }
+    ["def Class.new(*) = Late", "module Shop\n  Class = Struct.new(:new).new(Late)\nend"].each { assert_equal [[], ["Loud"]], [overrides("Class.new.include(Loud)\n#{_1}").fresh.keys, overrides("Class.new.include(Loud)\n#{_1}").spread.keys & ["Loud"]], _1 }
     ["include Loud\nKernel.load(path, Late)", "include Loud\nLate.class_eval(\"\#{name}\")", "include Loud\nLate.class_eval(\"x = 1\n\#{name}\")"].each { assert_equal [[], ["Loud"]], [overrides(_1).fresh.keys, overrides(_1).spread.keys], _1 }
     ["go { include Loud }", "def go = extend(Loud)", "class << late\n  include Loud\nend", "include(Loud)\nlate.class_eval(File.read(path))", "include Loud\nload(path, Late)"].each { assert_equal [[], ["Loud"]], [overrides(_1).fresh.keys, overrides(_1).spread.keys], _1 }
     # Ruby runs these on main, and a library or a view runs the others on an object of its own.
     found = ->(path) { Sigfactory::Overrides.new({ path => "extend Loud" }, [], Set.new).then { [_1.fresh.keys, _1.spread.keys] } }
     ["lib/a.rb", "lib/tasks/a.rake", "Rakefile", "bin/release", "script/admin/fill"].each { assert_equal [["Loud"], []], found.(_1), _1 }
     ["app/a.jbuilder", "app/show.html.erb", "config/puma.rb", "engine/config/a.rb", "Thorfile"].each { assert_equal [[], ["Loud"]], found.(_1), _1 }
+  end
+
+  # The example groups of RSpec, as FactoryBot::Syntax::Methods goes into.
+  def test_the_modules_that_the_configuration_of_rspec_includes
+    found = ->(code) { overrides(code).then { [_1.spread.keys, _1.fresh.keys] } }
+    ["RSpec.configure do |config|\n  config.include Loud, type: :model\nend", "RSpec.configure { |c| [1].each { c.include Loud } }", "RSpec.configure { |c| c.include Loud, :slow }"].each do |code|
+      assert_equal [[], ["Loud"]], found.(code), code
+      ["def include(mod) = Late.prepend(mod)", "RSpec.define_singleton_method(:configure) { |&block| block.call(Late) }", "module RSpec\n  def self.configure = yield(Late)\nend"].each { |other| assert_equal [["Loud"], []], found.("#{code}\n#{other}").map { _1.compact }, other }
+    end
+    assert_equal [["Loud"], []], found.("RSpec = Late\nRSpec.configure { |config| config.include Loud }")
+    ["Setup.configure { |config| config.include Loud }", "RSpec.configure do |config|\n  go { |one, config: 1| config.include Loud }\nend", "RSpec.configure do |config|\n  config = Late\n  config.include Loud\nend", "RSpec.configure do |config|\n  Late.tap { |config| config.include Loud }\nend",
+     "RSpec.configure { |config| config.prepend Loud }", "RSpec.configure { |config| nil }\nconfig = Late.new\nconfig.include Loud"].each { assert_equal [["Loud"], []], found.(_1), _1 }
   end
 
   # Ruby's own methods behind include and extend, and code in a string.

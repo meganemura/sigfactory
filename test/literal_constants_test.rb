@@ -45,6 +45,13 @@ class LiteralConstantsTest < Minitest::Test
     end
   end
 
+  # The booted app says which class a constant held there, and another run may
+  # give it another.
+  def test_a_class_that_the_run_chooses_has_no_type
+    ["class Shop::Rate\nend\n", "Shop::Rate = Struct.new(:one)\n", "Shop::Rate = ::Data.define\n"].each { assert_equal "::Shop::Rate", held("Rate.new(1)", "Shop::Rate", _1), _1 }
+    ["Shop::Rate = ENV[\"A\"] ? One : Two\n", "Shop::Rate = Two\n", "Shop::Rate = Struct.new(:one).then { Two }\n", "class Shop::Rate\nend\nShop::Rate = Struct.new(:one) if late\n"].each { assert_nil held("Rate.new(1)", "Shop::Rate", _1), _1 }
+  end
+
   # A method that the texts define may answer in place of Ruby's own.
   def test_a_value_that_a_method_of_the_app_may_give_has_no_type
     MADE.each { |value, (kind, _)| assert_nil held(value, kind, answered: ->(*) { true }), value }

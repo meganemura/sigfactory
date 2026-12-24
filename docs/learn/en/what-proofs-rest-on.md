@@ -163,7 +163,7 @@ empty promise
 | For many contracts, the type fits what the method answers | The model of that contract |
 | After taking types back, what is left is the largest closed list | Any list |
 | The checker of the answers misses no mistake | Any list |
-| An argument that is only passed on has the type of the next place | A model of methods. An experiment |
+| An argument that is only passed on has the type of the next place | A model of methods. Off by default |
 | The rules for instance variables and return values, as written in Lean | Small Ruby. An experiment |
 :::
 

@@ -164,4 +164,16 @@ class BlockSelfTest < Minitest::Test
     assert_empty Sigfactory::BlockSelf.kept(sites, [call], Set.new, Set.new)
     assert_empty Sigfactory::BlockSelf.kept(sites, [call], Set.new, Set[["a.rb", 2]], tests: place)
   end
+
+  # What a text writes in the body of a library's class is on each class of
+  # the project below it.
+  def test_the_variables_that_the_texts_write_in_a_librarys_class
+    library = ->(name) { %w[ActiveSupport ActiveSupport::TestCase].include?(name) }
+    writes = ->(text) { Sigfactory::BlockSelf.library_writes({ "a.rb" => text }, library).keys }
+    one = [["::ActiveSupport::TestCase", "@one"]]
+
+    ["class ActiveSupport::TestCase\n  setup { @one = 1 }\nend", "class ::ActiveSupport::TestCase\n  def go = @one ||= 1\nend", "module ActiveSupport\n  class TestCase\n    setup { @one, two = 1, 2 }\n  end\nend",
+     "module Shop\n  class ActiveSupport::TestCase\n    setup { @one = 1 }\n  end\nend", "ActiveSupport::TestCase.class_eval { setup { @one = 1 } }", "module ActiveSupport\n  TestCase.class_exec(1) { @one += _1 }\nend"].each { |text| assert_equal one, writes.(text), text }
+    ["class Card\n  def go = @one = 1\nend", "class CardTest < ActiveSupport::TestCase\n  setup { @one = 1 }\nend", "module Shop\n  class ActiveSupport\n    def go = @one = 1\n  end\nend", "class ActiveSupport::TestCase\n  def go = @one\nend"].each { |text| assert_empty writes.(text), text }
+  end
 end

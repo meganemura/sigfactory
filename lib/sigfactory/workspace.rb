@@ -3825,6 +3825,29 @@ module Sigfactory
       held
     end
 
+    # What to change in each line that lets YAML build any class
+    # (Loaders.safer), where the rounds count such a line.
+    # @rbs checked: Array[String]
+    #: (Array[String]) -> Hash[String, String]
+    def safer_loads(checked)
+      ruby = checked.select { Project.ruby?(_1) }
+      Loaders.safer(Assigned.run(left_out(ruby)).merge(ruby.to_h { [_1, code_text(_1)] }))
+    end
+
+    # What to do at a place that holds variables back, nil where no change of
+    # the line alone would free them. Every such line has to go, so the fix
+    # names the others.
+    # @rbs place: String
+    # @rbs safer: Hash[String, String]
+    #: (String, Hash[String, String]) -> String?
+    def self.freed_by(place, safer)
+      instead = safer[place] or return
+      others = safer.keys - [place]
+      "YAML may build an object of any class there: write #{instead}, " \
+        "with permitted_classes for the library classes in the data, such as Date, and aliases: true where it has aliases" \
+        "#{"; #{others.join(", ")} #{others.size == 1 ? "needs" : "need"} the same" unless others.empty?}"
+    end
+
     # The models whose records Active Job gives back as a record of their
     # class: the Global ID locator asks the class for them, so a model with
     # one of those methods of the app's own, on itself, on a superclass of
@@ -4114,7 +4137,7 @@ module Sigfactory
       # gives the iterator another body on its class.
       iterators = ClosedWorld.core_answers(texts, Outline::CORE_ITERATORS)
       names = {} #: Hash[String, String]
-      all = nil #: String?
+      any = [] #: Array[String]
       own = {} #: Hash[[String, String?], String]
       none_kept = Set.new #: Set[Integer]
       unsure = Set.new #: Set[[String, String?]]
@@ -4125,10 +4148,10 @@ module Sigfactory
           unsure << [owner, name] unless ran.include?(path) && held.include?([owner, method])
         end
         tag = text.lines.index { _1.match?(Loaders::TAG) } if path.end_with?(".yml", ".yaml")
-        all ||= "#{path}:#{tag + 1}" if tag
+        any << "#{path}:#{tag + 1}" if tag
         Outline.variable_sets(text, iterators:, responders:, formats:, owned:, kept: kept.fetch(path, none_kept)).each do |name, line|
           place = "#{path}:#{line}"
-          name ? names[name] ||= place : all ||= place
+          name ? names[name] ||= place : any << place
         end
       end
       # A class that a constant write may name may be another class, so its
@@ -4144,10 +4167,13 @@ module Sigfactory
         parts = owner.delete_prefix("::").split("::")
         next false unless redefined || (written.include?(nil) && unsure.include?([owner, name])) || parts.any? { written.include?(_1) } || mixed.include?(nil) || mixed.include?(parts.last)
 
-        name ? names[name] ||= place : all ||= place
+        name ? names[name] ||= place : any << place
         true
       end
-      [names, all, own]
+      # A load with a safe form is named only where no other line does the
+      # same, since what it holds back is free only then.
+      safer = any.empty? ? {} : Loaders.safer(texts) #: Hash[String, String]
+      [names, any.find { !safer.key?(_1) } || any.first, own]
     end
 
     # A name no writer has: some call may reach any writer.
@@ -4602,6 +4628,8 @@ module Sigfactory
       templates = facts.templates.map { File.join(@root, _1.path) }.select { File.file?(_1) }.map { File.read(_1, encoding: "UTF-8").scrub }
       class_state = ClassState.scan(facts.templates.filter_map { |one| [one.path, one.code] if one.code }.to_h.merge(every_text), raw: templates)
       everywhere = Workspace.on_every_object(hierarchy, facts, ->(name) { declared.library?(name) })
+      libraries = library_names(facts)
+      patched_writes = BlockSelf.library_writes(every_text, ->(name) { declared.library?(name) || libraries.include?(name) || libraries.include?("::#{name}") })
       # The blocks that run with the self around them change what a write
       # reaches, and the checker's word on a call may change with a round.
       # @type var sets_of: ^(Hash[String, Set[Integer]]) -> [Hash[String, String], String?, Hash[[String, String?], String]]
@@ -4609,6 +4637,7 @@ module Sigfactory
         sets = Workspace.variable_sets(apart.merge(texts), responders: responding, kept:, shown:, held:, ran: booted)
         sets[0].merge!(overrides.written_anywhere) { |_, first, _| first }
         overrides.written_on.each { |(owner, name), place| sets[2][["::#{owner}", name]] ||= place }
+        patched_writes.each { |key, place| sets[2][key] ||= place }
         Workspace.with_every(sets, everywhere)
       end
       written_apart = overrides.written_on.keys.to_set { |owner, name| ["::#{owner}", name] } #: Set[[String, String]]

@@ -131,10 +131,12 @@ module Sigfactory
     # held gives the place that holds a variable back, by its class and
     # name (Workspace.held_by): the calls on every such variable count at
     # that place, since no variable of its own is the cause.
+    # safer gives what to write at a place that loads YAML (Loaders.safer).
     # @rbs queries: Array[Query]
     # @rbs held: Hash[[String, String], String]
-    #: (Array[Query], ?Hash[[String, String], String]) -> Array[Root]
-    def self.roots(queries, held = {})
+    # @rbs safer: Hash[String, String]
+    #: (Array[Query], ?Hash[[String, String], String], ?Hash[String, String]) -> Array[Root]
+    def self.roots(queries, held = {}, safer = {})
       sizes = held.values.tally
       counts = Hash.new(0) #: Hash[[String, String, String, String], Integer]
       queries.each do |query|
@@ -155,7 +157,7 @@ module Sigfactory
           when "instance_variable"
             place = held.fetch([owner, name], nil)
             root = place || "#{owner} #{name}"
-            fix = place ? "declare the variables whose types you need in sig/" : "declare the variable in sig/"
+            fix = place ? Workspace.freed_by(place, safer) || "declare the variables whose types you need in sig/" : "declare the variable in sig/"
             category = "held_instance_variable" if place
           end
         end

@@ -84,6 +84,15 @@ module Sigfactory
     # whose value it drops.
     HOOKS: Array[String]
 
+    # The files of the tests, whose framework runs a method or a block of HOOKS.
+    TESTS: Regexp
+
+    # The calls whose block runs on the one instance.
+    ON_INSTANCE: Array[String]
+
+    # The calls that ask for a method, or define one, by its name.
+    NAMING: Array[Symbol]
+
     LEFT: String
 
     # The methods of a Hash that read it and give another value, never
@@ -136,9 +145,18 @@ module Sigfactory
     # The calls of a text whose value nothing takes. The last statement of a
     # def or a block is its value, but where a test's framework runs it, and
     # one in brackets or in a branch is the value of what holds it.
+    # hooks are the names that a framework runs.
     # @rbs root: Prism::Node
-    # : (Prism::Node) -> Set[Prism::Node]
-    def self.dropped: (Prism::Node) -> Set[Prism::Node]
+    # @rbs hooks: Array[String]
+    # : (Prism::Node, Array[String]) -> Set[Prism::Node]
+    def self.dropped: (Prism::Node, Array[String]) -> Set[Prism::Node]
+
+    # The names of HOOKS that a framework alone runs: no text has a method of
+    # the name that takes a block or an argument, takes what one gives, or asks
+    # for one by its name.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Array[String]
+    def self.hooks: (Hash[String, String]) -> Array[String]
 
     # Whether a path names another class than the owner at the top, as
     # `ActiveStorage::Current` does: Ruby looks a path up in what stands
@@ -174,6 +192,27 @@ module Sigfactory
     # @rbs dropped: Set[Prism::Node]
     # : (Prism::ClassNode, Set[Prism::Node]) -> Integer?
     def self.own_reach: (Prism::ClassNode, Set[Prism::Node]) -> Integer?
+
+    # Whether what a call hands the class to run on its instance is written
+    # there and reaches no attribute by a key.
+    # @rbs call: Prism::CallNode
+    # @rbs dropped: Set[Prism::Node]
+    # : (Prism::CallNode, Set[Prism::Node]) -> bool
+    def self.quiet?: (Prism::CallNode, Set[Prism::Node]) -> bool
+
+    # The first line under a node that may do so. inside says that it runs on
+    # the instance.
+    # @rbs node: Prism::Node
+    # @rbs parent: Prism::Node
+    # @rbs inside: bool
+    # @rbs dropped: Set[Prism::Node]
+    # : (Prism::Node, Prism::Node, bool, Set[Prism::Node]) -> Integer?
+    def self.reach: (Prism::Node, Prism::Node, bool, Set[Prism::Node]) -> Integer?
+
+    # Whether a delegate line names a target that is no way to the store.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def self.told?: (Prism::CallNode) -> bool
 
     # Whether a writer starts with a `super` that hands its value on, and
     # has no other.

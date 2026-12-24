@@ -148,6 +148,11 @@ class ReplacedCallsTest < Minitest::Test
 
     assert_equal [["a.rb", 2]], affected("#{BOX}#{texts}Array.include(Loud)\n", call(*COUNT), modules: %w[Loud Loud::ClassMethods Quiet]).first.keys
     assert_empty affected("#{BOX}#{texts}Array.include(Quiet)\n", call(*COUNT), modules: %w[Loud Loud::ClassMethods Quiet]).first
+    # The booted app shows no concern on another concern that includes it.
+    ["include Loud", "included { include Loud }", "include(*those)"].each do |line|
+      wide = "module Wide\n  extend ActiveSupport::Concern\n  #{line}\nend\n"
+      assert_equal [["a.rb", 2]], affected("#{BOX}#{texts}#{wide}Array.include(Wide)\n", call(*COUNT), modules: %w[Loud Loud::ClassMethods Quiet Wide]).first.keys, line
+    end
   end
 
   def test_a_call_that_reaches_the_projects_own_method_holds_nothing
