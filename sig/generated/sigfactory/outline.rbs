@@ -481,6 +481,11 @@ module Sigfactory
     # : (String, Array[String], ?possible: bool, ?view: String?) -> Array[[String, String?]]
     def self.writes_on: (String, Array[String], ?possible: bool, ?view: String?) -> Array[[ String, String? ]]
 
+    self.@spellings: Hash[String, [ Set[String], Array[Regexp] ]]
+
+    # The texts whose spellings are kept at most.
+    SPELLINGS: Integer
+
     # Which names of a library's variables or methods a text spells, for a
     # write or a definition there under a name that it computes: by a symbol
     # or a string of the name, with its @ or without
@@ -490,6 +495,25 @@ module Sigfactory
     # @rbs names: Array[String]
     # : (Prism::Node, Array[String]) -> Array[String]
     def self.spelled_names: (Prism::Node, Array[String]) -> Array[String]
+
+    # spelled_names of a text. What the text spells is kept, since a caller
+    # that has one name at a time asks for hundreds of the same text, and
+    # each walked the whole tree.
+    # @rbs text: String
+    # @rbs names: Array[String]
+    # : (String, Array[String]) -> Array[String]
+    def self.spelled_in: (String, Array[String]) -> Array[String]
+
+    # The symbols and the strings of a text, and what fits each of its
+    # interpolations.
+    # @rbs root: Prism::Node
+    # : (Prism::Node) -> [Set[String], Array[Regexp]]
+    def self.spellings: (Prism::Node) -> [ Set[String], Array[Regexp] ]
+
+    # @rbs spellings: [Set[String], Array[Regexp]]
+    # @rbs names: Array[String]
+    # : ([Set[String], Array[Regexp]], Array[String]) -> Array[String]
+    def self.spelled_among: ([ Set[String], Array[Regexp] ], Array[String]) -> Array[String]
 
     # Which names stand in a symbol or a string of a text, whole or in a
     # longer one, as in a string of code.

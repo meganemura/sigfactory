@@ -175,7 +175,7 @@ module Sigfactory
       # `define_method(:"#{name}?")` makes any name of the form.
       return true if definition.names.any? { |each| each.is_a?(Regexp) && asked.any? { |name| each.match?(name) } }
 
-      asked.any? { |name| ClosedWorld.gives_in_sight?(definition, name) { Outline.spelled_names(tree(definition.path).first || Prism.parse("").value, [name]).to_set } }
+      asked.any? { |name| ClosedWorld.gives_in_sight?(definition, name) { Outline.spelled_in(@texts.fetch(definition.path), [name]).to_set } }
     end
 
     #: () -> HandedNames
