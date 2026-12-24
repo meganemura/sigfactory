@@ -79,6 +79,12 @@ A failed run has no counts, only its status and the end of its log.
 Every document also holds `stages`, the seconds of each step of the run in order (`stages.tsv` in the output folder: the preparing in `run.sh`, then each step of `pipeline/run.sh`, a conformance and a certificate each its own step; then each step of the job after run.sh, such as `job: gem_app`, `job: rename`, `job: renamable`, and `job: unresolved`), and `conformances_reused`, how many conformances gave back a kept result in place of running.
 Last, it checks the copy with both `infer_types` and `check_templates` on (`full_check.rb`) and holds `full_check`: its status and its lines and places. The job reads the target's ledger of graded check lines from the targets branch (`ledger/<target>.jsonl`, `ledger.rb`) to give each place its verdict. The key reads the message without the order of a union's members and the numbers of fresh type variables, which the checker can print another way when other code changed; `ledger.rb rekey` keys a ledger again after the key changes.
 
+A grader reads the code before a verdict, and the ledger keeps why in `cause`.
+A line that refuses a call on a value that may be `nil` is false only where the application states that the value is there.
+So read `db/schema.rb` first: a column with no `NOT NULL`, or a `belongs_to` whose key may be `NULL` or has no foreign key, can hold `nil` in a row, whatever a validation says, and the line is real ([Saved records](../../docs/rules/README.md#saved-records)).
+For a verdict that stands on the schema, `cause` names the column, what the schema lacks, and the rule.
+A verdict graded again changes the false count with no change of sigfactory: say so beside the next count.
+
 From the results of that check, `slots.rb` writes `own/slots/slots.json` and `slots.tsv`: the type slots of the app (each method's result, parameter, and instance variable), how many are typed, and the untyped ones counted by cause, with how many slots each cause alone keeps untyped. A cause is a rule the reason names, or the library method whose untyped result the slot lost its type to; the links between slots come from the reasons' text, so the counts are an estimate, and the file says so. Run it by hand on any `results.json`:
 
 ```sh
