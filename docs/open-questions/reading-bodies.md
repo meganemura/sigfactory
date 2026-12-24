@@ -10,6 +10,8 @@ These changes no text shows, and the reading takes for granted that none of them
 - A write of an instance variable by a computed name, on an object that no text shows, lands on one of the application's own variables that is read here.
 - A constant is given another value after the boot, by `const_set` or `remove_const` with a computed name.
 - `allocate` is called on a class by code outside the texts, such as a compiled file, so an object exists that never ran `initialize`.
+- A library builds an object from data (Marshal, YAML) whose variables hold what no text writes into them. Where the application's own text has such a load, no variable is read.
+- An object gets a method of its own, or a module, after the boot and by a text of a library. One that a living object got while the application booted is read.
 - A `method_missing` runs the block of a call that is named like one of Ruby's iterators on another object than the caller's self.
 
 ## What the code does now

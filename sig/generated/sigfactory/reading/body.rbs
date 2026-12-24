@@ -75,6 +75,8 @@ module Sigfactory
 
       @shared: Set[Symbol]
 
+      @trapped: bool
+
       # @rbs reader: Reader
       # @rbs entry: Entry
       # @rbs found: Sources::Def
@@ -84,7 +86,8 @@ module Sigfactory
       # : (Reader, Entry, Sources::Def, Set[Atom], Given?, (Block | :any)?) -> void
       def initialize: (Reader, Entry, Sources::Def, Set[Atom], Given?, (Block | :any)?) -> void
 
-      # Reads the body once, and tells the reader where its value grew.
+      # Reads the body once, and tells the reader where its value grew. A body
+      # whose value is unknown is read again too, for the variables it writes.
       # : () -> void
       def read: () -> void
 

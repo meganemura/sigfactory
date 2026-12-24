@@ -41,6 +41,23 @@ module Sigfactory
     # : () -> Hash[Symbol, untyped]
     def self.read: () -> Hash[Symbol, untyped]
 
+    # The class of one object that is no module, where it answers a name
+    # otherwise than its class does: with a method of its own or a module it
+    # was extended with. Its row says which class that is.
+    # @rbs mod: Module
+    # @rbs names: Hash[Module, String]
+    # : (Module, Hash[Module, String]) -> [String, Hash[Symbol, untyped]]?
+    def self.single: (Module, Hash[Module, String]) -> [ String, Hash[Symbol, untyped] ]?
+
+    # The variables that the attribute writers of the module write, whatever
+    # made them: attr_internal_writer of Active Support sends a name that no
+    # text shows. Ruby gives the parameter of such a writer no name, and an
+    # alias keeps the variable of the name it was made with. It gives no line
+    # where the writer was made through a send, so a method of C counts too.
+    # @rbs mod: Module
+    # : (Module) -> Array[String]
+    def self.writers: (Module) -> Array[String]
+
     # A singleton class is named after the module it is of, in angle
     # brackets, and what has no name gets a number.
     # @rbs mod: Module

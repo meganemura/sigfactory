@@ -12,7 +12,7 @@ module Sigfactory
   module Reading
     # Where Lookup's answers of the booted app lie. The number is their form's:
     # answers of another form are answers that are not there.
-    LOOKUP = ".sigfactory/cache/lookup-1.json" #: String
+    LOOKUP = ".sigfactory/cache/lookup-2.json" #: String
 
     # The texts of one booted app, which readers with other signatures share.
     class Program

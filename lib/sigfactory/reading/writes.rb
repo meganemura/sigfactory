@@ -3,6 +3,7 @@
 
 require "prism"
 require "set"
+require_relative "../loaders"
 require_relative "classes"
 require_relative "sources"
 require_relative "values"
@@ -59,6 +60,7 @@ module Sigfactory
       # @rbs @own: Set[String]
       # @rbs @pages: Array[String]
       # @rbs @quiet: Set[Symbol]?
+      # @rbs @revived: bool?
       # @rbs @quiet_blocks: Set[Prism::Node]
       # @rbs @allocated: Set[String]?
       # @rbs @anything_allocated: bool
@@ -80,6 +82,7 @@ module Sigfactory
         @own = own
         @pages = pages
         @quiet = nil
+        @revived = nil
         @quiet_blocks = Set.new.compare_by_identity
         @allocated = nil
         @anything_allocated = false
@@ -105,6 +108,23 @@ module Sigfactory
         found = (@allocated ||= allocated)
         @anything_allocated || found.intersect?(@classes.ancestors(name, false)) || found.intersect?(@classes.ancestors(name, true))
       end
+
+      # Whether a text of the app lets a loader build objects from data, with
+      # whatever that data says in their variables.
+      #: () -> bool
+      def revived?
+        return @revived == true unless @revived.nil?
+
+        texts = @own.select { text(_1).match?(Loaders::MENTION) }
+        owned = texts.empty? ? Set.new : @own.filter_map { @sources.tree(_1) }.map { Loaders.owned(_1) }.reduce(Set.new, :|) #: Set[String?]
+        @revived = texts.any? { |path| @sources.tree(path)&.then { built?(_1, Loaders.new(owned)) } }
+      end
+
+      # @rbs node: Prism::Node
+      # @rbs loaders: Loaders
+      #: (Prism::Node, Loaders) -> bool
+      def built?(node, loaders) = loaders.builds?(node) || node.compact_child_nodes.any? { built?(_1, loaders) }
+      private :built?
 
       # Those of ITERATES that every method so named earns: it yields, calls
       # the block, or hands it on to such a name.
@@ -204,7 +224,8 @@ module Sigfactory
           read(path, node.body, Stand.new(nesting: [node.constant_path.slice, *stand.nesting], on: name, opened: false, definition: nil, block: false)) if node.body
           return
         when Prism::SingletonClassNode
-          known = node.expression.is_a?(Prism::SelfNode) && stand.definition.nil? && !stand.opened
+          # In a block, self may be another class, as in that of `included`.
+          known = node.expression.is_a?(Prism::SelfNode) && stand.definition.nil? && !stand.opened && !stand.block
           read(path, node.body, stand.with(on: (stand.on if known), opened: known, definition: nil, block: false)) if node.body
           return
         when Prism::DefNode
@@ -337,6 +358,13 @@ module Sigfactory
               end
               if name.is_a?(String) && @classes.known?(name) then found << name << "<#{name}>"
               else @anything_allocated ||= @own.include?(path)
+              end
+            end
+            # A name that is handed on, as in `map(&:allocate)` and `alias blank allocate`.
+            if (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && node.unescaped == "allocate"
+              name = nesting.reverse.join("::")
+              if @own.include?(path) then @anything_allocated = true
+              elsif @classes.known?(name) then found << name << "<#{name}>"
               end
             end
             node.compact_child_nodes.each { queue << [_1, nesting] }

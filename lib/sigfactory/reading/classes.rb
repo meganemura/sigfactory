@@ -13,13 +13,18 @@ module Sigfactory
     # reads no text.
     class Classes
       # One class or module. A name in angle brackets is a singleton class.
-      # A method that the class takes away has nil for its place.
+      # A method that the class takes away has nil for its place. A row of the
+      # kind :single is the class of one object that answers otherwise than
+      # the other objects of its class.
       Row = Data.define(
         :kind, #: Symbol
         :objects, #: Array[String]
         :itself, #: Array[String]
         :methods, #: Hash[Symbol, ([String, Integer, Symbol] | Integer)?]
-        :own #: Hash[Symbol, ([String, Integer, Symbol] | Integer)?]
+        :own, #: Hash[Symbol, ([String, Integer, Symbol] | Integer)?]
+        # The variables that attribute writers write, on the objects and on the module itself.
+        :writers, #: Set[String]
+        :own_writers #: Set[String]
       )
 
       # A value that may be of more classes than this names none that helps.
@@ -31,6 +36,7 @@ module Sigfactory
       # @rbs @others: Set[String]
       # @rbs @loaded: Array[String]
       # @rbs @below: Hash[String, Array[String]]
+      # @rbs @singles: Hash[String, Array[String]]
       # @rbs @extended: Hash[String, Array[String]]
 
       attr_reader :rows #: Hash[String, Row]
@@ -43,7 +49,10 @@ module Sigfactory
         read = JSON.parse(File.read(path, encoding: "UTF-8"))
         places = ->(table) { table.to_h { |name, place| [name.to_sym, place.is_a?(Array) ? [place[0], place[1], place[2].to_sym] : place] } } #: ^(untyped) -> Hash[Symbol, untyped]
         rows = read.fetch("modules").transform_values do |row|
-          Row.new(kind: row.fetch("class") ? :class : :module, objects: row.fetch("objects"), itself: row.fetch("itself"), methods: places.call(row.fetch("methods")), own: places.call(row.fetch("own")))
+          Row.new(
+            kind: if row.key?("of") then :single else row.fetch("class") ? :class : :module end, objects: row.fetch("objects"), itself: row.fetch("itself"),
+            methods: places.call(row.fetch("methods")), own: places.call(row.fetch("own")), writers: row.fetch("writers").to_set, own_writers: row.fetch("own_writers").to_set
+          )
         end
         new(rows, constants: read.fetch("constants").to_set, later: read.fetch("later").to_set, others: read.fetch("others").to_set, loaded: read.fetch("loaded"))
       rescue SystemCallError, JSON::ParserError, KeyError, NoMethodError
@@ -63,8 +72,13 @@ module Sigfactory
         @others = others
         @loaded = loaded
         @below = {}
+        @singles = {}
         @extended = {}
         rows.each do |name, row|
+          if row.kind == :single
+            row.objects.each { (@singles[_1] ||= []) << name if _1 != name }
+            next
+          end
           row.objects.each { (@below[_1] ||= []) << name if _1 != name && row.kind == :class }
           row.itself.each { (@extended[_1] ||= []) << name if rows[_1]&.kind == :module }
         end
@@ -89,13 +103,25 @@ module Sigfactory
       #: (Atom) -> Array[[String, bool]]
       def of(atom)
         return [] unless known?(atom.name)
-        return [[atom.name, atom.itself]] if atom.exact
+        # One object may answer otherwise than its class, though new made it.
+        singles = atom.itself ? [] : @singles.fetch(atom.name, []).map { [_1, false] } #: Array[[String, bool]]
+        return [[atom.name, atom.itself], *singles] if atom.exact
 
         below = [atom.name, *@below.fetch(atom.name, [])].select { class?(_1) || atom.itself }
         found = [] #: Array[[String, bool]]
         below.each { found << [_1, atom.itself] }
         @extended.fetch(atom.name, []).each { found << [_1, true] } if !atom.itself && !class?(atom.name)
-        found
+        found + singles
+      end
+
+      # Whether an attribute writer of the class or module writes the
+      # variable. A name in angle brackets is the module itself.
+      # @rbs name: String
+      # @rbs variable: Symbol
+      #: (String, Symbol) -> bool
+      def writer?(name, variable)
+        row = @rows[name.delete_prefix("<").delete_suffix(">")] or return false
+        (name.start_with?("<") ? row.own_writers : row.writers).include?(variable.to_s)
       end
 
       # What answers the name on the class, past `after` where super asks. Nil

@@ -17,10 +17,13 @@ module Sigfactory
       NUMBERS = %w[Integer Float Rational Complex BigDecimal].freeze #: Array[String]
       # The methods of numbers that ask an operand they do not know to
       # convert them (`coerce`), so its class settles what comes back.
-      COERCING = %i[+ - * / % ** <=> < <= > >= div modulo fdiv quo divmod remainder pow coerce].freeze #: Array[Symbol]
+      COERCING = %i[+ - * / % ** <=> < <= > >= div modulo fdiv quo divmod remainder pow & | ^ coerce].freeze #: Array[Symbol]
       # Kernel's methods that never come back. `sleep` with no argument does
       # when another thread wakes it, though RBS gives it `bot`.
       ENDS = %i[raise fail throw exit exit! abort].freeze #: Array[Symbol]
+      # What RBS writes at a method that can give nil where its type has none,
+      # as Module#name and Array#first can.
+      GIVES_NIL = "implicitly-returns-nil" #: String
       # Two of these answer alike: RBS writes a method of all objects at one.
       EVERY = %w[Object Kernel BasicObject].freeze #: Array[String]
       # How many aliases of aliases are read.
@@ -57,6 +60,8 @@ module Sigfactory
         overloads = overloads(entry)
         return Values.unknown("#{entry.owner}##{entry.name} has no signature") unless overloads
         return Values.unknown("#{entry.owner}##{entry.name} says nothing of its arguments") if overloads.any? { _1.type.is_a?(RBS::Types::UntypedFunction) }
+
+        return Values.unknown("a <=> of the elements") if entry.owner == "Array" && entry.name == :<=>
 
         numbers = !entry.itself && NUMBERS.include?(entry.owner) && COERCING.include?(entry.name)
         return Values.unknown("a number and another operand") if numbers && !(given && given.positional.all? { number?(_1) })
@@ -242,9 +247,19 @@ module Sigfactory
         method = definition(entry.owner, entry.itself)&.methods&.[](entry.name)
         owner = method&.implemented_in&.then { plain(_1) }
         stands = owner && (owner == entry.owner || (EVERY.include?(owner) && EVERY.include?(entry.owner)))
-        @methods[key] = (method.defs.map(&:type) if method && stands)
+        @methods[key] = if method && stands
+          method.defs.map { |one| one.each_annotation.any? { _1.string == GIVES_NIL } ? or_nil(one.type) : one.type }
+        end
       end
       private :overloads
+
+      # @rbs type: RBS::MethodType
+      #: (RBS::MethodType) -> RBS::MethodType
+      def or_nil(type)
+        function = type.type
+        type.update(type: function.with_return_type(RBS::Types::Optional.new(type: function.return_type, location: nil)))
+      end
+      private :or_nil
 
       # @rbs name: String
       # @rbs itself: bool

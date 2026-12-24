@@ -86,7 +86,14 @@ module Sigfactory
       # @rbs given: Given?
       #: (String, bool, Symbol, ?given: Given?) -> (Unknown | Set[Atom])
       def result(owner, itself, name, given: nil)
-        settle { call(Set[Atom.new(itself: itself, name: owner, exact: false)], name, given, :any) }
+        on = Set[Atom.new(itself: itself, name: owner, exact: false)]
+        # Each class that has a module may write the method over, and a class
+        # that comes later may not.
+        own = @classes.answer(owner, itself, name) unless itself || @classes.class?(owner)
+        settle do
+          value = call(on, name, given, :any)
+          own ? Values.join(value, run(own, on, given, :any)) : value
+        end
       end
 
       # What a variable of the class's objects holds.
@@ -196,6 +203,7 @@ module Sigfactory
             return Values.unknown("what ends a loop") if entry.name == :loop
             return Values.unknown("a computed name") if SENDS.include?(entry.name)
           end
+          return call(on, :to_s, Given.new(positional: [], keywords: {}), nil) if entry.owner == "Exception" && entry.name == :message
           return @signed.result(entry, on, given, block)
         end
         if standard?(entry)
@@ -307,6 +315,10 @@ module Sigfactory
         said = @signed.variable(classes, name)
         return said if said
 
+        # The text of such a writer need not show the name.
+        return Values.unknown("#{name} has a writer") if line.any? { @classes.writer?(_1, name) }
+        return Values.unknown("a loader may write #{name}") if @writes.revived?
+
         found = @writes.of(name).reduce(Values::NONE) do |all, site|
           next all unless site.on.nil? || line.include?(site.on)
 
@@ -385,11 +397,11 @@ module Sigfactory
           body = found.node.body
           statements = body.is_a?(Prism::StatementsNode) ? body.body : [] #: Array[Prism::Node]
           at = statements.index { |node| (node.is_a?(Prism::InstanceVariableWriteNode) && node.name == name) || node.is_a?(Prism::SuperNode) || node.is_a?(Prism::ForwardingSuperNode) }
-          return false unless at && statements.take(at).none? { shows_self?(_1) }
+          return false unless at && statements.take(at).none? { shows?(_1, name) }
 
           first = statements.fetch(at)
-          return !shows_self?(first.value) if first.is_a?(Prism::InstanceVariableWriteNode)
-          return false if first.is_a?(Prism::SuperNode) && first.arguments&.then { shows_self?(_1) }
+          return !shows?(first.value, name) if first.is_a?(Prism::InstanceVariableWriteNode)
+          return false if first.is_a?(Prism::SuperNode) && first.arguments&.then { shows?(_1, name) }
 
           after = entry.owner
         end
@@ -397,19 +409,22 @@ module Sigfactory
       end
       private :born?
 
-      # Whether the code may run something that sees the object.
+      # Whether the code may read the variable, or run something that sees the
+      # object.
       # @rbs node: Prism::Node
-      #: (Prism::Node) -> bool
-      def shows_self?(node)
+      # @rbs name: Symbol
+      #: (Prism::Node, Symbol) -> bool
+      def shows?(node, name)
         Sources.any?(node) do |each|
           case each
           when Prism::SelfNode, Prism::BlockNode, Prism::BlockArgumentNode, Prism::LambdaNode, Prism::YieldNode, Prism::SuperNode, Prism::ForwardingSuperNode then true
           when Prism::CallNode then each.receiver.nil?
+          when Prism::InstanceVariableReadNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode then each.name == name
           else false
           end
         end
       end
-      private :shows_self?
+      private :shows?
 
       # Whether every method that the call may reach runs its block with the
       # self it was written with: Ruby's own by its signature, and one whose

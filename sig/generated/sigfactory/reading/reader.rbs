@@ -179,10 +179,12 @@ module Sigfactory
       # : (String, Symbol) -> bool
       def born?: (String, Symbol) -> bool
 
-      # Whether the code may run something that sees the object.
+      # Whether the code may read the variable, or run something that sees the
+      # object.
       # @rbs node: Prism::Node
-      # : (Prism::Node) -> bool
-      def shows_self?: (Prism::Node) -> bool
+      # @rbs name: Symbol
+      # : (Prism::Node, Symbol) -> bool
+      def shows?: (Prism::Node, Symbol) -> bool
 
       # Whether every method that the call may reach runs its block with the
       # self it was written with: Ruby's own by its signature, and one whose

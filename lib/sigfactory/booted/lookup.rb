@@ -36,7 +36,7 @@ module Sigfactory
     def self.read
       names = {} #: Hash[Module, String]
       names.compare_by_identity
-      modules = ObjectSpace.each_object(Module).reject { IS_SINGLETON.bind_call(_1) }
+      singles, modules = ObjectSpace.each_object(Module).partition { IS_SINGLETON.bind_call(_1) }
       constants = [] #: Array[String]
       later = [] #: Array[String]
       others = [] #: Array[String]
@@ -50,10 +50,45 @@ module Sigfactory
         end
         [named(mod, names), {
           class: mod.is_a?(Class), objects: ANCESTORS.bind_call(mod).map { named(_1, names) }, itself: ANCESTORS.bind_call(itself).map { named(_1, names) },
-          methods: methods(mod), own: methods(itself)
+          methods: methods(mod), own: methods(itself), writers: writers(mod), own_writers: writers(itself)
         }]
       end
+      rows.merge!(singles.filter_map { single(_1, names) }.to_h)
       { modules: rows, constants: constants.sort, later: later.sort, others: others.sort, loaded: $LOADED_FEATURES.map(&:to_s).select { _1.start_with?("/") && _1.end_with?(".rb") } }
+    end
+
+    # The class of one object that is no module, where it answers a name
+    # otherwise than its class does: with a method of its own or a module it
+    # was extended with. Its row says which class that is.
+    # @rbs mod: Module
+    # @rbs names: Hash[Module, String]
+    #: (Module, Hash[Module, String]) -> [String, Hash[Symbol, untyped]]?
+    def self.single(mod, names)
+      return nil if Module === (_ = mod).attached_object
+
+      line = ANCESTORS.bind_call(mod)
+      of = line.find { Class === _1 && !IS_SINGLETON.bind_call(_1) } or return nil
+      mine = methods(mod)
+      return nil if mine.empty? && line.size == ANCESTORS.bind_call(of).size + 1
+
+      [named(mod, names), { class: true, of: named(of, names), objects: line.map { named(_1, names) }, itself: [], methods: mine, own: {}, writers: writers(mod), own_writers: [] }]
+    end
+
+    # The variables that the attribute writers of the module write, whatever
+    # made them: attr_internal_writer of Active Support sends a name that no
+    # text shows. Ruby gives the parameter of such a writer no name, and an
+    # alias keeps the variable of the name it was made with. It gives no line
+    # where the writer was made through a send, so a method of C counts too.
+    # @rbs mod: Module
+    #: (Module) -> Array[String]
+    def self.writers(mod)
+      (PUBLIC.bind_call(mod, false) + PRIVATE.bind_call(mod, false)).uniq.filter_map do |name|
+        method = METHOD.bind_call(mod, name)
+        made = method.original_name.to_s
+        "@#{made.delete_suffix("=")}" if made.end_with?("=") && method.owner.equal?(mod) && method.parameters.flatten.size == 1
+      rescue NameError
+        next
+      end
     end
 
     # A singleton class is named after the module it is of, in angle

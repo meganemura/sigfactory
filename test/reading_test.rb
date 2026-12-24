@@ -79,12 +79,12 @@ class ReadingTest < Minitest::Test
 
   # The reader over both texts, with the methods named in held held back and
   # those in replaced open to another definition.
-  def reader(held: [], replaced: [])
+  def reader(held: [], replaced: [], app_text: APP)
     @dir ||= Dir.mktmpdir
     library, app, lookup = %w[library.rb app.rb lookup.json].map { File.join(File.realpath(@dir), _1) }
     unless File.exist?(lookup)
       File.write(library, LIBRARY)
-      File.write(app, APP)
+      File.write(app, app_text)
       booted = File.expand_path("../lib/sigfactory/booted/lookup.rb", __dir__)
       assert system(RbConfig.ruby, "-r", booted, "-r", library, "-r", app, "-e", "Sigfactory::Lookup.write(ARGV.fetch(0))", lookup)
     end
@@ -135,5 +135,62 @@ class ReadingTest < Minitest::Test
       assert_nil Sigfactory::Reading.open(File.join(dir, "lookup.json"), own: [])
       assert_nil Sigfactory::Reading.open(File.join(dir, "none.json"), own: [])
     end
+  end
+
+  # Each is a small app with a method `total` of Cart, and what it may give.
+  # One that Ruby can lead elsewhere is nil, unknown, or holds both classes.
+  WAYS = {
+    "a symbol key is a keyword" => ["def pick(a: 5, **rest) = a\n  def total = pick(a: 's')", ["String"]],
+    "a string key is none" => ["def pick(a: 5, **rest) = a\n  def total = pick('a' => 's')", nil],
+    "& asks the coerce of what it is given" => ["def total = 1 & Coin.new", nil],
+    "a list compares with the <=> of its elements" => ["def total = [Coin.new] <=> [1]", nil],
+    "a name that a signature says may be nil" => ["def total = self.class.name", %w[NilClass String]],
+    "message gives what to_s gives" => ["def total = Refused.new.message", ["Integer"]],
+    "super under an alias looks for the name of the def" => ["def sum = super\n  alias total sum", ["Integer"]],
+    "a variable that initialize read before it wrote it" => ["def initialize\n    @early = @late\n    @late = 1\n  end\n  def total = @late", %w[Integer NilClass]],
+    "an object made with a method of its own" => ["def total = Coin.main.label", %w[Integer String]],
+    "a chain in a body of an unknown value" => ["def initialize = @step = Coin.new\n  def go(value) = (@step = @step.after; value)\n  def total = @step", %w[Basket Coin Refused]],
+    "a writer made by a name that no text shows" => ["send(\"attr_\#{:writer}\", :open)\n  def initialize = @open = true\n  def total = @open", nil],
+    "allocate handed on as a name" => ["MADE = [self].map(&:allocate)\n  def initialize = @open = true\n  def total = @open", %w[NilClass TrueClass]],
+    "a loader that builds any object" => ["def initialize = @open = true\n  def total = @open\n  def self.read(text) = Marshal.load(text)", nil],
+    "class << self in a block" => ["def initialize = @open = true\n  def total = @open\n  OTHER.class_eval { class << self; def turn = @open = 1; end }", nil]
+  }.freeze
+
+  AROUND = <<~RUBY
+    class Refused < StandardError
+      def to_s = 5
+      def after = Basket.new
+    end
+    class Coin
+      def self.main = @main ||= new
+      def coerce(other) = [self, other]
+      def &(other) = "s"
+      def <=>(other) = "s"
+      def label = 1
+      def after = Refused.new
+    end
+    def (Coin.main).label = "s"
+    OTHER = Class.new
+    class Basket
+      def sum = 1
+      def total = "s"
+      def after = self
+    end
+  RUBY
+
+  def test_ways_that_ruby_can_take
+    given = WAYS.to_h do |name, (body, _)|
+      @dir = Dir.mktmpdir
+      [name, names(reader(app_text: "#{AROUND}class Cart < Basket\n  #{body}\nend\n").result("Cart", false, :total))]
+    ensure
+      FileUtils.remove_entry(@dir)
+      @dir = nil
+    end
+    assert_equal WAYS.transform_values(&:last), given
+  end
+
+  def test_the_body_of_a_module_that_each_class_writes_over
+    read = reader(app_text: "module Priced\n  def total = 's'\nend\nclass Cart\n  include Priced\n  def total = 1\nend\n")
+    assert_equal %w[Integer String], names(read.result("Priced", false, :total))
   end
 end

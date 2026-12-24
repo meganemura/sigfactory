@@ -8,7 +8,9 @@ module Sigfactory
     # reads no text.
     class Classes
       # One class or module. A name in angle brackets is a singleton class.
-      # A method that the class takes away has nil for its place.
+      # A method that the class takes away has nil for its place. A row of the
+      # kind :single is the class of one object that answers otherwise than
+      # the other objects of its class.
       class Row < Data
         attr_reader kind(): Symbol
 
@@ -20,18 +22,24 @@ module Sigfactory
 
         attr_reader own(): Hash[Symbol, ([ String, Integer, Symbol ] | Integer)?]
 
-        def self.new: (Symbol kind, Array[String] objects, Array[String] itself, Hash[Symbol, ([ String, Integer, Symbol ] | Integer)?] methods, Hash[Symbol, ([ String, Integer, Symbol ] | Integer)?] own) -> instance
-                    | (kind: Symbol, objects: Array[String], itself: Array[String], methods: Hash[Symbol, ([ String, Integer, Symbol ] | Integer)?], own: Hash[Symbol, ([ String, Integer, Symbol ] | Integer)?]) -> instance
+        attr_reader writers(): Set[String]
 
-        def self.members: () -> [ :kind, :objects, :itself, :methods, :own ]
+        attr_reader own_writers(): Set[String]
 
-        def members: () -> [ :kind, :objects, :itself, :methods, :own ]
+        def self.new: (Symbol kind, Array[String] objects, Array[String] itself, Hash[Symbol, ([ String, Integer, Symbol ] | Integer)?] methods, Hash[Symbol, ([ String, Integer, Symbol ] | Integer)?] own, Set[String] writers, Set[String] own_writers) -> instance
+                    | (kind: Symbol, objects: Array[String], itself: Array[String], methods: Hash[Symbol, ([ String, Integer, Symbol ] | Integer)?], own: Hash[Symbol, ([ String, Integer, Symbol ] | Integer)?], writers: Set[String], own_writers: Set[String]) -> instance
+
+        def self.members: () -> [ :kind, :objects, :itself, :methods, :own, :writers, :own_writers ]
+
+        def members: () -> [ :kind, :objects, :itself, :methods, :own, :writers, :own_writers ]
       end
 
       # A value that may be of more classes than this names none that helps.
       MANY: Integer
 
       @extended: Hash[String, Array[String]]
+
+      @singles: Hash[String, Array[String]]
 
       @below: Hash[String, Array[String]]
 
@@ -80,6 +88,13 @@ module Sigfactory
       # @rbs atom: Atom
       # : (Atom) -> Array[[String, bool]]
       def of: (Atom) -> Array[[ String, bool ]]
+
+      # Whether an attribute writer of the class or module writes the
+      # variable. A name in angle brackets is the module itself.
+      # @rbs name: String
+      # @rbs variable: Symbol
+      # : (String, Symbol) -> bool
+      def writer?: (String, Symbol) -> bool
 
       # What answers the name on the class, past `after` where super asks. Nil
       # where nothing does.

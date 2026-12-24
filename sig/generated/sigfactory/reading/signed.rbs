@@ -18,6 +18,10 @@ module Sigfactory
       # when another thread wakes it, though RBS gives it `bot`.
       ENDS: Array[Symbol]
 
+      # What RBS writes at a method that can give nil where its type has none,
+      # as Module#name and Array#first can.
+      GIVES_NIL: String
+
       # Two of these answer alike: RBS writes a method of all objects at one.
       EVERY: Array[String]
 
@@ -114,6 +118,10 @@ module Sigfactory
       # @rbs entry: Entry
       # : (Entry) -> Array[RBS::MethodType]?
       def overloads: (Entry) -> Array[RBS::MethodType]?
+
+      # @rbs type: RBS::MethodType
+      # : (RBS::MethodType) -> RBS::MethodType
+      def or_nil: (RBS::MethodType) -> RBS::MethodType
 
       # @rbs name: String
       # @rbs itself: bool

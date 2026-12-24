@@ -66,6 +66,7 @@ module Sigfactory
       # @rbs @locals: Hash[Symbol, Unknown | Set[Atom]]
       # @rbs @jumps: Hash[Prism::Node, Unknown | Set[Atom]]
       # @rbs @shared: Set[Symbol]
+      # @rbs @trapped: bool
 
       # @rbs reader: Reader
       # @rbs entry: Entry
@@ -90,13 +91,15 @@ module Sigfactory
         @jumps = jumps.compare_by_identity
         @shared = shared
         trap = trapped
+        @trapped = !trap.nil?
         @value = trap ? Values.unknown(trap) : Values::NONE
       end
 
-      # Reads the body once, and tells the reader where its value grew.
+      # Reads the body once, and tells the reader where its value grew. A body
+      # whose value is unknown is read again too, for the variables it writes.
       #: () -> void
       def read
-        return if @value.is_a?(Unknown)
+        return if @trapped
 
         sure = parameters
         last = value_of(@node.body, Place.new(sure: sure, tested: NOWHERE))
@@ -755,10 +758,11 @@ module Sigfactory
             counted = false
           when Prism::KeywordHashNode
             argument.elements.each do |element|
-              word = Sources.word(element.key) if element.is_a?(Prism::AssocNode)
-              if word && element.is_a?(Prism::AssocNode) && !element.value.is_a?(Prism::ImplicitNode)
+              key = element.key if element.is_a?(Prism::AssocNode)
+              # A key that is no symbol names no keyword.
+              if key.is_a?(Prism::SymbolNode) && element.is_a?(Prism::AssocNode) && !element.value.is_a?(Prism::ImplicitNode)
                 value = value_of(element.value, at)
-                keywords[word.to_sym] = value if keywords
+                keywords[key.unescaped.to_sym] = value if keywords
               else
                 parts([element], at)
                 keywords = nil
@@ -850,7 +854,8 @@ module Sigfactory
         on = @self
         return Values.unknown("super in a block") unless on
 
-        value = @reader.call(on, @entry.name, given, block ? :any : @block, after: @entry.itself ? "<#{@entry.owner}>" : @entry.owner)
+        # Under an alias, Ruby still looks for the name the def was written with.
+        value = @reader.call(on, @node.name, given, block ? :any : @block, after: @entry.itself ? "<#{@entry.owner}>" : @entry.owner)
         block.is_a?(Prism::BlockNode) ? jumped(block, Prism::BreakNode, value) : value
       end
       private :above

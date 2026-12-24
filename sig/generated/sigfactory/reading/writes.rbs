@@ -85,6 +85,8 @@ module Sigfactory
 
       @quiet: Set[Symbol]?
 
+      @revived: bool?
+
       @quiet_blocks: Set[Prism::Node]
 
       @allocated: Set[String]?
@@ -116,6 +118,16 @@ module Sigfactory
       # @rbs name: String
       # : (String) -> bool
       def allocated?: (String) -> bool
+
+      # Whether a text of the app lets a loader build objects from data, with
+      # whatever that data says in their variables.
+      # : () -> bool
+      def revived?: () -> bool
+
+      # @rbs node: Prism::Node
+      # @rbs loaders: Loaders
+      # : (Prism::Node, Loaders) -> bool
+      def built?: (Prism::Node, Loaders) -> bool
 
       # Those of ITERATES that every method so named earns: it yields, calls
       # the block, or hands it on to such a name.
