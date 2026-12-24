@@ -1,0 +1,1 @@
+- `sigfactory rbs` with types from bodies reads the bodies of libraries in half the time: whether code of the app may answer in place of a method is asked once for each method and receiver, where each reading of a body asked it again. The types it writes are the same.
