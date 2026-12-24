@@ -4726,13 +4726,18 @@ module Sigfactory
       # such a text defines may stand ahead of what a helper calls on self.
       unlisted = Redefined.definitions(every_text).reject { at_boot.(_1) || (_1.label == "delegate" && _1.settled) }
       beside = {} #: Hash[String, String?]
-      beside_views = ->(name) { beside.fetch(name) { beside[name] = ClosedWorld.defined_names(unlisted, every_text, [name])[name] } } #: ^(String) -> String?
+      let_places, unnamed_let = Specs.let_names(every_text)
+      beside_views = lambda do |name|
+        beside.fetch(name) { beside[name] = unnamed_let || let_places[name] || ClosedWorld.defined_names(unlisted, every_text, [name, Signatures::MISSING]).values.first }
+      end #: ^(String) -> String?
       firsts = writer.answering_first(overrides, at_boot, given: elsewhere.given)
       ahead = ->(owner, singleton, name, from, any = false) { firsts.(owner, singleton, name, from, any) || (beside_views.(name) if !singleton && writer.viewed?(owner)) } #: ^(String, bool, String, Set[[String, bool]]?, ?bool) -> String?
       # What a view answers from the app's helpers, and from a library.
       # Neither where a text may give a view another helper than the ones the
       # booted app shows: that one comes ahead of what its views hold.
-      kept_views = plain? || helped_later(every_text, facts).nil?
+      # A page can do so to its own view.
+      mixing = facts.templates.map(&:path).any? { every_text.fetch(_1, "").match?(/\b(?:extend|include|prepend)\b(?!\?)/) }
+      kept_views = plain? || (!mixing && helped_later(every_text, facts).nil?)
       answering = kept_views ? writer.views_answering(overrides, at_boot, given: elsewhere.given) : ->(_, _) {} #: ^(String, String) -> Array[String]?
       # No contract asks the texts about a named route's method, so any other
       # definition of its name takes the type away. A class's own delegate is

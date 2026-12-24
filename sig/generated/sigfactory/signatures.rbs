@@ -484,6 +484,9 @@ module Sigfactory
 
     MISSING: String
 
+    # The classes of Ruby whose objects answer names that no signature shows.
+    ANY_NAME: Array[String]
+
     # The module, declared in RBS alone and with no methods, that the
     # relations of a model nothing extends include, so a merge can take
     # them by name without one file listing every model.
@@ -2148,6 +2151,14 @@ module Sigfactory
       # @rbs given: Set[String]?
       # : (Overrides, ^(Redefined::Definition) -> bool, ?given: Set[String]?) -> ^(String, String) -> Array[String]?
       def views_answering: (Overrides, ^(Redefined::Definition) -> bool, ?given: Set[String]?) -> ^(String, String) -> Array[String]?
+
+      # Whether an object of the class or module may answer a name that no
+      # method has: one with a method_missing, as a delegator has. A test of a
+      # view has one too, which answers the named routes alone.
+      # @rbs name: String
+      # @rbs above: Array[String] -- what stands above a view
+      # : (String, Array[String]) -> bool
+      def any_name?: (String, Array[String]) -> bool
 
       # The names that each helper module asks its view for, by the module
       # (view_methods): what the interface of the module holds.

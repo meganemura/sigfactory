@@ -644,6 +644,8 @@ module Sigfactory
     # What a named route's helper takes and gives.
     ROUTE_TYPE = "(*untyped, **untyped) -> ::String" #: String
     MISSING = "method_missing" #: String
+    # The classes of Ruby whose objects answer names that no signature shows.
+    ANY_NAME = %w[OpenStruct Delegator SimpleDelegator].freeze #: Array[String]
 
     # The module, declared in RBS alone and with no methods, that the
     # relations of a model nothing extends include, so a merge can take
@@ -3686,13 +3688,26 @@ module Sigfactory
             found[[helper, name]] =
               if owners.empty? || owners.any? { |one, side| side || outside?(one) || @declared.answers?(one, :instance, name) } ||
                  above_all.any? { instance_method?(_1, name) } || others.any? { |one, side| side ? @declared.answers?(one, :singleton, name) : instance_method?(one, name) } ||
-                 overrides.unlisted(name, places, ->(one, side) { listed.(one, side, name) }, ran) || (open && overrides.anywhere(name))
+                 places.any? { |one, _| any_name?(one, above_all) } || overrides.unlisted(name, places, ->(one, side) { listed.(one, side, name) }, ran) || (open && overrides.anywhere(name))
                 nil
               else
                 owners.map(&:first).sort
               end
           end
         end
+      end
+
+      # Whether an object of the class or module may answer a name that no
+      # method has: one with a method_missing, as a delegator has. A test of a
+      # view has one too, which answers the named routes alone.
+      # @rbs name: String
+      # @rbs above: Array[String] -- what stands above a view
+      #: (String, Array[String]) -> bool
+      def any_name?(name, above)
+        return true if ANY_NAME.include?(name)
+        return false if OBJECT_ANCESTORS.include?(name) || above.include?(name) || name.start_with?("ActionView::TestCase", "ActionDispatch::")
+
+        answers?(name, :instance, MISSING) || added?(name, MISSING)
       end
 
       # The names that each helper module asks its view for, by the module
@@ -3733,7 +3748,7 @@ module Sigfactory
               owner = name.end_with?("_path") ? ROUTE_PATHS : ROUTE_URLS
               type = ROUTE_TYPE if name.end_with?("_path", "_url")
             end
-            type = nil if space&.self_type != VIEW || beside_in_views(helper).any? { !above.include?(_1) && instance_method?(_1, name) }
+            type = nil if space&.self_type != VIEW || beside_in_views(helper).any? { (!above.include?(_1) && instance_method?(_1, name)) || any_name?(_1, above) }
             from = Set[[owner.to_s, false]] #: Set[[String, bool]]
             type = nil if type && ahead.(helper, false, name, from, false)
             found[[helper, name]] = owner && type ? [owner, type] : nil
