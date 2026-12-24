@@ -68,6 +68,7 @@ require_relative "local_notes"
 require_relative "written_out"
 require_relative "concerns"
 require_relative "library_files"
+require_relative "library_objects"
 require_relative "library_places"
 require_relative "rake_files"
 require_relative "endpoint_params"
@@ -4332,6 +4333,7 @@ module Sigfactory
       macros = Signatures.callback_macros.reject { |name, _| definitions.any? { ClosedWorld.gives?(_1, name) } }
       macros.clear unless SelfArguments.callbacks_stand?(apart.merge(texts)) { defined.include?(_1) }
       selves = passed_selves(texts, written_defs, facts, declared, outlines, iterators, macros)
+      built = LibraryObjects.built(facts.untyped_constants, texts, apart)
       own_roots = (facts.namespaces + outlines).filter_map { _1.name.delete_prefix("::")[/\A\w+/] }.to_set
       placed_there = {} #: Hash[String, Hash[[Integer, String], PlacedArguments::Placed]]
       core_hypotheses = {} #: Hash[String, Array[String]]
@@ -4401,7 +4403,7 @@ module Sigfactory
         keeping = SelfArguments.kept(found_calls, iterators + macros.keys, own_roots)
         observed = found_calls.map do |found|
           of_self = SelfArguments.type(selves[[found.path, found.line, found.name]], found.path, keeping)
-          call = SelfArguments.building(SelfArguments.named(found, of_self), of_self)
+          call = LibraryObjects.building(SelfArguments.building(SelfArguments.named(found, of_self), of_self), built)
           # An if keeps the block one value, as below.
           if call.spread
             call.with(placed: (placed_there[call.path] ||= PlacedArguments.of(texts.fetch(call.path, "")))[[call.line, call.name]])

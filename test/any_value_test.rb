@@ -46,7 +46,8 @@ class AnyValueTest < Minitest::Test
   # A body that refuses values itself, so that a type could be written there.
   REFUSES = [
     "raise ArgumentError, \"no\" unless x.is_a?(String)\n1", "fail \"no\" if x.nil?\nx.to_s", "case x\nwhen String then 1\nelse raise \"no\"\nend", "x || raise(\"no\")", "throw :no unless x\n1", "exit if x.nil?",
-    "Kernel.abort(\"no\") if x.nil?", "[1].each { raise \"no\" if x.nil? }", "refuse unless x\n1", "check(x)\n1"
+    "Kernel.abort(\"no\") if x.nil?", "[1].each { raise \"no\" if x.nil? }", "refuse unless x\n1", "check(x)\n1",
+    "raise \"no\" unless x == :a\n1", "raise \"no\" unless :a == x\n1", "raise \"no\" unless %i[a b].include?(x)\n1", "raise \"no\" unless x.in?(y)\n1", "z = x\nraise \"no\" unless (z)\n1", "raise x", "refuse if x.blank?\n1"
   ].freeze
 
   def test_an_answer_called_with_what_some_object_does_not_take
@@ -64,6 +65,17 @@ class AnyValueTest < Minitest::Test
     reached = { refuse: ["::Q#refuse"], deny: ["::Q#deny"], check: ["::Q#check"] }
     assert_equal [], REFUSES.select { any(source.call(_1), reached).takes?("::Q#m", 0) }
     assert any(source.call("x.to_s"), reached).takes?("::Q#m", 0)
+  end
+
+  # A body that ends for another reason than the class of the value, or for
+  # what every object answers, takes any class.
+  ENDS_FOR_ANOTHER = [
+    "raise \"no\" if y.nil?\nx.to_s", "raise \"no\" unless x.to_s == \"a\"\n1", "refuse if y\n[1].each { x.to_s }", "z = x.to_s\nraise \"no\" if z.nil?\nz"
+  ].freeze
+
+  def test_a_body_that_ends_for_another_reason
+    source = ->(body) { "class Q\n  def m(x, y = nil)\n#{body}\n  end\n  def refuse = raise(\"no\")\nend\n" }
+    assert_equal ENDS_FOR_ANOTHER, ENDS_FOR_ANOTHER.select { any(source.call(_1), { refuse: ["::Q#refuse"] }).takes?("::Q#m", 0) }
   end
 
   def test_what_every_object_answers_asks_nothing
