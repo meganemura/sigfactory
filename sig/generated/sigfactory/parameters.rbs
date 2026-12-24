@@ -118,7 +118,9 @@ module Sigfactory
     # method: the word is a value of many a hash and comparison, so no other
     # string of it counts. An "again" name is a call of initialize written
     # out, which runs it on an object that new has built already. A "taker"
-    # is a call that takes `new` as the name of an action (ACTION_TAKERS), and
+    # is a call that takes `new` as the name of an action (ACTION_TAKERS), a
+    # "builder" one a computed send on a self that may be a class, in owner or,
+    # where it is nil, anywhere, and
     # a "given" name is one that an alias or a delegator makes a method of.
     #
     # passes is, for a call of the send family, how many positional

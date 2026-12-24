@@ -348,6 +348,12 @@ class ContractsTest < Minitest::Test
       activejob/enqueued_jobs: ActiveJob::Enqueuing::ClassMethods#perform_later
       activemodel/error_messages: ActiveModel::Errors#full_messages
       activemodel/model_errors: ActiveModel::Validations#errors
+      activerecord/record_states: ActiveRecord::AutosaveAssociation#marked_for_destruction?
+      activerecord/record_states: ActiveRecord::Core#readonly?
+      activerecord/record_states: ActiveRecord::Persistence#destroyed?
+      activerecord/record_states: ActiveRecord::Persistence#new_record?
+      activerecord/record_states: ActiveRecord::Persistence#previously_new_record?
+      activerecord/record_states: ActiveRecord::Persistence#previously_persisted?
       activerecord/signed_tokens: ActiveRecord::SignedId#signed_id
       activerecord/signed_tokens: ActiveRecord::TokenFor#generate_token_for
       activesupport/durations: ActiveSupport::Duration#%

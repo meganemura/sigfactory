@@ -1,0 +1,244 @@
+# Generated from lib/sigfactory/ends/record_ends.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: a Ruby text in, the defs whose every exit is a new hash with the
+  # same keys written out, out, and what the checker gave such a def in, its
+  # record out. The checker types `{ id: 1, name: "a" }` as
+  # `Hash[Symbol, Integer | String]` where nothing asks for a record. That
+  # loses which key holds what, and refuses `takes(**row)`, so such a method
+  # is untyped without this rule. Declared as `{ id: untyped, name: untyped }`,
+  # the method has the checker read each value at its key.
+  #
+  # The rule is an allowlist.
+  # Every value the def ends with or returns is a hash literal written there,
+  # with literal symbol keys and nothing else, the same keys at each exit, or
+  # is nil, or the exit raises. Such a hash is a new one at each call, so
+  # what a caller that nobody reads does with it changes no other caller's.
+  #
+  # The record stands only while every use of a value of that type is a read
+  # it answers rightly (changed?), and the method is untyped again otherwise.
+  # The value of a key that can change itself, as a list, is untyped, since
+  # `row[:tags] << 1` is no use of the record. A record whose every value is
+  # untyped is still one, since it says which keys there are.
+  #
+  # A call may take the hash where it is made, as in `render json: row`. No
+  # name of the caller's holds it then, so what the call does with it makes
+  # no type wrong, as long as no other value of the type can be the same
+  # hash (Handed). It knows Prism, and RBS for
+  # how a key is written, and nothing of Steep or files.
+  module RecordEnds
+    # A def of the rule: the line it opens on, its name, and the keys each
+    # hash has, in order of their names. sure are the keys whose type the
+    # checker prints as it is, whatever the values beside them (plain?).
+    class Found < Data
+      attr_reader line(): Integer
+
+      attr_reader name(): String
+
+      attr_reader keys(): Array[Symbol]
+
+      attr_reader sure(): Set[Symbol]
+
+      def self.new: (Integer line, String name, Array[Symbol] keys, Set[Symbol] sure) -> instance
+                  | (line: Integer, name: String, keys: Array[Symbol], sure: Set[Symbol]) -> instance
+
+      def self.members: () -> [ :line, :name, :keys, :sure ]
+
+      def members: () -> [ :line, :name, :keys, :sure ]
+    end
+
+    # What a text does with calls of the methods of the rule: where one is an
+    # argument itself, by the line and the name of the call that takes it and
+    # its place there, and where one is all that is written to a local, by
+    # the line and the local's name.
+    class Handed < Data
+      attr_reader places(): Set[[ Integer, String, Integer | String ]]
+
+      attr_reader written(): Set[[ Integer, String ]]
+
+      def self.new: (Set[[ Integer, String, Integer | String ]] places, Set[[ Integer, String ]] written) -> instance
+                  | (places: Set[[ Integer, String, Integer | String ]], written: Set[[ Integer, String ]]) -> instance
+
+      def self.members: () -> [ :places, :written ]
+
+      def members: () -> [ :places, :written ]
+    end
+
+    # The calls that no hash is handed to: one that runs a method by a name,
+    # and one that makes an object, whose members may have the type of what
+    # it was made with. A writer, as `[]=`, is none either, since the value
+    # of the write is the hash.
+    HIDES: Array[Symbol]
+
+    # The reads of one key, which the checkers answer from the record where
+    # the key is written as a symbol. An untyped key gets the type of the
+    # first one.
+    KEYED: Array[Symbol]
+
+    # The calls on a hash that leave it as it was, give no other name of it,
+    # and are answered the same by a record and by Ruby. `to_h`, `merge`,
+    # `reject`, and `each` run too, and get a type that is too wide.
+    READS: Array[Symbol]
+
+    # The type while no key is known, which Results does not write.
+    KEYS_LOST: String
+
+    # @rbs text: String
+    # : (String) -> Array[Found]
+    def self.scan: (String) -> Array[Found]
+
+    # The keys each hash the def gives has, nil where an exit is none of the
+    # rule's.
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> Array[Symbol]?
+    def self.keys_of: (Prism::DefNode) -> Array[Symbol]?
+
+    # The keys whose value is plain at every exit.
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> Set[Symbol]
+    def self.sure: (Prism::DefNode) -> Set[Symbol]
+
+    # Whether the checker prints untyped for the value wherever a part of it
+    # is untyped: a literal, a constant, an instance variable, self, or a
+    # call with no argument and no block on one of these. It joins the arms
+    # of `x ? y : 1` without an untyped one, picks an overload by an untyped
+    # argument, and keeps the first type of a local.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.plain?: (Prism::Node?) -> bool
+
+    # The record of what the checker printed, with untyped at each key that
+    # is not sure. nil for any other type.
+    # @rbs printed: String
+    # @rbs sure: Set[Symbol]
+    # : (String, Set[Symbol]) -> String?
+    def self.known: (String, Set[Symbol]) -> String?
+
+    # The keys of a hash literal's pairs, nil where one is not a symbol that
+    # RBS can write, or is there twice.
+    # @rbs pairs: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> Array[Symbol]?
+    def self.written: (Array[Prism::Node]) -> Array[Symbol]?
+
+    # Whether RBS reads the key back as it is. One line it cannot read takes
+    # the whole signature file away.
+    # @rbs key: Symbol
+    # : (Symbol) -> bool
+    def self.key?: (Symbol) -> bool
+
+    # The names that a text calls twice or more in one def, or outside of
+    # one, and calls something on there. The checker forgets what a test said of a method's value before
+    # the next call of it: `row[:name].upcase if row[:name]` is refused
+    # where the name can be nil.
+    # @rbs text: String
+    # : (String) -> Set[String]
+    def self.repeated: (String) -> Set[String]
+
+    # The names of the methods that a text writes as a symbol or a string, or
+    # hands on as `memoize def row`: code that takes the name may wrap the
+    # method in one that keeps the hash.
+    # @rbs text: String
+    # : (String) -> Set[String]
+    def self.named: (String) -> Set[String]
+
+    # The calls that take a def for its name and wrap nothing.
+    VISIBILITY: Array[Symbol]
+
+    # The names a text calls.
+    # @rbs text: String
+    # : (String) -> Set[String]
+    def self.called: (String) -> Set[String]
+
+    # The names of the methods a text defines with a parameter.
+    # @rbs text: String
+    # : (String) -> Set[String]
+    def self.defined: (String) -> Set[String]
+
+    # Where a text hands on or writes a call of one of the names (Handed).
+    # @rbs text: String
+    # @rbs names: Set[String]
+    # : (String, Set[String]) -> Handed
+    def self.handed: (String, Set[String]) -> Handed
+
+    # Whether every other value of the record's type is a new hash too, so
+    # that none can be one a call was handed: each local is written with a
+    # call of a method of the rule, and no other method gives the type.
+    # @rbs record: String
+    # @rbs writes: Array[Reassigned::LocalWrite]
+    # @rbs results: Array[Results::Result]
+    # @rbs keyed: Hash[[String, Integer, String], Array[Symbol]]
+    # @rbs handed: Hash[String, Handed]
+    # : (String, Array[Reassigned::LocalWrite], Array[Results::Result], Hash[[String, Integer, String], Array[Symbol]], Hash[String, Handed]) -> bool
+    def self.fresh?: (String, Array[Reassigned::LocalWrite], Array[Results::Result], Hash[[ String, Integer, String ], Array[Symbol]], Hash[String, Handed]) -> bool
+
+    # Whether each value of the type is a record, or nil.
+    # @rbs type: String
+    # : (String) -> bool
+    def self.record?: (String) -> bool
+
+    # What the method is declared as while the checker reads the values.
+    # @rbs keys: Array[Symbol]
+    # : (Array[Symbol]) -> String
+    def self.asked: (Array[Symbol]) -> String
+
+    # The record as the checkers print it, with the keys by name, so that a
+    # value of the type is found by its text.
+    # @rbs fields: Hash[Symbol, String]
+    # : (Hash[Symbol, String]) -> String
+    def self.spelled: (Hash[Symbol, String]) -> String
+
+    # The one record that holds each value, key by key, with nil beside it
+    # where a value is nil. A key is untyped where a value has no type there,
+    # or one whose object may change (still?), or can be nil in a method that
+    # is called again after a test (twice). nil where a value is anything
+    # else, or where the record itself can be nil in such a method.
+    # @rbs values: Array[String]
+    # @rbs keys: Array[Symbol]
+    # @rbs twice: bool
+    # : (Array[String], Array[Symbol], bool) -> String?
+    def self.joined: (Array[String], Array[Symbol], bool) -> String?
+
+    # Whether every arm is a class with no arguments of its own, a class
+    # object, nil, or a boolean. The elements of a list and the values of a
+    # hash are what a change of one makes wrong.
+    # @rbs type: String
+    # : (String) -> bool
+    def self.still?: (String) -> bool
+
+    # The types of a record's keys, nil for any other type.
+    # @rbs type: String
+    # : (String) -> Hash[Symbol, String]?
+    def self.fields: (String) -> Hash[Symbol, String]?
+
+    # Whether some use of the record is one that may change it or that the
+    # checker answers with a type too wide. The hash is new at each call of
+    # the method, so only what is done to a value of this type counts. A
+    # record in another type, as in a list of them, counts as the record.
+    # handed has the places where a call may take the hash, by path. A
+    # method that the code defines may give its parameter the type of what it
+    # is handed and keep the hash under another name, so a call of one of own
+    # takes none: each name the code defines, with the owners it is defined
+    # on as the checkers name them, for a call that surely reaches another.
+    # @rbs record: String
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs kept: Array[Results::Assignment]
+    # @rbs handed: Hash[String, Handed]
+    # @rbs own: Hash[String, Array[String]]
+    # : (String, Array[Parameters::Call], Array[Results::Assignment], ?Hash[String, Handed], ?Hash[String, Array[String]]) -> bool
+    def self.changed?: (String, Array[Parameters::Call], Array[Results::Assignment], ?Hash[String, Handed], ?Hash[String, Array[String]]) -> bool
+
+    # Whether the record says of its values what the hash type the checker
+    # gave before says of them together (TupleEnds.same?), where that type
+    # knows them all.
+    # @rbs record: String
+    # @rbs hash: String
+    # : (String, String) -> bool
+    def self.same?: (String, String) -> bool
+
+    # The type with each record in it as RBS writes one: `{ id: ::Integer }`
+    # where the checkers print `{ :id => ::Integer }`.
+    # @rbs type: String
+    # : (String) -> String
+    def self.as_rbs: (String) -> String
+  end
+end

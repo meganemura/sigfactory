@@ -33,7 +33,8 @@ module Sigfactory
       scratch = "#{path}.#{Process.pid}"
       File.write(scratch, JSON.generate(data), encoding: "UTF-8")
       File.rename(scratch, path)
-    rescue SystemCallError
+    rescue SystemCallError, JSON::GeneratorError
+      # A name of a library's file in another encoding may have no JSON.
       nil
     end
   end
