@@ -96,6 +96,8 @@ module Sigfactory
     # @rbs @held: Hash[String, Hash[Integer, [String, String]]]?
     # @rbs @held_with_reads: Hash[String, Hash[Integer, [String, String]]]?
     # @rbs @own_reads: Hash[String, Array[FilteredLists::place]]?
+    # @rbs @own_reads_in: (^(Hash[String, String]) -> Hash[String, Array[FilteredLists::place]])?
+    # @rbs @own_texts: Hash[String, String]?
     # @rbs @publics: [[Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]], Array[Parameters::Method]]?
 
     # A signature file sigfactory writes: what reads? and libraries ask about.
@@ -1123,9 +1125,18 @@ module Sigfactory
       end #: ^(Hash[String, String]) -> Hash[String, Hash[Integer, [String, String]]]
       @held = held = noted.call(files)
       project.held_at(held)
-      @own_reads = reads = OwnReaders.edits(files, others, variables.filter_map { |owner, name, type| [owner, name] if Results.arms(type).include?("nil") || type.end_with?("?") })
+      nils = variables.filter_map { |owner, name, type| [owner, name] if Results.arms(type).include?("nil") || type.end_with?("?") } #: Array[[String, String]]
       lines = held.flat_map { |path, rows| rows.map { |line, note| [path, note.first, line] } }.group_by { [_1[0], _1[1]] }.transform_values { |rows| rows.map { _1[2] } } #: Hash[[String, String], Array[Integer]]
-      BuiltValues.edits(files, variables.select { |owner, name,| made.include?([owner, name]) }, lines).each { |path, places| reads[path] = (reads.fetch(path, []) + places).uniq }
+      kept = variables.select { |owner, name,| made.include?([owner, name]) }
+      # The places are offsets, so they stand in the texts they were read from
+      # alone. No edit of a pass moves a line, so the notes stand in each.
+      @own_reads_in = reads_in = lambda do |texts|
+        found = OwnReaders.edits(texts, others, nils)
+        BuiltValues.edits(texts, kept, lines).each { |path, places| found[path] = (found.fetch(path, []) + places).uniq }
+        found
+      end #: ^(Hash[String, String]) -> Hash[String, Array[FilteredLists::place]]
+      @own_texts = files
+      @own_reads = reads = reads_in.call(files)
       return if reads.empty?
 
       @held_with_reads = noted.call(files.merge(reads.to_h { |path, places| [path, LiteralShapes.new(files.fetch(path), [], FilteredReaders::NO_QUERIES, Set.new, places).written || files.fetch(path)] }))
@@ -1807,7 +1818,8 @@ module Sigfactory
       return checked if refused.empty?
 
       built = built_values(project, facts)
-      reads = refused.keys.to_h { |path| [path, (@own_reads || {}).fetch(path, []) + built.reader_edits(path, all.fetch(path, ""))] } #: Hash[String, Array[FilteredLists::place]]
+      own = own_reads(all, refused.keys)
+      reads = refused.keys.to_h { |path| [path, own.fetch(path, []) + built.reader_edits(path, all.fetch(path, ""))] } #: Hash[String, Array[FilteredLists::place]]
       files = all.slice(*refused.keys)
       return checked if files.empty?
 
@@ -1822,6 +1834,18 @@ module Sigfactory
       project.held_at(as_written) if as_written
       gone = texts.keys.flat_map { |path| read.fetch(path).gone(checked.map(&:first).select { _1.path == path }, after.select { _1.path == path }) }.to_set
       checked.reject { |row, _| gone.include?(row) }
+    end
+
+    # The reads of a kept variable (held_code) in the texts of now. A pass can
+    # hold a file in another text, as HandedNils does at each caller.
+    # @rbs all: Hash[String, String]
+    # @rbs paths: Array[String]
+    #: (Hash[String, String], Array[String]) -> Hash[String, Array[FilteredLists::place]]
+    def own_reads(all, paths)
+      before = @own_texts or return {}
+      return @own_reads || {} if paths.all? { all[_1] == before[_1] }
+
+      @own_reads_in&.call(all) || {}
     end
 
     # @rbs project: Project
