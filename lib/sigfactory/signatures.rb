@@ -1386,6 +1386,8 @@ module Sigfactory
 
       # @rbs @handed: Hash[String, Array[[[String, String], String]]]?
       # @rbs @mixing: Hash[String, Array[Facts::Namespace]]?
+      # @rbs @extending: Hash[String, Array[Facts::Namespace]]?
+      # @rbs @patched: Hash[String, String?]?
       # @rbs @library_runs: Hash[String, Array[Facts::LibraryRun]]?
       # @rbs @graphql_names: Array[String]?
       # @rbs @endpoint_names: Array[String]?
@@ -2159,6 +2161,18 @@ module Sigfactory
         by_name = @mixing ||= begin
           found = {} #: Hash[String, Array[Facts::Namespace]]
           @facts.namespaces.each { |space| (space.includes | space.prepends).each { (found[_1] ||= []) << space } }
+          found
+        end
+        by_name.fetch(name, [])
+      end
+
+      # The classes and modules that extend themselves with the module named.
+      # @rbs name: String
+      #: (String) -> Array[Facts::Namespace]
+      def extending(name)
+        by_name = @extending ||= begin
+          found = {} #: Hash[String, Array[Facts::Namespace]]
+          @facts.namespaces.each { |space| space.extends.uniq.each { (found[_1] ||= []) << space } }
           found
         end
         by_name.fetch(name, [])
@@ -4155,7 +4169,7 @@ module Sigfactory
       # @rbs name: String
       #: (String) -> String?
       def sole_class(name)
-        return nil if @outside.include?(name) || @facts.namespaces.any? { _1.extends.include?(name) }
+        return nil if @outside.include?(name) || extending(name).any?
 
         includers = mixing(name)
         return nil unless includers.size == 1 && (includer = includers.first) && includer.kind == "class"
@@ -4171,10 +4185,10 @@ module Sigfactory
       def extenders(name)
         return nil if @facts.patches.any? { _1.extends.include?(name) }
 
-        extending = @facts.namespaces.select { _1.extends.include?(name) }
-        return nil unless extending.size > 1 && extending.all? { _1.kind == "class" }
+        extenders = extending(name)
+        return nil unless extenders.size > 1 && extenders.all? { _1.kind == "class" }
 
-        extending.map(&:name).sort
+        extenders.map(&:name).sort
       end
 
       # The types of what runs the module's methods, sorted: an instance of
@@ -4201,11 +4215,21 @@ module Sigfactory
       # The one library class that the app mixes the module named into, such
       # as ActiveRecord::Base for a concern an initializer includes there, when
       # no class or module of the app's includes it, or extends it where the
-      # module is extended; nil otherwise.
+      # module is extended; nil otherwise. Kept for each module, since a round
+      # asks it again for each def and block that runs on one.
       # @rbs name: String
       # @rbs mixin: :includes | :extends
       #: (String, ?(:includes | :extends)) -> String?
       def patched_into(name, mixin = :includes)
+        kept = (@patched ||= {}) #: Hash[String, String?]
+        kept.fetch("#{mixin} #{name}") { |key| kept[key] = patch_target(name, mixin) }
+      end
+
+      # What patched_into says of the module, read from the facts.
+      # @rbs name: String
+      # @rbs mixin: :includes | :extends
+      #: (String, (:includes | :extends)) -> String?
+      def patch_target(name, mixin)
         # A library class that no signature declares is one of the classes
         # outside the app's code, and not among the patches. Only a module
         # of the app's own is looked for there: a library's module that its
@@ -4213,13 +4237,14 @@ module Sigfactory
         # includes it is no class to run on, such as the one Rails makes
         # for a controller's helpers.
         library = @outside.include?(name)
-        return nil if @facts.namespaces.any? { (library || !@outside.include?(_1.name)) && _1.mixes_in?(name) }
+        return nil if mixing(name).any? { library || !@outside.include?(_1.name) }
 
         # A class of the app's that extends the module runs it as well.
-        return nil if mixin == :extends && @facts.namespaces.any? { !@outside.include?(_1.name) && _1.extends.include?(name) }
+        return nil if mixin == :extends && extending(name).any? { !@outside.include?(_1.name) }
 
         patched = @facts.patches.select { (mixin == :includes ? _1.includes + _1.prepends : _1.extends).include?(name) }.map(&:name)
-        outside = @facts.namespaces.select { !library && _1.kind == "class" && @outside.include?(_1.name) && (mixin == :includes ? _1.includes + _1.prepends : _1.extends).include?(name) }.map(&:name)
+        mixers = mixin == :includes ? mixing(name) : extending(name)
+        outside = mixers.select { !library && _1.kind == "class" && @outside.include?(_1.name) }.map(&:name)
         classes = patched | outside
         classes.size == 1 ? classes.first : nil
       end

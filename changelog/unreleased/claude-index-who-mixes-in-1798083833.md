@@ -1,0 +1,1 @@
+- `sigfactory rbs` finds the class that a module's methods run on in an index, where it searched every class and module for each def and block. `sigfactory facts` asks once which classes and modules stand below each owner of a typed method, and reads each gem file it looks into once. What they write is the same.
