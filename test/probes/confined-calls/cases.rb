@@ -21,7 +21,9 @@ CASES = [
   row.("the value is the last of a then", "def go = 1.then { \"a\".upcase }", "class String\n  def upcase = :s\nend"),
   row.("the value goes to a break", "def go\n  2.times { break \"a\".upcase }\nend", "class String\n  def upcase = :s\nend"),
   row.("a list that push fills", "def go\n  xs = [1]\n  xs.push(2)\n  xs\nend", "class Array\n  def push(*) = concat([:s])\nend"),
-  row.("a list that count fills", "def go\n  xs = [1]\n  xs.count\n  xs\nend", "class Array\n  def count = (self << :s; 1)\nend"),
+  # The probe reads the value in the same process, and RBS counts lists of its
+  # own there, so the method fills this one alone.
+  row.("a list that count fills", "def go\n  xs = [1]\n  xs.count\n  xs\nend", "class Array\n  def count(*) = ((self << :s if first == 1); size)\nend"),
   row.("a list that is handed on", "def go\n  xs = [1]\n  puts xs\n  xs\nend", "module Kernel\n  def puts(xs) = xs << :s\nend"),
   row.("a list handed on by a keyword", "def go\n  xs = [1]\n  format(\"\", a: xs)\n  xs\nend", "module Kernel\n  def format(_, a:) = a << :s\nend"),
   row.("a list handed on in a list", "def go\n  xs = [1]\n  puts [xs]\n  xs\nend", "module Kernel\n  def puts(xs) = xs[0] << :s\nend"),
