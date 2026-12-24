@@ -3,8 +3,9 @@
 # Prints what GoodsController#read_id gives when the form of a case file
 # runs: SHOP=<copy of the shop with its database> ruby real.rb s/NAME_shop_cases.rb
 require "fileutils"
+require "tmpdir"
 load ARGV[0]
-app = "/tmp/route-#{File.basename(ARGV[0], "_shop_cases.rb")}"
+app = "#{Dir.tmpdir}/route-#{File.basename(ARGV[0], "_shop_cases.rb")}"
 system("cp", "-a", ENV.fetch("SHOP"), app) unless File.exist?(app)
 SHOP["write"].each { |path, text| FileUtils.mkdir_p(File.dirname("#{app}/#{path}")); File.write("#{app}/#{path}", text) }
 SHOP["insert"].each do |path, anchor, text|

@@ -1,4 +1,5 @@
-names = File.read("/tmp/reads.txt").split.map(&:to_sym)
+require "sigfactory/request_writes"
+names = Sigfactory::RequestWrites::READS.to_a
 args = { :[] => [:good], fetch: [:good], dig: [:good], require: [:good], permit: [{ good: [:x] }], expect: [{ good: [:x] }], expect!: [{ good: [:x] }], key?: [:id], has_key?: [:id], include?: [:id], member?: [:id], value?: ["1"], has_value?: ["1"], values_at: [:id, :good], slice: [:id, :good], except: [:page], without: [:page], merge: [{ z: 1 }], reverse_merge: [{ z: 1 }], with_defaults: [{ z: 1 }], each_with_object: [[]], :== => [1], :!= => [1], eql?: [1], is_a?: [Hash], kind_of?: [Hash] }
 make = { "Parameters" => -> { ActionController::Parameters.new("id" => "1", "good" => { "x" => "2" }, "page" => "3") }, "path hash" => -> { { id: "1", good: { x: "2" }, page: "3" } }, "HWIA" => -> { { id: "1", good: { x: "2" }, page: "3" }.with_indifferent_access } }
 make.each do |kind, build|
