@@ -61,6 +61,13 @@ module Sigfactory
     # A class made in place with nothing above it.
     FRESH: Regexp
 
+    # The classes whose methods a module answers.
+    HOLDERS: Array[String]
+
+    # What Ruby calls on a module to mix it in. A module with one of its own
+    # may go anywhere from there.
+    HOOKS: Array[String]
+
     # A class or module that an unread text states: the last names of what it
     # stands below and of what it mixes in, and its methods with the side of
     # each.
@@ -170,11 +177,11 @@ module Sigfactory
 
     @unnamed: String?
 
+    @taken: Hash[String, String]
+
     @matchers: Set[Prism::Node]
 
     @spec_words: Set[String]
-
-    @taken: Hash[String, String]
 
     @taken_any: String?
 
@@ -183,6 +190,8 @@ module Sigfactory
     @fresh: Hash[String, String]
 
     @class_known: bool
+
+    @hooked: Set[String]?
 
     @main: bool
 

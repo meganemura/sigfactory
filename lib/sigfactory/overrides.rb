@@ -67,6 +67,13 @@ module Sigfactory
     # A class made in place with nothing above it.
     FRESH = /\A(?:::)?Class\.new(?:\(\))?\z/ #: Regexp
 
+    # The classes whose methods a module answers.
+    HOLDERS = %w[Module Object Kernel BasicObject].freeze #: Array[String]
+
+    # What Ruby calls on a module to mix it in. A module with one of its own
+    # may go anywhere from there.
+    HOOKS = %w[append_features included extend_object extended].freeze #: Array[String]
+
     # A class or module that an unread text states: the last names of what it
     # stands below and of what it mixes in, and its methods with the side of
     # each.
@@ -149,6 +156,7 @@ module Sigfactory
     # @rbs @spread: Hash[String?, String]
     # @rbs @fresh: Hash[String, String]
     # @rbs @class_known: bool
+    # @rbs @hooked: Set[String]?
     # @rbs @main: bool
     # @rbs @spread_first: Set[String?]
 
@@ -217,6 +225,9 @@ module Sigfactory
       @spread = {}
       @fresh = {}
       @class_known = !held.include?("Class")
+      hooks = @definitions.select { |each| each.names.nil? ? !each.owners.nil? : HOOKS.any? { |name| each.names.any? { _1 === name } } }
+      # One that no module's own body holds is in reach of each of them.
+      @hooked = hooks.any? { |each| each.owners.nil? || (!each.singleton && (each.names || each.owners.intersect?(HOLDERS))) } ? nil : hooks.select(&:singleton).flat_map { |each| each.owners.to_a.map { |owner| last(owner) } }.to_set
       @spread_first = Set.new
       @main = texts.each_value.none? { Redefined.runs_text?(_1) }
       @matchers = Set.new.compare_by_identity
@@ -654,7 +665,7 @@ module Sigfactory
         made ||= @main && !sent && own && home.nil? && !moved && %i[include extend].include?(mixer) && path.match?(RUN)
         mixed&.each do |each|
           module_name = each.nil? || each.is_a?(Prism::SelfNode) ? home : (last(each.slice) if CONSTANT.match?(each.slice))
-          into = module_name && made ? @fresh : @spread #: Hash[untyped, String]
+          into = module_name && made && @hooked&.include?(module_name) == false ? @fresh : @spread #: Hash[untyped, String]
           into[module_name] ||= "#{path}:#{node.location.start_line}"
           @spread_first << module_name if FIRST.include?(mixer)
         end

@@ -1,0 +1,57 @@
+# Generated from lib/sigfactory/data_shapes/strong_json_text.rb with RBS::Inline
+
+module Sigfactory
+  module DataShapes
+    # A Ruby text in, the shape of each `let` of a StrongJSON schema that a
+    # constant holds out, by its name in the code (`Schema.order`). It runs
+    # nothing, so a part that is no call of StrongJSON's own words is Any.
+    #
+    # The shape is of the data that goes into `coerce`, which reads mappings
+    # by symbols: the YAML is loaded with symbolize_names. What `coerce` gives
+    # back is typed by the signatures that StrongJSON ships.
+    class StrongJsonText
+      PLAIN: Hash[Symbol, Array[Symbol]]
+
+      @text: String
+
+      # : (String) -> void
+      def initialize: (String) -> void
+
+      # : () -> Hash[String, Shape::t]
+      def shapes: () -> Hash[String, Shape::t]
+
+      private
+
+      # The block of `StrongJSON.new do`, also behind the cast `_ =` that
+      # StrongJSON's README asks for.
+      # : (Prism::Node) -> Prism::BlockNode?
+      def schema: (Prism::Node) -> Prism::BlockNode?
+
+      # A let sees the ones above it, and hides a word of StrongJSON's.
+      # : (Prism::BlockNode?) -> Hash[Symbol, Shape::t]
+      def lets: (Prism::BlockNode?) -> Hash[Symbol, Shape::t]
+
+      # : (Prism::Node?, Hash[Symbol, Shape::t]) -> Shape::t
+      def read: (Prism::Node?, Hash[Symbol, Shape::t]) -> Shape::t
+
+      # : (Symbol, Array[Prism::Node], Hash[Symbol, Shape::t]) -> Shape::t
+      def said: (Symbol, Array[Prism::Node], Hash[Symbol, Shape::t]) -> Shape::t
+
+      # A key whose value may be nil may also be absent: StrongJSON reads it
+      # with `[]`.
+      # : (Prism::Node?, Hash[Symbol, Shape::t]) -> Shape::t
+      def object: (Prism::Node?, Hash[Symbol, Shape::t]) -> Shape::t
+
+      # `ignore` and `reject` say which other keys pass. Only a bare `reject`
+      # lets none pass.
+      # : (Prism::CallNode, Shape::t) -> Shape::t
+      def unknown_keys: (Prism::CallNode, Shape::t) -> Shape::t
+
+      # : (Prism::Node?) -> Shape::t
+      def literal: (Prism::Node?) -> Shape::t
+
+      # : (Shape::t) -> Shape::t
+      def maybe: (Shape::t) -> Shape::t
+    end
+  end
+end

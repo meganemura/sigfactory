@@ -37,6 +37,13 @@ module Sigfactory
     # The names that count wherever a text spells them.
     WORDS: Set[Symbol]
 
+    # The loads of YAML that build any class, each with the one of LOADS that
+    # takes the same text and builds no class it is not given.
+    SAFER: Hash[Symbol, Symbol]
+
+    # safe_load_stream is newer than the other two: Ruby 3.4 comes without it.
+    SINCE: Hash[Symbol, String]
+
     # A tag of a YAML text that names a class. Rails reads the configuration
     # files of the app with a loader that builds any class.
     TAG: Regexp
@@ -53,11 +60,26 @@ module Sigfactory
     # : (Prism::CallNode) -> String?
     def self.constant_set: (Prism::CallNode) -> String?
 
+    # What to write where a load of YAML may build any class, by its place,
+    # "lib/box.rb:3": the texts by path in. Only a line with nothing else on
+    # it that lets a loader build one is here, and only a call that load?
+    # would take under the other name. Marshal has no such load: its data has
+    # to be written in another form first.
+    # : (Hash[String, String]) -> Hash[String, String]
+    def self.safer: (Hash[String, String]) -> Hash[String, String]
+
+    # : (Prism::CallNode) -> String?
+    def self.instead_of: (Prism::CallNode) -> String?
+
     # Whether the call is a load of YAML whose arguments the text spells. A
     # second positional argument was the list of permitted classes before
     # Psych 4, and a splat can hold the keyword that is the list now.
     # : (Prism::CallNode) -> bool
     def self.load?: (Prism::CallNode) -> bool
+
+    # Whether the text spells what a load of YAML is told.
+    # : (Prism::CallNode) -> bool
+    def self.plain?: (Prism::CallNode) -> bool
 
     # : (Prism::Node?) -> bool
     def self.yaml?: (Prism::Node?) -> bool

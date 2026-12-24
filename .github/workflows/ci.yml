@@ -207,7 +207,7 @@ jobs:
   # or an error is new, so a case main still fails does not stop a change
   # that leaves it as it was. Rows are cached by the code that wrote them,
   # so the side that shares the base's lib/, exe/, and lock is read from
-  # the cache main saved, and four machines share the rest. A push to main
+  # the cache main saved, and twelve machines share the rest. A push to main
   # runs the same comparison in the Reviews workflow, which saves the rows,
   # so it does not run here a second time.
   probes:
@@ -217,7 +217,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
     env:
       # A path with .. in it is one that actions/cache refuses with a warning.
       SIGFACTORY_PROBE_CACHE: ${{ github.workspace }}/tmp/probe-cache
@@ -247,39 +247,29 @@ jobs:
           if [ "$EVENT" = pull_request ]; then side=HEAD^1; fi
           trees=$(for path in lib exe Gemfile.lock; do git rev-parse "$side:$path"; done | sha256sum | cut -c1-16)
           echo "trees=$trees" >> "$GITHUB_OUTPUT"
-      # A new case moves the ones after it to another shard, so each shard
-      # reads the rows of all four.
+      # Every row the Reviews workflow kept, since a new case moves the ones
+      # after it to another shard, and then what this shard kept before, for
+      # a rerun.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.SIGFACTORY_PROBE_CACHE }}
-          key: probes-0-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-any
+          key: probes-all-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-any
           restore-keys: |
-            probes-0-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-
-            probes-0-${{ hashFiles('bin/probe') }}-
+            probes-all-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-
+            probes-all-${{ hashFiles('bin/probe') }}-
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.SIGFACTORY_PROBE_CACHE }}
-          key: probes-1-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-any
+          key: probes-${{ matrix.shard }}-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-any
           restore-keys: |
-            probes-1-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-
-            probes-1-${{ hashFiles('bin/probe') }}-
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ env.SIGFACTORY_PROBE_CACHE }}
-          key: probes-2-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-any
-          restore-keys: |
-            probes-2-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-
-            probes-2-${{ hashFiles('bin/probe') }}-
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ env.SIGFACTORY_PROBE_CACHE }}
-          key: probes-3-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-any
-          restore-keys: |
-            probes-3-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-
-            probes-3-${{ hashFiles('bin/probe') }}-
+            probes-${{ matrix.shard }}-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-
+            probes-${{ matrix.shard }}-${{ hashFiles('bin/probe') }}-
       - run: touch "$RUNNER_TEMP/started"
       # scarp alone, as the other jobs of a push or a pull request check.
-      - run: bundle exec bin/probe --checker scarp -j 4 --base HEAD^1 --shard ${{ matrix.shard }}/4 test/probes
+      # A case that holds here cannot fail the job, so its base does not run
+      # (--new-holes), which halves a run that finds no rows. The Reviews
+      # workflow runs both sides in full after the merge.
+      - run: bundle exec bin/probe --checker scarp -j 4 --base HEAD^1 --new-holes --shard ${{ matrix.shard }}/12 test/probes
       # A row this run did not read belongs to other code. Saved again, the
       # rows of every commit would pile up in each cache.
       - if: always()
