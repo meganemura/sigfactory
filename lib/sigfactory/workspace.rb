@@ -4584,12 +4584,13 @@ module Sigfactory
         turned_calls, turned_lines = blocks.affected(observed)
         by_file = observed.group_by(&:path)
         dated = DurationSums.dated([*project.local_writes(typed), *assigned])
+        lengths = DurationSums.given(observed, every_text, library: declared_library)
         (by_file.keys | tested | dated.keys).each do |path|
           found_there = by_file.fetch(path) { [] } #: Array[Parameters::Call]
           text = texts[path] or next
           defs, on = paired.key?(path) ? YieldedValues.new(text, found_there).misread : [{}, Set.new]
           [MisreadForms.hashes(text, found_there), SpreadBlocks.scan(text, found_there, mixed), class_tests.scan(text, found_there),
-           DurationSums.scan(text, found_there, dated.fetch(path, Set.new), timed: class_tests.timed?, library: declared_library)].each do |found|
+           DurationSums.scan(text, found_there, dated.fetch(path, Set.new), timed: class_tests.timed?, library: declared_library, given: lengths)].each do |found|
             defs = found.defs.merge(defs)
             on |= found.lines
           end
@@ -4645,7 +4646,7 @@ module Sigfactory
           end
         end
         reached = reached.map { collections.arguments(_1) }
-        paged = page_holds ? page_holds.calls(project.template_calls, project.template_local_writes) : [] #: Array[Parameters::Call]
+        paged = page_holds ? page_holds.calls(project.template_calls, project.template_local_writes, lengths) : [] #: Array[Parameters::Call]
         of_defaults, paged = paged.partition { default_values.own?(_1) }
         literals = Parameters.defaults(written_defs, default_values.types(of_defaults)) if @closed_world
         paged = paged.map { !_1.keywords.empty? && computed_keys[_1.path].include?([_1.line, _1.name]) ? LiteralArguments.keyless(_1) : _1 }

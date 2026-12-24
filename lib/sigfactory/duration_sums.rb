@@ -62,6 +62,8 @@ module Sigfactory
     COUNTED = (WHOLE | %w[Float Rational nil]).freeze #: Set[String]
     LETTER = /\A[A-Z]\w*\(\d+\)\z/ #: Regexp
 
+    WRITER = /\A([a-z_]\w*)=\z/ #: Regexp
+
     NO_OVERLOAD = /\ACannot find compatible overloading of method `([^`]+)` of type `(.+)`/ #: Regexp
 
     # @rbs text: String
@@ -69,17 +71,19 @@ module Sigfactory
     # @rbs dated: Set[Integer] -- the lines where a variable is given a Date
     # @rbs timed: bool -- whether Active Support may be loaded
     # @rbs library: ^(String) -> bool -- whether a signature of Ruby's or of a library declares the class, by its name
-    #: (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool) -> NextValues::Found
-    def self.scan(text, calls, dated, timed:, library:)
+    # @rbs given: Set[String] -- the readers that may give a Duration (given)
+    #: (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool, ?given: Set[String]) -> NextValues::Found
+    def self.scan(text, calls, dated, timed:, library:, given: Set.new)
       found = calls.filter_map do |call|
-        next if call.receiver_type == "untyped" # it has no type to be wrong itself
+        next if kept?(call)
 
         why = why(call, timed, library) and [call.line, why]
       end.to_h #: Hash[Integer, String]
       # `day += 1.hour`, and with a reader or an index, whose class no row
       # says: a Date anywhere in the text counts there.
       adds = timed && text.include?("+=") && (dated.any? || calls.any? { |call| [call.receiver_type, *call.arguments.map(&:last)].any? { _1.to_s.include?("::Date") } })
-      return NextValues::NONE if found.empty? && !adds
+      reads = given.any? { text.include?(_1) }
+      return NextValues::NONE if found.empty? && !adds && !reads
 
       result = Prism.parse(text)
       return NextValues::NONE unless result.success?
@@ -93,6 +97,8 @@ module Sigfactory
         line = [node.is_a?(Prism::CallNode) ? node.message_loc&.start_line : nil, node.location.start_line].compact.find { found.key?(_1) }
         why = found[line] if line
         line, why = node.location.start_line, "it adds a value to a Date, which gives a time where the value is an ActiveSupport::Duration," if why.nil? && adds && adds?(node, dated)
+        reader = reads && why.nil? ? reader(node, scope) : nil
+        line, why = node.location.start_line, "it reads `#{reader}`, which is given an ActiveSupport::Duration that Ruby's signatures do not know of," if reader && given.include?(reader)
         next unless line && why
         next if scope.is_a?(Prism::DefNode) ? defs.key?(scope.location.start_line) : lines.include?(line)
 
@@ -125,6 +131,85 @@ module Sigfactory
       rows.each { |row| (found[row.path] ||= Set.new) << row.line if row.type.include?("::Date") }
       found
     end
+
+    # Whether the call shows no value of another class: one on a value with
+    # no type has none itself, and a write such as `http.open_timeout = 5.seconds`
+    # is the Duration, as the checker says. The reader is what shows one (given).
+    # @rbs call: Parameters::Call
+    #: (Parameters::Call) -> bool
+    def self.kept?(call) = call.receiver_type == "untyped" || call.name.match?(WRITER)
+
+    # The readers that give a Duration where the signatures of a library say
+    # a number, since code writes one there: `http.open_timeout = 5.seconds`,
+    # or the same in a multiple write. An alias, or a delegate with a prefix,
+    # gives the value under another name.
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs texts: Hash[String, String]
+    # @rbs library: ^(String) -> bool -- as scan takes it
+    #: (Array[Parameters::Call], Hash[String, String], library: ^(String) -> bool) -> Set[String]
+    def self.given(calls, texts, library:)
+      names = calls.filter_map { |call| call.name[WRITER, 1] if why(call, false, library) }.to_set #: Set[String]
+      several = texts.each_value.select { |text| text.match?(/\.\w+\s*,.*=.*\.(?:second|minute|hour|day|week|fortnight|month|year)s?\b/) }
+      several.each do |text|
+        nodes_of(text).each { |node| names.merge(node.lefts.filter_map { _1.name.to_s[WRITER, 1] if _1.is_a?(Prism::CallTargetNode) }) if node.is_a?(Prism::MultiWriteNode) }
+      end
+      return names if names.empty?
+
+      pairs = texts.each_value.select { |text| text.match?(/\balias|\bdelegate\b/) && names.any? { text.include?(_1) } }.flat_map { |text| nodes_of(text).flat_map { renames(_1) } }
+      loop do
+        more = pairs.filter_map { |from, to| to if names.include?(from) && !names.include?(to) }
+        return names if more.empty?
+
+        names.merge(more)
+      end
+    end
+
+    # Each name of a method that the node gives another one, with that one.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Array[[String, String]]
+    def self.renames(node)
+      case node
+      when Prism::AliasMethodNode
+        from, to = node.old_name, node.new_name
+        from.is_a?(Prism::SymbolNode) && to.is_a?(Prism::SymbolNode) ? [[from.unescaped, to.unescaped]] : []
+      when Prism::CallNode
+        given = node.arguments&.arguments || [] #: Array[Prism::Node]
+        spelled = given.filter_map { _1.unescaped if _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) } #: Array[String]
+        return spelled.size == 2 ? [[spelled.fetch(1), spelled.fetch(0)]] : [] if node.name == :alias_method
+        return [] unless node.name == :delegate && (options = given.last).is_a?(Prism::KeywordHashNode)
+
+        said = options.elements.filter_map { |pair| [pair.key.slice.delete_suffix(":"), pair.value.slice.delete_prefix(":")] if pair.is_a?(Prism::AssocNode) }.to_h
+        prefix = said["prefix"] or return []
+        spelled.map { [_1, "#{prefix == "true" ? said["to"] : prefix.delete("\"'")}_#{_1}"] }
+      else []
+      end
+    end
+    private_class_method :renames
+
+    # The method whose value the node may give, by its name: a call, a name
+    # that is handed on, and a super of a def with that name. A key names no
+    # method.
+    # @rbs node: Prism::Node
+    # @rbs scope: Prism::Node
+    #: (Prism::Node, Prism::Node) -> String?
+    def self.reader(node, scope)
+      case node
+      when Prism::CallNode then node.name.to_s
+      when Prism::SymbolNode, Prism::StringNode then node.unescaped unless node.is_a?(Prism::SymbolNode) && node.closing == ":"
+      when Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode then node.read_name.to_s
+      when Prism::SuperNode, Prism::ForwardingSuperNode then scope.is_a?(Prism::DefNode) ? scope.name.to_s : nil
+      end
+    end
+    private_class_method :reader
+
+    # @rbs text: String
+    #: (String) -> Array[Prism::Node]
+    def self.nodes_of(text)
+      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes.each { nodes.concat(_1.compact_child_nodes) }
+      nodes
+    end
+    private_class_method :nodes_of
 
     # Why the value of the call may be of another class than the checker says,
     # or nil.

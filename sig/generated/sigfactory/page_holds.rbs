@@ -48,8 +48,9 @@ module Sigfactory
     # The calls with the path of the template itself.
     # @rbs calls: Array[Parameters::Call]
     # @rbs writes: Array[Reassigned::LocalWrite]
-    # : (Array[Parameters::Call], Array[Reassigned::LocalWrite]) -> Array[Parameters::Call]
-    def calls: (Array[Parameters::Call], Array[Reassigned::LocalWrite]) -> Array[Parameters::Call]
+    # @rbs lengths: Set[String] -- the readers that may give a Duration (DurationSums.given)
+    # : (Array[Parameters::Call], Array[Reassigned::LocalWrite], ?Set[String]) -> Array[Parameters::Call]
+    def calls: (Array[Parameters::Call], Array[Reassigned::LocalWrite], ?Set[String]) -> Array[Parameters::Call]
 
     private
 
