@@ -34,6 +34,9 @@ module Sigfactory
 
     ROAD: Array[String]
 
+    # The calls that run a method of their receiver, or hand it out, by a name.
+    NAMED: Array[Symbol]
+
     # The calls that make a job's arguments from data.
     REVIVES: Array[String]
 
@@ -633,12 +636,18 @@ module Sigfactory
 
     # A def that code gives to one object, as a row of the changes. The object
     # may be a job or the class of one, and a call on self in such a def is
-    # then one of the calls between it and its arguments. A call on a constant
-    # is read as anywhere else.
+    # then one of the calls between it and its arguments. So is one by a name
+    # that the def computes. A call on a constant is read as anywhere else.
     # @rbs node: Prism::DefNode
     # @rbs line: Integer
     # : (Prism::DefNode, Integer) -> [String, Array[String], Integer]
     def on_object: (Prism::DefNode, Integer) -> [ String, Array[String], Integer ]
+
+    # Whether code in the def runs a method, or takes one, by a name that is
+    # not written there, or by one that itself takes a name.
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> bool
+    def computes?: (Prism::DefNode) -> bool
 
     # The one value that a text gives a local which it then hands to File and
     # to `load` alone, as Bundler's scripts do with the path of their own.

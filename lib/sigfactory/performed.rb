@@ -4,6 +4,7 @@
 require "pathname"
 require "prism"
 require "set"
+require_relative "closed_world"
 require_relative "facts"
 require_relative "parameters"
 require_relative "redefined"
@@ -41,6 +42,8 @@ module Sigfactory
     # it makes may be enqueued anywhere, with the arguments it holds.
     LATER = "perform_later" #: String
     ROAD = [LATER, "perform_now", "new"].freeze #: Array[String]
+    # The calls that run a method of their receiver, or hand it out, by a name.
+    NAMED = [*ClosedWorld::SENDS, *ClosedWorld::TRIES, *ClosedWorld::METHOD_OBJECTS].freeze #: Array[Symbol]
 
     # The calls that make a job's arguments from data.
     REVIVES = %w[deserialize execute].freeze #: Array[String]
@@ -995,14 +998,30 @@ module Sigfactory
 
     # A def that code gives to one object, as a row of the changes. The object
     # may be a job or the class of one, and a call on self in such a def is
-    # then one of the calls between it and its arguments. A call on a constant
-    # is read as anywhere else.
+    # then one of the calls between it and its arguments. So is one by a name
+    # that the def computes. A call on a constant is read as anywhere else.
     # @rbs node: Prism::DefNode
     # @rbs line: Integer
     #: (Prism::DefNode, Integer) -> [String, Array[String], Integer]
     def on_object(node, line)
       own = node.slice.gsub(/(?<![\w.])[A-Z][\w:]*\.\w+/, "")
-      own.match?(/arguments|\b(?:#{Regexp.union(ROAD + REVIVES)})\b/) || node.slice.include?("arguments") ? ["other", [], line] : ["method", [node.name.to_s], line]
+      own.match?(/arguments|\b(?:#{Regexp.union(ROAD + REVIVES)})\b/) || node.slice.include?("arguments") || computes?(node) ? ["other", [], line] : ["method", [node.name.to_s], line]
+    end
+
+    # Whether code in the def runs a method, or takes one, by a name that is
+    # not written there, or by one that itself takes a name.
+    # @rbs node: Prism::DefNode
+    #: (Prism::DefNode) -> bool
+    def computes?(node)
+      nodes = [node] #: Array[Prism::Node]
+      nodes.any? do |each|
+        nodes.concat(each.compact_child_nodes)
+        next false unless each.is_a?(Prism::CallNode) && NAMED.include?(each.name)
+
+        first = each.arguments&.arguments&.first or next false
+        name = first.unescaped if first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+        name.nil? || NAMED.include?(name.to_sym)
+      end
     end
 
     # The one value that a text gives a local which it then hands to File and
