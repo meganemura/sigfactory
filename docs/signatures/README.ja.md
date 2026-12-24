@@ -243,7 +243,7 @@ end
   コントローラに `Redemption.new(params[:code])` があれば、`code` は `(::ActionController::Parameters | ::ActionDispatch::Http::UploadedFile | ::Array[untyped] | ::Float | ::Integer | ::String | bool)?` です。
   JSON の本文、ファイルの付いたフォーム、`?code[]=1` のようなクエリが、それぞれの値を入れ得るためです。
   `params[:code]` という読み取り自体は `untyped` のままなので、コントローラの `params[:code].strip` はエラーになりません。
-  コードがそのキーに書き込むとき、独自のパーサでリクエストを読むとき、`format: :json` のようにルートがほかのクラスの既定値をそのキーに与えるとき、型検査器がこれらのクラスのどれかについてメソッドの本体をエラーにするときは、`untyped` のままにします。
+  アプリのコードや、コントローラに加わる gem のメソッドがそのキーに書き込むとき（どのキーに書くか分からないときも）、独自のパーサでリクエストを読むとき、`format: :json` のようにルートがほかのクラスの既定値をそのキーに与えるとき、型検査器がこれらのクラスのどれかについてメソッドの本体をエラーにするときは、`untyped` のままにします。
   `params[:gift]` を持つコードはどれもそこに書き込めるため、`params[:gift][:code]` には型を付けません。
 
 `untyped` のまま残ったメソッドと変数は、`sigfactory untyped` に理由とともに表示されます。
