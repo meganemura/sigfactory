@@ -306,6 +306,7 @@ module Sigfactory
         when RBS::Types::Bases::Self then on
         when RBS::Types::Bases::Instance then on.map { _1.with(itself: false) }.to_set.freeze
         when RBS::Types::Optional then Values.join(Values::NIL, value(type.type, on, depth + 1))
+        when RBS::Types::Intersection then met(type.types.map { value(_1, on, depth + 1) })
         when RBS::Types::Union then joined(type.types.map { value(_1, on, depth + 1) })
         when RBS::Types::Literal
           case type.literal
@@ -334,6 +335,13 @@ module Sigfactory
         out
       end
       private :joined
+
+      # A value of an intersection is of each part, so one part that names
+      # classes says enough: an interface beside it only adds methods.
+      # @rbs values: Array[Unknown | Set[Atom]]
+      #: (Array[Unknown | Set[Atom]]) -> (Unknown | Set[Atom])
+      def met(values) = values.find { !_1.is_a?(Unknown) } || values.first || Values.unknown("no part of an intersection")
+      private :met
 
       # @rbs name: String
       # @rbs itself: bool

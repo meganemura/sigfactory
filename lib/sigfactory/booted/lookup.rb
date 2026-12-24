@@ -54,7 +54,15 @@ module Sigfactory
         }]
       end
       rows.merge!(singles.filter_map { single(_1, names) }.to_h)
-      { modules: rows, constants: constants.sort, later: later.sort, others: others.sort, loaded: $LOADED_FEATURES.map(&:to_s).select { _1.start_with?("/") && _1.end_with?(".rb") } }
+      { modules: rows, constants: constants.sort, later: later.sort, others: others.sort, loaded: texts }
+    end
+
+    # The texts that the process has loaded, without those of sigfactory, which
+    # touch no object of the app.
+    #: () -> Array[String]
+    def self.texts
+      mine = "#{File.dirname(__dir__.to_s)}/"
+      $LOADED_FEATURES.map(&:to_s).select { _1.start_with?("/") && _1.end_with?(".rb") && !_1.start_with?(mine) }
     end
 
     # The class of one object that is no module, where it answers a name

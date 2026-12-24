@@ -88,8 +88,11 @@ class ReadingTest < Minitest::Test
       booted = File.expand_path("../lib/sigfactory/booted/lookup.rb", __dir__)
       assert system(RbConfig.ruby, "-r", booted, "-r", library, "-r", app, "-e", "Sigfactory::Lookup.write(ARGV.fetch(0))", lookup)
     end
-    env = RBS::Environment.from_loader(RBS::EnvironmentLoader.new).resolve_type_names
-    Sigfactory::Reading.open(lookup, own: [app]).reader(env, signatures: File.join(@dir, "sig"), held: held.to_set) { replaced.include?(_1.name) }
+    signatures = File.join(@dir, "sig")
+    loader = RBS::EnvironmentLoader.new
+    loader.add(path: Pathname(signatures)) if File.directory?(signatures)
+    env = RBS::Environment.from_loader(loader).resolve_type_names
+    Sigfactory::Reading.open(lookup, own: [app]).reader(env, signatures: signatures, held: held.to_set) { replaced.include?(_1.name) }
   end
 
   def teardown = @dir && FileUtils.remove_entry(@dir)
@@ -127,6 +130,14 @@ class ReadingTest < Minitest::Test
     atom = ->(name) { Sigfactory::Reading::Atom.new(itself: false, name: name, exact: false) }
     written = [%w[TrueClass], %w[TrueClass NilClass], %w[TrueClass FalseClass NilClass], %w[NilClass], %w[String Array], %w[Object]].map { |names| signed.written(names.to_set(&atom)) }
     assert_equal ["true", "true?", "bool?", "nil", "(::Array[untyped] | ::String)", nil], written
+  end
+
+  def test_a_part_of_an_intersection_that_names_a_class_says_what_the_value_is
+    @dir = Dir.mktmpdir
+    Dir.mkdir(File.join(@dir, "sig"))
+    File.write(File.join(@dir, "sig/tray.rbs"), "class Tray\n  interface _Held\n  end\n  def held: () -> ((::Tray::_Held & ::String) | nil)\n  def asked: () -> ::Tray::_Held\nend\n")
+    read = reader(app_text: "class Tray\n  def held = HELD.fetch(:now)\n  def asked = held\n  def size = held.size\nend\n")
+    assert_equal [%w[NilClass String], ["Integer"]], [read.result("Tray", false, :held), read.result("Tray", false, :size)].map { names(_1) }
   end
 
   def test_answers_of_another_form_are_none

@@ -146,6 +146,12 @@ module Sigfactory
       # : (Array[Unknown | Set[Atom]]) -> (Unknown | Set[Atom])
       def joined: (Array[Unknown | Set[Atom]]) -> (Unknown | Set[Atom])
 
+      # A value of an intersection is of each part, so one part that names
+      # classes says enough: an interface beside it only adds methods.
+      # @rbs values: Array[Unknown | Set[Atom]]
+      # : (Array[Unknown | Set[Atom]]) -> (Unknown | Set[Atom])
+      def met: (Array[Unknown | Set[Atom]]) -> (Unknown | Set[Atom])
+
       # @rbs name: String
       # @rbs itself: bool
       # : (String, bool) -> (Unknown | Set[Atom])

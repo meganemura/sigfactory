@@ -41,6 +41,11 @@ module Sigfactory
     # : () -> Hash[Symbol, untyped]
     def self.read: () -> Hash[Symbol, untyped]
 
+    # The texts that the process has loaded, without those of sigfactory, which
+    # touch no object of the app.
+    # : () -> Array[String]
+    def self.texts: () -> Array[String]
+
     # The class of one object that is no module, where it answers a name
     # otherwise than its class does: with a method of its own or a module it
     # was extended with. Its row says which class that is.

@@ -139,6 +139,10 @@ module Sigfactory
       # : (Prism::Node, (Unknown | Set[Atom])?, Symbol, Integer) { (Symbol, Unknown | Set[Atom]) -> void } -> void
       def required: (Prism::Node, (Unknown | Set[Atom])?, Symbol, Integer) { (Symbol, Unknown | Set[Atom]) -> void } -> void
 
+      # @rbs name: Symbol
+      # : (Symbol) -> Unknown
+      def asked: (Symbol) -> Unknown
+
       # @rbs list: Prism::ParametersNode
       # @rbs positional: Array[Unknown | Set[Atom]]?
       # @rbs sure: Set[Symbol]

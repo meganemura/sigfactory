@@ -251,15 +251,20 @@ module Sigfactory
       def required(node, value, kind, at, &put)
         if node.is_a?(Prism::RequiredParameterNode)
           value ||= @reader.signed.parameter(@entry, @on, :required, at) if kind == :required
-          put.call(node.name, value || Values.unknown("a parameter"))
+          put.call(node.name, value || asked(node.name))
         else
           Sources.walk(node) do |each|
             name = each.name if each.is_a?(Prism::RequiredParameterNode) || each.is_a?(Prism::RestParameterNode)
-            put.call(name, Values.unknown("a parameter")) if name
+            put.call(name, asked(name)) if name
           end
         end
       end
       private :required
+
+      # @rbs name: Symbol
+      #: (Symbol) -> Unknown
+      def asked(name) = Values.unknown("the parameter #{name} of #{@entry.owner}##{@entry.name}")
+      private :asked
 
       # @rbs list: Prism::ParametersNode
       # @rbs positional: Array[Unknown | Set[Atom]]?
@@ -271,7 +276,7 @@ module Sigfactory
         list.optionals.each_with_index do |one, at|
           default = value_of(one.value, Place.new(sure: sure.dup, tested: NOWHERE))
           value = if positional then at < room ? positional.fetch(list.requireds.size + at) : default
-          else Values.join(default, @reader.signed.parameter(@entry, @on, :optional, at) || Values.unknown("a parameter"))
+          else Values.join(default, @reader.signed.parameter(@entry, @on, :optional, at) || asked(one.name))
           end
           put.call(one.name, value)
         end
@@ -285,7 +290,7 @@ module Sigfactory
       def keywords(list, sure, &put)
         given = @given&.keywords if placed(list)
         list.keywords.each do |one|
-          unknown = @reader.signed.parameter(@entry, @on, :keyword, one.name) || Values.unknown("a parameter")
+          unknown = @reader.signed.parameter(@entry, @on, :keyword, one.name) || asked(one.name)
           if one.is_a?(Prism::OptionalKeywordParameterNode)
             default = value_of(one.value, Place.new(sure: sure.dup, tested: NOWHERE))
             put.call(one.name, given ? given.fetch(one.name, default) : Values.join(default, unknown))
