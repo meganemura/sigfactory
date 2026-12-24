@@ -167,6 +167,9 @@ module VerifiedGeneration
                      contracted_method(member.owner, member.name)&.parameters
                    end
       shape = Sigfactory::Signatures.parameters(parameters) if parameters
+      # Outside the formal model: a method with fewer optional keywords gets
+      # the type without them, and Lean reads that member.
+      member = Sigfactory::Signatures.fitted(member, parameters) if parameters
       # Availability includes lookup checks outside the formal model.
       shape = nil if member.answered_by && a&.ahead&.any? { _1.kind == "class" }
       shape = nil if displaced_call(member, answers, originals)

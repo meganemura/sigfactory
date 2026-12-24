@@ -40,6 +40,22 @@ class BlockSelvesTest < Minitest::Test
     OTHER.lines.each_with_index.flat_map { |line, at| (KEEPERS + ["kept"]).filter_map { |name| call(name, at + 1, "other.rb") if line.split("=", 2).last.include?(name) } }
   end
 
+  # The helpers of a test yield to their block, and a gem's stub calls it.
+  # One that a text defines, or on another object, is any method.
+  def test_a_helper_of_a_test
+    held = lambda do |name, others: {}, **given|
+      text = "def to\n  x = 1\n  #{name} { x = zed }\n  x\nend\n"
+      found = Sigfactory::Parameters::Call.new(path: "a.rb", line: 3, name:, kind: "typed", receiver: nil, receiver_type: nil, reached: ["::Helper##{name}"], arguments: [], keywords: {}, spread: nil).with(**given)
+      BlockSelves.new({ "a.rb" => text }, others, ->(_) { false }).affected([found]).first.any?
+    end
+    %w[assert_enqueued_with assert_difference travel_to].each { |name| refute held.(name), name }
+    refute held.("assert_raises", reached: [], kind: "untyped")
+    assert held.("assert_raises", receiver: "send")
+    assert held.("assert_raises", others: { "b.rb" => "def assert_raises(&run) = instance_exec(&run)\n" })
+    refute held.("stub", receiver: "const", reached: ["::Object#stub"])
+    assert held.("stub", receiver: "const", reached: ["::Shop#stub"])
+  end
+
   # The defs and the lines held for a def with the body, whose block the
   # method gets on line 3.
   def held(body, name, typed = ["::Array#each"])

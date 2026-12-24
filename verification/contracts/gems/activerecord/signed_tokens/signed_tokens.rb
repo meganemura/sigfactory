@@ -21,14 +21,16 @@ module Contracts
     stands_on "activerecord",
       "lib/active_record/signed_id.rb" => [
         "ActiveRecord::SignedId#signed_id: self.class.signed_id_verifier.generate id, expires_in: expires_in, expires_at: expires_at, purpose: self.class.combine_signed_id_purposes(purpose)",
-        "ActiveRecord::SignedId::ClassMethods#signed_id_verifier: return _signed_id_verifier if _signed_id_verifier"
+        ["ActiveRecord::SignedId::ClassMethods#signed_id_verifier: return _signed_id_verifier if _signed_id_verifier",
+         "ActiveRecord::SignedId::ClassMethods#signed_id_verifier: ActiveSupport::MessageVerifier.new secret, digest: \"SHA256\", serializer: JSON, url_safe: true"]
       ],
       "lib/active_record/token_for.rb" => [
         "ActiveRecord::TokenFor#generate_token_for: self.class.token_definitions.fetch(purpose).generate_token(self)",
         "ActiveRecord::TokenFor#generate_token: message_verifier.generate(payload_for(model), expires_in: expires_in, purpose: full_purpose)",
         "ActiveRecord::TokenFor#message_verifier: defining_class.generated_token_verifier",
         "ActiveRecord::TokenFor::ClassMethods#find_by_token_for: all.find_by_token_for(purpose, token)",
-        "ActiveRecord::TokenFor::RelationMethods#find_by_token_for: model.token_definitions.fetch(purpose).resolve_token(token) { |id| find_by(model.primary_key => [id]) }",
+        ["ActiveRecord::TokenFor::RelationMethods#find_by_token_for: model.token_definitions.fetch(purpose).resolve_token(token) { |id| find_by(model.primary_key => [id]) }",
+         "ActiveRecord::TokenFor::RelationMethods#find_by_token_for: model.token_definitions.fetch(purpose).resolve_token(token) { |id| find_by(model.primary_key => id) }"],
         "ActiveRecord::TokenFor#resolve_token: model = yield(payload[0]) if payload",
         "ActiveRecord::TokenFor#resolve_token: model if model && payload_for(model) == payload"
       ],

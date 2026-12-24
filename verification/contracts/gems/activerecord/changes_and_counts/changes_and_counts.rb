@@ -32,7 +32,7 @@ module Contracts
         "ActiveModel::Dirty#initialize_dup: @mutations_from_database = nil"
       ],
       "lib/active_model/attribute_mutation_tracker.rb" => [
-        "ActiveModel::AttributeMutationTracker#changes: attr_names.each_with_object(ActiveSupport::HashWithIndifferentAccess.new) do |attr_name, result|",
+        ["ActiveModel::AttributeMutationTracker#changes: attr_names.each_with_object(ActiveSupport::HashWithIndifferentAccess.new) do |attr_name, result|", "ActiveModel::AttributeMutationTracker#changes: attr_names.each_with_object({}.with_indifferent_access) do |attr_name, result|"],
         "ActiveModel::NullMutationTracker#changes: {}"
       ]
     AR_DIRTY = "ActiveRecord::AttributeMethods::Dirty"

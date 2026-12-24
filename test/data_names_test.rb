@@ -21,6 +21,15 @@ class DataNamesTest < Minitest::Test
     assert_empty left("flash[:notice]")
   end
 
+  # A reader that asks a text for a word reads it so.
+  def test_a_text_without_its_data
+    text = "test \"close é\" do # close it\n  Order.any_instance.expects(:close)\n  order.close(params[:page])\nend\nafter_save :close\nclass A\n  after_save :close\nend\n"
+    blank = Sigfactory::DataNames.blanked({ "a.rb" => text, "b.yml" => "# close\n" }, { "a.rb" => text })
+    assert_equal "test #{" " * 10} do #{" " * 10}\n  Order.any_instance.expects(#{" " * 6})\n  order.close(params[     ])\nend\nafter_save :close\nclass A\n  after_save :close\nend\n", blank["a.rb"]
+    assert_equal "# close\n", blank["b.yml"]
+    assert_includes Sigfactory::DataNames.blanked({ "a.rb" => text }, { "a.rb" => text, "b.rb" => "class Object\n  def expects(name) = send(name)\nend\n" })["a.rb"], "expects(:close)"
+  end
+
   # The second argument of fetch is a value that the call may give back.
   def test_what_a_lookup_may_give_back_is_still_a_name
     assert_equal %w[close], left("send_it(params.fetch(:how, :close))")

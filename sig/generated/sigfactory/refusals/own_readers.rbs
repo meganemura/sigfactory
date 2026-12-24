@@ -21,14 +21,33 @@ module Sigfactory
   # self in the class and the ones below it. Guarded then reads the test and
   # the action as one, and the checker says what is left of its refusals.
   #
-  # The name has to be that one def's: no other def, `attr_reader`,
-  # `delegate`, or alias of the app may answer it.
+  # `attr_reader :current_customer` is such a reader too. The name has to be
+  # that one's: no other def, `attr_reader`, `delegate`, association, or alias
+  # may answer it. One straight in the body of a class that is neither above
+  # nor below, as `belongs_to :repo` of another model, answers for other
+  # objects and does not count. One in a module, a block, or a file that the
+  # check leaves out does, since the text does not say who gets it.
   #
   # It is pure: the app's texts and its classes in, the places of each text
   # and what to write there out. It knows Prism and nothing of Steep or files.
   module OwnReaders
     # What gives a class a method by the name in its arguments.
     DEFINERS: Regexp
+
+    # A place that gives a method: the names its class may have, none where
+    # the text does not say whose it is, and whether it is an `attr_reader`.
+    class Given < Data
+      attr_reader classes(): Array[String]
+
+      attr_reader attribute(): bool
+
+      def self.new: (Array[String] classes, bool attribute) -> instance
+                  | (classes: Array[String], attribute: bool) -> instance
+
+      def self.members: () -> [ :classes, :attribute ]
+
+      def members: () -> [ :classes, :attribute ]
+    end
 
     # Each file's places, as FilteredLists gives them. variables are the
     # owner and the name of each one that may hold nil, and others the texts
@@ -45,11 +64,19 @@ module Sigfactory
     # : (Prism::DefNode, String) -> bool
     def self.reads?: (Prism::DefNode, String) -> bool
 
-    # Whether one def of the texts alone answers the name.
-    # @rbs name: Symbol
-    # @rbs texts: Array[String]
-    # : (Symbol, Array[String]) -> bool
-    def self.alone?: (Symbol, Array[String]) -> bool
+    # Whether one of the places alone gives the method to an object of the
+    # class.
+    # @rbs places: Array[Given]
+    # @rbs code: Assigned::Code
+    # @rbs owner: String
+    # : (Array[Given], Assigned::Code, String) -> bool
+    def self.alone?: (Array[Given], Assigned::Code, String) -> bool
+
+    # Puts each place of a text that gives a method under the method's name.
+    # @rbs text: String
+    # @rbs found: Hash[String, Array[Given]]
+    # : (String, Hash[String, Array[Given]]) -> void
+    def self.gather: (String, Hash[String, Array[Given]]) -> void
 
     # The calls of the name on self in a def.
     # @rbs node: Prism::Node

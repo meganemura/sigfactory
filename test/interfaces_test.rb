@@ -220,6 +220,25 @@ class InterfacesTest < Minitest::Test
     assert listed.("def Array(list) = list.define_singleton_method(:each) { 1 }")
   end
 
+  # A hash of Ruby's own answers a name with another method only where a
+  # line may give one to its class.
+  def test_a_name_that_the_app_gives_a_hash
+    space = ->(name, kind) { Sigfactory::Facts::Namespace.new(name:, kind:, superclass: nil, includes: [], extends: [], self_type: nil, constants: [], defined_methods: [], generated_methods: [], record: nil, url_helpers: nil, mailer_actions: [], mailer_prefixes: [], prepends: [], gem_methods: []) }
+    given = lambda do |text|
+      Interfaces.replaced_on_hashes(Sigfactory::Redefined.definitions({ "q.rb" => text }), { "q.rb" => text }, [space.("Cart", "class"), space.("Loud", "module")]).call(:fetch)
+    end
+    [
+      "class Cart\n  def fetch(key) = key.size\nend", "class Cart\n  def self.fetch(key) = key.size\nend", "Upload = Data.define(:name, :fetch)", "class Cart\n  attr_reader :fetch\nend", "class Cart\n  attribute :fetch\nend",
+      "allow(io).to receive(:fetch).and_return(1)", "with_zip(\"a\" => \"fetch\") { 1 }", "class Cart < Hash\n  attribute :fetch\nend", "case x\nwhen Hash then go(:fetch)\nend", "class Cart\n  include Enumerable\n  attribute :fetch\nend",
+      "go(:fetch) if x.is_a?(Hash)", "Hash.new(0)\ngo(:fetch)", "x.send(:fetch)", "case x\nin Hash | Array then go(:fetch)\nend", "class Cart\n  def go = render(:fetch)\nend"
+    ].each { |text| refute given.(text), text }
+    [
+      "class Hash\n  def fetch(key) = key.size\nend", "module Loud\n  def fetch(key) = key.size\nend", "class Hash\n  attribute :fetch\nend", "Hash.attribute :fetch", "module Loud\n  attribute :fetch\nend", "module Loud\n  included { attribute :fetch }\nend",
+      "extend_all(Hash)\ngo(:fetch)", "all = [Hash, Array]\nall.each { |each| each.attribute(:fetch) }", "x.class.attribute(:fetch)", "klass.attribute(:fetch)", "klass.class_eval { attribute :fetch }", "Class.new(Hash) { attribute :fetch }",
+      "Cart.include(Hash)\nclass Cart\n  attribute :fetch\nend", "class << klass\n  attribute :fetch\nend", "Object.define_method(:fetch) { |key| key.size }", "Kernel.attribute :fetch", "Object.attribute :fetch"
+    ].each { |text| assert given.(text), text }
+  end
+
   def test_a_def_that_takes_a_block
     takes = ->(text) { Interfaces.takes_block?(Prism.parse(text).value.statements.body.fetch(0)) }
 

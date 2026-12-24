@@ -109,7 +109,8 @@
           "path": "lib/rails/engine/configuration.rb",
           "key": "Rails::Engine::Configuration#initialize@0",
           "bodies": [
-            "1a908dd3d0c2eac3f9592dc2507aa59c21f6e8b6ad472cd8f1e8dc8b3831b387"
+            "1a908dd3d0c2eac3f9592dc2507aa59c21f6e8b6ad472cd8f1e8dc8b3831b387",
+            "4d5d923a37d0d4583394de95b69c72f176ed2daa7734435bb5e98253e8177332"
           ],
           "where_loaded": false,
           "where_written": false
@@ -213,7 +214,8 @@
           "path": "lib/rails/engine/configuration.rb",
           "key": "Rails::Engine::Configuration#initialize@0",
           "bodies": [
-            "1a908dd3d0c2eac3f9592dc2507aa59c21f6e8b6ad472cd8f1e8dc8b3831b387"
+            "1a908dd3d0c2eac3f9592dc2507aa59c21f6e8b6ad472cd8f1e8dc8b3831b387",
+            "4d5d923a37d0d4583394de95b69c72f176ed2daa7734435bb5e98253e8177332"
           ],
           "where_loaded": false,
           "where_written": false

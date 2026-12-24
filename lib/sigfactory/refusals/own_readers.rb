@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "../trees"
 require_relative "../assigned"
 require_relative "../filtered_lists"
 
@@ -26,14 +27,25 @@ module Sigfactory
   # self in the class and the ones below it. Guarded then reads the test and
   # the action as one, and the checker says what is left of its refusals.
   #
-  # The name has to be that one def's: no other def, `attr_reader`,
-  # `delegate`, or alias of the app may answer it.
+  # `attr_reader :current_customer` is such a reader too. The name has to be
+  # that one's: no other def, `attr_reader`, `delegate`, association, or alias
+  # may answer it. One straight in the body of a class that is neither above
+  # nor below, as `belongs_to :repo` of another model, answers for other
+  # objects and does not count. One in a module, a block, or a file that the
+  # check leaves out does, since the text does not say who gets it.
   #
   # It is pure: the app's texts and its classes in, the places of each text
   # and what to write there out. It knows Prism and nothing of Steep or files.
   module OwnReaders
     # What gives a class a method by the name in its arguments.
-    DEFINERS = /\A(?:attr|attr_reader|attr_accessor|attr_writer|alias_method|define_method|delegate|delegate_missing_to|def_delegators?|mattr_\w+|cattr_\w+|class_attribute|thread_\w+|attribute)\z/ #: Regexp
+    DEFINERS = /\A(?:attr|attr_reader|attr_accessor|attr_writer|alias_method|define_method|delegate|delegate_missing_to|def_delegators?|mattr_\w+|cattr_\w+|class_attribute|thread_\w+|attribute|belongs_to|has_one|has_many|has_and_belongs_to_many)\z/ #: Regexp
+
+    # A place that gives a method: the names its class may have, none where
+    # the text does not say whose it is, and whether it is an `attr_reader`.
+    Given = Data.define(
+      :classes, #: Array[String]
+      :attribute #: bool
+    )
 
     # Each file's places, as FilteredLists gives them. variables are the
     # owner and the name of each one that may hold nil, and others the texts
@@ -45,9 +57,18 @@ module Sigfactory
     def self.edits(files, others, variables)
       code = Assigned::Code.new(files)
       found = {} #: Hash[String, Array[FilteredLists::place]]
+      return found if variables.empty?
+
+      given = {} #: Hash[String, Array[Given]]
+      files.each_value { gather(_1, given) }
+      outside = {} #: Hash[String, Array[Given]]
+      others.each_value { gather(_1, outside) }
       variables.each do |owner, variable|
-        (code.classes[owner]&.defs || {}).each do |name, own|
-          next unless reads?(own.node, variable) && alone?(name, [*files.values, *others.values])
+        written = (code.classes[owner]&.defs || {}).select { |_, own| reads?(own.node, variable) }.keys
+        plain = variable.delete_prefix("@")
+        written << plain.to_sym if given.fetch(plain, []).any? { _1.attribute && _1.classes.include?(owner) } && !code.classes[owner]&.defs&.key?(plain.to_sym)
+        written.each do |name|
+          next if outside.key?(name.to_s) || !alone?(given.fetch(name.to_s, []), code, owner)
 
           code.family(owner).each do |below|
             code.classes.fetch(below).defs.each_value do |one|
@@ -72,31 +93,48 @@ module Sigfactory
     end
     private_class_method :reads?
 
-    # Whether one def of the texts alone answers the name.
-    # @rbs name: Symbol
-    # @rbs texts: Array[String]
-    #: (Symbol, Array[String]) -> bool
-    def self.alone?(name, texts)
-      word = /(?<![\w@])#{Regexp.escape(name.to_s)}(?![\w?!=])/
-      defs = 0
-      texts.each do |text|
-        next unless word.match?(text)
-
-        waiting = [Prism.parse(text).value] #: Array[Prism::Node]
-        while (node = waiting.shift)
-          case node
-          when Prism::DefNode then defs += 1 if node.name == name
-          when Prism::AliasMethodNode then return false if node.new_name.slice.delete_prefix(":") == name.to_s
-          when Prism::CallNode
-            given = node.arguments&.arguments || [] #: Array[Prism::Node]
-            return false if DEFINERS.match?(node.name.to_s) && given.any? { (_1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode)) && _1.unescaped == name.to_s }
-          end
-          waiting.concat(node.compact_child_nodes)
-        end
-      end
-      defs == 1
+    # Whether one of the places alone gives the method to an object of the
+    # class.
+    # @rbs places: Array[Given]
+    # @rbs code: Assigned::Code
+    # @rbs owner: String
+    #: (Array[Given], Assigned::Code, String) -> bool
+    def self.alone?(places, code, owner)
+      related = code.chain(owner) | code.family(owner)
+      places.one? { _1.classes.empty? || _1.classes.intersect?(related) }
     end
     private_class_method :alone?
+
+    # Puts each place of a text that gives a method under the method's name.
+    # @rbs text: String
+    # @rbs found: Hash[String, Array[Given]]
+    #: (String, Hash[String, Array[Given]]) -> void
+    def self.gather(text, found)
+      nothing = [] #: Array[String]
+      waiting = [[Trees.of(text).value, nothing, nothing]] #: Array[[Prism::Node, Array[String], Array[String]]]
+      while (node, around, classes = waiting.pop)
+        case node
+        when Prism::ClassNode, Prism::ModuleNode
+          around += [node.constant_path.slice.delete_prefix("::")]
+          # `class Item` in `module Shop` may name ::Item::Part by `Item::Part`.
+          classes = node.is_a?(Prism::ClassNode) ? around.each_index.map { "::#{[*around.first(_1), around.last].join("::")}" } : nothing
+        when Prism::DefNode
+          (found[node.name.to_s] ||= []) << Given.new(classes: node.receiver ? nothing : classes, attribute: false)
+          classes = nothing
+        when Prism::BlockNode, Prism::LambdaNode, Prism::SingletonClassNode then classes = nothing
+        when Prism::AliasMethodNode then (found[node.new_name.slice.delete_prefix(":")] ||= []) << Given.new(classes:, attribute: false)
+        when Prism::CallNode
+          given = DEFINERS.match?(node.name.to_s) ? node.arguments&.arguments : nil
+          given&.each do |one|
+            next unless one.is_a?(Prism::SymbolNode) || one.is_a?(Prism::StringNode)
+
+            (found[one.unescaped] ||= []) << Given.new(classes: node.receiver ? nothing : classes, attribute: node.name == :attr_reader && node.receiver.nil?)
+          end
+        end
+        node.compact_child_nodes.each { waiting << [_1, around, classes] }
+      end
+    end
+    private_class_method :gather
 
     # The calls of the name on self in a def.
     # @rbs node: Prism::Node

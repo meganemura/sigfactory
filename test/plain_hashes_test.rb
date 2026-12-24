@@ -45,6 +45,57 @@ class PlainHashesTest < Minitest::Test
     ["@rates[:a] = all", "@rates.size", "@rates.delete(:a)", "@rates.each_value { all }; 1", "@rates = {}; 1"].each { |line| assert reads_in?(KEPT.sub("\nend\n", "\n  def fill(all) = (#{line})\nend\n")), line }
   end
 
+  # Whether each write of an element keeps its key where no line gives one back.
+  def keeps?(text, listed: [], replaced: [])
+    hashes = Sigfactory::PlainHashes.new({ "a.rb" => text }, ->(name) { replaced.include?(name) }, listed: ->(name) { listed.include?(name) })
+    queue = [Prism.parse(text).value]
+    found = []
+    while (node = queue.pop)
+      key = node.respond_to?(:arguments) && node.respond_to?(:receiver) && node.receiver && node.arguments&.arguments&.first
+      found << hashes.keeps?(node) if key && key.slice == "key" && !(node.is_a?(Prism::CallNode) && node.name == :[])
+      queue.concat(node.compact_child_nodes)
+    end
+    refute_empty found, text
+    found.all?
+  end
+
+  def test_a_key_that_a_hash_keeps
+    kept = ->(line, more = "1") { "class Cart\n  def initialize = @rates = {}\n  def rate(key) = (#{line})\n  def more(all) = (#{more}; 1)\nend\n" }
+    lines = ["@rates[key] = 1", "@rates[key] ||= 1", "@rates[key] &&= 1", "@rates[key] += 1"]
+    lines.each { |line| assert keeps?(kept.(line)), line }
+    # Each of these gives a key to other code, or may.
+    ["@rates.keys", "@rates.each { |k, _| all << k }", "@rates.each_key { all << _1 }", "@rates.each_pair { |pair| all << pair }", "@rates.shift", "@rates.any? { |k, _| k.size }", "@rates.count { |k, _| k.size }", "all.push(@rates)"].each do |more|
+      refute keeps?(kept.("@rates[key] ||= 1", more)), more
+    end
+    ["@rates.size", "@rates.each_value { all << _1 }", "@rates.values", "@rates.key?(1)", "@rates.delete(2)", "@rates.any?"].each { |more| assert keeps?(kept.("@rates[key] ||= 1", more)), more }
+    refute keeps?(kept.("@rates[key, 2] = 1"))
+    refute keeps?(kept.("all[key] = 1"))
+    refute keeps?(kept.("@rates.store(key, 1)"))
+    refute keeps?(kept.("@rates[key] ||= 1"), listed: [:[]=])
+    refute keeps?(kept.("@rates[key] ||= 1"), replaced: [:hash])
+    # A class of the app with a [] of its own says nothing of a hash.
+    assert keeps?(kept.("@rates[key] ||= 1"), replaced: %i[[] []=])
+  end
+
+  # The hash of a variable that another line may name in its own way gives
+  # its keys to that line.
+  def test_a_key_that_code_outside_of_the_class_may_get
+    kept = "class Cart\n  def initialize = @rates = {}\n  def rate(key) = (@rates[key] ||= 1)\n  LINE\nend\n"
+    ["attr_reader :rates", "attr_reader(*NAMES)", "delegate :each_key, to: :@rates", "def_delegators \"@rates\", :keys", "def told = instance_values", "def told = instance_variables.first",
+     "def told(name) = instance_variable_get(name)", "def told = instance_variable_get(:@rates)", "def told = eval(\"@rates\")", "def told(code) = eval(code)", "def told = send(:binding)",
+     "def told(one) = @rates.any?(one)", "def told(one) = @rates.count(one)"].each do |line|
+      refute keeps?(kept.sub("LINE", line)), line
+      refute keeps?("#{kept.sub("LINE", "")}class Page\n  #{line}\nend\n"), line unless line.include?("(one)")
+    end
+    ["attr_reader :other", "delegate :size, to: :@other", "def told = eval(\"1\")", "def told = instance_variable_get(:@other)", "def told = instance_eval { 1 }", "def told = \"a@b.c\""].each { |line| assert keeps?(kept.sub("LINE", line)), line }
+  end
+
+  def test_a_constant_that_keeps_a_key
+    assert keeps?("RATES = {}\ndef rate(key) = RATES[key] ||= 1\n")
+    refute keeps?("RATES = {}\ndef rate(key) = RATES[key] ||= 1\ndef all(list) = RATES.each_key { list << _1 }\n")
+    refute keeps?("RATES = {}\ndef rate(key) = RATES[key] ||= 1\ndef all = RATES\n")
+  end
+
   # Whether the read is one inside a class, which `KEY` stands for, with the other texts beside it.
   def reads_in?(text, others = "", replaced: [], held: Set.new)
     tree = Prism.parse(text).value
@@ -85,6 +136,18 @@ class PlainHashesTest < Minitest::Test
     needs = Sigfactory::Needs.new({ "q.rb" => "class Q\n  def rate(key, other) = RATES[key] + OTHERS[other]\nend\n" }, ->(_, _) { [] }, looks: ->(call) { call.receiver&.slice == "RATES" })
     assert_equal ["hash"], needs.some("::Q#rate", 0).to_h.values.flat_map(&:to_a).uniq
     assert_empty needs.some("::Q#rate", 1).to_h.values.flat_map(&:to_a)
+  end
+
+  # `def [](id)` of a class of the app stands in front of no hash.
+  def test_a_name_that_only_a_class_of_the_app_has
+    apart = lambda do |call, listed, replaced|
+      node = Prism.parse(call).value.statements.body.first
+      Sigfactory::PlainHashes.new({ "a.rb" => HELD }, ->(name) { replaced.include?(name) }, listed: ->(name) { listed.include?(name) }).reads?(node)
+    end
+    assert apart.("RATES[key]", [], %i[[] freeze new])
+    refute apart.("RATES[key]", [:[]], [])
+    refute apart.("RATES[key]", [:freeze], [])
+    refute apart.("RATES[key]", [], [:hash])
   end
 
   def test_a_name_that_the_app_gives_a_method_of_its_own
