@@ -80,7 +80,7 @@ module Sigfactory
     # @rbs @narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool
     # @rbs @classes: ^(String) -> bool
     # @rbs @kinds: ^(String) -> bool
-    # @rbs @looks: ^(Prism::CallNode) -> bool
+    # @rbs @looks: ^(PlainHashes::keyed) -> bool
     # @rbs @library: ^(String, Needs::place, Array[String]?) -> LibraryPlaces::Place?
     # @rbs @landed: ^(String, Prism::CallNode, String) -> Array[Needs::place?]
     # @rbs @listed: ^(Symbol) -> bool
@@ -106,13 +106,13 @@ module Sigfactory
     # @rbs narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool -- whether the checker knows a class for the receiver of a call, or for the argument at a place
     # @rbs classes: ^(String) -> bool -- whether a name is a class of the app with Ruby's own `===`
     # @rbs kinds: ^(String) -> bool -- whether a name is a class or a module of a library
-    # @rbs looks: ^(Prism::CallNode) -> bool -- whether a call only looks for its first argument in a hash (PlainHashes)
+    # @rbs looks: ^(PlainHashes::keyed) -> bool -- whether a call or a write only looks for its first argument in a hash, or keeps it there as a key that nothing gives back (PlainHashes)
     # @rbs library: ^(String, Needs::place, Array[String]?) -> LibraryPlaces::Place? -- what a method of Ruby or a library does with the value at a place of a call that has one of the shapes
     # @rbs landed: ^(String, Prism::CallNode, String) -> Array[Needs::place?] -- the parameters that a splat fills (Needs#landed)
     # @rbs listed: ^(Symbol) -> bool -- whether the app may give a list of Ruby's own another method of the name (Interfaces.replaced_on_lists)
     # @rbs uses: ^(Needs::Method, Needs::place) -> Rests::Uses? -- what a def does with each value of a rest (Needs#uses)
     # @rbs stored: Stored? -- the variables that keep a parameter
-    #: (Hash[String, Array[Needs::Method]] methods, ^(String, Prism::CallNode) -> Array[String] targets, everyone: ^(String) -> bool, ?equals: ^(String, Prism::CallNode) -> bool, ?narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool, ?classes: ^(String) -> bool, ?kinds: ^(String) -> bool, ?looks: ^(Prism::CallNode) -> bool, ?library: ^(String, Needs::place, Array[String]?) -> LibraryPlaces::Place?, ?landed: ^(String, Prism::CallNode, String) -> Array[Needs::place?], ?listed: ^(Symbol) -> bool, ?uses: ^(Needs::Method, Needs::place) -> Rests::Uses?, ?stored: Stored?) -> void
+    #: (Hash[String, Array[Needs::Method]] methods, ^(String, Prism::CallNode) -> Array[String] targets, everyone: ^(String) -> bool, ?equals: ^(String, Prism::CallNode) -> bool, ?narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool, ?classes: ^(String) -> bool, ?kinds: ^(String) -> bool, ?looks: ^(PlainHashes::keyed) -> bool, ?library: ^(String, Needs::place, Array[String]?) -> LibraryPlaces::Place?, ?landed: ^(String, Prism::CallNode, String) -> Array[Needs::place?], ?listed: ^(Symbol) -> bool, ?uses: ^(Needs::Method, Needs::place) -> Rests::Uses?, ?stored: Stored?) -> void
     def initialize(methods, targets, everyone:, equals: ->(_, _) { false }, narrowed: ->(_, _, _) { false }, classes: ->(_) { false }, kinds: ->(_) { false }, looks: ->(_) { false }, library: ->(_, _, _) {}, landed: ->(_, _, _) { [nil] }, listed: ->(_) { false }, uses: ->(definition, place) { Rests.uses(definition.node, place.to_s) }, stored: nil)
       @uses = uses
       @landed = landed
@@ -368,6 +368,7 @@ module Sigfactory
             kept ||= !reads?(each.value, names) && shows?(each.value, found)
           when Prism::CallNode
             kept ||= each.attribute_write? && shows?(each, found)
+          when Prism::IndexOrWriteNode, Prism::IndexAndWriteNode, Prism::IndexOperatorWriteNode then kept ||= shows?(each, found)
           end
           queue.concat(each.compact_child_nodes)
         end
@@ -593,6 +594,7 @@ module Sigfactory
       case node
       when Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode then @names.include?(node.name)
       when Prism::CallNode then reader?(node) || (KEEPS.include?(node.name) && !node.receiver.nil? && holds?(node.receiver)) || back?(node)
+      when Prism::IndexOrWriteNode, Prism::IndexAndWriteNode, Prism::IndexOperatorWriteNode then holds?(node.value)
       when Prism::DefNode, Prism::DefinedNode, Prism::EmbeddedStatementsNode then false
       else node.compact_child_nodes.any? { holds?(_1) }
       end
@@ -627,6 +629,7 @@ module Sigfactory
       when Prism::LocalVariableWriteNode then kept?(node.value, node.name) && fine?(node.value, free)
       when Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode then (free || !@names.include?(node.name)) && kept?(node.value, node.name) && fine?(node.value, free)
       when Prism::LocalVariableOperatorWriteNode then !@names.include?(node.name) && fine?(node.value, false)
+      when Prism::IndexOrWriteNode, Prism::IndexAndWriteNode, Prism::IndexOperatorWriteNode then element?(node)
       when Prism::ReturnNode then node.arguments.nil? || node.arguments.arguments.all? { fine?(_1, true) }
       when Prism::RescueNode then node.exceptions.all? { fine?(_1, false) } && fine?(node.statements, free) && fine?(node.subsequent, free)
       when Prism::BlockNode, Prism::LambdaNode then block?(node)
@@ -635,6 +638,14 @@ module Sigfactory
         part = PARTS.any? { node.is_a?(_1) }
         node.compact_child_nodes.all? { fine?(_1, part && free) }
       end
+    end
+
+    # A write of an element, as `@users[id] ||= find(id)` is, whose key may
+    # be the value.
+    #: (Prism::IndexOrWriteNode | Prism::IndexAndWriteNode | Prism::IndexOperatorWriteNode node) -> bool
+    def element?(node)
+      keys = node.arguments&.arguments || [] #: Array[Prism::node]
+      fine?(node.receiver, false) && fine?(node.block, false) && fine?(node.value, false) && keys.all? { |key| fine?(key, named?(key) && @looks.call(node)) }
     end
 
     # A call on self that gives back a variable which holds the value.

@@ -1282,7 +1282,7 @@ module Sigfactory
         name: outline.name, kind: outline.kind, superclass: superclass,
         includes: includes, extends: extends,
         self_type: nil, constants: (outline.constants | outline.private_constants).sort, defined_methods: outline.defined_methods, record: record,
-        url_helpers: routes ? "paths" : nil, generated_methods: [], mailer_prefixes: [], mailer_actions: [], prepends: [], gem_methods: [], delivered_later: nil
+        url_helpers: routes ? "paths" : nil, generated_methods: [], mailer_prefixes: [], mailer_actions: [], prepends: [], gem_methods: [], delivered_later: nil, runs_around: []
       )
     end
 
@@ -2597,7 +2597,7 @@ module Sigfactory
       def namespace_of(name)
         namespace_named(name) || Facts::Namespace.new(
           name: name, kind: "class", superclass: @facts.model(name)&.superclass, includes: [], extends: [], self_type: nil,
-          constants: [], defined_methods: [], record: nil, url_helpers: nil, generated_methods: [], mailer_prefixes: [], mailer_actions: [], prepends: [], gem_methods: [], delivered_later: nil
+          constants: [], defined_methods: [], record: nil, url_helpers: nil, generated_methods: [], mailer_prefixes: [], mailer_actions: [], prepends: [], gem_methods: [], delivered_later: nil, runs_around: []
         )
       end
 
@@ -3464,7 +3464,7 @@ module Sigfactory
       # has the reason why Active Job, or an override, may hand it other
       # arguments. lent holds, by owner and name, why a library that has the
       # class of a mailer may run the action.
-      #: () -> { jobs: Array[Parameters::Method], mailers: Array[Parameters::Method], jobs_of: Performed::Family, mailers_of: Performed::Family, lent: Hash[[String, String], String] }
+      #: () -> { jobs: Array[Parameters::Method], mailers: Array[Parameters::Method], jobs_of: Performed::Family, mailers_of: Performed::Family, lent: Hash[[String, String], String], wrapped: Hash[String, Array[String]] }
       def own_deliveries
         own = @facts.namespaces.reject { outside?(_1.name) }.map(&:name)
         queued = own.select { superclasses(_1).include?("ActiveJob::Base") }
@@ -3489,7 +3489,7 @@ module Sigfactory
                     forwarders: callers.flat_map { ["::#{_1}.#{action.name}", "::#{_1}::_Parameterized##{action.name}"] }.sort)
           end
         end
-        { jobs:, mailers:, jobs_of: family(queued), mailers_of: family(senders), lent: }
+        { jobs:, mailers:, jobs_of: family(queued), mailers_of: family(senders), lent:, wrapped: queued.to_h { |name| ["::#{name}", namespace_of(name).runs_around] } }
       end
 
       # The type of self in an instance method of each class and module of the

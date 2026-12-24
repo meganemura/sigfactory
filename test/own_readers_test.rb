@@ -86,4 +86,26 @@ class OwnReadersTest < Minitest::Test
     assert_equal [], edits(text, { "b.rb" => "class Box\n  define_method(:owner) { nil }\nend\n" })
     assert_equal [[3, 10], [7, 11]], edits(text, { "b.rb" => "class Box\n  helper_method :owner\nend\n" })
   end
+
+  def test_an_attribute_reader
+    text = "class Cart\n  attr_reader :owner\n  def a = owner.name\n  def b = self.owner = 1\nend\nclass Box < Cart\n  def c = owner\nend\n"
+    held = [[3, 10], [7, 10]]
+    assert_equal held, edits(text)
+    assert_equal held, edits(text.sub("  attr_reader :owner\n", "  private attr_reader(:size, \"owner\")\n"))
+    assert_equal held, edits("#{text}class Lid\n  belongs_to :owner\n  def owner = 1\nend\n")
+    assert_equal held, edits("#{text}module Shop\n  class Lid\n    attr_reader :owner\n  end\nend\n")
+    assert_equal [], edits(text.sub("attr_reader", "attr_accessor"))
+    assert_equal [], edits(text, { "b.rb" => "class Lid\n  belongs_to :owner\nend\n" })
+    ["class Box\n  belongs_to :owner\nend", "class Box\n  def owner = 1\nend", "class Cart\n  attr_reader :owner\nend", "class Lid\n  included { attr_reader :owner }\nend",
+     "module Late\n  def owner = 1\nend", "class Lid\n  def x = Cart.class_eval { def owner = 1 }\nend", "def (Cart.new).owner = 1", "Cart.attr_reader :owner",
+     "module Cart::Late\n  attr_reader :owner\nend", "class Lid\n  def x\n    def owner = 1\n  end\nend"].each { |more| assert_equal [], edits("#{text}#{more}\n"), more }
+  end
+
+  # A class of a file that the check reads, above the reader's, gives it
+  # too, and the reader of the class below stands in front of it: left out,
+  # as the older rule does.
+  def test_a_reader_of_a_class_above
+    text = "class Base\n  def owner = 1\nend\nclass Cart < Base\n  attr_reader :owner\n  def a = owner.name\nend\n"
+    assert_equal [], edits(text)
+  end
 end

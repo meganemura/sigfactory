@@ -113,6 +113,16 @@ module Sigfactory
     # : (String?) -> bool
     def self.holds?: (String?) -> bool
 
+    # The parameters with the type of a request's value that the body passes
+    # to a call that the checker refuses. Workspace#fitting_requests finds the other
+    # refusals after the rounds, but the result of such a call is untyped, and
+    # so is all that the rounds make of it.
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs parameters: Array[Parameters::Decision]
+    # @rbs texts: Hash[String, String]
+    # : (Array[Parameters::Call], Array[Parameters::Decision], Hash[String, String]) -> Array[[String, String, String]]
+    def self.refused: (Array[Parameters::Call], Array[Parameters::Decision], Hash[String, String]) -> Array[[ String, String, String ]]
+
     # The first place that may put another value into the query or the body of
     # a request, or read them another way.
     # @rbs texts: Hash[String, String]

@@ -1688,6 +1688,16 @@ module Sigfactory
     # : () -> bool
     def self.plain_requests?: () -> bool
 
+    # The classes of what a request holds under a key.
+    # : () -> Array[untyped]
+    def self.request_kinds: () -> Array[untyped]
+
+    # The conversions of those classes that Ruby does not define itself. The
+    # one that Rails writes, on Parameters, hands it on to its Hash. A
+    # method_missing answers each that a class lacks, as Array lacks to_i.
+    # : () -> Array[String]
+    def self.changed_conversions: () -> Array[String]
+
     # Active Storage's class of blobs. Asking whether it is defined loads it,
     # and its body raises where the app has no config/storage.yml. Such an
     # app gets no name for it, so a class that is half loaded counts as one
@@ -3368,6 +3378,12 @@ module Sigfactory
       # @rbs mod: untyped
       # : (untyped) -> String?
       def delivered_later: (untyped) -> String?
+
+      # The place of each block of the app's that a job runs around its
+      # perform every time: one of around_perform with no condition.
+      # @rbs mod: untyped
+      # : (untyped) -> Array[String]
+      def runs_around: (untyped) -> Array[String]
 
       # The methods between the call of an action on a mailer's class and the
       # action, on the mailer, on its class, and on the message that the class

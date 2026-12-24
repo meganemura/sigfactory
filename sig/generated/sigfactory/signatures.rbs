@@ -2100,8 +2100,8 @@ module Sigfactory
       # has the reason why Active Job, or an override, may hand it other
       # arguments. lent holds, by owner and name, why a library that has the
       # class of a mailer may run the action.
-      # : () -> { jobs: Array[Parameters::Method], mailers: Array[Parameters::Method], jobs_of: Performed::Family, mailers_of: Performed::Family, lent: Hash[[String, String], String] }
-      def own_deliveries: () -> { jobs: Array[Parameters::Method], mailers: Array[Parameters::Method], jobs_of: Performed::Family, mailers_of: Performed::Family, lent: Hash[[ String, String ], String] }
+      # : () -> { jobs: Array[Parameters::Method], mailers: Array[Parameters::Method], jobs_of: Performed::Family, mailers_of: Performed::Family, lent: Hash[[String, String], String], wrapped: Hash[String, Array[String]] }
+      def own_deliveries: () -> { jobs: Array[Parameters::Method], mailers: Array[Parameters::Method], jobs_of: Performed::Family, mailers_of: Performed::Family, lent: Hash[[ String, String ], String], wrapped: Hash[String, Array[String]] }
 
       # The type of self in an instance method of each class and module of the
       # app's own: the class, or the classes that mix the module in, the

@@ -1173,6 +1173,21 @@ module Sigfactory
         before.parameters.to_set == after.parameters.to_set
     end
 
+    # Whether a round only gave a type to rows that had none. As many such
+    # rounds can follow each other as there are rows, so a chain of them ends
+    # by itself, where a type that grows or comes and goes may never.
+    # @rbs before: Decisions
+    # @rbs after: Decisions
+    #: (Decisions, Decisions) -> bool
+    def self.grew?(before, after)
+      were = [*before.methods.map { [[_1.owner, _1.name, _1.singleton], _1.type] }, *before.variables.map { [[_1.owner, _1.name], _1.type] },
+              *before.parameters.map { [[_1.owner, _1.method, _1.parameter], _1.type] }]
+      are = [*after.methods.map { [[_1.owner, _1.name, _1.singleton], _1.type] }, *after.variables.map { [[_1.owner, _1.name], _1.type] },
+             *after.parameters.map { [[_1.owner, _1.method, _1.parameter], _1.type] }].to_set
+      had, had_not = were.partition(&:last)
+      had.all? { are.include?(_1) } && had_not.count { are.include?(_1) } < had_not.size
+    end
+
     # The type, or nil and the reason when RBS cannot read it: the checker
     # prints some types it keeps for itself.
     # @rbs type: String
