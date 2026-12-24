@@ -143,7 +143,7 @@ module Sigfactory
       end
       at = around.rindex { _1.is_a?(Prism::StatementsNode) }
       statement = around[at - 1] if at&.positive?
-      return NextValues.carriers(scope, scope, lines) if statement.nil? || locals?(statement)
+      return NextValues.carriers(scope, scope, lines) if statement.nil? || locals?(statement) || around.drop(1).zip(around).any? { |outer, inner| inner && kept_by?(outer, inner) }
 
       queue = [statement] #: Array[Prism::Node]
       queue.each do |each|
@@ -158,6 +158,33 @@ module Sigfactory
       end
     end
     private_class_method :carried
+
+    # Whether the call hands what stands in it to an object that stays after
+    # the statement: `@days << Date.today + 1.hour`, where a later statement
+    # reads the list. Such an object is a variable of the class's, a constant
+    # that holds no class, or what a reader gives. A method of the project's
+    # own needs no such care, since its parameter gets no type from the line.
+    # @rbs call: Prism::Node
+    # @rbs part: Prism::Node -- the part of the call that holds the value
+    #: (Prism::Node, Prism::Node) -> bool
+    def self.kept_by?(call, part)
+      return false unless call.respond_to?(:receiver)
+
+      node = call #: untyped
+      receiver = node.receiver
+      return false if receiver.nil? || receiver.equal?(part)
+
+      nodes = [receiver] #: Array[Prism::Node]
+      nodes.any? do |each|
+        nodes.concat(each.compact_child_nodes)
+        case each
+        when Prism::CallNode then each.receiver.nil? && each.arguments.nil? && each.block.nil?
+        when Prism::ConstantReadNode, Prism::ConstantPathNode then !each.name.to_s.match?(/[a-z]/)
+        else each.class.name.to_s.match?(/\APrism::(?:Instance|Class|Global)Variable/)
+        end
+      end
+    end
+    private_class_method :kept_by?
 
     # Whether the statement writes a local, or holds a block that takes a
     # value.

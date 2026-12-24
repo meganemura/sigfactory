@@ -85,6 +85,16 @@ module Sigfactory
     # : (Prism::Node, Prism::Node, Set[Integer]) -> void
     def self.carried: (Prism::Node, Prism::Node, Set[Integer]) -> void
 
+    # Whether the call hands what stands in it to an object that stays after
+    # the statement: `@days << Date.today + 1.hour`, where a later statement
+    # reads the list. Such an object is a variable of the class's, a constant
+    # that holds no class, or what a reader gives. A method of the project's
+    # own needs no such care, since its parameter gets no type from the line.
+    # @rbs call: Prism::Node
+    # @rbs part: Prism::Node -- the part of the call that holds the value
+    # : (Prism::Node, Prism::Node) -> bool
+    def self.kept_by?: (Prism::Node, Prism::Node) -> bool
+
     # Whether the statement writes a local, or holds a block that takes a
     # value.
     # @rbs statement: Prism::Node
