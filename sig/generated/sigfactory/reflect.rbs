@@ -830,13 +830,6 @@ module Sigfactory
       # : (String) -> Array[Hash[String, String]]
       def self.read: (String) -> Array[Hash[String, String]]
 
-      # Whether the booted app has a class or module of the path that holds
-      # the module.
-      # @rbs path: String
-      # @rbs mod: untyped
-      # : (String, untyped) -> bool
-      def self.holds?: (String, untyped) -> bool
-
       # Whether a file is the app's own.
       # @rbs path: String
       # @rbs root: String

@@ -2339,8 +2339,7 @@ def self.check_scripts = @check_scripts
         texts = Dir.glob("app/**/*.rb", base: root).sort.to_h { [_1, File.read(File.join(root, _1), encoding: "UTF-8")] }
         views = Dir.glob("app/{views,helpers}/**/*.*", base: root).sort.select { File.file?(File.join(root, _1)) }
           .to_h { [_1, File.read(File.join(root, _1), encoding: "UTF-8").scrub] }
-        pages = views.merge(elsewhere(dispatched.keys, root))
-        views = pages.to_h { |path, text| compiled(path, text) }
+        views = views.merge(elsewhere(dispatched.keys, root)).to_h { |path, text| compiled(path, text) }
         summary = RouteReach.summary(texts)
         # Code under lib/ may run an action outside the router, or be
         # handed a controller, too.
@@ -2355,14 +2354,10 @@ def self.check_scripts = @check_scripts
         # run, key by key (RequestWrites), so it is not asked here.
         none = [] #: Array[String]
         summary = summary.transform_values { |rows| rows.transform_values { _1.merge("writes" => none) } }
-        every = Dir.glob("{app,lib,config,db,test,spec}/**/*.{rb,rake}", base: root).sort.map { File.read(File.join(root, _1), encoding: "UTF-8").scrub }
-        shared = shared(dispatched, root).reject do |name, _|
-          mod = Object.const_get(name)
-          # A page runs on a view, which can extend itself with the module.
-          word = /\b#{Regexp.escape(name.split("::").last.to_s)}\b/
-          pages.each_value.any? { _1.match?(word) } || every.any? { |text| RouteReach.handed_module?(text, name) { |path| holds?(path, mod) } }
-        end
-        observed = observed.merge("shared" => shared)
+        # Whether a text hands a shared module to another object is asked of
+        # every text of the app on each run (Workspace#handed_concerns), since
+        # tests and pages are no input of the facts.
+        observed = observed.merge("shared" => shared(dispatched, root))
         reads = RouteReach.held(summary, observed, calls.merge("writes" => false), direct:)
         reads = reads.transform_values { |list| list.map { (_1.fetch("key") || "").match?(KEY) || _1["reason"] ? _1 : _1.merge("reason" => "the key is no plain name") } }
         parents = owners.to_h { [_1, parent(_1, root)] } #: Hash[String, String?]
@@ -2372,25 +2367,13 @@ def self.check_scripts = @check_scripts
         # Any controller may hold a shared module, so one controller or one
         # module with params of its own keeps them all as they are.
         own = [*classes.slice(*parents.keys).values, *summary.fetch("modules").values].any? { |entry| %w[params params=].any? { entry.fetch("methods").key?(_1) } }
-        writable += shared.keys unless own
-        RouteReach.typed(reads, parents, writable, above: above(owners, shared.keys)).sort.map do |owner, keys|
+        writable += observed.fetch("shared").keys unless own
+        RouteReach.typed(reads, parents, writable, above: above(owners, observed.fetch("shared").keys)).sort.map do |owner, keys|
           { "controller" => owner, "names" => keys.sort.flat_map { [":#{_1}", "\"#{_1}\""] }.join(" | "),
             "parameters" => "#{PARAMETERS}::#{owner.gsub("::", "_")}" }
         end
       rescue StandardError, ScriptError
         []
-      end
-
-      # Whether the booted app has a class or module of the path that holds
-      # the module.
-      # @rbs path: String
-      # @rbs mod: untyped
-      #: (String, untyped) -> bool
-      def self.holds?(path, mod)
-        found = Object.const_get(path) #: untyped
-        Module === found && Module.instance_method(:ancestors).bind_call(found).include?(mod)
-      rescue NameError
-        false
       end
 
       # Whether a file is the app's own.

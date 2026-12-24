@@ -1641,6 +1641,7 @@ module Sigfactory
         found[member.method_name] ||= place if place
       end
       written_keys(typed, whole.merge(uncompiled.reject { |path, _| path.end_with?(".erb") }), facts).each { |name, place| found[name] ||= place }
+      handed_concerns(typed, facts).each { |name, place| found[name] ||= place }
       viewed = typed.select { _1.type.include?("-> #{Templates::VIEWS}::") }
       # The place is one for all of these members: an app with many views has
       # a member for each, and the texts were read again for every one.
@@ -1856,6 +1857,35 @@ module Sigfactory
       strings = columns.select { |_, same| same.all? { _1.type == "string" || _1.type == "text" } }.keys.to_set
       places = RequestWrites.places(texts, keys.values.flatten.to_set, strings, listed: facts.models.any? { _1.primary_key.is_a?(Array) })
       keys.filter_map { |name, own| own.filter_map { places[_1] }.first&.then { [name, _1] } }.to_h
+    end
+
+    # The concerns whose params hold a key of the route on every controller,
+    # and that a text of the app may give an object which no route reached:
+    # a page that extends its view, a controller that only a test makes, or a
+    # test that includes the concern itself. Tests and pages are no input of
+    # the facts, so every text is asked on each run.
+    # @rbs typed: Array[Contracts::Member]
+    # @rbs facts: Facts
+    #: (Array[Contracts::Member], Facts) -> Hash[String, String]
+    def handed_concerns(typed, facts)
+      named, settled = known_classes(facts)
+      names = (facts.expansions&.fetch("route_parameters", nil) || []).map { _1["controller"].to_s.delete_prefix("::") }
+      names = names.select { |name| named[name]&.kind != "class" && typed.any? { _1.method_name.delete_prefix("::") == "#{name}#params" } }
+      return {} if names.empty?
+
+      texts = other_texts([])
+      names.filter_map do |name|
+        word = /\b#{Regexp.escape(name.split("::").last.to_s)}\b/
+        holds = ->(path) { (above = ancestors_of(path.delete_prefix("::"), named, settled, Set.new)) ? above.include?(name) : false } #: ^(String) -> bool
+        # A page runs on a view, which can extend itself with the module, and
+        # so may the methods of a helper.
+        place = texts.find do |path, text|
+          next text.match?(word) if path.start_with?("app/views/", "app/helpers/") || !%w[.rb .rake].include?(File.extname(path))
+
+          RouteReach.handed_module?(text, name, &holds)
+        end
+        ["#{name}#params", place.first] if place
+      end.to_h
     end
 
     # The Ruby in the tags of each ERB template that the facts hold no code
