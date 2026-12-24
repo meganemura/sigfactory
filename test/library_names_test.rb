@@ -69,4 +69,21 @@ class LibraryNamesTest < Minitest::Test
   def test_two_methods_of_a_name
     assert_equal({ ["fetch!", ONE] => 1 }, Sigfactory::LibraryNames.in("x.fetch!(1)", ".rb", { "fetch!" => [ONE, PAIR], "size" => [ONE] }))
   end
+
+  # More than FEW names are looked up among the words of a text, and fewer
+  # are looked for one at a time.
+  def test_many_names_are_found_where_each_is_found_alone
+    random = Random.new(7)
+    letters = "aZ_9?!=. end
+\n\"".chars
+    [".rb", ".erb", ".so", ".haml"].each do |kind|
+      150.times do
+        text = Array.new(random.rand(80)) { letters.sample(random:) }.join
+        text += "/rustc/" if random.rand(9).zero?
+        asked = (Array.new(120) { Array.new(random.rand(1..7)) { letters.first(7).sample(random:) }.join } + text.scan(/\w+[?!]?/)).uniq.to_h { [_1, [[%w[req a]]]] }
+        alone = asked.map { |name, takes| Sigfactory::LibraryNames.in(text, kind, { name => takes }) }.reduce({}, :merge)
+        assert_equal alone, Sigfactory::LibraryNames.in(text, kind, asked), [text, kind].inspect
+      end
+    end
+  end
 end
