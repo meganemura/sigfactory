@@ -400,23 +400,30 @@ module Sigfactory
       names = without_quiet(names)
       lost = {} #: Hash[String, String]
       uses = changed(calls)
+      handed = calls.select { takes_class?(_1) }
       jobs = @jobs.map do |job|
-        why = job.open || @closed[job.owner] || named(job, names) || failed(job, unchecked) || uses.fetch([job.owner, nil], nil) || given_out(job, calls)
+        why = job.open || @closed[job.owner] || named(job, names) || failed(job, unchecked) || uses.fetch([job.owner, nil], nil) || given_out(job, handed)
         job.with(open: why, callers: job.callers.flat_map { [_1, "singleton(#{_1})"] })
       end
       read = calls.find { _1.name == "args" && _1.receiver && _1.arguments.empty? && delivery?(_1) }
       rewritten = remade(calls)
       runs = performed(calls, lost)
       sent = mailed(calls, lost)
-      decided = jobs.flat_map { |job| Parameters.decide_public([job], on_job(job, runs), aimed_at(job, names), {}, defaults: defaults) }
+      # Most jobs take the same calls, and an app has many jobs.
+      sorted = {} #: Hash[Array[Parameters::Call], Parameters::sorted]
+      sorted.compare_by_identity
+      decided = jobs.flat_map do |job|
+        own = on_job(job, runs)
+        Parameters.decide_public([job], own, aimed_at(job, names), {}, defaults: defaults, sorted: sorted[own] ||= Parameters.sorted(own))
+      end
       decided += @mailers.flat_map do |mailer|
         why = read ? "the call at #{read.path}:#{read.line} takes the arguments of a delivery, which code may change" : rewritten
-        if @free.include?(mailer) && !given_out(mailer, calls)
+        if @free.include?(mailer) && !given_out(mailer, handed)
           mailer = mailer.with(open: mailer.open || why || unread_run(mailer) || changed_late(mailer))
           Parameters.decide_public([mailer], on_class(mailer, sent), aimed_at(mailer, names), unchecked, defaults: defaults)
         else
           mailer = mailer.with(open: @lent[[mailer.owner, mailer.name]] || mailer.open || why || changed_late(mailer))
-          Parameters.decide_public([mailer], sent, names, unread, defaults: defaults)
+          Parameters.decide_public([mailer], sent, names, unread, defaults: defaults, sorted: sorted[sent] ||= Parameters.sorted(sent))
         end
       end
       decided.map do |row|
@@ -874,7 +881,7 @@ module Sigfactory
     #: (Parameters::Method, Array[Parameters::Call]) -> Array[Parameters::Call]
     def on_job(job, calls)
       names = classes_of(job).to_set { last(_1) }
-      calls.reject do |call|
+      left = calls.reject do |call|
         next false unless call.name == "perform" && call.kind != "typed"
 
         sites = @texts[call.path]&.sites&.fetch([call.line, "perform"], nil) || []
@@ -883,6 +890,7 @@ module Sigfactory
         made = @made.fetch(held, [])
         !made.empty? && made.all? { |klass| klass && !names.include?(last(klass)) }
       end
+      left.size == calls.size ? calls : left
     end
 
     # The calls that may run an action of the mailer: one of its name on
@@ -1027,16 +1035,23 @@ module Sigfactory
     # A call that takes the class of the job as an argument, which the text
     # alone may not show, as `run(self.class)` and `run(job.class)`.
     # @rbs job: Parameters::Method
-    # @rbs calls: Array[Parameters::Call]
+    # @rbs calls: Array[Parameters::Call] -- the ones that takes_class? names
     #: (Parameters::Method, Array[Parameters::Call]) -> String?
     def given_out(job, calls)
       types = @family.filter_map { |name, classes| "singleton(#{name})" if classes.intersect?(classes_of(job)) }
       call = calls.find do |call|
-        next false if HELPERS.include?(call.name.to_sym) || %w[== != === eql? equal?].include?(call.name)
-
-        [*call.arguments.map(&:last), *call.keywords.values].any? { |type| type.include?("singleton(") && types.any? { type.include?(_1) } }
+        [*call.arguments.map(&:last), *call.keywords.values].any? { |type| types.any? { type.include?(_1) } }
       end
       "the call of #{call.name} at #{call.path}:#{call.line} takes the class of a job, and may run it" if call
+    end
+
+    # Whether a call takes a class as a value, in a way that may run it.
+    # @rbs call: Parameters::Call
+    #: (Parameters::Call) -> bool
+    def takes_class?(call)
+      return false unless call.arguments.any? { _1.last.include?("singleton(") } || call.keywords.any? { _2.include?("singleton(") }
+
+      !HELPERS.include?(call.name.to_sym) && !%w[== != === eql? equal?].include?(call.name)
     end
 
     # @rbs call: Parameters::Call
