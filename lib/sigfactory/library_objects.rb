@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "self_arguments"
+require_relative "trees"
 
 module Sigfactory
   # The calls of `new` written on a class of a library that the checker holds
@@ -82,7 +83,7 @@ module Sigfactory
       scanned(text.b, found)
       return found unless text.valid_encoding? && text.match?(/[A-Z\\]/)
 
-      queue = [Prism.parse(text).value] #: Array[Prism::node]
+      queue = [Trees.of(text).value] #: Array[Prism::node]
       while (node = queue.pop)
         named = written(node)
         found.fetch(1) << named if named
@@ -153,7 +154,7 @@ module Sigfactory
       # A lock file of another language says autoload, and Ruby runs none.
       return Set["autoload"] if path.end_with?(".lock", ".json", ".md", ".css", ".js")
 
-      parsed = Prism.parse(text)
+      parsed = Trees.of(text)
       return Set.new unless parsed.success?
 
       found = Set.new #: Set[String]
@@ -215,7 +216,7 @@ module Sigfactory
       return {} unless text.include?("new")
 
       found = Hash.new { |hash, key| hash[key] = Set.new } #: Hash[Integer, Set[String?]]
-      queue = [Prism.parse(text).value] #: Array[Prism::node]
+      queue = [Trees.of(text).value] #: Array[Prism::node]
       while (node = queue.pop)
         if node.is_a?(Prism::CallNode) && node.name == :new
           name = class_of(node.receiver)

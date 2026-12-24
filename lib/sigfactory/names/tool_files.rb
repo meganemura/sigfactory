@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "run_patterns"
+require_relative "../trees"
 
 module Sigfactory
   # Pure: the app's texts by path in, the paths of the ones that never run
@@ -113,7 +114,7 @@ module Sigfactory
     # @rbs text: String
     #: (String) -> Set[String]
     def self.constants(text)
-      result = Prism.parse(text)
+      result = Trees.of(text)
       bytes = text.b
       # Prose and a template have comments of another kind, or none.
       result.comments.each { |each| bytes[each.location.start_offset...each.location.end_offset] = " " * each.location.length } if result.success?
@@ -134,7 +135,7 @@ module Sigfactory
     #: (String) -> Set[String]
     def self.defined_in(text)
       found = Set.new #: Set[String]
-      pending = [[Prism.parse(text).value, true]] #: Array[[Prism::Node, bool]]
+      pending = [[Trees.of(text).value, true]] #: Array[[Prism::Node, bool]]
       pending.each do |node, top|
         inside = top
         case node
@@ -198,7 +199,7 @@ module Sigfactory
     # @rbs name: Symbol
     #: (String, Symbol) -> bool
     def self.writes?(text, name)
-      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes = [Trees.of(text).value] #: Array[Prism::Node]
       nodes.any? do |node|
         nodes.concat(node.compact_child_nodes)
         case node
@@ -226,7 +227,7 @@ module Sigfactory
       return false if path.end_with?(".yml", ".yaml") || !text.b.match?(/\b(?:#{parts.join("|")})\b/n)
 
       asked = Set.new.compare_by_identity #: Set[Prism::Node]
-      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes = [Trees.of(text).value] #: Array[Prism::Node]
       nodes.any? do |node|
         # RSpec prints as "doc" by the setting that it writes for each app.
         next false if node.is_a?(Prism::CallNode) && node.name == :default_formatter=
@@ -277,7 +278,7 @@ module Sigfactory
     # @rbs text: String
     #: (String) -> bool
     def self.leaves?(text)
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return true unless result.success?
 
       nodes = [result.value] #: Array[Prism::Node]

@@ -5,6 +5,7 @@ require "prism"
 require "set"
 require_relative "library_places"
 require_relative "rests"
+require_relative "trees"
 
 module Sigfactory
   # What the body of a method surely asks of each of its parameters. It is
@@ -1006,7 +1007,7 @@ module Sigfactory
       texts.each do |path, text|
         next if stored
 
-        result = Prism.parse(text)
+        result = Trees.of(text)
         next unless result.success?
 
         collect(result.value, path, [], false)

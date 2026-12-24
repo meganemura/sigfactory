@@ -7,6 +7,7 @@ require_relative "closed_world"
 require_relative "literal"
 require_relative "outline"
 require_relative "redefined"
+require_relative "trees"
 
 module Sigfactory
   # The methods that a class below may answer with a body no namespace lists:
@@ -221,11 +222,11 @@ module Sigfactory
       @carrying = outlines.reject { settled.include?(_1.name) }.select { mixes_value?(_1, written) }.to_set(&:name)
       @loose = @rootless | @carrying
       @loose.merge(outlines.map(&:name).select { copied.nil? || copied.include?(last(_1)) })
-      texts.each_value { |text| @carrying.merge(unnamed_mixins(Prism.parse(text).value, []) - settled.to_a) if text.match?(MIXES) }
+      texts.each_value { |text| @carrying.merge(unnamed_mixins(Trees.of(text).value, []) - settled.to_a) if text.match?(MIXES) }
       @loose.merge(@carrying)
       known = settled.to_set { last(_1) }
       told = outlines.group_by(&:name).transform_values { |parts| { include: parts.flat_map(&:includes), extend: parts.flat_map(&:extends) }.transform_values { |each| each.to_set { |one| last(one.path) } } }
-      trees = texts.select { |_, text| text.match?(MIXES) || text.match?(OPENS) }.transform_values { Prism.parse(_1).value }
+      trees = texts.select { |_, text| text.match?(MIXES) || text.match?(OPENS) }.transform_values { Trees.of(_1).value }
       @mixins = trees.each_value.flat_map { mixins_in(_1, [], false) }.uniq.reject do |each|
         settled.include?(each.host) || (!each.host.include?("::") && !held.include?(each.host) && known.include?(each.host)) || told.dig(each.host, each.how)&.include?(each.mixed)
       end
@@ -258,7 +259,7 @@ module Sigfactory
       @loose.merge(@unread.select { |each| each.mixins.any? { written.include?(_1) } }.map(&:name))
       @written_on = {}
       @written_anywhere = {}
-      unread.each { |path, text| variables(path, Prism.parse(text).value, [], true) }
+      unread.each { |path, text| variables(path, Trees.of(text).value, [], true) }
       mix(texts)
       # The classes whose superclass may answer any name, each with it: a
       # struct with members that the call does not spell, and a delegator.
@@ -279,7 +280,7 @@ module Sigfactory
       texts.each do |path, text|
         next unless text.match?(HANDS)
 
-        root = Prism.parse(text).value
+        root = Trees.of(text).value
         made(path, root, [], hands_on?(root))
         take(path, root)
       end
@@ -564,7 +565,7 @@ module Sigfactory
       texts.each_value do |text|
         next unless text.match?(COPIES)
 
-        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes = [Trees.of(text).value] #: Array[Prism::Node]
         named = Set.new #: Set[Prism::Node]
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
@@ -857,7 +858,7 @@ module Sigfactory
       texts.each do |path, text|
         next unless text.include?("module")
 
-        variables(path, Prism.parse(text).value, [], true)
+        variables(path, Trees.of(text).value, [], true)
         Outline.of(text).each { |outline| (mixed[last(outline.name)] ||= []).concat([*outline.includes, *outline.extends].map { last(_1.path) }) }
       end
       writes = @written_on.group_by { |(owner, _), _| last(owner) }
@@ -916,7 +917,7 @@ module Sigfactory
       stored = Set.new #: Set[String]
       any = false
       texts.each_value do |text|
-        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes = [Trees.of(text).value] #: Array[Prism::Node]
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
           case node

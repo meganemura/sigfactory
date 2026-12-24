@@ -3,7 +3,10 @@
 
 require "prism"
 require "set"
+require_relative "closed_world"
+require_relative "names/computed_names"
 require_relative "parameters"
+require_relative "results"
 
 module Sigfactory
   # What the texts say of the calls of an attribute writer that no call of it
@@ -24,7 +27,54 @@ module Sigfactory
   class KeyedWriters
     # The methods of Active Record and Active Model that write each key of the
     # hash they are given, on the object or on one that they make.
-    FILLS = /\A(?:new|create!?|create_or_find_by!?|find_or_(?:create|initialize)_by!?|first_or_(?:create|initialize)!?|update!?|build|(?:build|create)_\w+!?|assign_attributes|attributes=|from_json|where|rewhere|create_with|with|set)\z/ #: Regexp
+    FILLS = /\A(?:new|create!?|create_or_find_by!?|find_or_(?:create|initialize)_by!?|first_or_(?:create|initialize)!?|update!?|build|(?:build|create)_\w+!?|assign_attributes|attributes=|from_json|authenticate_by|where!?|rewhere|create_with!?|with|set|\w+_attributes=)\z/ #: Regexp
+
+    # The calls by which a relation takes in a hash of its own parts, whose
+    # `create_with` fills what it makes later. A Hash answers them too.
+    MERGES = %i[merge merge!].freeze #: Array[Symbol]
+
+    # The parts of a relation that such a hash may name, whose value fills it.
+    PARTS = %w[create_with where].freeze #: Array[String]
+
+    # The calls that hand each value on to the method whose name they take.
+    FOLDS = %i[reduce inject].freeze #: Array[Symbol]
+
+    # The calls that may put a key into the parameters of a request that no
+    # `permit` spells, and the ones of them that change their receiver, which
+    # another name may still give as parameters.
+    ADDS = %i[merge merge! reverse_merge reverse_merge! with_defaults with_defaults! deep_merge deep_merge! []= store
+              transform_keys transform_keys! deep_transform_keys deep_transform_keys!].freeze #: Array[Symbol]
+    CHANGES = %w[merge! reverse_merge! with_defaults! deep_merge! []= store transform_keys! deep_transform_keys!].freeze #: Array[String]
+    REQUEST = "::ActionController::Parameters" #: String
+
+    # The classes and modules of Active Record and Active Model that a record,
+    # its class, or a relation may be known by. The ones left out are no part
+    # of any.
+    LIBRARY = /::Active(?:Record|Model)::(?!ConnectionAdapters|Result\b|Migration|Schema|Errors?\b|\w+Error\b)\w/ #: Regexp
+
+    # What Active Support gives to every call of its block on the object that
+    # it yields, the ones of FILLS included.
+    OPTIONED = :with_options #: Symbol
+
+    # The calls that run a string as code.
+    EVALS = %i[eval instance_eval class_eval module_eval].freeze #: Array[Symbol]
+
+    # The classes above every class, and the types that may stand for any.
+    ABOVE_ALL = %w[Object BasicObject Module Class].freeze #: Array[String]
+    LOOSE_TYPE = /(?<![\w:])(?:self|instance|class|module|top)(?!\w)|::_\w+/ #: Regexp
+
+    # The calls that run at once the method that they are given the name of.
+    RUNS = (ClosedWorld::SENDS + ClosedWorld::TRIES + ComputedNames::SENDERS.keys).to_set.freeze #: Set[Symbol]
+
+    # The calls that take the name of a method for a later call, or give it
+    # another name, so that the text around shows no value.
+    HANDS = (ClosedWorld::METHOD_OBJECTS + ComputedNames::ENUMERATORS + ComputedNames::LISTED + %i[alias_method inject reduce]).to_set.freeze #: Set[Symbol]
+
+    # The types of values that hold no key.
+    PLAIN_TYPE = /\A(?:nil|true|false|bool|bot|void|:\w+[?!=]?|"[^"\\]*"|-?\d+|::(?:String|Symbol|Integer|Float|Rational|BigDecimal|NilClass|TrueClass|FalseClass|Time|Date|DateTime|Regexp|Range\[.*\])|::ActiveSupport::(?:TimeWithZone|Duration|SafeBuffer|StringInquirer)|::Arel::[\w:]+)\z/ #: Regexp
+
+    # What a mock takes: `receive(:call).with(**row)` runs no Object#with.
+    MOCKS = /\A(?:receive|receive_messages|have_\w+|expects?|stubs?|at_least|at_most|once|twice|times|never|exactly|on_queue|ordered)\z/ #: Regexp
 
     # The ones that take the name of one attribute.
     NAMED = %w[update_attribute update_attribute!].freeze #: Array[String]
@@ -54,10 +104,23 @@ module Sigfactory
     KEEPS = %i[except slice compact compact_blank to_h to_hash merge reverse_merge with_defaults].freeze #: Array[Symbol]
 
     # Libraries that write to an object of any class by the names a text spells.
-    BUILDERS = /\b(?:FactoryBot|FactoryGirl|Fabricator|Fabricate|Machinist|OptionParser|OptParse)\b/ #: Regexp
+    BUILDERS = /\b(?:FactoryBot|FactoryGirl|Fabricator|Fabricate|Machinist)\b/ #: Regexp
+
+    # The first line of a script that another program than Ruby runs.
+    SHELL = %r{\A#!(?!.*ruby).*\b(?:ba|da|z|k)?sh\b} #: Regexp
 
     # The builders beside FactoryBot, and what writes a local that no text shows.
-    OTHERS = /\b(?:FactoryGirl|Fabricator|Fabricate|Machinist|OptionParser|OptParse|local_variable_set)\b/ #: Regexp
+    OTHERS = /\b(?:FactoryGirl|Fabricator|Fabricate|Machinist|local_variable_set)\b/ #: Regexp
+
+    # Ruby's reader of a command line, which writes each option to the object
+    # that `into:` names, of any class, and to no other one.
+    OPTIONS = /\b(?:OptionParser|OptParse|optparse)\b/ #: Regexp
+
+    # Its methods that take `into:`.
+    PARSES = %w[order order! permute permute! parse parse! getopts].freeze #: Array[String]
+
+    # The calls that may run it by another name.
+    SENDS = %i[send __send__ public_send try try! call [] bind_call].freeze #: Array[Symbol]
 
     # The names that a text gives a method of its own.
     DEFINES = /(?:\bdef\s+(?:[\w:]+\.)?|\b(?:define_method|define_singleton_method|alias_method|alias)[\s(]+[:"']*)(\w+[?!=]?)/ #: Regexp
@@ -66,6 +129,10 @@ module Sigfactory
     # where a name among its arguments is one that fills a record or is not
     # written out.
     LENDS = /\A(?:delegate|def_(?:instance_|single_)?delegators?|(?:instance_|single_)?delegate)\z/ #: Regexp
+
+    # The calls of RSpec, Capybara, and Active Support's tests whose text says
+    # what a test is about, and is a key of nothing.
+    DESCRIBES = %i[describe context feature scenario it specify example test].freeze #: Array[Symbol]
 
     # A name that a text gives where it lends every method.
     LENDS_ALL = %w[accepts_nested_attributes_for delegate_missing_to method_missing].freeze #: Array[String]
@@ -141,6 +208,15 @@ module Sigfactory
     # @rbs @records: bool -- a factory takes a record that an association gives
     # @rbs @nested: Set[String]? -- the last names of the classes whose hash writes to another record too, nil where a text does not show them
     # @rbs @supers: Hash[String, Set[String]] -- the last names of the classes, each with those of the classes written above it
+    # @rbs @sure: Set[place] -- the calls that hand on a key that no text spells, whatever the checker says of the types
+    # @rbs @shaped: Hash[place, Array[Regexp]] -- what the keys that a call joins from parts look like, where it has no other unspelled key
+    # @rbs @handed: String? -- a place that hands on the name of a call of FILLS
+    # @rbs @swaps: String? -- a call of Object#with whose keys no text spells
+    # @rbs @merged: Array[[place, String?]] -- the calls of MERGES with keys no text spells, each with the class it stands in
+    # @rbs @added: Array[place] -- the calls of ADDS with keys no text spells
+    # @rbs @open_requests: String?
+    # @rbs @over: Hash[Array[String], Set[String]]
+    # @rbs @shells: Set[String] -- the scripts of a shell, which Ruby cannot read, so that `set -e` there is no call
     # @rbs @linked: Set[String] -- the associations that give one record, and that no text defines a method for
     # @rbs @asked: Hash[place, String] -- the constant that the call is written on
     # @rbs @scope: Prism::Node?
@@ -170,16 +246,31 @@ module Sigfactory
       @words = {}
       @swapped = {}
       @written = {}
+      @sure = Set.new
+      @shaped = {}
+      @handed = nil
+      @swaps = nil
       @fills = {}
+      @merged = []
+      @added = []
+      @open_requests = nil
+      @over = {}
       @nesting = []
       @around = nil
       @permits = texts.find { |_, text| text.match?(PERMITS_ANY) }&.first
-      @builds = texts.any? { |_, text| text.match?(BUILDERS) }
+      @shells = Set.new
+      trees = texts.map do |path, text|
+        parsed = Prism.parse(text)
+        @shells << path if text.match?(SHELL) && !parsed.errors.empty?
+        [path, parsed.value]
+      end #: Array[[String, Prism::ProgramNode]]
+      optioned = texts.any? { |_, text| text.match?(OPTIONS) } && trees.any? { |_, tree| into?(tree) }
+      @builds = optioned || texts.any? { |_, text| text.match?(BUILDERS) }
       @defined = Set.new(texts.values.flat_map { |text| text.scan(DEFINES).flatten })
       @assigned = Set.new
       @assigned << ANY if texts.any? { |_, text| text.match?(/[:"'](?:const_set|stub_const)\b/) }
       @inside = false
-      @built = texts.any? { |_, text| text.match?(OTHERS) } ? nil : []
+      @built = optioned || texts.any? { |_, text| text.match?(OTHERS) } ? nil : []
       @records = false
       @nested = Set.new
       @supers = {}
@@ -203,7 +294,6 @@ module Sigfactory
       @pairs = {}
       @open = []
       @defs = {}
-      trees = texts.map { |path, text| [path, Prism.parse(text).value] } #: Array[[String, Prism::ProgramNode]]
       trees.each { |_, tree| defs(tree, []) }
       @linked = Set.new(texts.values.flat_map { |text| text.scan(/\b(?:belongs_to|has_one)[\s(]+:(\w+)/).flatten }) - @defined
       trees.each do |path, tree|
@@ -231,6 +321,7 @@ module Sigfactory
       return methods if methods.none? { _1.open.nil? && _1.name.end_with?("=") }
 
       places = calls.group_by { |call| [call.path, call.line, call.name] } #: Hash[place, Array[Parameters::Call]]
+      @open_requests = @permits || @added.find { |at| adds?(at, places) }&.first
       methods.map do |method|
         next method if method.open || !method.name.end_with?("=")
 
@@ -258,13 +349,63 @@ module Sigfactory
       keyed = record || builds?(family)
       spelled = @swapped[word] || (@words[word] if keyed)
       return "a hash may hand it to #{writer} by the name at #{spelled}" if spelled
+      return "#{@swaps} may hand it to #{writer} by a key that no text spells" if @swaps
       return unless keyed
+      return "#{@handed} hands on the name of a method that fills an object from a hash" if @handed
 
-      filled = @fills.each_key.find { fills?(_1, family, calls) }
+      filled = @fills.each_key.find { |at| @shaped.fetch(at, nil)&.none? { _1.match?(word) } ? false : fills?(at, above, family, calls) }
+      filled ||= @merged.find { |at, around| record && merges?(at, around, above, family, calls) }&.first
       "the call of #{filled[2]} at #{filled[0]}:#{filled[1]} may hand it a hash whose keys no text spells" if filled
     end
 
     private
+
+    # Whether the call may put a key that no text spells into the parameters of
+    # a request. A call that gives new ones on a value of no known type gives
+    # another such value, which holds its keys in doubt already.
+    # @rbs place: place
+    # @rbs calls: Hash[place, Array[Parameters::Call]]
+    #: (place, Hash[place, Array[Parameters::Call]]) -> bool
+    def adds?(place, calls)
+      changes = CHANGES.include?(place[2])
+      rows = calls.fetch(place) { return changes }
+      rows.any? do |call|
+        type = call.receiver_type.to_s
+        type.include?(REQUEST) || (changes && (type.empty? || type.match?(/\buntyped\b/) || type.match?(LOOSE_TYPE)))
+      end
+    end
+
+    # Whether the text may give Ruby's reader of a command line an object to
+    # write to: a call spells the keyword, or one that may run a method of the
+    # reader takes keywords that the text does not spell, or the text gives such
+    # a method a second name or a body that calls the first.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def into?(node)
+      case node
+      when Prism::AliasMethodNode then return true if PARSES.any? { node.old_name.slice.delete_prefix(":") == _1 }
+      when Prism::DefNode then return true if PARSES.include?(node.name.to_s) && node.slice.match?(/\bsuper\b/)
+      when Prism::CallNode
+        given = node.arguments&.arguments || []
+        return true if node.name == :alias_method && given.any? { !name?(_1) || PARSES.include?(_1.slice.delete(":\"'")) }
+
+        runs = PARSES.include?(node.name.to_s) || SENDS.include?(node.name)
+        return true if given.any? { |one| into_keyword?(one, runs) }
+      end
+      node.compact_child_nodes.any? { into?(_1) }
+    end
+
+    # @rbs argument: Prism::Node
+    # @rbs runs: bool -- whether the call may run a method of the reader
+    #: (Prism::Node, bool) -> bool
+    def into_keyword?(argument, runs)
+      return runs if argument.is_a?(Prism::ForwardingArgumentsNode)
+
+      argument.is_a?(Prism::KeywordHashNode) && argument.elements.any? do |pair|
+        key = pair.is_a?(Prism::AssocNode) ? pair.key : nil
+        key.is_a?(Prism::SymbolNode) ? key.unescaped == "into" : runs
+      end
+    end
 
     # Whether a builder may make an object of the family. FactoryBot makes the
     # class that the name of a factory spells, or the one that `class:` names.
@@ -310,18 +451,40 @@ module Sigfactory
     # Whether the call may give a hash of unknown keys to an object of the
     # family. A call with no answer of the checker may.
     # @rbs place: place
+    # @rbs above: Array[String]
     # @rbs family: Array[String]
     # @rbs calls: Hash[place, Array[Parameters::Call]]
-    #: (place, Array[String], Hash[place, Array[Parameters::Call]]) -> bool
-    def fills?(place, family, calls)
+    #: (place, Array[String], Array[String], Hash[place, Array[Parameters::Call]]) -> bool
+    def fills?(place, above, family, calls)
       asked = @asked[place]
+      return own?(@fills[place], family) if place[2] == "super"
       return false if asked && own_new?(asked) && !nested?(asked.split("::").last.to_s) && family.none? { _1.split("::").last == asked.split("::").last }
 
       calls.fetch(place) { return true }.any? do |call|
-        next false unless call.kind != "typed" || on?(call, @fills[place], family)
+        next false unless call.kind != "typed" || on?(call, @fills[place], above, family)
+
+        next true if @sure.include?(place)
 
         given = [*call.arguments.map(&:last), *call.keywords.values_at("**").compact, call.spread].compact
         given.any? { hash?(_1) }
+      end
+    end
+
+    # Whether the call may put a hash of unknown keys into a relation of the
+    # family. A receiver that the checker gives another class is a Hash or the
+    # like, which keeps what it takes to itself.
+    # @rbs place: place
+    # @rbs around: String?
+    # @rbs above: Array[String]
+    # @rbs family: Array[String]
+    # @rbs calls: Hash[place, Array[Parameters::Call]]
+    #: (place, String?, Array[String], Array[String], Hash[place, Array[Parameters::Call]]) -> bool
+    def merges?(place, around, above, family, calls)
+      calls.fetch(place) { return true }.any? do |call|
+        next false if call.kind == "typed" && (Results.arms(call.receiver_type.to_s).all? { _1.match?(/\A(?:::Hash\[|\{)/) } || !on?(call, around, above, family))
+        next true if @sure.include?(place)
+
+        [*call.arguments.map(&:last), *call.keywords.values_at("**").compact, call.spread].compact.any? { hash?(_1) }
       end
     end
 
@@ -329,15 +492,40 @@ module Sigfactory
     # the class around it, or on an object of it.
     # @rbs call: Parameters::Call
     # @rbs around: String?
+    # @rbs above: Array[String]
     # @rbs family: Array[String]
-    #: (Parameters::Call, String?, Array[String]) -> bool
-    def on?(call, around, family)
-      if [nil, "self"].include?(call.receiver)
-        return around.nil? || nested?(around.split("::").last.to_s) || family.include?(around) || (@modules.include?(around) && !@mixed.include?(around))
-      end
+    #: (Parameters::Call, String?, Array[String], Array[String]) -> bool
+    def on?(call, around, above, family)
+      return own?(around, family) if [nil, "self"].include?(call.receiver)
 
       type = call.receiver_type.to_s
-      type.empty? || type.match?(/\buntyped\b/) || type.scan(/\w+/).any? { nested?(_1.to_s) } || family.any? { type.match?(/::#{Regexp.escape(_1)}(?!\w)/) }
+      return true if type.empty? || type.match?(/\buntyped\b/) || type.match?(LOOSE_TYPE) || type.match?(LIBRARY)
+
+      names = type.scan(/[\w:]+/).map { _1.to_s.delete_prefix("::")[/\A(.+?)(?:::(?:ActiveRecord_\w+|ClassMethods))?\z/, 1].to_s }
+      names.any? { over(family).include?(_1) || above.include?(_1) } ||
+        type.scan(/\w+/).any? { nested?(_1.to_s) } || family.any? { type.match?(/::#{Regexp.escape(_1)}(?!\w)/) }
+    end
+
+    # The names of the classes above the family, whose own value may be one of
+    # the classes below, as each of `ApplicationRecord.subclasses` is.
+    # @rbs family: Array[String]
+    #: (Array[String]) -> Set[String]
+    def over(family)
+      @over[family] ||= begin
+        found = Set.new(ABOVE_ALL + [RECORD])
+        queue = family.map { _1.split("::").last.to_s }
+        queue.each { |name| @supers.fetch(name, []).each { |above| queue << above.split("::").last.to_s if found.add?(above) } }
+        names = found.flat_map { |name| [name, *@stated.fetch(name, [])] } #: Array[String]
+        names.to_set
+      end
+    end
+
+    # Whether self in the class may be of the family.
+    # @rbs around: String?
+    # @rbs family: Array[String]
+    #: (String?, Array[String]) -> bool
+    def own?(around, family)
+      around.nil? || nested?(around.split("::").last.to_s) || family.include?(around) || (@modules.include?(around) && !@mixed.include?(around))
     end
 
     # Whether a hash given to an object of the class writes to other records
@@ -388,9 +576,23 @@ module Sigfactory
     # @rbs type: String
     #: (String) -> bool
     def hash?(type)
-      return true if @permits && type.include?("::ActionController::Parameters")
+      return true if @open_requests && type.include?(REQUEST)
 
-      type.match?(/\buntyped\b|\btop\b|Hash|\{|::Object\b|::_|\A_|splat|forward/)
+      Results.arms(type).any? { !_1.match?(PLAIN_TYPE) && !keyless?(_1) }
+    end
+
+    # Whether the type is a list of values that hold no key, or a class that
+    # answers no `each_pair`, which Active Model asks of what it is given.
+    # @rbs type: String
+    #: (String) -> bool
+    def keyless?(type)
+      return true if type == REQUEST
+      return !hash?(type.delete_prefix("::Array[").delete_suffix("]")) if type.match?(/\A::Array\[[^\[\]]*\]\z/)
+
+      name = type[/\A::([A-Z][\w:]*)\z/, 1] or return false
+      name = name[/\A(.+)::ActiveRecord_\w+\z/, 1] || name
+      @stated.fetch(name.split("::").last.to_s, []).any? { _1 == name } && !@defined.include?("each_pair") && !@defined.include?("method_missing") && !@words.key?("each_pair") && !@words.key?("method_missing") &&
+        !@supers.fetch(name.split("::").last.to_s, []).any? { _1.match?(/Hash|Delegat|Struct/) }
     end
 
     # @rbs node: Prism::Node
@@ -406,12 +608,21 @@ module Sigfactory
         # Active Record puts the parts `size(1i)` and `size(2i)` together.
         @words[text[/\A[^(]*/].to_s] ||= place if text.include?("(")
         @spells[text] += 1
+        @permits ||= path if text == "permit"
         @nested = nil if LENDS_ALL.any? { text.include?(_1) }
       when Prism::AssocNode
         key = node.key
         (@pairs[key.unescaped] ||= []) << node.value if key.is_a?(Prism::SymbolNode) || key.is_a?(Prism::StringNode)
       when Prism::CallTargetNode then written(node.name, path, line)
+      when Prism::SuperNode then above(path, line) unless (node.arguments&.arguments || []).all? { spelled?(_1) || passed?(_1) }
+      when Prism::ForwardingSuperNode then above(path, line) unless passes?
+      when Prism::AliasMethodNode then @handed ||= "the alias at #{place}" if fills_name?(node.old_name)
+      when Prism::BlockArgumentNode
+        expression = node.expression
+        @handed ||= "the block at #{place}" if expression.is_a?(Prism::SymbolNode) && fills_name?(expression) && !@iterated.equal?(node)
       when Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode then written(node.write_name, path, line)
+      when Prism::IndexOrWriteNode, Prism::IndexAndWriteNode, Prism::IndexOperatorWriteNode, Prism::IndexTargetNode
+        @added << [path, line, "[]="] unless (node.arguments&.arguments || []).all? { name?(_1) }
       when Prism::ConstantWriteNode then @assigned << [*@nesting, node.name].join("::") unless data?(node.value) || struct?(node.value)
       when Prism::ConstantPathWriteNode then @assigned << node.target.slice.delete_prefix("::")
       when Prism::ConstantReadNode, Prism::ConstantPathNode
@@ -427,10 +638,11 @@ module Sigfactory
         @framed = true if node.name.match?(BINDS)
         evaluators(node) if node.name == :factory && node.receiver.nil? && node.block
         return declared(node, path) if node.receiver.nil? && node.name.match?(DECLARES) && !@defined.include?(node.name.to_s)
+        return described(node, path) if DESCRIBES.include?(node.name) && node.receiver.nil? && node.block.is_a?(Prism::BlockNode) && !@defined.include?(node.name.to_s)
 
         # A factory names an attribute with a call: `note { "x" }`.
         @words[node.name.to_s] ||= place if @builds && node.receiver.nil? && !(@inside && @built && node.variable_call?)
-        @iterated = node.block if ITERATES.include?(node.name) && !@defined.include?(node.name.to_s)
+        @iterated = node.block if ITERATES.include?(node.name) && !@defined.include?(node.name.to_s) && !(node.block.is_a?(Prism::BlockArgumentNode) && %i[each_with_index each_with_object].include?(node.name))
         (@pairs[node.name.to_s] ||= []) << node.block if @builds && node.receiver.nil? && node.arguments.nil? && node.block
         if %i[const_set stub_const].include?(node.name)
           names = (node.arguments&.arguments || []).first(2).filter_map { _1.unescaped if _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) }
@@ -580,7 +792,91 @@ module Sigfactory
     # @rbs path: String
     # @rbs line: Integer
     #: (Symbol, String, Integer) -> void
-    def written(name, path, line) = (@written[name.to_s] ||= []) << [path, line, name.to_s]
+    def written(name, path, line)
+      place = [path, line, name.to_s] #: place
+      (@written[name.to_s] ||= []) << place
+      return unless name.match?(FILLS)
+
+      @fills[place] = nil
+      @sure << place
+    end
+
+    # Keeps a `super` that may hand on another hash than the call of the method
+    # around it was given.
+    # @rbs path: String
+    # @rbs line: Integer
+    #: (String, Integer) -> void
+    def above(path, line)
+      name = (scope = @scope).is_a?(Prism::DefNode) ? scope.name.to_s : ""
+      @fills[[path, line, "super"]] = @around if name.empty? || name == "initialize" || name.match?(FILLS)
+    end
+
+    # Whether the value is a parameter of the method around it that nothing but
+    # a `super` reads, so that it is what the call of the method was given.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def passed?(node)
+      case node
+      when Prism::LocalVariableReadNode then name = node.name
+      when Prism::SplatNode, Prism::AssocSplatNode
+        value = node.is_a?(Prism::SplatNode) ? node.expression : node.value
+        return value.nil? || passed?(value)
+      when Prism::ForwardingArgumentsNode then return true
+      when Prism::KeywordHashNode then return !nests_unspelt?(node) && node.elements.grep(Prism::AssocSplatNode).all? { passed?(_1) }
+      else return false
+      end
+      scope = @scope
+      scope.is_a?(Prism::DefNode) && !@framed && parameters(scope).include?(name) && !touched?(scope.body, name)
+    end
+
+    # Whether a `super` with no arguments of its own hands on what the method
+    # was given.
+    #: () -> bool
+    def passes?
+      scope = @scope
+      return false unless scope.is_a?(Prism::DefNode)
+
+      !@framed && parameters(scope).none? { touched?(scope.body, _1) }
+    end
+
+    # @rbs method: Prism::DefNode
+    #: (Prism::DefNode) -> Array[Symbol]
+    def parameters(method)
+      list = method.parameters or return []
+      list.compact_child_nodes.filter_map { _1.respond_to?(:name) ? _1.public_send(:name) : nil }
+    end
+
+    # Whether the body names the local anywhere but as an argument of a `super`.
+    # @rbs node: Prism::Node?
+    # @rbs name: Symbol
+    #: (Prism::Node?, Symbol) -> bool
+    def touched?(node, name)
+      return false if node.nil?
+      return true if node.is_a?(Prism::LocalVariableReadNode) && node.name == name
+      return true if !node.is_a?(Prism::LocalVariableReadNode) && node.respond_to?(:name) && node.class.name.to_s.include?("LocalVariable") && node.public_send(:name) == name
+
+      parts = node.compact_child_nodes
+      parts = parts.flat_map { _1.is_a?(Prism::ArgumentsNode) ? _1.arguments.reject { |one| plain_read?(one, name) } : [_1] } if node.is_a?(Prism::SuperNode)
+      parts.any? { touched?(_1, name) }
+    end
+
+    # @rbs node: Prism::Node?
+    # @rbs name: Symbol
+    #: (Prism::Node?, Symbol) -> bool
+    def plain_read?(node, name)
+      case node
+      when Prism::LocalVariableReadNode then node.name == name
+      when Prism::SplatNode then plain_read?(node.expression, name)
+      when Prism::AssocSplatNode then plain_read?(node.value, name)
+      when Prism::KeywordHashNode then node.elements.all? { plain_read?(_1, name) }
+      else false
+      end
+    end
+
+    # Whether the node spells the name of a call that fills an object.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def fills_name?(node) = (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && (node.unescaped.match?(FILLS) || NAMED.include?(node.unescaped))
 
     # @rbs node: Prism::CallNode
     # @rbs path: String
@@ -593,6 +889,14 @@ module Sigfactory
           (name?(pair.value) || ((list = pair.value).is_a?(Prism::ArrayNode) && list.elements.all? { name?(_1) }))
       end
       [*rest, *pairs, node.block].compact.each { read(_1, path) }
+    end
+
+    # @rbs node: Prism::CallNode
+    # @rbs path: String
+    #: (Prism::CallNode, String) -> void
+    def described(node, path)
+      given = (node.arguments&.arguments || []).reject { _1.is_a?(Prism::StringNode) }
+      [*given, node.block].compact.each { read(_1, path) }
     end
 
     # @rbs node: Prism::Node
@@ -630,21 +934,142 @@ module Sigfactory
       line = node.location.start_line
       if NAMED.include?(node.name.to_s)
         first = given.first
-        @fills[[path, line, node.name.to_s]] = @around unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
-      elsif node.name.match?(FILLS) && !given.empty?
+        unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+          @fills[[path, line, node.name.to_s]] = @around
+          @sure << [path, line, node.name.to_s]
+        end
+      elsif node.name.match?(FILLS) && !given.empty? && !(node.name == :set && node.receiver.nil? && @shells.include?(path))
         @given[node.arguments] = node if node.arguments
         @open << [[path, line, node.name.to_s], @around, node, @scope]
       end
-      # Active Support's Object#with and CurrentAttributes.set write to an
-      # object of any class.
-      return unless %i[with set].include?(node.name)
+      merged([path, line, node.name.to_s], given) if MERGES.include?(node.name)
+      folded = given.last || node.block
+      folded = folded.expression if folded.is_a?(Prism::BlockArgumentNode)
+      if FOLDS.include?(node.name) && (folded.is_a?(Prism::SymbolNode) || folded.is_a?(Prism::StringNode)) && MERGES.include?(folded.unescaped.to_sym)
+        @merged << [[path, line, node.name.to_s], @around]
+        @sure << [path, line, node.name.to_s]
+      end
+      @added << [path, line, node.name.to_s] if ADDS.include?(node.name) && adds_unspelt?(node, given)
+      @handed ||= "the call of with_options at #{path}:#{line}" if node.name == OPTIONED && !given.all? { spelled?(_1) }
+      runs_text(node, given, "#{path}:#{line}") if EVALS.include?(node.name)
+      # A chain that permits names of its own choosing gives them to all that
+      # take its type. RSpec's `expect` has no receiver.
+      if !node.receiver.nil? && !given.all? { listed?(_1) } && %i[permit expect].include?(node.name)
+        @permits ||= path
+      end
+      if RUNS.include?(node.name)
+        sent(node, given.drop(ComputedNames::SENDERS.fetch(node.name, 0)), path)
+      elsif HANDS.include?(node.name)
+        named = given.reject { _1.is_a?(Prism::KeywordHashNode) }
+        unspelt = ClosedWorld::METHOD_OBJECTS.include?(node.name) && named.size == 1 && !name?(named.first)
+        @handed ||= "the call of #{node.name} at #{path}:#{line}" if unspelt || named.any? { fills_name?(_1) || (!FOLDS.include?(node.name) && merges_name?(_1)) }
+      end
+      swapping(given, "#{path}:#{line}") if %i[with set].include?(node.name) && !mock?(node.receiver)
+    end
 
+    # Keeps a call of MERGES that may hand a relation a hash of its parts with
+    # a key that no text spells: a hash of no known keys, or one written out
+    # whose part is such a hash.
+    # @rbs place: place
+    # @rbs given: Array[Prism::Node]
+    #: (place, Array[Prism::Node]) -> void
+    def merged(place, given)
+      hashes = given.select { _1.is_a?(Prism::KeywordHashNode) || _1.is_a?(Prism::HashNode) }
+      part = hashes.flat_map(&:compact_child_nodes).any? { |pair| pair.is_a?(Prism::AssocNode) && (!name?(pair.key) || (PARTS.any? { |name| pair.key.slice.include?(name) } && !(pair.value.is_a?(Prism::HashNode) && spelled?(pair.value)))) }
+      return if !part && given.all? { spelled?(_1) }
+
+      @merged << [place, @around]
+      @sure << place if part
+    end
+
+    # Whether a call of ADDS may add a key that no text spells.
+    # @rbs node: Prism::CallNode
+    # @rbs given: Array[Prism::Node]
+    #: (Prism::CallNode, Array[Prism::Node]) -> bool
+    def adds_unspelt?(node, given)
+      case node.name
+      when :[]=, :store then !(given.size == 2 && name?(given.first))
+      when /transform_keys/ then !node.block.nil? || !given.all? { listed?(_1) }
+      else !given.all? { spelled?(_1) }
+      end
+    end
+
+    # Whether the node spells the name of a call that hands a hash on to a
+    # relation, or to every call of a block.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def merges_name?(node) = (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && (MERGES + [OPTIONED]).include?(node.unescaped.to_sym)
+
+    # Keeps the words of a text that a call runs as code, since each may be a
+    # key there. One that is not written out may hold any.
+    # @rbs node: Prism::CallNode
+    # @rbs given: Array[Prism::Node]
+    # @rbs place: String
+    #: (Prism::CallNode, Array[Prism::Node], String) -> void
+    def runs_text(node, given, place)
+      text = given.first or return
+      parts = text.is_a?(Prism::InterpolatedStringNode) ? text.parts : [text]
+      parts.each do |part|
+        if part.is_a?(Prism::StringNode) then part.unescaped.scan(/\w+/) { |word| @words[word.to_s] ||= place }
+        else @handed ||= "the code that #{node.name} runs at #{place}"
+        end
+      end
+    end
+
+    # Keeps a send that may run a call of FILLS. A name that the text does not
+    # give may be any of them.
+    # @rbs node: Prism::CallNode
+    # @rbs given: Array[Prism::Node]
+    # @rbs path: String
+    #: (Prism::CallNode, Array[Prism::Node], String) -> void
+    def sent(node, given, path)
+      first = given.first or return
+      line = node.location.start_line
+      spelt = name?(first)
+      if spelt && merges_name?(first)
+        merged([path, line, node.name.to_s], given.drop(1)) unless first.slice.include?(OPTIONED.to_s)
+        @handed ||= "the call of #{node.name} at #{path}:#{line}" if first.slice.include?(OPTIONED.to_s) && !given.drop(1).all? { spelled?(_1) }
+      end
+      return if spelt && !fills_name?(first)
+
+      word = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped : nil
+      rest = given.drop(1)
+      swapping(rest, "#{path}:#{line}") if [nil, "with", "set"].include?(word)
+      place = [path, line, node.name.to_s] #: place
+      if NAMED.include?(word) && !(rest.first && name?(rest.first))
+        @sure << place
+      elsif rest.all? { spelled?(_1) }
+        return
+      end
+      @fills[place] = @around
+    end
+
+    # Whether the call sets up a mock, whose `with` names what a call is given.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def mock?(node) = node.is_a?(Prism::CallNode) && node.name.match?(MOCKS) && !@defined.include?(node.name.to_s)
+
+    # Active Support's Object#with and CurrentAttributes.set write to an object
+    # of any class, each by the labels that it is given.
+    # @rbs given: Array[Prism::Node]
+    # @rbs place: String
+    #: (Array[Prism::Node], String) -> void
+    def swapping(given, place)
       given.each do |hash|
-        next unless hash.is_a?(Prism::KeywordHashNode)
+        @swaps ||= "the call at #{place}" if hash.is_a?(Prism::ForwardingArgumentsNode)
+        keys(hash, place) if hash.is_a?(Prism::KeywordHashNode)
+      end
+    end
 
-        hash.elements.each do |pair|
-          key = pair.is_a?(Prism::AssocNode) ? pair.key : nil
-          @swapped[key.unescaped] ||= "#{path}:#{line}" if key.is_a?(Prism::SymbolNode)
+    # @rbs hash: Prism::KeywordHashNode | Prism::HashNode
+    # @rbs place: String
+    #: (Prism::KeywordHashNode | Prism::HashNode, String) -> void
+    def keys(hash, place)
+      hash.elements.each do |pair|
+        key = pair.is_a?(Prism::AssocNode) ? pair.key : pair.value
+        if key.is_a?(Prism::SymbolNode) || key.is_a?(Prism::StringNode) then @swapped[key.unescaped] ||= place
+        elsif key.is_a?(Prism::HashNode) && pair.is_a?(Prism::AssocSplatNode) then keys(key, place)
+        else @swaps ||= "the call at #{place}"
         end
       end
     end
@@ -659,6 +1084,10 @@ module Sigfactory
       given = [given.last].compact if given.first.is_a?(Prism::SymbolNode) && node.name.match?(FACTORIES)
       return if given.all? { spelled?(_1) } || plain?(node.name, given) || connection?(node.receiver)
 
+      # Two calls of one name on a line are one place.
+      shapes = @fills.key?(place) ? nil : shapes(given)
+      shapes ? @shaped[place] = shapes : @shaped.delete(place)
+      @sure << place if given.any? { nests_unspelt?(_1) }
       on = node.receiver
       name = on.slice.delete_prefix("::") if on.is_a?(Prism::ConstantReadNode) || on.is_a?(Prism::ConstantPathNode)
       # Two calls of one name on a line are one place.
@@ -666,6 +1095,42 @@ module Sigfactory
       else @asked.delete(place)
       end
       @fills[place] = around
+    end
+
+    # What the names that `"#{kind}_id": 1` may give look like, nil where the
+    # call also has keys of which the text shows nothing, or where a name may
+    # be the one of nested records.
+    # @rbs given: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> Array[Regexp]?
+    def shapes(given)
+      shapes = [] #: Array[Regexp]
+      given.each do |one|
+        next if spelled?(one)
+        return unless one.is_a?(Prism::KeywordHashNode) || one.is_a?(Prism::HashNode)
+
+        one.elements.each do |pair|
+          key = pair.is_a?(Prism::AssocNode) ? pair.key : nil
+          return if key.nil?
+          next if name?(key) && !key.slice.include?("_attributes")
+          return unless key.is_a?(Prism::InterpolatedSymbolNode) || key.is_a?(Prism::InterpolatedStringNode)
+
+          last = key.parts.last
+          return if !last.is_a?(Prism::StringNode) || "_attributes".end_with?(last.unescaped) || last.unescaped.end_with?("_attributes", ")")
+
+          shapes << /\A#{key.parts.map { _1.is_a?(Prism::StringNode) ? Regexp.escape(_1.unescaped) : ".*" }.join}\z/m
+        end
+      end
+      shapes
+    end
+
+    # Whether a hash written out holds a pair whose key, or whose nested hash
+    # for another record, no text spells. The checker names no such key.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def nests_unspelt?(node)
+      (node.is_a?(Prism::KeywordHashNode) || node.is_a?(Prism::HashNode)) && node.elements.any? do |pair|
+        pair.is_a?(Prism::AssocNode) && (!name?(pair.key) || (pair.key.slice.include?("_attributes") && !inner?(pair.value)))
+      end
     end
 
     # Keeps each def by its name, and the class that an instance's stands in
@@ -1031,8 +1496,19 @@ module Sigfactory
       end
     end
 
+    # Whether what the hash holds for nested records shows each of their keys.
+    # A hash may be one record, or hold records under keys that say nothing, as
+    # `{ "0" => row }` does.
     # @rbs node: Prism::Node
     #: (Prism::Node) -> bool
-    def inner?(node) = node.is_a?(Prism::ArrayNode) ? node.elements.all? { inner?(_1) } : node.is_a?(Prism::HashNode) && spelled?(node)
+    def inner?(node)
+      return node.elements.all? { inner?(_1) } if node.is_a?(Prism::ArrayNode)
+      return false unless node.is_a?(Prism::HashNode) && spelled?(node)
+
+      node.elements.none? do |pair|
+        key = pair.is_a?(Prism::AssocNode) ? pair.key : nil
+        (key.is_a?(Prism::SymbolNode) || key.is_a?(Prism::StringNode)) && !key.unescaped.match?(/\A[a-z_]\w*\z/) && !(pair.value && inner?(pair.value))
+      end
+    end
   end
 end

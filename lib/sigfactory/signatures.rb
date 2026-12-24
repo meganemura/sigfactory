@@ -1566,6 +1566,8 @@ module Sigfactory
       # @rbs @string_ids: bool
       # @rbs @relation_forwards: bool
       # @rbs @namespaces_by_name: Hash[String, Facts::Namespace]?
+      # @rbs @held_above: Hash[String, Set[String]]?
+      # @rbs @ancestors_of: Hash[[String, bool], Array[[String, Symbol]]]?
       # @rbs @namespaces_by_last: Hash[String, Array[String]]?
       # @rbs @patches_by_name: Hash[String, Facts::Patch]?
       # @rbs @answer_index: Hash[[String?, String?], Facts::TypedMethod]?
@@ -4215,7 +4217,10 @@ module Sigfactory
       # @rbs owner: String
       # @rbs above: String
       #: (String, String) -> bool
-      def holds?(owner, above) = ancestors_of(owner, false).any? { |name, _| name == above }
+      def holds?(owner, above)
+        held = @held_above ||= {} #: Hash[String, Set[String]]
+        (held[owner] ||= ancestors_of(owner, false).to_set(&:first)).include?(above)
+      end
 
       # The same of a module of the app: whether each class that holds it
       # holds the other, since the module's own text runs on those alone.
@@ -5200,11 +5205,20 @@ module Sigfactory
       # say: for an instance method, the modules it mixes in and its
       # superclasses, then Object's; for a class method, its superclasses
       # and the modules each extends, then what every class answers. Each
-      # comes with the kind of method Ruby looks for there.
+      # comes with the kind of method Ruby looks for there. The facts of a
+      # writer stay the same, so each answer is kept.
       # @rbs name: String
       # @rbs singleton: bool
       #: (String, bool) -> Array[[String, Symbol]]
       def ancestors_of(name, singleton)
+        known = @ancestors_of ||= {} #: Hash[[String, bool], Array[[String, Symbol]]]
+        known[[name, singleton]] ||= looked_in(name, singleton).freeze
+      end
+
+      # @rbs name: String
+      # @rbs singleton: bool
+      #: (String, bool) -> Array[[String, Symbol]]
+      def looked_in(name, singleton)
         return ((lineage([name]) - [name]) | OBJECT_ANCESTORS).map { [_1, :instance] } unless singleton
 
         chain = superclasses(name)

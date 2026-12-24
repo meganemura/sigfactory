@@ -1,0 +1,205 @@
+# Generated from lib/sigfactory/class_named.rb with RBS::Inline
+
+module Sigfactory
+  # The writes of an instance variable whose name a method computes from the
+  # name of its object's class, as a concern of controllers does:
+  #
+  #   instance_variable_set "@#{instance_name}", record
+  #   def instance_name = self.class.to_s.remove("Controller").underscore
+  #
+  # The text settles how the name is made, and the booted app which classes
+  # there are, so Reflect runs the same calls on the name of each class and
+  # the facts keep the variable each one writes (`Facts#class_named`). A
+  # name made by any other call may be any name, as before.
+  #
+  # Pure: texts in, writes out. It knows Prism and nothing of files, Rails,
+  # or Steep, and Reflect loads it inside the app.
+  module ClassNamed
+    # The calls on a string whose result the string and the literals settle.
+    # Active Support's read the inflections, which the booted app holds.
+    CALLS: Array[String]
+
+    # What a literal argument may hold: with only these, no call makes a
+    # name out of the text of a class with no name (`#<Class:0x...>`).
+    ARGUMENT: Regexp
+
+    # The ways to the name of the class of self.
+    NAMES: Array[String]
+
+    # How deep a method may call another for a part of the name.
+    DEPTH: Integer
+
+    # One write: the class or module of its def, the def and its line, the
+    # line and the offset of the call, the parts that make the name, each a
+    # literal or the calls on the name of the class, and the defs that the
+    # parts go through, each with its line.
+    class Write < Data
+      attr_reader owner(): String
+
+      attr_reader method(): String
+
+      attr_reader defined(): Integer
+
+      attr_reader line(): Integer
+
+      attr_reader offset(): Integer
+
+      attr_reader parts(): Array[String | Array[Array[String]]]
+
+      attr_reader through(): Hash[String, Integer]
+
+      def self.new: (String owner, String method, Integer defined, Integer line, Integer offset, Array[String | Array[Array[String]]] parts, Hash[String, Integer] through) -> instance
+                  | (owner: String, method: String, defined: Integer, line: Integer, offset: Integer, parts: Array[String | Array[Array[String]]], through: Hash[String, Integer]) -> instance
+
+      def self.members: () -> [ :owner, :method, :defined, :line, :offset, :parts, :through ]
+
+      def members: () -> [ :owner, :method, :defined, :line, :offset, :parts, :through ]
+    end
+
+    class Write
+      # The write as a text: its own method, the methods that it goes through,
+      # and the calls. A second write of the module with the same calls goes
+      # another way to them, and a class may answer that way with a method of
+      # its own, so what the app says of one is no answer for the other.
+      # : () -> String
+      def wording: () -> String
+
+      # The calls that make the name.
+      # : () -> String
+      def made: () -> String
+
+      # The names of the methods the write goes through.
+      # : () -> Array[String]
+      def calls: () -> Array[String]
+    end
+
+    # @rbs text: String
+    # : (String) -> Array[Write]
+    def self.writes: (String) -> Array[Write]
+
+    # The variable that a write names on an object of a class, by the name
+    # of the class. What the calls raise, they raise in the app too, and
+    # then nothing is written.
+    # @rbs write: Write
+    # @rbs name: String
+    # : (Write, String) -> String?
+    def self.variable: (Write, String) -> String?
+
+    # The calls that read the rules of the inflections.
+    INFLECTED: Array[String]
+
+    # The calls that give the rules, to read or to change.
+    RULES: Array[String]
+
+    # The calls that copy a class or a module, which then takes the name of
+    # the constant it is put in.
+    COPIES: Array[String]
+
+    # Stands for every constant, where a text assigns one by a name that it
+    # does not spell.
+    ANY: String
+
+    # The last names of the constants that a text assigns a value that may be
+    # a class or a module, so that the name says nothing of which.
+    # @rbs text: String
+    # : (String) -> Set[String]
+    def self.aliases: (String) -> Set[String]
+
+    # Whether a value is a literal, or a class that the text makes with no
+    # class of the app above it.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.plain?: (Prism::Node) -> bool
+
+    # Whether a text may make a class below one of the hosts, or a copy of one
+    # or of the module, or give the module to a class, that the booted app does
+    # not hold. hosts and owner are last names, and booted says that the app
+    # ran the text as it loaded. aliases names the constants that say nothing
+    # of their class (aliases).
+    # @rbs text: String
+    # @rbs owner: String
+    # @rbs hosts: Set[String]
+    # @rbs booted: bool
+    # @rbs aliases: Set[String]
+    # @rbs shown: Set[Integer] -- where the copies stand that copy no class (ValueCopies)
+    # : (String, String, Set[String], booted: bool, ?aliases: Set[String], ?shown: Set[Integer]) -> bool
+    def self.adds?: (String, String, Set[String], booted: bool, ?aliases: Set[String], ?shown: Set[Integer]) -> bool
+
+    # Whether a copy may be one of a host or of the module: any receiver but a
+    # literal and a constant of another class.
+    # @rbs receiver: Prism::Node?
+    # @rbs owner: String
+    # @rbs host: ^(untyped) -> bool
+    # : (Prism::Node?, String, ^(untyped) -> bool) -> bool
+    def self.copies?: (Prism::Node?, String, ^(untyped) -> bool) -> bool
+
+    # Whether a text may change the rules of the inflections after the boot, or
+    # under a condition that another process does not meet: it asks for them
+    # anywhere but in a statement at the top of a file that the boot ran, with
+    # no condition in the block.
+    # @rbs text: String
+    # @rbs booted: bool
+    # : (String, booted: bool) -> bool
+    def self.inflects?: (String, booted: bool) -> bool
+
+    # @rbs rule: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def self.literals?: (Prism::CallNode) -> bool
+
+    # Whether a call or a word below the nodes is of the rules.
+    # @rbs nodes: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> bool
+    def self.named_rules?: (Array[Prism::Node]) -> bool
+
+    # Only a statement at the top, or in another such one, is sure to open
+    # what it names, as for Outline.own_variable_sets.
+    # @rbs tree: Prism::Node
+    # @rbs nesting: Array[String]
+    # : (Prism::Node, Array[String]) -> Array[Write]
+    def self.below: (Prism::Node, Array[String]) -> Array[Write]
+
+    # A def that a call such as `private` takes is a statement too.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def self.wrapped: (Prism::Node) -> Array[Prism::Node]
+
+    # @rbs node: Prism::DefNode
+    # @rbs owner: String
+    # @rbs defs: Hash[String, Array[Prism::DefNode]]
+    # : (Prism::DefNode, String, Hash[String, Array[Prism::DefNode]]) -> Array[Write]
+    def self.in_def: (Prism::DefNode, String, Hash[String, Array[Prism::DefNode]]) -> Array[Write]
+
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def self.on_self?: (Prism::CallNode) -> bool
+
+    # The parts that make a string, or nil where the text does not settle it.
+    # @rbs node: Prism::Node
+    # @rbs defs: Hash[String, Array[Prism::DefNode]]
+    # @rbs through: Hash[String, Integer]
+    # @rbs depth: Integer
+    # : (Prism::Node, Hash[String, Array[Prism::DefNode]], Hash[String, Integer], Integer) -> Array[String | Array[Array[String]]]?
+    def self.parts: (Prism::Node, Hash[String, Array[Prism::DefNode]], Hash[String, Integer], Integer) -> Array[String | Array[Array[String]]]?
+
+    # The calls from the name of the class of self to a value, first the
+    # one that gives the name.
+    # @rbs node: Prism::Node
+    # @rbs defs: Hash[String, Array[Prism::DefNode]]
+    # @rbs through: Hash[String, Integer]
+    # @rbs depth: Integer
+    # : (Prism::Node, Hash[String, Array[Prism::DefNode]], Hash[String, Integer], Integer) -> Array[Array[String]]?
+    def self.chain: (Prism::Node, Hash[String, Array[Prism::DefNode]], Hash[String, Integer], Integer) -> Array[Array[String]]?
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.own_class?: (Prism::Node) -> bool
+
+    # A def of the same body with no parameters and one statement.
+    # @rbs name: String
+    # @rbs defs: Hash[String, Array[Prism::DefNode]]
+    # @rbs through: Hash[String, Integer]
+    # @rbs depth: Integer
+    # : (String, Hash[String, Array[Prism::DefNode]], Hash[String, Integer], Integer) -> Array[Array[String]]?
+    def self.through_def: (String, Hash[String, Array[Prism::DefNode]], Hash[String, Integer], Integer) -> Array[Array[String]]?
+  end
+end

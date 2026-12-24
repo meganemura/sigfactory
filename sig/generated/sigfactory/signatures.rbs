@@ -954,8 +954,6 @@ module Sigfactory
       # what a call on it gives.
       GIVEN: Array[String]
 
-      @handed: Hash[String, Array[[ [ String, String ], String ]]]?
-
       @facts: Facts
 
       @models: Hash[String, Model]
@@ -995,6 +993,10 @@ module Sigfactory
 
       @controller_tests: Set[String]
 
+      @tested_routes: Array[String]?
+
+      @handed: Hash[String, Array[[ [ String, String ], String ]]]?
+
       @mixing: Hash[String, Array[Facts::Namespace]]?
 
       @extending: Hash[String, Array[Facts::Namespace]]?
@@ -1033,10 +1035,6 @@ module Sigfactory
 
       @library: Hash[String, Facts::Outside]
 
-      @tested_routes: Array[String]?
-
-      @column_tags: Hash[bool, Hash[String, Integer]]
-
       @view_helpers: Hash[Array[String], Set[String]]
 
       @base_helpers: Array[String]
@@ -1060,6 +1058,10 @@ module Sigfactory
       @relation_forwards: bool
 
       @namespaces_by_name: Hash[String, Facts::Namespace]?
+
+      @held_above: Hash[String, Set[String]]?
+
+      @ancestors_of: Hash[[ String, bool ], Array[[ String, Symbol ]]]?
 
       @namespaces_by_last: Hash[String, Array[String]]?
 
@@ -1110,6 +1112,8 @@ module Sigfactory
       @writer_chains: Array[[ Array[String], Array[String] ]]?
 
       @record_hosts: Set[String]?
+
+      @column_tags: Hash[bool, Hash[String, Integer]]
 
       attr_reader files: Hash[String, String]
 
@@ -2964,11 +2968,17 @@ module Sigfactory
       # say: for an instance method, the modules it mixes in and its
       # superclasses, then Object's; for a class method, its superclasses
       # and the modules each extends, then what every class answers. Each
-      # comes with the kind of method Ruby looks for there.
+      # comes with the kind of method Ruby looks for there. The facts of a
+      # writer stay the same, so each answer is kept.
       # @rbs name: String
       # @rbs singleton: bool
       # : (String, bool) -> Array[[String, Symbol]]
       def ancestors_of: (String, bool) -> Array[[ String, Symbol ]]
+
+      # @rbs name: String
+      # @rbs singleton: bool
+      # : (String, bool) -> Array[[String, Symbol]]
+      def looked_in: (String, bool) -> Array[[ String, Symbol ]]
 
       # The superclasses of the class named, nearest first, as far as the
       # facts know them.

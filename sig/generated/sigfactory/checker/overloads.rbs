@@ -51,7 +51,9 @@ module Sigfactory
 
     # What a call passes: positional arguments, with whether one is a
     # splat (so the count is only a floor), the keywords it names, whether
-    # it splats a hash into keywords, and whether it passes a block.
+    # it splats a hash into keywords, and whether it passes a block. loose
+    # counts the positional arguments at the end that may be nil: `max(nil)`
+    # runs as `max` does, so each of them may be no argument at all.
     class Call < Data
       attr_reader positionals(): Integer
 
@@ -63,18 +65,31 @@ module Sigfactory
 
       attr_reader block(): bool
 
-      def self.new: (Integer positionals, bool splat, Array[String] keywords, bool keyword_splat, bool block) -> instance
-                  | (positionals: Integer, splat: bool, keywords: Array[String], keyword_splat: bool, block: bool) -> instance
+      attr_reader loose(): Integer
 
-      def self.members: () -> [ :positionals, :splat, :keywords, :keyword_splat, :block ]
+      def self.new: (Integer positionals, bool splat, Array[String] keywords, bool keyword_splat, bool block, Integer loose) -> instance
+                  | (positionals: Integer, splat: bool, keywords: Array[String], keyword_splat: bool, block: bool, loose: Integer) -> instance
 
-      def members: () -> [ :positionals, :splat, :keywords, :keyword_splat, :block ]
+      def self.members: () -> [ :positionals, :splat, :keywords, :keyword_splat, :block, :loose ]
+
+      def members: () -> [ :positionals, :splat, :keywords, :keyword_splat, :block, :loose ]
     end
 
     # What the return type of an overload with type parameters of its own
     # starts with. A call makes its type of the arguments, and the checker
     # reads a `**hash` as one with symbol keys, which Ruby does not ask for.
     GENERIC: String
+
+    # The methods of Ruby that take a count or none and raise on a nil, so an
+    # argument that may be nil still counts as one: where `[1].first(count)`
+    # gives a value, it is a list. `max` and `min` run a nil as no argument.
+    COUNTED: Array[String]
+
+    # A call as one method takes it.
+    # @rbs name: String -- the method as a call names it ("::Array#first")
+    # @rbs call: Call
+    # : (String, Call) -> Call
+    def self.taken: (String, Call) -> Call
 
     # What an overload hands its block and the callables it takes, as text, nil
     # where it takes none. Two names of one type count as two, which only

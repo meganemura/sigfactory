@@ -10,6 +10,7 @@ require_relative "names/folds"
 require_relative "names/held_constants"
 require_relative "outline"
 require_relative "names/ruby_calls"
+require_relative "trees"
 require "set"
 
 module Sigfactory
@@ -259,7 +260,7 @@ module Sigfactory
     def self.runs_text?(text)
       return false unless text.match?(RUNS)
 
-      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes = [Trees.of(text).value] #: Array[Prism::Node]
       nodes.any? do |node|
         nodes.concat(node.compact_child_nodes)
         next false unless node.is_a?(Prism::CallNode)
@@ -436,7 +437,7 @@ module Sigfactory
     SHOWN = 3 #: Integer
 
     # How many sets of texts keep what was read of them.
-    KEPT = 4 #: Integer
+    KEPT = 8 #: Integer
 
     # The definitions, the runners' aliases, and the places that make an
     # alias of any name, of the last sets of texts read (KEPT), kept since
@@ -448,8 +449,12 @@ module Sigfactory
       key = [texts, GivenNames.known, GivenNames.whole?].hash #: Integer
       kept = @read ||= {} #: Hash[Integer, [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]]
       read = kept.delete(key) || analyze(texts)
-      kept.shift while kept.size >= KEPT
-      kept[key] = read
+      # One text alone, as each template is asked for, is read faster than
+      # the sets it would push out.
+      if texts.size > 1
+        kept.shift while kept.size >= KEPT
+        kept[key] = read
+      end
       found, aliases, places = read
       [found.dup, aliases.dup, places]
     end
@@ -459,7 +464,7 @@ module Sigfactory
     def self.analyze(texts)
       trees = [] #: Array[[String, Prism::Node]]
       texts.each do |path, text|
-        result = Prism.parse(text)
+        result = Trees.of(text)
         trees << [path, result.value] if result.success?
       end
       tables = tables(trees.map(&:last))
@@ -861,7 +866,7 @@ module Sigfactory
     #: (Hash[String, String]) -> Set[String]
     def self.loaded(texts)
       found = Set.new #: Set[String]
-      calls = texts.filter_map { |path, text| [path, Prism.parse(text).value] if text.match?(/\bload\b/) } #: Array[[String, Prism::Node]]
+      calls = texts.filter_map { |path, text| [path, Trees.of(text).value] if text.match?(/\bload\b/) } #: Array[[String, Prism::Node]]
       own = defined_names([]) #: ^(String) -> bool
       calls.each do |path, tree|
         nodes = [tree] #: Array[Prism::Node]
@@ -1107,7 +1112,7 @@ module Sigfactory
 
       trees = [] #: Array[[String, Prism::Node]]
       texts.each do |path, text|
-        result = Prism.parse(text)
+        result = Trees.of(text)
         trees << [path, result.value] if result.success?
       end
       return {} if trees.any? { |_, tree| binds?(tree) }
