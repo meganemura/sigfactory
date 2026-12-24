@@ -33,6 +33,16 @@ class LibraryCacheTest < Minitest::Test
     end
   end
 
+  # A class of a file in another encoding may have such a name.
+  def test_a_value_with_no_json_is_not_kept
+    in_dir do |dir|
+      path = File.join(dir, "libraries.json")
+      Sigfactory::LibraryCache.new(path).write("a", "1", ["\xA4\xA2"])
+
+      assert_nil Sigfactory::LibraryCache.new(path).read("a", "1")
+    end
+  end
+
   def test_two_lists_of_texts_give_two_keys
     keys = [%w[ab c], %w[a bc], %w[abc], ["ab", "", "c"]].map do |texts|
       key = Sigfactory::LibraryCache.key(__FILE__)

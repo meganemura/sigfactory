@@ -228,25 +228,30 @@ module Sigfactory
       # signature, and the facts describe those.
       # The facts on disk name the libraries the app could call before, so
       # the app is read once unless that changed, as in declared_facts.
-      project, declared = library_declarations(@workspace.facts)
+      known = @workspace.facts
+      project, declared = library_declarations(known)
       facts = if project && declared
-                read = @workspace.reflect(@workspace.asking(declared, project.checked_files), declared.names, @workspace.unknown_references(project.checked_files, declared), standard_libraries(project),
-                                           checked: project.checked_files)
+                brief = known.nil? && !@workspace.plain?
+                read = read_app(project, declared, brief: brief)
                 # The app is read again with the libraries it says it can
                 # call declared and the tests it checks, as fresh_facts would.
-                if !read_as(project, read)
-                  read
-                else
-                  declared = declarations(project)
-                  @workspace.reflect(@workspace.asking(declared, project.checked_files), declared.names, @workspace.unknown_references(project.checked_files, declared), standard_libraries(project),
-                                           checked: project.checked_files)
-                end
+                read_as(project, read) || brief ? read_app(project, declarations(project)) : read
               else
                 @workspace.reflect(Declarations.read(@workspace.root, []).claims)
               end
       @out.print facts.to_json if json
       @err.puts "sigfactory: wrote #{Workspace::FACTS} (#{facts.models.size} models)" unless json
       0
+    end
+
+    # Reads the app, whatever the facts on disk say.
+    # @rbs project: Project
+    # @rbs declared: Declarations
+    # @rbs brief: bool
+    #: (Project, Declarations, ?brief: bool) -> Facts
+    def read_app(project, declared, brief: false)
+      checked = project.checked_files
+      @workspace.reflect(@workspace.asking(declared, checked), declared.names, @workspace.unknown_references(checked, declared), standard_libraries(project), checked: checked, brief: brief)
     end
 
     #: () -> Integer
@@ -380,10 +385,10 @@ module Sigfactory
       # all at once. Where the app says otherwise, it is read again below.
       read_as(project, known&.with(**Plain.written(text_of(Init::CONFIG))))
       declared = declarations(project)
-      # The second read says what the texts of the libraries hold: that
-      # takes most of the time, and what the first says of it goes unused.
-      brief = known.nil? && @workspace.reads_library_texts?
-      facts = fresh_facts(project, declared, brief: brief)
+      # With no facts, nearly every app is read a second time, for the
+      # libraries that the first read names. So the first asks for little more.
+      brief = known.nil? && !@workspace.plain?
+      facts = brief ? @workspace.fresh_facts(declared, **asked_of(project), brief: true) : fresh_facts(project, declared)
       return [declared, facts] unless read_as(project, facts) || brief
 
       declared = declarations(project)
@@ -425,12 +430,16 @@ module Sigfactory
     #: (Facts?) -> Array[String]
     def loaded_libraries(facts) = (facts&.libraries&.loaded || []).select { Signatures::STANDARD_LIBRARIES.include?(_1) }
 
+    # What the workspace asks the app about, by the project as it is read now.
+    # @rbs project: Project
+    #: (Project) -> { libraries: bool, checked: Array[String], reading: Array[String] }
+    def asked_of(project) = { libraries: project.missing_collection.nil?, checked: project.checked_files, reading: standard_libraries(project) }
+
     # @rbs project: Project
     # @rbs declared: Declarations
-    # @rbs brief: bool
-    #: (Project, Declarations, ?brief: bool) -> Facts
-    def fresh_facts(project, declared, brief: false)
-      facts = @workspace.fresh_facts(declared, libraries: project.missing_collection.nil?, checked: project.checked_files, reading: standard_libraries(project), brief: brief)
+    #: (Project, Declarations) -> Facts
+    def fresh_facts(project, declared)
+      facts = @workspace.fresh_facts(declared, **asked_of(project))
       # The second read of declared_facts reads the Rake files' facts.
       project.raking(!(facts.rake_files&.extends || []).empty?)
       project.running(facts.file_owners)

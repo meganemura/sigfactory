@@ -180,8 +180,9 @@ module Sigfactory
     # @rbs rake: bool
     # requires lists each file a checked file requires at its top.
     # @rbs requires: Array[String]
-    # brief leaves out what the texts of the libraries say, whose reading
-    # takes most of the time.
+    # brief leaves out what the texts of the libraries say and what every
+    # class answers, whose reading takes most of the time. No such facts
+    # stand: without core_places, fresh_facts reads the app again.
     # @rbs brief: bool
     # : (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[String, String]], ?rake: bool, ?requires: Array[String], ?brief: bool) -> Facts
     def reflect: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[ String, String ]], ?rake: bool, ?requires: Array[String], ?brief: bool) -> Facts
@@ -350,14 +351,10 @@ module Sigfactory
     # as the facts an older sigfactory wrote do not.
     # @rbs reading: Array[String]
     # brief says that the caller asks again, so a first boot may leave out
-    # what the texts of the libraries say.
+    # what takes most of its time (reflect).
     # @rbs brief: bool
     # : (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String], ?brief: bool) -> Facts
     def fresh_facts: (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String], ?brief: bool) -> Facts
-
-    # Whether the facts are to say what the texts of the libraries hold.
-    # : () -> bool
-    def reads_library_texts?: () -> bool
 
     # What the app is asked: whether what its own signature files claim is
     # so, and what the methods take that the checked code calls on a class of

@@ -462,6 +462,24 @@ def self.check_scripts = @check_scripts
         facts[:inputs] = inputs.and(root, unpinned(root, required, outside)).to_h
       end
       facts[:library_files] = declared && library_files(asked["library_files"], reader, declared, (_ = facts[:outside]) || [])
+      # In a brief read sigfactory asks again, with what this one says declared.
+      if asked["brief"]
+        facts.merge!(stand_ins: [], other_holders: [], core_places: nil, nil_answers: nil, class_answers: nil, every_answers: nil, name_definers: [])
+      else
+        facts_of_every_class(facts, asked, root, models, cache)
+      end
+      File.write(path, JSON.generate(facts))
+    end
+
+    # The facts that take most of the time of a read, from what every class of
+    # the process answers. Nothing else of the read stands on them.
+    # @rbs facts: Hash[Symbol, untyped]
+    # @rbs asked: Hash[String, untyped]
+    # @rbs root: String
+    # @rbs models: Array[untyped]
+    # @rbs cache: String
+    #: (Hash[Symbol, untyped], Hash[String, untyped], String, Array[untyped], String) -> void
+    def self.facts_of_every_class(facts, asked, root, models, cache)
       # It loads every class of Rails, which no other fact may see.
       facts[:stand_ins] = stand_ins
       facts[:other_holders] = other_holders
@@ -471,7 +489,6 @@ def self.check_scripts = @check_scripts
       facts[:class_answers] = class_answers
       facts[:every_answers] = answers = (_ = every_answers(root, models, cache)) #: Hash[String, Hash[Symbol, untyped]]
       facts[:name_definers] = name_definers(root, answers.keys | answers.each_value.flat_map { _1.fetch(:leans) }, cache)
-      File.write(path, JSON.generate(facts))
     end
 
     # The gems that make up Rails. A file of one is never required for a
