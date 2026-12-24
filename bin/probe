@@ -184,13 +184,7 @@ module ProbeTool
 
     Dir.mktmpdir("probe") do |root|
       sources = kase.source.is_a?(Hash) ? kase.source : { "probe.rb" => kase.source }
-      FileUtils.mkdir_p(File.join(root, "lib"))
-      File.write(File.join(root, "probe.gemspec"), %(Gem::Specification.new { |s| s.name = "probe" }\n))
-      sources.each do |path, text|
-        full = path.start_with?("sig/") ? File.join(root, path) : File.join(root, "lib", path)
-        FileUtils.mkdir_p(File.dirname(full))
-        File.write(full, text)
-      end
+      write_project(root, sources)
       command_env = env.merge("SIGFACTORY_CHECKER" => checker)
       out, status = sigfactory_run(root, sigfactory, command_env, "init")
       return Row.new(name: kase.name, checker: checker, verdict: "error", detail: out.lines.last.to_s.strip) unless status.success?
@@ -203,6 +197,16 @@ module ProbeTool
       row = verdict(kase, checker, root, sources.keys.reject { _1.start_with?("sig/") })
       row.detail ||= reason(root, kase.target) if row.verdict == "untyped"
       row
+    end
+  end
+
+  def write_project(root, sources)
+    FileUtils.mkdir_p(File.join(root, "lib"))
+    File.write(File.join(root, "probe.gemspec"), %(Gem::Specification.new { |s| s.name = "probe" }\n))
+    sources.each do |path, text|
+      full = path.start_with?("sig/") ? File.join(root, path) : File.join(root, "lib", path)
+      FileUtils.mkdir_p(File.dirname(full))
+      File.write(full, text)
     end
   end
 
@@ -335,6 +339,7 @@ module ProbeTool
     if kind == "check"
       require "rbs"
       require "rbs/test"
+      CoreSignatures.keep
       return
     end
     if kind == "shop"
@@ -343,15 +348,72 @@ module ProbeTool
       require "test_helper"
     end
     require File.join(sigfactory, "lib/sigfactory")
+    CoreSignatures.keep
     # Both are kept for the life of a process. A checkout from before one of
     # them, or a machine with no scarp, loads or asks in the child as before.
     begin
       Sigfactory::Contracts.shipped
       %i[results_supported? with_fixes_supported? exact_joins_supported?].each { Sigfactory::ScarpProject.public_send(_1) } if Sigfactory::ScarpProject.available?
-      # The schema is loaded once for every copy: it boots the app.
-      Dir.mktmpdir { Shop.copy(_1, database: true) } if kind == "shop" && !Shop.missing
+      if kind == "shop" then ready_shop unless Shop.missing
+      else ready_project(sigfactory)
+      end
     rescue StandardError, LoadError => e
       warn "bin/probe: the #{kind} server loads less ahead: #{e.class}: #{e.message.lines.first}"
+    end
+  end
+
+  # The shop with types from bodies on and its facts read, which each shop
+  # case starts from. The fixture's own facts were read with the switch off,
+  # so a case that starts from it boots the app twice, each time through
+  # all the source of the gems; from here it boots once, for what it writes.
+  def ready_shop
+    dir = Dir.mktmpdir("probe-ready")
+    at_exit { FileUtils.remove_entry(dir) if File.exist?(dir) }
+    Shop.copy(dir, database: true)
+    File.write(File.join(dir, Sigfactory::Init::CONFIG), INFERRING, mode: "a")
+    status, out, err = Shop.sigfactory(dir, "facts")
+    return @ready_shop = dir if status.zero?
+
+    warn "bin/probe: the shop's facts are read for each case: #{(out + err).lines.last}"
+  end
+
+  # A base from before infer_types knows the switch by this name only, and
+  # every later one still takes it.
+  INFERRING = "\nSigfactory.types_from_bodies = true\n"
+
+  # What sigfactory keeps of the signatures of the libraries, which every
+  # plain case reads and which a fresh project works out anew.
+  def ready_project(sigfactory)
+    Dir.mktmpdir do |dir|
+      write_project(dir, { "probe.rb" => "" })
+      pid = fork do
+        [$stdout, $stderr].each { _1.reopen(File::NULL) }
+        Dir.chdir(dir)
+        exit!(Sigfactory::CLI.new.run(["init"]))
+      end
+      Process.wait(pid)
+      @ready_cache = Dir[File.join(dir, ".sigfactory/cache/*.json")].to_h { [File.basename(_1), File.read(_1)] }
+    end
+  end
+
+  # The core signatures of RBS, parsed once in a server and shared by its
+  # children: each command of a small case parses all of them several times
+  # over. A file is known by its name and its text, so no answer changes.
+  module CoreSignatures
+    PARSED = {}
+
+    def self.keep
+      RBS::EnvironmentLoader.new.each_signature do |_, path, buffer, decls, directives|
+        # sigfactory reads the texts under this name too.
+        [path.to_s, "signatures"].each { |name| PARSED[[name, buffer.content]] = [buffer, directives, decls] }
+      end
+      RBS::Parser.singleton_class.prepend(self)
+    end
+
+    def parse_signature(source)
+      buffer, *lists = (PARSED[[source.name.to_s, source.content]] if source.is_a?(RBS::Buffer))
+      # A reader may take the rows out of the lists it is given.
+      buffer ? [buffer, *lists.map(&:dup)] : super
     end
   end
 
@@ -373,6 +435,10 @@ module ProbeTool
     request = JSON.parse(socket.read)
     Dir.chdir(request["chdir"])
     ARGV.replace(request["arguments"])
+    if @ready_cache && !File.exist?(".sigfactory/cache")
+      FileUtils.mkdir_p(".sigfactory/cache")
+      @ready_cache.each { |name, text| File.write(File.join(".sigfactory/cache", name), text) }
+    end
     if kind == "command"
       $PROGRAM_NAME = File.join(sigfactory, "exe/sigfactory")
       load $PROGRAM_NAME
@@ -517,7 +583,8 @@ module ProbeTool
     abort Shop.missing if Shop.missing
     root = input["root"]
     spec = input["shop"]
-    Shop.copy(root, database: true)
+    ready = @ready_shop
+    ready ? FileUtils.cp_r(File.join(ready, "."), root) : Shop.copy(root, database: true)
     (spec["write"] || {}).each do |path, text|
       FileUtils.mkdir_p(File.dirname(File.join(root, path)))
       File.write(File.join(root, path), text)
@@ -528,8 +595,11 @@ module ProbeTool
       abort "no #{anchor.inspect} in #{path}" unless before.include?(anchor)
       File.write(full, before.sub(anchor) { text + anchor })
     end
-    lines = ["", "Sigfactory.types_from_bodies = true", *spec["config"], *input["config"]]
-    File.write(File.join(root, Sigfactory::Init::CONFIG), lines.join("\n") + "\n", mode: "a")
+    lines = [*spec["config"], *input["config"]].map { "#{_1}\n" }
+    # A case may write a config of its own over the one that has the switch.
+    config = File.read(File.join(root, Sigfactory::Init::CONFIG))
+    lines.unshift(INFERRING) unless config.include?(INFERRING)
+    File.write(File.join(root, Sigfactory::Init::CONFIG), lines.join, mode: "a") unless lines.empty?
     status, out, err = Shop.sigfactory(root, "rbs")
     abort "sigfactory rbs failed: #{(out + err).lines.last(3).join}" unless status.zero?
   end

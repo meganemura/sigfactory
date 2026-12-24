@@ -316,6 +316,8 @@ end
     old = "Sigfactory.types_from_bodies = true\n"
     assert Sigfactory::Plain.switches(old).fetch("infer_types"), "the old name still works"
     assert_equal [["types_from_bodies"], []], [old, "# #{old}Sigfactory.infer_types = true\n"].map { Sigfactory::Plain.renamed(_1) }
+    assert_equal({ infer_types: true, check_db: false }, Sigfactory::Plain.written("#{old}Sigfactory.check_db = false\nSigfactory.check_tests = on\nputs 1 if Sigfactory.check_scripts = true\n"))
+    assert_equal [{}, {}], [nil, "#{old}Sigfactory.infer_types = on\n"].map { Sigfactory::Plain.written(_1) }
     error = assert_raises(Sigfactory::Plain::Unreadable) { Sigfactory::Plain.switches("on = true\nSigfactory.infer_types = on\n") }
     assert_equal "config/sigfactory.rb:2: infer_types takes true or false as written, because sigfactory does not run a project's code", error.message
   end

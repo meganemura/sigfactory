@@ -35,6 +35,7 @@ require_relative "open_structs"
 require_relative "past_columns"
 require_relative "needed"
 require_relative "or_raise"
+require_relative "duration_sums"
 require_relative "first_values"
 require_relative "ranged_rand"
 require_relative "set_up"
@@ -302,6 +303,7 @@ module Sigfactory
         variables = done.decisions.variables.count(&:type)
         # A parameter that its method gives back takes what each caller has.
         same, typed = done.decisions.parameters.select(&:type).partition { Signatures::Writer::GIVEN.include?(_1.type) }
+        answered, typed = typed.partition { ArgumentAnswers.type?(_1.type) }
         parameters = typed.size
         said << "typed #{count(methods, "method")} and #{count(variables, "instance variable")} from their bodies, " \
                 "and #{count(parameters, "parameter")} from their calls, in #{count(done.rounds, "round")}"
@@ -318,6 +320,7 @@ module Sigfactory
         said << "wrote void for #{count(unread, "method")} whose value no call by name reads" unless unread.zero?
         said << "wrote bot for #{count(stops, "method")} that always #{stops == 1 ? "raises" : "raise"}" unless stops.zero?
         said << "wrote a type parameter for #{count(same.size, "method")} that #{same.size == 1 ? "gives" : "give"} back what #{same.size == 1 ? "it is" : "they are"} handed" unless same.empty?
+        said << "wrote the caller's own type for #{count(answered.size, "method")} that #{answered.size == 1 ? "returns" : "return"} what a call on an argument gives" unless answered.empty?
         said << "the types still changed after #{done.rounds} rounds; the ones that changed in the last round stay untyped" if done.bounded
       end
       answering.failed.sort.each { |path, raised| said << unanswered(path, raised) }
@@ -346,6 +349,7 @@ module Sigfactory
       before = @project
       project = Project.open(@workspace.root, refusals: File.join(@workspace.root, Workspace::REFUSALS))
       @project = project
+      project.picks(@workspace.picks)
       left = project.unshipped_libraries
       unless left.empty? || left == before&.unshipped_libraries
         @err.puts "sigfactory: rbs #{RBS::VERSION} ships no signatures for #{left.map(&:inspect).join(", ")}, which #{Init::STEEPFILE} names as a library; " \
@@ -364,7 +368,10 @@ module Sigfactory
     #: (Project) -> [Declarations, Facts]
     def declared_facts(project)
       known = @workspace.facts
-      read_as(project, known)
+      # A switch that changed since the facts were read changes what the app is
+      # asked. The config's text says so before the boot, which then asks it
+      # all at once. Where the app says otherwise, it is read again below.
+      read_as(project, known&.with(**Plain.written(text_of(Init::CONFIG))))
       declared = declarations(project)
       # The second read says what the texts of the libraries hold: that
       # takes most of the time, and what the first says of it goes unused.
@@ -785,6 +792,10 @@ module Sigfactory
       unless facts.held_constants.empty?
         method = "#{count(facts.held_constants.size, "constant")} written with a literal"
         @out.puts(json ? JSON.generate({ method:, assumed: LiteralConstants::PREMISE }) : "#{method}: #{LiteralConstants::PREMISE}")
+      end
+      if facts.infer_types && decisions.methods.any? { _1.type == "void" }
+        method = "a method written -> void"
+        @out.puts(json ? JSON.generate({ method:, assumed: ControllerReach::PREMISE }) : "#{method}: #{ControllerReach::PREMISE}")
       end
       checked(project, facts, wanted, untyped: false)
       taken = taken_as_saved(project, facts, unsaved, wanted, project.diagnostics(wanted).map(&:first))
@@ -1399,6 +1410,11 @@ module Sigfactory
       found = without_module_self(project, facts, without_condition_self(project, facts, without_rake_self(project, facts, found)))
       found = without_ruled_nils(project, facts, without_nil_given(project, facts, without_set_up(project, found)))
       found = without_wrapped_lists(project, found)
+      if found.any? { |diagnostic,| DurationSums.speaks?(diagnostic) }
+        on_line = project.calls(paths).group_by { [_1.path, _1.line] }
+        library = ->(name) { (declared ||= declarations(project)).library?(name) } #: ^(String) -> bool
+        found = found.reject { |diagnostic,| DurationSums.speaks?(diagnostic) && DurationSums.runs?(diagnostic, on_line.fetch([diagnostic.path, diagnostic.line], []), text_of(diagnostic.path).to_s, library:) }
+      end
       rows = found.map(&:first)
       return found if rows.none? { ReaderTests.nil?(_1) }
 

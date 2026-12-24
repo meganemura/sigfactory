@@ -218,6 +218,11 @@ module Sigfactory
     # overloads the call reached could disagree, so every typed call
     # counts, and a splat counts as known only where Project.known_splat?
     # would say so of its printed type: no untyped anywhere in it.
+    #
+    # A keyword splat of a plain call does not count: since `--with-fixes`
+    # scarp weighs every such call against the overloads itself, whatever
+    # the splat's type, and marks the result where they disagree. It weighs
+    # no `super` before 0.4.2, so one there still counts.
     # @rbs file: Hash[String, untyped]
     # @rbs rows: Array[Results::Result]
     # @rbs root: untyped

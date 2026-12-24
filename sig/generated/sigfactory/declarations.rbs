@@ -149,6 +149,22 @@ module Sigfactory
     # : (Array[String]) -> [Hash[Symbol, bool], Set[String]]
     def self.listing: (Array[String]) -> [ Hash[Symbol, bool], Set[String] ]
 
+    # The methods that some text declares with type parameters of their own,
+    # or with a result that may be nil though its type does not say so: by
+    # name, the classes and modules that do, written `singleton(::IO)` for a
+    # method of the class itself. What a call of one gives does not stand in
+    # its type alone. An alias of a name that its own class does not declare
+    # may be of any other's.
+    # @rbs texts: Array[String]
+    # : (Array[String]) -> Hash[String, Set[String]]
+    def self.unsaid: (Array[String]) -> Hash[String, Set[String]]
+
+    # Whether each method of the name that a text declares gives a String.
+    # @rbs texts: Array[String]
+    # @rbs name: Symbol
+    # : (Array[String], Symbol) -> bool
+    def self.text?: (Array[String], Symbol) -> bool
+
     # Whether a type, or one in it, has a self of its own.
     # @rbs type: untyped -- a method type, or a type
     # : (untyped) -> bool
@@ -434,6 +450,13 @@ module Sigfactory
     def names_receiver?: (RBS::Types::t) -> bool
 
     public
+
+    # The modules that the declarations of a class or module include or
+    # prepend, and those of these.
+    # @rbs name: String
+    # @rbs seen: Set[String]
+    # : (String, ?Set[String]) -> Set[String]
+    def mixed_into: (String, ?Set[String]) -> Set[String]
 
     # The instance methods the class or module declares, then those of the
     # modules its declarations include, latest first as Ruby looks there,

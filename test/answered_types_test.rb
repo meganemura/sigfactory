@@ -82,7 +82,7 @@ class AnsweredTypesTest < Minitest::Test
   def test_a_zoned_time_keeps_the_names_of_time_where_its_method_missing_is_another
     changed = Shop.facts.with(bodies: Shop.facts.bodies.map { _1.key == "ActiveSupport::TimeWithZone#method_missing@0" ? _1.with(digest: "bb") : _1 })
     zoned = ->(facts) { Sigfactory::Signatures.of(facts, Shop.declarations, Shop.outlines, C.shipped).values.join[/^class ::ActiveSupport::TimeWithZone\n.*?^end\n/m] }
-    names = ->(text) { text.scan(/^  def ([^:]+): .* -> untyped$/).flatten }
+    names = ->(text) { text.scan(/^  def ([^:]+): /).flatten }
     assert_includes zoned.(Shop.facts), "  def monday?: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped\n"
     assert_equal names.(zoned.(Shop.facts)), names.(zoned.(changed))
     reasons = ->(facts) { Sigfactory::Signatures.untyped(facts, Shop.declarations, Shop.outlines, C.shipped).filter_map { |owner, entry| entry.reason if owner == "ActiveSupport::TimeWithZone" && entry.subject == "method monday?" } }

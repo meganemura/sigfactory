@@ -3,6 +3,7 @@
 
 require "prism"
 require "set"
+require_relative "controller_reach"
 
 require_relative "literal"
 
@@ -46,8 +47,9 @@ module Sigfactory
     # of there, or the one the checker gave the receiver, NONE for a value
     # that is no object of the app's, UNKNOWN for one the checker gave no type, and ANY where nothing shows it. counts
     # is how many positional arguments the call may pass, nil where that is
-    # not shown, keys says that it writes a keyword, and open that it
-    # reaches no private method.
+    # not shown, keys says that it writes a keyword, open that it
+    # reaches no private method, and apart that the receiver's text names no
+    # controller (ControllerReach).
     Place = Data.define(
       :name, #: String
       :how, #: String
@@ -56,7 +58,8 @@ module Sigfactory
       :owner, #: String?
       :counts, #: Array[Integer]?
       :keys, #: bool
-      :open #: bool
+      :open, #: bool
+      :apart #: bool
     )
 
     # A method the caller asks about: where its defs open, whether it may be
@@ -99,6 +102,8 @@ module Sigfactory
     # The options of a macro that name a method whose value it reads.
     CONDITIONS = %w[if unless].freeze #: Array[String]
     ANY = "*" #: String
+    # Self in a block outside every class and def.
+    LOOSE = "*block" #: String
     NONE = "-" #: String
     UNKNOWN = "?" #: String
     # The modules of Rails that hold `rate_limit` and `respond_to`.
@@ -126,6 +131,10 @@ module Sigfactory
     # The calls whose block runs on another self.
     MOVES = %w[instance_eval instance_exec class_eval class_exec module_eval module_exec].freeze #: Array[String]
 
+    # The words of a call or a hook that gives the names of methods.
+    LISTS = /\A(?:(?:public_|private_|protected_)?instance_methods|(?:public_|private_|protected_|singleton_)?methods|(?:singleton_)?method_added)\z/ #: Regexp
+    LOOKS = /\A(?:expect|assert\w*|refute\w*)\z/ #: Regexp
+
     # What the walk is in: the class or module written around it, the line
     # of the def, its name, whether it is directly in a class body, and
     # whether a block is around it in the def.
@@ -144,6 +153,9 @@ module Sigfactory
     # @rbs @defined: Set[String]
     # @rbs @definitions: Array[Redefined::Definition]
     # @rbs @remade: Hash[String, bool]
+    # @rbs @given: Hash[String, bool]
+    # @rbs @spelled: Set[String]?
+    # @rbs @listed: bool -- whether some text asks a class or an object for the names of its methods, or is told each one
     # @rbs @texts: Hash[String, String]
     # @rbs @holds: ^(String, String) -> bool
     # @rbs @types: Hash[[String, Integer, String], Array[String]]
@@ -160,6 +172,8 @@ module Sigfactory
     # @rbs @named: Hash[String, Array[Place]]
     # @rbs @yields: Hash[String, Array[String]]
     # @rbs @above: Hash[String, String?]
+    # @rbs @reach: ControllerReach
+    # @rbs @page: bool
 
     # texts are the app's Ruby, checked or not; pages the Ruby that its
     # templates compile to; words the texts that are not read as code; holds says whether a class of the app
@@ -170,8 +184,12 @@ module Sigfactory
     # @rbs holds: ^(String, String) -> bool
     # @rbs types: Hash[[String, Integer, String], Array[String]] -- by the path, line, and name of a call, what the checker gave its receivers
     # @rbs definitions: Array[Redefined::Definition] -- every definition the texts make
-    #: (Hash[String, String], Hash[String, String], Array[String], ^(String, String) -> bool, ?Hash[[String, Integer, String], Array[String]], ?definitions: Array[Redefined::Definition]) -> void
-    def initialize(texts, pages, words, holds, types = {}, definitions: Redefined.definitions(texts))
+    # @rbs relations: Set[String] -- the names of the models' associations
+    # @rbs code: Array[String] -- the parts of words that are code and no data
+    # @rbs owned: (^(String) -> String?)? -- "class" or "module" for a name of the app's own that the booted app holds
+    # @rbs mixed: ^(String, String) -> bool -- whether the booted app shows a module on what holds another
+    #: (Hash[String, String], Hash[String, String], Array[String], ^(String, String) -> bool, ?Hash[[String, Integer, String], Array[String]], ?definitions: Array[Redefined::Definition], ?relations: Set[String], ?code: Array[String], ?owned: (^(String) -> String?)?, ?mixed: ^(String, String) -> bool) -> void
+    def initialize(texts, pages, words, holds, types = {}, definitions: Redefined.definitions(texts), relations: Set.new, code: words, owned: nil, mixed: ->(_, _) { true })
       @texts = texts
       @holds = holds
       @types = types
@@ -189,10 +207,14 @@ module Sigfactory
       @found = []
       @yields = {}
       @above = {}
-      trees = texts.transform_values { Prism.parse(_1).value }
-      @defined = Set.new
+      @page = false
       @definitions = definitions.reject { _1.def || _1.label.start_with?("prepend") }
       @remade = {}
+      @given = {}
+      @listed = false
+      @reach = ControllerReach.new(texts.merge(pages), code, relations: relations, held: owned, mixed: mixed, made: ->(name) { given?(name) })
+      trees = texts.transform_values { Prism.parse(_1).value }
+      @defined = Set.new
       trees.each do |path, tree|
         defined_in(path, tree)
         computed_in(path, tree, nil, false, nil)
@@ -202,6 +224,7 @@ module Sigfactory
         walk(tree, "dropped", TOP)
       end
       # Action View may take what a template ends with for its text.
+      @page = true
       pages.each do |path, text|
         @path = path
         walk(Prism.parse(text).value.statements, "read", TOP)
@@ -301,7 +324,10 @@ module Sigfactory
       found = @named.fetch(method.name, []).select { takes?(method, _1) }
       return found unless method.action
 
-      found.select { |place| place.owner != UNKNOWN && at_home?(place) && (@forwards || !place.owner.to_s.start_with?("singleton(")) && reaches?(place.owner, method.owner, related) }
+      # A receiver that names no controller is none, where no code hands
+      # one on. That says nothing of a migration.
+      apart = !@forwards && method.through == RUNS_ACTION && @reach.leaks.none? { reaches?(_1, method.owner, related) }
+      found.select { |place| place.owner != UNKNOWN && !(apart && place.apart) && at_home?(place) && (place.owner != LOOSE || method.through == RUNS_ACTION) && (@forwards || !place.owner.to_s.start_with?("singleton(")) && reaches?(place.owner, method.owner, related) }
     end
 
     # Whether self may be a controller at the place: outside every class and
@@ -320,7 +346,7 @@ module Sigfactory
     #: (String?, String, ^(String?, String) -> bool, ?Array[String]) -> bool
     def reaches?(name, owner, related, seen = [])
       # A class that answers names it does not define may hand on to any.
-      return true if name.nil? || [ANY, UNKNOWN, "singleton(#{ANY})"].include?(name) || seen.include?(name) || (@forwards && name.start_with?("singleton("))
+      return true if name.nil? || [ANY, UNKNOWN, LOOSE, "singleton(#{ANY})"].include?(name) || seen.include?(name) || (@forwards && name.start_with?("singleton("))
       return false if name == NONE
 
       name = name.delete_prefix("singleton(").delete_suffix(")")
@@ -349,6 +375,48 @@ module Sigfactory
     def remade?(name)
       @remade.fetch(name) do
         @remade[name] = @definitions.any? { |one| ClosedWorld.gives_in_sight?(one, name) { Outline.spelled_names(Prism.parse(@texts.fetch(one.path)).value, [name]).to_set } }
+      end
+    end
+
+    # Whether the app may give a method that takes a block a body by another
+    # way than a def. A name that a text computes may be spelled in any file,
+    # as in a list that a constant holds, as a word of a longer string, or as
+    # the name of a def, and a list of a module's methods may hold any.
+    # @rbs name: String
+    #: (String) -> bool
+    def given?(name)
+      @given.fetch(name) do
+        @given[name] = @definitions.any? { |one| ClosedWorld.gives_in_sight?(one, name) { spelled } || (spelled && @listed && (one.names.nil? || ClosedWorld.gives?(one, name))) }
+      end
+    end
+
+    # The names of the calls with a block that some text spells.
+    #: () -> Set[String]
+    def spelled
+      @spelled ||= begin
+        nodes = @texts.values.map { Prism.parse(_1).value } #: Array[Prism::Node]
+        trees = nodes.dup
+        names = Set.new #: Set[String]
+        words = Set.new #: Set[String]
+        # A test that only looks at such a list hands it to no definition.
+        looked = Set.new.compare_by_identity #: Set[Prism::Node]
+        nodes.each do |node|
+          nodes.concat(node.compact_child_nodes)
+          case node
+          when Prism::CallNode
+            names << node.name.to_s if node.block
+            looked.merge(node.arguments&.arguments || []) if node.name.match?(LOOKS)
+            looked << node.receiver if node.receiver && node.name == :include?
+            @listed = true if node.name.match?(LISTS) && !looked.include?(node)
+          when Prism::DefNode
+            words << node.name.to_s
+            @listed = true if node.name.match?(LISTS)
+          when Prism::StringNode, Prism::SymbolNode
+            @listed = true if node.unescaped.scrub.match?(LISTS)
+            node.unescaped.scrub.scan(/[a-zA-Z_]\w*[?!=]?/) { words << $~.to_s }
+          end
+        end
+        (names & words) | trees.flat_map { Outline.spelled_names(_1, names.to_a) }
       end
     end
 
@@ -432,11 +500,12 @@ module Sigfactory
     # @rbs counts: Array[Integer]?
     # @rbs keys: bool
     # @rbs open: bool
-    #: (String, String, Integer?, Frame, ?counts: Array[Integer]?, ?keys: bool, ?open: bool) -> void
-    def note(name, how, line, frame, counts: nil, keys: false, open: false)
+    # @rbs apart: bool
+    #: (String, String, Integer?, Frame, ?counts: Array[Integer]?, ?keys: bool, ?open: bool, ?apart: bool) -> void
+    def note(name, how, line, frame, counts: nil, keys: false, open: false, apart: false)
       # Two defs on a line cannot be told apart.
       how = "read" if how == "given" && line && @opened[[@path, line]] > 1
-      @found << Place.new(name: name, how: how, path: @path, line: line, owner: frame.owner, counts: counts, keys: keys, open: open)
+      @found << Place.new(name: name, how: how, path: @path, line: line, owner: frame.owner, counts: counts, keys: keys, open: open, apart: apart)
     end
 
     # Reads a node whose value has the fate that how says.
@@ -511,8 +580,8 @@ module Sigfactory
         walk(node.predicate, "read", frame)
         body(node.statements, frame)
       when Prism::LambdaNode
-        all(node.compact_child_nodes, "read", frame.with(body: false, block: true))
-      when Prism::BlockNode then all(node.compact_child_nodes, "read", frame.with(body: false, block: true))
+        all(node.compact_child_nodes, "read", elsewhere(frame).with(body: false, block: true))
+      when Prism::BlockNode then all(node.compact_child_nodes, "read", elsewhere(frame).with(body: false, block: true))
       when Prism::SuperNode, Prism::ForwardingSuperNode
         note(frame.name.to_s, how, frame.line, frame)
         all(node.compact_child_nodes, "read", frame)
@@ -543,7 +612,7 @@ module Sigfactory
     #: (Prism::ClassNode | Prism::ModuleNode, String?) -> String
     def inside(node, owner)
       name = node.constant_path.slice
-      name.start_with?("::") || owner.nil? ? "::#{name.delete_prefix("::")}" : "#{owner}::#{name}"
+      name.start_with?("::") || owner.nil? || owner == LOOSE ? "::#{name.delete_prefix("::")}" : "#{owner}::#{name}"
     end
 
     # A name written as a symbol or a string, in a class or a def, may be
@@ -551,7 +620,7 @@ module Sigfactory
     # @rbs name: String
     # @rbs frame: Frame
     #: (String, Frame) -> void
-    def literal(name, frame) = note(name, "symbol", nil, frame.owner || frame.line ? frame.with(owner: ANY) : frame)
+    def literal(name, frame) = note(name, "symbol", nil, frame.owner == LOOSE || (frame.owner.nil? && frame.line.nil?) ? frame.with(owner: nil) : frame.with(owner: ANY))
 
     # The same of each name in a node that a call takes for a method.
     # @rbs node: Prism::Node
@@ -591,8 +660,10 @@ module Sigfactory
       counts = counted(given)
       last = given.last
       keys = last.is_a?(Prism::KeywordHashNode) && last.elements.any? { _1.is_a?(Prism::AssocNode) }
+      receiver = node.receiver
+      apart = !receiver.nil? && !@types.key?([@path, node.location.start_line, name]) && @reach.apart?(@path, receiver)
       on.each do |place|
-        note(name, how, frame.line, place, counts: counts, keys: keys, open: !node.receiver.nil? && !node.receiver.is_a?(Prism::SelfNode))
+        note(name, how, frame.line, place, counts: counts, keys: keys, open: !node.receiver.nil? && !node.receiver.is_a?(Prism::SelfNode), apart: apart)
         # perform_now gives what perform gives.
         note("perform", how, frame.line, place) if name == "perform_now"
       end
@@ -771,6 +842,13 @@ module Sigfactory
     # @rbs frame: Frame
     #: (Prism::Node?, Frame) -> bool
     def parameters?(node, frame) = node.is_a?(Prism::CallNode) && node.name == :params && node.receiver.nil? && node.arguments.nil? && !replaced?("params") && holds?(frame, ACTION)
+
+    # The frame of a block outside every class and def, which a library may
+    # run on a controller, as it does one of a content security policy. A
+    # template's runs on its view.
+    # @rbs frame: Frame
+    #: (Frame) -> Frame
+    def elsewhere(frame) = !@page && frame.owner.nil? && frame.line.nil? ? frame.with(owner: LOOSE) : frame
 
     # A block or a lambda that Rails runs on an object of the class and
     # whose value it drops.
