@@ -48,10 +48,16 @@ module Sigfactory
     )
 
     class Write
-      # The calls as a text: two writes with one wording make their names
-      # the same way.
+      # The write as a text: its own method, the methods that it goes through,
+      # and the calls. A second write of the module with the same calls goes
+      # another way to them, and a class may answer that way with a method of
+      # its own, so what the app says of one is no answer for the other.
       #: () -> String
-      def wording = parts.map { |part| part.is_a?(String) ? part.inspect : part.map { |name, *arguments| "#{name}(#{arguments.map(&:inspect).join(", ")})" }.join(".") }.join(" + ")
+      def wording = "#{[method, *through.keys].join(" > ")}: #{made}"
+
+      # The calls that make the name.
+      #: () -> String
+      def made = parts.map { |part| part.is_a?(String) ? part.inspect : part.map { |name, *arguments| "#{name}(#{arguments.map(&:inspect).join(", ")})" }.join(".") }.join(" + ")
 
       # The names of the methods the write goes through.
       #: () -> Array[String]
@@ -82,40 +88,173 @@ module Sigfactory
       made if made.match?(/\A@[[:alpha:]_][[:alnum:]_]*\z/)
     end
 
-    # Whether a text may make a class below one of the hosts, or give the
-    # module to one, that the booted app does not hold. hosts and owner are
-    # last names, and booted says that the app ran the text as it loaded.
+    # The calls that read the rules of the inflections.
+    INFLECTED = %w[singularize pluralize underscore tableize].freeze #: Array[String]
+
+    # The calls that give the rules, to read or to change.
+    RULES = %w[inflections instance_or_fallback].freeze #: Array[String]
+
+    # The calls that copy a class or a module, which then takes the name of
+    # the constant it is put in.
+    COPIES = %w[dup clone].freeze #: Array[String]
+
+    # Stands for every constant, where a text assigns one by a name that it
+    # does not spell.
+    ANY = "*" #: String
+
+    # The last names of the constants that a text assigns a value that may be
+    # a class or a module, so that the name says nothing of which.
+    # @rbs text: String
+    #: (String) -> Set[String]
+    def self.aliases(text)
+      found = Set.new #: Set[String]
+      return found unless text.match?(/\b[A-Z]\w*\s*(?:,|\)|(?:\|\||&&)?=(?![=~]))|const_set|stub_const/)
+
+      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        case node
+        when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantOperatorWriteNode then found << node.name.to_s unless plain?(node.value)
+        when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode, Prism::ConstantPathOperatorWriteNode
+          found << node.target.name.to_s unless plain?(node.value)
+        when Prism::ConstantTargetNode, Prism::ConstantPathTargetNode then found << node.name.to_s
+        when Prism::CallNode
+          next unless %i[const_set stub_const].include?(node.name) || (node.arguments&.arguments&.first.then { |one| (one.is_a?(Prism::SymbolNode) || one.is_a?(Prism::StringNode)) && %w[const_set stub_const].include?(one.unescaped) })
+
+          named = (node.arguments&.arguments || []).filter_map { _1.unescaped[/\w+\z/] if (_1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode)) && !%w[const_set stub_const].include?(_1.unescaped) }
+          found << (named.first || ANY)
+        end
+      end
+      found
+    end
+
+    # Whether a value is a literal, or a class that the text makes with no
+    # class of the app above it.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.plain?(node)
+      case node
+      when Prism::CallNode
+        on = node.receiver
+        return plain?(on) if node.name == :freeze && on
+
+        on.is_a?(Prism::ConstantReadNode) && [%i[Struct new], %i[Data define]].include?([on.name, node.name])
+      when Prism::StringNode, Prism::InterpolatedStringNode, Prism::SymbolNode, Prism::IntegerNode, Prism::FloatNode, Prism::RegularExpressionNode,
+           Prism::RangeNode, Prism::ArrayNode, Prism::HashNode, Prism::TrueNode, Prism::FalseNode, Prism::NilNode, Prism::LambdaNode then true
+      else false
+      end
+    end
+    private_class_method :plain?
+
+    # Whether a text may make a class below one of the hosts, or a copy of one
+    # or of the module, or give the module to a class, that the booted app does
+    # not hold. hosts and owner are last names, and booted says that the app
+    # ran the text as it loaded. aliases names the constants that say nothing
+    # of their class (aliases), and values the methods with no receiver that
+    # give no class.
     # @rbs text: String
     # @rbs owner: String
     # @rbs hosts: Set[String]
     # @rbs booted: bool
-    #: (String, String, Set[String], booted: bool) -> bool
-    def self.adds?(text, owner, hosts, booted:)
-      return false unless [owner, *hosts].any? { text.include?(_1) } || text.include?("Class")
+    # @rbs aliases: Set[String]
+    # @rbs values: Set[String]
+    #: (String, String, Set[String], booted: bool, ?aliases: Set[String], ?values: Set[String]) -> bool
+    def self.adds?(text, owner, hosts, booted:, aliases: Set.new, values: Set.new)
+      return false unless [owner, *hosts, *aliases, *COPIES, "Class"].any? { text.include?(_1) } || aliases.include?(ANY)
 
+      # A class that a text opens, or a constant that it names, by what may be
+      # one of the hosts.
+      host = ->(node) { hosts.include?(node.name.to_s) || aliases.include?(node.name.to_s) || aliases.include?(ANY) } #: ^(untyped) -> bool
       nodes = [Prism.parse(text).value] #: Array[Prism::Node]
       nodes.any? do |node|
         nodes.concat(node.compact_child_nodes)
         case node
         when Prism::ConstantReadNode, Prism::ConstantPathNode then !booted && node.name.to_s == owner
+        when Prism::SymbolNode, Prism::StringNode then COPIES.include?(node.unescaped)
         when Prism::ClassNode
           parent = node.superclass
           next false if parent.nil? || hosts.include?(node.name.to_s)
 
-          parent.is_a?(Prism::ConstantReadNode) || parent.is_a?(Prism::ConstantPathNode) ? hosts.include?(parent.name.to_s) : !booted
+          parent.is_a?(Prism::ConstantReadNode) || parent.is_a?(Prism::ConstantPathNode) ? host.(parent) : !booted
+        when Prism::AliasMethodNode then [node.old_name, node.new_name].any? { COPIES.include?(_1.slice.delete(":")) }
         when Prism::CallNode
           receiver = node.receiver
-          next false unless receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)
-          next hosts.include?(receiver.name.to_s) if %i[dup clone].include?(node.name)
-          next false unless node.name == :new && receiver.name == :Class
+          next copies?(receiver, owner, host, values) if COPIES.include?(node.name.to_s)
+          next false unless node.name == :new && (receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)) && receiver.name == :Class
 
           (node.arguments&.arguments || []).any? do |parent|
-            parent.is_a?(Prism::ConstantReadNode) || parent.is_a?(Prism::ConstantPathNode) ? hosts.include?(parent.name.to_s) : true
+            parent.is_a?(Prism::ConstantReadNode) || parent.is_a?(Prism::ConstantPathNode) ? host.(parent) : true
           end
         else false
         end
       end
     end
+
+    # Whether a copy may be one of a host or of the module: any receiver but a
+    # literal, a constant of another class, and a method that gives no class.
+    # @rbs receiver: Prism::Node?
+    # @rbs owner: String
+    # @rbs host: ^(untyped) -> bool
+    # @rbs values: Set[String]
+    #: (Prism::Node?, String, ^(untyped) -> bool, Set[String]) -> bool
+    def self.copies?(receiver, owner, host, values)
+      case receiver
+      when Prism::ConstantReadNode, Prism::ConstantPathNode then receiver.name.to_s == owner || host.(receiver)
+      when Prism::StringNode, Prism::InterpolatedStringNode, Prism::ArrayNode, Prism::HashNode then false
+      when Prism::CallNode then !(receiver.receiver.nil? && receiver.arguments.nil? && receiver.block.nil? && values.include?(receiver.name.to_s))
+      else true
+      end
+    end
+    private_class_method :copies?
+
+    # Whether a text may change the rules of the inflections after the boot, or
+    # under a condition that another process does not meet: it asks for them
+    # anywhere but in a statement at the top of a file that the boot ran, with
+    # no condition in the block.
+    # @rbs text: String
+    # @rbs booted: bool
+    #: (String, booted: bool) -> bool
+    def self.inflects?(text, booted:)
+      return false unless RULES.any? { text.include?(_1) }
+
+      tree = Prism.parse(text).value
+      return named_rules?([tree]) unless booted && tree.is_a?(Prism::ProgramNode)
+
+      tree.statements.body.any? do |statement|
+        next named_rules?([statement]) unless statement.is_a?(Prism::CallNode) && statement.name == :inflections && statement.receiver.is_a?(Prism::ConstantPathNode)
+
+        block = statement.block
+        inside = [statement.arguments].compact #: Array[Prism::Node]
+        if block.is_a?(Prism::BlockNode)
+          body = block.body
+          next true unless body.nil? || (body.is_a?(Prism::StatementsNode) && body.body.all? { |rule| rule.is_a?(Prism::CallNode) && rule.block.nil? && rule.receiver.is_a?(Prism::LocalVariableReadNode) && literals?(rule) })
+        elsif block then next true
+        end
+        named_rules?(inside)
+      end
+    end
+
+    # @rbs rule: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def self.literals?(rule)
+      (rule.arguments&.arguments || []).all? { |one| plain?(one) && one.compact_child_nodes.all? { |part| plain?(part) } }
+    end
+    private_class_method :literals?
+
+    # Whether a call or a word below the nodes is of the rules.
+    # @rbs nodes: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> bool
+    def self.named_rules?(nodes)
+      nodes.any? do |node|
+        nodes.concat(node.compact_child_nodes)
+        case node
+        when Prism::CallNode then RULES.include?(node.name.to_s)
+        when Prism::SymbolNode, Prism::StringNode then RULES.any? { node.unescaped.include?(_1) }
+        else false
+        end
+      end
+    end
+    private_class_method :named_rules?
 
     # Only a statement at the top, or in another such one, is sure to open
     # what it names, as for Outline.own_variable_sets.

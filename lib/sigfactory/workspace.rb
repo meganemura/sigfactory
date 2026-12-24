@@ -4250,7 +4250,12 @@ module Sigfactory
       kinds = facts.namespaces.to_h { [_1.name, _1.kind] }
       # A module's def of a call's name may come to a class or a string by a
       # mixin that runs later.
-      lent = Redefined.definitions(texts).select { |each| each.owners&.any? { kinds[_1.delete_prefix("::")] == "module" } }
+      definitions = Redefined.definitions(texts)
+      lent = definitions.select { |each| each.owners&.any? { kinds[_1.delete_prefix("::")] == "module" } }
+      aliases = texts.each_value.map { ClassNamed.aliases(_1) }.reduce(Set.new, :|) #: Set[String]
+      # A record that an association gives is no class, unless a text gives the
+      # name another method.
+      values = facts.models.flat_map { |model| model.associations.map(&:name) }.uniq.reject { |name| definitions.any? { ClosedWorld.gives?(_1, name) } }.to_set #: Set[String]
       texts.sort.flat_map do |path, text|
         ClassNamed.writes(text).filter_map do |write|
           row = facts.class_named.find { _1.owner == write.owner && _1.wording == write.wording }
@@ -4261,7 +4266,8 @@ module Sigfactory
           next unless (below - hosts).empty?
 
           last = hosts.to_set { _1.split("::").last.to_s }
-          next if texts.any? { |at, each| ClassNamed.adds?(each, write.owner.split("::").last.to_s, last, booted: booted.include?(at)) }
+          next if texts.any? { |at, each| ClassNamed.adds?(each, write.owner.split("::").last.to_s, last, booted: booted.include?(at), aliases:, values:) }
+          next if write.calls.intersect?(ClassNamed::INFLECTED) && texts.any? { |at, each| ClassNamed.inflects?(each, booted: booted.include?(at)) }
 
           names = [*write.calls, "class", *write.through.keys, write.method]
           near = [*CLASS_NAMING, write.owner, *hosts.flat_map { Receivers.ancestry(hierarchy.parents, _1).first }].to_set

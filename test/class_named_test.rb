@@ -28,7 +28,7 @@ class ClassNamedTest < Minitest::Test
     assert_nil second
     assert_equal ["MarksCard", "mark", 4, 5], [write.owner, write.method, write.defined, write.line]
     assert_equal({ "card_name" => 8, "plain_name" => 10 }, write.through)
-    assert_equal %("@" + to_s().remove("Card").delete_prefix("Shop").underscore()), write.wording
+    assert_equal %(mark > card_name > plain_name: "@" + to_s().remove("Card").delete_prefix("Shop").underscore()), write.wording
     assert_equal %w[to_s remove delete_prefix underscore], write.calls
   end
 
@@ -69,5 +69,32 @@ class ClassNamedTest < Minitest::Test
     assert adds.("Other.include(MarksCard)", false)
     refute adds.("class GiftCard < Card\n  include MarksCard\nend", true)
     refute adds.("Class.new\nGiftCard.new\nclass OtherCard < Card\nend", false)
+  end
+
+  # A copy of the class takes the name of the constant that it is put in.
+  def test_a_text_that_may_copy_the_class_or_the_module_is_named
+    adds = ->(text, booted: true) { Sigfactory::ClassNamed.adds?(text, "MarksCard", Set["GiftCard"], booted:, aliases: Set["Base"], values: Set["parcel"]) }
+
+    ["class GiftCard; def self.twin = clone; end", "def make; from = GiftCard; from.dup; end", "Twin = MarksCard.clone", "all.map(&:dup)", "GiftCard.public_send(:clone)",
+     "Base.dup", "card.class.clone", "class LateCard < Base\nend", "Class.new(Base)"].each { |text| assert adds.(text), text }
+    ["parcel.dup", "\"a\".dup", "Other.dup", "class LateCard < Other\nend"].each { |text| refute adds.(text), text }
+  end
+
+  def test_the_constants_that_say_nothing_of_their_class_are_named
+    { "Base = GiftCard" => ["Base"], "Shop::Base ||= pick" => ["Base"], "Object.const_set(:Base, GiftCard)" => ["Base"], "Object.const_set(name, GiftCard)" => ["*"],
+      "Base, Other = pair" => %w[Base Other], "LIMIT = 3\nNAMES = %w[a].freeze\nPair = Struct.new(:a)" => [] }.each do |text, names|
+      assert_equal names.to_set, Sigfactory::ClassNamed.aliases(text), text
+    end
+  end
+
+  def test_a_rule_of_the_inflections_counts_unless_the_boot_ran_it_with_no_condition
+    inflects = ->(text, booted: true) { Sigfactory::ClassNamed.inflects?(text, booted:) }
+    rule = "ActiveSupport::Inflector.inflections(:en) do |inflect|\n  inflect.irregular \"leaf\", \"leaves\"\n  inflect.uncountable %w[sheep]\nend\n"
+
+    refute inflects.(rule)
+    refute inflects.("def tax = 1")
+    assert inflects.(rule, booted: false)
+    ["#{rule.chomp} if Rails.env.test?", "if ENV[\"A\"]\n#{rule}end", "def learn\n#{rule}end", rule.sub("\"leaves\"", "ENV[\"A\"]"), rule.sub("\"leaves\"", "\"leaves\" if late?"),
+     "ActiveSupport::Inflector::Inflections.instance_or_fallback(:en).plural(/a/, \"b\")", "ActiveSupport::Inflector.send(:inflections)"].each { |text| assert inflects.(text), text }
   end
 end
