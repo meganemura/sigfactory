@@ -23,7 +23,7 @@ class FormAttributesTest < Minitest::Test
 
   # The gem writes for each type class what the contract holds it to.
   def test_the_types_are_the_ones_the_gem_reads
-    require_relative "../../../../../lib/sigfactory/forms"
+    require_relative "../../../../../lib/sigfactory/booted/forms"
     names = { "bool" => %w[FalseClass TrueClass] }
     Sigfactory::Forms::READS.each do |klass, type|
       seen = Contracts::FormAttributes::READS.fetch(klass.delete_prefix("ActiveModel::Type::").gsub(/(?<!^)([A-Z])/, '_\1').downcase)

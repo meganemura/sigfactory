@@ -48,6 +48,8 @@ module Sigfactory
 
     @hierarchy: Receivers::Hierarchy
 
+    @spread: Array[[ String, Integer ]]
+
     @passed: Array[[ String, Integer, String ]]
 
     @bare: bool
@@ -57,6 +59,8 @@ module Sigfactory
     @stops: Set[Symbol]
 
     @behind: Set[String]
+
+    @inside: Hash[String, Set[String]]
 
     @classes: Set[String]
 
@@ -72,6 +76,13 @@ module Sigfactory
     # of its own is on. A class below BasicObject has none of them, so its
     # method_missing gives the answer.
     BY_NAME: Array[String]
+
+    # The methods of Ruby's own collections that give an Array.
+    LISTING: Array[Symbol]
+
+    # What a text in backticks calls on self. The checkers type the text
+    # itself and name no method, so a definition on any class counts.
+    COMMAND: String
 
     # The last names of the modules whose methods may run on an object that
     # no class of the texts and no fact shows to hold them, or nil for any
@@ -190,11 +201,13 @@ module Sigfactory
     # : (Hash[String, String], Receivers::Hierarchy, Set[String], Set[String], Hash[String, String?]) -> Set[String]?
     def handed: (Hash[String, String], Receivers::Hierarchy, Set[String], Set[String], Hash[String, String?]) -> Set[String]?
 
-    # The last names of modules, with those of the modules that they hold.
+    # The last names of modules, with those of the modules that they hold, or
+    # nil for any. A concern that includes a concern does not hold it: Active
+    # Support puts both into the class later. So the texts say it too.
     # @rbs found: Set[String]
     # @rbs hierarchy: Receivers::Hierarchy
-    # : (Set[String], Receivers::Hierarchy) -> Set[String]
-    def holding: (Set[String], Receivers::Hierarchy) -> Set[String]
+    # : (Set[String], Receivers::Hierarchy) -> Set[String]?
+    def holding: (Set[String], Receivers::Hierarchy) -> Set[String]?
 
     # The last names of the modules that a text gives to an object by their
     # names, as `card.extend(MoneyHelper)` does. The boot may have run that
@@ -301,6 +314,19 @@ module Sigfactory
     # @rbs reached: Array[String]
     # : (String, Array[String]) -> String?
     def place: (String, Array[String]) -> String?
+
+    # Whether what a `*` in a list stands before is a list by its own text.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def listed?: (Prism::Node?) -> bool
+
+    # The place that gives some object a to_a which no signature of its class
+    # says, or nil. `[*box]` asks the object for it, and the checkers take the
+    # object itself for the element where its class has none. They see a def, an
+    # alias, and a module of the texts, and not what a definer, a delegator, or
+    # a method_missing answers.
+    # : () -> String?
+    def taken: () -> String?
 
     # The place in a class made from nothing that may answer the call, where
     # the class may hold the module that the call stands in, or stands below

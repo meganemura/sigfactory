@@ -1878,7 +1878,8 @@ module Sigfactory
     end
 
     # The diagnostics without the refusals of a nil that a test cannot read,
-    # since its class's `setup` writes the variable first (SetUp). The checker
+    # since its class's `setup` or the test itself writes the variable first
+    # (SetUp). The checker
     # reads the files that may hold one again, with a local that has no nil in
     # place of each such read.
     # @rbs project: Project
@@ -1901,7 +1902,8 @@ module Sigfactory
         typed.include?([owner, name]) && rows.any? && rows.all? { holds_value?(_1.type) } && above.intersect?(SetUp::CASES) &&
           code.values.sum { |text| text.scan(/\b#{Regexp.escape(owner.split("::").last.to_s)}\b/).size } == 1 && !written_above?(code, above - [owner], name)
       end #: ^(String, String) -> bool
-      read = files.transform_values { SetUp.new(_1, known) }
+      blocks = code.none? { |path, text| TestHelperSelf.test?(path) && text.include?(":abort") }
+      read = files.transform_values { SetUp.new(_1, known, blocks:) }
       texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
       return checked if texts.empty?
 
@@ -2402,7 +2404,8 @@ module Sigfactory
     def roots(json:)
       prepared = prepare(frozen: false) or return 2
       project, _, _, _, _, _, decisions = prepared
-      ranked = Unchecked.roots(project.queries(roots: true), Workspace.held_by(decisions.variables))
+      held = Workspace.held_by(decisions.variables)
+      ranked = Unchecked.roots(project.queries(roots: true), held, held.empty? ? {} : @workspace.safer_loads(project.checked_files))
       ranked.each do |row|
         @out.puts(json ? JSON.generate(row.to_h) : "#{row.count}  #{row.root}  #{row.reason}. #{row.fix}")
       end
@@ -2460,7 +2463,9 @@ module Sigfactory
     # the rest, unless all asks for each: an app with no RBS collection has
     # hundreds, and they would hide what the app can do something about.
     # A reason that holds many entries is printed once, at the first, for
-    # the same cause: one line of code can hold every method of a gem.
+    # the same cause: one line of code can hold every method of a gem. A
+    # parameter with an interface alone is not untyped, so those stand apart,
+    # after the rest of the app's own.
     # @rbs json: bool
     # @rbs all: bool
     #: (json: bool, ?all: bool) -> Integer
@@ -2512,9 +2517,19 @@ module Sigfactory
         guarding << [owner.delete_prefix("::"), Facts::Untyped.new(subject: "method #{name} (#{read.path}:#{read.line})", reason: read.reason, fix: nil, library: nil)]
       end
       entries = owned + unread + tests + raking + running + groups + guarding + unsettled(project, facts) + Signatures.untyped(facts, declared, sources, @workspace.contracts, decisions, written: written(project, facts, declared), calls: @workspace.module_calls(project.checked_files))
+      held_back = Workspace.held_by(decisions.variables)
+      safer = held_back.empty? ? {} : @workspace.safer_loads(project.checked_files) #: Hash[String, String]
+      unless safer.empty?
+        entries = entries.map do |owner, entry|
+          place = held_back.fetch([owner, entry.subject.delete_prefix("instance variable ")], nil)
+          [owner, place ? entry.with(fix: Workspace.freed_by(place, safer)) : entry] #: [String, Facts::Untyped]
+        end
+      end
       sorted = entries.each_with_index.sort_by { |(owner, _), index| [owner, index] }.map(&:first)
+      alone = Interfaces.alone(decisions)
       if json
         sorted.each { |owner, entry| @out.puts JSON.generate({ owner: owner, subject: entry.subject, reason: entry.reason, fix: entry.fix, library: entry.library }) }
+        alone.each { |entry| @out.puts JSON.generate(entry.to_h) }
         return 0
       end
 
@@ -2529,6 +2544,7 @@ module Sigfactory
         @out.puts "  fix: #{entry.fix}" if entry.fix
         causes[cause] = [] if held
       end
+      alone.each { @out.puts "#{_1.owner} #{_1.subject} has an interface alone, #{_1.interface}, since its class is not known: #{_1.reason}" }
       counted.group_by { |_, entry| entry.library.to_s }.sort.each do |library, found|
         @out.puts "#{library}: #{found.size} #{found.size == 1 ? "class or module" : "classes and modules"} that no signature the app reads declares, written untyped as the booted app reports them"
       end

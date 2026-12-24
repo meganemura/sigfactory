@@ -74,6 +74,12 @@ module Sigfactory
     # : (Hash[String, Prism::Node], Set[String]) -> Set[String]?
     def self.held: (Hash[String, Prism::Node], Set[String]) -> Set[String]?
 
+    # The last names of what the texts mix into each class or module, by its
+    # last name, with ANY for what no constant names.
+    # @rbs trees: Hash[String, Prism::Node]
+    # : (Hash[String, Prism::Node]) -> Hash[String, Set[String]]
+    def self.inside: (Hash[String, Prism::Node]) -> Hash[String, Set[String]]
+
     # @rbs node: Prism::Node?
     # : (Prism::Node?) -> String?
     def self.constant: (Prism::Node?) -> String?

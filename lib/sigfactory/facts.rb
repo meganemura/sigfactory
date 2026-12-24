@@ -16,7 +16,8 @@ module Sigfactory
   # whose code sigfactory reads and never runs, where the parts that only a
   # booted Rails app answers are empty.
   # held_constants are the constants of the app's classes that hold a plain
-  # value, each with the value's class, where no read that finds it can find
+  # value, or an object that Ruby's own `new` made, each with the value's
+  # class, where no read that finds it can find
   # a library's constant of the name. beside_constants names, for each, the
   # modules that would bring one with a later mixin. The class is no type yet: Workspace#with_checked puts the type
   # the texts settle in its place for a run (LiteralConstants), and drops
@@ -29,6 +30,7 @@ module Sigfactory
     :route_extensions, #: Array[String]
     :route_helpers, #: Array[String]
     :route_overrides, #: Hash[String, Array[String]]
+    :named_route_helpers, #: Array[String]
     :routes, #: Array[Facts::Route]
     :namespaces, #: Array[Facts::Namespace]
     :constants, #: Array[String]
@@ -62,6 +64,7 @@ module Sigfactory
     :name_definers, #: Array[NameDefiners::Definer]
     :nil_answers, #: Array[String]?
     :class_answers, #: Array[String]?
+    :other_holders, #: Array[String]
     :answers, #: Array[Facts::Answer]
     :infer_types, #: bool
     :check_templates, #: bool
@@ -84,7 +87,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 126 #: Integer
+    FORMAT = 128 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -1199,6 +1202,7 @@ end
         route_extensions: route_extensions,
         route_helpers: route_helpers,
         route_overrides: route_overrides,
+        named_route_helpers: named_route_helpers,
         routes: routes.map(&:to_h),
         namespaces: namespaces.map { Facts.namespace_value(_1) },
         constants: constants,
@@ -1243,6 +1247,7 @@ end
         name_definers: name_definers.map(&:to_h),
         nil_answers: nil_answers,
         class_answers: class_answers,
+        other_holders: other_holders,
         views: views.map { { owner: _1.owner, helpers: _1.helpers, helper_methods: _1.helper_methods.map(&:to_json_value) } },
         controllers: controllers.map { _1.to_h.merge(callbacks: _1.callbacks.map(&:to_h), arounds: _1.arounds.map(&:to_h), defined: _1.defined.transform_values(&:to_h)) },
         templates: templates.map(&:to_h),
@@ -1349,6 +1354,7 @@ end
           route_extensions: each("route_extensions") { _1.as(String) },
           route_helpers: each("route_helpers") { _1.as(String) },
           route_overrides: fetch("route_overrides", Hash).to_h { |name, held| [name, Reader.new(held, "facts.route_overrides[#{name.inspect}]").as(Array).map { |one| Reader.new(one, "facts.route_overrides[#{name.inspect}]").as(String) }] },
+          named_route_helpers: each("named_route_helpers") { _1.as(String) },
           routes: each("routes") { _1.route },
           namespaces: each("namespaces") { _1.namespace },
           constants: names("constants"),
@@ -1380,6 +1386,7 @@ end
           name_definers: each("name_definers") { _1.name_definer },
           nil_answers: self["nil_answers"].value.nil? ? nil : each("nil_answers") { _1.as(String) },
           class_answers: self["class_answers"].value.nil? ? nil : each("class_answers") { _1.as(String) },
+          other_holders: each("other_holders") { _1.as(String) },
           views: each("views") { View.new(owner: _1.fetch("owner", String), helpers: _1.each("helpers") { |name| name.as(String) }, helper_methods: _1.each("helper_methods") { |method| method.defined_method }) },
           controllers: each("controllers") { _1.controller },
           templates: each("templates") { _1.template },

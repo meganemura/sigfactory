@@ -306,7 +306,7 @@ class CollectionFlowTest < Minitest::Test
       refute_match(/@scopes: (?!::Array\[untyped\]$)/, text)
       assert_match(/def fresh: .* -> ::Array\[untyped\]$/, text)
       assert_match(/def append: \(list: ::Array\[untyped\], item: untyped\)/, text)
-      assert_match(/def mutate: \(::Sigfactory::_Needs_push list, untyped item\)/, text)
+      assert_match(/def mutate: \(::Array\[untyped\] list, untyped item\)/, text)
       assert_match(/def current_scope: .* -> untyped$/, text)
       assert_match(/def keyword: \[Value\] \(data: Value\)/, text)
       assert_match(/def record: .* -> untyped$/, text)
@@ -362,6 +362,26 @@ class CollectionFlowTest < Minitest::Test
       assert_match(/def read: .* -> untyped$/, text)
     end
   end
+  # A collection that no name of the def holds.
+  def test_a_collection_changed_in_the_block_that_has_it
+    changed = ["{ a: 1 }.tap { |h| h.default = \"s\" }[:c]", "{ a: 1 }.tap { it.default = \"s\" }[:c]", "[1].tap { |l| l.send(:push, \"s\") }.last",
+               "[1].tap(&method(:fill)).last", "[1].instance_eval { push(\"s\"); self }.last"]
+    kept = ["[1].tap { |l| l.size }.last", "[1].tap(&:size).last"]
+    Dir.mktmpdir do |root|
+      FileUtils.mkdir_p(File.join(root, "lib"))
+      File.write(File.join(root, "sample.gemspec"), "Gem::Specification.new { |s| s.name = 'sample' }")
+      File.write(File.join(root, "lib/sample.rb"), "class Sample\n#{[*changed, *kept].each_with_index.map { |code, at| "  def at#{at} = #{code}\n" }.join}\n  private\n\n  def fill(list) = list.push(\"s\")\nend\n")
+      status, _, err = Shop.sigfactory(root, "init")
+      assert_equal 0, status, err
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
+      status, _, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, err
+      text = File.read(File.join(root, "sig/sigfactory/sample.rbs"))
+      changed.each_with_index { |code, at| assert_match(/def at#{at}: .* -> untyped$/, text, code) }
+      kept.each_with_index { |code, at| assert_match(/def at#{changed.size + at}: .* -> \(::Integer \| nil\)$/, text, code) }
+    end
+  end
+
   def test_a_hash_literal_changed_through_another_name
     Dir.mktmpdir do |root|
       FileUtils.mkdir_p(File.join(root, "lib"))

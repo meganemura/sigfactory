@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require_relative "argument_answers"
+require_relative "block_answers"
 require_relative "captured_self"
 require_relative "controller_tests"
 require_relative "contracts"
@@ -1392,7 +1393,7 @@ module Sigfactory
     class Writer
       # What a decision holds for a method that gives back its argument, or
       # what a call on it gives.
-      GIVEN = [KeptArguments::TYPE, "#{KeptArguments::TYPE}?", ArgumentAnswers::TYPE].freeze #: Array[String]
+      GIVEN = [KeptArguments::TYPE, "#{KeptArguments::TYPE}?", ArgumentAnswers::TYPE, BlockAnswers::TYPE, "#{BlockAnswers::TYPE}?"].freeze #: Array[String]
 
       # @rbs @handed: Hash[String, Array[[[String, String], String]]]?
       # @rbs @mixing: Hash[String, Array[Facts::Namespace]]?
@@ -1754,7 +1755,8 @@ module Sigfactory
           side = method.singleton ? "." : "#"
           key = "#{method.owner}#{side}#{method.name}"
           open[key] = "another definition may answer in its place (#{method.replaced})" if method.replaced
-          [key, method.family.map { "#{_1}#{side}#{method.name}" }]
+          # One that stands behind the method answers no call that names it.
+          [key, method.ahead.map { "#{_1}#{side}#{method.name}" }]
         end #: Hash[String, Array[String]]
         makers = own_parameters.select { _1.name == "initialize" }
         makers.each do |method|
@@ -1894,6 +1896,14 @@ module Sigfactory
         end
       end
 
+      # The helpers of named routes that no other method of the booted app
+      # may answer for, as the checker names their methods.
+      #: () -> Array[String]
+      def plain_routes
+        names = @facts.named_route_helpers.reject { @facts.route_overrides.key?(_1) }
+        names.map { |name| "::#{name.end_with?("_path") ? ROUTE_PATHS : ROUTE_URLS}##{name}" }
+      end
+
       # Whether the signature of a model shows a method.
       # @rbs name: String
       # @rbs method: String
@@ -1995,7 +2005,12 @@ module Sigfactory
       #: (String) -> String
       def constant_type(path)
         type = @facts.held_constants[path]
-        type && (type == "bool" || type.start_with?("::")) ? type : "untyped"
+        return "untyped" unless type && (type == "bool" || type.start_with?("::"))
+
+        name = type[/\A::((?:\w|::)+)\z/, 1]
+        return type if name.nil? || type == "bool"
+
+        known?(name) ? instance(name) : "untyped"
       end
 
       # The helper module Rails includes in a test of Action View
@@ -3209,7 +3224,8 @@ module Sigfactory
         above unless above.nil? || GIVEN_NAMES.include?(above)
       end
 
-      # The public class methods of the app's own classes and modules, as
+      # The class methods of the app's own classes and modules, private ones
+      # too, since a library's module that goes into the class calls them, as
       # Parameters takes them, named `self.name`. A call reaches one on the
       # class, on a class that inherits it, or on a relation or collection
       # proxy of a model whose class answers the name with it: Active
@@ -3225,7 +3241,7 @@ module Sigfactory
         below = own.to_h { |name| [name, own.select { superclasses(_1).include?(name) }] }
         own.sort.flat_map do |owner|
           namespace_of(owner).defined_methods.filter_map do |method|
-            next unless method.singleton && method.visibility == "public"
+            next unless method.singleton && %w[public private].include?(method.visibility)
 
             name = method.name
             heirs = below.fetch(owner)
@@ -3475,6 +3491,8 @@ module Sigfactory
       #: (String, String, bool, Hash[String, Set[String]]) -> bool
       def behind?(owner, other, singleton, mixing)
         return true if superclasses(owner).include?(other)
+        # The facts name no superclass where it is Object.
+        return true if other == "Object" && namespace_named(owner)&.kind == "class" && !OBJECT_ANCESTORS.include?(owner)
         return false if singleton || !lineage([owner]).include?(other)
 
         carrying = holders.fetch([other, :instance], Set.new).select { _2 == :instance }.to_set(&:first)
@@ -4790,6 +4808,62 @@ module Sigfactory
       #: (String) -> String?
       def params_scope(owner)
         "::#{PARAMS_SCOPE}" if @facts.endpoints&.scopes&.include?(owner) && known?(PARAMS_SCOPE)
+      end
+
+      # Whether the rounds type the reader of an attribute of a subclass of
+      # ActiveSupport::CurrentAttributes: the reader's type comes from its
+      # writes (CurrentAttributes), through a decision the rounds hold, so
+      # generated_methods takes it from result_type. The writer takes no
+      # value and is untyped.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      #: (String, Facts::Method) -> bool
+      def current_attribute?(owner, method)
+        !method.name.end_with?("=") && superclasses(owner).include?(CURRENT_ATTRIBUTES)
+      end
+
+      # The attributes of every subclass of ActiveSupport::CurrentAttributes
+      # the app defines, each as a reader Rails generates on the instance
+      # and on the class. The rounds type the reader from its writes
+      # (CurrentAttributes), under a hidden signature alone.
+      # @rbs stated: Hash[String, CurrentAttributes::Stated]
+      #: (Hash[String, CurrentAttributes::Stated]) -> Array[CurrentAttributes::Attribute]
+      def current_attributes(stated)
+        spaces = @facts.namespaces.select { !outside?(_1.name) && _1.kind == "class" && superclasses(_1.name).include?(CURRENT_ATTRIBUTES) }
+        spaces.flat_map do |space|
+          on_class, on_instance = space.generated_methods.partition(&:singleton).map { |made| made.map(&:name) } #: [Array[String], Array[String]]
+          names = (on_class & on_instance).select { on_class.include?("#{_1}=") }
+          said = stated.fetch(space.name) { CurrentAttributes::Stated.new(names: Set.new, handing: Set.new) }
+          names.sort.map { CurrentAttributes::Attribute.new(owner: "::#{space.name}", name: _1, open: current_open(space, _1, said, spaces)) }
+        end
+      end
+
+      # The names of the methods that the app's files define on the class.
+      # @rbs owner: String
+      #: (String) -> Array[String]
+      def own_names(owner) = namespace_named(owner)&.defined_methods.to_a.map(&:name)
+
+      # Why the texts do not show every write of an attribute, nil where they
+      # may: what its class, a class below, or a module of either defines.
+      # @rbs space: Facts::Namespace
+      # @rbs name: String
+      # @rbs stated: CurrentAttributes::Stated
+      # @rbs spaces: Array[Facts::Namespace]
+      #: (Facts::Namespace, String, CurrentAttributes::Stated, Array[Facts::Namespace]) -> String?
+      def current_open(space, name, stated, spaces)
+        return "no plain statement of #{space.name} names #{name}" unless stated.names.include?(name)
+
+        below = spaces.select { superclasses(_1.name).include?(space.name) }
+        mixed = [space, *below].flat_map { _1.includes + _1.extends + _1.prepends }.uniq.filter_map { namespace_named(_1) }
+        [space, *below, *mixed].each do |each|
+          own = each.defined_methods.find do |method|
+            next unless [name, "#{name}="].include?(method.name)
+
+            !(each.equal?(space) && !method.singleton && method.name.end_with?("=") && stated.handing.include?(name))
+          end
+          return "#{each.name} defines #{own.name} itself" if own
+        end
+        nil
       end
 
       private
@@ -7024,6 +7098,7 @@ module Sigfactory
             @writer.from_body(@name, method)
             next "#{head}[#{KeptArguments::TYPE}] (#{KeptArguments::TYPE}) #{block} -> #{KeptArguments::TYPE}"
           end
+          block = BlockAnswers.block(block) if given&.delete_suffix("?") == BlockAnswers::TYPE
           @writer.from_body(@name, method) if own && !initialize
           @writer.from_calls(@name, method) if own
           result = initialize ? "void" : given || @writer.result_type(@name, method) || "untyped"
@@ -7085,13 +7160,18 @@ module Sigfactory
           # decide.
           forwarded = @writer.answered_on_class?(@name, method)
           @writer.from_body(@name, method) if forwarded
+          # An attribute's reader returns what every write stores, or nil,
+          # which the rounds hold as a decision (CurrentAttributes), typed
+          # only through a hidden mark that clear_current later removes,
+          # so a direct read of the reader is untyped in the file.
+          attribute = @writer.current_attribute?(@name, method)
           if (typed = @writer.form_method(@name, method))
             next "#{typed.fetch(:pure) ? "%a{pure} " : ""}def #{name}: #{typed.fetch(:type)}"
           end
           if (typed = @writer.graphql_reader(@name, method))
             next "%a{pure} def #{name}: #{typed}"
           end
-          result = (@writer.result_type(@name, method) if forwarded) || "untyped"
+          result = (@writer.result_type(@name, method) if forwarded || attribute) || "untyped"
           "#{"private " if method.visibility == "private"}def #{"self." if method.singleton}#{name}: #{Signatures.parameters(method.parameters)} #{@writer.endpoint_block(@name, method) || BLOCK} -> #{result}"
         end
       end

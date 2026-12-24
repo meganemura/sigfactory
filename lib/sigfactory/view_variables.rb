@@ -10,6 +10,7 @@ require_relative "assigned"
 require_relative "results"
 require_relative "templates"
 require_relative "closed_world"
+require_relative "outside_renders"
 
 module Sigfactory
   # Decides the type of each instance variable a template reads, from the
@@ -69,9 +70,11 @@ module Sigfactory
   # the view classes out. It knows Prism and the facts, and nothing of
   # the checker or files.
   module ViewVariables
-    # The variables Action Controller keeps out of the view: each of its
-    # protected instance variables starts with an underscore.
-    PROTECTED = /\A@_/ #: Regexp
+    # The variables no controller gives the view: the protected ones of
+    # Action Controller, which start with an underscore, and the buffer that
+    # Action View sets on the view itself and the code of every ERB template
+    # ends with. The buffer is no variable of the app's, so it is no row.
+    PROTECTED = /\A@(?:_|output_buffer\z)/ #: Regexp
 
     # The calls that end the request without a render of the action's
     # template, as a `return` after them does.
@@ -89,6 +92,11 @@ module Sigfactory
     # The templates Action View may take as a layout: one looked up under
     # `layouts/`, or named by a path this matches (Layouts#_normalize_layout).
     LAYOUT = /\blayouts/ #: Regexp
+
+    # The calls on self that render the page of the action that runs.
+    DEFAULTS = %i[default_render respond_with].freeze #: Array[Symbol]
+    # The calls on self that can render a page.
+    SELF_RENDERS = [*OutsideRenders::RENDERS, *DEFAULTS, :respond_to, :mail].freeze #: Array[Symbol]
 
     # Macros whose symbol argument names a callback Rails runs. A
     # `skip_*` does not call the method; it still names it, so a symbol
@@ -395,8 +403,10 @@ module Sigfactory
       # @rbs @templates: Array[Facts::Template]
       # @rbs @rows: Hash[[String, String], Results::Variable]
       # @rbs @code: Assigned::Code
+      # @rbs @ahead: WrittenFirst?
       # @rbs @texts: Hash[String, String]
       # @rbs @sites: Array[Site]
+      # @rbs @moved: bool
       # @rbs @actions: Hash[String, Set[[String, Integer]]]
       # @rbs @controllers: Hash[String, Facts::Controller]
       # @rbs @read: Hash[String, Set[String]]
@@ -411,8 +421,10 @@ module Sigfactory
       # @rbs facts: Facts
       # @rbs templates: Array[Facts::Template]
       # @rbs replaced: Set[Symbol]?
-      #: (Hash[String, String], Facts, Array[Facts::Template], ?replaced: Set[Symbol]?) -> void
-      def initialize(texts, facts, templates, replaced: nil)
+      # @rbs ahead: WrittenFirst? -- which before_action writes a variable, by the def the booted app runs
+      #: (Hash[String, String], Facts, Array[Facts::Template], ?replaced: Set[Symbol]?, ?ahead: WrittenFirst?) -> void
+      def initialize(texts, facts, templates, replaced: nil, ahead: nil)
+        @ahead = ahead
         @writes = {}
         @facts = facts
         @templates = templates.select(&:code)
@@ -429,6 +441,8 @@ module Sigfactory
           [controller.name, places.to_set]
         end
         @sites = texts.sort.flat_map { |path, text| sites(path, Prism.parse(text).value, nil, nil) }
+        @sites.concat(outside_sites)
+        @moved = texts.any? { |_, text| OutsideRenders.moves_pages?(text) }
         @read = {}
         @written = Set.new
         @templates.each do |template|
@@ -478,6 +492,43 @@ module Sigfactory
 
       private
 
+      # The renders that no action and no method on self runs, each in no def,
+      # so that no write comes before it. It counts as a render of every page
+      # it can name, and one that a send runs names none.
+      #: () -> Array[Site]
+      def outside_sites
+        texts = @texts.merge(@templates.to_h { [_1.path, _1.code.to_s] })
+        found = texts.sort.flat_map { |path, text| OutsideRenders.scan(text).map { [path, _1] } } #: Array[[String, OutsideRenders::Found]]
+        handed = found.any? { |_, each| !each.named } && texts.each_value.any? { OutsideRenders.hands_on?(_1) }
+        found.filter_map do |path, each|
+          next unless each.named || handed
+
+          target = each.sent ? Target.new(kind: :unknown, name: nil) : ViewVariables.target(each.call)
+          # Which views a partial runs in, the facts say.
+          next if target.kind == :other
+
+          Site.new(call: each.call, path:, owner: rendering(each.call), def_node: nil, target:)
+        end
+      end
+
+      # The one controller that the first constant of a render's receiver
+      # names, as in `HeldController.renderer.render(:show)`.
+      # @rbs call: Prism::CallNode
+      #: (Prism::CallNode) -> String?
+      def rendering(call)
+        receiver = root(call)
+        return nil unless receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)
+
+        named = "::#{receiver.slice.delete_prefix("::")}"
+        found = @controllers.keys.select { _1.end_with?(named) }
+        found.first if found.one?
+      end
+
+      # What the first call of a chain stands on.
+      # @rbs node: Prism::Node?
+      #: (Prism::Node?) -> Prism::Node?
+      def root(node) = node.is_a?(Prism::CallNode) ? root(node.receiver) : node
+
       # The type of the variable in the view, or nil and the reason.
       # @rbs view: String
       # @rbs members: Array[Facts::Template]
@@ -486,6 +537,7 @@ module Sigfactory
       def decide(view, members, name)
         left = "so sigfactory leaves it untyped"
         return [nil, "a template writes it too, #{left}"] if @written.include?(name)
+        return [nil, "a text of the app changes the folders a controller finds its pages in, #{left}"] if @moved
 
         helper = helper_writing(members, name)
         return [nil, "the helper #{helper} writes it on the view, #{left}"] if helper
@@ -587,9 +639,12 @@ module Sigfactory
         mailer = mailer?(owner)
         return safe_layout(template, name, owner, mailer) if full.match?(LAYOUT)
         family = family(owner)
+        others = running(template, controller, action, family)
+        return [nil, others] if others.is_a?(String)
+
         @sites.each do |site|
           next unless renders?(site, full, action, family)
-          next if in_action?(site, owner)
+          next if [controller, *others].any? { |each| in_action?(site, each.name) }
           next if allowed_outside?(site, name, owner, full, action)
           helper = allowed_helper?(site, name, owner, template, full, action)
           next if helper == true
@@ -600,12 +655,43 @@ module Sigfactory
 
           return [nil, "#{place} renders #{template.path} outside an action of #{owner.delete_prefix("::")}"]
         end
-        descendant = @controllers.values.find { _1.name != owner && family.include?(_1.name) && _1.actions.include?(action) }
-        if descendant
-          return [nil, "#{descendant.name.delete_prefix("::")} runs the action #{action} too"]
+        owners, reason = page_actions(controller, full, action, name, mailer, template.path)
+        return [nil, reason] unless owners
+
+        others.each do |each|
+          found, reason = page_actions(each, full, action, name, mailer, template.path)
+          return [nil, reason] if found.nil? && reason != unrendered(each.name, template.path)
+
+          owners += found.to_a
         end
-        page_actions(controller, full, action, name, mailer, template.path)
+        [owners, nil]
       end
+
+      # The other controllers that render the owner's page, or the reason one
+      # may that the facts do not name. A controller finds a page in its own
+      # folder and in those of the classes above it, so one below the owner
+      # may render the page and one above it may not, and the booted app says
+      # which do for an action of the page's name.
+      # @rbs template: Facts::Template
+      # @rbs controller: Facts::Controller
+      # @rbs action: String
+      # @rbs family: Set[String]
+      #: (Facts::Template, Facts::Controller, String, Set[String]) -> (Array[Facts::Controller] | String)
+      def running(template, controller, action, family)
+        owner = controller.name
+        near = @controllers.values.select { _1.name != owner && family.include?(_1.name) }.sort_by(&:name)
+        listed = template.default_render
+        unless listed.include?("#{owner}##{action}")
+          first = near.find { _1.actions.include?(action) }
+          return "#{first.name.delete_prefix("::")} runs the action #{action} too" if first
+        end
+        near.select { |each| listed.include?("#{each.name}##{action}") || (!each.actions.include?(action) && @code.descends?(each.name, owner)) }
+      end
+
+      # @rbs owner: String
+      # @rbs path: String
+      #: (String, String) -> String
+      def unrendered(owner, path) = "no action of #{owner.delete_prefix("::")} renders #{path}"
 
       # @rbs controller: Facts::Controller
       # @rbs full: String
@@ -637,7 +723,7 @@ module Sigfactory
           reached = true
           return [nil, "the action #{action}, which only the template makes, can render it before a write"] unless entered?(controller, action, name)
         end
-        return [nil, "no action of #{owner.delete_prefix("::")} renders #{path}"] unless reached
+        return [nil, unrendered(owner, path)] unless reached
 
         [[owner], nil]
       end
@@ -676,6 +762,8 @@ module Sigfactory
       # @rbs name: String
       #: (Facts::Controller, String) -> bool
       def always_entered?(controller, name)
+        return true if @ahead&.enters?(controller.name, nil, name)
+
         verdict = Assigned::Verdict.new(@code, @facts.controllers, controller.name, name.to_sym)
         constructor = @code.find(controller.name, :initialize)
         if constructor
@@ -735,7 +823,7 @@ module Sigfactory
       #: (Facts::Controller, String, Assigned::Def, Array[Prism::CallNode], bool, String) -> String?
       def written_at(controller, action, found, probes, ends, name)
         where = "#{controller.name.delete_prefix("::")}##{action}"
-        unknown = probes.find { |call| call.name == :render && ViewVariables.target(call).kind == :unknown }
+        unknown = probes.find { |call| OutsideRenders::RENDERS.include?(call.name) && ViewVariables.target(call).kind == :unknown }
         return "#{found.path}:#{unknown.location.start_line} renders a template the text does not name" if unknown
 
         verdict = Assigned::Verdict.new(@code, @facts.controllers, controller.name, name.to_sym)
@@ -761,6 +849,8 @@ module Sigfactory
       # @rbs name: String
       #: (Facts::Controller, String, String) -> bool
       def entered?(controller, action, name)
+        return true if @ahead&.enters?(controller.name, action, name)
+
         verdict = Assigned::Verdict.new(@code, @facts.controllers, controller.name, name.to_sym)
         constructor = @code.find(controller.name, :initialize)
         if constructor
@@ -1640,8 +1730,11 @@ module Sigfactory
           return node.compact_child_nodes.flat_map { sites(path, _1, owner, node.receiver ? nil : node, nesting) }
         when Prism::CallNode
           found = [] #: Array[Site]
-          if (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)) && %i[render respond_to mail].include?(node.name)
-            target = node.name == :render ? ViewVariables.target(node) : Target.new(kind: :other, name: nil)
+          if (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)) && SELF_RENDERS.include?(node.name)
+            target = if OutsideRenders::RENDERS.include?(node.name) then ViewVariables.target(node)
+                     elsif DEFAULTS.include?(node.name) then Target.new(kind: :default, name: nil)
+                     else Target.new(kind: :other, name: nil)
+                     end
             found << Site.new(call: node, path:, owner:, def_node:, target:)
           end
           return found + node.compact_child_nodes.flat_map { sites(path, _1, owner, def_node, nesting) }

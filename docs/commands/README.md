@@ -131,6 +131,14 @@ This is a statement about the models, not an inferred type: the value could be a
 
 Lists what sigfactory leaves untyped, why, and what the app can do about it, grouped by class or module. A reason that holds more than three entries is printed once, at the first of them, with three of the entries and how many it holds. `--all` prints each entry on its own line. `--json` prints one object per entry with `owner`, `subject`, `reason`, and `fix`.
 
+A parameter that has [an interface](../signatures/README.md#parameters-with-an-interface-of-what-the-body-asks) and no class is not untyped. These come after the untyped entries of the app, one line each, with the reason no class is known:
+
+```
+Greeting parameter person of method heading has an interface alone, ::Sigfactory::_Needs_name, since its class is not known: the value passed at app/models/greeting.rb:10 is untyped
+```
+
+`--json` prints them last, as objects with `owner`, `subject`, `interface`, and `reason`.
+
 ## `sigfactory assumed [--json] [PATH ...]`
 
 Lists what `check` let pass on something it took for granted and cannot show. Nothing in the list is an error.

@@ -62,7 +62,7 @@ end
 After that come the values passed to partials, and the arguments and return values of methods.
 
 **Haru**: For arguments, sigfactory now collects the calls and takes the class from them, as in chat 9.
-Where it cannot find every call, we are trying the `interface`. It finds wrong calls. But it does not say the class, so it gives us no more names to rename.
+Where it cannot find every call, it writes an `interface`. That finds wrong calls. But it does not say the class, so it gives us no more names to rename.
 
 **Sora**: And the false findings?
 

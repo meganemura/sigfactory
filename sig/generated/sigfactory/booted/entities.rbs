@@ -1,0 +1,84 @@
+# Generated from lib/sigfactory/booted/entities.rb with RBS::Inline
+
+module Sigfactory
+  # Reads which names each Grape entity of the booted app surely sends to
+  # the object it is given, and what its documentation says of their
+  # values. It runs inside the app, beside Endpoints. It asks the
+  # exposures and never the text, so inherited and nested ones are there
+  # already. It says nothing of the objects and writes no signature.
+  #
+  # A name that a working request may leave unread is not in the answer,
+  # since a finding on code that works is worse than a miss.
+  module Entities
+    MODULE_NAME: UnboundMethod
+
+    # The options that let an exposure go unread, or read without a raise.
+    CONDITIONS: Array[Symbol]
+
+    # The formats of Grape that read an entity.
+    READING: Array[Symbol]
+
+    # Whether each endpoint presents an object as Grape itself does, and
+    # each entity by name with what it reads; nil where the app has no
+    # entity. An entity that decides for itself what it reads is listed
+    # with a reason and no names.
+    # : () -> Array[Hash[Symbol, untyped]]?
+    def self.read: () -> Array[Hash[Symbol, untyped]]?
+
+    # The classes whose objects answer a name in method_missing, which no
+    # signature shows, as a SimpleDelegator does. Exception's own in Ruby
+    # answers none. Active Record's own answers
+    # only the names of a record's attributes, which the facts hold, or
+    # those a query made.
+    # : () -> Array[String]
+    def self.answering: () -> Array[String]
+
+    # Why present may not send the exposures of an entity, or nil: it is
+    # not the one Grape defines, or a format of an API does not read them.
+    # : () -> String?
+    def self.presented_otherwise: () -> String?
+
+    # Why the entity may read other names than its exposures say, or nil:
+    # it replaces a method of Grape::Entity, or wraps a list in a hash.
+    # @rbs entity: untyped
+    # @rbs base: untyped
+    # : (untyped, untyped) -> String?
+    def self.unlike: (untyped, untyped) -> String?
+
+    # The names the entity sends to its object, each with the entity that
+    # presents its value (using) or the type its documentation gives.
+    # @rbs entity: untyped
+    # : (untyped) -> Array[Hash[Symbol, untyped]]
+    def self.reads: (untyped) -> Array[Hash[Symbol, untyped]]
+
+    # The exposures that every request reads from the object. The last of
+    # those with one key can take the place of the others unread.
+    # @rbs exposures: untyped
+    # : (untyped) -> Array[untyped]
+    def self.sure: (untyped) -> Array[untyped]
+
+    # The entity a value is presented with, by name.
+    # @rbs exposure: untyped
+    # : (untyped) -> String?
+    def self.using: (untyped) -> String?
+
+    # The type the documentation gives the value as it is, by its name.
+    # @rbs exposure: untyped
+    # : (untyped) -> String?
+    def self.documented: (untyped) -> String?
+
+    # @rbs exposure: untyped
+    # : (untyped) -> Hash[Symbol, untyped]
+    def self.options: (untyped) -> Hash[Symbol, untyped]
+
+    # @rbs mod: untyped
+    # : (untyped) -> String?
+    def self.name: (untyped) -> String?
+
+    # Whether the entity is still the one its name gives, since a reload
+    # leaves the old class behind.
+    # @rbs entity: untyped
+    # : (untyped) -> bool
+    def self.named?: (untyped) -> bool
+  end
+end

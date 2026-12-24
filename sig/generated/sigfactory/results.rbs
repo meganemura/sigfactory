@@ -602,7 +602,9 @@ module Sigfactory
     # : (Receivers::Hierarchy, String, String) -> bool
     def self.unmixed?: (Receivers::Hierarchy, String, String) -> bool
 
-    # The modules the classes mix in, and the modules those mix in.
+    # The modules the classes mix in, those that a class of a library above
+    # them does because the project's code told it to, and the modules those
+    # mix in.
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs classes: Array[String]
     # : (Receivers::Hierarchy, Array[String]) -> Set[String]

@@ -59,8 +59,8 @@ class ViewVariablesTest < Minitest::Test
   end
 
   def facts(controllers)
-    view = Sigfactory::Facts::View.new(owner: "::ParcelsController", helpers: [], helper_methods: [])
-    Shop.facts.with(controllers: [*Shop.facts.controllers, *controllers], views: [*Shop.facts.views, view])
+    views = ["::ParcelsController", *controllers.map(&:name)].uniq.map { Sigfactory::Facts::View.new(owner: _1, helpers: [], helper_methods: []) }
+    Shop.facts.with(controllers: [*Shop.facts.controllers, *controllers], views: [*Shop.facts.views, *views])
   end
 
   def row(type, owner: "::ParcelsController", name: "@parcel", reason: nil)
@@ -91,6 +91,72 @@ class ViewVariablesTest < Minitest::Test
     type, reason = decide([page], files:).fetch([VIEW, "@parcel"])
     assert_nil type
     assert_match(/can end before it writes/, reason)
+  end
+
+  def test_a_render_that_no_action_runs_first_keeps_the_page_untyped
+    page = template("app/views/parcels/show.html.erb", "@parcel.weight\n")
+    gate = ->(body) { PARCELS.sub("  before_action :find_parcel, only: [:edit]", "  prepend_before_action :gate").sub("  private\n", "  private\n\n  def gate = #{body}\n") }
+    found = ->(text: PARCELS, files: {}) { decide([page], text:, files:).fetch([VIEW, "@parcel"]).first }
+
+    ["default_render", "render_to_string", "respond_with(1)", "render_to_body", "render_to_string(:show)"].each { |body| assert_nil found.(text: gate.(body)), body }
+    assert_equal "::Parcel", found.(text: gate.("render_to_string(plain: \"a\")"))
+    ["ParcelsController.render(:show)", "ActionController::Base.render(template: \"parcels/show\")", "ParcelsController.renderer.new.then { |one| one.render(name) }",
+     "ParcelsController.public_send(:render, :show)"].each { |body| assert_nil found.(files: { "app/models/more.rb" => "def run(name) = #{body}\n" }), body }
+    ["ParcelsController.render(:index)", "ParcelsController.render(partial: \"parcels/row\")", "markdown.render(name)"].each { |body| assert_equal "::Parcel", found.(files: { "app/models/more.rb" => "def run(name) = #{body}\n" }), body }
+    assert_nil found.(files: { "app/models/more.rb" => "def run(page, name) = page.render(name)\n", "app/models/give.rb" => "More.new.run(ParcelsController, :show)\n" })
+    assert_nil found.(files: { "app/controllers/other_controller.rb" => "class OtherController < ApplicationController\n  def self.local_prefixes = [\"parcels\"]\nend\n" })
+  end
+
+  SMALL = <<~RUBY
+    class SmallParcelsController < ParcelsController
+      def index
+        @parcel = 1
+      end
+    end
+  RUBY
+
+  # The parcels controller with one below it, which runs the actions it is
+  # given and shares what it inherits.
+  def two(actions, text = SMALL)
+    first = controller(PARCELS, %w[show index edit update])
+    own = text.lines.index { _1.include?("def index") }
+    defined = own ? first.defined.merge("index" => Sigfactory::Facts::Place.new(path: "app/controllers/small_parcels_controller.rb", line: own + 1)) : first.defined
+    [first, first.with(name: "::SmallParcelsController", actions:, defined:)]
+  end
+
+  def small(page, listed, actions: %w[show index edit update], rows: [row("::Parcel"), row("::Integer", owner: "::SmallParcelsController")], text: SMALL)
+    decide([page.with(default_render: listed)], controllers: two(actions, text), rows:, files: { "app/controllers/small_parcels_controller.rb" => text })
+  end
+
+  def test_a_controller_below_that_renders_the_page_gives_its_type_too
+    page = template("app/views/parcels/show.html.erb", "@parcel.weight\n")
+
+    assert_equal ["::Integer | ::Parcel", nil], small(page, %w[::ParcelsController#show ::SmallParcelsController#show]).fetch([VIEW, "@parcel"])
+    index = template("app/views/parcels/index.html.erb", "@parcel.weight\n")
+    assert_nil small(index, %w[::ParcelsController#index ::SmallParcelsController#index]).fetch([VIEW, "@parcel"]).first
+  end
+
+  def test_a_controller_above_or_with_a_page_of_its_own_renders_none
+    page = template("app/views/small_parcels/index.html.erb", "@parcel.weight\n", owners: ["::SmallParcelsController"])
+    listed = page.with(default_render: %w[::SmallParcelsController#index])
+    row = ->(one) { decide([one], controllers: two(%w[index]), rows: [row("::Integer", owner: "::SmallParcelsController")], files: { "app/controllers/small_parcels_controller.rb" => SMALL }) }
+
+    assert_equal ["::Integer"], row.(listed).values.map(&:first)
+    assert_equal ["ParcelsController runs the action index too, #{LEFT}"], row.(page).values.map(&:last), "a page the booted app lists for no controller"
+    show = template("app/views/parcels/show.html.erb", "@parcel.weight\n")
+    assert_equal ["::Parcel", nil], small(show, %w[::ParcelsController#show]).fetch([VIEW, "@parcel"])
+  end
+
+  def test_what_the_booted_app_says_of_a_callback_counts_as_a_write
+    page = template("app/views/parcels/index.html.erb", "@parcel.weight\n")
+    texts = { "app/controllers/parcels_controller.rb" => PARCELS }
+    ask = lambda do |action|
+      ahead = Struct.new(:action) { def enters?(owner, one, name) = [owner, one, name] == ["::ParcelsController", action, "@parcel"] }.new(action)
+      Sigfactory::ViewVariables::Decision.new(texts, facts([controller(PARCELS, %w[show index edit update])]), [page], ahead:).variables([row("::Parcel")], []).map(&:type)
+    end
+
+    assert_equal ["::Parcel"], ask.("index")
+    assert_equal [nil], ask.("show")
   end
 
   def test_a_return_to_the_action_needs_a_write
@@ -468,6 +534,14 @@ end
 
     found = decide(pages, text:, files:)
     assert_match(/renders a template the text does not name, #{LEFT}\z/, found.fetch([VIEW, "@parcel"]).last)
+  end
+
+  # The code of a compiled ERB template ends with a read of the buffer that
+  # Action View writes to, which no controller writes.
+  def test_the_buffer_of_action_view_is_no_variable_of_the_app
+    page = template("app/views/parcels/show.html.erb", "@output_buffer.safe_append=(@parcel.to_s);\n@output_buffer\n")
+
+    assert_equal [[VIEW, "@parcel"]], decide([page]).keys
   end
 
   def test_a_public_send_of_the_helper_stays_untyped

@@ -229,6 +229,15 @@ sigfactory が `untyped` のまま残した箇所、その理由、アプリ側�
 `--all` を付けると 1 項目ずつ表示します。
 `--json` を付けると 1 項目につき 1 オブジェクトを出力し、`owner`、`subject`、`reason`、`fix` を含みます。
 
+interface だけが付き、クラスが決まらない引数は `untyped` ではありません。
+アプリの `untyped` の項目の後に、interface 名とクラスが決まらない理由を 1 行ずつ表示します。
+
+```
+Greeting parameter person of method heading has an interface alone, ::Sigfactory::_Needs_name, since its class is not known: the value passed at app/models/greeting.rb:10 is untyped
+```
+
+`--json` ではこれらを最後に、`owner`、`subject`、`interface`、`reason` を持つオブジェクトとして出力します。
+
 ## `sigfactory assumed [--json] [PATH ...]`
 
 `check` が前提を置いて通した箇所を一覧表示します。

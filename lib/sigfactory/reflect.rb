@@ -6,9 +6,9 @@ require "pathname"
 require "ripper"
 require "yaml"
 require_relative "inputs"
-require_relative "recorders"
-require_relative "schema_file"
-require_relative "handed_locals"
+require_relative "booted/recorders"
+require_relative "booted/schema_file"
+require_relative "booted/handed_locals"
 
 # Reads the facts of a booted Rails app: its models, each attribute's Ruby
 # types, its associations, enums, and scopes, the shape of every class and
@@ -371,25 +371,27 @@ def self.check_scripts = @check_scripts
       endpoints = endpoints(root)
       forms = forms(root)
       graphql = graphql()
+      held = reader.held_constants
       facts = {
-        sigfactory: 126,
+        sigfactory: 128,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
         inputs: inputs.to_h,
         route_helpers: helpers_of_routes,
         route_overrides: route_overrides(helpers_of_routes),
+        named_route_helpers: named_route_helpers(helpers_of_routes),
         route_extensions: reader.route_extensions.sort,
         routes: routes(root),
         namespaces: namespaces,
         constants: reader.values,
-        held_constants: reader.held_constants,
+        held_constants: held,
         beside_constants: reader.beside_constants,
         models: read.map(&:last),
         tableless: tableless.map { { name: _1.name, table: _1.table_name } },
         unloaded: (ignored = unloaded(root, inputs)),
         required: ignored & ran,
-        outside: declared && reader.outside(namespaces, declared, (referenced || []).filter_map { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) } - untyped_constants +
+        outside: declared && reader.outside(namespaces, declared, (held.values.uniq - Namespaces::PLAIN.map(&:name)) + (referenced || []).filter_map { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) } - untyped_constants +
                                                                     patches.flat_map { [*_1[:includes], *_1[:extends]] } +
                                                                     view_classes.flat_map { _1[:helpers] } + value_classes(read.map(&:last)) +
                                                                     library.map { Namespaces::MODULE_NAME.bind_call(_1) } +
@@ -462,6 +464,7 @@ def self.check_scripts = @check_scripts
       facts[:library_files] = declared && library_files(asked["library_files"], reader, declared, (_ = facts[:outside]) || [])
       # It loads every class of Rails, which no other fact may see.
       facts[:stand_ins] = stand_ins
+      facts[:other_holders] = other_holders
       facts[:core_places] = asked["core_places"] && { asked: asked["core_places"].fetch("asked"), replaced: replaced_core(asked["core_places"].fetch("methods")) }
       # After all of the library code: a part of it may add a method to nil.
       facts[:nil_answers] = nil_answers
@@ -511,7 +514,7 @@ def self.check_scripts = @check_scripts
     def self.forms(root)
       return nil unless Sigfactory.infer_types
 
-      require_relative "forms"
+      require_relative "booted/forms"
       Forms.read(root)
     end
 
@@ -522,7 +525,7 @@ def self.check_scripts = @check_scripts
     def self.graphql
       return nil unless Sigfactory.infer_types
 
-      require_relative "graphql_arguments"
+      require_relative "booted/graphql_arguments"
       GraphqlArguments.read
     end
 
@@ -547,8 +550,8 @@ def self.check_scripts = @check_scripts
     # @rbs root: String
     #: (String) -> Hash[Symbol, untyped]?
     def self.endpoints(root)
-      require_relative "endpoints"
-      require_relative "entities"
+      require_relative "booted/endpoints"
+      require_relative "booted/entities"
       found = Endpoints.read(root, ->(name, method) { method_fact(name, false, "public", method) })
       return found unless found
 
@@ -3761,6 +3764,47 @@ def self.check_scripts = @check_scripts
       end.uniq.sort
     end
 
+    # The methods of Rails that hand their argument to an object which an
+    # app can put another in the place of, where some class of the app holds
+    # one that is not Rails' own: the sanitizer of a view, and the verifier
+    # of the signed ids of a model. What Rails' object asks of the argument
+    # says nothing of that one. Each class can hold its own.
+    #: () -> Array[String]
+    def self.other_holders
+      found = [] #: Array[String]
+      if defined?(ActionView::Helpers::SanitizeHelper)
+        own = ->(sanitizer) { sanitizer.method(:sanitize).owner.name == "Rails::HTML::Concern::ComposedSanitize" } #: ^(untyped) -> bool
+        views = ObjectSpace.each_object(Class).select { Module.instance_method(:<=).bind_call(_1, ActionView::Helpers::SanitizeHelper) }
+        found << "::ActionView::Helpers::SanitizeHelper#sanitize" unless own_holders?(views) { |view| own.call(view.safe_list_sanitizer) }
+      end
+      if defined?(ActiveRecord::SignedId)
+        models = ObjectSpace.each_object(Class).select { Module.instance_method(:<=).bind_call(_1, ActiveRecord::Base) }
+        blobs = ActiveStorage::Blob.singleton_class if defined?(ActiveStorage::Blob)
+        ours = own_holders?(models) do |model|
+          kept = [model._signed_id_verifier, model.instance_variable_get(:@signed_id_verifier)].compact
+          # Active Storage's blobs read a verifier of their own, by a reader
+          # that may run before it is made.
+          reader = model.method(:signed_id_verifier).owner
+          kept << model.signed_id_verifier if blobs&.equal?(reader)
+          (reader.equal?(ActiveRecord::SignedId::ClassMethods) || blobs&.equal?(reader)) && kept.all? { _1.instance_of?(ActiveSupport::MessageVerifier) }
+        end
+        table = ActiveRecord.message_verifiers if ActiveRecord.respond_to?(:message_verifiers)
+        ours &&= table.nil? || table.instance_of?(ActiveSupport::MessageVerifiers)
+        found << "::ActiveRecord::SignedId::ClassMethods#find_signed!" unless ours
+      end
+      found.sort
+    end
+
+    # Whether each of these classes holds an object of Rails' own. One that
+    # cannot say counts as one that does not.
+    # @rbs classes: Array[untyped]
+    #: (Array[untyped]) { (untyped) -> boolish } -> bool
+    def self.own_holders?(classes, &)
+      classes.all?(&)
+    rescue StandardError
+      false
+    end
+
     # Each of the methods of Ruby's own that something outside Ruby has
     # written again, on the class or on one below it, as SafeBuffer does
     # with String#+, with the names of what answers in its place. What is
@@ -3888,13 +3932,15 @@ def self.check_scripts = @check_scripts
       end.reduce({}, :merge)
     end
 
-    # The public methods of the app's own that take an argument, each as its
-    # name and what it takes.
+    # The methods of the app's own that take an argument and that code outside
+    # the app may run, each as its name and what it takes: the public ones, and
+    # a class's own private ones, since a library's module that goes into the
+    # class, or its block of `included`, calls them on self.
     # @rbs namespaces: Array[Hash[Symbol, untyped]]
     #: (Array[Hash[Symbol, untyped]]) -> Array[[String, Array[[String, String?]]]]
     def self.taking(namespaces)
       methods = namespaces.flat_map { _1.fetch(:defined_methods) } #: Array[Hash[Symbol, untyped]]
-      methods = methods.select { _1.fetch(:visibility).to_s == "public" && !_1.fetch(:parameters).empty? }
+      methods = methods.select { (_1.fetch(:visibility).to_s == "public" || (_1.fetch(:visibility).to_s == "private" && _1.fetch(:singleton))) && !_1.fetch(:parameters).empty? }
       rows = methods.map { |method| [method.fetch(:name).to_s, method.fetch(:parameters).map { |kind, name| [kind.to_s, name&.to_s] }] } #: Array[[String, Array[[String, String?]]]]
       rows.uniq
     end
@@ -4276,6 +4322,32 @@ def self.check_scripts = @check_scripts
       app.routes.named_routes.helper_names.map(&:to_s).uniq.sort
     end
 
+    # The route helpers whose method Rails makes from a named route. One of
+    # `direct` runs the app's own block on its arguments, so nothing is
+    # known of what it asks of them. Both are blocks of Rails' own file, and
+    # Rails says which is which nowhere in public, so each is told by the
+    # def its block is written in, for the helper Ruby runs now.
+    # @rbs names: Array[String]
+    #: (Array[String]) -> Array[String]
+    def self.named_route_helpers(names)
+      named = Rails.application.routes.named_routes
+      # Rails before the routes are drawn answers with a class below its own.
+      own = named.method(:define_url_helper).owner
+      defs = [*own.instance_methods(false), *own.private_instance_methods(false)].to_h { |name| [name, own.instance_method(name).source_location] }
+      file, = defs[:define_url_helper]
+      return [] if file.nil?
+
+      lines = defs.filter_map { |name, place| [place.fetch(1), name] if place&.first == file }.sort_by(&:first)
+      names.select do |name|
+        [named.path_helpers_module, named.url_helpers_module].select { _1.method_defined?(name) }.then do |holders|
+          !holders.empty? && holders.all? do |holder|
+            path, line = holder.instance_method(name).source_location
+            path == file && lines.reverse_each.find { |first, _| first <= line }&.last == :define_url_helper
+          end
+        end
+      end
+    end
+
     # The names of route helpers that a method of the process has besides
     # the ones a set of routes makes, each with the modules that hold it:
     # "" for one that a controller, a test, or any object has now. A class
@@ -4603,7 +4675,7 @@ def self.check_scripts = @check_scripts
     # @rbs method: untyped
     #: (untyped) -> bool
     def self.first_super?(method)
-      require_relative "first_super"
+      require_relative "booted/first_super"
       file, line = method.source_location
       path = file && real(file)
       !path.nil? && FirstSuper.first?(File.read(path, encoding: "UTF-8"), method.name.to_s, line)
@@ -6450,8 +6522,9 @@ def self.check_scripts = @check_scripts
       LITERAL_METHODS = { Array => %i[freeze + -], Hash => %i[freeze merge keys values], String => %i[freeze], Integer => %i[+ - *], Float => %i[+ - *] }.freeze #: Hash[Class, Array[Symbol]]
 
       # The constants the app's files set in the classes and modules read,
-      # by path, with the class of the value, where it is one of PLAIN with
-      # no method of its own. One is left out where a read that can find it
+      # by path, with the class of the value, where it has no method of its
+      # own and is one of PLAIN, a Duration, or of a class that Ruby's own
+      # `new` makes. One is left out where a read that can find it
       # can find a constant of the name from outside the app's files too: a
       # read before the app's assignment runs, or after a later mixin, could
       # give that one. So is a name that holds a value of another class in
@@ -6467,11 +6540,15 @@ def self.check_scripts = @check_scripts
         return none unless around.all? { |mod| (missing = ask.bind_call(mod, :const_missing)).owner.equal?(Module) && missing.source_location.nil? }
 
         duration = lookup("ActiveSupport::Duration")
+        # A module tells no list of its private constants, so the texts give
+        # the names.
+        hidden = Subclasses.texts.flat_map { |text| text.b.scan(/\bprivate_constant\b.*/n).flat_map { |line| line.to_s.scan(/:([A-Z]\w*)/n).flatten.map(&:to_sym) } }.uniq
         found = {} #: Hash[String, [Symbol, String]]
         @read.each do |path, mod|
-          loadable(mod).each do |name, value|
+          loadable(mod, hidden).each do |name, value|
             kind = Kernel.instance_method(:class).bind_call(value)
-            next unless (PLAIN.include?(kind) || kind.equal?(duration)) && Kernel.instance_method(:singleton_methods).bind_call(value).empty?
+            next unless PLAIN.include?(kind) || kind.equal?(duration) || made_plainly?(kind)
+            next unless Kernel.instance_method(:singleton_methods).bind_call(value).empty?
 
             found["#{path}::#{name}"] = [name, kind.name.to_s] if app_constant?(mod, name)
           end
@@ -6495,6 +6572,25 @@ def self.check_scripts = @check_scripts
         kept = kept.reject { |path, _| found_with.include?(path) }.sort.to_h
         @beside_constants = kept.filter_map { |path, (name, _)| (all = holders[name]) && [path, mixable([*all, @read.fetch(path.rpartition("::").first)], every)] }.to_h
         kept.transform_values(&:last)
+      end
+
+      # Whether each object of the class that a call of `new` gives is one of
+      # that very class: `new` is Ruby's own. A text has a `new` of its own, also
+      # Ruby's, and one marked as safe is made by its class too.
+      #
+      # A class with a `coerce` or a `method_missing` of its own is left out:
+      # its object stands in for another, as a Duration does for its number in
+      # `Time.now - 5.minutes`, and signatures have no word for that. Only the
+      # sums of a Duration are known (DurationSums), so it is asked by name.
+      # @rbs kind: untyped
+      #: (untyped) -> bool
+      def made_plainly?(kind)
+        name = MODULE_NAME.bind_call(kind)
+        return false if name.nil? || Reflect.ask(kind, :<=, Module) || !lookup(name).equal?(kind)
+        return false if Reflect.ask(kind, :method_defined?, :coerce) || !Reflect.ask(kind, :instance_method, :method_missing).owner.equal?(BasicObject)
+
+        found = Kernel.instance_method(:method).bind_call(kind, :new)
+        found.owner.equal?(Class) || (name == "ActiveSupport::SafeBuffer" && found.source_location.nil?)
       end
 
       # For each of the held constants whose name a module outside the app's
@@ -7180,11 +7276,13 @@ def self.check_scripts = @check_scripts
       # The constants of the module with their values, sorted by name,
       # leaving out each one that cannot load: a gem's autoload under a
       # namespace the app opens can require a library the bundle does not
-      # hold, and such a constant is the gem's, not the app's.
+      # hold, and such a constant is the gem's, not the app's. hidden are the
+      # names of private constants to ask it for as well.
       # @rbs mod: untyped
-      #: (untyped) -> Array[[Symbol, untyped]]
-      def loadable(mod)
-        Reflect.ask(mod, :constants, false).sort.filter_map do |name|
+      # @rbs hidden: Array[Symbol]
+      #: (untyped, ?Array[Symbol]) -> Array[[Symbol, untyped]]
+      def loadable(mod, hidden = [])
+        (Reflect.ask(mod, :constants, false) | hidden.select { Reflect.ask(mod, :const_defined?, _1, false) }).sort.filter_map do |name|
           [name, Reflect.ask(mod, :const_get, name, false)]
         rescue StandardError, ScriptError
           nil

@@ -42,6 +42,13 @@ module Sigfactory
 
     @trees: Hash[String, Prism::Node]
 
+    # How often the code gives the local a value, a parameter of the name
+    # included.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> Integer
+    def self.writes: (Prism::Node, Symbol) -> Integer
+
     # Whether a def of the text may answer `respond_to?` in place of Ruby's.
     # @rbs text: String
     # : (String) -> bool
@@ -87,13 +94,6 @@ module Sigfactory
     # @rbs around: Prism::Node?
     # : (Answered, Prism::CallNode, Prism::Node?) -> bool
     def same?: (Answered, Prism::CallNode, Prism::Node?) -> bool
-
-    # How often the code gives the local a value, a parameter of the name
-    # included.
-    # @rbs node: Prism::Node
-    # @rbs name: Symbol
-    # : (Prism::Node, Symbol) -> Integer
-    def writes: (Prism::Node, Symbol) -> Integer
 
     # @rbs place: Prism::Location?
     # @rbs diagnostic: Diagnostic

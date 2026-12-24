@@ -5,7 +5,7 @@
 # one of each.
 
 require "minitest/autorun"
-require "sigfactory/connection_setup"
+require "sigfactory/booted/connection_setup"
 
 class ConnectionSetupTest < Minitest::Test
   SHOWN = [

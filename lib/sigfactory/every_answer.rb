@@ -161,10 +161,11 @@ module Sigfactory
     # classes of what they are called on: a class below one may answer with
     # something else. "File." is the class itself. And the bodies of them that
     # a person read, which give true or false too, or for `send` what the
-    # method gives.
+    # method gives. RubyGems holds a copy of Resolv under Gem, which its own
+    # installer loads.
     LEANED = {
       "empty?" => %w[String Array], "match?" => %w[Regexp], "all?" => %w[Array Set], "any?" => %w[Array Set], "include?" => %w[Array], "reduce" => %w[Array], "zero?" => %w[Integer], "exist?" => %w[File.],
-      "==" => %w[Module], "send" => %w[BasicObject], "public_send" => %w[BasicObject], "__send__" => %w[BasicObject]
+      "first" => %w[Array], "==" => %w[Module], "send" => %w[BasicObject], "public_send" => %w[BasicObject], "__send__" => %w[BasicObject]
     }.freeze #: Hash[String, Array[String]]
     KNOWN = %w[
       ActiveModel::Validations::AcceptanceValidator::LazilyDefineAttributes#== ActiveSupport::ArrayInquirer#any? Concurrent::Agent#send FactoryBot::Decorator#send Minitest::Mock#__send__ Minitest::Mock#public_send Minitest::Mock#send
@@ -192,6 +193,9 @@ module Sigfactory
       "ActiveRecord::Transaction" => /\AActiveRecord::Transaction\b/,
       # What `allow_any_instance_of(...).to receive(...)` gives.
       "RSpec::Mocks" => /\ARSpec::Mocks::AnyInstance::FluentInterfaceProxy\b/,
+      # `be == 3` gives a matcher.
+      "RSpec::Be" => /\ARSpec::Matchers::BuiltIn::Be\b/,
+
       # `is_a?` of an object that YARD has not resolved gives what Module#<=
       # gives, which may be nil.
       # `send` of a Ractor hands it a message, so what a proxy of one gives is
@@ -530,6 +534,7 @@ module Sigfactory
     #: (Prism::CallNode, String, [String, Integer], Prism::ParseResult, bool) { (String, Later) -> void } -> void
     def made(node, owner, place, result, inside, &give)
       given = node.arguments&.arguments || []
+      listed(node).each { |name| give.call(name, Later.new(key: "#{owner}##{name}", place: place, node: nil, result: result, missing: false, above: nil, hands: nil)) }
       return aliased(given.first, given[1], owner, place, result, &give) if node.name == :alias_method
       return unless node.name.to_s.match?(MAKERS) || (!inside && node.receiver.nil? && !KEEPERS.include?(node.name))
 
@@ -539,6 +544,23 @@ module Sigfactory
 
         give.call(name, Later.new(key: "#{owner}##{name}", place: place, node: nil, result: result, missing: false, above: nil, hands: name))
       end
+    end
+
+    # The names that a loop over a list written in place hands to what makes a
+    # method, as `[:==, :<].each { |name| define_method(name) { ... } }`.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> Array[String]
+    def listed(call)
+      list = call.receiver
+      block = call.block
+      return [] unless list.is_a?(Prism::ArrayNode) && block.is_a?(Prism::BlockNode)
+
+      names = list.elements.filter_map { spelled(_1) }.select { NAMES.key?(_1) }
+      return [] if names.empty?
+
+      nodes = [block] #: Array[Prism::Node]
+      nodes.each { nodes.concat(_1.compact_child_nodes) }
+      nodes.any? { |each| each.is_a?(Prism::CallNode) && each.name.to_s.match?(MAKERS) && (each.arguments&.arguments || []).any? { spelled(_1).nil? } } ? names : []
     end
 
     # @rbs made: Prism::Node?
@@ -670,7 +692,7 @@ module Sigfactory
 
         own(mod, method_of(mod, name)).each do |method|
           path = method.source_location&.first
-          next if path.nil? || path.start_with?("<internal:") || (owners ? KNOWN.include?("#{called(method.owner)}#{name}") : !@own.call(path))
+          next if path.nil? || path.start_with?("<internal:") || (owners ? KNOWN.include?("#{called(method.owner)}#{name}".delete_prefix("Gem::")) : !@own.call(path))
 
           place ||= "#{named(method.owner) || "a class with no name"}##{name}#{place(method)}"
         end
