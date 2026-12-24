@@ -39,6 +39,7 @@ require_relative "every_value"
 require_relative "nil_calls"
 require_relative "other_bodies"
 require_relative "parameters"
+require_relative "performed"
 require_relative "passed_on"
 require_relative "plain"
 require_relative "overridden_calls"
@@ -190,6 +191,7 @@ module Sigfactory
     # @rbs @loaded_blocks: bool?
     # @rbs @replaced: String?
     # @rbs @code_files: [Hash[String, String], Hash[String, String], Hash[String, String]]?
+    # @rbs @command_files: Hash[String, String] -- the shell scripts and the JSON that Ruby cannot read, whose lines may still start a job
     # @rbs @linked: bool
     # @rbs @all_definitions: [Hash[String, String], Array[Redefined::Definition]]?
     # @rbs @replaced_halts: [Facts, Hash[String, String], Set[Symbol]]?
@@ -887,6 +889,7 @@ module Sigfactory
     def code_files
       @code_files ||= begin
         found = [{}, {}, {}] #: [Hash[String, String], Hash[String, String], Hash[String, String]]
+        @command_files = {} #: Hash[String, String]
         ruby, templates, rest = found
         assets = {} #: Hash[String, String]
         each_file(@root) do |path, real|
@@ -898,9 +901,13 @@ module Sigfactory
           elsif !WRITTEN.include?(path.split("/").first)
             text = File.read(full, encoding: "UTF-8")
             if ASSETS.include?(kind)
-              assets[real] = text if LiteralConstants.ruby?(text)
+              if LiteralConstants.ruby?(text) then assets[real] = text
+              elsif kind == ".json" then @command_files[real] = text
+              end
             elsif head.include?("\0") || head.match?(SHELL)
-              rest[real] = text if LiteralConstants.ruby?(text)
+              if LiteralConstants.ruby?(text) then rest[real] = text
+              elsif head.match?(SHELL) then @command_files[real] = text
+              end
             else
               # Rails runs a config file as an ERB template too.
               (TEMPLATES.include?(kind) || path.include?("views/") || text.include?("<%") ? templates : rest)[real] = text
@@ -912,6 +919,14 @@ module Sigfactory
         assets.each { |real, text| rest[real] = text if naming.any? { _1.include?(File.basename(real)) } }
         found
       end
+    end
+
+    # The texts of the app that are no Ruby and may name a class to be run:
+    # a schedule, a shell script, a line of a Procfile.
+    #: () -> Hash[String, String]
+    def spoken_files
+      _ruby, _templates, rest = code_files
+      rest.merge(@command_files)
     end
 
     # Each file under a folder, through links to folders too, which a glob
@@ -3602,6 +3617,34 @@ module Sigfactory
       held
     end
 
+    # The models whose records Active Job gives back as a record of their
+    # class: the Global ID locator asks the class for them, so a model with
+    # one of those methods of the app's own, on itself, on a superclass of
+    # the app's, or from a module that one of them extends, is left out.
+    # Each comes with the last names of those classes and modules.
+    # @rbs facts: Facts
+    #: (Facts) -> Hash[String, Set[String]]
+    def self.found_records(facts)
+      namespaces = facts.namespaces.to_h { [_1.name, _1] }
+      found = {} #: Hash[String, Set[String]]
+      facts.models.each do |model|
+        lineage = [] #: Array[Facts::Namespace]
+        name = model.name.delete_prefix("::")
+        while (space = namespaces.fetch(name, nil)) && !lineage.include?(space)
+          lineage << space
+          name = space.superclass.to_s
+        end
+        extended = lineage.flat_map(&:extends).filter_map { namespaces.fetch(_1, nil) }
+        own = lineage.any? { |space| space.defined_methods.any? { _1.singleton && LOCATES.include?(_1.name) } } ||
+              extended.any? { |space| space.defined_methods.any? { !_1.singleton && LOCATES.include?(_1.name) } }
+        found["::#{model.name.delete_prefix("::")}"] = [*lineage, *extended].to_set { _1.name.split("::").last.to_s } unless own
+      end
+      found
+    end
+
+    # What a Global ID locator calls on a model's class.
+    LOCATES = Performed::FINDS #: Array[String]
+
     # The methods that code outside Ruby gives a class of Ruby's own, as
     # "Array#sum", and the name of a class that some module is prepended to,
     # whose methods come first whatever their names.
@@ -4147,6 +4190,11 @@ module Sigfactory
       takers = writer.own_parameters(templates: project.reads_templates?)
       # Rails takes what `tag.div(...)` passes, so it is no method to decide for.
       publics = @closed_world ? writer.own_publics(every: true, templates: project.reads_templates?).reject { _1.parameters.equal?(TAG_PARAMETERS) } : [] #: Array[Parameters::Method]
+      deliveries = writer.own_deliveries if @closed_world
+      if deliveries
+        delivered = (deliveries[:jobs] + deliveries[:mailers]).to_set { [_1.owner, _1.name] }
+        publics.reject! { delivered.include?([_1.owner, _1.name]) }
+      end
       written_defs = Needs.new(sources, ->(_, _) { [] }).methods
       literals = @closed_world ? Parameters.defaults(written_defs) : {} #: Hash[[String, String, String], String]
       # Research: the premise on a private method's callers (Parameters::SPELLED_CALLERS).
@@ -4387,6 +4435,12 @@ module Sigfactory
       bodies = Needs.new(texts, ->(_, _) { [] }, others: apart.values)
       takers = Workspace.following(bodies, takers)
       publics = Workspace.following(bodies, publics)
+      # What runs a job or a mailer's action is written on its class
+      # (Performed), in a page as in a file.
+      if deliveries && !(deliveries[:jobs] + deliveries[:mailers]).empty?
+        performed = Performed.new(**deliveries, jobs: Workspace.following(bodies, deliveries[:jobs]), mailers: Workspace.following(bodies, deliveries[:mailers]), selves: writer.own_selves, records: Workspace.found_records(facts),
+          texts: texts.merge(read_pages.to_h { [_1.checked, _1.text] }), unread: unseen, spoken: spoken_files.except(*checked, *facts.templates.map(&:path)))
+      end
       # A variable an attribute reader hands out, or one the texts read by
       # reflection, may hold a collection that code outside changes.
       exposed = { CollectionFlow::ANY_OWNER => CollectionFlow.reflected(texts.values) } #: Hash[String, Set[String]]
@@ -4709,7 +4763,8 @@ module Sigfactory
           variables: variables,
           parameters: Parameters.decide(takers, reached + paged, names + page_names, elsewhere: unread_calls, unchecked: unchecked,
                                                                      fitted: fitted, defaults: (literals if @closed_world), kept: unshared) +
-                      (@closed_world ? Parameters.decide_public(publics, reached + paged, names + page_names, unread_words.merge(unchecked), defaults: literals, kept: unshared) : []),
+                      (@closed_world ? Parameters.decide_public(publics, reached + paged, names + page_names, unread_words.merge(unchecked), defaults: literals, kept: unshared) : []) +
+                      (performed ? performed.decide(reached + paged, names + page_names, unread_words.merge(unchecked), unchecked, literals) : []),
           interfaces: [],
           blocks: [],
           answers: []

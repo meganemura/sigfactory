@@ -266,6 +266,15 @@ def self.check_scripts = @check_scripts
     #: (untyped) -> Array[untyped]
     def self.ancestors_of(mod) = NilClass === mod ? [] : ask(mod, :ancestors)
 
+    # The name a sentence gives a module, or what it is when it has none.
+    # @rbs value: untyped
+    #: (untyped) -> String
+    def self.module_text(value)
+      return value.class.to_s unless module?(value)
+
+      Namespaces::MODULE_NAME.bind_call(value) || "a module with no name"
+    end
+
     # Whether the value is a class or a module, by what Ruby says of it.
     # @rbs value: untyped
     #: (untyped) -> bool
@@ -6299,6 +6308,7 @@ def self.check_scripts = @check_scripts
     # A method is the app's when its source location is one of the files
     # under those directories.
     class Namespaces
+      # @rbs @given_back: String?
       # @rbs @files: Set[String]
       # @rbs @partial: Set[String]
       # @rbs @dirs: Array[String]
@@ -7194,6 +7204,7 @@ def self.check_scripts = @check_scripts
           generated_methods: outside ? [] : generated(mod),
           mailer_actions: outside ? [] : mailer_actions(mod),
           mailer_prefixes: outside ? [] : mailer_prefixes(mod),
+          delivered_later: outside ? nil : delivered_later(mod),
           prepends: direct(prepended(mod))
         }
       end
@@ -7297,6 +7308,161 @@ def self.check_scripts = @check_scripts
 
           Reflect.method_fact(name, true, "public", Reflect.ask(mod, :instance_method, name))
         end
+      end
+
+      # deliver_later hands an action's arguments to the mailer's delivery
+      # job, and the job calls the class method again with what Active Job
+      # gives back. That is what the contract on it says only where the job
+      # is Action Mailer's own and Action Mailer runs the action (queued).
+      # "exact" then, else why not; for a job, what queued says of it; nil
+      # for any other class.
+      # @rbs mod: untyped
+      #: (untyped) -> String?
+      def delivered_later(mod)
+        return queued(mod) if defined?(ActiveJob::Base) && Reflect.ask(mod, :<, ActiveJob::Base)
+        return nil unless defined?(ActionMailer::Base) && Reflect.ask(mod, :<, ActionMailer::Base)
+        return "Action Mailer's delivery job is not loaded" unless defined?(ActionMailer::MailDeliveryJob)
+
+        job = mod.delivery_job #: untyped
+        return "its delivery_job is #{Reflect.module_text(job)}" unless job.equal?(ActionMailer::MailDeliveryJob)
+
+        owner = Reflect.ask(job, :instance_method, :perform).owner
+        return "#{Reflect.module_text(owner)} defines the delivery job's perform" unless owner.equal?(ActionMailer::MailDeliveryJob)
+
+        mailed(mod) || queued(job)
+      end
+
+      # The methods between the call of an action on a mailer's class and the
+      # action, on the mailer, on its class, and on the message that the class
+      # gives.
+      ACTED = %i[process process_action method_for_action send_action].freeze #: Array[Symbol]
+      ASKED = %i[method_missing new with].freeze #: Array[Symbol]
+      SENT = %i[initialize method_missing processed_mailer processed? deliver_later deliver_later! deliver_now deliver_now! enqueue_delivery].freeze #: Array[Symbol]
+
+      # What may hand an action other arguments than the call on the class
+      # passes, nil for none.
+      # @rbs mod: untyped
+      #: (untyped) -> String?
+      def mailed(mod)
+        own = %w[actionmailer actionpack actionview activesupport activerecord]
+        messages = [ActionMailer::MessageDelivery, ActionMailer::Parameterized::Mailer, ActionMailer::Parameterized::MessageDelivery]
+        ACTED.each { |name| (why = displacing(Reflect.ask(mod, :instance_method, name), own) if found?(mod, name)) && (return why) }
+        ASKED.each { |name| (why = displacing(Reflect.ask(mod, :method, name).unbind, own, wrapped: false)) && (return why) }
+        messages.each do |message|
+          SENT.each { |name| (why = displacing(Reflect.ask(message, :instance_method, name), own, wrapped: false) if found?(message, name)) && (return why) }
+        end
+        nil
+      end
+
+      # The methods of Active Job between a call that names a job and its
+      # perform. HANDED take the arguments themselves, so no other
+      # definition may stand in front of them; THROUGH may be wrapped by one
+      # that hands on what it was given (HandsOn).
+      HANDED = %i[arguments arguments= serialize_arguments_if_needed deserialize_arguments_if_needed serialize_arguments deserialize_arguments
+                  arguments_serialized? serialized_arguments=].freeze #: Array[Symbol]
+      THROUGH = %i[initialize serialize deserialize perform_now enqueue raw_enqueue _raw_enqueue _perform_job set retry_job run_callbacks].freeze #: Array[Symbol]
+      BUILDS = %i[new perform_later perform_now job_or_instantiate set deserialize execute].freeze #: Array[Symbol]
+
+      # Whether a job's perform gets the arguments of the call that names the
+      # job, as Active Job gives them back where the call goes through the
+      # queue: every method on the way is Active Job's own, the app registers
+      # no Global ID locator, and every serializer is Active Job's own, since
+      # one of the app may claim a subclass of String. "exact", else why not.
+      # @rbs job: untyped
+      #: (untyped) -> String
+      def queued(job)
+        own = %w[activejob activesupport]
+        changed = HANDED.filter_map { |name| displacing(Reflect.ask(job, :instance_method, name), own, wrapped: false) if found?(job, name) }.first
+        changed ||= THROUGH.filter_map { |name| displacing(Reflect.ask(job, :instance_method, name), own) if found?(job, name) }.first
+        changed ||= BUILDS.filter_map { |name| displacing(Reflect.ask(job, :method, name).unbind, own, wrapped: false) }.first
+        return changed if changed
+        return "Global ID is not loaded" unless defined?(GlobalID::Locator)
+
+        locators = GlobalID::Locator.instance_variable_get(:@locators)
+        return "the app registers a Global ID locator" unless locators.is_a?(Hash) && locators.empty?
+
+        locator = GlobalID::Locator.default_locator
+        return "the app sets the default Global ID locator" unless [GlobalID::Locator::BaseLocator, GlobalID::Locator::UnscopedLocator].any? { locator.instance_of?(_1) }
+
+        root = gem_folder("activejob") or return "Active Job is not a gem of the bundle"
+        foreign = ActiveJob::Serializers.serializers.find do |serializer|
+          name = MODULE_NAME.bind_call(serializer.is_a?(Module) ? serializer : serializer.class)
+          file = name && Object.const_source_location(name)&.first
+          !(file && Reflect.real(file)&.start_with?(root))
+        end
+        return "the app registers the Active Job serializer #{Reflect.module_text(foreign.is_a?(Module) ? foreign : foreign.class)}" if foreign
+
+        @given_back ||= given_back(locator) || "exact"
+      end
+
+      # What may give back another value than the one that went through the
+      # queue, though every method of the job is Active Job's own: a method
+      # put in front of one of the modules that read and write the arguments,
+      # or a model that gives the Global ID of another record.
+      # @rbs locator: untyped
+      #: (untyped) -> String?
+      def given_back(locator)
+        [ActiveJob::Arguments, ActiveJob::Serializers, *ActiveJob::Serializers.serializers, GlobalID, GlobalID::Locator, locator].each do |object|
+          plain = object.is_a?(Module) ? Class.ancestors : Object.ancestors
+          names = Kernel.instance_method(:methods).bind_call(object) | Kernel.instance_method(:private_methods).bind_call(object)
+          names.each do |name|
+            method = Kernel.instance_method(:method).bind_call(object, name).unbind
+            next if plain.include?(method.owner)
+
+            why = displacing(method, %w[activejob activesupport globalid], wrapped: false)
+            return why if why
+          end
+        end
+        return unless defined?(ActiveRecord::Base)
+
+        ActiveRecord::Base.descendants.each do |model|
+          # A Global ID holds the name of the record's class.
+          why = displacing(Reflect.ask(model, :instance_method, :to_global_id), %w[globalid], wrapped: false) if found?(model, :to_global_id)
+          why ||= displacing(Reflect.ask(model, :instance_method, :class), [], wrapped: false) || displacing(Reflect.ask(model, :method, :name).unbind, [], wrapped: false)
+          return why if why
+        end
+        nil
+      end
+
+      # @rbs mod: untyped
+      # @rbs name: Symbol
+      #: (untyped, Symbol) -> bool
+      def found?(mod, name) = Reflect.ask(mod, :method_defined?, name) || Reflect.ask(mod, :private_method_defined?, name)
+
+      # What stands in front of the gems' own method, or in its place, nil
+      # when nothing does that may change what it takes. Ruby's own
+      # definitions at the end of the chain, as Class#new, are no change.
+      # @rbs method: untyped
+      # @rbs gems: Array[String]
+      # @rbs wrapped: bool
+      #: (untyped, Array[String], ?wrapped: bool) -> String?
+      def displacing(method, gems, wrapped: true)
+        require_relative "hands_on"
+        # Psych is Ruby's own YAML also where the bundle holds a newer one. It
+        # gives every class a `yaml_tag`.
+        folders = [*[*gems, "psych"].filter_map { gem_folder(_1) }, "#{Reflect.real(RbConfig::CONFIG.fetch("rubylibdir"))}/"]
+        name = method.name.to_s
+        while method
+          file, line = method.source_location
+          return nil if (file.nil? || file.start_with?("<internal:")) && [Class, Module, Object, Kernel, BasicObject].any? { _1.equal?(method.owner) }
+          # Abstract Controller gives Ruby's own send a second name.
+          return nil if file.nil? && method.original_name == :send && method.owner.equal?(AbstractController::Base)
+
+          path = file && Reflect.real(file)
+          return nil if path && folders.any? { path.start_with?(_1) }
+          return "#{Reflect.module_text(method.owner)} defines #{name}" unless wrapped && path && HandsOn.on?(File.read(path, encoding: "UTF-8"), name, line, keeps: !app_file?(path) && !gem_of(path).nil?)
+
+          method = method.super_method
+        end
+        "no gem of Rails defines #{name}"
+      end
+
+      # @rbs name: String
+      #: (String) -> String?
+      def gem_folder(name)
+        spec = Gem.loaded_specs[name] or return nil
+        root = Reflect.real(spec.full_gem_path) or return nil
+        "#{root}/"
       end
 
       # Only Rails knows the lookup order, including inherited views.

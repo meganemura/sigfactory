@@ -7,6 +7,7 @@ require_relative "literal"
 require_relative "outline"
 require_relative "closed_world"
 require_relative "confined_calls"
+require_relative "held_lines"
 require_relative "handed_modules"
 require_relative "parameters"
 
@@ -35,8 +36,8 @@ module Sigfactory
     # @rbs @mixed: Array[Redefined::Definition]
     # @rbs @definitions: Array[Redefined::Definition]
     # @rbs @places: Hash[[Symbol, String], Array[Redefined::Definition]]
-    # @rbs @spans: Hash[String, Array[[Integer, Integer]]]
-    # @rbs @lengths: Hash[String, Integer]
+    # @rbs @held: HeldLines
+    # @rbs @checked: bool
     # @rbs @unwritten: Array[[String, Integer, String]]
     # @rbs @by_name: bool
     # @rbs @made: Array[Redefined::Definition]
@@ -92,8 +93,6 @@ module Sigfactory
       @library = library
       @hierarchy = hierarchy
       @places = {} #: Hash[[Symbol, String], Array[Redefined::Definition]]
-      @spans = {} #: Hash[String, Array[[Integer, Integer]]]
-      @lengths = {} #: Hash[String, Integer]
       @unwritten = [] #: Array[[String, Integer, String]]
       @passed = [] #: Array[[String, Integer, String]]
       apart = made_classes(texts)
@@ -123,7 +122,10 @@ module Sigfactory
       @bare = texts.each_value.any? { _1.match?(/\bBasicObject\b/) }
       @by_name = BY_NAME.any? { |name| place(name, []) || named(:made, name, @made).any? }
 
-      checked.each { |path, text| scan(path, Prism.parse(text).value) }
+      roots = checked.transform_values { Prism.parse(_1).value } #: Hash[String, Prism::Node]
+      @checked = !roots.empty?
+      @held = HeldLines.new(roots)
+      roots.each { |path, root| scan(path, root) }
     end
 
     # The last names of the modules that code mixes in while the app runs,
@@ -153,7 +155,7 @@ module Sigfactory
 
     # The defs that hold such a call, each with the reason, and the lines
     # whose values stand on one. A def is held whole, since the value of the
-    # call may go on in a local. Outside every def, the rest of the file is.
+    # call may go on in a local (HeldLines).
     # Where the value goes nowhere (ConfinedCalls), the statement alone is.
     # below gives the calls that a class below their receiver's answers, each
     # with the place (OverriddenCalls), and wrong the calls whose signature is
@@ -167,7 +169,7 @@ module Sigfactory
     def affected(calls, below: [], wrong: [], kept: Set.new)
       reasons = {} #: Hash[[String, Integer], String]
       lines = Set.new #: Set[[String, Integer]]
-      return [reasons, lines] if @lengths.empty? && below.empty? && wrong.empty?
+      return [reasons, lines] if !@checked && below.empty? && wrong.empty?
 
       # The checker narrows a value with no type as well, and says of that
       # call alone that it does not know the method.
@@ -183,16 +185,7 @@ module Sigfactory
       confined.each { |path, line, name, _| alone(path, line, name, listed)&.each { |each| (each.from..each.to).each { lines << [path, _1] } } }
       told = told.map { |path, line, name, why| [path, line, "#{why} may answer `#{name}` on line #{line} in place of the method the checker reads"] } #: Array[[String, Integer, String]]
       (told + wrong).each do |path, line, why|
-        spans = @spans.fetch(path, []) #: Array[[Integer, Integer]]
-        around = spans.select { |from, to| line.between?(from, to) }
-        lines << [path, line]
-        around.each do |from, to|
-          reasons[[path, from]] ||= why
-          (from..to).each { lines << [path, _1] }
-        end
-        next unless around.empty?
-
-        (1..@lengths.fetch(path, 0)).each { |each| lines << [path, each] unless spans.any? { |from, to| each.between?(from, to) } }
+        @held.hold(path, line, lines).each { |from| reasons[[path, from]] ||= why }
       end
       [reasons, lines]
     end
@@ -534,13 +527,12 @@ module Sigfactory
       end
     end
 
-    # The lines of each def of a file, and the calls that Ruby makes with
-    # no call written there, which the checker does not list.
+    # The calls of a file that Ruby makes with no call written there, which
+    # the checker does not list.
     # @rbs path: String
     # @rbs tree: Prism::Node
     #: (String, Prism::Node) -> void
     def scan(path, tree)
-      @lengths[path] = tree.location.end_line
       @confined[path] = ConfinedCalls.new(tree, @stops)
       around = @around
       nodes = [tree] #: Array[Prism::Node]
@@ -553,7 +545,6 @@ module Sigfactory
         when Prism::ProgramNode
           # Ruby makes a def at the top of a file a method of Object.
           node.statements.body.each { |each| (@modules[path] ||= []) << [each.location.start_line, each.location.end_line] if each.is_a?(Prism::DefNode) }
-        when Prism::DefNode then (@spans[path] ||= []) << [line, node.location.end_line]
         when Prism::SplatNode then @unwritten << [path, line, "to_a"]
         when Prism::MultiWriteNode then @unwritten << [path, line, "to_ary"]
         when Prism::ForNode then @unwritten << [path, line, "each"]

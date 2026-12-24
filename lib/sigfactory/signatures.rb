@@ -1200,7 +1200,7 @@ module Sigfactory
         name: outline.name, kind: outline.kind, superclass: superclass,
         includes: includes, extends: outline.extends.map { resolve(_1, known) }.uniq,
         self_type: nil, constants: (outline.constants | outline.private_constants).sort, defined_methods: outline.defined_methods, record: record,
-        url_helpers: routes ? "paths" : nil, generated_methods: [], mailer_prefixes: [], mailer_actions: [], prepends: [], gem_methods: []
+        url_helpers: routes ? "paths" : nil, generated_methods: [], mailer_prefixes: [], mailer_actions: [], prepends: [], gem_methods: [], delivered_later: nil
       )
     end
 
@@ -1450,6 +1450,8 @@ module Sigfactory
       # @rbs @mixed_helper_holders: Hash[String, Array[String]]?
       # @rbs @tested: Hash[String, String]
       # @rbs @mailer_forwards: bool
+      # @rbs @mailer_redelivers: bool
+      # @rbs @job_road: bool
       # @rbs @delegates: bool
       # @rbs @string_ids: bool
       # @rbs @relation_forwards: bool
@@ -1514,6 +1516,8 @@ module Sigfactory
         held = Contracts.standing(group_rules, libraries.flat_map(&:group_bodies)).select(&:stands?).map(&:contract)
         untested = Contracts.untested(contracts, facts.bodies, VIEW_TEST_CASE)
         @mailer_forwards = Contracts.unforwarded(contracts, facts.bodies, "ActionMailer::Base::<<self#method_missing").nil?
+        @mailer_redelivers = Contracts.unforwarded(contracts, facts.bodies, "ActionMailer::MailDeliveryJob#perform").nil?
+        @job_road = Contracts.unforwarded(contracts, facts.bodies, "ActiveJob::Execution#perform_now").nil?
         @delegates = Contracts.unforwarded(contracts, facts.bodies, "Module#delegate").nil?
         @string_ids = Contracts.standing(contracts.select(&:string_ids), facts.bodies).any?(&:stands?)
         @form_break = Contracts.unforwarded(contracts, facts.bodies, FORM_READER)
@@ -2422,7 +2426,7 @@ module Sigfactory
       def namespace_of(name)
         namespace_named(name) || Facts::Namespace.new(
           name: name, kind: "class", superclass: @facts.model(name)&.superclass, includes: [], extends: [], self_type: nil,
-          constants: [], defined_methods: [], record: nil, url_helpers: nil, generated_methods: [], mailer_prefixes: [], mailer_actions: [], prepends: [], gem_methods: []
+          constants: [], defined_methods: [], record: nil, url_helpers: nil, generated_methods: [], mailer_prefixes: [], mailer_actions: [], prepends: [], gem_methods: [], delivered_later: nil
         )
       end
 
@@ -3211,6 +3215,90 @@ module Sigfactory
         end
       end
 
+      # The jobs of the app and the actions of its mailers, whose callers
+      # name the class and not the method: what Performed takes. Each method
+      # has the reason why Active Job, or an override, may hand it other
+      # arguments. lent holds, by owner and name, why a library that has the
+      # class of a mailer may run the action.
+      #: () -> { jobs: Array[Parameters::Method], mailers: Array[Parameters::Method], jobs_of: Performed::Family, mailers_of: Performed::Family, lent: Hash[[String, String], String] }
+      def own_deliveries
+        own = @facts.namespaces.reject { outside?(_1.name) }.map(&:name)
+        queued = own.select { superclasses(_1).include?("ActiveJob::Base") }
+        senders = own.select { superclasses(_1).include?("ActionMailer::Base") }
+        reach = (queued + senders).to_h { |name| [name, lineage([name])] }
+        jobs = queued.sort.filter_map do |owner|
+          method = namespace_of(owner).defined_methods.find { !_1.singleton && _1.visibility == "public" && _1.name == "perform" } or next
+          delivered(owner, method, queued.select { reach.fetch(_1).include?(owner) }, @job_road)
+        end
+        lent = {} #: Hash[[String, String], String]
+        mailers = own.sort.flat_map do |owner|
+          next [] unless @mailer_forwards
+
+          namespace = namespace_of(owner)
+          namespace.mailer_actions.filter_map do |action|
+            method = namespace.defined_methods.find { !_1.singleton && _1.visibility == "public" && _1.name == action.name } or next
+            callers = senders.select { reach.fetch(_1).include?(owner) }
+            why = library_runs(method, true)
+            lent[["::#{owner}", action.name]] = why if why
+            delivered(owner, method, callers, @mailer_redelivers && @job_road)
+              .with(callers: callers.flat_map { ["::#{_1}", "singleton(::#{_1})"] }.sort,
+                    forwarders: callers.flat_map { ["::#{_1}.#{action.name}", "::#{_1}::_Parameterized##{action.name}"] }.sort)
+          end
+        end
+        { jobs:, mailers:, jobs_of: family(queued), mailers_of: family(senders), lent: }
+      end
+
+      # The type of self in an instance method of each class and module of the
+      # app's own: the class, or the classes that mix the module in, the
+      # highest of each family. A module that a class extends, or that no
+      # class mixes in, has none.
+      #: () -> Hash[String, String?]
+      def own_selves
+        spaces = @facts.namespaces.map(&:name)
+        reach = (spaces | (@facts.patches || []).map(&:name)).to_h { |name| [name, lineage([name])] }
+        extended = @facts.namespaces.flat_map(&:extends) | (@facts.patches || []).flat_map(&:extends)
+        extended = lineage(extended)
+        spaces.reject { outside?(_1) }.to_h do |name|
+          next ["::#{name}", "::#{name}"] if namespace_of(name).kind == "class"
+
+          hosts = reach.keys.select { |host| host != name && reach.fetch(host).include?(name) && namespace_named(host)&.kind != "module" }
+          known = !extended.include?(name) && !hosts.empty? && hosts.all? { namespace_named(_1) && !outside?(_1) }
+          top = hosts.reject { |host| hosts.any? { |other| other != host && reach.fetch(host).include?(other) } }
+          ["::#{name}", known ? top.sort.map { "::#{_1}" }.join(" | ") : nil]
+        end
+      end
+
+      # The classes named, each with the ones below it, and with every class
+      # and module whose code runs on it or on one of its objects.
+      # @rbs names: Array[String]
+      #: (Array[String]) -> Performed::Family
+      def family(names)
+        Performed::Family.new(
+          below: names.to_h { |name| ["::#{name}", ["::#{name}", *names.select { superclasses(_1).include?(name) }.map { "::#{_1}" }]] },
+          homes: names.to_h { |name| ["::#{name}", (lineage([name]) | [name, *superclasses(name)].flat_map { lineage(namespace_named(_1)&.extends || []) }).to_set { "::#{_1}" }] }
+        )
+      end
+
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # @rbs callers: Array[String]
+      # @rbs stands: bool -- whether the contract of the road through Active Job does
+      #: (String, Facts::Method, Array[String], bool) -> Parameters::Method
+      def delivered(owner, method, callers, stands)
+        late = callers.map { namespace_of(_1) }.find { _1.delivered_later != "exact" }
+        reason = if !stands then "the contract of what Active Job hands on does not stand, so it may give #{method.name} other arguments"
+                 elsif late then "#{late.delivered_later || "Reflect did not read the way through Active Job"} for #{late.name}, so Active Job may give #{method.name} other arguments"
+                 elsif method.name == "perform" && (above = ancestors_of(owner, false).find { |ancestor, _| ancestor != "ActiveJob::Execution" && answers?(ancestor, :instance, "perform") }&.first)
+                   # Active Job's own perform raises, and stands for a job
+                   # that has none.
+                   "it overrides #{above}#perform"
+                 elsif method.name == "perform" then overridden_below(owner, "perform", callers)
+                 else overridden(owner, method.name, callers)
+                 end
+        Parameters::Method.new(owner: "::#{owner}", name: method.name, parameters: method.parameters,
+                               callers: callers.sort.map { "::#{_1}" }, open: reason, forwarders: [], above: [], unfollowed: {})
+      end
+
       # Why something other than a call of new that the checker sees may run
       # the initialize of the class or module named, nil when nothing can.
       # callers are the classes that inherit it.
@@ -3251,7 +3339,14 @@ module Sigfactory
       def overridden(owner, name, callers)
         above = ancestors_of(owner, false).find { |ancestor, _| answers?(ancestor, :instance, name) }&.first
         return "it overrides #{above}##{name}" if above
+        overridden_below(owner, name, callers)
+      end
 
+      # @rbs owner: String
+      # @rbs name: String
+      # @rbs callers: Array[String]
+      #: (String, String, Array[String]) -> String?
+      def overridden_below(owner, name, callers)
         below = callers.find { |other| other != owner && namespace_of(other).defined_methods.any? { !_1.singleton && _1.name == name } }
         return "#{below}##{name} overrides it" if below
 
