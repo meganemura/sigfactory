@@ -314,6 +314,7 @@ Do not reference private tools, private repositories, or internal working docume
 
 The whole suite takes about 24 minutes on 4 cores, and a full round of CI about 10, with both Rubies and every probe.
 
+- While you edit `lib/`: `bundle exec scarp check --severity-level=hint` reads the same types as Steep in about 4 seconds, where `steep check` takes about 40. Run `steep check` once, before you hand the change on.
 - Here: the test files and the probe topics a change touches (`bundle exec bin/test test/x_test.rb`, `bundle exec bin/probe --checker scarp test/probes/TOPIC`), `rbs-inline`, and `steep check`. Then push, and CI runs the rest.
 - Commit before `bin/probe`: it keeps a row only where `lib/`, `exe/`, and the lock hold no uncommitted change, and a kept row costs nothing.
 - One heavy run at a time: four at once on 4 cores each take about twice as long.
