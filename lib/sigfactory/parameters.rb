@@ -650,6 +650,10 @@ module Sigfactory
       dynamic = names.said(%w[dynamic public]).find { callers.include?(_1.owner.to_s) && hands?(method, _1.passes, empty, run_at(_1)) }
       return "a call at #{dynamic.path}:#{dynamic.line} names the method it calls at run time, #{left}" if dynamic
 
+      # An enumerator or a delegator of a computed name runs a public method too.
+      loose = names.said(%w[loose]).find { hands?(method, _1.passes, empty, run_at(_1)) }
+      return "a call at #{loose.path}:#{loose.line} names the method it calls at run time, #{left}" if loose
+
       sent = sends.find do |call|
         next false unless by_name_on_any?(call, callers)
 
