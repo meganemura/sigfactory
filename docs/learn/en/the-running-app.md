@@ -138,7 +138,7 @@ ShippingQuote.new
 
 **Sora**: I forgot an argument.
 
-**Haru**: Most of the 568 files that `init` wrote are skeletons like this.
+**Haru**: Most of the 635 files that `init` wrote are skeletons like this.
 
 ::: summary What Sora learned
 - sigfactory starts the app, and asks for its columns, its associations, and the shape of its methods.
