@@ -312,6 +312,9 @@ end
     # class: such a call leaves the name untyped. With no enabled_by,
     # every instance of owner answers, as FactoryBot's definition proxy
     # answers each name it does not define.
+    # where_typed names a typed method, as `Owner#name`, without whose type
+    # the answer has none either: what replaces a method that both reach
+    # takes that method's type away.
     # For a forwarded name, reads names the live attribute reader it needs.
     # forwards_to needs a public method with the given parameters, even when inherited.
     # on_include installs a delegate on the including group, never on the module itself.
@@ -328,8 +331,32 @@ end
       :expands, #: String?
       :by, #: Array[String]
       :untyped, #: String?
-      :overridden_by #: Array[String]
+      :overridden_by, #: Array[String]
+      :where_typed #: String?
     )
+
+    class Answered
+      # @rbs owner: String
+      # @rbs name: String
+      # @rbs type: String
+      # @rbs answered_by: String
+      # @rbs enabled_by: String?
+      # @rbs reads: String?
+      # @rbs forwards_to: String?
+      # @rbs on_include: String?
+      # @rbs required: String?
+      # @rbs expands: String?
+      # @rbs by: Array[String]
+      # @rbs untyped: String?
+      # @rbs overridden_by: Array[String]
+      # @rbs where_typed: String?
+      #: (owner: String, name: String, type: String, answered_by: String, enabled_by: String?, reads: String?, forwards_to: String?, on_include: String?, required: String?, expands: String?, by: Array[String], untyped: String?, overridden_by: Array[String], ?where_typed: String?) -> void
+      def initialize(owner:, name:, type:, answered_by:, enabled_by:, reads:, forwards_to:, on_include:, required:, expands:, by:, untyped:, overridden_by:, where_typed: nil) = super
+
+      # The row dump writes, with where_typed only where there is one.
+      #: () -> Hash[Symbol, untyped]
+      def to_row = where_typed ? to_h : to_h.except(:where_typed)
+    end
 
     # assumed holds what the type takes for granted and cannot show, each
     # as one sentence that `sigfactory assumed` prints for an app where a
@@ -657,7 +684,7 @@ end
     # Each with the keys of its values, as Reflect::EXPANSION_FILLS gives
     # them for the values the app fills.
     CHECKED_EXPANSIONS = { "predicate_matchers" => %w[accessor], "custom_matchers" => %w[accessor], "negated_matchers" => %w[accessor],
-                            "environment_questions" => %w[accessor] }.freeze #: Hash[String, Array[String]]
+                            "environment_questions" => %w[accessor], "text_questions" => %w[accessor] }.freeze #: Hash[String, Array[String]]
 
     # The names of the values the booted app fills the contracts'
     # templates with.
@@ -960,7 +987,7 @@ end
     def self.dump(contracts)
       rows = contracts.sort_by(&:name).map do |contract|
         { name: contract.name, premises: contract.premises.map(&:to_h), typed: contract.typed.map(&:to_row), guards: contract.guards.map(&:to_h),
-          answered: contract.answered.map(&:to_h), assumed: contract.assumed, string_ids: contract.string_ids, forwards: contract.forwards, renders: contract.renders,
+          answered: contract.answered.map(&:to_row), assumed: contract.assumed, string_ids: contract.string_ids, forwards: contract.forwards, renders: contract.renders,
           writes: contract.writes, spec_shared: contract.spec_shared, spec_groups: contract.spec_groups, spec_folders: contract.spec_folders, helper_tests: contract.helper_tests, routed_tests: contract.routed_tests }.merge(contract.keeps_self.empty? ? {} : { keeps_self: contract.keeps_self }).merge(contract.raises.empty? ? {} : { raises: contract.raises }).merge(contract.places.empty? ? {} : { places: contract.places.map(&:to_h) })
       end
       "#{JSON.pretty_generate({ sigfactory_contracts: FORMAT, digests: TreeDigest.form_name, contracts: rows })}\n"
@@ -1098,7 +1125,8 @@ end
                            answered_by: string(row["answered_by"], "#{at}.answered_by"), enabled_by: optional(row, "enabled_by", at), reads: optional(row, "reads", at),
                            forwards_to: optional(row, "forwards_to", at), on_include: optional(row, "on_include", at), required: optional(row, "required", at), expands: optional(row, "expands", at),
                            by: list(row["by"], "#{at}.by").map { string(_1, "#{at}.by") }, untyped: optional(row, "untyped", at),
-                           overridden_by: list(row["overridden_by"], "#{at}.overridden_by").map { string(_1, "#{at}.overridden_by") })
+                           overridden_by: list(row["overridden_by"], "#{at}.overridden_by").map { string(_1, "#{at}.overridden_by") },
+                           where_typed: row.key?("where_typed") ? optional(row, "where_typed", at) : nil)
       if (source = entry.on_include)
         unless source.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*#\w+[!?]?\z/) && source.end_with?("##{entry.name}") &&
                !entry.forwards_to && !entry.reads && !entry.enabled_by && !entry.required && !entry.expands && entry.type.end_with?(" -> untyped") && entry.untyped

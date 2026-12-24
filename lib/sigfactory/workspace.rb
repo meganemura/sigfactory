@@ -544,6 +544,28 @@ module Sigfactory
       texts.reject { |path, _| taken.include?(path) }
     end
 
+    # What each helper module of the app gives for the names that delegates
+    # ask of it (ViewAnswers).
+    # @rbs facts: Facts
+    # @rbs writer: Signatures::Writer
+    # @rbs delegations: Array[Results::Delegation]
+    # @rbs texts: Hash[String, String]
+    #: (Facts, Signatures::Writer, Array[Results::Delegation], Hash[String, String]) -> Hash[[String, String], ViewAnswers::Answer]
+    def view_answers(facts, writer, delegations, texts)
+      return {} if delegations.empty? || facts.views.empty?
+
+      pages = facts.templates.flat_map { [_1.code, (code_text(_1.path) if File.file?(File.join(@root, _1.path)))] }.compact
+      held = ViewAnswers.held(writer.view_modules, texts.values + pages)
+      names = delegations.map(&:method).uniq
+      # Any other definition of a name takes its answer away, wherever it
+      # stands: Rails mixes a helper into a test by the name of the test's
+      # class, so no text says that the class holds the helper. A class's own
+      # delegate is where the call starts.
+      others = Redefined.definitions(texts).reject { _1.label == "delegate" && _1.settled } #: Array[Redefined::Definition]
+      replaced = ClosedWorld.defined_names(others, texts, names)
+      names.reject { replaced.key?(_1) }.flat_map { writer.view_answers(_1, held).to_a }.to_h
+    end
+
     # The files of other_texts whose code runs with the checked files. The
     # tests, scripts, and examples of a plain project run apart from what a
     # user of the gem loads, and a user's own code can do the same things
@@ -814,6 +836,8 @@ module Sigfactory
           (rows[source] ||= []) << entry
         end
       end
+      questions = text_questions(checked)
+      rows["text_questions"] = questions.map { { "accessor" => _1 } } unless questions.empty?
       rows["predicate_matchers"] = names.uniq.sort.map { { "accessor" => _1 } } unless names.empty?
       if local
         names_to_add = local.names.reject { declared.declared?(_1) || facts.namespace(_1) || facts.untyped_constants.include?(_1) }
@@ -826,6 +850,19 @@ module Sigfactory
       @known_names = [facts, kept[1], kept[2], kept[3]] if kept && kept[0].equal?(before)
       facts
     end
+
+    # The questions the checked files ask of any value (Outline.questions),
+    # where one of them makes a text that answers each. No text says which
+    # value is asked, and such a text answers every one.
+    # @rbs checked: Array[String]
+    #: (Array[String]) -> Array[String]
+    def text_questions(checked)
+      texts = checked.select { Project.ruby?(_1) }.map { File.read(File.join(@root, _1), encoding: "UTF-8") }
+      texts.any? { _1.match?(INQUIRY) } ? texts.flat_map { Outline.questions(_1) }.uniq.sort : []
+    end
+
+    # What a text says that makes a text which answers questions.
+    INQUIRY = /\binquiry\b|\bStringInquirer\b/ #: Regexp
 
     # The files that Ruby reads as they are, by their ending and by their name.
     RUBY_KINDS = %w[.rb .rake .ru .gemspec .thor].freeze #: Array[String]
@@ -1599,7 +1636,7 @@ module Sigfactory
           answered_ahead(texts, names, apart, inventory, late[in_sight], in_sight:, instance:, plain:).each { |name, place| found[Signatures.call_key(member, name)] ||= place }
         end
       end
-      found.merge!(replaced_readers(typed, resting, whole, facts, definitions, boot, mixed, alone)) unless typed.empty? && facts.forms.nil? && facts.graphql.nil? && !Signatures.rich_texts?(facts)
+      found.merge!(replaced_readers(typed, resting, whole, facts, definitions, boot, mixed, alone, expanded.flat_map(&:answered).select(&:where_typed))) unless typed.empty? && facts.forms.nil? && facts.graphql.nil? && !Signatures.rich_texts?(facts)
       changed_params(every, compiled, uncompiled, facts).each { |name, place| found[name] ||= place }
       changed_forms(every, uncompiled, facts, boot, mixed).each { |name, place| found[name] ||= place }
       found.merge!(ahead_of_routes(whole, facts), controller_tests(whole, facts))
@@ -2022,6 +2059,8 @@ module Sigfactory
     # definition of a computed name that its text does not spell counts for
     # every other. alone names the classes of the texts with nothing between
     # them and Object (plain_classes), so a definition in one is its own.
+    # questions holds the names with a type that a library's method_missing
+    # answers, each of which a definition of the name takes over.
     # @rbs typed: Array[Contracts::Member]
     # @rbs resting: Set[String]
     # @rbs texts: Hash[String, String]
@@ -2030,8 +2069,9 @@ module Sigfactory
     # @rbs boot: ClosedWorld::Boot
     # @rbs mixed: Set[String]?
     # @rbs alone: Array[String]
-    #: (Array[Contracts::Member], Set[String], Hash[String, String], Facts, Array[Redefined::Definition], ClosedWorld::Boot, Set[String]?, Array[String]) -> Hash[String, String]
-    def replaced_readers(typed, resting, texts, facts, definitions, boot, mixed, alone)
+    # @rbs questions: Array[Contracts::Answered]
+    #: (Array[Contracts::Member], Set[String], Hash[String, String], Facts, Array[Redefined::Definition], ClosedWorld::Boot, Set[String]?, Array[String], Array[Contracts::Answered]) -> Hash[String, String]
+    def replaced_readers(typed, resting, texts, facts, definitions, boot, mixed, alone, questions)
       # What such a prepend puts ahead is the def of a module that the boot
       # or later code (mixed) mixes in, and both are read here.
       definitions = definitions.reject { _1.label.end_with?(Redefined::TO_ANY) }
@@ -2079,6 +2119,7 @@ module Sigfactory
           asked << [name, owner, Signatures.call_key(member, name), in_sight]
         end
       end
+      questions.each { asked << [_1.name, _1.owner, "#{_1.owner}##{_1.name}", true] }
       # A form's reader stands on the bodies of Active Model between it and
       # the class (Signatures::FORM_READER).
       standing = @contracts.select { !facts.forms.nil? && _1.forwards.include?(Signatures::FORM_READER) }
@@ -2113,6 +2154,12 @@ module Sigfactory
           place = (replacing[[owner, in_sight]] ||= [(in_sight ? shown : giving).find { anywhere.include?(_1) || replaces?(_1, owner, chains, kinds, parents, boot: at_boot.(_1), ran: booted.include?(_1.path)) || (name == "new" && makes?(_1, owner, chains)) }]).first
           found[key] ||= "#{place.path}:#{place.line}" if place
         end
+      end
+      # A method_missing stands behind every method of the object, those of
+      # Ruby's roots too, which stand behind a method of the library's own.
+      questions.each do |question|
+        place = definitions.find { ClosedWorld.gives?(_1, question.name) && _1.owners&.any? { |owner| ROOTS.include?(owner.delete_prefix("::")) } } or next
+        found["#{question.owner}##{question.name}"] ||= "#{place.path}:#{place.line}"
       end
       # A public call of a method that code makes private, or takes away, goes
       # to method_missing, whose body may be the app's: in the class of the
@@ -4712,6 +4759,7 @@ module Sigfactory
       # A class below may override a library's method that the checker reads
       # from the type above it (OverriddenCalls).
       every_text = apart.merge(texts)
+      viewed = view_answers(facts, writer, delegations, every_text)
       at_boot = plain? ? ->(_) { false } : at_boot(every_text, ClosedWorld.boot(every_text, hooks(facts), Redefined.definitions(every_text)), ran(facts)) #: ^(Redefined::Definition) -> bool
       ahead = writer.answering_first(overrides, at_boot, given: elsewhere.given)
       overridden = OverriddenCalls.new(texts, methods.to_set { "#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}" }, ahead,
@@ -5208,7 +5256,7 @@ module Sigfactory
         found = Results::Decisions.new(
           methods: Results.decide(methods, results, away: away, in_blocks: in_blocks, raising: ending, supers: module_supers, under: under, early: called_early, unfollowed: unfollowed, loose: loose, memos: Workspace.memos(memo_ends, assignments), readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
                                    class_forwards: class_forwards, class_unforwarded: class_unforwarded,
-                                   delegations: delegations, undelegated: undelegated, nil_answers: nil_methods, written: readers_written, aliases: aliases,
+                                   delegations: delegations, undelegated: undelegated, nil_answers: nil_methods, written: readers_written, viewed:, aliases: aliases,
                                    writers: kept_arguments) + current_rows,
           variables: variables,
           parameters: Parameters.decide(takers, reached + paged, names + page_names, elsewhere: unread_calls, unchecked: unchecked,
@@ -6905,7 +6953,7 @@ module Sigfactory
       @hypotheses = found.fetch("hypotheses", []).map(&:to_s)
       Results::Decisions.new(
         methods: found.fetch("methods").map do
-          Results::Decision.new(owner: _1.fetch("owner"), name: _1.fetch("name"), singleton: _1.fetch("singleton"), type: _1["type"], reason: _1["reason"], pure: _1["pure"] == true, steady: _1["steady"] == true, takes: _1["takes"])
+          Results::Decision.new(owner: _1.fetch("owner"), name: _1.fetch("name"), singleton: _1.fetch("singleton"), type: _1["type"], reason: _1["reason"], pure: _1["pure"] == true, steady: _1["steady"] == true, takes: _1["takes"], bare: _1["bare"])
         end,
         variables: found.fetch("variables").map { Results::Variable.new(owner: _1.fetch("owner"), name: _1.fetch("name"), type: _1["type"], reason: _1["reason"]) },
         parameters: found.fetch("parameters").map do

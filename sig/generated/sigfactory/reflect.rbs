@@ -958,6 +958,36 @@ module Sigfactory
       def self.plain?: (untyped, untyped) -> bool
     end
 
+    # The models with a password, as the booted app answers the finders that
+    # Active Record and has_secure_password give them.
+    module Passwords
+      FINDER: Regexp
+
+      # The models that Active Record's own authenticate_by can find a record
+      # of: each has an attribute that ends in _digest, and none of its
+      # relation classes answers the name itself, so a relation runs the
+      # model's.
+      # : () -> Array[Hash[String, String]]
+      def self.models: () -> Array[Hash[String, String]]
+
+      # The names that has_secure_password made a finder by token for, on
+      # each model's own object, where Active Record's own definitions make
+      # and read the tokens.
+      # : () -> Array[Hash[String, String]]
+      def self.tokens: () -> Array[Hash[String, String]]
+
+      # Whether each relation class of the model hands the name to the
+      # model. A call may have made the method that does, in a module of
+      # Active Record's.
+      # @rbs model: untyped
+      # @rbs name: Symbol
+      # : (untyped, Symbol) -> bool
+      def self.forwarded?: (untyped, Symbol) -> bool
+
+      # : () -> Array[untyped]
+      def self.each_model: () -> Array[untyped]
+    end
+
     # What the booted app holds of the values that methods of Active Support
     # and Action Text read before they give a String or a list. Each question
     # lists the library's own answer, so whatever a gem or the app puts there
@@ -1063,6 +1093,8 @@ module Sigfactory
     # the booted app holds none, and no text of the app or its tests may
     # make one later.
     module Subclasses
+      self.@texts: Hash[String, Array[String]]?
+
       # @rbs name: String
       # @rbs but: Array[String]
       # @rbs values: bool
@@ -1074,13 +1106,36 @@ module Sigfactory
       def self.none?: (String, ?but: Array[String], ?values: bool, ?texts: Regexp?) -> bool
 
       # Whether no text of the app holds what the pattern matches.
+      # With comments false, a comment may hold it.
       # @rbs pattern: Regexp
-      # : (Regexp) -> bool
-      def self.unspelled?: (Regexp) -> bool
+      # @rbs comments: bool
+      # : (Regexp, ?comments: bool) -> bool
+      def self.unspelled?: (Regexp, ?comments: bool) -> bool
 
-      # The app's Ruby texts.
+      # The text with its comments left out, or as it is where it does not
+      # parse.
+      # @rbs text: String
+      # : (String) -> String
+      def self.code: (String) -> String
+
+      # The folders at the top of an app that hold no code of its own: what
+      # tools write, and the gems it carries.
+      NOT_OWN: Array[String]
+
+      # The app's Ruby texts: every Ruby file under its root, in packs/ and
+      # script/ as in app/, since any of them may be autoloaded or loaded.
       # : () -> Array[String]
       def self.texts: () -> Array[String]
+
+      # @rbs root: String
+      # : (String) -> Array[String]
+      def self.ruby_files: (String) -> Array[String]
+
+      # Whether Ruby reads the file: by its ending, by the name a tool
+      # reads it under, or by its first line.
+      # @rbs path: String
+      # : (String) -> bool
+      def self.ruby_file?: (String) -> bool
 
       # Whether a text may make a subclass of one of the classes: one is
       # named in what a class inherits from or in what Class.new is given,
@@ -1167,6 +1222,27 @@ module Sigfactory
       # @rbs name: Symbol
       # : (untyped, Symbol) -> String?
       def self.answerer: (untyped, Symbol) -> String?
+    end
+
+    # Whether every connection of the app is of one adapter class.
+    module Connections
+      # The adapter classes of Active Record's own, by the gem whose
+      # version each one's file asks Bundler for before it defines the
+      # class.
+      DRIVERS: Hash[String, String]
+
+      # Whether no configuration at all can give a connection of another
+      # class. Active Record finds the class by a name in its table of
+      # adapters (ConnectionAdapters.resolve), and the file of each of its
+      # own first asks Bundler for the driver's gem, which refuses one the
+      # lock does not hold. So the lock holds the one driver, the table
+      # names no class but Active Record's own and this one, and neither
+      # the app nor a gem built on Active Record adds to it later. A gem
+      # built on it that this process did not load is not there to be read.
+      # @rbs adapter: String
+      # @rbs texts: Array[String]
+      # : (String, Array[String]) -> bool
+      def self.only_driver?: (String, Array[String]) -> bool
     end
 
     # What a migration's connection is, where the booted app settles it.
@@ -2664,6 +2740,16 @@ module Sigfactory
     # @rbs untyped: Array[Hash[Symbol, untyped]]
     # : (untyped, Array[Hash[Symbol, untyped]]) -> Array[String]
     def self.extensions: (untyped, Array[Hash[Symbol, untyped]]) -> Array[String]
+
+    # Whether the module that a proxy extends does nothing but add names:
+    # no relation and no model answers one of them, no module stands behind
+    # it, and nothing on the module itself runs as it extends an object. A
+    # merge copies the module to the other relation, which then answers
+    # each of its own names as before.
+    # @rbs mod: untyped
+    # @rbs models: Array[untyped]
+    # : (untyped, Array[untyped]) -> bool
+    def self.adds_names?: (untyped, Array[untyped]) -> bool
 
     # The model an association holds, or nil when it holds one sigfactory
     # cannot name, with the reason recorded.

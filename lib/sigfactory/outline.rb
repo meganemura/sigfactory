@@ -462,6 +462,23 @@ module Sigfactory
       found.uniq.sort
     end
 
+    # The questions a text asks of any value but self, as
+    # `authenticated_by.session?`: a text that inquiry made answers each name
+    # that ends so, whoever asks.
+    # @rbs text: String
+    #: (String) -> Array[String]
+    def self.questions(text)
+      return [] unless text.include?("?")
+
+      found = [] #: Array[String]
+      queue = [Prism.parse(text).value] #: Array[Prism::Node]
+      while (node = queue.pop)
+        found << node.name.to_s if node.is_a?(Prism::CallNode) && node.receiver && node.name.match?(/\A[a-z_]\w*\?\z/)
+        queue.concat(node.compact_child_nodes)
+      end
+      found.uniq.sort
+    end
+
     # @rbs node: Prism::Node?
     #: (Prism::Node?) -> bool
     def self.environment?(node)

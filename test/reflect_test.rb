@@ -24,6 +24,26 @@ class ReflectTest < Minitest::Test
 
   SENTINEL = BasicObject.new
 
+  # Rails autoloads and loads code from any folder, so every Ruby file of
+  # the app is read. The gems it carries and what tools write are not its.
+  def test_the_texts_of_an_app_are_in_every_folder_of_its_own
+    Dir.mktmpdir do |root|
+      own = { "app/models/order.rb" => "1", "packs/billing/mover.rb" => "1", "script/move.rb" => "1", "bin/move" => "#!/usr/bin/env ruby\n1", "config.ru" => "1", "Rakefile" => "1", "engines/desk/lib/desk.rb" => "1" }
+      left = { "vendor/bundle/ruby/gems/a/lib/a.rb" => "1", "node_modules/a/a.rb" => "1", "engines/desk/node_modules/a/a.rb" => "1", "tmp/a.rb" => "1", ".git/a.rb" => "1", "bin/go" => "#!/bin/sh\n", "README" => "1" }
+      own.merge(left).each do |path, text|
+        FileUtils.mkdir_p(File.dirname(File.join(root, path)))
+        File.write(File.join(root, path), text)
+      end
+      File.symlink(root, File.join(root, "app/again"))
+      assert_equal own.keys.sort, Sigfactory::Reflect::Subclasses.ruby_files(root).map { _1.delete_prefix("#{root}/") }.sort
+    end
+  end
+
+  def test_a_comment_is_no_code
+    assert_equal "a = 1 \nb = \"# 2\" \n", Sigfactory::Reflect::Subclasses.code("a = 1 # one é\nb = \"# 2\" # two\n")
+    assert_equal "a = ( # one", Sigfactory::Reflect::Subclasses.code("a = ( # one")
+  end
+
   # A subclass may leave out what the library's class sets when it is made.
   def test_a_text_that_may_make_a_subclass
     names = %w[ActionDispatch::Response ActionController::Live::Response]

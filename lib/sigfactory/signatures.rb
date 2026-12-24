@@ -26,6 +26,7 @@ require_relative "raises"
 require_relative "registry"
 require_relative "ruby_calls"
 require_relative "results"
+require_relative "view_answers"
 require_relative "scope_bodies"
 require_relative "checker/templates"
 
@@ -249,6 +250,10 @@ module Sigfactory
                       "or the root is no Pathname, so it stays untyped",
       "rails_environment" => "sigfactory types it as Active Support's own class of an environment, and here Rails.env is another object, " \
                              "or something put a method or a module on it, so it stays untyped",
+      "mail_delivery_jobs" => "sigfactory types it as the Active Job that a mailer's delivery_job makes, and here a mailer has no class of Active Job there, or a file of the app names delivery_job, " \
+        "so it stays untyped",
+      "text_inquirer" => "sigfactory types it as Active Support's own class of a text that answers questions, and here a module or a method of its own stands before String's methods, " \
+        "so it stays untyped",
       "content_sanitizer" => "sigfactory types it as a safe list sanitizer of rails-html-sanitizer, and here Action Text holds another object, something put a method on it, " \
                              "or a text writes its class variable, so it stays untyped",
       "migration_tables" => "sigfactory types its block with what the adapter of the app's database makes, and the booted app does not settle one adapter " \
@@ -1462,6 +1467,7 @@ module Sigfactory
       # @rbs @asked: Hash[String, Array[String]]
       # @rbs @contracted: Hash[[String, String], String]
       # @rbs @answered: Hash[String, Array[String]]
+      # @rbs @run_on_the_class: Hash[String, Array[String]] -- by model, what its relations run on it
       # @rbs @registered: Hash[[String, String], String]
       # @rbs @answered_names: Hash[String, Array[[String, String]]]
       # @rbs @guard_types: Hash[String, String]
@@ -2283,6 +2289,68 @@ module Sigfactory
         @view_helpers[view.helpers] ||= view.helpers.to_set | lineage(view.helpers).reject { outside?(_1) }
       end
 
+      # The helper modules of the app that Rails mixes into views, by a self
+      # type of a view's.
+      #: () -> Array[String]
+      def view_modules = @facts.namespaces.select { _1.kind == "module" && _1.self_type == VIEW }.map(&:name).uniq
+
+      # What an object of each helper module named gives for a name, by the
+      # module and the name: a named route, or Rails. A name that a helper of
+      # the app or of a gem holds has no answer, since a class method that
+      # runs after the boot can give the views another def of it. The module
+      # says its own names itself.
+      # @rbs name: String
+      # @rbs held: Set[String]
+      #: (String, Set[String]) -> Hash[[String, String], ViewAnswers::Answer]
+      def view_answers(name, held)
+        view_modules.each_with_object({}) do |helper, found| #$ Hash[[String, String], ViewAnswers::Answer]
+          next if !held.include?(helper) || defines?(helper, false, name)
+
+          answer = view_answer(helper, name)
+          found[["::#{helper}", name]] = answer if answer
+        end
+      end
+
+      # @rbs helper: String
+      # @rbs name: String
+      #: (String, String) -> ViewAnswers::Answer?
+      def view_answer(helper, name)
+        views = @facts.views.select { view_helpers(_1).include?(helper) }
+        return if views.empty? || views.any? { |view| view.helper_methods.any? { _1.name == name } }
+        return if [helper, VIEW, *views.map(&:owner)].any? { late(_1, false, name) }
+
+        mixed = views.map { view_helpers(_1) }
+        above = ancestors_of(VIEW, false).map(&:first)
+        # A gem's helper can mix a module of Rails in again, as Turbo's does
+        # with TagHelper: the def stays the one that every view has.
+        again, homes = mixed.reduce(:|).to_a.select { defines?(_1, false, name) }.partition { above.include?(_1) && outside?(_1) }
+        return if homes.any? || [helper, VIEW].any? { @declared.answers?(_1, :instance, name) && !outside?(_1) }
+        return unless view_like?(helper, name, [VIEW] + above)
+
+        if @facts.route_helpers.include?(name)
+          urls = namespace_of(helper).url_helpers
+          reached = name.end_with?("_url") ? !urls.nil? : name.end_with?("_path") && urls == "paths"
+          return reached && !route_helper_declared?(name) ? ViewAnswers::Answer.new(type: "::String", bare: nil) : nil
+        end
+        owner = above.find { @contracted.key?([_1, name]) }
+        ViewAnswers.of(@contracted.fetch([owner, name])) if owner && again.all?(owner)
+      end
+
+      # Whether each class that holds the helper module, as a test of it
+      # does, answers the name as a view does or not at all.
+      # @rbs helper: String
+      # @rbs name: String
+      # @rbs of_views: Array[String]
+      #: (String, String, Array[String]) -> bool
+      def view_like?(helper, name, of_views)
+        holders = (@facts.namespaces + @facts.patches).select { _1.kind == "class" && lineage([_1.name]).include?(helper) }.map(&:name).uniq - [VIEW]
+        holders.all? do |holder|
+          holder_lines = lineage([holder])
+          first = (holder_lines | OBJECT_ANCESTORS).find { defines?(_1, false, name) || instance_method?(_1, name) }
+          (first.nil? || of_views.include?(first)) && holder_lines.none? { !of_views.include?(_1) && late(_1, false, name) }
+        end
+      end
+
       # Whether views mix the module in and a class of the app includes it
       # too, so that neither is its self type.
       # @rbs name: String
@@ -2542,6 +2610,20 @@ module Sigfactory
         found.sort
       end
 
+      # The class methods of a model that a contract types and that a
+      # relation of it runs: those whose member stands on the method that a
+      # relation hands such a call on with. The booted app has said that no
+      # relation class answers the name itself.
+      # @rbs model: String
+      #: (String) -> Array[[String, String]]
+      def run_on_the_class(model)
+        found = [] #: Array[[String, String]]
+        return found unless @relation_forwards
+
+        @run_on_the_class.fetch(model, []).each { |name| (type = @contracted[["#{model}#{SINGLETON}", name]]) && found << [name, type] }
+        found.sort
+      end
+
       # The methods a contract would give such a class, where it stands
       # nowhere here: a contract that does not stand takes the type away,
       # so the model's signature writes them untyped, with nothing else
@@ -2691,6 +2773,16 @@ module Sigfactory
         # A union, an intersection, or a proc type is one result only in
         # parentheses.
         Results.arms(type).size > 1 || type.start_with?("^") || type.include?("&") ? "(#{type})" : type
+      end
+
+      # What a method with no type gives where it is called with no argument.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      #: (String, Facts::Method) -> String?
+      def bare_result(owner, method)
+        found = @results[["::#{owner}", method.singleton, method.name]] or return
+        bare = found.bare
+        Results.arms(bare).size > 1 ? "(#{bare})" : bare if bare && found.type.nil?
       end
 
       # The method whose parameters one of the app's has, with its owner:
@@ -5024,6 +5116,7 @@ module Sigfactory
         # By owner: a member is made for each model and association, and the
         # signature of each class asks for its own.
         @answered = {}
+        @run_on_the_class = {}
         @registered = {}
         standing.each do |stood|
           stood.contract.typed.each do |member|
@@ -5040,6 +5133,7 @@ module Sigfactory
               method = Facts::Method.new(name: member.name, singleton: singleton, visibility: "public", attribute_writer: false, parameters: answer&.parameters || [])
               (@answered[member.owner] ||= []) << member.name
               @registered[[member.owner, member.name]] = member.registry if member.registry
+              (@run_on_the_class[owner] ||= []) << member.name if singleton && member.by.include?(RELATION_FORWARD)
             else
               method = contracted_method(member.owner, member.name) or next
             end
@@ -5171,7 +5265,8 @@ module Sigfactory
         base = owner.delete_suffix(SINGLETON)
         singleton = base != owner
         methods = if outside?(base) then namespace_of(base).defined_methods
-                  elsif !singleton && (model = @facts.model(base)) then model.generated_methods
+                  # Beside its readers, what a library's macro defined on the model's own object.
+                  elsif (model = @facts.model(base)) then model.generated_methods
                   elsif (patch = patch_named(base)) then patch.library_methods
                   end
         return unless methods
@@ -5720,6 +5815,17 @@ module Sigfactory
             if reason.nil? && (call = answer.overridden_by.find { @written.key?(_1) })
               reason = "#{answer.answered_by} answers it as the library sets it up, and a file of the app calls #{call} (#{@written.fetch(call)}), which can change that, so it stays untyped"
               fix = "declare #{answer.name} on #{answer.owner} in the app's own signature files if you know its type there"
+            end
+            if reason.nil? && answer.where_typed && (place = @written["#{answer.owner}##{answer.name}"])
+              reason = "#{answer.answered_by} answers it while nothing defines it there, and #{place} may, so it stays untyped"
+              fix = "give that method another name"
+            end
+            if reason.nil? && (beside = answer.where_typed)
+              owner, _, name = beside.rpartition("#")
+              unless @contracted.key?([owner, name])
+                reason = "#{answer.answered_by} gives it what #{beside} rests on too, which stays untyped here, so it stays untyped"
+                fix = "see the reason of #{beside}"
+              end
             end
             reason ||= answer.untyped
             leave(answer.owner, subject, reason, fix) if reason
@@ -6657,6 +6763,10 @@ module Sigfactory
       #: (String) -> Array[String]
       def unanswered(owner) = @writer.unanswered(owner)
 
+      # @rbs model: String
+      #: (String) -> Array[[String, String]]
+      def run_on_the_class(model) = @writer.run_on_the_class(model)
+
       # Where a text reads a value of the model from before a change
       # (Writer#earlier_read).
       # @rbs model: String
@@ -6682,7 +6792,12 @@ module Sigfactory
       # @rbs owner: Facts::MethodOwner
       # @rbs method: Facts::Method
       #: (Facts::MethodOwner, Facts::Method) -> String?
-      def class_method_type(owner, method) = @writer.result_type(owner.owner, method.with(singleton: owner.singleton))
+      def class_method_type(owner, method)
+        asked = method.with(singleton: owner.singleton)
+        # A contract gives the whole method, and only its result is asked for.
+        contracted = @writer.contract_type(owner.owner, asked)
+        contracted ? contracted[/\A\([^()]*\) -> (\S+)\z/, 1] : @writer.result_type(owner.owner, asked)
+      end
 
       # The result type the checker's answers give an instance method that
       # the class's own files define, or nil.
@@ -7165,8 +7280,9 @@ module Sigfactory
           head = "#{head}[#{given.delete_suffix("?")}] " if given
           from, taking = @writer.taken(@name, method)
           shapes = @writer.overloads(from, taking, block)
+          bare = @writer.bare_result(@name, method) if own
           shapes = ["#{Signatures.parameters(taking.parameters, types: @writer.parameter_types(from, taking))} #{block}"] if shapes.empty?
-          written = "#{head}#{shapes.map { "#{_1} -> #{result}" }.join("\n#{" " * (head.size - 2)}| ")}"
+          written = "#{head}#{[*("() -> #{bare}" if bare), *shapes.map { "#{_1} -> #{result}" }].join("\n#{" " * (head.size - 2)}| ")}"
           written = Signatures.pure(written) if @writer.pure_result?(@name, method)
           own ? "#{@writer.hypotheses_of(@name, method)}#{written}" : written
         end
@@ -8197,8 +8313,10 @@ module Sigfactory
       end
 
       # Whether no relation of the model can carry an extending module into
-      # a merge: no scope with a block, no association whose records are the
-      # model's that extends its relation, no scope Reflect does not show to
+      # a merge, but one that only adds names no relation and no model
+      # answers (Reflect.adds_names?): no scope with a block, no association
+      # whose records are the model's that extends its relation with another,
+      # no scope Reflect does not show to
       # give a plain relation, no all of the app's own, and no collection
       # with disable_joins, whose relation is not one the types name.
       #: () -> bool
@@ -8207,9 +8325,7 @@ module Sigfactory
 
         @facts.models.none? do |owner|
           owner.associations.any? do |association|
-            next false unless association.collection && association.model == @model.name
-
-            !association.extensions.empty? || owner.untyped.any? { _1.subject == "association #{association.name}" && _1.reason.start_with?("it extends a module with no name") }
+            association.collection && association.model == @model.name && association.extended
           end
         end
       end
@@ -8883,6 +8999,12 @@ module Sigfactory
         answered = @skeleton.answered(key)
         methods += answered.map do |name, type|
           define(name, registered(key, name, receiver, type) || [type], singleton: singleton, owner: owner)
+        end
+        # A relation answers what the model's object does, and a record does not.
+        if %i[relation associated proxy].include?(receiver)
+          run = @skeleton.run_on_the_class(@model.name).reject { |name, _| answered.any? { _1.first == name } }
+          answered += run
+          methods += run.map { |name, type| "%a{forwards_to: ::#{@model.name}.#{name}} #{define(name, [type], singleton: false, owner: owner)}" }
         end
         withheld = @skeleton.unanswered(key)
         # What a contract types on the relation and on no member of the
