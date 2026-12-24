@@ -332,8 +332,11 @@ class ContractsTest < Minitest::Test
       actiontext/rich_text_fragments: ActionText::Fragment::<<self#from_html
       actiontext/rich_text_fragments: ActionText::Fragment::<<self#wrap
       actiontext/rich_text_texts: ActionText::RichText#to_plain_text
+      actionview/captured_html: ActionView::Helpers::CaptureHelper#capture
+      actionview/captured_html: ActionView::Helpers::SanitizeHelper#sanitize
       actionview/html_results: ActionView::Helpers::AssetTagHelper#image_tag
       actionview/html_results: ActionView::Helpers::FormHelper#form_with
+      actionview/html_results: ActionView::Helpers::FormTagHelper#button_tag
       actionview/html_results: ActionView::Helpers::NavigationHelper#button_to
       actionview/html_results: ActionView::Helpers::NavigationHelper#link_to
       actionview/html_results: ActionView::Helpers::OutputSafetyHelper#raw
@@ -358,6 +361,7 @@ class ContractsTest < Minitest::Test
       activerecord/record_states: ActiveRecord::Persistence#previously_persisted?
       activerecord/signed_tokens: ActiveRecord::SignedId#signed_id
       activerecord/signed_tokens: ActiveRecord::TokenFor#generate_token_for
+      activestorage/filenames: ActiveStorage::Blob#filename
       activesupport/durations: ActiveSupport::Duration#%
       activesupport/durations: ActiveSupport::Duration#*
       activesupport/durations: ActiveSupport::Duration#+
@@ -463,6 +467,10 @@ class ContractsTest < Minitest::Test
       railties/environment_reader: Rails::<<self#env
       svg-graph/graph_data: SVG::Graph::Plot#add_data
       svg-graph/graph_data: SVG::Graph::TimeSeries#add_data
+      turbo-rails/turbo_elements: Turbo::FramesHelper#turbo_frame_tag
+      turbo-rails/turbo_elements: Turbo::Streams::ActionHelper#turbo_stream_action_tag
+      turbo-rails/turbo_elements: Turbo::Streams::ActionHelper#turbo_stream_refresh_tag
+      turbo-rails/turbo_elements: Turbo::StreamsHelper#turbo_stream_from
     TYPES
     assert_empty C.standing(withdrawn, []).select(&:stands?)
   end

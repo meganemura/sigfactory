@@ -11,6 +11,7 @@ require_relative "results"
 require_relative "checker/templates"
 require_relative "closed_world"
 require_relative "outside_renders"
+require_relative "own_renders"
 
 module Sigfactory
   # Decides the type of each instance variable a template reads, from the
@@ -500,8 +501,9 @@ module Sigfactory
         texts = @texts.merge(@templates.to_h { [_1.path, _1.code.to_s] })
         found = texts.sort.flat_map { |path, text| OutsideRenders.scan(text).map { [path, _1] } } #: Array[[String, OutsideRenders::Found]]
         handed = found.any? { |_, each| !each.named } && texts.each_value.any? { OutsideRenders.hands_on?(_1) }
+        own = OwnRenders.new(texts)
         found.filter_map do |path, each|
-          next unless each.named || handed
+          next unless each.named || (handed && !own.own?(path, each.call))
 
           target = each.sent ? Target.new(kind: :unknown, name: nil) : ViewVariables.target(each.call)
           # Which views a partial runs in, the facts say.

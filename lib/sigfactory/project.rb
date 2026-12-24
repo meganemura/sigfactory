@@ -27,6 +27,7 @@ require_relative "checker/templates"
 require_relative "checker/declared_overloads"
 require_relative "checker/library_files"
 require_relative "checker/rake_files"
+require_relative "raises"
 require_relative "reader_tests"
 require_relative "doubts/reassigned"
 require_relative "unchecked"
@@ -2421,8 +2422,10 @@ module Sigfactory
 
     # The methods whose bot says the call never returns: Kernel#raise and
     # its alias fail raise in every case, so nothing after one runs and it
-    # gives no value. Other bot calls, such as loop, can end and give one.
-    RAISING = %w[::Kernel#raise ::Kernel#fail].freeze #: Array[String]
+    # gives no value. So does a method of a library whose body, which a
+    # shipped contract holds, ends in raise (Raises::LIBRARY). Other bot
+    # calls, such as loop, can end and give one.
+    RAISING = (%w[::Kernel#raise ::Kernel#fail] + Raises::LIBRARY.map { "::#{_1}" }).freeze #: Array[String]
 
     # The kinds of call Steep's typing records, as Parameters names them.
     CALL_KINDS = {
