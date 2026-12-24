@@ -2139,13 +2139,16 @@ module Sigfactory
 
     # The writes with each one in a block that Rails runs on the test told as
     # that of an instance method (BlockSelf.test_writes), where the checker
-    # says that the block's call is Rails' own.
+    # says that the block's call is Rails' own. A list or a hash that such a
+    # block may change is left out, since only the defs are read for what
+    # they put in one.
     # @rbs assigned: Array[Results::Assignment]
     # @rbs calls: Array[Parameters::Call]
     # @rbs writes: Hash[String, Hash[Integer, BlockSelf::TestWrite]]
     # @rbs places: Set[[String, Integer, String]]
-    # : (Array[Results::Assignment], Array[Parameters::Call], Hash[String, Hash[Integer, BlockSelf::TestWrite]], Set[[String, Integer, String]]) -> Array[Results::Assignment]
-    def on_tests: (Array[Results::Assignment], Array[Parameters::Call], Hash[String, Hash[Integer, BlockSelf::TestWrite]], Set[[ String, Integer, String ]]) -> Array[Results::Assignment]
+    # @rbs changed: Set[String] -- the variables (BlockSelf.changed)
+    # : (Array[Results::Assignment], Array[Parameters::Call], Hash[String, Hash[Integer, BlockSelf::TestWrite]], Set[[String, Integer, String]], Set[String]) -> Array[Results::Assignment]
+    def on_tests: (Array[Results::Assignment], Array[Parameters::Call], Hash[String, Hash[Integer, BlockSelf::TestWrite]], Set[[ String, Integer, String ]], Set[String]) -> Array[Results::Assignment]
 
     # The methods whose type gives a collection that the code may change with
     # no type of sigfactory's own in doubt: the ones a person's signature

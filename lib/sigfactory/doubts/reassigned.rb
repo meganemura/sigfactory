@@ -260,10 +260,14 @@ module Sigfactory
     # The defs a text holds such a local in, by their first lines, and the
     # first lines of the calls and the writes of instance variables around
     # each read of one.
+    # `bodies` holds such lines around the reads in the body of a class, or at
+    # the top of the text, with the blocks there, as a test's: no def holds
+    # them.
     Found = Data.define(
       :defs, #: Array[Integer]
       :lines, #: Set[Integer]
-      :checks #: Array[Check]
+      :checks, #: Array[Check]
+      :bodies #: Set[Integer]
     )
 
     # The lines of the defs in text whose result may read such a local.
@@ -285,8 +289,8 @@ module Sigfactory
     # @rbs text: String
     #: (String) -> Found
     def self.scan(text)
-      none = Found.new(defs: [], lines: Set.new, checks: [])
-      return none unless text.include?("def")
+      none = Found.new(defs: [], lines: Set.new, checks: [], bodies: Set.new)
+      return none unless text.match?(/\bdef\b|\bdo\b|\{/)
 
       result = Trees.parse(text)
       return none unless result.success?
@@ -294,9 +298,11 @@ module Sigfactory
       defs = [] #: Array[Integer]
       lines = Set.new #: Set[Integer]
       checks = [] #: Array[Check]
+      bodies = Set.new #: Set[Integer]
       queue = [result.value] #: Array[Prism::Node]
       while (node = queue.pop)
         queue.concat(node.compact_child_nodes)
+        bodies.merge(around_reads(node))
         next unless node.is_a?(Prism::DefNode)
 
         # A default runs only on omission. A local it writes can keep
@@ -338,8 +344,28 @@ module Sigfactory
           checks << check(node, local.name, locals.writes.fetch(local), around, tested, given: locals.parameters.include?(local), outrun: locals.outrun?(local), short: !locals.past?(local))
         end
       end
-      Found.new(defs: defs.sort, lines: lines, checks: checks.sort_by { [_1.line, _1.name] })
+      Found.new(defs: defs.sort, lines: lines, checks: checks.sort_by { [_1.line, _1.name] }, bodies: bodies)
     end
+
+    # The lines around the reads of such a local in the body of a class or a
+    # module, or at the top of a text. A block there closes over a local that
+    # the body writes again after it.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Set[Integer]
+    def self.around_reads(node)
+      body = case node
+      when Prism::ProgramNode then node.statements
+      when Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode then node.body
+      end
+      found = Set.new #: Set[Integer]
+      return found unless body
+
+      locals = Locals.new
+      walk(body, BODY, false, locals, [])
+      locals.unfollowed.each { |local| locals.reads.fetch(local).each { found.merge(_1) } }
+      found
+    end
+    private_class_method :around_reads
 
 # The defs that read a local with a loose write (LocalWrite#loose), at
 # places, and the first lines of the calls and the writes of instance
@@ -352,7 +378,7 @@ module Sigfactory
 # @rbs places: Set[[Integer, Integer]]
 #: (String, Set[[Integer, Integer]]) -> Found
 def self.loose(text, places)
-  none = Found.new(defs: [], lines: Set.new, checks: [])
+  none = Found.new(defs: [], lines: Set.new, checks: [], bodies: Set.new)
   return none if places.empty?
 
   result = Trees.parse(text)
@@ -378,7 +404,7 @@ def self.loose(text, places)
     lines.merge(around)
     checks.concat(held.map { Check.new(line: node.location.start_line, last: node.location.end_line, name: _1.to_s, first: nil, again: [], same: [], lines: around, late: false, cuts: [], short: false) })
   end
-  Found.new(defs: defs.sort, lines: lines, checks: checks)
+  Found.new(defs: defs.sort, lines: lines, checks: checks, bodies: Set.new)
 end
 
     # The locals of a body that may hold what a loose local holds: the loose

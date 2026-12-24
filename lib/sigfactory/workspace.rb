@@ -4722,17 +4722,20 @@ module Sigfactory
 
     # The writes with each one in a block that Rails runs on the test told as
     # that of an instance method (BlockSelf.test_writes), where the checker
-    # says that the block's call is Rails' own.
+    # says that the block's call is Rails' own. A list or a hash that such a
+    # block may change is left out, since only the defs are read for what
+    # they put in one.
     # @rbs assigned: Array[Results::Assignment]
     # @rbs calls: Array[Parameters::Call]
     # @rbs writes: Hash[String, Hash[Integer, BlockSelf::TestWrite]]
     # @rbs places: Set[[String, Integer, String]]
-    #: (Array[Results::Assignment], Array[Parameters::Call], Hash[String, Hash[Integer, BlockSelf::TestWrite]], Set[[String, Integer, String]]) -> Array[Results::Assignment]
-    def on_tests(assigned, calls, writes, places)
+    # @rbs changed: Set[String] -- the variables (BlockSelf.changed)
+    #: (Array[Results::Assignment], Array[Parameters::Call], Hash[String, Hash[Integer, BlockSelf::TestWrite]], Set[[String, Integer, String]], Set[String]) -> Array[Results::Assignment]
+    def on_tests(assigned, calls, writes, places, changed)
       ran = calls.select { places.include?([_1.path, _1.line, _1.name]) }.group_by { [_1.path, _1.line, _1.name] }.select { |_, rows| BlockSelf.on_test?(rows) }
       assigned.map do |row|
         write = writes.fetch(row.path, nil)&.fetch(row.line, nil)
-        row.within.nil? && write && ran.key?([row.path, write.call, write.name]) ? row.with(within: write.name, singleton: false) : row
+        row.within.nil? && write && ran.key?([row.path, write.call, write.name]) && !(changed.include?(row.name) && row.type.match?(/[\[{]/)) ? row.with(within: write.name, singleton: false) : row
       end
     end
 
@@ -5129,6 +5132,7 @@ module Sigfactory
       # an instance's variable, as in a def.
       test_writes = texts.transform_values { |text| BlockSelf.test_writes(text).to_h { [_1.line, _1] } }.reject { _2.empty? }
       test_calls = test_writes.flat_map { |path, found| found.each_value.map { [path, _1.call, _1.name] } }.to_set #: Set[[String, Integer, String]]
+      block_changed = test_calls.empty? ? Set.new : BlockSelf.changed(texts.values) #: Set[String]
       # A macro whose names no text gives may make a writer of any variable
       # that a class holds itself, where its methods may run on a class.
       any_writer = Redefined.definitions(every_text).any? do |one|
@@ -5380,7 +5384,7 @@ module Sigfactory
         # Which names hold a collection is the checker's to say, and each
         # round may type more of them.
         assigned = project.assignments(typed)
-        assigned = on_tests(assigned, observed, test_writes, test_calls) unless test_calls.empty?
+        assigned = on_tests(assigned, observed, test_writes, test_calls, block_changed) unless test_calls.empty?
         written = project.local_writes(typed)
         # A record that a call takes where it is made has no other name, so
         # what the call does with it changes nothing the code reads.
@@ -7433,6 +7437,7 @@ module Sigfactory
         held = each.checks.reject { kept.fetch(path, Set.new).include?(_1) || told.include?([path, _1.line]) }
         defs.concat(held.map { "#{path}:#{_1.line}" }.uniq)
         held.each { |check| check.lines.each { lines << [path, _1] } }
+        each.bodies.each { lines << [path, _1] }
       end
       # A local whose write the checker typed while a part of the value is
       # untyped carries the smaller type to every read (Reassigned.loose).
