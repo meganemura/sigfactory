@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/element_choices"
+require "sigfactory/doubts/element_choices"
 
 # Which defs are held because an untyped part of an argument may choose the
 # overload that a call in them takes.

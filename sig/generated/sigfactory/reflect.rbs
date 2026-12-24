@@ -216,6 +216,16 @@ module Sigfactory
     # : (String, String) -> void
     def self.write: (String, String) -> void
 
+    # The facts that take most of the time of a read, from what every class of
+    # the process answers. Nothing else of the read stands on them.
+    # @rbs facts: Hash[Symbol, untyped]
+    # @rbs asked: Hash[String, untyped]
+    # @rbs root: String
+    # @rbs models: Array[untyped]
+    # @rbs cache: String
+    # : (Hash[Symbol, untyped], Hash[String, untyped], String, Array[untyped], String) -> void
+    def self.facts_of_every_class: (Hash[Symbol, untyped], Hash[String, untyped], String, Array[untyped], String) -> void
+
     # The gems that make up Rails. A file of one is never required for a
     # test helper: what Rails' test parts give comes from contracts, and
     # `rails/test_help` keeps the test database's schema on require.

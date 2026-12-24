@@ -1,0 +1,73 @@
+# Generated from lib/sigfactory/ends/memo_ends.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: a Ruby text in, the defs whose body ends with a memo of an
+  # instance variable (`@x ||= value`) out, each with the variable and the
+  # line of the write. It knows Prism and nothing of Steep or files.
+  #
+  # The checker types such a body from the write alone and leaves the old
+  # value out, so Results gives it the type decided for the variable
+  # instead. Only a body that is a list of
+  # statements counts: a def with rescue or ensure can end with another
+  # value, which the checker types on its own.
+  #
+  # Anywhere else that code reads the value of a `||=` or a `&&=` on a
+  # variable, as in `(@x ||= "all").downcase`, there is no place to hand the
+  # checker the old value's type, so the def holds no evidence (used).
+  module MemoEnds
+    # The writes whose value the checker takes from the right side alone. A
+    # `||=` on an index or an attribute it reads as `a || (a = b)`.
+    WRITES: Array[singleton(Prism::Node)]
+
+    # The nodes whose own value is the value of their last statement.
+    PASSING: Array[singleton(Prism::Node)]
+
+    # @rbs line: Integer -- the line of the def
+    # @rbs method: String -- the name of the def
+    # @rbs write: Integer -- the line of the `||=`
+    # @rbs name: String -- the variable, as `@x`
+    class Found < Data
+      attr_reader line(): untyped
+
+      attr_reader method(): untyped
+
+      attr_reader write(): untyped
+
+      attr_reader name(): untyped
+
+      def self.new: (untyped line, untyped method, untyped write, untyped name) -> instance
+                  | (line: untyped, method: untyped, write: untyped, name: untyped) -> instance
+
+      def self.members: () -> [ :line, :method, :write, :name ]
+
+      def members: () -> [ :line, :method, :write, :name ]
+    end
+
+    # @rbs text: String
+    # : (String) -> Array[Found]
+    def self.scan: (String) -> Array[Found]
+
+    # Each def that reads the value of such a write anywhere but where scan
+    # finds it, by its first line with the reason, and the lines that may
+    # hold what is made of the value: the def's, or the write's own file
+    # outside every def.
+    # @rbs text: String
+    # : (String) -> NextValues::Found
+    def self.used: (String) -> NextValues::Found
+
+    # Adds each node the block names whose value something reads, with the
+    # defs around it.
+    # @rbs node: Prism::Node?
+    # @rbs used: bool
+    # @rbs around: Array[Prism::DefNode]
+    # @rbs places: Array[[Prism::Node, Array[Prism::DefNode]]]
+    # : (Prism::Node?, bool, Array[Prism::DefNode], Array[[Prism::Node, Array[Prism::DefNode]]]) { (Prism::Node) -> boolish } -> void
+    def self.read: (Prism::Node?, bool, Array[Prism::DefNode], Array[[ Prism::Node, Array[Prism::DefNode] ]]) { (Prism::Node) -> boolish } -> void
+
+    # The `@x ||= value` a body ends with, through parentheses that hold
+    # one statement, or nil.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Prism::InstanceVariableOrWriteNode?
+    def self.last_of: (Prism::Node?) -> Prism::InstanceVariableOrWriteNode?
+  end
+end

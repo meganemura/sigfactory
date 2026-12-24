@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/shared_collections"
+require "sigfactory/doubts/shared_collections"
 
 # Which defs are held because other code may change the collection that a
 # constant or a global they read holds.

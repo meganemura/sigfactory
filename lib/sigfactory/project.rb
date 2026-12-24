@@ -26,7 +26,7 @@ require_relative "checker/templates"
 require_relative "checker/library_files"
 require_relative "checker/rake_files"
 require_relative "reader_tests"
-require_relative "reassigned"
+require_relative "doubts/reassigned"
 require_relative "unchecked"
 
 module Sigfactory

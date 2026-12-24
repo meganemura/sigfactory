@@ -10,8 +10,8 @@ require "rbconfig"
 require_relative "argument_answers"
 require_relative "assigned"
 require_relative "baseline"
-require_relative "call_shapes"
-require_relative "collection_flow"
+require_relative "ends/call_shapes"
+require_relative "doubts/collection_flow"
 require_relative "contracts"
 require_relative "declarations"
 require_relative "facts"
@@ -29,10 +29,10 @@ require_relative "steady_results"
 require_relative "inputs"
 require_relative "needed_files"
 require_relative "outline"
-require_relative "reassigned"
-require_relative "frame_writes"
+require_relative "doubts/reassigned"
+require_relative "doubts/frame_writes"
 require_relative "next_values"
-require_relative "rest_keys"
+require_relative "doubts/rest_keys"
 require_relative "rests"
 require_relative "repeated_reads"
 require_relative "overrides"
@@ -49,14 +49,14 @@ require_relative "page_holds"
 require_relative "plain_shadows"
 require_relative "query_names"
 require_relative "raises"
-require_relative "element_choices"
-require_relative "shared_collections"
+require_relative "doubts/element_choices"
+require_relative "doubts/shared_collections"
 require_relative "signed_lists"
 require_relative "earlier_values"
 require_relative "model_lists"
 require_relative "projected_scopes"
 require_relative "replaced_calls"
-require_relative "clear_exits"
+require_relative "doubts/clear_exits"
 require_relative "class_tests"
 require_relative "duration_sums"
 require_relative "closed_world"
@@ -74,7 +74,7 @@ require_relative "default_values"
 require_relative "self_arguments"
 require_relative "same_named"
 require_relative "settled_sends"
-require_relative "local_notes"
+require_relative "doubts/local_notes"
 require_relative "written_out"
 require_relative "concerns"
 require_relative "checker/library_files"
@@ -89,7 +89,7 @@ require_relative "conversions"
 require_relative "required_constants"
 require_relative "receivers"
 require_relative "replaced"
-require_relative "ruby_signatures"
+require_relative "doubts/ruby_signatures"
 require_relative "spec_constants"
 require_relative "super_reads"
 require_relative "spec_loads"
@@ -98,30 +98,30 @@ require_relative "core_results"
 require_relative "results"
 require_relative "route_reach"
 require_relative "signatures"
-require_relative "record_ends"
-require_relative "text_ends"
-require_relative "tuple_ends"
+require_relative "ends/record_ends"
+require_relative "ends/text_ends"
+require_relative "ends/tuple_ends"
 require_relative "unsaid_methods"
-require_relative "literal_ends"
-require_relative "same_ends"
+require_relative "ends/literal_ends"
+require_relative "ends/same_ends"
 require_relative "new_lines"
-require_relative "block_selves"
-require_relative "captured_self"
+require_relative "doubts/block_selves"
+require_relative "doubts/captured_self"
 require_relative "view_variables"
 require_relative "block_self"
-require_relative "bot_results"
+require_relative "ends/bot_results"
 require_relative "void_results"
 require_relative "written_first"
-require_relative "written_values"
+require_relative "doubts/written_values"
 require_relative "jar_writes"
 require_relative "request_writes"
 require_relative "view_writes"
 require_relative "url_helper_uses"
 require_relative "kept_arguments"
-require_relative "memo_ends"
+require_relative "ends/memo_ends"
 require_relative "yielded_values"
-require_relative "misread_forms"
-require_relative "spread_blocks"
+require_relative "doubts/misread_forms"
+require_relative "doubts/spread_blocks"
 require_relative "class_state"
 require_relative "placed"
 
@@ -355,8 +355,9 @@ module Sigfactory
     # @rbs rake: bool
     # requires lists each file a checked file requires at its top.
     # @rbs requires: Array[String]
-    # brief leaves out what the texts of the libraries say, whose reading
-    # takes most of the time.
+    # brief leaves out what the texts of the libraries say and what every
+    # class answers, whose reading takes most of the time. No such facts
+    # stand: without core_places, fresh_facts reads the app again.
     # @rbs brief: bool
     #: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[String, String]], ?rake: bool, ?requires: Array[String], ?brief: bool) -> Facts
     def reflect(claims, declared = nil, referenced = nil, read = [], checked: [], helpers: test_requires, rake: tasks?(checked), requires: own_requires(checked), brief: false)
@@ -395,7 +396,7 @@ module Sigfactory
         expanded = Contracts.expanded(@contracts)
         closed = @closed_world && !brief
         sent = brief ? [] : sent_by_parameter #: Array[String]
-        File.write(request, JSON.generate({ answers: claims.request.transform_values(&:to_h), declared: declared, referenced: referenced&.map(&:to_h), libraries: libraries,
+        File.write(request, JSON.generate({ brief: brief, answers: claims.request.transform_values(&:to_h), declared: declared, referenced: referenced&.map(&:to_h), libraries: libraries,
                                             bodies: (bodies unless bodies.empty?), typed_methods: (typed unless typed.empty?),
                                             named_classes: Contracts.named_classes(@contracts),
                                             expansions: (expanded unless expanded.empty?),
@@ -725,7 +726,7 @@ module Sigfactory
     # as the facts an older sigfactory wrote do not.
     # @rbs reading: Array[String]
     # brief says that the caller asks again, so a first boot may leave out
-    # what the texts of the libraries say.
+    # what takes most of its time (reflect).
     # @rbs brief: bool
     #: (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String], ?brief: bool) -> Facts
     def fresh_facts(declared, libraries:, checked: [], reading: [], brief: false)
@@ -770,10 +771,6 @@ module Sigfactory
       write_facts(refreshed)
       refreshed
     end
-
-    # Whether the facts are to say what the texts of the libraries hold.
-    #: () -> bool
-    def reads_library_texts? = !plain? && (@closed_world || !sent_by_parameter.empty?)
 
     # What the app is asked: whether what its own signature files claim is
     # so, and what the methods take that the checked code calls on a class of

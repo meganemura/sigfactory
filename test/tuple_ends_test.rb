@@ -2,7 +2,7 @@
 
 require "test_helper"
 require "sigfactory/parameters"
-require "sigfactory/tuple_ends"
+require "sigfactory/ends/tuple_ends"
 require "hegel"
 
 # Which defs give a new list of one fixed length, and when the tuple of one

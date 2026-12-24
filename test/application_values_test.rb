@@ -23,7 +23,7 @@ class ApplicationValuesTest < Minitest::Test
   def self.keys(member)
     called = MEMBERS.select { member.by.include?(_1.method_name) }
     [member, *called].flat_map do |each|
-      [each.method_name, each.reads, each.reaches, *each.variables, *each.writers, "##{each.name}", *(each.calls + each.core).map { "##{_1.split("#", 2).last}" },
+      [each.method_name, each.reads, each.reaches, *each.variables, *each.writers, *[each.name, *(each.calls + each.core).map { _1.split("#", 2).last }].map { Sigfactory::Signatures.call_key(each, _1) },
        *each.makes.map { "#{Sigfactory::Contracts.factory(_1)}#new" }].compact
     end
   end

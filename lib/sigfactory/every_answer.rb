@@ -235,13 +235,23 @@ module Sigfactory
       :bare #: Array[String]
     )
 
-    # A body in a file that the process has not loaded: the name it answers,
-    # its key and place, its def, or nil where the text shows none, and
-    # whether it is a method_missing. above is the superclass as written, for
-    # a method_missing of a class that has Ruby's own methods by its own text.
-    # hands is the name whose bodies answer in its place, for a `delegate`
-    # line or an alias of another of the names.
+    # A body in a file that the process has not loaded: its key and place,
+    # whether it is a method_missing, and what it gives for each name it may
+    # answer: the fields of a Read, "unread", or nil for one that takes no
+    # plain call. above is the superclass as written, for a method_missing of
+    # a class that has Ruby's own methods by its own text.
     Later = Data.define(
+      :key, #: String
+      :place, #: [String, Integer]
+      :missing, #: bool
+      :above, #: String?
+      :reads #: Hash[String, untyped]
+    )
+
+    # The same body as its text shows it: its def, or nil where the text shows
+    # none. hands is the name whose bodies answer in its place, for a
+    # `delegate` line or an alias of another of the names.
+    Written = Data.define(
       :key, #: String
       :place, #: [String, Integer]
       :node, #: Prism::DefNode?
@@ -273,6 +283,7 @@ module Sigfactory
     # @rbs @leaning: Hash[String, String?]
     # @rbs @prepended: Hash[Module, bool]
     # @rbs @own: ^(String) -> bool
+    # @rbs @questions: Hash[Symbol, UnboundMethod]
     # @rbs @reads: Hash[[String, Integer, String], Read]
 
     # Every class and module of the process. shown gives a path as the facts
@@ -301,6 +312,7 @@ module Sigfactory
       @leaning = {} #: Hash[String, String?]
       @prepended = {} #: Hash[Module, bool]
       @prepended.compare_by_identity
+      @questions = {} #: Hash[Symbol, UnboundMethod]
       @own = own || ->(_) { false }
     end
 
@@ -395,6 +407,17 @@ module Sigfactory
     # @rbs name: String
     #: (Later, String) -> Read?
     def later_body(body, name)
+      read = body.reads.fetch(name) or return
+      raise Unread if read == "unread"
+
+      EveryAnswer.given(kinds: read.fetch("kinds").to_set(&:to_sym), asks: read.fetch("asks").to_set, truths: read.fetch("truths").to_set, leans: read.fetch("leans").to_set)
+    end
+
+    # The same from its text.
+    # @rbs body: Written
+    # @rbs name: String
+    #: (Written, String) -> Read?
+    def written_later(body, name)
       node = body.node
       hands = body.hands if node.nil?
       return EveryAnswer.given(kinds: Set[], asks: Set[hands]) if hands
@@ -434,29 +457,23 @@ module Sigfactory
     # one without Ruby's own methods, whose text may stand in another file,
     # answers the names by its method_missing too.
     #
-    # Most files give no body, and which ones do hangs on their
-    # texts alone, so the ones that gave none on the last boot are not parsed
-    # again.
+    # What a file gives hangs on its text alone, but for whose `delegate` the
+    # process has, so a text of the last boot is not parsed again.
     #: () -> Hash[String, Array[Later]]
     def later
       @later ||= begin
         found = {} #: Hash[String, Array[Later]]
-        key = LibraryCache.key(__FILE__).hexdigest
-        kept = @cache.read("every_answer", key) || [] #: Array[String]
-        silent = kept.to_set
-        now = [] #: Array[String]
+        reader = LibraryCache.key(__FILE__)
+        %w[tree_digest.rb tree_digest_form.json].each { LibraryCache.add(reader, File.binread(File.join(__dir__.to_s, _1))) }
+        LibraryCache.add(reader, delegates?.to_s)
+        key = reader.hexdigest
+        kept = @cache.read("every_answer", key) || {} #: Hash[String, Array[Array[untyped]]]
+        now = {} #: Hash[String, Array[Array[untyped]]]
         @files.each do |file|
           text = File.binread(file)
           digest = Digest::SHA256.hexdigest(text)
-          next now << digest if silent.include?(digest) || !text.match?(CHANGES)
-
-          result = Prism.parse(text)
-          any = false
-          gather(result.value, "", file, result) do |name, body|
-            any = true
-            (found[name] ||= []) << body
-          end
-          now << digest unless any
+          rows = now[digest] ||= kept[digest] || (text.match?(CHANGES) ? rows(text, file) : [])
+          rows.each { |name, key_of, line, missing, above, reads| (found[name] ||= []) << Later.new(key: key_of, place: [file, line], missing: missing, above: above, reads: reads) }
         rescue SystemCallError
           next
         end
@@ -480,6 +497,26 @@ module Sigfactory
       end
     end
 
+    # The bodies that a text gives, as the cache keeps them: the name, the
+    # fields of Later, and what the body gives for each name it may answer.
+    # @rbs text: String
+    # @rbs file: String
+    #: (String, String) -> Array[Array[untyped]]
+    def rows(text, file)
+      found = [] #: Array[Array[untyped]]
+      result = Prism.parse(text)
+      gather(result.value, "", file, result) do |name, body|
+        reads = (name.empty? ? NAMES.keys : [name]).to_h do |each|
+          read = written_later(body, each)
+          [each, read && { "kinds" => read.kinds.map(&:to_s), "asks" => read.asks.to_a, "truths" => read.truths.to_a, "leans" => read.leans.to_a }]
+        rescue Unread
+          [each, "unread"]
+        end
+        found << [name, body.key, body.place[1], body.missing, body.above, reads]
+      end
+      found
+    end
+
     # The last names of the classes that do not have the method, so a class
     # below one answers the name by its method_missing. The ones of the files
     # that are not loaded are added as those are read.
@@ -500,18 +537,18 @@ module Sigfactory
     # @rbs owner: String
     # @rbs file: String
     # @rbs result: Prism::ParseResult
-    # @rbs &give: (String, Later) -> void
+    # @rbs &give: (String, Written) -> void
     # @rbs inside: bool
-    #: (Prism::Node, String, String, Prism::ParseResult, ?inside: bool) { (String, Later) -> void } -> void
+    #: (Prism::Node, String, String, Prism::ParseResult, ?inside: bool) { (String, Written) -> void } -> void
     def gather(node, owner, file, result, inside: false, &give)
       place = [file, node.location.start_line] #: [String, Integer]
       case node
       when Prism::ClassNode, Prism::ModuleNode
         owner = [owner, node.constant_path.slice].reject(&:empty?).join("::")
         above = node.is_a?(Prism::ClassNode) ? node.superclass&.slice : nil
-        bare(node).each { |name, missing| give.call(name, Later.new(key: "#{owner}##{MISSING}", place: place, node: missing, result: result, missing: true, above: above, hands: nil)) }
+        bare(node).each { |name, missing| give.call(name, Written.new(key: "#{owner}##{MISSING}", place: place, node: missing, result: result, missing: true, above: above, hands: nil)) }
       when Prism::DefNode
-        give.call(node.name.to_s, Later.new(key: "#{owner}##{node.name}", place: place, node: node, result: result, missing: false, above: nil, hands: nil)) if NAMES.key?(node.name.to_s)
+        give.call(node.name.to_s, Written.new(key: "#{owner}##{node.name}", place: place, node: node, result: result, missing: false, above: nil, hands: nil)) if NAMES.key?(node.name.to_s)
       when Prism::AliasMethodNode
         aliased(node.new_name, node.old_name, owner, place, result, &give)
       when Prism::CallNode
@@ -530,11 +567,11 @@ module Sigfactory
     # @rbs place: [String, Integer]
     # @rbs result: Prism::ParseResult
     # @rbs inside: bool
-    # @rbs &give: (String, Later) -> void
-    #: (Prism::CallNode, String, [String, Integer], Prism::ParseResult, bool) { (String, Later) -> void } -> void
+    # @rbs &give: (String, Written) -> void
+    #: (Prism::CallNode, String, [String, Integer], Prism::ParseResult, bool) { (String, Written) -> void } -> void
     def made(node, owner, place, result, inside, &give)
       given = node.arguments&.arguments || []
-      listed(node).each { |name| give.call(name, Later.new(key: "#{owner}##{name}", place: place, node: nil, result: result, missing: false, above: nil, hands: nil)) }
+      listed(node).each { |name| give.call(name, Written.new(key: "#{owner}##{name}", place: place, node: nil, result: result, missing: false, above: nil, hands: nil)) }
       return aliased(given.first, given[1], owner, place, result, &give) if node.name == :alias_method
       return unless node.name.to_s.match?(MAKERS) || (!inside && node.receiver.nil? && !KEEPERS.include?(node.name))
 
@@ -542,7 +579,7 @@ module Sigfactory
         name = spelled(each)
         next aliased(each, nil, owner, place, result, &give) unless name && delegate?(node, name)
 
-        give.call(name, Later.new(key: "#{owner}##{name}", place: place, node: nil, result: result, missing: false, above: nil, hands: name))
+        give.call(name, Written.new(key: "#{owner}##{name}", place: place, node: nil, result: result, missing: false, above: nil, hands: name))
       end
     end
 
@@ -568,8 +605,8 @@ module Sigfactory
     # @rbs owner: String
     # @rbs place: [String, Integer]
     # @rbs result: Prism::ParseResult
-    # @rbs &give: (String, Later) -> void
-    #: (Prism::Node?, Prism::Node?, String, [String, Integer], Prism::ParseResult) { (String, Later) -> void } -> void
+    # @rbs &give: (String, Written) -> void
+    #: (Prism::Node?, Prism::Node?, String, [String, Integer], Prism::ParseResult) { (String, Written) -> void } -> void
     def aliased(made, from, owner, place, result, &give)
       name = spelled(made)
       return unless name && NAMES.key?(name)
@@ -581,7 +618,7 @@ module Sigfactory
       hands = old if old && old != name && NAMES.fetch(old, nil) == NAMES.fetch(name)
       defs = nodes.select { |each| each.is_a?(Prism::DefNode) && each.name.to_s == old }
       node = defs.first
-      give.call(name, Later.new(key: "#{owner}##{old || name}", place: place, node: defs.one? && node.is_a?(Prism::DefNode) ? node : nil, result: result, missing: false, above: nil, hands: hands))
+      give.call(name, Written.new(key: "#{owner}##{old || name}", place: place, node: defs.one? && node.is_a?(Prism::DefNode) ? node : nil, result: result, missing: false, above: nil, hands: hands))
     end
 
     # The name that a chain of aliases in a text starts from.
@@ -805,11 +842,17 @@ module Sigfactory
     #: (Prism::Node, String) -> bool
     def delegate?(node, name)
       return false unless node.is_a?(Prism::CallNode) && node.name == :delegate && node.receiver.nil? && NAMES.key?(name)
-      return false unless ask(Module, :instance_method, :delegate).source_location&.first.to_s.end_with?("/active_support/core_ext/module/delegation.rb")
+      return false unless delegates?
 
       *names, options = node.arguments&.arguments || []
       names.any? { _1.is_a?(Prism::SymbolNode) && _1.unescaped == name } && options.is_a?(Prism::KeywordHashNode) &&
         options.elements.all? { |pair| pair.is_a?(Prism::AssocNode) && (key = pair.key).is_a?(Prism::SymbolNode) && key.unescaped == "to" }
+    end
+
+    # Whether `delegate` is Active Support's in this process.
+    #: () -> bool
+    def delegates?
+      ask(Module, :instance_method, :delegate).source_location&.first.to_s.end_with?("/active_support/core_ext/module/delegation.rb")
     rescue NameError
       false
     end
@@ -868,7 +911,7 @@ module Sigfactory
     # @rbs question: Symbol
     # @rbs *given: untyped
     #: (Module, Symbol, *untyped) -> untyped
-    def ask(mod, question, *given) = Module.instance_method(question).bind_call(mod, *given)
+    def ask(mod, question, *given) = (@questions[question] ||= Module.instance_method(question)).bind_call(mod, *given)
 
     # @rbs mod: Module
     # @rbs name: String
