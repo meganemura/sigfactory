@@ -164,7 +164,8 @@ module Sigfactory
       mention = /\b(?:#{Regexp.union("CurrentAttributes", *last.keys)})\b/
       # In a string, the name that code may stand around: a word after it
       # that no code has there makes it prose ("Current password"). The name
-      # alone gives the class at most, and a call on that has no type.
+      # alone gives the class at most, and a call on that has no type. What a
+      # page shows around its tags goes to the reader of the page.
       hooks = hooks(texts)
       coded = /(?!\A(?:::)?\w+\z)\b(#{Regexp.union("CurrentAttributes", *last.keys)})\b(?! +(?!(?:if|unless|and|or|then|while|until|do|rescue|in)\b)\w)/
       texts.each do |path, text|
@@ -172,11 +173,13 @@ module Sigfactory
 
         root = Prism.parse(text).value
         dropped = dropped(root, TESTS.match?(path) ? hooks : hooks & ON_INSTANCE)
+        shown = Set.new.compare_by_identity #: Set[Prism::Node]
         pending = [[root, nil]] #: Array[[Prism::Node, Prism::Node?]]
         pending.each do |node, parent|
+          shown.merge(page_text(node)) if node.is_a?(Prism::CallNode)
           name = node.name.to_s if node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
           at = "line #{node.location.start_line} of #{path}"
-          if node.is_a?(Prism::StringNode) || node.is_a?(Prism::XStringNode)
+          if (node.is_a?(Prism::StringNode) && !shown.include?(node)) || node.is_a?(Prism::XStringNode)
             node.unescaped.scrub.scan(coded).flatten.uniq.each do |said|
               last.fetch(said.to_s, known.keys).each { found[_1] ||= "the string at #{at} names #{said}, and may be run as code" }
             end
@@ -198,6 +201,19 @@ module Sigfactory
         end
       end
       found
+    end
+
+    # The text of a page that a compiled template puts out as it stands:
+    #
+    #     @output_buffer.safe_append='<p>Current</p>'.freeze;
+    #
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> Array[Prism::Node]
+    def self.page_text(call)
+      buffer = call.receiver
+      return [] unless call.name == :safe_append= && buffer.is_a?(Prism::InstanceVariableReadNode) && buffer.name == :@output_buffer
+
+      (call.arguments&.arguments || []).filter_map { |each| each.is_a?(Prism::CallNode) && each.name == :freeze ? each.receiver : each }
     end
 
     # The calls of a text whose value nothing takes. The last statement of a
