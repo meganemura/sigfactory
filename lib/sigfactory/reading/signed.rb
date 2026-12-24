@@ -211,6 +211,8 @@ module Sigfactory
 
         both = %w[::TrueClass ::FalseClass]
         names = names - both + ["bool"] if (both - names).empty?
+        # The checker takes no object of ::TrueClass for a bool, as it takes true.
+        names = names.map { { "::TrueClass" => "true", "::FalseClass" => "false" }.fetch(_1, _1) }
         none = names.delete("::NilClass")
         return "nil" if names.empty?
 

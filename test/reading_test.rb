@@ -112,6 +112,13 @@ class ReadingTest < Minitest::Test
     assert_nil names(reader(replaced: [:replaced]).result("Cart", false, :replaced))
   end
 
+  def test_a_type_as_rbs_writes_it
+    signed = reader.signed
+    atom = ->(name) { Sigfactory::Reading::Atom.new(itself: false, name: name, exact: false) }
+    written = [%w[TrueClass], %w[TrueClass NilClass], %w[TrueClass FalseClass NilClass], %w[NilClass], %w[String Array], %w[Object]].map { |names| signed.written(names.to_set(&atom)) }
+    assert_equal ["true", "true?", "bool?", "nil", "(::Array[untyped] | ::String)", nil], written
+  end
+
   def test_answers_of_another_form_are_none
     Dir.mktmpdir do |dir|
       File.write(File.join(dir, "lookup.json"), "{}")
