@@ -10,7 +10,7 @@ class NilStopsTest < Minitest::Test
 
   def stops?(body, others = {}, name: "perform", related: { "::PackJob" => [], "::Shop" => [] })
     texts = { "job.rb" => "class PackJob\n#{body}\nend\n" }.merge(others)
-    Sigfactory::NilStops.new(texts, Sigfactory::Redefined.definitions(texts), related) { !NIL.include?(_1) }.stops?("::PackJob", name, "order")
+    Sigfactory::NilStops.new(texts, Sigfactory::Redefined.definitions(texts), related, ->(name) { name == "ActiveModel::Errors" }) { !NIL.include?(_1) }.stops?("::PackJob", name, "order")
   end
 
   def test_a_call_that_raises
@@ -62,6 +62,8 @@ class NilStopsTest < Minitest::Test
     job = "def perform(order) = skip?(order)\ndef skip?(order) = order.held?"
     assert stops?(job, { "shop.rb" => "class Shop\ndef skip?(order) = order.nil?\nend" })
     assert stops?(job, { "test.rb" => "class PackJobTest\ndef test_it\ndef @job.skip?(*)\ntrue\nend\nend\nend" })
+    assert stops?(job, { "errors.rb" => "ActiveModel::Errors.prepend(Skips)" })
+    refute stops?(job, { "errors.rb" => "ActiveModel::Error.prepend(Skips)" }), "a name no signature knows"
     refute stops?(job, { "test.rb" => "class PackJobTest\ndef test_it\ndef @job.skip?(*) = Shop.log(*)\nend\nend" })
     refute stops?(job, { "test.rb" => "class PackJobTest\ndef test_it\ndef @job.skip?(order) = order.nil?\nend\nend" })
     refute stops?(job, { "test.rb" => "class PackJobTest\ndef test_it\ndef @job.skip?(*)\nsuper\nend\nend\nend" })

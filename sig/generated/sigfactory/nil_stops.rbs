@@ -38,11 +38,16 @@ module Sigfactory
 
     @named: Hash[String, Array[Redefined::Definition]]
 
+    @above: ^(String) -> bool
+
     @raises: ^(String) -> bool
 
     @related: Hash[String, Array[String]]
 
     @texts: Hash[String, String]
+
+    # The classes whose methods Redefined gives a module made in place.
+    ROOTS: Array[String]
 
     # A parameter of one def, in the class whose text holds the def.
     class Place < Data
@@ -65,9 +70,10 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # @rbs definitions: Array[Redefined::Definition]
     # @rbs related: Hash[String, Array[String]]
+    # @rbs above: ^(String) -> bool -- whether the name is one of a library's class
     # @rbs &raises: (String) -> bool -- whether a call of the name on nil raises, whatever runs
-    # : (Hash[String, String], Array[Redefined::Definition], Hash[String, Array[String]]) { (String) -> bool } -> void
-    def initialize: (Hash[String, String], Array[Redefined::Definition], Hash[String, Array[String]]) { (String) -> bool } -> void
+    # : (Hash[String, String], Array[Redefined::Definition], Hash[String, Array[String]], ^(String) -> bool) { (String) -> bool } -> void
+    def initialize: (Hash[String, String], Array[Redefined::Definition], Hash[String, Array[String]], ^(String) -> bool) { (String) -> bool } -> void
 
     # Whether no code sees a nil that a call passes for the parameter. A
     # class method is named `self.name`, as Parameters names it.
@@ -112,8 +118,10 @@ module Sigfactory
     # : (String, bool, String, String?) { (Prism::DefNode) -> (Symbol | bool) } -> Array[Place]?
     def places: (String, bool, String, String?) { (Prism::DefNode) -> (Symbol | bool) } -> Array[Place]?
 
-    # Whether the definition may be one that the object runs. One of another
-    # class of the app, whose objects run no method of the owner's, is not.
+    # Whether the definition may be one that the object runs in place of the
+    # def in the class that calls. One of another class of the app, whose
+    # objects run no method of the owner's, is not, and neither is one of a
+    # library's class: it stands above the app's, if anywhere.
     # @rbs definition: Redefined::Definition
     # @rbs owner: String
     # @rbs singleton: bool

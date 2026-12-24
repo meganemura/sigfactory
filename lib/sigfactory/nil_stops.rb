@@ -40,10 +40,14 @@ module Sigfactory
     # @rbs @texts: Hash[String, String]
     # @rbs @related: Hash[String, Array[String]]
     # @rbs @raises: ^(String) -> bool
+    # @rbs @above: ^(String) -> bool
     # @rbs @named: Hash[String, Array[Redefined::Definition]]
     # @rbs @open: Array[Redefined::Definition]
     # @rbs @defs: Hash[String, Hash[Integer, Prism::DefNode]]
     # @rbs @found: Hash[[String, String, String], bool]
+
+    # The classes whose methods Redefined gives a module made in place.
+    ROOTS = %w[Object BasicObject].freeze #: Array[String]
 
     # A parameter of one def, in the class whose text holds the def.
     Place = Data.define(
@@ -57,9 +61,11 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # @rbs definitions: Array[Redefined::Definition]
     # @rbs related: Hash[String, Array[String]]
+    # @rbs above: ^(String) -> bool -- whether the name is one of a library's class
     # @rbs &raises: (String) -> bool -- whether a call of the name on nil raises, whatever runs
-    #: (Hash[String, String], Array[Redefined::Definition], Hash[String, Array[String]]) { (String) -> bool } -> void
-    def initialize(texts, definitions, related, &raises)
+    #: (Hash[String, String], Array[Redefined::Definition], Hash[String, Array[String]], ^(String) -> bool) { (String) -> bool } -> void
+    def initialize(texts, definitions, related, above, &raises)
+      @above = above
       @texts = texts
       @related = related
       @raises = raises
@@ -160,8 +166,10 @@ module Sigfactory
       found
     end
 
-    # Whether the definition may be one that the object runs. One of another
-    # class of the app, whose objects run no method of the owner's, is not.
+    # Whether the definition may be one that the object runs in place of the
+    # def in the class that calls. One of another class of the app, whose
+    # objects run no method of the owner's, is not, and neither is one of a
+    # library's class: it stands above the app's, if anywhere.
     # @rbs definition: Redefined::Definition
     # @rbs owner: String
     # @rbs singleton: bool
@@ -173,7 +181,10 @@ module Sigfactory
       # A module's methods are a class's own once the class extends it.
       return false if definition.singleton == false && singleton && owners.any? && owners.all? { @related.key?("::#{_1}") }
 
-      owners.empty? || owners.any? { |each| (name = "::#{each}") == owner || !@related.key?(name) || @related.fetch(owner, []).include?(name) }
+      owners.empty? || owners.any? do |each|
+        name = "::#{each}"
+        name == owner || (@related.key?(name) ? @related.fetch(owner, []).include?(name) : ROOTS.include?(each) || !@above.call(each))
+      end
     end
 
     # @rbs definition: Redefined::Definition
