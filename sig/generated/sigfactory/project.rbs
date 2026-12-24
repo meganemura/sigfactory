@@ -178,71 +178,71 @@ module Sigfactory
   # sits on. Steep's type check service is not a public API, so this file is
   # the one place that touches it. ScarpProject answers the same from scarp.
   class Project
-    @mixed_at: Hash[String, Hash[Integer, String]]
-
-    @written_out: Hash[String, String]
-
-    @read_texts: Hash[String, String]
-
-    @said_anew: Hash[String, String]
-
-    @in_place: Hash[String, String]
-
-    @decided_types: Hash[String, Set[Set[String]]]
-
-    @told_at: Hash[String, Array[ReaderTests::Place]]
-
-    @locals_at: Hash[String, Hash[Integer, [ String, String ]]]
-
-    @guarded_at: Hash[String, Hash[Integer, String]]
-
-    @widened_at: Hash[String, Hash[Integer, [ String, String ]]]
-
-    @held_at: Hash[String, Hash[Integer, [ String, String ]]]
-
-    @unsaved_at: Hash[String, Hash[Integer, String]]
-
-    @instance_of: ^(String) -> String?
-
-    @self_of: ^(String) -> String?
-
-    @known: ^(String) -> bool
+    @overloads: DeclaredOverloads?
 
     @beside: Set[String]
 
-    @scripts: bool
+    @known: ^(String) -> bool
 
-    @db: bool
+    @self_of: ^(String) -> String?
 
-    @silent: { tests: bool, scripts: bool }
+    @instance_of: ^(String) -> String?
 
-    @only_read: [ [ String, Array[String] ], Set[String] ]?
+    @unsaved_at: Hash[String, Hash[Integer, String]]
 
-    @apart: bool
+    @held_at: Hash[String, Hash[Integer, [ String, String ]]]
 
-    @tests: bool
+    @widened_at: Hash[String, Hash[Integer, [ String, String ]]]
 
-    @libraries: Array[String]
+    @guarded_at: Hash[String, Hash[Integer, String]]
 
-    @steepfile: String
+    @locals_at: Hash[String, Hash[Integer, [ String, String ]]]
 
-    @untyped_answers: Hash[String, String]
+    @told_at: Hash[String, Array[ReaderTests::Place]]
 
-    @exact_joins: bool
+    @decided_types: Hash[String, Set[Set[String]]]
 
-    @raise_ends: Set[[ String, Integer, Integer ]]
+    @in_place: Hash[String, String]
 
-    @conversions: Set[[ Symbol, String ]]
+    @said_anew: Hash[String, String]
 
-    @picks: Array[Symbol]
+    @read_texts: Hash[String, String]
 
-    @generic_tails: bool
+    @written_out: Hash[String, String]
 
-    @plain_inference: bool
+    @mixed_at: Hash[String, Hash[Integer, String]]
 
     @library_texts: [ untyped, Hash[String, String] ]?
 
-    @overloads: DeclaredOverloads?
+    @plain_inference: bool
+
+    @generic_tails: bool
+
+    @picks: Array[Symbol]
+
+    @conversions: Set[[ Symbol, String ]]
+
+    @raise_ends: Set[[ String, Integer, Integer ]]
+
+    @exact_joins: bool
+
+    @untyped_answers: Hash[String, String]
+
+    @steepfile: String
+
+    @libraries: Array[String]
+
+    @tests: bool
+
+    @apart: bool
+
+    @only_read: [ [ String, Array[String] ], Set[String] ]?
+
+    @silent: { tests: bool, scripts: bool }
+
+    @db: bool
+
+    @scripts: bool
 
     @modules_at: Hash[String, Hash[Integer, String]]
 
