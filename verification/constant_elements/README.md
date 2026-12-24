@@ -22,3 +22,18 @@ At 4a99ac895 two of 45 are holes:
 2. `const_get("Shop::KINDS").where` with a `where` that the app gives Array. The calls that say "the value was a class" are not asked whether the texts define them.
 
 170 reads and walks of lists and tables in a booted shop, each on a constant of its own, gave types that hold what Ruby gives. One of them brings a line for code that runs: with element types, `RATES.inject { |a, b| a * 0.5 + b }` on Integers is refused, since RBS lets a fold with no start value give an element alone.
+
+## Classes and objects as elements
+
+At 19a19e1a4 a constant's list or table of classes, or of objects that `new` makes, gives its elements their types. `shop_groups.rb` runs the groups of `class_forms.rb`, `class_use_forms.rb`, and `nested_forms.rb`, each in a copy of a shop, and prints what each method gives beside its type:
+
+```
+APP=<a copy of the shop with its database> CHECKOUT=<sigfactory> FORMS=class_forms.rb bundle exec ruby shop_groups.rb
+```
+
+No type was wrong for a value. Two things are wrong:
+
+1. **A list or a table in a list or a table breaks the signature file.** `ROWS = [["a"], ["b"]]`, `{ "a" => { b: 1 } }`, and `{ "a" => ["b"] }`, with no class in them: `Writer#elements_known` gives `Array` in `::Array[untyped]` its type parameters a second time, and the file no longer parses. The checker then reads no file of the app. The commit before is right.
+2. **Code that runs is refused** where the classes of one list differ. With `{ "lid" => Lid, "peg" => Peg }` and an `initialize` that takes another number of arguments in each, `TABLE["lid"].new(1)` and `kind == "lid" ? made.new(1) : made.new` have no `new`; `OBJECTS.first.peg` and `each.takes?(1)` after `respond_to?(:takes?)` have no such method. None of these lines is there on the commit before. A way out: take the element type back where it brings a new line of the check, as the types written after the rounds are (`Workspace#without_new_lines`).
+
+Held: a second class of the name in a module, a spec, a gem's module, or `const_set`; a class in one branch of an `if`; `stub_const`; `new` of the class, a superclass, an extended module, an alias, or a macro; a `freeze`, `==`, `to_ary`, `coerce`, or `name` of the element's own; a class with no name; a list that something changes.
