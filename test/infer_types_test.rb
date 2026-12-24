@@ -326,7 +326,11 @@ end
     "app/models/shelf_pair.rb" => "class ShelfPair\n  def load = @first = 1\n  def copy = @second = @first.dup\n  def back = @first = @second\nend\n",
     "app/models/shelf_loose.rb" => "class ShelfLoose\n  def load = @first = 1\n  def copy(value) = @second = (value || @first)\n  def back = @first = @second\nend\n",
     "app/models/shelf_grow.rb" => "class ShelfGrow\n  def grow = @count = @count.dup\nend\n",
-    "app/models/shelf_late.rb" => "class ShelfLate\n  def one = 1\n  def two = one\n  def late = two\n  def load = @first = late\n  def copy = @second = @first.dup\n  def back = @first = @second\nend\n"
+    "app/models/shelf_late.rb" => "class ShelfLate\n  def one = 1\n  def two = one\n  def late = two\n  def load = @first = late\n  def copy = @second = @first.dup\n  def back = @first = @second\nend\n",
+    "app/models/shelf_low.rb" => "module ShelfOpen\n  def open\n    found = ShelfPart.find(1)\n    @first = found if found.size > 0\n    true\n  end\nend\n" \
+                                 "class ShelfPart\n  attr_reader :size\n  def initialize(size) = @size = size\n  def self.find(size) = new(size.to_i)\nend\n" \
+                                 "class ShelfHigh\n  include ShelfOpen\nend\n" \
+                                 "class ShelfLow < ShelfHigh\n  def copy = @second = @first.dup\n  def back\n    @second = ShelfPart.find(@first.size)\n    @first = @second if @second.size > 1\n  end\nend\n"
   }.freeze
 
   # Variables whose writes read each other start from what their other
@@ -349,6 +353,10 @@ end
       late = read.("shelf_late")
       assert_includes late, "  @first: ::Integer | nil\n"
       assert_includes late, "  @second: ::Integer | nil\n"
+      # Two that a module and a subclass write in turn do not take a type
+      # from each other for good.
+      low = read.("shelf_low")
+      assert_includes low, "  @second: ::ShelfPart | nil\n"
       # One untyped write keeps the whole cycle untyped.
       loose = read.("shelf_loose")
       refute_match(/@first|@second/, loose)
