@@ -44,6 +44,9 @@ fi
 checked=$run/checked
 git clone --quiet --no-local "$pin" "$checked"
 git -C "$checked" checkout --quiet --detach "$(git -C "$pin" rev-parse HEAD)"
+# The app's own copy has the target's patch, and the texts it hands tydy are
+# matched to these files by their digests.
+ruby "$(dirname "$0")/target_patch.rb" apply "$pin" "$checked"
 # Keep the clone's own Git index. A tree of just the checked files loses
 # templates and any Ruby code outside the Steepfile.
 cp "$app"/{Gemfile,Gemfile.lock,Steepfile} "$checked/"
