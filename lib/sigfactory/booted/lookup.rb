@@ -32,8 +32,19 @@ module Sigfactory
       File.write(path, JSON.generate(read), encoding: "UTF-8")
     end
 
+    # Rails makes the readers of a model's columns when a record first asks
+    # for one, so a fresh boot would say that nothing of the model answers a
+    # name that a column has.
+    #: () -> void
+    def self.define_columns
+      return unless defined?(ActiveRecord::Base)
+
+      ActiveRecord::Base.descendants.each { |model| model.define_attribute_methods if !model.abstract_class? && model.table_exists? }
+    end
+
     #: () -> Hash[Symbol, untyped]
     def self.read
+      define_columns
       names = {} #: Hash[Module, String]
       names.compare_by_identity
       singles, modules = ObjectSpace.each_object(Module).partition { IS_SINGLETON.bind_call(_1) }

@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 # A discarded overload choice cannot change a subsequent unconditional
-# result. A local that escapes the choice must still be left unknown.
+# result. A local that escapes the choice holds what any of them gives.
 require_relative "test_helper"
 
 class LiteralExitShopTest < Minitest::Test
@@ -82,8 +82,8 @@ class LiteralExitShopTest < Minitest::Test
       status, out, err = Shop.sigfactory(dir, "rbs")
       assert_equal 0, status, out + err
       text = File.read(File.join(dir, "sig/sigfactory/messages_controller.rbs"))
-      %w[earlier count rejected preview publish].each { |name| assert_match(/def #{name}: .* -> untyped$/, text) }
-      { label: "String", fixed: "String", ordinal: "Integer", fraction: "Float", marker: "Symbol" }.each do |name, type|
+      %w[earlier rejected preview publish].each { |name| assert_match(/def #{name}: .* -> untyped$/, text) }
+      { label: "String", fixed: "String", ordinal: "Integer", fraction: "Float", marker: "Symbol", count: "Integer\\?" }.each do |name, type|
         assert_match(/def #{name}: .* -> ::#{type}$/, text)
       end
     end
