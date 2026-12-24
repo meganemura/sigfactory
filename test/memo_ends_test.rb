@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/memo_ends"
+require "sigfactory/ends/memo_ends"
 
 # Which defs end with `@x ||= value`, as Results reads them.
 class MemoEndsTest < Minitest::Test

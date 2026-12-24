@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/ruby_signatures"
+require "sigfactory/doubts/ruby_signatures"
 
 # Which calls of Ruby's own methods hold no type, by what the checkers say of
 # each. The probes of test/probes/ruby-signatures run the whole, with the

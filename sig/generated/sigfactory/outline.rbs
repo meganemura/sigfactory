@@ -10,7 +10,8 @@ module Sigfactory
   # with the nesting they were written in. Which class or module a written
   # name means depends on names this text cannot see, so the caller
   # resolves them. It knows Prism and nothing of Steep, Rails, or files,
-  # but for Active Support's delegate, which every Rails app has.
+  # but for Active Support's delegate, which every Rails app has, and the
+  # macros of Ruby's own Forwardable.
   # Where the text does not settle something, such as a method a block
   # defines or a class whose name depends on what another file defines, it
   # records nothing for it.
@@ -925,6 +926,22 @@ module Sigfactory
     # : (Prism::Node?) -> String?
     def self.record_maker: (Prism::Node?) -> String?
 
+    # Ruby's own calls that take a def and leave its method as it is.
+    PLAIN_TAKERS: Array[Symbol]
+
+    # The defs of a text that are an argument of a call with no receiver, as in
+    # `memoize def total = 1`, each by its first line with the call's name. The
+    # call may put another method in the def's place.
+    # @rbs text: String
+    # : (String) -> Hash[Integer, String]
+    def self.wrapped: (String) -> Hash[Integer, String]
+
+    # The defs that the call gets as arguments, also through a call that only
+    # sets their visibility, as in `memoize private def total = 1`.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Array[Prism::DefNode]
+    def self.taken_defs: (Prism::CallNode) -> Array[Prism::DefNode]
+
     # The places of a text whose methods the text does not settle, each as
     # its line, the class or module it is written in (nil at the top), what
     # it is, and why the outline leaves it out: a define_method, a def in a
@@ -1266,6 +1283,12 @@ module Sigfactory
     # them, because a later statement can change what an earlier one
     # defined: a visibility call, an alias, a second def.
     class Reader
+      # Forwardable's macros, whose methods take what the call passes and
+      # are public whatever visibility is around them. The first four are
+      # SingleForwardable's too, where a class extends that one, and define
+      # on the class itself then, as the names with `single` always do.
+      FORWARDERS: Array[Symbol]
+
       # The receivers that are the class's own singleton class, as written.
       SINGLETON_CLASS: Array[String]
 
@@ -1598,6 +1621,24 @@ module Sigfactory
       # @rbs frame: Frame
       # : (Array[Prism::Node], Frame) -> Array[[bool, String]]
       def delegated: (Array[Prism::Node], Frame) -> Array[[ bool, String ]]
+
+      # The methods that one of Forwardable's macros makes: the names after
+      # the accessor, the last name of def_delegator, or the keys of the
+      # hash that `delegate` and its like take. A name the text does not
+      # give defines nothing here.
+      # @rbs name: Symbol
+      # @rbs arguments: Array[Prism::Node]
+      # @rbs frame: Frame
+      # : (Symbol, Array[Prism::Node], Frame) -> Array[[bool, String]]
+      def forwarded: (Symbol, Array[Prism::Node], Frame) -> Array[[ bool, String ]]
+
+      # Whether the class's macros of Forwardable define on the class itself:
+      # true where the last of the two modules it extends is
+      # SingleForwardable, false where it is Forwardable, and nil where the
+      # text extends neither.
+      # @rbs frame: Frame
+      # : (Frame) -> bool?
+      def forwardable: (Frame) -> bool?
 
       # An alias is a copy of the method as it is now, with its visibility.
       # The method of a superclass or a library is not in the text. Ruby

@@ -16,6 +16,9 @@ module Sigfactory
   # for a test that asks more of what `&.` gave, as `hat&.name.present?` or
   # `hat&.kind == "top"` (SafeNavigation).
   #
+  # `placed_at?`, which Rails gives each column, is a test of that kind too:
+  # it reads the column and gives true for no nil.
+  #
   # It decides nothing about the flow. For such a test C it gives an
   # expression R, `hat` or the body of `rotated?`, that is true wherever C
   # is, so `R && C` says what C says. Where C is true on a nil, as
@@ -53,19 +56,24 @@ module Sigfactory
     # The nodes whose body runs later or on another object.
     BLOCKS = [Prism::BlockNode, Prism::LambdaNode].freeze #: Array[singleton(Prism::Node)]
 
+    # The questions that a value answers, which holds no record.
+    ASKS = /\A::(?:Date|DateTime|Time|DateAndTime::Calculations|ActiveSupport::TimeWithZone|ActiveSupport::Duration|Integer|Float|BigDecimal|Rational|Numeric|String|Symbol|Comparable|Kernel|Object|NilClass|TrueClass|FalseClass)#\w+\?\z/ #: Regexp
+
     # The places of each file that has any, only in the defs that hold a
     # refusal of a nil after the test. changes_nothing says whether a call
     # of the methods with these names changes nothing the test could speak
     # of, and body gives the def the checker reached by its name, where no
-    # other def can answer.
+    # other def can answer. queries are the declarations of the `placed_at?`
+    # that Rails gives the columns, where no code of the app may stand in.
     # @rbs files: Hash[String, String]
     # @rbs calls: Array[Parameters::Call]
     # @rbs pure: Set[String]
     # @rbs found: Array[Diagnostic]
     # @rbs changes_nothing: ^(Array[String]) -> bool
     # @rbs body: ^(String) -> Prism::DefNode?
-    #: (Hash[String, String], Array[Parameters::Call], Set[String], Array[Diagnostic], ^(Array[String]) -> bool, ^(String) -> Prism::DefNode?) -> Hash[String, Array[Place]]
-    def self.of(files, calls, pure, found, changes_nothing, body)
+    # @rbs queries: Set[String]
+    #: (Hash[String, String], Array[Parameters::Call], Set[String], Array[Diagnostic], ^(Array[String]) -> bool, ^(String) -> Prism::DefNode?, ?Set[String]) -> Hash[String, Array[Place]]
+    def self.of(files, calls, pure, found, changes_nothing, body, queries = Set.new)
       nils = found.select { nil?(_1) }.group_by(&:path)
       by_place = ChangedReads.places(calls.select { nils.key?(_1.path) })
       return {} if nils.empty?
@@ -73,7 +81,7 @@ module Sigfactory
       safe = SafeNavigation.new(files.values)
       nils.filter_map do |path, rows|
         text = files[path] or next
-        places = Code.new(path, text, by_place, pure, rows.map(&:line), changes_nothing, body, safe).places
+        places = Code.new(path, text, by_place, pure, rows.map(&:line), changes_nothing, body, safe, queries).places
         # `a && b c` is no Ruby, and a text the checker cannot read refuses nothing.
         places = places.select { Prism.parse(written(text, [_1])).success? } unless Prism.parse(written(text, places)).success?
         [path, places] unless places.empty?
@@ -274,6 +282,8 @@ module Sigfactory
       # @rbs @changes_nothing: ^(Array[String]) -> bool
       # @rbs @body: ^(String) -> Prism::DefNode?
       # @rbs @safe: SafeNavigation
+      # @rbs @queries: Set[String]
+      # @rbs @queried: Set[String]
 
       # @rbs path: String
       # @rbs text: String
@@ -283,8 +293,9 @@ module Sigfactory
       # @rbs changes_nothing: ^(Array[String]) -> bool
       # @rbs body: ^(String) -> Prism::DefNode?
       # @rbs safe: SafeNavigation
-      #: (String, String, Hash[[String, Integer, String], Array[Parameters::Call]], Set[String], Array[Integer], ^(Array[String]) -> bool, ^(String) -> Prism::DefNode?, SafeNavigation) -> void
-      def initialize(path, text, calls, pure, lines, changes_nothing, body, safe)
+      # @rbs queries: Set[String]
+      #: (String, String, Hash[[String, Integer, String], Array[Parameters::Call]], Set[String], Array[Integer], ^(Array[String]) -> bool, ^(String) -> Prism::DefNode?, SafeNavigation, Set[String]) -> void
+      def initialize(path, text, calls, pure, lines, changes_nothing, body, safe, queries)
         @path = path
         @root = Prism.parse(text).value
         @calls = calls
@@ -293,6 +304,8 @@ module Sigfactory
         @changes_nothing = changes_nothing
         @body = body
         @safe = safe
+        @queries = queries
+        @queried = queries.to_set { _1.split("#").last.to_s }
       end
 
       #: () -> Array[Place]
@@ -307,7 +320,12 @@ module Sigfactory
             from ||= test.location
             next if @lines.none? { _1.between?(from.start_line, location.end_line) }
 
-            said = readers_of(test, locals, joined) || body_of(test, locals)&.then { "#{_1} && " } or next
+            behind = filled(test, locals, joined)
+            if behind
+              place = test.location
+              found << Place.new(line: place.end_line, column: place.end_character_column, text: behind, offset: place.end_offset, from: from.start_offset, first: location.start_offset, last: location.end_offset, block: block)
+            end
+            said = (said_by(test, locals, joined) unless behind) || readers_of(test, locals, joined) or next
             found << Place.new(line: test.location.start_line, column: test.location.start_character_column, text: said,
                                offset: test.location.start_offset, from: from.start_offset, first: location.start_offset, last: location.end_offset, block: block)
           end
@@ -389,6 +407,56 @@ module Sigfactory
         node.compact_child_nodes.each { branches_in(_1, block, &found) }
       end
 
+      # What to write in front of a test that calls a method of a model whose
+      # name alone says what it holds for, or in front of one that asks for
+      # its no.
+      # @rbs test: Prism::CallNode
+      # @rbs locals: Set[Symbol]
+      # @rbs joined: Symbol?
+      #: (Prism::CallNode, Set[Symbol], Symbol?) -> String?
+      def said_by(test, locals, joined)
+        return (column_of(test, locals) || body_of(test, locals))&.then { "#{_1} && " } unless test.name == :!
+
+        inner = test.receiver
+        return unless inner.is_a?(Prism::CallNode) && joined != :and && test.message != "not"
+
+        (column_of(inner, locals) || body_of(inner, locals))&.then { "!(#{_1}) || " }
+      end
+
+      # What to write behind `order&.placed_at?`. The checker forgets the
+      # column with the call, so in front of it the column would say nothing.
+      # @rbs test: Prism::CallNode
+      # @rbs locals: Set[Symbol]
+      # @rbs joined: Symbol?
+      #: (Prism::CallNode, Set[Symbol], Symbol?) -> String?
+      def filled(test, locals, joined)
+        return column_of(test, locals)&.then { " && #{_1}" } if test.safe_navigation?
+
+        inner = test.receiver
+        return unless test.name == :! && test.message != "not" && inner.is_a?(Prism::CallNode) && inner.safe_navigation? && joined != :and
+
+        column_of(inner, locals)&.then { " || !#{_1}" }
+      end
+
+      # The column that `placed_at?` or `order&.placed_at?` finds filled, as
+      # a test that says so.
+      # @rbs test: Prism::CallNode
+      # @rbs locals: Set[Symbol]
+      #: (Prism::CallNode, Set[Symbol]) -> String?
+      def column_of(test, locals)
+        return unless test.arguments.nil? && test.block.nil? && test.opening_loc.nil?
+
+        names = reached(test)
+        return if names.empty? || !names.all? { @queries.include?(_1) }
+
+        column = test.name.to_s.delete_suffix("?")
+        receiver = test.receiver
+        return (column unless locals.include?(column.to_sym)) if receiver.nil? || receiver.is_a?(Prism::SelfNode)
+
+        above = reader_in(receiver, locals)
+        "#{above}.#{column}" if above
+      end
+
       # What to write in front of a test that a nil under a `&.` in it
       # settles: the readers R that are not nil where the test is true, or
       # `R.nil?` for each where it is true on a nil. Nothing the test calls
@@ -442,14 +510,16 @@ module Sigfactory
       end
 
       # Whether no call of the test changes what a reader gives. What nil and
-      # plain values answer, as `present?`, changes nothing.
+      # plain values answer, as `present?`, changes nothing, and neither does
+      # what Ruby's and Active Support's own values ask of themselves, as
+      # `past?`.
       # @rbs node: Prism::Node
       #: (Prism::Node) -> bool
       def quiet?(node)
         plain = node.is_a?(Prism::CallNode) && !node.safe_navigation? && SafeNavigation::ANSWERS.fetch(NilClass).include?(node.name)
         if node.is_a?(Prism::CallNode) && !plain && !SafeNavigation::COMPARES.include?(node.name)
           names = reached(node)
-          return false if names.empty? || !@changes_nothing.(names)
+          return false if names.empty? || !(names.all? { ASKS.match?(_1) } || @changes_nothing.(names))
         end
         node.compact_child_nodes.all? { quiet?(_1) }
       end
@@ -475,7 +545,28 @@ module Sigfactory
         expression = statements.body.first or return
         return unless plain?(expression, locals) && !expression.slice.include?("\n")
 
-        "(#{expression.slice})"
+        "(#{told(expression, locals)})"
+      end
+
+      # The text of a body with the column in front of each `placed_at?` that
+      # stands where only yes or no counts.
+      # @rbs node: Prism::Node
+      # @rbs locals: Set[Symbol]
+      #: (Prism::Node, Set[Symbol]) -> String
+      def told(node, locals)
+        case node
+        when Prism::AndNode, Prism::OrNode then "#{told(node.left, locals)} #{node.is_a?(Prism::AndNode) ? "&&" : "||"} #{told(node.right, locals)}"
+        when Prism::ParenthesesNode
+          body = node.body
+          only = body.body.first if body.is_a?(Prism::StatementsNode) && body.body.one?
+          only ? "(#{told(only, locals)})" : node.slice
+        when Prism::CallNode
+          # The body may stand in another file, whose calls are not at hand.
+          # Self is the same there and here.
+          column = node.name.to_s.delete_suffix("?")
+          bare?(node) && @queried.include?(node.name.to_s) && !locals.include?(column.to_sym) ? "(#{column} && #{node.slice})" : node.slice
+        else node.slice
+        end
       end
 
       # A call on self with nothing passed.

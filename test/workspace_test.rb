@@ -253,6 +253,21 @@ class WorkspaceTest < Minitest::Test
     assert inputs.autoloaded?("app/models/order.rb")
   end
 
+  # With no facts on disk the app is read twice, and the first read leaves out
+  # what every class answers. The facts that stay are those of a full read.
+  def test_the_first_facts_are_those_of_a_full_read
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      path = File.join(dir, ".sigfactory/facts.json")
+      full = Dir[File.join(dir, ".sigfactory/{facts.json,facts/*.json}")].to_h { [_1, File.read(_1)] }
+      full.each_key { FileUtils.rm(_1) }
+      assert_equal 0, Shop.sigfactory(dir, "facts").first
+      refute_nil JSON.parse(File.read(path)).fetch("core_places")
+      full.each { |file, text| assert_equal text, File.read(file), File.basename(file) }
+    end
+  end
+
   # Rails loads an initializer on every boot, so a new one changes the
   # facts: sigfactory rbs reads the app again and sees what it does.
   def test_a_new_initializer_reads_the_app_again

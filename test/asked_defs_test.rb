@@ -2,7 +2,7 @@
 
 require "test_helper"
 require "hegel"
-require "sigfactory/asked_defs"
+require "sigfactory/checker/asked_defs"
 
 # The text Steep reads when it is asked about a few refused calls: every
 # line and column is where it was, and only a def with no such call is blank.

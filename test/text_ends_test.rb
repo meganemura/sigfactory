@@ -4,7 +4,7 @@
 # the first table runs as written, and its value is of the type.
 require "test_helper"
 require "hegel"
-require "sigfactory/text_ends"
+require "sigfactory/ends/text_ends"
 
 class TextEndsTest < Minitest::Test
   include Hegel::Syntax::Methods
@@ -21,7 +21,7 @@ class TextEndsTest < Minitest::Test
     "(raise rescue 1)\n  2" => "::Integer", "@b = \"a\"" => "::String", "b = {}\n  b[:c] = \"d\"" => "::String", "return 1 if a\n  while a do end" => "::Integer | nil",
     "b = []\n  3.times { b << _1 }\n  b" => "::Array[untyped]", "b = +\"\" && \"\"\n  \"c\"" => "::String", "b = \"a\"\n  b += \"c\"\n  b" => "::String", "b = c = {}\n  c[1] = 2\n  c" => "::Hash[untyped, untyped]",
     "b = [1]\n  b += [2] if a\n  b |= [3]\n  b" => "::Array[untyped]", "b = 1\n  b = 2 if a\n  return b if a\n  b" => "::Integer", "b = []\n  [1].each { |x| return b if x == 1 }\n  b" => "::Array[untyped]",
-    "def other = 1" => nil, "send(:itself)\n  1" => "::Integer", "-> { return :late }\n  1" => "::Integer"
+    "def other = 1" => nil, "b = 1\n  def self.other = (b = :c)\n  b" => "::Integer", "send(:itself)\n  1" => "::Integer", "-> { return :late }\n  1" => "::Integer"
   }.freeze
 
   def test_the_type_of_the_ways_out
@@ -32,6 +32,7 @@ class TextEndsTest < Minitest::Test
     "a", "a.to_s", "\"a\" + a", "nil", "", "raise a", "return 1 if a\n  raise a", "return a if a\n  1", "a || 1", "super", "yield", "a&.b = 1", "a if a", "b = 1\n  b = a if a\n  b", "b = 1 if a\n  b", "b = 1\n  b = \"c\" if a\n  b",
     "b = 1\n  b += 1.5\n  b", "b = \"c\"\n  b *= a\n  b += a\n  b, c = a\n  b", "b = []\n  [1].each { |b| return b }\n  b", "b = []\n  begin\n    a\n  rescue => b\n  end\n  b", "a = [] if a.nil?\n  a",
     "a.b\n  b = []\n  b\nrescue\n  b", "eval(\"return 1\")\n  :b", "binding.local_variable_set(:b, 1)\n  :b", "send(a, \"return 1\")\n  :b", "public_send(:binding)\n  :b", "lambda { return 1 }\n  :b",
+    "b = 1\n  def (b = a).label = 1\n  b", "def (return a).label = 1\n  1", "b = 1\n  class << (b = a); end\n  b", "def (binding.local_variable_set(:b, 1)).label = 1\n  :b",
     "while a do break 1 end", "b = b\n  b", "case a\n  when 1 then a\n  else 1\n  end", "1\nensure\n  return a", "return b if a\n  b = 1\n  b", "a and 1", "!a", "1..2", "b = 1\n  a => b\n  b"
   ].freeze
 

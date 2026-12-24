@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/steepfile"
+require "sigfactory/checker/steepfile"
 
 # A Steepfile's text with more libraries named: each `library` call lands
 # where Steep reads it for the target meant, and no line moves.

@@ -99,13 +99,34 @@ module Sigfactory
       def members: () -> [ :gives, :held, :apart, :leans, :bare ]
     end
 
-    # A body in a file that the process has not loaded: the name it answers,
-    # its key and place, its def, or nil where the text shows none, and
-    # whether it is a method_missing. above is the superclass as written, for
-    # a method_missing of a class that has Ruby's own methods by its own text.
-    # hands is the name whose bodies answer in its place, for a `delegate`
-    # line or an alias of another of the names.
+    # A body in a file that the process has not loaded: its key and place,
+    # whether it is a method_missing, and what it gives for each name it may
+    # answer: the fields of a Read, "unread", or nil for one that takes no
+    # plain call. above is the superclass as written, for a method_missing of
+    # a class that has Ruby's own methods by its own text.
     class Later < Data
+      attr_reader key(): String
+
+      attr_reader place(): [ String, Integer ]
+
+      attr_reader missing(): bool
+
+      attr_reader above(): String?
+
+      attr_reader reads(): Hash[String, untyped]
+
+      def self.new: (String key, [ String, Integer ] place, bool missing, String? above, Hash[String, untyped] reads) -> instance
+                  | (key: String, place: [ String, Integer ], missing: bool, above: String?, reads: Hash[String, untyped]) -> instance
+
+      def self.members: () -> [ :key, :place, :missing, :above, :reads ]
+
+      def members: () -> [ :key, :place, :missing, :above, :reads ]
+    end
+
+    # The same body as its text shows it: its def, or nil where the text shows
+    # none. hands is the name whose bodies answer in its place, for a
+    # `delegate` line or an alias of another of the names.
+    class Written < Data
       attr_reader key(): String
 
       attr_reader place(): [ String, Integer ]
@@ -150,6 +171,8 @@ module Sigfactory
     end
 
     @reads: Hash[[ String, Integer, String ], Read]
+
+    @questions: Hash[Symbol, UnboundMethod]
 
     @own: ^(String) -> bool
 
@@ -234,6 +257,12 @@ module Sigfactory
     # : (Later, String) -> Read?
     def later_body: (Later, String) -> Read?
 
+    # The same from its text.
+    # @rbs body: Written
+    # @rbs name: String
+    # : (Written, String) -> Read?
+    def written_later: (Written, String) -> Read?
+
     # What a body of REVIEWED gives.
     # @rbs key: String
     # @rbs node: Prism::DefNode
@@ -252,11 +281,17 @@ module Sigfactory
     # one without Ruby's own methods, whose text may stand in another file,
     # answers the names by its method_missing too.
     #
-    # Most files give no body, and which ones do hangs on their
-    # texts alone, so the ones that gave none on the last boot are not parsed
-    # again.
+    # What a file gives hangs on its text alone, but for whose `delegate` the
+    # process has, so a text of the last boot is not parsed again.
     # : () -> Hash[String, Array[Later]]
     def later: () -> Hash[String, Array[Later]]
+
+    # The bodies that a text gives, as the cache keeps them: the name, the
+    # fields of Later, and what the body gives for each name it may answer.
+    # @rbs text: String
+    # @rbs file: String
+    # : (String, String) -> Array[Array[untyped]]
+    def rows: (String, String) -> Array[Array[untyped]]
 
     # The last names of the classes that do not have the method, so a class
     # below one answers the name by its method_missing. The ones of the files
@@ -276,10 +311,10 @@ module Sigfactory
     # @rbs owner: String
     # @rbs file: String
     # @rbs result: Prism::ParseResult
-    # @rbs &give: (String, Later) -> void
+    # @rbs &give: (String, Written) -> void
     # @rbs inside: bool
-    # : (Prism::Node, String, String, Prism::ParseResult, ?inside: bool) { (String, Later) -> void } -> void
-    def gather: (Prism::Node, String, String, Prism::ParseResult, ?inside: bool) { (String, Later) -> void } -> void
+    # : (Prism::Node, String, String, Prism::ParseResult, ?inside: bool) { (String, Written) -> void } -> void
+    def gather: (Prism::Node, String, String, Prism::ParseResult, ?inside: bool) { (String, Written) -> void } -> void
 
     # The bodies that a call makes by a name written in it: an alias of a def
     # of the same text, a `delegate`, else one that the text does not show.
@@ -290,9 +325,9 @@ module Sigfactory
     # @rbs place: [String, Integer]
     # @rbs result: Prism::ParseResult
     # @rbs inside: bool
-    # @rbs &give: (String, Later) -> void
-    # : (Prism::CallNode, String, [String, Integer], Prism::ParseResult, bool) { (String, Later) -> void } -> void
-    def made: (Prism::CallNode, String, [ String, Integer ], Prism::ParseResult, bool) { (String, Later) -> void } -> void
+    # @rbs &give: (String, Written) -> void
+    # : (Prism::CallNode, String, [String, Integer], Prism::ParseResult, bool) { (String, Written) -> void } -> void
+    def made: (Prism::CallNode, String, [ String, Integer ], Prism::ParseResult, bool) { (String, Written) -> void } -> void
 
     # The names that a loop over a list written in place hands to what makes a
     # method, as `[:==, :<].each { |name| define_method(name) { ... } }`.
@@ -305,9 +340,9 @@ module Sigfactory
     # @rbs owner: String
     # @rbs place: [String, Integer]
     # @rbs result: Prism::ParseResult
-    # @rbs &give: (String, Later) -> void
-    # : (Prism::Node?, Prism::Node?, String, [String, Integer], Prism::ParseResult) { (String, Later) -> void } -> void
-    def aliased: (Prism::Node?, Prism::Node?, String, [ String, Integer ], Prism::ParseResult) { (String, Later) -> void } -> void
+    # @rbs &give: (String, Written) -> void
+    # : (Prism::Node?, Prism::Node?, String, [String, Integer], Prism::ParseResult) { (String, Written) -> void } -> void
+    def aliased: (Prism::Node?, Prism::Node?, String, [ String, Integer ], Prism::ParseResult) { (String, Written) -> void } -> void
 
     # The name that a chain of aliases in a text starts from.
     # @rbs nodes: Array[Prism::Node]
@@ -400,6 +435,10 @@ module Sigfactory
     # @rbs name: String
     # : (Prism::Node, String) -> bool
     def delegate?: (Prism::Node, String) -> bool
+
+    # Whether `delegate` is Active Support's in this process.
+    # : () -> bool
+    def delegates?: () -> bool
 
     # Whether a call makes methods by a name in hand that each call the one of
     # the same name on another object, as

@@ -1,14 +1,14 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
-require_relative "captured_self"
+require_relative "doubts/captured_self"
 require_relative "literal"
 require "prism"
 require "set"
 require_relative "facts"
 require_relative "assigned"
 require_relative "results"
-require_relative "templates"
+require_relative "checker/templates"
 require_relative "closed_world"
 require_relative "outside_renders"
 

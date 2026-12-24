@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/reassigned"
+require "sigfactory/doubts/reassigned"
 
 # Which defs read a local that is written again where the checker does not
 # follow the write: in a block, a lambda, a loop, a rescue, an ensure, or a

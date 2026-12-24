@@ -3,7 +3,7 @@
 
 require "prism"
 require_relative "../diagnosis"
-require_relative "../implements"
+require_relative "../checker/implements"
 
 module Sigfactory
   # The refusals in the block of a class that gets no name, and on a value

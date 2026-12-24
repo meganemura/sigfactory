@@ -227,8 +227,8 @@ end" => { "nil?" => nil },
   # Asked twice, so each case also shows that what the first boot kept of the
   # files changes no answer of the next one.
   def answers(modules, columns: {}, files: [])
-    cache = Sigfactory::LibraryCache.new
-    cold, warm = Array.new(2) { Sigfactory::EveryAnswer.new(modules.uniq, columns: columns, files: files, cache: cache) { File.basename(_1) }.answers }
+    path = File.join(@dir ||= Dir.mktmpdir, "cache/#{@caches = @caches.to_i + 1}.json")
+    cold, warm = Array.new(2) { Sigfactory::EveryAnswer.new(modules.uniq, columns: columns, files: files, cache: Sigfactory::LibraryCache.new(path)) { File.basename(_1) }.answers }
     assert_equal cold, warm
     cold
   end
