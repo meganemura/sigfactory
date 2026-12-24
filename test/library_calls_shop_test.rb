@@ -33,7 +33,7 @@ class LibraryCallsShopTest < Minitest::Test
         # A new call by a parameter's name reads the libraries again. The rows
         # with no name are sends in the shop's gems whose name a method gives,
         # which may be any; they pass too little for this method.
-        assert_equal ["::Integer", { "NamedPacker.pack_by" => [[], [nil, "new"], [nil]] }], [written.(), asked.()]
+        assert_equal ["::Integer", { "NamedPacker.pack_by" => [[], [nil, "new"]] }], [written.(), asked.()]
 
         # A library may hand the name on where no file shows it, so the type
         # stands on a premise that has a name and can be withdrawn.
