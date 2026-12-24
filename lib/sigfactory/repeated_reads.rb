@@ -682,9 +682,6 @@ module Sigfactory
         include?: %i[==], index: %i[==], delete: %i[==], count: %i[==], "==": %i[==], "-": %i[hash eql? ==], "&": %i[hash eql? ==], "|": %i[hash eql? ==]
       }.freeze #: Hash[Symbol, Array[Symbol]]
 
-      # A literal's type, as the checker prints it.
-      PLAIN_TYPE = /\A(?:"(?:[^"\]|\.)*"|:\w+|-?\d+|true|false)\z/ #: Regexp
-
       # What Ruby's own methods ask an argument for, of CONVERSIONS: a name
       # such as call or each is one that the app calls by itself.
       GIVEN = (CONVERSIONS - %i[+ each begin end size write call method_missing respond_to? respond_to_missing?]).freeze #: Array[Symbol]
@@ -738,10 +735,14 @@ module Sigfactory
         return true if asked_hit?(ANSWERED_BY[node.name] || []) && (@told || value(node.receiver) == @object)
         # What a method of the project asks stands in its own body.
         return false unless !@named.defines?(node.name) && asked_hit?(GIVEN) && super
-        return false if !rows.empty? && rows.all? { |row| row.spread.nil? && [*row.arguments.map(&:last), *row.keywords.values].then { |types| !types.empty? && types.all? { |type| type.match?(PLAIN_TYPE) || of_values?(type) } } }
 
-        given = (node.arguments&.arguments || []).reject { constant?(_1) || plain?(_1) }
-        given.any? { @told || value(_1) == @object }
+        (node.arguments&.arguments || []).each_with_index.any? do |argument, at|
+          next false if constant?(argument) || plain?(argument)
+          # The checker says that the argument is a text or a number.
+          next false if !rows.empty? && rows.all? { |row| row.spread.nil? && of_values?(row.arguments[at]&.last) }
+
+          @told || value(argument) == @object
+        end
       end
 
       # Whether the call is on the object of the read or takes it, where only

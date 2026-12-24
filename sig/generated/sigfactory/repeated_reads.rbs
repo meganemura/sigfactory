@@ -358,9 +358,6 @@ module Sigfactory
       # What a list asks its elements for, by the list's method.
       OF_ELEMENTS: Hash[Symbol, Array[Symbol]]
 
-      # A literal's type, as the checker prints it.
-      PLAIN_TYPE: Regexp
-
       # What Ruby's own methods ask an argument for, of CONVERSIONS: a name
       # such as call or each is one that the app calls by itself.
       GIVEN: Array[Symbol]
