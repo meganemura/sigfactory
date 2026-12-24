@@ -354,8 +354,9 @@ module Sigfactory
     # @rbs rake: bool
     # requires lists each file a checked file requires at its top.
     # @rbs requires: Array[String]
-    # brief leaves out what the texts of the libraries say, whose reading
-    # takes most of the time.
+    # brief leaves out what the texts of the libraries say and what every
+    # class answers, whose reading takes most of the time. No such facts
+    # stand: without core_places, fresh_facts reads the app again.
     # @rbs brief: bool
     #: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[String, String]], ?rake: bool, ?requires: Array[String], ?brief: bool) -> Facts
     def reflect(claims, declared = nil, referenced = nil, read = [], checked: [], helpers: test_requires, rake: tasks?(checked), requires: own_requires(checked), brief: false)
@@ -394,7 +395,7 @@ module Sigfactory
         expanded = Contracts.expanded(@contracts)
         closed = @closed_world && !brief
         sent = brief ? [] : sent_by_parameter #: Array[String]
-        File.write(request, JSON.generate({ answers: claims.request.transform_values(&:to_h), declared: declared, referenced: referenced&.map(&:to_h), libraries: libraries,
+        File.write(request, JSON.generate({ brief: brief, answers: claims.request.transform_values(&:to_h), declared: declared, referenced: referenced&.map(&:to_h), libraries: libraries,
                                             bodies: (bodies unless bodies.empty?), typed_methods: (typed unless typed.empty?),
                                             named_classes: Contracts.named_classes(@contracts),
                                             expansions: (expanded unless expanded.empty?),
@@ -724,7 +725,7 @@ module Sigfactory
     # as the facts an older sigfactory wrote do not.
     # @rbs reading: Array[String]
     # brief says that the caller asks again, so a first boot may leave out
-    # what the texts of the libraries say.
+    # what takes most of its time (reflect).
     # @rbs brief: bool
     #: (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String], ?brief: bool) -> Facts
     def fresh_facts(declared, libraries:, checked: [], reading: [], brief: false)
@@ -769,10 +770,6 @@ module Sigfactory
       write_facts(refreshed)
       refreshed
     end
-
-    # Whether the facts are to say what the texts of the libraries hold.
-    #: () -> bool
-    def reads_library_texts? = !plain? && (@closed_world || !sent_by_parameter.empty?)
 
     # What the app is asked: whether what its own signature files claim is
     # so, and what the methods take that the checked code calls on a class of
