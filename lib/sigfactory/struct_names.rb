@@ -3,7 +3,7 @@
 
 require "prism"
 require "set"
-require_relative "literal_names"
+require_relative "names/literal_names"
 require_relative "loaders"
 require_relative "outline"
 

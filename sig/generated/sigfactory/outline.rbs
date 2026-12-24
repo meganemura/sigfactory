@@ -756,11 +756,21 @@ module Sigfactory
     # the booted app can say once it ran them: one with no receiver, or on a
     # constant that `held` says names a class or a module, by its last name.
     # Left out is one that mixes in on an object, or in a class that a block
-    # makes, which may have no name.
+    # makes, which may have no name. The parameter of a block that runs over a
+    # list of such constants, written out (`[One, Two].each do |host|`), stands
+    # for each of them.
     # @rbs text: String
     # @rbs held: Set[String]
     # : (String, Set[String]) -> Set[Integer]
     def self.boot_mixers: (String, Set[String]) -> Set[Integer]
+
+    # The reads of the parameter of a block that a call runs over a list of
+    # what `stands` takes, written out, where nothing in the block writes the
+    # name again.
+    # @rbs call: Prism::CallNode
+    # @rbs stands: ^(Prism::Node?) -> bool
+    # : (Prism::CallNode, ^(Prism::Node?) -> bool) -> Array[Prism::Node]
+    def self.listed: (Prism::CallNode, ^(Prism::Node?) -> bool) -> Array[Prism::Node]
 
     # The last names of the constants that a text gives a value other than
     # a new module, as `Rows = Listing`, which may be a module under a

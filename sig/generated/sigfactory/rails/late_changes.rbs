@@ -1,0 +1,408 @@
+# Generated from lib/sigfactory/rails/late_changes.rb with RBS::Inline
+
+module Sigfactory
+  # The calls that may give a column or an association of a model another
+  # type while the app runs, as `Order.enum(:placed_at, { a: 0 })` in a
+  # method does. Rails' own macros are only a part of them, since a gem adds
+  # its own. So a call on a model counts where it spells the name, unless it
+  # is one that is known to read, to write, or to query. On a value whose
+  # class the text does not show, the macros of Rails count, and the app's
+  # own methods that hand a name on to one, since any object takes a name.
+  # Pure: texts and the names in, places out. It does not say which of the
+  # calls the boot ran, whose work the facts hold: the caller leaves those
+  # out.
+  class LateChanges
+    # Active Record's macros, and Active Model's, that give a name another
+    # type or another reader.
+    MACROS: Set[Symbol]
+
+    # What a class of Active Record answers with no effect on what a reader
+    # gives, beside the query methods of the registry.
+    HARMLESS: Set[Symbol]
+
+    # The calls that Redefined and ClosedWorld read, which give a method
+    # another body and leave the column as it is.
+    READ_ELSEWHERE: Set[Symbol]
+
+    # The hashes that say how a class reads each of its columns, and the
+    # reads that leave one as it is. The writers read the columns of
+    # another table, or leave some out.
+    STATE: Set[Symbol]
+
+    READS: Set[Symbol]
+
+    STATE_WRITERS: Set[Symbol]
+
+    # What gives a model another default scope, which may group its relation
+    # or extend it with a module, and the name such a change is noted by.
+    SCOPE_WRITERS: Set[Symbol]
+
+    DEFAULT_SCOPE: String
+
+    # What gives a relation other columns in place. The relation keeps its
+    # type, so each record that it gives after that is one of the model to a
+    # signature, and holds nil or another value under the name of a column.
+    # No text shows which objects are the same relation, so the name counts
+    # wherever a text spells it. `merge!` is a name of a Hash too, so it
+    # counts where it takes a relation of other columns, or a hash of them.
+    PROJECTS: Set[Symbol]
+
+    # The keys that merge! takes in place of a relation, and refuses others.
+    MERGED_KEYS: Set[String]
+
+    # What a record keeps the values of its readers in: its columns and its
+    # associations. A write there passes the casts of the one and the checks
+    # of the other by, so the reader gives whatever was put in.
+    COLUMN_STATE: String
+
+    ASSOCIATION_STATE: Array[String]
+
+    # The calls that put a value there with no check. `target=` is a name an
+    # app gives a method too, so it counts on an association alone.
+    COLUMN_WRITERS: Set[Symbol]
+
+    ASSOCIATION_WRITERS: Set[Symbol]
+
+    # What gives the list itself that a has_many keeps its records in.
+    KEPT_LISTS: Set[Symbol]
+
+    LIST_WRITERS: Set[Symbol]
+
+    # The calls that run a block or a text with an object as self.
+    ON_OBJECTS: Set[Symbol]
+
+    # The calls of Ruby's own whose block keeps the self around it.
+    SAME_SELF: Set[Symbol]
+
+    # Calls that give a constant another value or take it away.
+    CONSTANT_CALLS: Array[Symbol]
+
+    # Calls whose block has rows of a table to name, not a class.
+    TABLES: Array[Symbol]
+
+    # The blocks of a concern that run on each class that includes it.
+    CONCERN: Array[Symbol]
+
+    METHOD_DEFINERS: Array[Symbol]
+
+    # What self is at a place. on holds the models that a change made on
+    # self reaches, nil where self may be any class, and NO_CLASS where it is
+    # none. of holds the same for self's class. nesting names the namespaces
+    # around, and kind says what a def there makes a method of. tables are
+    # the locals that hold a table's definition, and given the parameters of
+    # the method around that hold what its caller gave. shifted says that a
+    # block around may run with another self.
+    # @rbs on: Array[String]?
+    # @rbs of: Array[String]?
+    # @rbs concern: bool
+    # @rbs nesting: Array[String]
+    # @rbs kind: Symbol
+    # @rbs tables: Array[Symbol]
+    # @rbs given: Array[Symbol]
+    # @rbs shifted: bool
+    class Frame < Data
+      attr_reader on(): untyped
+
+      attr_reader of(): untyped
+
+      attr_reader concern(): untyped
+
+      attr_reader nesting(): untyped
+
+      attr_reader kind(): untyped
+
+      attr_reader tables(): untyped
+
+      attr_reader given(): untyped
+
+      attr_reader shifted(): untyped
+
+      def self.new: (untyped on, untyped of, untyped concern, untyped nesting, untyped kind, untyped tables, untyped given, untyped shifted) -> instance
+                  | (on: untyped, of: untyped, concern: untyped, nesting: untyped, kind: untyped, tables: untyped, given: untyped, shifted: untyped) -> instance
+
+      def self.members: () -> [ :on, :of, :concern, :nesting, :kind, :tables, :given, :shifted ]
+
+      def members: () -> [ :on, :of, :concern, :nesting, :kind, :tables, :given, :shifted ]
+    end
+
+    NO_CLASS: Array[String]
+
+    @texts: Hash[String, String]
+
+    @names: Set[String]
+
+    @columns: Array[String]
+
+    @models: Hash[String, Array[String]]
+
+    @holding: Hash[String, Array[String]]
+
+    @trees: Hash[String, Prism::Node]
+
+    @written: Set[String]
+
+    @passing: Set[Symbol]
+
+    @own: Set[Symbol]
+
+    @found: Array[Redefined::Definition]
+
+    @merging: bool
+
+    @associations: Array[String]
+
+    @reached_target: bool
+
+    @path: String
+
+    # the call whose string is read as code
+    @at: Prism::Node?
+
+    @spelled: Hash[String, Array[String]]
+
+    # the names that a method makes from the ones it is given
+    @made: Hash[Symbol, Array[String]]
+
+    # names are the ones that the models have a column, an association, or a
+    # scope of, and columns those of columns. models gives, for each class or
+    # module that a model inherits from or is, the models that a change made
+    # there reaches. holding gives, for the name of an association to one
+    # record, the models whose records each association of that name takes.
+    # @rbs texts: Hash[String, String]
+    # @rbs names: Set[String]
+    # @rbs columns: Array[String]
+    # @rbs models: Hash[String, Array[String]]
+    # @rbs holding: Hash[String, Array[String]]
+    # : (Hash[String, String], names: Set[String], columns: Array[String], models: Hash[String, Array[String]], ?holding: Hash[String, Array[String]]) -> void
+    def initialize: (Hash[String, String], names: Set[String], columns: Array[String], models: Hash[String, Array[String]], ?holding: Hash[String, Array[String]]) -> void
+
+    # Each such call, as a definition of the columns, associations, and
+    # scopes it may change, or of any name of the class where it gives a
+    # model's name another class: on the models it reaches, or on any where
+    # the text does not show one.
+    # : () -> Array[Redefined::Definition]
+    def definitions: () -> Array[Redefined::Definition]
+
+    private
+
+    # The classes and the methods that the texts write. A method of the
+    # app's is read where it is written, so a call of it changes nothing of
+    # its own, unless it hands the name it is given to a macro (passing) or
+    # to a method above it.
+    # : () -> void
+    def read_methods: () -> void
+
+    # The models that a change made on each class reaches, with the classes
+    # that the texts write below a model and the booted app does not hold, as
+    # one of a file that is loaded later: a variable of the model holds their
+    # objects too. A class below one that is no model itself, as a class of a
+    # migration below ActiveRecord::Base is, reaches none. supers has each
+    # written superclass, with the namespaces around it.
+    # : (Hash[String, Array[[String, Array[String]]]]) -> Hash[String, Array[String]]
+    def below: (Hash[String, Array[[ String, Array[String] ]]]) -> Hash[String, Array[String]]
+
+    # The first of the names that a constant written there may have which the
+    # block takes, the innermost first, or nil.
+    # : (String, Array[String]) { (String) -> boolish } -> String?
+    def resolved: (String, Array[String]) { (String) -> boolish } -> String?
+
+    # The name that a call runs a method by, and what it hands it: a send
+    # of a literal name is the call of that name. nil where the text does
+    # not give the name.
+    # : (Prism::CallNode) -> [Symbol?, Array[Prism::Node]]
+    def called: (Prism::CallNode) -> [ Symbol?, Array[Prism::Node] ]
+
+    # Whether the text does not give the name that a call is handed: its
+    # first argument, or a key.
+    # : (Array[Prism::Node]) -> bool
+    def computed?: (Array[Prism::Node]) -> bool
+
+    # : (Prism::Node) -> bool
+    def literal?: (Prism::Node) -> bool
+
+    # The names of @names that the text of the nodes spells, as a symbol, a
+    # string, or a key.
+    # : (Array[Prism::Node]) -> Array[String]
+    def spelled: (Array[Prism::Node]) -> Array[String]
+
+    # Those that a model has. A name with a sign after it, as `"placed_at="`,
+    # is a method of the one without.
+    # : (Array[String]) -> Array[String]
+    def known: (Array[String]) -> Array[String]
+
+    # Those that a name with a computed part may be, as :"markdown_#{name}".
+    # One with no other part says nothing.
+    # : (Array[Prism::Node]) -> Array[String]
+    def patterns: (Array[Prism::Node]) -> Array[String]
+
+    # : (Prism::Node) -> Regexp?
+    def shape: (Prism::Node) -> Regexp?
+
+    # The nodes and all below them, but the code of a block or a lambda
+    # where code is false: what it does is read where it stands.
+    # @rbs nodes: Array[Prism::Node]
+    # @rbs code: bool
+    # : (Array[Prism::Node], ?code: bool) -> Array[Prism::Node]
+    def every: (Array[Prism::Node], ?code: bool) -> Array[Prism::Node]
+
+    # @rbs node: Prism::Node
+    # @rbs frame: Frame
+    # : (Prism::Node, Frame) -> void
+    def visit: (Prism::Node, Frame) -> void
+
+    # : (Prism::Node, Frame) -> void
+    def visit_all: (Prism::Node, Frame) -> void
+
+    # What self may be in a block that some call runs: what it is around it,
+    # or any class where that is none.
+    # : (Frame) -> Array[String]?
+    def loosened: (Frame) -> Array[String]?
+
+    # : (Prism::ClassNode | Prism::ModuleNode, Frame) -> void
+    def enter: (Prism::ClassNode | Prism::ModuleNode, Frame) -> void
+
+    # Self in a method is an object of the class around it, the class itself
+    # where the def names it or stands in its singleton class, and any
+    # object in a module's.
+    # : (Prism::DefNode, Frame) -> void
+    def visit_def: (Prism::DefNode, Frame) -> void
+
+    # The parameters that hold what the caller gave wherever the method
+    # reads them: ones with no default, which it never writes.
+    # : (Prism::DefNode) -> Array[Symbol]
+    def given: (Prism::DefNode) -> Array[Symbol]
+
+    # Whether the names that a call is handed are the caller's of the method
+    # around it, whose calls are read one by one.
+    # : (Array[Prism::Node], Frame) -> bool
+    def from_caller?: (Array[Prism::Node], Frame) -> bool
+
+    # What gives the name back as it was: `name.to_s.pluralize` is another one.
+    KEEPS: Array[Symbol]
+
+    NAME_PARTS: Array[singleton(Prism::Node)]
+
+    # @rbs node: Prism::CallNode
+    # @rbs frame: Frame
+    # : (Prism::CallNode, Frame) -> void
+    def visit_call: (Prism::CallNode, Frame) -> void
+
+    # Whether the call gives its receiver other columns in place. A class is
+    # no relation, and neither is what a method of the app's by the name is
+    # called on with no receiver.
+    # : (Prism::CallNode) -> bool
+    def projects?: (Prism::CallNode) -> bool
+
+    # A literal string that a call runs as code is read as code there.
+    # : (Prism::CallNode, Prism::Node?, Frame) -> void
+    def run: (Prism::CallNode, Prism::Node?, Frame) -> void
+
+    # @rbs node: Prism::CallNode
+    # @rbs on: Array[String]?
+    # @rbs name: Symbol?
+    # @rbs arguments: Array[Prism::Node]
+    # @rbs frame: Frame
+    # @rbs certain: bool -- the text shows that the receiver is a class of a model, or no class
+    # : (Prism::CallNode, Array[String]?, Symbol?, Array[Prism::Node], Frame, certain: bool) -> void
+    def change: (Prism::CallNode, Array[String]?, Symbol?, Array[Prism::Node], Frame, certain: bool) -> void
+
+    # : (Prism::Node?) -> bool
+    def macro?: (Prism::Node?) -> bool
+
+    # The names that a macro is handed. One that the text computes may be any
+    # where on holds the models it is called on, since a text can build a
+    # name that it spells nowhere. On any other value it is one that the file
+    # spells: `serializer.serialize(order)` would else take every column.
+    # @rbs arguments: Array[Prism::Node]
+    # @rbs on: Array[String]?
+    # : (Array[Prism::Node], ?Array[String]?) -> Array[String]
+    def handed: (Array[Prism::Node], ?Array[String]?) -> Array[String]
+
+    # : () -> Array[String]
+    def file_names: () -> Array[String]
+
+    # : (Prism::CallNode, Symbol?, Array[Prism::Node]) -> void
+    def constant: (Prism::CallNode, Symbol?, Array[Prism::Node]) -> void
+
+    # A constant that gets another value: the class behind the name of a
+    # model is then another one.
+    # : (Prism::Node, String) -> void
+    def replaced: (Prism::Node, String) -> void
+
+    # @rbs node: Prism::CallNode
+    # @rbs block: Prism::Node
+    # @rbs on: Array[String]?
+    # @rbs frame: Frame
+    # : (Prism::CallNode, Prism::Node, Array[String]?, Frame) -> void
+    def visit_block: (Prism::CallNode, Prism::Node, Array[String]?, Frame) -> void
+
+    # The models that a change made on the value reaches, nil where it may
+    # be any class, and NO_CLASS where it is no class of a model.
+    # : (Prism::Node?, Frame) -> Array[String]?
+    def reached: (Prism::Node?, Frame) -> Array[String]?
+
+    # The constant is the innermost class of the name around the place. One
+    # that no text writes and no model has may hold any class.
+    # : (Prism::ConstantReadNode | Prism::ConstantPathNode, Frame) -> Array[String]?
+    def constant_reached: (Prism::ConstantReadNode | Prism::ConstantPathNode, Frame) -> Array[String]?
+
+    # A variable that holds what a record's readers give, spelled by name or
+    # used on self, where self is an object of one of the models, or of any.
+    # A read counts as a write does, as the value it gives can be changed in
+    # place.
+    # @rbs node: Prism::Node
+    # @rbs variable: String
+    # @rbs on: Array[String]?
+    # : (Prism::Node, String, Array[String]?) -> void
+    def kept: (Prism::Node, String, Array[String]?) -> void
+
+    # A call that puts a value into a record with no check. The association
+    # is the one that the text names, else any.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # @rbs receiver: Prism::Node?
+    # @rbs value: Prism::Node?
+    # @rbs frame: Frame
+    # : (Prism::Node, Symbol, Prism::Node?, Prism::Node?, Frame) -> void
+    def put: (Prism::Node, Symbol, Prism::Node?, Prism::Node?, Frame) -> void
+
+    # Whether self is a record that every association of the name may hold, as
+    # in `story.association(:topic).target = self` in a method of Topic.
+    # @rbs association: String
+    # @rbs frame: Frame
+    # : (String, Frame) -> bool
+    def fits?: (String, Frame) -> bool
+
+    # The calls that reach a record's state with no name of it in the text: a
+    # variable whose name the text computes, and `becomes`, which gives a
+    # record of another class the values of the receiver. A class that shares
+    # its table with others is what `becomes` is for, and its columns are
+    # theirs, so it counts for one that stands alone.
+    # @rbs node: Prism::CallNode
+    # @rbs name: Symbol
+    # @rbs first: Prism::Node?
+    # @rbs frame: Frame
+    # : (Prism::CallNode, Symbol, Prism::Node?, Frame) -> void
+    def computed: (Prism::CallNode, Symbol, Prism::Node?, Frame) -> void
+
+    # Whether a node gives an object that holds the target of a record's
+    # association. FactoryBot has an `association` of its own, which it calls
+    # with no receiver.
+    # @rbs node: Prism::Node
+    # @rbs factory: bool
+    # : (Prism::Node, factory: bool) -> bool
+    def association?: (Prism::Node, factory: bool) -> bool
+
+    # A relation outlives the boot, so the change counts where the boot ran
+    # it too: it is not settled.
+    # : (Prism::Node) -> void
+    def projected: (Prism::Node) -> void
+
+    # @rbs node: Prism::Node
+    # @rbs owners: Array[String]?
+    # @rbs names: Array[String]?
+    # @rbs settled: bool
+    # : (Prism::Node, Array[String]?, Array[String]?, ?settled: bool) -> void
+    def note: (Prism::Node, Array[String]?, Array[String]?, ?settled: bool) -> void
+  end
+end

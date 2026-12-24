@@ -1,0 +1,91 @@
+# Generated from lib/sigfactory/rails/view_writes.rb with RBS::Inline
+
+module Sigfactory
+  # Which text of the app may give a controller another view than the one its
+  # `helpers` gave when the app booted. It is pure: the app's texts in, the
+  # first place out. A controller's `helpers` is a view that two variables
+  # keep, made of the class that view_context_class gives from the modules in
+  # _helpers. A text that names one of these counts, and so does a call of
+  # `helper`, `helper_method`, or `helper_attr`, which write to that module,
+  # but where the boot ran it: as a statement of a class body, or of the
+  # `included` block of a module that the boot mixed in. It knows Prism and
+  # nothing of files, Rails, or Steep: the caller says what the boot ran.
+  module ViewWrites
+    NAMES: Set[String]
+
+    # The same in a text that the tree does not show as code, such as a
+    # string that is run.
+    SPELLED: Regexp
+
+    # The macros that give the module of the helpers another method.
+    MACROS: Set[String]
+
+    # The keys whose value is the kind of a spec group or a word of HTML,
+    # never the name of a method to run.
+    WORDS: Set[String]
+
+    # A name can also be written with an escape, or as literals side by side.
+    HINT: Regexp
+
+    # The calls that put a module on an object or into a class.
+    MIXES: Regexp
+
+    # Whether the code of a page may mix a module in, as `<% extend Loud %>`
+    # does with its own view: a call by one of those names, or the name as a
+    # symbol or a string of its own, which may be sent. The words of the page
+    # are strings of the code too.
+    # @rbs code: String
+    # : (String) -> bool
+    def self.mixes?: (String) -> bool
+
+    # ran holds the files whose class bodies the boot ran, and hosted the
+    # statements of a concern's `included` block that ran as the boot mixed
+    # the concern in, and that nothing runs later, each by its path and its
+    # offset. hooks gives the classes that each load hook ran for, by its
+    # name, and is empty where a text may run a hook itself.
+    # @rbs texts: Hash[String, String]
+    # @rbs ran: Set[String]
+    # @rbs hosted: Set[[String, Integer]]
+    # @rbs hooks: Hash[String, Array[String?]]
+    # : (Hash[String, String], ran: Set[String], hosted: Set[[String, Integer]], ?hooks: Hash[String, Array[String?]]) -> String?
+    def self.place: (Hash[String, String], ran: Set[String], hosted: Set[[ String, Integer ]], ?hooks: Hash[String, Array[String?]]) -> String?
+
+    # The statements that ran as the text was read: those of its top level,
+    # of each class and module body there, and the hosted ones. One under a
+    # condition may have been skipped, so it is none of them. The block of a
+    # load hook ran where the hook did. In a file that the boot did not run
+    # (loaded), only what runs on a mailer is left, whose helpers are no
+    # controller's.
+    # @rbs root: Prism::Node
+    # @rbs path: String
+    # @rbs hosted: Set[[String, Integer]]
+    # @rbs hooks: Hash[String, Array[String?]]
+    # @rbs loaded: bool
+    # : (Prism::Node, String, Set[[String, Integer]], Hash[String, Array[String?]], bool) -> Set[Prism::Node]
+    def self.statements: (Prism::Node, String, Set[[ String, Integer ]], Hash[String, Array[String?]], bool) -> Set[Prism::Node]
+
+    # The classes that the block of `ActiveSupport.on_load(:name)` runs on.
+    # @rbs node: Prism::CallNode
+    # @rbs hooks: Hash[String, Array[String?]]
+    # : (Prism::CallNode, Hash[String, Array[String?]]) -> Array[String?]
+    def self.hook_bases: (Prism::CallNode, Hash[String, Array[String?]]) -> Array[String?]
+
+    # @rbs node: Prism::Node
+    # @rbs booted: Set[Prism::Node]
+    # : (Prism::Node, Set[Prism::Node]) -> bool
+    def self.written?: (Prism::Node, Set[Prism::Node]) -> bool
+
+    # Whether a literal spells one of the macros, which a send, a method
+    # object, a delegate, or another name for the method takes.
+    # : (Prism::Node) -> bool
+    def self.macro?: (Prism::Node) -> bool
+
+    # : (Prism::CallNode) -> bool
+    def self.own?: (Prism::CallNode) -> bool
+
+    # What a symbol or a string spells, with the literals that Ruby joins.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> String?
+    def self.literal: (Prism::Node?) -> String?
+  end
+end

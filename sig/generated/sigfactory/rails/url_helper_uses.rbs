@@ -1,0 +1,44 @@
+# Generated from lib/sigfactory/rails/url_helper_uses.rb with RBS::Inline
+
+module Sigfactory
+  # Which text of the app may change what `Rails.application.routes.url_helpers`
+  # answers. It is pure: the app's texts in, the first place out. The module
+  # has no name, so code reaches it only through a call of url_helpers, the
+  # route set's own modules, or the variables that keep them. It lists the
+  # uses that only read, a call of a route helper and an include or an extend
+  # of the module, and counts every other one, since the module handed on may
+  # get a method anywhere. The block of a `direct` or a `resolve` route runs
+  # with the module as self, so there every call on self counts that is not
+  # known to only read. It knows Prism and nothing of files, Rails, or
+  # Steep.
+  module UrlHelperUses
+    # The library's names for the module, the modules it extends, the class
+    # that makes it, and the variables that keep it.
+    NAMES: Set[String]
+
+    HINT: Regexp
+
+    # What a call on the module reads: a route helper, or one of the methods
+    # that make a path or a URL from a record or options, or one that asks
+    # what the module answers.
+    READS: Regexp
+
+    ROUTES: Set[Symbol]
+
+    # What Kernel answers and leaves self as it is.
+    PLAIN: Set[Symbol]
+
+    MIXES: Set[Symbol]
+
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> String?
+    def self.place: (Hash[String, String]) -> String?
+
+    # Whether the call draws a route whose block may change its self.
+    # : (Prism::CallNode) -> bool
+    def self.on_self?: (Prism::CallNode) -> bool
+
+    # : (Prism::Node) -> bool
+    def self.named?: (Prism::Node) -> bool
+  end
+end

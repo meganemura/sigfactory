@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/late_changes"
+require "sigfactory/rails/late_changes"
 require "sigfactory/signatures"
 
 # Which calls may change a column or an association of a model. The names

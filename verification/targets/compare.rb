@@ -61,6 +61,10 @@ module Compare
 
   def self.documents_lines(before, after)
     lines = ["#{before.fetch('target')}: #{label(before)} -> #{label(after)}"]
+    if before["target_patch"] != after["target_patch"]
+      patches = [before, after].map { _1["target_patch"] || "none" }
+      lines << "  measured with another patch of the target (#{patches.join(' -> ')}), which moves the numbers by itself"
+    end
     failed = [before, after].reject { _1.fetch("status").zero? }
     return lines + failed.map { "  #{label(_1)} failed (exit #{_1.fetch('status')})" } unless failed.empty?
 

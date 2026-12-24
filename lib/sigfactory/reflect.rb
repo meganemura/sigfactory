@@ -374,7 +374,7 @@ def self.check_scripts = @check_scripts
       graphql = graphql()
       held = reader.held_constants
       facts = {
-        sigfactory: 130,
+        sigfactory: 132,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -471,7 +471,7 @@ def self.check_scripts = @check_scripts
       facts[:library_files] = declared && library_files(asked["library_files"], reader, declared, (_ = facts[:outside]) || [])
       # In a brief read sigfactory asks again, with what this one says declared.
       if asked["brief"]
-        facts.merge!(stand_ins: [], other_holders: [], core_places: nil, nil_answers: nil, class_answers: nil, every_answers: nil, name_definers: [])
+        facts.merge!(stand_ins: [], other_holders: [], odd_defaults: nil, library_writes: nil, core_places: nil, nil_answers: nil, class_answers: nil, every_answers: nil, name_definers: [])
       else
         facts_of_every_class(facts, asked, root, models, cache)
       end
@@ -490,6 +490,8 @@ def self.check_scripts = @check_scripts
       # It loads every class of Rails, which no other fact may see.
       facts[:stand_ins] = stand_ins
       facts[:other_holders] = other_holders
+      facts[:odd_defaults] = odd_defaults
+      facts[:library_writes] = library_writes
       facts[:core_places] = asked["core_places"] && { asked: asked["core_places"].fetch("asked"), replaced: replaced_core(asked["core_places"].fetch("methods")) }
       # After all of the library code: a part of it may add a method to nil.
       facts[:nil_answers] = nil_answers
@@ -4041,7 +4043,109 @@ def self.check_scripts = @check_scripts
         ours &&= table.nil? || table.instance_of?(ActiveSupport::MessageVerifiers)
         found << "::ActiveRecord::SignedId::ClassMethods#find_signed!" unless ours
       end
+      found << "::ActionDispatch::Http::Parameters#parameters" if defined?(ActionDispatch::Request) && !plain_requests?
       found.sort
+    end
+
+    # The keys that a route gives a default of a class that no request holds,
+    # as `format: :json` does: the router puts it among the parameters as it
+    # is. Nil where a constraint takes the parameters of the path and may
+    # change them, or where a route cannot be read.
+    #: () -> Array[String]?
+    def self.odd_defaults
+      return [] unless defined?(ActionDispatch::Routing::RouteSet) && defined?(Rails)
+
+      app = Object.const_get(:Rails).application #: untyped
+      app.reload_routes_unless_loaded if app.respond_to?(:reload_routes_unless_loaded)
+      sets = [app.routes] #: Array[untyped]
+      found = [] #: Array[String]
+      kind = Object.const_get("ActionDispatch::Routing::RouteSet") #: untyped
+      engine = Object.const_get("Rails::Engine") #: untyped
+      sets.each do |set|
+        set.routes.each do |route|
+          return nil if RouteSegments.constraints(route.app).any? { RouteSegments.takes_parameters?(_1) }
+
+          found.concat(route.defaults.filter_map { |key, value| key.to_s unless plain_default?(value) })
+          to = route.app
+          # An endpoint of Rails, such as a redirect, answers itself.
+          to = to.app while to.respond_to?(:app) && !to.is_a?(kind) && !(to.is_a?(Class) && to < engine) && !to.is_a?(engine) && !to.app.equal?(to)
+          to = to.public_send(:instance) if to.is_a?(Class) && to < engine
+          to = to.routes if to.is_a?(engine)
+          sets << to if to.is_a?(kind) && sets.none? { _1.equal?(to) }
+        end
+      end
+      found.uniq.sort
+    rescue StandardError, LoadError
+      nil
+    end
+
+    # The keys of a request's parameters that a library's method on a
+    # controller may write, as rails_param's `param! :day, Date` does, each
+    # with the place: "*" stands for a key that the text does not spell. It
+    # asks the files of each module and class of a gem among the ancestors of
+    # every controller, and of the controller's own class, but Rails' own. Nil
+    # where one cannot be read.
+    #: () -> Hash[String, String]?
+    def self.library_writes
+      return {} unless defined?(ActionController::Metal)
+
+      require_relative "request_writes"
+      metal = Object.const_get("ActionController::Metal") #: untyped
+      gems = Gem.loaded_specs.values.filter_map { |spec| (dir = real(spec.full_gem_path)) && ["#{dir}/", spec.name] } #: Array[[String, String]]
+      controllers = ObjectSpace.each_object(Class).select { ancestors_of(_1).include?(metal) }
+      # What every object answers is no method of a controller.
+      above = controllers.flat_map { ancestors_of(_1) + ancestors_of(_1.singleton_class) }.uniq - ancestors_of(Object) - ancestors_of(Object.singleton_class)
+      files = above.flat_map do |mod|
+        made = ask(mod, :instance_methods, false) + ask(mod, :private_instance_methods, false) #: Array[Symbol]
+        name = ask(mod, :name)
+        [*made.map { |method| ask(mod, :instance_method, method).source_location&.first }, *(Object.const_source_location(name)&.first if name)]
+      end
+      found = {} #: Hash[String, String]
+      files.compact.uniq.sort.each do |file|
+        path = real(file) or next
+        dir, gem = gems.select { path.start_with?(_1.first) }.max_by { _1.first.size }
+        next if dir.nil? || gem.nil? || RAILS_GEMS.include?(gem)
+
+        written = RequestWrites.every(File.read(path, encoding: "UTF-8").scrub, "#{gem} #{path.delete_prefix(dir)}") do |name|
+          Dir.glob("#{dir}{app,lib}/**/*.rb").filter_map { |one| File.read(one, encoding: "UTF-8").scrub.then { _1 if _1.match?(/\bclass\s+(?:\w+::)*#{name}\b/) } }
+        end
+        written.each { |key, place| found[key] ||= place }
+      end
+      found.sort.to_h
+    rescue StandardError, LoadError
+      nil
+    end
+
+    # Whether a default of a route is of a class that a request can hold.
+    # @rbs value: untyped
+    #: (untyped) -> bool
+    def self.plain_default?(value)
+      case value
+      when nil, true, false then true
+      when Array then value.instance_of?(Array)
+      when Hash then value.instance_of?(Hash)
+      else [String, Integer, Float].any? { value.instance_of?(_1) }
+      end
+    end
+
+    # Whether Rails' own code alone makes the values of a request: the one
+    # parser of a body is the one of Rails for JSON, which gives no times and
+    # stands on the json gem, and the builder of the parameters is Rails'.
+    #: () -> bool
+    def self.plain_requests?
+      dispatch = Object.const_get(:ActionDispatch) #: untyped
+      support = Object.const_get(:ActiveSupport) #: untyped
+      parser = Object.const_get("JSON::Parser") #: untyped
+      own = dispatch::Http::Parameters.instance_method(:parameters).source_location&.first
+      parsers = dispatch::Request.parameter_parsers
+      builder = dispatch::ParamBuilder
+      json = ::JSON.method(:parse)
+      kinds = [::String, ::Integer, ::Float, ::Array, ::TrueClass, ::FalseClass, ::NilClass, dispatch::Http::UploadedFile, Object.const_get("ActionController::Parameters")] #: Array[untyped]
+      kinds.all? { _1.instance_method(:presence).owner.equal?(::Object) } && parsers.keys == [:json] && !own.nil? && parsers[:json].source_location&.first == own && !support.parse_json_times &&
+        builder.default.instance_of?(builder) && builder.default.singleton_methods.empty? &&
+        json.owner.equal?(::JSON.singleton_class) && json.source_location&.first.to_s.end_with?("/json/common.rb") && parser.name.to_s.start_with?("JSON::Ext::")
+    rescue StandardError, LoadError
+      false
     end
 
     # Active Storage's class of blobs. Asking whether it is defined loads it,

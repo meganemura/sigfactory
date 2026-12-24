@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
-require "sigfactory/given_names"
+require "sigfactory/names/given_names"
 require "sigfactory/redefined"
 
 # What the callers of a class method give it to send, and what the readers of

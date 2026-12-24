@@ -2,7 +2,7 @@
 
 require "test_helper"
 require "sigfactory/closed_world"
-require "sigfactory/view_writes"
+require "sigfactory/rails/view_writes"
 
 # ViewWrites says where a text may give a controller another view than the
 # one its `helpers` gave when the app booted.

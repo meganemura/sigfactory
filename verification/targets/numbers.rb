@@ -53,13 +53,14 @@ require_relative "last_stage"
 require_relative "kpi"
 require_relative "ledger"
 require_relative "check_counts"
+require_relative "target_patch"
 
 module Numbers
   # How many lines of a failed run's log the document keeps.
   LOG_LINES = 20
   # What run.sh's pipeline gives, as against how it ran (stages, reused)
   # and what later steps of the job add (gem, renamable).
-  PIPELINE = %w[target sigfactory target_commit status stage errors errors_by_id untyped_calls lines].freeze
+  PIPELINE = %w[target sigfactory target_commit target_patch status stage errors errors_by_id untyped_calls lines].freeze
 
   # The checkout of sigfactory the run measured.
   ROOT = File.expand_path("../..", __dir__)
@@ -136,6 +137,8 @@ module Numbers
     document = { "target" => target, "sigfactory" => sigfactory, "target_commit" => target_commit(target),
                  "started" => started, "status" => status,
                  "stages" => stages(output), "conformances_reused" => reused(output) }
+    patch = TargetPatch.digest(File.join(__dir__, target))
+    document["target_patch"] = patch if patch
     document["gem"] = gem_numbers(**gem) if gem
     document["renamable"] = renamable_numbers(**renamable) if renamable
     if renamable

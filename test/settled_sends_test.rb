@@ -2,7 +2,7 @@
 
 require_relative "test_helper"
 require "sigfactory/parameters"
-require "sigfactory/settled_sends"
+require "sigfactory/names/settled_sends"
 
 # The names that a send can take where every caller of its method writes one.
 class SettledSendsTest < Minitest::Test
