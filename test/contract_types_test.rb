@@ -385,6 +385,8 @@ class ContractTypesTest < Minitest::Test
       ::ActionMailer::Base#headers
       ::ActionMailer::Base#mail
       ::ActionMailer::Base#message
+      ::ActionMailer::MessageDelivery#deliver_later
+      ::ActionMailer::MessageDelivery#deliver_later!
       ::ActionMailer::MessageDelivery#deliver_now
       ::ActionView::Helpers::AssetTagHelper#image_tag
       ::ActionView::Helpers::ControllerHelper#cookies
@@ -622,6 +624,7 @@ class ContractTypesTest < Minitest::Test
       ::Shop::Application#routes
       ::String#demodulize
       ::String#html_safe
+      ::String#inquiry
       ::String#parameterize
       ::String#remove
       ::String#singularize

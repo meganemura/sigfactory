@@ -879,7 +879,7 @@ module Sigfactory
       # what a call on it gives.
       GIVEN: Array[String]
 
-      @library: Hash[String, Facts::Outside]
+      @handed: Hash[String, Array[[ [ String, String ], String ]]]?
 
       @facts: Facts
 
@@ -899,6 +899,9 @@ module Sigfactory
 
       @answered: Hash[String, Array[String]]
 
+      # by model, what its relations run on it
+      @run_on_the_class: Hash[String, Array[String]]
+
       @registered: Hash[[ String, String ], String]
 
       @answered_names: Hash[String, Array[[ String, String ]]]
@@ -916,8 +919,6 @@ module Sigfactory
       @routed: Set[String]
 
       @controller_tests: Set[String]
-
-      @handed: Hash[String, Array[[ [ String, String ], String ]]]?
 
       @mixing: Hash[String, Array[Facts::Namespace]]?
 
@@ -954,6 +955,8 @@ module Sigfactory
       @standard: Array[Facts::Outside]
 
       @outside: Set[String]
+
+      @library: Hash[String, Facts::Outside]
 
       @record_hosts: Set[String]?
 
@@ -1539,6 +1542,14 @@ module Sigfactory
       # @rbs owner: String
       # : (String) -> Array[[String, String]]
       def answered: (String) -> Array[[ String, String ]]
+
+      # The class methods of a model that a contract types and that a
+      # relation of it runs: those whose member stands on the method that a
+      # relation hands such a call on with. The booted app has said that no
+      # relation class answers the name itself.
+      # @rbs model: String
+      # : (String) -> Array[[String, String]]
+      def run_on_the_class: (String) -> Array[[ String, String ]]
 
       # The methods a contract would give such a class, where it stands
       # nowhere here: a contract that does not stand takes the type away,
@@ -3407,6 +3418,10 @@ module Sigfactory
       # @rbs owner: String
       # : (String) -> Array[String]
       def unanswered: (String) -> Array[String]
+
+      # @rbs model: String
+      # : (String) -> Array[[String, String]]
+      def run_on_the_class: (String) -> Array[[ String, String ]]
 
       # Where a text reads a value of the model from before a change
       # (Writer#earlier_read).

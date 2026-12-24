@@ -23,7 +23,7 @@ class ::String
   def in_time_zone: (?untyped zone) ?{ (untyped) -> untyped } -> untyped
   def indent: (untyped amount, ?untyped indent_string, ?untyped indent_empty_lines) ?{ (untyped) -> untyped } -> untyped
   def indent!: (untyped amount, ?untyped indent_string, ?untyped indent_empty_lines) ?{ (untyped) -> untyped } -> untyped
-  def inquiry: () ?{ (untyped) -> untyped } -> untyped
+  def inquiry: () -> ::ActiveSupport::StringInquirer
   def is_utf8?: () ?{ (untyped) -> untyped } -> untyped
   def last: (?untyped limit) ?{ (untyped) -> untyped } -> untyped
   def mb_chars: () ?{ (untyped) -> untyped } -> untyped
