@@ -19,8 +19,8 @@ require "active_support/all"
 require "grape"
 require "grape-entity"
 require "rack/mock"
-require "sigfactory/endpoints"
-require "sigfactory/entities"
+require "sigfactory/booted/endpoints"
+require "sigfactory/booted/entities"
 
 NAMES = %w[id total note customer].freeze
 # The value of a name, as an object that answers it gives it.
