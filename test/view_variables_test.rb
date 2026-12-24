@@ -166,10 +166,10 @@ class ViewVariablesTest < Minitest::Test
     assert_equal "::Integer | ::Parcel | nil", typed.("rows(@parcel)\n", texts: helper)
     assert_equal "::Parcel", typed.("1\n", texts: helper)
     # A helper that spells the partial, which the facts name no caller of.
-    spells = ->(name) { { "app/helpers/rows_helper.rb" => "module RowsHelper\n  def row = render(\"#{name}\")\nend\n" } }
-    assert_equal "::Integer | ::Parcel | nil", typed.("row\n", texts: spells.("parcels/row"))
-    assert_equal "::Integer | ::Parcel | nil", typed.("row\n", texts: spells.("row"))
-    assert_equal "::Parcel", typed.("row\n", texts: spells.("crates/row"))
+    spells = ->(name) { { "app/helpers/rows_helper.rb" => "module RowsHelper\n  def crate_row = render(\"#{name}\")\nend\n" } }
+    assert_equal "::Integer | ::Parcel | nil", typed.("crate_row\n", texts: spells.("parcels/row"))
+    assert_equal "::Integer | ::Parcel | nil", typed.("crate_row\n", texts: spells.("row"))
+    assert_equal "::Parcel", typed.("crate_row\n", texts: spells.("crates/row"))
     assert_equal "::Parcel | nil", typed.("1\n", texts: spells.("parcels/row"))
   end
 
