@@ -83,6 +83,27 @@ class ConstantElementsTest < Minitest::Test
     assert_equal "::Array[singleton(::Timeout::Error)]", of("[Timeout::Error]", %w[singleton(Timeout::Error)])
   end
 
+  # `new` with no receiver in the body of a class, and a list made of the
+  # elements of another.
+  def test_objects_of_the_class_around_and_a_table_of_them
+    texts = ->(body) { ["class Shop\n  class Crate\n    ALL = [new(1), Crate.new(2)]\n#{body}  end\nend\n"].each_with_index.to_h { |text, index| ["lib/#{index}.rb", text] } }
+    paths = %w[Shop::Crate::ALL Shop::Crate::INDEX]
+    types = lambda do |index, held = { "Shop::Crate::ALL" => %w[Shop::Crate], "Shop::Crate::INDEX" => %w[Shop::Crate] }, answered: ->(*) { false }|
+      Sigfactory::LiteralConstants.types(texts.call("    INDEX = #{index}\n"), answered:, readable: paths, elements: held).values_at(*paths)
+    end
+    list, table = "::Array[::Shop::Crate]", "::Hash[untyped, ::Shop::Crate]"
+    assert_equal [list, table], types.call("ALL.index_by(&:name)")
+    assert_equal [list, table], types.call("ALL.select { |each| each.name }.index_by { |each| each.name }.freeze")
+    assert_equal [list, list], types.call("ALL.sort_by(&:name).reverse")
+    # What the block gives is no element, and neither is a pair of a table.
+    assert_equal [list, PLAIN], types.call("ALL.map(&:name)")
+    assert_equal [list, "::Hash[untyped, untyped]"], types.call("ALL.group_by(&:name)")
+    assert_equal [list, PLAIN], types.call("ALL.index_by(&:name).sort_by(&:first)")
+    assert_equal [PLAIN, "::Hash[untyped, untyped]"], types.call("ALL.index_by { |each| ALL << 1 }")
+    assert_equal [PLAIN, "::Hash[untyped, untyped]"], types.call("ALL.index_by(&:name)", {})
+    assert_nil types.call("ALL.index_by(&:name)", answered: ->(name, *) { name == "index_by" }).last
+  end
+
   def test_a_list_of_classes_that_another_run_may_fill_otherwise
     held = %w[singleton(Shop::Crate)]
     assert_equal PLAIN, of("[Crate]", [])

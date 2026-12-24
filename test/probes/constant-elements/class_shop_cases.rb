@@ -8,6 +8,8 @@ FORMS = {
   "ClassMissNote" => ["{ \"a\" => Lid }.freeze", "nil", "nil", "NAME[\"b\"]"],
   "MadeFromNote" => ["[Lid]", "nil", "Lid.new", "NAME.first.new"],
   "ObjectNote" => ["[Lid.new, Lid.new].freeze", "nil", "Lid.new", "NAME.first"],
+  "AroundNote" => ["[new].freeze", "nil", "AroundNote.new", "NAME.first"],
+  "KeyedNote" => ["[Lid.new].index_by(&:hash).freeze", "nil", "Lid.new", "NAME.values.first"],
   "LibraryNote" => ["[KeyError, KeyError].freeze", "nil", "KeyError", "NAME.last"],
   "MixedClassNote" => ["[Lid, \"a\", nil]", "nil", "\"a\"", "NAME[1]"],
   "OwnNewNote" => ["[Hoop.new]", "nil", ":hoop", "NAME.first"],
@@ -33,6 +35,6 @@ write["app/models/made.rb"] = "Made = ENV[\"NONE\"] ? Lid : Class.new\n"
 SHOP = { "config" => "Sigfactory.infer_types = true\n", "write" => write }.freeze
 # The value is made with no app, so a class of the app is made first.
 CASES = FORMS.map do |owner, (_, _, value, _)|
-  made = value[/\A(?:Lid|Peg)/]
+  made = value[/\A(?:Lid|Peg|AroundNote)/]
   [owner, nil, made ? "Object.const_set(:#{made}, Class.new)\n#{value}" : value.sub("Knob", "Object.const_set(:Knob, Module.new)"), "#{owner}#pick"]
 end.freeze

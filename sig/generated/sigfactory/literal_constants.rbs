@@ -92,6 +92,10 @@ module Sigfactory
 
     KEYED_BY: Hash[Symbol, String]
 
+    # Those of the calls on a list and on a table that give nothing but
+    # elements of it, or values of the table.
+    HANDING: Hash[String, Array[Symbol]]
+
     SPANNED: Hash[Symbol, String]
 
     SPANNED_BY: Hash[Symbol, String]
