@@ -118,7 +118,8 @@ module Sigfactory
         return ("a list of another size" if (parts.size > 1 || lists) && !parts.all? { _1.match?(SINGLE) })
       end
 
-      arms = Results.arms(call.receiver_type.to_s)
+      # `nil` has none of these methods, and reads like such a name.
+      arms = Results.arms(call.receiver_type.to_s) - ["nil"]
       return "what `&:name` calls on an enumerator" if arms.any? { _1.match?(HOLDS) }
 
       given = GIVEN[call.name] or return
