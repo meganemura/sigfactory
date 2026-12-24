@@ -121,6 +121,7 @@ Measure each change alone. Drop one that does not move the number, even if it lo
 - A parsed text kept for several readers: hand out a copy of the lists. A reader that takes rows out of its list (`queue.shift`) empties the kept one, and types were lost without an error. Compare the rows of a few hundred probes before and after a change of `bin/probe`.
 
 - A regular expression that finds declarations by their keyword can take a word of the comment above for the keyword and pass over the real one. Compare the lazy reader with the eager one on every method of the libraries (16,665 on the shop): that showed 491 wrong answers no test had.
+- `actions/download-artifact` with `merge-multiple` writes the artifacts side by side. Files of one name in two of them can end up as a mix of both. Download to a folder each and copy them in turn.
 
 ## Improve this skill
 

@@ -265,6 +265,9 @@ jobs:
           restore-keys: |
             probes-${{ matrix.shard }}-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-
             probes-${{ matrix.shard }}-${{ hashFiles('bin/probe') }}-
+      # A row that does not parse stops bin/probe, and a kept cache cannot be
+      # written again. Without the row, the case runs.
+      - run: ruby -rjson -e 'Dir[File.join(ENV.fetch("SIGFACTORY_PROBE_CACHE"), "*.json")].each { |row| JSON.parse(File.read(row)) rescue (warn(row); File.delete(row)) }'
       - run: touch "$RUNNER_TEMP/started"
       # scarp alone, as the other jobs of a push or a pull request check.
       # A case that holds here cannot fail the job, so its base does not run
