@@ -160,7 +160,7 @@ If you turn on `infer_types`, the switch from chat 8, it writes the wide `Array[
 - If you change the array or the hash later, the type may no longer fit, and Steep does not notice. Use these types for things you only read.
 :::
 
-**Haru**: That was the last extra chat. [The syntax page of RBS](https://github.com/ruby/rbs/blob/master/docs/syntax.md) lists every form there is.
+**Haru**: That was the last extra chat on RBS. [The syntax page of RBS](https://github.com/ruby/rbs/blob/master/docs/syntax.md) lists every form there is.
 
 **Sora**: I think I can read it now.
 

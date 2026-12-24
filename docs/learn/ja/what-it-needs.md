@@ -72,7 +72,7 @@ end
 必要なものだけ書く
 :::
 
-**ハル**: 自分の手で `interface` を書く話は、[発展編 3](interfaces.md) にあるよ。
+**ハル**: 自分の手で `interface` を書く話は、[RBS 発展編 3](interfaces.md) にあるよ。
 
 ## 3. これで見つかるもの
 
