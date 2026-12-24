@@ -106,7 +106,7 @@ class UnsharedObjectsTest < Minitest::Test
     # So does one on the class itself, unless a text may give it the method.
     given = "Registry.add(Cart.instantiate(row))"
     refute handed?(given)
-    ["Cart.define_singleton_method(name) { self }", "Cart.define_singleton_method(:instantiate) { self }", "Cart.extend(Finders)", "Object.include(Finders)", "Cart.singleton_class.alias_method(new_name, :new)"].each { assert handed?(given, _1), _1 }
+    ["Cart.define_singleton_method(name) { self }", "Cart.define_singleton_method(:instantiate) { self }", "Cart.extend(Finders)", "Object.include(Finders)", "Object.send(:include, Finders)", "Cart.singleton_class.alias_method(new_name, :new)"].each { assert handed?(given, _1), _1 }
     assert handed?("found = row.constantize\nRegistry.add(found)\nfound.instantiate(row)")
   end
 
@@ -270,6 +270,10 @@ class UnsharedObjectsTest < Minitest::Test
     ["Registry.add(Cart)", "rescue_from(name)\nRegistry.add(name.constantize)", "begin\n  run\nrescue => error\n  Registry.add(error.class)\nend", "found = error.class\nRegistry.add(found)", "Registry.add(error.singleton_class)",
      "Registry.add(Exception.subclasses)", "names.map(&:class).each { Registry.add(_1) }", "Registry.add(error.method(:put).owner)"].each { assert_kind_of String, thrown.(_1), _1 }
     refute_kind_of String, thrown.("begin\n  run\nrescue => error\n  puts error.class.name\nend")
+    # A name that a value holds may be `class`, so a call of the method on what no text shows counts.
+    ["error.public_send(name).pick(3)", "errors.map(&name).first.pick(3)", "error.try(name).pick(3)"].each { assert_includes thrown.(_1).calls, ["0.rb", 1, "pick"], _1 }
+    ["error.public_send(name, 3)", "error.send(*names)", "error.method(name).call(3)"].each { assert_includes thrown.(_1).named, "pick", _1 }
+    refute_includes thrown.("Shop.pick(3)\nShop.public_send(name, 3)").calls, ["0.rb", 1, "pick"]
   end
 
   # A rest holds what the calls hand it, as a list.
@@ -279,6 +283,25 @@ class UnsharedObjectsTest < Minitest::Test
     ["class Shop\n  def self.fill(*carts) = Registry.add(carts)\nend\nShop.fill(Cart.new)", "class Shop\n  def self.fill(*carts) = Registry.add(*carts)\nend\nShop.fill(Cart.new)",
      "class Shop\n  def self.fill(*carts) = carts.each { |cart| Registry.add(cart) }\nend\nShop.fill(Cart.new)", "class Shop\n  def self.fill(*carts) = Registry.add(carts.reduce { |one, two| two })\nend\nShop.fill(Cart.new)",
      "class Shop\n  def self.fill(*) = Registry.add(*)\nend\nShop.fill(Cart.new)"].each { assert handed?(_1), _1 }
+  end
+
+  # A def or a body in a def is given to the object that the text around it holds.
+  def test_a_def_on_a_local_hands_the_object_out
+    ["cart = Cart.new\ndef cart.go = Registry.add(self)\ncart.go", "cart = Cart.new\nclass << cart\n  def go = Registry.add(self)\nend\ncart.go"].each { assert handed?(_1), _1 }
+  end
+
+  # The name alone finds a class in a module where Ruby looks there: in a body
+  # that the text opens around it, or that a text may mix the module into.
+  def test_a_constant_that_a_part_of_the_path_names
+    body = "module Trade\n  class Cart\n    def put(item) = item\n  end\nend\n"
+    shop = "class Shop\n  def go = Registry.add(Cart.new)\nend\n"
+    look = ->(*texts) { handed?(*texts, body: body, names: ["Trade::Cart"], mixed: { "Shop" => Set.new, "Trade::Cart" => Set.new }) }
+    refute look.(shop)
+    ["Shop.include(Trade)", "Shop.send(:include, Trade)", "Object.include(Trade)", "module Mix\n  included { include Trade }\nend", "module Mix\n  def self.included(base) = base.include(Trade)\nend"].each { assert look.(shop, _1), _1 }
+    assert look.("module Trade\n  class Shop\n    def go = Registry.add(Cart.new)\n  end\nend")
+    refute look.("Registry.add(Other::Cart.new)")
+    assert look.("Other = Trade\nRegistry.add(Other::Cart.new)")
+    assert look.("Object.const_set(:Other, Trade)\nRegistry.add(Other::Cart.new)")
   end
 
   # A string in front of a string is no module.

@@ -338,6 +338,7 @@ module Sigfactory
     # @rbs @mixed: Hash[String, Set[String]]
     # @rbs @brought: Set[String?]?
     # @rbs @makers: Set[String?]?
+    # @rbs @sent_modules: Set[String?]?
     # @rbs @spells: Hash[String, Symbol]
     # @rbs @mixed_into_all: Set[String?]?
     # @rbs @bodies: Set[String]?
@@ -438,6 +439,7 @@ module Sigfactory
       @given = {}
       @called = {}
       @makers = nil
+      @sent_modules = nil
       @spells = {}
       begin
         start
@@ -501,6 +503,28 @@ module Sigfactory
         source.calls.fetch(:singleton_class, []).each { |call| handed(source, call, "asks an object for its singleton class") unless self_of_another?(source, call) || on_another?(source, call) }
         source.symbols.fetch("class", []).each { |word| handed(source, word, "names the method class") unless key?(source, word) }
       end
+      # A name that a value holds may be `class` too. What it gives is not
+      # followed: each call of a class method's name on a value that the text
+      # does not show counts as one, and so does a send that passes more than
+      # its name.
+      @family.classes.each do |name|
+        holding(name).each do |source|
+          source.calls.fetch(name.to_sym, []).each do |call|
+            on = call.receiver if call.is_a?(Prism::CallNode)
+            @found.calls << [source.path, call.location.start_line, name] unless (on && constant?(on)) || self_of_another?(source, call)
+          end
+        end
+      end
+      [*ClosedWorld::SENDS, *ClosedWorld::TRIES, *ClosedWorld::METHOD_OBJECTS].uniq.each do |name|
+        holding(name.to_s).each do |source|
+          source.calls.fetch(name, []).each do |call|
+            first, *given = arguments(call)
+            next if first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) || self_of_another?(source, call) || (call.is_a?(Prism::CallNode) && call.receiver && constant?(call.receiver))
+
+            @found.named.merge(@family.classes) if !given.empty? || first.is_a?(Prism::SplatNode) || ClosedWorld::METHOD_OBJECTS.include?(name)
+          end
+        end
+      end
       holding("owner").each do |source|
         source.calls.fetch(:owner, []).each { |call| handed(source, call, "asks for the owner of something beside a method object") } if ClosedWorld::METHOD_OBJECTS.any? { source.calls.key?(_1) }
       end
@@ -535,7 +559,8 @@ module Sigfactory
       end
     end
 
-    # Whether a call is made on self in a method of a class outside the family.
+    # Whether a call is made on self in a method of a class outside the family,
+    # or of a module that nothing of the family mixes in.
     #: (Source, Prism::Node) -> bool
     def self_of_another?(source, call)
       on = call.receiver if call.is_a?(Prism::CallNode)
@@ -544,8 +569,9 @@ module Sigfactory
       node = call #: Prism::Node
       while (up = source.parent(node))
         case up
-        when Prism::ClassNode then return !@family.names.include?(source.name_of(up))
-        when Prism::ModuleNode, Prism::BlockNode, Prism::LambdaNode, Prism::SingletonClassNode then return false
+        when Prism::ClassNode then return !@family.names.include?(source.name_of(up)) && !EVERYONE.include?(source.name_of(up))
+        when Prism::ModuleNode then return !@family.names.include?(source.name_of(up)) && !EVERYONE.include?(source.name_of(up)) && !mixes?(source.name_of(up))
+        when Prism::BlockNode, Prism::LambdaNode, Prism::SingletonClassNode then return false
         when Prism::DefNode then return false unless up.receiver.nil? || up.receiver.is_a?(Prism::SelfNode)
         end
         node = up
@@ -589,7 +615,11 @@ module Sigfactory
       return false if bodies.any? { _1 == written || _1.end_with?("::#{written}") }
 
       # `Object::Cart`, or a path through a class below the one that holds it.
-      root = written.split("::").first.to_s
+      # Another constant may hold that one.
+      *path, last = written.split("::")
+      root = path.first.to_s
+      return true if @last.include?(last) && (!holding("const_set").empty? || path.any? { |part| holding(part).any? { _1.written.key?(part) } })
+
       !root.match?(/\A[A-Z]\w*\z/) || root == "Object" || bodies.any? { _1.split("::").include?(root) }
     end
 
@@ -879,6 +909,7 @@ module Sigfactory
     #: (String) -> bool
     def made?(name)
       made = makers | mixed_into_all
+      made |= [nil] unless sent_modules.all? { |sent| sent && bodies.any? { _1.split("::").last == sent } }
       made.include?(nil) || made.include?(name) || @unparsed.any? { |path, text| path.match?(/:\d+\.rb\z/) && text.include?(name) }
     end
 
@@ -952,9 +983,9 @@ module Sigfactory
     #: (String) -> bool
     def mixes?(name)
       family = @family.names.flat_map { @mixed.fetch(_1, Set.new).to_a }
-      return true if family.any? { _1 == name || _1.start_with?("#{name}::") || name.start_with?("#{_1}::") }
-
       last = name.split("::").last.to_s
+      return true if family.any? { _1 == name || _1.start_with?("#{name}::") || name.start_with?("#{_1}::") } || sent_modules.include?(nil) || sent_modules.include?(last)
+
       %i[include prepend extend].any? do |mixer|
         holding(mixer.to_s).any? do |source|
           source.calls.fetch(mixer, []).any? do |call|
@@ -968,6 +999,16 @@ module Sigfactory
       end
     end
 
+    # Whether a call stands in the block of a load hook, which runs on what a
+    # library hands it. One of the family that the app hands to
+    # `run_load_hooks` is given to a library there.
+    #: (Source, Prism::CallNode) -> bool
+    def hooked?(source, call)
+      block = source.parent(source.parent(call) || call)
+      run = block.is_a?(Prism::BlockNode) ? source.parent(block) : nil
+      run.is_a?(Prism::CallNode) && run.name == :on_load && run.receiver&.slice.to_s.delete_prefix("::") == "ActiveSupport"
+    end
+
     # Whether a mixer runs on one class or module that the text names, outside
     # the family: in its body, or on its constant.
     #: (Source, Prism::CallNode) -> bool
@@ -975,6 +1016,7 @@ module Sigfactory
       on = call.receiver
       on = on.receiver if on.is_a?(Prism::CallNode) && on.name == :singleton_class && on.arguments.nil?
       return !EVERYONE.include?(on.slice.delete_prefix("::")) && !named?(source, on) if on && constant?(on)
+      return true if on.nil? && hooked?(source, call)
       return false unless on.nil? || on.is_a?(Prism::SelfNode)
 
       around = source.class_of(call)
@@ -1203,7 +1245,19 @@ module Sigfactory
         push(source, part, kind) if (part.is_a?(Prism::LocalVariableOrWriteNode) || part.is_a?(Prism::LocalVariableAndWriteNode)) && part.name == name
         handed(source, part, "passes it to super") if part.is_a?(Prism::ForwardingSuperNode)
         inner = part.is_a?(Prism::DefNode) || part.is_a?(Prism::ClassNode) || part.is_a?(Prism::ModuleNode) || part.is_a?(Prism::SingletonClassNode)
-        pending.concat(part.compact_child_nodes) unless inner && !part.equal?(scope)
+        pending.concat(inner && !part.equal?(scope) ? stood_on(part) : part.compact_child_nodes)
+      end
+    end
+
+    # What a def or a body of its own scope reads of the scope around it: the
+    # object that it is given to, or the class above.
+    #: (Prism::Node) -> Array[Prism::Node]
+    def stood_on(node)
+      case node
+      when Prism::DefNode then [node.receiver].compact
+      when Prism::SingletonClassNode then [node.expression]
+      when Prism::ClassNode then [node.superclass, node.constant_path].compact
+      else []
       end
     end
 
@@ -1373,10 +1427,28 @@ module Sigfactory
           source.calls.fetch(mixer, []).any? do |call|
             given = modules(call)
             on = call.receiver if call.is_a?(Prism::CallNode)
-            given.any? { !constant?(_1) && !_1.is_a?(Prism::SelfNode) || (constant?(_1) && _1.slice.split("::").last == last) } && !(on ? constant?(on) : source.def_of(call).nil? && !source.class_of(call).empty?)
+            given.any? { !constant?(_1) && !_1.is_a?(Prism::SelfNode) || (constant?(_1) && _1.slice.split("::").last == last) } &&
+              (on || source.def_of(call) || source.block(call) || source.class_of(call).empty?)
           end
         end
-      end
+      end || sent_modules.include?(nil) || sent_modules.include?(last)
+    end
+
+    # The modules, by the last part of their names, that a send of a mixer by
+    # its name takes: `Object.send(:include, Zapper)`. Nil is one that the text
+    # does not name.
+    #: () -> Set[String?]
+    def sent_modules
+      @sent_modules ||= [*ClosedWorld::SENDS, *ClosedWorld::TRIES].flat_map do |name|
+        holding(name.to_s).flat_map do |source|
+          source.calls.fetch(name, []).flat_map do |call|
+            first, *given = arguments(call)
+            mixer = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped : nil
+            names = %w[include prepend extend append_features extend_object].include?(mixer) ? given.map { constant?(_1) ? _1.slice.split("::").last : nil } : [] #: Array[String?]
+            names
+          end
+        end
+      end.to_set
     end
 
     # The sends by a name that the text does not show, which may run a private

@@ -266,6 +266,8 @@ module Sigfactory
 
     @spells: Hash[String, Symbol]
 
+    @sent_modules: Set[String?]?
+
     @makers: Set[String?]?
 
     @brought: Set[String?]?
@@ -364,7 +366,8 @@ module Sigfactory
     # : (Source, Prism::SymbolNode) -> bool
     def key?: (Source, Prism::SymbolNode) -> bool
 
-    # Whether a call is made on self in a method of a class outside the family.
+    # Whether a call is made on self in a method of a class outside the family,
+    # or of a module that nothing of the family mixes in.
     # : (Source, Prism::Node) -> bool
     def self_of_another?: (Source, Prism::Node) -> bool
 
@@ -512,6 +515,12 @@ module Sigfactory
     # : (String) -> bool
     def mixes?: (String) -> bool
 
+    # Whether a call stands in the block of a load hook, which runs on what a
+    # library hands it. One of the family that the app hands to
+    # `run_load_hooks` is given to a library there.
+    # : (Source, Prism::CallNode) -> bool
+    def hooked?: (Source, Prism::CallNode) -> bool
+
     # Whether a mixer runs on one class or module that the text names, outside
     # the family: in its body, or on its constant.
     # : (Source, Prism::CallNode) -> bool
@@ -573,6 +582,11 @@ module Sigfactory
     # : (Source, Prism::Node, Symbol, Symbol) -> void
     def local: (Source, Prism::Node, Symbol, Symbol) -> void
 
+    # What a def or a body of its own scope reads of the scope around it: the
+    # object that it is given to, or the class above.
+    # : (Prism::Node) -> Array[Prism::Node]
+    def stood_on: (Prism::Node) -> Array[Prism::Node]
+
     # A variable of an object counts by its name on every object, and a view
     # reads the ones of its controller.
     # : (Symbol, Symbol) -> void
@@ -613,6 +627,12 @@ module Sigfactory
     # that the text names.
     # : (String) -> bool
     def mixed_late?: (String) -> bool
+
+    # The modules, by the last part of their names, that a send of a mixer by
+    # its name takes: `Object.send(:include, Zapper)`. Nil is one that the text
+    # does not name.
+    # : () -> Set[String?]
+    def sent_modules: () -> Set[String?]
 
     # The sends by a name that the text does not show, which may run a private
     # method too, as public_send and try do not. A public one they run on an
