@@ -485,7 +485,7 @@ module Sigfactory
       procs = runner_objects?(trees.map(&:last))
       unnamed = unnamed_procs(trees, templates)
       found = [] #: Array[Definition]
-      hierarchy = Hierarchy.new(trees.map(&:last), handed, blocks: texts.each_value.all? { concern_blocks?(_1) })
+      hierarchy = Hierarchy.new(trees.map(&:last), handed, blocks: texts.each_value.all? { concern_blocks?(_1) }, converts: texts.each_value.any? { _1.b.match?(CONVERTS) })
       prepends = [] #: Array[[Definition, Array[String]?]]
       assigned = assigned_constants(trees.map(&:last))
       wild = [] #: Array[String]
@@ -566,6 +566,9 @@ module Sigfactory
         to && [to, *("initialize" if to == "new")].none? { |name| names.any? { |own| own === name } }
       end
     end
+
+    # The methods by which Ruby takes an object for a string of its own.
+    CONVERTS = /\bto_(?:str|path|sym)\b[^(\s.,)]*/n #: Regexp
 
     # Whether each line of the text that names class_methods calls it with
     # a block, so the text gives no other body to Active Support's method.
@@ -2304,6 +2307,9 @@ end
       # The calls that run their block on the class they are called on.
       CLASS_BODIES = %i[class_eval module_eval class_exec module_exec].freeze #: Array[Symbol]
 
+      # @rbs @converts: bool
+      # @rbs @spelling: Set[String]
+      # @rbs @mixing: Hash[String, Array[String]]
       # @rbs @below: Hash[String, Array[String]]
       # @rbs @modules: Set[String]
       # @rbs @missing: Set[String]
@@ -2390,9 +2396,11 @@ end
       # @rbs trees: Array[Prism::Node]
       # @rbs handed: Hash[Prism::Node, Array[String]]
       # @rbs blocks: bool
-      #: (Array[Prism::Node], ?Hash[Prism::Node, Array[String]], ?blocks: bool) -> void
-      def initialize(trees, handed = {}, blocks: false)
+      # @rbs converts: bool -- whether a text may give an object a method that makes a name of it
+      #: (Array[Prism::Node], ?Hash[Prism::Node, Array[String]], ?blocks: bool, ?converts: bool) -> void
+      def initialize(trees, handed = {}, blocks: false, converts: true)
         @blocks = blocks
+        @converts = converts
         @handed = handed
         @held = HeldConstants.new(trees)
         @renamed = false
@@ -2404,7 +2412,7 @@ end
         @supers = supers = {} #: Hash[String, Array[String]]
         @classes = Set.new
         answering = Set.new #: Set[String]
-        mixing = {} #: Hash[String, Array[String]]
+        @mixing = mixing = {} #: Hash[String, Array[String]]
         @extended = {}
         @lent = false
         @mixing_any = false
@@ -2480,6 +2488,7 @@ end
           @missing.merge(grown)
         end
         @missing = Set.new(descendants(@missing.to_a))
+        @spelling = spelling(trees)
       end
 
       # The classes and modules that extend one of the modules, with the
@@ -2625,6 +2634,23 @@ end
         candidates.empty? || (!candidates.include?("Module") && !there.empty? && there.all? { shown?(_1, seen) })
       end
 
+      # Whether an instance of the class is a record of Active Record that
+      # keeps Ruby's own `to_s`. Such an object is no name of a method, no
+      # code, and no module, Ruby makes none of either, and a gem that makes
+      # a name of it as text gets one that no call spells.
+      # @rbs name: String
+      # @rbs seen: Set[String]
+      #: (String, ?Set[String]) -> bool
+      def record?(name, seen = Set.new)
+        return false if @converts || missing?([name]) || spelled?(name) || spelled?("Object") || spelled?("Kernel")
+        return true if name == "ActiveRecord::Base"
+        return false if !@classes.include?(name) || !seen.add?(name)
+
+        candidates = @supers.fetch(name, []) #: Array[String]
+        there = candidates.select { @classes.include?(_1) }
+        there.empty? ? candidates.include?("ActiveRecord::Base") : there.all? { record?(_1, seen) }
+      end
+
       # Whether an instance of one of the owners may answer a missing name.
       # @rbs owners: Array[String]?
       #: (Array[String]?) -> bool
@@ -2660,6 +2686,45 @@ end
       end
 
       private
+
+      # Whether the class, or a module the texts mix into it, may give
+      # `to_s` a body.
+      # @rbs name: String
+      # @rbs seen: Set[String]
+      #: (String, ?Set[String]) -> bool
+      def spelled?(name, seen = Set.new)
+        return true if @spelling.include?("") || @spelling.include?(name)
+
+        seen.add?(name) ? (@mixing[name] || []).any? { spelled?(_1, seen) } : false
+      end
+
+      # The classes and modules whose body may give `to_s` a body, and "" for
+      # a place in a block, whose self may be any class.
+      # @rbs trees: Array[Prism::Node]
+      #: (Array[Prism::Node]) -> Set[String]
+      def spelling(trees)
+        found = Set.new #: Set[String]
+        pending = trees.map { [_1, "", false] } #: Array[[Prism::Node, String, bool]]
+        pending.each do |node, owner, loose|
+          case node
+          when Prism::ClassNode, Prism::ModuleNode
+            written = Outline.written(node.constant_path)
+            owner = written.nil? ? "" : written.start_with?("::") ? written.delete_prefix("::") : [owner, written].reject(&:empty?).join("::")
+            loose = false
+          when Prism::BlockNode then loose = true
+          when Prism::DefNode
+            found << (loose || node.receiver ? "" : owner) if node.name == :to_s && !node.receiver.is_a?(Prism::SelfNode)
+          when Prism::AliasMethodNode
+            found << (loose ? "" : owner) if node.new_name.slice.delete_prefix(":") == "to_s"
+          when Prism::CallNode
+            # `respond_to?(:to_s)` and the like count too: the reader does
+            # not tell what a method does with the name.
+            found << (loose || node.receiver ? "" : owner) if (node.arguments&.arguments || []).any? { (_1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode)) && _1.unescaped == "to_s" }
+          end
+          node.compact_child_nodes.each { pending << [_1, owner, loose] }
+        end
+        found
+      end
 
       # A call that mixes a module into a class or a module. Only the form
       # whose effect the texts prove counts: one written on self in a class
@@ -3384,6 +3449,9 @@ end
           # method_missing passing the missed call on as it came: the
           # call is in the texts, where it counts on any owner.
           return if passed_on?(arguments)
+          # `mailer.send(name, self, *args)` in a record: each method that
+          # defines others takes a name, code, or a module first, and raises.
+          return if arguments[1].is_a?(Prism::SelfNode) && node.block.nil? && scope.instance && Redefined.here(scope.nesting)&.then { |home| home.size == 1 && @hierarchy.record?(home.first.to_s) }
 
           sent = names(arguments.first, scope)
           # A send of an eval, of another send, or of a method object runs

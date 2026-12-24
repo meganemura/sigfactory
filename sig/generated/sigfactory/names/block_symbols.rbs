@@ -134,7 +134,8 @@ module Sigfactory
     def many_values?: (Prism::ArgumentsNode?) -> bool
 
     # Whether a call hands its block one value. The proc of a symbol then
-    # calls that method with no argument, which defines nothing.
+    # calls that method with no argument, which defines nothing. What an `each`
+    # of the texts hands on is asked in several?.
     # : (Prism::CallNode?) -> bool
     def alone?: (Prism::CallNode?) -> bool
 

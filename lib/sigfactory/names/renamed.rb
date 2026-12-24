@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "asked_methods"
 require_relative "../closed_world"
 require_relative "computed_names"
 require_relative "folds"
@@ -35,7 +36,8 @@ module Sigfactory
   # `:"ex\x74end"` does, is written out first, since each reader looks for
   # the word before it parses a text. And a `prepend` that adds to a list or
   # a string goes by another word (ListPrepends), a template of a file that
-  # the texts hold is a string (FileTemplates), and a string that a class body
+  # the texts hold is a string (FileTemplates), a method object that a text only
+  # asks or calls at once is none (AskedMethods), and a string that a class body
   # ran as code is the block that does the same (StringBodies).
   class Renamed
     # The methods of Ruby that the readers look for by name. GivenNames gives
@@ -82,6 +84,7 @@ module Sigfactory
     # @rbs @shown: Hash[String, String]
     # @rbs @lists: ListPrepends
     # @rbs @files: FileTemplates
+    # @rbs @asked: AskedMethods
     # @rbs @bodies: StringBodies
 
     # evaluations is what the booted app says of the strings (Facts).
@@ -96,6 +99,7 @@ module Sigfactory
       texts = shown(texts)
       @lists = ListPrepends.new(texts)
       @files = FileTemplates.new(texts)
+      @asked = AskedMethods.new(texts)
       trees = texts.filter_map { |path, text| [path, Prism.parse(text).value] if text.valid_encoding? && text.match?(HINT) && text.match?(WORDS) } #: Array[[String, Prism::Node]]
       trees.each { |path, tree| read(path, tree) }
       # A name may be given to a name of the app's own.
@@ -116,7 +120,7 @@ module Sigfactory
     def plain(texts)
       texts = shown(texts)
       texts = texts.to_h { |path, text| [path, plain_text(path, text)] } unless @names.empty? && @open.empty?
-      @files.plain(@lists.plain(texts))
+      @asked.plain(@files.plain(@lists.plain(texts)))
     end
 
     private

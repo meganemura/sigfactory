@@ -23,7 +23,8 @@ module Sigfactory
   # `:"ex\x74end"` does, is written out first, since each reader looks for
   # the word before it parses a text. And a `prepend` that adds to a list or
   # a string goes by another word (ListPrepends), a template of a file that
-  # the texts hold is a string (FileTemplates), and a string that a class body
+  # the texts hold is a string (FileTemplates), a method object that a text only
+  # asks or calls at once is none (AskedMethods), and a string that a class body
   # ran as code is the block that does the same (StringBodies).
   class Renamed
     # The methods of Ruby that the readers look for by name. GivenNames gives
@@ -66,6 +67,8 @@ module Sigfactory
     ANY_MIXIN: String
 
     @bodies: StringBodies
+
+    @asked: AskedMethods
 
     @files: FileTemplates
 

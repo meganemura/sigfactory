@@ -504,8 +504,18 @@ class SpecsTest < Minitest::Test
     assert_match(/gives the example or its class as a value/, own.("allow(ex.instance_variable_get(\"@example_group_instance\")).to receive(:x)").to_s)
     assert_match(/hands the class of the example/, own.("allow_any_instance_of(self.class).to receive(:x)").to_s)
     assert_nil own.("puts self.class.name")
-    refute Sigfactory::Outline.prepends_to_groups?("RSpec.configure { |config| config.include Helpers }")
-    assert Sigfactory::Outline.prepends_to_groups?("RSpec.configure { |config| config.prepend Helpers }")
+    prepends = lambda { |*texts| Sigfactory::Outline.prepends_to_groups(texts.each_with_index.to_h { |text, at| ["spec/#{at}.rb", text] }) }
+    mixes = "def self.included(base) = base.prepend(Fast)\nlist = [1]\nlist.prepend(2)"
+    assert_nil prepends.("RSpec.configure { |config| config.include Helpers }")
+    assert_nil prepends.(mixes, "RSpec.configure { |config| config.include Helpers }\nRSpec.configuration.seed\nRSpec::Matchers")
+    assert_equal "spec/0.rb", prepends.("RSpec.configure { |config| config.prepend Helpers }", mixes)
+    assert_equal "spec/0.rb", prepends.("RSpec.configuration.prepend(Helpers)")
+    [
+      "RSpec.configure { |config| Setup.run(config) }", "RSpec.configure { |config| config.tap { Setup.run(_1) } }",
+      "RSpec.configure { |config| kept = config }", "RSpec.configure(&Setup)", "RSpec.configure { Setup.run(_1) }",
+      "Setup.run(RSpec.configuration)", "kept = RSpec.configuration", "RSpec.configuration.tap { Setup.run(_1) }",
+      "Setup.run(RSpec)", "kept = ::RSpec", "Object.const_get(:RSpec).configure { Setup.run(_1) }", "RSpec.send(:configuration)", "RSpec::Core::Configuration.new", "RSpec.configure { |config| Setup.run(binding) }"
+    ].each { |text| assert_equal "spec/0.rb", prepends.(mixes, text), text }
   end
 
   def test_the_names_that_a_let_gives

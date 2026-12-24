@@ -7182,7 +7182,7 @@ module Sigfactory
       why = Contracts.unforwarded(@contracts, (facts.test_libraries || []).flat_map(&:group_bodies), Specs::LET)
       # A module prepended to every group answers ahead of each group's
       # own lets, wherever the configuration is written.
-      prepending = texts.keys.sort.find { Outline.prepends_to_groups?(texts.fetch(_1)) }
+      prepending = Outline.prepends_to_groups(texts)
       why ||= "#{prepending} may prepend a module to every group" if prepending
       # A file of the tests that adds lets where the text does not settle
       # which group they reach may reach any group.

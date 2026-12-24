@@ -387,6 +387,9 @@ module Sigfactory
     # : (Array[Definition]) -> Array[Definition]
     def self.without_options: (Array[Definition]) -> Array[Definition]
 
+    # The methods by which Ruby takes an object for a string of its own.
+    CONVERTS: Regexp
+
     # Whether each line of the text that names class_methods calls it with
     # a block, so the text gives no other body to Active Support's method.
     # @rbs text: String
@@ -1120,10 +1123,6 @@ module Sigfactory
       # The calls that run their block on the class they are called on.
       CLASS_BODIES: Array[Symbol]
 
-      @on_objects: Array[String]?
-
-      @handed_makers: Set[String]
-
       @mixing_any: bool
 
       @unknown_into: Set[String]
@@ -1152,35 +1151,45 @@ module Sigfactory
 
       @below: Hash[String, Array[String]]
 
-      @busy: Set[String]
+      @mixing: Hash[String, Array[String]]
 
-      @assigned_any: bool
+      @spelling: Set[String]
 
-      @strays: Array[Array[String]]
+      @converts: bool
 
-      @made: Array[Array[String]?]
-
-      @plain_new: bool
-
-      @given: Array[Array[String]]
-
-      @handed: Hash[Prism::Node, Array[String]]
-
-      @assigned: Set[String]
-
-      @class_blocks: Hash[String, Array[Array[String]?]]
-
-      @bodies: Hash[Prism::Node, String]
-
-      @listed: Hash[Prism::Node, Array[String]]
-
-      @classes: Set[String]
-
-      @supers: Hash[String, Array[String]]
+      @renamed: bool
 
       @held: HeldConstants
 
-      @renamed: bool
+      @supers: Hash[String, Array[String]]
+
+      @classes: Set[String]
+
+      @listed: Hash[Prism::Node, Array[String]]
+
+      @bodies: Hash[Prism::Node, String]
+
+      @class_blocks: Hash[String, Array[Array[String]?]]
+
+      @assigned: Set[String]
+
+      @handed: Hash[Prism::Node, Array[String]]
+
+      @given: Array[Array[String]]
+
+      @plain_new: bool
+
+      @made: Array[Array[String]?]
+
+      @strays: Array[Array[String]]
+
+      @assigned_any: bool
+
+      @busy: Set[String]
+
+      @on_objects: Array[String]?
+
+      @handed_makers: Set[String]
 
       # The constants that may stand for a class or module of another name.
       attr_reader held: HeldConstants
@@ -1220,8 +1229,9 @@ module Sigfactory
       # @rbs trees: Array[Prism::Node]
       # @rbs handed: Hash[Prism::Node, Array[String]]
       # @rbs blocks: bool
-      # : (Array[Prism::Node], ?Hash[Prism::Node, Array[String]], ?blocks: bool) -> void
-      def initialize: (Array[Prism::Node], ?Hash[Prism::Node, Array[String]], ?blocks: bool) -> void
+      # @rbs converts: bool -- whether a text may give an object a method that makes a name of it
+      # : (Array[Prism::Node], ?Hash[Prism::Node, Array[String]], ?blocks: bool, ?converts: bool) -> void
+      def initialize: (Array[Prism::Node], ?Hash[Prism::Node, Array[String]], ?blocks: bool, ?converts: bool) -> void
 
       # The classes and modules that extend one of the modules, with the
       # extenders of each module that includes it, or nil where an extend
@@ -1294,6 +1304,15 @@ module Sigfactory
       # : (String, ?Set[String]) -> bool
       def shown?: (String, ?Set[String]) -> bool
 
+      # Whether an instance of the class is a record of Active Record that
+      # keeps Ruby's own `to_s`. Such an object is no name of a method, no
+      # code, and no module, Ruby makes none of either, and a gem that makes
+      # a name of it as text gets one that no call spells.
+      # @rbs name: String
+      # @rbs seen: Set[String]
+      # : (String, ?Set[String]) -> bool
+      def record?: (String, ?Set[String]) -> bool
+
       # Whether an instance of one of the owners may answer a missing name.
       # @rbs owners: Array[String]?
       # : (Array[String]?) -> bool
@@ -1321,6 +1340,19 @@ module Sigfactory
       def modules?: (Array[String]?) -> bool
 
       private
+
+      # Whether the class, or a module the texts mix into it, may give
+      # `to_s` a body.
+      # @rbs name: String
+      # @rbs seen: Set[String]
+      # : (String, ?Set[String]) -> bool
+      def spelled?: (String, ?Set[String]) -> bool
+
+      # The classes and modules whose body may give `to_s` a body, and "" for
+      # a place in a block, whose self may be any class.
+      # @rbs trees: Array[Prism::Node]
+      # : (Array[Prism::Node]) -> Set[String]
+      def spelling: (Array[Prism::Node]) -> Set[String]
 
       # A call that mixes a module into a class or a module. Only the form
       # whose effect the texts prove counts: one written on self in a class

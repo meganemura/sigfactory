@@ -1275,12 +1275,36 @@ module Sigfactory
     # : (Prism::CallNode) -> bool
     def self.harmless_send?: (Prism::CallNode) -> bool
 
-    # Whether a text may prepend a module to every group, as
-    # `config.prepend` in `RSpec.configure` does, ahead of each group's
-    # own lets.
+    # The first text that may prepend a module to every group, as
+    # `config.prepend` in `RSpec.configure` does, ahead of each group's own
+    # lets. While each configuration that the texts name stays in the block
+    # or the call that gave it, a local of another place holds none.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> String?
+    def self.prepends_to_groups: (Hash[String, String]) -> String?
+
+    # The places where a local may hold the configuration of RSpec, or nil
+    # where the text may hand it on: each block of `RSpec.configure`, whose
+    # parameter is only called there, by a method that gives itself to
+    # nothing.
+    # @rbs root: Prism::Node
+    # : (Prism::Node) -> Array[Range[Integer]]?
+    def self.configurations: (Prism::Node) -> Array[Range[Integer]]?
+
+    # The methods of an object that give it, or run code with it.
+    GIVES_ITSELF: Set[Symbol]
+
+    # Whether the block only calls methods on its one parameter.
+    # @rbs block: Prism::BlockNode
+    # : (Prism::BlockNode) -> bool
+    def self.kept_there?: (Prism::BlockNode) -> bool
+
+    # Whether a text prepends on a local, in one of the places when they are
+    # given, or on what `configuration` gives.
     # @rbs text: String
-    # : (String) -> bool
-    def self.prepends_to_groups?: (String) -> bool
+    # @rbs places: Array[Range[Integer]]?
+    # : (String, Array[Range[Integer]]?) -> bool
+    def self.prepends_on_local?: (String, Array[Range[Integer]]?) -> bool
 
     # The memoized helpers of rspec-core whose block becomes the method.
     MEMOIZED: Array[String]

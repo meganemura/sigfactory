@@ -3068,26 +3068,121 @@ module Sigfactory
     end
     private_class_method :harmless_send?
 
-    # Whether a text may prepend a module to every group, as
-    # `config.prepend` in `RSpec.configure` does, ahead of each group's
-    # own lets.
-    # @rbs text: String
-    #: (String) -> bool
-    def self.prepends_to_groups?(text)
-      return false unless text.include?("prepend")
+    # The first text that may prepend a module to every group, as
+    # `config.prepend` in `RSpec.configure` does, ahead of each group's own
+    # lets. While each configuration that the texts name stays in the block
+    # or the call that gave it, a local of another place holds none.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> String?
+    def self.prepends_to_groups(texts)
+      asked = texts.keys.sort.select { texts.fetch(_1).include?("prepend") }
+      return nil if asked.empty?
 
-      result = Prism.parse(text)
-      parts = [result.value] #: Array[Prism::Node]
-      until parts.empty?
-        part = parts.pop || raise
-        if part.is_a?(Prism::CallNode) && part.name == :prepend
-          receiver = part.receiver
-          return true if receiver.is_a?(Prism::LocalVariableReadNode) || (receiver.is_a?(Prism::CallNode) && receiver.name == :configuration)
-        end
-        parts.concat(part.compact_child_nodes)
+      inside = {} #: Hash[String, Array[Range[Integer]]]
+      loose = false #: bool
+      texts.each do |path, text|
+        next unless text.include?("RSpec") || text.include?("Configuration")
+
+        found = configurations(Prism.parse(text).value)
+        found ? inside[path] = found : loose = true
       end
-      false
+      asked.find { |path| prepends_on_local?(texts.fetch(path), loose ? nil : inside.fetch(path, [])) }
     end
+
+    # The places where a local may hold the configuration of RSpec, or nil
+    # where the text may hand it on: each block of `RSpec.configure`, whose
+    # parameter is only called there, by a method that gives itself to
+    # nothing.
+    # @rbs root: Prism::Node
+    #: (Prism::Node) -> Array[Range[Integer]]?
+    def self.configurations(root)
+      found = [] #: Array[Range[Integer]]
+      settled = Set.new.compare_by_identity #: Set[Prism::Node]
+      nodes = [root] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        case node
+        when Prism::CallNode
+          receiver = node.receiver
+          if (receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)) && receiver.slice.delete_prefix("::") == "RSpec"
+            settled << receiver
+            block = node.block
+            case node.name
+            when :configure
+              return nil unless block.is_a?(Prism::BlockNode) && kept_there?(block)
+
+              found << (block.location.start_offset..block.location.end_offset)
+            when :configuration
+              # `RSpec.configuration.seed` gives another value; what holds
+              # the call is looked at below.
+              nil
+            when :describe, :context, :shared_examples, :shared_context, :shared_examples_for, :feature, :current_example
+              nil
+            else return nil
+            end
+          elsif receiver.is_a?(Prism::CallNode) && receiver.name == :configuration
+            settled << receiver unless GIVES_ITSELF.include?(node.name)
+          end
+        when Prism::ConstantPathNode
+          settled << (node.parent || node) if node.parent
+        end
+      end
+      nodes.each do |node|
+        return nil if node.is_a?(Prism::ConstantReadNode) && node.name == :RSpec && !settled.include?(node)
+        return nil if (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && node.unescaped == "RSpec"
+        return nil if node.is_a?(Prism::ConstantPathNode) && node.name == :RSpec && node.parent.nil? && !settled.include?(node)
+        return nil if (node.is_a?(Prism::ConstantPathNode) || node.is_a?(Prism::ConstantReadNode)) && node.name == :Configuration && node.slice.include?("Core")
+        return nil if node.is_a?(Prism::CallNode) && node.name == :configuration && !settled.include?(node) && node.receiver&.slice.to_s.delete_prefix("::") == "RSpec"
+      end
+      found
+    end
+    private_class_method :configurations
+
+    # The methods of an object that give it, or run code with it.
+    GIVES_ITSELF = %i[
+      tap then yield_self itself dup clone freeze instance_eval instance_exec send __send__ public_send method public_method
+      enum_for to_enum extend singleton_class
+    ].to_set.freeze #: Set[Symbol]
+
+    # Whether the block only calls methods on its one parameter.
+    # @rbs block: Prism::BlockNode
+    #: (Prism::BlockNode) -> bool
+    def self.kept_there?(block)
+      parameters = block.parameters
+      return false unless parameters.is_a?(Prism::BlockParametersNode) && (listed = parameters.parameters) && listed.requireds.one? && listed.compact_child_nodes.one?
+
+      name = (one = listed.requireds.first).is_a?(Prism::RequiredParameterNode) ? one.name : nil
+      return false if name.nil?
+
+      called = Set.new.compare_by_identity #: Set[Prism::Node]
+      nodes = [block.body].compact #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        called << (node.receiver || node) if node.is_a?(Prism::CallNode) && !GIVES_ITSELF.include?(node.name)
+        return false if node.is_a?(Prism::CallNode) && node.receiver.nil? && node.name == :binding
+      end
+      nodes.none? { _1.is_a?(Prism::LocalVariableReadNode) && _1.name == name && !called.include?(_1) }
+    end
+    private_class_method :kept_there?
+
+    # Whether a text prepends on a local, in one of the places when they are
+    # given, or on what `configuration` gives.
+    # @rbs text: String
+    # @rbs places: Array[Range[Integer]]?
+    #: (String, Array[Range[Integer]]?) -> bool
+    def self.prepends_on_local?(text, places)
+      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes.any? do |node|
+        nodes.concat(node.compact_child_nodes)
+        next false unless node.is_a?(Prism::CallNode) && node.name == :prepend
+
+        receiver = node.receiver
+        next true if receiver.is_a?(Prism::CallNode) && receiver.name == :configuration
+
+        receiver.is_a?(Prism::LocalVariableReadNode) && (places.nil? || places.any? { _1.cover?(receiver.location.start_offset) })
+      end
+    end
+    private_class_method :prepends_on_local?
 
     # The memoized helpers of rspec-core whose block becomes the method.
     MEMOIZED = %w[let let! subject subject!].freeze #: Array[String]

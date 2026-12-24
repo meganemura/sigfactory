@@ -1,0 +1,62 @@
+# Generated from lib/sigfactory/names/asked_methods.rb with RBS::Inline
+
+module Sigfactory
+  # Tells the method object that a text only asks, or calls at once, from one
+  # that goes on to a place which may define a method with it:
+  #
+  #     order.method(name).owner == Order
+  #     order.method(name).call(1)
+  #
+  # The first runs no method by the name, so it is given to the readers under
+  # a name that says nothing. The second is what `order.send(name, 1)` is, and
+  # is given to them as that. A name written out is read as it stands.
+  # Where a text may give `method` or its kin a body that takes a name,
+  # nothing changes.
+  #
+  # It is pure: texts in, texts out, each line where it was. It knows Prism
+  # and nothing of Steep or files.
+  class AskedMethods
+    # The calls that give a method object, with the send that runs the same
+    # methods; nil for one that gives a method of no object.
+    OBJECTS: Hash[Symbol, String?]
+
+    # What a method object says of itself.
+    ASKS: Array[Symbol]
+
+    HINT: Regexp
+
+    # The names as a text writes them.
+    NAMES: String
+
+    # A text that gives one of the names a body which takes arguments.
+    OWN: Regexp
+
+    @own: bool
+
+    # Takes every text of the app, since any may define a name.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> void
+    def initialize: (Hash[String, String]) -> void
+
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, String]
+    def plain: (Hash[String, String]) -> Hash[String, String]
+
+    private
+
+    # @rbs text: String
+    # : (String) -> String
+    def plain_text: (String) -> String
+
+    # Whether a call gives the method object of one name that no text writes.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def computed?: (Prism::CallNode) -> bool
+
+    # `order.method(name).call(1)` as `order.send(name, 1)`, whose lines stay.
+    # @rbs call: Prism::CallNode
+    # @rbs made: Prism::CallNode
+    # : (Prism::CallNode, Prism::CallNode) -> Array[[Integer, Integer, String]]
+    def sent: (Prism::CallNode, Prism::CallNode) -> Array[[ Integer, Integer, String ]]
+  end
+end
