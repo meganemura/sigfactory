@@ -206,6 +206,15 @@ module Sigfactory
     # : (String, String | Regexp) -> String
     def self.late_key: (String, String | Regexp) -> String
 
+    # The key, among what the app's files write, of a method that a member's
+    # own body calls, or of its own name, where another body may answer it.
+    # The member is part of it: what counts as another body depends on the
+    # premises of the member, so one member's answer holds for no other.
+    # @rbs member: Contracts::Member
+    # @rbs name: String
+    # : (Contracts::Member, String) -> String
+    def self.call_key: (Contracts::Member, String) -> String
+
     # The key, among what the app's files write, of an instance method that
     # one of them defines and that a test may answer ahead of the route
     # helpers: its owner, "*" where the text does not say one, and the name

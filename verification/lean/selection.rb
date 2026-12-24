@@ -188,7 +188,7 @@ module VerifiedGeneration
       # row can name a method of Ruby's own (core) and not be closed.
       calls = member.closed || member.answered_by ? member.calls : []
       names = [*(member.name if member.closed), *(calls + member.core).map { _1.split("#", 2).last }, *("new" if member.closed && member.makes.any?)]
-      shape = nil if names.any? { @written.key?("##{_1}") }
+      shape = nil if names.any? { @written.key?(Sigfactory::Signatures.call_key(member, _1)) }
       # And of a method whose value a row gives on, or that loads its content.
       shape = nil if member.kept_names.any? { @written.key?("def #{_1}") || late(member.owner, false, _1) }
       shape = nil if member.calls.include?(Sigfactory::Signatures::CONTENT_READER) && @written.key?(Sigfactory::Signatures::CONTENT_LOADER)
