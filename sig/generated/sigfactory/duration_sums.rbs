@@ -58,6 +58,9 @@ module Sigfactory
 
     LETTER: Regexp
 
+    # The operators that change neither side.
+    KEEPS_NONE: Set[Symbol]
+
     # The nodes that give a local a value.
     LOCAL: Regexp
 

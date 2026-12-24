@@ -30,6 +30,7 @@ class NilArgumentsTest < Minitest::Test
       def cleaned = Cleaner.clean(name)
       def same = Date.new(2020) === name
       def timed = File.open(name) { |file| file.size }
+      def most = [1, 2].max(number)
     end
     class Cleaner
       def self.clean(text) = text
@@ -52,6 +53,7 @@ class NilArgumentsTest < Minitest::Test
       def cleaned: () -> untyped
       def same: () -> untyped
       def timed: () -> untyped
+      def most: () -> untyped
     end
     class Cleaner
       def self.clean: (String) -> String
@@ -74,8 +76,9 @@ class NilArgumentsTest < Minitest::Test
         assert_equal({ "path" => "::String", "pattern" => "::String", "waited" => "::Integer", "stars" => "::String" },
                      found.slice("path", "pattern", "waited", "stars"), project.name)
         # Two overloads, a value of another class, a method that is no
-        # method of Ruby's, and a result that the block makes.
-        assert_equal(%w[untyped], found.slice("drawn", "sum", "odd", "cleaned", "same", "timed").values.uniq, project.name)
+        # method of Ruby's, a result that the block makes, and a nil that
+        # stands for no argument.
+        assert_equal(%w[untyped], found.slice("drawn", "sum", "odd", "cleaned", "same", "timed", "most").values.uniq, project.name)
         assert_equal(%w[::Integer], opened.assignments.map(&:type), project.name)
       end
     end

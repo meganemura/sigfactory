@@ -62,6 +62,9 @@ module Sigfactory
     COUNTED = (WHOLE | %w[Float Rational nil]).freeze #: Set[String]
     LETTER = /\A[A-Z]\w*\(\d+\)\z/ #: Regexp
 
+    # The operators that change neither side.
+    KEEPS_NONE = %i[+ - * / % == != < <= > >= <=>].to_set.freeze #: Set[Symbol]
+
     # The nodes that give a local a value.
     LOCAL = /\APrism::LocalVariable\w*(?:Write|Target)Node\z/ #: Regexp
 
@@ -172,7 +175,7 @@ module Sigfactory
 
       node = call #: untyped
       receiver = node.receiver
-      return false if receiver.nil? || receiver.equal?(part)
+      return false if receiver.nil? || receiver.equal?(part) || (node.respond_to?(:name) && KEEPS_NONE.include?(node.name))
 
       nodes = [receiver] #: Array[Prism::Node]
       nodes.any? do |each|
