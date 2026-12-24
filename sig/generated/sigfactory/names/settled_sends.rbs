@@ -9,6 +9,9 @@ module Sigfactory
   # checked or not, and the methods that a library may call; the names and
   # the code out. It knows Prism and no checker, no file, and no Rails.
   #
+  # A block that runs once for each argument of a rest parameter reads one of
+  # them: `def self.priced(*fields) = fields.each { |field| ... send(field) }`.
+  #
   # GivenNames settles the sends of a class method and of a private method by
   # a rule of its own, and its names stand here as they are.
   #
@@ -58,12 +61,14 @@ module Sigfactory
 
       attr_reader reads(): Array[Prism::LocalVariableReadNode]
 
-      def self.new: (String path, String owner, Prism::DefNode method, Integer level, Prism::CallNode call, Array[Prism::LocalVariableReadNode] reads) -> instance
-                  | (path: String, owner: String, method: Prism::DefNode, level: Integer, call: Prism::CallNode, reads: Array[Prism::LocalVariableReadNode]) -> instance
+      attr_reader each(): Symbol?
 
-      def self.members: () -> [ :path, :owner, :method, :level, :call, :reads ]
+      def self.new: (String path, String owner, Prism::DefNode method, Integer level, Prism::CallNode call, Array[Prism::LocalVariableReadNode] reads, Symbol? each) -> instance
+                  | (path: String, owner: String, method: Prism::DefNode, level: Integer, call: Prism::CallNode, reads: Array[Prism::LocalVariableReadNode], each: Symbol?) -> instance
 
-      def members: () -> [ :path, :owner, :method, :level, :call, :reads ]
+      def self.members: () -> [ :path, :owner, :method, :level, :call, :reads, :each ]
+
+      def members: () -> [ :path, :owner, :method, :level, :call, :reads, :each ]
     end
 
     class Use
@@ -165,6 +170,15 @@ module Sigfactory
     # : (Use, Hash[Symbol, Array[Array[Prism::Node]]]) -> Array[Hash[Symbol, String]]?
     def self.rows: (Use, Hash[Symbol, Array[Array[Prism::Node]]]) -> Array[Hash[Symbol, String]]?
 
+    # The arguments that a rest parameter takes; nil where a splat gives
+    # some. A hash is no name, and a send of one raises, but code can hold
+    # the text of one.
+    # @rbs arguments: Array[Prism::Node]
+    # @rbs parameters: Prism::ParametersNode
+    # @rbs code: bool
+    # : (Array[Prism::Node], Prism::ParametersNode, bool) -> Array[Prism::Node]?
+    def self.apiece: (Array[Prism::Node], Prism::ParametersNode, bool) -> Array[Prism::Node]?
+
     # @rbs use: Use
     # : (Use) -> bool
     def self.code?: (Use) -> bool
@@ -218,6 +232,14 @@ module Sigfactory
     # @rbs entry: [String, Prism::Node]
     # : ([String, Prism::Node]) -> Array[Use]
     def self.uses: ([ String, Prism::Node ]) -> Array[Use]
+
+    # The parameter of the block that a call right in the def runs for each
+    # argument of the def's rest parameter: `fields.each do |field|`. The def
+    # does nothing else with the list, so it holds what the caller wrote.
+    # @rbs method: Prism::DefNode
+    # @rbs call: Prism::CallNode
+    # : (Prism::DefNode, Prism::CallNode) -> Symbol?
+    def self.each_of_rest: (Prism::DefNode, Prism::CallNode) -> Symbol?
 
     # The locals that give a call the name it calls, or the parts of the
     # code it runs; nil where another value does.

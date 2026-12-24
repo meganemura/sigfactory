@@ -21,6 +21,9 @@ module Sigfactory
   # checked or not, and the methods that a library may call; the names and
   # the code out. It knows Prism and no checker, no file, and no Rails.
   #
+  # A block that runs once for each argument of a rest parameter reads one of
+  # them: `def self.priced(*fields) = fields.each { |field| ... send(field) }`.
+  #
   # GivenNames settles the sends of a class method and of a private method by
   # a rule of its own, and its names stand here as they are.
   #
@@ -53,7 +56,8 @@ module Sigfactory
       :method, #: Prism::DefNode
       :level, #: Integer
       :call, #: Prism::CallNode
-      :reads #: Array[Prism::LocalVariableReadNode]
+      :reads, #: Array[Prism::LocalVariableReadNode]
+      :each #: Symbol? -- the one of them that is each argument of a rest parameter in turn
     )
 
     class Use
@@ -133,7 +137,9 @@ module Sigfactory
     def self.settle(trees, strings, uses, words, callers, given)
       procs = Redefined.proc_constants(trees.map(&:last))
       affixed = trees.any? { |_, tree| Elsewhere::AFFIXES.any? { |name| spells?(tree, name.to_sym) || called?(tree, name.to_sym) } }
-      left = uses.reject { |use| joined?(use, affixed) || words.include?(use.method.name.to_s) || use.owner.empty? || !callers[use.key]&.none? { fits?(use.method, _1) } }
+      # A library's call with nothing for the rest parameter runs its block for
+      # no name.
+      left = uses.reject { |use| joined?(use, affixed) || words.include?(use.method.name.to_s) || use.owner.empty? || !callers[use.key]&.none? { fits?(use.method, _1) && !(use.each && _1&.size == use.method.parameters&.requireds&.size) } }
       # What the calls that the texts show pass, with no send read yet. The
       # code that a string holds calls too, and may give a string more to
       # hold, so the texts are read again until they say the same.
@@ -301,18 +307,35 @@ module Sigfactory
       return if calls.empty? || Redefined.runs_first?(method, apart: true)
 
       parameters = method.parameters or return
-      calls.map do |arguments|
-        use.reads.to_h do |read|
+      calls.flat_map do |arguments|
+        choices = use.reads.uniq(&:name).map do |read|
           index = parameters.requireds.index { _1.is_a?(Prism::RequiredParameterNode) && _1.name == read.name }
-          value = index ? arguments[index] : Redefined.keyword_value(arguments, read.name)
+          if index then values = [arguments[index]]
+          elsif use.each == read.name then values = apiece(arguments, parameters, code?(use)) or return
+          else values = [Redefined.keyword_value(arguments, read.name)]
+          end
           # A string can be changed in place before the method reads it.
-          return nil unless value.is_a?(Prism::SymbolNode)
-
-          [read.name, value.unescaped]
+          values.map { |value| value.is_a?(Prism::SymbolNode) ? [read.name, value.unescaped] : (return nil) }
         end
+        choices.empty? ? [] : choices.fetch(0).product(*choices.drop(1)).map(&:to_h)
       end
     end
     private_class_method :rows
+
+    # The arguments that a rest parameter takes; nil where a splat gives
+    # some. A hash is no name, and a send of one raises, but code can hold
+    # the text of one.
+    # @rbs arguments: Array[Prism::Node]
+    # @rbs parameters: Prism::ParametersNode
+    # @rbs code: bool
+    #: (Array[Prism::Node], Prism::ParametersNode, bool) -> Array[Prism::Node]?
+    def self.apiece(arguments, parameters, code)
+      return if arguments.any? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::BlockArgumentNode) || _1.is_a?(Prism::ForwardingArgumentsNode) }
+
+      given = arguments.drop(parameters.requireds.size + parameters.optionals.size)
+      code ? given : given.grep_v(Prism::KeywordHashNode)
+    end
+    private_class_method :apiece
 
     # @rbs use: Use
     #: (Use) -> bool
@@ -420,24 +443,56 @@ module Sigfactory
     def self.uses(entry)
       path, tree = entry
       found = [] #: Array[Use]
-      left = [[tree, "", nil, 0]] #: Array[[Prism::Node, String, Prism::DefNode?, Integer]]
+      left = [[tree, "", nil, 0, nil]] #: Array[[Prism::Node, String, Prism::DefNode?, Integer, [Symbol, Integer]?]]
       while (each = left.pop)
-        node, owner, method, level = each
+        node, owner, method, level, turn = each
         case node
-        when Prism::ClassNode, Prism::ModuleNode then owner, method = node.name.to_s, nil
-        when Prism::DefNode then method, level = node, 0
+        when Prism::ClassNode, Prism::ModuleNode then owner, method, turn = node.name.to_s, nil, nil
+        when Prism::DefNode then method, level, turn = node, 0, nil
         when Prism::BlockNode, Prism::LambdaNode then level += 1
         when Prism::CallNode
           reads = method ? taken(node) : nil
-          if method && reads && reads.all? { parameter?(method, level, _1) }
-            found << Use.new(path:, owner:, method:, level:, call: node, reads:)
+          if method && reads
+            in_turn, others = reads.partition { |read| turn && read.name == turn.first && read.depth == level - turn.last && !Redefined.writes?(method, read.name) }
+            found << Use.new(path:, owner:, method:, level:, call: node, reads:, each: in_turn.first&.name) if others.all? { parameter?(method, level, _1) }
+          end
+          if method && level.zero? && (name = each_of_rest(method, node))
+            left << [node.block || node, owner, method, level, [name, 1]]
+            next
           end
         end
-        node.compact_child_nodes.each { left << [_1, owner, method, level] }
+        node.compact_child_nodes.each { left << [_1, owner, method, level, turn] }
       end
       found
     end
     private_class_method :uses
+
+    # The parameter of the block that a call right in the def runs for each
+    # argument of the def's rest parameter: `fields.each do |field|`. The def
+    # does nothing else with the list, so it holds what the caller wrote.
+    # @rbs method: Prism::DefNode
+    # @rbs call: Prism::CallNode
+    #: (Prism::DefNode, Prism::CallNode) -> Symbol?
+    def self.each_of_rest(method, call)
+      parameters = method.parameters
+      rest = parameters&.rest
+      block = call.block
+      return unless parameters && parameters.posts.empty? && rest.is_a?(Prism::RestParameterNode) && (list = rest.name)
+      return unless call.name == :each && call.arguments.nil? && (on = call.receiver).is_a?(Prism::LocalVariableReadNode) && on.name == list && block.is_a?(Prism::BlockNode)
+
+      taken = block.parameters
+      only = taken.parameters if taken.is_a?(Prism::BlockParametersNode)
+      one = only.requireds.first if only && only.compact_child_nodes.size == 1
+      return unless one.is_a?(Prism::RequiredParameterNode) && one.name != list && taken.is_a?(Prism::BlockParametersNode) && taken.locals.empty?
+
+      reads = 0
+      within(method) do |node|
+        reads += 1 if node.is_a?(Prism::LocalVariableReadNode) && node.name == list
+        return if node.is_a?(Prism::SuperNode) || node.is_a?(Prism::ForwardingSuperNode) || (node.is_a?(Prism::CallNode) && node.receiver.equal?(call))
+      end
+      one.name if reads == 1 && !Redefined.writes?(method, list)
+    end
+    private_class_method :each_of_rest
 
     # The locals that give a call the name it calls, or the parts of the
     # code it runs; nil where another value does.

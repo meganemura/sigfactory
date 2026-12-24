@@ -27,6 +27,25 @@ class SettledSendsTest < Minitest::Test
     assert_equal({ ["box.rb", 2] => %w[size] }, keyword.names)
   end
 
+  # A macro that runs its block for each name it is given.
+  def test_a_send_of_each_argument_of_a_rest_parameter
+    macro = "module Priced\n  def priced(*fields, **options)\n    fields.each do |field|\n      define_method(:shown) { |**args| send(field, **args) }\n    end\n  end\nend\n"
+    names = ->(box, user, more = "") { of({ "box.rb" => box, "user.rb" => user, "more.rb" => more }).names[["box.rb", 4]] }
+    user = "class Item\n  extend Priced\n  priced :price, :tax, as: :total\nend\n"
+    assert_equal %w[price tax], names.(macro, user)
+    assert_equal %w[price tax], names.(macro.sub(", **options", ""), user), "a hash is no name"
+    assert_equal %w[price tax size], names.(macro, user, "Item.priced(:size)\nItem.priced\n")
+    ["Item.priced(*names)", "Item.priced(name)", "Item.priced(\"size\")", "Item.priced({ size: 1 })", "Item.priced([:size])", "Item.priced(:send)"].each { assert_nil names.(macro, user, "#{_1}\n"), _1 }
+    { "fields.each" => "(fields << other).each", "do |field|" => "do |field, other|", "|field|\n" => "|field|\n      field = other\n", "fields.each do" => "keep(fields); fields.each do", "|**args|" => "|field|" }.each do |from, to|
+      assert_nil names.(macro.sub(from, to), user), to
+    end
+    texts = { "box.rb" => macro, "user.rb" => user }
+    by = ->(passed) { S.of(texts, S.asked(texts.values).to_h { [_1, passed] }).names[["box.rb", 4]] }
+    assert_equal %w[price tax], by.([[]]), "a library that passes nothing"
+    [[[nil]], [["size"]], [nil]].each { assert_nil by.(_1) }
+    assert_nil of({ "box.rb" => macro.sub("fields.each", "fields = other\n    fields.each"), "user.rb" => user }).names[["box.rb", 5]]
+  end
+
   def test_a_send_that_chooses_among_written_names
     at = ->(name) { of({ "more.rb" => "x.send(#{name}, y)\n" }).names.fetch(["more.rb", 1], nil) }
     assert_equal %w[sub gsub], at.("first ? :sub : :gsub")

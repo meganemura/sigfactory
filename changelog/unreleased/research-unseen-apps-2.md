@@ -7,3 +7,4 @@
 - `sigfactory init` reads an app with a controller right below `ActionController::Metal`.
 - With types from bodies on, `sigfactory check` keeps a test of a method that makes a URI of a text: after `link &&` or `if link.nil?`, `link.port` is not refused where `link` is `URI.parse(text) if text.present?`, with a `rescue` that gives nil too.
 - With types from bodies on, `sigfactory check` keeps a guard of an instance variable past a `yield` or a call where every write of the variable gives it a value: `@visit.touch` after `@visit = Visit.new` and `yield` is no longer refused.
+- With types from bodies on, a macro that sends each name of its list (`def priced(*fields)` with `fields.each { |field| ... send(field) }`) leaves only the methods its callers name untyped, where every caller writes the names and no gem may call the macro by a name of its own.
