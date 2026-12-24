@@ -778,6 +778,11 @@ module Sigfactory
       @templates = reads.to_h { [_1.checked, Templates.with_locals(_1, @view_locals.fetch(_1.view.to_s, []))] }
     end
 
+    # The text the checker reads for a template, by the path it reads it at.
+    # @rbs checked: String
+    #: (String) -> String
+    def template_text(checked) = @templates.fetch(checked).text
+
     # Names the instance variables that may hold nil in a view, by the view
     # class, which no code writes while a page renders. The templates then
     # read each through a local (Templates.with_locals). Gives whether that

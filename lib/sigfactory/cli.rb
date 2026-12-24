@@ -981,7 +981,7 @@ module Sigfactory
       all.each do |read|
         path = File.join(folder, read.checked.delete_prefix(Templates::ROUTES))
         FileUtils.mkdir_p(File.dirname(path))
-        File.write(path, project.templates.fetch(read.checked).text)
+        File.write(path, project.template_text(read.checked))
       end
       noted_entries = noted.map do |path, (original, text)|
         written = File.join(folder, NOTED, path)
