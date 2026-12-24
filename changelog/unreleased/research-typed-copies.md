@@ -17,3 +17,4 @@
 - With types from method bodies, an `assign("story", 7)` in a template or a view's helper counts as a write of `@story`. The page's `@story` kept the type of the controller's writes alone.
 - With types from method bodies, a partial that a form builder renders (`def row = @template.render("stories/row")`), that `tap` or `then` on `self` renders, or whose name a variable with a writer holds counts each controller's values. It took the types of the pages that spell the partial alone.
 - With types from method bodies, a variable that a module writes and that reads another one written by a class is typed with what each class writes. Two such variables that read each other kept a type that held one class's values alone.
+- With types from method bodies, a method that sends a mail beside a list that the class changes (`UserMailer.daily_docs(user: user, docs: docs)`) keeps the mail's type.
