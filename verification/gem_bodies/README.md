@@ -40,3 +40,7 @@ With `BARE=1`, five more forms are wrong, all by causes in the list below: a `br
 15. `while` gives the value of `break`, `loop` gives the result of StopIteration, a `return` in `define_method` gives the call its value, `&&=` gives the old value where it is nil, and `_1` beside `_2` is the first of the pair.
 16. A class's own variable takes the writes of the class body and of every later method, whatever the boot shows.
 17. The writes of a variable include the modules that a class below mixes in, a module one object gets, a class that `Class.new` makes below, and a method that was removed or kept as an object.
+
+## A reader that follows no order
+
+`forms/strict.rb` (60 forms) is aimed at a second reader, in which a local holds all of its writes, contents of lists are never known, and a block's self is known only where the method that takes the block just yields. On the 166 forms above it is wrong in 8: a method written again or given to one object while the program runs, `undef` with `method_missing` below, and `allocate`. On these 60 it is wrong in 37.

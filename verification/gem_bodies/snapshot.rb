@@ -5,7 +5,7 @@
 file, out, *libraries = ARGV
 libraries.each { require _1 }
 load file
-name = ->(m) { m.singleton_class? ? (o = m.attached_object; Module === o ? "<#{name.(o)}>" : "<obj #{o.class}>") : m.name || "#anonymous#{m.object_id}" }
+name = ->(m) { m.singleton_class? ? (o = m.attached_object; Module === o ? "<#{name.(o)}>" : "<obj #{o.class}>") : Module.instance_method(:name).bind_call(m) || "#anonymous#{m.object_id}" }
 shape = ->(v) {
   next({"m" => name.(v)}) if Module === v
   h = {"i" => v.class.name, "fz" => v.frozen?}
@@ -25,20 +25,18 @@ table = ->(o) {
 mods = {}
 consts = {}
 ObjectSpace.each_object(Module).reject(&:singleton_class?).each do |m|
-  next unless m.respond_to?(:name) && m.method(:name).owner == Module
-
-  s = m.singleton_class
+    s = m.singleton_class
   mods[name.(m)] = {
     c: Class === m ? 1 : 0, anc: m.ancestors.map(&name), sanc: s.ancestors.map(&name), im: table.(m), sm: table.(s),
     iv: m.instance_variables.to_h { [_1.to_s, shape.(m.instance_variable_get(_1))] },
     cv: m.class_variables(false).to_h { [_1.to_s, shape.(m.class_variable_get(_1))] }
   }
-  next unless m.name
+  next unless Module.instance_method(:name).bind_call(m)
 
   m.constants(false).each do |c|
     next if m.autoload?(c, false)
 
-    consts[(m == Object ? "" : "#{m.name}::") + c.to_s] = shape.(m.const_get(c, false))
+    consts[(m == Object ? "" : "#{name.(m)}::") + c.to_s] = shape.(m.const_get(c, false))
   rescue NameError, LoadError then next
   end
 end

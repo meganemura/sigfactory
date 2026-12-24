@@ -23,6 +23,12 @@ class Gb
   def how = Now.how
   def mode = Now.mode
   def opts = [{x: 1}].dup.then { |a| a.extract_options! }[:x]
+  delegate :nil?, :kind, to: :part
+  delegate :to_a, to: :part, prefix: false
+
+  def part = (Now.who == :never) ? 1 : nil
+  def hours = 1 + 1.hour
+  def slow = 1.5 * 2.days
   def built = {}.tap { |h| h.merge!(a: 1) }[:a]
 
   def write_who
@@ -62,6 +68,7 @@ class Gb
   def self.real
     q = new
     {all: (Customer.create!(name: "a") rescue Customer.new.save(validate: false)) && q.all, who: q.write_who, what: q.write_what, where: q.write_where,
-     when: q.write_when, how: q.write_how, mode: q.write_mode, opts: q.opts, built: q.built}.transform_values(&:class)
+     when: q.write_when, how: q.write_how, mode: q.write_mode, opts: q.opts, built: q.built,
+     nil?: q.nil?, hours: q.hours, slow: q.slow}.transform_values { |v| ActiveSupport::Duration === v ? ActiveSupport::Duration : v.class }
   end
 end
