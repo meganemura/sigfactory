@@ -142,13 +142,11 @@ module Sigfactory
     # : (Hash[String, String], Hash[String, Set[String]], ?unread: Set[String]) -> Hash[String, String]
     def self.loose: (Hash[String, String], Hash[String, Set[String]], ?unread: Set[String]) -> Hash[String, String]
 
-    # The text of a page that a compiled template puts out as it stands:
-    #
-    #     @output_buffer.safe_append='<p>Current</p>'.freeze;
-    #
-    # @rbs call: Prism::CallNode
-    # : (Prism::CallNode) -> Array[Prism::Node]
-    def self.page_text: (Prism::CallNode) -> Array[Prism::Node]
+    # The string that a compiled template appends to its page, as
+    # `@output_buffer.safe_append='<p>'.freeze` does, or the call itself.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Prism::Node
+    def self.written_out: (Prism::CallNode) -> Prism::Node
 
     # The calls of a text whose value nothing takes. The last statement of a
     # def or a block is its value, but where a test's framework runs it, and
