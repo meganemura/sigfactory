@@ -707,6 +707,13 @@ module Sigfactory
     # : (Hash[String, String]) -> Hash[String, String]
     def uncompiled_code: (Hash[String, String]) -> Hash[String, String]
 
+    # Every template as Ruby, by path. One that no handler gave the facts
+    # code of, and that is no ERB, is a string that holds its text.
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    # : (Array[String], Facts) -> Hash[String, String]
+    def page_code: (Array[String], Facts) -> Hash[String, String]
+
     # The variables a template writes, each with the template's path. A write
     # on self is on the view, so it counts only where a view may hold the
     # variable: where it answers the reader of it. A method that reads the

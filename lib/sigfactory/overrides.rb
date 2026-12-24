@@ -117,6 +117,9 @@ module Sigfactory
     MADE_BY = %w[BasicObject Class Kernel Module Object].freeze #: Array[String]
     APART = %w[configure include new].freeze #: Array[String]
 
+    # What Ruby calls on a module to mix it in.
+    HOOKS = %w[append_features included].freeze #: Array[String]
+
     # The names of those calls where a text spells one apart from a call.
     HANDED = %w[instance_method public_instance_method unbind].to_set.freeze #: Set[String]
 
@@ -217,7 +220,11 @@ module Sigfactory
       @spread = {}
       @apart = {}
       makers = @definitions.select { |each| each.owners.nil? ? each.names : each.owners.intersect?(MADE_BY) || each.owners.any?(/\ARSpec\b/) }
-      @replaced = APART.to_set if written.intersect?(%w[Class RSpec].to_set)
+      # Ruby asks the module how it mixes in, so one with a hook of its own
+      # may go anywhere. A class named Class in a module is not Ruby's.
+      hooked = @definitions.any? { |each| each.names.nil? ? !each.owners.nil? && (each.singleton || each.owners.intersect?(MADE_BY)) : HOOKS.any? { |name| each.names.any? { _1 === name } } }
+      nested = outlines.any? { |each| each.name.include?("::") && %w[Class RSpec].include?(last(each.name)) }
+      @replaced = APART.to_set if hooked || nested || written.intersect?(%w[Class RSpec].to_set)
       @replaced ||= APART.select { |name| makers.any? { |each| each.names.nil? || each.names.any? { _1 === name } } }.to_set
       @spread_first = Set.new
       @matchers = Set.new.compare_by_identity

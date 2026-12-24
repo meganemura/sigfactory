@@ -1757,6 +1757,16 @@ module Sigfactory
       templates.select { |path, _| path.end_with?(".erb") }.transform_values { |text| "Class.new do\n#{RouteReach.erb_code(text)}\nend" }
     end
 
+    # Every template as Ruby, by path. One that no handler gave the facts
+    # code of, and that is no ERB, is a string that holds its text.
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    #: (Array[String], Facts) -> Hash[String, String]
+    def page_code(checked, facts)
+      _, compiled, uncompiled = other_code(checked, facts)
+      facts.templates.filter_map { |one| [one.path, one.code] if one.code }.to_h.merge(compiled, uncompiled.transform_values(&:inspect), uncompiled_code(uncompiled))
+    end
+
     # The variables a template writes, each with the template's path. A write
     # on self is on the view, so it counts only where a view may hold the
     # variable: where it answers the reader of it. A method that reads the
@@ -4589,7 +4599,8 @@ module Sigfactory
       current = plain? ? [] : writer.current_attributes(CurrentAttributes.stated(every_text.values)) #: Array[CurrentAttributes::Attribute]
       unless current.empty?
         answered = current.group_by { _1.owner.delete_prefix("::") }.to_h { |owner, each| [owner, each.flat_map { |one| [one.name, "#{one.name}="] }.to_set.merge(writer.own_names(owner))] }
-        reached_past = CurrentAttributes.loose(every_text, answered)
+        pages = page_code(texts.keys, facts)
+        reached_past = CurrentAttributes.loose(pages.merge(every_text), answered, unread: pages.keys.to_set - read_pages.map(&:path))
         current = current.map { |each| (why = reached_past[each.owner.delete_prefix("::")]) && each.open.nil? ? each.with(open: why) : each }
       end
       own_assertions = current.empty? ? Set.new : CurrentAttributes::ASSERTIONS.select { |name| every_text.any? { |_, text| text.match?(/\bdef #{name}\b/) } }.to_set #: Set[String]
@@ -4807,7 +4818,7 @@ module Sigfactory
         held_back = reasons.keys.to_set | changed_defs | unfollowed.map { |place| place.rpartition(":").then { |path, _, line| [path, line.to_i] } } #: Set[[String, Integer]]
         unchecked = Parameters.words(project.failed.keys.select { checked.include?(_1) }.to_h { [_1, code_text(_1)] })
         unless current.empty?
-          current_rows, current_marks = Workspace.current_hidden(CurrentAttributes.decide(current, reached, names, unchecked, read_only: current_reads, plain: ->(type) { Workspace.current_plain(type) }))
+          current_rows, current_marks = Workspace.current_hidden(CurrentAttributes.decide(current, reached + paged, names + page_names, unchecked, read_only: current_reads, plain: ->(type) { Workspace.current_plain(type) }))
         end
         rounds += 1
         written = assignments.map { [_1.owner.to_s, _1.name] }.uniq #: Array[[String, String]]

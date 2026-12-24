@@ -138,6 +138,9 @@ module Sigfactory
 
     APART: Array[String]
 
+    # What Ruby calls on a module to mix it in.
+    HOOKS: Array[String]
+
     # The names of those calls where a text spells one apart from a call.
     HANDED: Set[String]
 
