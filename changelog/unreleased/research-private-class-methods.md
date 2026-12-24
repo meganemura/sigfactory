@@ -1,0 +1,2 @@
+- A private class method (`class << self; private; def build(entries)`, or `private_class_method`) takes the types of its parameters from its calls, as a public one does.
+- A call with no receiver in a block that may run on another object (`shop.instance_eval { add(5) }`, a lambda, `define_singleton_method`) counts for every method of that name, also where the class around the block has one of its own. The parameter of a public method kept a type that did not hold such a value.
