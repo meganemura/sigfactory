@@ -438,7 +438,8 @@ module Sigfactory
         pairs = [] #: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]]
         prepends = []
         receives = texts.each_value.any? { _1.match?(/\bdef (?:self\.)?receive\b/) }
-        trees.each { |path, tree| Walk.new(path, tables, found, hierarchy, nil, aliases, pairs, prepends, assigned, code, macros, handed, receives:).visit(tree, Scope.new(nesting: [], singleton: false, settled: true, bound: {}, instance: false, own: nil, space: "module", held: false)) }
+        doubles = texts.each_value.none? { _1.match?(/\bdef (?:self\.)?(?:#{Stubs::DOUBLES.join("|")})\b/) }
+        trees.each { |path, tree| Walk.new(path, tables, found, hierarchy, nil, aliases, pairs, prepends, assigned, code, macros, handed, receives:, doubles:).visit(tree, Scope.new(nesting: [], singleton: false, settled: true, bound: {}, instance: false, own: nil, space: "module", held: false)) }
         seen = alias_map(pairs, procs, code)
         # A walk that takes every call for a runner reads no alias, so the
         # places come from the walk before it.
@@ -2697,6 +2698,8 @@ end
       # @rbs @def: Prism::DefNode?
       # @rbs @stubs: Set[Integer]
       # @rbs @receives: bool
+      # @rbs @doubles: bool
+      # @rbs @doubled: Set[Symbol]?
 
       # at is the call whose string this walk reads, where each definition
       # is placed, none of them a def of the file's.
@@ -2713,9 +2716,12 @@ end
       # @rbs macros: Hash[Symbol, Array[Array[Prism::Node]]]?
       # @rbs handed: Hash[Prism::Node, Array[String]]
       # @rbs receives: bool -- whether a def of the app's has the name of RSpec's `receive`
-      #: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]], ?Array[[Definition, Array[String]?]], ?Set[Symbol], ?Array[Symbol], ?Hash[Symbol, Array[Array[Prism::Node]]]?, ?Hash[Prism::Node, Array[String]], ?receives: bool) -> void
-      def initialize(path, tables, found, hierarchy, at = nil, aliases = {}, pairs = [], prepends = [], assigned = Set.new, code = [], macros = nil, handed = {}, receives: false)
+      # @rbs doubles: bool -- whether RSpec's own methods make the doubles
+      #: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]], ?Array[[Definition, Array[String]?]], ?Set[Symbol], ?Array[Symbol], ?Hash[Symbol, Array[Array[Prism::Node]]]?, ?Hash[Prism::Node, Array[String]], ?receives: bool, ?doubles: bool) -> void
+      def initialize(path, tables, found, hierarchy, at = nil, aliases = {}, pairs = [], prepends = [], assigned = Set.new, code = [], macros = nil, handed = {}, receives: false, doubles: false)
         @receives = receives
+        @doubles = doubles
+        @doubled = nil
         @handed = handed
         @code = code
         @macros = macros
@@ -3796,6 +3802,8 @@ end
       def stubs(node, scope)
         Stubs.of(node, @stubs).each do |stub|
           next if @receives && stub.receiver.nil? && stub.call.name == :receive
+          # A double is an object of the test library's own.
+          next if @doubles && (double = stub.receiver).is_a?(Prism::LocalVariableReadNode) && (@doubled ||= Stubs.doubled(@root)).include?(double.name)
 
           owners = owners_of(stub.receiver, scope) if stub.receiver
           # One on self is on the object of the test, whichever side that is.

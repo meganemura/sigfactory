@@ -1,0 +1,1 @@
+- A method that a test of the app stubs (`stub`, `stubs`, `expects`, `receive`) no longer has a type from its body, since every method that calls it runs on the stub's value in that test. A stub that can only raise, or that calls the method it stands for, changes nothing.

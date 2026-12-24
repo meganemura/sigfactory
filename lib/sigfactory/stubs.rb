@@ -41,6 +41,40 @@ module Sigfactory
     # The calls behind a stub that say how often it runs, and with what.
     COUNTS = %i[with once twice thrice times at_least at_least_once at_most at_most_once exactly in_sequence ordered when].freeze #: Array[Symbol]
 
+    # The calls of RSpec that make an object of its own, which answers for no
+    # method of the app. A `class_double` may take the place of a constant.
+    DOUBLES = %i[double instance_double spy instance_spy].freeze #: Array[Symbol]
+
+    # The locals of a text that hold a double wherever the text writes them.
+    # Any other node that names the local, such as a parameter, a rescue, or
+    # a match, may give it another object, and so may `binding`.
+    # @rbs root: Prism::Node?
+    #: (Prism::Node?) -> Set[Symbol]
+    def self.doubled(root)
+      held = Set.new #: Set[Symbol]
+      other = Set.new #: Set[Symbol]
+      nodes = [root].compact #: Array[Prism::Node]
+      while (node = nodes.shift)
+        nodes.concat(node.compact_child_nodes)
+        case node
+        when Prism::LocalVariableWriteNode
+          made = node.value
+          double = made.is_a?(Prism::CallNode) && made.receiver.nil? && made.block.nil? && DOUBLES.include?(made.name)
+          (double ? held : other) << node.name
+        when Prism::LocalVariableTargetNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableOrWriteNode,
+             Prism::LocalVariableAndWriteNode, Prism::RequiredParameterNode, Prism::OptionalParameterNode,
+             Prism::RequiredKeywordParameterNode, Prism::OptionalKeywordParameterNode, Prism::BlockLocalVariableNode
+          other << node.name
+        when Prism::RestParameterNode, Prism::KeywordRestParameterNode, Prism::BlockParameterNode
+          name = node.name
+          other << name if name
+        when Prism::CallNode
+          return Set.new if node.block.nil? && %i[binding eval instance_eval class_eval module_eval].include?(node.name)
+        end
+      end
+      held - other
+    end
+
     # The stubs that the call makes. seen holds the calls that an earlier
     # answer spoke for, since a stub's own call stands inside the ones that
     # say what it gives: the caller asks from the outside in.

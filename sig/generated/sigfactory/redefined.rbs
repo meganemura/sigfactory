@@ -1307,6 +1307,10 @@ module Sigfactory
 
       @receives: bool
 
+      @doubles: bool
+
+      @doubled: Set[Symbol]?
+
       # at is the call whose string this walk reads, where each definition
       # is placed, none of them a def of the file's.
       # @rbs path: String
@@ -1322,8 +1326,9 @@ module Sigfactory
       # @rbs macros: Hash[Symbol, Array[Array[Prism::Node]]]?
       # @rbs handed: Hash[Prism::Node, Array[String]]
       # @rbs receives: bool -- whether a def of the app's has the name of RSpec's `receive`
-      # : (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]], ?Array[[Definition, Array[String]?]], ?Set[Symbol], ?Array[Symbol], ?Hash[Symbol, Array[Array[Prism::Node]]]?, ?Hash[Prism::Node, Array[String]], ?receives: bool) -> void
-      def initialize: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[ Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String ]], ?Array[[ Definition, Array[String]? ]], ?Set[Symbol], ?Array[Symbol], ?Hash[Symbol, Array[Array[Prism::Node]]]?, ?Hash[Prism::Node, Array[String]], ?receives: bool) -> void
+      # @rbs doubles: bool -- whether RSpec's own methods make the doubles
+      # : (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]], ?Array[[Definition, Array[String]?]], ?Set[Symbol], ?Array[Symbol], ?Hash[Symbol, Array[Array[Prism::Node]]]?, ?Hash[Prism::Node, Array[String]], ?receives: bool, ?doubles: bool) -> void
+      def initialize: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[ Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String ]], ?Array[[ Definition, Array[String]? ]], ?Set[Symbol], ?Array[Symbol], ?Hash[Symbol, Array[Array[Prism::Node]]]?, ?Hash[Prism::Node, Array[String]], ?receives: bool, ?doubles: bool) -> void
 
       # The bodies that `module_function` with no arguments changes the
       # defs of, from the call to the body's end.

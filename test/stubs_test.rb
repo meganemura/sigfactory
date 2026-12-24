@@ -45,6 +45,18 @@ class StubsTest < Minitest::Test
   Shop.stubs(:name).returns(1)")
   end
 
+  # An object that RSpec makes is of no class of the app.
+  def test_a_stub_on_a_double_is_no_definition
+    text = "it do\n  page = double(\"Page\", body: 1)\n  allow(page).to receive(:[]).and_return(1)\nend\n"
+    assert_empty stubs(text)
+    found = [[["[]"], nil, nil]]
+    assert_equal found, stubs(text.sub("double(\"Page\", body: 1)", "Page.new"))
+    assert_equal found, stubs("#{text}it do\n  page = Page.new\nend\n")
+    assert_equal found, stubs("#{text}each { |page| page.size }\n")
+    assert_equal found, stubs("#{text}def double(*) = Page.new\n")
+    assert_equal found, stubs("#{text}binding.local_variable_set(:page, Page.new)\n")
+  end
+
   # A test starts after the boot, so what the boot runs is Ruby's own.
   def test_a_stub_changes_nothing_in_the_boot
     texts = { "config/initializers/shop.rb" => "ActiveSupport.on_load(:active_record) { prepend Priced }", "test/shop_test.rb" => "Shop.stubs(:on_load).returns(1)

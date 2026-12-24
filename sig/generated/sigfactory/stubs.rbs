@@ -53,6 +53,17 @@ module Sigfactory
     # The calls behind a stub that say how often it runs, and with what.
     COUNTS: Array[Symbol]
 
+    # The calls of RSpec that make an object of its own, which answers for no
+    # method of the app. A `class_double` may take the place of a constant.
+    DOUBLES: Array[Symbol]
+
+    # The locals of a text that hold a double wherever the text writes them.
+    # Any other node that names the local, such as a parameter, a rescue, or
+    # a match, may give it another object, and so may `binding`.
+    # @rbs root: Prism::Node?
+    # : (Prism::Node?) -> Set[Symbol]
+    def self.doubled: (Prism::Node?) -> Set[Symbol]
+
     # The stubs that the call makes. seen holds the calls that an earlier
     # answer spoke for, since a stub's own call stands inside the ones that
     # say what it gives: the caller asks from the outside in.
