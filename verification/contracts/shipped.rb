@@ -213,7 +213,7 @@ module Contracts
         end
       end
       # A rule of a library's test classes gives no type either.
-      %i[helper_tests routed_tests].each do |word|
+      %i[helper_tests routed_tests tested_views].each do |word|
         contracts += Contracts.all(root).flat_map do |folder|
           folder.implementation.public_send(word).map do |row|
             klass = row.fetch(:class)

@@ -84,6 +84,7 @@ module Contracts
         contract.instance_variable_set(:@writes, [])
         contract.instance_variable_set(:@helper_tests, [])
         contract.instance_variable_set(:@routed_tests, [])
+        contract.instance_variable_set(:@tested_views, [])
         contract.instance_variable_set(:@keeps_self, [])
         contract.instance_variable_set(:@raises, [])
         contract.instance_variable_set(:@places, [])
@@ -588,6 +589,13 @@ def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads:
       # helpers to the tests of its subclasses, where the app holds the
       # reviewed bodies of `by:`, which names every method on the way.
       def routed_tests(klass = nil, by: nil) = test_rule(:routed_tests, @routed_tests, klass, by)
+
+      # A module of a library for spec groups whose `helper` gives the view
+      # that Action View makes for a test, with the helpers that a direct
+      # subclass of Action Controller's base gets, as RSpec's helper specs
+      # do. The gem then types `helper` with that view, where the app holds
+      # the reviewed bodies of `by:`, which names every method on the way.
+      def tested_views(klass = nil, by: nil) = test_rule(:tested_views, @tested_views, klass, by)
 
       def test_rule(word, rows, klass, by)
         return rows if klass.nil?

@@ -109,6 +109,7 @@ require_relative "ends/same_ends"
 require_relative "new_lines"
 require_relative "doubts/block_selves"
 require_relative "doubts/captured_self"
+require_relative "tested_views"
 require_relative "view_variables"
 require_relative "block_self"
 require_relative "ends/bot_results"
@@ -378,7 +379,7 @@ module Sigfactory
           { sources: contract.answered.filter_map(&:on_include), bodies: Contracts.asked([contract]).map(&:to_h) }
         end
         group_names = groups.flat_map { _1.spec_groups.values }
-        group_rules = @contracts.select { (_1.helper_tests + _1.routed_tests).intersect?(group_names) }
+        group_rules = @contracts.select { (_1.helper_tests + _1.routed_tests + _1.tested_views).intersect?(group_names) }
         lets = @contracts.select { _1.forwards.include?(Specs::LET) }
         matchers = @contracts.select { _1.forwards.include?(Specs::DECLARATION) || _1.answered.any? { |answer| %w[custom_matchers negated_matchers].include?(answer.expands.to_s) } }
         bodies = Contracts.asked(@contracts).map(&:to_h)
@@ -690,7 +691,7 @@ module Sigfactory
         read_from: "text", ruby: Inputs::RUBY, rails: "", inputs: Inputs.read(@root, [*Inputs::PLAIN, *Inputs::SIGNATURES]),
         routes: empty, route_extensions: empty, route_helpers: empty, route_overrides: {}, named_route_helpers: empty, namespaces: empty, models: empty, tableless: empty, unloaded: empty, required: empty,
         outside: (empty if declared), referenced: referenced, indexed: {}, lineages: {}, installations: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
-        patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, other_raises: empty, association_targets: {}, stand_ins: empty, other_holders: empty, core_places: nil, nil_answers: nil, class_answers: nil, every_answers: nil, name_definers: empty, answers: empty,
+        patches: empty, views: empty, tested_view: nil, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, other_raises: empty, association_targets: {}, stand_ins: empty, other_holders: empty, core_places: nil, nil_answers: nil, class_answers: nil, every_answers: nil, name_definers: empty, answers: empty,
         infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_scripts: switches.fetch("check_scripts"),
         untyped_constants: empty, constants: empty, held_constants: {}, beside_constants: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}, library_runs: nil
       )
@@ -1625,6 +1626,9 @@ module Sigfactory
       changed_params(every, compiled, uncompiled, facts).each { |name, place| found[name] ||= place }
       changed_forms(every, uncompiled, facts, boot, mixed).each { |name, place| found[name] ||= place }
       found.merge!(ahead_of_routes(whole, facts), controller_tests(whole, facts))
+      if facts.tested_view && @contracts.any? { !_1.tested_views.empty? } && (place = TestedViews.opened(texts.merge(others)))
+        found[Signatures::TESTED_VIEW] = place
+      end
       graphql_uses(every, uncompiled, facts, boot, mixed).each { |name, place| found[name] ||= place }
       ClosedWorld.defined_names(definitions, whole, typed.flat_map(&:kept_names).uniq).each { |name, place| found["def #{name}"] = place }
       # What a record holds comes from its builder, or from data that a text
@@ -3252,6 +3256,11 @@ module Sigfactory
       facts.views.each do |view|
         name = "#{Templates::VIEWS}#{view.owner}".delete_prefix("::")
         mixins[name] = view.helpers.map { _1.delete_prefix("::") }
+      end
+      # So does a helper's write in a spec that calls it on `helper`.
+      if (tested = facts.tested_view)
+        views |= [Signatures::TESTED_VIEW]
+        mixins[Signatures::TESTED_VIEW] = tested.helpers.map { _1.delete_prefix("::") }
       end
       Receivers.hierarchy(parents:, modules:, mixins:, closed:, views:, lineages: facts.lineages)
     end
