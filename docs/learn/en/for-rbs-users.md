@@ -103,7 +103,7 @@ If some code passes a `Customer` to `greeting(person)`, TypeProf tells you that 
 That helps a lot when you want to understand the code.
 sigfactory too takes the types of an app's parameters from the calls.
 But it uses the types it writes to refuse calls that do not fit, so it writes one only when it can find every call.
-Where a gem may call a method of the same name, or a call passes a value with no known type, the parameter stays `untyped`.
+Where a gem may call a method of the same name, or a call passes a value with no known type, it writes no class.
 In the code of a gem it cannot see the calls of the people who use it, so it leaves the parameters of public methods `untyped`.
 The price of this caution is that it tells you less.
 
@@ -159,7 +159,7 @@ Lean runs only while sigfactory is developed, and it does not check the RBS of y
 - **Some findings are false.** In one of the three public apps we measure, false findings outnumber the true ones.
   This was measured with types from the app's code on, and with views, tests, and migrations checked too. [Chat 13](how-far.md) has the numbers.
 - **Finding types in the app's code is off by default.** With it on, sigfactory still reports some correct code as wrong.
-- **Many parameters have no type yet.** One whose calls cannot all be found stays `untyped`, unless you turn on the experiment described below.
+- **Many parameters have no type yet.** A parameter stays `untyped` when sigfactory cannot find every call, and the body does not show which methods it needs.
 - **Outside Rails, few types are found yet.** sigfactory runs on gems and other plain Ruby projects, but what it can do there is limited.
 - **It has to boot the Rails app to write the RBS.** A tool that needs no boot is easier to start with.
 - **It supports Steep 2.2 only.** Other minor versions of Steep are not supported.
@@ -195,10 +195,10 @@ end
 ```
 
 Where a `true` or `false` argument changes which methods are needed, sigfactory writes overloads.
-This is still [an experiment](what-it-needs.md), and it is off by default.
-On four public apps, 495 of 1,437 parameters got an `interface`.
-121 got a class or the like, and the rest are `untyped`.
-This was measured before sigfactory took the types of public methods' parameters from the calls.
+This is part of finding types in the app's code ([chat 9](what-it-needs.md)), so it is off by default.
+On four public apps, 454 of 1,430 parameters got an `interface`.
+306 got a class or the like, and the rest are `untyped`.
+These 306 include the ones shown to take any value (`top`).
 
 We want to ask people only for types that someone who knows the app can write without a doubt.
 The class of a value that comes from outside is one example.
@@ -243,5 +243,5 @@ If something about another tool is wrong or missing, please tell us in [an issue
 
 The numbers of sigfactory were measured at these commits.
 The size of the file for `Order` is from [commit 5267e3a](https://github.com/meganemura/sigfactory/blob/5267e3a5f7f96bc716a69c25c6d7a6a9099c58cc/test/fixture/shop/sig/sigfactory/order.rbs).
-Renames and findings are from [commit 57c7707](https://github.com/meganemura/sigfactory/commit/57c7707ba926fb898979832a2bbf21dfd584af6e), and `interface` is from [commit 1ef7875](https://github.com/meganemura/sigfactory/commit/1ef7875cca9005ea90a678c79975d5f69a7f7aa0).
-By app, the parameters with an `interface` are 65 of 196 in CodeTriage, 76 of 271 in Writebook, 207 of 484 in Lobsters, and 147 of 486 in Campfire.
+Renames and findings are from [commit ae938c0](https://github.com/meganemura/sigfactory/commit/ae938c034504386a4ea21ea0b55dc65823feaaad), and `interface` is from [commit bdd2cb8](https://github.com/meganemura/sigfactory/commit/bdd2cb8041c666bdfcfacd61af28f6ce195792a9).
+By app, the parameters with an `interface` are 47 of 191 in CodeTriage, 76 of 271 in Writebook, 192 of 482 in Lobsters, and 139 of 486 in Campfire.

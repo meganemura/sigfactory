@@ -148,7 +148,7 @@ end
 For one class, write its name. For things of many classes, write an `interface`.
 
 ::: note
-sigfactory can write an `interface` for an argument too. That part is still an experiment: see [chat 9](what-it-needs.md).
+sigfactory can write an `interface` for an argument too: see [chat 9](what-it-needs.md).
 :::
 
 ::: summary What Sora learned
