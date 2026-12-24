@@ -71,6 +71,7 @@
           "path": "lib/action_text/plain_text_conversion.rb",
           "key": "ActionText::PlainTextConversion#node_to_plain_text@0",
           "bodies": [
+            "36fecffe123023fe1555c3cc697c6c81f4318c0240042036dc77290bbd8359d1",
             "813299cd0011a4e922f802f7520b893de8412ee9c277d048554fca5360489c47",
             "da79bd6a309f97ae5b624cea024f27d7ac9f8a048adf3b7ff7e1cf0c128cae41"
           ],

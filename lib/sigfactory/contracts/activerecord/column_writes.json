@@ -50,7 +50,8 @@
           "path": "lib/active_record/associations/builder/association.rb",
           "key": "ActiveRecord::Associations::Builder::Association.define_readers@0",
           "bodies": [
-            "83e2fab14fbc108b06d23d0db739b883c1b94d26138076afe909dde14c9e5d38"
+            "21973ac26faec29a318f1adaf527e2587bb73b98264c511b82fa36763052f43a",
+            "e9f9e8155d7b51b404bd7800b0d154dd91e0a3f472bffff0ca0fc2c22a25aff7"
           ],
           "where_loaded": false,
           "where_written": false
@@ -81,6 +82,7 @@
           "path": "lib/active_record/associations/belongs_to_association.rb",
           "key": "ActiveRecord::Associations::BelongsToAssociation#stale_state@0",
           "bodies": [
+            "1b50d9681e3f4314dde2b1525316a10b46cbce5c640332abcfc96dcc771852c6",
             "b7352615db4449435e80e2af542096aa07b36185b5437d7597b039dd59c99dd5"
           ],
           "where_loaded": false,

@@ -55,7 +55,8 @@ Contracts::Conformance.run("tag_elements", plan: :required) do |check|
   check.holds("the builder's own public methods are the ones the gem leaves out") do
     builder = ActionView::Helpers::TagHelper::TagBuilder
     own = builder.public_instance_methods(false).map(&:to_s) - builder.public_instance_methods(false).select { builder.instance_method(_1).parameters.include?([:keyrest, :options]) }.map(&:to_s)
-    own.sort == %w[attributes content_tag_string tag_options]
+    # Rails 8.0 and older have four more, which are private later.
+    [%w[attributes content_tag_string tag_options], %w[attributes boolean_tag_option content_tag_string self_closing_tag_string tag_option tag_options tag_string]].include?(own.sort)
   end
   check.saw(**seen)
 end

@@ -25,6 +25,8 @@ module Contracts
         [
           ["ActiveRecord::Associations::Builder::Association.define_accessors: define_writers(mixin, name)",
            "ActiveRecord::Associations::Builder::Association.define_writers: association.writer(value)"],
+          ["ActiveRecord::Associations::Builder::Association.define_accessors: define_writers(mixin, name)",
+           "ActiveRecord::Associations::Builder::Association.define_writers: association(:\#{name}).writer(value)"],
           ["ActiveRecord::Associations::Builder::Association.define_accessors: association.writer(value)"]
         ]
       ],
