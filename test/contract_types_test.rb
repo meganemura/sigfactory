@@ -179,6 +179,11 @@ class ContractTypesTest < Minitest::Test
     assert_equal ["(untyped name)", "(::Symbol name) -> ::String | [T] (T name) { (T) -> void } -> (T | nil)"], fitted.(%w[req name])
     written = Sigfactory::Signatures.fitted(member.with(type: "(?) -> bool"), takes.(%w[req name]))
     assert_equal ["(untyped name)", "(?) -> bool"], [written.shape, written.type]
+    own = Sigfactory::Signatures.fitted(member.with(shape: "(untyped name, ?touch: untyped)", type: "(::Symbol name, ?touch: bool) -> instance"), takes.(%w[req name]))
+    assert_equal ["(untyped name)", "(::Symbol name) -> instance"], [own.shape, own.type]
+    # A keyword that the method does not name arrives in its **options.
+    rest = member.with(shape: "(untyped name, ?touch: untyped, **untyped options)", type: "(::Symbol name, ?touch: bool, **untyped options) -> bool")
+    assert_equal rest, Sigfactory::Signatures.fitted(rest, takes.(%w[req name], %w[keyrest options]))
     same = [member.shape, member.type]
     assert_equal same, fitted.(%w[req name], %w[key touch], %w[key order])
     [[%w[key order]], [%w[opt name]], [%w[req name], %w[keyreq touch]], [%w[req name], %w[key other]], [%w[req name], %w[key touch], %w[key order], %w[key other]], [%w[req title]]].each do |rows|

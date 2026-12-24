@@ -926,7 +926,9 @@ module Sigfactory
     # of the library leaves out some optional keywords of the one a contract
     # read, as find_each has no cursor: before Rails 8. The type then loses
     # those keywords, so it says less of the calls it takes and the same of
-    # each result. Any other difference leaves the member as it is.
+    # each result. Any other difference leaves the member as it is, and so
+    # does a method that takes `**options`: a keyword it does not name still
+    # arrives there, and the overload that says what it does would be gone.
     # @rbs member: Contracts::Member
     # @rbs parameters: Array[Facts::Parameter]
     # : (Contracts::Member, Array[Facts::Parameter]) -> Contracts::Member

@@ -1409,9 +1409,10 @@ module Sigfactory
     # @rbs type: String
     #: (String) -> Array[RBS::MethodType]
     def self.overloads_of(type)
-      _, _, declarations = RBS::Parser.parse_signature("interface _Typed\n  def typed: #{type}\nend\n")
+      # In a class, since an interface may not say `instance`.
+      _, _, declarations = RBS::Parser.parse_signature("class Typed\n  def typed: #{type}\nend\n")
       typed = declarations.first
-      member = typed.members.first if typed.is_a?(RBS::AST::Declarations::Interface)
+      member = typed.members.first if typed.is_a?(RBS::AST::Declarations::Class)
       member.is_a?(RBS::AST::Members::MethodDefinition) ? member.overloads.map(&:method_type) : []
     end
 
@@ -1422,7 +1423,9 @@ module Sigfactory
     # of the library leaves out some optional keywords of the one a contract
     # read, as find_each has no cursor: before Rails 8. The type then loses
     # those keywords, so it says less of the calls it takes and the same of
-    # each result. Any other difference leaves the member as it is.
+    # each result. Any other difference leaves the member as it is, and so
+    # does a method that takes `**options`: a keyword it does not name still
+    # arrives there, and the overload that says what it does would be gone.
     # @rbs member: Contracts::Member
     # @rbs parameters: Array[Facts::Parameter]
     #: (Contracts::Member, Array[Facts::Parameter]) -> Contracts::Member
@@ -1433,7 +1436,7 @@ module Sigfactory
       whole = member.shape.delete_prefix("(").delete_suffix(")").split(", ")
       here = shape.delete_prefix("(").delete_suffix(")").split(", ")
       left_out = whole - here
-      return member unless whole - left_out == here && left_out.all?(OPTIONAL_KEYWORD)
+      return member unless whole - left_out == here && left_out.all?(OPTIONAL_KEYWORD) && here.none? { _1.start_with?("**") }
 
       names = left_out.map { _1[OPTIONAL_KEYWORD, 1].to_s.to_sym }
       overloads = overloads_of(member.type).filter_map do |overload|

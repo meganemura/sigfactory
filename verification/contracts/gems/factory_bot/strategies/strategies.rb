@@ -54,7 +54,7 @@ module Contracts
         "FactoryBot::Definition#to_create: aggregate_from_traits_and_self(:to_create) { @to_create }.last",
         "FactoryBot::Definition#constructor: aggregate_from_traits_and_self(:constructor) { @constructor }.last",
         "FactoryBot::Definition#callbacks: aggregate_from_traits_and_self(:callbacks) { @callbacks }",
-        "FactoryBot::Definition#aggregate_from_traits_and_self: additional_trait_names.map(&method_name)",
+        ["FactoryBot::Definition#aggregate_from_traits_and_self: additional_trait_names.map(&method_name)", "FactoryBot::Definition#aggregate_from_traits_and_self: additional_traits.map(&method_name)"],
         "FactoryBot::Definition#append_traits: @additional_traits += new_traits"
       ],
       "lib/factory_bot/definition_hierarchy.rb" => [

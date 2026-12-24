@@ -189,6 +189,7 @@
           "path": "lib/active_record/relation/calculations.rb",
           "key": "ActiveRecord::Calculations#execute_simple_calculation@0",
           "bodies": [
+            "34f1200157bf554f6e7a6b041f95f764dc180e9ee17147e95a75819eed668075",
             "afc829c47c99d0937ee691ca69fd78e50f774353dc23f2ec9453acd1026c5345",
             "c08360de657e6289c051b76fe50590b4d6f3919cf3cf7d82b8ba6f527a6c2cb5",
             "db8c01e9744271dae59461242cab37f4c37c2a67b1e5544b0d906018cc0dc0ea",
@@ -360,6 +361,7 @@
           "path": "lib/active_record/relation/calculations.rb",
           "key": "ActiveRecord::Calculations#execute_simple_calculation@0",
           "bodies": [
+            "34f1200157bf554f6e7a6b041f95f764dc180e9ee17147e95a75819eed668075",
             "afc829c47c99d0937ee691ca69fd78e50f774353dc23f2ec9453acd1026c5345",
             "c08360de657e6289c051b76fe50590b4d6f3919cf3cf7d82b8ba6f527a6c2cb5",
             "db8c01e9744271dae59461242cab37f4c37c2a67b1e5544b0d906018cc0dc0ea",
@@ -638,6 +640,7 @@
           "path": "lib/active_record/relation/calculations.rb",
           "key": "ActiveRecord::Calculations#execute_simple_calculation@0",
           "bodies": [
+            "34f1200157bf554f6e7a6b041f95f764dc180e9ee17147e95a75819eed668075",
             "afc829c47c99d0937ee691ca69fd78e50f774353dc23f2ec9453acd1026c5345",
             "c08360de657e6289c051b76fe50590b4d6f3919cf3cf7d82b8ba6f527a6c2cb5",
             "db8c01e9744271dae59461242cab37f4c37c2a67b1e5544b0d906018cc0dc0ea",
@@ -825,6 +828,7 @@
           "path": "lib/active_record/relation/calculations.rb",
           "key": "ActiveRecord::Calculations#execute_simple_calculation@0",
           "bodies": [
+            "34f1200157bf554f6e7a6b041f95f764dc180e9ee17147e95a75819eed668075",
             "afc829c47c99d0937ee691ca69fd78e50f774353dc23f2ec9453acd1026c5345",
             "c08360de657e6289c051b76fe50590b4d6f3919cf3cf7d82b8ba6f527a6c2cb5",
             "db8c01e9744271dae59461242cab37f4c37c2a67b1e5544b0d906018cc0dc0ea",
@@ -1152,6 +1156,7 @@
           "path": "lib/active_record/relation/calculations.rb",
           "key": "ActiveRecord::Calculations#execute_simple_calculation@0",
           "bodies": [
+            "34f1200157bf554f6e7a6b041f95f764dc180e9ee17147e95a75819eed668075",
             "afc829c47c99d0937ee691ca69fd78e50f774353dc23f2ec9453acd1026c5345",
             "c08360de657e6289c051b76fe50590b4d6f3919cf3cf7d82b8ba6f527a6c2cb5",
             "db8c01e9744271dae59461242cab37f4c37c2a67b1e5544b0d906018cc0dc0ea",
@@ -1358,6 +1363,7 @@
           "path": "lib/active_record/relation/calculations.rb",
           "key": "ActiveRecord::Calculations#execute_simple_calculation@0",
           "bodies": [
+            "34f1200157bf554f6e7a6b041f95f764dc180e9ee17147e95a75819eed668075",
             "afc829c47c99d0937ee691ca69fd78e50f774353dc23f2ec9453acd1026c5345",
             "c08360de657e6289c051b76fe50590b4d6f3919cf3cf7d82b8ba6f527a6c2cb5",
             "db8c01e9744271dae59461242cab37f4c37c2a67b1e5544b0d906018cc0dc0ea",
@@ -1629,6 +1635,7 @@
           "path": "lib/active_record/relation/calculations.rb",
           "key": "ActiveRecord::Calculations#execute_simple_calculation@0",
           "bodies": [
+            "34f1200157bf554f6e7a6b041f95f764dc180e9ee17147e95a75819eed668075",
             "afc829c47c99d0937ee691ca69fd78e50f774353dc23f2ec9453acd1026c5345",
             "c08360de657e6289c051b76fe50590b4d6f3919cf3cf7d82b8ba6f527a6c2cb5",
             "db8c01e9744271dae59461242cab37f4c37c2a67b1e5544b0d906018cc0dc0ea",
@@ -2057,6 +2064,7 @@
           "path": "lib/active_record/relation/calculations.rb",
           "key": "ActiveRecord::Calculations#execute_simple_calculation@0",
           "bodies": [
+            "34f1200157bf554f6e7a6b041f95f764dc180e9ee17147e95a75819eed668075",
             "afc829c47c99d0937ee691ca69fd78e50f774353dc23f2ec9453acd1026c5345",
             "c08360de657e6289c051b76fe50590b4d6f3919cf3cf7d82b8ba6f527a6c2cb5",
             "db8c01e9744271dae59461242cab37f4c37c2a67b1e5544b0d906018cc0dc0ea",
@@ -2170,6 +2178,7 @@
           "path": "lib/active_record/relation/calculations.rb",
           "key": "ActiveRecord::Calculations#execute_simple_calculation@0",
           "bodies": [
+            "34f1200157bf554f6e7a6b041f95f764dc180e9ee17147e95a75819eed668075",
             "afc829c47c99d0937ee691ca69fd78e50f774353dc23f2ec9453acd1026c5345",
             "c08360de657e6289c051b76fe50590b4d6f3919cf3cf7d82b8ba6f527a6c2cb5",
             "db8c01e9744271dae59461242cab37f4c37c2a67b1e5544b0d906018cc0dc0ea",
@@ -2357,6 +2366,7 @@
           "path": "lib/active_record/relation/calculations.rb",
           "key": "ActiveRecord::Calculations#execute_simple_calculation@0",
           "bodies": [
+            "34f1200157bf554f6e7a6b041f95f764dc180e9ee17147e95a75819eed668075",
             "afc829c47c99d0937ee691ca69fd78e50f774353dc23f2ec9453acd1026c5345",
             "c08360de657e6289c051b76fe50590b4d6f3919cf3cf7d82b8ba6f527a6c2cb5",
             "db8c01e9744271dae59461242cab37f4c37c2a67b1e5544b0d906018cc0dc0ea",
@@ -2599,6 +2609,7 @@
           "path": "lib/active_record/relation/calculations.rb",
           "key": "ActiveRecord::Calculations#execute_simple_calculation@0",
           "bodies": [
+            "34f1200157bf554f6e7a6b041f95f764dc180e9ee17147e95a75819eed668075",
             "afc829c47c99d0937ee691ca69fd78e50f774353dc23f2ec9453acd1026c5345",
             "c08360de657e6289c051b76fe50590b4d6f3919cf3cf7d82b8ba6f527a6c2cb5",
             "db8c01e9744271dae59461242cab37f4c37c2a67b1e5544b0d906018cc0dc0ea",
@@ -2877,6 +2888,7 @@
           "path": "lib/active_record/relation/calculations.rb",
           "key": "ActiveRecord::Calculations#execute_simple_calculation@0",
           "bodies": [
+            "34f1200157bf554f6e7a6b041f95f764dc180e9ee17147e95a75819eed668075",
             "afc829c47c99d0937ee691ca69fd78e50f774353dc23f2ec9453acd1026c5345",
             "c08360de657e6289c051b76fe50590b4d6f3919cf3cf7d82b8ba6f527a6c2cb5",
             "db8c01e9744271dae59461242cab37f4c37c2a67b1e5544b0d906018cc0dc0ea",
@@ -3011,6 +3023,7 @@
           "path": "lib/active_record/relation/calculations.rb",
           "key": "ActiveRecord::Calculations#execute_simple_calculation@0",
           "bodies": [
+            "34f1200157bf554f6e7a6b041f95f764dc180e9ee17147e95a75819eed668075",
             "afc829c47c99d0937ee691ca69fd78e50f774353dc23f2ec9453acd1026c5345",
             "c08360de657e6289c051b76fe50590b4d6f3919cf3cf7d82b8ba6f527a6c2cb5",
             "db8c01e9744271dae59461242cab37f4c37c2a67b1e5544b0d906018cc0dc0ea",
@@ -3314,6 +3327,7 @@
           "path": "lib/active_record/relation/calculations.rb",
           "key": "ActiveRecord::Calculations#execute_simple_calculation@0",
           "bodies": [
+            "34f1200157bf554f6e7a6b041f95f764dc180e9ee17147e95a75819eed668075",
             "afc829c47c99d0937ee691ca69fd78e50f774353dc23f2ec9453acd1026c5345",
             "c08360de657e6289c051b76fe50590b4d6f3919cf3cf7d82b8ba6f527a6c2cb5",
             "db8c01e9744271dae59461242cab37f4c37c2a67b1e5544b0d906018cc0dc0ea",
@@ -3676,6 +3690,7 @@
           "path": "lib/active_record/relation/calculations.rb",
           "key": "ActiveRecord::Calculations#execute_simple_calculation@0",
           "bodies": [
+            "34f1200157bf554f6e7a6b041f95f764dc180e9ee17147e95a75819eed668075",
             "afc829c47c99d0937ee691ca69fd78e50f774353dc23f2ec9453acd1026c5345",
             "c08360de657e6289c051b76fe50590b4d6f3919cf3cf7d82b8ba6f527a6c2cb5",
             "db8c01e9744271dae59461242cab37f4c37c2a67b1e5544b0d906018cc0dc0ea",
@@ -3991,6 +4006,7 @@
           "path": "lib/active_record/relation/calculations.rb",
           "key": "ActiveRecord::Calculations#execute_simple_calculation@0",
           "bodies": [
+            "34f1200157bf554f6e7a6b041f95f764dc180e9ee17147e95a75819eed668075",
             "afc829c47c99d0937ee691ca69fd78e50f774353dc23f2ec9453acd1026c5345",
             "c08360de657e6289c051b76fe50590b4d6f3919cf3cf7d82b8ba6f527a6c2cb5",
             "db8c01e9744271dae59461242cab37f4c37c2a67b1e5544b0d906018cc0dc0ea",
@@ -4197,6 +4213,7 @@
           "path": "lib/active_record/relation/calculations.rb",
           "key": "ActiveRecord::Calculations#execute_simple_calculation@0",
           "bodies": [
+            "34f1200157bf554f6e7a6b041f95f764dc180e9ee17147e95a75819eed668075",
             "afc829c47c99d0937ee691ca69fd78e50f774353dc23f2ec9453acd1026c5345",
             "c08360de657e6289c051b76fe50590b4d6f3919cf3cf7d82b8ba6f527a6c2cb5",
             "db8c01e9744271dae59461242cab37f4c37c2a67b1e5544b0d906018cc0dc0ea",
@@ -4445,6 +4462,7 @@
           "path": "lib/active_record/relation/calculations.rb",
           "key": "ActiveRecord::Calculations#execute_simple_calculation@0",
           "bodies": [
+            "34f1200157bf554f6e7a6b041f95f764dc180e9ee17147e95a75819eed668075",
             "afc829c47c99d0937ee691ca69fd78e50f774353dc23f2ec9453acd1026c5345",
             "c08360de657e6289c051b76fe50590b4d6f3919cf3cf7d82b8ba6f527a6c2cb5",
             "db8c01e9744271dae59461242cab37f4c37c2a67b1e5544b0d906018cc0dc0ea",

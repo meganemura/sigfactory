@@ -44,7 +44,7 @@ module Contracts
         "FactoryBot::DefinitionProxy#method_missing: raise NoMethodError.new(<<~MSG)",
         "FactoryBot::DefinitionProxy#__declare_attribute__: add_attribute(name, &block)",
         "FactoryBot::DefinitionProxy#__valid_association_options?: options.respond_to?(:has_key?) && options.has_key?(:factory)",
-        "FactoryBot::DefinitionProxy#add_attribute: declaration = Declaration::Dynamic.new(name, @transient, block)",
+        ["FactoryBot::DefinitionProxy#add_attribute: declaration = Declaration::Dynamic.new(name, @transient, block)", "FactoryBot::DefinitionProxy#add_attribute: declaration = Declaration::Dynamic.new(name, @ignore, block)"],
         "FactoryBot::DefinitionProxy#association: raise AssociationDefinitionError.new(",
         "FactoryBot::DefinitionProxy#transient: proxy = DefinitionProxy.new(@definition, true)",
         "FactoryBot::DefinitionProxy#transient: proxy.instance_eval(&block)",

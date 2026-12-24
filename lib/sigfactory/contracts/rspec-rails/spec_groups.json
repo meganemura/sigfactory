@@ -20,7 +20,8 @@
           "path": "lib/rspec/rails/configuration.rb",
           "key": "RSpec::Rails.initialize_configuration@0",
           "bodies": [
-            "5746eb0a3169c5d672862312fec8f1a2bfbf86ea4bd6b3c091a281cc018d4e15"
+            "5746eb0a3169c5d672862312fec8f1a2bfbf86ea4bd6b3c091a281cc018d4e15",
+            "978c3c92f7d2e2d3519b7daa5e14b0df83fe09d21573077309c3867c1d2639ac"
           ],
           "where_loaded": false,
           "where_written": false

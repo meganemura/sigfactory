@@ -84,6 +84,7 @@
           "path": "lib/global_id/locator.rb",
           "key": "GlobalID::Locator::<<self#locate@0",
           "bodies": [
+            "69816d690a93af182937dfddb4f7be4ae07c30e90489d9c4eecfec524d74974d",
             "75ab72d4a005ff0fe6e57c67d280a1b8d891d7049eb67e61133c3dd63fcc5e83"
           ],
           "where_loaded": false,

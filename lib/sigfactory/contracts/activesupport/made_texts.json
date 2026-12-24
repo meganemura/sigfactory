@@ -669,6 +669,8 @@
           "path": "lib/i18n.rb",
           "key": "I18n::Base#config@0",
           "bodies": [
+            "56972eaaa7307d6c683f06f95f944be7832d7820aad0e98133d6dca7ee2f02ff",
+            "65a91a414097ee05e2980f5c3babd36ab35f1158724b0cba03c6fc035028ce70",
             "c05b12165b7d4d8e1ecba156758eda0fed5c813f6b504873c763fed743d19d8f"
           ],
           "where_loaded": false,
@@ -729,6 +731,7 @@
           "path": "lib/i18n/backend/transliterator.rb",
           "key": "I18n::Backend::Transliterator::HashTransliterator#transliterate@0",
           "bodies": [
+            "031fc4280eca602ed1b5f281da6728528852b8ee7c1318477db70ae3370d85d6",
             "b8785e02bf034dd66f56bc74f9098aedb1168680398d09afa6586a6245e02e1f"
           ],
           "where_loaded": false,
