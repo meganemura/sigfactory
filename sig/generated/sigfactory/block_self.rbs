@@ -43,6 +43,13 @@ module Sigfactory
 
     RUNS_ON_TEST: Array[String]
 
+    # The macros of a controller whose block Rails runs on the controller.
+    # The caller asks whether the signature says so (Workspace#typed_blocks):
+    # it does only where the contract that read their bodies stands.
+    ON_CONTROLLERS: Hash[String, String]
+
+    MACROS: Array[String]
+
     # A write of an instance variable in such a block: the line of the
     # write, and the call with the line it starts on.
     class TestWrite < Data
@@ -63,7 +70,7 @@ module Sigfactory
     # The calls that run a block as the body of the class they are on.
     EVALUATES: Regexp
 
-    # The writes of a text in the blocks of ON_TESTS written straight in the
+    # The writes of a text in the blocks of MACROS written straight in the
     # body of a class. A def, a class, or a module in the block has another
     # self. The checker gives a write by its line, so a call is left out
     # where a line of its writes holds a write on another self too.
@@ -89,7 +96,7 @@ module Sigfactory
     def self.named: (String, String?, ^(String) -> bool) -> String?
 
     # Whether each call that the checker found at such a place reached the
-    # method of Rails' test class.
+    # method of Rails' test class, or the macro of its controllers.
     # @rbs calls: Array[Parameters::Call]
     # : (Array[Parameters::Call]) -> bool
     def self.on_test?: (Array[Parameters::Call]) -> bool

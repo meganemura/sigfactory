@@ -1,0 +1,1 @@
+- An instance variable that a block of `before_action`, `after_action`, `around_action`, or `rescue_from` writes in the body of a controller has a type, as one that a method writes does.

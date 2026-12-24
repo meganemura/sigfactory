@@ -150,8 +150,10 @@ class BlockSelfTest < Minitest::Test
     assert_equal [[2, 2, "setup"]], writes.("setup { @a = 1 }")
     assert_equal [[3, 2, "setup"], [4, 2, "setup"]], writes.("setup do\n@a, b = 1, 2\n[1].each { @c ||= _1 }\nend")
     assert_equal [[3, 2, "test"], [5, 4, "teardown"]], writes.("test \"a\" do\n@a = 1 end\nteardown do\n@a = nil end")
+    assert_equal [[2, 2, "before_action"]], writes.("before_action(only: :show) { @a = page }")
+    assert_equal [[3, 2, "rescue_from"]], writes.("rescue_from Missing do |error|\n@a = error end")
     # Each of these runs on another object, or may.
-    ["Order.setup { @a = 1 }", "build { @a = 1 }", "if odd?\nsetup { @a = 1 }\nend", "included do\nsetup { @a = 1 }\nend", "def go\nsetup { @a = 1 }\nend",
+    ["Admin.before_action { @a = 1 }", "before_save { @a = 1 }", "before_action -> { @a = 1 }", "Order.setup { @a = 1 }", "build { @a = 1 }", "if odd?\nsetup { @a = 1 }\nend", "included do\nsetup { @a = 1 }\nend", "def go\nsetup { @a = 1 }\nend",
      "setup(@a = 1) { }", "setup do\ndef go = @a = 1\nend", "setup(&block)", "class << self\nsetup { @a = 1 }\nend"].each { |body| assert_empty writes.(body), body }
     assert_empty Sigfactory::BlockSelf.test_writes("setup { @a = 1 }\nmodule Shared\nsetup { @a = 1 }\nend\n")
     # The checker gives a write by its line, and the block's others go with it.
@@ -162,6 +164,8 @@ class BlockSelfTest < Minitest::Test
     call = Sigfactory::Parameters::Call.new(path: "a.rb", line: 2, name: "setup", kind: "typed", reached: ["::ActiveSupport::TestCase.setup"], receiver: nil, receiver_type: nil, arguments: [], keywords: {}, spread: nil)
     assert Sigfactory::BlockSelf.on_test?([call, call])
     [[], [call.with(kind: "untyped")], [call.with(reached: [])], [call, call.with(reached: ["::LoudTest.setup"])], [call.with(reached: [*call.reached, "::Object.setup"])]].each { refute Sigfactory::BlockSelf.on_test?(_1) }
+    assert Sigfactory::BlockSelf.on_test?([call.with(name: "before_action", reached: ["::AbstractController::Callbacks::ClassMethods#before_action"])])
+    refute Sigfactory::BlockSelf.on_test?([call.with(name: "before_action", reached: ["::Loud#before_action"])])
     sites = { "a.rb" => Sigfactory::BlockSelf.sites("class A\n  setup { @a = 1 }\nend\n") }
     place = Set[["a.rb", 2, "setup"]]
     assert_equal({ "a.rb" => Set[16] }, Sigfactory::BlockSelf.kept(sites, [call], Set.new, Set.new, tests: place))

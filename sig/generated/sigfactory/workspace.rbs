@@ -2119,7 +2119,7 @@ module Sigfactory
     # : (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]]) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
     def settle: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[ String, String ]]) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
 
-    # The writes with each one in a block that Rails runs on the test told as
+    # The writes with each one in a block that Rails runs on the object told as
     # that of an instance method (BlockSelf.test_writes), where the checker
     # says that the block's call is Rails' own.
     # @rbs assigned: Array[Results::Assignment]

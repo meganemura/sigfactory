@@ -48,6 +48,15 @@ module Sigfactory
     ON_TESTS = %w[setup teardown test].freeze #: Array[String]
     RUNS_ON_TEST = ON_TESTS.map { "::ActiveSupport::TestCase.#{_1}" }.freeze #: Array[String]
 
+    # The macros of a controller whose block Rails runs on the controller.
+    # The caller asks whether the signature says so (Workspace#typed_blocks):
+    # it does only where the contract that read their bodies stands.
+    ON_CONTROLLERS = [
+      *%w[before after around].flat_map { |kind| ["", "append_", "prepend_"].map { |place| ["#{place}#{kind}_action", "::AbstractController::Callbacks::ClassMethods##{place}#{kind}_action"] } },
+      ["rescue_from", "::ActiveSupport::Rescuable::ClassMethods#rescue_from"]
+    ].to_h.freeze #: Hash[String, String]
+    MACROS = [*ON_TESTS, *ON_CONTROLLERS.keys].freeze #: Array[String]
+
     # A write of an instance variable in such a block: the line of the
     # write, and the call with the line it starts on.
     TestWrite = Data.define(
@@ -59,14 +68,14 @@ module Sigfactory
     # The calls that run a block as the body of the class they are on.
     EVALUATES = /\A(?:class|module)_(?:eval|exec)\z/ #: Regexp
 
-    # The writes of a text in the blocks of ON_TESTS written straight in the
+    # The writes of a text in the blocks of MACROS written straight in the
     # body of a class. A def, a class, or a module in the block has another
     # self. The checker gives a write by its line, so a call is left out
     # where a line of its writes holds a write on another self too.
     # @rbs text: String
     #: (String) -> Array[TestWrite]
     def self.test_writes(text)
-      return [] unless text.include?("@") && ON_TESTS.any? { text.include?(_1) }
+      return [] unless text.include?("@") && MACROS.any? { text.include?(_1) }
 
       found = [] #: Array[TestWrite]
       others = Set.new #: Set[Integer]
@@ -86,7 +95,7 @@ module Sigfactory
           next
         when Prism::CallNode
           block = node.block
-          if body && node.receiver.nil? && ON_TESTS.include?(node.name.to_s) && block.is_a?(Prism::BlockNode)
+          if body && node.receiver.nil? && MACROS.include?(node.name.to_s) && block.is_a?(Prism::BlockNode)
             node.compact_child_nodes.each { nodes << [_1, (_1.equal?(block) ? node : nil), false] }
             next
           end
@@ -149,11 +158,11 @@ module Sigfactory
     private_class_method :named
 
     # Whether each call that the checker found at such a place reached the
-    # method of Rails' test class.
+    # method of Rails' test class, or the macro of its controllers.
     # @rbs calls: Array[Parameters::Call]
     #: (Array[Parameters::Call]) -> bool
     def self.on_test?(calls)
-      !calls.empty? && calls.all? { |call| call.kind == "typed" && !call.reached.empty? && (call.reached - RUNS_ON_TEST).empty? }
+      !calls.empty? && calls.all? { |call| call.kind == "typed" && !call.reached.empty? && (call.reached - RUNS_ON_TEST - ON_CONTROLLERS.values).empty? }
     end
 
     # The calls of a text whose literal block writes an instance variable.

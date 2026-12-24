@@ -4682,7 +4682,7 @@ module Sigfactory
       end
     end
 
-    # The writes with each one in a block that Rails runs on the test told as
+    # The writes with each one in a block that Rails runs on the object told as
     # that of an instance method (BlockSelf.test_writes), where the checker
     # says that the block's call is Rails' own.
     # @rbs assigned: Array[Results::Assignment]
@@ -5087,9 +5087,11 @@ module Sigfactory
       block_sites = texts.transform_values { BlockSelf.sites(_1) }.reject { _2.empty? }
       core_held = block_sites.empty? ? Set.new : Workspace.core_held(facts) #: Set[String]
       yielding = block_sites.empty? ? Set.new : BlockSelf.yielders(texts, Redefined.definitions(apart.merge(texts))) #: Set[String]
-      # Rails runs these blocks of a class on the test, so what they write is
-      # an instance's variable, as in a def.
-      test_writes = texts.transform_values { |text| BlockSelf.test_writes(text).to_h { [_1.line, _1] } }.reject { _2.empty? }
+      # Rails runs these blocks of a class on the test, or on the controller, so
+      # what they write is an instance's variable, as in a def.
+      macros = BlockSelf::ON_CONTROLLERS
+      on_object = ->(name) { !macros.key?(name) || (with_types ||= typed_blocks(writer, declared)).include?(macros.fetch(name)) } #: ^(String) -> bool
+      test_writes = texts.transform_values { |text| BlockSelf.test_writes(text).select { on_object.call(_1.name) }.to_h { [_1.line, _1] } }.reject { _2.empty? }
       test_calls = test_writes.flat_map { |path, found| found.each_value.map { [path, _1.call, _1.name] } }.to_set #: Set[[String, Integer, String]]
       # A macro whose names no text gives may make a writer of any variable
       # that a class holds itself, where its methods may run on a class.

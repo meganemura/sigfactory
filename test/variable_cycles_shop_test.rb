@@ -5,7 +5,8 @@ require "test_helper"
 # Two instance variables whose writes read each other, in a booted copy of
 # the shop: a settings page edits a copy of the member who signed in, and
 # puts it back once it is saved. The types come over several rounds, one of
-# them late, and a write that is untyped by itself still takes both away.
+# them late, and a write that is untyped by itself still takes both away. A
+# block of before_action runs on the controller, so what it writes counts too.
 class VariableCyclesShopTest < Minitest::Test
   SIGNS_IN = <<~RUBY
     module SignsIn
@@ -21,6 +22,7 @@ class VariableCyclesShopTest < Minitest::Test
   MEMBERS = <<~RUBY
     class MembersController < ActionController::Base
       include SignsIn
+      before_action(only: :index) { @seen = Customer.count }
 
       def index
         @copy = @member.dup
@@ -43,11 +45,11 @@ class VariableCyclesShopTest < Minitest::Test
         Probe.write(dir, "app/controllers/members_controller.rb", members)
         status, _out, err = Shop.sigfactory(dir, "rbs")
         assert_equal 0, status, err
-        [["signs_in", "@member"], ["members_controller", "@copy"]].map { |file, name| File.read(File.join(dir, "sig/sigfactory/#{file}.rbs"))[/^  #{name}: (.*)$/, 1] }
+        [["signs_in", "@member"], ["members_controller", "@copy"], ["members_controller", "@seen"]].map { |file, name| File.read(File.join(dir, "sig/sigfactory/#{file}.rbs"))[/^  #{name}: (.*)$/, 1] }
       end
       type = "::Customer | ::Customer & ::Customer::_Unsaved | nil"
-      assert_equal [type, type], held.(MEMBERS)
-      assert_equal [nil, nil], held.(MEMBERS.sub("Customer.find(@member.id)", "JSON.parse(params[:copy])"))
+      assert_equal [type, type, "::Integer | nil"], held.(MEMBERS)
+      assert_equal [nil, nil, "::Integer | nil"], held.(MEMBERS.sub("Customer.find(@member.id)", "JSON.parse(params[:copy])"))
     end
   end
 end
