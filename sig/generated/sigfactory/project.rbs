@@ -1604,6 +1604,13 @@ module Sigfactory
     # : (untyped, untyped) -> bool
     def partial_call?: (untyped, untyped) -> bool
 
+    # Whether a refused call still gives what its method declares
+    # (NilArguments).
+    # @rbs node: untyped
+    # @rbs call: untyped
+    # : (untyped, untyped) -> bool
+    def nil_refused?: (untyped, untyped) -> bool
+
     # The type Steep gives the value of a body. Steep types `@x ||= value`
     # on the write it makes, and leaves the whole expression without a type.
     # @rbs node: untyped

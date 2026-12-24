@@ -194,8 +194,7 @@ module Sigfactory
     # reader, so Signatures writes it as such. steady says that
     # SteadyResults read so from the body. takes names the method whose
     # parameters a delegate has, `::User#name` or `::Issue.open`, since the
-    # delegate hands its arguments on as they came. bare is what a method with
-    # no type returns where it is called with no argument (ViewAnswers).
+    # delegate hands its arguments on as they came.
     class Decision < Data
       attr_reader owner(): String
 
@@ -213,14 +212,12 @@ module Sigfactory
 
       attr_reader takes(): String?
 
-      attr_reader bare(): String?
+      def self.new: (String owner, String name, bool singleton, String? type, String? reason, bool pure, bool steady, String? takes) -> instance
+                  | (owner: String, name: String, singleton: bool, type: String?, reason: String?, pure: bool, steady: bool, takes: String?) -> instance
 
-      def self.new: (String owner, String name, bool singleton, String? type, String? reason, bool pure, bool steady, String? takes, String? bare) -> instance
-                  | (owner: String, name: String, singleton: bool, type: String?, reason: String?, pure: bool, steady: bool, takes: String?, bare: String?) -> instance
+      def self.members: () -> [ :owner, :name, :singleton, :type, :reason, :pure, :steady, :takes ]
 
-      def self.members: () -> [ :owner, :name, :singleton, :type, :reason, :pure, :steady, :takes, :bare ]
-
-      def members: () -> [ :owner, :name, :singleton, :type, :reason, :pure, :steady, :takes, :bare ]
+      def members: () -> [ :owner, :name, :singleton, :type, :reason, :pure, :steady, :takes ]
     end
 
     class Decision
@@ -232,9 +229,8 @@ module Sigfactory
       # @rbs pure: bool
       # @rbs steady: bool
       # @rbs takes: String?
-      # @rbs bare: String?
-      # : (owner: String, name: String, singleton: bool, type: String?, reason: String?, pure: bool, ?steady: bool, ?takes: String?, ?bare: String?) -> void
-      def initialize: (owner: String, name: String, singleton: bool, type: String?, reason: String?, pure: bool, ?steady: bool, ?takes: String?, ?bare: String?) -> void
+      # : (owner: String, name: String, singleton: bool, type: String?, reason: String?, pure: bool, ?steady: bool, ?takes: String?) -> void
+      def initialize: (owner: String, name: String, singleton: bool, type: String?, reason: String?, pure: bool, ?steady: bool, ?takes: String?) -> void
     end
 
     # The same for an instance variable of a class.
@@ -412,8 +408,11 @@ module Sigfactory
     # @rbs supers: Array[String]
     # @rbs under: Array[String]
     # @rbs early: Array[String]
-    # : (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?memos: Hash[[String, String], [String, String]], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String], ?viewed: Hash[[String, String], ViewAnswers::Answer], ?aliases: Hash[[String, String, bool], String], ?writers: Set[[String, String, bool]], ?away: Array[String], ?raising: Array[String], ?supers: Array[String], ?under: Array[String], ?early: Array[String]) -> Array[Decision]
-    def self.decide: (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?memos: Hash[[ String, String ], [ String, String ]], ?readers: Hash[[ String, String ], String], ?variables: Array[Variable], ?forwards: Hash[[ String, String ], [ String, String ]], ?unforwarded: Hash[[ String, String ], String], ?class_forwards: Hash[[ String, String ], [ String, String ]], ?class_unforwarded: Hash[[ String, String ], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[ String, String ], String], ?viewed: Hash[[ String, String ], ViewAnswers::Answer], ?aliases: Hash[[ String, String, bool ], String], ?writers: Set[[ String, String, bool ]], ?away: Array[String], ?raising: Array[String], ?supers: Array[String], ?under: Array[String], ?early: Array[String]) -> Array[Decision]
+    # viewed gives what a view answers under a name, where a delegate's
+    # target is a view that the code hands on as one of its helper modules.
+    # @rbs viewed: ^(String, String, Hash[[String, String, bool], Decision]) -> ViewAnswer?
+    # : (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?memos: Hash[[String, String], [String, String]], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String], ?aliases: Hash[[String, String, bool], String], ?writers: Set[[String, String, bool]], ?away: Array[String], ?raising: Array[String], ?supers: Array[String], ?under: Array[String], ?early: Array[String], ?viewed: ^(String, String, Hash[[String, String, bool], Decision]) -> ViewAnswer?) -> Array[Decision]
+    def self.decide: (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?memos: Hash[[ String, String ], [ String, String ]], ?readers: Hash[[ String, String ], String], ?variables: Array[Variable], ?forwards: Hash[[ String, String ], [ String, String ]], ?unforwarded: Hash[[ String, String ], String], ?class_forwards: Hash[[ String, String ], [ String, String ]], ?class_unforwarded: Hash[[ String, String ], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[ String, String ], String], ?aliases: Hash[[ String, String, bool ], String], ?writers: Set[[ String, String, bool ]], ?away: Array[String], ?raising: Array[String], ?supers: Array[String], ?under: Array[String], ?early: Array[String], ?viewed: ^(String, String, Hash[[ String, String, bool ], Decision]) -> ViewAnswer?) -> Array[Decision]
 
     # @rbs decisions: Array[Decision]
     # : (Array[Decision]) -> Hash[[String, String, bool], String?]
@@ -438,6 +437,30 @@ module Sigfactory
     # is beside it: `::Parcel`, `::Parcel?`, `::Parcel | nil`.
     TARGET: Regexp
 
+    # What a call gives that any of the owners' methods of the name may answer:
+    # the union of what is decided for each. nil where one of them is not
+    # decided, gives back what it takes, or gives nothing to read.
+    # @rbs owners: Array[String]
+    # @rbs name: String
+    # @rbs decisions: Hash[[String, String, bool], Decision]
+    # : (Array[String], String, Hash[[String, String, bool], Decision]) -> String?
+    def self.answered_by: (Array[String], String, Hash[[ String, String, bool ], Decision]) -> String?
+
+    # What a view answers under a name: the type, or, where that depends on the
+    # arguments, the method of the library that answers.
+    class ViewAnswer < Data
+      attr_reader type(): String?
+
+      attr_reader takes(): String?
+
+      def self.new: (String? type, String? takes) -> instance
+                  | (type: String?, takes: String?) -> instance
+
+      def self.members: () -> [ :type, :takes ]
+
+      def members: () -> [ :type, :takes ]
+    end
+
     # What a delegate returns: what the method it calls returns on its
     # target's class, or untyped with why.
     # @rbs decision: Decision
@@ -446,9 +469,9 @@ module Sigfactory
     # @rbs variables: Hash[[String, String], Variable]
     # @rbs nil_answers: Set[String]
     # @rbs written: Hash[[String, String], String]
-    # @rbs viewed: Hash[[String, String], ViewAnswers::Answer]
-    # : (Decision, Delegation, Hash[[String, String, bool], Decision], Hash[[String, String], Variable], Set[String], ?Hash[[String, String], String], ?Hash[[String, String], ViewAnswers::Answer]) -> Decision
-    def self.delegated: (Decision, Delegation, Hash[[ String, String, bool ], Decision], Hash[[ String, String ], Variable], Set[String], ?Hash[[ String, String ], String], ?Hash[[ String, String ], ViewAnswers::Answer]) -> Decision
+    # @rbs viewed: ^(String, String, Hash[[String, String, bool], Decision]) -> ViewAnswer?
+    # : (Decision, Delegation, Hash[[String, String, bool], Decision], Hash[[String, String], Variable], Set[String], ?Hash[[String, String], String], ?viewed: ^(String, String, Hash[[String, String, bool], Decision]) -> ViewAnswer?) -> Decision
+    def self.delegated: (Decision, Delegation, Hash[[ String, String, bool ], Decision], Hash[[ String, String ], Variable], Set[String], ?Hash[[ String, String ], String], ?viewed: ^(String, String, Hash[[ String, String, bool ], Decision]) -> ViewAnswer?) -> Decision
 
     # A method that calls another and returns its result gets the type of
     # the one it calls, or untyped for that one's reason.

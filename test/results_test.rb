@@ -262,20 +262,6 @@ class ResultsTest < Minitest::Test
                  decide(methods, results, variables:, delegations:, undelegated: why).drop(5).to_h { [_1[0], _1.drop(1)] }["label"]
   end
 
-  def test_a_delegate_to_a_view_gets_what_the_view_answers
-    view = "::CartHelper"
-    answer = ->(type: nil, bare: nil) { Sigfactory::ViewAnswers::Answer.new(type:, bare:) }
-    delegate = ->(name, to = "@view", allow_nil = false) { R::Delegation.new(owner: OWNER, name:, method: name, to:, allow_nil:) }
-    delegations = [delegate.("link_to"), delegate.("tag"), delegate.("url_for"), delegate.("cart_path", "@maybe", true)]
-    methods = delegations.map { method_of(_1.name) }
-    variables = [R::Variable.new(owner: OWNER, name: "@view", type: view, reason: nil), R::Variable.new(owner: OWNER, name: "@maybe", type: "#{view}?", reason: nil)]
-    viewed = { [view, "link_to"] => answer.(type: "::SafeBuffer"), [view, "tag"] => answer.(bare: "::TagBuilder"),
-               [view, "cart_path"] => answer.(type: "::String") }
-    decided = R.decide(methods, [], variables:, delegations:, viewed:).to_h { [_1.name, [_1.type, _1.bare, _1.pure]] }
-    assert_equal({ "link_to" => ["::SafeBuffer", nil, false], "tag" => [nil, "::TagBuilder", false],
-                   "url_for" => [nil, nil, false], "cart_path" => ["::String | nil", nil, false] }, decided)
-  end
-
   def test_a_delegate_reads_the_types_sigfactory_writes_for_readers
     delegations = [R::Delegation.new(owner: OWNER, name: "account_email", method: "email", to: "account", allow_nil: false),
                    R::Delegation.new(owner: OWNER, name: "maybe_email", method: "email", to: "account", allow_nil: true),
@@ -285,6 +271,33 @@ class ResultsTest < Minitest::Test
     assert_equal [["account_email", "::String?", nil], ["maybe_email", "::String?", nil],
                   ["account_note", nil, "it calls note on account, and sigfactory decides no type for ::Account#note, so sigfactory leaves its result untyped"]],
                  decided
+  end
+
+  # A view that the code hands on as one of its helper modules answers more than
+  # the module's own methods. One whose result depends on the arguments keeps
+  # the shapes of the library's.
+  def test_a_delegate_reads_what_a_view_answers
+    delegate = ->(name, allow_nil = false, to: "context") { R::Delegation.new(owner: OWNER, name:, method: name, to:, allow_nil:) }
+    delegations = [delegate.("price"), delegate.("tag"), delegate.("link"), delegate.("away"), delegate.("price", to: "maybe").with(name: "raw"), delegate.("tag", true, to: "maybe").with(name: "late")]
+    answers = { "price" => R::ViewAnswer.new(type: "::String", takes: nil), "tag" => R::ViewAnswer.new(type: nil, takes: "::Tags#tag"), "link" => R::ViewAnswer.new(type: nil, takes: nil) }
+    methods = [method_of("context"), method_of("maybe"), *delegations.map { method_of(_1.name) }]
+    results = [result("context", "::PagesHelper"), result("maybe", "::PagesHelper | nil")]
+    decided = R.decide(methods, results, delegations:, viewed: ->(klass, name, _) { answers[name] if klass == "::PagesHelper" }).drop(2).to_h { [_1.name, [_1.type, _1.pure, _1.takes, _1.reason&.delete_prefix("it calls ")]] }
+    nothing = ->(name, to = "context") { "#{name} on #{to}, and sigfactory decides no type for ::PagesHelper##{name}, so sigfactory leaves its result untyped" }
+    assert_equal({ "price" => ["::String", false, nil, nil],
+                   "tag" => [nil, false, "::Tags#tag", "tag on context, and what ::PagesHelper#tag gives depends on its arguments, so sigfactory leaves its result untyped"],
+                   "link" => [nil, false, nil, nothing.("link")], "away" => [nil, false, nil, nothing.("away")],
+                   "raw" => ["::String", false, nil, nil], "late" => [nil, false, nil, nothing.("tag", "maybe")] }, decided)
+  end
+
+  def test_a_call_that_several_methods_may_answer_gives_what_one_of_them_gives
+    decided = ->(types) { types.to_h { |owner, type| [["::#{owner}", "price", false], R::Decision.new(owner: "::#{owner}", name: "price", singleton: false, type:, reason: nil, pure: false)] } }
+    answer = ->(types) { R.answered_by(types.keys, "price", decided.(types)) }
+    assert_equal "::String", answer.({ "A" => "::String", "B" => "::String" })
+    assert_equal "::Integer | ::String?", answer.({ "A" => "::String?", "B" => "::Integer" })
+    assert_equal "::A", answer.({ "A" => "self" })
+    assert_equal [nil, nil, nil, nil], ["void", "Value", "Given?", nil].map { answer.({ "A" => "::String", "B" => _1 }) }
+    assert_nil R.answered_by(%w[A], "price", {})
   end
 
   def test_a_delegate_through_readers_that_change_nothing_is_pure

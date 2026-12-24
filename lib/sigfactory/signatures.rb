@@ -26,7 +26,6 @@ require_relative "raises"
 require_relative "registry"
 require_relative "ruby_calls"
 require_relative "results"
-require_relative "view_answers"
 require_relative "scope_bodies"
 require_relative "checker/templates"
 
@@ -642,7 +641,15 @@ module Sigfactory
     # The route helpers a test of a controller answers (ControllerTests).
     ROUTE_TESTED = "Sigfactory::RouteTestedHelpers" #: String
     UNTYPED_ROUTE = "(*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped" #: String
+    # The end of the name of the interface that says what a helper module's
+    # view answers. A decision of that owner gives the result of one of its
+    # methods.
+    VIEW_ANSWERS = "::_View" #: String
+    # What a named route's helper takes and gives.
+    ROUTE_TYPE = "(*untyped, **untyped) -> ::String" #: String
     MISSING = "method_missing" #: String
+    # The classes of Ruby whose objects answer names that no signature shows.
+    ANY_NAME = %w[OpenStruct Delegator SimpleDelegator].freeze #: Array[String]
 
     # The module, declared in RBS alone and with no methods, that the
     # relations of a model nothing extends include, so a merge can take
@@ -1403,6 +1410,34 @@ module Sigfactory
     # not name, for a method that takes its options as a hash: it then
     # takes any other keyword too. types gives a type to each required,
     # optional, or keyword parameter it names.
+    # The overloads of a method's type as a contract writes them.
+    # @rbs type: String
+    #: (String) -> Array[RBS::MethodType]
+    def self.overloads_of(type)
+      _, _, declarations = RBS::Parser.parse_signature("interface _Typed\n  def typed: #{type}\nend\n")
+      typed = declarations.first
+      member = typed.members.first if typed.is_a?(RBS::AST::Declarations::Interface)
+      member.is_a?(RBS::AST::Members::MethodDefinition) ? member.overloads.map(&:method_type) : []
+    end
+
+    # The result of a method's type, where every overload gives the same one
+    # and it speaks of no type parameter.
+    # @rbs type: String
+    #: (String) -> String?
+    def self.one_result(type)
+      overloads = overloads_of(type)
+      results = overloads.map { _1.type.return_type.to_s }.uniq
+      results.first if results.size == 1 && overloads.all? { _1.type_params.empty? }
+    end
+
+    # Whether a call with no argument fits the overload, and none with one.
+    # @rbs overload: RBS::MethodType
+    #: (RBS::MethodType) -> bool
+    def self.takes_nothing?(overload)
+      function = overload.type
+      function.is_a?(RBS::Types::Function) && function.empty? && overload.type_params.empty?
+    end
+
     # @rbs parameters: Array[Facts::Parameter]
     # @rbs rest: String
     # @rbs options: Hash[String, String]
@@ -1523,6 +1558,7 @@ module Sigfactory
       # @rbs @base_helpers: Array[String]
       # @rbs @mixed_helper_holders: Hash[String, Array[String]]?
       # @rbs @tested: Hash[String, String]
+      # @rbs @read_fixtures: Set[String]?
       # @rbs @mailer_forwards: bool
       # @rbs @mailer_redelivers: bool
       # @rbs @job_road: bool
@@ -2310,67 +2346,10 @@ module Sigfactory
         @view_helpers[view.helpers] ||= view.helpers.to_set | lineage(view.helpers).reject { outside?(_1) }
       end
 
-      # The helper modules of the app that Rails mixes into views, by a self
-      # type of a view's.
-      #: () -> Array[String]
-      def view_modules = @facts.namespaces.select { _1.kind == "module" && _1.self_type == VIEW }.map(&:name).uniq
-
-      # What an object of each helper module named gives for a name, by the
-      # module and the name: a named route, or Rails. A name that a helper of
-      # the app or of a gem holds has no answer, since a class method that
-      # runs after the boot can give the views another def of it. The module
-      # says its own names itself.
+      # Whether the module is a helper that views mix in.
       # @rbs name: String
-      # @rbs held: Set[String]
-      #: (String, Set[String]) -> Hash[[String, String], ViewAnswers::Answer]
-      def view_answers(name, held)
-        view_modules.each_with_object({}) do |helper, found| #$ Hash[[String, String], ViewAnswers::Answer]
-          next if !held.include?(helper) || defines?(helper, false, name)
-
-          answer = view_answer(helper, name)
-          found[["::#{helper}", name]] = answer if answer
-        end
-      end
-
-      # @rbs helper: String
-      # @rbs name: String
-      #: (String, String) -> ViewAnswers::Answer?
-      def view_answer(helper, name)
-        views = @facts.views.select { view_helpers(_1).include?(helper) }
-        return if views.empty? || views.any? { |view| view.helper_methods.any? { _1.name == name } }
-        return if [helper, VIEW, *views.map(&:owner)].any? { late(_1, false, name) }
-
-        mixed = views.map { view_helpers(_1) }
-        above = ancestors_of(VIEW, false).map(&:first)
-        # A gem's helper can mix a module of Rails in again, as Turbo's does
-        # with TagHelper: the def stays the one that every view has.
-        again, homes = mixed.reduce(:|).to_a.select { defines?(_1, false, name) }.partition { above.include?(_1) && outside?(_1) }
-        return if homes.any? || [helper, VIEW].any? { @declared.answers?(_1, :instance, name) && !outside?(_1) }
-        return unless view_like?(helper, name, [VIEW] + above)
-
-        if @facts.route_helpers.include?(name)
-          urls = namespace_of(helper).url_helpers
-          reached = name.end_with?("_url") ? !urls.nil? : name.end_with?("_path") && urls == "paths"
-          return reached && !route_helper_declared?(name) ? ViewAnswers::Answer.new(type: "::String", bare: nil) : nil
-        end
-        owner = above.find { @contracted.key?([_1, name]) }
-        ViewAnswers.of(@contracted.fetch([owner, name])) if owner && again.all?(owner)
-      end
-
-      # Whether each class that holds the helper module, as a test of it
-      # does, answers the name as a view does or not at all.
-      # @rbs helper: String
-      # @rbs name: String
-      # @rbs of_views: Array[String]
-      #: (String, String, Array[String]) -> bool
-      def view_like?(helper, name, of_views)
-        holders = (@facts.namespaces + @facts.patches).select { _1.kind == "class" && lineage([_1.name]).include?(helper) }.map(&:name).uniq - [VIEW]
-        holders.all? do |holder|
-          holder_lines = lineage([holder])
-          first = (holder_lines | OBJECT_ANCESTORS).find { defines?(_1, false, name) || instance_method?(_1, name) }
-          (first.nil? || of_views.include?(first)) && holder_lines.none? { !of_views.include?(_1) && late(_1, false, name) }
-        end
-      end
+      #: (String) -> bool
+      def viewed?(name) = mixed_helper?(name) || namespace_named(name)&.self_type == VIEW
 
       # Whether views mix the module in and a class of the app includes it
       # too, so that neither is its self type.
@@ -2808,16 +2787,6 @@ module Sigfactory
         # A union, an intersection, or a proc type is one result only in
         # parentheses.
         Results.arms(type).size > 1 || type.start_with?("^") || type.include?("&") ? "(#{type})" : type
-      end
-
-      # What a method with no type gives where it is called with no argument.
-      # @rbs owner: String
-      # @rbs method: Facts::Method
-      #: (String, Facts::Method) -> String?
-      def bare_result(owner, method)
-        found = @results[["::#{owner}", method.singleton, method.name]] or return
-        bare = found.bare
-        Results.arms(bare).size > 1 ? "(#{bare})" : bare if bare && found.type.nil?
       end
 
       # The method whose parameters one of the app's has, with its owner:
@@ -3743,6 +3712,124 @@ module Sigfactory
               end
           end
         end
+      end
+
+      # The classes and modules of the app's own whose method answers a call
+      # that a helper module makes on self, or that is made on a view given as
+      # that module, by the module and the name: every one that may stand on an
+      # object that has the module, as a view of each controller that mixes it
+      # in, a class that includes it, and a test of it. The result of such a
+      # call is one of what they give. nil where a method of a library, a
+      # signature, or a body that no namespace lists may answer too. The
+      # arguments are answering_first's.
+      # @rbs overrides: Overrides
+      # @rbs ran: ^(Redefined::Definition) -> bool
+      # @rbs given: Set[String]?
+      #: (Overrides, ^(Redefined::Definition) -> bool, ?given: Set[String]?) -> ^(String, String) -> Array[String]?
+      def views_answering(overrides, ran, given: Set.new)
+        loose = held_by(overrides.loose) #: Set[[String, Symbol]]
+        overrides.loose.each { loose << [_1, :instance] }
+        adrift = overrides.rootless.flat_map { |each| surroundings([each, :instance]).flat_map(&:to_a) }.to_set #: Set[[String, bool]]
+        above_all = lineage([VIEW])
+        standing = {} #: Hash[String, Set[[String, bool]]]
+        found = {} #: Hash[[String, String], Array[String]?]
+        listed = ->(owner, singleton, name) { (namespace_named(owner)&.defined_methods || []).any? { _1.name == name && _1.singleton == singleton } } #: ^(String, bool, String) -> bool
+        lambda do |helper, name|
+          found.fetch([helper, name]) do
+            places = standing[helper] ||= surroundings([helper, :instance]).reduce(adrift, :|) | beside_in_views(helper).to_set { [_1, false] }
+            owners = places.select { |one, side| listed.(one, side, name) }
+            others = places - owners
+            open = given.nil? || given.include?(last_name(helper)) || loose.include?([helper, :instance]) || holders.fetch([helper, :instance], Set.new).intersect?(loose)
+            found[[helper, name]] =
+              if owners.empty? || read_fixtures.include?(name) || owners.any? { |one, side| side || outside?(one) || @declared.answers?(one, :instance, name) } ||
+                 above_all.any? { instance_method?(_1, name) } || others.any? { |one, side| side ? @declared.answers?(one, :singleton, name) : instance_method?(one, name) } ||
+                 places.any? { |one, _| any_name?(one, above_all) } || overrides.unlisted(MISSING, places, ->(_, _) { false }, ran) || overrides.unlisted(name, places, ->(one, side) { listed.(one, side, name) }, ran) || (open && overrides.anywhere(name))
+                nil
+              else
+                owners.map(&:first).sort
+              end
+          end
+        end
+      end
+
+      # The names under which a test reads its fixtures.
+      #: () -> Set[String]
+      def read_fixtures
+        @read_fixtures ||= %w[fixture_sets unsettled_fixture_sets].flat_map { @facts.expansions&.fetch(_1, nil) || [] }.filter_map { _1["accessor"] }.to_set
+      end
+
+      # Whether an object of the class or module may answer a name that no
+      # method has: one with a method_missing, as a delegator has. A test has
+      # two, which answer the named routes and the fixtures alone.
+      # @rbs name: String
+      # @rbs above: Array[String] -- what stands above a view
+      #: (String, Array[String]) -> bool
+      def any_name?(name, above)
+        return true if ANY_NAME.include?(name)
+        return false if OBJECT_ANCESTORS.include?(name) || above.include?(name) || name.start_with?("ActionView::TestCase", "ActionDispatch::", "ActiveRecord::TestFixtures")
+
+        answers?(name, :instance, MISSING) || added?(name, MISSING)
+      end
+
+      # The names that each helper module asks its view for, by the module
+      # (view_methods): what the interface of the module holds.
+      #: () -> Hash[String, Array[String]]
+      def view_calls
+        helpers = @facts.namespaces.select { _1.kind == "module" && (_1.self_type == VIEW || mixed_helper?(_1.name)) }.map(&:name)
+        helpers.to_h { |helper| [helper, view_methods(helper).map(&:name).reject { |name| defines?(helper, false, name) || handed_type(name) }] }
+      end
+
+      # What stands beside a helper module on the objects that no namespace
+      # shows: the other helpers of each view that mixes it in, and the
+      # ancestry of each test that Rails mixes it into.
+      # @rbs helper: String
+      #: (String) -> Array[String]
+      def beside_in_views(helper)
+        tests = @tested.select { |_, tested| lineage([tested]).include?(helper) }.keys
+        @facts.views.map { view_helpers(_1) }.select { _1.include?(helper) }.flat_map(&:to_a) | lineage(tests)
+      end
+
+      # The type of a method that a view answers from a library, where the view
+      # is given as a helper module that views alone mix in: a contract's, or a
+      # named route's, after the module of the library that has it. nil where
+      # another method may answer first, which ahead says (answering_first).
+      # routes holds the named routes whose names no text defines.
+      # @rbs ahead: ^(String, bool, String, Set[[String, bool]]?, ?bool) -> String?
+      # @rbs routes: Array[String]
+      #: (^(String, bool, String, Set[[String, bool]]?, ?bool) -> String?, ?routes: Array[String]) -> ^(String, String) -> [String, String]?
+      def views_inheriting(ahead, routes: [])
+        above = lineage([VIEW])
+        found = {} #: Hash[[String, String], [String, String]?]
+        lambda do |helper, name|
+          found.fetch([helper, name]) do
+            space = namespace_named(helper)
+            owner = above.find { instance_method?(_1, name) }
+            type = owner && @contracted[[owner, name]]
+            if owner.nil? && routes.include?(name) && space && includes_route_helpers?(space) && !route_helper_declared?(name)
+              owner = name.end_with?("_path") ? ROUTE_PATHS : ROUTE_URLS
+              type = ROUTE_TYPE if name.end_with?("_path", "_url")
+            end
+            type = nil if space&.self_type != VIEW || beside_in_views(helper).any? { !above.include?(_1) && instance_method?(_1, name) }
+            from = Set[[owner.to_s, false]] #: Set[[String, bool]]
+            type = nil if type && ahead.(helper, false, name, from, false)
+            found[[helper, name]] = owner && type ? [owner, type] : nil
+          end
+        end
+      end
+
+      # The shapes of a method that hands its arguments to a library's method
+      # whose result depends on them, as `tag` gives a builder with none and an
+      # element with a name: the overloads that take nothing, then its own
+      # shape with an untyped result. nil for any other method.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      #: (String, Facts::Method) -> String?
+      def handing_shapes(owner, method)
+        from, _, name = @results[["::#{owner}", method.singleton, method.name]]&.takes&.delete_prefix("::")&.rpartition("#")
+        type = @contracted[[from, name]] if from && name
+        return if type.nil? || Signatures.one_result(type)
+
+        [*Signatures.overloads_of(type).select { Signatures.takes_nothing?(_1) }.map(&:to_s), "#{Signatures.parameters(method.parameters)} #{BLOCK} -> untyped"].join(" | ")
       end
 
       # Where a method of the app's own stands that an object of a class, or of
@@ -6661,7 +6748,7 @@ module Sigfactory
           methods = @facts.route_helpers.filter_map do |name|
             next unless name.end_with?(suffix) && !route_helper_declared?(name)
 
-            "def #{Signatures.method_name(name)}: (*untyped, **untyped) -> ::String"
+            "def #{Signatures.method_name(name)}: #{ROUTE_TYPE}"
           end
           "module ::#{name}\n#{methods.map { "  #{_1}\n" }.join}end\n"
         end
@@ -7292,6 +7379,9 @@ module Sigfactory
             next "#{head}#{overloads.join("\n#{" " * (head.size - 2)}| ")}"
           end
 
+          handing = @writer.handing_shapes(@name, method)
+          next "#{head}#{handing}" if handing
+
           contracted = @writer.contract_type(@name, method)
           next Signatures.pure("#{head}#{contracted}") if contracted && visibility.empty? && @writer.pure_reader?(@name, method)
           next "#{head}#{contracted}" if contracted
@@ -7316,9 +7406,8 @@ module Sigfactory
           head = "#{head}[#{given.delete_suffix("?")}] " if given
           from, taking = @writer.taken(@name, method)
           shapes = @writer.overloads(from, taking, block)
-          bare = @writer.bare_result(@name, method) if own
           shapes = ["#{Signatures.parameters(taking.parameters, types: @writer.parameter_types(from, taking))} #{block}"] if shapes.empty?
-          written = "#{head}#{[*("() -> #{bare}" if bare), *shapes.map { "#{_1} -> #{result}" }].join("\n#{" " * (head.size - 2)}| ")}"
+          written = "#{head}#{shapes.map { "#{_1} -> #{result}" }.join("\n#{" " * (head.size - 2)}| ")}"
           written = Signatures.pure(written) if @writer.pure_result?(@name, method)
           own ? "#{@writer.hypotheses_of(@name, method)}#{written}" : written
         end
@@ -7472,7 +7561,7 @@ module Sigfactory
         @view_lines ||= @writer.view_methods(@name).filter_map do |method|
           next if method.name.include?("`") || defines?(false, method.name)
 
-          type = @writer.handed_type(method.name) || "#{Signatures.parameters(method.parameters)} #{BLOCK} -> untyped"
+          type = @writer.handed_type(method.name) || "#{Signatures.parameters(method.parameters)} #{BLOCK} -> #{@writer.result_type("#{@name}#{VIEW_ANSWERS}", method.with(singleton: false)) || "untyped"}"
           "def #{Signatures.method_name(method.name)}: #{type}"
         end
       end

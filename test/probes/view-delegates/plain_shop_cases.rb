@@ -16,6 +16,5 @@ CASES = [
   ["VD control built", nil, "module ActionView; module Helpers; module TagHelper; class TagBuilder; end; end; end; end; ActionView::Helpers::TagHelper::TagBuilder.new", "OrderLine#built"],
   ["VD control spelled", nil, "module ActiveSupport; class SafeBuffer < String; end; end; ActiveSupport::SafeBuffer.new", "OrderLine#spelled"],
   ["VD control reached", nil, "\"/orders/1\"", "OrderLine#reached"],
-  # A helper of the app's own has no answer: see late_helper_shop_cases.rb and late_helper_method_shop_cases.rb.
-  ["VD own helper counted", nil, "\"3 cents\"", "OrderLine#counted"]
+  ["VD control counted", nil, "\"3 cents\"", "OrderLine#counted"]
 ].freeze

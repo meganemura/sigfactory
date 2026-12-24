@@ -564,28 +564,6 @@ module Sigfactory
       texts.reject { |path, _| taken.include?(path) }
     end
 
-    # What each helper module of the app gives for the names that delegates
-    # ask of it (ViewAnswers).
-    # @rbs facts: Facts
-    # @rbs writer: Signatures::Writer
-    # @rbs delegations: Array[Results::Delegation]
-    # @rbs texts: Hash[String, String]
-    #: (Facts, Signatures::Writer, Array[Results::Delegation], Hash[String, String]) -> Hash[[String, String], ViewAnswers::Answer]
-    def view_answers(facts, writer, delegations, texts)
-      return {} if delegations.empty? || facts.views.empty?
-
-      pages = facts.templates.flat_map { [_1.code, (code_text(_1.path) if File.file?(File.join(@root, _1.path)))] }.compact
-      held = ViewAnswers.held(writer.view_modules, texts.values + pages)
-      names = delegations.map(&:method).uniq
-      # Any other definition of a name takes its answer away, wherever it
-      # stands: Rails mixes a helper into a test by the name of the test's
-      # class, so no text says that the class holds the helper. A class's own
-      # delegate is where the call starts.
-      others = Redefined.definitions(texts).reject { _1.label == "delegate" && _1.settled } #: Array[Redefined::Definition]
-      replaced = ClosedWorld.defined_names(others, texts, names)
-      names.reject { replaced.key?(_1) }.flat_map { writer.view_answers(_1, held).to_a }.to_h
-    end
-
     # The files of other_texts whose code runs with the checked files. The
     # tests, scripts, and examples of a plain project run apart from what a
     # user of the gem loads, and a user's own code can do the same things
@@ -2020,6 +1998,29 @@ module Sigfactory
       ClosedWorld.hosted(texts, definitions).select { |_, host| host && held.include?(host.first.split("::").last.to_s) }.keys.to_set
     end
 
+    # The place of a call of `helper` or its kind that the boot did not run,
+    # on a mailer as on a controller; nil where every one ran then.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    #: (Hash[String, String], Facts) -> String?
+    def helped_later(texts, facts)
+      definitions = Redefined.definitions(texts)
+      mixed = ClosedWorld.mixed_later(texts, ran: ran(facts), held: booted_names(facts), boot: ClosedWorld.boot(texts, hooks(facts), definitions))
+      # ViewWrites passes over what runs on a mailer alone, which has no part
+      # in a controller's view. Here each class that a hook runs on counts.
+      hooked = facts.load_hooks.group_by(&:name).transform_values { |all| all.map { _1.base && "a class" } } #: Hash[String, Array[String?]]
+      hooked.clear if texts.each_value.any? { _1.include?("run_load_hooks") }
+      booted = ran(facts)
+      # A library in the app's own folders, which config/application.rb
+      # requires, is no file that the facts name.
+      required = booted.flat_map { |path| texts.fetch(path, "").scan(REQUIRED_AT_TOP).flatten.map { "/#{_1}.rb" } }.to_set #: Set[String]
+      booted |= texts.keys.select { required.include?("/#{File.basename(_1)}") }
+      ViewWrites.place(texts, ran: booted, hosted: hosted_at_boot(texts, facts, definitions, mixed), hooks: hooked)
+    end
+
+    # A file that a text requires as it is read, by the last part of its path.
+    REQUIRED_AT_TOP = %r{^require(?:_relative)?\s+["'](?:[^"'\n]*/)?([^"'/\n]+?)(?:\.rb)?["']} #: Regexp
+
     # The last names of the classes and modules the booted app holds.
     # @rbs facts: Facts
     #: (Facts) -> Set[String]
@@ -2303,12 +2304,17 @@ module Sigfactory
     # The others hold nothing that a reader of definitions asks for.
     # @rbs facts: Facts
     #: (Facts) -> Hash[String, String]
-    def defining_templates(facts)
+    def defining_templates(facts) = page_codes(facts).reject { |path, code| Redefined.definitions({ path => code }).empty? }
+
+    # The Ruby of each template, by its path.
+    # @rbs facts: Facts
+    #: (Facts) -> Hash[String, String]
+    def page_codes(facts)
       facts.templates.filter_map do |template|
         path = File.join(@root, template.path)
         code = template.code
         code ||= RouteReach.erb_code(File.read(path, encoding: "UTF-8").scrub) if path.end_with?(".erb") && File.file?(path)
-        [template.path, code] if code && !Redefined.definitions({ template.path => code }).empty?
+        [template.path, code] if code
       end.to_h
     end
 
@@ -3483,6 +3489,23 @@ module Sigfactory
       return type unless type.include?(CURRENT_PREFIX)
 
       type.gsub(/\((::[\w:]+(?: & ::[\w:]+::_Unsaved)?) & #{CURRENT_PREFIX}\w+\)/, '\1').gsub(/\(#{CURRENT_PREFIX}\w+ & (::[\w:]+(?: & ::[\w:]+::_Unsaved)?)\)/, '\1').gsub(/ & #{CURRENT_PREFIX}\w+|#{CURRENT_PREFIX}\w+ & /, "")
+    end
+
+    # The decisions with a row for each method that a helper module asks its
+    # view for and that the app's own helpers answer, under the name of the
+    # module's interface: the call gives what one of them gives. The rows of
+    # an earlier round are taken out first.
+    # @rbs decisions: Results::Decisions
+    # @rbs asked: Array[[String, String, Array[String]]] -- each module, the name, and the modules that answer
+    #: (Results::Decisions, Array[[String, String, Array[String]]]) -> Results::Decisions
+    def self.answering_views(decisions, asked)
+      own = decisions.methods.reject { _1.owner.end_with?(Signatures::VIEW_ANSWERS) }
+      by_name = own.to_h { [[_1.owner, _1.name, _1.singleton], _1] } #: Hash[[String, String, bool], Results::Decision]
+      rows = asked.filter_map do |helper, name, owners|
+        type = Results.answered_by(owners, name, by_name) or next
+        Results::Decision.new(owner: "::#{helper}#{Signatures::VIEW_ANSWERS}", name:, singleton: false, type:, reason: nil, pure: false, steady: false, takes: nil)
+      end
+      decisions.with(methods: own + rows)
     end
 
     # The decisions with every method, variable, and parameter whose type
@@ -4792,9 +4815,44 @@ module Sigfactory
       # A class below may override a library's method that the checker reads
       # from the type above it (OverriddenCalls).
       every_text = apart.merge(texts)
-      viewed = view_answers(facts, writer, delegations, every_text)
       at_boot = plain? ? ->(_) { false } : at_boot(every_text, ClosedWorld.boot(every_text, hooks(facts), Redefined.definitions(every_text)), ran(facts)) #: ^(Redefined::Definition) -> bool
-      ahead = writer.answering_first(overrides, at_boot, given: elsewhere.given)
+      # Rails mixes a helper into a test by the test's name, and a script or a
+      # Rake file may hold it in a class that no fact lists, so a method that
+      # such a text defines may stand ahead of what a helper calls on self.
+      unlisted = Redefined.definitions(every_text).reject { at_boot.(_1) || (_1.label == "delegate" && _1.settled) }
+      beside = {} #: Hash[String, String?]
+      let_places, unnamed_let = Specs.let_names(every_text)
+      beside_views = lambda do |name|
+        beside.fetch(name) { beside[name] = unnamed_let || let_places[name] || ClosedWorld.defined_names(unlisted, every_text, [name, Signatures::MISSING]).values.first }
+      end #: ^(String) -> String?
+      firsts = writer.answering_first(overrides, at_boot, given: elsewhere.given)
+      ahead = ->(owner, singleton, name, from, any = false) { firsts.(owner, singleton, name, from, any) || (beside_views.(name) if !singleton && writer.viewed?(owner)) } #: ^(String, bool, String, Set[[String, bool]]?, ?bool) -> String?
+      # What a view answers from the app's helpers, and from a library.
+      # Neither where a text may give a view another helper than the ones the
+      # booted app shows: that one comes ahead of what its views hold.
+      # A page can do so to its own view.
+      page_mixes = page_codes(facts).each_value.any? { ViewWrites.mixes?(_1) }
+      kept_views = plain? || (!page_mixes && helped_later(every_text, facts).nil?)
+      answering = kept_views ? writer.views_answering(overrides, at_boot, given: elsewhere.given) : ->(_, _) {} #: ^(String, String) -> Array[String]?
+      # No contract asks the texts about a named route's method, so any other
+      # definition of its name takes the type away. A class's own delegate is
+      # where the call starts.
+      asked_routes = facts.route_helpers.to_a & delegations.map(&:method)
+      beside_routes = asked_routes.empty? ? [] : Redefined.definitions(every_text).reject { _1.label == "delegate" && _1.settled } #: Array[Redefined::Definition]
+      replaced_routes = ClosedWorld.defined_names(beside_routes, every_text, asked_routes)
+      inheriting = kept_views ? writer.views_inheriting(ahead, routes: asked_routes.reject { replaced_routes.key?(_1) }) : ->(_, _) {} #: ^(String, String) -> [String, String]?
+      viewed = lambda do |klass, name, rows; helper, helping, library, one|
+        helper = klass.delete_prefix("::")
+        next if beside_views.(name)
+
+        if (helping = answering.(helper, name))
+          Results::ViewAnswer.new(type: Results.answered_by(helping, name, rows), takes: nil)
+        elsif (library = inheriting.(helper, name))
+          one = Signatures.one_result(library.last)
+          Results::ViewAnswer.new(type: one, takes: one ? nil : "::#{library.first}##{name}") unless one == "untyped"
+        end
+      end #: ^(String, String, Hash[[String, String, bool], Results::Decision]) -> Results::ViewAnswer?
+      asked_of_views = writer.view_calls.flat_map { |helper, names| names.filter_map { |name| (answering.(helper, name) unless beside_views.(name))&.then { [helper, name, _1] } } } #: Array[[String, String, Array[String]]]
       overridden = OverriddenCalls.new(texts, methods.to_set { "#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}" }, ahead,
                                        groups: facts.namespaces.map(&:name).select { _1.start_with?("#{Specs::NAMESPACE}::") }.to_set, hosted: writer.answering_classes(ahead), written: writer.written_for(overrides, at_boot))
       # A def whose name the texts define again on its owner is not
@@ -5289,8 +5347,8 @@ module Sigfactory
         found = Results::Decisions.new(
           methods: Results.decide(methods, results, away: away, in_blocks: in_blocks, raising: ending, supers: module_supers, under: under, early: called_early, unfollowed: unfollowed, loose: loose, memos: Workspace.memos(memo_ends, assignments), readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
                                    class_forwards: class_forwards, class_unforwarded: class_unforwarded,
-                                   delegations: delegations, undelegated: undelegated, nil_answers: nil_methods, written: readers_written, viewed:, aliases: aliases,
-                                   writers: kept_arguments) + current_rows,
+                                   delegations: delegations, undelegated: undelegated, nil_answers: nil_methods, written: readers_written, aliases: aliases,
+                                   writers: kept_arguments, viewed: viewed) + current_rows,
           variables: variables,
           parameters: Parameters.decide(takers, reached + paged, names + page_names, elsewhere: unread_calls, unchecked: unchecked,
                                                                      fitted: fitted, defaults: literals, kept: unshared) + public_rows +
@@ -5314,6 +5372,7 @@ module Sigfactory
             why ? row.with(type: nil, reason: why, pure: false) : row
           end)
         end
+        found = Workspace.answering_views(found, asked_of_views)
         named_same = raising_next == raising
         raising = raising_next
         if named_same && had_notes == local_notes.notes && Results.settled?(decisions, found) && !again
@@ -5466,6 +5525,7 @@ module Sigfactory
       end
       decisions = steadied(decisions, methods, opened, called, texts, readers, declared, facts) if seen
       decisions = Workspace.clear_current(decisions) unless current.empty?
+      decisions = Workspace.answering_views(decisions, asked_of_views)
       marked = write_wanted(needed(writer.files_for(decisions, hypotheses: @hypotheses), facts, declared, outlines, decisions, writes, project))
       project.reread_signatures(marked) unless marked.empty?
       # The rounds write files that the end writes back.
@@ -6988,7 +7048,7 @@ module Sigfactory
       @hypotheses = found.fetch("hypotheses", []).map(&:to_s)
       Results::Decisions.new(
         methods: found.fetch("methods").map do
-          Results::Decision.new(owner: _1.fetch("owner"), name: _1.fetch("name"), singleton: _1.fetch("singleton"), type: _1["type"], reason: _1["reason"], pure: _1["pure"] == true, steady: _1["steady"] == true, takes: _1["takes"], bare: _1["bare"])
+          Results::Decision.new(owner: _1.fetch("owner"), name: _1.fetch("name"), singleton: _1.fetch("singleton"), type: _1["type"], reason: _1["reason"], pure: _1["pure"] == true, steady: _1["steady"] == true, takes: _1["takes"])
         end,
         variables: found.fetch("variables").map { Results::Variable.new(owner: _1.fetch("owner"), name: _1.fetch("name"), type: _1["type"], reason: _1["reason"]) },
         parameters: found.fetch("parameters").map do
