@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/bot_results"
+require "sigfactory/ends/bot_results"
 
 # Which defs a text shows to end every way in a raise. test/probes/bot-results
 # holds what the text does not decide: another raise, and another def.

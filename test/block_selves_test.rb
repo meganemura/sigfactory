@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/block_selves"
+require "sigfactory/doubts/block_selves"
 require "sigfactory/parameters"
 require "hegel"
 

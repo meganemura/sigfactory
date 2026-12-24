@@ -4,11 +4,11 @@
 require "prism"
 require "set"
 require_relative "assigned"
-require_relative "collection_flow"
+require_relative "doubts/collection_flow"
 require_relative "held_lines"
 require_relative "parameters"
-require_relative "places"
-require_relative "shared_collections"
+require_relative "doubts/places"
+require_relative "doubts/shared_collections"
 
 module Sigfactory
   # Holds the defs that read a collection by a method whose type a person
