@@ -44,26 +44,11 @@ class LibraryGapsTest < Minitest::Test
     refute known?("%w[a b].sample.«size»\n", "Type `::String` does not have method `size`")
   end
 
-  def test_such_a_slice_as_an_argument
-    handed = "Cannot pass a value of type `(::String | nil)` as an argument of type `::string`"
-    ["put(1, «digest[0, 8]»)\n", "\"a\" + «note[..20]»\n", "File.join(dir, «digest[0, 2]», digest)\n"].each { assert known?(_1, handed), _1 }
-    ["put(1, «digest[1, 8]»)\n", "\"a\" + «note[-3..]»\n", "\"a\" + «note[0]»\n", "put(note[0, 2], «note[1, 2]»)\n", "a = «note[0, 2]»\n"].each { refute known?(_1, handed), _1 }
-    refute known?("put(«digest[0, 8]»)\n", "Cannot pass a value of type `(::String | nil)` as an argument of type `::Integer`")
-  end
-
   def test_the_key_that_a_hash_hands_its_block
     text = "Hash.new { |names, id| names[id] = id.«upcase» }\n"
     assert known?(text, "Type `::Hash::_Key` does not have method `upcase`")
     assert known?(text, "Cannot pass a value of type `::Hash::_Key` as an argument of type `::String`")
     refute known?(text, "Type `::Hash[::Hash::_Key, ::String]` does not have method `upcase`")
-  end
-
-  def test_a_slice_from_the_start
-    ["digest[0, 8].«size»\n", "note[0..20].«size»\n", "note[..-2].«size»\n", "note[0...3].«size»\n", "a.b[0..].«size»\n", "note.slice(0, 2).«size»\n"].each { assert known?(_1), _1 }
-    assert known?("rows[0, 2].«size»\n", "Type `(::Array[::Integer] | nil)` does not have method `size`")
-    ["note[0].«size»\n", "note[1..].«size»\n", "note[1, 2].«size»\n", "note[-3..].«size»\n", "note[0, -1].«size»\n", "note[0, max].«size»\n", "note[0..max].«size»\n", "note[/a/, 0].«size»\n",
-     "note&.slice(0, 2).«size»\n", "note[0, 2].strip.«size»\n", "note[\"a\"].«size»\n", "note[from..3].«size»\n"].each { refute known?(_1), _1 }
-    refute known?("cart[0, 2].«size»\n", "Type `(::Order | nil)` does not have method `size`")
   end
 
   def test_the_numbers_of_a_range_with_no_end

@@ -1,0 +1,1 @@
+- `sigfactory check` no longer takes a slice from the start of a string or a list for a nil behind a local or as an argument: `short = digest[0, 16]`, `day = at.to_s[..9]`, `File.join(dir, digest[0, 2])`. Ruby gives an empty one at the least there.
