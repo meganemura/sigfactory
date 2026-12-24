@@ -33,5 +33,21 @@ CASES = [
   ["CV25 an object that the collection was handed to", "#{OPEN}  def fill\n    box = Box.new(@seen)\n    @title = box.last\n  end\nend\nclass Box\n  def initialize(rows) = @rows = rows\n  def last = @rows.last\nend\n", RUN, "Cart#title"],
   ["CV26 a new list of literals", "#{OPEN}  def more = @title << nil\n  def fill\n    @seen << 2\n    @title = [1, 2]\n  end\nend\n", "c = Cart.new; c.fill; c.more; c.title", "Cart#title"],
   ["CV27 an argument that chooses the type", "#{OPEN}  def fill\n    @seen << 2\n    @title = Integer(\"1\", exception: @seen.last)\n  end\nend\n", RUN, "Cart#title"],
-  ["CV28 a rescued exception that holds one", "class Held < StandardError\n  def initialize(rows) = @rows = rows\n  def top = @rows.last\nend\n#{OPEN}  def fill\n    raise Held.new(@seen)\n  rescue Held => e\n    @title = e.top\n  end\nend\n", RUN, "Cart#title"]
+  ["CV28 a rescued exception that holds one", "class Held < StandardError\n  def initialize(rows) = @rows = rows\n  def top = @rows.last\nend\n#{OPEN}  def fill\n    raise Held.new(@seen)\n  rescue Held => e\n    @title = e.top\n  end\nend\n", RUN, "Cart#title"],
+  ["CV29 a set the element went into", "require \"set\"\n#{OPEN}  def fill\n    box = Set.new([1])\n    box.add(@seen.last)\n    @title = box.to_a.last\n  end\nend\n", RUN, "Cart#title"],
+  ["CV30 a variable set by name", "#{OPEN}  def keep = @kept = 1\n  def fill\n    @seen.size\n    instance_variable_set(:@kept, @seen.last)\n    @title = @kept\n  end\nend\n", "c = Cart.new; c.keep; c.add(nil); c.fill; c.title", "Cart#title"],
+  ["CV31 an object that an element was put in", "#{OPEN}  def fill\n    box = Box.new\n    box.put(@seen.last)\n    @title = box.held\n  end\nend\nclass Box\n  def initialize = @held = 1\n  def put(x) = @held = x\n  def held = @held\nend\n", RUN, "Cart#title"],
+  ["CV32 an attribute that an element was written to", "#{OPEN}  def fill\n    box = Box.new\n    box.held = @seen.last\n    @title = box.held\n  end\nend\nclass Box\n  attr_accessor :held\n  def initialize = @held = 1\nend\n", RUN, "Cart#title"],
+  ["CV33 a struct's member", "Pair = Struct.new(:a)\n#{OPEN}  def fill\n    box = Pair.new(1)\n    box.a = @seen.last\n    @title = box.a\n  end\nend\n", RUN, "Cart#title"],
+  ["CV34 a super that passes a local", "class Base\n  def fill(x) = x\nend\n#{OPEN.sub("class Cart", "class Cart < Base")}  def fill(x)\n    x = @seen.last\n    @title = super\n  end\nend\n", "c = Cart.new; c.add(nil); c.fill(1); c.title", "Cart#title"],
+  ["CV35 arguments handed on with no name", "#{OPEN}  def one(x) = x\n  def pick(*)\n    @seen.size\n    @title = one(*)\n  end\n  def fill = pick(*@seen)\nend\n", "c = Cart.new; c.rows.clear; c.add(nil); c.fill; c.title", "Cart#title"],
+  ["CV36 every argument handed on", "#{OPEN}  def one(x) = x\n  def pick(...)\n    @seen.size\n    @title = one(...)\n  end\n  def fill = pick(@seen.last)\nend\n", RUN, "Cart#title"],
+  ["CV37 a keyword that names the local alone", "#{OPEN}  def one(top:) = top\n  def fill\n    top = @seen.last\n    @title = one(top:)\n  end\nend\n", RUN, "Cart#title"],
+  ["CV38 a method that yields what its block gives", "#{OPEN}  def pick = yield\n  def fill\n    @seen.size\n    @title = pick { newest }\n  end\n  def newest = @seen.last\nend\n", RUN, "Cart#title"],
+  ["CV39 a local that a loop writes later", "#{OPEN}  def fill\n    top = 1\n    2.times do\n      @title = top\n      top = @seen.last\n    end\n  end\nend\n", RUN, "Cart#title"],
+  ["CV40 a local that an operator changes", "#{OPEN}  def fill\n    top = 1\n    top &&= @seen.last\n    @title = top\n  end\nend\n", RUN, "Cart#title"],
+  ["CV41 a thread's value", "#{OPEN}  def fill\n    Thread.current[:top] = @seen.last\n    @title = Thread.current[:top]\n  end\nend\n", RUN, "Cart#title"],
+  ["CV42 a value that an ensure writes", "#{OPEN}  def fill\n    @title = top\n  ensure\n    @kept = @seen.last\n  end\n  def top = @kept\nend\n", "c = Cart.new; c.add(nil); c.fill; c.fill; c.title", "Cart#title"],
+  ["CV43 a write beside a clear one on its line", "#{OPEN}  def fill\n    @seen.size\n    @title = 1; @title = @seen.last\n  end\nend\n", RUN, "Cart#title"],
+  ["CV44 a regular expression's named group", "#{OPEN}  def fill\n    @seen.size\n    /(?<top>x)/ =~ \"a\"\n    @title = top\n  end\nend\n", RUN, "Cart#title"]
 ].freeze
