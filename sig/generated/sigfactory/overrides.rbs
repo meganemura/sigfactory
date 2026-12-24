@@ -57,6 +57,10 @@ module Sigfactory
     # A class made in place with nothing above it.
     FRESH: Regexp
 
+    # The files that Ruby runs with its own main as self: a library runs one
+    # with another ending on an object of its own.
+    RUN: Regexp
+
     # A class or module that an unread text states: the last names of what it
     # stands below and of what it mixes in, and its methods with the side of
     # each.
@@ -196,8 +200,9 @@ module Sigfactory
     attr_reader spread: Hash[String?, String]
 
     # The one module that a text mixes into a class it has just made with
-    # nothing above it, as `Class.new.include(Loud)` does, by the last name,
-    # each with the place. No other class stands above that one but Object.
+    # nothing above it, as `Class.new.include(Loud)` does, and those that an
+    # `include` at the top of a file mixes into Object, by the last name, each
+    # with the place. No other class stands above those but Object.
     attr_reader fresh: Hash[String, String]
 
     # The ones among them that a text prepends. Such a module stands ahead of a

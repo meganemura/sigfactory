@@ -63,6 +63,10 @@ module Sigfactory
     # A class made in place with nothing above it.
     FRESH = /\A(?:::)?Class\.new(?:\(\))?\z/ #: Regexp
 
+    # The files that Ruby runs with its own main as self: a library runs one
+    # with another ending on an object of its own.
+    RUN = %r{(?:\.rb|\.rake|(?:\A|/)[^./]+)\z} #: Regexp
+
     # A class or module that an unread text states: the last names of what it
     # stands below and of what it mixes in, and its methods with the side of
     # each.
@@ -161,8 +165,9 @@ module Sigfactory
     attr_reader :spread #: Hash[String?, String]
 
     # The one module that a text mixes into a class it has just made with
-    # nothing above it, as `Class.new.include(Loud)` does, by the last name,
-    # each with the place. No other class stands above that one but Object.
+    # nothing above it, as `Class.new.include(Loud)` does, and those that an
+    # `include` at the top of a file mixes into Object, by the last name, each
+    # with the place. No other class stands above those but Object.
     attr_reader :fresh #: Hash[String, String]
 
     # The ones among them that a text prepends. Such a module stands ahead of a
@@ -642,6 +647,9 @@ module Sigfactory
         end
         mixed = nil if @matchers.include?(node)
         made = @class_known && !sent && given.one? && Outline::MIXERS.include?(mixer) && FRESH.match?(receiver&.slice.to_s)
+        # At the top of a file, Ruby's main hands an include on to Object, which
+        # stands behind every class.
+        made ||= !sent && receiver.nil? && home.nil? && !moved && mixer == :include && path.match?(RUN)
         mixed&.each do |each|
           module_name = each.nil? || each.is_a?(Prism::SelfNode) ? home : (last(each.slice) if CONSTANT.match?(each.slice))
           into = module_name && made ? @fresh : @spread #: Hash[untyped, String]

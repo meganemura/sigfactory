@@ -103,6 +103,16 @@ class OverridesTest < Minitest::Test
     ["class Late\n  include Loud\nend", "class Late\n  include Loud if big\nend", "Late.include(Loud)"].each { assert_empty spread.(_1), _1 }
   end
 
+  # At the top of a file, self is Ruby's main, whose include is Object's own.
+  def test_a_module_that_main_includes_stands_behind_every_class
+    found = ->(text, path = "bin/release") { Sigfactory::Overrides.new({ path => text }, [], Set.new).then { [_1.spread.keys, _1.fresh.keys] } }
+    ["include Loud", "include Loud if big", "include Loud, Deep"].each { assert_equal [[], ["Loud"]], found.(_1).map { |names| names - ["Deep"] }, _1 }
+    ["lib/a.rb", "lib/tasks/a.rake", "Rakefile"].each { assert_equal [[], ["Loud"]], found.("include Loud", _1), _1 }
+    # A library runs such a file on an object of its own.
+    ["app/a.jbuilder", "app/show.html.erb"].each { assert_equal [["Loud"], []], found.("include Loud", _1), _1 }
+    ["extend Loud", "low.include Loud", "def go = include(Loud)", "[1].each { include Loud }", "singleton_class.include Loud", "send(:include, Loud)"].each { assert_equal [["Loud"], []], found.(_1), _1 }
+  end
+
   # Ruby's own methods behind include and extend, and code in a string.
   def test_other_ways_to_mix_a_module_into_a_value
     ["def go(late) = Loud.extend_object(late)", "module Loud\n  def self.on(late) = append_features(late)\nend", "Late.class_eval(\"include Loud\")", "def go(late) = Loud.send(:prepend_features, late)"].each { assert_includes overrides(_1).spread.keys, "Loud", _1 }

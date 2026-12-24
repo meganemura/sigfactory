@@ -241,6 +241,9 @@ class InterfacesShopTest < Minitest::Test
     shop do |dir|
       Probe.write(dir, "app/models/signup.rb", SIGNUP)
       Probe.write(dir, "app/models/signup_start.rb", SIGNUP_START)
+      # A def above answers no call that finds the one below, and one below may answer for the one above.
+      Probe.write(dir, "app/models/signup_root.rb", "class SignupRoot\n  def stamp(row) = 1\nend\n")
+      Probe.write(dir, "app/models/signup_low.rb", "class SignupLow < SignupRoot\n  def stamp(row) = row.name\nend\n")
       status, out, err = Shop.sigfactory(dir, "rbs")
       assert_equal 0, status, err
       assert_match(/^gave \d+ parameters an interface of what the body needs, 1 one of what the object needs, 1 the class that a library takes, 11 the type of the place it is handed on to; \d+ more take any value$/, out)
@@ -258,6 +261,7 @@ class InterfacesShopTest < Minitest::Test
                      "listed" => "#{LISTED} names",
                      "tidied" => "(::String | ::Array[untyped] | ::Set[untyped] | ::Range[(::String | nil)] | ::ActiveRecord::Relation)? names", "tidy!" => "untyped names", "counted!" => "::String name" },
                    File.read(File.join(dir, "sig/sigfactory/signup.rbs")).scan(/def ([\w!]+): \((.*?)\) \?\{/).to_h)
+      assert_equal ["untyped row", "::Sigfactory::_Needs_name row"], %w[root low].map { File.read(File.join(dir, "sig/sigfactory/signup_#{_1}.rbs"))[/def stamp: \((.*?)\)/, 1] }
       # No part of a Symbol or a number is a String, and create! refuses
       # them there too.
       Probe.write(dir, "app/models/signup_plain.rb", "class SignupPlain\n  def self.symbol = Customer.create!(name: :aki)\n\n  def self.number = Customer.create!(name: 7)\nend\n")

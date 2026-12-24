@@ -1734,7 +1734,8 @@ module Sigfactory
           side = method.singleton ? "." : "#"
           key = "#{method.owner}#{side}#{method.name}"
           open[key] = "another definition may answer in its place (#{method.replaced})" if method.replaced
-          [key, method.family.map { "#{_1}#{side}#{method.name}" }]
+          # One that stands behind the method answers no call that names it.
+          [key, method.ahead.map { "#{_1}#{side}#{method.name}" }]
         end #: Hash[String, Array[String]]
         makers = own_parameters.select { _1.name == "initialize" }
         makers.each do |method|
