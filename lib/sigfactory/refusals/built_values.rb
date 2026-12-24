@@ -32,7 +32,7 @@ module Sigfactory
   # such readers alone, and the checker says what is left of its refusals
   # (LiteralShapes), an argument's too: `Time.now - @started`. Where another
   # nil of the same call shows only then, as the block of `@items.each(&)`,
-  # `given?` says that this one asks for nothing (CLI#without_test_nils).
+  # `given?` says that this one asks for nothing (CLI#without_ruled_nils).
   #
   # It is pure: the variables (Assigned.built), the readers, the checker's
   # calls, and a text or a diagnostic in, the places of the text and what to
