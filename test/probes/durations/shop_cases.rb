@@ -38,7 +38,7 @@ FORMS = {
   "when Integer (right)" => ["case 5.minutes\n    when Integer then 1\n    else 5.minutes\n    end", LENGTH],
   "grep Integer (right)" => ["[5.minutes].grep(Integer)", "[]"],
   "a number of a library that is given one" => ["http = Net::HTTP.new(\"a\")\n    http.open_timeout = 1.hour\n    http.open_timeout", LENGTH],
-  "a library's object that is given one (right)" => ["http = Net::HTTP.new(\"a\")\n    http.read_timeout = 1.hour\n    http", "Net::HTTP.new(\"a\")"],
+  "a library's object that is given one (right)" => ["http = Net::HTTP.new(\"a\")\n    http.read_timeout = 1.hour\n    http", "(require \"net/http\"; Net::HTTP.new(\"a\"))"],
   "a sum of two (right)" => ["5.minutes + 1.day", LENGTH],
   "its number (right)" => ["5.minutes.to_i", "300"],
   "ago (right)" => ["1.day.ago", ZONED],
