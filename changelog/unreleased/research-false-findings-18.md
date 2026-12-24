@@ -1,2 +1,3 @@
 - In a project that sigfactory reads from its text, as a gem is, a class that includes Ruby's `Singleton` answers `instance`: `Settings.instance` was refused as a method the class does not have. Its type is the class, as Ruby's own signature says.
 - `sigfactory check` no longer reports the value of a block for the overload that the checker took for an untyped argument, as in `prices.inject(0) { |sum, price| sum + yield(price) }`, where bigdecimal's signature puts its own `+` first. A value that no overload makes right stays reported.
+- `sigfactory check` knows that `$?` holds a status behind `IO.popen(args, &:read)`, as it did behind one with a block written out.
