@@ -1252,6 +1252,13 @@ module Sigfactory
     # : (Assigned::Code, Hash[String, String], Receivers::Hierarchy) -> Set[Symbol]
     def class_constants: (Assigned::Code, Hash[String, String], Receivers::Hierarchy) -> Set[Symbol]
 
+    # The last names of the constants whose list or table has a type for its
+    # elements. The type says that no code changes the value or hands it on
+    # (ConstantElements), under the name on any owner.
+    # @rbs facts: Facts
+    # : (Facts) -> Set[Symbol]
+    def kept_lists: (Facts) -> Set[Symbol]
+
     # Whether an object of a class is no collection, and gives none to code
     # that takes it apart: each class and module above it is known up to
     # Object or a base class of Rails, and none of them is Enumerable.

@@ -2909,6 +2909,15 @@ module Sigfactory
       (names - ClosedWorld.constants_given(texts.values, names, beside: true)).to_set(&:to_sym)
     end
 
+    # The last names of the constants whose list or table has a type for its
+    # elements. The type says that no code changes the value or hands it on
+    # (ConstantElements), under the name on any owner.
+    # @rbs facts: Facts
+    #: (Facts) -> Set[Symbol]
+    def kept_lists(facts)
+      facts.held_constants.filter_map { |path, type| path.split("::").last&.to_sym if type.match?(LiteralConstants::HOLDING) }.to_set
+    end
+
     # Whether an object of a class is no collection, and gives none to code
     # that takes it apart: each class and module above it is known up to
     # Object or a base class of Rails, and none of them is Enumerable.
@@ -4980,7 +4989,7 @@ module Sigfactory
       filled = collections.filled(code, texts, exposed) if ENV["SIGFACTORY_FILLED_COLLECTIONS"] == "1"
       # A def that reads a changed collection keeps its types where the
       # checker can be told that the elements are in doubt.
-      widened = Widened.new(constants: class_constants(code, apart.merge(texts), hierarchy), apart: lone_objects(hierarchy, elsewhere))
+      widened = Widened.new(constants: class_constants(code, apart.merge(texts), hierarchy), kept: kept_lists(facts), apart: lone_objects(hierarchy, elsewhere))
       apart_writes = ENV["SIGFACTORY_COLLECTION_WRITES"] == "1"
       concerns = Assigned.concerns(code, facts.controllers, hierarchy)
       ahead = nil #: WrittenFirst?

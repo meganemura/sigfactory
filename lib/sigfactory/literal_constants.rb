@@ -54,6 +54,8 @@ module Sigfactory
     DURATION = "::ActiveSupport::Duration" #: String
     LIST = "::Array[untyped]" #: String
     TABLE = "::Hash[untyped, untyped]" #: String
+    # A list or a table whose elements have a type (holding).
+    HOLDING = /\A::(?:Array\[|Hash\[untyped, )(?!untyped\])/ #: Regexp
     SET = "::Set[untyped]" #: String
     PATH = "::Pathname" #: String
     # Active Support's names on every number, the ones on Integer alone, and
