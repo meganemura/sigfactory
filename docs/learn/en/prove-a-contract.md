@@ -95,7 +95,7 @@ def replace : Value → Option Value
 
 ## 3. Prove it by cases
 
-**Haru**: The type that goes into the RBS is `(Customer | false)?`. The model also has to say which values that type holds.
+**Haru**: As a type, that sentence is `(Customer | false)?`. The model also has to say which values that type holds.
 
 ::: pin
 ```lean
@@ -209,7 +209,7 @@ theorem assigned_is_taken
 **Sora**: `false` is not there.
 
 **Haru**: Well spotted. We do not try `false`. Rails lets it through today, and a newer Rails raises another exception for it.
-The type we write takes `false`. So what the theorem says holds in both.
+The theorem counts `false` among the values that may come back. So what it says holds in both.
 
 **Haru**: What we saw becomes a Lean file, called a **certificate**. This is a short one.
 
@@ -248,10 +248,13 @@ is false
 **Haru**: Last, your app. Turn on `infer_types` and the experimental switch from chat 9 (`SIGFACTORY_INTERFACES=1`). Then the argument of `place` gets this type.
 
 ```rbs
-def place: (
-    (::Customer | false)? customer
-  ) -> …
+def place:
+    (::Customer? customer) -> …
 ```
+
+**Sora**: Where did `false` go?
+
+**Haru**: The theorem gives `(Customer | false)?`. But in the RBS that sigfactory writes, `create!` does not take `false`. `place` only passes the value on, so its type follows that.
 
 ```
 app/services/till.rb:4:21: [error]

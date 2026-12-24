@@ -444,6 +444,8 @@ def self.check_scripts = @check_scripts
       facts[:test_libraries] = declared && test_libraries(asked["test_libraries"], reader, declared, (_ = facts[:outside]) || [], missing)
       facts[:rake_files] = declared && rake_files(asked["rake_files"], reader, declared, (_ = facts[:outside]) || [], missing)
       facts[:required_constants] = (_ = required_constants(asked["requires"] || [], reader, declared ? missing : []))
+      # Beside the facts, where a run keeps what it can make again.
+      cache = File.join(File.dirname(path), "cache/libraries.json")
       facts[:library_calls] = {}
       facts[:library_runs] = nil
       sent = asked["library_calls"] || [] #: Array[String]
@@ -454,7 +456,7 @@ def self.check_scripts = @check_scripts
         outside = outside(root, required, bundled)
         texts = bundled.select { |_, runs| runs }.keys | outside
         facts[:library_calls] = (_ = library_calls(sent, texts)) unless sent.empty?
-        facts[:library_runs] = library_runs(taking(namespaces) | checked, texts | other_library_files(root)) if checked
+        facts[:library_runs] = library_runs(taking(namespaces) | checked, texts | other_library_files(root), LibraryCache.new(cache)) if checked
         facts[:inputs] = inputs.and(root, unpinned(root, required, outside)).to_h
       end
       facts[:library_files] = declared && library_files(asked["library_files"], reader, declared, (_ = facts[:outside]) || [])
@@ -463,8 +465,8 @@ def self.check_scripts = @check_scripts
       facts[:core_places] = asked["core_places"] && { asked: asked["core_places"].fetch("asked"), replaced: replaced_core(asked["core_places"].fetch("methods")) }
       # After all of the library code: a part of it may add a method to nil.
       facts[:nil_answers] = nil_answers
-      facts[:every_answers] = answers = (_ = every_answers(root, models)) #: Hash[String, Hash[Symbol, untyped]]
-      facts[:name_definers] = name_definers(root, answers.keys | answers.each_value.flat_map { _1.fetch(:leans) })
+      facts[:every_answers] = answers = (_ = every_answers(root, models, cache)) #: Hash[String, Hash[Symbol, untyped]]
+      facts[:name_definers] = name_definers(root, answers.keys | answers.each_value.flat_map { _1.fetch(:leans) }, cache)
       File.write(path, JSON.generate(facts))
     end
 
@@ -3596,8 +3598,9 @@ def self.check_scripts = @check_scripts
     # after every class of Rails is.
     # @rbs root: String
     # @rbs models: Array[untyped]
-    #: (String, Array[untyped]) -> Hash[String, Hash[Symbol, untyped]]
-    def self.every_answers(root, models)
+    # @rbs cache: String
+    #: (String, Array[untyped], String) -> Hash[String, Hash[Symbol, untyped]]
+    def self.every_answers(root, models, cache)
       require_relative "every_answer"
       columns = {} #: Hash[String, String]
       models.each do |klass|
@@ -3616,7 +3619,7 @@ def self.check_scripts = @check_scripts
       end
       # sigfactory's own classes leave with this process.
       modules = self.modules.reject { ask(_1, :name).to_s.start_with?("Sigfactory::") } #: Array[Module]
-      EveryAnswer.new(modules, columns: columns, files: files_to_come(root), own: ->(path) { (file = real(path)) ? file.start_with?(own) && gems.none? { file.start_with?(_1.first) && _1.first != own } : false }) { |path| shown.call(real(path) || path) }.answers.transform_values(&:to_h)
+      EveryAnswer.new(modules, columns: columns, files: files_to_come(root), own: ->(path) { (file = real(path)) ? file.start_with?(own) && gems.none? { file.start_with?(_1.first) && _1.first != own } : false }, cache: LibraryCache.new(cache)) { |path| shown.call(real(path) || path) }.answers.transform_values(&:to_h)
     end
 
     # The Ruby files of the libraries that this process has not loaded and
@@ -3645,8 +3648,9 @@ def self.check_scripts = @check_scripts
     # handed, which may be one of the asked ones (NameDefiners).
     # @rbs root: String
     # @rbs asked: Array[String]
-    #: (String, Array[String]) -> Array[Hash[Symbol, untyped]]
-    def self.name_definers(root, asked)
+    # @rbs cache: String
+    #: (String, Array[String], String) -> Array[Hash[Symbol, untyped]]
+    def self.name_definers(root, asked, cache)
       require_relative "name_definers"
       gems = Gem.loaded_specs.values.filter_map { |spec| (dir = real(spec.full_gem_path)) && ["#{dir}/", spec.name] }
       own = "#{real(root)}/"
@@ -3666,7 +3670,7 @@ def self.check_scripts = @check_scripts
       within = mine.grep(Class).flat_map { |mod| ask(mod, :ancestors) }.filter_map { ask(_1, :name) }.to_set
       plain = [Class, Module].flat_map { ask(_1, :ancestors) }
       extended = modules.flat_map { |mod| ask(ask(mod, :singleton_class), :ancestors) }.uniq.reject { ask(_1, :singleton_class?) || plain.include?(_1) }.filter_map { ask(_1, :name) }.to_set
-      NameDefiners.new(files_that_run(root), asked) { |file| gems.select { file.start_with?(_1.first) }.max_by { _1.first.size }&.last || "ruby" }.definers(within, extended).map(&:to_h)
+      NameDefiners.new(files_that_run(root), asked, cache: LibraryCache.new(cache)) { |file| gems.select { file.start_with?(_1.first) }.max_by { _1.first.size }&.last || "ruby" }.definers(within, extended).map(&:to_h)
     end
 
     # The belongs_to associations of each model whose writer is Active
@@ -3758,12 +3762,15 @@ def self.check_scripts = @check_scripts
       lookup = Module.instance_method(:instance_method)
       under = Module.instance_method(:<=)
       modules = ObjectSpace.each_object(Module).to_a
+      # Most of the methods belong to a few classes.
+      below = {} #: Hash[Module, Array[Module]]
+      below.compare_by_identity
       methods.sort.to_h do |key|
         path, kind, name = key.delete_prefix("::").partition(/[#.]/)
         owner = Object.const_get(path)
         owner = owner.singleton_class if kind == "."
         ours = lookup.bind_call(owner, name)
-        holders = owner.equal?(Kernel) ? [owner] : modules.select { under.bind_call(_1, owner) }
+        holders = owner.equal?(Kernel) ? [owner] : (below[owner] ||= modules.select { under.bind_call(_1, owner) })
         answers = holders.filter_map do |holder|
           method = lookup.bind_call(holder, name)
           next if method.owner.equal?(ours.owner) && own.call(method)
@@ -3874,23 +3881,41 @@ def self.check_scripts = @check_scripts
     # The first place in the files of the libraries that may run each of the
     # methods with what it passes (LibraryNames), nil where none does.
     # @rbs methods: Array[[String, Array[[String, String?]]]]
+    # What one method gets does not hang on the others, so each answer is kept
+    # by the method, under all the texts in their order, and a boot after a
+    # change of the app reads them for the methods that are new.
     # @rbs files: Array[String]
-    #: (Array[[String, Array[[String, String?]]]], Array[String]) -> Array[Hash[Symbol, untyped]]
-    def self.library_runs(methods, files)
+    # @rbs cache: LibraryCache
+    #: (Array[[String, Array[[String, String?]]]], Array[String], LibraryCache) -> Array[Hash[Symbol, untyped]]
+    def self.library_runs(methods, files, cache)
       require_relative "library_names"
-      left = methods.group_by(&:first).transform_values { |rows| rows.map(&:last) }
-      found = {} #: Hash[[String, Array[[String, String?]]], String]
+      key = LibraryCache.key(File.join(__dir__.to_s, "library_names.rb"))
+      LibraryCache.add(key, File.binread(File.join(__dir__.to_s, "closed_world.rb")))
+      files.each do |file|
+        LibraryCache.add(key, File.extname(file))
+        LibraryCache.add(key, File.binread(file))
+      end
+      known = (cache.read("library_runs", key.hexdigest) || []).to_h #: Hash[[String, Array[[String, String?]]], [Integer, Integer]?]
+      left = methods.reject { known.key?(_1) }.group_by(&:first).transform_values { |rows| rows.map(&:last) }
+      unless left.empty?
+        files.each_with_index do |file, index|
+          LibraryNames.in(File.read(file, encoding: "UTF-8"), File.extname(file), left).each do |(name, parameters), line|
+            known[[name, parameters]] = [index, line]
+            left[name] = left.fetch(name) - [parameters]
+            left.delete(name) if left.fetch(name).empty?
+          end
+          break if left.empty?
+        end
+        cache.write("library_runs", key.hexdigest, methods.map { [_1, known[_1]] })
+      end
       gems = Gem.loaded_specs.values.filter_map { |spec| (dir = real(spec.full_gem_path)) && ["#{dir}/", spec.name] }.sort_by { -_1.first.to_s.size } #: Array[[String, String]]
       gems += RbConfig::CONFIG.values_at("rubylibdir", "vendorlibdir", "sitelibdir").filter_map { real(_1.to_s) }.map { ["#{_1}/", "ruby"] }
-      files.each do |file|
-        LibraryNames.in(File.read(file, encoding: "UTF-8"), File.extname(file), left).each do |(name, parameters), line|
-          home = gems.find { file.start_with?(_1.first) } || ["#{File.dirname(file)}/", "a library"] #: [String, String]
-          found[[name, parameters]] = "#{home.last} #{file.delete_prefix(home.first)}#{":#{line}" if line.positive?}"
-          left[name] = left.fetch(name) - [parameters]
-          left.delete(name) if left.fetch(name).empty?
-        end
+      methods.sort_by(&:to_json).map do |name, parameters|
+        index, line = known[[name, parameters]]
+        file = files.fetch(index) if index
+        home = gems.find { file.start_with?(_1.first) } || ["#{File.dirname(file)}/", "a library"] if file #: [String, String]?
+        { name:, parameters: parameters.map(&:compact), place: ("#{home.last} #{file.delete_prefix(home.first)}#{":#{line}" if line.to_i.positive?}" if file && home) }
       end
-      methods.sort_by(&:to_json).map { |name, parameters| { name:, parameters: parameters.map(&:compact), place: found[[name, parameters]] } }
     end
 
     # The files of the bundle and of Ruby that are not Ruby files and may

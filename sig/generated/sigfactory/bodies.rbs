@@ -54,12 +54,14 @@ module Sigfactory
 
       attr_reader encoding(): Encoding
 
-      def self.new: (Array[Method] defs, Hash[String, Prism::DefNode] nodes, Encoding encoding) -> instance
-                  | (defs: Array[Method], nodes: Hash[String, Prism::DefNode], encoding: Encoding) -> instance
+      attr_reader root(): Prism::Node
 
-      def self.members: () -> [ :defs, :nodes, :encoding ]
+      def self.new: (Array[Method] defs, Hash[String, Prism::DefNode] nodes, Encoding encoding, Prism::Node root) -> instance
+                  | (defs: Array[Method], nodes: Hash[String, Prism::DefNode], encoding: Encoding, root: Prism::Node) -> instance
 
-      def members: () -> [ :defs, :nodes, :encoding ]
+      def self.members: () -> [ :defs, :nodes, :encoding, :root ]
+
+      def members: () -> [ :defs, :nodes, :encoding, :root ]
     end
 
     # Every def of a source, in the order it is written. A text is read

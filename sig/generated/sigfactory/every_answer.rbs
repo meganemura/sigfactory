@@ -152,6 +152,8 @@ module Sigfactory
 
     @own: ^(String) -> bool
 
+    @prepended: Hash[Module, bool]
+
     @leaning: Hash[String, String?]
 
     @bare: Hash[String, Set[String]]
@@ -168,6 +170,8 @@ module Sigfactory
 
     @modules: Array[Module]
 
+    @cache: LibraryCache
+
     # Every class and module of the process. shown gives a path as the facts
     # may hold it. columns are the attributes of the models, each with one
     # that has it: Active Record writes `present?` for a column named present
@@ -179,8 +183,9 @@ module Sigfactory
     # @rbs &shown: (String) -> String
     # @rbs files: Array[String]
     # @rbs own: (^(String) -> bool)?
-    # : (Array[Module], ?columns: Hash[String, String], ?files: Array[String], ?own: (^(String) -> bool)?) { (String) -> String } -> void
-    def initialize: (Array[Module], ?columns: Hash[String, String], ?files: Array[String], ?own: (^(String) -> bool)?) { (String) -> String } -> void
+    # @rbs cache: LibraryCache
+    # : (Array[Module], ?columns: Hash[String, String], ?files: Array[String], ?own: (^(String) -> bool)?, ?cache: LibraryCache) { (String) -> String } -> void
+    def initialize: (Array[Module], ?columns: Hash[String, String], ?files: Array[String], ?own: (^(String) -> bool)?, ?cache: LibraryCache) { (String) -> String } -> void
 
     # The names as a text writes them, and the forms by which a file may give
     # a value another body of one. Nearly every file calls some of them.
@@ -245,6 +250,10 @@ module Sigfactory
     # The bodies of each name in the files that are not loaded. A class below
     # one without Ruby's own methods, whose text may stand in another file,
     # answers the names by its method_missing too.
+    #
+    # Most files give no body, and which ones do hangs on their
+    # texts alone, so the ones that gave none on the last boot are not parsed
+    # again.
     # : () -> Hash[String, Array[Later]]
     def later: () -> Hash[String, Array[Later]]
 
@@ -324,6 +333,12 @@ module Sigfactory
     # @rbs method: UnboundMethod?
     # : (Module, UnboundMethod?) -> Array[UnboundMethod]
     def own: (Module, UnboundMethod?) -> Array[UnboundMethod]
+
+    # Whether a module stands in front of the module itself. Each is asked
+    # once and not once a name, since the list of ancestors is long.
+    # @rbs mod: Module
+    # : (Module) -> bool
+    def prepended?: (Module) -> bool
 
     # The place of a body, other than Ruby's own, that may run where a body
     # ends with a call of the name, nil for none. For a name of LEANED every
