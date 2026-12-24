@@ -51,7 +51,8 @@
           "path": "lib/active_job/configured_job.rb",
           "key": "ActiveJob::ConfiguredJob#perform_later@0",
           "bodies": [
-            "05d6436c08c9ca8017a3e3deff498fec6f57787f3797460ab21ebab0b627fa8b"
+            "05d6436c08c9ca8017a3e3deff498fec6f57787f3797460ab21ebab0b627fa8b",
+            "64526058a18f0f1ad40ebe813581796857182e6c49d030fe49c9687b53e7a539"
           ],
           "where_loaded": false,
           "where_written": false
@@ -183,7 +184,8 @@
           "path": "lib/active_job/configured_job.rb",
           "key": "ActiveJob::ConfiguredJob#perform_later@0",
           "bodies": [
-            "05d6436c08c9ca8017a3e3deff498fec6f57787f3797460ab21ebab0b627fa8b"
+            "05d6436c08c9ca8017a3e3deff498fec6f57787f3797460ab21ebab0b627fa8b",
+            "64526058a18f0f1ad40ebe813581796857182e6c49d030fe49c9687b53e7a539"
           ],
           "where_loaded": false,
           "where_written": false

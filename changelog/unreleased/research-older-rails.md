@@ -1,0 +1,1 @@
+- Many more types of Rails' own methods are written on Rails 8.0 and 7.2, such as those of relations, records, time zones, and jobs. Before, most were left untyped there, since the bodies of those versions had not been read.

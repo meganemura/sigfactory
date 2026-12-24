@@ -43,7 +43,8 @@ module Contracts
       ],
       "lib/active_job/configured_job.rb" => [
         "ActiveJob::ConfiguredJob#perform_now: @job_class.new(...).set(@options).perform_now",
-        "ActiveJob::ConfiguredJob#perform_later: job = @job_class.new(...)"
+        ["ActiveJob::ConfiguredJob#perform_later: job = @job_class.new(...)",
+         "ActiveJob::ConfiguredJob#perform_later: @job_class.new(...).enqueue @options"]
       ],
       "lib/active_job/arguments.rb" => [
         "ActiveJob::Arguments#serialize: arguments.map { |argument| serialize_argument(argument) }",

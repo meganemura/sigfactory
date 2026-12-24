@@ -32,6 +32,7 @@
           "path": "lib/active_record/token_for.rb",
           "key": "ActiveRecord::TokenFor::RelationMethods#find_by_token_for@0",
           "bodies": [
+            "6ff478b7b32a2ef793456ca7f24805ecfa00953bc0ff503d35de4fe2f02f71d1",
             "95eaad5114e32f3cb9889257ffa9826f849244fcea3723ebf64330ad6d70a5ea"
           ],
           "where_loaded": false,
@@ -143,6 +144,7 @@
           "path": "lib/active_record/token_for.rb",
           "key": "ActiveRecord::TokenFor::RelationMethods#find_by_token_for@0",
           "bodies": [
+            "6ff478b7b32a2ef793456ca7f24805ecfa00953bc0ff503d35de4fe2f02f71d1",
             "95eaad5114e32f3cb9889257ffa9826f849244fcea3723ebf64330ad6d70a5ea"
           ],
           "where_loaded": false,
@@ -254,6 +256,7 @@
           "path": "lib/active_record/token_for.rb",
           "key": "ActiveRecord::TokenFor::RelationMethods#find_by_token_for@0",
           "bodies": [
+            "6ff478b7b32a2ef793456ca7f24805ecfa00953bc0ff503d35de4fe2f02f71d1",
             "95eaad5114e32f3cb9889257ffa9826f849244fcea3723ebf64330ad6d70a5ea"
           ],
           "where_loaded": false,
@@ -365,6 +368,7 @@
           "path": "lib/active_record/token_for.rb",
           "key": "ActiveRecord::TokenFor::RelationMethods#find_by_token_for@0",
           "bodies": [
+            "6ff478b7b32a2ef793456ca7f24805ecfa00953bc0ff503d35de4fe2f02f71d1",
             "95eaad5114e32f3cb9889257ffa9826f849244fcea3723ebf64330ad6d70a5ea"
           ],
           "where_loaded": false,
@@ -486,7 +490,8 @@
           "path": "lib/active_record/signed_id.rb",
           "key": "ActiveRecord::SignedId::ClassMethods#signed_id_verifier@0",
           "bodies": [
-            "39c0ed3aa97a762ef7a8a7bdbb959818df58cf1728ded3f30a644c83c6ec29ac"
+            "39c0ed3aa97a762ef7a8a7bdbb959818df58cf1728ded3f30a644c83c6ec29ac",
+            "fcfa300d0bc67004f7706328ac29eb8cc65cfcd325bd40519500480e05be81bd"
           ],
           "where_loaded": false,
           "where_written": false

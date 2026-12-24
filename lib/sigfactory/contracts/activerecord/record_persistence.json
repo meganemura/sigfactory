@@ -1516,7 +1516,8 @@
           "path": "lib/active_record/persistence.rb",
           "key": "ActiveRecord::Persistence#update_column@0",
           "bodies": [
-            "43e01fd610d00627f9afe459e36558b6530091b1597bd55fc76236352927fb45"
+            "43e01fd610d00627f9afe459e36558b6530091b1597bd55fc76236352927fb45",
+            "566fdb7f21d397c655a79d99715ff875fdf1cad3bfe91d30b1703057e7767b4d"
           ],
           "where_loaded": false,
           "where_written": false

@@ -761,6 +761,7 @@
           "path": "lib/active_record/signed_id.rb",
           "key": "ActiveRecord::SignedId::ClassMethods#find_signed!@0",
           "bodies": [
+            "58a4f5753abeedc19a866d03a9b6d37e864deadfa2e0326645fd821174090d97",
             "94d58d3f527a3be6a106a890d060e4dc35d3c6ae05a9f9703c522bbd3b69eb6f"
           ],
           "where_loaded": false,

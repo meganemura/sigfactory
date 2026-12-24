@@ -28,9 +28,10 @@ module Contracts
       "lib/active_job/core.rb" => ["ActiveJob::Core::ClassMethods#set: ConfiguredJob.new(self, options)"],
       "lib/active_job/configured_job.rb" => [
         "ActiveJob::ConfiguredJob#initialize: @job_class = job_class",
-        "ActiveJob::ConfiguredJob#perform_later: job = @job_class.new(...)",
-        "ActiveJob::ConfiguredJob#perform_later: enqueue_result = job.enqueue(@options)",
-        "ActiveJob::ConfiguredJob#perform_later: enqueue_result"
+        [["ActiveJob::ConfiguredJob#perform_later: job = @job_class.new(...)",
+          "ActiveJob::ConfiguredJob#perform_later: enqueue_result = job.enqueue(@options)",
+          "ActiveJob::ConfiguredJob#perform_later: enqueue_result"],
+         ["ActiveJob::ConfiguredJob#perform_later: @job_class.new(...).enqueue @options"]]
       ],
       "lib/active_job/enqueuing.rb" => [
         "ActiveJob::Enqueuing#enqueue: if successfully_enqueued?",
