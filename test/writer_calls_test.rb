@@ -29,6 +29,75 @@ class WriterCallsTest < Minitest::Test
     assert_nil why("class Box\n  attr_accessor :size\n  validates :size, presence: true\nend")
   end
 
+  # Each way by which a hash whose keys no text spells reaches a record later,
+  # through another name, or through the class above.
+  def test_the_ways_of_a_hash_beside_the_calls_that_fill
+    data = "::Hash[::String, untyped]"
+    held = ->(text, *rows) { why("#{BASE}#{text}", rows:) }
+
+    refute_nil held.("Box.all.where!(data)", [1, "where!", "Box.all", "::Box::ActiveRecord_Relation", data])
+    refute_nil held.("Box.all.merge(data)", [1, "merge", "Box.all", "::Box::ActiveRecord_Relation", data])
+    refute_nil held.("all.merge(data)", [1, "merge", "all", "untyped", data])
+    assert_nil held.("rows.merge(data)", [1, "merge", "rows", "::Hash[::String, untyped]", data]), "a merge of two hashes"
+    assert_nil held.("Box.all.merge(Lid.all)", [1, "merge", "Box.all", "::Box::ActiveRecord_Relation", "::Lid::ActiveRecord_Relation"]), "a merge of two relations"
+    refute_nil held.("Box.with_options(data) { |one| one.new }")
+    assert_nil held.("with_options(on: :go) { validates :label }")
+    refute_nil held.("kinds.each { |kind| kind.new(data) }", [1, "new", "kind", "singleton(::ApplicationRecord)", data])
+    refute_nil held.("kinds.each { |kind| kind.new(data) }", [1, "new", "kind", "::Class", data])
+    assert_nil held.("kinds.each { |kind| kind.new(data) }", [1, "new", "kind", "singleton(::Lid)", data]), "a class beside it"
+  end
+
+  def test_a_string_that_runs_as_code_spells_its_words
+    assert_equal "a hash may hand it to size= by the name at a.rb:1", why("eval(\"Box.new(size: 1)\")")
+    assert_equal "the code that instance_eval runs at a.rb:1 hands on the name of a method that fills an object from a hash", why("box.instance_eval(\"go(\#{name})\")")
+    assert_nil why("puts(\"the size of it\")")
+    assert_nil why("box.instance_eval { go }")
+  end
+
+  # The parameters of a request hold only what a text permits by name.
+  def test_a_name_that_is_permitted_and_not_spelled_opens_the_parameters
+    given = ->(text) { why("#{BASE}#{text}; Box.new(kept)", rows: [[1, "new", "Box", "singleton(::Box)", "::ActionController::Parameters"]]) }
+
+    assert_nil given.("kept = params.permit(:label)")
+    assert_nil given.("expect(box).to be")
+    ["params.permit(*names)", "params.permit(names)", "params.expect(box: names)", "params.permit(box: {})", "params.public_send(:permit, *names)"].each { |text| refute_nil given.(text), text }
+  end
+
+  # A key that no text spells may join the parameters after `permit`, also
+  # through another name of them, whose type the checker may not know.
+  def test_a_key_added_to_permitted_parameters_opens_them
+    request = "::ActionController::Parameters"
+    given = ->(text, *rows) { why("#{BASE}#{text}; Box.new(kept)", rows: [[1, "new", "Box", "singleton(::Box)", request], *rows]) }
+
+    refute_nil given.("kept = held.merge(data)", [1, "merge", "held", request, "untyped"])
+    assert_nil given.("kept = held.merge(label: 1)", [1, "merge", "held", request, "::Hash[::Symbol, ::Integer]"])
+    assert_nil given.("rows.merge(data)", [1, "merge", "rows", "::Hash[::String, untyped]", "untyped"]), "a hash"
+    refute_nil given.("rows.merge!(data)", [1, "merge!", "rows", "untyped", "untyped"])
+    refute_nil given.("held[name] = 1", [1, "[]=", "held", request, "untyped"])
+    refute_nil given.("held[name] ||= 1", [1, "[]=", "held", request, "untyped"])
+    assert_nil given.("held[:label] = 1", [1, "[]=", "held", request, ":label"])
+    refute_nil given.("held.transform_keys { name }", [1, "transform_keys", "held", request, nil])
+  end
+
+  def test_a_record_known_by_a_module_of_rails
+    data = "::Hash[::String, untyped]"
+    held = ->(type, name = "update") { why("one.#{name}(data)", rows: [[1, name, "one", type, data]]) }
+
+    %w[::ActiveRecord::Persistence ::ActiveModel::AttributeAssignment ::ActiveRecord::Relation ::ActiveRecord::Persistence::ClassMethods].each { |type| refute_nil held.(type), type }
+    refute_nil held.("::ActiveRecord::Relation", "merge")
+    %w[::Redis ::ActiveRecord::ConnectionAdapters::AbstractAdapter ::ActiveRecord::Result].each { |type| assert_nil held.(type), type }
+  end
+
+  def test_merge_and_with_options_by_another_way
+    data = "::Hash[::String, untyped]"
+    refute_nil why("Box.all.public_send(:merge, data)", rows: [[1, "public_send", "Box.all", "::Box::ActiveRecord_Relation", data]])
+    refute_nil why("list.map(&Box.all.method(:merge))")
+    refute_nil why("Box.public_send(:with_options, data) { |one| one.new }")
+    refute_nil why("Box.all.merge({ create_with: data })", rows: [[1, "merge", "Box.all", "::Box::ActiveRecord_Relation", "::Hash[::Symbol, untyped]"]])
+    refute_nil why("list.reduce(:merge)", rows: [[1, "reduce", "list", "::Array[untyped]", ":merge"]])
+    assert_nil why("list.reduce(:merge)", rows: [[1, "reduce", "list", "::Array[::Hash[::Symbol, ::Integer]]", ":merge"]])
+  end
+
   def test_with_and_a_factory_write_to_an_object_of_any_class
     # What the libraries mix into every object writes no attribute, and another module may.
     every = %w[Object PP::ObjectMixin ActiveSupport::Tryable ActiveSupport::ToJsonWithActiveSupportEncoder JSON::GeneratorMethods Kernel BasicObject]
@@ -56,6 +125,30 @@ class WriterCallsTest < Minitest::Test
       assert_equal named, plain.("FactoryBot.define { factory(:lid) { size { 1 }; #{call} } }"), call
     end
     assert_nil plain.("class Lid; belongs_to :box; end; FactoryBot.define { factory(:lid) { size { 1 }; initialize_with { shelf.box } } }")
+  end
+
+  # Ruby's reader of a command line writes the options to what `into:` gives,
+  # and to no object of the app without it.
+  def test_a_reader_of_a_command_line_builds_only_into_an_object
+    named = "a hash may hand it to size= by the name at a.rb:1"
+    plain = ->(text) { why("row = { size: 1 }; parser = OptionParser.new { |o| o.on(\"--size N\") { row[:size] = it } }; #{text}", above: ["Object"]) }
+    ["parser.parse!", "parser.parse!(ARGV)", "rest = parser.order(ARGV); go(**row)", "parser.parse!(ARGV, exact: true)", "row = ARGV.getopts(\"s:\")"].each do |text|
+      assert_nil plain.(text), text
+    end
+    ["parser.parse!(into: box)", "parser.order!(ARGV, **row)", "def go(...) = parser.parse!(...)", "parser.send(name, **row)", "go(into: box)",
+     "class OptionParser; alias go parse!; end", "class OptionParser; alias_method :go, :parse!; end", "class OptionParser; alias_method :go, name; end",
+     "class Own < OptionParser; def parse!(*all) = super(*all, **row); end", "parser.method(:parse!).call(ARGV, **row)"].each do |text|
+      assert_equal named, plain.(text), text
+    end
+  end
+
+  def test_the_text_that_says_what_a_test_is_about_names_no_attribute
+    %w[describe context it scenario].each { |call| assert_nil why("#{call}(\"size\") { Box.new }"), call }
+    named = "a hash may hand it to size= by the name at a.rb:1"
+    ["describe(\"box\") { Box.new(\"size\" => 1) }", "describe(\"box\", size: 1) { Box.new }", "describe(:size) { Box.new }", "describe(\"size\")", "box.it(\"size\") { 1 }",
+     "def it(name) = Box.new(name => 1); it(\"size\") { 1 }"].each do |text|
+      assert_equal named, why(text), text
+    end
   end
 
   def test_a_reader_called_in_a_method_names_no_attribute_of_a_factory
@@ -207,12 +300,59 @@ class WriterCallsTest < Minitest::Test
     assert_nil why("Cap = Struct.new(:depth) { def deep = depth }; Cap.new(row)")
     ["class Lid < ApplicationRecord; send(:accepts_nested_attributes_for, :box); end", "#{lid}class Desk; Lid.accepts_nested_attributes_for(:box); end",
      "#{lid}class Desk; [Lid].each { |one| one.accepts_nested_attributes_for(:box) }; end", "class Lid; class << self; delegate :new, to: :Box; end; end",
-     "class Lid; extend Forwardable; singleton_class.def_delegators :Box, :new; end", "class Lid; def self.method_missing(name, *all) = Box.public_send(name, *all); end",
+     "class Lid; extend Forwardable; singleton_class.def_delegators :Box, :new; end", "class Lid; def self.method_missing(name, *all) = Box.go(name, *all); end",
      "class Lid; delegate_missing_to :box; end", "class Lid < SimpleDelegator; end", "class Lid < Gem::Base; end", "class Lid; extend Gem::Forwards; end",
-     "module Lid; def self.method_missing(name, *all) = Box.public_send(name, *all); end"].each { |text| assert_equal HELD, why("#{base}#{text}; Lid.new(row)"), text }
+     "module Lid; def self.method_missing(name, *all) = Box.go(name, *all); end"].each { |text| assert_equal HELD, why("#{base}#{text}; Lid.new(row)"), text }
     # The checker's own word for the receiver says no more than the constant.
     rows = [[1, "new", "const", "singleton(::Lid)", "untyped"]]
     assert_equal HELD, why("class Lid; class << self; delegate :new, to: :Box; end; end; Lid.new(row)", rows:)
+  end
+
+  # The methods that fill a record also run by a `super`, by a send, and by a
+  # name that is handed on, with no call of theirs in the text.
+  def test_a_call_under_another_name_fills_a_record
+    box = ->(body) { "class Box < ApplicationRecord; attr_accessor :size; #{body}; end" }
+    ["def initialize(text) = super(parse(text))", "def self.build(text) = super(parse(text))", "def initialize(row); row[text] = 1; super; end", "def initialize(row); row = other; super(row); end",
+     "def go(row) = public_send(:assign_attributes, row)", "def go(row) = public_send(name, row)", "def go = send(:update_attribute, name, 1)",
+     "def go(row); self.attributes, rest = row, 1; end", "def go(row) = [row].map(&method(:new))", "def go(row) = [row].map(&method(name))",
+     "def go(row) = [row].reduce(self, :update)", "def go(row) = to_enum(:create, row)", "alias make update", "alias_method :make, :update", "def go(row) = [row].each_with_index(&:update)",
+     "def go(one) = update_attribute([one].join, 1)", "def go(row) = lid.boxes_attributes = row", "def go(row) = Lid.new(boxes_attributes: [row])",
+     "def go(row) = Lid.new(\"boxes_attributes\" => { \"0\" => row })", "def go(row) = Lid.new(name => 1)"].each do |body|
+      refute_nil why("class Lid < ApplicationRecord; accepts_nested_attributes_for :boxes; end; #{box.(body)}", rows: [[1, "new", "const", "singleton(::Lid)"]]), body
+    end
+    ["def initialize(row) = super", "def initialize(row = {}) = super(row)", "def initialize(*all, **row); super(*all, **row); @lid = 1; end", "def initialize(...) = super(...)",
+     "def initialize(row) = super(colour: row)", "def go(row) = public_send(:lid, row)", "def go = public_send(:update, colour: 1)", "def go = lids.map(&:build)", "def show = super", "def go(row) = request.method"].each do |body|
+      assert_nil why(box.(body)), body
+    end
+  end
+
+  def test_a_key_joined_from_parts_opens_the_writers_that_it_may_spell
+    held = /may hand it a hash whose keys no text spells/
+    text = "class Box < ApplicationRecord; def self.go(kind) = where(\"\#{kind}_id\": nil).new; end"
+    assert_nil why(text)
+    assert_match held, why(text, writer: "lid_id=").to_s
+    ["\"\#{kind}\": 1", "\"\#{kind}ze\": 1", "\"\#{kind}_attributes\": row", "\"\#{kind}_id\": 1, kind => 2", "\"\#{kind}_id\": 1, **row", "\"si\#{kind}\" => 1"].each do |keys|
+      assert_match held, why("class Box < ApplicationRecord; def self.go(kind, row) = new(#{keys}); end").to_s, keys
+    end
+  end
+
+  # Object#with writes to an object of any class, and a mock has a `with` of its own.
+  def test_a_with_whose_keys_no_text_spells_opens_every_writer
+    ["box.with(**row) { 1 }", "box.with(name => 1) { 1 }", "box.public_send(:with, **row)", "box.send(name, **row)", "def go(...) = box.with(...)"].each do |text|
+      assert_match(/may hand it to size= by a key that no text spells/, why(text, above: ["Object"]).to_s, text)
+    end
+    ["box.with(**{ size: 1 }) { 1 }", "box.with(\"size\" => 1)", "box.public_send(:with, size: 1)"].each do |text|
+      assert_equal "a hash may hand it to size= by the name at a.rb:1", why(text, above: ["Object"]), text
+    end
+    ["box.with(colour: 1) { 1 }", "expect(box).to receive(:go).with(**row)", "box.expects(:go).with(**row)"].each { |text| assert_nil why(text, above: ["Object"]), text }
+  end
+
+  # Ruby cannot load a script of a shell, whose `set` is a word of the shell's.
+  def test_a_set_in_a_script_of_a_shell_is_no_call
+    held = "the call of set at a.rb:3 may hand it a hash whose keys no text spells"
+    assert_nil why("#!/bin/bash\ntrap 'exit 1' EXIT\nset -e\n")
+    assert_equal held, why("#!/usr/bin/env ruby\ntrap 'exit 1' EXIT\nset -e\n")
+    assert_equal held, why("#!/bin/bash\n\nset row\n")
   end
 
   # A macro of a library may give the attribute a value by the name.

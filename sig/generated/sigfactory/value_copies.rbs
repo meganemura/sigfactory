@@ -1,0 +1,59 @@
+# Generated from lib/sigfactory/value_copies.rb with RBS::Inline
+
+module Sigfactory
+  # The copies in the app's texts (`leafable.dup`) that copy no class: of what
+  # an association of the record around them gives, or of what a private method
+  # of such a record takes where the texts show every call that hands it one.
+  # ClassNamed asks, since a copy of a class takes another name.
+  #
+  # A name alone says nothing: a Struct has a member of any name, and
+  # method_missing answers any. So the class around the copy counts, and the
+  # caller says which ones hold the association.
+  #
+  # Pure: texts in, places out. It knows Prism and nothing of files, Rails,
+  # or Steep.
+  module ValueCopies
+    # Where each copy that copies no class starts, by path. values has, for
+    # each association, the full names of the classes that hold it and of the
+    # modules that only such classes take. An object that runs a def of one of
+    # those holds the association, wherever the call of the def stands. The
+    # block says whether the booted app holds each method of a name as a
+    # private one.
+    # @rbs texts: Hash[String, String]
+    # @rbs values: Hash[String, Set[String]]
+    # : (Hash[String, String], Hash[String, Set[String]]) { (String) -> bool } -> Hash[String, Set[Integer]]
+    def self.scan: (Hash[String, String], Hash[String, Set[String]]) { (String) -> bool } -> Hash[String, Set[Integer]]
+
+    # The class or module that takes each def of a text, by where the def
+    # starts: the defs in the body of a class or a module, or handed to a call
+    # there as `private def` does. A def in a block may be another class's.
+    # @rbs text: String
+    # : (String) -> Hash[Integer, String]
+    def self.owners_in: (String) -> Hash[Integer, String]
+
+    # Each copy of what an association gives, in a def of a class that holds it
+    # and in no block, which may run on another object.
+    # @rbs text: String
+    # @rbs owners: Hash[Integer, String]
+    # @rbs values: Hash[String, Set[String]]
+    # : (String, Hash[Integer, String], Hash[String, Set[String]]) -> Array[Integer]
+    def self.own_copies: (String, Hash[Integer, String], Hash[String, Set[String]]) -> Array[Integer]
+
+    # Each copy of a parameter that nothing in its def writes again: the def,
+    # which takes no other kind of parameter, the place of the parameter, and
+    # where the copy starts.
+    # @rbs text: String
+    # : (String) -> Array[[Prism::DefNode, Integer, Integer]]
+    def self.taken_copies: (String) -> Array[[ Prism::DefNode, Integer, Integer ]]
+
+    # A text without the name of a method where it is defined, and where a call
+    # on self hands it a value at the place.
+    # @rbs text: String
+    # @rbs name: String
+    # @rbs index: Integer
+    # @rbs values: Set[String]
+    # @rbs defined: Integer?
+    # : (String, String, Integer, Set[String], Integer?) -> String
+    def self.without_calls: (String, String, Integer, Set[String], Integer?) -> String
+  end
+end

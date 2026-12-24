@@ -1672,6 +1672,9 @@ module Sigfactory
     MIXERS = %i[include extend prepend].freeze #: Array[Symbol]
     TRANSPLANTS = %i[instance_method public_instance_method].freeze #: Array[Symbol]
     HOOKED = %i[append_features prepend_features extend_object].freeze #: Array[Symbol]
+    # What makes a module of the methods of another one, which a class may then
+    # mix in by the name of the copy.
+    COPIES = %i[clone dup].freeze #: Array[Symbol]
     # Every name that a send may take to put a module's methods on an object.
     MIXING = (MIXERS + TRANSPLANTS + HOOKED + %i[unbind import_methods send public_send __send__ instance_eval class_eval module_eval eval instance_exec class_exec
                                                  module_exec method public_method singleton_method]).freeze #: Array[Symbol]
@@ -1682,7 +1685,8 @@ module Sigfactory
     # receiver, in a def or a block, by send, or in a string an eval runs
     # (a statement of a class or module body is the static one Outline
     # reads), and a method taken out of a module (instance_method, then
-    # bind, bind_call, or define_method with it; unbind of any method).
+    # bind, bind_call, or define_method with it; unbind of any method), and a
+    # module that the text copies.
     # known holds the offsets of the mixers the caller has from the booted
     # app (boot_mixers), which are left out.
     # @rbs text: String
@@ -1865,6 +1869,8 @@ module Sigfactory
             # The hooks that include, prepend, and extend call mix in their
             # receiver; import_methods copies its arguments into a refinement.
             found << [receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode) ? written(receiver) : nil, line]
+          elsif COPIES.include?(node.name) || (%i[send public_send __send__].include?(node.name) && COPIES.include?(name))
+            found << [written(receiver), line] if receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)
           elsif node.name == :import_methods
             modules.(args, line)
           elsif node.name == :unbind
