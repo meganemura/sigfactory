@@ -5,3 +5,4 @@
 - With types from bodies on, a module that is mixed into a class by a method (`def mix(owner) = owner.include(Kit)`) opens the arguments of the methods its `send(name)` may reach there. They were typed from the calls in sight before.
 - With types from bodies on, `prepend` on a local outside of `RSpec.configure` no longer takes the types of every `let` away, while no text hands the configuration of RSpec on.
 - `sigfactory init` reads an app with a controller right below `ActionController::Metal`.
+- With types from bodies on, `sigfactory check` keeps a test of a method that makes a URI of a text: after `link &&` or `if link.nil?`, `link.port` is not refused where `link` is `URI.parse(text) if text.present?`, with a `rescue` that gives nil too.

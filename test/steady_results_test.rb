@@ -66,6 +66,48 @@ class SteadyResultsTest < Minitest::Test
     end
   end
 
+  # A URI of a text is the same one again, and so is the nil of a text that
+  # is none. What gives another text, or does more in its rescue, is not.
+  def test_a_value_made_of_a_text_is_the_same_again
+    text = <<~'APP'
+      require "uri"
+
+      class Desk
+        def initialize(size)
+          @text = size > 1 ? "https://a" : ""
+          @tries = 0
+        end
+
+        def link
+          URI.parse(@text) if @text.size > 1
+        rescue URI::InvalidURIError
+          nil
+        end
+
+        def bare = (URI.parse(@text) if @text.size > 1)
+        def shuffled = (URI.parse(%w[a b].shuffle.join) if @text.size > 1)
+
+        def counted
+          URI.parse(@text) if @text.size > 1
+        rescue URI::InvalidURIError
+          @tries += 1
+          nil
+        end
+
+        def ok_link = link ? link.port : 0
+        def ok_bare = bare ? bare.port : 0
+        def no_shuffled = shuffled ? shuffled.port : 0
+        def no_counted = counted ? counted.port : 0
+      end
+
+      Desk.new(2)
+    APP
+    run_on(text) do |marked, refused, output|
+      assert_equal %w[bare link], marked, output
+      assert_equal %w[no_counted no_shuffled], refused, output
+    end
+  end
+
   # The mark lets the checker keep the test, so each change is ours to name,
   # and what sigfactory cannot read counts as one.
   def test_a_change_between_the_test_and_the_call_is_refused

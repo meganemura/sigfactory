@@ -47,6 +47,10 @@ module Sigfactory
 
     ENVIRONMENT_READS: Array[Symbol]
 
+    # What makes a value of a text alone, the same one for the same text: nil
+    # or an error comes again too.
+    MADE_OF_TEXT: Set[String]
+
     # The decisions with steady on each method that is, and pure on those of
     # them whose type has nil, where a caller's test needs it.
     # defs holds each def by the name of its method (`::Desk#note`), nil where

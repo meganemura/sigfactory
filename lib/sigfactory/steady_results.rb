@@ -51,6 +51,10 @@ module Sigfactory
     ENVIRONMENT = "::RBS::Unnamed::ENVClass" #: String
     ENVIRONMENT_READS = %i[[] fetch key? has_key? include? member?].freeze #: Array[Symbol]
 
+    # What makes a value of a text alone, the same one for the same text: nil
+    # or an error comes again too.
+    MADE_OF_TEXT = Set["::URI.parse"].freeze #: Set[String]
+
     # The decisions with steady on each method that is, and pure on those of
     # them whose type has nil, where a caller's test needs it.
     # defs holds each def by the name of its method (`::Desk#note`), nil where
@@ -143,8 +147,10 @@ module Sigfactory
         return true
       when Prism::StatementsNode, Prism::ParenthesesNode, Prism::IfNode, Prism::UnlessNode, Prism::ElseNode, Prism::AndNode, Prism::OrNode, Prism::ReturnNode,
            Prism::ArgumentsNode, Prism::ArrayNode, Prism::HashNode, Prism::KeywordHashNode, Prism::AssocNode, Prism::RangeNode, Prism::CaseNode, Prism::WhenNode,
-           Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode, Prism::EmbeddedStatementsNode, Prism::LocalVariableWriteNode
-        # What is around the parts reads and changes nothing itself.
+           Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode, Prism::EmbeddedStatementsNode, Prism::LocalVariableWriteNode,
+           Prism::BeginNode, Prism::RescueNode
+        # What is around the parts reads and changes nothing itself. What
+        # raises once raises again, so a rescue gives the same value too.
       when Prism::CallNode
         return false unless call?(node, path)
       when Prism::BlockNode
@@ -172,6 +178,8 @@ module Sigfactory
       return true if node.arguments.nil? && node.block.nil? && (reached == ["::Kernel#class"] || reached.all? { steady?(_1) })
       # The app may define a method on a class of Ruby's too.
       return false if node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode) || changes?(node.name) || reached.any? { @defs.key?(_1) }
+
+      return node.block.nil? && node.arguments&.arguments&.one? == true if reached.all? { MADE_OF_TEXT.include?(_1) }
 
       types = rows.map { _1.receiver_type.to_s }
       types.all? { value?(_1) } ||
