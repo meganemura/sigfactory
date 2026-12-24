@@ -54,7 +54,8 @@ module Sigfactory
       :arguments, #: Array[[String, String]]
       :keywords, #: Hash[String, String]
       :spread, #: String?
-      :placed #: PlacedArguments::Placed?
+      :placed, #: PlacedArguments::Placed?
+      :gives #: String?
     )
 
     class Call
@@ -69,8 +70,9 @@ module Sigfactory
       # @rbs keywords: Hash[String, String]
       # @rbs spread: String?
       # @rbs placed: PlacedArguments::Placed? -- what a splat leaves in its place, nil where that is not known
-      #: (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[String, String]], keywords: Hash[String, String], spread: String?, ?placed: PlacedArguments::Placed?) -> void
-      def initialize(path:, line:, name:, kind:, receiver:, receiver_type:, reached:, arguments:, keywords:, spread:, placed: nil) = super
+      # @rbs gives: String? -- the type of its result, nil where it holds for one overload alone or is not known
+      #: (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[String, String]], keywords: Hash[String, String], spread: String?, ?placed: PlacedArguments::Placed?, ?gives: String?) -> void
+      def initialize(path:, line:, name:, kind:, receiver:, receiver_type:, reached:, arguments:, keywords:, spread:, placed: nil, gives: nil) = super
     end
 
     # The methods a typed call reached. The checkers write the places of a
