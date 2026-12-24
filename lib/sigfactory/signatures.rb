@@ -3631,15 +3631,16 @@ module Sigfactory
       # @rbs owner: String
       # @rbs singleton: bool
       # @rbs method: String
-      #: (String, bool, String) -> bool
-      def library_above?(owner, singleton, method)
+      # @rbs but: Array[String] -- the classes and modules that do not count
+      #: (String, bool, String, ?but: Array[String]) -> bool
+      def library_above?(owner, singleton, method, but: [])
         side = singleton ? :singleton : :instance #: Symbol
         held = holders.fetch([owner, side], Set.new).to_a
         outer = singleton ? [] : mixed_outside(owner) #: Array[[String, Symbol]]
         return true if !singleton && namespace_named(owner)&.kind == "module" && outer.empty? && held.none? { |name, kind| kind == :singleton || namespace_named(name)&.kind != "module" }
 
         above = [[owner, side], *held].uniq.flat_map { |name, kind| ancestors_of(name, kind == :singleton) } + outer.flat_map { |name, kind| [[name, kind], *ancestors_of(name, kind == :singleton)] } #: Array[[String, Symbol]]
-        above.uniq.any? { |name, kind| outside?(name) && answers?(name, kind, method) }
+        above.uniq.any? { |name, kind| !but.include?(name) && outside?(name) && answers?(name, kind, method) }
       end
 
       # The classes and modules outside the app's code that mix the module

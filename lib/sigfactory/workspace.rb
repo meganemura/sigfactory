@@ -4354,6 +4354,11 @@ module Sigfactory
         end
       end
       tuples = {} #: Hash[[String, String, bool], [Integer, String]]
+      # What the methods hand their blocks (BlockTypes), and the decisions that
+      # settled with none of it.
+      yielded = texts.transform_values { BlockTypes.read(_1) }.reject { |_, (defs, _)| defs.empty? } #: Hash[String, [Array[BlockTypes::Found], String]]
+      yielding_texts = yielded
+      unhanded = nil #: Results::Decisions?
       # The same for the defs that give a new hash with its keys written out
       # (RecordEnds), and the names called again after a test.
       keyed = keyed_defs(project, texts, facts) #: Hash[[String, Integer, String], Array[Symbol]]
@@ -4609,7 +4614,7 @@ module Sigfactory
                                                                      fitted: fitted, defaults: (literals if @closed_world), kept: unshared) +
                       (@closed_world ? Parameters.decide_public(publics, reached + paged, names + page_names, unread_words.merge(unchecked), defaults: literals, kept: unshared) : []),
           interfaces: [],
-          blocks: []
+          blocks: decisions.blocks
         )
         found = found.with(methods: found.methods.map { |row| (takes = row.singleton ? nil : handing[[row.owner, row.name]]) ? row.with(takes:) : row },
                            parameters: found.parameters.reject { handing.key?([_1.owner, _1.method]) } + delegate_rests(delegations, handing, undelegated, writer))
@@ -4654,6 +4659,19 @@ module Sigfactory
             last = rounds + ROUNDS
             next
           end
+          # A block's own code may settle more once the checker knows what it is
+          # handed, and that is asked again under what then settles, until the
+          # types that the decisions stand on are the ones that they give.
+          handed_now = handed_blocks(decisions, methods, opened.reject { in_blocks.include?("#{_1.path}:#{_1.line}") }, texts, writer, project, doubted | held_back, called, local_notes.notes, yielded)
+          project.locals_at(local_notes.notes)
+          handed_now = handed_now.reject { |row| row.types.all?("untyped") }
+          if handed_now.to_set != decisions.blocks.to_set
+            last = rounds + ROUNDS if unhanded.nil?
+            unhanded ||= decisions
+            earlier = nil
+            decisions = decisions.with(blocks: handed_now)
+            next
+          end
           decisions = decisions.with(variables: Results.explain_concerns(decisions.variables, assignments, concerns))
           if ENV["SIGFACTORY_CORE_IVAR"] == "1"
             decisions = decisions.with(
@@ -4684,6 +4702,14 @@ module Sigfactory
         # last one's again: a type that takes its own reason away comes and
         # goes, and more rounds settle nothing.
         circles = named_same && !again && !earlier.nil? && Results.settled?(earlier, found)
+        if (rounds >= last || circles) && unhanded && !yielded.empty?
+          # What the blocks are handed did not settle, so nothing stands on it.
+          decisions = unhanded
+          yielded = {}
+          earlier = nil
+          last = rounds + ROUNDS
+          next
+        end
         if rounds >= last || circles
           # The types that still moved are not ones the checker accepted
           # the code at, so only the ones two rounds agree on stand.
@@ -4700,6 +4726,8 @@ module Sigfactory
         methods: decisions.methods.map { (type = _1.type) ? _1.with(type: RecordEnds.as_rbs(type)) : _1 }
       ) unless records.empty?
       project.widened_at({})
+      # with_blocks writes them again, once a check speaks against none.
+      decisions = decisions.with(blocks: []) unless decisions.blocks.empty?
       hinted = lambda do |tried|
         next [] unless check
 
@@ -4736,7 +4764,7 @@ module Sigfactory
       decisions = with_literals(decisions, methods, opened, texts, &hinted) if check && ENV["SIGFACTORY_LITERAL_RESULTS"] == "1"
       decisions = with_same(decisions, methods, opened, texts, writer, facts, &hinted) if check
       decisions = with_lost_keys(decisions, methods, opened, texts, &hinted) if check && ENV["SIGFACTORY_LOST_KEYS"] == "1"
-      decisions = with_blocks(decisions, ruled, methods, opened.reject { in_blocks.include?("#{_1.path}:#{_1.line}") }, texts, writer, project, doubted | held_back, called, local_notes.notes, &hinted) if check
+      decisions = with_blocks(decisions, ruled, methods, opened.reject { in_blocks.include?("#{_1.path}:#{_1.line}") }, texts, writer, project, doubted | held_back, called, local_notes.notes, yielding_texts, &hinted) if check
       decisions = steadied(decisions, methods, opened, called, texts, readers, declared, facts) if seen
       marked = write_wanted(needed(writer.files_for(decisions, hypotheses: @hypotheses), facts, declared, outlines, decisions, writes, project))
       project.reread_signatures(marked) unless marked.empty?
@@ -5256,17 +5284,53 @@ module Sigfactory
     # @rbs doubted: Set[[String, Integer]] -- the lines where the checker may read a value wrong, and of the defs that hold one
     # @rbs calls: Array[Parameters::Call]
     # @rbs notes: Hash[String, Hash[Integer, [String, String]]] -- of the locals the rounds read as untyped (LocalNotes)
+    # @rbs read: Hash[String, [Array[BlockTypes::Found], String]] -- as BlockTypes reads each text that yields
     # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
-    #: (Results::Decisions, Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Project, Set[[String, Integer]], Array[Parameters::Call], Hash[String, Hash[Integer, [String, String]]]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
-    def with_blocks(decisions, ruled, methods, results, texts, writer, project, doubted, calls, notes, &check)
-      read = texts.transform_values { BlockTypes.read(_1) }.reject { |_, (found, _)| found.empty? }
+    #: (Results::Decisions, Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Project, Set[[String, Integer]], Array[Parameters::Call], Hash[String, Hash[Integer, [String, String]]], Hash[String, [Array[BlockTypes::Found], String]]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+    def with_blocks(decisions, ruled, methods, results, texts, writer, project, doubted, calls, notes, read, &check)
       return decisions if read.empty?
 
+      known = check.call(decisions).to_set { [_1.path, _1.line, _1.column, _1.id] }
+      left = handed_blocks(ruled, methods, results, texts, writer, project, doubted, calls, notes, read)
+      scopes = texts.transform_values { NewLines.scopes(_1) }
+      until left.empty?
+        tried = decisions.with(blocks: left)
+        more = check.call(tried).reject { NewLines::UNREACHED.include?(_1.id) || known.include?([_1.path, _1.line, _1.column, _1.id]) }
+        return tried if more.empty?
+
+        named = left.map { NewLines::Written.new(owner: _1.owner, name: _1.name, singleton: _1.singleton, type: "", values: []) }
+        blamed = more.flat_map do |line|
+          scope = scopes.fetch(line.path, []).select { _1.lines.cover?(line.line) }.min_by { _1.lines.size }
+          NewLines.blamed(line.message, line.line, scope, named)
+        end
+        left = left.reject { |row| blamed.any? { [_1.owner, _1.name, _1.singleton] == [row.owner, row.name, row.singleton] } }
+      end
+      decisions
+    end
+
+    # Where the signatures have the functions of Kernel's.
+    KERNEL = %w[Object Kernel].freeze #: Array[String]
+
+    # What each method hands its block under the decisions that the project
+    # reads now.
+    # @rbs ruled: Results::Decisions
+    # @rbs methods: Array[Results::Method]
+    # @rbs results: Array[Results::Result]
+    # @rbs texts: Hash[String, String]
+    # @rbs writer: Signatures::Writer
+    # @rbs project: Project
+    # @rbs doubted: Set[[String, Integer]]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs notes: Hash[String, Hash[Integer, [String, String]]]
+    # @rbs read: Hash[String, [Array[BlockTypes::Found], String]]
+    #: (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Project, Set[[String, Integer]], Array[Parameters::Call], Hash[String, Hash[Integer, [String, String]]], Hash[String, [Array[BlockTypes::Found], String]]) -> Array[Results::Block]
+    def handed_blocks(ruled, methods, results, texts, writer, project, doubted, calls, notes, read)
       open = ruled.methods.select { _1.type || _1.reason.to_s.match?(EXITS_UNTYPED) }.to_set { [_1.owner, _1.name, _1.singleton] }
       # What the checker reads wrong in a def does not count where it yields nothing.
       bare = ruled.methods.select { _1.reason.to_s.match?(VALUES_UNREAD) }.to_set { [_1.owner, _1.name, _1.singleton] }
-      alone = methods.select { _1.family.empty? && _1.library.nil? && _1.replaced.nil? && _1.taken.nil? }.to_set { [_1.owner, _1.name, _1.singleton] }
-      known = check.call(decisions).to_set { [_1.path, _1.line, _1.column, _1.id] }
+      # A function of Kernel's, as `open`, is called on the caller's own self.
+      functions = Kernel.private_instance_methods(false).to_set(&:to_s)
+      alone = methods.select { _1.family.empty? && (_1.library.nil? || (KERNEL.include?(_1.library) && functions.include?(_1.name))) && _1.replaced.nil? && _1.taken.nil? }.to_set { [_1.owner, _1.name, _1.singleton] }
       written = [] #: Array[Reassigned::LocalWrite]
       project.locals_at(notes)
       project.telling({}, in_place: read.transform_values(&:last)) do
@@ -5283,7 +5347,7 @@ module Sigfactory
       left = results.uniq { [_1.path, _1.line, _1.owner, _1.name, _1.singleton] }.filter_map do |row|
         key = [row.owner.to_s, row.name, row.singleton] #: [String, String, bool]
         found = read.dig(row.path, 0)&.find { _1.lines.first == row.line && _1.name == row.name }
-        next unless found && alone.include?(key) && !writer.library_above?(key[0].delete_prefix("::"), row.singleton, row.name)
+        next unless found && alone.include?(key) && !writer.library_above?(key[0].delete_prefix("::"), row.singleton, row.name, but: functions.include?(row.name) ? KERNEL : [])
 
         nothing = found.yields.all?(&:empty?)
         next unless open.include?(key) || (nothing && bare.include?(key))
@@ -5295,21 +5359,7 @@ module Sigfactory
         Results::Block.new(owner: key[0], name: row.name, singleton: row.singleton, types: places)
       end
       # A name with two defs has no one block.
-      left = left.group_by { [_1.owner, _1.name, _1.singleton] }.values.filter_map { |rows| rows.first if rows.one? }
-      scopes = texts.transform_values { NewLines.scopes(_1) }
-      until left.empty?
-        tried = decisions.with(blocks: left)
-        more = check.call(tried).reject { NewLines::UNREACHED.include?(_1.id) || known.include?([_1.path, _1.line, _1.column, _1.id]) }
-        return tried if more.empty?
-
-        named = left.map { NewLines::Written.new(owner: _1.owner, name: _1.name, singleton: _1.singleton, type: "", values: []) }
-        blamed = more.flat_map do |line|
-          scope = scopes.fetch(line.path, []).select { _1.lines.cover?(line.line) }.min_by { _1.lines.size }
-          NewLines.blamed(line.message, line.line, scope, named)
-        end
-        left = left.reject { |row| blamed.any? { [_1.owner, _1.name, _1.singleton] == [row.owner, row.name, row.singleton] } }
-      end
-      decisions
+      left.group_by { [_1.owner, _1.name, _1.singleton] }.values.filter_map { |rows| rows.first if rows.one? }
     end
 
     # Whether Ruby hands an object of a class to a block of two parameters
