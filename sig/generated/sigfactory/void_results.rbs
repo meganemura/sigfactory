@@ -350,7 +350,9 @@ module Sigfactory
     # : (Prism::CallNode) -> bool
     def open?: (Prism::CallNode) -> bool
 
-    # Whether every place but those at the end of a def drops the value.
+    # Whether every place but those at the end of a def drops the value. A
+    # writer that a macro made has no def to show, and needs none: what it
+    # gives shows at its calls alone.
     # @rbs method: Asked
     # @rbs related: ^(String?, String) -> bool
     # : (Asked, ^(String?, String) -> bool) -> bool

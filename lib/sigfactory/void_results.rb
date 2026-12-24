@@ -353,12 +353,14 @@ module Sigfactory
       node.block.is_a?(Prism::BlockArgumentNode) || (EVALS.include?(name) && !first.nil? && !first.is_a?(Prism::StringNode))
     end
 
-    # Whether every place but those at the end of a def drops the value.
+    # Whether every place but those at the end of a def drops the value. A
+    # writer that a macro made has no def to show, and needs none: what it
+    # gives shows at its calls alone.
     # @rbs method: Asked
     # @rbs related: ^(String?, String) -> bool
     #: (Asked, ^(String?, String) -> bool) -> bool
     def candidate?(method, related)
-      return false if method.places.empty? || method.places.any? { @opened[_1] > 1 }
+      return false if (method.places.empty? && !method.name.match?(/\w=\z/)) || method.places.any? { @opened[_1] > 1 }
       return false if method.through == RUNS_CHANNEL && @named.key?(EVERY)
       return false if GIVES.fetch(method.through, []).any? { |name| @named.fetch(name, []).any? { _1.line.nil? && _1.counts.nil? && _1.how != "dropped" } }
       return false if method.name == "perform" && !@jobs.all? { |owner, around| handed?(around) || !reaches?(owner, method.owner, related) }
@@ -380,7 +382,7 @@ module Sigfactory
       return false if place.open && method.hidden
 
       counts = place.counts
-      counts.nil? || method.places.any? { |at| fits?(at, counts, place.keys) }
+      counts.nil? || method.places.empty? || method.places.any? { |at| fits?(at, counts, place.keys) }
     end
 
     # A def with no keywords takes the ones a call writes as one argument more.

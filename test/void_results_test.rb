@@ -51,6 +51,17 @@ class VoidResultsTest < Minitest::Test
       "def go = send(:name=, 1).to_s", "def go = public_send(\"name=\", 1)", "def go = method(:name=)", "def go = self.name = 1\ndef name=(value) = super.to_s", "alias call name="
     ].each { refute writer.(_1), _1 }
 
+    # attr_writer and mattr_accessor write no def.
+    made = V::Asked.new(owner: "::Shop", name: "name=", singleton: false, places: [], hidden: false, action: false, through: V::RUNS_ACTION, arounds: [])
+    macro = lambda do |text|
+      reader = V.new({ "a.rb" => "class Shop\n  attr_writer :name\n  attr_accessor :size\n#{text}\nend\n" }, {}, [], ->(_name, _above) { false }, {})
+      reader.dropped([made, made.with(name: "size")], ->(one, other) { one == other }).map(&:name)
+    end
+    assert_equal ["name="], macro.("def go = self.name = 1\ndef run\n size\n 1\nend")
+    assert_empty macro.("def go = self.name = 1\ndef ask = send(:name=, 1)")
+    assert_empty macro.("def go = self.name = 1\ndef name=(value) = super.to_s")
+    assert_empty macro.("def go = 1")
+
     item = ->(body) { dropped("class Shop\n  def []=(key, value) = tick(value)\n#{body}\nend\n", "[]=") == ["[]="] }
     assert item.("def go = (self[1] = 2).to_s")
     refute item.("def go = self.[]=(1, 2).to_s")
