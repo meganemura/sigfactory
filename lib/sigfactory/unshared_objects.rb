@@ -515,11 +515,13 @@ module Sigfactory
       end.to_set
     end
 
-    # Whether some text runs a block on a value that it does not show, which may
-    # be of the family: what the block calls on self then runs on that.
+    # Whether some text runs a block that it was handed on a value that it does
+    # not show, which may be of the family: what any block calls on self may then
+    # run on that. One that writes the block out runs that block alone
+    # (self_apart?).
     #: () -> bool
     def moves?
-      RUNNERS.any? { |name| holding(name.to_s).any? { |source| source.calls.fetch(name, []).any? { !shows?(source, _1) } || source.symbols.key?(name.to_s) } }
+      RUNNERS.any? { |name| holding(name.to_s).any? { |source| source.calls.fetch(name, []).any? { !given_block?(_1) && !shows?(source, _1) && !self_apart?(source, _1) } || source.symbols.key?(name.to_s) } }
     end
 
     # The calls of a name of the family on a value that the text does not show.
@@ -538,6 +540,9 @@ module Sigfactory
       end.to_set
     end
 
+    #: (Prism::Node) -> bool
+    def given_block?(call) = call.is_a?(Prism::CallNode) && call.block.is_a?(Prism::BlockNode)
+
     # Whether a call on self stands outside the family, in a block too, which
     # keeps the self around it or runs on an object of what it is handed to.
     #: (Source, Prism::Node) -> bool
@@ -545,6 +550,13 @@ module Sigfactory
       on = call.receiver if call.is_a?(Prism::CallNode)
       return false unless on.nil? || on.is_a?(Prism::SelfNode)
 
+      node = call #: Prism::Node
+      while (block = source.block(node))
+        run = source.parent(block)
+        return false if run.is_a?(Prism::CallNode) && RUNNERS.include?(run.name) && run.receiver && !shows?(source, run)
+
+        node = block
+      end
       around = source.class_of(call)
       return source.def_of(call).nil? if around.empty?
 

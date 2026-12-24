@@ -376,8 +376,10 @@ module Sigfactory
     # : () -> Set[String]
     def sent: () -> Set[String]
 
-    # Whether some text runs a block on a value that it does not show, which may
-    # be of the family: what the block calls on self then runs on that.
+    # Whether some text runs a block that it was handed on a value that it does
+    # not show, which may be of the family: what any block calls on self may then
+    # run on that. One that writes the block out runs that block alone
+    # (self_apart?).
     # : () -> bool
     def moves?: () -> bool
 
@@ -386,6 +388,9 @@ module Sigfactory
     # one does.
     # : () -> Set[[String, Integer, String]]
     def unknown: () -> Set[[ String, Integer, String ]]
+
+    # : (Prism::Node) -> bool
+    def given_block?: (Prism::Node) -> bool
 
     # Whether a call on self stands outside the family, in a block too, which
     # keeps the self around it or runs on an object of what it is handed to.

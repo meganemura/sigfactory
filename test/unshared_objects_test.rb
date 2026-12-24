@@ -349,6 +349,10 @@ class UnsharedObjectsTest < Minitest::Test
     assert_equal [], maybe.("draw { put 1 }")
     assert_equal [["1.rb", 1, "put"]], maybe.("draw { put 1 }", "x.instance_exec(&block)")
     assert_equal [], maybe.("draw { put 1 }", "Till.class_eval { }")
+    assert_equal [], maybe.("draw { put 1 }", "x.define_singleton_method(:go) { 1 }")
+    assert_equal [["1.rb", 1, "put"]], maybe.("x.instance_eval { put 1 }")
+    assert_equal [["1.rb", 1, "put"]], maybe.("x.instance_eval { 1.times { put 1 } }")
+    assert_equal [], maybe.("draw { put 1 }", "class Till\n  %i[a b].each { |name| define_method(name) { 1 } }\nend")
     assert_equal [["1.rb", 2, "put"]], cart("Cart.new", "module Extra\n  def go = put(1)\nend", "x.extend(Extra)").maybe.to_a
   end
 
