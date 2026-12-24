@@ -53,6 +53,11 @@ class DurationSumsTest < Minitest::Test
   def passed(type, as = "::Numeric") = "Cannot pass a value of type `#{type}` as an argument of type `#{as}`"
   def refused(name, on) = "Cannot find compatible overloading of method `#{name}` of type `#{on}`"
 
+  def test_a_block_that_a_length_bounds
+    refute held?([call("timeout", "singleton(::Timeout)", LENGTH, reached: ["::Timeout.timeout"])], body: "Timeout.timeout(w) { v }")
+    assert held?([call("timeout", "::Net::HTTP", LENGTH, reached: ["::Net::HTTP#timeout"])], body: "v.timeout(w)")
+  end
+
   # A reader of the name would give the Duration where the signature says a number.
   def test_a_write_and_a_call_with_no_type
     write = call("open_timeout=", "::Net::HTTP", LENGTH, reached: ["::Net::HTTP#open_timeout="])

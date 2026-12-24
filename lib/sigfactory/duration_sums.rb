@@ -147,7 +147,7 @@ module Sigfactory
     # @rbs library: ^(String) -> bool
     #: (Parameters::Call, bool, ^(String) -> bool) -> String?
     def self.why(call, timed, library)
-      return if PLAIN.include?(call.name)
+      return if PLAIN.include?(call.name) || bounds?(call)
 
       given = [*call.arguments.map(&:last), *call.keywords.values, call.spread].compact
       if given.any? { _1.include?(DURATION) }
@@ -158,6 +158,12 @@ module Sigfactory
         "it adds values to a Date, which gives a time where one is an ActiveSupport::Duration,"
       end
     end
+
+    # Whether the call is Ruby's Timeout.timeout, which waits that long and
+    # gives what its block gives.
+    # @rbs call: Parameters::Call
+    #: (Parameters::Call) -> bool
+    def self.bounds?(call) = call.name == "timeout" && call.receiver_type == "singleton(::Timeout)"
 
     # Whether the checker refuses a sum with a Duration that runs. A call has
     # no column, so every call of the name on the line must agree.
@@ -203,7 +209,7 @@ module Sigfactory
       given = calls.select { |call| [*call.arguments.map(&:last), *call.keywords.values].include?(type) }
       given.any? && given.all? do |call|
         on = Results.arms(call.receiver_type.to_s).map { _1[/\A(?:singleton\()?::([A-Z][\w:]*)/, 1] }
-        letter ? on == ["Timeout"] && call.name == "timeout" : on.none? { _1.nil? || NUMBERS.include?(_1) || !library.call(_1) }
+        letter ? bounds?(call) : on.none? { _1.nil? || NUMBERS.include?(_1) || !library.call(_1) }
       end
     end
 

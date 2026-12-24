@@ -97,6 +97,12 @@ module Sigfactory
     # : (Parameters::Call, bool, ^(String) -> bool) -> String?
     def self.why: (Parameters::Call, bool, ^(String) -> bool) -> String?
 
+    # Whether the call is Ruby's Timeout.timeout, which waits that long and
+    # gives what its block gives.
+    # @rbs call: Parameters::Call
+    # : (Parameters::Call) -> bool
+    def self.bounds?: (Parameters::Call) -> bool
+
     # Whether the checker refuses a sum with a Duration that runs. A call has
     # no column, so every call of the name on the line must agree.
     # @rbs diagnostic: Diagnostic
