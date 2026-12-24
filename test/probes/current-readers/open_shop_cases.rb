@@ -13,6 +13,7 @@ FORMS = {
   "set with a hash" => [OWN, write.("    odd = { shopper_n: OddN.new }\n    return NowN.set(odd) { badge }\n"), ":odd"],
   "set with a splat" => [OWN, write.("    odd = { shopper_n: OddN.new }\n    return NowN.set(**odd) { badge }\n"), ":odd"],
   "a send of a computed name" => [OWN, write.("    NowN.public_send(\"shopper\#{\"_n\"}=\", OddN.new)\n"), ":odd"],
+  "a write in a string that a local holds" => [OWN, write.("    code = \"NowN.shopper_n = OddN.new\"\n    instance_eval(code)\n"), ":odd"],
   "attributes by key" => [OWN, write.("    NowN.instance.attributes[:shopper_n] = OddN.new\n"), ":odd"],
   "attributes, kept" => [OWN, write.("    held = NowN.instance.attributes\n    held.store(:shopper_n, OddN.new)\n"), ":odd"],
   "attributes=" => [OWN, write.("    NowN.instance.send(:attributes=, { shopper_n: OddN.new })\n"), ":odd"],

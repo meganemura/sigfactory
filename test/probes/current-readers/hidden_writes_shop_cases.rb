@@ -17,7 +17,7 @@ FORMS = {
   "a write in a template through a string" => [OWN, DESK, "<% \"NowN\".constantize.shopper_n = OddN.new %>", ":odd"],
   "set in a template" => [OWN, DESK, "<% NowN.set(shopper_n: OddN.new) { DeskN.new.badge } %>", ":odd"],
   "a write in a string that runs" => [OWN, serve.("    eval(\"NowN.shopper_n = OddN.new\")\n"), nil, ":odd"],
-  "a write in a string that a local holds" => [OWN, serve.("    code = \"NowN.shopper_n = OddN.new\"\n    instance_eval(code)\n"), nil, ":odd"],
+
   "set in a string that runs" => [OWN, serve.("    return eval(\"NowN.set(shopper_n: OddN.new) { badge }\")\n"), nil, ":odd"],
   "the Hash of a reset in brackets" => [OWN, serve.("    held = (NowN.reset)\n    held.store(:shopper_n, OddN.new)\n"), nil, ":odd"],
   "the Hash of a reset at the end of a def" => [OWN, serve.("    clean.store(:shopper_n, OddN.new)\n").sub("  def badge =", "  def clean\n    NowN.reset\n  end\n\n  def badge ="), nil, ":odd"],
