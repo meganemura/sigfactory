@@ -30,6 +30,10 @@ module Sigfactory
   #   that takes it, in every def of the texts that may answer the call,
   # - behind a statement that surely makes a call that raises.
   #
+  # The caller's own file then gets a refusal where the checker reads a nil
+  # that a test in front of the call rules out, so only a caller that no check
+  # reports on is asked about (from).
+  #
   # Any other read may see the nil: a test of it, a variable that keeps it, a
   # method of a library. Code that reads the parameter through a Binding is
   # not asked about, since what it gets has no type.
@@ -42,6 +46,7 @@ module Sigfactory
     # @rbs @related: Hash[String, Array[String]]
     # @rbs @raises: ^(String) -> bool
     # @rbs @hides: ^(String) -> bool
+    # @rbs @from: Set[String]
     # @rbs @above: ^(String) -> bool
     # @rbs @named: Hash[String, Array[Redefined::Definition]]
     # @rbs @open: Array[Redefined::Definition]
@@ -65,9 +70,11 @@ module Sigfactory
     # @rbs related: Hash[String, Array[String]]
     # @rbs above: ^(String) -> bool -- whether the name is one of a library's class
     # @rbs hides: ^(String) -> bool -- whether a call of the name on nil raises, or runs a def written on that object alone
+    # @rbs from: Set[String] -- the files whose nil may be left out
     # @rbs &raises: (String) -> bool -- whether a call of the name on nil raises, whatever runs
-    #: (Hash[String, String], Array[Redefined::Definition], Hash[String, Array[String]], above: ^(String) -> bool, hides: ^(String) -> bool) { (String) -> bool } -> void
-    def initialize(texts, definitions, related, above:, hides:, &raises)
+    #: (Hash[String, String], Array[Redefined::Definition], Hash[String, Array[String]], above: ^(String) -> bool, hides: ^(String) -> bool, from: Set[String]) { (String) -> bool } -> void
+    def initialize(texts, definitions, related, above:, hides:, from:, &raises)
+      @from = from
       @above = above
       @hides = hides
       @texts = texts
@@ -79,6 +86,11 @@ module Sigfactory
       @defs = {} #: Hash[String, Hash[Integer, Prism::DefNode]]
       @found = {} #: Hash[[String, String, String], bool]
     end
+
+    # Whether a nil that a call in the file passes may be left out.
+    # @rbs path: String
+    #: (String) -> bool
+    def from?(path) = @from.include?(path)
 
     # Whether no code sees a nil that a call passes for the parameter. A
     # class method is named `self.name`, as Parameters names it.

@@ -16,7 +16,9 @@ module Sigfactory
   # The last name of the constant decides, since the text does not say which
   # module Ruby finds it in. It must be the name of no class, module, or
   # constant that the app writes, and of no superclass of one: a class of a
-  # library may build one that inherits from it.
+  # library may build one that inherits from it. Nor may a text spell it in a
+  # string or a symbol, since a macro may give a class a name by one, as
+  # Active Support's `deprecate_constant "Runner", "::Order"` does.
   #
   # It is pure: the app's texts and the names the booted app gives in, the
   # places of those calls out. It knows Prism and nothing of Steep or files.
@@ -25,9 +27,12 @@ module Sigfactory
 
     @any: bool
 
-    # Calls that give a constant another value, or make one, by a name in a
-    # string.
+    # Calls that give a constant another value, or make one, by a name that
+    # the text may compute.
     GIVERS: Array[Symbol]
+
+    # A name of a constant in a string or a symbol.
+    SPELLED: Regexp
 
     # What a call is said to be made on, by the constant's name.
     # @rbs written: String
@@ -71,9 +76,5 @@ module Sigfactory
     # @rbs node: Prism::Node
     # : (Prism::Node) -> void
     def constants: (Prism::Node) -> void
-
-    # @rbs given: Prism::Node?
-    # : (Prism::Node?) -> void
-    def named: (Prism::Node?) -> void
   end
 end

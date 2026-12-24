@@ -10,7 +10,7 @@ class NilStopsTest < Minitest::Test
 
   def stops?(body, others = {}, name: "perform", related: { "::PackJob" => [], "::Shop" => [] })
     texts = { "job.rb" => "class PackJob\n#{body}\nend\n" }.merge(others)
-    Sigfactory::NilStops.new(texts, Sigfactory::Redefined.definitions(texts), related, above: ->(name) { name == "ActiveModel::Errors" }, hides: -> { !NIL.include?(_1) }) { !(NIL + ["items"]).include?(_1) }.stops?("::PackJob", name, "order")
+    Sigfactory::NilStops.new(texts, Sigfactory::Redefined.definitions(texts), related, above: ->(name) { name == "ActiveModel::Errors" }, hides: -> { !NIL.include?(_1) }, from: Set.new) { !(NIL + ["items"]).include?(_1) }.stops?("::PackJob", name, "order")
   end
 
   def test_a_call_that_raises

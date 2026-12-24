@@ -2,6 +2,8 @@
 # take the class alone only where no code reads that nil: each job here but
 # the controls shows it to a line of its own, so its type must hold nil, or
 # the parameter stays untyped. The controls end in a NoMethodError for nil.
+# The Steepfile names no test, since a caller in a file that a check reports on
+# keeps its nil: TellerJob has such a caller in app/.
 # [name, nil, run-time value, target]
 BODIES = {
   "Kept" => "def perform(customer)\n    @kept = customer\n    customer.email\n  end",
@@ -31,6 +33,21 @@ CONTROLS = {
 JOBS = BODIES.merge(CONTROLS).freeze
 SHOP = {
   "write" => {
+    "Steepfile" => "target :app do\n  signature \"sig\"\n  check \"app\"\nend\n",
+    "app/jobs/teller_job.rb" => "class TellerJob < ActiveJob::Base\n  def perform(customer) = customer.email\nend\n",
+    "app/models/teller.rb" => <<~RUBY,
+      class Teller
+        def initialize = @customer = Customer.first
+
+        def tell
+          return 0 unless ready?
+
+          TellerJob.new.perform(@customer)
+        end
+
+        def ready? = !@customer.nil?
+      end
+    RUBY
     **JOBS.to_h { |name, body| ["app/jobs/#{name.downcase}_job.rb", "class #{name}Job < #{name == "Super" ? "BaseJob" : "ActiveJob::Base"}\n  #{body}\nend\n"] },
     "app/jobs/base_job.rb" => "class BaseJob < ActiveJob::Base\n  def perform(customer) = Rails.logger.info(customer)\nend\n",
     "app/jobs/lower_job.rb" => "class LowerJob < AboveJob\n  def skip?(customer) = customer.nil?\nend\n",
@@ -57,6 +74,7 @@ SHOP = {
   }
 }.freeze
 CASES = [
+  ["a caller that a check reports on", nil, "nil", "TellerJob#perform(customer)"],
   *BODIES.keys.map { |name| ["#{name}Job shows the nil", nil, "nil", "#{name}Job#perform(customer)"] },
   *CONTROLS.keys.map { |name| ["#{name}Job control", nil, "Instance[%w[Customer]]", "#{name}Job#perform(customer)"] }
 ].freeze

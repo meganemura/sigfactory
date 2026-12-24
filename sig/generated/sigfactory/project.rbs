@@ -178,8 +178,6 @@ module Sigfactory
   # sits on. Steep's type check service is not a public API, so this file is
   # the one place that touches it. ScarpProject answers the same from scarp.
   class Project
-    @modules_at: Hash[String, Hash[Integer, String]]
-
     @mixed_at: Hash[String, Hash[Integer, String]]
 
     @written_out: Hash[String, String]
@@ -187,6 +185,8 @@ module Sigfactory
     @said_anew: Hash[String, String]
 
     @in_place: Hash[String, String]
+
+    @decided_types: Hash[String, Set[Set[String]]]
 
     @told_at: Hash[String, Array[ReaderTests::Place]]
 
@@ -241,6 +241,8 @@ module Sigfactory
     @library_texts: [ untyped, Hash[String, String] ]?
 
     @overloads: DeclaredOverloads?
+
+    @modules_at: Hash[String, Hash[Integer, String]]
 
     @raking: bool
 
@@ -390,6 +392,11 @@ module Sigfactory
     # : () -> Set[String]
     def only_read: () -> Set[String]
 
+    # The tests, but for the previews of mails, that no target of the
+    # Steepfile itself names, whether sigfactory reports on them or not.
+    # : () -> Set[String]
+    def added_tests: () -> Set[String]
+
     # Reads the Steepfile with Steep's `implicitly_returns_nil!` in every
     # target, or as the app wrote it again. The rounds of types from bodies
     # read with the switch on: a call of a method whose signature RBS marks
@@ -471,6 +478,12 @@ module Sigfactory
     # self may take the same line, and the checker then reads neither.
     # : () -> Hash[String, Hash[Integer, [String, String]]]
     def locals_read: () -> Hash[String, Hash[Integer, [ String, String ]]]
+
+    # Leaves the refusals of a nil out that a test passes where the rounds
+    # decided a type without it (LentNils).
+    # @rbs decided: Array[Parameters::Decision]
+    # : (Array[Parameters::Decision]) -> void
+    def lending: (Array[Parameters::Decision]) -> void
 
     # Has the checker read each named file as the text given, which says the
     # same as the file does in a form the checker follows, with every line and
@@ -1398,7 +1411,7 @@ module Sigfactory
     def self.by_place: (Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
 
     # The diagnostics without the refusals of a Proc in the place of a block
-    # (PassedBlocks).
+    # (PassedBlocks), and of a nil that a test may pass (LentNils).
     # @rbs found: Array[[Diagnostic, (Call | Read)?]]
     # : (Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def without_procs: (Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]

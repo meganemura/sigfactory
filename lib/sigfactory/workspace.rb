@@ -5157,7 +5157,7 @@ module Sigfactory
       end #: ^(String) -> bool
       foreign_classes = ForeignClasses.new(every_text.merge(unseen).values, (facts.namespaces + (facts.outside || []).map(&:namespace).select { _1.kind == "class" }).map(&:name))
       foreign = Hash.new { |all, path| all[path] = foreign_classes.calls(texts.fetch(path, "")) } #: Hash[String, Hash[Integer, String]]
-      stops = NilStops.new(every_text, Redefined.definitions(every_text), related, above: library_class, hides: ->(name) { nil_calls&.raises_or_stands_in?(name) || false }) { nil_calls&.raises?(_1) || false }
+      stops = NilStops.new(every_text, Redefined.definitions(every_text), related, above: library_class, hides: ->(name) { nil_calls&.raises_or_stands_in?(name) || false }, from: project.added_tests) { nil_calls&.raises?(_1) || false }
       publics = Workspace.following(bodies, publics).map { _1.with(stops:) }
       # What runs a job or a mailer's action is written on its class
       # (Performed), in a page as in a file.

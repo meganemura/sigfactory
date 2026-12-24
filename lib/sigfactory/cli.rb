@@ -1079,6 +1079,7 @@ module Sigfactory
       # is written pure, and changes nothing. One that is pure by its body
       # is not among the readers whose changes ChangedReads names.
       @decisions = decisions
+      project.lending(decisions.parameters)
       steady, others = decisions.methods.reject(&:singleton).partition(&:steady)
       @pure_results = others.select { _1.pure && _1.type }.map { "#{_1.owner}##{_1.name}" }
       @steady_results = steady.to_h { ["#{_1.owner}##{_1.name}", _1.pure] }

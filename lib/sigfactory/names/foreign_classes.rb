@@ -23,7 +23,9 @@ module Sigfactory
   # The last name of the constant decides, since the text does not say which
   # module Ruby finds it in. It must be the name of no class, module, or
   # constant that the app writes, and of no superclass of one: a class of a
-  # library may build one that inherits from it.
+  # library may build one that inherits from it. Nor may a text spell it in a
+  # string or a symbol, since a macro may give a class a name by one, as
+  # Active Support's `deprecate_constant "Runner", "::Order"` does.
   #
   # It is pure: the app's texts and the names the booted app gives in, the
   # places of those calls out. It knows Prism and nothing of Steep or files.
@@ -31,9 +33,12 @@ module Sigfactory
     # @rbs @own: Set[String]
     # @rbs @any: bool
 
-    # Calls that give a constant another value, or make one, by a name in a
-    # string.
-    GIVERS = %i[stub_const autoload].freeze #: Array[Symbol]
+    # Calls that give a constant another value, or make one, by a name that
+    # the text may compute.
+    GIVERS = %i[stub_const autoload deprecate_constant].freeze #: Array[Symbol]
+
+    # A name of a constant in a string or a symbol.
+    SPELLED = /[A-Z]\w*/ #: Regexp
 
     # What a call is said to be made on, by the constant's name.
     # @rbs written: String
@@ -103,11 +108,14 @@ module Sigfactory
           constants(node.superclass) if node.superclass
         when Prism::ModuleNode then @own << last(node.constant_path.slice)
         when Prism::DefNode then @any = true if node.name == :const_missing
-        when Prism::SymbolNode then @any = true if node.unescaped == "const_missing"
+        when Prism::SymbolNode, Prism::StringNode
+          said = node.unescaped.scrub
+          @any = true if said == "const_missing"
+          @own.merge(said.scan(SPELLED).map(&:to_s)) unless said.match?(/\s/)
         when Prism::CallNode
           given = node.arguments&.arguments || []
           given.each { constants(_1) } if node.name == :new && node.receiver&.slice.to_s.delete_prefix("::") == "Class"
-          named(given.first) if GIVERS.include?(node.name)
+          @any = true if GIVERS.include?(node.name) && !given.first.nil? && !given.first.is_a?(Prism::SymbolNode) && !given.first.is_a?(Prism::StringNode)
         end
       end
     end
@@ -120,16 +128,6 @@ module Sigfactory
       while (one = waiting.pop)
         waiting.concat(one.compact_child_nodes)
         @own << one.name.to_s if one.is_a?(Prism::ConstantReadNode) || one.is_a?(Prism::ConstantPathNode)
-      end
-    end
-
-    # @rbs given: Prism::Node?
-    #: (Prism::Node?) -> void
-    def named(given)
-      case given
-      when Prism::SymbolNode, Prism::StringNode then @own << last(given.unescaped)
-      when nil then nil
-      else @any = true
       end
     end
   end

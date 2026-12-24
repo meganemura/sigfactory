@@ -20,6 +20,8 @@ Without the nil, the type would be one that a caller may break: a nil gets into 
 
 The parameter takes the class without the nil where no code sees that nil (`NilStops`): each read of it is the receiver of a call that raises on nil, or stands behind such a call, in the method and in every method of the object that it hands the value to.
 A run with nil then ends in a `NoMethodError`, and no line reads the parameter as the class while it holds nil.
+That goes only for a call in a test that the app's Steepfile does not name, and `sigfactory check` says nothing of the nil that such a test may pass.
+A nil that code of `app/` may pass keeps the parameter `untyped`, since the check would refuse that call where a guard such as `return unless ready?` holds the nil back.
 
 Every other parameter of the kind stays `untyped`, with the reason in `sigfactory untyped`: the value is an instance variable that may be nil there, and a guard may hold it (`Parameters`).
 Every parameter that the method hands the value on to stays `untyped` with it.
