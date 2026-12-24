@@ -3,8 +3,8 @@
 # The dashboard of the KPIs that docs/metrics.md defines: kpi.jsonl from
 # the targets branch in, one static page and the README's badges out.
 #   ruby verification/metrics/dashboard.rb <kpi.jsonl> <folder>
-# The pages workflow also names the open reviews, the samples of its own
-# build, and generation.jsonl, the samples of the builds before.
+# The pages workflow also names the open reviews, and generation.jsonl, the
+# samples that the samples workflow keeps.
 # It reads nothing else and runs nothing, so the page is the same for the
 # same file. The page draws a few charts that say what sigfactory gives an
 # app, one line per target, each with the last value a run gave and its
@@ -973,22 +973,12 @@ module Dashboard
 end
 
 if $PROGRAM_NAME == __FILE__
-  history, folder, reviews, directory, coverage = ARGV
-  abort "usage: dashboard.rb <kpi.jsonl> <folder> [<bin/review-pending --json --all> [<samples> [<generation.jsonl>]]]" unless history && folder
+  history, folder, reviews, coverage = ARGV
+  abort "usage: dashboard.rb <kpi.jsonl> <folder> [<bin/review-pending --json --all> [<generation.jsonl>]]" unless history && folder
   # The pages workflow always names the list, and a list it names but
   # cannot read stops the build, so no run awaiting review shows as
   # official. Run by hand without it, every run is official.
   pending = reviews && JSON.parse(File.read(reviews)).fetch("pending")
-  samples = {}
-  if directory
-    Dashboard::APPS.each do |app|
-      file = File.join(directory, "#{app}.json")
-      # A missing artifact is unmeasured. An empty hash would read as a
-      # failed measurement, which is a different claim.
-      samples[app] = JSON.parse(File.read(file)) if File.file?(file)
-    end
-  end
   coverage = coverage && File.file?(coverage) ? File.read(coverage) : ""
-  samples = Dashboard.with_kept(samples, coverage)
-  Dashboard.build(File.read(history, encoding: "UTF-8"), folder, pending:, samples:, coverage:)
+  Dashboard.build(File.read(history, encoding: "UTF-8"), folder, pending:, samples: Dashboard.samples(coverage), coverage:)
 end
