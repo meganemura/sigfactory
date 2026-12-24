@@ -32,3 +32,10 @@ Written `::Integer`, and Ruby gives `:odd`:
 - `n_interface`, `n_interface_reader`: the receiver has an interface of the app's own RBS, so the checker's call reaches the interface and `Parameters.settle` counts it for nobody.
 
 Untyped, as they must be: `j_sclass_*`, `j_below_unloaded`, `q_below_unloaded_test`, `m_const_twice`, `p_current`, `n_proc_sig`.
+
+## One line that closes most of them
+
+A trial on the same commit: `Parameters.settle` takes `loose = loose(method, by_name, names)`, as `decide_public` does, in place of the calls that the follower listed.
+Each call of the name that the checker did not resolve then counts, wherever its object came from.
+The controls keep `::Integer`. `b_`, `e_`, `g_`, `h_`, `i_`, `j_`, `l_`, `m_`, `n_`, `o_`, `q_`, and `s_` end in `untyped` or in a union that holds the value.
+Still wrong with it: `d_` (`d_op_shift` shows it), `c_`, and `k_`. In the shop `d_` with `+` turns untyped by accident, since the shop itself has a `+` with an untyped value.
