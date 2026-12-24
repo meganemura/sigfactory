@@ -1,0 +1,23 @@
+# Generated from lib/sigfactory/data_shapes/yaml_text.rb with RBS::Inline
+
+module Sigfactory
+  module DataShapes
+    # A YAML text in, the value that every loader of Psych gives for it out,
+    # or Unread with the reason. The app may load the file in a way this does
+    # not know, so a text that two loaders read differently is not read: a
+    # tag (an object of a class, or a type that the app registered), ERB,
+    # several documents, and no document. It builds no object of the app's.
+    module YamlText
+      class Unread < StandardError
+      end
+
+      # : (String, ?symbolize_names: bool) -> untyped
+      def self.read: (String, ?symbolize_names: bool) -> untyped
+
+      # Refuses a tag, and an alias inside what it names, which would make a
+      # value that holds itself.
+      # : (untyped, Array[String]) -> void
+      def self.walk: (untyped, Array[String]) -> void
+    end
+  end
+end
