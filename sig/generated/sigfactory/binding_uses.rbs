@@ -71,8 +71,12 @@ module Sigfactory
     # : (String, ?asserts: bool) -> [Integer?, Integer?]
     def self.places: (String, ?asserts: bool) -> [ Integer?, Integer? ]
 
+    # What gives the Binding of any frame: a trace, and the inspector of
+    # frames that the gem debug_inspector writes in C, as binding_of_caller uses.
+    ANY_FRAME: Regexp
+
     # Whether a text names what gives the Binding of a frame that holds no
-    # block. A comment counts too: the word is rare.
+    # block. A comment counts too: the words are rare.
     # @rbs text: String
     # : (String) -> bool
     def self.traces?: (String) -> bool

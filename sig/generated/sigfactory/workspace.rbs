@@ -729,6 +729,14 @@ module Sigfactory
     # : (Array[Contracts::Member], Hash[String, String]) -> Hash[String, String]
     def assigned_by_name: (Array[Contracts::Member], Hash[String, String]) -> Hash[String, String]
 
+    # The names that a record of the app answers with a method Rails made for
+    # it, as `tap` in a model with `has_one :tap`, each with what made it: no
+    # text has a def of such a name.
+    # @rbs facts: Facts
+    # @rbs names: Array[String]
+    # : (Facts, Array[String]) -> Hash[String, String]
+    def made_by_models: (Facts, Array[String]) -> Hash[String, String]
+
     # The params of Grape routes that the app's texts may write outside the
     # code an endpoint runs, each under Signatures::ENDPOINT_PARAMS, with
     # the first place. Any file of the app counts, wherever it lies: a
@@ -1285,6 +1293,13 @@ module Sigfactory
     # : (Assigned::Code, Hash[String, String], Receivers::Hierarchy) -> Set[Symbol]
     def class_constants: (Assigned::Code, Hash[String, String], Receivers::Hierarchy) -> Set[Symbol]
 
+    # The last names of the constants whose list or table has a type for its
+    # elements. The type says that no code changes the value or hands it on
+    # (ConstantElements), under the name on any owner.
+    # @rbs facts: Facts
+    # : (Facts) -> Set[Symbol]
+    def kept_lists: (Facts) -> Set[Symbol]
+
     # Whether an object of a class is no collection, and gives none to code
     # that takes it apart: each class and module above it is known up to
     # Object or a base class of Rails, and none of them is Enumerable.
@@ -1391,7 +1406,9 @@ module Sigfactory
     # runs the def around the call has to take the method from Kernel
     # (Signatures::Writer#raising_owners). A definition whose name no text
     # gives is outside what a library's type stands on
-    # (Contracts::LIBRARY_VALUES).
+    # (Contracts::LIBRARY_VALUES). A method of a library that ends in raise
+    # (Raises::LIBRARY) is held to the same question of its name, and the
+    # checker says which calls reach it.
     # @rbs checked: Array[String]
     # @rbs facts: Facts
     # @rbs writer: Signatures::Writer
@@ -1405,6 +1422,13 @@ module Sigfactory
     # @rbs writer: Signatures::Writer
     # : (Array[String], Facts, Signatures::Writer) -> Array[String]
     def raising_defs: (Array[String], Facts, Signatures::Writer) -> Array[String]
+
+    # The names of the methods of Raises::LIBRARY that nothing in the app, and
+    # no gem on a class it did not make, gives to another method.
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    # : (Array[String], Facts) -> Array[String]
+    def library_raises: (Array[String], Facts) -> Array[String]
 
     # The names of raise and fail that nothing in the app gives to a method,
     # whose methods run only on objects that take them from Kernel, the
