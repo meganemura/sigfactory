@@ -247,7 +247,7 @@ two on `app`, `revision`, and `key`.
 
 ## The dashboard
 
-[The pages workflow](../.github/workflows/pages.yml) draws these numbers on [the project page](https://meganemura.github.io/sigfactory/) after each Targets run on main, once a day, and by hand.
+[The pages workflow](../.github/workflows/pages.yml) draws these numbers on [the project page](https://meganemura.github.io/sigfactory/) on each push to main, after each Targets or Samples run on main, once a day, and by hand. It measures nothing itself, so a push is on the site in minutes.
 `verification/metrics/dashboard.rb` reads `kpi.jsonl` on the `targets` branch: one line per main run, written by `keep_runs.rb` and never trimmed, so the charts go back further than the twenty kept runs.
 The page is in English at the root and in [Japanese](https://meganemura.github.io/sigfactory/ja/) under `ja/`, with a switch at the top right of both. `japanese.rb` makes the second from the first with the sentences of `page.ja.txt`, so both show the same numbers.
 The page draws at most ten charts, chosen to say what sigfactory gives an app, with one line per target:
@@ -259,9 +259,10 @@ The page draws at most ten charts, chosen to say what sigfactory gives an app, w
 - Evidence: the shipped contracts and the Lean theorems (`trust`), which are the same for every target, each with the latest count split by gem or by part.
 - Rename (goal 2): the two renamable shares of free names, folded under the charts.
 
-Above them, "How much of my app gets typed?" shows the samples the pages workflow takes itself, for each app with `infer_types` off and on: a table each for the newest, and two charts per app over time, for the places with a type and for the typed calls.
+Above them, "How much of my app gets typed?" shows the samples that [the samples workflow](../.github/workflows/samples.yml) takes on main when the code changes, for each app with `infer_types` off and on: a table each for the newest, and two charts per app over time, for the places with a type and for the typed calls.
 `verification/metrics/keep_samples.rb` keeps each sample of main in `generation.jsonl` on the `targets` branch, one line for an app at a sigfactory commit, and a new sample of the same commit takes the place of the old one.
-The lines are named by the setting and not "default", so a change of the default moves no line. When a build could not measure an app, the page's tables and shares take the app's last whole sample from this file and name its commit. In the charts over time, a commit where the app was not measured is a gap, and a vertical line marks where the app's revision or the files counted changed. These counts cover more than the `slots` of `kpi.jsonl`, so the two are not joined.
+The lines are named by the setting and not "default", so a change of the default moves no line. The page's tables and shares take each app's last whole sample from this file and name its commit, which can be older than the page.
+A measurement takes over an hour. One that has started always ends, and of the pushes meanwhile only the newest is measured after it. In the charts over time, a commit where the app was not measured is a gap, and a vertical line marks where the app's revision or the files counted changed. These counts cover more than the `slots` of `kpi.jsonl`, so the two are not joined.
 Each count of a sample has `interface` beside `typed`: a result, a parameter, or an instance variable whose type holds an interface of the methods it needs, and a call on such a value. A sample counts `void` results among `typed` and also under `void`.
 The page has one share, the places that are not `untyped`, so every number of that section rises toward the goal of 100%. A class, an interface, and `void` say different things, so the page names each count beside the share.
 
