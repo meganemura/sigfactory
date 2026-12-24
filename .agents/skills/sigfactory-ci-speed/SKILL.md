@@ -122,7 +122,9 @@ Measure each change alone. Drop one that does not move the number, even if it lo
 
 - A profile taken by a thread that wakes in the process shows waits and file reads far too large, since the thread gets its turn when Ruby gives the lock away. Reading 77 MB of gems takes 0.2 s, not the third of the run that such a profile gave. Use vernier.
 - To time what sigfactory does with the libraries of an app that you may not run, unpack the gems of its lock as text (`bin/gem-src`) and call the method of `Reflect` on them.
-- `ObjectSpace::WeakMap` has no signature in rbs 4.2, so Steep refuses code that uses it unless you add one under `sig-deps/`.
+- A cache whose values reach their own key never lets go, `ObjectSpace::WeakMap` or not: a Prism tree holds the string it was parsed from, and `dup` of a frozen string shares its bytes with it. Parse a copy (`Trees.of`).
+- A cache that counts entries keeps old rounds alive. `Declarations.kept` held 4 rounds of each model's file, 294 MB on Campfire; dropping a file's last text when the new one comes left 138 MB. To find such a holder, stop a run at a fixed scarp call (`Open3.capture3`), empty one container at a time, and compare `ObjectSpace.memsize_of_all` after `GC.start`.
+- A `GC.start` before each scarp run took 68 s of a Campfire run and lowered the peak by 176 MB only.
 - A `Data` instance is frozen. A memo on one needs a holder made outside it.
 - A cache of many small files on a network folder is slow and can hit the folder's file limit. Keep such caches on the local disk, as `bin/probe` does by default (`~/.cache/sigfactory/probe`).
 - A PR's CI runs on the merge with its base. A speed number from your branch alone can differ from what CI shows after a rebase.
