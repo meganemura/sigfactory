@@ -2415,9 +2415,9 @@ module Sigfactory
     # (SettledSends). A Binding that code apart takes could give a
     # parameter another value, so none stands beside one.
     # @rbs texts: Hash[String, String]
-    # @rbs by_name: String?
+    # @rbs by_name: (FrameWrites::Place | String)?
     # @rbs outside: Assigned::Library
-    #: (Hash[String, String], String?, Assigned::Library) -> SettledSends::Found
+    #: (Hash[String, String], (FrameWrites::Place | String)?, Assigned::Library) -> SettledSends::Found
     def sends_seen(texts, by_name, outside)
       return SettledSends::NONE if by_name
 
@@ -2497,7 +2497,7 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # @rbs unread: Array[String]
     # @rbs facts: Facts
-    #: (Hash[String, String], Array[String], Facts) -> String?
+    #: (Hash[String, String], Array[String], Facts) -> (FrameWrites::Place | String)?
     def binding_writer(texts, unread, facts)
       # Only an assertion that puts an id into its code asks this, and most
       # apps write none.
@@ -4595,7 +4595,10 @@ module Sigfactory
       sources = checked.to_h { |path| [path, code_text(path)] }
       unread = Assigned.run(left_out(sources.keys + facts.templates.map(&:path))).except(*sources.keys, *facts.inputs.files.keys.select { facts.inputs.autoloaded?(_1) && !facts.unloaded.include?(_1) }) #: Hash[String, String]
       sources = Assigned.run(left_out(sources.keys + facts.templates.map(&:path))).merge(sources)
-      overrides = Overrides.new(sources, outlines, facts.namespaces.to_set(&:name), unread:, hooks: HOOKS)
+      # What the app may replace or call by name is read as in the files that
+      # the check leaves out.
+      own_names = by_own_names(sources)
+      overrides = Overrides.new(own_names, outlines, facts.namespaces.to_set(&:name), unread:, hooks: HOOKS)
       mixing = {} #: Hash[String, Set[String]]
       # The outlines hold what a text mixes in from outside the body too.
       [*sources.each_value.flat_map { Outline.of(_1, hooks: HOOKS) }, *outlines].each { |each| (mixing[each.name] ||= Set.new).merge([*each.includes, *each.extends].map { |one| one.path.split("::").last.to_s }) }
@@ -4621,7 +4624,7 @@ module Sigfactory
       fitted = ENV["SIGFACTORY_SPELLED_CALLERS"] == "1" ? Parameters.fitted(checked.to_h { [_1, code_text(_1)] }.merge(unread_code(project, checked, facts))) : nil
       unseen = unread_code(project, checked, facts)
       unread_words = @closed_world ? spoken(checked + facts.templates.map(&:path)).merge(Parameters.words(unseen)) : {} #: Hash[String, String]
-      names = checked.flat_map { |path| Parameters.names_in(path, code_text(path), data: true) } + unseen.flat_map { |path, text| Parameters.affixes(path, text) }
+      names = checked.flat_map { |path| Parameters.names_in(path, own_names.fetch(path), data: true) } + unseen.flat_map { |path, text| Parameters.affixes(path, text) }
       # A send by a computed name in a template may run a method of the view,
       # which mixes in each helper, so it counts for every method.
       page_names = read_pages.flat_map { |page| Parameters.names_in(page.path, page.text, data: true) }.map { %w[dynamic public].include?(_1.how) ? _1.with(owner: nil) : _1 }

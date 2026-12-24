@@ -46,6 +46,23 @@ module Sigfactory
     # The writes that also read the local.
     READ_WRITES: Array[singleton(Prism::Node)]
 
+    # Where the texts may write the locals of a frame. With blocks, the
+    # Binding comes from a computed name alone, as in `card.send(name)`: Ruby
+    # gives one of the frame that holds the call, or of the block that a Proc
+    # was made of, so a def with neither keeps its locals.
+    class Place < Data
+      attr_reader label(): String
+
+      attr_reader blocks(): bool
+
+      def self.new: (String label, bool blocks) -> instance
+                  | (label: String, blocks: bool) -> instance
+
+      def self.members: () -> [ :label, :blocks ]
+
+      def members: () -> [ :label, :blocks ]
+    end
+
     # What a text holds: the reason for each def, and each memoized helper of
     # RSpec, whose block is a method's body, by its first line, and the lines
     # of the calls and writes around the reads of its locals.
@@ -74,8 +91,16 @@ module Sigfactory
     # numbers says that every `id` of the app is a number (numbers?).
     # @rbs unread: Array[String]
     # @rbs numbers: bool
-    # : (Hash[String, String], ?Array[String], ?numbers: bool) -> String?
-    def self.anywhere: (Hash[String, String], ?Array[String], ?numbers: bool) -> String?
+    # : (Hash[String, String], ?Array[String], ?numbers: bool) -> Place?
+    def self.anywhere: (Hash[String, String], ?Array[String], ?numbers: bool) -> Place?
+
+    # Whether a text may have a Binding made of a frame that holds no block
+    # and no computed name: by a TracePoint, or by a second name of
+    # Kernel#binding, which gives the frame that calls it.
+    # @rbs tree: Prism::Node
+    # @rbs known: Hash[Integer, Array[String]]
+    # : (Prism::Node, Hash[Integer, Array[String]]) -> bool
+    def self.hands_on?: (Prism::Node, Hash[Integer, Array[String]]) -> bool
 
     # Whether a text may put an id into the code of an assertion.
     # : (String) -> bool
@@ -175,14 +200,22 @@ module Sigfactory
     # the text runs a string in a frame of the text, and otherwise each one
     # that runs a string in its own frame.
     # @rbs text: String
-    # @rbs place: String?
+    # @rbs place: (Place | String)?
     # @rbs known: Hash[Integer, Array[String]]
-    # : (String, String?, ?Hash[Integer, Array[String]]) -> Found
-    def self.scan: (String, String?, ?Hash[Integer, Array[String]]) -> Found
+    # : (String, (Place | String)?, ?Hash[Integer, Array[String]]) -> Found
+    def self.scan: (String, (Place | String)?, ?Hash[Integer, Array[String]]) -> Found
 
     # The def, or the block RSpec makes a method of, that a node opens.
     # : (Prism::Node) -> (Prism::DefNode | Prism::BlockNode)?
     def self.body_of: (Prism::Node) -> (Prism::DefNode | Prism::BlockNode)?
+
+    # Whether a Binding of the frame of a def may come from a computed name
+    # there or from a Proc: the def holds such a call, or a block. A `for`
+    # and an `END` are blocks to Ruby.
+    # @rbs body: Prism::DefNode | Prism::BlockNode
+    # @rbs known: Hash[Integer, Array[String]]
+    # : (Prism::DefNode | Prism::BlockNode, Hash[Integer, Array[String]]) -> bool
+    def self.gives_frame?: (Prism::DefNode | Prism::BlockNode, Hash[Integer, Array[String]]) -> bool
 
     # The line of the first call in a def or a block that runs a string there
     # which may write a local, or that may run one by a computed name.
