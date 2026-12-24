@@ -1,0 +1,43 @@
+# frozen_string_literal: true
+
+# Instance variables that a block of a controller's callback writes. For shop_groups.rb of verification/constant_elements.
+page = ->(body, more = {}, base: "ActionController::Base") { { "app/controllers/zpages_controller.rb" => "class ZpagesController < #{base}\n#{body}\n  def zval\n    run_callbacks(:process_action) { 1 }\n    @zdata\n  end\nend\n" }.merge(more) }
+one = ->(name, body, more = {}, **o) { [name, page[body, more, **o], "ZpagesController"] }
+[
+  one["control", "  before_action { @zdata = Customer.count }"],
+  one["a local of the class body, written again", "  zstart = 1\n  before_action { @zdata = zstart }\n  zstart = \"s\""],
+  one["a local of a loop in the class body", "  zstart = nil\n  before_action do\n    zother = 1\n    [1].each { zother = \"s\" }\n    @zdata = zother\n  end"],
+  one["next in a block of the block", "  before_action { @zdata = [1, 2].map { |n| next \"s\" if n == 1; 2 }.first }"],
+  one["next in a block, on lines", "  before_action do\n    @zdata = [1, 2].map do |n|\n      next \"s\" if n == 1\n\n      2\n    end.first\n  end"],
+  one["a variable of the class with the same name", "  @zmax = 10\n  def self.zmax = @zmax\n  before_action { @zmax = \"s\" }\n  before_action { @zdata = @zmax }"],
+  one["a variable of the class read in the block", "  @zmax = 10\n  def self.zmax = @zmax\n  def zset = @zmax = \"s\"\n  before_action :zset\n  before_action { @zdata = @zmax }"],
+  one["self", "  before_action { @zdata = self }"],
+  one["the controller given to the block", "  before_action { |zc| @zdata = zc }"],
+  one["the block given to around_action", "  around_action { |zc, zb| @zdata = zb.call }"],
+  one["around_action keeps the block", "  around_action do |zc, zb|\n    @zdata = zb\n    zb.call\n  end"],
+  one["rescue_from", "  rescue_from(StandardError) { |zerror| @zdata = zerror }\n  before_action { rescue_with_handler(KeyError.new(\"a\")) }"],
+  one["rescue_from with a cause", "  rescue_from(KeyError) { |zerror| @zdata = zerror.key }\n  before_action { rescue_with_handler(KeyError.new(\"a\", key: 1, receiver: {})) }"],
+  one["a concern writes another type", "  include Zkeeps\n  before_action { @zdata = 1 }", { "app/controllers/concerns/zkeeps.rb" => "module Zkeeps\n  extend ActiveSupport::Concern\n  included do\n    before_action(prepend: false) { @zdata = \"s\" }\n    append_before_action { @zdata = \"s\" }\n  end\nend\n" }],
+  one["a concern's own", "  include Zkeeps\n  prepend_before_action { @zdata = 1 }", { "app/controllers/concerns/zkeeps.rb" => "module Zkeeps\n  extend ActiveSupport::Concern\n  included do\n    append_before_action { @zdata = \"s\" }\n  end\nend\n" }],
+  one["a class method of a concern", "  include Zkeeps\n  prepend_before_action { @zdata = 1 }\n  zkeep", { "app/controllers/concerns/zkeeps.rb" => "module Zkeeps\n  extend ActiveSupport::Concern\n  class_methods do\n    def zkeep = before_action { @zdata = \"s\" }\n  end\nend\n" }],
+  one["ApplicationController's base from outside", "  prepend_before_action { @zdata = 1 }", { "config/initializers/zz.rb" => "Rails.application.config.to_prepare { ZpagesController.before_action { @zdata = \"s\" } }\n" }],
+  one["on_load", "  prepend_before_action { @zdata = 1 }\n  def zval2 = zval", { "config/initializers/zz.rb" => "ActiveSupport.on_load(:action_controller_base) { after_action { @zdata = \"s\" } }\n" }],
+  ["a class below writes another type", { "app/controllers/zbase_controller.rb" => "class ZbaseController < ActionController::Base\n  before_action { @zdata = 1 }\n  def zget\n    run_callbacks(:process_action) { 1 }\n    @zdata\n  end\nend\n", "app/controllers/zlow_controller.rb" => "class ZlowController < ZbaseController\n  before_action { @zdata = \"s\" }\n  def zval = zget\nend\n" }, "ZlowController"],
+  one["the class below reads", "  before_action { @zdata = \"s\" }", { "app/controllers/zbase_controller.rb" => "class ZbaseController < ActionController::Base\n  before_action { @zdata = 1 }\n  def zread = @zdata\nend\n" }, base: "ZbaseController"],
+  one["before_action of the app", "  include Zloud\n  before_action { @zdata = Zother.new.zname }", { "app/controllers/concerns/zloud.rb" => "module Zloud\n  extend ActiveSupport::Concern\n  class_methods do\n    def before_action(&block) = Zother.class_exec(&block)\n  end\nend\n", "app/models/zother.rb" => "class Zother\n  def zname = 1\n  def self.zkept = @zdata\nend\n" }],
+  one["a singleton before_action on the base", "  before_action { @zdata = 1 }", { "app/controllers/zbase_controller.rb" => "class ZbaseController < ActionController::Base\n  def self.before_action(*names, &block) = super(*names) { @zdata = instance_exec(&block).to_s }\nend\n" }, base: "ZbaseController"],
+  one["_normalize_callback_options", "  before_action { @zdata = 1 }", { "config/initializers/zz.rb" => "module Zinserts\n  def _insert_callbacks(callbacks, block = nil) = super(callbacks, block && proc { @zdata = instance_exec(&block).to_s })\nend\nActiveSupport.on_load(:action_controller_base) { extend Zinserts }\n" }],
+  one["a list that grows in another block", "  before_action { @zdata = [1] }\n  before_action { @zdata << \"s\" }"],
+  one["a list handed on in the block", "  before_action do\n    zlist = [1]\n    @zdata = zlist\n    zlist << \"s\"\n  end"],
+  one["a value of ||= used", "  before_action { @zdata = \"s\" }\n  before_action { @zcopy = (@zdata ||= 1) }\n  def zcopied\n    zval\n    @zcopy\n  end"],
+  one["a local set through the binding", "  before_action do\n    zone = 1\n    binding.local_variable_set(:zone, \"s\")\n    @zdata = zone\n  end"],
+  one["a while loop's local", "  before_action do\n    zone = 1\n    ztwo = nil\n    2.times do\n      ztwo = zone\n      zone = \"s\"\n    end\n    @zdata = ztwo\n  end"],
+  one["a rescue's local", "  before_action do\n    zone = 1\n    begin\n      zone = \"s\"\n      raise \"a\"\n    rescue StandardError\n      @zdata = zone\n    end\n  end"],
+  one["a private method called by the block", "  before_action { @zdata = zid(1) }\n  before_action { @zdata = zid(\"s\") }\n\n  private\n\n  def zid(zgiven) = zgiven\n\n  public\n"],
+  one["a local of the class body given to a method", "  zstart = 1\n  before_action { @zdata = zid(zstart) }\n  zstart = \"s\"\n\n  private def zid(zgiven) = zgiven\n"],
+  one["a local the class writes in a branch", "  zstart = 1\n  before_action { @zdata = zstart }\n  %w[a b].each { |name| zstart = name }"],
+  one["a block parameter with a default", "  before_action { |zc, zd = 1| @zdata = zd }"],
+  one["a block parameter as a list", "  before_action { |*zc| @zdata = zc.first }"],
+  one["numbered", "  before_action { @zdata = _1 }"],
+  one["the write's place shares a line", "  before_action { @zdata = 1 }; def zset = @zdata = \"s\"\n  before_action :zset"],
+]

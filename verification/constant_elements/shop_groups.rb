@@ -16,8 +16,9 @@ WORK.close
 $stdout.sync = true
 PLAIN = ENV.keys.grep(/\ABUNDLE|RUBYOPT|RUBYLIB/).to_h { [_1, nil] }.merge("RAILS_ENV" => "development")
 SHOW = <<~'R'
+  made = -> { OWNER.new.tap { |o| if o.respond_to?(:set_request!) then o.set_request!(ActionDispatch::Request.new(Rack::MockRequest.env_for("/"))); o.set_response!(ActionDispatch::Response.new) end } }
   show = ->(v, deep = 1) { Module === v ? "singleton(#{v})" : v.nil? ? "nil" : v.class.to_s + (deep > 0 && (Array === v || Hash === v) ? "[" + (Hash === v ? v.values : v).map { |e| show.(e, deep - 1) }.uniq.join(", ") + "]" : "") }
-  OWNER.instance_methods(false).each { |m| next if OWNER.instance_method(m).arity != 0; puts "\nREAL #{m} " + (begin; show.(OWNER.new.public_send(m)); rescue Exception => e; "raised #{e.class}: #{e.message[0, 60]}"; end) }
+  OWNER.instance_methods(false).each { |m| next if OWNER.instance_method(m).arity != 0; puts "\nREAL #{m} " + (begin; show.(made.().public_send(m)); rescue Exception => e; "raised #{e.class}: #{e.message[0, 60]}"; end) }
 R
 
 def command(dir, name)
