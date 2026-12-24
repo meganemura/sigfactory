@@ -8,6 +8,11 @@ class LiteralArgumentsTest < Minitest::Test
     assert_equal [{ 0 => "::Integer", 2 => "::Symbol", 3 => "::String", 4 => "::Float", 5 => "nil" }, { "idle" => "bool", "z" => "::String" }], found.fetch([1, "put"])
   end
 
+  # The elements may be in doubt, and the class of a list or a hash is not.
+  def test_a_list_and_a_hash_keep_their_class
+    assert_equal [{ 0 => "::Array[untyped]", 1 => "::Hash[untyped, untyped]" }, { "at" => "::Array[untyped]" }], Sigfactory::LiteralArguments.of("put([x], { a: x, **y }, at: [])\n").fetch([1, "put"])
+  end
+
   # The places after a splat are not told, and neither is a key beside a hash
   # that may hold it too.
   def test_what_a_splat_may_move_is_no_literal
@@ -33,8 +38,8 @@ class LiteralArgumentsTest < Minitest::Test
   end
 
   def test_the_rest_of_the_call_is_untyped
-    call = Sigfactory::Parameters::Call.new(path: "a.rb", line: 1, name: "put", kind: "typed", receiver: nil, receiver_type: nil, reached: [], arguments: [["int", "::Integer"], ["lvar", "::String"]], keywords: { "a" => "::Symbol", "b" => "::String" }, spread: nil)
+    call = Sigfactory::Parameters::Call.new(path: "a.rb", line: 1, name: "put", kind: "typed", receiver: nil, receiver_type: nil, reached: [], arguments: [["int", "::Integer"], ["lvar", "::String"], ["self", "::Crate"]], keywords: { "a" => "::Symbol", "b" => "::String" }, spread: nil)
     kept = Sigfactory::LiteralArguments.kept(call, [{ 0 => "::Integer" }, { "a" => "::Symbol" }])
-    assert_equal [[["int", "::Integer"], ["lvar", "untyped"]], { "a" => "::Symbol", "b" => "untyped" }], [kept.arguments, kept.keywords]
+    assert_equal [[["int", "::Integer"], ["lvar", "untyped"], ["self", "::Crate"]], { "a" => "::Symbol", "b" => "untyped" }], [kept.arguments, kept.keywords]
   end
 end

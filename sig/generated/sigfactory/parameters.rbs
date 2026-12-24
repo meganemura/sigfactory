@@ -702,12 +702,27 @@ module Sigfactory
     def self.types: (Method, Array[Call], ?loose: Array[Call], ?defaults: Hash[[ String, String, String ], String], ?public: bool) -> Array[[ String, [ String?, String? ] ]]
 
     # The call as a method with no keyword parameter gets it: Ruby hands it the
-    # keywords as one hash behind the other arguments. The type of a hash with
-    # its keys written out is none the checker surely has, as for a literal.
+    # keywords as one hash behind the other arguments. What that hash holds
+    # is left open (fresh), as for a literal.
     # @rbs parameters: Array[Facts::Parameter]
     # @rbs call: Call
     # : (Array[Facts::Parameter], Call) -> Call
     def self.folded: (Array[Facts::Parameter], Call) -> Call
+
+    # What a list or a hash written at the call is, whatever is in it.
+    LITERALS: Hash[String, String]
+
+    # The call with the class of each list and hash that it writes out and
+    # the checker gives no type, as it gives one that holds an untyped value.
+    # @rbs call: Call
+    # : (Call) -> Call
+    def self.fresh: (Call) -> Call
+
+    # The types without each list or hash type beside one that says nothing
+    # of its elements, since the checker reads an element of both by both.
+    # @rbs types: Array[String]
+    # : (Array[String]) -> Array[String]
+    def self.absorbed: (Array[String]) -> Array[String]
 
     # The types that a call with a splat surely passes, by the parameter:
     # those in front of every splat, and the keywords behind the last one.

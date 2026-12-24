@@ -1087,7 +1087,7 @@ module Sigfactory
       (calls.sort_by { [_1.path, _1.line] } + loose.sort_by { [_1.path, _1.line] }).each do |call|
         place = "#{call.path}:#{call.line}"
         surely = sure.include?(call.object_id)
-        call = folded(method.parameters, call)
+        call = fresh(folded(method.parameters, call))
         matched = call.spread ? in_place(method.parameters, call) : match(method.parameters, call)
         if call.spread && matched
           typed.each { |each| refused[each.name.to_s] ||= "the call at #{place} passes #{call.spread}, which sigfactory does not match to parameters, #{left}" unless matched.key?(each.name.to_s) }
@@ -1146,7 +1146,7 @@ module Sigfactory
         next [name, [nil, refused[name]]] if refused.key?(name)
         next [name, [nil, "no call that sigfactory reads passes a value to it, #{left}"]] if RESTS.include?(parameter.kind) && passed.fetch(name).empty?
 
-        type = Results.union(passed.fetch(name))
+        type = Results.union(absorbed(passed.fetch(name)))
         # Each value has its own place in the list, and the body may read each
         # by its place. A type of all of them together would refuse that body.
         next [name, [nil, "its calls pass values of several classes (#{type}), and each may have its own place, #{left}"]] if RESTS.include?(parameter.kind) && Results.arms(type.to_s).size > 1
@@ -1156,8 +1156,8 @@ module Sigfactory
     end
 
     # The call as a method with no keyword parameter gets it: Ruby hands it the
-    # keywords as one hash behind the other arguments. The type of a hash with
-    # its keys written out is none the checker surely has, as for a literal.
+    # keywords as one hash behind the other arguments. What that hash holds
+    # is left open (fresh), as for a literal.
     # @rbs parameters: Array[Facts::Parameter]
     # @rbs call: Call
     #: (Array[Facts::Parameter], Call) -> Call
@@ -1165,6 +1165,32 @@ module Sigfactory
       return call if call.spread || call.keywords.empty? || parameters.any? { %w[key keyreq keyrest nokey].include?(_1.kind) }
 
       call.with(arguments: [*call.arguments, ["hash", "untyped"]], keywords: {})
+    end
+
+    # What a list or a hash written at the call is, whatever is in it.
+    LITERALS = { "array" => "::Array[untyped]", "hash" => "::Hash[untyped, untyped]" }.freeze #: Hash[String, String]
+
+    # The call with the class of each list and hash that it writes out and
+    # the checker gives no type, as it gives one that holds an untyped value.
+    # @rbs call: Call
+    #: (Call) -> Call
+    def self.fresh(call)
+      return call if call.arguments.none? { |node, type| type == "untyped" && LITERALS.key?(node) }
+
+      call.with(arguments: call.arguments.map { |node, type| [node, type == "untyped" ? LITERALS.fetch(node, type) : type] })
+    end
+
+    # The types without each list or hash type beside one that says nothing
+    # of its elements, since the checker reads an element of both by both.
+    # @rbs types: Array[String]
+    #: (Array[String]) -> Array[String]
+    def self.absorbed(types)
+      arms = types.flat_map { Results.arms(_1) }
+      LITERALS.each_value do |open|
+        head = open[/\A[^\[]+\[/].to_s
+        arms.reject! { _1.start_with?(head) && _1 != open } if arms.include?(open)
+      end
+      arms
     end
 
     # The types that a call with a splat surely passes, by the parameter:

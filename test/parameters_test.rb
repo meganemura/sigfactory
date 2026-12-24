@@ -145,11 +145,21 @@ class ParametersTest < Minitest::Test
   # Ruby hands the keywords to a method that names none as one hash.
   def test_keywords_fill_the_place_of_a_hash
     call = call("stow", [["int", "::Integer"]], keywords: { "size" => "::Integer" })
-    hash = "the value passed at app/models/crate.rb:3 is untyped, so sigfactory leaves it untyped"
-    assert_equal({ "a" => "::Integer", "options" => hash }, decide(method("stow", [parameter("req", "a"), parameter("opt", "options")]), [call]))
+    hash = "the value passed at app/models/crate.rb:3 is a list or a hash, which the body may change, so sigfactory leaves it untyped"
+    assert_equal({ "a" => "::Integer", "options" => "::Hash[untyped, untyped]" }, decide(method("stow", [parameter("req", "a"), parameter("opt", "options")]), [call]))
     assert_equal({ "a" => "::Integer", "more" => hash }, decide(method("stow", [parameter("req", "a"), parameter("rest", "more")]), [call]))
     assert_match(/do not match its parameters/, decide(method("stow", [parameter("req", "a")]), [call]).fetch("a"))
     assert_match(/do not match its parameters/, decide(method("stow", [parameter("req", "a"), parameter("key", "tag")]), [call]).fetch("a"))
+  end
+
+  # A list or a hash written at the call is one, whatever stands in it, and
+  # the checker reads an element of two lists by the types of both.
+  def test_a_literal_with_untyped_elements_keeps_its_class
+    given = ->(*types) { decide(method, types.each_with_index.map { |argument, at| call("stow", [argument], line: at + 3) }).fetch("item") }
+    assert_equal "::Array[untyped]", given.(["array", "untyped"])
+    assert_equal "::Hash[untyped, untyped]", given.(["hash", "untyped"], ["hash", "::Hash[::Symbol, ::Integer]"])
+    assert_equal "::Array[untyped] | ::Hash[::Symbol, ::Integer] | nil", given.(["lvar", "::Array[::Integer] | nil"], ["array", "untyped"], ["hash", "::Hash[::Symbol, ::Integer]"])
+    assert_match(/crate.rb:3 is untyped/, given.(["lvar", "untyped"], ["array", "untyped"]))
   end
 
   def test_arguments_that_do_not_fit_leave_every_parameter_untyped
@@ -686,7 +696,7 @@ end
     assert_equal "::Integer | nil", public_decide(found, [call.with(arguments: [["nil", "nil"]]), loose]).fetch("item")
     assert_equal "::Integer", public_decide(found, [call, symbol.with(arguments: [])]).fetch("item")
     # A hash of keywords is one more argument of a method that names none.
-    assert_match(/the value passed at app\/models\/crate.rb:5 is/, public_decide(found, [call, loose.with(arguments: [], keywords: { "size" => "::Integer" })]).fetch("item"))
+    assert_match(/crate.rb:5 passes ::Hash\[untyped, untyped\]/, public_decide(found, [call, loose.with(arguments: [], keywords: { "size" => "::Integer" })]).fetch("item"))
     assert_match(/the value passed at app\/models\/crate.rb:5 is/, public_decide(found, [call, loose.with(arguments: [["lvar", "untyped"]])]).fetch("item"))
     # A receiver whose type is an interface answers with the method of any class.
     duck = call("stow", [["int", "::Integer"]], line: 6, reached: ["::Sigfactory::_Needs_stow#stow"], receiver: "lvar", receiver_type: "::Sigfactory::_Needs_stow")
@@ -710,7 +720,7 @@ end
     weigh = ->(method, calls, defaults = {}) { P.decide([method], calls, [], defaults:).first.then { _1.type || _1.reason } }
     other = call("new", [], line: 8, kind: "untyped", reached: [], receiver: "ivar", keywords: { "repo" => "::Repo", "at" => "::Time" })
     assert_match(/could not resolve the call at app\/models\/crate.rb:8/, P.decide([built], [made, other], []).first.reason)
-    assert_match(/the value passed at app\/models\/crate.rb:8 is untyped/, weigh.(built, [made, other]), "its keywords arrive as one hash")
+    assert_match(/crate.rb:8 passes ::Hash\[untyped, untyped\] and may reach it/, weigh.(built, [made, other]), "its keywords arrive as one hash")
     assert_equal "::Integer", weigh.(built.with(parameters: [parameter("req", "item"), parameter("key", "size")]), [made, other])
     assert_equal "::Integer", weigh.(built, [made, other.with(keywords: {}, arguments: [["int", "::Integer"]])])
     assert_match(/crate.rb:8 passes ::String and may reach it/, weigh.(built, [made, other.with(keywords: {}, arguments: [["str", "::String"]])]))
