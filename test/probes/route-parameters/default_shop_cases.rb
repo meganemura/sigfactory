@@ -12,20 +12,20 @@ SHOP = {
         resources :indirects, only: [:index, :show]
       end
     RUBY
-    "app/controllers/keywords_controller.rb" => "class KeywordsController < ActionController::Base\n  before_action :prepare\n  def show = params[:id]\n  private\n  def prepare(x: (params[:id] = 1)); end\nend\n",
-    "app/controllers/positionals_controller.rb" => "class PositionalsController < ActionController::Base\n  before_action :prepare\n  def show = params[:id]\n  private\n  def prepare(x = (params[:id] = 1)); end\nend\n",
+    "app/controllers/keywords_controller.rb" => "class KeywordsController < ActionController::Base\n  before_action :prepare\n  def show = @seen = read_id\n  private\n  def prepare(x: (params[:id] = 1)); end\n  private\n  def read_id = params[:id]\nend\n",
+    "app/controllers/positionals_controller.rb" => "class PositionalsController < ActionController::Base\n  before_action :prepare\n  def show = @seen = read_id\n  private\n  def prepare(x = (params[:id] = 1)); end\n  private\n  def read_id = params[:id]\nend\n",
     "app/controllers/indirects_controller.rb" => "class IndirectsController < ActionController::Base\n  before_action :prepare\n  def index = nil\n  def show = read_key\n  private\n  def prepare(x = read_key); end\n  def read_key = params[:id]\nend\n",
-    "app/controllers/renamed_writes_controller.rb" => "class RenamedWritesController < ActionController::Base\n  alias_method :give, :params=\n  before_action { give(id: 1) }\n  def show = params[:id]\nend\n",
-    "app/controllers/renamed_reads_controller.rb" => "class RenamedReadsController < ActionController::Base\n  alias given params\n  before_action { given[:id] = 1 }\n  def show = params[:id]\nend\n"
+    "app/controllers/renamed_writes_controller.rb" => "class RenamedWritesController < ActionController::Base\n  alias_method :give, :params=\n  before_action { give(id: 1) }\n  def show = @seen = read_id\n  private\n  def read_id = params[:id]\nend\n",
+    "app/controllers/renamed_reads_controller.rb" => "class RenamedReadsController < ActionController::Base\n  alias given params\n  before_action { given[:id] = 1 }\n  def show = @seen = read_id\n  private\n  def read_id = params[:id]\nend\n"
   },
   "insert" => [
     ["config/application.rb", "require \"action_mailer/railtie\"", "require \"action_controller/railtie\"\n"]
   ]
 }.freeze
 CASES = [
-  ["a keyword's default writes the key", nil, "1", "KeywordsController#show"],
-  ["a positional default writes the key", nil, "1", "PositionalsController#show"],
+  ["a keyword's default writes the key", nil, "1", "KeywordsController#read_id"],
+  ["a positional default writes the key", nil, "1", "PositionalsController#read_id"],
   ["a default reads the key on a route without it", nil, "nil", "IndirectsController#read_key"],
-  ["an alias of params= writes the key", nil, "1", "RenamedWritesController#show"],
-  ["an alias of params writes the key", nil, "1", "RenamedReadsController#show"]
+  ["an alias of params= writes the key", nil, "1", "RenamedWritesController#read_id"],
+  ["an alias of params writes the key", nil, "1", "RenamedReadsController#read_id"]
 ].freeze
