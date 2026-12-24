@@ -967,5 +967,6 @@ if $PROGRAM_NAME == __FILE__
     end
   end
   coverage = coverage && File.file?(coverage) ? File.read(coverage) : ""
+  samples = Dashboard.with_kept(samples, coverage)
   Dashboard.build(File.read(history, encoding: "UTF-8"), folder, pending:, samples:, coverage:)
 end
