@@ -482,6 +482,15 @@ module Sigfactory
     # : (Prism::DefNode, Prism::Node) -> Array[String]
     def kept_elsewhere: (Prism::DefNode, Prism::Node) -> Array[String]
 
+    # The nodes that hold a collection which a call reaches in what it is
+    # made on or given. An argument that the checker said holds none leads to
+    # none, whatever names it is written with, as `where(user_id: id).tap { }`.
+    # @rbs path: String
+    # @rbs parts: Array[Prism::Node]
+    # @rbs flats: Set[Prism::Node] -- the call's own arguments that hold none
+    # : (String, Array[Prism::Node], Set[Prism::Node]) -> Array[Prism::Node]
+    def leading: (String, Array[Prism::Node], Set[Prism::Node]) -> Array[Prism::Node]
+
     # @rbs fn: Prism::DefNode
     # : (Prism::DefNode) -> Array[Symbol]
     def parameter_names: (Prism::DefNode) -> Array[Symbol]

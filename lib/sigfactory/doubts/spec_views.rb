@@ -5,6 +5,7 @@ require "prism"
 require "set"
 require_relative "../closed_world"
 require_relative "../redefined"
+require_relative "../trees"
 
 module Sigfactory
   # The specs whose view renders no template. `assign(:story, story)` in the
@@ -56,9 +57,10 @@ module Sigfactory
     # The paths of the tests that name one on a view that renders nothing.
     # @rbs texts: Hash[String, String]
     # @rbs definitions: Array[Redefined::Definition]
+    # @rbs theirs: Set[String] -- the names of the classes and modules of libraries
     # @rbs &on_view: (String) -> bool -- whether a view may have the class or module in it
-    #: (Hash[String, String], Array[Redefined::Definition]) { (String) -> bool } -> Set[String]
-    def self.still(texts, definitions, &on_view) = new(texts, definitions, &on_view).still
+    #: (Hash[String, String], Array[Redefined::Definition], ?theirs: Set[String]) { (String) -> bool } -> Set[String]
+    def self.still(texts, definitions, theirs: Set.new, &on_view) = new(texts, definitions, theirs, &on_view).still
 
     # @rbs @texts: Hash[String, String]
     # @rbs @made: Hash[Symbol, Array[Redefined::Definition]]
@@ -69,14 +71,21 @@ module Sigfactory
 
     # @rbs texts: Hash[String, String]
     # @rbs definitions: Array[Redefined::Definition]
+    # @rbs theirs: Set[String]
     # @rbs &on_view: (String) -> bool
-    #: (Hash[String, String], Array[Redefined::Definition]) { (String) -> bool } -> void
-    def initialize(texts, definitions, &on_view)
+    #: (Hash[String, String], Array[Redefined::Definition], Set[String]) { (String) -> bool } -> void
+    def initialize(texts, definitions, theirs, &on_view)
       @texts = texts
       on = definitions.select { |one| (owners = one.owners).nil? || owners.empty? || owners.any? { !_1.match?(/\A[\w:]+\z/) || on_view.call(_1) } }
       # One that names neither the method nor the class is under the premise on
-      # methods replaced by a name that no text gives.
-      @any = on.any? { |one| one.names.nil? && one.owners&.any? { _1.match?(/\A[\w:]+\z/) } }
+      # methods replaced by a name that no text gives. The defs of a module of
+      # the app stand for a prepend of it.
+      open = on.select { |one| one.names.nil? && one.owners&.any? { _1.match?(/\A[\w:]+\z/) } }
+      own = open.empty? ? Set.new : modules(theirs) #: Set[String]
+      ahead, open = open.partition { |one| Redefined.told_apart?(one, own, Trees.of(texts.fetch(one.path)).value) }
+      @any = open.any?
+      last = ahead.map { _1.label.split("::").last.to_s.split.last.to_s }
+      on |= definitions.select { |one| one.owners&.any? { last.include?(_1.split("::").last) } }
       @patterns = on.flat_map { |one| (one.names || []).grep(Regexp) }
       @made = Hash.new([]) #: Hash[Symbol, Array[Redefined::Definition]]
       on.each { |one| (one.names || []).grep(String).each { |name| @made[name.to_sym] += [one] } }
@@ -97,6 +106,15 @@ module Sigfactory
     end
 
     private
+
+    # The modules that the texts alone define.
+    # @rbs theirs: Set[String]
+    #: (Set[String]) -> Set[String]
+    def modules(theirs)
+      found = [Set.new, Set.new] #: [Set[String], Set[String]]
+      @texts.each_value { Redefined.modules_in(Trees.of(_1).value, nil, found) }
+      found[0].reject { |name| theirs.include?(name) || found[1].include?(name.split("::").last.to_s) }.to_set
+    end
 
     # Whether the app may give a view a method of the name.
     # @rbs name: Symbol

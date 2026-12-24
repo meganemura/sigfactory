@@ -5097,7 +5097,7 @@ module Sigfactory
       apart_texts = apart.merge(texts)
       silent = Set.new #: Set[String]
       if SpecViews.assigns?(apart_texts)
-        silent = SpecViews.still(apart_texts, Redefined.definitions(apart_texts)) do |one|
+        silent = SpecViews.still(apart_texts, Redefined.definitions(apart_texts), theirs: libraries - app_modules(facts)) do |one|
           facts.views.any? { Receivers.lands?(reached_hosts, "#{Templates::VIEWS}#{_1.owner}".delete_prefix("::"), one.delete_prefix("::")) }
         end
       end

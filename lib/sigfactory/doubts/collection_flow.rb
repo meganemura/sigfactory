@@ -931,16 +931,14 @@ module Sigfactory
             stores = @typed.refused.include?(at) || (!node.block.nil? && MAKES.include?(node.name)) || inside
             named = [(node.receiver if stores), (node.arguments if @typed.handed.include?(at))].compact #: Array[Prism::Node]
             if stores || named.any?
-              named.each { |part| named.concat(part.compact_child_nodes) }
-              held = named.flat_map { |part| references(fn.name, part) }
+              held = leading(entry.path, named, flats).flat_map { |part| references(fn.name, part) }
               open << entry if held.empty?
               held = [fn.name.to_s] if held.empty?
               [arrays, changed, reads].each { _1.merge(held) }
             end
             if @typed.loose.include?(at)
               parts = [node.receiver, node.arguments].compact #: Array[Prism::Node]
-              parts.each { |part| parts.concat(part.compact_child_nodes) }
-              parts.each { |part| references(fn.name, part).each { |ref| loose << [entry, ref] } }
+              leading(entry.path, parts, flats).each { |part| references(fn.name, part).each { |ref| loose << [entry, ref] } }
             end
             merged.concat(receivers) if node.name == :merge && !says?(entry.path, node, :one)
             own.merge(receivers) if REFLECTS.include?(node.name) || ((sent = sent_name(node)) && REFLECTS.include?(sent))
@@ -1179,6 +1177,27 @@ module Sigfactory
     #: (Prism::DefNode, Prism::Node) -> Array[String]
     def kept_elsewhere(fn, value)
       value.is_a?(Prism::CallNode) && Places::COUNTS.include?(value.name) ? [] : references(fn.name, value)
+    end
+
+    # The nodes that hold a collection which a call reaches in what it is
+    # made on or given. An argument that the checker said holds none leads to
+    # none, whatever names it is written with, as `where(user_id: id).tap { }`.
+    # @rbs path: String
+    # @rbs parts: Array[Prism::Node]
+    # @rbs flats: Set[Prism::Node] -- the call's own arguments that hold none
+    #: (String, Array[Prism::Node], Set[Prism::Node]) -> Array[Prism::Node]
+    def leading(path, parts, flats)
+      left = flats.dup
+      found = [] #: Array[Prism::Node]
+      parts = parts.dup
+      while (part = parts.shift)
+        next if left.include?(part)
+
+        found << part
+        left.merge(flat_arguments(path, part)) if part.is_a?(Prism::CallNode)
+        parts.concat(part.compact_child_nodes)
+      end
+      found
     end
 
     # @rbs fn: Prism::DefNode

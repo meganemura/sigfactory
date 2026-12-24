@@ -50,9 +50,10 @@ module Sigfactory
     # The paths of the tests that name one on a view that renders nothing.
     # @rbs texts: Hash[String, String]
     # @rbs definitions: Array[Redefined::Definition]
+    # @rbs theirs: Set[String] -- the names of the classes and modules of libraries
     # @rbs &on_view: (String) -> bool -- whether a view may have the class or module in it
-    # : (Hash[String, String], Array[Redefined::Definition]) { (String) -> bool } -> Set[String]
-    def self.still: (Hash[String, String], Array[Redefined::Definition]) { (String) -> bool } -> Set[String]
+    # : (Hash[String, String], Array[Redefined::Definition], ?theirs: Set[String]) { (String) -> bool } -> Set[String]
+    def self.still: (Hash[String, String], Array[Redefined::Definition], ?theirs: Set[String]) { (String) -> bool } -> Set[String]
 
     @defs: Hash[String, Hash[Integer, Prism::DefNode]]
 
@@ -70,14 +71,20 @@ module Sigfactory
 
     # @rbs texts: Hash[String, String]
     # @rbs definitions: Array[Redefined::Definition]
+    # @rbs theirs: Set[String]
     # @rbs &on_view: (String) -> bool
-    # : (Hash[String, String], Array[Redefined::Definition]) { (String) -> bool } -> void
-    def initialize: (Hash[String, String], Array[Redefined::Definition]) { (String) -> bool } -> void
+    # : (Hash[String, String], Array[Redefined::Definition], Set[String]) { (String) -> bool } -> void
+    def initialize: (Hash[String, String], Array[Redefined::Definition], Set[String]) { (String) -> bool } -> void
 
     # : () -> Set[String]
     def still: () -> Set[String]
 
     private
+
+    # The modules that the texts alone define.
+    # @rbs theirs: Set[String]
+    # : (Set[String]) -> Set[String]
+    def modules: (Set[String]) -> Set[String]
 
     # Whether the app may give a view a method of the name.
     # @rbs name: Symbol

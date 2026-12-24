@@ -31,6 +31,11 @@ class SpecViewsTest < Minitest::Test
     ].each { |helper| assert_equal [SPEC], still(helper:), helper }
     # A line that names neither a method nor a class is none of the view's.
     assert_equal [SPEC], still(more: { "app/models/page.rb" => "class Page\n  def of(rows, way) = rows.public_send(way, 1)\nend\n", "config/application.rb" => "Dir[\"x/*.rb\"].each { load _1 }\n" })
+    # The defs of a module of the app stand for a prepend of it.
+    ahead = { "config/initializers/totals.rb" => "module Totals\n  def total = super + 1\nend\n\nLibrary::Base.prepend(Totals)\n" }
+    assert_equal [SPEC], still(more: ahead)
+    assert_empty still(more: ahead.transform_values { _1.sub("def total = super + 1", "def tag = render(:new)") })
+    assert_empty still(more: ahead.transform_values { _1.sub("Library::Base.prepend(Totals)", "Library::Base.prepend(Library::Totals)") })
     # A controller renders on a view of its own.
     controller = { "app/controllers/desks_controller.rb" => "class DesksController < ApplicationController\n  def create = render(:new)\n  def shown = render(:new)\nend\n" }
     assert_equal [SPEC], still("assign(:desk, create(:desk))\nhelper.shown", more: controller)
