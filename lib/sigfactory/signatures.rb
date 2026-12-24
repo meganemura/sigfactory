@@ -252,8 +252,6 @@ module Sigfactory
                       "or the root is no Pathname, so it stays untyped",
       "rails_environment" => "sigfactory types it as Active Support's own class of an environment, and here Rails.env is another object, " \
                              "or something put a method or a module on it, so it stays untyped",
-      "connection_adapter" => "sigfactory types it as the adapter of the app's database, and the booted app does not settle one adapter " \
-                              "(its database configurations name several or none, or its code connects to a database that is no configuration by its name), so it stays untyped",
       "mail_delivery_jobs" => "sigfactory types it as the Active Job that a mailer's delivery_job makes, and here a mailer has no class of Active Job there, or a file of the app names delivery_job, " \
         "so it stays untyped",
       "text_inquirer" => "sigfactory types it as Active Support's own class of a text that answers questions, and here a module or a method of its own stands before String's methods, " \
@@ -9183,15 +9181,18 @@ module Sigfactory
         "%a{forwards_to: ::#{owner.owner}#{owner.singleton ? "." : "#"}#{name}} "
       end
 
-      # A loaded collection can look up a record without the database cast.
-      # Keep those signatures out of the cache shared by model and relation.
+      # A loaded collection can look up a record without the database cast,
+      # so text in a condition is refused there. One id of text is taken: the
+      # scan compares ids as text, and gives the record or raises, so the
+      # result holds. Keep those signatures out of the cache shared by model
+      # and relation.
       # @rbs entry: Registry::Entry
       # @rbs receiver: Symbol
       #: (Registry::Entry, Symbol) -> Array[String]
       def overloads(entry, receiver)
         scans = @scanned && receiver == :proxy && entry.kind == :key
         relation = relation_of(receiver)
-        return overloads_of(entry, false, relation, scans: scans) if (@string_id && receiver == :proxy && %i[key conditions].include?(entry.kind)) || scans
+        return overloads_of(entry, @string_id && entry.kind == :key, relation, scans: scans) if (@string_id && receiver == :proxy && entry.kind == :conditions) || scans
 
         fresh = {} #: Hash[Registry::Entry, Array[String]]
         cache = @overloads[relation] ||= fresh.compare_by_identity

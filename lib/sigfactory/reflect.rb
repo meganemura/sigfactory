@@ -1252,7 +1252,6 @@ def self.check_scripts = @check_scripts
       "factory_called_back_traited" => %w[model names strategy traits],
       "migration_statements" => %w[statement],
       "migration_tables" => %w[definition table],
-      "connection_adapter" => %w[connection],
       "forwarded_time_methods" => %w[statement],
       "forwarded_number_methods" => %w[statement],
       "route_parameters" => %w[controller names parameters],
@@ -1538,12 +1537,6 @@ def self.check_scripts = @check_scripts
       # connection makes (Migrations).
       "migration_statements" => -> { Migrations.statements },
       "migration_tables" => -> { Migrations.tables },
-      # Active Record hands a class the connection of its own database, an
-      # object of the adapter class its configuration names.
-      "connection_adapter" => lambda do
-        adapter = Connections.adapter or next []
-        [{ "connection" => adapter }]
-      end,
       # A TimeWithZone sends each name that it has no public method of to
       # the Time of its zone's clock, in method_missing. So it answers
       # every public method of Time, with those that Active Support,
@@ -2396,13 +2389,21 @@ def self.check_scripts = @check_scripts
         # run, key by key (RequestWrites), so it is not asked here.
         none = [] #: Array[String]
         summary = summary.transform_values { |rows| rows.transform_values { _1.merge("writes" => none) } }
+        # Whether a text hands a shared module to another object is asked of
+        # every text of the app on each run (Workspace#handed_concerns), since
+        # tests and pages are no input of the facts.
+        observed = observed.merge("shared" => shared(dispatched, root))
         reads = RouteReach.held(summary, observed, calls.merge("writes" => false), direct:)
         reads = reads.transform_values { |list| list.map { (_1.fetch("key") || "").match?(KEY) || _1["reason"] ? _1 : _1.merge("reason" => "the key is no plain name") } }
         parents = owners.to_h { [_1, parent(_1, root)] } #: Hash[String, String?]
         classes = summary.fetch("classes")
         # A class that defines params itself keeps its own.
         writable = parents.keys.reject { classes.dig(_1, "methods")&.key?("params") || classes.dig(_1, "methods")&.key?("params=") }
-        RouteReach.typed(reads, parents, writable).sort.map do |owner, keys|
+        # Any controller may hold a shared module, so one controller or one
+        # module with params of its own keeps them all as they are.
+        own = [*classes.slice(*parents.keys).values, *summary.fetch("modules").values].any? { |entry| %w[params params=].any? { entry.fetch("methods").key?(_1) } }
+        writable += observed.fetch("shared").keys unless own
+        RouteReach.typed(reads, parents, writable, above: above(owners, observed.fetch("shared").keys)).sort.map do |owner, keys|
           { "controller" => owner, "names" => keys.sort.flat_map { [":#{_1}", "\"#{_1}\""] }.join(" | "),
             "parameters" => "#{PARAMETERS}::#{owner.gsub("::", "_")}" }
         end
@@ -2570,6 +2571,49 @@ def self.check_scripts = @check_scripts
         wrapper = options && options.format.any? ? options.name&.to_s : nil
         helpers = klass.respond_to?(:_helper_methods) ? klass._helper_methods : [] #: untyped
         { "ancestors" => ancestors, "modules" => modules, "wrapper" => wrapper, "helpers" => helpers.map(&:to_s) }
+      end
+
+      # The modules of the app that the dispatched controllers include and
+      # that nothing but a controller holds, each with the methods of it that
+      # a library ancestor of a controller defines too, which a library may
+      # call by name.
+      # @rbs dispatched: Hash[String, Hash[String, untyped]]
+      # @rbs root: String
+      #: (Hash[String, Hash[String, untyped]], String) -> Hash[String, Array[String]]
+      def self.shared(dispatched, root)
+        metal = Object.const_get("ActionController::Metal") #: untyped
+        everything = ObjectSpace.each_object(Class).to_a #: Array[untyped]
+        owners = dispatched.values.flat_map { _1.fetch("ancestors") }.to_set
+        dispatched.values.flat_map { _1.fetch("modules") }.uniq.sort.filter_map do |name|
+          mod = Object.const_get(name) #: untyped
+          holders = everything.select { |klass| Reflect.ancestors_of(klass).include?(mod) }
+          # A controller that no route names has reads that no route settles.
+          next unless holders.all? { |klass| Reflect.ancestors_of(klass).include?(metal) && (!own?(klass, root) || owners.include?(Reflect.ask(klass, :name))) }
+
+          defined = Reflect.ask(mod, :instance_methods, false) + Reflect.ask(mod, :private_instance_methods, false)
+          library = holders.flat_map { Reflect.ancestors_of(_1) }.uniq.reject { own?(_1, root) }
+          [name, defined.select { |method| library.any? { Reflect.ask(_1, :method_defined?, method, false) || Reflect.ask(_1, :private_method_defined?, method, false) } }.map(&:to_s).sort]
+        end.to_h
+      end
+
+      # Where Ruby looks for a method after each of the app's controllers and
+      # of the modules they share, among those. A module's code runs on a
+      # controller, so the classes that all of its controllers have stand
+      # above it.
+      # @rbs owners: Array[String]
+      # @rbs shared: Array[String]
+      #: (Array[String], Array[String]) -> Hash[String, Array[String]]
+      def self.above(owners, shared)
+        known = owners.to_set | shared
+        lines = owners.to_h do |name|
+          klass = Object.const_get(name) #: untyped
+          [name, Reflect.ancestors_of(klass).filter_map { |one| Reflect.ask(one, :name) if known.include?(Reflect.ask(one, :name)) }]
+        end #: Hash[String, Array[String]]
+        modules = shared.to_h do |name|
+          after = lines.values.select { _1.include?(name) }.map { |line| line.drop(line.index(name).to_i + 1) }
+          [name, after.reduce { |common, line| common & line } || []]
+        end
+        lines.transform_values { _1.drop(1) }.merge(modules)
       end
 
       # The methods each class of the app defines that a library ancestor
@@ -3141,21 +3185,8 @@ def self.check_scripts = @check_scripts
       end
     end
 
-    # The class of the connection a class of Active Record holds, where the
-    # booted app settles it: every database configuration of every
-    # environment, and the one of each class that names its own, names one
-    # adapter class, whose `new` is Ruby's own, and no configuration of the
-    # app at all can give another. The configurations are read as the app
-    # gives them; none is connected to. That they agree is not enough: a
-    # process of another environment takes DATABASE_URL ahead of the file,
-    # and the app's code may connect a class to a configuration of its own
-    # once it runs.
+    # Whether every connection of the app is of one adapter class.
     module Connections
-      # What a text writes that may give the app other configurations or
-      # another handler, or a class no connection at all: in a block that
-      # prevents a permanent checkout, one that was given back is nil.
-      ANOTHER_LEASE = /prevent_permanent_checkout|connection_lease|@(?:pinned_connection|adapter_class|configurations|db_config|pool_config|leases)\b|\bconnection_handler\s*=(?![=~])|default_connection_handler|db_config_handler/ #: Regexp
-
       # The adapter classes of Active Record's own, by the gem whose
       # version each one's file asks Bundler for before it defines the
       # class.
@@ -3163,25 +3194,6 @@ def self.check_scripts = @check_scripts
         "sqlite3" => "ActiveRecord::ConnectionAdapters::SQLite3Adapter", "pg" => "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter",
         "mysql2" => "ActiveRecord::ConnectionAdapters::Mysql2Adapter", "trilogy" => "ActiveRecord::ConnectionAdapters::TrilogyAdapter"
       }.freeze #: Hash[String, String]
-
-      #: () -> String?
-      def self.adapter
-        return nil unless defined?(ActiveRecord::Base) && defined?(Rails.root)
-        texts = Subclasses.texts
-        return nil if texts.any? { _1.b.match?(ANOTHER_LEASE) }
-
-        base = Object.const_get("ActiveRecord::Base") #: untyped
-        configured = base.configurations.configurations.map(&:adapter_class)
-        pooled = base.connection_handler.connection_pool_list(:all).map { _1.db_config.adapter_class }
-        adapters = (configured + pooled).uniq
-        adapter = adapters.first #: untyped
-        return nil unless adapters.one? && adapter.is_a?(Class) && adapter.method(:new).owner == Class
-
-        name = Module.instance_method(:name).bind_call(adapter) #: String
-        name if only_driver?(name, texts) && texts.all? { plain_configurations?(_1, texts) }
-      rescue StandardError, ScriptError
-        nil
-      end
 
       # Whether no configuration at all can give a connection of another
       # class. Active Record finds the class by a name in its table of
@@ -3211,70 +3223,6 @@ def self.check_scripts = @check_scripts
           Dir.glob("**/*.rb", base: spec.full_gem_path).none? { File.binread(File.join(spec.full_gem_path, _1)).match?(/ConnectionAdapters(?:\.|::)register|connection_adapters\/\w+_adapter\b/) }
         end
       end
-
-      # Whether a text leaves the app no configuration that is an object of
-      # its own. Active Record builds each one from a name, a URL, or a
-      # Hash itself, and takes no other value for a connection, but the
-      # writer takes an Array as it is, and the list that
-      # `configurations.configurations` gives can be added to. So the
-      # writer is only called with a Hash or with what
-      # ActiveRecord::Base.configurations gave before, and the reader only
-      # on a class. Any other form that spells the name counts.
-      # @rbs text: String
-      # @rbs texts: Array[String]
-      #: (String, Array[String]) -> bool
-      def self.plain_configurations?(text, texts)
-        return true unless text.b.match?(/configurations|\\[xu0-7]/)
-
-        require "prism"
-        parsed = Prism.parse(text)
-        return false unless parsed.success?
-
-        nodes = [parsed.value] #: Array[Prism::Node]
-        nodes.each { nodes.concat(_1.compact_child_nodes) }
-        nodes.all? do |node|
-          case node
-          when Prism::SymbolNode, Prism::StringNode, Prism::XStringNode then !node.unescaped.to_s.b.include?("configurations")
-          when Prism::CallTargetNode then node.name != :configurations=
-          when Prism::CallOperatorWriteNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode then node.write_name != :configurations=
-          when Prism::CallNode
-            given = node.arguments&.arguments&.first
-            case node.name
-            when :configurations then node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode) || node.receiver.is_a?(Prism::ConstantPathNode) || node.receiver.is_a?(Prism::ConstantReadNode)
-            when :configurations= then given.is_a?(Prism::HashNode) || (given.is_a?(Prism::InstanceVariableReadNode) && kept_configurations?(given.name, nodes, texts))
-            else true
-            end
-          else true
-          end
-        end
-      end
-
-      # Whether an instance variable only holds what
-      # ActiveRecord::Base.configurations gave: each place that spells its
-      # name, in any text, reads it or writes that call to it, and no text
-      # sets a variable by a name it computes.
-      # @rbs name: Symbol
-      # @rbs nodes: Array[Prism::Node]
-      # @rbs texts: Array[String]
-      #: (Symbol, Array[Prism::Node], Array[String]) -> bool
-      def self.kept_configurations?(name, nodes, texts)
-        return false if texts.any? { _1.b.match?(/instance_variable_set(?!\s*\(?\s*:@\w)/) }
-
-        writes = nodes.filter_map { _1.value if _1.is_a?(Prism::InstanceVariableWriteNode) && _1.name == name }
-        return false unless writes.any? && writes.all? { configurations_read?(_1) }
-
-        reads = nodes.count { _1.is_a?(Prism::InstanceVariableReadNode) && _1.name == name }
-        texts.sum { _1.scan(name.to_s.delete_prefix("@")).size } == writes.size + reads
-      end
-
-      # Whether the node is ActiveRecord::Base.configurations.
-      # @rbs node: Prism::Node
-      #: (Prism::Node) -> bool
-      def self.configurations_read?(node)
-        node.is_a?(Prism::CallNode) && node.name == :configurations && node.arguments.nil? && node.block.nil? &&
-          %w[ActiveRecord::Base ::ActiveRecord::Base].include?(node.receiver&.slice)
-      end
-
     end
 
     # What a migration's connection is, where the booted app settles it.

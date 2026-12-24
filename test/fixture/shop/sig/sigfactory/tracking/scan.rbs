@@ -791,7 +791,7 @@ class ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy < ::ActiveReco
                 | (::String sql) -> ::Tracking::Scan::ActiveRecord_AssociationRelation
   def left_outer_joins: (*(:shipment | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Tracking::Scan::ActiveRecord_AssociationRelation
                       | (::String sql) -> ::Tracking::Scan::ActiveRecord_AssociationRelation
-  def find: (::Integer id) -> ::Tracking::Scan
+  def find: ((::Integer | ::String) id) -> ::Tracking::Scan
           | (::Array[::Integer] ids) -> ::Array[::Tracking::Scan]
           | (::Integer, ::Integer, *::Integer) -> ::Array[::Tracking::Scan]
           | () { (::Tracking::Scan) -> boolish } -> ::Tracking::Scan?
