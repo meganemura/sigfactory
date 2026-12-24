@@ -62,7 +62,8 @@ module Sigfactory
       private
 
       # A node and what is below it, but for what is below one that the block
-      # passes over.
+      # passes over. The body of a def is not run here, and its receiver is:
+      # `def (count = given).label = 1` writes the local.
       # @rbs node: Prism::Node?
       # : (Prism::Node?) { (Prism::Node) -> boolish } -> Array[Prism::Node]
       def below: (Prism::Node?) { (Prism::Node) -> boolish } -> Array[Prism::Node]
