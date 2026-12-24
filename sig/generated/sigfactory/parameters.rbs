@@ -199,7 +199,8 @@ module Sigfactory
     # where it does neither: a type of each value then says nothing of what
     # the body reads. unasked names what may run the method with no argument
     # where no call says so, and the method then leaves each value to its
-    # default.
+    # default. stops says of a parameter whether no code sees a nil that a
+    # call passes for it.
     class Method < Data
       attr_reader owner(): String
 
@@ -219,12 +220,14 @@ module Sigfactory
 
       attr_reader unasked(): String?
 
-      def self.new: (String owner, String name, Array[Facts::Parameter] parameters, Array[String] callers, String? open, Array[String] forwarders, Array[String] above, Hash[String, String] unfollowed, String? unasked) -> instance
-                  | (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, forwarders: Array[String], above: Array[String], unfollowed: Hash[String, String], unasked: String?) -> instance
+      attr_reader stops(): NilStops?
 
-      def self.members: () -> [ :owner, :name, :parameters, :callers, :open, :forwarders, :above, :unfollowed, :unasked ]
+      def self.new: (String owner, String name, Array[Facts::Parameter] parameters, Array[String] callers, String? open, Array[String] forwarders, Array[String] above, Hash[String, String] unfollowed, String? unasked, NilStops? stops) -> instance
+                  | (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, forwarders: Array[String], above: Array[String], unfollowed: Hash[String, String], unasked: String?, stops: NilStops?) -> instance
 
-      def members: () -> [ :owner, :name, :parameters, :callers, :open, :forwarders, :above, :unfollowed, :unasked ]
+      def self.members: () -> [ :owner, :name, :parameters, :callers, :open, :forwarders, :above, :unfollowed, :unasked, :stops ]
+
+      def members: () -> [ :owner, :name, :parameters, :callers, :open, :forwarders, :above, :unfollowed, :unasked, :stops ]
     end
 
     class Method
@@ -237,8 +240,9 @@ module Sigfactory
       # @rbs above: Array[String]
       # @rbs unfollowed: Hash[String, String]
       # @rbs unasked: String?
-      # : (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String], ?above: Array[String], ?unfollowed: Hash[String, String], ?unasked: String?) -> void
-      def initialize: (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String], ?above: Array[String], ?unfollowed: Hash[String, String], ?unasked: String?) -> void
+      # @rbs stops: NilStops?
+      # : (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String], ?above: Array[String], ?unfollowed: Hash[String, String], ?unasked: String?, ?stops: NilStops?) -> void
+      def initialize: (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String], ?above: Array[String], ?unfollowed: Hash[String, String], ?unasked: String?, ?stops: NilStops?) -> void
     end
 
     # Where a node is written: the kind of the body around it, and the def
@@ -777,6 +781,11 @@ module Sigfactory
     # @rbs public: bool
     # : (Method, Array[Call], ?loose: Array[Call], ?defaults: Hash[[String, String, String], String], ?public: bool) -> Array[[String, [String?, String?]]]
     def self.types: (Method, Array[Call], ?loose: Array[Call], ?defaults: Hash[[ String, String, String ], String], ?public: bool) -> Array[[ String, [ String?, String? ] ]]
+
+    # The type of a value with no nil. One that is nil alone keeps it.
+    # @rbs type: String
+    # : (String) -> String
+    def self.without_nil: (String) -> String
 
     # The call as a method with no keyword parameter gets it: Ruby hands it the
     # keywords as one hash behind the other arguments. What that hash holds

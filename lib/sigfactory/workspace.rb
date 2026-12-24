@@ -40,6 +40,7 @@ require_relative "repeated_reads"
 require_relative "overrides"
 require_relative "every_value"
 require_relative "nil_calls"
+require_relative "nil_stops"
 require_relative "current_attributes"
 require_relative "keyed_writers"
 require_relative "other_bodies"
@@ -5137,11 +5138,15 @@ module Sigfactory
       bodies = Needs.new(texts, ->(_, _) { [] }, others: apart.values)
       classes_handed = HandedClasses.new(every)
       takers = Workspace.following(bodies, takers).map { classes_handed.opening(_1) }
-      publics = Workspace.following(bodies, publics)
+      # The names that raise on nil (NilCalls), which the rounds alone
+      # declare so: the files written at the end hold no such line.
+      nil_calls = nil_calls(facts, declared, texts, apart, elsewhere.mixed, project)
+      stops = NilStops.new(every_text, Redefined.definitions(every_text), related) { nil_calls&.raises?(_1) || false }
+      publics = Workspace.following(bodies, publics).map { _1.with(stops:) }
       # What runs a job or a mailer's action is written on its class
       # (Performed), in a page as in a file.
       if deliveries && !(deliveries[:jobs] + deliveries[:mailers]).empty?
-        performed = Performed.new(**deliveries, jobs: Workspace.following(bodies, deliveries[:jobs]), mailers: Workspace.following(bodies, deliveries[:mailers]), selves: writer.own_selves, records: Workspace.found_records(facts),
+        performed = Performed.new(**deliveries, jobs: Workspace.following(bodies, deliveries[:jobs]).map { _1.with(stops:) }, mailers: Workspace.following(bodies, deliveries[:mailers]).map { _1.with(stops:) }, selves: writer.own_selves, records: Workspace.found_records(facts),
           texts: texts.merge(read_pages.to_h { [_1.checked, _1.text] }), unread: unseen, spoken: spoken_files.except(*checked, *facts.templates.map(&:path)))
       end
       # A variable an attribute reader hands out, or one the texts read by
@@ -5258,9 +5263,6 @@ module Sigfactory
       open = reassigned.slice(*typed).to_h { |path, each| [path, each.checks.select { _1.first.nil? }] } #: Hash[String, Array[Reassigned::Check]]
       local_notes.take(Workspace.noted_locals(open, {}))
       project.locals_at(local_notes.notes)
-      # The names that raise on nil (NilCalls), which the rounds alone
-      # declare so: the files written at the end hold no such line.
-      nil_calls = nil_calls(facts, declared, texts, apart, elsewhere.mixed, project)
       alike = every_value(facts, texts, apart, declared)
       project.untyped_answers(alike)
       raising = Set.new #: Set[String]

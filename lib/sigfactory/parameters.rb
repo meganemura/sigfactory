@@ -196,7 +196,8 @@ module Sigfactory
     # where it does neither: a type of each value then says nothing of what
     # the body reads. unasked names what may run the method with no argument
     # where no call says so, and the method then leaves each value to its
-    # default.
+    # default. stops says of a parameter whether no code sees a nil that a
+    # call passes for it.
     Method = Data.define(
       :owner, #: String
       :name, #: String
@@ -206,7 +207,8 @@ module Sigfactory
       :forwarders, #: Array[String]
       :above, #: Array[String]
       :unfollowed, #: Hash[String, String]
-      :unasked #: String?
+      :unasked, #: String?
+      :stops #: NilStops?
     )
 
     class Method
@@ -219,8 +221,9 @@ module Sigfactory
       # @rbs above: Array[String]
       # @rbs unfollowed: Hash[String, String]
       # @rbs unasked: String?
-      #: (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String], ?above: Array[String], ?unfollowed: Hash[String, String], ?unasked: String?) -> void
-      def initialize(owner:, name:, parameters:, callers:, open:, forwarders: [], above: [], unfollowed: {}, unasked: nil) = super
+      # @rbs stops: NilStops?
+      #: (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String], ?above: Array[String], ?unfollowed: Hash[String, String], ?unasked: String?, ?stops: NilStops?) -> void
+      def initialize(owner:, name:, parameters:, callers:, open:, forwarders: [], above: [], unfollowed: {}, unasked: nil, stops: nil) = super
     end
 
     # Where a node is written: the kind of the body around it, and the def
@@ -1234,7 +1237,8 @@ module Sigfactory
         # holds, as a before_action that stops the request without it does,
         # still reads with nil in the rounds, since the guard's note comes
         # after them; so a public method's parameter that takes such a value
-        # stays untyped rather than take a nil it may never get. A type is
+        # stays untyped rather than take a nil it may never get, unless no code
+        # sees that nil (NilStops). A type is
         # matched to the argument by its text, which can only refuse more.
         held = call.arguments.filter_map { _2 if public && _1 == "ivar" && Results.arms(_2).include?("nil") }
         more = beyond(method.parameters, call)
@@ -1249,6 +1253,7 @@ module Sigfactory
         end
         lists = typed.select { RESTS.include?(_1.kind) }.map { _1.name.to_s }
         given.each do |name, type|
+          type = without_nil(type) if type && held.include?(type) && !lists.include?(name) && method.stops&.stops?(method.owner, method.name, name)
           if type.nil?
             refused[name] ||= "the call at #{place} leaves it to its default, #{left}"
           elsif lists.include?(name) && type.match?(CHANGEABLE)
@@ -1288,6 +1293,14 @@ module Sigfactory
 
         [name, Results.typed(type, "its type", ", #{left}")]
       end
+    end
+
+    # The type of a value with no nil. One that is nil alone keeps it.
+    # @rbs type: String
+    #: (String) -> String
+    def self.without_nil(type)
+      arms = Results.arms(type) - ["nil"]
+      arms.empty? ? type : Results.union(arms)
     end
 
     # The call as a method with no keyword parameter gets it: Ruby hands it the
