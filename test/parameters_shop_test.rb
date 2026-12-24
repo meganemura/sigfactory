@@ -162,11 +162,11 @@ RBS
       assert_equal steep, scarp
       assert_includes steep, Sigfactory::Parameters::Call.new(
         path: "app/models/tally_start.rb", line: 2, name: "new", kind: "typed", receiver: "const", receiver_type: "singleton(::Tally)",
-        reached: ["::Tally.new"], arguments: [["int", "::Integer"], ["int", "::Integer"]], keywords: {}, spread: nil
+        reached: ["::Tally.new"], arguments: [["int", "::Integer"], ["int", "::Integer"]], keywords: {}, spread: nil, gives: "::Tally"
       )
       assert_includes steep, Sigfactory::Parameters::Call.new(
         path: "app/models/tally.rb", line: 9, name: "scaled", kind: "typed", receiver: nil, receiver_type: nil,
-        reached: ["::Tally#scaled"], arguments: [["nil", "nil"], ["int", "::Integer"]], keywords: {}, spread: nil
+        reached: ["::Tally#scaled"], arguments: [["nil", "nil"], ["int", "::Integer"]], keywords: {}, spread: nil, gives: "untyped"
       )
     end
   end
