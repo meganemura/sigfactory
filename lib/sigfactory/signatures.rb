@@ -26,6 +26,7 @@ require_relative "raises"
 require_relative "registry"
 require_relative "ruby_calls"
 require_relative "results"
+require_relative "view_answers"
 require_relative "scope_bodies"
 require_relative "checker/templates"
 
@@ -2283,6 +2284,68 @@ module Sigfactory
         @view_helpers[view.helpers] ||= view.helpers.to_set | lineage(view.helpers).reject { outside?(_1) }
       end
 
+      # The helper modules of the app that Rails mixes into views, by a self
+      # type of a view's.
+      #: () -> Array[String]
+      def view_modules = @facts.namespaces.select { _1.kind == "module" && _1.self_type == VIEW }.map(&:name).uniq
+
+      # What an object of each helper module named gives for a name, by the
+      # module and the name: a named route, or Rails. A name that a helper of
+      # the app or of a gem holds has no answer, since a class method that
+      # runs after the boot can give the views another def of it. The module
+      # says its own names itself.
+      # @rbs name: String
+      # @rbs held: Set[String]
+      #: (String, Set[String]) -> Hash[[String, String], ViewAnswers::Answer]
+      def view_answers(name, held)
+        view_modules.each_with_object({}) do |helper, found| #$ Hash[[String, String], ViewAnswers::Answer]
+          next if !held.include?(helper) || defines?(helper, false, name)
+
+          answer = view_answer(helper, name)
+          found[["::#{helper}", name]] = answer if answer
+        end
+      end
+
+      # @rbs helper: String
+      # @rbs name: String
+      #: (String, String) -> ViewAnswers::Answer?
+      def view_answer(helper, name)
+        views = @facts.views.select { view_helpers(_1).include?(helper) }
+        return if views.empty? || views.any? { |view| view.helper_methods.any? { _1.name == name } }
+        return if [helper, VIEW, *views.map(&:owner)].any? { late(_1, false, name) }
+
+        mixed = views.map { view_helpers(_1) }
+        above = ancestors_of(VIEW, false).map(&:first)
+        # A gem's helper can mix a module of Rails in again, as Turbo's does
+        # with TagHelper: the def stays the one that every view has.
+        again, homes = mixed.reduce(:|).to_a.select { defines?(_1, false, name) }.partition { above.include?(_1) && outside?(_1) }
+        return if homes.any? || [helper, VIEW].any? { @declared.answers?(_1, :instance, name) && !outside?(_1) }
+        return unless view_like?(helper, name, [VIEW] + above)
+
+        if @facts.route_helpers.include?(name)
+          urls = namespace_of(helper).url_helpers
+          reached = name.end_with?("_url") ? !urls.nil? : name.end_with?("_path") && urls == "paths"
+          return reached && !route_helper_declared?(name) ? ViewAnswers::Answer.new(type: "::String", bare: nil) : nil
+        end
+        owner = above.find { @contracted.key?([_1, name]) }
+        ViewAnswers.of(@contracted.fetch([owner, name])) if owner && again.all?(owner)
+      end
+
+      # Whether each class that holds the helper module, as a test of it
+      # does, answers the name as a view does or not at all.
+      # @rbs helper: String
+      # @rbs name: String
+      # @rbs of_views: Array[String]
+      #: (String, String, Array[String]) -> bool
+      def view_like?(helper, name, of_views)
+        holders = (@facts.namespaces + @facts.patches).select { _1.kind == "class" && lineage([_1.name]).include?(helper) }.map(&:name).uniq - [VIEW]
+        holders.all? do |holder|
+          holder_lines = lineage([holder])
+          first = (holder_lines | OBJECT_ANCESTORS).find { defines?(_1, false, name) || instance_method?(_1, name) }
+          (first.nil? || of_views.include?(first)) && holder_lines.none? { !of_views.include?(_1) && late(_1, false, name) }
+        end
+      end
+
       # Whether views mix the module in and a class of the app includes it
       # too, so that neither is its self type.
       # @rbs name: String
@@ -2691,6 +2754,16 @@ module Sigfactory
         # A union, an intersection, or a proc type is one result only in
         # parentheses.
         Results.arms(type).size > 1 || type.start_with?("^") || type.include?("&") ? "(#{type})" : type
+      end
+
+      # What a method with no type gives where it is called with no argument.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      #: (String, Facts::Method) -> String?
+      def bare_result(owner, method)
+        found = @results[["::#{owner}", method.singleton, method.name]] or return
+        bare = found.bare
+        Results.arms(bare).size > 1 ? "(#{bare})" : bare if bare && found.type.nil?
       end
 
       # The method whose parameters one of the app's has, with its owner:
@@ -7165,8 +7238,9 @@ module Sigfactory
           head = "#{head}[#{given.delete_suffix("?")}] " if given
           from, taking = @writer.taken(@name, method)
           shapes = @writer.overloads(from, taking, block)
+          bare = @writer.bare_result(@name, method) if own
           shapes = ["#{Signatures.parameters(taking.parameters, types: @writer.parameter_types(from, taking))} #{block}"] if shapes.empty?
-          written = "#{head}#{shapes.map { "#{_1} -> #{result}" }.join("\n#{" " * (head.size - 2)}| ")}"
+          written = "#{head}#{[*("() -> #{bare}" if bare), *shapes.map { "#{_1} -> #{result}" }].join("\n#{" " * (head.size - 2)}| ")}"
           written = Signatures.pure(written) if @writer.pure_result?(@name, method)
           own ? "#{@writer.hypotheses_of(@name, method)}#{written}" : written
         end
