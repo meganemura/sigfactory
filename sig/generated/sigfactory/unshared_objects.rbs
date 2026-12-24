@@ -52,7 +52,8 @@ module Sigfactory
 
     # What the texts do with a kept family: the lines of the calls that may
     # run a method of it, by path, line, and name, the names that a text gives
-    # to a call by name on it, and the classes and modules whose results have
+    # to a call by name on it, the lines of the calls of such a name on a value
+    # that no text shows, and the classes and modules whose results have
     # to stay in the app too for the answer to hold. objects says that the
     # methods of the objects are meant, which a module's are only where it
     # extends itself, and an exception's never, since whoever rescues one
@@ -62,18 +63,20 @@ module Sigfactory
 
       attr_reader named(): Set[String]
 
+      attr_reader maybe(): Set[[ String, Integer, String ]]
+
       attr_reader needs(): Set[[ String, String ]]
 
       attr_reader objects(): bool
 
       attr_reader thrown(): bool
 
-      def self.new: (Set[[ String, Integer, String ]] calls, Set[String] named, Set[[ String, String ]] needs, bool objects, bool thrown) -> instance
-                  | (calls: Set[[ String, Integer, String ]], named: Set[String], needs: Set[[ String, String ]], objects: bool, thrown: bool) -> instance
+      def self.new: (Set[[ String, Integer, String ]] calls, Set[String] named, Set[[ String, Integer, String ]] maybe, Set[[ String, String ]] needs, bool objects, bool thrown) -> instance
+                  | (calls: Set[[ String, Integer, String ]], named: Set[String], maybe: Set[[ String, Integer, String ]], needs: Set[[ String, String ]], objects: bool, thrown: bool) -> instance
 
-      def self.members: () -> [ :calls, :named, :needs, :objects, :thrown ]
+      def self.members: () -> [ :calls, :named, :maybe, :needs, :objects, :thrown ]
 
-      def members: () -> [ :calls, :named, :needs, :objects, :thrown ]
+      def members: () -> [ :calls, :named, :maybe, :needs, :objects, :thrown ]
     end
 
     # The methods by which Ruby or a library walks through the objects that
@@ -106,6 +109,9 @@ module Sigfactory
     # The calls that take a value to compare it, and hand it on to no one.
     COMPARED: Set[Symbol]
 
+    # The ones of them that ask no `==`.
+    IDENTITY: Set[Symbol]
+
     # The calls of a test that keep a class to show its name, or put another
     # value under a constant of it.
     TOLD: Array[Symbol]
@@ -115,6 +121,13 @@ module Sigfactory
 
     # The iterators that throw away what their block gives.
     DROPPED: Set[Symbol]
+
+    # The macros of a test beside DROPPED whose block runs on the test.
+    EXAMPLES: Set[Symbol]
+
+    # What makes an enumerator, which gives the value of its block back to a
+    # `yield`.
+    ENUMERATORS: Array[Symbol]
 
     # What gives the value of its block back.
     THROUGH: Array[Symbol]
@@ -141,6 +154,12 @@ module Sigfactory
 
     # RSpec's macros that make a method of what their block gives.
     LETS: Array[Symbol]
+
+    # What Rails puts behind the name that it makes of a symbol.
+    SUFFIXES: Regexp
+
+    # The macros whose symbols name methods and variables alone.
+    NAMING: Set[Symbol]
 
     # The files that hold a page, and no name that anything looks up.
     PAGES: Array[String]
@@ -215,6 +234,8 @@ module Sigfactory
 
       attr_reader written: Hash[String, Array[Prism::Node]]
 
+      attr_reader operators: Set[String]
+
       attr_reader renamed: Set[String]
 
       @names: Hash[Prism::Node, String]
@@ -262,8 +283,6 @@ module Sigfactory
       def note: (Prism::Node) -> void
     end
 
-    @mixed_into_all: Set[String?]?
-
     @spells: Hash[String, Symbol]
 
     @sent_modules: Set[String?]?
@@ -278,6 +297,8 @@ module Sigfactory
 
     @looked: Array[[ Source, Prism::Node, [ String?, String? ] ]]
 
+    @enumerators: Symbol?
+
     @above: Set[String]
 
     @hidden: Set[[ String, String ]]
@@ -289,6 +310,8 @@ module Sigfactory
     @sources: Hash[String, Array[Source]]
 
     @texts: Hash[String, String]
+
+    @mixed_into_all: Set[String?]?
 
     @bodies: Set[String]?
 
@@ -344,6 +367,23 @@ module Sigfactory
     # : (Family) -> (Kept | String)
     def follow: (Family) -> (Kept | String)
 
+    # The names of the family's methods that a text calls on a value it does
+    # not show: by a send that spells the name, by a block made of it, or by an
+    # operator that writes (`total += line`), which is no call of the text.
+    # : () -> Set[String]
+    def sent: () -> Set[String]
+
+    # The calls of a name of the family on a value that the text does not show.
+    # The checker says what most of them reach; where it read no such call, no
+    # one does.
+    # : () -> Set[[String, Integer, String]]
+    def unknown: () -> Set[[ String, Integer, String ]]
+
+    # Whether a text shows what a call runs on: a value that was followed, a
+    # class outside the family, or self of one.
+    # : (Source, Prism::Node) -> bool
+    def shows?: (Source, Prism::Node) -> bool
+
     # : (Source, Prism::Node, String) -> bot
     def handed: (Source, Prism::Node, String) -> bot
 
@@ -355,6 +395,12 @@ module Sigfactory
     # of it.
     # : () -> void
     def start: () -> void
+
+    # Rails and other libraries make the name of a class of a symbol that a
+    # macro is given: `composed_of :price`, `validates :title, kept: true` for
+    # KeptValidator.
+    # : (Source, String) -> void
+    def made_of_a_word: (Source, String) -> void
 
     # Every class that a text asks an object for, where the object may be an
     # exception that someone rescued.
@@ -445,8 +491,8 @@ module Sigfactory
     # Ruby finds a class by a path as the last word of it, in the module that
     # the path in front names, in one that this module includes, or in one
     # that its class inherits from.
-    # : ([String?, String?]) -> bool
-    def finds_by?: ([ String?, String? ]) -> bool
+    # : ([String?, String?], Prism::Node) -> bool
+    def finds_by?: ([ String?, String? ], Prism::Node) -> bool
 
     # Whether another path may lead to the module that a class is written in:
     # one through a class or a module that stands below it, or one that some
@@ -618,6 +664,12 @@ module Sigfactory
     # : (String, String, bool) { (Source, Prism::Node) -> void } -> void
     def callers: (String, String, bool) { (Source, Prism::Node) -> void } -> void
 
+    # Whether a constant names a class or a module of the app that has no method
+    # of the owner, or one of a library. One that a text writes may hold any
+    # object.
+    # : (Prism::Node, String) -> bool
+    def no_name_of?: (Prism::Node, String) -> bool
+
     # Whether a call on self runs on nothing that has a method of the owner: no
     # class of the app has both the owner and what the call stands in.
     # : (Source, Prism::Node, String) -> bool
@@ -648,6 +700,15 @@ module Sigfactory
     # What the block of a call gives.
     # : (Source, Prism::BlockNode, Symbol) -> void
     def of_block: (Source, Prism::BlockNode, Symbol) -> void
+
+    # Whether a text makes an enumerator of its own, whose `each` hands what
+    # the block gives back.
+    # : () -> bool
+    def enumerators?: () -> bool
+
+    # Every node of a def's body, without the defs in it.
+    # : (Prism::DefNode) { (Prism::Node) -> void } -> void
+    def inside: (Prism::DefNode) { (Prism::Node) -> void } -> void
 
     # : (Prism::DefNode) { (Prism::YieldNode) -> void } -> void
     def yields: (Prism::DefNode) { (Prism::YieldNode) -> void } -> void
@@ -680,6 +741,17 @@ module Sigfactory
     # : (Source, Prism::CallNode) -> Array[[Source, Prism::DefNode]]?
     def answering: (Source, Prism::CallNode) -> Array[[ Source, Prism::DefNode ]]?
 
+    # Whether self of a call may be another object than the one of the body
+    # around it: in a block that something else may run.
+    # : (Source, Prism::Node) -> bool
+    def other_self?: (Source, Prism::Node) -> bool
+
+    # Whether a def gives its method to what the text around it does not name:
+    # one in a block (`Taker.class_eval do`, `included do`, `refine Taker do`),
+    # or in `class << Taker`.
+    # : (Source, Prism::DefNode) -> bool
+    def loose_body?: (Source, Prism::DefNode) -> bool
+
     # : (Prism::Node) -> bool
     def constant?: (Prism::Node) -> bool
 
@@ -711,6 +783,11 @@ module Sigfactory
     # : (Source, Prism::Node, Symbol, ?last: bool) -> void
     def argument: (Source, Prism::Node, Symbol, ?last: bool) -> void
 
+    # `described_class` gives the class that an example group is told, also in
+    # examples of another file that the group shares.
+    # : () -> true
+    def described: () -> true
+
     # `Cache.stubs(:current).returns(it)` and `receive(:current).and_return(it)`
     # give the value to each call of the name.
     # : (Source, Prism::CallNode, Symbol) -> bool
@@ -735,6 +812,11 @@ module Sigfactory
     # The parameter of the block that a call passes.
     # : (Source, Prism::CallNode, Integer?, String?, Symbol) -> void
     def given: (Source, Prism::CallNode, Integer?, String?, Symbol) -> void
+
+    # Whether a block takes a list that it is given apart, as one with more
+    # than one parameter does.
+    # : (Prism::Node?) -> bool
+    def apart_by?: (Prism::Node?) -> bool
 
     # : (Source, Prism::Node, Symbol) { (Prism::Node) -> bool } -> void
     def block_local: (Source, Prism::Node, Symbol) { (Prism::Node) -> bool } -> void

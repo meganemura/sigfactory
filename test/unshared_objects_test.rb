@@ -305,6 +305,73 @@ class UnsharedObjectsTest < Minitest::Test
   end
 
   # A string in front of a string is no module.
+  # Each hands the object on in a way that the text does not spell as a call.
+  def test_the_ways_that_no_call_shows
+    ["Cart.new.then.each { |cart| Registry.add(cart) }", "[Cart.new].find.each { |cart| Registry.add(cart) }", "[Cart.new].detect.next", "[Cart.new].partition { |cart| cart }",
+     "Enumerator.new { |y| Registry.add(y.yield(1)) }.each { Cart.new }", "def go = enum_for(:walk).each { Cart.new }",
+     "class Shop\n  def go = run { |i, cart| cart }\n  private def run = yield([1, Cart.new])\nend",
+     "class Shop\n  def go = run { Cart.new }\n  def run(...) = other(...)\nend", "class Shop\n  def go = run { Cart.new }\n  def run = super\nend", "class Shop\n  def go = run { Cart.new }\n  def run = super()\nend",
+     "class Shop\n  def go = walk { |cart| cart }\n  private def walk\n    return to_enum(__method__) unless block_given?\n    yield Cart.new\n  end\nend",
+     "class Till\n  def self.take(cart) = cart\nend\nclass Shop\n  Till = Other\n  def go = Till.take(Cart.new)\nend",
+     "class Shop\n  def go = Table.draw { cell(Cart.new) }\n  def cell(cart) = cart\nend",
+     *["class << Till\n  def take(cart) = 1\nend", "Till.class_eval do\n  def self.take(cart) = 1\nend", "refine Till.singleton_class do\n  def take(cart) = 1\nend", "included do\n  def take(cart) = 1\nend"]
+       .map { "class Till\n  def self.take(cart) = cart\nend\nTill.take(Cart.new)\n#{_1}" },
+     "class Line\n  def ==(other) = other.put(1)\nend\nline != Cart.new", "class Line\n  def ==(other) = other.put(1)\nend\nassert_equal line, Cart.new",
+     "Module.nesting.last", "self.class.module_parent", "self.class.module_parents", "ObjectSpace._id2ref(1)", "YAML.unsafe_load(\"--- !ruby/object:Cart {}\n\")",
+     "class Order\n  composed_of :cart\nend"].each do |text|
+      assert handed?(text), text
+    end
+    assert handed?({ "config/cart.yml" => "item: !ruby/object:Cart {}\n" })
+    assert handed?("validates :title, cart: true", names: ["CartValidator"], body: CART.sub("Cart", "CartValidator"))
+    refute handed?("class Shop\n  def go = run { Cart.new }\n  def run = yield.put(1)\nend"), "a block that the def yields to is read"
+    refute handed?("class Shop\n  private :cart\n  def go(cart: 1) = cart\nend"), "a label is no class"
+  end
+
+  # An operator that writes, a send, and a block made of a name call a method
+  # with no call that spells it. On a value that the text shows they say
+  # nothing.
+  def test_the_names_that_are_called_on_a_value_nobody_shows
+    named = ->(*texts, **options) { cart("Cart.new", *texts, **options).named.to_a }
+    plus = { body: CART.sub("put", "+"), objects: %w[+] }
+    ["total += 1", "@total += 1", "@@total += 1", "$total += 1", "shop.total += 1", "shop[1] += 1"].each { assert_equal %w[+], named.(_1, **plus), _1 }
+    assert_equal [], named.("total -= 1", **plus)
+    ["x.public_send(:put, 1)", "x.try(\"put\", 1)", "x.method(:put)", "xs.inject(&:put)", "xs.reduce(:put)", "xs.each(&:put)"].each { assert_equal %w[put], named.(_1), _1 }
+    ["Till.public_send(:put, 1)", "x.send(:other, :put)", "attr_reader :put"].each { assert_equal [], named.(_1), _1 }
+  end
+
+  def test_the_calls_on_a_value_that_nobody_shows
+    maybe = ->(*texts) { cart("Cart.new", *texts).maybe.map { |path, line, name| [path, line, name] } }
+    assert_equal [["1.rb", 1, "put"]], maybe.("x.put(1)")
+    assert_equal [], maybe.("Till.put(1)")
+    assert_equal [], maybe.("cart = Cart.new\ncart.put(1)")
+    assert_equal [], maybe.("class Till\n  def go = put(1)\nend")
+  end
+
+  # A constant may hold an object, be another name of a class, or name one
+  # below it, and `module_function` puts a method on the module.
+  def test_a_method_that_is_called_through_a_constant
+    ["class Maker\n  def make = Cart.new\nend\nclass Shop\n  MAKER = Maker.new\n  def go = Registry.add(MAKER.make)\nend",
+     "class Maker\n  def self.make = Cart.new\nend\nclass Shop\n  M2 = Maker\n  def go = Registry.add(M2.make)\nend",
+     "class Maker\n  def self.make = Cart.new\nend\nclass Below < Maker\nend\nRegistry.add(Below.make)",
+     "module Maker\n  module_function\n\n  def make = Cart.new\nend\nRegistry.add(Maker.make)"].each do |text|
+      assert_includes cart(text, hidden: [%w[Maker make]], mixed: { "Below" => Set["Maker"], "Maker" => Set[] }), "passes it to add", text
+    end
+    assert_includes cart("A = B = Cart.new\nRegistry.add(A)"), "passes it to add"
+  end
+
+  def test_a_spec_that_names_the_class_it_describes
+    assert_includes held("RSpec.describe Cart do\n  it { described_class.new.put(1) }\nend"), [2, "put"]
+    assert handed?("RSpec.describe Cart do\n  it { Registry.add(described_class) }\nend")
+  end
+
+  # `demodulize` leaves a word, which `const_get` looks up in what it is
+  # called on.
+  def test_a_word_that_is_looked_up_in_a_module
+    inner = { names: ["Shop::Cart"], body: "module Shop\n  #{CART.gsub("\n", "\n  ").strip}\nend\n" }
+    assert_includes held("Shop.const_get(name.demodulize).new.put(1)", **inner), [1, "put"]
+    refute_includes held("name.demodulize.constantize.new.put(1)", **inner), [1, "put"]
+  end
+
   def test_a_string_that_goes_in_front_of_another_is_no_module
     refute handed?("path.prepend(\"/\")\nCart.new.put(1)")
     assert handed?("Cart.prepend(Registry)")
