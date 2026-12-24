@@ -115,9 +115,10 @@ module Sigfactory
     # @rbs models: Array[String]
     # @rbs templates: Array[Facts::Template]
     # @rbs library: Library
-    #: (Hash[String, String], Array[Facts::Controller], ?plain: bool, ?models: Array[String], ?templates: Array[Facts::Template], ?library: Library) -> Array[Variable]
-    def self.variables(files, controllers, plain: false, models: [], templates: [], library: UNREAD)
-      code = Code.new(files, templates, library:)
+    # @rbs sends: Hash[String, Hash[Integer, Array[String]]]
+    #: (Hash[String, String], Array[Facts::Controller], ?plain: bool, ?models: Array[String], ?templates: Array[Facts::Template], ?library: Library, ?sends: Hash[String, Hash[Integer, Array[String]]]) -> Array[Variable]
+    def self.variables(files, controllers, plain: false, models: [], templates: [], library: UNREAD, sends: {})
+      code = Code.new(files, templates, library:, sends:)
       code.classes.keys.sort.flat_map do |owner|
         code.written(owner).sort.map { |name| Verdict.new(code, controllers, owner, name).variable(plain, models.to_set) }
       end
@@ -284,6 +285,8 @@ module Sigfactory
       # @rbs @hooked: Set[String]
       # @rbs @library: Library
       # @rbs @given: GivenNames
+      # @rbs @at: String
+      # @rbs @sends: Hash[String, Hash[Integer, Array[String]]]
       # @rbs @timed: Hash[Prism::Node, Symbol]
       # @rbs @runs_hooks: bool
       # @rbs @changes_array: bool
@@ -302,9 +305,12 @@ module Sigfactory
       # @rbs templates: Array[Facts::Template]
       # @rbs library: Library
       # @rbs replaced: Set[Symbol]?
-      #: (Hash[String, String], ?Array[Facts::Template], ?library: Library, ?replaced: Set[Symbol]?) -> void
-      def initialize(files, templates = [], library: UNREAD, replaced: nil)
+      # @rbs sends: Hash[String, Hash[Integer, Array[String]]]
+      #: (Hash[String, String], ?Array[Facts::Template], ?library: Library, ?replaced: Set[Symbol]?, ?sends: Hash[String, Hash[Integer, Array[String]]]) -> void
+      def initialize(files, templates = [], library: UNREAD, replaced: nil, sends: {})
         @library = library
+        @sends = sends
+        @at = ""
         @replaced = replaced
         @classes = {}
         @modules = {}
@@ -359,7 +365,8 @@ module Sigfactory
         read = others.fetch(0).values.map(&:value) #: Array[Prism::Node]
         unread = @library.unread + others.fetch(1).keys.map { @library.others.fetch(_1) }
         @loud = true if unread.any? { _1.match?(UNREAD_BUILDS) } || Assigned.run(@library.others).any? { |path, text| path.end_with?(".yml", ".yaml") && text.match?(Loaders::TAG) }
-        @given = GivenNames.new(trees.map(&:last) + rendered, unread, read, @library.callers)
+        own, beside = trees.partition { |path, _| GivenNames.own?(path) }
+        @given = GivenNames.new(own.map(&:last) + rendered, unread, read + beside.map(&:last), @library.callers)
         @receives = (trees.map(&:last) + rendered + read).any? { Code.receives?(_1) }
         @foreign = read.flat_map { Code.defined_names(_1) }.to_set
         # A file the check leaves out, or a template, can change a class or
@@ -374,6 +381,7 @@ module Sigfactory
         named = @defined + @foreign
         computed = ComputedNames.new(ComputedNames.callables(@values, named), named)
         (trees + apart).each do |path, tree|
+          @at = path
           computed.places(tree).each { @loud = true }
           opens(tree, TOP)
         end
@@ -893,11 +901,16 @@ module Sigfactory
       end
 
       # The names a parameter of the def around can hold, nil where the
-      # texts do not show each caller. Code outside a plain project calls
+      # texts do not show each caller. SettledSends has them for the methods
+      # of an object, by the place of the read, and GivenNames for a class's. Code outside a plain project calls
       # its methods too.
       #: (Prism::Node?, Around) -> Array[Symbol]?
       def given(node, at)
-        return nil unless node.is_a?(Prism::LocalVariableReadNode) && (method = at.method) && !@library.plain
+        return nil if !node.is_a?(Prism::LocalVariableReadNode) || @library.plain
+
+        settled = @sends.dig(@at, node.location.start_offset)
+        return settled.map(&:to_sym) if settled
+        return nil unless (method = at.method)
 
         written, owner = method
         @given.of(written, owner, node.name)
@@ -1792,18 +1805,20 @@ module Sigfactory
         return false if @code.record?(@owner, models)
 
         constructor = @code.find(@owner, :initialize)&.last or return false
-        Code.writes(constructor.node).include?(@name) && !@code.bypass?(@owner) && passed_down?(constructor) && writes_first?(constructor)
+        Code.writes(constructor.node).include?(@name) && !@code.bypass?(@owner) && passed_down?(constructor, walked: true) && writes_first?(constructor)
       end
 
       # A descendant whose own initialize runs instead of this one may never
       # write the variable, yet every method of the class reads it on that
       # object, a generated reader or not. Its initialize stands only where
       # it calls this one through super on every path before anything can
-      # read the variable.
-      #: (Def) -> bool
-      def passed_down?(constructor)
+      # read the variable. walked asks of what this one runs only what a read
+      # finds there, as writes_first? does, and not whether a generated
+      # reader might be called.
+      #: (Def, ?walked: bool) -> bool
+      def passed_down?(constructor, walked: false)
         others = @code.family(@owner).filter_map { @code.find(_1, :initialize) }.uniq { _1.last }
-        others.all? { |at, found| found == constructor || through_super?(at, found, constructor) }
+        others.all? { |at, found| found == constructor || through_super?(at, found, constructor, walked:) }
       end
 
       # Whether initialize writes the variable on every path, ahead of each
@@ -1860,11 +1875,11 @@ module Sigfactory
       # the one that writes it: its super must reach that def directly, and
       # the flow, which counts that super as the write, must see no read
       # first and the variable written at every end.
-      #: (String, Def, Def) -> bool
-      def through_super?(at, found, constructor)
+      #: (String, Def, Def, ?walked: bool) -> bool
+      def through_super?(at, found, constructor, walked: false)
         return false unless above(at, :initialize)&.last == constructor
 
-        flow = Flow.new(self, @owner, @name, halts: false, inline: Set[found.node], at:, super_writes: constructor.node)
+        flow = Flow.new(self, @owner, @name, halts: false, inline: Set[found.node], at:, super_writes: constructor.node, walked:)
         flow.run(found.node.parameters, false)
         after = flow.run(found.node.body, false)
         flow.unsettled.empty? && !flow.early_return && after == true
@@ -2047,6 +2062,7 @@ module Sigfactory
       # @rbs @inline: Set[Prism::DefNode]?
       # @rbs @at: String
       # @rbs @super_writes: Prism::DefNode?
+      # @rbs @walked: bool
 
       # With inline, the flow follows every call on self that runs while the
       # variable is unset into each def it may reach, and counts that def's
@@ -2055,9 +2071,12 @@ module Sigfactory
       # class whose body holds the def the flow reads, where super starts.
       # super_writes is the def that writes the variable on every path; a
       # super that reaches it from the def the flow reads counts as the write.
-      #: (Verdict, String, Symbol, halts: bool, ?probes: Set[Integer], ?inline: Set[Prism::DefNode]?, ?at: String?, ?super_writes: Prism::DefNode?) -> void
-      def initialize(verdict, klass, name, halts:, probes: Set.new, inline: nil, at: nil, super_writes: nil)
+      # With walked, that super reads nothing first where the flow through that
+      # def finds no read.
+      #: (Verdict, String, Symbol, halts: bool, ?probes: Set[Integer], ?inline: Set[Prism::DefNode]?, ?at: String?, ?super_writes: Prism::DefNode?, ?walked: bool) -> void
+      def initialize(verdict, klass, name, halts:, probes: Set.new, inline: nil, at: nil, super_writes: nil, walked: false)
         @verdict = verdict
+        @walked = walked
         @super_writes = super_writes
         @klass = klass
         @inline = inline
@@ -2152,7 +2171,7 @@ module Sigfactory
           step(node.body, state)
           state
         when Prism::SuperNode, Prism::ForwardingSuperNode
-          @unsettled << node.location if !state && @verdict.reader?
+          @unsettled << node.location if !state && @verdict.reader? && !(@walked && state == false && writes_through?(node))
           after = node.compact_child_nodes.inject(state) { |at, child| step(child, at) }
           inline_super(node, after)
           after == false && writes_through?(node) ? true : after

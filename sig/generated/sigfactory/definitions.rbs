@@ -312,6 +312,13 @@ module Sigfactory
     # : (Module, Array[Module]) -> Array[String]?
     def self.within: (Module, Array[Module]) -> Array[String]?
 
+    # The same as below for many owners. A large app holds 28,000 modules
+    # and is asked about 500 owners, so each module's ancestors are looked
+    # up among the owners once, in place of a question for each pair.
+    # @rbs owners: Array[Module]
+    # : (Array[Module]) -> Hash[Module, Array[Module]]
+    def self.below_each: (Array[Module]) -> Hash[Module, Array[Module]]
+
     # Each of the modules that has the owner among its ancestors, the
     # owner itself among them. Every class and module the process holds is
     # asked unless the caller lists them.
@@ -350,6 +357,8 @@ module Sigfactory
     self.@resolved: Hash[String, String]?
 
     self.@parsed: Hash[String, Prism::ParseResult]?
+
+    self.@sources: Hash[String, String]?
 
     # The real path of a file, nil where there is none, kept for the rest
     # of the process where it resolves: each answer asks it of the folder

@@ -116,8 +116,9 @@ module Sigfactory
     # @rbs models: Array[String]
     # @rbs templates: Array[Facts::Template]
     # @rbs library: Library
-    # : (Hash[String, String], Array[Facts::Controller], ?plain: bool, ?models: Array[String], ?templates: Array[Facts::Template], ?library: Library) -> Array[Variable]
-    def self.variables: (Hash[String, String], Array[Facts::Controller], ?plain: bool, ?models: Array[String], ?templates: Array[Facts::Template], ?library: Library) -> Array[Variable]
+    # @rbs sends: Hash[String, Hash[Integer, Array[String]]]
+    # : (Hash[String, String], Array[Facts::Controller], ?plain: bool, ?models: Array[String], ?templates: Array[Facts::Template], ?library: Library, ?sends: Hash[String, Hash[Integer, Array[String]]]) -> Array[Variable]
+    def self.variables: (Hash[String, String], Array[Facts::Controller], ?plain: bool, ?models: Array[String], ?templates: Array[Facts::Template], ?library: Library, ?sends: Hash[String, Hash[Integer, Array[String]]]) -> Array[Variable]
 
     # The variables that initialize writes before any read, for every object
     # that `new` makes, by owner and name, each with the places that write
@@ -217,6 +218,8 @@ module Sigfactory
 
       attr_reader module_reads: Set[Symbol]
 
+      @library: Library
+
       @hooked: Set[String]
 
       @opened: Set[String]
@@ -247,9 +250,11 @@ module Sigfactory
 
       @written: Hash[String, Set[Symbol]]
 
-      @library: Library
-
       @given: GivenNames
+
+      @at: String
+
+      @sends: Hash[String, Hash[Integer, Array[String]]]
 
       @timed: Hash[Prism::Node, Symbol]
 
@@ -281,8 +286,9 @@ module Sigfactory
       # @rbs templates: Array[Facts::Template]
       # @rbs library: Library
       # @rbs replaced: Set[Symbol]?
-      # : (Hash[String, String], ?Array[Facts::Template], ?library: Library, ?replaced: Set[Symbol]?) -> void
-      def initialize: (Hash[String, String], ?Array[Facts::Template], ?library: Library, ?replaced: Set[Symbol]?) -> void
+      # @rbs sends: Hash[String, Hash[Integer, Array[String]]]
+      # : (Hash[String, String], ?Array[Facts::Template], ?library: Library, ?replaced: Set[Symbol]?, ?sends: Hash[String, Hash[Integer, Array[String]]]) -> void
+      def initialize: (Hash[String, String], ?Array[Facts::Template], ?library: Library, ?replaced: Set[Symbol]?, ?sends: Hash[String, Hash[Integer, Array[String]]]) -> void
 
       # Ruby's ways to find an object that nothing names.
       LISTS_OBJECTS: Regexp
@@ -546,7 +552,8 @@ module Sigfactory
       def sent: (Prism::CallNode, Symbol, Array[Prism::Node], Around) -> void
 
       # The names a parameter of the def around can hold, nil where the
-      # texts do not show each caller. Code outside a plain project calls
+      # texts do not show each caller. SettledSends has them for the methods
+      # of an object, by the place of the read, and GivenNames for a class's. Code outside a plain project calls
       # its methods too.
       # : (Prism::Node?, Around) -> Array[Symbol]?
       def given: (Prism::Node?, Around) -> Array[Symbol]?
@@ -919,9 +926,11 @@ module Sigfactory
       # write the variable, yet every method of the class reads it on that
       # object, a generated reader or not. Its initialize stands only where
       # it calls this one through super on every path before anything can
-      # read the variable.
-      # : (Def) -> bool
-      def passed_down?: (Def) -> bool
+      # read the variable. walked asks of what this one runs only what a read
+      # finds there, as writes_first? does, and not whether a generated
+      # reader might be called.
+      # : (Def, ?walked: bool) -> bool
+      def passed_down?: (Def, ?walked: bool) -> bool
 
       # Whether initialize writes the variable on every path, ahead of each
       # read that it can reach.
@@ -952,8 +961,8 @@ module Sigfactory
       # the one that writes it: its super must reach that def directly, and
       # the flow, which counts that super as the write, must see no read
       # first and the variable written at every end.
-      # : (String, Def, Def) -> bool
-      def through_super?: (String, Def, Def) -> bool
+      # : (String, Def, Def, ?walked: bool) -> bool
+      def through_super?: (String, Def, Def, ?walked: bool) -> bool
 
       # Whether a def of the class's family or ancestors, a module, a
       # generated reader, or a fetch by name may read the variable.
@@ -1049,6 +1058,8 @@ module Sigfactory
 
       attr_reader probed: Hash[Integer, state]
 
+      @walked: bool
+
       @super_writes: Prism::DefNode?
 
       @at: String
@@ -1072,8 +1083,10 @@ module Sigfactory
       # class whose body holds the def the flow reads, where super starts.
       # super_writes is the def that writes the variable on every path; a
       # super that reaches it from the def the flow reads counts as the write.
-      # : (Verdict, String, Symbol, halts: bool, ?probes: Set[Integer], ?inline: Set[Prism::DefNode]?, ?at: String?, ?super_writes: Prism::DefNode?) -> void
-      def initialize: (Verdict, String, Symbol, halts: bool, ?probes: Set[Integer], ?inline: Set[Prism::DefNode]?, ?at: String?, ?super_writes: Prism::DefNode?) -> void
+      # With walked, that super reads nothing first where the flow through that
+      # def finds no read.
+      # : (Verdict, String, Symbol, halts: bool, ?probes: Set[Integer], ?inline: Set[Prism::DefNode]?, ?at: String?, ?super_writes: Prism::DefNode?, ?walked: bool) -> void
+      def initialize: (Verdict, String, Symbol, halts: bool, ?probes: Set[Integer], ?inline: Set[Prism::DefNode]?, ?at: String?, ?super_writes: Prism::DefNode?, ?walked: bool) -> void
 
       # : (Prism::Node?, bool) -> state
       def run: (Prism::Node?, bool) -> state

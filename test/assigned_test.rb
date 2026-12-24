@@ -656,6 +656,23 @@ end
     end
   end
 
+  # A reader that Ruby writes gives no nil where every class below runs the
+  # `initialize` that writes the variable ahead of all else. The type of the
+  # variable keeps its nil, since that asks for more.
+  def test_a_class_below_that_calls_super_first_leaves_the_variable_built
+    built = lambda do |low, body = "@lines = []", rest: "", head: "def initialize"|
+      text = "class Other; def go(name) = public_send(name); end; class Cart; attr_reader :lines; #{head}; #{body}; end; #{rest}; end; #{low}"
+      Sigfactory::Assigned.built({ "cart.rb" => text }).keys.any? { _1.last == "@lines" }
+    end
+    low = ->(body, name = "initialize", rest: "") { "class Low < Cart; def #{name}; #{body}; @size = 1; end; #{rest}; end" }
+    [low.("super"), low.("super()"), low.("super(size: 1)", "initialize(size)"), "class Low < Cart; end", ""].each { assert built.(_1), _1 }
+    [low.("puts lines; super"), low.("super(lines)"), low.("super if go?"), low.("super", "initialize(all = lines)"), low.("self.lines; super()"), low.("")].each { refute built.(_1), _1 }
+    refute built.(low.("super"), "prepare; @lines = []", rest: "def prepare = lines.size")
+    refute built.(low.("super", rest: "def prepare = lines.size"), "prepare; @lines = []", rest: "def prepare = nil")
+    refute built.(low.("super"), head: "def initialize(all = lines)")
+    refute built.(low.("super { |cart| cart.lines }"), "yield self; @lines = []")
+  end
+
   LINK = "class Link; def self.go(on, name, size) = on.public_send(name, size); end; "
 
   # The variables in a booted app of which no library calls a method that these
@@ -706,6 +723,11 @@ end
     ["task(:a) { Link.go(Box, %w[al locate].join, 1) }", "hand(Link)", "Link.send(how, Box)", "Object.descendants.each { it.go(Box, name, 1) }",
      "Base = Object; Base.subclasses.each { it.go(Box, name, 1) }", "ObjectSpace.each_object(Class) { it.go(Box, name, 1) }", "Link.class_eval { go(Box, name, 1) }",
      "class Link; go(Box, name, 1); end", "link.class.then { hand(:go) }", "hand(:go, 'Link.new')", "Link.w; hand(:go)", "Link.go(rows, name, 1", "Link.descendants.each { it.go(Box, name, 1) }"].each { refute settled.call(named, { "lib/tasks/a.rake" => _1 }), _1 }
+
+    # The same where the check reads the script, as it reads a test.
+    checked = ->(path, text) { booted({ "box.rb" => box, "use.rb" => named, path => text }, others: {}).find { _1.owner == "::Box" }.settled? }
+    ["execute :docker, :go", "Base.descendants.each(&:reset); hand(Base)"].each { |text| ["bin/load", "test/a_test.rb"].each { assert checked.call(_1, text), text } }
+    ["Link.send(how, Box)", "hand(:go, 'Link.new')"].each { |text| ["bin/load", "test/a_test.rb"].each { refute checked.call(_1, text), text } }
 
     timed = "length.public_send(unit).ago"
     assert settled.call(timed, { "config/a.rb" => "x = 1" })

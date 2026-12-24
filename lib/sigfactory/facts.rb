@@ -16,8 +16,9 @@ module Sigfactory
   # whose code sigfactory reads and never runs, where the parts that only a
   # booted Rails app answers are empty.
   # held_constants are the constants of the app's classes that hold a plain
-  # value, each with the value's class, where no library holds a constant of
-  # the name. The class is no type yet: Workspace#with_checked puts the type
+  # value, each with the value's class, where no read that finds it can find
+  # a library's constant of the name. beside_constants names, for each, the
+  # modules that would bring one with a later mixin. The class is no type yet: Workspace#with_checked puts the type
   # the texts settle in its place for a run (LiteralConstants), and drops
   # the rest.
   Facts = Data.define(
@@ -32,9 +33,11 @@ module Sigfactory
     :namespaces, #: Array[Facts::Namespace]
     :constants, #: Array[String]
     :held_constants, #: Hash[String, String]
+    :beside_constants, #: Hash[String, Array[String]]
     :models, #: Array[Facts::Model]
     :tableless, #: Array[Facts::Tableless]
     :unloaded, #: Array[String]
+    :required, #: Array[String]
     :outside, #: Array[Facts::Outside]?
     :referenced, #: Array[Facts::Reference]?
     :indexed, #: Hash[String, String]
@@ -58,6 +61,7 @@ module Sigfactory
     :every_answers, #: Hash[String, Facts::EveryAnswer]?
     :name_definers, #: Array[NameDefiners::Definer]
     :nil_answers, #: Array[String]?
+    :class_answers, #: Array[String]?
     :answers, #: Array[Facts::Answer]
     :infer_types, #: bool
     :check_templates, #: bool
@@ -74,12 +78,13 @@ module Sigfactory
     :rake_files, #: Facts::RakeFiles?
     :required_constants, #: Hash[String, Array[String]]
     :library_files, #: Facts::LibraryFiles?
-    :library_calls #: Hash[String, Array[Array[String?]?]]
+    :library_calls, #: Hash[String, Array[Array[String?]?]]
+    :library_runs #: Array[Facts::LibraryRun]?
   )
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 120 #: Integer
+    FORMAT = 126 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -157,7 +162,10 @@ module Sigfactory
     # main_app, as an engine's controller does.
     # generated_methods are what Rails gives a class that is not a model and
     # no library signature can know, and mailer_actions are a mailer's
-    # actions, which the class answers too.
+    # actions, which the class answers too. delivered_later is, for a
+    # mailer, "exact" where deliver_later gives its action the arguments
+    # of the class call as Active Job gives them back, and for a job where
+    # its perform gets those of the call that names it, else why not.
     Namespace = Data.define(
       :name, #: String
       :kind, #: String
@@ -173,7 +181,8 @@ module Sigfactory
       :mailer_actions, #: Array[Method]
       :mailer_prefixes, #: Array[String]
       :prepends, #: Array[String]
-      :gem_methods #: Array[String]
+      :gem_methods, #: Array[String]
+      :delivered_later #: String?
     )
 
     class Namespace
@@ -192,9 +201,10 @@ module Sigfactory
       # @rbs mailer_prefixes: Array[String]
       # @rbs prepends: Array[String]
       # @rbs gem_methods: Array[String]
-      #: (name: String, kind: String, superclass: String?, includes: Array[String], extends: Array[String], self_type: String?, constants: Array[String], defined_methods: Array[Method], record: Record?, url_helpers: String?, generated_methods: Array[Method], mailer_actions: Array[Method], mailer_prefixes: Array[String], prepends: Array[String], gem_methods: Array[String]) -> void
+      # @rbs delivered_later: String?
+      #: (name: String, kind: String, superclass: String?, includes: Array[String], extends: Array[String], self_type: String?, constants: Array[String], defined_methods: Array[Method], record: Record?, url_helpers: String?, generated_methods: Array[Method], mailer_actions: Array[Method], mailer_prefixes: Array[String], prepends: Array[String], gem_methods: Array[String], ?delivered_later: String?) -> void
       def initialize(name:, kind:, superclass:, includes:, extends:, self_type:, constants:, defined_methods:, record:, url_helpers:, generated_methods:, mailer_actions:, mailer_prefixes:,
-                     prepends:, gem_methods:)
+                     prepends:, gem_methods:, delivered_later: nil)
         super
       end
 
@@ -372,6 +382,21 @@ module Sigfactory
 
     BODY_STATES = %w[active displaced missing unloaded unread unsettled unwritten].freeze #: Array[String]
 
+    # The public methods of the app's own that have one name and take the
+    # same, with the first place where a library may run them with what it
+    # passes, as "gem path:line" (LibraryNames). place is nil where none does.
+    LibraryRun = Data.define(
+      :name, #: String
+      :parameters, #: Array[Parameter]
+      :place #: String?
+    )
+
+    class LibraryRun
+      # Each parameter as Method#parameters gives it.
+      #: () -> Hash[Symbol, untyped]
+      def to_h = super().merge(parameters: parameters.map { [_1.kind, _1.name].compact })
+    end
+
     # What the booted app holds of a method of a library that a shipped
     # contract types. state is "defined" where the owner defines the name
     # itself, "absent" where it does not, and "unloaded" where the app
@@ -456,7 +481,7 @@ module Sigfactory
       "reader" => /\A[a-z_]\w*\z/, "text" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
       "application" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "accessor" => /\A[a-z_]\w*\z/,
       "names" => /\A(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*\z/,
-      "statement" => /\A[a-z_]\w*[?!]?\z/, "element" => /\A[a-z]\w*\z/, "void" => /\A[a-z]\w*\z/, "strategy" => /\A[a-z_]\w*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
+      "statement" => %r{\A(?:[a-z_]\w*[?!]?|\*\*|[<>]=?|<<|>>|\[\]|[&|^~+\-*/%])\z}, "element" => /\A[a-z]\w*\z/, "void" => /\A[a-z]\w*\z/, "strategy" => /\A[a-z_]\w*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
       "templates" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
       "traits" => /\A(?:untyped|\((?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*\))\z/,
       "partials" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
@@ -1178,6 +1203,7 @@ end
         namespaces: namespaces.map { Facts.namespace_value(_1) },
         constants: constants,
         held_constants: held_constants,
+        beside_constants: beside_constants,
         models: models.map do |model|
           model.to_h.merge(
             attributes: model.attributes.map { _1.to_h.compact.merge(reads: _1.reads, writes: _1.writes) },
@@ -1195,6 +1221,7 @@ end
         end,
         tableless: tableless.map(&:to_h),
         unloaded: unloaded,
+        required: required,
         outside: outside&.map { { library: _1.library, namespace: Facts.namespace_value(_1.namespace), app_methods: _1.app_methods.map(&:to_json_value) } },
         referenced: referenced&.map(&:to_h),
         indexed: indexed,
@@ -1215,6 +1242,7 @@ end
         every_answers: every_answers&.transform_values(&:to_h),
         name_definers: name_definers.map(&:to_h),
         nil_answers: nil_answers,
+        class_answers: class_answers,
         views: views.map { { owner: _1.owner, helpers: _1.helpers, helper_methods: _1.helper_methods.map(&:to_json_value) } },
         controllers: controllers.map { _1.to_h.merge(callbacks: _1.callbacks.map(&:to_h), arounds: _1.arounds.map(&:to_h), defined: _1.defined.transform_values(&:to_h)) },
         templates: templates.map(&:to_h),
@@ -1233,6 +1261,7 @@ end
         test_libraries: test_libraries&.map { { feature: _1.feature, helper: _1.helper, gem: _1.gem, skipped: _1.skipped, error: _1.error, modules: _1.modules, group_modules: _1.group_modules, group_bodies: _1.group_bodies.map(&:to_h), patch_bodies: _1.patch_bodies.map(&:to_h), patch_methods: _1.patch_methods.map(&:to_json_value), group_dependencies: _1.group_dependencies, outside: _1.outside.map { |found| Facts.outside_value(found) }, named: _1.named.map { |found| Facts.outside_value(found) }, patches: _1.patches.map(&:to_json_value), includes: _1.includes.map { |mixin| { type: mixin.type, module: mixin.path } }, changed: _1.changed.map { |found| Facts.outside_value(found) } } },
         required_constants: required_constants,
         library_calls: library_calls,
+        library_runs: library_runs&.map(&:to_h),
         rake_files: rake_files && { gem: rake_files.gem, skipped: rake_files.skipped, error: rake_files.error, extends: rake_files.extends, outside: rake_files.outside.map { Facts.outside_value(_1) } },
         library_files: library_files && { files: library_files.files.map(&:to_h), outside: library_files.outside.map { Facts.outside_value(_1) } }
       }
@@ -1254,6 +1283,16 @@ end
     # to_h as JSON reads it back, with text for each key.
     #: () -> Hash[String, untyped]
     def to_value = JSON.parse(JSON.generate(to_h))
+
+    # Whether the checker reads the app's tests: where the check reports on
+    # them, and where the rounds type the app's code from its calls, since a
+    # call in a test is a call too.
+    #: () -> bool
+    def reads_tests? = check_tests || infer_types
+
+    # The same for config/, the Rake tasks, and the scripts.
+    #: () -> bool
+    def reads_scripts? = check_scripts || infer_types
 
     #: (String) -> Model?
     def model(name) = models.find { _1.name == name }
@@ -1314,9 +1353,11 @@ end
           namespaces: each("namespaces") { _1.namespace },
           constants: names("constants"),
           held_constants: fetch("held_constants", Hash).to_h { |path, name| [path, Reader.new(name, "facts.held_constants[#{path.inspect}]").as(String)] },
+          beside_constants: fetch("beside_constants", Hash).to_h { |path, names| [path, Reader.new(names, "facts.beside_constants[#{path.inspect}]").as(Array).map { |name| Reader.new(name, "facts.beside_constants[#{path.inspect}]").as(String) }] },
           models: each("models") { _1.model },
           tableless: each("tableless") { Tableless.new(name: _1.fetch("name", String), table: _1.fetch("table", String)) },
           unloaded: each("unloaded") { _1.as(String) },
+          required: each("required") { _1.as(String) },
           outside: self["outside"].value.nil? ? nil : each("outside") { Outside.new(library: _1.optional("library", String), namespace: _1["namespace"].namespace, app_methods: _1.each("app_methods") { |method| method.defined_method }) },
           referenced: self["referenced"].value.nil? ? nil : each("referenced") { Reference.new(path: _1.fetch("path", String), nesting: _1.each("nesting") { |name| name.as(String) }) },
           indexed: fetch("indexed", Hash).to_h { |text, name| [text, Reader.new(name, "facts.indexed[#{text.inspect}]").as(String)] },
@@ -1338,6 +1379,7 @@ end
           every_answers: self["every_answers"].value.nil? ? nil : fetch("every_answers", Hash).keys.to_h { |name| [name, self["every_answers"][name].every_answer] },
           name_definers: each("name_definers") { _1.name_definer },
           nil_answers: self["nil_answers"].value.nil? ? nil : each("nil_answers") { _1.as(String) },
+          class_answers: self["class_answers"].value.nil? ? nil : each("class_answers") { _1.as(String) },
           views: each("views") { View.new(owner: _1.fetch("owner", String), helpers: _1.each("helpers") { |name| name.as(String) }, helper_methods: _1.each("helper_methods") { |method| method.defined_method }) },
           controllers: each("controllers") { _1.controller },
           templates: each("templates") { _1.template },
@@ -1356,6 +1398,7 @@ end
           test_libraries: self["test_libraries"].value.nil? ? nil : each("test_libraries") { TestLibrary.new(feature: _1.fetch("feature", String), helper: _1.fetch("helper", String), gem: _1.optional("gem", String), skipped: _1.optional("skipped", String), error: _1.optional("error", String), modules: _1.names("modules"), group_modules: _1.names("group_modules"), group_bodies: _1.each("group_bodies") { |item| item.body }, patch_bodies: _1.each("patch_bodies") { |item| item.body }, patch_methods: _1.each("patch_methods") { |item| item.typed_method }, group_dependencies: _1.dependencies("group_dependencies"), outside: _1.each("outside") { |found| found.test_outside }, named: _1.each("named") { |found| found.test_outside }, patches: _1.each("patches") { |found| found.patch }, includes: _1.each("includes") { |mixin| Specs::Included.new(path: mixin.fetch("module", String), type: mixin.optional("type", String)) }, changed: _1.each("changed") { |found| found.test_outside }) },
           required_constants: dependencies("required_constants"),
           library_calls: passed("library_calls"),
+          library_runs: self["library_runs"].value.nil? ? nil : each("library_runs") { |row| LibraryRun.new(name: row.fetch("name", String), parameters: row.each("parameters") { _1.parameter }, place: row.optional("place", String)) },
           rake_files: self["rake_files"].value.nil? ? nil : self["rake_files"].then { |found| RakeFiles.new(gem: found.optional("gem", String), skipped: found.optional("skipped", String), error: found.optional("error", String), extends: found.names("extends"), outside: found.each("outside") { _1.test_outside }) },
           library_files: self["library_files"].value.nil? ? nil : self["library_files"].then { |found| LibraryFiles.new(files: found.each("files") { LibraryFile.new(path: _1.fetch("path", String), owner: _1.optional("owner", String), reason: _1.optional("reason", String)) }, outside: found.each("outside") { _1.test_outside }) }
         )
@@ -1454,7 +1497,8 @@ end
           mailer_actions: each("mailer_actions") { _1.defined_method },
           mailer_prefixes: each("mailer_prefixes") { _1.as(String) },
           prepends: each("prepends") { _1.as(String) },
-          gem_methods: each("gem_methods") { _1.as(String) }
+          gem_methods: each("gem_methods") { _1.as(String) },
+          delivered_later: optional("delivered_later", String)
         )
       end
 

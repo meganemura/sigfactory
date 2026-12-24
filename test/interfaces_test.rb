@@ -192,12 +192,26 @@ class InterfacesTest < Minitest::Test
      "store_accessor :settings, *names", "setting \"ra\" \"ise\"", "setting \"\\x72aise\"", "enum :status, raise: 0", "setting :a, raise: { default: 1 }"].each do |line|
       assert_equal line != "store_accessor :settings, *names", of.(line).call(:raise), line
     end
-    ["skip_before_action :a, raise: false", "config.on_error = :raise", "all.each(&:raise)", "send(:raise)", "puts \"\#{title} raise\"", "puts \"\#{title}raise\"", "translate \"a\", raise: true"].each do |line|
+    ["skip_before_action :a, raise: false", "config.on_error = :raise", "all.each(&:raise)", "send(:raise)", "puts \"\#{title} raise\"", "puts \"\#{title}raise\"", "translate \"a\", raise: true", "before(:raise) { sign_in }"].each do |line|
       refute of.(line).call(:raise), line
     end
     # The booted app holds what a name that no text spells gave.
     assert replaced.("class Q\n  store_accessor :settings, *names\nend", ["raise"]).call(:raise)
     refute replaced.("class Q\n  store_accessor :settings, *names\nend", ["title"]).call(:raise)
+  end
+
+  # A rest is an Array, which no class of the app's own stands in front of.
+  def test_a_name_that_the_app_gives_a_list
+    space = ->(name, kind) { Sigfactory::Facts::Namespace.new(name:, kind:, superclass: nil, includes: [], extends: [], self_type: nil, constants: [], defined_methods: [], generated_methods: [], record: nil, url_helpers: nil, mailer_actions: [], mailer_prefixes: [], prepends: [], gem_methods: []) }
+    listed = lambda do |text|
+      Interfaces.replaced_on_lists(Sigfactory::Redefined.definitions({ "q.rb" => text }), { "q.rb" => text }, [space.("Lines", "class"), space.("Loud", "module"), space.("Array", "class")]).call(:each)
+    end
+    refute listed.("class Lines\n  def each = yield(1)\nend")
+    refute listed.("class Lines\n  def self.each = yield(1)\nend")
+    assert listed.("module Loud\n  def each = yield(1)\nend")
+    assert listed.("class Array\n  def each = yield(1)\nend")
+    assert listed.("class Lines\n  Array.define_method(:each) { 1 }\nend")
+    assert listed.("def Array(list) = list.define_singleton_method(:each) { 1 }")
   end
 
   def test_a_def_that_takes_a_block
@@ -279,10 +293,22 @@ class InterfacesTest < Minitest::Test
     sized = row.with(key: "::Q#n", decision: decision(["size"], line: 30).with(method: "n"))
     gone, = Interfaces.refuted([row, sized], block, calls: [], doubted: Set.new, texts: { "c.rb" => CALLER }, makes: Set.new, everyone: nil, may: nil, own: nil)
     assert_equal [row], gone.keys
+    # A line about no name takes the methods that its text calls, then the
+    # rows of its file, and all of them only where neither is there.
+    apart = row.with(key: "::P#pack", decision: row.decision.with(method: "pack", path: "p.rb"))
+    near = lambda do |rows, path, text|
+      line = Interfaces::Line.new(path:, line: 1, column: 0, message: "More keyword arguments are required: size", gone: false, plain: false)
+      Interfaces.refuted(rows, [line], calls: [], doubted: Set.new, texts: { path => text }, makes: Set.new, everyone: nil, may: nil, own: nil).first.keys
+    end
+    assert_equal [apart], near.call([row, apart], "q.rb", "pack(**sizes)\n")
+    assert_equal [apart], near.call([row, apart], "p.rb", "hold(**sizes)\n")
+    built = apart.with(key: "::P#initialize", decision: apart.decision.with(method: "initialize"))
+    assert_equal [built], near.call([row, apart, built], "p.rb", "sizes.map { new(**_1) }\n")
+    assert_equal [row, apart], near.call([row, apart], "c.rb", "hold(**sizes)\n")
     # A line in the file of a row speaks of that file first.
     away = row.with(key: "::R#m", decision: row.decision.with(path: "r.rb"))
-    apart = ->(path) { Interfaces.refuted([row, away], [Interfaces::Line.new(path:, line: 1, column: 4, message: other, gone: false, plain: false)], calls: [], doubted: Set.new, texts: { "q.rb" => "", "r.rb" => "", "s.rb" => "" }, makes: Set.new, everyone: nil, may: nil, own: nil).first.keys }
-    assert_equal [[row], [away], [row, away]], %w[q.rb r.rb s.rb].map(&apart)
+    told = ->(path) { Interfaces.refuted([row, away], [Interfaces::Line.new(path:, line: 1, column: 4, message: other, gone: false, plain: false)], calls: [], doubted: Set.new, texts: { "q.rb" => "", "r.rb" => "", "s.rb" => "" }, makes: Set.new, everyone: nil, may: nil, own: nil).first.keys }
+    assert_equal [[row], [away], [row, away]], %w[q.rb r.rb s.rb].map(&told)
     # A line that no row is near takes them all.
     assert_equal "the checker reads q.rb:1 in another way with it", refuted(path: "q.rb", line: 1, message: other)
   end
@@ -467,6 +493,12 @@ class InterfacesTest < Minitest::Test
     found = Interfaces.unsettled([asked, handed, call(8)])
     assert_equal [asked.with(kind: "untyped", receiver_type: "untyped", reached: []),
                   handed.with(arguments: [%w[lvar untyped], ["int", "::Integer"]], keywords: { "to" => "untyped", "of" => "::String" }), call(8)], found
+  end
+
+  # The checkers give a literal the type of the parameter that takes it.
+  def test_a_literal_keeps_its_class_where_an_interface_takes_it
+    given = call(2).with(arguments: [["str", "::Sigfactory::_Needs_name"], %w[int top], %w[lvar top], ["sym", ":big"]])
+    assert_equal [%w[str ::String], %w[int ::Integer], %w[lvar top], %w[sym :big]], Interfaces.unsettled([given]).fetch(0).arguments
   end
 
   # Whether a call with a block, reached by this method, surely runs it once.

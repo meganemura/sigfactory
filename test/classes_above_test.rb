@@ -10,7 +10,7 @@ require "sigfactory/reflect"
 # calls there on their own self can come to its private methods.
 class ClassesAboveTest < Minitest::Test
   KIT = "module Kit\n  class Base; end\n  class TestCase < Base\n  end\nend\n"
-  VISITOR = "class Visitor\n  TABLE = {}\n  def visit(node, seed) = send(TABLE[node], node, seed)\nend\n"
+  VISITOR = "class Visitor\n  TABLE = Kinds.new\n  def visit(node, seed) = send(TABLE[node], node, seed)\nend\n"
 
   def above(name, *texts, loaded: {}) = Sigfactory::ClassesAbove.new(texts, loaded).of([name], ["ShelfTest"])&.sort
 
@@ -52,7 +52,7 @@ class ClassesAboveTest < Minitest::Test
   end
 
   def test_a_call_of_a_class_on_its_own_self
-    passed = ->(text, above) { Sigfactory::LibraryCalls.in(text, { "refused" => ["#"] }, Set["Object"], Sigfactory::LibraryCalls::SENDS, Sigfactory::LibraryValues.none(["refused"]), [//], { "refused" => above&.to_set }).fetch("refused", []) }
+    passed = ->(text, above) { Sigfactory::LibraryCalls.in(text, { "refused" => ["#"] }, Set["Object"], Sigfactory::LibraryCalls::SENDS, Sigfactory::LibraryValues.none(["refused"]), [//], {}, Set.new, { "refused" => above&.to_set }).fetch("refused", []) }
     assert_empty passed.(VISITOR, %w[ShelfTest TestCase Object])
     assert_equal [[nil, nil]], passed.(VISITOR, %w[ShelfTest Visitor Object])
     assert_equal [[nil, nil]], passed.(VISITOR, nil)

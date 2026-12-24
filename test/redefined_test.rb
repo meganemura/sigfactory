@@ -94,6 +94,21 @@ class RedefinedTest < Minitest::Test
     assert_empty places("#{box}Box.define_method(:size) { 2 }\nclass Crate\n  define_method(:body) { 2 }\nend\n")
   end
 
+  def test_a_splat_of_a_list_that_nothing_can_have_changed_gives_its_names
+    at = [PATH, 2]
+    lists = ["LIST = %i[size name]\n  attr_accessor *LIST", "LIST = %w[size].freeze\n  LIMIT = 3\n  attr_reader :id, *LIST\n  attr_writer *LIST", "attr_accessor *%i[size]",
+             "LIST = %i[size].freeze\n  include Notes\n  attr_accessor *LIST"]
+    lists.each do |text|
+      assert_empty places("class Box\n  def body = 1\nend\nclass Box\n  #{text}\nend\n"), text
+      assert_equal [at], places("class Box\n  def size = 1\nend\nclass Box\n  #{text}\nend\n").keys, text unless text.include?("attr_writer")
+    end
+    ["LIST = %i[size]\n  LIST << name\n  attr_accessor *LIST", "LIST = %i[size]\n  grow\n  attr_accessor *LIST", "LIST ||= %i[size]\n  attr_accessor *LIST",
+     "LIST = [name]\n  attr_accessor *LIST", "LIST = %i[size]\n  attr_accessor *LIST.push(name)", "LIST = %i[size]\n  attr_accessor(*LIST) { 1 }\n  attr_accessor *names",
+     "LIST = %i[size]\n  class << self\n    attr_accessor *LIST\n  end\n  attr_accessor *Other::LIST"].each do |text|
+      assert_equal [at], places("class Box\n  def body = 1\nend\nclass Box\n  #{text}\nend\n").keys, text
+    end
+  end
+
   def test_another_file_counts_whatever_the_order
     first = "class Box\n  def x = 1\nend\n"
     second = "class Box\n  attr_writer :x\n  attr_accessor :x\nend\n"
@@ -440,6 +455,18 @@ class RedefinedTest < Minitest::Test
     assert_empty places(unrelated)
   end
 
+  # A method of Object, Kernel, or the top of a file runs on any class and on a
+  # singleton class, where it defines class methods.
+  def test_a_definer_that_every_object_answers_reaches_a_singleton_class
+    box = "class Box\n  def self.x = 1\n  class << self\n    mk :x\n  end\nend\n"
+    ["class Object\n  def mk(name) = define_method(name) { 2 }\nend\n", "module Kernel\n  def mk(name) = attr_accessor(name)\nend\n", "def mk(_name) = define_method(:x) { 2 }\n",
+     "module Notes\n  def mk(name) = define_method(name) { 2 }\nend\nclass Object\n  include Notes\nend\n"].each do |definer|
+      assert_includes places(definer + box).keys, [PATH, definer.lines.size + 2], definer
+    end
+    other = "class Object\n  def mk(name) = name\nend\n"
+    assert_empty places(other + box)
+  end
+
   # A method_missing that passes the missed call on as it came defines
   # what the call names, which counts where the call is written.
   def test_a_missed_call_passed_on_counts_where_it_is_written
@@ -677,36 +704,6 @@ class RedefinedTest < Minitest::Test
       "a block parameter the def writes" => "#{box}def run(&block)\n  block = :has_note\n  [Box].each(&block)\nend\n#{MACRO}"
     }.each do |label, text|
       assert_includes macro_places(text).keys, [PATH, 2], label
-    end
-  end
-
-  # A send of a computed name sends only the literals every call of its
-  # method passes for that parameter, positional or keyword.
-  SENDS_MACRO = <<~RUBY
-    class Base
-      def self.within(parent, via:)
-        define_method(:up) { send(parent) }
-        define_method(:all) { up.public_send(via) }
-      end
-    end
-    class Leaf < Base
-      within :book, via: :leaves
-    end
-  RUBY
-
-  def test_a_send_of_a_macro_parameter_sends_the_literals_its_calls_pass
-    assert_equal({ [PATH, 3] => ["book"], [PATH, 4] => ["leaves"] }, Sigfactory::Redefined.macro_sends({ PATH => SENDS_MACRO }))
-    {
-      "a computed argument" => "#{SENDS_MACRO}class Twig < Base\n  within field, via: :twigs\nend\n",
-      "a missing keyword" => "#{SENDS_MACRO}class Twig < Base\n  within :x, **opts\nend\n",
-      "a binding" => "#{SENDS_MACRO}binding\n",
-      "the parameter written" => SENDS_MACRO.sub("define_method(:up)", "parent = other\n    define_method(:up)"),
-      "the name as a value" => "#{SENDS_MACRO}Leaf.send(:within, :x, via: :y)\n",
-      "a send in the macro's own body" => SENDS_MACRO.sub("define_method(:up) { send(parent) }", "send(parent)"),
-      "a send in a block that makes no method" => SENDS_MACRO.sub("define_method(:up) { send(parent) }", "[1].each { send(parent) }"),
-      "no call of the macro" => SENDS_MACRO.sub("  within :book, via: :leaves\n", "")
-    }.each do |label, text|
-      assert_nil Sigfactory::Redefined.macro_sends({ PATH => text })[[PATH, 3]], label
     end
   end
 

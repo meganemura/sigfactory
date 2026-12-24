@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/open_splats"
+require "sigfactory/refusals/open_splats"
 
 # A call that hands on a list or a hash of a size its text does not show.
 class OpenSplatsTest < Minitest::Test

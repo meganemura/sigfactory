@@ -192,7 +192,9 @@ module Sigfactory
     # with the reason it stays untyped. pure says that two calls in a row
     # give the same value, as a delegate to a reader gives through a
     # reader, so Signatures writes it as such. steady says that
-    # SteadyResults read so from the body.
+    # SteadyResults read so from the body. takes names the method whose
+    # parameters a delegate has, `::User#name` or `::Issue.open`, since the
+    # delegate hands its arguments on as they came.
     class Decision < Data
       attr_reader owner(): String
 
@@ -208,12 +210,14 @@ module Sigfactory
 
       attr_reader steady(): bool
 
-      def self.new: (String owner, String name, bool singleton, String? type, String? reason, bool pure, bool steady) -> instance
-                  | (owner: String, name: String, singleton: bool, type: String?, reason: String?, pure: bool, steady: bool) -> instance
+      attr_reader takes(): String?
 
-      def self.members: () -> [ :owner, :name, :singleton, :type, :reason, :pure, :steady ]
+      def self.new: (String owner, String name, bool singleton, String? type, String? reason, bool pure, bool steady, String? takes) -> instance
+                  | (owner: String, name: String, singleton: bool, type: String?, reason: String?, pure: bool, steady: bool, takes: String?) -> instance
 
-      def members: () -> [ :owner, :name, :singleton, :type, :reason, :pure, :steady ]
+      def self.members: () -> [ :owner, :name, :singleton, :type, :reason, :pure, :steady, :takes ]
+
+      def members: () -> [ :owner, :name, :singleton, :type, :reason, :pure, :steady, :takes ]
     end
 
     class Decision
@@ -224,8 +228,9 @@ module Sigfactory
       # @rbs reason: String?
       # @rbs pure: bool
       # @rbs steady: bool
-      # : (owner: String, name: String, singleton: bool, type: String?, reason: String?, pure: bool, ?steady: bool) -> void
-      def initialize: (owner: String, name: String, singleton: bool, type: String?, reason: String?, pure: bool, ?steady: bool) -> void
+      # @rbs takes: String?
+      # : (owner: String, name: String, singleton: bool, type: String?, reason: String?, pure: bool, ?steady: bool, ?takes: String?) -> void
+      def initialize: (owner: String, name: String, singleton: bool, type: String?, reason: String?, pure: bool, ?steady: bool, ?takes: String?) -> void
     end
 
     # The same for an instance variable of a class.
@@ -268,7 +273,8 @@ module Sigfactory
     # are Parameters' decisions, each for a parameter of a method, and
     # interfaces those of Interfaces, made after the last round for the
     # parameters that have none, and blocks what the blocks of the methods
-    # take (BlockTypes), made last.
+    # take (BlockTypes), and answers the methods whose result their argument
+    # decides (ArgumentAnswers), made last.
     class Decisions < Data
       attr_reader methods(): Array[Decision]
 
@@ -280,12 +286,14 @@ module Sigfactory
 
       attr_reader blocks(): Array[Block]
 
-      def self.new: (Array[Decision] methods, Array[Variable] variables, Array[Parameters::Decision] parameters, Array[Interfaces::Decision] interfaces, Array[Block] blocks) -> instance
-                  | (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], interfaces: Array[Interfaces::Decision], blocks: Array[Block]) -> instance
+      attr_reader answers(): Array[ArgumentAnswers::Row]
 
-      def self.members: () -> [ :methods, :variables, :parameters, :interfaces, :blocks ]
+      def self.new: (Array[Decision] methods, Array[Variable] variables, Array[Parameters::Decision] parameters, Array[Interfaces::Decision] interfaces, Array[Block] blocks, Array[ArgumentAnswers::Row] answers) -> instance
+                  | (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], interfaces: Array[Interfaces::Decision], blocks: Array[Block], answers: Array[ArgumentAnswers::Row]) -> instance
 
-      def members: () -> [ :methods, :variables, :parameters, :interfaces, :blocks ]
+      def self.members: () -> [ :methods, :variables, :parameters, :interfaces, :blocks, :answers ]
+
+      def members: () -> [ :methods, :variables, :parameters, :interfaces, :blocks, :answers ]
     end
 
     class Decisions
@@ -294,8 +302,9 @@ module Sigfactory
       # @rbs parameters: Array[Parameters::Decision]
       # @rbs interfaces: Array[Interfaces::Decision]
       # @rbs blocks: Array[Block]
-      # : (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision], ?blocks: Array[Block]) -> void
-      def initialize: (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision], ?blocks: Array[Block]) -> void
+      # @rbs answers: Array[ArgumentAnswers::Row]
+      # : (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision], ?blocks: Array[Block], ?answers: Array[ArgumentAnswers::Row]) -> void
+      def initialize: (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision], ?blocks: Array[Block], ?answers: Array[ArgumentAnswers::Row]) -> void
     end
 
     NONE: Decisions

@@ -60,10 +60,13 @@ class CLITest < Minitest::Test
     Shop.require!(self)
     Dir.mktmpdir do |tmp|
       dir = Shop.copy(tmp, database: true)
-      File.write(File.join(dir, "config/sigfactory.rb"), "\nSigfactory.infer_types = true\n", mode: "a")
+      # The app is asked with the switch in mind, so it is read once.
+      File.write(File.join(dir, "config/sigfactory.rb"), "\nSigfactory.infer_types = true\nFile.write(Rails.root.join(\"tmp/reads\"), \"x\", mode: \"a\")\n", mode: "a")
+      FileUtils.mkdir_p(File.join(dir, "tmp"))
       before = signatures(dir)
       status, out, err = Shop.sigfactory(dir, "check", "--frozen")
       assert_equal [2, ""], [status, out], err
+      assert_equal "x", File.read(File.join(dir, "tmp/reads"))
       assert_match(/\Asigfactory: sig\/sigfactory\/\S+\.rbs is not what sigfactory rbs writes here /, err)
       assert_equal before, signatures(dir)
 
@@ -204,14 +207,14 @@ class CLITest < Minitest::Test
       refute_includes out, "ActiveRecord::Base methods:"
       assert_includes out, "Tracking::Carrier methods: the signatures the app reads do not declare Tracking::Carrier, so sigfactory writes its methods untyped, as the booted app reports them\n  fix: declare it in a signature file under sig/\n"
       assert out.end_with?(<<~TEXT), out
-        activesupport: 63 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
+        activesupport: 64 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         factory_bot: 10 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         globalid: 2 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         loofah: 2 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         mail: 2 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         rack: 7 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         rack-session: 3 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
-        rails-html-sanitizer: 4 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
+        rails-html-sanitizer: 20 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         railties: 11 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         sqlite3: 3 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
           sigfactory has no type of its own for them yet; sigfactory untyped --all lists each
@@ -219,7 +222,7 @@ class CLITest < Minitest::Test
 
       status, all, = Shop.sigfactory(dir, "untyped", "--all")
       assert_equal 0, status
-      assert_equal 659, all.lines.count { !_1.start_with?("  ") }
+      assert_equal 676, all.lines.count { !_1.start_with?("  ") }
       assert_includes all, "ActiveRecord::Base methods: the signatures the app reads do not declare ActiveRecord::Base, so sigfactory writes its methods untyped, as the booted app reports them (it comes from activerecord)\n"
       refute_includes all, "sigfactory untyped --all lists each"
       refute_match(/ReceiptMailer what its actions return/, out)
@@ -305,6 +308,14 @@ class CLITest < Minitest::Test
         GiftCoupon::ActiveRecord_AssociationRelation methods in_batches: a shipped contract types them on GiftCoupon::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
         Hash method compact_blank: activesupport's compact_blank has a type only where nothing answers compact_blank ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of compact_blank), so it stays untyped
           fix: mix modules in where a class body or a boot block runs, or declare compact_blank on the app's class in the app's own signature files if you know its type there
+        Integer method month: activesupport's month has a type only where nothing answers month ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of month), so it stays untyped
+          fix: mix modules in where a class body or a boot block runs, or declare month on the app's class in the app's own signature files if you know its type there
+        Integer method months: activesupport's months has a type only where nothing answers months ahead of the method it read after the app booted, and app/services/overrides/blank_errors_override.rb:11 may (a module mixed in where the boot does not run it, or a definition of months), so it stays untyped
+          fix: mix modules in where a class body or a boot block runs, or declare months on the app's class in the app's own signature files if you know its type there
+        Integer method year: activesupport's year has a type only where nothing answers year ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of year), so it stays untyped
+          fix: mix modules in where a class body or a boot block runs, or declare year on the app's class in the app's own signature files if you know its type there
+        Integer method years: activesupport's years has a type only where nothing answers years ahead of the method it read after the app booted, and app/services/overrides/blank_errors_override.rb:11 may (a module mixed in where the boot does not run it, or a definition of years), so it stays untyped
+          fix: mix modules in where a class body or a boot block runs, or declare years on the app's class in the app's own signature files if you know its type there
         Kernel added methods: libraries add methods to Ruby's module, and no signature declares 1 of them, so sigfactory writes them untyped, as the booted app reports them
           fix: declare a method in one of the app's signature files to give it a type
         LineItem method destroy: sigfactory has a type for it, and app/models/line_item.rb:10 may give destroy another body or value on one object or while the app runs, so it stays untyped
@@ -313,6 +324,30 @@ class CLITest < Minitest::Test
           fix: give `LineItem#destroy` its type, and this one follows
         LineItem method summary: app/services/overrides/error_summary_override.rb:6 may give it another body after the boot, so its arguments and result stay untyped
         LineItem::ActiveRecord_AssociationRelation methods in_batches: a shipped contract types them on LineItem::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
+        Numeric method day: activesupport's day has a type only where nothing answers day ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of day), so it stays untyped
+          fix: mix modules in where a class body or a boot block runs, or declare day on the app's class in the app's own signature files if you know its type there
+        Numeric method days: activesupport's days has a type only where nothing answers days ahead of the method it read after the app booted, and app/services/overrides/blank_errors_override.rb:11 may (a module mixed in where the boot does not run it, or a definition of days), so it stays untyped
+          fix: mix modules in where a class body or a boot block runs, or declare days on the app's class in the app's own signature files if you know its type there
+        Numeric method fortnight: activesupport's fortnight has a type only where nothing answers fortnight ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of fortnight), so it stays untyped
+          fix: mix modules in where a class body or a boot block runs, or declare fortnight on the app's class in the app's own signature files if you know its type there
+        Numeric method fortnights: activesupport's fortnights has a type only where nothing answers fortnights ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of fortnights), so it stays untyped
+          fix: mix modules in where a class body or a boot block runs, or declare fortnights on the app's class in the app's own signature files if you know its type there
+        Numeric method hour: activesupport's hour has a type only where nothing answers hour ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of hour), so it stays untyped
+          fix: mix modules in where a class body or a boot block runs, or declare hour on the app's class in the app's own signature files if you know its type there
+        Numeric method hours: activesupport's hours has a type only where nothing answers hours ahead of the method it read after the app booted, and app/services/overrides/blank_errors_override.rb:11 may (a module mixed in where the boot does not run it, or a definition of hours), so it stays untyped
+          fix: mix modules in where a class body or a boot block runs, or declare hours on the app's class in the app's own signature files if you know its type there
+        Numeric method minute: activesupport's minute has a type only where nothing answers minute ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of minute), so it stays untyped
+          fix: mix modules in where a class body or a boot block runs, or declare minute on the app's class in the app's own signature files if you know its type there
+        Numeric method minutes: activesupport's minutes has a type only where nothing answers minutes ahead of the method it read after the app booted, and app/services/overrides/blank_errors_override.rb:11 may (a module mixed in where the boot does not run it, or a definition of minutes), so it stays untyped
+          fix: mix modules in where a class body or a boot block runs, or declare minutes on the app's class in the app's own signature files if you know its type there
+        Numeric method second: activesupport's second has a type only where nothing answers second ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of second), so it stays untyped
+          fix: mix modules in where a class body or a boot block runs, or declare second on the app's class in the app's own signature files if you know its type there
+        Numeric method seconds: activesupport's seconds has a type only where nothing answers seconds ahead of the method it read after the app booted, and app/services/overrides/blank_errors_override.rb:11 may (a module mixed in where the boot does not run it, or a definition of seconds), so it stays untyped
+          fix: mix modules in where a class body or a boot block runs, or declare seconds on the app's class in the app's own signature files if you know its type there
+        Numeric method week: activesupport's week has a type only where nothing answers week ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of week), so it stays untyped
+          fix: mix modules in where a class body or a boot block runs, or declare week on the app's class in the app's own signature files if you know its type there
+        Numeric method weeks: activesupport's weeks has a type only where nothing answers weeks ahead of the method it read after the app booted, and app/services/overrides/blank_errors_override.rb:11 may (a module mixed in where the boot does not run it, or a definition of weeks), so it stays untyped
+          fix: mix modules in where a class body or a boot block runs, or declare weeks on the app's class in the app's own signature files if you know its type there
         OpenSSL::Random added methods: libraries add methods to Ruby's module, and no signature declares 1 of them, so sigfactory writes them untyped, as the booted app reports them
           fix: declare a method in one of the app's signature files to give it a type
         Order::ActiveRecord_AssociationRelation methods in_batches: a shipped contract types them on Order::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
@@ -385,7 +420,7 @@ class CLITest < Minitest::Test
       assert_includes entries, { "owner" => "ActiveRecord::Base", "subject" => "methods",
                                  "reason" => "the signatures the app reads do not declare ActiveRecord::Base, so sigfactory writes its methods untyped, as the booted app reports them (it comes from activerecord)",
                                  "fix" => nil, "library" => "activerecord" }
-      assert_equal 659, entries.size
+      assert_equal 676, entries.size
     end
   end
 

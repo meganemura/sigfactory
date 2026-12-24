@@ -1,0 +1,60 @@
+# Generated from lib/sigfactory/refusals/own_readers.rb with RBS::Inline
+
+module Sigfactory
+  # The calls of a reader that a class writes for its own variable:
+  #
+  #     before_action :require_customer
+  #
+  #     def show = render(json: current_customer.orders)
+  #
+  #     private
+  #
+  #     def current_customer = @current_customer ||= Customer.find_by(id: session[:customer_id])
+  #     def require_customer
+  #       redirect_to login_path unless current_customer
+  #     end
+  #
+  # Guarded shows where every read of a variable comes behind a test, and it
+  # knows the variable alone: a call may give another value each time. This
+  # one gives what the variable holds, and once that is no nil, it writes
+  # nothing. So `edits` writes `@current_customer` in place of each call on
+  # self in the class and the ones below it. Guarded then reads the test and
+  # the action as one, and the checker says what is left of its refusals.
+  #
+  # The name has to be that one def's: no other def, `attr_reader`,
+  # `delegate`, or alias of the app may answer it.
+  #
+  # It is pure: the app's texts and its classes in, the places of each text
+  # and what to write there out. It knows Prism and nothing of Steep or files.
+  module OwnReaders
+    # What gives a class a method by the name in its arguments.
+    DEFINERS: Regexp
+
+    # Each file's places, as FilteredLists gives them. variables are the
+    # owner and the name of each one that may hold nil, and others the texts
+    # that the check leaves out.
+    # @rbs files: Hash[String, String]
+    # @rbs others: Hash[String, String]
+    # @rbs variables: Array[[String, String]]
+    # : (Hash[String, String], Hash[String, String], Array[[String, String]]) -> Hash[String, Array[FilteredLists::place]]
+    def self.edits: (Hash[String, String], Hash[String, String], Array[[ String, String ]]) -> Hash[String, Array[FilteredLists::place]]
+
+    # Whether the def gives the variable, and writes it only while it is nil.
+    # @rbs node: Prism::DefNode
+    # @rbs variable: String
+    # : (Prism::DefNode, String) -> bool
+    def self.reads?: (Prism::DefNode, String) -> bool
+
+    # Whether one def of the texts alone answers the name.
+    # @rbs name: Symbol
+    # @rbs texts: Array[String]
+    # : (Symbol, Array[String]) -> bool
+    def self.alone?: (Symbol, Array[String]) -> bool
+
+    # The calls of the name on self in a def.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> Array[Prism::Location]
+    def self.calls: (Prism::Node, Symbol) -> Array[Prism::Location]
+  end
+end

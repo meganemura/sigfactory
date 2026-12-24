@@ -18,6 +18,12 @@ module Sigfactory
 
     self.@untyped_answers_supported: bool
 
+    @library_texts: [ untyped, Hash[String, String] ]?
+
+    @overloads_key: String?
+
+    @overloads: DeclaredOverloads
+
     @refusals: KeptRefusals
 
     @checked_key: String?
@@ -31,6 +37,12 @@ module Sigfactory
     # Tells sigfactory which checker to use whatever is installed: "steep" or
     # "scarp".
     CHECKER: String
+
+    # The arguments that may give any number of values.
+    SPREADS: Array[String]
+
+    # The nodes under which the checker keeps a call with a block of its own.
+    BLOCK_CALLS: Array[String]
 
     UNTYPED_ANSWERS: String
 
@@ -163,9 +175,9 @@ module Sigfactory
     # The document of the files as they are is kept for the next question.
     # @rbs places: Hash[String, Array[ReaderTests::Place]]
     # @rbs in_place: Hash[String, String]
-    # @rbs &block: () -> Array[Diagnostic]
-    # : (Hash[String, Array[ReaderTests::Place]], ?in_place: Hash[String, String]) { () -> Array[Diagnostic] } -> Array[Diagnostic]
-    def telling: (Hash[String, Array[ReaderTests::Place]], ?in_place: Hash[String, String]) { () -> Array[Diagnostic] } -> Array[Diagnostic]
+    # @rbs &block: () -> T
+    # : [T] (Hash[String, Array[ReaderTests::Place]], ?in_place: Hash[String, String]) { () -> T } -> T
+    def telling: [T] (Hash[String, Array[ReaderTests::Place]], ?in_place: Hash[String, String]) { () -> T } -> T
 
     # @rbs paths: Array[String]
     # @rbs roots: bool
@@ -206,6 +218,11 @@ module Sigfactory
     # overloads the call reached could disagree, so every typed call
     # counts, and a splat counts as known only where Project.known_splat?
     # would say so of its printed type: no untyped anywhere in it.
+    #
+    # A keyword splat of a plain call does not count: since `--with-fixes`
+    # scarp weighs every such call against the overloads itself, whatever
+    # the splat's type, and marks the result where they disagree. It weighs
+    # no `super` before 0.4.2, so one there still counts.
     # @rbs file: Hash[String, untyped]
     # @rbs rows: Array[Results::Result]
     # @rbs root: untyped
@@ -271,9 +288,37 @@ module Sigfactory
     # : (?Array[String]) -> Array[Reassigned::LocalWrite]
     def local_writes: (?Array[String]) -> Array[Reassigned::LocalWrite]
 
+    # : () -> Array[Reassigned::LocalWrite]
+    def template_local_writes: () -> Array[Reassigned::LocalWrite]
+
+    # The writes of locals in one file of scarp's document.
+    # @rbs path: String
+    # @rbs file: Hash[String, untyped]
+    # : (String, Hash[String, untyped]) -> Array[Reassigned::LocalWrite]
+    def local_writes_in: (String, Hash[String, untyped]) -> Array[Reassigned::LocalWrite]
+
     # @rbs paths: Array[String]
     # : (?Array[String]) -> Array[Parameters::Call]
     def calls: (?Array[String]) -> Array[Parameters::Call]
+
+    # : () -> Array[Parameters::Call]
+    def template_calls: () -> Array[Parameters::Call]
+
+    # The calls of one file of scarp's document.
+    # @rbs path: String
+    # @rbs file: Hash[String, untyped]
+    # : (String, Hash[String, untyped]) -> Array[Parameters::Call]
+    def calls_in: (String, Hash[String, untyped]) -> Array[Parameters::Call]
+
+    # The ways a call of the document may be read by Overloads: with its
+    # block where the document shows one, else with and without.
+    # @rbs entry: Hash[String, untyped]
+    # : (Hash[String, untyped]) -> Array[Overloads::Call]
+    def shapes_of: (Hash[String, untyped]) -> Array[Overloads::Call]
+
+    # What the signatures of this check say of the overloads of a method.
+    # : () -> DeclaredOverloads
+    def declared_overloads: () -> DeclaredOverloads
 
     # The files of scarp's document, which is the calls JSON a rename tool
     # reads, templates included: path, kind, status, calls, and
@@ -561,6 +606,13 @@ module Sigfactory
     # @rbs file: Hash[String, untyped]
     # : (Hash[String, untyped]) -> Array[Integer]
     def lines_of_choice: (Hash[String, untyped]) -> Array[Integer]
+
+    # The block whose body a diagnostic refuses, which Steep reports from its
+    # brace or `do` on.
+    # @rbs reported: Hash[String, untyped]
+    # @rbs parents: Hash[untyped, untyped]
+    # : (Hash[String, untyped], Hash[untyped, untyped]) -> untyped
+    def block_at: (Hash[String, untyped], Hash[untyped, untyped]) -> untyped
 
     # The name of a type alias, which starts with a small letter.
     TYPE_ALIAS: Regexp

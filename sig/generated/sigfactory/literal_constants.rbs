@@ -31,6 +31,38 @@ module Sigfactory
 
     ARITHMETIC: Array[String]
 
+    DURATION: String
+
+    LIST: String
+
+    TABLE: String
+
+    SET: String
+
+    PATH: String
+
+    # Active Support's names on every number, the ones on Integer alone, and
+    # its sizes in bytes.
+    UNITS: Array[String]
+
+    CALENDAR: Array[String]
+
+    SIZES: Array[String]
+
+    # What a call with no argument gives, by the type of its receiver. The
+    # booted app holds a value of that class under the constant, so each
+    # line says only that the class does not depend on the run.
+    GIVEN: Hash[String, Hash[String, String]]
+
+    # The calls of GIVEN, and freeze, that give the receiver itself, so a
+    # method on one is a method on the other.
+    SAME: Array[Symbol]
+
+    # Every name but an operator that a type here stands on.
+    NAMED_METHODS: Array[String]
+
+    NUMBERS: Array[String]
+
     EVALS: Array[Symbol]
 
     # The calls that run a method by the name in their first argument.
@@ -100,7 +132,7 @@ module Sigfactory
     # quotes, as a symbol, assigned, or opened as a class.
     SPELLED: Regexp
 
-    # The methods of FREEZE and ARITHMETIC such a text defines.
+    # The methods of NAMED_METHODS and ARITHMETIC such a text defines.
     DEFINED: Regexp
 
     # The encodings whose bytes Prism, Ruby, and a search here read alike. In
@@ -134,14 +166,17 @@ module Sigfactory
     # Prism takes is read as Ruby, whatever its file is called, and a
     # template is searched too, as a comment of Ruby may be code there.
     # skipped are the folders whose files are in none of the three, and
-    # linked says that some of the texts are run through a link.
+    # linked says that some of the texts are run through a link. readable are
+    # the paths whose name the booted app shows in no library, so a value of
+    # another constant may read one.
     # @rbs texts: Hash[String, String]
     # @rbs templates: Array[String]
     # @rbs others: Array[String]
     # @rbs skipped: Array[String]
     # @rbs linked: bool
-    # : (Hash[String, String], ?Array[String], ?Array[String], ?skipped: Array[String], ?linked: bool) -> Hash[String, String]
-    def self.types: (Hash[String, String], ?Array[String], ?Array[String], ?skipped: Array[String], ?linked: bool) -> Hash[String, String]
+    # @rbs readable: Array[String]
+    # : (Hash[String, String], ?Array[String], ?Array[String], ?skipped: Array[String], ?linked: bool, ?readable: Array[String]) -> Hash[String, String]
+    def self.types: (Hash[String, String], ?Array[String], ?Array[String], ?skipped: Array[String], ?linked: bool, ?readable: Array[String]) -> Hash[String, String]
 
     # Whether Ruby runs the text, whatever its file is called.
     # : (String) -> bool
@@ -200,6 +235,14 @@ module Sigfactory
 
       @started: bool
 
+      @keys: Set[Prism::Node]
+
+      @named: Hash[String, Array[Write]]
+
+      @readable: Set[String]
+
+      @settled: Hash[String, String?]
+
       # unplaced are the trees of the texts whose path says nothing here.
       # handed has the names that a read a send calls by can give
       # (GivenNames.reads), macros the arguments of each method whose calls
@@ -228,8 +271,9 @@ module Sigfactory
       # : (String) -> void
       def search: (String) -> void
 
-      # : () -> Hash[String, String]
-      def types: () -> Hash[String, String]
+      # @rbs readable: Array[String]
+      # : (Array[String]) -> Hash[String, String]
+      def types: (Array[String]) -> Hash[String, String]
 
       # nesting is the names of the classes and modules around the node, nil
       # where a constant written there has no path the text settles.
@@ -250,8 +294,10 @@ module Sigfactory
       def define: (String) -> void
 
       # A string or a symbol outside the forms this class knows.
-      # : (String) -> void
-      def spell: (String) -> void
+      # @rbs text: String
+      # @rbs key: bool -- whether it is the key of a hash
+      # : (String, ?key: bool) -> void
+      def spell: (String, ?key: bool) -> void
 
       # A string that names a constant.
       # : (String) -> void
@@ -455,8 +501,25 @@ module Sigfactory
       # : (Prism::Node?) -> String?
       def type: (Prism::Node?) -> String?
 
+      # The one type that every write of the name gives. A value that reads
+      # its own name has none.
+      # : (String) -> String?
+      def settled: (String) -> String?
+
+      # The name of the constant whose very value a value is.
+      # : (Prism::Node?) -> String?
+      def shared: (Prism::Node?) -> String?
+
       # : (Prism::CallNode) -> String?
       def called: (Prism::CallNode) -> String?
+
+      # : (Prism::Node) -> bool
+      def hash?: (Prism::Node) -> bool
+
+      # What an operator gives. A number hands a Duration to the Duration, and
+      # a product of two durations is left out.
+      # : (String, String, String?) -> String?
+      def sum: (String, String, String?) -> String?
     end
   end
 end

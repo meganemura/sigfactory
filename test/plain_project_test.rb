@@ -68,6 +68,43 @@ class PlainProjectTest < Minitest::Test
     end
   RUBY
 
+  # Ruby's Singleton gives each class that includes it `instance`. Another
+  # module of that name gives nothing.
+  def test_a_class_that_includes_singleton_answers_instance
+    Dir.mktmpdir do |dir|
+      root = gem_in(dir)
+      Probe.write(root, "lib/crate/settings.rb", <<~RUBY)
+        require "singleton"
+
+        module Crate
+          class Settings
+            include Singleton
+            def level = 1
+          end
+
+          class Loud < Settings; end
+
+          module Quiet
+            module Singleton; end
+
+            class Settings
+              include Singleton
+            end
+          end
+
+          def self.right = [Settings.instance.level, Loud.instance.level]
+          def self.misspelled = Settings.instance.levle
+          def self.other = Quiet::Settings.instance
+        end
+      RUBY
+      status, out, err = Shop.sigfactory(root, "init")
+      assert_equal 0, status, out + err
+      _, out, err = Shop.sigfactory(root, "check", "--no-baseline")
+      found = out.lines.grep(%r{\Alib/crate/settings\.rb.*does not have method}).map { [_1[/:(\d+):/, 1].to_i, _1[/Type `([^`]+)`/, 1]] }
+      assert_equal [[20, "::Crate::Settings"], [21, "singleton(::Crate::Quiet::Settings)"]], found, out + err
+    end
+  end
+
   def test_init_rbs_and_check_read_a_gem_from_its_text
     Dir.mktmpdir do |dir|
       root = gem_in(dir)
@@ -279,6 +316,8 @@ end
     old = "Sigfactory.types_from_bodies = true\n"
     assert Sigfactory::Plain.switches(old).fetch("infer_types"), "the old name still works"
     assert_equal [["types_from_bodies"], []], [old, "# #{old}Sigfactory.infer_types = true\n"].map { Sigfactory::Plain.renamed(_1) }
+    assert_equal({ infer_types: true, check_db: false }, Sigfactory::Plain.written("#{old}Sigfactory.check_db = false\nSigfactory.check_tests = on\nputs 1 if Sigfactory.check_scripts = true\n"))
+    assert_equal [{}, {}], [nil, "#{old}Sigfactory.infer_types = on\n"].map { Sigfactory::Plain.written(_1) }
     error = assert_raises(Sigfactory::Plain::Unreadable) { Sigfactory::Plain.switches("on = true\nSigfactory.infer_types = on\n") }
     assert_equal "config/sigfactory.rb:2: infer_types takes true or false as written, because sigfactory does not run a project's code", error.message
   end

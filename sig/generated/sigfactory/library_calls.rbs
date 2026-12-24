@@ -56,6 +56,11 @@ module Sigfactory
       # : (Prism::DefNode | Prism::BlockNode | Prism::LambdaNode) -> Array[Symbol]
       def self.block: (Prism::DefNode | Prism::BlockNode | Prism::LambdaNode) -> Array[Symbol]
 
+      # Whether a node writes a local with a call of lambda or proc on code.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> bool
+      def self.lambda?: (Prism::Node) -> bool
+
       # @rbs tree: Prism::Node
       # : (Prism::Node) -> Enumerator[Prism::Node, void]
       # : (Prism::Node) { (Prism::Node) -> void } -> void
@@ -96,7 +101,14 @@ module Sigfactory
     GETS: Array[Symbol]
 
     # A send of a name that a call on a constant, a global, or a class
-    # variable gives.
+    # variable gives, first in its arguments, also past a parenthesis, a
+    # splat, or a line's end, or behind a condition. Such a value handed on
+    # as a block (`each(&Owner.pick)`) is a callable in nearly every library,
+    # Rails among them, and counting it as a name takes every type away.
+    HELD: String
+
+    ANSWERS: String
+
     ANSWERED: Regexp
 
     # A second name for a method: an alias, or a method made of the first.
@@ -166,9 +178,11 @@ module Sigfactory
     # @rbs sends: Array[Symbol]
     # @rbs values: LibraryValues
     # @rbs about: Array[Regexp] -- the texts to read, which many calls share
+    # @rbs tables: Hash[Symbol, bool] -- the constants that hold a list or a hash (tables)
+    # @rbs injectors: Set[[String, Symbol]] -- the modules with a fold's name of their own (injectors)
     # @rbs above: Hash[String, ClassesAbove::Related?] -- the classes whose objects may have the private method of the name, nil for any
-    # : (String, Hash[String, Array[String]], Set[String], ?Array[Symbol], ?LibraryValues, ?Array[Regexp], ?Hash[String, ClassesAbove::Related?]) -> Hash[String, Array[passed]]
-    def self.in: (String, Hash[String, Array[String]], Set[String], ?Array[Symbol], ?LibraryValues, ?Array[Regexp], ?Hash[String, ClassesAbove::Related?]) -> Hash[String, Array[passed]]
+    # : (String, Hash[String, Array[String]], Set[String], ?Array[Symbol], ?LibraryValues, ?Array[Regexp], ?Hash[Symbol, bool], ?Set[[String, Symbol]], ?Hash[String, ClassesAbove::Related?]) -> Hash[String, Array[passed]]
+    def self.in: (String, Hash[String, Array[String]], Set[String], ?Array[Symbol], ?LibraryValues, ?Array[Regexp], ?Hash[Symbol, bool], ?Set[[ String, Symbol ]], ?Hash[String, ClassesAbove::Related?]) -> Hash[String, Array[passed]]
 
     # The names that the texts give to a send, or to one that has such a
     # name. Any text may call by one.
@@ -194,6 +208,12 @@ module Sigfactory
     # @rbs name: String
     # : (Prism::Node?, String) -> bool
     def self.partly?: (Prism::Node?, String) -> bool
+
+    # Whether an interpolation is a sum with a size in it, which is written
+    # with digits. A size alone may be any object's own.
+    # @rbs part: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.counted?: (Prism::Node) -> bool
 
     # The texts that may call by one of the names: first the ones that read
     # what may hold one, then the rest.
@@ -258,10 +278,98 @@ module Sigfactory
     # Whether the calls that give the name which a call sends start at a
     # constant, a global, or a class variable, as in `x.send(Actions.default)`
     # and `x.send(VIA[:rows].call)`. Each text of the libraries may write what
-    # it holds, so no text shows which name that is.
+    # it holds, so no text shows which name that is. An element of a list or a
+    # hash is what some text puts there, which LibraryValues follows as it
+    # does the constant itself.
+    # @rbs by: Prism::Node?
+    # @rbs tables: Hash[Symbol, bool]
+    # @rbs near: Set[Prism::Node?] -- the reads of the lists and hashes of the class around them
+    # : (Prism::Node?, ?Hash[Symbol, bool], ?Set[Prism::Node?]) -> bool
+    def self.answered?: (Prism::Node?, ?Hash[Symbol, bool], ?Set[Prism::Node?]) -> bool
+
+    # The bare reads, in the body of a class or a module, of each constant
+    # that the body itself gives a list or a hash and nothing else. Ruby
+    # finds that one before any other of the name, but in a class or a module
+    # inside, which may have its own.
+    # @rbs node: Prism::ClassNode | Prism::ModuleNode
+    # : (Prism::ClassNode | Prism::ModuleNode) -> Array[Prism::ConstantReadNode]
+    def self.own_tables: (Prism::ClassNode | Prism::ModuleNode) -> Array[Prism::ConstantReadNode]
+
+    # A fold's name called on a constant, as `Rails::Injector.inject(entry)`.
+    INJECTED: Regexp
+
+    # The modules and classes, by the paths that calls write, that define an
+    # `inject` or a `reduce` of their own for themselves. A call on one is no
+    # fold. Each module of the texts that a path can name has to define it,
+    # and no text may give the constant another value.
+    # @rbs texts: Enumerable[String]
+    # : (Enumerable[String]) -> Set[[String, Symbol]]
+    def self.injectors: (Enumerable[String]) -> Set[[ String, Symbol ]]
+
+    # The defs of the body of a class or a module that are its own object's.
+    # @rbs body: Prism::Node?
+    # : (Prism::Node?) -> Array[Symbol]
+    def self.own_singletons: (Prism::Node?) -> Array[Symbol]
+
+    # The calls of an `inject` or a `reduce` that the class defines itself,
+    # on an object that a method of the class made there with its own `new`,
+    # as Bundler's injector is. Such a call is no fold.
+    # @rbs node: Prism::ClassNode
+    # : (Prism::ClassNode) -> Array[Prism::Node]
+    def self.own_folds: (Prism::ClassNode) -> Array[Prism::Node]
+
+    # Whether the name that a send takes can be this one. A string with a
+    # value in it says what stands around the value: `"#{pragma}="` is no
+    # name without the sign.
     # @rbs by: Prism::Node
+    # @rbs name: String
+    # : (Prism::Node, String) -> bool
+    def self.fits?: (Prism::Node, String) -> bool
+
+    # The calls that give an element of a list or a hash.
+    ELEMENTS: Array[Symbol]
+
+    # A send of an element of a constant.
+    TAKEN: Regexp
+
+    # The calls on a list or a hash that put nothing in it.
+    READS: Set[Symbol]
+
+    # The constants, by their last names, of which some text sends an element
+    # and that each text that writes one gives a list or a hash of names that
+    # stand there. A name that is a class or a module somewhere is left out,
+    # since a class can answer `[]` with anything. It is false where a text
+    # may put a name in that it computes, whichever constant it means.
+    # @rbs texts: Enumerable[String]
+    # : (Enumerable[String]) -> Hash[Symbol, bool]
+    def self.tables: (Enumerable[String]) -> Hash[Symbol, bool]
+
+    # The reads, in the block of `instance_methods(false).each` that a class
+    # of the library runs on itself, of the name the block is handed. The
+    # class defines that method, so it is none of the app's.
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Set[Prism::Node]
+    def self.listed_names: (Prism::Node) -> Set[Prism::Node]
+
+    # Whether a value is a list or a hash whose names all stand in the text.
+    # @rbs node: Prism::Node
     # : (Prism::Node) -> bool
-    def self.answered?: (Prism::Node) -> bool
+    def self.table?: (Prism::Node) -> bool
+
+    # Whether a value stands in the text, so that LibraryValues reads each name
+    # it holds. A call may put one together, as `["lo", "ad"].join` does, and
+    # a local may hold what such a call gives.
+    # @rbs node: Prism::Node
+    # @rbs listed: Set[Prism::Node] -- the reads that give a method of the library's class (listed_names)
+    # : (Prism::Node, ?Set[Prism::Node]) -> bool
+    def self.stands?: (Prism::Node, ?Set[Prism::Node]) -> bool
+
+    # Whether the call makes a hash that fills itself with names whose text
+    # stands there, as `Hash.new { |all, type| all[type] = :"on_#{type}" }`
+    # does. What else a text puts in one is read as for a hash written out.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def self.spelling_table?: (Prism::CallNode) -> bool
 
     # @rbs node: Prism::Node?
     # : (Prism::Node?) -> bool

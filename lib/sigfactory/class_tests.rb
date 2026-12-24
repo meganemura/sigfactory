@@ -19,7 +19,9 @@ module Sigfactory
   # The whole def counts, whatever the value goes to: such tests are rare. A
   # test for nil is not, so it counts only where the def reads the value
   # again where the test says that it is nil. A value that the checker typed
-  # keeps its type, since its class is known without the test.
+  # keeps its type, since its class is known without the test, but for one
+  # typed as a TimeWithZone or a Duration: the checker takes the branch where
+  # `5.minutes.is_a?(Integer)` holds for one of an Integer.
   #
   # Which objects do so is read from Active Support (PASSES), and any class
   # counts where a text names another class of the booted app whose objects
@@ -48,6 +50,12 @@ module Sigfactory
     # A text of a project that nothing boots which may load Active Support.
     TIMED = /active_?(?:support|record|model|job|storage)|action_?(?:pack|view|controller|mailer|cable)|rails/i #: Regexp
 
+    # The types that the checker writes for an object of one of them. A
+    # TimeWithZone says of Time alone that it is one, and a Duration of
+    # whatever its number is, a module of the app's own among them.
+    ZONED = /::ActiveSupport::TimeWithZone\b/ #: Regexp
+    LENGTH = /::ActiveSupport::Duration\b/ #: Regexp
+
     # A text that may hold such a test.
     MAY = /\b(?:is_a\?|kind_of\?|instance_of\?|nil\?|when|in)|===|=>/ #: Regexp
 
@@ -74,6 +82,10 @@ module Sigfactory
     # @rbs text: String
     #: (String) -> bool
     def may?(text) = text.scrub.match?(MAY)
+
+    # Whether Active Support may be loaded.
+    #: () -> bool
+    def timed? = @timed
 
     # @rbs text: String
     # @rbs calls: Array[Parameters::Call]
@@ -132,7 +144,7 @@ module Sigfactory
         asked = node.arguments&.arguments&.first
         if ASKS.include?(node.name)
           on = node.receiver
-          !on.nil? && !on.is_a?(Prism::SelfNode) && among?(asked, PASSES, @any) && untyped?(node, rows, (asked if @any)) { _1.receiver_type }
+          !on.nil? && !on.is_a?(Prism::SelfNode) && ((among?(asked, PASSES, @any) && untyped?(node, rows, (asked if @any)) { _1.receiver_type }) || length?(node, asked, rows))
         elsif node.name == :===
           among?(node.receiver, EQUALS, @equal) && untyped?(node, rows) { _1.arguments.last&.last }
         else false
@@ -180,7 +192,18 @@ module Sigfactory
     def untyped?(node, rows, asked = nil, &type)
       found = rows.fetch([(node.message_loc || node.location).start_line, node.name.to_s], []) + rows.fetch([node.location.start_line, node.name.to_s], [])
       name = asked && /\b#{Regexp.escape(asked.slice.split("::").last.to_s)}\b/ #: Regexp?
-      found.empty? || found.any? { |row| (held = type.call(row)).nil? || held.match?(/\buntyped\b/) || (name && !held.match?(name)) }
+      found.empty? || found.any? { |row| (held = type.call(row)).nil? || held.match?(/\buntyped\b/) || held.match?(ZONED) || (name && !held.match?(name)) }
+    end
+
+    # Whether a value that may be a Duration is asked for any class but that.
+    # @rbs node: Prism::CallNode
+    # @rbs asked: Prism::Node?
+    # @rbs rows: Hash[[Integer, String], Array[Parameters::Call]]
+    #: (Prism::CallNode, Prism::Node?, Hash[[Integer, String], Array[Parameters::Call]]) -> bool
+    def length?(node, asked, rows)
+      return false unless asked && constant?(asked) && asked.slice.split("::").last != "Duration"
+
+      [node.message_loc&.start_line, node.location.start_line].any? { |line| rows.fetch([line.to_i, node.name.to_s], []).any? { _1.receiver_type.to_s.match?(LENGTH) } }
     end
 
     # Whether the def reads a value with no type where a `nil?` on it said
@@ -194,7 +217,7 @@ module Sigfactory
     def told_nil?(node, scope, above, rows)
       return false unless node.is_a?(Prism::CallNode) && node.name == :nil? && (value = node.receiver) && !value.is_a?(Prism::SelfNode)
 
-      where_nil(node, scope, above).any? { reads?(_1, value.slice) } && untyped?(node, rows) { _1.receiver_type }
+      where_nil(node, scope, above).any? { reads?(_1, value.slice) } && untyped?(node, rows) { _1.receiver_type&.gsub(ZONED, "") }
     end
 
     # The parts of the scope that run only where the test said yes. `said`

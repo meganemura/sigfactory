@@ -24,7 +24,7 @@ Start from a number, not from a guess.
     --jq '.jobs[] | [.name, .started_at, .completed_at] | @tsv'
   ~~~
 
-  `.github/workflows/ci.yml` has the jobs: `changes`, `test` (four shards for each Ruby), `collection`, `types`, `scarp`, `probes` (four shards), and `CI passed`, which waits for all of them. The longest job sets the wait.
+  `.github/workflows/ci.yml` has the jobs: `changes`, `test` (four shards for each Ruby), `collection`, `types`, `scarp`, `probes` (twelve shards), and `CI passed`, which waits for all of them. The longest job sets the wait.
 - The test suite: `bundle exec bin/test` keeps each test's time in `tmp/test-times.json`. Sort it to see the slowest tests.
 
   ~~~sh
@@ -39,7 +39,7 @@ Start from a number, not from a guess.
 
   Most of the time goes to booting the shop fixture and to the type checker. A test that boots a copy of the shop costs seconds; a pure test costs milliseconds.
 - `sigfactory rbs` on an app: the run has stages (the facts boot, the rounds of types from bodies, the checked files). Time each before you choose one. On a large app the rounds take most of the time.
-- The probes job: `bin/probe` keeps each row in a cache keyed by the trees of `lib/`, `exe/`, the lock, and the text of `bin/probe`. A change to `bin/probe` itself makes every row cold. The Reviews workflow saves the rows of each push to main, and a pull request reads them for its base side. Read the log of the cache steps too: a cache that is refused only prints a warning, and once no row was saved for days (`Relative pathing '.' and '..' is not allowed`).
+- The probes job: `bin/probe` keeps each row in a cache keyed by the trees of `lib/`, `exe/`, the lock, and the text of `bin/probe`. A change to `bin/probe` itself makes every row cold. The Reviews workflow saves the rows of each push to main, and a pull request reads them for its base side. CI runs with `--new-holes`: a case that holds on the change cannot fail the job, so its base is read from the kept rows and never run, and only a hole here runs there too. Reviews runs both sides in full. Read the log of the cache steps too: a cache that is refused only prints a warning, and once no row was saved for days (`Relative pathing '.' and '..' is not allowed`).
 
 ## 2. Reproduce the slow run here
 
@@ -86,6 +86,10 @@ Shapes that gave real gains before:
 - Many short commands that each load the same code. Load it once and fork a process for each (`Server` in `bin/probe`, `Shop.sigfactory` in the tests): loading was 1.2 s of the 1.5 s of `sigfactory rbs` on a project of one file.
 - Threads that take items which wait on one lock, as the cases of one shop did. Hand such a group to one thread, and deal the long groups first.
 - An answer a checker gave for one file, asked again on every run. Keep it per file under `.sigfactory/cache/` (`KeptRefusals`), with a key of everything the answer reads, and give the checker only the part of the file the question is about (`AskedDefs`). On Lobsters what `check` asks Steep went from 21 s to 13 s, and to none in the next runs. Half of the 13 s is Steep reading the signatures, whatever the question.
+- An answer about the source of the libraries, which an app's own changes leave as it is (`LibraryCache`). On a copy of the shop, one read of the booted app went from 12.8 s to 5.9 s with it. Keep only what the texts alone say, and ask the process again for the rest. `Shop.copy` hands the kept file on, so the tests and the probes gain too.
+
+- A search of every library file for the names of the app's methods, with a pattern that collects each word first. `String#include?` over the raw bytes is many times faster than a pattern: asked first, it cut the search from 7.5 s to 2.5 s, and kept by method in `.sigfactory/cache/libraries.json` it is 0.4 s.
+- A probe or a test that starts from a copy of the shop with a switch of `config/sigfactory.rb` changed reads the app twice. Start from a copy whose facts were read with the switch on (`ready_shop` in `bin/probe`).
 
 Measure each change alone. Drop one that does not move the number, even if it looks faster.
 
@@ -111,6 +115,9 @@ Measure each change alone. Drop one that does not move the number, even if it lo
 - A slowdown with no known cause: time `check` at the merges between a fast version and a slow one, each in a worktree of its own with a copy of the app, before you profile. The counts of what a run handles (contracted methods, namespaces, files) at both ends name the list that a profile shows being searched.
 - An app where a rule drops nothing proves nothing about the rule. To test that a faster path gives the same answers, compare it with the slow path on a file of small cases that give each answer (`test/other_overloads_test.rb`).
 - When reusing `Signatures::Writer` across rounds (`files_for`), clear `@models`: `Model` memoizes its rendered `@parts`, which include method return types from `@results`, so keeping `@models` across decisions hands back stale model signatures.
+- vernier hangs in a process that forks, as the read of the booted app does. Put `Process.clock_gettime` around the methods of `Reflect` from a file loaded with `RUBYOPT=-r` there, and use vernier for `exe/sigfactory` alone.
+
+- A parsed text kept for several readers: hand out a copy of the lists. A reader that takes rows out of its list (`queue.shift`) empties the kept one, and types were lost without an error. Compare the rows of a few hundred probes before and after a change of `bin/probe`.
 
 ## Improve this skill
 

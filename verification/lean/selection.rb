@@ -35,7 +35,10 @@ module VerifiedGeneration
   def keys_definition(name, keys) = list_definition(name, "String", keys.map(&:to_json))
 
   class Observed < Sigfactory::Signatures::Writer
-    attr_reader :members, :answers, :rounds, :result
+    attr_reader :members, :rounds, :result
+
+    # The Writer keeps rows of its own under @answers.
+    def answers = @observed_answers
 
     def initialize(facts, declarations, outlines, contracts, written: {}, calls: nil)
       @writes = written
@@ -70,7 +73,7 @@ module VerifiedGeneration
       @contract_of = standing.flat_map { |stood| stood.contract.typed.map { [_1.object_id, stood.contract] } }.to_h
       @decisions = {}
       @members = standing.flat_map { _1.contract.typed }
-      @answers = answers || []
+      @observed_answers = answers || []
       @rounds = []
       @result = super
       @decisions.freeze
@@ -181,10 +184,14 @@ module VerifiedGeneration
       shape = nil if scope_refusal(member)
       # And of a method another body answers on one object.
       shape = nil if @written.key?(member.method_name)
-      if member.closed
-        names = [member.name, *(member.calls + member.core).map { _1.split("#", 2).last }]
-        shape = nil if names.any? { @written.key?("##{_1}") }
-      end
+      # Each name that the writer reads for another method ahead of it: a
+      # row can name a method of Ruby's own (core) and not be closed.
+      calls = member.closed || member.answered_by ? member.calls : []
+      names = [*(member.name if member.closed), *(calls + member.core).map { _1.split("#", 2).last }, *("new" if member.closed && member.makes.any?)]
+      shape = nil if names.any? { @written.key?("##{_1}") }
+      # And of a method whose value a row gives on, or that loads its content.
+      shape = nil if member.kept_names.any? { @written.key?("def #{_1}") || late(member.owner, false, _1) }
+      shape = nil if member.calls.include?(Sigfactory::Signatures::CONTENT_READER) && @written.key?(Sigfactory::Signatures::CONTENT_LOADER)
       # And of a variable that the bodies read beside the one Lean is given.
       shape = nil if member.variables.any? { @written.key?(_1) }
       shape = nil if member.makes.any? { made_elsewhere(_1, answers) }

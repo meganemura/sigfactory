@@ -1,0 +1,1 @@
+- `sigfactory check` prints its findings in the same order with Steep and with scarp: by the path, then by line and column.

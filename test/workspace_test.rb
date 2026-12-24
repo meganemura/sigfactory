@@ -65,6 +65,21 @@ class WorkspaceTest < Minitest::Test
     assert_equal Sigfactory::Assigned::ENDS.to_a, replaced.("config/fold.rb", "class Crate\n  prepend Fold\nend\n")
     facts = facts.with(namespaces: facts.namespaces.map { _1.name == "Crate" ? _1.with(prepends: ["Fold"]) : _1 })
     assert_equal [], replaced.("config/fold.rb", "class Crate\n  prepend Fold\nend\n")
+    # An initializer's module is in the facts though no gem holds it.
+    late = "module Late\n  def fold = 1\nend\nCrate.prepend(Late)\n"
+    fold = Sigfactory::Facts::Method.new(name: "fold", singleton: false, visibility: "public", parameters: [])
+    held = above.with(name: "Late", kind: "module", superclass: nil, defined_methods: [fold])
+    base = facts
+    shown = ->(namespace, **others) { facts = base.with(outside: base.outside + [Sigfactory::Facts::Outside.new(library: nil, namespace:, app_methods: [fold], **others)]) }
+    shown.(held)
+    assert_equal [], replaced.("config/late.rb", late)
+    shown.(held, library: "late")
+    assert_includes replaced.("config/late.rb", late), :raise
+    shown.(held.with(includes: ["Gem::Quiet"]))
+    assert_includes replaced.("config/late.rb", late), :raise
+    shown.(held.with(defined_methods: [fold, fold.with(name: "redirect_to")]))
+    assert_includes replaced.("config/late.rb", late), :raise
+    facts = base
     assert_equal [], replaced.("test/quiet_test.rb", "module Quiet\n  def redirect_to(*) = nil\nend\n")
     assert_equal [], replaced.("bin/box", "load File.join(__dir__, ARGV.first)\n")
   end
@@ -296,5 +311,22 @@ class WorkspaceTest < Minitest::Test
       assert_equal ["Order#total", Sigfactory::FalseSignatures::Place.new(path: "sig/order.rbs", line: 3, column: 2)], claims.unanswered(Shop.facts.answers)
       assert_raises(Sigfactory::Workspace::BootFailed) { workspace.fresh_facts(declared, libraries: false) }
     end
+  end
+
+  # An initializer's module stands among the classes outside the app, and
+  # counts as the app's where no library gave it anything.
+  def test_a_module_that_an_initializer_writes
+    method = Sigfactory::Facts::Method.new(name: "tell", singleton: false, visibility: "public", parameters: [])
+    space = Shop.facts.namespaces.first.with(name: "Teller", kind: "module", superclass: nil, includes: [], extends: [], prepends: [], defined_methods: [method])
+    names = lambda do |namespace, library: nil, app: [method]|
+      row = Sigfactory::Facts::Outside.new(library:, namespace:, app_methods: app)
+      Sigfactory::Workspace.new(Dir.pwd).send(:library_names, Shop.facts.with(outside: [row])).include?("Teller")
+    end
+
+    refute names.(space)
+    assert names.(space, library: "teller")
+    assert names.(space, app: [])
+    assert names.(space.with(includes: ["Kit"]))
+    assert names.(space.with(defined_methods: []), app: [])
   end
 end

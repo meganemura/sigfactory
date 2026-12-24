@@ -36,7 +36,7 @@ module Contracts
       "attribute's own; where some class declares none, or another reader answers the name, the reader keeps the skeleton's type"
     at_run_time "the writes of attachment_reflections after the boot", assumed: "the app and its gems declare attachments and write " \
       "attachment_reflections only while the app boots, so the keys the booted app lists are every key; a use of the names that reads " \
-      "the checked code (SIGFACTORY_ATTACHMENT_SENDS) asks it on each run for any write of its own in a method or a block and settles nothing there"
+      "the checked code asks it on each run for any write of its own in a method or a block and settles nothing there"
     observed_by "attachment_names_conformance"
     assumes "no code changes the hash attachment_reflections gives in place"
 

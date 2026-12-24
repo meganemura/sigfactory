@@ -354,6 +354,38 @@
     end
   end
 
+  # What a raise under a modifier leaves of a value stays with it on the lines
+  # after, so a result that ends with the value is not wider than the test.
+  def test_a_raise_under_a_modifier_narrows_the_value_it_tests
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p(File.join(dir, "app/models"))
+      FileUtils.mkdir_p(File.join(dir, "sig"))
+      File.write(File.join(dir, "Steepfile"), "target :app do\n  check %(app)\n  signature %(sig)\nend\n")
+      File.write(File.join(dir, "sig/probe_kept.rbs"), "class ProbeKept\n  def kept: (untyped) -> untyped\n  def held: (::String | nil) -> untyped\nend\n")
+      File.write(File.join(dir, PATH), <<~CODE)
+        class ProbeKept
+          def kept(x)
+            raise unless x.is_a?(String)
+            x
+          end
+          def held(x)
+            raise "no" if x.nil?
+            x
+          end
+        end
+      CODE
+      checkers = [Sigfactory::Project]
+      checkers << Sigfactory::ScarpProject if Sigfactory::ScarpProject.results_supported?
+      checkers.product([Set.new, Set[[PATH, 3, 4], [PATH, 7, 4]]]).each do |checker, raising|
+        project = checker.new(dir)
+        project.reading([])
+        project.raise_ends(raising)
+        bodies = project.results([PATH]).to_h { [_1.name, _1.body] }
+        assert_equal %w[::String ::String], bodies.values_at("kept", "held"), "#{checker.name} #{raising.size}"
+      end
+    end
+  end
+
   def test_a_literal_of_only_untyped_calls_leaves_nothing_out
     Dir.mktmpdir do |dir|
       FileUtils.mkdir_p(File.join(dir, "app/models"))
@@ -921,6 +953,59 @@ end
     refute Sigfactory::ScarpProject.holds_elements?("::Parcel")
   end
 
+  # `form_with(**options)` gives markup whatever the options hold, since
+  # every overload that such a call reaches gives it. Where they give
+  # different types, as `load` does, no value that the call reaches is
+  # known, whichever way it goes.
+  def test_a_keyword_splat_leaves_a_type_that_every_overload_gives
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p([File.join(dir, "app/models"), File.join(dir, "sig")])
+      File.write(File.join(dir, "Steepfile"), "target :app do
+    check %(app)
+    signature %(sig)
+  end
+  ")
+      kept = { "tag" => "crate.tag(1, **options)", "both" => "label = crate.tag(1, **options)
+      label + crate.tag(2, **options)" }
+      held = {
+        "load" => "crate.load(1, **options)", "stored" => "value = crate.load(1, **options)
+      value", "text" => "crate.load(1, **options).to_s",
+        "branch" => "options.empty? ? 1 : crate.load(1, **options)", "early" => "return crate.load(1, **options) if options.any?
+      1",
+        "listed" => "[crate.load(1, **options)]", "in_block" => "[1].map { crate.load(1, **options) }", "packed" => "crate.packed(**options)",
+        "generic" => "crate.generic(**options)", "tag_of_list" => "crate.tag(*list)"
+      }
+      bodies = kept.merge(held)
+      File.write(File.join(dir, PATH), "class ProbeSplat
+  #{bodies.map { |name, code| "  def #{name}(crate, list, **options)
+      #{code}
+    end
+  " }.join}end
+  ")
+      File.write(File.join(dir, "sig/probe_splat.rbs"), <<~SIG)
+        class ProbeSplat
+          #{bodies.keys.map { "def #{_1}: (ProbeCrate, ::Array[untyped], **untyped) -> untyped" }.join("
+    ")}
+        end
+        class ProbeCrate
+          def tag: (::Integer, ?size: ::Integer) -> ::String | (::Integer, **untyped) -> ::String
+          def load: (::Integer, ?size: ::Integer) -> ::Integer | (::Integer, **untyped) -> ::String
+          def packed: () -> ::Integer | (::Hash[::Symbol, untyped]) -> ::String
+          def generic: [T] (**T) -> T
+        end
+      SIG
+      checkers = [Sigfactory::Project]
+      checkers << Sigfactory::ScarpProject if Sigfactory::ScarpProject.results_supported? && Sigfactory::ScarpProject.exact_joins_supported?
+      checkers.each do |checker|
+        project = checker.new(dir)
+        project.reading([])
+        found = project.results([PATH]).to_h { [_1.name, [_1.body, *_1.returns].uniq] }
+        assert_equal kept.keys.to_h { [_1, ["::String"]] }, found.slice(*kept.keys), checker.name
+        assert_equal held.keys.to_h { [_1, ["untyped"]] }, found.slice(*held.keys), checker.name
+      end
+    end
+  end
+
   # A splat counts as known to scarp's document only where its printed
   # type is an Array, a Hash, a record, a tuple, nil, or a union of them,
   # with no untyped anywhere: a member that is untyped fits any overload.
@@ -1216,6 +1301,98 @@ end
       projects.each do |project|
         project.reading([])
         assert_equal Set[["a.rb", 3, 4, "text"], ["a.rb", 4, 4, "either"], ["a.rb", 5, 4, "list"]], project.true_calls(["a.rb"]), project.class.name
+      end
+    end
+  end
+
+  # An untyped argument leaves the type of a call in doubt only where the
+  # call can reach two overloads that give different types, and that doubt
+  # stays with the argument that the call's value goes to.
+  def test_a_doubt_about_one_argument_stays_with_it
+    code = <<~RUBY
+      class Shelf
+        def go(x)
+          put(id: text(x), at: 1)
+          put(id: picked(x), at: 1)
+          put(**{ id: picked(x) }, at: 1)
+          place(text(x), 1)
+          place(picked(x), 1)
+          local = picked(x)
+          put(id: 1, at: local)
+          place(kept({ a: x }), text(x))
+        end
+      end
+    RUBY
+    sig = <<~RBS
+      class Shelf
+        def go: (untyped x) -> void
+        def text: (untyped) -> ::String
+        def picked: (::Integer) -> ::String | (::String) -> ::Integer
+        def kept: (::Hash[::Symbol, ::Integer]) -> ::String | (::Hash[::Symbol, ::String]) -> ::Integer
+        def put: (?id: untyped, ?at: untyped) -> void
+        def place: (untyped, untyped) -> void
+      end
+    RBS
+    Dir.mktmpdir do |dir|
+      Dir.mkdir(File.join(dir, "sig"))
+      File.write(File.join(dir, "Steepfile"), "target :app do\n  signature 'sig'\n  check 'a.rb'\nend\n")
+      File.write(File.join(dir, "sig/a.rbs"), sig)
+      File.write(File.join(dir, "a.rb"), code)
+      projects = [Sigfactory::Project.new(dir)]
+      projects << Sigfactory::ScarpProject.new(dir) if Sigfactory::ScarpProject.executable?
+      projects.each do |project|
+        project.reading([])
+        calls = project.calls(["a.rb"]).select { %w[put place].include?(_1.name) }.sort_by(&:line)
+        given = calls.to_h { |call| [call.line, call.name == "put" ? call.keywords : call.arguments.map(&:last)] }
+        assert_equal({ "id" => "::String", "at" => "::Integer" }, given[3], project.class.name)
+        assert_equal({ "id" => "untyped", "at" => "::Integer" }, given[4], project.class.name)
+        # What the hash holds may stand under any key.
+        assert_equal ["untyped"], given[5].values.uniq, project.class.name
+        assert_equal ["::String", "::Integer"], given[6], project.class.name
+        assert_equal ["untyped", "::Integer"], given[7], project.class.name
+        assert_equal({ "id" => "::Integer", "at" => "untyped" }, given[9], project.class.name)
+        assert_equal ["untyped", "::String"], given[10], project.class.name
+      end
+    end
+  end
+
+  # A block or a lambda that goes to such a call gets what the overload the
+  # app reaches hands it, through its parameter or a local it writes.
+  def test_a_block_of_a_doubtful_call_hands_on_no_type
+    code = <<~RUBY
+      class Shelf
+        def go(x)
+          held = nil
+          feed(x) { |one| held = one }
+          place(held)
+          feed(x) { |one, two| place(two) }
+          feed(x) { place(_1) }
+          lend(x, ->(one) { place(one) })
+          feed("a") { |one| place(one) }
+          same(x) { |one| place(one) }
+        end
+      end
+    RUBY
+    sig = <<~RBS
+      class Shelf
+        def go: (untyped x) -> void
+        def feed: (::String) { (::String, ::String) -> void } -> void | (::Float) { (::Float, ::Float) -> void } -> void
+        def lend: (::String, ^(::String) -> void) -> void | (::Float, ^(::Float) -> void) -> void
+        def same: (::String) { (::Integer) -> void } -> void | (::Float) { (::Integer) -> void } -> void
+        def place: (untyped) -> void
+      end
+    RBS
+    Dir.mktmpdir do |dir|
+      Dir.mkdir(File.join(dir, "sig"))
+      File.write(File.join(dir, "Steepfile"), "target :app do\n  signature 'sig'\n  check 'a.rb'\nend\n")
+      File.write(File.join(dir, "sig/a.rbs"), sig)
+      File.write(File.join(dir, "a.rb"), code)
+      projects = [Sigfactory::Project.new(dir)]
+      projects << Sigfactory::ScarpProject.new(dir) if Sigfactory::ScarpProject.executable?
+      projects.each do |project|
+        project.reading([])
+        calls = project.calls(["a.rb"]).select { _1.name == "place" }.sort_by(&:line)
+        assert_equal ["untyped", "untyped", "untyped", "untyped", "::String", "::Integer"], calls.map { _1.arguments.first.last }, project.class.name
       end
     end
   end

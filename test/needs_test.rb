@@ -44,6 +44,41 @@ class NeedsTest < Minitest::Test
     end
   end
 
+  # A missing method raises a NoMethodError, which a rescue of another class
+  # lets through. So where the body opens with a call on the value, the clause
+  # runs only after the value had the method.
+  def test_a_rescue_that_takes_no_missing_method
+    apart = %w[JSON::ParserError Late].to_set
+    asked = lambda do |body|
+      text = "class Q\n  def m(x, other)\n#{body}\n  end\nend\n"
+      assert Prism.parse(text).success?, text
+      Needs.new({ "q.rb" => text }, ->(_, _) { [] }, apart: ->(name) { apart.include?(name) }).of("::Q#m", 0).fetch(:value).keys
+    end
+    {
+      "x.title\nx.pages\nrescue JSON::ParserError\nnil" => ["title"],
+      "x.title\nrescue ::JSON::ParserError, Late => e\nnil" => ["title"],
+      "if at = x.index(1)\n  other\nend\nrescue Late\nnil" => ["index"],
+      "at = x.first.second\nrescue Late\nnil" => ["first"],
+      "begin\n  x.title\nrescue Late\n  1\nend\nx.pages" => ["title", "pages"],
+      # One clause of several takes it, or the class is not known.
+      "x.title\nrescue Late\nnil\nrescue NoMethodError\n1" => [],
+      "x.title\nrescue Late, StandardError\nnil" => [],
+      "x.title\nrescue\nnil" => [],
+      "x.title\nrescue *other\nnil" => [],
+      "x.title\nrescue Later\nnil" => [],
+      # What gets the value may raise anything for it.
+      "Order.create!(customer: x)\nrescue Late\nnil" => [],
+      "x.title(x)\nrescue Late\nnil" => [],
+      # The exception may come from what runs ahead of the call.
+      "other.go\nx.title\nrescue Late\nnil" => [],
+      "x.title(other.go)\nrescue Late\nnil" => [],
+      "x.title { other.go }\nrescue Late\nnil" => [],
+      "other ? x.title : 1\nrescue Late\nnil" => [],
+      "x&.title\nrescue Late\nnil" => [],
+      "x = other.go\nx.title\nrescue Late\nnil" => []
+    }.each { |body, names| assert_equal names, asked.(body), body }
+  end
+
   # nil&.! gives nil, which is as false as nil is, and false&.! gives true.
   def test_a_safe_navigation_of_a_negation_leaves_nil_as_it_is
     asked = ->(body) { %i[value null falsy].to_h { [_1, needs(body, reading: _1).keys - ["!"]] } }
@@ -151,6 +186,14 @@ class NeedsTest < Minitest::Test
     end
   RUBY
 
+  # `each_part(x) { break }` ends the method where it runs the block.
+  def test_the_block_of_the_caller_may_end_the_run
+    ["yield\nx.name", "block.call\nx.name", "rows.each(&block)\nx.name", "return x.name unless block\nyield\nx.name", "super\nx.name", "super(1)\nx.name", "run(&block)\nx.name"].each { |body| assert_empty needs(body, head: "x, &block"), body }
+    assert_empty needs("rows.each(&)\nx.name", head: "x, &")
+    assert_empty needs("run(...)\nx.name", head: "x, ...")
+    { "x.name\nyield" => %w[name], "yield(x.name)\nx.title" => %w[name], "rows.each { |row| row.go }\nx.name" => %w[name] }.each { |body, names| assert_equal names, needs(body, head: "x, &block").keys, body }
+  end
+
   def test_a_need_goes_from_a_method_to_the_methods_that_hand_the_value_on
     needs = Needs.new({ "q.rb" => CHAIN }, ->(_, call) { call.receiver ? [] : ["::Q##{call.name}"] })
     asked = %w[m one spread twice again blocked soon middle].to_h { [_1, needs.of("::Q##{_1}", 0).fetch(:value)] }
@@ -241,7 +284,8 @@ class NeedsTest < Minitest::Test
       Needs.new({ "q.rb" => text }, reached, wants:).of("::Q#m", 0).fetch(:value)["=::Array[::String]"]
     end
     ["where(x)", "R.where(x)", "@rows.where(x)", "where(x, 1)", "named(x)", "@seen = 1\nwhere(x)"].each { |body| assert_equal true, first.call(body, "x"), body }
-    ["go\nwhere(x)", "tidy!(x)\nwhere(x)", "rows.where(x)", "where(go, x)", "where(x, go)", "where(x, k: go)", "go\nnamed(x)", "named(x.itself && x)\nwhere(x)", "[go, where(x)]", "yield\nwhere(x)"].each { |body| assert_equal false, first.call(body, "x"), body }
+    ["go\nwhere(x)", "tidy!(x)\nwhere(x)", "rows.where(x)", "where(go, x)", "where(x, go)", "where(x, k: go)", "go\nnamed(x)", "named(x.itself && x)\nwhere(x)", "[go, where(x)]"].each { |body| assert_equal false, first.call(body, "x"), body }
+    assert_nil first.call("yield\nwhere(x)", "x"), "a break in the block ends the run"
     assert_equal false, first.call("where(x)", "x, log = tidy!(x)")
     # A block may leave the call before the place takes anything.
     assert_nil first.call("where(x) { go }", "x")
