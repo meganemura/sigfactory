@@ -7,11 +7,11 @@ class UnsharedObjectsTest < Minitest::Test
 
   # What the texts do with Cart: the lines that may run a method of it, or
   # the reason it is not kept.
-  def cart(*texts, spelled: [], hidden: [], above: [], body: CART, objects: %w[put], classes: %w[pick])
+  def cart(*texts, spelled: [], hidden: [], above: [], body: CART, objects: %w[put], classes: %w[pick], names: ["Cart"], answered: %w[name new instance_methods])
     all = { "cart.rb" => body }
     texts.each_with_index { |text, at| text.is_a?(Hash) ? all.merge!(text) : all["#{at}.rb"] = text }
-    family = Sigfactory::UnsharedObjects::Family.new(names: ["Cart"], objects: objects.to_set, classes: classes.to_set, module: body.start_with?("module"))
-    kept, lost = Sigfactory::UnsharedObjects.new(all, spelled.to_set, hidden.to_set, above.to_set).of([family])
+    family = Sigfactory::UnsharedObjects::Family.new(names: names, objects: objects.to_set, classes: classes.to_set, module: body.start_with?("module"))
+    kept, lost = Sigfactory::UnsharedObjects.new(all, spelled.to_set, hidden.to_set, above.to_set, answered: answered&.to_set).of([family])
     kept[family] || lost.fetch(family)
   end
 
@@ -73,10 +73,60 @@ class UnsharedObjectsTest < Minitest::Test
   # A class found by a computed name may be Cart.
   def test_a_class_that_a_text_looks_up_is_followed
     assert_includes held("name.constantize.pick(1)"), [1, "pick"]
-    assert handed?("name.constantize.new.put(1)")
+    assert_includes held("name.constantize.new.put(1)"), [1, "put"]
+    assert handed?("Registry.add(name.constantize.new)")
     # What another class calls on itself is no call on Cart.
     shelf = "class Shelf\n  def self.fill(id) = new(**id) && self.pick(id)\nend\n"
     assert_equal [[1, "fill"]], held("name.constantize.fill(1)", shelf)
+  end
+
+  # No class answers a name that neither the app nor any library gives one,
+  # so such a call on a class that a name found raises, whatever class it is.
+  def test_a_call_that_no_class_answers_reaches_nothing
+    row = "Registry.add(row[0].constantize.instantiate(row[1]))"
+    refute handed?(row)
+    assert handed?(row, answered: nil)
+    assert handed?(row, answered: %w[instantiate])
+    assert handed?(row, answered: %w[method_missing])
+    assert handed?(row, "module Finders\n  def instantiate(row) = Registry.add(self)\nend")
+    assert handed?(row, "module Finders\n  def method_missing(name) = Registry.add(self)\nend")
+    assert handed?(row, spelled: %w[instantiate])
+    ["def Shop.instantiate(row) = Registry.add(self)", "Finders = Module.new do\n  def instantiate(row) = Registry.add(self)\nend", "class Object\n  def instantiate(row) = Registry.add(self)\nend"].each { assert handed?(row, _1), _1 }
+    refute handed?(row, "class Shop\n  def self.instantiate(row) = Registry.add(self)\n  class << self\n    def method_missing(name) = super\n  end\nend")
+    # What the text names is Cart for sure, so the app gives it the method.
+    assert handed?("Registry.add(Cart.instantiate(row))")
+    assert handed?("found = row.constantize\nRegistry.add(found)\nfound.instantiate(row)")
+  end
+
+  # What a text shows of a name rules out the classes with another one.
+  def test_a_name_that_a_text_shows_in_part
+    ["Registry.add(\"\#{name}Controller\".constantize)", "Registry.add(Object.const_get(\"\#{name}::Shelf\"))", "Registry.add(\"Store::Items::\#{name}\".constantize)",
+     "path = \"\#{name}Controller\"\nputs \"\#{path} runs\" unless SKIPPED.include?(path)\nRegistry.add(Object.const_get(path))"].each do |text|
+      refute handed?(text), "#{text}: #{cart(text)}"
+    end
+    ["Registry.add(\"\#{name}Cart\".constantize)", "Registry.add(\"\#{name}art\".constantize)", "Registry.add(\"\#{name}::Cart\".constantize)", "Registry.add(\"Ca\#{name}\".constantize)", "Registry.add(\"::\#{name}\".constantize)",
+     "Registry.add(\"Store::Items\#{name}\".constantize)\nmodule Store\n  Top = Cart\nend", "Registry.add(\"\#{name}Controller\".constantize)\nMainController = Cart", "Registry.add(\"\#{name}Controller\".constantize)\nMainController = Cart.new",
+     "Registry.add(\"Store::Items::\#{name}\".constantize)\nmodule Store\n  Items = Shop\nend",
+     "path = \"\#{name}Controller\"\npath = name if name\nRegistry.add(path.constantize)", "path = \"\#{name}Controller\"\npath.replace(name)\nRegistry.add(path.constantize)", "path = \"\#{name}Controller\"\nfix(path)\nRegistry.add(path.constantize)",
+     "path = \"\#{name}Controller\"\nother = path\nRegistry.add(path.constantize)", "[name].each { |path| Registry.add(path.constantize) }\npath = \"\#{name}Controller\"",
+     "path = \"\#{name}Controller\"\nbinding.local_variable_set(:path, name)\nRegistry.add(path.constantize)", "Registry.add(\"\#{name}Controller\".delete_suffix(\"Controller\").constantize)"].each do |text|
+      assert handed?(text), text
+    end
+  end
+
+  def test_a_path_that_a_text_shows_in_part
+    held = lambda do |name, *texts, **given|
+      handed?("Registry.add(\"Store::Items::#{'#{name}'}\".constantize)", *texts, body: "module #{name.split("::")[0...-1].join("::")}\n#{CART}end\n", names: [name], **given)
+    end
+    refute held.("Shop::Cart")
+    refute held.("Items::Cart")
+    assert held.("Store::Items::Cart")
+    assert held.("Main::Store::Items::Cart")
+    assert held.("Store::Items::Small::Cart")
+    assert held.("Shop::Cart", above: %w[Shop])
+    assert held.("Shop::Cart", "Store::Items.include(Shop)")
+    ["class Store::Items < Shop\nend", "Store.const_set(:Items, Object.const_get(:Shop))", "register(Shop)", "TOP = Shop", "module Shop\n  register(self)\nend", "module Shop\n  def self.included(base) = base.include(self)\nend"].each { assert held.("Shop::Cart", _1), _1 }
+    refute held.("Shop::Cart", "Shop::Cart.new\nmodule Shop\n  def self.total = 1\n  class << self; end\nend")
   end
 
   # Another name of the class, and what hands out more than the text says.

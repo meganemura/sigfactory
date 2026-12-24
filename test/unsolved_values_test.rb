@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/unsolved_values"
+require "sigfactory/refusals/unsolved_values"
 
 # A call on a value whose type the checker never found.
 class UnsolvedValuesTest < Minitest::Test

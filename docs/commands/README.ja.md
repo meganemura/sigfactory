@@ -85,7 +85,7 @@ facts とアプリ自身の RBS ファイルから `sig/sigfactory/` を生成�
 型を付けたメソッド・変数・引数の件数と、繰り返した回数を 1 行で出力します。
 推論結果は `.sigfactory/results.json` に保存されるため、入力が変わっていなければ再計算しません。
 詳しくは [メソッドの本体から結果の型を書く](../signatures/README.ja.md#メソッドの本体から結果の型を書く) を参照してください。
-`SIGFACTORY_INTERFACES=1` を指定すると、未解決のまま残った引数に [本体が必要とするメソッドの interface](../signatures/README.ja.md#本体が必要とするメソッドの-interface-を引数につける) を付けます。
+そのあと、未解決のまま残った引数に [本体が必要とするメソッドの interface](../signatures/README.ja.md#本体が必要とするメソッドの-interface-を引数につける) を付けます。
 そのために、同じファイルをさらに数回検査します。
 インターフェースが付いた引数の数、[Active Record が受け取るクラス](../signatures/README.ja.md#active-record-が受け取るクラス) が付いた引数の数、[渡した先が受け取る型](../signatures/README.ja.md#渡した先が受け取る型) が付いた引数の数、どんな値でも受け入れる引数の数も併せて出力します。
 メソッドがインスタンス変数に代入した引数についても、[変数を経由した読み取りを追跡します](../signatures/README.ja.md#インスタンス変数に入れた値)。

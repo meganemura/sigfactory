@@ -46,7 +46,8 @@ class AnyValueTest < Minitest::Test
   # A body that refuses values itself, so that a type could be written there.
   REFUSES = [
     "raise ArgumentError, \"no\" unless x.is_a?(String)\n1", "fail \"no\" if x.nil?\nx.to_s", "case x\nwhen String then 1\nelse raise \"no\"\nend", "x || raise(\"no\")", "throw :no unless x\n1", "exit if x.nil?",
-    "Kernel.abort(\"no\") if x.nil?", "[1].each { raise \"no\" if x.nil? }", "refuse unless x\n1", "check(x)\n1"
+    "Kernel.abort(\"no\") if x.nil?", "[1].each { raise \"no\" if x.nil? }", "refuse unless x\n1", "check(x)\n1",
+    "raise \"no\" unless x == :a\n1", "raise \"no\" unless :a == x\n1", "raise \"no\" unless %i[a b].include?(x)\n1", "raise \"no\" unless x.in?(y)\n1", "z = x\nraise \"no\" unless (z)\n1", "raise x", "refuse if x.blank?\n1"
   ].freeze
 
   def test_an_answer_called_with_what_some_object_does_not_take
@@ -64,6 +65,31 @@ class AnyValueTest < Minitest::Test
     reached = { refuse: ["::Q#refuse"], deny: ["::Q#deny"], check: ["::Q#check"] }
     assert_equal [], REFUSES.select { any(source.call(_1), reached).takes?("::Q#m", 0) }
     assert any(source.call("x.to_s"), reached).takes?("::Q#m", 0)
+  end
+
+  # A body that ends for another reason than the class of the value, or for
+  # what every object answers, takes any class.
+  ENDS_FOR_ANOTHER = [
+    "raise \"no\" if y.nil?\nx.to_s", "raise \"no\" unless x.to_s == \"a\"\n1", "refuse if y\n[1].each { x.to_s }", "z = x.to_s\nraise \"no\" if z.nil?\nz"
+  ].freeze
+
+  def test_a_body_that_ends_for_another_reason
+    source = ->(body) { "class Q\n  def m(x, y = nil)\n#{body}\n  end\n  def refuse = raise(\"no\")\nend\n" }
+    assert_equal ENDS_FOR_ANOTHER, ENDS_FOR_ANOTHER.select { any(source.call(_1), { refuse: ["::Q#refuse"] }).takes?("::Q#m", 0) }
+  end
+
+  # A method that the body calls may end the run for a reason of its own,
+  # which is this value's only where the call gets what was found out of it.
+  def test_a_method_that_may_end_the_run_for_a_reason_of_its_own
+    source = ->(body) { "class Q\n  def m(x, y = nil)\n#{body}\n  end\n  def load(z = 1) = (raise(\"no\") if rand > 2)\n  def check!(z = 1) = load\n  def stop\n    rand\n    raise \"no\"\n  end\nend\n" }
+    reached = { load: ["::Q#load"], check!: ["::Q#check!"], stop: ["::Q#stop"] }
+    apart = ["load if x\n1", "return 1 unless x\nload", "if x.nil?\n  check!(y)\nend\n1", "z = x.nil?\nload\nz ? 1 : 2", "x ? load(x) : 1"]
+    assert_equal apart, apart.select { any(source.call(_1), reached).takes?("::Q#m", 0) }
+    from = [
+      "stop unless x\n1", "load(x.nil?)", "z = x.nil?\nload(z)", "z = x.nil?\nw = !z\ncheck!(w)", "z, w = x.nil?, 1\nload(z)", "@z = x.nil?\nload", "y.z = x.nil?\nload", "load(z: x.nil?)", "load(*[x.nil?])",
+      "x.nil?.load", "load { x.nil? }\nstop"
+    ]
+    assert_equal [], from.select { any(source.call(_1), reached).takes?("::Q#m", 0) }
   end
 
   def test_what_every_object_answers_asks_nothing
@@ -124,6 +150,26 @@ class AnyValueTest < Minitest::Test
     needs = Sigfactory::Needs.new({ "q.rb" => source }, targets)
     found = Sigfactory::AnyValue.new(needs.methods, targets, everyone: ->(_) { true }, classes: ->(name) { name == "Order" })
     assert_equal [true, false], %w[m n].map { found.takes?("::Q##{_1}", 0) }
+  end
+
+  # What `is_a?` takes is a class or a module, a library's too. A `case`
+  # calls `===` of the class, which a library may write.
+  def test_a_class_of_a_library
+    source = "class Q\n  def m(x) = x.is_a?(Net::HTTPOK)\n  def n(x) = x.is_a?(HTTPOK)\n  def o(x) = x.is_a?(net)\n  def c(x)\n    case x\n    when Net::HTTPOK then 1\n    end\n  end\nend\n"
+    targets = ->(_, _) { [] }
+    needs = Sigfactory::Needs.new({ "q.rb" => source }, targets)
+    found = Sigfactory::AnyValue.new(needs.methods, targets, everyone: ->(_) { true }, kinds: ->(name) { name == "Net::HTTPOK" })
+    assert_equal [true, false, false, false], %w[m n o c].map { found.takes?("::Q##{_1}", 0) }
+  end
+
+  # A body that ends where the hash does not hold the key takes the keys'
+  # class.
+  def test_a_key_of_a_hash
+    source = "class Q\n  def m(x) = RATES[x]\n  def n(x)\n    raise \"no\" unless RATES[x]\n    1\n  end\n  def o(x)\n    rate = RATES[x]\n    raise \"no\" if rate.nil?\n    rate\n  end\n  def p(x) = rates[x]\nend\n"
+    targets = ->(_, _) { [] }
+    needs = Sigfactory::Needs.new({ "q.rb" => source }, targets)
+    found = Sigfactory::AnyValue.new(needs.methods, targets, everyone: ->(_) { true }, looks: ->(call) { call.receiver&.slice == "RATES" })
+    assert_equal [true, false, false, false], %w[m n o p].map { found.takes?("::Q##{_1}", 0) }
   end
 
   def test_what_the_checker_knows_a_class_for

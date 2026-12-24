@@ -1408,10 +1408,16 @@ module Sigfactory
     # of the app inherits from, so a reader of two families of the app's
     # classes knows that no class of the app stands above that class. A
     # superclass never changes, so what the boot shows holds on. A class
-    # with no name is left out: no text names it.
+    # with no name is left out: no text names it. The boot loads no test, so
+    # a class that the checked code names counts too, where each place that
+    # writes its path means that class: a test inherits from
+    # ActionDispatch::IntegrationTest, and with no word of what stands above
+    # it, a variable of a test could be one of a controller.
     # @rbs namespaces: Array[Hash[Symbol, untyped]]
-    # : (Array[Hash[Symbol, untyped]]) -> Hash[String, Array[String]]
-    def self.lineages: (Array[Hash[Symbol, untyped]]) -> Hash[String, Array[String]]
+    # @rbs reader: Namespaces
+    # @rbs referenced: Array[Hash[String, untyped]]
+    # : (Array[Hash[Symbol, untyped]], Namespaces, Array[Hash[String, untyped]]) -> Hash[String, Array[String]]
+    def self.lineages: (Array[Hash[Symbol, untyped]], Namespaces, Array[Hash[String, untyped]]) -> Hash[String, Array[String]]
 
     # The name Signatures gives the singleton class of Rails.application
     # where the object answers methods of its own (Facts::APPLICATION_OBJECT).
@@ -1462,6 +1468,12 @@ module Sigfactory
     # in C, where nothing tells it from Ruby's.
     # : () -> Array[String]
     def self.nil_answers: () -> Array[String]
+
+    # The name of every public method that any class answers, and
+    # method_missing where a library gives classes one. A class of the app
+    # answers its own beside them, and any other name raises.
+    # : () -> Array[String]
+    def self.class_answers: () -> Array[String]
 
     # Which classes of the app give their objects another raise or fail than
     # Kernel's, as `Shop::Job#raise`, and which classes and modules answer

@@ -1,0 +1,108 @@
+# Generated from lib/sigfactory/refusals/child_status.rb with RBS::Inline
+
+module Sigfactory
+  # The reads of `$?` behind a line that ran a process:
+  #
+  #     out = `git status 2>&1`
+  #     raise out unless $?.success?
+  #
+  # `$?` is nil until the thread has waited for a process, and holds a status
+  # ever after. The checker knows no line that sets it. `edits` writes
+  # `($?||::Kernel.raise)` in place of each read that such a line comes before
+  # on every way through the def, and the checker says what is left of its
+  # refusals (LiteralShapes). `Process.last_status` is the same value.
+  #
+  # A method of the same text that runs a process on every way through it, as
+  # `def sh(command) = system(command)`, is such a line where it is called.
+  # Any other call may have run none.
+  #
+  # It is pure: a tree in, the places of its text and what to write there out.
+  # It knows Prism and nothing of Steep or files.
+  class ChildStatus
+    CALLED: Regexp
+
+    # What runs a process to its end, or raises.
+    RUNS: Array[Symbol]
+
+    WAITS: Array[Symbol]
+
+    # What nothing comes after.
+    LEAVES: Array[Symbol]
+
+    # The methods that run their block once before they come back, or raise.
+    ONCE: Array[Symbol]
+
+    # A block of these may run in another thread, whose `$?` is its own.
+    THREADS: Regexp
+
+    LATER: Array[Symbol]
+
+    @running: Hash[Symbol, bool]
+
+    @defs: Hash[Symbol, Array[Prism::DefNode]]
+
+    @found: Array[FilteredLists::place]
+
+    @program: Prism::Node
+
+    # Each place is as FilteredLists gives it.
+    # @rbs program: Prism::Node
+    # : (Prism::Node) -> Array[FilteredLists::place]
+    def self.edits: (Prism::Node) -> Array[FilteredLists::place]
+
+    # @rbs program: Prism::Node
+    # : (Prism::Node) -> void
+    def initialize: (Prism::Node) -> void
+
+    # : () -> Array[FilteredLists::place]
+    def edits: () -> Array[FilteredLists::place]
+
+    private
+
+    # Whether a process has run once Ruby is through with the node, where ran
+    # says so of the time before it. What is behind a `return` is never read,
+    # so a way that leaves counts as one that ran a process.
+    # @rbs node: Prism::Node?
+    # @rbs ran: bool
+    # : (Prism::Node?, bool) -> bool
+    def step: (Prism::Node?, bool) -> bool
+
+    # @rbs nodes: Array[Prism::Node]
+    # @rbs ran: bool
+    # : (Array[Prism::Node], bool) -> bool
+    def in_turn: (Array[Prism::Node], bool) -> bool
+
+    # @rbs node: Prism::CallNode
+    # @rbs ran: bool
+    # : (Prism::CallNode, bool) -> bool
+    def call: (Prism::CallNode, bool) -> bool
+
+    # Whether the call itself leaves a status behind, or never comes back.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def runs?: (Prism::CallNode) -> bool
+
+    # Whether the code holds a way out of the def or block it stands in.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def skips?: (Prism::Node?) -> bool
+
+    # @rbs node: Prism::BeginNode
+    # @rbs ran: bool
+    # : (Prism::BeginNode, bool) -> bool
+    def guarded: (Prism::BeginNode, bool) -> bool
+
+    # @rbs node: Prism::CaseNode | Prism::CaseMatchNode
+    # @rbs ran: bool
+    # : (Prism::CaseNode | Prism::CaseMatchNode, bool) -> bool
+    def cases: (Prism::CaseNode | Prism::CaseMatchNode, bool) -> bool
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def process?: (Prism::Node?) -> bool
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> void
+    def read: (Prism::Node) -> void
+  end
+end

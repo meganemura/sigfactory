@@ -50,6 +50,7 @@ module Sigfactory
     # @rbs @told: Hash[String, Set[Symbol]]?
     # @rbs @passing: Hash[String, Set[Symbol]]?
     # @rbs @run: Hash[Prism::node, Store]
+    # @rbs @loose: Array[Store]
     # @rbs @kept: Hash[Prism::node, Store]
     # @rbs @found: Hash[[String, Symbol], Array[Needs::Method]?]?
     # @rbs @modules: Set[Symbol]?
@@ -112,6 +113,19 @@ module Sigfactory
       found
     end
 
+    # Whether a store is written on the def's own self: a block may run on
+    # another object.
+    #: (Store store) -> bool
+    def self.on_self?(store)
+      queue = store.method.node.compact_child_nodes #: Array[Prism::node]
+      while (current = queue.pop)
+        return true if current.equal?(store.node)
+
+        queue.concat(current.compact_child_nodes) unless current.is_a?(Prism::BlockNode) || current.is_a?(Prism::LambdaNode) || current.is_a?(Prism::DefNode)
+      end
+      false
+    end
+
     # The nodes below one, but for those of a def in it.
     #: (Prism::node node) { (Prism::node) -> void } -> void
     def self.each_node(node, &block)
@@ -149,14 +163,15 @@ module Sigfactory
     #: (Array[Store], Array[Results::Variable], Hash[String, Array[Needs::Method]], Hash[[String, String], String], ^(String, Prism::CallNode) -> Array[String], ^(String) -> Set[String]?, ?publics: ^(String) -> Array[String], ?texts: Hash[String, String]) -> void
     def initialize(stores, variables, methods, readers, targets, family, publics: ->(_) { [] }, texts: {})
       decided = variables.to_h { [[_1.owner, _1.name], _1.type] }
-      @stores = stores.select { |each| [each.mark, "#{each.mark} | nil"].include?(decided[[each.owner, each.variable.to_s]]) }
+      @stores, others = stores.partition { |each| [each.mark, "#{each.mark} | nil"].include?(decided[[each.owner, each.variable.to_s]]) }
+      @loose = others.select { |each| Stored.on_self?(each) }
       @methods = methods
       @readers = readers
       @targets = targets
       @family = family
       @publics = publics
       @texts = texts.values
-      @mentions = Mentions.new(@stores.empty? ? {} : texts)
+      @mentions = Mentions.new(stores.empty? ? {} : texts)
       @kept = {} #: Hash[Prism::node, Store]
       @kept.compare_by_identity
       @run = {} #: Hash[Prism::node, Store]
@@ -166,6 +181,7 @@ module Sigfactory
         @kept[store.node] = store
         @run[store.node] = store unless store.method.node.name == :initialize && initializes
       end
+      @loose.each { |store| @run[store.node] = store }
     end
 
     # The variables that hold the parameter from a write on, for the rest of
@@ -186,14 +202,21 @@ module Sigfactory
     #: (String owner) -> Set[Symbol]
     def passing(owner)
       known = @passing ||= {} #: Hash[String, Set[Symbol]]
-      known[owner] ||= @run.values.select { |store| store.method.node.name != :initialize && (@family.call(store.owner)&.include?(owner) != false) }.to_set(&:variable)
+      known[owner] ||= loose(owner) | @run.values.select { |store| store.method.node.name != :initialize && met?(store, owner) }.to_set(&:variable)
     end
+
+    # The variables of a class that other code writes too, or may. One holds
+    # the parameter only from the store on, until some code has run or the
+    # text writes it again, so nothing outside that run reads the parameter
+    # through it.
+    #: (String owner) -> Set[Symbol]
+    def loose(owner) = @loose.select { met?(_1, owner) }.to_set(&:variable)
 
     # The variable that a call on self gives back, where every method it may
     # reach is Ruby's own reader of it.
     #: (String path, Prism::CallNode call) -> Symbol?
     def reader(path, call)
-      return nil if @kept.empty? || !bare?(call)
+      return nil if @run.empty? || !bare?(call)
 
       reached = @targets.call(path, call)
       return nil if replaced?(call.name, reached)
@@ -206,7 +229,7 @@ module Sigfactory
     # by the key of the initialize, with the variables that it keeps one in.
     #: () -> Hash[String, [Array[String], Set[Symbol]]]
     def objects
-      stores = @run.values.select { _1.method.node.name == :initialize }
+      stores = @kept.values.select { |store| @run.key?(store.node) && store.method.node.name == :initialize }
       stores.group_by { _1.method.key }.transform_values { |found| [askers(found.fetch(0).owner), found.to_set(&:variable)] }
     end
 
@@ -261,6 +284,10 @@ module Sigfactory
     end
 
     private
+
+    # Whether methods of the class may run on an object that holds the store.
+    #: (Store store, String owner) -> bool
+    def met?(store, owner) = @family.call(store.owner)&.include?(owner) != false
 
     # The public methods that every object of a class has, those below it
     # too, by their keys in the class.

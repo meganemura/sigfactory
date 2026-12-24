@@ -1,0 +1,116 @@
+# Generated from lib/sigfactory/refusals/ranged_rand.rb with RBS::Inline
+
+module Sigfactory
+  # Finds the refusals of a nil that `rand(1..6)` cannot give. The signature
+  # of Ruby's own `rand` says that a range may give nil, since an empty one
+  # does. A range written with two numbers shows whether it is empty.
+  #
+  # `written` gives the text with a number in place of each such range,
+  # `rand(1   )`, for which the signature has no nil. Every line and column
+  # stays. The checker then says what is left of its refusals, so a method
+  # that a number lacks stays refused. Only a refusal of the call itself, or
+  # of a local that holds it and has no other write, may go: the checker
+  # does not follow every write of a local, and such a value may be nil.
+  #
+  # It is pure: texts, the calls the checker found, and the diagnostics in.
+  # It knows Prism and nothing of Steep or files.
+  class RangedRand
+    # Ruby's own method, as the checker names it, and what may be written in
+    # front of it.
+    OWN: Array[String]
+
+    RECEIVERS: Array[String?]
+
+    NAMED: Regexp
+
+    SCOPES: Array[singleton(Prism::Node)]
+
+    @reached: Hash[Integer, Array[String]]
+
+    @program: Prism::Node
+
+    @text: String
+
+    # Whether a text may put another method in place of Ruby's: it defines
+    # one of the name, or holds a string that is the name or is code that
+    # may give it to a method. A sentence with the word in it does not, and
+    # neither does the key of `params[:rand]`.
+    # @rbs text: String
+    # : (String) -> bool
+    def self.replaced?: (String) -> bool
+
+    # @rbs arguments: Prism::ArgumentsNode?
+    # : (Prism::ArgumentsNode?) -> bool
+    def self.key?: (Prism::ArgumentsNode?) -> bool
+
+    # Whether the checker may have refused the code for the nil of a `rand`.
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> bool
+    def self.may?: (Diagnostic) -> bool
+
+    # The text of a file, and the calls the checker found in it.
+    # @rbs text: String
+    # @rbs calls: Array[Parameters::Call]
+    # : (String, Array[Parameters::Call]) -> void
+    def initialize: (String, Array[Parameters::Call]) -> void
+
+    # The text the checker is to read, or nil where it holds no such range.
+    # : () -> String?
+    def written: () -> String?
+
+    # The refusals of a nil that the checker takes back once it reads the
+    # numbers: before holds what it said of the file, and after of the written
+    # text. A def with a refusal that only the written text has keeps all of
+    # its own: the checker gives a refused call no type, so in
+    # `rand(1..6).succ.nmae` the nil is all it speaks of.
+    # @rbs before: Array[Diagnostic]
+    # @rbs after: Array[Diagnostic]
+    # : (Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
+    def gone: (Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
+
+    private
+
+    # The scope of locals around the refused call, where it is one on such a
+    # number, or one that takes it.
+    # @rbs row: Diagnostic
+    # : (Diagnostic) -> Prism::Node?
+    def scope_of: (Diagnostic) -> Prism::Node?
+
+    # Each node with the innermost scope of locals around it.
+    # @rbs node: Prism::Node
+    # @rbs scope: Prism::Node
+    # : (Prism::Node, Prism::Node) -> Array[[Prism::Node, Prism::Node]]
+    def each_with_scope: (Prism::Node, Prism::Node) -> Array[[ Prism::Node, Prism::Node ]]
+
+    # @rbs location: Prism::Location
+    # : (Prism::Location) -> [Integer, Integer]
+    def start: (Prism::Location) -> [ Integer, Integer ]
+
+    # Whether the node is `rand` of such a range, or a local that holds it
+    # and that nothing else in the scope writes.
+    # @rbs node: Prism::Node?
+    # @rbs scope: Prism::Node
+    # : (Prism::Node?, Prism::Node) -> bool
+    def number?: (Prism::Node?, Prism::Node) -> bool
+
+    # The range of numbers that a call of Ruby's own `rand` takes and that
+    # is not empty.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Prism::RangeNode?
+    def range_of: (Prism::Node?) -> Prism::RangeNode?
+
+    # @rbs line: Integer
+    # : (Integer) -> bool
+    def own?: (Integer) -> bool
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> (Integer | Float)?
+    def number_of: (Prism::Node?) -> (Integer | Float)?
+
+    # Each node that gives the local a value, also as a parameter.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> Array[Prism::Node]
+    def writes: (Prism::Node, Symbol) -> Array[Prism::Node]
+  end
+end

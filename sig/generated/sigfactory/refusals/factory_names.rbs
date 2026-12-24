@@ -1,0 +1,65 @@
+# Generated from lib/sigfactory/refusals/factory_names.rb with RBS::Inline
+
+module Sigfactory
+  # The attributes of a factory that the block of another attribute reads:
+  #
+  #     factory :order do
+  #       transient { gift { nil } }
+  #       customer
+  #       note { gift&.message }
+  #       buyer { customer }
+  #     end
+  #
+  # FactoryBot runs such a block on an evaluator, and gives the evaluator of a
+  # factory a method for each attribute of the factory, and for each one of the
+  # traits it is built with (`Evaluator.define_attribute`). The signature of
+  # Evaluator holds none of them, since each factory has its own.
+  #
+  # So a name that the factory, or a trait around the block, declares in the
+  # same file is no finding there. One that no block around it declares stays,
+  # as a misspelled one does, and so does one of another factory or of a trait
+  # that is not around it, which may not be in the build.
+  #
+  # It is pure: a text and a diagnostic in. It knows Prism, the names of
+  # FactoryBot's definitions, and nothing of Steep or files.
+  class FactoryNames
+    REFUSED: Regexp
+
+    # The definitions whose blocks hold attributes. What a `transient` block
+    # declares is the factory's or the trait's around it.
+    HOLDERS: Array[Symbol]
+
+    # The definitions that give the attribute's name as their first argument.
+    NAMED: Array[Symbol]
+
+    # The other calls of a definition, which declare no attribute.
+    OTHERS: Set[Symbol]
+
+    @text: ^(String) -> String?
+
+    @answered: Hash[String, Set[[ Integer, Integer ]]]
+
+    # @rbs &text: (String) -> String?
+    # : () { (String) -> String? } -> void
+    def initialize: () { (String) -> String? } -> void
+
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> bool
+    def answered?: (Diagnostic) -> bool
+
+    private
+
+    # Each call with no receiver and no argument, in a factory's block, of a
+    # name that the blocks around it declare.
+    # @rbs node: Prism::Node
+    # @rbs names: Set[Symbol]
+    # @rbs found: Set[[Integer, Integer]]
+    # : (Prism::Node, Set[Symbol], Set[[Integer, Integer]]) -> void
+    def read: (Prism::Node, Set[Symbol], Set[[ Integer, Integer ]]) -> void
+
+    # The names that the statements of a definition's block declare.
+    # @rbs body: Prism::Node?
+    # : (Prism::Node?) -> Set[Symbol]
+    def declared: (Prism::Node?) -> Set[Symbol]
+  end
+end

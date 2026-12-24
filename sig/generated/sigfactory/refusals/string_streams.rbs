@@ -1,0 +1,97 @@
+# Generated from lib/sigfactory/refusals/string_streams.rb with RBS::Inline
+
+module Sigfactory
+  # The calls on `$stdout`, `$stderr`, and `$stdin` while a StringIO stands
+  # there:
+  #
+  #     before, $stdout = $stdout, StringIO.new
+  #     yield
+  #     $stdout.string
+  #
+  # The checker keeps such a global at the class that Ruby starts with, IO,
+  # whatever a line writes to it. `edits` writes a new StringIO in place of
+  # each read that a call stands on, and the checker says what is left of its
+  # refusals (LiteralShapes), so a misspelled call stays refused.
+  #
+  # The last statement in front of the read that writes the global has to be
+  # the one that puts the StringIO there. A test whose own code writes none
+  # finds what the setup of the file left.
+  #
+  # It is pure: a tree in, the places of its text and what to write there out.
+  # It knows Prism and nothing of Steep or files.
+  class StringStreams
+    CALLED: Regexp
+
+    NAMES: Array[Symbol]
+
+    SETUPS: Array[Symbol]
+
+    # The block that runs behind each test.
+    ENDS: Array[Symbol]
+
+    @program: Prism::Node
+
+    # Each place is as FilteredLists gives it.
+    # @rbs program: Prism::Node
+    # : (Prism::Node) -> Array[FilteredLists::place]
+    def self.edits: (Prism::Node) -> Array[FilteredLists::place]
+
+    # @rbs program: Prism::Node
+    # : (Prism::Node) -> void
+    def initialize: (Prism::Node) -> void
+
+    # : () -> Array[FilteredLists::place]
+    def edits: () -> Array[FilteredLists::place]
+
+    private
+
+    # Each node, with the ones around it.
+    # @rbs node: Prism::Node
+    # @rbs above: Array[Prism::Node]
+    # : (Prism::Node, Array[Prism::Node]) -> Array[Array[Prism::Node]]
+    def ways: (Prism::Node, Array[Prism::Node]) -> Array[Array[Prism::Node]]
+
+    # @rbs way: Array[Prism::Node]
+    # @rbs name: Symbol
+    # : (Array[Prism::Node], Symbol) -> bool
+    def string?: (Array[Prism::Node], Symbol) -> bool
+
+    # Whether the node is a method or a block that runs ahead of each test.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def setup?: (Prism::Node) -> bool
+
+    # Whether the node hands a test's framework a block under one of the names.
+    # @rbs node: Prism::Node
+    # @rbs names: Array[Symbol]
+    # : (Prism::Node, Array[Symbol]) -> bool
+    def hook?: (Prism::Node, Array[Symbol]) -> bool
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def body: (Prism::Node) -> Array[Prism::Node]
+
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> bool
+    def writes?: (Prism::Node, Symbol) -> bool
+
+    # Whether the statement itself puts a StringIO there.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # @rbs around: Prism::Node
+    # : (Prism::Node, Symbol, Prism::Node) -> bool
+    def puts?: (Prism::Node, Symbol, Prism::Node) -> bool
+
+    # Whether the value is a new StringIO, or a local that holds nothing else.
+    # @rbs node: Prism::Node?
+    # @rbs around: Prism::Node
+    # : (Prism::Node?, Prism::Node) -> bool
+    def new?: (Prism::Node?, Prism::Node) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> bool
+    def written?: (Prism::Node, Symbol) -> bool
+  end
+end
