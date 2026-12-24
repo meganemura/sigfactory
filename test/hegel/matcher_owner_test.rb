@@ -4,7 +4,7 @@
 # and a declaration without a checked class gets no note.
 require "test_helper"
 require "hegel"
-require "sigfactory/implements"
+require "sigfactory/checker/implements"
 
 class MatcherOwnerTest < Minitest::Test
   include Hegel::Syntax::Methods

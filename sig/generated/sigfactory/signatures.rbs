@@ -812,6 +812,8 @@ module Sigfactory
     # : (Outline::Namespace, ^(String) -> bool) -> String?
     def self.parent_of: (Outline::Namespace, ^(String) -> bool) -> String?
 
+    OF_SINGLETON: String
+
     # One outline as a namespace of the facts. A Struct or Data class is a
     # record only when its superclass resolves to Struct or Data itself.
     # A private constant is written as a constant: RBS has no private one,

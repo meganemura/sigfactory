@@ -26,7 +26,7 @@ class PartialRendersTest < Minitest::Test
 
   # The gem gates the partials a render gives on this method.
   def test_it_renders_through_the_method_the_gem_names
-    require_relative "../../../../../lib/sigfactory/templates"
+    require_relative "../../../../../lib/sigfactory/checker/templates"
     assert_equal Sigfactory::Templates::RENDER, Contracts::PartialRenders.renders.first[:method]
   end
 

@@ -18,7 +18,8 @@ module Sigfactory
   # with the nesting they were written in. Which class or module a written
   # name means depends on names this text cannot see, so the caller
   # resolves them. It knows Prism and nothing of Steep, Rails, or files,
-  # but for Active Support's delegate, which every Rails app has.
+  # but for Active Support's delegate, which every Rails app has, and the
+  # macros of Ruby's own Forwardable.
   # Where the text does not settle something, such as a method a block
   # defines or a class whose name depends on what another file defines, it
   # records nothing for it.
@@ -2155,6 +2156,42 @@ module Sigfactory
       kind && written
     end
 
+    # Ruby's own calls that take a def and leave its method as it is.
+    PLAIN_TAKERS = %i[private public protected module_function private_class_method public_class_method].freeze #: Array[Symbol]
+
+    # The defs of a text that are an argument of a call with no receiver, as in
+    # `memoize def total = 1`, each by its first line with the call's name. The
+    # call may put another method in the def's place.
+    # @rbs text: String
+    #: (String) -> Hash[Integer, String]
+    def self.wrapped(text)
+      found = {} #: Hash[Integer, String]
+      waiting = [Prism.parse(text).value] #: Array[Prism::Node]
+      while (node = waiting.shift)
+        waiting.concat(node.compact_child_nodes)
+        taken_defs(node).each { found[_1.location.start_line] = node.name.to_s } if node.is_a?(Prism::CallNode)
+      end
+      found
+    end
+
+    # The defs that the call gets as arguments, also through a call that only
+    # sets their visibility, as in `memoize private def total = 1`.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> Array[Prism::DefNode]
+    def self.taken_defs(call)
+      return [] if !call.receiver.nil? || PLAIN_TAKERS.include?(call.name)
+
+      waiting = (call.arguments&.arguments || []).dup #: Array[Prism::Node]
+      found = [] #: Array[Prism::DefNode]
+      while (node = waiting.shift)
+        case node
+        when Prism::DefNode then found << node
+        when Prism::CallNode then waiting.concat(node.arguments&.arguments || []) if node.receiver.nil?
+        end
+      end
+      found
+    end
+
     # The places of a text whose methods the text does not settle, each as
     # its line, the class or module it is written in (nil at the top), what
     # it is, and why the outline leaves it out: a define_method, a def in a
@@ -3032,6 +3069,12 @@ module Sigfactory
     # them, because a later statement can change what an earlier one
     # defined: a visibility call, an alias, a second def.
     class Reader
+      # Forwardable's macros, whose methods take what the call passes and
+      # are public whatever visibility is around them. The first four are
+      # SingleForwardable's too, where a class extends that one, and define
+      # on the class itself then, as the names with `single` always do.
+      FORWARDERS = %i[def_delegator def_delegators def_instance_delegator def_instance_delegators instance_delegate
+                      def_single_delegator def_single_delegators single_delegate].freeze #: Array[Symbol]
       # The receivers that are the class's own singleton class, as written.
       SINGLETON_CLASS = ["singleton_class", "self.singleton_class"].freeze #: Array[String]
       # The macros read on one. Ruby takes the visibility around a call for
@@ -3569,6 +3612,8 @@ module Sigfactory
       #: (Prism::CallNode, Frame) -> Array[[bool, String]]
       def macro(node, frame)
         arguments = node.arguments&.arguments || []
+        return forwarded(node.name, arguments, frame) if FORWARDERS.include?(node.name)
+
         shared_attributes(node.name, arguments, frame) if SHARED_ATTRIBUTES.key?(node.name)
         internal_attributes(node.name, arguments, frame) if INTERNAL_ATTRIBUTES.key?(node.name)
         case node.name
@@ -3577,7 +3622,7 @@ module Sigfactory
         when :public_class_method, :private_class_method then class_visibility(node.name, arguments, frame)
         when :module_function then module_function(arguments, frame)
         when :attr_reader, :attr_writer, :attr_accessor, :attr then return attributes(node.name, arguments, frame)
-        when :delegate then return delegated(arguments, frame)
+        when :delegate then return !forwardable(frame).nil? && arguments.size == 1 ? forwarded(node.name, arguments, frame) : delegated(arguments, frame)
         when :tests then frame.builder.tests = tested(arguments, frame) unless frame.singleton
         when :alias_method
           return [] unless arguments.size == 2
@@ -3587,6 +3632,10 @@ module Sigfactory
         when :private_constant
           frame.builder.private_constants.concat(arguments.filter_map { literal(_1) }) unless frame.singleton
         when :remove_method, :undef_method then arguments.each { remove(literal(_1), frame) }
+        else
+          # `memoize def total = 1`: Ruby makes the method before the call
+          # gets its name, whatever the call then does with it.
+          return arguments.select { _1.is_a?(Prism::DefNode) || _1.is_a?(Prism::CallNode) }.flat_map { named(_1, frame, frame.singleton) }
         end
         []
       end
@@ -3849,6 +3898,43 @@ module Sigfactory
           put(frame.builder, frame.singleton, method, visibility, parameters, [:delegate, method, name, to, allow_nil])
           [frame.singleton, method]
         end
+      end
+
+      # The methods that one of Forwardable's macros makes: the names after
+      # the accessor, the last name of def_delegator, or the keys of the
+      # hash that `delegate` and its like take. A name the text does not
+      # give defines nothing here.
+      # @rbs name: Symbol
+      # @rbs arguments: Array[Prism::Node]
+      # @rbs frame: Frame
+      #: (Symbol, Array[Prism::Node], Frame) -> Array[[bool, String]]
+      def forwarded(name, arguments, frame)
+        single = name.name.include?("single") || (!name.name.include?("instance") && forwardable(frame) == true)
+        # Ruby has neither macro in the other place without another extend.
+        return [] if single && frame.singleton
+
+        given = arguments.flat_map { _1.is_a?(Prism::SplatNode) && (list = _1.expression).is_a?(Prism::ArrayNode) ? list.elements : [_1] }
+        names =
+          if name.end_with?("delegators") then given.drop(1).filter_map { literal(_1) } - %w[__send__ __id__]
+          elsif name.end_with?("delegator") then given.size.between?(2, 3) ? given.last(1).filter_map { literal(_1) } : []
+          else
+            hash = given.first
+            pairs = hash.is_a?(Prism::KeywordHashNode) || hash.is_a?(Prism::HashNode) ? hash.elements : [] #: Array[Prism::Node]
+            pairs.flat_map { |pair| pair.is_a?(Prism::AssocNode) ? ((keys = pair.key).is_a?(Prism::ArrayNode) ? keys.elements : [keys]) : [] }.filter_map { literal(_1) }
+          end #: Array[String]
+        names.each { put(frame.builder, frame.singleton || single, _1, "public", FORWARDING, [:forwarded, _1]) }
+        single ? [] : names.map { [frame.singleton, _1] }
+      end
+
+      # Whether the class's macros of Forwardable define on the class itself:
+      # true where the last of the two modules it extends is
+      # SingleForwardable, false where it is Forwardable, and nil where the
+      # text extends neither.
+      # @rbs frame: Frame
+      #: (Frame) -> bool?
+      def forwardable(frame)
+        found = frame.builder.extends.map { _1.path.delete_prefix("::") }.reverse.find { %w[Forwardable SingleForwardable].include?(_1) }
+        found && found == "SingleForwardable"
       end
 
       # An alias is a copy of the method as it is now, with its visibility.

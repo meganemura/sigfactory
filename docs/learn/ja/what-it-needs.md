@@ -44,12 +44,22 @@ def greeting:
 
 **ソラ**: 全部って、1 か所だよ?
 
-**ハル**: アプリの中ではね。でも、`net-imap` という gem のコードにも、`greeting` という名前が出てくる。
-だから、gem がソラのメソッドを呼ばないとは言い切れない。
+**ハル**: アプリの中ではね。でも、使っている gem の中は?
+`sigfactory untyped` で、クラスにならなかった理由がわかるよ。
 
-**ソラ**: メールの gem だよね? わたしのクラスは知らないはずだよ。
+```
+ThankYouNote parameter person of
+method greeting has an interface
+alone, ::Sigfactory::_Needs_name,
+since its class is not known:
+net-imap lib/net/imap.rb:1005
+may call greeting
+```
 
-**ハル**: たぶんね。でも「たぶん」では、クラスを書かない。
+**ソラ**: 「クラスはわからない。net-imap が `greeting` を呼ぶかもしれない」。……メールの gem だよね? わたしのクラスは知らないはずだよ。
+
+**ハル**: たぶんね。でも、その gem のコードにも `greeting` という名前が出てくる。
+「たぶん」では、クラスを書かない。
 
 **ソラ**: じゃあ、だれも使っていない名前なら?
 
@@ -61,10 +71,6 @@ def for_customer:
 ```
 
 **ソラ**: `Customer` になった!
-
-::: note
-どの gem の何行目が理由なのかは、`.sigfactory/results.json` に書いてある。
-:::
 
 ::: note
 これは Rails アプリの話。gem を作っているときは、使う人のコードが見えないので、`public` なメソッドの引数は `untyped` のまま。
@@ -373,11 +379,11 @@ def greeting:
 gave 5 parameters an interface
 of what the body needs, …
 4 the type of the place it is
-handed on to; 3 more take
+handed on to; 6 more take
 any value
 ```
 
-**ソラ**: 「`interface` がついた引数が 5 つ、渡した先の型が 4 つ。ほかに、何でもいい引数が 3 つ」。
+**ソラ**: 「`interface` がついた引数が 5 つ、渡した先の型が 4 つ。ほかに、何でもいい引数が 6 つ」。
 
 **ハル**: この話の型は、どれも `infer_types` をオンにするとつく。初期設定ではオフ。
 なくても動くメソッドまで「必要」と書いてしまうコードが見つかって、直すこともある。だから、まだ初期設定ではオンにしていない。

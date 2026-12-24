@@ -142,12 +142,14 @@ module Sigfactory
       given = step(node.arguments, asked)
       read(node) if asked && node.name == :last_status && process?(node.receiver) && node.arguments.nil?
       block = node.block
-      return node.safe_navigation? ? asked : given || runs?(node) unless block.is_a?(Prism::BlockNode)
+      # With a block, `IO.popen(args, &:read)` waits for the process.
+      waited = (block.is_a?(Prism::BlockNode) || (block.is_a?(Prism::BlockArgumentNode) && block.expression.is_a?(Prism::SymbolNode))) && node.name == :popen && node.receiver&.slice == "IO"
+      return node.safe_navigation? ? asked : given || waited || runs?(node) unless block.is_a?(Prism::BlockNode)
 
       inside = step(block.body, given && !(THREADS.match?(node.receiver&.slice.to_s) || LATER.include?(node.name)))
       return asked if node.safe_navigation?
 
-      given || runs?(node) || (node.name == :popen && node.receiver&.slice == "IO") || (ONCE.include?(node.name) && inside && !skips?(block.body))
+      given || waited || runs?(node) || (ONCE.include?(node.name) && inside && !skips?(block.body))
     end
 
     # Whether the call itself leaves a status behind, or never comes back.

@@ -1,0 +1,3 @@
+- `sigfactory check` no longer reports a nil on what is picked from a `Set` that holds something, `tags.first.upcase if tags.any?`, on `words.minmax` and `low, high = words.minmax` behind `return if words.empty?`, and on `word, at = words.each_with_index.max_by { |word, _| word.size }` there. The same holds for a list written out, as `[3, 1].minmax.first`.
+- `caller_locations(1, 1).first.path` is never nil in a method that Ruby code calls, and is no finding any more.
+- With `Sigfactory.check_tests = true`, a test that sends a computed name, as `Image.public_send(name, path)`, no longer brings a nil back in the app: `sent? && placed_at.year` had been reported where some macro of the app also makes methods with `class_eval`.

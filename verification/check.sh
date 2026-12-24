@@ -137,6 +137,8 @@ step layout
 # A marker that no reviewed method holds is the weakest premise; their count
 # may only go down, and so may the listed methods that have no claim.
 step ruby metrics/premises.rb --check
+# lib/ is free to change where shared code here names its entries alone.
+step ruby metrics/lib_entries.rb --check
 step ruby dependencies/method_review.rb check
 
 if [[ ${1:-} == --fast ]]; then

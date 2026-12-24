@@ -2,7 +2,7 @@
 
 require "test_helper"
 require "hegel"
-require "sigfactory/overloads"
+require "sigfactory/checker/overloads"
 
 # Overload lists and calls drawn at random: an overload that the call
 # cannot reach never changes the answer, one more reachable overload with a

@@ -138,6 +138,7 @@ module Sigfactory
       return nil unless texts.each_value.all?(&:valid_encoding?)
 
       written = texts.each_value.map { |text| text.match?(CARRIERS) ? code(text) : text }
+      copied = written.any? { _1.include?("module_function") }
       names = Set.new #: Set[String]
       written.map! do |text|
         next text unless text.include?("module_function")
@@ -147,6 +148,7 @@ module Sigfactory
       end
       return nil if written.any? { |text| text.match?(CARRIERS) }
 
+      names = renamed(names, texts) || (return nil) if copied
       names.merge(written.flat_map { |text| text.scan(/\b(?:public_|singleton_)?method\b\s*\(?\s*:?["']?(\w+[?!=]?)/).flatten })
       written.each { |text| objects(text)&.then { names.merge(_1) } || (return nil) }
       names
@@ -182,6 +184,39 @@ module Sigfactory
       bare ? names.merge(defs) : names
     end
     private_class_method :functions
+
+    # The names with those of the defs that they are aliases of, in any text,
+    # since `module_function :far` copies the def that `alias far handed` names.
+    # nil where an alias names its def by a value.
+    # @rbs names: Set[String]
+    # @rbs texts: Hash[String, String]
+    #: (Set[String], Hash[String, String]) -> Set[String]?
+    def self.renamed(names, texts)
+      stands = {} #: Hash[String, Array[String]]
+      texts.each_value do |text|
+        next unless text.match?(/\balias/)
+
+        pending = [Prism.parse(text).value] #: Array[Prism::Node]
+        while (node = pending.pop)
+          pending.concat(node.compact_child_nodes)
+          pair = case node
+                 when Prism::AliasMethodNode then [node.new_name, node.old_name]
+                 when Prism::CallNode then node.name == :alias_method ? node.arguments&.arguments || [] : next
+                 # `send(:alias_method, ...)`, and code in a string.
+                 when Prism::SymbolNode, Prism::StringNode then node.unescaped.b.match?(/\balias(?:_method)?\b/) ? [] : next
+                 else next
+                 end #: Array[Prism::Node]
+          made, from = pair.map { _1.unescaped if _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) }
+          return nil unless made && from
+
+          (stands[made] ||= []) << from
+        end
+      end
+      found = names.to_a
+      found.each { |name| found.concat(stands.fetch(name, []) - found) }
+      found.to_set
+    end
+    private_class_method :renamed
 
     # The names that the calls of a text make method objects of, nil where one
     # may be of any name: a call with anything but one literal, a name of such a

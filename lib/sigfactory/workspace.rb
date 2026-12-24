@@ -79,11 +79,11 @@ require_relative "settled_sends"
 require_relative "local_notes"
 require_relative "written_out"
 require_relative "concerns"
-require_relative "library_files"
+require_relative "checker/library_files"
 require_relative "library_objects"
 require_relative "plain_hashes"
 require_relative "library_places"
-require_relative "rake_files"
+require_relative "checker/rake_files"
 require_relative "endpoint_params"
 require_relative "form_writes"
 require_relative "graphql_uses"
@@ -4501,7 +4501,14 @@ module Sigfactory
         holders = method.name.start_with?("self.") ? [] : [method.owner, *method.callers].map { _1.delete_prefix("::") }.uniq #: Array[String]
         [[method.owner, method.name], writer.around(holders)]
       end #: Hash[[String, String], [Array[String], Array[String]]]
-      open_writers = ->(methods, calls) { keyed_writers ? keyed_writers.opened(methods, calls, around) : methods } #: ^(Array[Parameters::Method], Array[Parameters::Call]) -> Array[Parameters::Method]
+      # Not on yet: a hash may still reach a writer in forms that KeyedWriters does not see.
+      stored_writers = ENV["SIGFACTORY_STORED_WRITERS"] == "1"
+      open_writers = lambda do |methods, calls|
+        next methods unless keyed_writers
+        next keyed_writers.opened(methods, calls, around) if stored_writers
+
+        methods.map { |method| method.open || !method.name.end_with?("=") ? method : method.with(open: "Ruby or a library calls #{method.name} by its form") }
+      end #: ^(Array[Parameters::Method], Array[Parameters::Call]) -> Array[Parameters::Method]
       forwards, unforwarded = helper_forwards(facts)
       class_forwards, class_unforwarded = current_forwards(facts)
       delegations = checked.flat_map do |path|
@@ -4566,6 +4573,7 @@ module Sigfactory
       # early with a value stays untyped, and so does a value written or
       # passed in it.
       early = {} #: Hash[[String, Integer], String]
+      wrapped = {} #: Hash[[String, Integer], String]
       early_lines = Set.new #: Set[[String, Integer]]
       texts.each do |path, text|
         found = NextValues.scan(text)
@@ -4583,12 +4591,18 @@ module Sigfactory
         other = MisreadForms.scan(text)
         other.defs.each { |line, why| early[[path, line]] ||= why }
         other.lines.each { early_lines << [path, _1] }
+        # A booted app says which method the call left, and a text does not.
+        next unless facts.read_from == "text"
+
+        Outline.wrapped(text).each { |line, call| wrapped[[path, line]] = "`#{call}` gets the def as its argument and may put another method in its place" }
       end
+      early.merge!(wrapped) { |_, why, _| why }
       # What a def gives where its text alone says it, whatever the checkers
-      # take its other lines for (TextEnds).
+      # take its other lines for (TextEnds). Not a def that a call takes: what
+      # the call puts in its place gives its own.
       operators = TextEnds::KEPT.flat_map { |type, names| names.select { answered?(texts, facts, _1.to_s, type.include?("Array") ? LiteralConstants::LISTS : LiteralConstants::TEXTS, false) } }.to_set #: Set[Symbol]
       told = {} #: Hash[[String, Integer], String]
-      texts.each { |path, text| TextEnds.of(text, operators).each { |line, type| told[[path, line]] = type } }
+      texts.each { |path, text| TextEnds.of(text, operators).each { |line, type| told[[path, line]] = type unless wrapped.key?([path, line]) } }
       # Where the checkers read `self` as another object than it was said of.
       declaring = signature_texts(project, writer)
       changers = CapturedSelf::CHANGES | Declarations.other_selves(declaring)
@@ -5273,7 +5287,7 @@ module Sigfactory
       end #: ^(Results::Decisions) -> Array[Diagnostic]
       decisions = with_bot(decisions, methods, opened, texts, writer, facts, &hinted) if check && ENV["SIGFACTORY_BOT_RESULTS"] == "1"
       if check && seen
-        open = redefined.merge(named)
+        open = redefined.merge(named, wrapped)
         # The interfaces are held to what a check says, and a check joins
         # types as the checker does.
         project.exact_joins(false)
@@ -6884,7 +6898,7 @@ module Sigfactory
     KEYED_SWITCHES = %w[
       SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS
       SIGFACTORY_IVAR_MEMO SIGFACTORY_LEDGER
-      SIGFACTORY_RESULT_FLOW SIGFACTORY_STATIC_HYPOTHESIS
+      SIGFACTORY_RESULT_FLOW SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STORED_WRITERS
       SIGFACTORY_COLLECTION_WRITES SIGFACTORY_UNSHARED_OBJECTS SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_LITERAL_RESULTS
     ].freeze #: Array[String]
 
