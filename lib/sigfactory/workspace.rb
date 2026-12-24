@@ -7446,7 +7446,7 @@ module Sigfactory
       odd = keys.intersection(facts.odd_defaults).to_h { [_1, "a default of a route"] }
       closed = RequestWrites.closed(keys) { |some| RequestWrites.places(pages, some, listed: listed) }
       closed = library.slice(*keys.to_a).merge(odd, RequestValues.routed(every_text, keys), closed)
-      own = RequestConversions::GIVES.keys.reject { |name| facts.other_holders.any? { _1.end_with?("##{name}") } || answered?(pages, facts, name.to_s, RequestConversions::CLASSES, false) }
+      own = RequestConversions::GIVES.keys.reject { |name| facts.other_holders.any? { _1.end_with?("##{name}") } || RequestConversions.asked(name).any? { |called, kinds| answered?(pages, facts, called, kinds, false) } }
       conversions.select! { |name, key| own.include?(name) && !closed.key?(key) }
       [handed, closed, conversions]
     end

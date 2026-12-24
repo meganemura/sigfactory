@@ -4149,14 +4149,17 @@ def self.check_scripts = @check_scripts
     end
 
     # The conversions of those classes that Ruby does not define itself. The
-    # one that Rails writes, on Parameters, hands it on to its Hash.
+    # one that Rails writes, on Parameters, hands it on to its Hash. A
+    # method_missing answers each that a class lacks, as Array lacks to_i.
     #: () -> Array[String]
     def self.changed_conversions
-      request_kinds.product(%i[to_i to_f to_s]).select { |kind, name| kind.method_defined?(name) }.filter_map do |kind, name|
+      hashes = [::Hash, Object.const_get("ActiveSupport::HashWithIndifferentAccess")] #: Array[untyped]
+      changed = (request_kinds.product(%i[to_i to_f to_s method_missing]) + hashes.product(%i[to_s])).select { |kind, name| kind.method_defined?(name) || kind.private_method_defined?(name) }.filter_map do |kind, name|
         path = kind.instance_method(name).source_location&.first
         rails = name == :to_s && kind.name == "ActionController::Parameters" && path == kind.instance_method(:permit).source_location&.first
         "::#{kind.name}##{name}" unless path.nil? || path.start_with?("<internal:") || rails
       end
+      changed.flat_map { |each| each.end_with?("#method_missing") ? %w[to_i to_f to_s].map { |name| each.sub(/method_missing\z/, name) } : [each] }.uniq
     rescue NameError
       %w[::Object#to_i ::Object#to_f ::Object#to_s]
     end

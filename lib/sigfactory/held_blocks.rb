@@ -14,13 +14,24 @@ module Sigfactory
   # with, so `fetcher.call(page)` on a local writes no variable that no block
   # writes. A block straight in the body of a class has the class as self, and
   # what runs it on an object, as a callback does, is a library and no `call`.
-  # A method object runs the method whose name it was asked for. Pure: it knows
-  # Prism and nothing of the checker, Rails, or files.
+  # A method object runs the method whose name it was asked for.
+  #
+  # A block may know the object by another name than self, as in
+  # `desk = self; -> { desk.clear }`, so a call in one counts whatever it is on.
+  # An object of the app's that answers `call` may keep the object too, so the
+  # body of a `def call` counts as a block does. Where a class hands its self on
+  # as a value, what gets it may hold it anywhere, and any call may write.
+  # Pure: it knows Prism and nothing of the checker, Rails, or files.
   class HeldBlocks
     # @rbs @texts: Array[String]
     # @rbs @written: Set[Symbol]
     # @rbs @called: Set[Symbol]
     # @rbs @open: bool
+    # @rbs @handed: Set[String]
+    # @rbs @loose: bool
+
+    # The calls that hand their receiver to their block.
+    PASSING = %i[tap then yield_self].to_set.freeze #: Set[Symbol]
 
     # @rbs texts: Array[String]
     #: (Array[String]) -> void
@@ -29,15 +40,20 @@ module Sigfactory
       @written = Set.new
       @called = Set.new
       @open = false
+      @handed = Set.new
+      @loose = false
     end
 
-    # Whether a block may write the variable. The caller says whether a call of
-    # a method on self can.
+    # Whether a block may write the variable of an object. classes holds the
+    # last part of the name of each class whose lines run on it, and the caller
+    # says whether a call of a method on it can. A module that hands self on
+    # counts on every class.
     # @rbs name: Symbol
-    #: (Symbol) { (Symbol) -> bool } -> bool
-    def write?(name)
+    # @rbs classes: Array[String]
+    #: (Symbol, ?classes: Array[String]) { (Symbol) -> bool } -> bool
+    def write?(name, classes: [])
       read
-      @open || @written.include?(name) || @called.any? { yield _1 }
+      @open || @loose || classes.any? { @handed.include?(_1) } || @written.include?(name) || @called.any? { yield _1 }
     end
 
     private
@@ -51,12 +67,19 @@ module Sigfactory
         # What does not parse is no Ruby, such as a shell script.
         next unless result.success?
 
-        nodes = [[result.value, false, false]] #: Array[[Prism::Node, bool, bool]]
-        while (node, body, held = nodes.pop)
+        nodes = [[result.value, false, false, nil]] #: Array[[Prism::Node, bool, bool, String?]]
+        while (node, body, held, owner = nodes.pop)
           inner = held
           case node
           # A def in a block writes on the object that it runs on, as any does.
-          when Prism::DefNode then body = true
+          when Prism::DefNode
+            body = true
+            inner = true if node.name == :call
+          when Prism::ClassNode then owner = node.name.to_s
+          when Prism::ModuleNode then owner = nil
+          when Prism::SelfNode
+            # self in the body of a class is the class.
+            owner ? @handed << owner : @loose = true if body
           when Prism::BlockNode, Prism::LambdaNode
             inner = true if body
             body = true
@@ -64,28 +87,46 @@ module Sigfactory
                Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableTargetNode
             @written << node.name if held
           when Prism::SuperNode, Prism::ForwardingSuperNode then @open = true if held
-          when Prism::CallNode then call(node, held)
+          when Prism::CallNode
+            call(node, held)
+            given = body && node.block && PASSING.include?(node.name) && own?(node)
+            owner ? @handed << owner : @loose = true if given
           when Prism::CallTargetNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode
-            @called << :"#{node.is_a?(Prism::CallTargetNode) ? node.name : node.write_name}" if held && node.receiver.is_a?(Prism::SelfNode)
+            @called.merge(node.is_a?(Prism::CallTargetNode) ? [node.name] : [node.read_name, node.write_name]) if held
           end
-          node.compact_child_nodes.each { nodes << [_1, body, inner] }
+          shown = Prism::SelfNode === (on = receiver(node)) ? on : nil
+          node.compact_child_nodes.each { nodes << [_1, body, inner, owner] unless _1.equal?(shown) }
         end
       end
     end
+
+    # What the node calls a method on, or defines one on: self there goes to
+    # no one.
+    #: (Prism::Node) -> Prism::Node?
+    def receiver(node)
+      case node
+      when Prism::CallNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode, Prism::CallTargetNode,
+           Prism::IndexOrWriteNode, Prism::IndexAndWriteNode, Prism::IndexOperatorWriteNode, Prism::IndexTargetNode, Prism::DefNode then node.receiver
+      when Prism::SingletonClassNode then node.expression
+      end
+    end
+
+    #: (Prism::CallNode) -> bool
+    def own?(node) = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
 
     # @rbs node: Prism::CallNode
     # @rbs held: bool
     #: (Prism::CallNode, bool) -> void
     def call(node, held)
-      own = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
       objects = ClosedWorld::METHOD_OBJECTS.include?(node.name)
-      return unless objects || (held && own)
+      return unless objects || held
 
       if objects || ClosedWorld::SENDS.include?(node.name)
         first = node.arguments&.arguments&.first
         if first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) then @called << Literal.symbol(first.unescaped)
         elsif first || !objects then @open = true
         end
+      elsif !own?(node) then @called << node.name
       elsif ClosedWorld::STRING_EVALS.include?(node.name) && node.arguments || %i[instance_variable_set remove_instance_variable binding].include?(node.name) || node.block.is_a?(Prism::BlockArgumentNode) && ClosedWorld::BODIES.include?(node.name)
         @open = true
       else @called << node.name

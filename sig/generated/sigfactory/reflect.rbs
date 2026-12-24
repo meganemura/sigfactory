@@ -1693,7 +1693,8 @@ module Sigfactory
     def self.request_kinds: () -> Array[untyped]
 
     # The conversions of those classes that Ruby does not define itself. The
-    # one that Rails writes, on Parameters, hands it on to its Hash.
+    # one that Rails writes, on Parameters, hands it on to its Hash. A
+    # method_missing answers each that a class lacks, as Array lacks to_i.
     # : () -> Array[String]
     def self.changed_conversions: () -> Array[String]
 

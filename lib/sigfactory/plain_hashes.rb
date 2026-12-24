@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "library_objects"
+require_relative "closed_world"
 
 module Sigfactory
   # The reads of a hash that ask the key for `hash` and `eql?` alone, which
@@ -31,13 +32,20 @@ module Sigfactory
     # What a text may call on such a hash and still be the only one to have it.
     USES = (READS | SELVES | %i[[]= store delete size length count empty? any? keys values shift]).freeze #: Set[Symbol]
 
-    # What gives a key of the hash back. any? and count do where they have a block.
+    # What gives a key of the hash back. any? and count do where they have a
+    # block, or an argument that is asked about each pair.
     GIVES = %i[each each_pair each_key keys shift].to_set.freeze #: Set[Symbol]
 
     # What gives a class the methods of a module.
     MIXERS = %i[include prepend extend].to_set.freeze #: Set[Symbol]
 
     WRITERS = %i[attr_writer attr_accessor attr].to_set.freeze #: Set[Symbol]
+
+    # What gives code outside of a class the value of a variable.
+    READERS = %i[attr_reader attr_accessor attr].to_set.freeze #: Set[Symbol]
+
+    # What gives it each variable, or one by a name that it computes.
+    ALL_VALUES = %i[instance_variables instance_values binding].to_set.freeze #: Set[Symbol]
 
     # What may run its block on an object of another class.
     ELSEWHERE = %i[new class_eval module_eval instance_eval class_exec module_exec instance_exec].to_set.freeze #: Set[Symbol]
@@ -49,6 +57,7 @@ module Sigfactory
     # @rbs @lists: Set[String]
     # @rbs @reads: Set[[Symbol, Integer]]
     # @rbs @given: Set[String | [Symbol, Integer]]
+    # @rbs @outside: bool
     # @rbs @owners: Set[String]
     # @rbs @replaced: ^(Symbol) -> bool
     # @rbs @listed: ^(Symbol) -> bool
@@ -66,6 +75,7 @@ module Sigfactory
       @owners = Set.new
       @reads = Set.new
       @given = Set.new
+      @outside = false
       spelled = LibraryObjects.computed(texts)
       return if spelled.nil? || texts.each_value.any? { _1.b.match?(CHANGED) }
 
@@ -110,7 +120,7 @@ module Sigfactory
 
       kept = node.receiver
       case kept
-      when Prism::InstanceVariableReadNode then hash?(kept) && !@given.include?([kept.name, kept.location.start_offset])
+      when Prism::InstanceVariableReadNode then !@outside && hash?(kept) && !@given.include?([kept.name, kept.location.start_offset])
       when Prism::ConstantReadNode, Prism::ConstantPathNode then hash?(kept) && !@given.include?(kept.name.to_s)
       else false
       end
@@ -178,7 +188,8 @@ module Sigfactory
     #: (Array[Prism::node] path) -> bool
     def gives?(path)
       call = path[-2]
-      call.is_a?(Prism::CallNode) && path.fetch(-1).equal?(call.receiver) && (GIVES.include?(call.name) || (!call.block.nil? && !READS.include?(call.name) && call.name != :each_value))
+      call.is_a?(Prism::CallNode) && path.fetch(-1).equal?(call.receiver) && (GIVES.include?(call.name) || (!call.block.nil? && !READS.include?(call.name) && call.name != :each_value) ||
+                                                                                                    (%i[any? count].include?(call.name) && !call.arguments.nil?))
     end
 
     # Whether the value at the end of the path goes on to anything.
@@ -207,7 +218,7 @@ module Sigfactory
       trees = [] #: Array[Prism::node]
       loose = Set.new #: Set[Symbol]
       texts.each_value do |text|
-        next unless text.b.match?(/@|\b(?:class|include|prepend|extend|attr\w*)\b/n)
+        next unless text.b.match?(/@|\b(?:class|include|prepend|extend|attr\w*|binding|\w*eval|instance_va\w+)\b/n)
 
         parsed = Prism.parse(text)
         next trees << parsed.value if parsed.success?
@@ -226,11 +237,46 @@ module Sigfactory
       held_so = writes.select { |(owner, name), all| all.all? && !shared.include?(owner) && !loose.include?(name) }.keys.to_set
       return Set.new if held_so.empty? || (others = held.call).nil?
 
+      by_name = named_outside(trees)
+      @outside = by_name.nil?
+      giving.merge(by_name || [])
       # The place of a read names no class, so the variables of one name count
       # as one where a line gives a key back.
       found = reads.select { |(name, _), owners| !others.include?(name.to_s) && owners.all? { |owner| owner && held_so.include?([owner, name]) } }.keys.to_set
       @given.merge(found.select { |name, _| giving.include?(name) })
       found
+    end
+
+    # The variables that a text names in another way than a line that reads
+    # one, as `attr_reader :rates`, `delegate :each_key, to: :@rates`, and
+    # `eval("@rates")` do. Nil where it may name any.
+    #: (Array[Prism::node] trees) -> Set[Symbol]?
+    def named_outside(trees)
+      names = Set.new #: Set[Symbol]
+      queue = trees.dup
+      while (node = queue.pop)
+        case node
+        when Prism::SymbolNode, Prism::StringNode
+          spelled = node.unescaped.b
+          return nil if spelled == "instance_variable_get" || ALL_VALUES.include?(spelled.to_sym)
+
+          spelled.scan(/@[a-z_]\w*/in) { names << $~.to_s.to_sym }
+        when Prism::CallNode
+          return nil if ALL_VALUES.include?(node.name)
+
+          given = node.arguments&.arguments || [] #: Array[Prism::node]
+          words = given.map { _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) ? _1.unescaped : nil }
+          return nil if (node.name == :instance_variable_get || ClosedWorld::STRING_EVALS.include?(node.name)) && !given.empty? && words.first.nil?
+
+          if READERS.include?(node.name)
+            return nil if words.include?(nil)
+
+            names.merge(words.compact.map { :"@#{_1}" })
+          end
+        end
+        queue.concat(node.compact_child_nodes)
+      end
+      names
     end
 
     # Adds the last part of the name of each class, and of each one that takes

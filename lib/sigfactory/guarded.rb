@@ -724,7 +724,8 @@ module Sigfactory
       #: (String) -> bool
       def held_block?(klass)
         blocks = @blocks or return true
-        blocks.write?(@name) { writes?(klass, _1) }
+        lines = (@code.family(klass) | @code.chain(klass)).map { _1.split("::").last.to_s }
+        blocks.write?(@name, classes: lines) { writes?(klass, _1) }
       end
 
       #: (Symbol, bool) -> bool

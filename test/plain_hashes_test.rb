@@ -77,6 +77,19 @@ class PlainHashesTest < Minitest::Test
     assert keeps?(kept.("@rates[key] ||= 1"), replaced: %i[[] []=])
   end
 
+  # The hash of a variable that another line may name in its own way gives
+  # its keys to that line.
+  def test_a_key_that_code_outside_of_the_class_may_get
+    kept = "class Cart\n  def initialize = @rates = {}\n  def rate(key) = (@rates[key] ||= 1)\n  LINE\nend\n"
+    ["attr_reader :rates", "attr_reader(*NAMES)", "delegate :each_key, to: :@rates", "def_delegators \"@rates\", :keys", "def told = instance_values", "def told = instance_variables.first",
+     "def told(name) = instance_variable_get(name)", "def told = instance_variable_get(:@rates)", "def told = eval(\"@rates\")", "def told(code) = eval(code)", "def told = send(:binding)",
+     "def told(one) = @rates.any?(one)", "def told(one) = @rates.count(one)"].each do |line|
+      refute keeps?(kept.sub("LINE", line)), line
+      refute keeps?("#{kept.sub("LINE", "")}class Page\n  #{line}\nend\n"), line unless line.include?("(one)")
+    end
+    ["attr_reader :other", "delegate :size, to: :@other", "def told = eval(\"1\")", "def told = instance_variable_get(:@other)", "def told = instance_eval { 1 }", "def told = \"a@b.c\""].each { |line| assert keeps?(kept.sub("LINE", line)), line }
+  end
+
   def test_a_constant_that_keeps_a_key
     assert keeps?("RATES = {}\ndef rate(key) = RATES[key] ||= 1\n")
     refute keeps?("RATES = {}\ndef rate(key) = RATES[key] ||= 1\ndef all(list) = RATES.each_key { list << _1 }\n")

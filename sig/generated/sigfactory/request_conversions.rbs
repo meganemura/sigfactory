@@ -23,6 +23,11 @@ module Sigfactory
     # The classes of those values, whose conversions have to be Ruby's own.
     CLASSES: Array[String]
 
+    # What each conversion runs on them: its own name, and method_missing on a
+    # class that has none of the name. The text of a Parameters is its hash's.
+    # : (Symbol) -> Array[[String, Array[String]]]
+    def self.asked: (Symbol) -> Array[[ String, Array[String] ]]
+
     # The stand-ins of the rounds, for `.to_i` and for `&.to_i`, each short
     # enough to take the place of what it stands for.
     STAND_INS: Hash[Symbol, String]

@@ -26,13 +26,20 @@ module Sigfactory
     # What a text may call on such a hash and still be the only one to have it.
     USES: Set[Symbol]
 
-    # What gives a key of the hash back. any? and count do where they have a block.
+    # What gives a key of the hash back. any? and count do where they have a
+    # block, or an argument that is asked about each pair.
     GIVES: Set[Symbol]
 
     # What gives a class the methods of a module.
     MIXERS: Set[Symbol]
 
     WRITERS: Set[Symbol]
+
+    # What gives code outside of a class the value of a variable.
+    READERS: Set[Symbol]
+
+    # What gives it each variable, or one by a name that it computes.
+    ALL_VALUES: Set[Symbol]
 
     # What may run its block on an object of another class.
     ELSEWHERE: Set[Symbol]
@@ -44,6 +51,8 @@ module Sigfactory
     @replaced: ^(Symbol) -> bool
 
     @owners: Set[String]
+
+    @outside: bool
 
     @given: Set[String | [ Symbol, Integer ]]
 
@@ -99,6 +108,12 @@ module Sigfactory
     # a module does, counts on each of them.
     # : (Hash[String, String] texts, ^() -> Set[String]? held) -> Set[[Symbol, Integer]]
     def reads: (Hash[String, String] texts, ^() -> Set[String]? held) -> Set[[ Symbol, Integer ]]
+
+    # The variables that a text names in another way than a line that reads
+    # one, as `attr_reader :rates`, `delegate :each_key, to: :@rates`, and
+    # `eval("@rates")` do. Nil where it may name any.
+    # : (Array[Prism::node] trees) -> Set[Symbol]?
+    def named_outside: (Array[Prism::node] trees) -> Set[Symbol]?
 
     # Adds the last part of the name of each class, and of each one that takes
     # something from another or gives something to one.

@@ -28,6 +28,13 @@ module Sigfactory
     # The classes of those values, whose conversions have to be Ruby's own.
     CLASSES = ["String", "Integer", "Float", "TrueClass", "FalseClass", "NilClass", "Array", "ActionController::Parameters", RequestValues::UPLOAD].freeze #: Array[String]
 
+    # What each conversion runs on them: its own name, and method_missing on a
+    # class that has none of the name. The text of a Parameters is its hash's.
+    #: (Symbol) -> Array[[String, Array[String]]]
+    def self.asked(name)
+      [[name.to_s, name == :to_s ? CLASSES + %w[Hash ActiveSupport::HashWithIndifferentAccess] : CLASSES], ["method_missing", CLASSES]]
+    end
+
     # The stand-ins of the rounds, for `.to_i` and for `&.to_i`, each short
     # enough to take the place of what it stands for.
     STAND_INS = { to_i: "ri_", to_f: "rf_", to_s: "rs_" }.freeze #: Hash[Symbol, String]

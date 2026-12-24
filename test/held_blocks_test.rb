@@ -41,6 +41,28 @@ class HeldBlocksTest < Minitest::Test
     refute blocks("echo 'a' | {").write?(:@x) { true }
   end
 
+  # A lambda, or an object that answers call, may hold the object under
+  # another name than self.
+  def test_an_object_that_other_code_holds
+    clear = ->(name) { name == :reset }
+    { "a call on another name" => "-> { desk.reset }", "a write of an attribute" => "-> { desk.reset += 1 }" }.each do |name, code|
+      assert blocks("class Far\n  def go(desk) = keep(#{code})\nend\n").write?(:@x, &clear), name
+    end
+    assert blocks("class Clearer\n  def initialize(desk) = @desk = desk\n  def call = @desk.reset\nend\n").write?(:@x, &clear)
+    refute blocks("class Clearer\n  def run = @desk.reset\nend\n").write?(:@x, &clear)
+  end
+
+  def test_a_class_that_hands_its_self_on
+    desk = ->(line) { blocks("class Desk\n  def after\n    #{line}\n  end\nend\n") }
+    ["hook = Clearer.new(self)", "desk = self", "[self]", "self", "tap { |me| keep(me) }", "self.then { |me| keep(me) }"].each do |line|
+      assert desk.(line).write?(:@x, classes: %w[Desk]) { false }, line
+      refute desk.(line).write?(:@x, classes: %w[Chair]) { false }, line
+    end
+    ["self.size", "self[1]", "self.size ||= 1", "def self.run = 1", "other.tap { 1 }", "class << self; end"].each { |line| refute desk.(line).write?(:@x, classes: %w[Desk]) { false }, line }
+    refute blocks("class Desk\n  register self\nend\n").write?(:@x, classes: %w[Desk]) { false }
+    assert blocks("module Told\n  def tell = keep(self)\nend\n").write?(:@x, classes: %w[Desk]) { false }
+  end
+
   private
 
   def blocks(*texts) = Sigfactory::HeldBlocks.new(texts)

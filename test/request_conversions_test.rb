@@ -70,6 +70,15 @@ class RequestConversionsTest < Minitest::Test
     assert_equal [nil, "::String"], typed.values_at("@page", "@words")
   end
 
+  # Array has no to_i, so a method_missing of the app's answers it, and the
+  # text of a Parameters is the one of its hash.
+  def test_a_method_that_answers_in_place_of_a_conversion_takes_the_types_away
+    typed = types("app/controllers/pages_controller.rb" => CONTROLLER, "config/initializers/hashes.rb" => "class Hash\n  def to_s = nil\nend\n")
+    assert_equal ["::Integer", nil], typed.values_at("@page", "@words")
+    typed = types("app/controllers/pages_controller.rb" => CONTROLLER, "config/initializers/lists.rb" => "class Array\n  def method_missing(name, ...) = nil\nend\n")
+    assert_equal [nil, nil], typed.values_at("@page", "@words")
+  end
+
   private
 
   def types(files)
