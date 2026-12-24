@@ -15,8 +15,8 @@ class LibraryObjectsTest < Minitest::Test
   end
 
   def test_no_other_new
-    assert_equal({}, built("Cart.new(self)\nx.new(1)\nJbuilderTemplate.build(self)\nOther::JbuilderTemplate.new(1)"))
-    assert_equal({}, built("[JbuilderTemplate.new(self), Cart.new(1)]"))
+    assert_equal({}, built("Cart.new(self)\nx.new(1)\nJbuilderTemplate.build(self)\nOther::JbuilderTemplate.new(1)", { "a.rb" => "class Cart\nend\nmodule Other\nend" }))
+    assert_equal({}, built("[JbuilderTemplate.new(self), Cart.new(1)]", { "a.rb" => "class Cart\nend" }))
   end
 
   def test_a_text_that_may_change_the_name_or_the_class
@@ -26,6 +26,25 @@ class LibraryObjectsTest < Minitest::Test
       "JbuilderTemplate.extend Making", "JbuilderTemplate.singleton_class.prepend Making",
       "class << JbuilderTemplate\n  def new(*) = Cart.new(1)\nend"
     ].each { |text| assert_equal({}, built(HEAD, { "config/a.rb" => text }), text) }
+    refute_empty built(HEAD, { "composer.lock" => "{\"autoload\": {}}" })
+    refute_empty built(HEAD, { "test/a.rb" => "# const_set\nstub_const(Cart, :LIMIT, 1) { }\nCart.send(:remove_const, :LIMIT)\nstub_const \"Cart::LIMIT\", 1" })
+    ["stub_const(Object, :JbuilderTemplate, Cart) { }", "stub_const(Cart, name, 1)", "method(:const_set)", "def self.const_missing(name) = Cart", "eval \"const_set(:A, 1)\"", "x.send(:const_set, name, 1)"]
+      .each { |text| assert_equal({}, built(HEAD, { "config/a.rb" => text }), text) }
     refute_empty built(HEAD, { "config/a.rb" => "JbuilderTemplate.include Helper\nJbuilderTemplate == x" })
+  end
+
+  # A constant that no text of the app gives.
+  def test_a_constant_of_a_library_that_is_not_loaded
+    task = "RuboCop::RakeTask.new(:rubocop)"
+    assert_equal({ ["a.jbuilder", 1] => "singleton(::RuboCop::RakeTask)" }, built(task))
+    ["module RuboCop\nend", "class Other::RakeTask\nend", "RakeTask = Cart", "RuboCop = Cart", "Object.const_set(:RuboCop, Cart)"].each { |text| assert_equal({}, built(task, { "a.rb" => text }), text) }
+  end
+
+  def test_a_class_that_a_struct_makes_there
+    assert_equal({ ["a.jbuilder", 1] => "singleton(::Struct)" }, built("leaf = Struct.new(:terms).new(1)"))
+    # The call starts on one line and names `new` on another.
+    assert_equal({ ["a.jbuilder", 1] => "singleton(::Struct)", ["a.jbuilder", 3] => "singleton(::Struct)" }, built("leaf = Struct.new(:terms) do\n  def one = 1\nend.new([1])"))
+    ["Class.new(Cart).new(1)", "Cart.new(1).new(2)", "x.new(1).new(2)"].each { |text| assert_equal({}, built(text, { "a.rb" => "class Cart\nend" }), text) }
+    assert_equal({}, built("Struct.new(:a).new(1)", { "a.rb" => "def Struct.new(*) = Cart" }))
   end
 end
