@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require_relative "doubts/captured_self"
+require_relative "doubts/partial_places"
 require_relative "doubts/view_writers"
 require_relative "literal"
 require "prism"
@@ -431,6 +432,7 @@ module Sigfactory
       # @rbs @early: Hash[[String, String], String]
       # @rbs @locals: Hash[[String, String], [String?]]
       # @rbs @writers: ViewWriters?
+      # @rbs @places: PartialPlaces?
       # @rbs @lands: (^(String, String) -> bool)?
       # @rbs @settled: (^(Results::Variable) -> Results::Variable)?
       # @rbs @safe: Hash[[String, String], [Array[String]?, String?]]
@@ -488,6 +490,7 @@ module Sigfactory
         @early = {}
         @locals = {}
         @writers = nil
+        @places = nil
         @lands = nil
         @settled = nil
         # By identity: a Site compares by its members, nodes among them,
@@ -690,7 +693,7 @@ module Sigfactory
 
         if partial?(template)
           renderers = template.rendered_by || []
-          return @controllers.keys if renderers.empty?
+          return placed(template, seen) if renderers.empty?
 
           return renderers.flat_map { |one| one.start_with?("::") ? running_views(one) : views_of(one, seen) }.uniq
         end
@@ -709,6 +712,47 @@ module Sigfactory
           site.target.kind == :unknown && (helper_targets(site)&.any? { |one| page_target?(one, full, action) } != false)
         end
         (running_views(owner) + others.flat_map { |site| @by_path.key?(site.path) ? views_of(site.path, seen) : running_views(site.owner) }).uniq
+      end
+
+      # The controllers in whose views a partial may run that not every known
+      # render settles: those of each place that may render it, and those of
+      # its folder, where a library's page may ask for it by its bare name.
+      # @rbs template: Facts::Template
+      # @rbs seen: Set[String]
+      #: (Facts::Template, Set[String]) -> Array[String]
+      def placed(template, seen)
+        owner = template.owners.first
+        return @controllers.keys unless owner && template.owners.one? && @controllers.key?(owner) && template.path.start_with?(VIEWS) && @facts.templates.all?(&:code)
+
+        places = @places ||= PartialPlaces.new(@texts.merge(@templates.to_h { [_1.path, _1.code.to_s] }))
+        helpers = Set.new #: Set[Symbol]
+        name = File.basename(template.path).delete_prefix("_").sub(/\..*\z/, "")
+        places.of(name).reduce(running_views(owner)) do |found, place|
+          found | views_at(place.path, place.owner, place.def_node, place.module, seen, helpers)
+        end
+      end
+
+      # The controllers whose views the code at a place may render in: the
+      # template's, the class's own, or those of each caller of a helper.
+      # @rbs path: String
+      # @rbs owner: String?
+      # @rbs node: Prism::DefNode?
+      # @rbs in_module: bool
+      # @rbs seen: Set[String] -- the templates read on the way
+      # @rbs helpers: Set[Symbol] -- the helpers read on the way
+      #: (String, String?, Prism::DefNode?, bool, Set[String], Set[Symbol]) -> Array[String]
+      def views_at(path, owner, node, in_module, seen, helpers)
+        return views_of(path, seen) if @by_path.key?(path)
+        return running_views(owner) unless in_module && owner && node && @code.modules.key?(owner)
+
+        name = node.name
+        return [] unless helpers.add?(name)
+        return @controllers.keys if helper_opaque_reach?(name) || helper_named_elsewhere?(name)
+
+        hosts = @controllers.keys.select { @code.chain(_1).include?(owner) }.flat_map { running_views(_1) }
+        helper_callers(name).reduce(hosts) do |found, caller|
+          found | views_at(caller.fetch(:path), caller.fetch(:owner), caller.fetch(:def_node), caller.fetch(:module), seen, helpers)
+        end
       end
 
       # A template renders another in its own view.

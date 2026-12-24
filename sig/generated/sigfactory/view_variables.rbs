@@ -276,6 +276,8 @@ module Sigfactory
 
       @writers: ViewWriters?
 
+      @places: PartialPlaces?
+
       @lands: (^(String, String) -> bool)?
 
       @settled: (^(Results::Variable) -> Results::Variable)?
@@ -367,6 +369,25 @@ module Sigfactory
       # @rbs seen: Set[String]
       # : (Facts::Template, Set[String]) -> Array[String]
       def read_may_run: (Facts::Template, Set[String]) -> Array[String]
+
+      # The controllers in whose views a partial may run that not every known
+      # render settles: those of each place that may render it, and those of
+      # its folder, where a library's page may ask for it by its bare name.
+      # @rbs template: Facts::Template
+      # @rbs seen: Set[String]
+      # : (Facts::Template, Set[String]) -> Array[String]
+      def placed: (Facts::Template, Set[String]) -> Array[String]
+
+      # The controllers whose views the code at a place may render in: the
+      # template's, the class's own, or those of each caller of a helper.
+      # @rbs path: String
+      # @rbs owner: String?
+      # @rbs node: Prism::DefNode?
+      # @rbs in_module: bool
+      # @rbs seen: Set[String] -- the templates read on the way
+      # @rbs helpers: Set[Symbol] -- the helpers read on the way
+      # : (String, String?, Prism::DefNode?, bool, Set[String], Set[Symbol]) -> Array[String]
+      def views_at: (String, String?, Prism::DefNode?, bool, Set[String], Set[Symbol]) -> Array[String]
 
       # A template renders another in its own view.
       # @rbs path: String

@@ -1,0 +1,71 @@
+# Generated from lib/sigfactory/doubts/partial_places.rb with RBS::Inline
+
+module Sigfactory
+  # Where the code of an app may render a partial of a name. The booted app
+  # says which views a partial runs in only where each caller's view is
+  # known, and one caller in a helper is enough to leave it open. The places
+  # themselves still say which code can bring it about. It is pure: the texts
+  # in, the places out. It knows Prism and nothing of files or Rails' answers.
+  class PartialPlaces
+    # A place in the code, with the class or module and the def around it.
+    class Place < Data
+      attr_reader path(): String
+
+      attr_reader owner(): String?
+
+      attr_reader def_node(): Prism::DefNode?
+
+      attr_reader module(): bool
+
+      def self.new: (String path, String? owner, Prism::DefNode? def_node, bool module) -> instance
+                  | (path: String, owner: String?, def_node: Prism::DefNode?, module: bool) -> instance
+
+      def self.members: () -> [ :path, :owner, :def_node, :module ]
+
+      def members: () -> [ :path, :owner, :def_node, :module ]
+    end
+
+    # The calls that render what their arguments name.
+    RENDERS: Set[Symbol]
+
+    # The options that name a partial.
+    NAMES: Set[String]
+
+    # The files whose paths are addresses.
+    ROUTES: Regexp
+
+    @named: Hash[String, Array[Place]]
+
+    @open: Array[Place]
+
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> void
+    def initialize: (Hash[String, String]) -> void
+
+    # The places that may render a partial of the name: each that renders by
+    # it, each path that ends in it, and each render that does not say what it
+    # renders.
+    # @rbs name: String -- with no folder, underscore, or ending
+    # : (String) -> Array[Place]
+    def of: (String) -> Array[Place]
+
+    private
+
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # @rbs place: Place
+    # : (Prism::Node, Array[String], Place) -> void
+    def read: (Prism::Node, Array[String], Place) -> void
+
+    # A bare name counts in a call that renders, or beside `partial:`.
+    # @rbs call: Prism::CallNode
+    # @rbs place: Place
+    # : (Prism::CallNode, Place) -> void
+    def read_call: (Prism::CallNode, Place) -> void
+
+    # @rbs text: String
+    # @rbs place: Place
+    # : (String, Place) -> void
+    def name: (String, Place) -> void
+  end
+end

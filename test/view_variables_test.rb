@@ -102,7 +102,36 @@ class ViewVariablesTest < Minitest::Test
     assert_equal "::Integer | ::Parcel | nil", typed.(crates.sub("= @parcel = 1", "= render(params[:page])"), page)
     row = template("app/views/parcels/_row.html.erb", "@parcel.weight\n", rendered_by: ["::ParcelsController"])
     assert_equal "::Parcel | nil", typed.(crates, row)
-    assert_equal "::Integer | ::Parcel | nil", typed.(crates, row.with(rendered_by: nil))
+    assert_equal "::Parcel | nil", typed.(crates, row.with(rendered_by: nil))
+  end
+
+  # A partial that the facts give no caller for takes the types of the
+  # controllers whose code may render it.
+  def test_a_partial_with_an_unknown_caller_takes_the_types_of_the_places_that_may_render_it
+    crates = "class CratesController < ApplicationController\n  def index = @parcel = 1\nend\n"
+    other = Sigfactory::Facts::Controller.new(name: "::CratesController", actions: %w[index], callbacks: [], defined: {})
+    row = template("app/views/parcels/_row.html.erb", "@parcel.weight\n")
+    typed = lambda do |texts = {}, *pages|
+      code = { "app/controllers/parcels_controller.rb" => PARCELS, "app/controllers/crates_controller.rb" => crates }.merge(texts)
+      decision = Sigfactory::ViewVariables::Decision.new(code, facts([controller(PARCELS, %w[show index edit update]), other]), [row, *pages])
+      decision.variables([row("::Parcel"), row("::Integer", owner: "::CratesController")], []).to_h { [_1.owner, _1.type] }.fetch(VIEW)
+    end
+    own = "::Parcel | nil"
+    both = "::Integer | ::Parcel | nil"
+    helper = ->(body) { { "app/helpers/rows_helper.rb" => "module RowsHelper\n  def rows(given = nil) = #{body}\nend\n" } }
+    page = ->(folder, code) { template("app/views/#{folder}/index.html.erb", code).with(owner: "::#{folder.capitalize}Controller", owners: ["::#{folder.capitalize}Controller"]) }
+
+    assert_equal own, typed.()
+    assert_equal both, typed.({ "app/controllers/crates_controller.rb" => crates.sub("= @parcel = 1", "\n    @parcel = 1\n    render partial: \"parcels/row\"\n  end") })
+    assert_equal both, typed.({}, page.("crates", "render(\"parcels/row\")\n"))
+    assert_equal own, typed.({}, page.("parcels", "render(\"parcels/row\")\n"))
+    # A helper renders it where it is called.
+    assert_equal own, typed.(helper.("render(\"parcels/row\")"))
+    assert_equal own, typed.(helper.("render(\"parcels/row\")"), page.("parcels", "rows\n"))
+    assert_equal both, typed.(helper.("render(\"parcels/row\")"), page.("crates", "rows\n"))
+    assert_equal both, typed.(helper.("render(given)"), page.("crates", "rows(@parcel)\n"))
+    assert_equal both, typed.(helper.("render(\"parcels/row\")").merge("lib/kept.rb" => "class Kept\n  RUNS = %i[rows].freeze\nend\n"))
+    assert_equal both, typed.({ "app/models/kept.rb" => "class Kept\n  def show(view) = view.render(\"parcels/row\")\nend\n" })
   end
 
   def test_a_before_action_and_a_render_after_a_write_both_count
