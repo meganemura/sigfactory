@@ -16,6 +16,10 @@ module Sigfactory
   # Where a text may give `method` or its kin a body that takes a name,
   # nothing changes.
   #
+  # The `eval` of a store is told apart too: `redis.eval(SCRIPT, [key])` and
+  # `redis.eval(SCRIPT, keys: [key])` hand a list or options where Ruby's own
+  # takes a binding or the name of a file, and raises before it runs a word.
+  #
   # It is pure: texts in, texts out, each line where it was. It knows Prism
   # and nothing of Steep or files.
   class AskedMethods
@@ -26,10 +30,13 @@ module Sigfactory
     # What a method object says of itself.
     ASKS = %i[owner arity name original_name parameters source_location nil? frozen? inspect to_s hash].freeze #: Array[Symbol]
 
-    HINT = /\b(?:public_)?(?:instance_)?method\b[ (]/ #: Regexp
+    HINT = /\b(?:public_)?(?:instance_)?method\b[ (]|\beval\b[ (]/ #: Regexp
+
+    # What no `eval` of Ruby's takes in the second place.
+    NO_BINDING = [Prism::ArrayNode, Prism::HashNode, Prism::KeywordHashNode].freeze #: Array[singleton(Prism::Node)]
 
     # The names as a text writes them.
-    NAMES = "(?:public_)?(?:instance_)?method" #: String
+    NAMES = "(?:(?:public_)?(?:instance_)?method|eval)" #: String
 
     # A text that gives one of the names a body which takes arguments.
     OWN = /\bdef\s+(?:[\w:]+\s*\.\s*)?#{NAMES}\s*[( ]\s*[\w*&]|\balias\s+:?#{NAMES}\b|\b(?:define_method|define_singleton_method|alias_method|delegate|def_delegators?|def_instance_delegators?|instance_delegate|attribute_method\w*)\b[^\n]*["':]#{NAMES}\b(?!:)/ #: Regexp
@@ -66,7 +73,11 @@ module Sigfactory
       nodes = [Prism.parse(text).value] #: Array[Prism::Node]
       nodes.each do |node|
         nodes.concat(node.compact_child_nodes)
-        next unless node.is_a?(Prism::CallNode) && (made = node.receiver).is_a?(Prism::CallNode) && computed?(made) && (at = made.message_loc)
+        next unless node.is_a?(Prism::CallNode)
+
+        name = node.message_loc
+        edits << [name.start_offset, name.end_offset, "____"] if name && node.name == :eval && no_code?(node)
+        next unless (made = node.receiver).is_a?(Prism::CallNode) && computed?(made) && (at = made.message_loc)
 
         if ASKS.include?(node.name) && node.arguments.nil? && node.block.nil? then edits << [at.start_offset, at.end_offset, "_" * made.name.length]
         elsif node.name == :call then edits.concat(sent(node, made))
@@ -78,6 +89,16 @@ module Sigfactory
       bytes = text.b
       edits.sort_by { -_1.first }.each { |from, to, words| bytes[from...to] = words }
       bytes.force_encoding(text.encoding)
+    end
+
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def no_code?(call)
+      first, second = call.arguments&.arguments
+      return false if first.nil? || second.nil? || first.is_a?(Prism::SplatNode)
+
+      # `**options` with no option in it hands on nothing.
+      NO_BINDING.any? { second.is_a?(_1) } && !(second.is_a?(Prism::KeywordHashNode) && second.elements.all? { |each| each.is_a?(Prism::AssocSplatNode) })
     end
 
     # Whether a call gives the method object of one name that no text writes.

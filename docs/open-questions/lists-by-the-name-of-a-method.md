@@ -14,7 +14,7 @@ The same holds for `method_missing` and for `define_singleton_method` with a nam
 
 ## What the code does now
 
-`ListPrepends` (`lib/sigfactory/list_prepends.rb`) takes such a call for one that adds to a list, unless a text of the app defines or spells the name of the method.
+`ListPrepends` (`lib/sigfactory/names/list_prepends.rb`) takes such a call for one that adds to a list, unless a text of the app defines or spells the name of the method.
 `Order` keeps its types there, though `Late` may answer ahead of it.
 The other way takes the type of every method of an app for one `rows.to_a.prepend(row)`.
 

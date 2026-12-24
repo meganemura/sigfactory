@@ -13,6 +13,10 @@ module Sigfactory
   # Where a text may give `method` or its kin a body that takes a name,
   # nothing changes.
   #
+  # The `eval` of a store is told apart too: `redis.eval(SCRIPT, [key])` and
+  # `redis.eval(SCRIPT, keys: [key])` hand a list or options where Ruby's own
+  # takes a binding or the name of a file, and raises before it runs a word.
+  #
   # It is pure: texts in, texts out, each line where it was. It knows Prism
   # and nothing of Steep or files.
   class AskedMethods
@@ -24,6 +28,9 @@ module Sigfactory
     ASKS: Array[Symbol]
 
     HINT: Regexp
+
+    # What no `eval` of Ruby's takes in the second place.
+    NO_BINDING: Array[singleton(Prism::Node)]
 
     # The names as a text writes them.
     NAMES: String
@@ -47,6 +54,10 @@ module Sigfactory
     # @rbs text: String
     # : (String) -> String
     def plain_text: (String) -> String
+
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def no_code?: (Prism::CallNode) -> bool
 
     # Whether a call gives the method object of one name that no text writes.
     # @rbs call: Prism::CallNode
