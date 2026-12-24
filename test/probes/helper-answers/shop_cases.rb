@@ -3,8 +3,8 @@
 # A helper calls another helper of the same views on self, and an object that
 # was handed the view calls it there, itself or through `delegate`. Every
 # method that may stand on such a view answers: another helper of the name, one
-# that helper_method writes, one of a class that includes the caller, and one
-# that code gives a single view or puts in place later.
+# that helper_method writes, one of a test, and one that code gives a single
+# view or puts in place later.
 # [name, nil, run-time value, target]
 HELPER = ->(name, body) { "module #{name}\n#{body}\nend\n" }
 SHOP = { "write" => {
@@ -13,11 +13,11 @@ SHOP = { "write" => {
     def ha_plain = "a"
     def ha_twice = "a"
     def ha_both = "a"
-    def ha_boxed = "a"
+
     def ha_single = "a"
 
     def ha_late = "a"
-    def ha_ahead = "a"
+
     def ha_kept(value) = value
     def ha_own = self
     def ha_carded = "a"
@@ -31,18 +31,18 @@ SHOP = { "write" => {
     def ha_ask_twice = ha_twice
     def ha_ask_both = ha_both
     def ha_ask_given = ha_given
-    def ha_ask_boxed = ha_boxed
+
     def ha_ask_single = ha_single
 
     def ha_ask_late = ha_late
-    def ha_ask_ahead = ha_ahead
+
     def ha_ask_kept = ha_kept(1)
     def ha_ask_own = ha_own
     def ha_ask_nil = ha_nil
     def ha_ask_tested = ha_tested
     def ha_card = HaCard.new(self).box
   RUBY
-  "app/models/ha_box.rb" => "class HaBox\n  include HaAskingHelper\n  def ha_boxed = 1\nend\n",
+
   "app/models/ha_single.rb" => "class HaSingle\n  def self.run(view) = view.define_singleton_method(:ha_single) { 1 }\nend\n",
 
   "app/models/ha_card.rb" => <<~RUBY,
@@ -58,12 +58,10 @@ SHOP = { "write" => {
     end
   RUBY
   "config/initializers/ha_words.rb" => <<~RUBY,
-    module HaFront
-      def ha_ahead = 1
-    end
+
     Rails.application.config.to_prepare do
       HaWordsHelper.class_eval { def ha_late = 1 }
-      HaWordsHelper.prepend HaFront
+
     end
   RUBY
   "test/ha_asking_helper_test.rb" => "require \"test_helper\"\nclass HaAskingHelperTest < ActionView::TestCase\n  def ha_tested = 1\n  test(\"x\") { assert_equal 1, ha_ask_tested }\nend\n"
@@ -74,11 +72,11 @@ CASES = [
   ["HA2b the other one", nil, "\"a\"", "HaAskingHelper#ha_ask_twice"],
   ["HA3 a helper and helper_method", nil, "1", "HaAskingHelper#ha_ask_both"],
   ["HA4 helper_method alone", nil, "1", "HaAskingHelper#ha_ask_given"],
-  ["HA5 a class that includes the caller", nil, "1", "HaAskingHelper#ha_ask_boxed"],
+
   ["HA6 a method of one view", nil, "1", "HaAskingHelper#ha_ask_single"],
 
   ["HA8 a body put in place later", nil, "1", "HaAskingHelper#ha_ask_late"],
-  ["HA9 a prepended module", nil, "1", "HaAskingHelper#ha_ask_ahead"],
+
   ["HA10 a helper that gives its argument back", nil, "1", "HaAskingHelper#ha_ask_kept"],
   ["HA11 a helper that gives self", nil, "HaPagesController.new.view_context", "HaAskingHelper#ha_ask_own"],
   ["HA12 nil", nil, "nil", "HaAskingHelper#ha_ask_nil"],

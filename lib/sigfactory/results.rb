@@ -538,7 +538,7 @@ module Sigfactory
           if given.nil? && (view = viewed.(klass, delegation.method, decisions))
             steady = false
             # The shapes of such a method stand in its own line.
-            return untyped.("and what #{klass}##{delegation.method} gives depends on its arguments").with(takes: view.takes) if view.type.nil? && !nilable
+            return untyped.("and what #{klass}##{delegation.method} gives depends on its arguments").with(takes: view.takes) if view.takes && !nilable
 
             given = view.type
           end
