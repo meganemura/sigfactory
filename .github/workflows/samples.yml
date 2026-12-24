@@ -77,7 +77,7 @@ jobs:
           bash verification/targets/run.sh "$TARGET" "$RUNNER_TEMP/prep" --prepare-only > "$RUNNER_TEMP/prep.log" 2>&1
           export SIGFACTORY_SAMPLE_DIR="$RUNNER_TEMP"
           bash verification/targets/gem_app.sh "$TARGET" "$app" > "$RUNNER_TEMP/init.log" 2>&1
-          bundle exec ruby verification/targets/pages_sample.rb "$app" "$pin" "$GITHUB_SHA" "$RUNNER_TEMP/$TARGET.json" 2> "$RUNNER_TEMP/sample.log"
+          bundle exec ruby verification/targets/pages_sample.rb "$app" "$pin" "$GITHUB_SHA" "$RUNNER_TEMP/$TARGET.json" "$(ruby verification/targets/target_patch.rb digest "$source_dir")" 2> "$RUNNER_TEMP/sample.log"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
