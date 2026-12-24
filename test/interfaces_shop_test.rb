@@ -294,6 +294,8 @@ class InterfacesShopTest < Minitest::Test
 
       def initialize(env) = @env = env
 
+      def turn(other) = self.env = other
+
       def address = @env.address
     end
 
@@ -321,7 +323,7 @@ class InterfacesShopTest < Minitest::Test
       assert_equal 0, status, err
       assert_match(/an interface of what the body needs, 2 one of what the object needs/, out)
       # `new(nil, ...)` raises nothing, so it lets nil through and gets no
-      # line. An attribute writer may store another value.
+      # line. A call of an attribute writer may store another value.
       assert_equal ["::Sigfactory::_Needs_address? env, ::Sigfactory::_Needs_to_s label", "::Sigfactory::_Needs_address env", "untyped env", "::Sigfactory::_Needs_name person"], stored(dir)
       _status, after, = Shop.sigfactory(dir, "check", "--no-baseline")
       assert_empty after.lines.grep(/stored_/)
