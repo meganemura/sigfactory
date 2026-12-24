@@ -17,3 +17,16 @@ What a value under `params[:k]` can be, asked before a rule gives a parameter th
 ## Wrong on main
 
 `m_param` and `m_param_transform` of `write_gem_cases.rb`: `params[:id]` of a route key is written `::String` in an app that uses rails_param, and gives an Integer in a real request.
+
+## The rule in the code, head bc363a221
+
+`code_forms.rb` and `write_code_cases.rb`: 23 forms and 2 controls, each in a booted shop of its own (scarp). The controls have the union. 16 forms are untyped. These 7 have the union and hand over another class:
+
+| Form | Value |
+|---|---|
+| `v_gem` | Date, from `param! :item, Date` of rails_param |
+| `v_route_production` | Symbol, from a route that only production draws (`RAILS_ENV=production`) |
+| `v_route_feature` | Range, from a route's option that depends on ENV (`BIG=1`) |
+| `v_exceptions_app` | Date: a callback writes `request.query_parameters` and raises, and the routes, as the `exceptions_app`, run another controller on the same request |
+| `v_send_get`, `v_send_get_plain` | Date, from a middleware that asks for the query with `public_send(:GET)` |
+| `v_presence` | Symbol, from a `String#presence` of the app |

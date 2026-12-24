@@ -53,3 +53,7 @@ All 82 forms above end in `untyped` or in a union that holds the value, but for 
 - a hook that is handed the class: `v_inherited`, `v_inherited_lib`
 
 With the switch off, the four that were run (`l_map_constantize`, `m_map_parent`, `v_inherited`, `z_control`) are untyped, so the rule is what types them. `z_control` and `m_control` are typed with it.
+
+## Third round, head bc363a221
+
+The follower gives up all 118 forms of `forms_second.rb` but the control. `forms_third.rb` holds 45 new ones. Two ways to the object pass: `LocalJumpError#exit_value` of a proc that returns it, and `Rails.autoloaders.main.on_unload`. With a send by a computed name both are untyped. With a fold (`[one, :odd].inject(MSG.first)`), `MSG.first.to_proc.call(one, :odd)`, and `one.enum_for(*MSG)` both are written ::Integer and give :odd. The `class_of` forms show nothing, since nothing fills their list.
