@@ -5,6 +5,7 @@ require "fileutils"
 require "prism"
 require "set"
 require_relative "closed_world"
+require_relative "computed_names"
 require_relative "elsewhere"
 require_relative "loaded_files"
 require_relative "loaders"
@@ -163,8 +164,9 @@ module Sigfactory
     # What a class made by Struct or Data answers beside every class.
     STRUCTS = %w[members [] keyword_init?].freeze #: Array[String]
     # The calls that hand out constants, objects, or what an object holds, all
-    # at once.
-    ALL_AT_ONCE = %i[constants each_object _id2ref nesting module_parent module_parents attached_object instance_values const_source_location].freeze #: Array[Symbol]
+    # at once, or the value that a block of anyone was left with.
+    ALL_AT_ONCE = %i[constants each_object _id2ref nesting module_parent module_parents attached_object instance_values const_source_location
+                     exit_value on_unload].freeze #: Array[Symbol]
     # What gives a class, or what something stands on, to whoever asks. A text
     # that writes the name of one of them, or of the calls above, in another
     # form than a call (`names.map(&:constantize)`) may ask anything for it.
@@ -370,6 +372,7 @@ module Sigfactory
     # @rbs @hidden: Set[[String, String]]
     # @rbs @above: Set[String]
     # @rbs @enumerators: Symbol?
+    # @rbs @computes: Symbol?
     # @rbs @looked: Array[[Source, Prism::Node, [String?, String?]]]
     # @rbs @answered: Set[String]?
     # @rbs @mixed: Hash[String, Set[String]]
@@ -535,6 +538,7 @@ module Sigfactory
     #: () -> Set[String]
     def sent_by_value
       all = @family.objects | @family.classes
+      return all if computes?
       return all if BY_NAME.any? { |name| renamed.include?(name.to_s) || holding(name.to_s).any? { |source| literals(source.tree, name.to_s).any? { runs?(source, _1) } } }
 
       BY_NAME.flat_map do |name|
@@ -549,6 +553,49 @@ module Sigfactory
           end
         end
       end.to_set
+    end
+
+    # What makes a text worth a look for a name that it computes.
+    COMPUTING = /&|inject|reduce|enum_for|to_enum|to_proc|delegat|\bERB\b/ #: Regexp
+
+    # Whether some text runs a method by a name that it computes, by another
+    # way than a send: a fold, an enumerator, a delegator, or a value made a
+    # block (ComputedNames). The object may be any that a library gives back.
+    #: () -> bool
+    def computes?
+      return @computes == :yes if @computes
+
+      sources = @texts.keys.flat_map { |path| (text = @texts.fetch(path)).match?(COMPUTING) ? (@sources[path] ||= Elsewhere.trees(path, text).map { Source.new(path, _1) }) : [] }
+      defined = @texts.each_value.flat_map { _1.scan(/\bdef\s+(?:\w+\s*\.\s*)?(\w+)/).flatten }.to_set(&:to_sym)
+      plain = ComputedNames.new(Set.new, defined)
+      left = sources.select { plain.places(_1.tree).any? }
+      unless left.empty?
+        # A constant that every write gives a proc holds no name.
+        named = ComputedNames.new(ComputedNames.callables(constant_values, defined), defined)
+        left.select! { named.places(_1.tree).any? }
+      end
+      @computes = left.any? ? :yes : :no
+      @computes == :yes
+    end
+
+    # What the texts write under each constant, by its last name; a value that
+    # a text does not show is nil, and so is a name.
+    #: () -> Hash[String?, Array[Prism::Node?]]
+    def constant_values
+      found = {} #: Hash[String?, Array[Prism::Node?]]
+      nodes = @texts.flat_map { |path, text| Elsewhere.trees(path, text) } #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        case node
+        when Prism::ConstantWriteNode then (found[node.name.to_s] ||= []) << node.value
+        when Prism::ConstantPathWriteNode then (found[node.target.name.to_s] ||= []) << node.value
+        when Prism::ConstantTargetNode, Prism::ConstantPathTargetNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantOperatorWriteNode
+          (found[node.name.to_s] ||= []) << nil
+        when Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode, Prism::ConstantPathOperatorWriteNode then (found[node.target.name.to_s] ||= []) << nil
+        when Prism::CallNode then found[nil] = [nil] if node.name == :const_set
+        end
+      end
+      found
     end
 
     # Whether a call may run what a literal names: a send, a fold, or a block
