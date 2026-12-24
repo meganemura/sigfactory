@@ -1,7 +1,7 @@
 # frozen_string_literal: true
-# The call shapes whose result the strong parameters contract settles, read
-# from the text, and the type they give a controller's def where the
-# switch is on and the contract stands in the booted shop.
+# The calls that give Parameters whatever the request holds, found in a
+# text, and the types they give a controller where the contract on permit
+# stands in the booted shop.
 require_relative "test_helper"
 
 class CallShapesTest < Minitest::Test
@@ -38,37 +38,29 @@ class CallShapesTest < Minitest::Test
         def fetched_block = params.fetch(:order) { order }.permit(:note)
         def required_two = params.require(:order, {}).permit(:note)
         def summed = params.require(:order).permit(:note).to_h
+        def held
+          kept = params.require(:order).permit(:note)
+          keep(params.fetch(:order, {}).permit(:note)) { params.require(:order).permit(:by) }
+        end
       end
     RUBY
-    found = Sigfactory::CallShapes.scan(text)
-    assert_equal({ 2 => "require", 3 => "require", 4 => "expect", 17 => "require", 22 => "require", 24 => "require", 26 => "fetch", 27 => "fetch" }, found.to_h { [_1.line, _1.name] })
-    assert_equal({ 22 => %w[merge reverse_merge], 24 => %w[compact slice merge except], 27 => %w[merge] }, found.to_h { [_1.line, _1.through] }.reject { _2.empty? })
+    lines = text.lines
+    names = Sigfactory::CallShapes.of(text).map { |call| [lines[call.location.start_line - 1][/def (\w+)/, 1] || "in a body", call.name] }.sort
+    assert_equal [["chained", :require], ["cut", :require], ["expected", :expect], ["fetched", :fetch], ["fetched_plain", :fetch], ["in a body", :fetch],
+      ["in a body", :require], ["in a body", :require], ["in a body", :require], ["in a body", :require], ["merged", :require], ["named", :require], ["picked", :require], ["summed", :require]], names
+
+    # The text of the rounds keeps every line and column, and a quote of it
+    # turns back into the app's.
+    written = Sigfactory::CallShapes.written(text)
+    assert_equal lines.map(&:length), written.lines.map(&:length)
+    assert_includes written, "def chained = params.requir_(:order).permit(:note, :count)"
+    assert_includes written, "def fetched = params.fetc_(:order, {}).permit(:note)"
+    assert_includes written, "def expected = params.expec_(order: [:note, \"count\"])"
+    assert_includes written, "def two_keys = params.expect(order: [:note], item: [:sku])"
+    assert_equal text, Sigfactory::CallShapes.unwritten(written)
   end
 
-  def test_a_line_that_starts_two_defs_names_neither
-    shape = "def draft = params.require(:order).permit(:note)"
-    assert_equal [1], Sigfactory::CallShapes.scan(shape).map(&:line)
-    assert_empty Sigfactory::CallShapes.scan("def raw(value) = value; #{shape}")
-  end
-
-  def test_a_shape_on_a_controllers_route_parameters_gives_parameters
-    result = Sigfactory::Results::Result.new(path: "app/controllers/boxes_controller.rb", line: 2, owner: "::BoxesController",
-      name: "box_params", singleton: false, body: "untyped", input: nil, body_text: nil, returns: [], built: false)
-    found = Sigfactory::CallShapes::Found.new(line: 2, call: 3, name: "require", through: [])
-    call = ->(type) do
-      Sigfactory::Parameters::Call.new(path: result.path, line: 3, name: "require", kind: "send", receiver: "params",
-        receiver_type: type, reached: [], arguments: [], keywords: {}, spread: nil)
-    end
-    workspace = Sigfactory::Workspace.allocate
-    shaped = ->(type) { workspace.shaped([result], { [result.path, 2] => found }, [call.(type)]).first.body }
-    assert_equal "::ActionController::Parameters", shaped.("::ActionController::Parameters")
-    assert_equal "::ActionController::Parameters", shaped.("::Sigfactory::RouteParameters::BoxesController")
-    assert_equal "untyped", shaped.("::Sigfactory::RouteParameters::BoxesController | nil")
-    assert_equal "untyped", shaped.("::Hash[::Symbol, untyped]")
-    assert_equal "untyped", shaped.(nil)
-  end
-
-  def test_a_controller_def_ending_in_a_shape_returns_parameters
+  def test_a_shape_gives_parameters_wherever_a_controller_writes_it
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
@@ -113,6 +105,20 @@ class CallShapesTest < Minitest::Test
             params.fetch(:order, {}).permit(:note)
           end
 
+          def chosen_params
+            if params[:full]
+              params.require(:order).permit(:note, :count)
+            else
+              params.require(:order).permit(:note)
+            end
+          end
+          
+          def noted(params) = params.key?(:note)
+          
+          def handed_params = noted(params.fetch(:order, {}).permit(:note))
+          
+          def required_params = params.require(:order)
+          
           def listed_params
             params.require([:order, :item])
           end
@@ -121,8 +127,9 @@ class CallShapesTest < Minitest::Test
       status, out, err = Shop.sigfactory(dir, "rbs")
       assert_equal 0, status, out + err
       written = File.read(File.join(dir, "sig/sigfactory/orders_controller.rbs"))
-      %w[order_params item_params merged_params cut_params fetched_params].each { assert_match(/def #{_1}: .* -> ::ActionController::Parameters$/, written) }
-      %w[draft both_params listed_params].each { assert_match(/def #{_1}: .* -> untyped$/, written) }
+      %w[order_params draft item_params merged_params cut_params fetched_params chosen_params].each { assert_match(/def #{_1}: .* -> ::ActionController::Parameters$/, written) }
+      %w[both_params required_params listed_params].each { assert_match(/def #{_1}: .* -> untyped$/, written) }
+      assert_match(/def noted: \(::ActionController::Parameters params\) .* -> bool$/, written)
     end
   end
 end

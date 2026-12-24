@@ -178,8 +178,6 @@ module Sigfactory
   # sits on. Steep's type check service is not a public API, so this file is
   # the one place that touches it. ScarpProject answers the same from scarp.
   class Project
-    @modules_at: Hash[String, Hash[Integer, String]]
-
     @mixed_at: Hash[String, Hash[Integer, String]]
 
     @written_out: Hash[String, String]
@@ -230,6 +228,8 @@ module Sigfactory
 
     @raise_ends: Set[[ String, Integer, Integer ]]
 
+    @shapes: bool
+
     @conversions: Set[[ Symbol, String ]]
 
     @picks: Array[Symbol]
@@ -241,6 +241,8 @@ module Sigfactory
     @library_texts: [ untyped, Hash[String, String] ]?
 
     @overloads: DeclaredOverloads?
+
+    @modules_at: Hash[String, Hash[Integer, String]]
 
     @raking: bool
 
@@ -547,7 +549,7 @@ module Sigfactory
 
     # The text with an element in place of each pick from a list written out,
     # and, in the rounds, a method with a type in place of each conversion of
-    # a request's value.
+    # a request's value and of each call that starts a shape (CallShapes).
     # @rbs text: String
     # : (String) -> String
     def with_picks: (String) -> String
@@ -905,6 +907,14 @@ module Sigfactory
     # @rbs holds: Set[[Symbol, String]]
     # : (Set[[Symbol, String]]) -> void
     def conversions: (Set[[ Symbol, String ]]) -> void
+
+    # Whether the rounds give the calls of CallShapes their type.
+    # : () -> bool
+    def shapes?: () -> bool
+
+    # Has the checker give the calls of CallShapes their type in the rounds.
+    # : (bool) -> void
+    def shapes: (bool) -> void
 
     # Body inference reads the last statement of a listed def as a write to
     # a local (GenericTails), so a generic call there is solved from its

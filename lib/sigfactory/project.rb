@@ -9,6 +9,7 @@ require_relative "checker/self_notes"
 require_relative "checker/generic_tails"
 require_relative "picked_values"
 require_relative "request_conversions"
+require_relative "ends/call_shapes"
 require_relative "checker/implements"
 require_relative "interfaces"
 require_relative "parameters"
@@ -310,6 +311,7 @@ module Sigfactory
     # @rbs @generic_tails: bool
     # @rbs @picks: Array[Symbol]
     # @rbs @conversions: Set[[Symbol, String]]
+    # @rbs @shapes: bool
     # @rbs @raise_ends: Set[[String, Integer, Integer]]
     # @rbs @exact_joins: bool
     # @rbs @untyped_answers: Hash[String, String]
@@ -432,6 +434,7 @@ module Sigfactory
       @generic_tails = false
       @picks = []
       @conversions = Set.new
+      @shapes = false
       @raise_ends = Set.new
       @exact_joins = false
       @untyped_answers = {}
@@ -830,12 +833,15 @@ module Sigfactory
 
     # The text with an element in place of each pick from a list written out,
     # and, in the rounds, a method with a type in place of each conversion of
-    # a request's value.
+    # a request's value and of each call that starts a shape (CallShapes).
     # @rbs text: String
     #: (String) -> String
     def with_picks(text)
       picked = PickedValues.written(text, @picks, rounds: !@unmarked.nil?)
-      @unmarked ? RequestConversions.written(picked, @conversions) : picked
+      return picked unless @unmarked
+
+      converted = RequestConversions.written(picked, @conversions)
+      @shapes ? CallShapes.written(converted) : converted
     end
 
     # The text with sigfactory's own notes. The notes about unsaved records
@@ -1472,6 +1478,7 @@ module Sigfactory
       @written_out = other.texts_written_out
       @picks = other.picked
       @conversions = other.converted
+      @shapes = other.shapes?
       @service = held
       reread
       self
@@ -1535,6 +1542,20 @@ module Sigfactory
       return if @conversions == holds
 
       @conversions = holds
+      @service = nil
+      reread
+    end
+
+    # Whether the rounds give the calls of CallShapes their type.
+    #: () -> bool
+    def shapes? = @shapes
+
+    # Has the checker give the calls of CallShapes their type in the rounds.
+    #: (bool) -> void
+    def shapes(on)
+      return if @shapes == on
+
+      @shapes = on
       @service = nil
       reread
     end
@@ -2259,7 +2280,7 @@ module Sigfactory
           # input that made the block's value untyped is the one to name.
           # Naming the call would blame a library method that has a type.
           block_input = node.type == :send || node.type == :csend ? nil : unknown_input(node.children.last, evidence)
-          block_input || "result of `#{PickedValues::ELEMENTS.key(call.children[1].to_s) || RequestConversions.named(call.children[1].to_s) || call.children[1]}` on line #{call.location.line}"
+          block_input || "result of `#{PickedValues::ELEMENTS.key(call.children[1].to_s) || RequestConversions.named(call.children[1].to_s) || CallShapes.named(call.children[1].to_s) || call.children[1]}` on line #{call.location.line}"
         end
       end
     end
@@ -2323,7 +2344,7 @@ module Sigfactory
     # again at its dots.
     # @rbs node: untyped
     #: (untyped) -> String
-    def one_line(node) = RequestConversions.unwritten(PickedValues.unwritten(node.location.expression.source)).gsub(/\s*\n\s*(?=[.&])/, "").gsub(/\s*\n\s*/, " ")
+    def one_line(node) = CallShapes.unwritten(RequestConversions.unwritten(PickedValues.unwritten(node.location.expression.source))).gsub(/\s*\n\s*(?=[.&])/, "").gsub(/\s*\n\s*/, " ")
 
     #: () -> Hash[Pathname, Array[untyped]]
     def load

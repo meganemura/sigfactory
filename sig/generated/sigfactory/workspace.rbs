@@ -1556,6 +1556,8 @@ module Sigfactory
 
     CONVERSION_SIGNATURE: String
 
+    SHAPE_SIGNATURE: String
+
     # The file of the rounds alone that declares the mark of the value that
     # each CurrentAttributes reader gives (current_hidden).
     CURRENT_SIGNATURE: String
@@ -2888,9 +2890,8 @@ module Sigfactory
 
     SHAPED_TYPE: ::String
 
-    # The defs of the checked files whose one exit is a call shape, keyed by
-    # path and line, where the shipped contracts that type permit, and each
-    # call after the shape, stand in the app, and no code gives one of them
+    # Whether the calls of CallShapes give Parameters: where the shipped
+    # contract that types permit stands in the app, and no code gives permit
     # another body after the boot (written, as written_variables keys it).
     # A shape says Parameters since no other value of a request answers
     # permit, so it is none where an object of the app may (answers_permit?).
@@ -2898,8 +2899,8 @@ module Sigfactory
     # @rbs facts: Facts
     # @rbs every_text: Hash[String, String]
     # @rbs written: Hash[String, String]
-    # : (Hash[String, String], Facts, Hash[String, String], Hash[String, String]) -> Hash[[String, Integer], CallShapes::Found]
-    def call_shapes: (Hash[String, String], Facts, Hash[String, String], Hash[String, String]) -> Hash[[ String, Integer ], CallShapes::Found]
+    # : (Hash[String, String], Facts, Hash[String, String], Hash[String, String]) -> bool
+    def call_shapes?: (Hash[String, String], Facts, Hash[String, String], Hash[String, String]) -> bool
 
     # What each line of the checked files hands on from the parameters of a
     # request (RequestValues), why a value there may be of another class, and
@@ -2948,18 +2949,9 @@ module Sigfactory
     # : (Hash[String, String]) -> bool
     def answers_permit?: (Hash[String, String]) -> bool
 
-    # A body the checker left untyped takes the shape's type where every
-    # call the checker saw at the shape's start has a Parameters receiver.
-    # @rbs results: Array[Results::Result]
-    # @rbs shapes: Hash[[String, Integer], CallShapes::Found]
-    # @rbs calls: Array[Parameters::Call]
-    # : (Array[Results::Result], Hash[[String, Integer], CallShapes::Found], Array[Parameters::Call]) -> Array[Results::Result]
-    def shaped: (Array[Results::Result], Hash[[ String, Integer ], CallShapes::Found], Array[Parameters::Call]) -> Array[Results::Result]
-
     # The class of a controller's params that the route parameters contract
     # gives is a subclass of Parameters that Signatures writes in RBS alone,
-    # with only [] of its own; at run time params is a Parameters, so a
-    # shape that starts on it gives what the shape gives on Parameters.
+    # with only [] of its own; at run time params is a Parameters.
     ROUTE_PARAMETERS: ::String
 
     # @rbs type: String?

@@ -2,102 +2,97 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "../trees"
 
 module Sigfactory
-  # Pure: a Ruby text in, the defs whose one exit is a call written in a
-  # shape whose result a shipped contract settles, out. Each comes with the
-  # line of the call the shape starts on, whose receiver the checker must
-  # type as Parameters. It knows Prism and nothing of Steep, files, or Rails.
-  #
-  # Three shapes return Parameters whatever the request holds:
-  # - `require(:key).permit(...)`: among the classes a parameter value can
-  #   be, only Parameters answers permit, and permit builds a new one.
-  # - `fetch(:key, {}).permit(...)`, with or without the default: fetch gives
-  #   a value of the parameters as require does, and the hash as Parameters.
-  # - `expect(key: [:a, :b])`: with one key and a flat list of names,
+  # The calls that give Parameters whatever the request holds, though the
+  # checker has no type for the value that they start from:
+  # - `params.require(:key).permit(...)`: among the classes a parameter value
+  #   can be, only Parameters answers permit.
+  # - `params.fetch(:key, {}).permit(...)`, with or without the default: fetch
+  #   gives a value of the parameters as require does, and the hash as
+  #   Parameters.
+  # - `params.expect(key: [:a, :b])`: with one key and a flat list of names,
   #   permit_hash keeps the key only when its value is Parameters, and expect
   #   returns the one value it required.
-  # Either may be followed by merge, reverse_merge, compact, slice, or
-  # except, which build a new Parameters as permit does.
-  # require with an array, expect with several keys, and expect with an
-  # array of hashes or a nested hash return other things, and stay untyped.
+  # require with an array, expect with several keys, and expect with an array
+  # of hashes or a nested hash return other things, and stay untyped.
+  #
+  # The rounds of body inference read a method of SIGNATURE in place of the
+  # require, the fetch, or the expect (`params.requir_(:key).permit(...)`),
+  # which only they declare, and only on Parameters: the checker gives the
+  # call no type on any other receiver. A check reads the text as it is.
+  #
+  # Pure: a text in, and the text of the rounds out, with every line and
+  # column kept. The caller says whether permit holds in the app. It knows
+  # Prism and nothing of Steep, files, or Rails.
   module CallShapes
-    MERGES = %i[merge reverse_merge].freeze #: Array[Symbol]
-    # The calls that keep some of the pairs.
-    PARTS = %i[compact slice except].freeze #: Array[Symbol]
+    # The stand-ins, each as long as the name it takes the place of, with the
+    # method of ActionController::Parameters that it stands for.
+    STAND_INS = { require: "requir_", fetch: "fetc_", expect: "expec_" }.freeze #: Hash[Symbol, String]
+    SIGNATURE = "class ActionController::Parameters\n#{STAND_INS.each_value.map { "  def #{_1}: (*untyped, **untyped) -> ::ActionController::Parameters\n" }.join}end\n" #: String
+    QUOTED = /\.(#{STAND_INS.each_value.to_a.join("|")})\(/ #: Regexp
 
-    # @rbs line: Integer -- the line of the def
-    # @rbs call: Integer -- the line of the require, fetch, or expect call
-    # @rbs name: String -- require, fetch, or expect
-    # @rbs through: Array[String] -- the calls after the shape, each of which gives a new Parameters
-    Found = Data.define(:line, :call, :name, :through)
+    # What a text holds that has a shape, for a look that parses nothing.
+    LIKELY = /\.(?:permit|expect)\b/ #: Regexp
 
+    # The text of the rounds.
     # @rbs text: String
-    #: (String) -> Array[Found]
-    def self.scan(text)
-      found = [] #: Array[Found]
-      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
-      nodes.each do |node|
-        nodes.concat(node.compact_child_nodes)
-        next unless node.is_a?(Prism::DefNode)
+    #: (String) -> String
+    def self.written(text)
+      starts = of(text)
+      return text if starts.empty?
 
-        shape, through = before(exit_of(node))
-        start = shaped(shape) or next
-        found << Found.new(line: node.location.start_line, call: start.location.start_line, name: start.name.to_s, through: through.uniq)
+      bytes = text.b
+      starts.each do |start|
+        at = start.message_loc or next
+        bytes[at.start_offset, at.length] = STAND_INS.fetch(start.name).b
       end
-      # A result identifies its def by line. Two defs there could share a proof.
-      lines = nodes.grep(Prism::DefNode).map { _1.location.start_line }.tally
-      found.reject { lines[_1.line] != 1 }
+      bytes.force_encoding(text.encoding)
     end
 
-    # The one value a def ends with, through statements alone: nil when a
-    # return, a rescue, or an ensure gives it another way out.
-    # @rbs fn: Prism::DefNode
-    #: (Prism::DefNode) -> Prism::Node?
-    def self.exit_of(fn)
-      body = fn.body
-      return unless body.is_a?(Prism::StatementsNode)
-      return if fn.breadth_first_search { _1.is_a?(Prism::ReturnNode) }
+    # A quote from the text of the rounds, as the app wrote it.
+    # @rbs quote: String
+    #: (String) -> String
+    def self.unwritten(quote) = quote.gsub(QUOTED) { |found| ".#{STAND_INS.key(found[1..-2].to_s)}(" }
 
-      body.body.last
-    end
+    # The method that a stand-in stands for.
+    # @rbs method: String
+    #: (String) -> Symbol?
+    def self.named(method) = STAND_INS.key(method)
 
-    # What a value is before the calls that follow a shape, with their names.
-    # @rbs node: Prism::Node?
-    #: (Prism::Node?) -> [Prism::Node?, Array[String]]
-    def self.before(node)
-      return [node, []] unless node.is_a?(Prism::CallNode) && follows?(node)
+    # The require, fetch, or expect call of each shape in a text.
+    # @rbs text: String
+    #: (String) -> Array[Prism::CallNode]
+    def self.of(text)
+      return [] if !text.valid_encoding? || !text.match?(LIKELY)
 
-      shape, through = before(node.receiver)
-      [shape, [*through, node.name.to_s]]
-    end
+      result = Trees.of(text)
+      return [] unless result.success?
 
-    # Whether the call builds a new Parameters from the one it is called on.
-    # @rbs call: Prism::CallNode
-    #: (Prism::CallNode) -> bool
-    def self.follows?(call)
-      return false if call.block || call.safe_navigation?
-
-      PARTS.include?(call.name) || (MERGES.include?(call.name) && !one_argument(call).nil?)
+      found = [] #: Array[Prism::CallNode]
+      waiting = [result.value] #: Array[Prism::Node]
+      while (node = waiting.pop)
+        waiting.concat(node.compact_child_nodes)
+        found.concat([shaped(node)].compact)
+      end
+      found
     end
 
     # The names of the calls that give one value of the parameters.
     VALUES = %i[require fetch].freeze #: Array[Symbol]
 
     # The require, fetch, or expect call that starts a shape, or nil.
-    # @rbs node: Prism::Node?
-    #: (Prism::Node?) -> Prism::CallNode?
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Prism::CallNode?
     def self.shaped(node)
-      return unless node.is_a?(Prism::CallNode) && !node.block && !node.safe_navigation?
+      return unless node.is_a?(Prism::CallNode) && !node.safe_navigation?
       if node.name == :permit
         inner = node.receiver
-        return unless inner.is_a?(Prism::CallNode) && VALUES.include?(inner.name) && !inner.block && !inner.safe_navigation?
-        return unless inner.receiver && key_of(inner).then { _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) }
+        return unless inner.is_a?(Prism::CallNode) && VALUES.include?(inner.name) && plain?(inner)
 
-        inner
-      elsif node.name == :expect
-        return unless node.receiver
-
+        inner if key_of(inner).then { _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) }
+      elsif node.name == :expect && plain?(node)
         hash = one_argument(node)
         return unless hash.is_a?(Prism::KeywordHashNode) || hash.is_a?(Prism::HashNode)
         return unless hash.elements.one?
@@ -112,6 +107,11 @@ module Sigfactory
         node
       end
     end
+
+    # A call on a receiver, with a dot and with no block.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def self.plain?(call) = !call.receiver.nil? && call.block.nil? && !call.safe_navigation?
 
     # The one key a call reads, nil where it takes anything else but the
     # hash that fetch gives for a key that is not there.

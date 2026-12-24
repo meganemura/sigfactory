@@ -3563,6 +3563,7 @@ module Sigfactory
     NIL_SIGNATURE = "_nil.rbs" #: String
     PICK_SIGNATURE = "_picks.rbs" #: String
     CONVERSION_SIGNATURE = "_conversions.rbs" #: String
+    SHAPE_SIGNATURE = "_shapes.rbs" #: String
 
     # The file of the rounds alone that declares the mark of the value that
     # each CurrentAttributes reader gives (current_hidden).
@@ -5186,7 +5187,8 @@ module Sigfactory
           settled += first
         end
       end
-      shapes = call_shapes(texts, facts, every_text, writes)
+      shapes = call_shapes?(texts, facts, every_text, writes)
+      project.shapes(shapes)
       requested, request_closed, conversions = request_values(texts, facts, every_text, writes)
       project.conversions(conversions)
       replaced = Replaced.writes(code, facts.controllers)
@@ -5302,6 +5304,7 @@ module Sigfactory
         files = files.merge(NIL_SIGNATURE => Signatures::HEADER + NilCalls.signature(raising)) unless raising.empty?
         files = files.merge(PICK_SIGNATURE => Signatures::HEADER + PickedValues::SIGNATURE) unless project.picked.empty?
         files = files.merge(CONVERSION_SIGNATURE => Signatures::HEADER + RequestConversions::SIGNATURE) unless conversions.empty?
+        files = files.merge(SHAPE_SIGNATURE => Signatures::HEADER + CallShapes::SIGNATURE) if shapes
         current_marked.call(files)
       end
       loop do
@@ -5390,7 +5393,6 @@ module Sigfactory
         unfollowed_lines.merge(early_lines)
         unfollowed_lines.merge(repeat_lines)
         unfollowed_lines.merge(captured_lines)
-        results = shaped(results, shapes, observed) unless shapes.empty?
         # What the text of a def settles stands on none of the lines that a
         # rule doubts (TextEnds).
         settled_apart = unfollowed.map { |place| place.rpartition(":").then { |path, _, line| [path, line.to_i] } }.to_set & told.keys #: Set[[String, Integer]]
@@ -7537,9 +7539,8 @@ module Sigfactory
     end
     SHAPED_TYPE = "::ActionController::Parameters"
 
-    # The defs of the checked files whose one exit is a call shape, keyed by
-    # path and line, where the shipped contracts that type permit, and each
-    # call after the shape, stand in the app, and no code gives one of them
+    # Whether the calls of CallShapes give Parameters: where the shipped
+    # contract that types permit stands in the app, and no code gives permit
     # another body after the boot (written, as written_variables keys it).
     # A shape says Parameters since no other value of a request answers
     # permit, so it is none where an object of the app may (answers_permit?).
@@ -7547,22 +7548,13 @@ module Sigfactory
     # @rbs facts: Facts
     # @rbs every_text: Hash[String, String]
     # @rbs written: Hash[String, String]
-    #: (Hash[String, String], Facts, Hash[String, String], Hash[String, String]) -> Hash[[String, Integer], CallShapes::Found]
-    def call_shapes(texts, facts, every_text, written)
+    #: (Hash[String, String], Facts, Hash[String, String], Hash[String, String]) -> bool
+    def call_shapes?(texts, facts, every_text, written)
       owner, permit = SHAPED_MEMBER
-      stands = Hash.new do |known, name|
-        typing = @contracts.select { |contract| contract.typed.any? { _1.owner == owner && _1.name == name } }
-        known[name] = !written.key?("#{owner}##{name}") && Contracts.standing(typing, facts.bodies).any?(&:stands?)
-      end #: Hash[String, bool]
-      return {} unless stands[permit]
+      typing = @contracts.select { |contract| contract.typed.any? { _1.owner == owner && _1.name == permit } }
+      return false if written.key?("#{owner}##{permit}") || Contracts.standing(typing, facts.bodies).none?(&:stands?)
 
-      found = {} #: Hash[[String, Integer], CallShapes::Found]
-      texts.each do |path, text|
-        next unless Project.ruby?(path)
-
-        CallShapes.scan(text).each { |each| found[[path, each.line]] = each if each.through.all? { stands[_1] } }
-      end
-      found.empty? || answers_permit?(every_text) ? {} : found
+      texts.any? { |path, text| Project.ruby?(path) && !CallShapes.of(text).empty? } && !answers_permit?(every_text)
     end
 
     # What each line of the checked files hands on from the parameters of a
@@ -7682,29 +7674,9 @@ module Sigfactory
         !ClosedWorld.defined_names(definitions, naming, [permit]).empty?
     end
 
-    # A body the checker left untyped takes the shape's type where every
-    # call the checker saw at the shape's start has a Parameters receiver.
-    # @rbs results: Array[Results::Result]
-    # @rbs shapes: Hash[[String, Integer], CallShapes::Found]
-    # @rbs calls: Array[Parameters::Call]
-    #: (Array[Results::Result], Hash[[String, Integer], CallShapes::Found], Array[Parameters::Call]) -> Array[Results::Result]
-    def shaped(results, shapes, calls)
-      starts = calls.group_by { [_1.path, _1.line, _1.name] }
-      results.map do |result|
-        found = shapes.fetch([result.path, result.line], nil)
-        next result unless found && result.body == "untyped" && result.returns.empty?
-
-        seen = starts.fetch([result.path, found.call, found.name], [])
-        next result unless !seen.empty? && seen.all? { shaped_receiver?(_1.receiver_type) }
-
-        result.with(body: SHAPED_TYPE, input: nil)
-      end
-    end
-
     # The class of a controller's params that the route parameters contract
     # gives is a subclass of Parameters that Signatures writes in RBS alone,
-    # with only [] of its own; at run time params is a Parameters, so a
-    # shape that starts on it gives what the shape gives on Parameters.
+    # with only [] of its own; at run time params is a Parameters.
     ROUTE_PARAMETERS = "::Sigfactory::RouteParameters::"
 
     # @rbs type: String?
