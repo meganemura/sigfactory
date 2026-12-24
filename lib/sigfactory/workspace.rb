@@ -3850,7 +3850,7 @@ module Sigfactory
             next false unless name.nil? || (name == variable.name && !unread.include?([owner, name]))
 
             pair = [variable.owner, owner] #: [String, String]
-            lands.fetch(pair) { lands[pair] = Workspace.lands?(hierarchy, variable.owner.delete_prefix("::"), owner.delete_prefix("::")) }
+            lands.fetch(pair) { lands[pair] = Receivers.lands?(hierarchy, variable.owner.delete_prefix("::"), owner.delete_prefix("::")) }
           end
           place = found&.last
           any = !found.nil? && found.first.last.nil?
@@ -3860,36 +3860,6 @@ module Sigfactory
         what = all || any ? "a call at #{place} #{WRITES_ANY}" : "#{by} at #{place} writes #{variable.name}"
         variable.with(type: nil, reason: "#{what} on an object the checker does not follow, so sigfactory leaves it untyped")
       end
-    end
-
-    # Whether a write on self by code of the writer can land on an object
-    # that the reader names. A module's objects are those of its hosts, and
-    # the hierarchy holds each host the booted app shows (patched). A view class is no class of the hierarchy, so
-    # what Receivers says of it is asked here the other way: a view object is
-    # one of the classes above ActionView::Base or what those mix in, or
-    # what the view's own helpers hold.
-    # @rbs hierarchy: Receivers::Hierarchy
-    # @rbs reader: String
-    # @rbs writer: String
-    # @rbs seen: Set[String]
-    #: (Receivers::Hierarchy, String, String, ?Set[String]) -> bool
-    def self.lands?(hierarchy, reader, writer, seen = Set.new)
-      if reader != writer && hierarchy.modules.include?(reader) && !hierarchy.open.include?(reader)
-        hosts = hierarchy.hosts.fetch(reader, []) - [reader]
-        return true if hosts.empty? || !seen.add?("reader #{reader}")
-
-        return hosts.any? { lands?(hierarchy, _1, writer, seen.dup) }
-      end
-      return Receivers.shared?(hierarchy, reader, writer) unless hierarchy.views.include?(reader) && reader != writer
-      if hierarchy.modules.include?(writer)
-        hosts = hierarchy.hosts.fetch(writer, []) - [writer]
-        return true if hosts.empty? || hierarchy.open.include?(writer) || !seen.add?(writer)
-
-        return hosts.any? { lands?(hierarchy, reader, _1, seen.dup) }
-      end
-
-      above, rooted = Receivers.lineage(hierarchy, writer)
-      !hierarchy.parents.key?(writer) || !rooted || above.include?(Receivers::VIEW)
     end
 
     # The attribute writers that no outline shows, as variable_sets gives the
