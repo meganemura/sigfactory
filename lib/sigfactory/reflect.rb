@@ -3823,7 +3823,8 @@ def self.check_scripts = @check_scripts
 
           found.concat(route.defaults.filter_map { |key, value| key.to_s unless plain_default?(value) })
           to = route.app
-          to = to.app while to.respond_to?(:app) && !to.is_a?(kind) && !(to.is_a?(Class) && to < engine) && !to.is_a?(engine)
+          # An endpoint of Rails, such as a redirect, answers itself.
+          to = to.app while to.respond_to?(:app) && !to.is_a?(kind) && !(to.is_a?(Class) && to < engine) && !to.is_a?(engine) && !to.app.equal?(to)
           to = to.public_send(:instance) if to.is_a?(Class) && to < engine
           to = to.routes if to.is_a?(engine)
           sets << to if to.is_a?(kind) && sets.none? { _1.equal?(to) }
