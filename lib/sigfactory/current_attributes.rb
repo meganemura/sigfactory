@@ -3,6 +3,7 @@
 
 require "prism"
 require "set"
+require_relative "closed_world"
 require_relative "parameters"
 require_relative "results"
 
@@ -77,11 +78,20 @@ module Sigfactory
     # its attributes, or to hand itself out.
     ON_SELF = %w[attributes attributes= send __send__ public_send method public_method instance_eval instance_exec instance_variable_get
                  instance_variable_set remove_instance_variable instance_variables define_singleton_method singleton_class extend class instance
-                 itself tap then yield_self binding eval dup clone].freeze #: Array[String]
+                 instance_values with_options try try! itself tap then yield_self binding eval dup clone deep_dup presence].freeze #: Array[String]
 
     # The methods and the callbacks of a test that a framework runs and
     # whose value it drops.
     HOOKS = %w[setup teardown before after before_setup after_setup before_teardown after_teardown before_reset after_reset resets].freeze #: Array[String]
+
+    # The files of the tests, whose framework runs a method or a block of HOOKS.
+    TESTS = %r{\A(?:.*/)?(?:test|spec)/} #: Regexp
+
+    # The calls whose block runs on the one instance.
+    ON_INSTANCE = %w[before_reset after_reset resets].freeze #: Array[String]
+
+    # The calls that ask for a method, or define one, by its name.
+    NAMING = [*ClosedWorld::SENDS, *ClosedWorld::METHOD_OBJECTS, :define_method, :define_singleton_method, :alias_method].freeze #: Array[Symbol]
 
     LEFT = "so sigfactory leaves it untyped" #: String
 
@@ -155,12 +165,13 @@ module Sigfactory
       # In a string, the name that code may stand around: a word after it
       # that no code has there makes it prose ("Current password"). The name
       # alone gives the class at most, and a call on that has no type.
+      hooks = hooks(texts)
       coded = /(?!\A(?:::)?\w+\z)\b(#{Regexp.union("CurrentAttributes", *last.keys)})\b(?! +(?!(?:if|unless|and|or|then|while|until|do|rescue|in)\b)\w)/
       texts.each do |path, text|
         next unless text.match?(mention)
 
         root = Prism.parse(text).value
-        dropped = dropped(root)
+        dropped = dropped(root, TESTS.match?(path) ? hooks : hooks & ON_INSTANCE)
         pending = [[root, nil]] #: Array[[Prism::Node, Prism::Node?]]
         pending.each do |node, parent|
           name = node.name.to_s if node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
@@ -192,13 +203,15 @@ module Sigfactory
     # The calls of a text whose value nothing takes. The last statement of a
     # def or a block is its value, but where a test's framework runs it, and
     # one in brackets or in a branch is the value of what holds it.
+    # hooks are the names that a framework runs.
     # @rbs root: Prism::Node
-    #: (Prism::Node) -> Set[Prism::Node]
-    def self.dropped(root)
+    # @rbs hooks: Array[String]
+    #: (Prism::Node, Array[String]) -> Set[Prism::Node]
+    def self.dropped(root, hooks)
       found = Set.new.compare_by_identity #: Set[Prism::Node]
       pending = [[root, true]] #: Array[[Prism::Node, bool]]
       pending.each do |node, unused|
-        found << node if unused && node.is_a?(Prism::CallNode)
+        found << node if unused && (node.is_a?(Prism::CallNode) || node.is_a?(Prism::SuperNode) || node.is_a?(Prism::ForwardingSuperNode))
         case node
         when Prism::StatementsNode
           pending.concat(node.body.map { |each| [each, unused || !each.equal?(node.body.last)] })
@@ -212,16 +225,48 @@ module Sigfactory
         when Prism::RescueNode
           pending.concat(node.compact_child_nodes.map { |each| [each, unused && (each.equal?(node.statements) || each.equal?(node.subsequent))] })
         when Prism::DefNode
-          pending.concat(node.compact_child_nodes.map { |each| [each, each.equal?(node.body) && HOOKS.include?(node.name.to_s)] })
+          pending.concat(node.compact_child_nodes.map { |each| [each, each.equal?(node.body) && hooks.include?(node.name.to_s)] })
         when Prism::CallNode
           pending.concat((node.compact_child_nodes - [node.block]).map { |each| [each, false] })
           block = node.block or next
-          hook = node.receiver.nil? && HOOKS.include?(node.name.to_s) && block.is_a?(Prism::BlockNode)
+          hook = node.receiver.nil? && hooks.include?(node.name.to_s) && block.is_a?(Prism::BlockNode)
           pending.concat(block.is_a?(Prism::BlockNode) ? block.compact_child_nodes.map { |each| [each, hook && each.equal?(block.body)] } : [[block, false]])
         else pending.concat(node.compact_child_nodes.map { |each| [each, false] })
         end
       end
       found
+    end
+
+    # The names of HOOKS that a framework alone runs: no text has a method of
+    # the name that takes a block or an argument, takes what one gives, or asks
+    # for one by its name.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Array[String]
+    def self.hooks(texts)
+      taken = Set.new #: Set[String]
+      word = /\b(?:#{Regexp.union(HOOKS)})\b/
+      texts.each_value do |text|
+        next unless text.match?(word)
+
+        root = Prism.parse(text).value
+        dropped = dropped(root, HOOKS)
+        pending = [[root, nil]] #: Array[[Prism::Node, Prism::DefNode?]]
+        pending.each do |node, within|
+          case node
+          when Prism::DefNode
+            within = node
+            taken << node.name.to_s if node.parameters
+          when Prism::YieldNode then taken << within.name.to_s if within
+          when Prism::SuperNode, Prism::ForwardingSuperNode then taken << within.name.to_s if within && !dropped.include?(node)
+          when Prism::CallNode
+            taken << node.name.to_s unless dropped.include?(node) || node.block || node.arguments
+            taken.merge((node.arguments&.arguments || []).map { Outline.literal_name(_1).to_s }) if NAMING.include?(node.name)
+          when Prism::AliasMethodNode then taken << Outline.literal_name(node.new_name).to_s << Outline.literal_name(node.old_name).to_s
+          end
+          pending.concat(node.compact_child_nodes.map { [_1, within] })
+        end
+      end
+      HOOKS - taken.to_a
     end
 
     # Whether a path names another class than the owner at the top, as
@@ -279,6 +324,8 @@ module Sigfactory
         # What reset gives back is the Hash that holds the attributes.
         return dropped.include?(parent) if name.start_with?("reset") && name != "resets"
 
+        return false if ON_INSTANCE.include?(name) && !quiet?(parent, dropped)
+
         known.include?(name) || ON_CLASS.include?(name)
 
       else false
@@ -293,9 +340,28 @@ module Sigfactory
     #: (Prism::ClassNode, Set[Prism::Node]) -> Integer?
     def self.own_reach(node, dropped)
       body = node.body
-      return unless body
+      reach(body, node, false, dropped) if body
+    end
 
-      pending = [[body, node, false]] #: Array[[Prism::Node, Prism::Node, bool]]
+    # Whether what a call hands the class to run on its instance is written
+    # there and reaches no attribute by a key.
+    # @rbs call: Prism::CallNode
+    # @rbs dropped: Set[Prism::Node]
+    #: (Prism::CallNode, Set[Prism::Node]) -> bool
+    def self.quiet?(call, dropped)
+      given = [*call.arguments&.arguments, *call.block]
+      given.all? { |each| each.is_a?(Prism::SymbolNode) || ((each.is_a?(Prism::BlockNode) || each.is_a?(Prism::LambdaNode)) && reach(each, call, true, dropped).nil?) }
+    end
+
+    # The first line under a node that may do so. inside says that it runs on
+    # the instance.
+    # @rbs node: Prism::Node
+    # @rbs parent: Prism::Node
+    # @rbs inside: bool
+    # @rbs dropped: Set[Prism::Node]
+    #: (Prism::Node, Prism::Node, bool, Set[Prism::Node]) -> Integer?
+    def self.reach(node, parent, inside, dropped)
+      pending = [[node, parent, inside]] #: Array[[Prism::Node, Prism::Node, bool]]
       pending.each do |each, parent, inside|
         case each
         when Prism::ClassNode, Prism::ModuleNode then next
@@ -306,12 +372,23 @@ module Sigfactory
         when Prism::CallNode
           own = each.receiver.nil? || each.receiver.is_a?(Prism::SelfNode)
           return each.location.start_line if own && each.name.start_with?("reset") && each.name != :resets && !dropped.include?(each)
+          return each.location.start_line if own && !inside && each.name == :delegate && !told?(each)
           return each.location.start_line if own && (inside ? ON_SELF.include?(each.name.to_s) : !IN_BODY.include?(each.name.to_s))
         end
         within = inside || each.is_a?(Prism::DefNode) || each.is_a?(Prism::BlockNode)
         pending.concat(each.compact_child_nodes.map { [_1, each, within] })
       end
       nil
+    end
+
+    # Whether a delegate line names a target that is no way to the store.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def self.told?(call)
+      pairs = (call.arguments&.arguments || []).flat_map { _1.is_a?(Prism::KeywordHashNode) ? _1.elements : [] } #: Array[Prism::Node]
+      targets = pairs.filter_map { _1.value if _1.is_a?(Prism::AssocNode) && Outline.literal_name(_1.key) == "to" }
+      name = Outline.literal_name(targets.first).to_s
+      targets.one? && pairs.all?(Prism::AssocNode) && name.match?(/\A[a-z]\w*\z/) && !name.start_with?("reset") && !ON_SELF.include?(name)
     end
 
     # Whether a writer starts with a `super` that hands its value on, and
