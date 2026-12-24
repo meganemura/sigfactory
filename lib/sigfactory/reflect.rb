@@ -374,7 +374,7 @@ def self.check_scripts = @check_scripts
       graphql = graphql()
       held = reader.held_constants
       facts = {
-        sigfactory: 139,
+        sigfactory: 140,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -388,11 +388,12 @@ def self.check_scripts = @check_scripts
         constants: reader.values,
         held_constants: held,
         beside_constants: reader.beside_constants,
+        held_elements: (elements = reader.held_elements),
         models: read.map(&:last),
         tableless: tableless.map { { name: _1.name, table: _1.table_name } },
         unloaded: (ignored = unloaded(root, inputs)),
         required: ignored & ran,
-        outside: declared && reader.outside(namespaces, declared, (held.values.uniq - Namespaces::PLAIN.map(&:name)) + (referenced || []).filter_map { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) } - untyped_constants +
+        outside: declared && reader.outside(namespaces, declared, (held.values.uniq - Namespaces::PLAIN.map(&:name)) + elements.values.flatten.uniq.map { _1[/\Asingleton\((.+)\)\z/, 1] || _1 } + (referenced || []).filter_map { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) } - untyped_constants +
                                                                     patches.flat_map { [*_1[:includes], *_1[:extends]] } +
                                                                     [*view_classes, tested_view].compact.flat_map { _1[:helpers] } + value_classes(read.map(&:last)) +
                                                                     library.map { Namespaces::MODULE_NAME.bind_call(_1) } +
@@ -7055,6 +7056,7 @@ def self.check_scripts = @check_scripts
       # @rbs @dirs: Array[String]
       # @rbs @read: Hash[String, untyped]
       # @rbs @beside_constants: Hash[String, Array[String]]?
+      # @rbs @held_elements: Hash[String, Array[String]]?
       # @rbs @root: String
       # @rbs @real: Hash[String, String?]
       # @rbs @classes: Array[untyped]
@@ -7166,13 +7168,17 @@ def self.check_scripts = @check_scripts
         # the names.
         hidden = Subclasses.texts.flat_map { |text| text.b.scan(/\bprivate_constant\b.*/n).flat_map { |line| line.to_s.scan(/:([A-Z]\w*)/n).flatten.map(&:to_sym) } }.uniq
         found = {} #: Hash[String, [Symbol, String]]
+        inside = {} #: Hash[String, Array[String]]
         @read.each do |path, mod|
           loadable(mod, hidden).each do |name, value|
             kind = Kernel.instance_method(:class).bind_call(value)
             next unless PLAIN.include?(kind) || kind.equal?(duration) || made_plainly?(kind)
             next unless Kernel.instance_method(:singleton_methods).bind_call(value).empty?
 
-            found["#{path}::#{name}"] = [name, kind.name.to_s] if app_constant?(mod, name)
+            next unless app_constant?(mod, name)
+
+            found["#{path}::#{name}"] = [name, kind.name.to_s]
+            inside["#{path}::#{name}"] = element_classes(value, kind)
           end
         end
         kinds = found.values.group_by(&:first).transform_values { |all| all.map(&:last).uniq }
@@ -7193,7 +7199,31 @@ def self.check_scripts = @check_scripts
         found_with = reached_with(kept.transform_values(&:first), holders, every)
         kept = kept.reject { |path, _| found_with.include?(path) }.sort.to_h
         @beside_constants = kept.filter_map { |path, (name, _)| (all = holders[name]) && [path, mixable([*all, @read.fetch(path.rpartition("::").first)], every)] }.to_h
+        @held_elements = inside.slice(*kept.keys).reject { |_, classes| classes.empty? }
         kept.transform_values(&:last)
+      end
+
+      # The classes of the objects that a list or a table holds, where Ruby's
+      # own `new` makes such an object, and each class or module it holds, as
+      # `singleton(Shop)`. A plain value is left out: the text says its class.
+      # @rbs value: untyped
+      # @rbs kind: untyped
+      #: (untyped, untyped) -> Array[String]
+      def element_classes(value, kind)
+        none = [] #: Array[String]
+        return none unless kind.equal?(Array) || kind.equal?(Hash)
+
+        given = kind.equal?(Hash) ? Hash.instance_method(:values).bind_call(value) : value
+        ask = Kernel.instance_method(:class)
+        given.filter_map do |each|
+          of = ask.bind_call(each)
+          if Module === each
+            name = MODULE_NAME.bind_call(each)
+            "singleton(#{name})" if name && lookup(name).equal?(each)
+          elsif !PLAIN.include?(of) && made_plainly?(of)
+            MODULE_NAME.bind_call(of).to_s
+          end
+        end.uniq.sort
       end
 
       # Whether each object of the class that a call of `new` gives is one of
@@ -7227,6 +7257,13 @@ def self.check_scripts = @check_scripts
       def beside_constants
         held_constants unless @beside_constants
         @beside_constants || {}
+      end
+
+      # What element_classes gives for each of the held constants, by path.
+      #: () -> Hash[String, Array[String]]
+      def held_elements
+        held_constants unless @held_elements
+        @held_elements || {}
       end
 
       # The paths, of these with the name each ends with, whose constant some

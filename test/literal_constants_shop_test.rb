@@ -19,6 +19,8 @@ class LiteralConstantsShopTest < Minitest::Test
         # Ruby takes `new` away from the classes of these two.
         SHELF_OWNER = nil
         SHELF_TEXT = Encoding::UTF_8
+        SHELF_ROWS = [["a"], ["b"]].freeze
+        SHELF_MARKS = { "a" => { b: 1 } }.freeze
       end
     SRC
     # A task no checker reads writes the name with the same type.
@@ -30,7 +32,7 @@ class LiteralConstantsShopTest < Minitest::Test
       Shop.copy(root, database: true)
       File.unlink(File.join(root, Sigfactory::Workspace::FACTS))
       FILES.each { |path, text| Probe.write(root, path, text) }
-      assert_equal({ "SHELF_DAYS" => "::Integer", "SHELF_KIND" => "untyped", "SHELF_NAMES" => "::Array[::String]", "SHELF_OWNER" => "untyped", "SHELF_ROOM" => "::Integer", "SHELF_TEXT" => "untyped", "VERSION" => "::String" }, constants(root))
+      assert_equal({ "SHELF_DAYS" => "::Integer", "SHELF_KIND" => "untyped", "SHELF_MARKS" => "::Hash[untyped, ::Hash[untyped, untyped]]", "SHELF_NAMES" => "::Array[::String]", "SHELF_OWNER" => "untyped", "SHELF_ROOM" => "::Integer", "SHELF_ROWS" => "::Array[::Array[untyped]]", "SHELF_TEXT" => "untyped", "VERSION" => "::String" }, constants(root))
       _, out, = Shop.sigfactory(root, "assumed")
       assert_includes out, "written with a literal: #{Sigfactory::LiteralConstants::PREMISE}"
       config = File.join(root, "config/sigfactory.rb")
