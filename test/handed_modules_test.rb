@@ -103,5 +103,10 @@ class HandedModulesTest < Minitest::Test
     assert_equal [nil], mixed.("expect(shelf).to satisfy { include(shelf.first) }")
     assert_equal [nil], mixed.(kept, "app/models/shelf.rb")
     assert_equal [nil], mixed.("#{kept} }\n  def expect(any) = any.tap {")
+    # The tags of an RSpec configuration and a text are no modules.
+    assert_equal ["Pages"], mixed.("config.include Pages, type: :feature")
+    assert_empty mixed.("path.prepend(\"/\")")
+    assert_equal [nil], mixed.("path.prepend(slash)")
+    assert_equal [nil], mixed.("config.include pages, type: :feature")
   end
 end

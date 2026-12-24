@@ -337,7 +337,7 @@ module Sigfactory
 
         (node.arguments&.arguments || []).each do |argument|
           if !constant?(argument)
-            @mixed << [nil, place, spot.stray] unless argument.is_a?(Prism::SelfNode)
+            @mixed << [nil, place, spot.stray] unless argument.is_a?(Prism::SelfNode) || ClosedWorld::NOT_MODULES.any? { argument.is_a?(_1) }
           elsif spot.stray || !settled?(argument.slice, spot.nesting)
             named = @second.include?(argument.slice.split("::").last) ? nil : argument.slice
             @mixed << [named, place, spot.stray]
