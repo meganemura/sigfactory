@@ -41,6 +41,9 @@ class RequestWritesTest < Minitest::Test
     "the variable" => "@_params = { id: 1 }",
     "the variable by its name" => "controller.instance_variable_get(:@_params)[:id] = 1",
     "a template in a string" => "render inline: \"<% params[:id] = 1 %>\"",
+    "a template in a string that gives them another name" => "render inline: \"<% kept = params; kept[:id] = 1 %>\"",
+    "a template in a string that takes them from the request" => "render inline: \"<% kept = request.parameters\\nkept[:id] = 1 %>\"",
+    "code with no sign in a string that is run" => "eval(\"fill params\")",
     "code in a string" => "eval(\"params[:id] = 1\")",
     "a pattern" => "params => given"
   }.freeze
@@ -55,6 +58,9 @@ class RequestWritesTest < Minitest::Test
     "a question" => "if params\n  1\nend",
     "text around them" => "\"got \#{params}\"",
     "a key of the name" => "post goods_path, params: { id: [1] }",
+    "the name of a grant" => "\"urn:ietf:params:oauth:grant-type:device_code\"",
+    "the name of a test" => "test \"create with default params from x.com\" do\nend",
+    "a message" => "raise \"The parameters are wrong.\"",
     "the query" => "request.query_parameters[:id] = 1"
   }.freeze
 

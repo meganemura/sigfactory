@@ -34,8 +34,18 @@ module Sigfactory
     # Rack reads them by.
     HEADER: Regexp
 
-    # A string that is run, or a template that code writes out.
-    CODE: Regexp
+    # A string may be code that is run, or a template that code writes out,
+    # so the word counts in any string that holds a sign of code. A message,
+    # and the name of a test, hold none.
+    WORD: Regexp
+
+    SIGNS: Regexp
+
+    # The calls of a test framework whose string is the name of a test.
+    TITLED: Set[Symbol]
+
+    # The calls that run a string.
+    RUN: Set[Symbol]
 
     HINT: Regexp
 

@@ -7281,6 +7281,15 @@ module Sigfactory
       values
     end
 
+    # Whether the column is Rails' own Integer, which a query casts a String
+    # to. A typed id or a custom attribute takes what its own type says.
+    # @rbs attribute: Facts::Attribute
+    #: (Facts::Attribute) -> bool
+    def self.casts_text?(attribute)
+      attribute.reads == "::Integer" && attribute.writes == "::Integer" &&
+        %w[ActiveModel::Type::Integer ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer ActiveRecord::Type::UnsignedInteger].include?(attribute.type)
+    end
+
     # Each keyword a query condition takes, with its type: a column or an
     # alias of one, a belongs_to by its record, and an association or a
     # table for nested conditions.
@@ -7692,6 +7701,7 @@ module Sigfactory
       # @rbs @extended: ExtendedRelations
       # @rbs @key_reads: String
       # @rbs @string_id: bool
+      # @rbs @string_keys: Array[String]
       # @rbs @scanned: bool
       # @rbs @key_writes: String
       # @rbs @written: Set[[String, bool, String]]
@@ -7730,8 +7740,11 @@ module Sigfactory
         key = model.key_attribute
         # The database casts an id used in a lookup. An assignment and
         # a custom attribute still take only what their own type says.
-        @string_id = skeleton.string_ids? && !key.nil? && key.name == "id" && key.reads == "::Integer" && key.writes == "::Integer" &&
-                     %w[ActiveModel::Type::Integer ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer ActiveRecord::Type::UnsignedInteger].include?(key.type)
+        @string_id = skeleton.string_ids? && !key.nil? && key.name == "id" && Signatures.casts_text?(key) #: bool
+        # A foreign key comes from a request as text too, and the database
+        # casts it as it casts the id.
+        foreign = model.associations.select { _1.macro == "belongs_to" }.map(&:foreign_key) #: Array[String | Array[String]]
+        @string_keys = model.attributes.select { foreign.include?(_1.name) && Signatures.casts_text?(_1) }.map(&:name) #: Array[String]
         @key_reads = key&.reads || "untyped" #: String
         @key_writes = key&.writes || "untyped" #: String
         # The proxy class is the model's, whichever association holds it, so
@@ -8737,7 +8750,7 @@ module Sigfactory
         when :conditions
           conditions = Signatures.conditions(@model, @facts)
           if string_id && %w[where find_by find_by!].include?(entry.name)
-            conditions["id"] = "#{conditions.fetch("id")} | ::String"
+            ["id", *@string_keys].each { |name| conditions[name] = "#{conditions.fetch(name)} | ::String" }
           end
           creates = entry.name.match?(/create|initialize/)
           open = taken_otherwise(entry, returns) if creates

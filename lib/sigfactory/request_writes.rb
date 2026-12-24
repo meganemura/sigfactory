@@ -36,8 +36,15 @@ module Sigfactory
     # The names of the headers in the request's env, with the method that
     # Rack reads them by.
     HEADER = /action_dispatch\.request\.(?:path_|param|\x00|\z)|\bpath_parameters\b|@_params\b/ #: Regexp
-    # A string that is run, or a template that code writes out.
-    CODE = /\bparam(?:s|eters)\s*(?:\[|&?\.\w|\|\||&&|=)/ #: Regexp
+    # A string may be code that is run, or a template that code writes out,
+    # so the word counts in any string that holds a sign of code. A message,
+    # and the name of a test, hold none.
+    WORD = /(?<![\w:-])(?:params|parameters)(?![\w-]|:\w)/ #: Regexp
+    SIGNS = /[=<>\[\]{}()|;&@\n]|\w\.\w/ #: Regexp
+    # The calls of a test framework whose string is the name of a test.
+    TITLED = %i[test it specify describe context scenario].to_set.freeze #: Set[Symbol]
+    # The calls that run a string.
+    RUN = %i[eval instance_eval class_eval module_eval instance_exec].to_set.freeze #: Set[Symbol]
     HINT = /param|action_dispatch|\\|["']\s*["']/ #: Regexp
 
     # The calls on the parameters that change none of them. What a call
@@ -334,11 +341,16 @@ module Sigfactory
     # @rbs text: String
     #: (Prism::Node, String) -> bool
     def named?(node, text)
-      return true if text.match?(HEADER) || text.match?(CODE)
-      return false unless NAMES.include?(text)
+      return true if text.match?(HEADER)
 
-      pair = @parents[node]
-      !(pair.is_a?(Prism::AssocNode) && pair.key.equal?(node))
+      around = @parents[node]
+      return !(around.is_a?(Prism::AssocNode) && around.key.equal?(node)) if NAMES.include?(text)
+      return false unless text.match?(WORD)
+
+      call = @parents[around] if around.is_a?(Prism::ArgumentsNode)
+      return text.match?(SIGNS) unless call.is_a?(Prism::CallNode)
+
+      RUN.include?(call.name) || (text.match?(SIGNS) && !(TITLED.include?(call.name) && call.receiver.nil? && call.block.is_a?(Prism::BlockNode)))
     end
 
     # Whether the place only reads the parameters that the node gives.
