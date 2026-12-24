@@ -22,26 +22,39 @@ module Sigfactory
   # texts under their names, and one whose text did not change is not read
   # again, since the rounds ask after each time they write.
   class DeclaredOverloads
+    # A declaration's keyword and the name behind it, which RBS lets a
+    # comment or a line come before. The name is looked at and not taken,
+    # since a comment above a declaration may end with one of the words.
+    DECLARED = /\b(?:class|module|interface)(?=(?:\s|#[^\n]*\n)+((?:::)?[^\s:\[<(#]+(?:::[^\s:\[<(#]+)*))/ #: Regexp
+
+    # @rbs @texts: Hash[String, String]
+    # @rbs @named: Hash[String, [String, Set[String]]]
+    # @rbs @files: Hash[String, Array[String]]
     # @rbs @read: Hash[String, [String, Hash[String, Array[untyped]]]]
-    # @rbs @members: Hash[String, Array[untyped]]
     # @rbs @overloads: Hash[String, Array[Overloads::Overload]?]
 
     #: () -> void
     def initialize
+      @texts = {}
+      @named = {}
+      @files = {}
       @read = {}
-      @members = {}
       @overloads = {}
     end
 
+    # A run asks about a few classes and the libraries' signatures hold
+    # thousands, so a text is parsed once a call names a class that the text
+    # writes behind a keyword.
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> self
     def read(texts)
-      return self if texts.size == @read.size && texts.all? { |name, text| @read[name]&.first == text }
+      return self if texts == @texts
 
-      @read = texts.to_h { |name, text| [name, @read[name]&.first == text ? @read.fetch(name) : [text, members_of(name, text)]] }
+      @texts = texts
+      @named = texts.to_h { |name, text| [name, @named[name]&.first == text ? @named.fetch(name) : [text, names_in(text)]] }
+      @files = {}
+      @named.each { |name, (_text, found)| found.each { (@files[_1] ||= []) << name } }
       @overloads = {}
-      @members = {}
-      @read.each_value { |_text, members| members.each { |name, found| (@members[name] ||= []).concat(found) } }
       self
     end
 
@@ -73,10 +86,10 @@ module Sigfactory
     # @rbs seen: Array[String]
     #: (String, ?Array[String]) -> Array[Overloads::Overload]?
     def overloads(name, seen = [])
-      members = @members[name]
+      members = members(name)
       # Ruby's own `new` takes what initialize takes and gives the object.
-      members ||= @members["#{name.delete_suffix(".new")}#initialize"] if name.end_with?(".new")
-      return unless members&.size == 1
+      members ||= members("#{name.delete_suffix(".new")}#initialize") if name.end_with?(".new")
+      return if members.nil? || members.size != 1
 
       member = members.first
       if member.is_a?(::RBS::AST::Members::Alias)
@@ -111,6 +124,31 @@ module Sigfactory
         rest_keywords: !function.rest_keywords.nil?, block: block, returns: returns, any: false, yields: Overloads.yields(method_type)
       )
     end
+
+    # Every member that the texts give a method, nil for none.
+    # @rbs name: String
+    #: (String) -> Array[untyped]?
+    def members(name)
+      owner = name[/\A(.+?)[#.]/, 1].to_s
+      found = @files.fetch(owner.split("::").last.to_s, []).flat_map { |file| parsed(file).fetch(name, []) }
+      found unless found.empty?
+    end
+
+    # @rbs file: String
+    #: (String) -> Hash[String, Array[untyped]]
+    def parsed(file)
+      text = @texts.fetch(file)
+      held = @read[file]
+      return held.last if held && held.first == text
+
+      members_of(file, text).tap { @read[file] = [text, _1] }
+    end
+
+    # The last part of each name that a keyword of a declaration stands in
+    # front of. One in a comment counts too, and costs a parse alone.
+    # @rbs text: String
+    #: (String) -> Set[String]
+    def names_in(text) = text.scan(DECLARED).to_set { |(name)| name.to_s.split("::").last.to_s }
 
     # Each method that a text declares, under the name a call gives it.
     # @rbs name: String
