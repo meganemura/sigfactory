@@ -203,6 +203,148 @@ class SteadyResultsTest < Minitest::Test
     end
   end
 
+  # Ruby calls some methods with no call in the text. Such a place counts only
+  # where the project's own method of that name changes something: most texts
+  # hold one that does not, as the to_s of this desk.
+  def test_a_method_that_ruby_calls_itself_and_that_changes_something_is_refused
+    text = <<~'APP'
+      class Desk
+        attr_reader :note
+
+        def initialize(size) = @note = ("a b" if size > 1)
+        def drop = @note = nil
+        def to_s = "desk #{note}"
+        def to_ary = [drop, 1]
+        def to_a = [drop]
+        def to_str = drop.to_s
+        def ===(other) = other.nil? && drop.nil?
+        def self.===(desk) = desk.drop.nil?
+        def deconstruct_keys(_) = { size: drop }
+        def exception(*) = StandardError.new(drop.to_s)
+
+        def bad_pair
+          return "" unless note
+
+          a, b = self
+          note.upcase
+        end
+
+        def bad_splat
+          return "" unless note
+
+          [*self]
+          note.upcase
+        end
+
+        def bad_join
+          return "" unless note
+
+          "a" + self
+          note.upcase
+        end
+
+        def bad_when
+          return "" unless note
+
+          case 1
+          when self then 1
+          end
+          note.upcase
+        end
+
+        def bad_class
+          return "" unless note
+
+          case self
+          when self.class then 1
+          end
+          note.upcase
+        end
+
+        def bad_pattern
+          return "" unless note
+
+          self => { size: }
+          note.upcase
+        end
+
+        def bad_raise
+          return "" unless note
+
+          begin
+            raise self
+          rescue StandardError
+            note.upcase
+          end
+        end
+
+        def ok_text
+          return "" unless note
+
+          "#{self}"
+          note.upcase
+        end
+
+        def ok_format
+          return "" unless note
+
+          "#{note} #{1 + 1}"
+          a, b = [1, 2]
+          case a
+          when 1, String then b
+          end
+          note.upcase
+        end
+      end
+    APP
+    run_on(text) { |_, refused, output| assert_equal %w[bad_class bad_join bad_pair bad_pattern bad_raise bad_splat bad_when], refused, output }
+  end
+
+  def test_a_to_s_that_changes_something_is_refused_in_a_text
+    text = <<~'APP'
+      class Desk
+        attr_reader :note
+
+        def initialize(size) = @note = ("a b" if size > 1)
+        def drop = @note = nil
+        def to_s = drop.to_s
+
+        def bad_text
+          return "" unless note
+
+          "#{self}"
+          note.upcase
+        end
+
+        def bad_format
+          return "" unless note
+
+          format("%s", self)
+          note.upcase
+        end
+
+        def bad_different
+          desk = Desk.new(2)
+          return "" unless desk.note
+
+          print(desk)
+          desk.note.upcase
+        end
+
+        def ok_text
+          return "" unless note
+
+          "#{1 + 1} #{"a".upcase}"
+          note.upcase
+        end
+      end
+    APP
+    run_on(text) do |_, refused, output|
+      assert_equal %w[bad_different bad_format bad_text], refused, output
+      assert_includes output, "It was checked on line 9, but to_s, which Ruby calls for `\#{self}`, on line 11 can change it."
+    end
+  end
+
   # An object of the class may be one of the subclass, whose method answers.
   def test_an_override_that_changes_takes_the_mark_away
     text = <<~'APP'

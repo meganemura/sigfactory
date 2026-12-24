@@ -121,8 +121,70 @@ module Sigfactory
       raises = ChangedReads.own_raise?(texts.values)
       by_place = ChangedReads.places(calls)
       effects = ChangedReads::Effects.new({}, by_place, steady, Set.new, {})
-      texts.sort.flat_map { |path, text| reading.include?(path) ? Bodies.new(path, text, by_place, steady, read_only, {}, effects).unsure(defined, raises) : [] }
+      changing = changing(texts)
+      texts.sort.flat_map { |path, text| reading.include?(path) ? Bodies.new(path, text, by_place, steady, read_only, {}, effects).unsure(defined, raises, changing) : [] }
     end
+
+    # The names of the defs that change an object their text shows: one that
+    # writes a variable, a writer called on self, a change in place of what a
+    # variable of the object holds, or a call of another such name on self or
+    # on an argument.
+    # `@note ||= ""` takes no value away. By the name alone, since Ruby asks
+    # an object for to_s with no call that the checker typed.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Set[Symbol]
+    def self.changing(texts)
+      found = Set.new #: Set[Symbol]
+      calling = {} #: Hash[Symbol, Set[Symbol]]
+      texts.each_value do |text|
+        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes.each do |node|
+          nodes.concat(node.compact_child_nodes)
+          next unless node.is_a?(Prism::DefNode)
+
+          given = (node.parameters&.requireds || []).filter_map { _1.name if _1.is_a?(Prism::RequiredParameterNode) }.to_set
+          inner = [node.body].compact #: Array[Prism::Node]
+          inner.each do |each|
+            next if each.is_a?(Prism::DefNode)
+
+            inner.concat(each.compact_child_nodes)
+            found << node.name if changes?(each)
+            next unless each.is_a?(Prism::CallNode)
+
+            on = each.receiver
+            (calling[node.name] ||= Set.new) << each.name if own?(on) || (on.is_a?(Prism::LocalVariableReadNode) && given.include?(on.name))
+          end
+        end
+      end
+      loop do
+        more = calling.filter_map { |name, called| name if !found.include?(name) && called.intersect?(found) }
+        return found if more.empty?
+
+        found.merge(more)
+      end
+    end
+
+    # What a call changes that no `!` and no `=` says, on self or on what a
+    # variable holds.
+    TAKES = (IN_PLACE + %i[shift pop delete delete_at delete_if keep_if push append unshift store update merge! instance_variable_set remove_instance_variable]).freeze #: Set[Symbol]
+
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.changes?(node)
+      case node
+      when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableTargetNode,
+           Prism::ClassVariableWriteNode, Prism::ClassVariableOperatorWriteNode, Prism::ClassVariableAndWriteNode, Prism::ClassVariableTargetNode,
+           Prism::GlobalVariableWriteNode, Prism::GlobalVariableOperatorWriteNode, Prism::GlobalVariableAndWriteNode, Prism::GlobalVariableTargetNode,
+           Prism::CallTargetNode, Prism::CallOperatorWriteNode, Prism::CallAndWriteNode then true
+      when Prism::CallNode
+        held = own?(node.receiver) || node.receiver.is_a?(Prism::InstanceVariableReadNode) || node.receiver.is_a?(Prism::ClassVariableReadNode) || node.receiver.is_a?(Prism::GlobalVariableReadNode)
+        held && (node.attribute_write? || TAKES.include?(node.name) || (node.name.end_with?("!") && node.name != :!))
+      else false
+      end
+    end
+
+    #: (Prism::Node?) -> bool
+    def self.own?(receiver) = receiver.nil? || receiver.is_a?(Prism::SelfNode)
 
     # What the rounds of a run withhold. A def without its type can take the
     # types away that showed its read, and get its own back in the next
@@ -523,12 +585,15 @@ module Sigfactory
     # One file's reads of the results that are steady by their bodies.
     class Bodies < Code
       # @rbs @object: String?
+      # @rbs @changing: Set[Symbol]
 
       # @rbs defined: Names
       # @rbs raises: bool
-      #: (Names, bool) -> Array[ChangedReads::Read]
-      def unsure(defined, raises)
+      # @rbs changing: Set[Symbol] -- the names whose defs change an object (RepeatedReads.changing)
+      #: (Names, bool, Set[Symbol]) -> Array[ChangedReads::Read]
+      def unsure(defined, raises, changing)
         @defined = defined
+        @changing = changing
         @raises = raises
         # A test in the body of a class, or in no class, narrows too.
         scopes = [@root, *@parents.keys].grep_v(Prism::StatementsNode).select { SCOPES.include?(_1.class) }
@@ -614,16 +679,62 @@ module Sigfactory
         end
       end
 
+      # What Ruby's own methods ask an argument for, of CONVERSIONS: a name
+      # such as call or each is one that the app calls by itself.
+      GIVEN = (CONVERSIONS - %i[+ each begin end size write call method_missing respond_to? respond_to_missing?]).freeze #: Array[Symbol]
+
       # A refusal that a method's own mark takes away is false but where such
       # a call changes the object, and most texts hold one: `check` stays
-      # quiet there.
+      # quiet but where the app's def of the asked name changes something, as
+      # a to_s that clears the note does in `"#{self}"`.
+      # @rbs node: Prism::Node
       #: (Prism::Node) -> bool
-      def asks?(_node) = false
+      def asks?(node)
+        return false if @changing.empty? || !super
 
-      # @rbs _node: Prism::CallNode
-      # @rbs _rows: Array[Parameters::Call]
+        names, asked = asked_of(node)
+        names.any? { @changing.include?(_1) } && (@object.nil? || asked.any? { value(_1) == @object })
+      end
+
+      # The names Ruby asks for at a node, with the values it asks.
+      # @rbs node: Prism::Node
+      #: (Prism::Node) -> [Array[Symbol], Array[Prism::Node?]]
+      def asked_of(node)
+        case node
+        when Prism::EmbeddedStatementsNode then [%i[to_s], [node.statements&.body&.last]]
+        when Prism::EmbeddedVariableNode then [%i[to_s], [node.variable]]
+        when Prism::MultiWriteNode then [%i[to_ary], [node.value]]
+        when Prism::SplatNode then [%i[to_a], [node.expression]]
+        when Prism::AssocSplatNode then [%i[to_hash], [node.value]]
+        when Prism::ForNode then [%i[each], [node.collection]]
+        when Prism::WhenNode
+          parent = @parents[node]
+          [%i[=== ==], [*node.conditions, (parent.predicate if parent.is_a?(Prism::CaseNode))]]
+        when Prism::CaseMatchNode then [%i[=== == deconstruct deconstruct_keys], [node.predicate]]
+        when Prism::MatchPredicateNode, Prism::MatchRequiredNode then [%i[=== == deconstruct deconstruct_keys], [node.value]]
+        when Prism::AssocNode then [%i[hash eql?], [node.key]]
+        when Prism::RangeNode then [%i[<=>], [node.left, node.right]]
+        else [[], []]
+        end
+      end
+
+      # @rbs node: Prism::Node
+      #: (Prism::Node) -> String
+      def describe(node)
+        name = asked_of(node).first.find { @changing.include?(_1) }
+        name ? "#{name}, which Ruby calls for `#{node.location.slice.lines.first.to_s.strip}`," : super
+      end
+
+      # @rbs node: Prism::CallNode
+      # @rbs rows: Array[Parameters::Call]
       #: (Prism::CallNode, Array[Parameters::Call]) -> bool
-      def asks_given?(_node, _rows) = false
+      def asks_given?(node, rows)
+        return false if @changing.empty? || !super
+        return true if ANSWERED_BY[node.name]&.any? { @changing.include?(_1) } && (@object.nil? || value(node.receiver) == @object)
+
+        given = (node.arguments&.arguments || []).reject { constant?(_1) || plain?(_1) }
+        GIVEN.any? { @changing.include?(_1) } && given.any? { @object.nil? || value(_1) == @object }
+      end
 
       # Whether the call is on the object of the read or takes it, where only
       # such a call counts.
@@ -647,6 +758,7 @@ module Sigfactory
         # A list asks its elements nothing where it takes nothing to compare
         # them with. What its block does is a node of its own.
         LISTS.include?(node.name) && !@defined.include?(node.name) && !reached.empty? && reached.all? { COLLECTIONS.include?(_1.split("#").first.to_s) } &&
+          !(@changing.include?(:each) && reached.any? { _1.start_with?("::Enumerable#") }) &&
           (node.arguments&.arguments || []).all? { LITERALS.include?(_1.class) }
       end
     end

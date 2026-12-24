@@ -94,6 +94,27 @@ module Sigfactory
     # : (Hash[String, String], Array[Parameters::Call], Set[String], Set[String]) -> Array[ChangedReads::Read]
     def self.unsure: (Hash[String, String], Array[Parameters::Call], Set[String], Set[String]) -> Array[ChangedReads::Read]
 
+    # The names of the defs that change an object their text shows: one that
+    # writes a variable, a writer called on self, a change in place of what a
+    # variable of the object holds, or a call of another such name on self or
+    # on an argument.
+    # `@note ||= ""` takes no value away. By the name alone, since Ruby asks
+    # an object for to_s with no call that the checker typed.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Set[Symbol]
+    def self.changing: (Hash[String, String]) -> Set[Symbol]
+
+    # What a call changes that no `!` and no `=` says, on self or on what a
+    # variable holds.
+    TAKES: Set[Symbol]
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.changes?: (Prism::Node) -> bool
+
+    # : (Prism::Node?) -> bool
+    def self.own?: (Prism::Node?) -> bool
+
     # What the rounds of a run withhold. A def without its type can take the
     # types away that showed its read, and get its own back in the next
     # round, and so on for ever: one that is withheld a second time stays so.
@@ -275,12 +296,15 @@ module Sigfactory
 
     # One file's reads of the results that are steady by their bodies.
     class Bodies < Code
+      @changing: Set[Symbol]
+
       @object: String?
 
       # @rbs defined: Names
       # @rbs raises: bool
-      # : (Names, bool) -> Array[ChangedReads::Read]
-      def unsure: (Names, bool) -> Array[ChangedReads::Read]
+      # @rbs changing: Set[Symbol] -- the names whose defs change an object (RepeatedReads.changing)
+      # : (Names, bool, Set[Symbol]) -> Array[ChangedReads::Read]
+      def unsure: (Names, bool, Set[Symbol]) -> Array[ChangedReads::Read]
 
       private
 
@@ -323,14 +347,29 @@ module Sigfactory
       # : (Prism::Node, String) -> bool
       def may_change?: (Prism::Node, String) -> bool
 
+      # What Ruby's own methods ask an argument for, of CONVERSIONS: a name
+      # such as call or each is one that the app calls by itself.
+      GIVEN: Array[Symbol]
+
       # A refusal that a method's own mark takes away is false but where such
       # a call changes the object, and most texts hold one: `check` stays
-      # quiet there.
+      # quiet but where the app's def of the asked name changes something, as
+      # a to_s that clears the note does in `"#{self}"`.
+      # @rbs node: Prism::Node
       # : (Prism::Node) -> bool
       def asks?: (Prism::Node) -> bool
 
-      # @rbs _node: Prism::CallNode
-      # @rbs _rows: Array[Parameters::Call]
+      # The names Ruby asks for at a node, with the values it asks.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> [Array[Symbol], Array[Prism::Node?]]
+      def asked_of: (Prism::Node) -> [ Array[Symbol], Array[Prism::Node?] ]
+
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> String
+      def describe: (Prism::Node) -> String
+
+      # @rbs node: Prism::CallNode
+      # @rbs rows: Array[Parameters::Call]
       # : (Prism::CallNode, Array[Parameters::Call]) -> bool
       def asks_given?: (Prism::CallNode, Array[Parameters::Call]) -> bool
 
