@@ -784,8 +784,9 @@ module Sigfactory
             other = klass.delete_prefix("::")
             variable == name && (within.include?(owner) ? Receivers.lands?(hosted, reader, other) : Receivers.shared?(hosted, reader, other)) && !(within.include?(klass) && unmixed?(hosted, reader, other))
           end&.first
-          # A host may read a module's variable before any write.
-          family ||= in_module
+          # A host may read a module's variable before any write, unless the
+          # caller found that each of them writes it first.
+          family ||= in_module && !first.include?([owner, name])
           in_module = false
         end
         if mixins && !hosted && !in_module

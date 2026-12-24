@@ -2139,6 +2139,14 @@ module Sigfactory
     # : (Signatures::Writer) -> ^(String?, String) -> bool
     def meeting: (Signatures::Writer) -> ^(String?, String) -> bool
 
+    # The modules that a page puts on its view, or on an object it reads, as
+    # `<% extend OrderReads %>`, each with its place. A page whose Ruby the
+    # facts do not hold puts every module there that its text names.
+    # @rbs facts: Facts
+    # @rbs hierarchy: Receivers::Hierarchy
+    # : (Facts, Receivers::Hierarchy) -> Array[[String?, String]]
+    def page_mixins: (Facts, Receivers::Hierarchy) -> Array[[ String?, String ]]
+
     # Which reads of a controller's variables come after a write.
     # @rbs code: Assigned::Code
     # @rbs texts: Hash[String, String]

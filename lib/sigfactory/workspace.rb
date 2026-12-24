@@ -4820,6 +4820,7 @@ module Sigfactory
       stated = facts.namespaces.map { _1.name.split("::").last.to_s }.to_set #: Set[String]
       renamed = texts.sort.flat_map { |path, text| Outline.renamed_mixins(text, seconds, stated, known: shown.fetch(path, Set.new)).map { |name, line| [name, "#{path}:#{line}"] } } #: Array[[String?, String]]
       mixins += renamed
+      mixins += page_mixins(facts, hierarchy)
       # What the booted app says of its classes stands; the rest is as the
       # texts settle it.
       placed = Placed.scan(every_text, hierarchy, templates: facts.templates.filter_map { |one| [one.path, one.code] if one.code }.to_h, second: seconds, booted: facts.read_from == "text" ? Set.new : facts.namespaces.to_set(&:name), known: shown)
@@ -4897,6 +4898,13 @@ module Sigfactory
         concerns = concerns.map { |row| row.reason && ahead.reason(row.owner, row.name).nil? ? row.with(reason: nil) : row }
         pairs = code.classes.keys.select { ahead.controller?(_1) }.flat_map { |name| code.written(name).map { [name, _1.to_s] } } #: Array[[String, String]]
         settled += pairs.reject { settled.include?(_1) }.select { |name, variable| ahead.reason(name, variable).nil? }
+        # A module's own defs run on its hosts alone, so what holds on each
+        # of them holds there.
+        code.modules.each do |name, body|
+          written = body.defs.each_value.flat_map { |one| Assigned::Code.writes(one.node).map(&:to_s) }.uniq
+          first = written.select { |variable| ahead.module_reason(name, variable, reached_hosts).nil? }.map { |variable| [name, variable] } #: Array[[String, String]]
+          settled += first
+        end
       end
       shapes = call_shapes(texts, facts, every_text, writes)
       replaced = Replaced.writes(code, facts.controllers)
@@ -5655,6 +5663,25 @@ module Sigfactory
 
         near, far = [one, other].map { _1.delete_prefix("::") } #: [String, String]
         %i[instance singleton].any? { |kind| writer.meet?(near, far, kind) }
+      end
+    end
+
+    # The modules that a page puts on its view, or on an object it reads, as
+    # `<% extend OrderReads %>`, each with its place. A page whose Ruby the
+    # facts do not hold puts every module there that its text names.
+    # @rbs facts: Facts
+    # @rbs hierarchy: Receivers::Hierarchy
+    #: (Facts, Receivers::Hierarchy) -> Array[[String?, String]]
+    def page_mixins(facts, hierarchy)
+      facts.templates.flat_map do |template| #$ [String?, String]
+        code = template.code
+        next Outline.dynamic_mixins(code).map { |name, line| [name, "#{template.path}:#{line}"] } if code
+
+        file = File.join(@root, template.path)
+        next [] unless File.file?(file)
+
+        words = File.read(file, encoding: "UTF-8").scrub.scan(/\b[A-Z]\w*/).to_set
+        hierarchy.modules.select { words.include?(_1.split("::").last.to_s) }.map { [_1, template.path] }
       end
     end
 
