@@ -65,6 +65,11 @@ module Sigfactory
     # @rbs @texts: Enumerable[String]
     # @rbs @loaded: Hash[String, Array[String]]
 
+    # What the answers took from the loaded classes: for each name that was
+    # looked up, the classes that it may be. The same texts give the same
+    # answers to a process that holds the same ones.
+    attr_reader :looked_up #: Hash[String, Hash[String, Array[String]]]
+
     # Loaded gives, for each class that the process holds, the ones above
     # it: a class that C code or `Class.new` makes stands in no text.
     # @rbs texts: Enumerable[String]
@@ -73,7 +78,14 @@ module Sigfactory
     def initialize(texts, loaded)
       @texts = texts
       @loaded = loaded
+      @looked_up = {}
     end
+
+    # The classes of the process that a written name may be.
+    # @rbs loaded: Hash[String, Array[String]]
+    # @rbs written: String
+    #: (Hash[String, Array[String]], String) -> Hash[String, Array[String]]
+    def self.held(loaded, written) = loaded.select { |name, _| may_be?(written, name) }
 
     # The classes that may stand above one of the given names, themselves
     # among them, or nil for any class. A name that an app's text writes for
@@ -93,7 +105,7 @@ module Sigfactory
         further = [] #: Array[String]
         fresh.each do |name|
           written = statements.select { |each| each.names.any? { ClassesAbove.may_be?(name, _1) } }
-          held = @loaded.select { |each, _| ClassesAbove.may_be?(name, each) }
+          held = @looked_up[name] ||= ClassesAbove.held(@loaded, name)
           return if written.any?(&:computed) || (written.empty? && held.empty? && !own.include?(name))
 
           written.each { |each| found.merge(each.names) }

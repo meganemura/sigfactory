@@ -897,6 +897,24 @@ module Sigfactory
       # : (String, String) -> Hash[String, untyped]
       def self.dispatch: (String, String) -> Hash[String, untyped]
 
+      # The modules of the app that the dispatched controllers include and
+      # that nothing but a controller holds, each with the methods of it that
+      # a library ancestor of a controller defines too, which a library may
+      # call by name.
+      # @rbs dispatched: Hash[String, Hash[String, untyped]]
+      # @rbs root: String
+      # : (Hash[String, Hash[String, untyped]], String) -> Hash[String, Array[String]]
+      def self.shared: (Hash[String, Hash[String, untyped]], String) -> Hash[String, Array[String]]
+
+      # Where Ruby looks for a method after each of the app's controllers and
+      # of the modules they share, among those. A module's code runs on a
+      # controller, so the classes that all of its controllers have stand
+      # above it.
+      # @rbs owners: Array[String]
+      # @rbs shared: Array[String]
+      # : (Array[String], Array[String]) -> Hash[String, Array[String]]
+      def self.above: (Array[String], Array[String]) -> Hash[String, Array[String]]
+
       # The methods each class of the app defines that a library ancestor
       # of it defines too: a library may call one by its name.
       # @rbs names: Array[String]
@@ -1624,10 +1642,25 @@ module Sigfactory
     # either (LibraryCalls, GivenNames.asked). The answers for one name hold
     # the calls of every method asked by it, so the last kind is read apart,
     # and widens no answer of the others.
+    #
+    # Reading the texts took 19 s on the shop, so the answers are kept under
+    # all the texts, the asked methods, and sigfactory's own code. What they
+    # take from the classes of the process stands beside them and is looked up
+    # again: an app gains a class more often than one above an asked class.
     # @rbs asked: Array[String]
     # @rbs files: Array[String]
-    # : (Array[String], Array[String]) -> Hash[String, Array[Array[String?]?]]
-    def self.library_calls: (Array[String], Array[String]) -> Hash[String, Array[Array[String?]?]]
+    # @rbs cache: LibraryCache
+    # : (Array[String], Array[String], ?LibraryCache) -> Hash[String, Array[Array[String?]?]]
+    def self.library_calls: (Array[String], Array[String], ?LibraryCache) -> Hash[String, Array[Array[String?]?]]
+
+    # The same for methods whose answers may widen one another, from the
+    # texts.
+    # @rbs methods: Array[String]
+    # @rbs texts: Enumerable[String]
+    # @rbs selves: Set[String]
+    # @rbs classes: ClassesAbove
+    # : (Array[String], Enumerable[String], Set[String], ClassesAbove) -> Hash[String, Array[Array[String?]?]]
+    def self.calls_among: (Array[String], Enumerable[String], Set[String], ClassesAbove) -> Hash[String, Array[Array[String?]?]]
 
     # The methods of the app's own that take an argument and that code outside
     # the app may run, each as its name and what it takes: the public ones, and

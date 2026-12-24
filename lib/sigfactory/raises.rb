@@ -5,9 +5,11 @@ require "prism"
 require "set"
 require_relative "closed_world"
 require_relative "conversions"
+
 require_relative "literal"
 require_relative "outline"
 require_relative "redefined"
+
 
 module Sigfactory
   # Where a call of raise or fail is surely Ruby's own Kernel's, which never
@@ -323,6 +325,7 @@ module Sigfactory
     REFINERS = %w[refine refinements used_refinements].freeze #: Array[String]
     # Those that hand a method out as an object, which `bind` runs on any.
     HANDS_OUT = %i[instance_method public_instance_method].freeze #: Array[Symbol]
+
     # The blocks that run on a class that takes a concern in, which the
     # booted app says.
     CONCERNS = %i[included prepended class_methods].freeze #: Array[Symbol]
@@ -365,6 +368,7 @@ module Sigfactory
             into = ClosedWorld::MIXES_INTO.include?(node.name)
             unless body && body != "" && !into && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
               given = into ? [node.receiver].compact : lent_by(node, tree)
+
               return nil if (into && given.empty?) || !given.all? { constant?(_1) }
 
               found.merge(given.map { last_name(_1) })
@@ -473,6 +477,7 @@ module Sigfactory
     end
     private_class_method :lent_by
 
+
     #: (Prism::Node) -> bool
     def self.new_module?(node) = node.is_a?(Prism::CallNode) && node.name == :new && node.receiver&.slice == "Module"
     private_class_method :new_module?
@@ -528,14 +533,16 @@ module Sigfactory
     # and modules. A def in a block, in a def, in `class << other`, or on
     # another object is on no class the text shows, and is left out. So is a
     # class written as a path inside another one, whose name the text does
-    # not settle.
+    # not settle. concerns says that `class_methods` is Rails's, whose block is
+    # the body of the module ClassMethods.
     # @rbs text: String
-    #: (String) -> Array[Call]
-    def self.calls(text)
+    # @rbs concerns: bool
+    #: (String, ?concerns: bool) -> Array[Call]
+    def self.calls(text, concerns: false)
       return [] unless NAMES.any? { text.include?(_1) }
 
       found = [] #: Array[Call]
-      gather(Prism.parse(text).value, nil, false, found)
+      gather(Prism.parse(text).value, nil, false, found, concerns)
       found
     end
 
@@ -543,23 +550,30 @@ module Sigfactory
     # @rbs around: String? -- the class or module whose body this is, nil where none is settled
     # @rbs own: bool -- whether the body is of `class << self`
     # @rbs found: Array[Call]
-    #: (Prism::Node, String?, bool, Array[Call]) -> void
-    def self.gather(node, around, own, found)
+    # @rbs concerns: bool
+    #: (Prism::Node, String?, bool, Array[Call], bool) -> void
+    def self.gather(node, around, own, found, concerns)
       case node
       when Prism::ClassNode, Prism::ModuleNode
         path = node.constant_path.slice
         name = path.delete_prefix("::") if around == "" || path.start_with?("::")
         name = "#{around}::#{path}" if name.nil? && around && !own && !path.include?("::")
-        node.body&.then { gather(_1, name, false, found) }
+        node.body&.then { gather(_1, name, false, found, concerns) }
       when Prism::SingletonClassNode
-        node.body&.then { gather(_1, around, true, found) } if node.expression.is_a?(Prism::SelfNode) && !own && around != ""
+        node.body&.then { gather(_1, around, true, found, concerns) } if node.expression.is_a?(Prism::SelfNode) && !own && around != ""
       when Prism::DefNode
         return if around.nil? || around == "" || (node.receiver && (own || !node.receiver.is_a?(Prism::SelfNode)))
 
         kernel(node, around, own || !node.receiver.nil?, found)
+      when Prism::CallNode
+        block = node.block
+        if concerns && around && around != "" && !own && node.name == :class_methods && node.receiver.nil? && node.arguments.nil? && block.is_a?(Prism::BlockNode)
+          block.body&.then { gather(_1, "#{around}::ClassMethods", false, found, concerns) }
+        else node.compact_child_nodes.each { gather(_1, around, own, found, concerns) }
+        end
       when Prism::BlockNode, Prism::LambdaNode then nil
-      when Prism::ProgramNode then gather(node.statements, "", false, found)
-      else node.compact_child_nodes.each { gather(_1, around, own, found) }
+      when Prism::ProgramNode then gather(node.statements, "", false, found, concerns)
+      else node.compact_child_nodes.each { gather(_1, around, own, found, concerns) }
       end
     end
     private_class_method :gather

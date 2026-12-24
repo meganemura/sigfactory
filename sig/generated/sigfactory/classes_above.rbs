@@ -64,12 +64,23 @@ module Sigfactory
 
     @loaded: Hash[String, Array[String]]
 
+    # What the answers took from the loaded classes: for each name that was
+    # looked up, the classes that it may be. The same texts give the same
+    # answers to a process that holds the same ones.
+    attr_reader looked_up: Hash[String, Hash[String, Array[String]]]
+
     # Loaded gives, for each class that the process holds, the ones above
     # it: a class that C code or `Class.new` makes stands in no text.
     # @rbs texts: Enumerable[String]
     # @rbs loaded: Hash[String, Array[String]]
     # : (Enumerable[String], Hash[String, Array[String]]) -> void
     def initialize: (Enumerable[String], Hash[String, Array[String]]) -> void
+
+    # The classes of the process that a written name may be.
+    # @rbs loaded: Hash[String, Array[String]]
+    # @rbs written: String
+    # : (Hash[String, Array[String]], String) -> Hash[String, Array[String]]
+    def self.held: (Hash[String, Array[String]], String) -> Hash[String, Array[String]]
 
     # The classes that may stand above one of the given names, themselves
     # among them, or nil for any class. A name that an app's text writes for

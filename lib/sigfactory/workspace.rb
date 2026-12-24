@@ -39,6 +39,7 @@ require_relative "overrides"
 require_relative "every_value"
 require_relative "nil_calls"
 require_relative "current_attributes"
+require_relative "keyed_writers"
 require_relative "other_bodies"
 require_relative "parameters"
 require_relative "performed"
@@ -71,6 +72,7 @@ require_relative "unshared_objects"
 require_relative "library_calls"
 require_relative "data_names"
 require_relative "default_values"
+require_relative "handed_classes"
 require_relative "self_arguments"
 require_relative "same_named"
 require_relative "settled_sends"
@@ -195,7 +197,7 @@ module Sigfactory
     # @rbs @closed_world_unread: Hash[String, String]?
     # @rbs @other_texts: Hash[String, String]?
     # @rbs @renamed: Renamed?
-    # @rbs @kernels_raises: [[Array[String], Integer, Integer], [Array[String], Set[[String, Symbol]], Hash[String, String]]]?
+    # @rbs @kernels_raises: [[Array[String], Integer, Integer], [Array[String], Set[[String, Symbol]], Hash[String, String], bool]]?
     # @rbs @loaded_blocks: bool?
     # @rbs @replaced: String?
     # @rbs @code_files: [Hash[String, String], Hash[String, String], Hash[String, String]]?
@@ -1642,6 +1644,7 @@ module Sigfactory
         found[member.method_name] ||= place if place
       end
       written_keys(typed, whole.merge(uncompiled.reject { |path, _| path.end_with?(".erb") }), facts).each { |name, place| found[name] ||= place }
+      handed_concerns(typed, facts).each { |name, place| found[name] ||= place }
       viewed = typed.select { _1.type.include?("-> #{Templates::VIEWS}::") }
       # The place is one for all of these members: an app with many views has
       # a member for each, and the texts were read again for every one.
@@ -1857,6 +1860,35 @@ module Sigfactory
       strings = columns.select { |_, same| same.all? { _1.type == "string" || _1.type == "text" } }.keys.to_set
       places = RequestWrites.places(texts, keys.values.flatten.to_set, strings, listed: facts.models.any? { _1.primary_key.is_a?(Array) })
       keys.filter_map { |name, own| own.filter_map { places[_1] }.first&.then { [name, _1] } }.to_h
+    end
+
+    # The concerns whose params hold a key of the route on every controller,
+    # and that a text of the app may give an object which no route reached:
+    # a page that extends its view, a controller that only a test makes, or a
+    # test that includes the concern itself. Tests and pages are no input of
+    # the facts, so every text is asked on each run.
+    # @rbs typed: Array[Contracts::Member]
+    # @rbs facts: Facts
+    #: (Array[Contracts::Member], Facts) -> Hash[String, String]
+    def handed_concerns(typed, facts)
+      named, settled = known_classes(facts)
+      names = (facts.expansions&.fetch("route_parameters", nil) || []).map { _1["controller"].to_s.delete_prefix("::") }
+      names = names.select { |name| named[name]&.kind != "class" && typed.any? { _1.method_name.delete_prefix("::") == "#{name}#params" } }
+      return {} if names.empty?
+
+      texts = other_texts([])
+      names.filter_map do |name|
+        word = /\b#{Regexp.escape(name.split("::").last.to_s)}\b/
+        holds = ->(path) { (above = ancestors_of(path.delete_prefix("::"), named, settled, Set.new)) ? above.include?(name) : false } #: ^(String) -> bool
+        # A page runs on a view, which can extend itself with the module, and
+        # so may the methods of a helper.
+        place = texts.find do |path, text|
+          next text.match?(word) if path.start_with?("app/views/", "app/helpers/") || !%w[.rb .rake].include?(File.extname(path))
+
+          RouteReach.handed_module?(text, name, &holds)
+        end
+        ["#{name}#params", place.first] if place
+      end.to_h
     end
 
     # The Ruby in the tags of each ERB template that the facts hold no code
@@ -3023,9 +3055,9 @@ module Sigfactory
     # @rbs writer: Signatures::Writer
     #: (Array[String], Facts, Signatures::Writer) -> Set[[String, Integer, Integer]]
     def raise_ends(checked, facts, writer)
-      names, owners, texts = kernels_raises(checked, facts, writer)
+      names, owners, texts, concerns = kernels_raises(checked, facts, writer)
       texts.flat_map do |path, text|
-        Raises.calls(text).select { names.include?(_1.name) && owners.include?([_1.owner, _1.own ? :singleton : :instance]) }.map { [path, _1.line, _1.column] } #: Array[[String, Integer, Integer]]
+        Raises.calls(text, concerns: concerns).select { names.include?(_1.name) && owners.include?([_1.owner, _1.own ? :singleton : :instance]) }.map { [path, _1.line, _1.column] } #: Array[[String, Integer, Integer]]
       end.to_set
     end
 
@@ -3036,23 +3068,23 @@ module Sigfactory
     # @rbs writer: Signatures::Writer
     #: (Array[String], Facts, Signatures::Writer) -> Array[String]
     def raising_defs(checked, facts, writer)
-      names, owners, texts = kernels_raises(checked, facts, writer)
+      names, owners, texts, concerns = kernels_raises(checked, facts, writer)
       return [] unless (BotResults::RAISES - names).empty?
 
       texts.flat_map do |path, text|
         lines = BotResults.raising(text)
-        calls = lines.empty? ? [] : Raises.calls(text) #: Array[Raises::Call]
+        calls = lines.empty? ? [] : Raises.calls(text, concerns: concerns) #: Array[Raises::Call]
         lines.select { |first, last| (inside = calls.select { _1.line.between?(first, last) }).any? && inside.all? { owners.include?([_1.owner, _1.own ? :singleton : :instance]) } }.map { |first, _| "#{path}:#{first}" }
       end
     end
 
     # The names of raise and fail that nothing in the app gives to a method,
-    # whose methods run only on objects that take them from Kernel, and the
-    # checked texts.
+    # whose methods run only on objects that take them from Kernel, the
+    # checked texts, and whether `class_methods` is Rails's in each.
     # @rbs checked: Array[String]
     # @rbs facts: Facts
     # @rbs writer: Signatures::Writer
-    #: (Array[String], Facts, Signatures::Writer) -> [Array[String], Set[[String, Symbol]], Hash[String, String]]
+    #: (Array[String], Facts, Signatures::Writer) -> [Array[String], Set[[String, Symbol]], Hash[String, String], bool]
     def kernels_raises(checked, facts, writer)
       # Several rules of one run ask it of the same files.
       key = [checked, facts.object_id, writer.object_id] #: [Array[String], Integer, Integer]
@@ -3064,18 +3096,20 @@ module Sigfactory
     # @rbs checked: Array[String]
     # @rbs facts: Facts
     # @rbs writer: Signatures::Writer
-    #: (Array[String], Facts, Signatures::Writer) -> [Array[String], Set[[String, Symbol]], Hash[String, String]]
+    #: (Array[String], Facts, Signatures::Writer) -> [Array[String], Set[[String, Symbol]], Hash[String, String], bool]
     def read_kernels_raises(checked, facts, writer)
       texts = checked.to_h { |path| [path, code_text(path)] }
       given = facts.patches.flat_map { _1.defined_methods + _1.library_methods }
       given += (facts.outside || []).map(&:namespace).select { _1.kind == "module" }.flat_map(&:defined_methods)
       whole = other_texts(checked).merge(texts)
       names = Raises.free(whole) - given.map(&:name)
-      return [names, Set.new, texts] if names.empty?
+      return [names, Set.new, texts, false] if names.empty?
 
       booted = (facts.namespaces + (facts.outside || []).map(&:namespace)).to_set(&:name)
       lent = facts.read_from == "text" ? nil : Raises.lent(by_own_names(whole), facts.namespaces.to_set(&:name))
-      [names, writer.raising_owners(booted, Raises.lines(whole), lent), texts]
+      concerns = facts.read_from != "text" && Redefined.definitions(whole).none? { ClosedWorld.gives?(_1, "class_methods") }
+      asked = facts.read_from == "text" ? Set.new : facts.namespaces.to_set(&:name)
+      [names, writer.raising_owners(booted, Raises.lines(whole), lent, asked: asked), texts, concerns]
     end
 
     # What each module of the checked files can call on its self
@@ -3250,7 +3284,8 @@ module Sigfactory
     # Each method that Rails' helper_method writes into a controller's or
     # a mailer's HelperMethods module, with the method it calls: the
     # module's def is `controller.send(:name, ...)`, so it returns what the
-    # controller's method of the name returns. That holds where a shipped
+    # controller's method of the name returns, its own or the one of a
+    # concern that it includes. That holds where a shipped
     # contract that forwards helper_method stands; elsewhere each such
     # method is in the second hash, with why it is not followed.
     # @rbs facts: Facts
@@ -3262,11 +3297,34 @@ module Sigfactory
         helpers = facts.namespace("#{owner}::HelperMethods") or next
         names = helpers.defined_methods.reject { _1.singleton || helpers.gem_method?(_1) }.map(&:name).to_set
         view.helper_methods.each do |method|
-          found[["::#{owner}::HelperMethods", method.name]] = ["::#{owner}", method.name] if names.include?(method.name)
+          found[["::#{owner}::HelperMethods", method.name]] = ["::#{definer(facts, owner, method.name) || owner}", method.name] if names.include?(method.name)
         end
       end
       why = Contracts.unforwarded(@contracts, facts.bodies, HELPER_METHOD) or return [found, {}]
       [{}, found.transform_values { why }]
+    end
+
+    # The app's class or module whose def an object of the class runs for the
+    # name: the class itself, then what it includes, the last included first,
+    # then the class above it. nil where a module or a class outside the app
+    # stands ahead, since the facts do not hold all of its methods, and where a
+    # prepended one does.
+    # @rbs facts: Facts
+    # @rbs owner: String
+    # @rbs name: String
+    #: (Facts, String, String) -> String?
+    def definer(facts, owner, name)
+      space = facts.namespace(owner) or return
+      return unless space.prepends.empty?
+      return owner if space.defined_methods.any? { !_1.singleton && _1.name == name }
+
+      space.includes.each do |mixin|
+        mixed = facts.namespace(mixin) or return
+        return unless mixed.prepends.empty?
+        return mixin if mixed.defined_methods.any? { !_1.singleton && _1.name == name }
+      end
+      above = space.superclass or return
+      definer(facts, above.delete_prefix("::"), name)
     end
 
     # The library method that writes the class methods of current_forwards.
@@ -3330,7 +3388,9 @@ module Sigfactory
     CURRENT_NIL = %w[nil NilClass ::NilClass].freeze #: Array[String]
 
     # An arm that a mark can go with: one plain class.
-    CURRENT_CLASS = /\A::[A-Z]\w*(::[A-Z]\w*)*\z/ #: Regexp
+    # A class, or a model's record as it is before a save, such as
+    # `::Session & ::Session::_Unsaved`, which `create!` gives.
+    CURRENT_CLASS = /\A(::[A-Z]\w*(?:::[A-Z]\w*)*)(?: & \1::_Unsaved)?\z/ #: Regexp
 
     # The hidden signature for the CurrentAttributes readers, and the
     # reader rows marked with it, from the reader decisions
@@ -3364,7 +3424,7 @@ module Sigfactory
     def self.current_plain(type)
       return type unless type.include?(CURRENT_PREFIX)
 
-      type.gsub(/\((::[\w:]+) & #{CURRENT_PREFIX}\w+\)/, '\1').gsub(/\(#{CURRENT_PREFIX}\w+ & (::[\w:]+)\)/, '\1').gsub(/ & #{CURRENT_PREFIX}\w+|#{CURRENT_PREFIX}\w+ & /, "")
+      type.gsub(/\((::[\w:]+(?: & ::[\w:]+::_Unsaved)?) & #{CURRENT_PREFIX}\w+\)/, '\1').gsub(/\(#{CURRENT_PREFIX}\w+ & (::[\w:]+(?: & ::[\w:]+::_Unsaved)?)\)/, '\1').gsub(/ & #{CURRENT_PREFIX}\w+|#{CURRENT_PREFIX}\w+ & /, "")
     end
 
     # The decisions with every method, variable, and parameter whose type
@@ -4247,73 +4307,48 @@ module Sigfactory
       [names, any.find { !safer.key?(_1) } || any.first, own]
     end
 
-    # A name no writer has: some call may reach any writer.
-    ANY_WRITER = "*=" #: String
+    # The name of the value that a writer made by attr_writer takes, which
+    # Ruby leaves unnamed.
+    STORED = "value" #: String
 
-    # Research (SIGFACTORY_WRITER_CALLS, under the closed-world premise):
-    # the attribute writers that store nothing, since no code calls them.
-    # The premise takes code outside the checked files as absent, as it
-    # does for public parameters. A writer counts only on a plain class,
-    # which inherits from nothing outside the app and mixes nothing in, so
-    # no library calls it by name, as Active Model's mass assignment does.
-    # It stores nothing where no checked file calls its name (with a
-    # receiver or not, in a multiple write or an operator write), no symbol
-    # or string names it, no send by a computed name may hand one value to
-    # it, and no file the check does not read writes it.
-    # @rbs attributes: Array[[String, String]]
-    # @rbs checked: Array[String]
-    # @rbs names: Array[Parameters::Name]
-    # @rbs facts: Facts
-    #: (Array[[String, String]], Array[String], Array[Parameters::Name], Facts) -> Array[[String, String]]
-    def uncalled_writers(attributes, checked, names, facts)
-      return [] if names.any? { %w[dynamic public].include?(_1.how) && (_1.passes.nil? || _1.passes == 1) }
-
-      texts = checked.map { code_text(_1) }
-      outlines = texts.flat_map { Outline.of(_1, hooks: HOOKS) }
-      written = Set.new #: Set[String]
-      texts.each do |text|
-        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
-        nodes.each do |node|
-          nodes.concat(node.compact_child_nodes)
-          case node
-          when Prism::CallNode
-            written << node.name.to_s
-            # A send or a method object by a name the text does not give
-            # may reach the writer with one value.
-            first = node.arguments&.arguments&.first
-            by_name = Parameters::BY_NAME.include?(node.name.to_s) &&
-                      !first.is_a?(Prism::SymbolNode) && !first.is_a?(Prism::StringNode)
-            # A string run as code may call it where no node shows.
-            written << ANY_WRITER if by_name || ClosedWorld::STRING_EVALS.include?(node.name)
-          when Prism::CallTargetNode then written << node.name.to_s
-          when Prism::CallOperatorWriteNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode then written << node.write_name.to_s
-          end
-        end
-      end
-      unread = unread_writes(checked)
-      attributes.select do |owner, variable|
-        writer = "#{variable.delete_prefix("@")}="
-        short = owner.delete_prefix("::")
-        mine = outlines.select { _1.name == short }
-        booted = facts.namespaces.find { _1.name == short }
-        plain = !mine.empty? && mine.all? { _1.kind == "class" && _1.superclass.nil? && _1.includes.empty? && _1.extends.empty? } &&
-                (booted.nil? || ([nil, "Object"].include?(booted.superclass) && booted.includes.empty? && booted.extends.empty? && booted.prepends.empty?))
-        plain && !written.include?(writer) && !written.include?(ANY_WRITER) && !unread.include?(writer) &&
-          names.none? { %w[symbol string].include?(_1.how) && _1.name == writer }
-      end
+    # Why each writer that stays open does, by its class and the variable.
+    # @rbs decisions: Array[Parameters::Decision]
+    #: (Array[Parameters::Decision]) -> Hash[[String, String], String]
+    def self.open_writers(decisions)
+      decisions.reject(&:type).to_h { [[_1.owner, "@#{_1.method.delete_suffix("=")}"], _1.reason.to_s] }
     end
 
-    # The names of the attribute writers that a file the check does not
-    # read may call: `x =` after a dot, or `x=` as a symbol or a string.
-    # @rbs checked: Array[String]
-    #: (Array[String]) -> Set[String]
-    def unread_writes(checked)
-      found = Set.new #: Set[String]
-      other_texts(checked).each_value do |text|
-        text.scan(/\.\s*([a-z_][a-zA-Z0-9_]*)\s*(?:=(?![=~>])|,)/) { found << "#{Regexp.last_match(1)}=" }
-        text.scan(/[:"']([a-z_][a-zA-Z0-9_]*)=/) { found << "#{Regexp.last_match(1)}=" }
+    # The reason of a variable or of a reader that a writer keeps untyped, with
+    # why the writer is open.
+    # @rbs reason: String?
+    # @rbs owner: String
+    # @rbs why: Hash[[String, String], String]
+    #: (String?, String, Hash[[String, String], String]) -> String?
+    def self.with_writer(reason, owner, why)
+      return reason if reason.nil? || why.empty?
+
+      writer, name = reason.match(/an attribute writer on (\S+) can store other values in (@\w+), so/)&.captures
+      return reason.sub(", so", ": #{why[[writer, name]].to_s[/\A.*?(?=, so sigfactory|\z)/]}, so") if why.key?([writer.to_s, name.to_s])
+
+      name = reason[/\Ait is Ruby's attribute reader of (@\w+), for which sigfactory decides no type,/, 1].to_s
+      why.key?([owner, name]) ? "it is Ruby's attribute reader of #{name}, which stays untyped: #{why[[owner, name]]}" : reason
+    end
+
+    # The attribute writers that stay open, and what the others store, from
+    # the types that the calls of each pass to it: one write of the variable,
+    # at the place of the attribute, or none where no call reaches the writer.
+    # @rbs decisions: Array[Parameters::Decision]
+    # @rbs attributes: Hash[[String, String], [String, Integer]]
+    #: (Array[Parameters::Decision], Hash[[String, String], [String, Integer]]) -> [Array[[String, String]], Array[Results::Assignment]]
+    def self.stored(decisions, attributes)
+      settled = decisions.select { _1.type || _1.reason.to_s.start_with?(Parameters::UNREACHED) }.to_h { [[_1.owner, "@#{_1.method.delete_suffix("=")}"], _1.type] } #: Hash[[String, String], String?]
+      writes = settled.filter_map do |(owner, name), type|
+        next if type.nil?
+
+        path, line = attributes.fetch([owner, name])
+        Results::Assignment.new(path:, line:, owner:, name:, type:, input: nil, within: "#{name.delete_prefix("@")}=", singleton: false, built: false)
       end
-      found
+      [attributes.keys - settled.keys, writes]
     end
 
     # The app's files with code that the checker does not read: the ones the
@@ -4536,12 +4571,30 @@ module Sigfactory
       modules = writer.own_modules
       related = writer.related_classes(overrides.loose, overrides.unread)
       ancestors = writer.ancestor_classes
-      attributes = checked.flat_map do |path|
+      # Each attribute writer, with the first line that spells the attribute.
+      attribute_places = {} #: Hash[[String, String], [String, Integer]]
+      checked.each do |path|
         text = code_text(path)
-        Outline.attribute_writers(text, hooks: HOOKS)
+        Outline.attribute_writers(text, hooks: HOOKS).each do |owner, name|
+          attribute_places[[owner, name]] ||= [path, text.each_line.find_index { _1.match?(/\battr.*\b#{name.delete_prefix("@")}\b/) }.to_i + 1]
+        end
       end
-      shown_writers = attributes
-      attributes -= uncalled_writers(attributes, checked, names, facts) if ENV["SIGFACTORY_WRITER_CALLS"] == "1"
+      attributes = attribute_places.keys
+      generated, publics = publics.partition { writer.stores?(_1) && attribute_places.key?([_1.owner, "@#{_1.name.delete_suffix("=")}"]) }
+      generated.map! { _1.with(parameters: [Facts::Parameter.new(kind: "req", name: STORED)]) }
+      keyed_writers = KeyedWriters.new(checked.to_h { [_1, code_text(_1)] }.merge(unseen, read_pages.to_h { [_1.path, _1.text] }), mixed: writer.mixed) if (generated + publics).any? { _1.name.end_with?("=") }
+      around = (generated + publics).select { _1.name.end_with?("=") }.to_h do |method|
+        holders = method.name.start_with?("self.") ? [] : [method.owner, *method.callers].map { _1.delete_prefix("::") }.uniq #: Array[String]
+        [[method.owner, method.name], writer.around(holders)]
+      end #: Hash[[String, String], [Array[String], Array[String]]]
+      # Not on yet: a hash may still reach a writer in forms that KeyedWriters does not see.
+      stored_writers = ENV["SIGFACTORY_STORED_WRITERS"] == "1"
+      open_writers = lambda do |methods, calls|
+        next methods unless keyed_writers
+        next keyed_writers.opened(methods, calls, around) if stored_writers
+
+        methods.map { |method| method.open || !method.name.end_with?("=") ? method : method.with(open: "Ruby or a library calls #{method.name} by its form") }
+      end #: ^(Array[Parameters::Method], Array[Parameters::Call]) -> Array[Parameters::Method]
       forwards, unforwarded = helper_forwards(facts)
       class_forwards, class_unforwarded = current_forwards(facts)
       delegations = checked.flat_map do |path|
@@ -4743,7 +4796,7 @@ module Sigfactory
         one.names.nil? && Outline::WRITER_MACROS.include?(one.label) &&
           (one.singleton != false || one.owners.nil? || one.owners.empty? || one.owners.any? { ClassState.on_classes?(reached_hosts, _1) })
       end
-      unshown = Workspace.with_every(Workspace.made_writers(every_text, shown_writers, facts, at_boot), everywhere)
+      unshown = Workspace.with_every(Workspace.made_writers(every_text, attribute_places.keys, facts, at_boot), everywhere)
       # A Binding writes a local by its name, from any file (FrameWrites).
       outside = library(facts, texts.keys)
       every, unread = framed(texts, apart, facts)
@@ -4751,11 +4804,12 @@ module Sigfactory
       seen_sends = sends_seen(every.merge(unseen), by_name, outside)
       names = Parameters.settled(names, seen_sends)
       page_names = page_names.flat_map { |name| seen_sends.names.key?([name.path, name.line]) && %w[dynamic public].include?(name.how) ? page_names.take(0) : [name] }
+      all = every.merge(unseen)
+      renamed = Elsewhere.renamed(all)
       unshared = @closed_world ? unshared_objects(writer, facts, said, unseen, seen_sends.names) : {} #: Hash[[String, bool], UnsharedObjects::Kept]
       publics = open_to_all.call(unshared.reject { |_, held| held.thrown }.keys.to_set { |owner, own| [owner.delete_prefix("::"), own] }) unless unshared.empty?
       unless plain? && unseen.empty?
-        all = every.merge(unseen)
-        unread_calls = Elsewhere.new(unseen, settled: seen_sends.reads, own_new: all.any? { |path, text| Elsewhere.own_new?(path, text) }, renamed: Elsewhere.renamed(all))
+        unread_calls = Elsewhere.new(unseen, settled: seen_sends.reads, own_new: all.any? { |path, text| Elsewhere.own_new?(path, text) }, renamed: renamed)
       end
       macro_sends = macro_sends.merge(seen_sends.names) { |_, one, other| one | other }
       named = {} #: Hash[[String, Integer], String]
@@ -4775,7 +4829,8 @@ module Sigfactory
       handing = undelegated ? {} : delegate_takes(delegations, methods, writer, facts, apart.merge(texts)) #: Hash[[String, String], String]
       handing = handing.merge(helper_takes(forwards, methods, writer, facts, apart.merge(texts)))
       bodies = Needs.new(texts, ->(_, _) { [] }, others: apart.values)
-      takers = Workspace.following(bodies, takers)
+      classes_handed = HandedClasses.new(every)
+      takers = Workspace.following(bodies, takers).map { classes_handed.opening(_1) }
       publics = Workspace.following(bodies, publics)
       # What runs a job or a mailer's action is written on its class
       # (Performed), in a page as in a file.
@@ -5138,6 +5193,12 @@ module Sigfactory
           sets = sets_of.call(still) if still != kept
           kept = still
         end
+        public_rows = @closed_world ? Parameters.decide_public(open_writers.(publics, reached + paged), reached + paged, names + page_names, unread_words.merge(unchecked), defaults: literals, kept: unshared) : [] #: Array[Parameters::Decision]
+        # What Ruby's own writers store is what the calls of them pass.
+        stores = generated.empty? ? [] : Parameters.decide_public(open_writers.(generated, reached + paged), reached + paged, names + page_names, unread_words.merge(unchecked)) #: Array[Parameters::Decision]
+        attributes, stored = Workspace.stored(stores, attribute_places)
+        assignments += stored
+        seen = [results, reached, assignments]
         variables = Results.variables(assignments, declared: known, modules: modules, settled: settled, related: related, attributes: attributes, reads: reads, before: decisions.variables, unchecked: unchecked,
                                       ancestors: ancestors, hosted: reached_hosts, mixins: hierarchy)
         variables = Results.with_concerns(variables, assignments, concerns, hierarchy, known, attributes:, unchecked:, ancestors:, reads:, before: decisions.variables)
@@ -5154,8 +5215,10 @@ module Sigfactory
         variables = Workspace.set_writes(variables, unshown, related, by: "the writer that a call makes")
         variables = Workspace.set_writes(variables, rooted, by: "a method of every object")
         variables = Workspace.mixed_writes(variables, assignments, mixins, modules, writers: attributes)
+        open_why = Workspace.open_writers(stores)
+        variables = variables.map { |row| row.type ? row : row.with(reason: Workspace.with_writer(row.reason, row.owner, open_why)) } unless open_why.empty?
         shown_writes = assignments.map { [_1.owner.to_s.delete_prefix("::"), _1.name, "#{_1.path}:#{_1.line}", _1.type] } + attributes.map { |owner, name| [owner.delete_prefix("::"), name, "an attribute writer of #{owner}", nil] } #: Array[[String, String, String, String?]]
-        variables = Placed.settle(variables, shown_writes, reached_hosts, placed)
+        variables = Placed.agreed(Placed.settle(variables, shown_writes, reached_hosts, placed), reached_hosts)
         variables = ClassState.reached(variables, assignments, reached_hosts)
         variables = ClassState.decide(variables, assignments, class_state, sets: [sets, ClassState.landing(reached_hosts, unshown)], any_writer:, hierarchy: reached_hosts)
         found = Results::Decisions.new(
@@ -5165,8 +5228,7 @@ module Sigfactory
                                    writers: kept_arguments) + current_rows,
           variables: variables,
           parameters: Parameters.decide(takers, reached + paged, names + page_names, elsewhere: unread_calls, unchecked: unchecked,
-                                                                     fitted: fitted, defaults: literals, kept: unshared) +
-                      (@closed_world ? Parameters.decide_public(publics, reached + paged, names + page_names, unread_words.merge(unchecked), defaults: literals, kept: unshared) : []) +
+                                                                     fitted: fitted, defaults: literals, kept: unshared) + public_rows +
                       (performed ? performed.decide(reached + paged, names + page_names, unread_words.merge(unchecked), unchecked, literals) : []),
           interfaces: [],
           blocks: decisions.blocks,
@@ -5175,6 +5237,7 @@ module Sigfactory
         found = found.with(methods: found.methods.map { |row| (takes = row.singleton ? nil : handing[[row.owner, row.name]]) ? row.with(takes:) : row },
                            parameters: found.parameters.reject { handing.key?([_1.owner, _1.method]) } + delegate_rests(delegations, handing, undelegated, writer))
         found = found.with(methods: with_supers(found.methods, results, supers, facts)) unless supers.empty?
+        found = found.with(methods: found.methods.map { |row| row.type ? row : row.with(reason: Workspace.with_writer(row.reason, row.owner, open_why)) }) unless open_why.empty?
         unless reasons.empty?
           withheld = {} #: Hash[[String, String, bool], String]
           results.each do |row|
@@ -6904,7 +6967,7 @@ module Sigfactory
     KEYED_SWITCHES = %w[
       SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS
       SIGFACTORY_IVAR_MEMO SIGFACTORY_LEDGER
-      SIGFACTORY_RESULT_FLOW SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_WRITER_CALLS
+      SIGFACTORY_RESULT_FLOW SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STORED_WRITERS
       SIGFACTORY_COLLECTION_WRITES SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_LITERAL_RESULTS
     ].freeze #: Array[String]
 

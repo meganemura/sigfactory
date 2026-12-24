@@ -92,18 +92,22 @@ module Sigfactory
       when Prism::SymbolNode, Prism::InterpolatedSymbolNode then "::Symbol"
       when Prism::TrueNode, Prism::FalseNode then "bool"
       when Prism::NilNode then "nil"
+      # What stands in it may be in doubt, and its class is not.
+      when Prism::ArrayNode then "::Array[untyped]"
+      when Prism::HashNode then "::Hash[untyped, untyped]"
       end
     end
 
     # The call with nothing left of what the checker said of its arguments
-    # but the literals.
+    # but the literals, and self, whose class the text gives
+    # (SelfArguments) and no local changes.
     # @rbs call: Parameters::Call
     # @rbs literals: [Hash[Integer, String], Hash[String, String]]
     #: (Parameters::Call, [Hash[Integer, String], Hash[String, String]]) -> Parameters::Call
     def self.kept(call, literals)
       places, keys = literals
       call.with(
-        arguments: call.arguments.each_with_index.map { |(node, _), at| [node, places.fetch(at, "untyped")] },
+        arguments: call.arguments.each_with_index.map { |(node, type), at| [node, places.fetch(at, node == "self" ? type : "untyped")] },
         keywords: call.keywords.to_h { |key, _| [key, keys.fetch(key, "untyped")] }
       )
     end

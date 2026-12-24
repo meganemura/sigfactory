@@ -457,7 +457,7 @@ def self.check_scripts = @check_scripts
         required = asked["outside"] || [] #: Array[String]
         outside = outside(root, required, bundled)
         texts = bundled.select { |_, runs| runs }.keys | outside
-        facts[:library_calls] = (_ = library_calls(sent, texts)) unless sent.empty?
+        facts[:library_calls] = (_ = library_calls(sent, texts, LibraryCache.new(cache))) unless sent.empty?
         facts[:library_runs] = library_runs(taking(namespaces) | checked, texts | other_library_files(root), LibraryCache.new(cache)) if checked
         facts[:inputs] = inputs.and(root, unpinned(root, required, outside)).to_h
       end
@@ -2355,13 +2355,21 @@ def self.check_scripts = @check_scripts
         # run, key by key (RequestWrites), so it is not asked here.
         none = [] #: Array[String]
         summary = summary.transform_values { |rows| rows.transform_values { _1.merge("writes" => none) } }
+        # Whether a text hands a shared module to another object is asked of
+        # every text of the app on each run (Workspace#handed_concerns), since
+        # tests and pages are no input of the facts.
+        observed = observed.merge("shared" => shared(dispatched, root))
         reads = RouteReach.held(summary, observed, calls.merge("writes" => false), direct:)
         reads = reads.transform_values { |list| list.map { (_1.fetch("key") || "").match?(KEY) || _1["reason"] ? _1 : _1.merge("reason" => "the key is no plain name") } }
         parents = owners.to_h { [_1, parent(_1, root)] } #: Hash[String, String?]
         classes = summary.fetch("classes")
         # A class that defines params itself keeps its own.
         writable = parents.keys.reject { classes.dig(_1, "methods")&.key?("params") || classes.dig(_1, "methods")&.key?("params=") }
-        RouteReach.typed(reads, parents, writable).sort.map do |owner, keys|
+        # Any controller may hold a shared module, so one controller or one
+        # module with params of its own keeps them all as they are.
+        own = [*classes.slice(*parents.keys).values, *summary.fetch("modules").values].any? { |entry| %w[params params=].any? { entry.fetch("methods").key?(_1) } }
+        writable += observed.fetch("shared").keys unless own
+        RouteReach.typed(reads, parents, writable, above: above(owners, observed.fetch("shared").keys)).sort.map do |owner, keys|
           { "controller" => owner, "names" => keys.sort.flat_map { [":#{_1}", "\"#{_1}\""] }.join(" | "),
             "parameters" => "#{PARAMETERS}::#{owner.gsub("::", "_")}" }
         end
@@ -2529,6 +2537,49 @@ def self.check_scripts = @check_scripts
         wrapper = options && options.format.any? ? options.name&.to_s : nil
         helpers = klass.respond_to?(:_helper_methods) ? klass._helper_methods : [] #: untyped
         { "ancestors" => ancestors, "modules" => modules, "wrapper" => wrapper, "helpers" => helpers.map(&:to_s) }
+      end
+
+      # The modules of the app that the dispatched controllers include and
+      # that nothing but a controller holds, each with the methods of it that
+      # a library ancestor of a controller defines too, which a library may
+      # call by name.
+      # @rbs dispatched: Hash[String, Hash[String, untyped]]
+      # @rbs root: String
+      #: (Hash[String, Hash[String, untyped]], String) -> Hash[String, Array[String]]
+      def self.shared(dispatched, root)
+        metal = Object.const_get("ActionController::Metal") #: untyped
+        everything = ObjectSpace.each_object(Class).to_a #: Array[untyped]
+        owners = dispatched.values.flat_map { _1.fetch("ancestors") }.to_set
+        dispatched.values.flat_map { _1.fetch("modules") }.uniq.sort.filter_map do |name|
+          mod = Object.const_get(name) #: untyped
+          holders = everything.select { |klass| Reflect.ancestors_of(klass).include?(mod) }
+          # A controller that no route names has reads that no route settles.
+          next unless holders.all? { |klass| Reflect.ancestors_of(klass).include?(metal) && (!own?(klass, root) || owners.include?(Reflect.ask(klass, :name))) }
+
+          defined = Reflect.ask(mod, :instance_methods, false) + Reflect.ask(mod, :private_instance_methods, false)
+          library = holders.flat_map { Reflect.ancestors_of(_1) }.uniq.reject { own?(_1, root) }
+          [name, defined.select { |method| library.any? { Reflect.ask(_1, :method_defined?, method, false) || Reflect.ask(_1, :private_method_defined?, method, false) } }.map(&:to_s).sort]
+        end.to_h
+      end
+
+      # Where Ruby looks for a method after each of the app's controllers and
+      # of the modules they share, among those. A module's code runs on a
+      # controller, so the classes that all of its controllers have stand
+      # above it.
+      # @rbs owners: Array[String]
+      # @rbs shared: Array[String]
+      #: (Array[String], Array[String]) -> Hash[String, Array[String]]
+      def self.above(owners, shared)
+        known = owners.to_set | shared
+        lines = owners.to_h do |name|
+          klass = Object.const_get(name) #: untyped
+          [name, Reflect.ancestors_of(klass).filter_map { |one| Reflect.ask(one, :name) if known.include?(Reflect.ask(one, :name)) }]
+        end #: Hash[String, Array[String]]
+        modules = shared.to_h do |name|
+          after = lines.values.select { _1.include?(name) }.map { |line| line.drop(line.index(name).to_i + 1) }
+          [name, after.reduce { |common, line| common & line } || []]
+        end
+        lines.transform_values { _1.drop(1) }.merge(modules)
       end
 
       # The methods each class of the app defines that a library ancestor
@@ -3980,38 +4031,71 @@ def self.check_scripts = @check_scripts
     # either (LibraryCalls, GivenNames.asked). The answers for one name hold
     # the calls of every method asked by it, so the last kind is read apart,
     # and widens no answer of the others.
+    #
+    # Reading the texts took 19 s on the shop, so the answers are kept under
+    # all the texts, the asked methods, and sigfactory's own code. What they
+    # take from the classes of the process stands beside them and is looked up
+    # again: an app gains a class more often than one above an asked class.
     # @rbs asked: Array[String]
     # @rbs files: Array[String]
-    #: (Array[String], Array[String]) -> Hash[String, Array[Array[String?]?]]
-    def self.library_calls(asked, files)
+    # @rbs cache: LibraryCache
+    #: (Array[String], Array[String], ?LibraryCache) -> Hash[String, Array[Array[String?]?]]
+    def self.library_calls(asked, files, cache = LibraryCache.new)
       require_relative "library_calls"
+      return {} if asked.empty?
+
       selves = Class.ancestors.filter_map { Namespaces::MODULE_NAME.bind_call(_1)&.split("::")&.last }.to_set
+      # Many files of sigfactory read the texts, so each of them counts.
+      key = LibraryCache.key(__FILE__)
+      Dir[File.join(__dir__.to_s, "**/*.rb")].sort.each { LibraryCache.add(key, File.binread(_1)) }
+      LibraryCache.add(key, selves.sort.join(" "))
+      files.each { LibraryCache.add(key, File.binread(_1)) }
       texts = files.lazy.map { File.read(_1, encoding: "UTF-8") }
+      of_either, of_one = asked.partition { _1.include?("*") }
+      { "library_calls" => of_one, "library_calls_of_either" => of_either }.reject { |_, methods| methods.empty? }.map do |name, methods|
+        digest = key.dup
+        methods.each { LibraryCache.add(digest, _1) }
+        kept = cache.read(name, digest.hexdigest) #: [Hash[String, Hash[String, Array[String]]], Hash[String, Array[Array[String?]?]]]?
+        if kept
+          loaded = kept.first.empty? ? {} : superclasses #: Hash[String, Array[String]]
+          next kept.last if kept.first.all? { |written, held| ClassesAbove.held(loaded, written) == held }
+        end
+
+        classes = ClassesAbove.new(texts, superclasses)
+        answers = calls_among(methods, texts, selves, classes)
+        cache.write(name, digest.hexdigest, [classes.looked_up, answers])
+        answers
+      end.reduce({}, :merge)
+    end
+
+    # The same for methods whose answers may widen one another, from the
+    # texts.
+    # @rbs methods: Array[String]
+    # @rbs texts: Enumerable[String]
+    # @rbs selves: Set[String]
+    # @rbs classes: ClassesAbove
+    #: (Array[String], Enumerable[String], Set[String], ClassesAbove) -> Hash[String, Array[Array[String?]?]]
+    def self.calls_among(methods, texts, selves, classes)
       sends = LibraryCalls::SENDS | LibraryCalls.renames(texts)
       tables = LibraryCalls.tables(texts)
       injectors = LibraryCalls.injectors(texts)
-      asked.partition { !_1.include?("*") }.reject(&:empty?).map do |methods|
-        names = {} #: Hash[String, Array[String]]
-        lines = {} #: Hash[String, Array[Array[String]]]
-        named = methods.to_h do |method|
-          owner, kind, name = method.partition(/[.#*]/)
-          names[name] = (names[name] || []) | { "." => [owner], "#" => [LibraryCalls::OBJECTS] }.fetch(kind, [owner, LibraryCalls::OBJECTS])
-          (lines[name] ||= []) << owner.split("<") if kind == "#"
-          [method, name]
-        end
-        found = names.transform_values { Set.new } #: Hash[String, Set[Array[String?]?]]
-        values = LibraryValues.of(texts, names.keys)
-        about = LibraryCalls.about(values)
-        above = {} #: Hash[String, ClassesAbove::Related?]
-        if lines.each_value.any? { |each| each.all? { _1.size > 1 } }
-          classes = ClassesAbove.new(texts, superclasses)
-          above = lines.transform_values { classes.related(_1) }
-        end
-        texts.each do |text|
-          LibraryCalls.in(text, names, selves, sends, values, about, tables, injectors, above).each { |name, passed| found.fetch(name).merge(passed) }
-        end
-        named.transform_values { |name| found.fetch(name).sort_by(&:to_json) }
-      end.reduce({}, :merge)
+      names = {} #: Hash[String, Array[String]]
+      lines = {} #: Hash[String, Array[Array[String]]]
+      named = methods.to_h do |method|
+        owner, kind, name = method.partition(/[.#*]/)
+        names[name] = (names[name] || []) | { "." => [owner], "#" => [LibraryCalls::OBJECTS] }.fetch(kind, [owner, LibraryCalls::OBJECTS])
+        (lines[name] ||= []) << owner.split("<") if kind == "#"
+        [method, name]
+      end
+      found = names.transform_values { Set.new } #: Hash[String, Set[Array[String?]?]]
+      values = LibraryValues.of(texts, names.keys)
+      about = LibraryCalls.about(values)
+      above = {} #: Hash[String, ClassesAbove::Related?]
+      above = lines.transform_values { classes.related(_1) } if lines.each_value.any? { |each| each.all? { _1.size > 1 } }
+      texts.each do |text|
+        LibraryCalls.in(text, names, selves, sends, values, about, tables, injectors, above).each { |name, passed| found.fetch(name).merge(passed) }
+      end
+      named.transform_values { |name| found.fetch(name).sort_by(&:to_json) }
     end
 
     # The methods of the app's own that take an argument and that code outside
@@ -6673,6 +6757,9 @@ def self.check_scripts = @check_scripts
 
         found = Kernel.instance_method(:method).bind_call(kind, :new)
         found.owner.equal?(Class) || (name == "ActiveSupport::SafeBuffer" && found.source_location.nil?)
+      rescue NameError
+        # Ruby takes `new` away from the classes of `nil` and `Encoding::UTF_8`.
+        false
       end
 
       # For each of the held constants whose name a module outside the app's

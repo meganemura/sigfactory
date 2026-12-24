@@ -114,6 +114,17 @@ class RaisesTest < Minitest::Test
     ], calls
   end
 
+  # Active Support runs the block of `class_methods` in the module
+  # ClassMethods of the concern.
+  def test_a_def_of_class_methods_is_of_the_concerns_module
+    owners = ->(text, concerns: true) { Sigfactory::Raises.calls(text, concerns: concerns).map { [_1.owner, _1.own] } }
+    text = "module Scoped\n  class_methods do\n    def one = raise\n  end\nend"
+    assert_equal [["Scoped::ClassMethods", false]], owners.(text)
+    assert_empty owners.(text, concerns: false)
+    ["class_methods { def one = raise }", "module Scoped\n  class << self\n    class_methods { def one = raise }\n  end\nend", "module Scoped\n  other.class_methods { def one = raise }\nend",
+     "module Scoped\n  class_methods(1) { def one = raise }\nend", "module Scoped\n  included { def one = raise }\nend"].each { |other| assert_empty owners.(other), other }
+  end
+
   def test_the_column_counts_characters
     assert_equal [[2, 18]], Sigfactory::Raises.calls("class Q\n  def get = \"é\" || raise\nend\n").map { [_1.line, _1.column - 1] }
   end

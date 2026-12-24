@@ -166,6 +166,29 @@ module Sigfactory
       end
     end
 
+    # The rows with each variable of a module untyped where a class or a
+    # module that holds the module gives the variable another type. RBS keeps
+    # one type for a variable along all of the ancestors, and an open module
+    # takes in writes that its known hosts do not see (settle), so the two
+    # can part. The host keeps its own, which holds on its objects.
+    # @rbs variables: Array[Results::Variable]
+    # @rbs hierarchy: Receivers::Hierarchy
+    #: (Array[Results::Variable], Receivers::Hierarchy) -> Array[Results::Variable]
+    def self.agreed(variables, hierarchy)
+      typed = variables.filter_map { |row| (type = row.type) && [[row.owner.delete_prefix("::"), row.name], Results.arms(type).sort] }.to_h #: Hash[[String, String], Array[String]]
+      variables.map do |row|
+        owner = row.owner.delete_prefix("::")
+        next row unless row.type && hierarchy.modules.include?(owner)
+
+        seen = Set[owner]
+        queue = [owner]
+        queue.each { |name| (hierarchy.hosts.fetch(name, []) + hierarchy.below.fetch(name, [])).each { queue << _1 if seen.add?(_1) } }
+        mine = typed.fetch([owner, row.name])
+        other = queue.sort.find { typed.fetch([_1, row.name], mine) != mine } or next row
+        row.with(type: nil, reason: "#{other}, which holds the module, gives #{row.name} another type, and RBS keeps one for both, so sigfactory leaves the module's untyped")
+      end
+    end
+
     # Whether a type names classes and nil alone, so it says the same on any
     # object. self does not, and what a collection holds may change later.
     # @rbs type: String?

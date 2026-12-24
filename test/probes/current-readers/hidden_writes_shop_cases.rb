@@ -13,6 +13,7 @@ FORMS = {
   "a reset whose value is dropped (right)" => [OWN, serve.("    if true\n      NowN.reset\n      NowN.shopper_n = BuyerN.new\n    end\n"), "<p>Now playing</p>", "1"],
   "a read in a template (right)" => [OWN, DESK, "<%= NowN.shopper_n&.badge_n %>", "1"],
   "prose that names the class (right)" => [OWN, serve.("    _said = \"NowN playing\"\n"), nil, "1"],
+  "a page whose text holds the name of the class (right)" => [OWN, serve.("    return badge\n"), "<h2>NowN</h2>", "1"],
   "a write in a template" => [OWN, DESK, "<% NowN.shopper_n = OddN.new %>", ":odd"],
   "a write in a template through a string" => [OWN, DESK, "<% \"NowN\".constantize.shopper_n = OddN.new %>", ":odd"],
   "set in a template" => [OWN, DESK, "<% NowN.set(shopper_n: OddN.new) { DeskN.new.badge } %>", ":odd"],

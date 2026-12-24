@@ -63,6 +63,51 @@ class RouteParametersTest < Minitest::Test
     end
   end
 
+  # A concern's method runs on each controller that includes it, so its read
+  # holds only where every route of all of them gives the key.
+  def test_a_concern_reads_the_key_that_all_its_controllers_get
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
+      config = File.join(dir, "config/application.rb")
+      File.write(config, File.read(config).sub('require "rails"', "require \"rails\"\nrequire \"action_controller/railtie\""))
+      FileUtils.mkdir_p(File.join(dir, "app/controllers/concerns"))
+      File.write(File.join(dir, "config/routes.rb"), <<~'ROUTES')
+        Rails.application.routes.draw do
+          resources :parcels, only: [] do
+            resources :stamps, only: [:show, :index]
+            resources :labels, only: :index
+          end
+        end
+      ROUTES
+      File.write(File.join(dir, "app/controllers/concerns/parcel_scoped.rb"), <<~'APP')
+        module ParcelScoped
+          private
+
+          def parcel_code = params[:parcel_id]
+
+          def own_code = params[:id]
+        end
+      APP
+      %w[Stamps Labels].each do |name|
+        File.write(File.join(dir, "app/controllers/#{name.downcase}_controller.rb"), <<~APP)
+          class #{name}Controller < ActionController::Base
+            include ParcelScoped
+
+            def index = head(:ok)
+          end
+        APP
+      end
+      status, out, err = Shop.sigfactory(dir, "rbs")
+      assert_equal 0, status, out + err
+      scoped = File.read(File.join(dir, "sig/sigfactory/parcel_scoped.rbs"))
+      assert_match(/def params: \(\) -> ::Sigfactory::RouteParameters::ParcelScoped$/, scoped)
+      assert_match(/def parcel_code: \(\) .*-> ::String$/, scoped)
+      # Only one route of the two controllers gives :id.
+      refute_match(/def own_code: \(\) .*-> ::String/, scoped)
+    end
+  end
+
   # A write of the key on the way, here an Integer in a filter, keeps every
   # read of it as Parameters#[] gives it.
   def test_a_controller_that_writes_the_key_keeps_it_untyped
