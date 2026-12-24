@@ -874,13 +874,13 @@ module Sigfactory
       # What a decision holds for a method that gives back its argument.
       GIVEN: Array[String]
 
-      @handed: Hash[String, Array[[ [ String, String ], String ]]]?
-
       @facts: Facts
 
       @models: Hash[String, Model]
 
       @shared: Hash[String, Array[String]]
+
+      @nil_names: Set[String]?
 
       @model_class_methods: Array[[ String, String ]]?
 
@@ -908,7 +908,9 @@ module Sigfactory
 
       @routed: Set[String]
 
-      @controller_tests: Set[String]
+      @writer_chains: Array[[ Array[String], Array[String] ]]?
+
+      @handed: Hash[String, Array[[ [ String, String ], String ]]]?
 
       @mixing: Hash[String, Array[Facts::Namespace]]?
 
@@ -944,8 +946,6 @@ module Sigfactory
 
       @library: Hash[String, Facts::Outside]
 
-      @tested_routes: Array[String]?
-
       @record_hosts: Set[String]?
 
       @column_tags: Hash[bool, Hash[String, Integer]]
@@ -980,6 +980,10 @@ module Sigfactory
 
       @resting: Array[[ String, Contracts::Contract ]]
 
+      @controller_tests: Set[String]
+
+      @tested_routes: Array[String]?
+
       @booted: Set[String]
 
       @test_lines: Raises::Lines?
@@ -1011,8 +1015,6 @@ module Sigfactory
       @blocks: Hash[[ String, bool, String ], Array[String]]
 
       @parameters: Hash[[ String, String ], Hash[String, String]]
-
-      @writer_chains: Array[[ Array[String], Array[String] ]]?
 
       attr_reader files: Hash[String, String]
 
@@ -2363,6 +2365,11 @@ module Sigfactory
       # : (String, String) -> bool
       def reported?: (String, String) -> bool
 
+      # Whether a column of the name reads nil in some model.
+      # @rbs attribute: Facts::Attribute
+      # : (Facts::Attribute) -> bool
+      def nil_somewhere?: (Facts::Attribute) -> bool
+
       # Whether two or more models include the module named, and nothing
       # else does.
       # @rbs name: String
@@ -3237,6 +3244,10 @@ module Sigfactory
       # @rbs method: Facts::Method
       # : (Facts::Method) -> bool
       def pure_reader?: (Facts::Method) -> bool
+
+      # @rbs attribute: Facts::Attribute
+      # : (Facts::Attribute) -> bool
+      def nil_somewhere?: (Facts::Attribute) -> bool
 
       # The methods a contract gives a class Active Record made for a
       # model, or the model's own object, with their types

@@ -95,7 +95,7 @@ It reads the files in the rest of `sig/`, and never changes them.
 **Sora**: This time I wrote `@order.customer&.name`, and I fixed `note`.
 
 ```
-0 diagnostics (39 in the baseline)
+0 diagnostics (31 in the baseline)
 ```
 
 **Haru**: :ok:

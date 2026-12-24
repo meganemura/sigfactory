@@ -30,7 +30,8 @@ module Sigfactory
     # The classes of Ruby's own whose `new` gives a new class.
     MAKERS = %w[Struct].freeze #: Array[String]
 
-    # What a text gives a constant: a class or a module, or a value.
+    # What a text that is no Ruby, or a string, gives a constant: a class or a
+    # module, or a value. The parse says it of Ruby (given).
     GIVEN = /\b(?:class|module)\s+((?:::)?[A-Z]\w*(?:::[A-Z]\w*)*)|\b([A-Z]\w*)\s*(?:,|(?:\|\||&&)?=(?![=~>]))/ #: Regexp
 
     # @rbs names: Array[String] -- classes of libraries, as the booted app holds them
@@ -43,8 +44,9 @@ module Sigfactory
       return {} if written.any?(&:empty?)
 
       owned = written.reduce(Set.new) { _1 | _2 } #: Set[String]
+      all.each { |_, text| owned.merge(given(text).fetch(1)) }
       kept = (names + MAKERS).select { |name| !owned.include?(name.split("::").fetch(-1)) && all.none? { |_, text| changes?(text.b, name) } }
-      all.each { |_, text| text.b.scan(GIVEN) { |given, value| owned.merge((given || value).to_s.split("::")) } }
+      all.each { |_, text| owned.merge(given(text).fetch(0)) }
       known = {} #: Hash[String, bool]
       texts.flat_map do |path, text|
         found = calls(path, text) do |name|
@@ -65,9 +67,69 @@ module Sigfactory
     #: (Hash[String, String]) -> Set[String]?
     def self.values(texts)
       found = computed(texts) or return
-      texts.each_value { |text| text.b.scan(GIVEN) { |_, value| found << value.to_s } }
+      texts.each_value { |text| found.merge(given(text).fetch(1)) }
       found
     end
+
+    # The names that a text gives a class or a module, each part of them, and
+    # those that it gives a value, by an assignment of any form: a target may
+    # stand in a list, in a list of one, or in a `for`. A string may be code
+    # that runs, so what it says counts too, with its escapes read.
+    # @rbs text: String
+    #: (String) -> [Set[String], Set[String]]
+    def self.given(text)
+      found = [Set.new, Set.new] #: [Set[String], Set[String]]
+      scanned(text.b, found)
+      return found unless text.valid_encoding? && text.match?(/[A-Z\\]/)
+
+      queue = [Prism.parse(text).value] #: Array[Prism::node]
+      while (node = queue.pop)
+        named = written(node)
+        found.fetch(1) << named if named
+        code = coded(node)
+        if code&.match?(/[A-Z]/)
+          scanned(code, found)
+          queue << Prism.parse(code).value if code.match?(/[=,]|\bfor\b/)
+        end
+        found.fetch(0).merge(node.constant_path.slice.split("::")) if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
+        queue.concat(node.compact_child_nodes)
+      end
+      found
+    end
+    private_class_method :given
+
+    # @rbs text: String
+    # @rbs found: [Set[String], Set[String]]
+    #: (String, [Set[String], Set[String]]) -> void
+    def self.scanned(text, found)
+      text.scan(GIVEN) do |given, value|
+        found.fetch(0).merge(given.to_s.split("::"))
+        found.fetch(1).merge([value].compact)
+      end
+    end
+    private_class_method :scanned
+
+    # The last part of the constant that a node writes.
+    # @rbs node: Prism::node
+    #: (Prism::node) -> String?
+    def self.written(node)
+      case node
+      when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantOperatorWriteNode, Prism::ConstantTargetNode, Prism::ConstantPathTargetNode then node.name.to_s
+      when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode, Prism::ConstantPathOperatorWriteNode then node.target.name.to_s
+      end
+    end
+    private_class_method :written
+
+    # The text of a string, whole where literals stand side by side.
+    # @rbs node: Prism::node
+    #: (Prism::node) -> String?
+    def self.coded(node)
+      case node
+      when Prism::StringNode then node.unescaped.b
+      when Prism::InterpolatedStringNode then node.parts.map { |part| part.is_a?(Prism::StringNode) ? part.unescaped.b : " " }.join
+      end
+    end
+    private_class_method :coded
 
     # The last parts of the names that the texts give to `const_set` and its
     # like. nil where one is computed.
@@ -130,8 +192,8 @@ module Sigfactory
     def self.spelled(node) = (node.unescaped if node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode))
     private_class_method :spelled
 
-    # Whether a text may give the name another class, or the class another
-    # `new`, by a def or by a module that goes into the class itself.
+    # Whether a text may give the class another `new`, by a def or by a module
+    # that goes into the class itself.
     # @rbs text: String
     # @rbs name: String
     #: (String, String) -> bool
@@ -139,7 +201,7 @@ module Sigfactory
       last = Regexp.escape(name.split("::").fetch(-1))
       return false unless text.match?(/\b#{last}\b/)
 
-      text.match?(/\b#{last}\s*(?:,|(?:\|\||&&)?=(?![=~>]))/) || text.match?(/\bdef\s+(?:\w+\s*\.\s*)?new\b|:new\b|["']new["']|\bextend\b|singleton_class/)
+      text.match?(/\bdef\s+(?:\w+\s*\.\s*)?new\b|:new\b|["']new["']|\bextend\b|singleton_class/)
     end
     private_class_method :changes?
 
