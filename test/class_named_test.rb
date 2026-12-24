@@ -80,6 +80,22 @@ class ClassNamedTest < Minitest::Test
     ["parcel.dup", "\"a\".dup", "Other.dup", "class LateCard < Other\nend"].each { |text| refute adds.(text), text }
   end
 
+  # A private method that every caller hands a record copies a record.
+  def test_a_copy_of_what_a_private_method_takes_is_followed_to_its_callers
+    copies = ->(text, others = {}) { Sigfactory::ValueCopies.scan({ "a.rb" => text, **others }, Set["parcel"]) { |name| name == "twin_of" } }
+    text = "module Boxes\n  def ship = twin_of(parcel)\n\n  private\n\n  def twin_of(one)\n    one.dup.tap { |two| two.send(name) }\n  end\nend\n"
+
+    assert_equal({ "a.rb" => Set[text.index("one.dup")] }, copies.(text))
+    { "a call with another value" => "class Late < Box\n  def make = twin_of(Box)\nend\n", "a call with a local" => "def make(parcel) = twin_of(parcel)",
+      "a name handed on" => "box.send(:twin_of, Box)", "a computed name with a value" => "box.send(way, Box)", "a splat" => "def make = twin_of(*all)",
+      "a method object" => "all.map(&method(:twin_of))", "another def that may call super" => "def twin_of(one) = super(Box)", "a name in a string" => "eval(\"twin_of(Box)\")" }.each do |what, other|
+      assert_empty copies.(text, "b.rb" => other), what
+    end
+    assert_empty copies.(text.sub("one.dup", "one = Box\n    one.dup")), "a write of the parameter"
+    assert_empty copies.(text.sub("one.dup.tap { |two|", "all.each { |one| one.dup }.tap { |two|")), "a parameter of a block"
+    assert_empty copies.(text.gsub("twin_of", "twin")), "a method the app does not hold as private"
+  end
+
   def test_the_constants_that_say_nothing_of_their_class_are_named
     { "Base = GiftCard" => ["Base"], "Shop::Base ||= pick" => ["Base"], "Object.const_set(:Base, GiftCard)" => ["Base"], "Object.const_set(name, GiftCard)" => ["*"],
       "Base, Other = pair" => %w[Base Other], "LIMIT = 3\nNAMES = %w[a].freeze\nPair = Struct.new(:a)" => [] }.each do |text, names|

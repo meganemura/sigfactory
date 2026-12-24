@@ -123,8 +123,9 @@ module Sigfactory
     # @rbs booted: bool
     # @rbs aliases: Set[String]
     # @rbs values: Set[String]
-    # : (String, String, Set[String], booted: bool, ?aliases: Set[String], ?values: Set[String]) -> bool
-    def self.adds?: (String, String, Set[String], booted: bool, ?aliases: Set[String], ?values: Set[String]) -> bool
+    # @rbs shown: Set[Integer] -- where the copies stand that copy no class (ValueCopies)
+    # : (String, String, Set[String], booted: bool, ?aliases: Set[String], ?values: Set[String], ?shown: Set[Integer]) -> bool
+    def self.adds?: (String, String, Set[String], booted: bool, ?aliases: Set[String], ?values: Set[String], ?shown: Set[Integer]) -> bool
 
     # Whether a copy may be one of a host or of the module: any receiver but a
     # literal, a constant of another class, and a method that gives no class.

@@ -158,8 +158,9 @@ module Sigfactory
     # @rbs booted: bool
     # @rbs aliases: Set[String]
     # @rbs values: Set[String]
-    #: (String, String, Set[String], booted: bool, ?aliases: Set[String], ?values: Set[String]) -> bool
-    def self.adds?(text, owner, hosts, booted:, aliases: Set.new, values: Set.new)
+    # @rbs shown: Set[Integer] -- where the copies stand that copy no class (ValueCopies)
+    #: (String, String, Set[String], booted: bool, ?aliases: Set[String], ?values: Set[String], ?shown: Set[Integer]) -> bool
+    def self.adds?(text, owner, hosts, booted:, aliases: Set.new, values: Set.new, shown: Set.new)
       return false unless [owner, *hosts, *aliases, *COPIES, "Class"].any? { text.include?(_1) } || aliases.include?(ANY)
 
       # A class that a text opens, or a constant that it names, by what may be
@@ -179,7 +180,7 @@ module Sigfactory
         when Prism::AliasMethodNode then [node.old_name, node.new_name].any? { COPIES.include?(_1.slice.delete(":")) }
         when Prism::CallNode
           receiver = node.receiver
-          next copies?(receiver, owner, host, values) if COPIES.include?(node.name.to_s)
+          next !shown.include?(node.location.start_offset) && copies?(receiver, owner, host, values) if COPIES.include?(node.name.to_s)
           next false unless node.name == :new && (receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)) && receiver.name == :Class
 
           (node.arguments&.arguments || []).any? do |parent|

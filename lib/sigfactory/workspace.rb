@@ -100,6 +100,7 @@ require_relative "core_ivar"
 require_relative "core_results"
 require_relative "results"
 require_relative "class_named"
+require_relative "value_copies"
 require_relative "route_reach"
 require_relative "signatures"
 require_relative "ends/record_ends"
@@ -4257,6 +4258,11 @@ module Sigfactory
       # A record that an association gives is no class, unless a text gives the
       # name another method.
       values = facts.models.flat_map { |model| model.associations.map(&:name) }.uniq.reject { |name| definitions.any? { ClosedWorld.gives?(_1, name) } }.to_set #: Set[String]
+      pages = facts.templates.filter_map { |one| [one.path, one.code] if one.code }.to_h #: Hash[String, String]
+      shown = ValueCopies.scan(pages.merge(texts), values) do |name|
+        rows = facts.namespaces.flat_map(&:defined_methods).select { _1.name == name }
+        !rows.empty? && rows.all? { _1.visibility == "private" }
+      end
       texts.sort.flat_map do |path, text|
         ClassNamed.writes(text).filter_map do |write|
           row = facts.class_named.find { _1.owner == write.owner && _1.wording == write.wording }
@@ -4267,7 +4273,7 @@ module Sigfactory
           next unless (below - hosts).empty?
 
           last = hosts.to_set { _1.split("::").last.to_s }
-          next if texts.any? { |at, each| ClassNamed.adds?(each, write.owner.split("::").last.to_s, last, booted: booted.include?(at), aliases:, values:) }
+          next if texts.any? { |at, each| ClassNamed.adds?(each, write.owner.split("::").last.to_s, last, booted: booted.include?(at), aliases:, values:, shown: shown.fetch(at, Set.new)) }
           next if write.calls.intersect?(ClassNamed::INFLECTED) && texts.any? { |at, each| ClassNamed.inflects?(each, booted: booted.include?(at)) }
 
           names = [*write.calls, "class", *write.through.keys, write.method]
