@@ -360,9 +360,13 @@ module Sigfactory
     # : (String) -> String
     def self.spell: (String) -> String
 
+    # The class of a literal, by the name that the checkers give its node.
+    LITERALS: Hash[String, String]
+
     # The calls as they are with no interface: one on a value known only by
     # what is asked of it names no method of the app, and a value of such a
-    # type is untyped to whoever takes it.
+    # type is untyped to whoever takes it. A literal keeps its own class: the
+    # checker gives it the type of the parameter that it stands for.
     # @rbs calls: Array[Parameters::Call]
     # : (Array[Parameters::Call]) -> Array[Parameters::Call]
     def self.unsettled: (Array[Parameters::Call]) -> Array[Parameters::Call]
