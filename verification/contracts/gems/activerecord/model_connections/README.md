@@ -12,7 +12,11 @@ The connection of an Active Record class: `Order.connection.execute(sql)`, `Acti
 
 The booted app reads the adapter class of each database configuration of every environment, and of each pool it opened.
 Both methods keep the skeleton's type where these are not one class, as in an app that runs its tests on SQLite and its production on PostgreSQL.
-The same holds where the app's code opens a connection to anything but a configuration by its name, as `establish_connection(ENV["LEGACY_URL"])` does, or gives the app other configurations.
+Agreement is not enough: a process of another environment takes `DATABASE_URL` ahead of the file, and the app's code can open a connection to another database once it runs. So both types also need that no other adapter can be reached at all:
+
+- Active Record finds an adapter's class by its name in a table (`ConnectionAdapters.resolve`), and the file of each of its own first asks Bundler for the driver's gem. So the app's lock has to hold the driver of this adapter alone.
+- The table names no class but Active Record's own and this one, and no file of the app and no gem built on Active Record adds to it. A gem that ships an adapter names Active Record among its dependencies: that is taken for granted.
+- Active Record builds each configuration from a name, a URL, or a Hash itself, but it takes an Array of configurations as it is, and the list it holds can be added to. So the app's code gives other configurations only as a Hash, or gives those from before back.
 
 A method of the pool is one that the app's code may define again on the one object it asks, as `def pool.lease_connection` does.
 Such a definition anywhere in the app's code keeps both methods untyped, and so does a `new` of the app's own on the adapter class.

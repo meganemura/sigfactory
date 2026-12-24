@@ -53,8 +53,9 @@ module Contracts
       "lib/active_record/connection_adapters/abstract/connection_pool.rb" => ["ActiveRecord::ConnectionAdapters::ConnectionPool#checkout_lease: lease.connection = connection"]
     }, part: :leases
     at_run_time "the adapter of a class's connection", guarded: "the booted app reads the adapter class of every database configuration of every " \
-      "environment and of every pool it opened, and fills the type only where all of them are one class, and no file of the app opens a connection to anything but a configuration by its name, " \
-      "or gives the app other configurations or another handler of connections (the connection_adapter values)"
+      "environment and of every pool it opened, and fills the type only where all of them are one class, the lock of the app holds the driver's gem of that adapter alone and nothing adds to Active Record's table of adapters, " \
+      "so that no other configuration, as DATABASE_URL in production, can name another, and no file of the app gives it another handler of connections or a configuration that is an object of its own " \
+      "(the connection_adapter values)"
     at_run_time "the connections a pool holds", free: "a pool keeps the connections it made, each with new_connection"
     at_run_time "the lease of a thread", guarded: "a lease with a mark holds a connection but in a block of with_connection(prevent_permanent_checkout: true) that gave it back, " \
       "and no file of the app writes that keyword or names the lease (the connection_adapter values)"

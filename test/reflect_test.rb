@@ -24,11 +24,11 @@ class ReflectTest < Minitest::Test
 
   SENTINEL = BasicObject.new
 
-  # Other configurations, another handler, or a lease that may hold no
-  # connection leave the adapter unsettled. A read of either does not.
-  def test_a_text_that_changes_the_lease_or_the_configurations_settles_no_adapter
-    ["with_connection(prevent_permanent_checkout: true) { }", "pool.send(:connection_lease)", "ActiveRecord::Base.configurations = given", "Base.send(:configurations=, given)",
-     "ActiveRecord::Base.connection_handler = given", "pool.instance_variable_set(:@pinned_connection, 7)"].each do |text|
+  # Another handler, or a lease that may hold no connection, leaves the
+  # adapter unsettled. A read of either does not.
+  def test_a_text_that_changes_the_lease_settles_no_adapter
+    ["with_connection(prevent_permanent_checkout: true) { }", "pool.send(:connection_lease)", "ActiveRecord::DatabaseConfigurations.register_db_config_handler { }",
+     "ActiveRecord::Base.connection_handler = given", "pool.instance_variable_set(:@pinned_connection, 7)", "pool.db_config.instance_variable_set(:@adapter_class, given)"].each do |text|
       assert_match Sigfactory::Reflect::Connections::ANOTHER_LEASE, text
     end
     ["with_connection { _1 }", "ActiveRecord::Base.configurations.configs_for", "base.configurations == other", "connection_handler.clear_all_connections!"].each do |text|
@@ -36,17 +36,42 @@ class ReflectTest < Minitest::Test
     end
   end
 
-  # A connection by a configuration's name is one of those the booted app
-  # lists. Any other may have another adapter.
-  def test_a_connection_to_no_configuration_by_its_name_settles_no_adapter
-    ["Legacy.establish_connection(ENV[\"LEGACY_URL\"])", "establish_connection(adapter: \"mysql2\")", "establish_connection(**given)", "connects_to database: { writing: ENV[\"X\"] }",
-     "connects_to(**given)", "Legacy.send(:establish_connection, given)", %q(Legacy.send(:"establish_\x63onnection", given))].each do |text|
-      assert Sigfactory::Reflect::Connections.opens_another?(text), text
+  # Active Record builds each configuration of a Hash itself, and takes an
+  # Array of the app's own objects as it is, so a value is one of the two
+  # that hold no such object, or the adapter is unsettled.
+  def test_other_configurations_are_a_hash_or_those_from_before
+    kept = "@before = ActiveRecord::Base.configurations\n"
+    back = "ActiveRecord::Base.configurations = @before\n"
+    [["ActiveRecord::Base.configurations = { \"test\" => { \"primary\" => config.configuration_hash } }"], ["ActiveRecord::Base.configurations = { **given }"], [kept + back],
+     [kept + back, "@after = 7"], [kept + back, "one.instance_variable_set(:@after, 7)"], ["ActiveRecord::Base.configurations == given"], ["ActiveRecord::Base.configurations.configs_for(env_name: \"test\")"], ["Legacy.establish_connection(ENV[\"LEGACY_URL\"])"]].each do |texts|
+      assert texts.all? { Sigfactory::Reflect::Connections.plain_configurations?(_1, texts) }, texts.inspect
     end
-    ["ActiveRecord::Base.establish_connection", "establish_connection :primary", "connects_to database: { writing: :primary, reading: :replica }",
-     "connects_to shards: { one: { writing: :one } }", "# establish_connection(url)"].each do |text|
-      refute Sigfactory::Reflect::Connections.opens_another?(text), text
+    [["ActiveRecord::Base.configurations = given"], ["ActiveRecord::Base.configurations = [given]"], ["ActiveRecord::Base.configurations ||= given"],
+     ["ActiveRecord::Base.configurations, other = given"], ["ActiveRecord::Base.send(:configurations=, given)"], ["ActiveRecord::Base.send(\"configurations=\", given)"], ["ActiveRecord::Base.send(\"\\x63onfigurations=\", given)"],
+     [back], ["#{kept}@before = given\n#{back}"], ["#{kept}@before ||= given\n#{back}"], ["#{kept}@before, other = given\n#{back}"], ["@before = Mine.configurations\n#{back}"],
+     [kept + back, "attr_writer :before"], [kept + back, "before = 7"], [kept + back, "@before = [Mine.new]"], [kept + back, "instance_variable_set(name, 7)"], [kept + back, "one.instance_variable_set(:@before, 7)"], [kept + back, "one.send(:instance_variable_set, *given)"], [kept + back, "one.instance_variable_set(:\"@#{name}\", 7)"], ["ActiveRecord::Base.configurations = ("], ["ActiveRecord::Base.configurations.configurations << given"], ["held = ActiveRecord::Base.configurations\nheld.configurations << given"]].each do |texts|
+      refute texts.all? { Sigfactory::Reflect::Connections.plain_configurations?(_1, texts) }, texts.inspect
     end
+  end
+
+  # Rails autoloads and loads code from any folder, so every Ruby file of
+  # the app is read. The gems it carries and what tools write are not its.
+  def test_the_texts_of_an_app_are_in_every_folder_of_its_own
+    Dir.mktmpdir do |root|
+      own = { "app/models/order.rb" => "1", "packs/billing/mover.rb" => "1", "script/move.rb" => "1", "bin/move" => "#!/usr/bin/env ruby\n1", "config.ru" => "1", "Rakefile" => "1", "engines/desk/lib/desk.rb" => "1" }
+      left = { "vendor/bundle/ruby/gems/a/lib/a.rb" => "1", "node_modules/a/a.rb" => "1", "engines/desk/node_modules/a/a.rb" => "1", "tmp/a.rb" => "1", ".git/a.rb" => "1", "bin/go" => "#!/bin/sh\n", "README" => "1" }
+      own.merge(left).each do |path, text|
+        FileUtils.mkdir_p(File.dirname(File.join(root, path)))
+        File.write(File.join(root, path), text)
+      end
+      File.symlink(root, File.join(root, "app/again"))
+      assert_equal own.keys.sort, Sigfactory::Reflect::Subclasses.ruby_files(root).map { _1.delete_prefix("#{root}/") }.sort
+    end
+  end
+
+  def test_a_comment_is_no_code
+    assert_equal "a = 1 \nb = \"# 2\" \n", Sigfactory::Reflect::Subclasses.code("a = 1 # one é\nb = \"# 2\" # two\n")
+    assert_equal "a = ( # one", Sigfactory::Reflect::Subclasses.code("a = ( # one")
   end
 
   # A subclass may leave out what the library's class sets when it is made.
