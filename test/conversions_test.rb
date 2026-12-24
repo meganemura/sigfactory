@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/conversions"
+require "sigfactory/rails/conversions"
 
 class ConversionsTest < Minitest::Test
   def strange(text) = Sigfactory::Conversions.strange("app/models/box.rb" => text).keys

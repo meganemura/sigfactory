@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/block_symbols"
+require "sigfactory/names/block_symbols"
 
 class BlockSymbolsTest < Minitest::Test
   def test_a_value_the_text_does_not_show_may_be_a_name

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
-require "sigfactory/job_records"
+require "sigfactory/rails/job_records"
 
 # Which blocks of around_perform put a record in the place of an id. The
 # types that perform gets from one are in performed_late_test.rb.

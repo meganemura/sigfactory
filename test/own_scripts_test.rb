@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/own_scripts"
+require "sigfactory/names/own_scripts"
 
 # A script counts as one of its own only where nothing in the app may run it
 # and it may run nothing of the app's.
