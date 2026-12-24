@@ -60,7 +60,7 @@ class LibraryCallsShopTest < Minitest::Test
 
         File.write(library, "module Packer\n  def self.go(crate, kind) = crate.class.pack_by(kind, :allocate)\nend\n")
         FileUtils.rm_f(File.join(dir, ".sigfactory/facts.json"))
-        assert_equal ["(::Integer | nil)", { "NamedPacker.pack_by" => [[], [nil, "allocate"], [nil]] }], [written.(), asked.()]
+        assert_equal ["(::Integer | nil)", { "NamedPacker.pack_by" => [[], [nil, "allocate"]] }], [written.(), asked.()]
       end
     end
   end
