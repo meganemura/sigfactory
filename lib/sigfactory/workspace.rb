@@ -96,6 +96,7 @@ require_relative "spec_loads"
 require_relative "core_ivar"
 require_relative "core_results"
 require_relative "results"
+require_relative "class_named"
 require_relative "route_reach"
 require_relative "signatures"
 require_relative "record_ends"
@@ -687,7 +688,7 @@ module Sigfactory
         read_from: "text", ruby: Inputs::RUBY, rails: "", inputs: Inputs.read(@root, [*Inputs::PLAIN, *Inputs::SIGNATURES]),
         routes: empty, route_extensions: empty, route_helpers: empty, route_overrides: {}, named_route_helpers: empty, namespaces: empty, models: empty, tableless: empty, unloaded: empty, required: empty,
         outside: (empty if declared), referenced: referenced, indexed: {}, lineages: {}, installations: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
-        patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, other_raises: empty, association_targets: {}, stand_ins: empty, other_holders: empty, core_places: nil, nil_answers: nil, class_answers: nil, every_answers: nil, name_definers: empty, answers: empty,
+        patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, other_raises: empty, class_named: empty, association_targets: {}, stand_ins: empty, other_holders: empty, core_places: nil, nil_answers: nil, class_answers: nil, every_answers: nil, name_definers: empty, answers: empty,
         infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_scripts: switches.fetch("check_scripts"),
         untyped_constants: empty, constants: empty, held_constants: {}, beside_constants: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}, library_runs: nil
       )
@@ -4136,6 +4137,50 @@ module Sigfactory
       ->(name) { ClosedWorld.may_define?(texts, name.to_s, definitions: reaching) }
     end
 
+    # The variables of each write whose name the method computes from the
+    # name of its object's class (ClassNamed), by the path and the offset:
+    # for each class, the one the booted app gives. None where the booted app
+    # does not hold a class that the texts put below the method's owner, or
+    # where a text may give one of the calls another body after the boot.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs late: Array[Redefined::Definition]
+    # @rbs booted: Set[String]
+    #: (Hash[String, String], Facts, Receivers::Hierarchy, Array[Redefined::Definition], Set[String]) -> Hash[[String, Integer], Hash[String, String]]
+    def self.class_named(texts, facts, hierarchy, late, booted)
+      return {} if facts.class_named.empty?
+
+      kinds = facts.namespaces.to_h { [_1.name, _1.kind] }
+      # A module's def of a call's name may come to a class or a string by a
+      # mixin that runs later.
+      lent = Redefined.definitions(texts).select { |each| each.owners&.any? { kinds[_1.delete_prefix("::")] == "module" } }
+      texts.sort.flat_map do |path, text|
+        ClassNamed.writes(text).filter_map do |write|
+          row = facts.class_named.find { _1.owner == write.owner && _1.wording == write.wording }
+          next if row.nil? || !booted.include?(path)
+
+          hosts = row.names.keys
+          below = [write.owner, *hierarchy.hosts.fetch(write.owner, [])].flat_map { [_1, *Receivers.descendants(hierarchy, _1)] }.uniq - [write.owner]
+          next unless (below - hosts).empty?
+
+          last = hosts.to_set { _1.split("::").last.to_s }
+          next if texts.any? { |at, each| ClassNamed.adds?(each, write.owner.split("::").last.to_s, last, booted: booted.include?(at)) }
+
+          names = [*write.calls, "class", *write.through.keys, write.method]
+          near = [*CLASS_NAMING, write.owner, *hosts.flat_map { Receivers.ancestry(hierarchy.parents, _1).first }].to_set
+          next if late.any? { |each| names.any? { |name| ClosedWorld.gives?(each, name) } && (each.owners.nil? || each.owners.any? { near.include?(_1.delete_prefix("::")) }) }
+          next if late.any? { |each| each.names.nil? && each.owners&.any? { near.include?(_1.delete_prefix("::")) } }
+          next if lent.any? { |each| each.owners != [write.owner] && each.owners != ["::#{write.owner}"] && names.any? { |name| ClosedWorld.gives?(each, name) } }
+
+          [[path, write.offset], row.names] #: [[String, Integer], Hash[String, String]]
+        end
+      end.to_h
+    end
+
+    # What answers the calls that make a name from a class's.
+    CLASS_NAMING = %w[String Symbol Class Module Object Kernel BasicObject Comparable ActiveSupport::Inflector].freeze #: Array[String]
+
     # Each variable the texts write by instance_variable_set, with the first
     # place, and the first place of a call that may write any variable.
     # responders names the controllers whose `respond_to` blocks run on
@@ -4150,8 +4195,11 @@ module Sigfactory
     # @rbs shown: Hash[String, Set[Integer]]
     # @rbs held: Set[[String, String]]
     # @rbs ran: Set[String]
-    #: (Hash[String, String], ?responders: Set[String], ?kept: Hash[String, Set[Integer]], ?shown: Hash[String, Set[Integer]], ?held: Set[[String, String]], ?ran: Set[String]) -> [Hash[String, String], String?, Hash[[String, String?], String]]
-    def self.variable_sets(texts, responders: Set.new, kept: {}, shown: {}, held: Set.new, ran: Set.new)
+    # named gives the variables of the calls whose name the class of the
+    # object settles, by the path and the offset (class_named).
+    # @rbs named: Hash[[String, Integer], Hash[String, String]]
+    #: (Hash[String, String], ?responders: Set[String], ?kept: Hash[String, Set[Integer]], ?shown: Hash[String, Set[Integer]], ?held: Set[[String, String]], ?ran: Set[String], ?named: Hash[[String, Integer], Hash[String, String]]) -> [Hash[String, String], String?, Hash[[String, String?], String]]
+    def self.variable_sets(texts, responders: Set.new, kept: {}, shown: {}, held: Set.new, ran: Set.new, named: {})
       # A format method a text defines by any way may run its block with
       # another self.
       formats = responders.empty? ? Set.new : Outline::RESPONSE_FORMATS.reject { replaces?(texts, _1) }.to_set #: Set[String]
@@ -4161,12 +4209,18 @@ module Sigfactory
       names = {} #: Hash[String, String]
       any = [] #: Array[String]
       own = {} #: Hash[[String, String?], String]
+      settled = {} #: Hash[String, Array[[Hash[String, String], String]]]
       none_kept = Set.new #: Set[Integer]
       unsure = Set.new #: Set[[String, String?]]
       owned = texts.values.map { Loaders.owned(Prism.parse(_1).value) }.reduce(Set.new, :|) #: Set[String?]
       texts.sort.each do |path, text|
-        Outline.own_variable_sets(text).each do |owner, name, line, _, method|
-          own[[owner, name]] ||= "#{path}:#{line}"
+        Outline.own_variable_sets(text).each do |owner, name, line, offset, method|
+          each_named = named[[path, offset]] if name.nil?
+          if each_named
+            (settled[owner] ||= []) << [each_named, "#{path}:#{line}"]
+          else
+            own[[owner, name]] ||= "#{path}:#{line}"
+          end
           unsure << [owner, name] unless ran.include?(path) && held.include?([owner, method])
         end
         tag = text.lines.index { _1.match?(Loaders::TAG) } if path.end_with?(".yml", ".yaml")
@@ -4185,9 +4239,18 @@ module Sigfactory
       # A module that code mixes in where no static mixin says so may have
       # any host.
       mixed = texts.flat_map { |path, text| Outline.dynamic_mixins(text, known: shown.fetch(path, none_kept)).map(&:first) }.map { _1 && _1.split("::").last }.to_set #: Set[String?]
-      own.reject! do |(owner, name), place|
+      elsewhere = lambda do |owner, name|
         parts = owner.delete_prefix("::").split("::")
-        next false unless redefined || (written.include?(nil) && unsure.include?([owner, name])) || parts.any? { written.include?(_1) } || mixed.include?(nil) || mixed.include?(parts.last)
+        redefined || (written.include?(nil) && unsure.include?([owner, name])) || parts.any? { written.include?(_1) } || mixed.include?(nil) || mixed.include?(parts.last)
+      end #: ^(String, String?) -> bool
+      settled.each do |owner, calls|
+        calls.each do |variables, place|
+          keys = elsewhere.call(owner, nil) ? [[owner, nil]] : variables.map { |host, name| ["::#{host}", name] } #: Array[[String, String?]]
+          keys.each { own[_1] ||= place }
+        end
+      end
+      own.reject! do |(owner, name), place|
+        next false unless elsewhere.call(owner, name)
 
         name ? names[name] ||= place : any << place
         true
@@ -4652,11 +4715,12 @@ module Sigfactory
       everywhere = Workspace.on_every_object(hierarchy, facts, ->(name) { declared.library?(name) })
       libraries = library_names(facts)
       patched_writes = BlockSelf.library_writes(every_text, ->(name) { declared.library?(name) || libraries.include?(name) || libraries.include?("::#{name}") })
+      class_named = Workspace.class_named(every_text, facts, hierarchy, late.reject { at_boot.(_1) }, booted)
       # The blocks that run with the self around them change what a write
       # reaches, and the checker's word on a call may change with a round.
       # @type var sets_of: ^(Hash[String, Set[Integer]]) -> [Hash[String, String], String?, Hash[[String, String?], String]]
       sets_of = lambda do |kept|
-        sets = Workspace.variable_sets(apart.merge(texts), responders: responding, kept:, shown:, held:, ran: booted)
+        sets = Workspace.variable_sets(apart.merge(texts), responders: responding, kept:, shown:, held:, ran: booted, named: class_named)
         sets[0].merge!(overrides.written_anywhere) { |_, first, _| first }
         overrides.written_on.each { |(owner, name), place| sets[2][["::#{owner}", name]] ||= place }
         patched_writes.each { |key, place| sets[2][key] ||= place }

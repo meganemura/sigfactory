@@ -1592,6 +1592,23 @@ module Sigfactory
     # : (Array[String]) -> Hash[String, Array[String]]
     def self.replaced_core: (Array[String]) -> Hash[String, Array[String]]
 
+    # What each method that computes the name of an instance variable from
+    # the name of its object's class writes, by the class (ClassNamed). A row
+    # stands only where the app holds the very defs of the text and Ruby's
+    # and Active Support's own methods for the calls, on every class there is;
+    # a class with no name writes nothing, since its `#<Class:0x...>` makes
+    # no name of a variable.
+    # @rbs root: String
+    # : (String) -> Array[Hash[Symbol, untyped]]
+    def self.class_named: (String) -> Array[Hash[Symbol, untyped]]
+
+    # Whether a string answers the call with Ruby's own method or with
+    # Active Support's.
+    # @rbs call: String
+    # @rbs support: String?
+    # : (String, String?) -> bool
+    def self.strings_own?: (String, String?) -> bool
+
     # The first place in the library files the app has loaded that takes the
     # Binding of a caller's block and may write a local of the app's through
     # it (BindingUses), as "gem path:line", or nil. A file that is loaded
