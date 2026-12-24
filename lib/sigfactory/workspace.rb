@@ -6515,11 +6515,11 @@ module Sigfactory
         own.call(name) || (kinds.call(name) && !writer.declared.module?(name) && outer[name] != "module")
       end #: ^(String) -> bool
       # A loader and instance_variable_set write a variable with no line that names it so.
-      hashes = PlainHashes.new(whole, ->(name) { on_lists.call(name) || replaced.call(name) }, held: lambda do
+      hashes = PlainHashes.new(whole, replaced, listed: Interfaces.replaced_on_hashes(definitions, whole, facts.namespaces), held: lambda do
         named, any, inside = Workspace.variable_sets(whole)
         Set.new([*named.keys, *inside.keys.filter_map(&:last)]) unless any || inside.any? { |(_, name), _| name.nil? }
       end)
-      looks = ->(call) { hashes.reads?(call) } #: ^(Prism::CallNode) -> bool
+      looks = ->(call) { hashes.reads?(call) || hashes.keeps?(call) } #: ^(PlainHashes::keyed) -> bool
       needs = Needs.new(texts, targets, once:, replaced:, listed: on_lists, others: apart.values, takes:, library:, told:, stored:, apart: apart_from, looks:, wants: ->(path, call, spots) { !plain? ? handed.types(path, call, spots) : [] })
       any = AnyValue.new(needs.methods, targets, everyone: known.everyone, equals: Interfaces.equals(calls, facts.models.map { "::#{_1.name}" }, replaced),
                                                  narrowed: told, classes: Interfaces.classes(facts.namespaces.map(&:name), replaced), kinds:, looks:, library:,
