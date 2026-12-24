@@ -718,7 +718,7 @@ module Sigfactory
         held = own && found.select { |each| each.singleton != true && each.owners&.any? { own.include?(_1) } }
         # With static, a definition whose names are open defines nothing.
         held = held.reject { !_1.def && _1.names.nil? } if held && static
-        names = held && !held.any? { _1.names.nil? } ? held.flat_map { _1.names || [] }.uniq : nil
+        names = held && !held.any? { _1.names.nil? } ? (held.flat_map { _1.names || [] } | hierarchy.stray_names) : nil
         [definition.object_id, [names, names && class_names(found, own || [], hierarchy, static:)]]
       end
       found.flat_map do |each|
@@ -751,7 +751,7 @@ module Sigfactory
 
       reached = hierarchy.own_modules(sides, static:) or return
       held = found.select { |each| each.singleton != true && each.owners&.any? { reached.include?(_1) } }
-      held.any? { _1.names.nil? } ? nil : names | held.flat_map { _1.names || [] }
+      held.any? { _1.names.nil? } ? nil : names | held.flat_map { _1.names || [] } | hierarchy.stray_names
     end
 
     # Whether a definition leaves its names or its owners open, so only
@@ -2382,6 +2382,7 @@ end
       # The constants that the receiver of a call in a block holds.
       # @rbs @listed: Hash[Prism::Node, Array[String]]
       # @rbs @grouped: Set[Prism::Node]
+      # @rbs @stray_names: Array[String]
       # The classes the texts open, and what each may inherit from.
       # @rbs @classes: Set[String]
       # @rbs @supers: Hash[String, Array[String]]
@@ -2467,6 +2468,7 @@ end
         (@bodies = {}).compare_by_identity
         (@listed = {}).compare_by_identity
         (@grouped = Set.new).compare_by_identity
+        @stray_names = []
         defined = Set.new #: Set[String]
         trees.each { read(_1, [], supers, answering, mixing) }
         trees.each { defined_modules(_1, [], defined) }
@@ -2639,6 +2641,10 @@ end
         ([""] + nesting.reject { Redefined::MARKS.include?(_1) }).map { _1.empty? ? written : "#{_1}::#{written}" }
       end
 
+      # The methods of the modules that a text writes in place and mixes into
+      # what it does not name, which may be any module.
+      attr_reader :stray_names #: Array[String]
+
       # The modules of the texts that a constant may be, given the names it
       # may have from where it is written. In a class it may be one that a
       # superclass holds, so each module of the last name counts.
@@ -2742,7 +2748,11 @@ end
         if Redefined::SENDS.include?(name) || Redefined::METHOD_OBJECTS.include?(name)
           first = arguments.first
           sent = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? [first.unescaped] : (@handed[first] || Redefined.literal_values(first) if first)
-          if sent
+          mixer = Literal.symbol(sent.first.to_s) if sent && sent.uniq.size == 1 && Redefined::SENDS.include?(name)
+          if mixer && MIXES_IN.include?(mixer)
+            # `Box.send(:include, Lid)` is the call it names.
+            return mixes(node, mixer, arguments.drop(1), nesting)
+          elsif sent
             literals = sent.map { Literal.symbol(_1) }
             # extend reaches only singleton classes, never the instance
             # methods a prepend puts ahead.
@@ -2754,7 +2764,16 @@ end
           end
           return
         end
-        return unless MIXERS.include?(name)
+        mixes(node, name, arguments, nesting) if MIXERS.include?(name)
+      end
+
+      # The call of a mixer, by its name or by a send of the name.
+      # @rbs node: Prism::CallNode
+      # @rbs name: Symbol
+      # @rbs arguments: Array[Prism::Node]
+      # @rbs nesting: Array[String]
+      #: (Prism::CallNode, Symbol, Array[Prism::Node], Array[String]) -> void
+      def mixes(node, name, arguments, nesting)
         # A literal is no module (String#prepend takes one).
         return if !arguments.empty? && arguments.all? { |each| Walk::LITERALS.any? { each.is_a?(_1) } }
 
@@ -2792,6 +2811,9 @@ end
               # The receiver may be any module, but what it gains is named.
               @strays.concat(gained)
             end
+          elsif !written && MIXES.include?(name) && !arguments.empty? && (fresh = arguments.map { Redefined.new_module_names(_1) }).all?
+            # `box.prepend(Module.new { def url = nil })` gives it those names.
+            @stray_names |= fresh.flatten.compact
           elsif !written
             @mixing_any = true
           elsif %i[append_features prepend_features].include?(name)

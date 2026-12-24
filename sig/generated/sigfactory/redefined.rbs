@@ -1134,6 +1134,8 @@ module Sigfactory
       # The calls that run their block on the class they are called on.
       CLASS_BODIES: Array[Symbol]
 
+      @renamed: bool
+
       @handed_makers: Set[String]
 
       @mixing_any: bool
@@ -1168,13 +1170,13 @@ module Sigfactory
 
       @below: Hash[String, Array[String]]
 
-      @renamed: bool
-
       @held: HeldConstants
 
       @supers: Hash[String, Array[String]]
 
       @classes: Set[String]
+
+      @stray_names: Array[String]
 
       @grouped: Set[Prism::Node]
 
@@ -1294,6 +1296,10 @@ module Sigfactory
       # : (String, Array[String]) -> Array[String]
       def candidates: (String, Array[String]) -> Array[String]
 
+      # The methods of the modules that a text writes in place and mixes into
+      # what it does not name, which may be any module.
+      attr_reader stray_names: Array[String]
+
       # The modules of the texts that a constant may be, given the names it
       # may have from where it is written. In a class it may be one that a
       # superclass holds, so each module of the last name counts.
@@ -1368,6 +1374,14 @@ module Sigfactory
       # @rbs nesting: Array[String]
       # : (Prism::CallNode, Array[String]) -> void
       def mix: (Prism::CallNode, Array[String]) -> void
+
+      # The call of a mixer, by its name or by a send of the name.
+      # @rbs node: Prism::CallNode
+      # @rbs name: Symbol
+      # @rbs arguments: Array[Prism::Node]
+      # @rbs nesting: Array[String]
+      # : (Prism::CallNode, Symbol, Array[Prism::Node], Array[String]) -> void
+      def mixes: (Prism::CallNode, Symbol, Array[Prism::Node], Array[String]) -> void
 
       # The constant that a node writes, nil where it is none or may stand
       # for a class or module of another name.
