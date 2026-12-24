@@ -30,25 +30,25 @@ module Sigfactory
 
       attr_reader signed: Signed
 
-      @classes: Classes
-
-      @signed: Signed
-
-      @sources: Sources
-
-      @writes: Writes
-
-      @held: Set[[ String, bool, Symbol ]]
-
-      @held_variables: Set[[ String, Symbol ]]
-
-      @replaced: ^(Entry) -> bool
-
-      @standard: String
+      @seen: Set[untyped]
 
       @bodies: Hash[untyped, Body]
 
-      @seen: Set[untyped]
+      @standard: String
+
+      @replaced: ^(Entry) -> bool
+
+      @held_variables: Set[[ String, Symbol ]]
+
+      @held: Set[[ String, bool, Symbol ]]
+
+      @writes: Writes
+
+      @sources: Sources
+
+      @signed: Signed
+
+      @classes: Classes
 
       # the bodies that are being read
       @open: Set[untyped]
@@ -58,6 +58,19 @@ module Sigfactory
       @written: Hash[Prism::Node, Unknown | Set[Atom]]
 
       @moved: bool
+
+      # the bodies of the answers that came to an end
+      @done: Hash[untyped, Body]
+
+      # what they write
+      @settled: Hash[Prism::Node, Unknown | Set[Atom]]
+
+      # the bodies of an unknown value
+      @lost: Hash[untyped, Unknown]
+
+      @lost_writes: Hash[Prism::Node, Unknown]
+
+      @answers: Hash[[ Atom, Symbol, String? ], Unknown | Array[Entry]]
 
       # @rbs classes: Classes
       # @rbs signed: Signed
@@ -89,6 +102,8 @@ module Sigfactory
       # : () { () -> (Unknown | Set[Atom]) } -> (Unknown | Set[Atom])
       def settle: () { () -> (Unknown | Set[Atom]) } -> (Unknown | Set[Atom])
 
+      # Keeps what an answer that came to an end wrote: a variable that another
+      # one read on the way to an unknown value may have more to come.
       # : () -> void
       def forget: () -> void
 
@@ -111,6 +126,12 @@ module Sigfactory
       # @rbs after: String?
       # : (Set[Atom], Symbol, String?) -> (Unknown | Hash[Entry, Set[Atom]])
       def reached: (Set[Atom], Symbol, String?) -> (Unknown | Hash[Entry, Set[Atom]])
+
+      # @rbs atom: Atom
+      # @rbs name: Symbol
+      # @rbs after: String?
+      # : (Atom, Symbol, String?) -> (Unknown | Array[Entry])
+      def answers: (Atom, Symbol, String?) -> (Unknown | Array[Entry])
 
       # @rbs entry: Entry
       # @rbs on: Set[Atom]
@@ -142,8 +163,9 @@ module Sigfactory
       # @rbs on: Set[Atom]
       # @rbs given: Given?
       # @rbs block: Block | :any | nil
-      # : (Entry, Set[Atom], Given?, (Block | :any)?) -> (Unknown | Set[Atom])
-      def read: (Entry, Set[Atom], Given?, (Block | :any)?) -> (Unknown | Set[Atom])
+      # @rbs writes: bool -- whether it is read for what it writes
+      # : (Entry, Set[Atom], Given?, (Block | :any)?, ?writes: bool) -> (Unknown | Set[Atom])
+      def read: (Entry, Set[Atom], Given?, (Block | :any)?, ?writes: bool) -> (Unknown | Set[Atom])
 
       # @rbs found: Sources::Forwards
       # @rbs on: Set[Atom]

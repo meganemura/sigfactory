@@ -51,6 +51,11 @@ module Sigfactory
       # @rbs @used: Set[Entry]
       # @rbs @written: Hash[Prism::Node, Unknown | Set[Atom]]
       # @rbs @moved: bool
+      # @rbs @done: Hash[untyped, Body] -- the bodies of the answers that came to an end
+      # @rbs @settled: Hash[Prism::Node, Unknown | Set[Atom]] -- what they write
+      # @rbs @lost: Hash[untyped, Unknown] -- the bodies of an unknown value
+      # @rbs @lost_writes: Hash[Prism::Node, Unknown]
+      # @rbs @answers: Hash[[Atom, Symbol, String?], Unknown | Array[Entry]]
 
       # @rbs classes: Classes
       # @rbs signed: Signed
@@ -74,6 +79,13 @@ module Sigfactory
         @seen = Set.new
         @open = Set.new
         @used = Set.new
+        @done = {}
+        settled = {} #: Hash[Prism::Node, Unknown | Set[Atom]]
+        @settled = settled.compare_by_identity
+        @lost = {}
+        lost_writes = {} #: Hash[Prism::Node, Unknown]
+        @lost_writes = lost_writes.compare_by_identity
+        @answers = {}
         forget
         @moved = false
       end
@@ -115,7 +127,13 @@ module Sigfactory
           @open = Set.new
           @moved = false
           value = yield
-          return value if value.is_a?(Unknown) || !@moved
+          return value if value.is_a?(Unknown)
+          next if @moved
+
+          # No value of these bodies can grow, whatever is asked next.
+          @done.update(@bodies)
+          @settled.update(@written)
+          return value
         end
         Values.unknown("no end of the rounds")
       rescue SystemStackError
@@ -123,10 +141,12 @@ module Sigfactory
       end
       private :settle
 
+      # Keeps what an answer that came to an end wrote: a variable that another
+      # one read on the way to an unknown value may have more to come.
       #: () -> void
       def forget
         written = {} #: Hash[Prism::Node, Unknown | Set[Atom]]
-        @written = written.compare_by_identity
+        @written = written.compare_by_identity.update(@settled)
       end
       private :forget
 
@@ -165,28 +185,43 @@ module Sigfactory
       def reached(on, name, after)
         found = {} #: Hash[Entry, Set[Atom]]
         on.each do |atom|
-          return Values.unknown("a value of any class") if Values.object_of?(atom, Values::ROOTS) && !atom.exact
-          return Values.unknown("a class no text names") if Values.object_of?(atom, %w[Class Module])
-          return Values.unknown("a copy of a class") if atom.itself && %i[dup clone].include?(name)
+          entries = @answers[[atom, name, after]] ||= answers(atom, name, after)
+          return entries if entries.is_a?(Unknown)
 
-          classes = @classes.of(atom)
-          return Values.unknown("no class of #{atom.name}") if classes.empty?
-
-          classes.each do |owner, itself|
-            entry = @classes.answer(owner, itself, name, after: after)
-            if entry.nil?
-              # nil raises on a name it lacks, so nothing comes back from there.
-              next if owner == "NilClass" && !itself && @classes.answer(owner, false, :method_missing)&.owner == "BasicObject"
-
-              return Values.unknown("no method #{name} on #{owner}")
-            end
-            (found[entry] ||= Set.new) << atom
-            return Values.unknown("#{name} has more than #{BODIES} bodies") if found.size > BODIES
-          end
+          entries.each { (found[_1] ||= Set.new) << atom }
+          return Values.unknown("#{name} has more than #{BODIES} bodies") if found.size > BODIES
         end
         found
       end
       private :reached
+
+      # @rbs atom: Atom
+      # @rbs name: Symbol
+      # @rbs after: String?
+      #: (Atom, Symbol, String?) -> (Unknown | Array[Entry])
+      def answers(atom, name, after)
+        return Values.unknown("a value of any class") if Values.object_of?(atom, Values::ROOTS) && !atom.exact
+        return Values.unknown("a class no text names") if Values.object_of?(atom, %w[Class Module])
+        return Values.unknown("a copy of a class") if atom.itself && %i[dup clone].include?(name)
+
+        classes = @classes.of(atom)
+        return Values.unknown("no class of #{atom.name}") if classes.empty?
+
+        found = Set.new #: Set[Entry]
+        classes.each do |owner, itself|
+          entry = @classes.answer(owner, itself, name, after: after)
+          if entry.nil?
+            # nil raises on a name it lacks, so nothing comes back from there.
+            next if owner == "NilClass" && !itself && @classes.answer(owner, false, :method_missing)&.owner == "BasicObject"
+
+            return Values.unknown("no method #{name} on #{owner}")
+          end
+          found << entry
+          return Values.unknown("#{name} has more than #{BODIES} bodies") if found.size > BODIES
+        end
+        found.to_a
+      end
+      private :answers
 
       # @rbs entry: Entry
       # @rbs on: Set[Atom]
@@ -251,8 +286,9 @@ module Sigfactory
       # @rbs on: Set[Atom]
       # @rbs given: Given?
       # @rbs block: Block | :any | nil
-      #: (Entry, Set[Atom], Given?, (Block | :any)?) -> (Unknown | Set[Atom])
-      def read(entry, on, given, block)
+      # @rbs writes: bool -- whether it is read for what it writes
+      #: (Entry, Set[Atom], Given?, (Block | :any)?, ?writes: bool) -> (Unknown | Set[Atom])
+      def read(entry, on, given, block, writes: false)
         return Values.unknown("a guard holds #{entry.owner}##{entry.name}") if @held.include?([entry.owner, entry.itself, entry.name])
 
         place = entry.place
@@ -269,6 +305,14 @@ module Sigfactory
           return forwarded(found, on, entry.name, given, block)
         end
         key = [entry, on, given, block]
+        done = @done[key]
+        @used << entry if done
+        return done.value if done
+
+        # A value can only grow, and nothing is more than an unknown one.
+        lost = @lost[key] unless writes
+        return lost if lost
+
         body = @bodies[key]
         return body.value if body && @seen.include?(key)
         return Values.unknown("more than #{READINGS} bodies") if @bodies.size > READINGS
@@ -279,7 +323,9 @@ module Sigfactory
         @open << key
         body.read
         @open.delete(key)
-        body.value
+        value = body.value
+        @lost[key] = value if value.is_a?(Unknown)
+        value
       end
       private :read
 
@@ -350,7 +396,10 @@ module Sigfactory
         owner = itself ? on[1..-2].to_s : on
         entry = Entry.new(owner: owner, itself: itself, name: definition.name, place: [site.path, definition.location.start_line, definition.name])
         on_it = Set[Atom.new(itself: itself, name: owner, exact: false)]
-        read(entry, on_it, nil, :any)
+        lost = @lost_writes[site.node]
+        return lost if lost
+
+        read(entry, on_it, nil, :any, writes: true)
         value = @written.fetch(site.node, nil)
         if value.nil?
           # The def is being read, as where `@count += 1` asks what @count
@@ -361,7 +410,7 @@ module Sigfactory
           return Values::NONE
         end
 
-        value.is_a?(Unknown) ? Values.unknown("#{name}: #{value.why}") : value
+        value.is_a?(Unknown) ? @lost_writes[site.node] = Values.unknown("#{name}: #{value.why}") : value
       end
       private :written
 

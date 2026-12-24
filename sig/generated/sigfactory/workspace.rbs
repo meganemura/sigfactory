@@ -2508,6 +2508,19 @@ module Sigfactory
     # : (Results::Decisions, Array[NewLines::Written], Hash[String, Array[NewLines::Scope]], ?libraries: bool) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
     def without_new_lines: (Results::Decisions, Array[NewLines::Written], Hash[String, Array[NewLines::Scope]], ?libraries: bool) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
 
+    # The decisions without the types that the rounds gave only since they had
+    # those of the bodies, where one brings a new line of a check. Such a line
+    # is outside the def that a body's type was held to: a parameter takes
+    # what a call passes, and the check then reads the method with it, though
+    # the type that the call passed was withdrawn.
+    # @rbs decisions: Results::Decisions
+    # @rbs before: Results::Decisions -- as the rounds first settled, with none of those types
+    # @rbs bodied: Array[NewLines::Written]
+    # @rbs scopes: Hash[String, Array[NewLines::Scope]]
+    # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
+    # : (Results::Decisions, Results::Decisions, Array[NewLines::Written], Hash[String, Array[NewLines::Scope]]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+    def without_followers: (Results::Decisions, Results::Decisions, Array[NewLines::Written], Hash[String, Array[NewLines::Scope]]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+
     # The classes that a missing method's exception is one of.
     MISSING: Array[String]
 

@@ -5430,7 +5430,9 @@ module Sigfactory
         read_now = decisions.library.map { NewLines::Written.new(owner: _1.owner, name: _1.name, singleton: _1.singleton, type: _1.type.to_s, values: []) }
         still_open = decisions.methods.reject(&:type).to_set { [_1.owner, _1.name, _1.singleton] } | decisions.variables.reject(&:type).to_set { [_1.owner, _1.name, false] } #: Set[[String, String, bool]]
         read_now += bodied.select { still_open.include?([_1.owner, _1.name, _1.singleton]) }
-        decisions = without_new_lines(decisions, read_now, pages.merge(texts).transform_values { NewLines.scopes(_1) }, libraries: true, &hinted)
+        around = pages.merge(texts).transform_values { NewLines.scopes(_1) }
+        decisions = without_new_lines(decisions, read_now, around, libraries: true, &hinted)
+        decisions = without_followers(decisions, unbodied, bodied, around, &hinted) if unbodied && !bodied.empty?
       end
       decisions = with_lost_keys(decisions, methods, opened, texts, &hinted) if check
       decisions = with_blocks(decisions, ruled, methods, opened.reject { in_blocks.include?("#{_1.path}:#{_1.line}") }, texts, writer, project, doubted | held_back, called, local_notes.notes, yielding_texts, &hinted) if check
@@ -6518,6 +6520,54 @@ module Sigfactory
         end
       end
       libraries ? decisions.with(library: []) : decisions
+    end
+
+    # The decisions without the types that the rounds gave only since they had
+    # those of the bodies, where one brings a new line of a check. Such a line
+    # is outside the def that a body's type was held to: a parameter takes
+    # what a call passes, and the check then reads the method with it, though
+    # the type that the call passed was withdrawn.
+    # @rbs decisions: Results::Decisions
+    # @rbs before: Results::Decisions -- as the rounds first settled, with none of those types
+    # @rbs bodied: Array[NewLines::Written]
+    # @rbs scopes: Hash[String, Array[NewLines::Scope]]
+    # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
+    #: (Results::Decisions, Results::Decisions, Array[NewLines::Written], Hash[String, Array[NewLines::Scope]]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+    def without_followers(decisions, before, bodied, scopes, &check)
+      read = bodied.to_set { [_1.owner, _1.name, _1.singleton] }
+      methods = before.methods.reject(&:type).to_h { [[_1.owner, _1.name, _1.singleton], _1] }
+      variables = before.variables.reject(&:type).to_h { [[_1.owner, _1.name], _1] }
+      parameters = before.parameters.reject(&:type).to_h { [[_1.owner, _1.method, _1.parameter], _1] }
+      left = decisions.methods.select { _1.type && methods.key?([_1.owner, _1.name, _1.singleton]) && !read.include?([_1.owner, _1.name, _1.singleton]) }.map { [_1.owner, _1.name, _1.singleton] } +
+        decisions.variables.select { _1.type && variables.key?([_1.owner, _1.name]) && !read.include?([_1.owner, _1.name, false]) }.map { [_1.owner, _1.name] } +
+        decisions.parameters.select { _1.type && parameters.key?([_1.owner, _1.method, _1.parameter]) }.map { [_1.owner, _1.method, _1.parameter] } #: Array[Array[String | bool]]
+      return decisions if left.empty?
+
+      # The three kinds of place never have the same name in full.
+      with = lambda do |kept|
+        gone = left.to_set - kept
+        decisions.with(
+          methods: decisions.methods.map { |row| gone.include?(place = [row.owner, row.name, row.singleton]) ? methods.fetch(place) : row },
+          variables: decisions.variables.map { |row| gone.include?(place = [row.owner, row.name]) ? variables.fetch(place) : row },
+          parameters: decisions.parameters.map { |row| gone.include?(place = [row.owner, row.method, row.parameter]) ? parameters.fetch(place) : row }
+        )
+      end #: ^(Array[Array[String | bool]]) -> Results::Decisions
+      place = ->(line) { [line.path, line.line, line.column, line.id] } #: ^(Diagnostic) -> [String, Integer, Integer, String]
+      known = check.call(with.call([])).to_set(&place)
+      kept = left
+      until kept.empty?
+        tried = with.call(kept)
+        more = check.call(tried).reject { NewLines::UNREACHED.include?(_1.id) || known.include?(place.call(_1)) }
+        return tried if more.empty?
+
+        gone = more.flat_map do |line|
+          scope = scopes.fetch(line.path, []).select { _1.lines.cover?(line.line) }.min_by { _1.lines.size }
+          here = kept.select { |one| scope && (scope.name == one[1].to_s.delete_prefix("self.") || scope.names.include?(one[1].to_s)) }
+          here.empty? ? kept : here
+        end
+        kept -= gone
+      end
+      with.call([])
     end
 
     # The classes that a missing method's exception is one of.
