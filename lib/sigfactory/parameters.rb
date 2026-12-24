@@ -507,7 +507,9 @@ module Sigfactory
     # spells, and a send by a computed name, count only where the texts show
     # that they run on one. A call of the name on a value that nobody knows
     # counts as it does for any public method: the texts are followed by a list
-    # of ways, and such a call may be the end of one that is not on it.
+    # of ways, and such a call may be the end of one that is not on it. A matcher
+    # of RSpec counts too: a group makes its subject from the class it is told,
+    # so no text shows the object that the matcher runs the predicate on.
     # @rbs method: Method
     # @rbs typed: Array[Facts::Parameter]
     # @rbs held: UnsharedObjects::Kept
@@ -528,6 +530,7 @@ module Sigfactory
                elsif held.named.include?(bare) then "a text calls #{bare} on it by its name, #{left}"
                elsif (place = sites.find { !read.include?(_1) }) then "the check does not read the call at #{place[0]}:#{place[1]}, #{left}"
                elsif (why = through_super(method, names) || in_a_string(method, names)) then "#{why}, #{left}"
+               elsif public && (matcher = names.spelled(%w[matcher], [bare]).first) then "a matcher at #{matcher.path}:#{matcher.line} may run #{bare}, #{left}"
                elsif sure.empty? && open.empty? then "no call the checker read reaches it, #{left}"
                end
       return typed.map { Decision.new(owner: method.owner, method: method.name, parameter: _1.name.to_s, type: nil, reason: reason) } if reason
@@ -558,7 +561,8 @@ module Sigfactory
       end
     end
 
-    # How many positional arguments a call of the send family hands the    # method it names, when that count is plain: no splat, no keyword, and
+    # How many positional arguments a call of the send family hands the
+    # method it names, when that count is plain: no splat, no keyword, and
     # a call that consumes its selector at once (IMMEDIATE). nil otherwise,
     # as for a method object, which takes its arguments later.
     # @rbs call: Call

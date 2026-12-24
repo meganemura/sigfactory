@@ -486,7 +486,8 @@ module Sigfactory
 
     # Whether a file that is no Ruby of the app's names one of the family for
     # something that looks a class up: as a whole value of a file of data, or
-    # anywhere in code that no one reads.
+    # anywhere in code that no one reads, such as the Ruby that a workflow or a
+    # list of jobs hands to a program.
     # : (String, String) -> bool
     def tells?: (String, String) -> bool
 

@@ -295,10 +295,23 @@ module Sigfactory
       # gives, so the project reads the code as one does.
       templates = facts.check_templates ? Templates.read(facts, @workspace.contracts) + Templates.routes(facts) : [] #: Array[Templates::Read]
       noted = nil #: Results::Decisions?
+      # What the checker says when it reads the signatures by itself. It is
+      # always asked for right after what sigfactory's check says of the same
+      # signatures, and the checker is a process of its own that uses one
+      # core, so the two run side by side.
+      alone = nil #: Thread?
       done = @workspace.settle(answering, facts, declared, sources, settled: settled) do |tried, plain, hints|
-        # What the checker says when it reads the signatures by itself.
-        next by_itself(facts).diagnostics(every: true, hints: hints || false).map(&:first) if plain
+        say = -> { by_itself(facts).diagnostics(every: true, hints: hints || false).map(&:first) } #: ^() -> Array[Diagnostic]
+        if plain
+          asked = alone
+          alone = nil
+          next asked ? asked.value : say.call
+        end
 
+        if ScarpProject.available?
+          # What it raises is raised where the answer is read.
+          alone = Thread.new(&say).tap { _1.report_on_exception = false }
+        end
         project.templating(templates) if facts.check_templates
         # The notes stand on the types of the methods and the variables. An
         # interface gives neither, and one round after another tries them.
