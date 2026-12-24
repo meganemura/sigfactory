@@ -328,6 +328,9 @@ module Sigfactory
     # class: such a call leaves the name untyped. With no enabled_by,
     # every instance of owner answers, as FactoryBot's definition proxy
     # answers each name it does not define.
+    # where_typed names a typed method, as `Owner#name`, without whose type
+    # the answer has none either: what replaces a method that both reach
+    # takes that method's type away.
     # For a forwarded name, reads names the live attribute reader it needs.
     # forwards_to needs a public method with the given parameters, even when inherited.
     # on_include installs a delegate on the including group, never on the module itself.
@@ -358,12 +361,37 @@ module Sigfactory
 
       attr_reader overridden_by(): Array[String]
 
-      def self.new: (String owner, String name, String type, String answered_by, String? enabled_by, String? reads, String? forwards_to, String? on_include, String? required, String? expands, Array[String] by, String? untyped, Array[String] overridden_by) -> instance
-                  | (owner: String, name: String, type: String, answered_by: String, enabled_by: String?, reads: String?, forwards_to: String?, on_include: String?, required: String?, expands: String?, by: Array[String], untyped: String?, overridden_by: Array[String]) -> instance
+      attr_reader where_typed(): String?
 
-      def self.members: () -> [ :owner, :name, :type, :answered_by, :enabled_by, :reads, :forwards_to, :on_include, :required, :expands, :by, :untyped, :overridden_by ]
+      def self.new: (String owner, String name, String type, String answered_by, String? enabled_by, String? reads, String? forwards_to, String? on_include, String? required, String? expands, Array[String] by, String? untyped, Array[String] overridden_by, String? where_typed) -> instance
+                  | (owner: String, name: String, type: String, answered_by: String, enabled_by: String?, reads: String?, forwards_to: String?, on_include: String?, required: String?, expands: String?, by: Array[String], untyped: String?, overridden_by: Array[String], where_typed: String?) -> instance
 
-      def members: () -> [ :owner, :name, :type, :answered_by, :enabled_by, :reads, :forwards_to, :on_include, :required, :expands, :by, :untyped, :overridden_by ]
+      def self.members: () -> [ :owner, :name, :type, :answered_by, :enabled_by, :reads, :forwards_to, :on_include, :required, :expands, :by, :untyped, :overridden_by, :where_typed ]
+
+      def members: () -> [ :owner, :name, :type, :answered_by, :enabled_by, :reads, :forwards_to, :on_include, :required, :expands, :by, :untyped, :overridden_by, :where_typed ]
+    end
+
+    class Answered
+      # @rbs owner: String
+      # @rbs name: String
+      # @rbs type: String
+      # @rbs answered_by: String
+      # @rbs enabled_by: String?
+      # @rbs reads: String?
+      # @rbs forwards_to: String?
+      # @rbs on_include: String?
+      # @rbs required: String?
+      # @rbs expands: String?
+      # @rbs by: Array[String]
+      # @rbs untyped: String?
+      # @rbs overridden_by: Array[String]
+      # @rbs where_typed: String?
+      # : (owner: String, name: String, type: String, answered_by: String, enabled_by: String?, reads: String?, forwards_to: String?, on_include: String?, required: String?, expands: String?, by: Array[String], untyped: String?, overridden_by: Array[String], ?where_typed: String?) -> void
+      def initialize: (owner: String, name: String, type: String, answered_by: String, enabled_by: String?, reads: String?, forwards_to: String?, on_include: String?, required: String?, expands: String?, by: Array[String], untyped: String?, overridden_by: Array[String], ?where_typed: String?) -> void
+
+      # The row dump writes, with where_typed only where there is one.
+      # : () -> Hash[Symbol, untyped]
+      def to_row: () -> Hash[Symbol, untyped]
     end
 
     # assumed holds what the type takes for granted and cannot show, each

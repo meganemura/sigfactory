@@ -97,7 +97,7 @@ class MatchValuesTest < Minitest::Test
 
   def test_check_takes_a_group_as_an_argument_behind_its_match
     bodies = ["return unless line =~ /(\\w+)/\n  File.exist?($1)", "return if line !~ /(\\w+)=(\\w+)/\n  key, value = $1, $2\n  \"\#{key}:\" + value",
-              "return unless line =~ /(\\w+)/\n  word, rest = $1, $'\n  puts word[1..].upcase\n  rest.size", "return unless line =~ /(\\w+)?/\n  \"x\" + $1", "return unless line =~ /(\\w+)/\n  \"x\" + $1.upcaes", "line =~ /(\\w+)/\n  \"x\" + $1"]
+              "return unless line =~ /(\\w+)/\n  word, rest = $1, $'\n  puts word[2..].upcase\n  rest.size", "return unless line =~ /(\\w+)?/\n  \"x\" + $1", "return unless line =~ /(\\w+)/\n  \"x\" + $1.upcaes", "line =~ /(\\w+)/\n  \"x\" + $1"]
     Dir.mktmpdir do |dir|
       root = File.realpath(dir)
       defs = bodies.each_with_index.map { |body, at| "def m#{at}(line)\n  #{body}\nend\n" }
@@ -114,6 +114,15 @@ class MatchValuesTest < Minitest::Test
     end
   end
 
+  # `matched[1..]` is there where no pattern gives fewer than one character.
+  def test_check_takes_a_slice_of_a_group_that_is_long_enough
+    good = ["return unless line =~ /(@\w+)/\n  tag = $1\n  tag[1..].upcase", "line.gsub(/(@\w+)/) { $1[1..].downcase + $1[1, 2].upcase }", "return unless line =~ /=(@{2,}|ab)=/\n  front, tag, back = $`, $1, $'\n  front + tag[2..].upcase + back"]
+    bad = ["return unless line =~ /(@\w+)/\n  tag = $1\n  tag[1..].upcaes", "return unless line =~ /(@*)/\n  tag = $1\n  tag[1..].upcase", "line.gsub(/(@\w+)/) { $1[3..].downcase }",
+           "return unless line =~ /(@\w+)/\n  tag = $1\n  tag = \"\" if tag == \"@a\"\n  tag[1..].upcase", "return unless line =~ /(@\w+)/\n  tag = $1\n  tag.clear\n  tag[1..].upcase",
+           "return unless line =~ /(@\w+)/ || line =~ /(a?)/\n  tag = $1\n  tag[1..].upcase", "return unless line =~ /(@\w+)/\n  $'[1..].upcase"]
+    assert_equal (good.size...(good.size + bad.size)).to_a, refused(good + bad)
+  end
+
   # What Ruby gives for each text is the measure: a group read as always
   # there is nil for no text that matches.
   def test_a_group_is_always_there_only_where_every_match_gives_it
@@ -127,6 +136,23 @@ class MatchValuesTest < Minitest::Test
         exists = number <= source.gsub(/\\.|\[\\?.[^\]]*\]/, "").scan(/\((?!\?)/).size
         assert_equal exists && !nils, seen, "#{source} #{number}"
       end
+    end
+  end
+
+  private
+
+  # The places of the bodies that a check refuses, each with a String in line.
+  def refused(bodies)
+    Dir.mktmpdir do |dir|
+      root = File.realpath(dir)
+      defs = bodies.each_with_index.map { |body, at| "def m#{at}(given)\n  line = \"\#{given}\"\n  #{body}\nend\n" }
+      starts = defs.each_with_object([2]) { |text, lines| lines << (lines.last + text.lines.size) }
+      { "labels.gemspec" => "Gem::Specification.new { |s| s.name = %(labels) }", "Steepfile" => "target :lib do\n  signature \"sig\"\n  check \"lib\"\nend\n",
+        "lib/labels.rb" => "class Labels\n#{defs.join}end\n" }.each { |path, text| Probe.write(root, path, text) }
+      status, out, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, out + err
+      _, out, = Shop.sigfactory(root, "check", "--no-baseline")
+      out.lines.grep(%r{\Alib/labels\.rb.*\[error\]}).map { |row| starts.rindex { _1 <= row[/:(\d+):/, 1].to_i } }.uniq
     end
   end
 end

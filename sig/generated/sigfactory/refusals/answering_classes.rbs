@@ -48,6 +48,12 @@ module Sigfactory
 
     DECLARED: String
 
+    # An integration test hands the public methods of its session on, as in
+    # `host! "shop.example"`.
+    INTEGRATION: String
+
+    SESSION: Array[String]
+
     # The classes and modules of libraries that say something here.
     LIBRARY: Array[String]
 
@@ -135,6 +141,12 @@ module Sigfactory
     # @rbs name: String
     # : (String, String) -> bool
     def any?: (String, String) -> bool
+
+    # Whether the class is an integration test, or descends from one.
+    # @rbs name: String
+    # @rbs seen: Array[String]
+    # : (String, ?Array[String]) -> bool
+    def integration?: (String, ?Array[String]) -> bool
 
     # The classes a member of a type names, each with whether the value is
     # the class itself.

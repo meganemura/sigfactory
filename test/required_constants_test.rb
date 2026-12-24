@@ -38,6 +38,18 @@ class RequiredConstantsTest < Minitest::Test
     end
   end
 
+  def test_the_tasks_bring_the_classes_at_the_top_of_their_files
+    tasks = { "lib/tasks/seed.rake" => "class Sower\n  Row = 1\n  module Field; end\nend\nnamespace(:seed) { task(:run) { Sower.new } }\n", "script/sow.rake" => "class Reaper; end\n" }
+    ["Rails.application.load_tasks", "::Rails.application.load_tasks"].each do |load|
+      assert_equal ["2 Sower", "3 Sower", "3 Field"], brought("#{load}\nSower.new\n1.times { Sower::Field }\n", tasks), load
+    end
+    assert_empty brought("Rails.application.load_tasks\nSwoer.new\nReaper.new\nSower::Filed\n", tasks).reject { _1.end_with?(" Sower") }
+    assert_empty brought("Sower.new\nRails.application.load_tasks\n", tasks), "above"
+    assert_empty brought("before { Rails.application.load_tasks }\nSower.new\n", tasks), "a block"
+    assert_empty brought("Other.load_tasks\nSower.new\n", tasks)
+    assert_empty brought("Rails.application.load_tasks\nSower.new\n", tasks.merge("lib/wipe.rb" => "Object.send(:remove_const, :Sower)"))
+  end
+
   def test_a_name_in_a_class_may_be_another_constant
     ["module Seed\n  module Stamps; end\n  Stamps::Red.new\nend", "class Seed < Base\n  def run = Stamps.new\nend", "class << self\n  Stamps.new\nend"].each do |text|
       assert_empty brought("require \"stamps\"\n#{text}\n"), text

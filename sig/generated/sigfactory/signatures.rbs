@@ -648,6 +648,17 @@ module Sigfactory
     # : (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract], ?typed: bool) -> Hash[String, String]
     def self.module_selves: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract], ?typed: bool) -> Hash[String, String]
 
+    # The same for the modules of the code that the autoloaders do not load,
+    # as a test's, which a statement at the top of a file mixes into classes
+    # and modules by name (Outline.mixed_at_top), and nothing else holds.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs contracts: Array[Contracts::Contract]
+    # @rbs mixed: Array[[String, String, Outline::Reference]]
+    # : (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract], Array[[String, String, Outline::Reference]]) -> Hash[String, String]
+    def self.mixed_selves: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract], Array[[ String, String, Outline::Reference ]]) -> Hash[String, String]
+
     # What TestHelperSelf asks of the classes that hold a module of the
     # tests.
     # @rbs facts: Facts
@@ -912,7 +923,7 @@ module Sigfactory
       # what a call on it gives.
       GIVEN: Array[String]
 
-      @library: Hash[String, Facts::Outside]
+      @handed: Hash[String, Array[[ [ String, String ], String ]]]?
 
       @facts: Facts
 
@@ -932,6 +943,9 @@ module Sigfactory
 
       @answered: Hash[String, Array[String]]
 
+      # by model, what its relations run on it
+      @run_on_the_class: Hash[String, Array[String]]
+
       @registered: Hash[[ String, String ], String]
 
       @answered_names: Hash[String, Array[[ String, String ]]]
@@ -949,8 +963,6 @@ module Sigfactory
       @routed: Set[String]
 
       @controller_tests: Set[String]
-
-      @handed: Hash[String, Array[[ [ String, String ], String ]]]?
 
       @mixing: Hash[String, Array[Facts::Namespace]]?
 
@@ -987,6 +999,8 @@ module Sigfactory
       @standard: Array[Facts::Outside]
 
       @outside: Set[String]
+
+      @library: Hash[String, Facts::Outside]
 
       @record_hosts: Set[String]?
 
@@ -1427,6 +1441,34 @@ module Sigfactory
       # : (Facts::View) -> Set[String]
       def view_helpers: (Facts::View) -> Set[String]
 
+      # The helper modules of the app that Rails mixes into views, by a self
+      # type of a view's.
+      # : () -> Array[String]
+      def view_modules: () -> Array[String]
+
+      # What an object of each helper module named gives for a name, by the
+      # module and the name: a named route, or Rails. A name that a helper of
+      # the app or of a gem holds has no answer, since a class method that
+      # runs after the boot can give the views another def of it. The module
+      # says its own names itself.
+      # @rbs name: String
+      # @rbs held: Set[String]
+      # : (String, Set[String]) -> Hash[[String, String], ViewAnswers::Answer]
+      def view_answers: (String, Set[String]) -> Hash[[ String, String ], ViewAnswers::Answer]
+
+      # @rbs helper: String
+      # @rbs name: String
+      # : (String, String) -> ViewAnswers::Answer?
+      def view_answer: (String, String) -> ViewAnswers::Answer?
+
+      # Whether each class that holds the helper module, as a test of it
+      # does, answers the name as a view does or not at all.
+      # @rbs helper: String
+      # @rbs name: String
+      # @rbs of_views: Array[String]
+      # : (String, String, Array[String]) -> bool
+      def view_like?: (String, String, Array[String]) -> bool
+
       # Whether views mix the module in and a class of the app includes it
       # too, so that neither is its self type.
       # @rbs name: String
@@ -1450,6 +1492,13 @@ module Sigfactory
       # @rbs typed: bool
       # : (bool) -> Hash[String, String]
       def module_selves: (bool) -> Hash[String, String]
+
+      # The type of self in each module that only a statement at the top of a
+      # text mixes in, by the classes and modules it names.
+      # @rbs mixed: Array[[String, String, Outline::Reference]]
+      # @rbs outlines: Array[Outline::Namespace]
+      # : (Array[[String, String, Outline::Reference]], Array[Outline::Namespace]) -> Hash[String, String]
+      def mixed_selves: (Array[[ String, String, Outline::Reference ]], Array[Outline::Namespace]) -> Hash[String, String]
 
       # : () -> TestHelperSelf::Known
       def test_helpers: () -> TestHelperSelf::Known
@@ -1573,6 +1622,14 @@ module Sigfactory
       # : (String) -> Array[[String, String]]
       def answered: (String) -> Array[[ String, String ]]
 
+      # The class methods of a model that a contract types and that a
+      # relation of it runs: those whose member stands on the method that a
+      # relation hands such a call on with. The booted app has said that no
+      # relation class answers the name itself.
+      # @rbs model: String
+      # : (String) -> Array[[String, String]]
+      def run_on_the_class: (String) -> Array[[ String, String ]]
+
       # The methods a contract would give such a class, where it stands
       # nowhere here: a contract that does not stand takes the type away,
       # so the model's signature writes them untyped, with nothing else
@@ -1688,6 +1745,12 @@ module Sigfactory
       # @rbs method: Facts::Method
       # : (String, Facts::Method) -> String?
       def result_type: (String, Facts::Method) -> String?
+
+      # What a method with no type gives where it is called with no argument.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # : (String, Facts::Method) -> String?
+      def bare_result: (String, Facts::Method) -> String?
 
       # The method whose parameters one of the app's has, with its owner:
       # its own, or those of the method it hands every argument to.
@@ -3461,6 +3524,10 @@ module Sigfactory
       # : (String) -> Array[String]
       def unanswered: (String) -> Array[String]
 
+      # @rbs model: String
+      # : (String) -> Array[[String, String]]
+      def run_on_the_class: (String) -> Array[[ String, String ]]
+
       # Where a text reads a value of the model from before a change
       # (Writer#earlier_read).
       # @rbs model: String
@@ -4312,8 +4379,10 @@ module Sigfactory
       def to_rbs: () -> String
 
       # Whether no relation of the model can carry an extending module into
-      # a merge: no scope with a block, no association whose records are the
-      # model's that extends its relation, no scope Reflect does not show to
+      # a merge, but one that only adds names no relation and no model
+      # answers (Reflect.adds_names?): no scope with a block, no association
+      # whose records are the model's that extends its relation with another,
+      # no scope Reflect does not show to
       # give a plain relation, no all of the app's own, and no collection
       # with disable_joins, whose relation is not one the types name.
       # : () -> bool

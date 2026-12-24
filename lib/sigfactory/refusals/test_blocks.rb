@@ -4,10 +4,11 @@
 require "prism"
 require "set"
 require_relative "../diagnosis"
+require_relative "../specs"
 
 module Sigfactory
   # The names that a block of a test reads and that only the object it runs on
-  # answers. Two shapes, each settled by one text.
+  # answers. Four shapes, each settled by one text.
   #
   # A group of RSpec may leave a name to the groups in it:
   #
@@ -32,8 +33,19 @@ module Sigfactory
   #
   # The block runs on the test, which has the module's own methods.
   #
+  # An example may say its own type, and RSpec puts the modules of that type
+  # into the one object it runs on:
+  #
+  #     it "sends an old address on", type: :request do
+  #       get "/old"
+  #       expect(response).to redirect_to("/new")
+  #     end
+  #
+  # And a group of rspec-rails under `spec/routing` hands `url_for` to the
+  # routes of the app.
+  #
   # It is pure: a text and a diagnostic in. It knows Prism, the names of
-  # RSpec's and Active Support's calls, and nothing of Steep or files.
+  # RSpec's, rspec-rails', and Active Support's calls, and nothing of Steep or files.
   class TestBlocks
     GROUP = /\AType `::Sigfactory::Specs::Group\w+` does not have method `(\w+)`/ #: Regexp
     MODULE = /\AType `singleton\(::([\w:]+)\)` does not have method `(\w+[?!]?)`/ #: Regexp
@@ -44,6 +56,15 @@ module Sigfactory
 
     # The arguments of a hook that runs once for each example.
     EACH = %i[each example].to_set.freeze #: Set[Symbol]
+
+    EXAMPLES = %i[it specify example scenario].to_set.freeze #: Set[Symbol]
+
+    # What rspec-rails gives an example of a request, and no group of
+    # another type.
+    REQUEST = %w[
+      get post put patch delete head follow_redirect! response request session cookies headers path status controller redirect_to render_template have_rendered assert_response
+      assert_redirected_to
+    ].to_set.freeze #: Set[String]
 
     SETUPS = %i[setup teardown].to_set.freeze #: Set[Symbol]
 
@@ -64,7 +85,7 @@ module Sigfactory
 
       if (said = GROUP.match(diagnostic.message))
         way = way(diagnostic, said[1].to_s) or return false
-        nested?(way, said[1].to_s)
+        nested?(way, said[1].to_s) || request?(way, said[1].to_s) || (said[1] == "url_for" && routing?(way, diagnostic.path))
       elsif (said = MODULE.match(diagnostic.message))
         way = way(diagnostic, said[2].to_s) or return false
         included?(way, said[1].to_s, said[2].to_s)
@@ -98,6 +119,27 @@ module Sigfactory
         return [node, *found] if found
       end
       nil
+    end
+
+    # Whether the call is of an example that says that it is a request.
+    # @rbs way: Array[Prism::Node]
+    # @rbs name: String
+    #: (Array[Prism::Node], String) -> bool
+    def request?(way, name)
+      return false unless REQUEST.include?(name)
+
+      at = way.rindex { group?(_1) } or return false
+      example = way[at + 3]
+      example.is_a?(Prism::CallNode) && EXAMPLES.include?(example.name) && example.receiver.nil? && Specs.type(example.arguments) == "request" && way[at + 4].is_a?(Prism::BlockNode)
+    end
+
+    # Whether the call is in a group that has its type from its folder.
+    # @rbs way: Array[Prism::Node]
+    # @rbs path: String
+    #: (Array[Prism::Node], String) -> bool
+    def routing?(way, path)
+      calls = way.filter_map { _1 if _1.is_a?(Prism::CallNode) }.select { group?(_1) }
+      path.start_with?("spec/routing/") && calls.any? && calls.all? { Specs.missing_type?(_1.arguments) }
     end
 
     # Whether each example that can run the call is in a group that declares

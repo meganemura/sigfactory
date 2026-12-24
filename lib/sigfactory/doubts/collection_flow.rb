@@ -127,6 +127,11 @@ module Sigfactory
     # classes of one value, and Active Support's of a time.
     FLAT = /\A[?(]*(?:::(?:String|Symbol|Integer|Float|Rational|Complex|BigDecimal|Regexp|Date|Time|DateTime|NilClass|TrueClass|FalseClass|ActiveSupport::(?:TimeWithZone|Duration|SafeBuffer))|nil|true|false|bool|-?\d+|:\w+[?!]?)[?)]*\z/ #: Regexp
 
+    # The parameters of a request. Their type says nothing of what they hold, so
+    # no change inside them makes it wrong, and a collection that is put into
+    # them counts as one that other code may change where it is put.
+    PARAMETERS = /\A[?(]*::(?:ActionController::Parameters|Sigfactory::RouteParameters::\w+)[?)]*\z/ #: Regexp
+
     # Kernel's methods with the name of a class.
     CONVERSIONS = %i[Array Hash String Integer Float Rational Complex].freeze #: Array[Symbol]
 
@@ -314,7 +319,7 @@ module Sigfactory
     # @rbs records: ^(String) -> bool
     #: (String, ^(String) -> bool) -> bool
     def self.single?(arm, records)
-      return true if arm.match?(FLAT)
+      return true if arm.match?(FLAT) || arm.match?(PARAMETERS)
 
       names = arm.delete("()?").split(" & ").flat_map { |part| part.match?(/\A::[\w:]+(?:\[::[\w:]+\])?\z/) ? part.delete("]").split("[") : [""] }
       names.all? do |name|

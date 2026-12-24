@@ -142,6 +142,11 @@ module Sigfactory
     # classes of one value, and Active Support's of a time.
     FLAT: Regexp
 
+    # The parameters of a request. Their type says nothing of what they hold, so
+    # no change inside them makes it wrong, and a collection that is put into
+    # them counts as one that other code may change where it is put.
+    PARAMETERS: Regexp
+
     # Kernel's methods with the name of a class.
     CONVERSIONS: Array[Symbol]
 

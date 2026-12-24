@@ -44,7 +44,7 @@ module Contracts
     INSTANCE_METHOD = /\A[A-Z]\w*(?:::[A-Z]\w*)*#[^\s#.]+\z/
     # The same for a method a library makes on a class of the app, whose
     # owner is the value the app fills in, as `%{model}#%{singular}?`.
-    MADE_METHOD = /\A(?:[A-Z]\w*(?:::[A-Z]\w*)*|%\{\w+\})#[^\s#.]+\z/
+    MADE_METHOD = /\A(?:[A-Z]\w*(?:::[A-Z]\w*)*|%\{\w+\}(?:::<<self)?)#[^\s#.]+\z/
     # A method a type is given for: an instance method, or a method of the
     # module or class object itself as `Owner::<<self#name`, which is an
     # instance method of its singleton class, as the reviewed list keys a
@@ -372,7 +372,10 @@ def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads:
       # instance of the library's own class answers, as FactoryBot's
       # definition proxy answers any name it does not define, so the gem
       # declares the name wherever the facts describe the class.
-      def answers(method = nil, type = nil, by: nil, answered_by: nil, reads: nil, forwards_to: nil, on_include: nil, enabled_by: nil, required: nil, expands: nil, untyped: nil, overridden_by: [])
+      # `where_typed:` names a method that this contract gives a type, on the
+      # same bodies and calls of Ruby's own: where the app leaves that one
+      # untyped, the answer is untyped too.
+      def answers(method = nil, type = nil, by: nil, answered_by: nil, reads: nil, forwards_to: nil, on_include: nil, enabled_by: nil, required: nil, expands: nil, untyped: nil, overridden_by: [], where_typed: nil)
         return @answers if method.nil?
 
         raise ArgumentError, "answers #{method.inspect}: name an instance method as Owner#name" unless method.is_a?(String) && method.match?(MADE_METHOD)
@@ -400,7 +403,9 @@ def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads:
         end
         raise ArgumentError, "answers #{method}: the name or type holds %{...} exactly when expands: names where the app reads the values" unless (method + type).include?("%{") == !expands.nil?
 
-        @answers << { method:, type:, by:, answered_by:, reads:, forwards_to:, on_include:, enabled_by:, required:, expands:, untyped:, overridden_by: Array(overridden_by) }
+        raise ArgumentError, "answers #{method}: where_typed: names a method that this contract gives a type, as String#inquiry" unless where_typed.nil? || (@gives || []).any? { _1.fetch(:method) == where_typed }
+
+        @answers << { method:, type:, by:, answered_by:, reads:, forwards_to:, on_include:, enabled_by:, required:, expands:, untyped:, overridden_by: Array(overridden_by), where_typed: }
       end
 
       # A before callback of a library that stops the request unless a

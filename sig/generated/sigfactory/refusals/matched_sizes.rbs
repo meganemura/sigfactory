@@ -1,0 +1,106 @@
+# Generated from lib/sigfactory/refusals/matched_sizes.rb with RBS::Inline
+
+module Sigfactory
+  # The slices of what a group of a pattern matched, where the group is never
+  # shorter than the slice asks for:
+  #
+  #     return unless line =~ /(#\w+)/
+  #     tag = $1
+  #     tag[1..].downcase
+  #
+  # `least` reads how many characters a group has at the least. `edits` takes
+  # the reads of a group that a match right in front settles (MatchValues) and
+  # writes `(tag[1..]||::Kernel.raise)` for each such slice, there or of the
+  # local that keeps the text. Any pattern of the def may be the one that
+  # matched, so each that has the group has to be long enough.
+  #
+  # It is pure: nodes and the source of patterns in, numbers and the places of
+  # the text out. It knows Prism and nothing of Steep or files.
+  module MatchedSizes
+    # The letters behind a backslash that match a place and no character, and
+    # the ones whose length is not read here.
+    PLACES: String
+
+    UNREAD: Regexp
+
+    ONCE_OR_MORE: Regexp
+
+    AT_MOST: Regexp
+
+    # The methods that leave the text another one.
+    CHANGES: Array[Symbol]
+
+    # How many characters the group of the pattern matches at the least, 0
+    # where the source does not say. The source is read without the x flag.
+    # @rbs source: String
+    # @rbs number: Integer
+    # : (String, Integer) -> Integer
+    def self.least: (String, Integer) -> Integer
+
+    # How many characters what the pattern matches has at the least: one that
+    # is written out, or a constant that the file gives one once.
+    # @rbs node: Prism::Node?
+    # @rbs program: Prism::Node
+    # : (Prism::Node?, Prism::Node) -> Integer
+    def self.whole: (Prism::Node?, Prism::Node) -> Integer
+
+    # The source of the pattern with those of the constants in it.
+    # @rbs node: Prism::Node?
+    # @rbs program: Prism::Node
+    # @rbs depth: Integer
+    # : (Prism::Node?, Prism::Node, Integer) -> String?
+    def self.source_of: (Prism::Node?, Prism::Node, Integer) -> String?
+
+    # Where the group opens.
+    # @rbs source: String
+    # @rbs number: Integer
+    # : (String, Integer) -> Integer?
+    def self.opening: (String, Integer) -> Integer?
+
+    # The least size of what stands from the place to the end of its bracket,
+    # with the place of that end; no size where it is not read.
+    # @rbs source: String
+    # @rbs at: Integer
+    # : (String, Integer) -> [Integer?, Integer]
+    def self.measured: (String, Integer) -> [ Integer?, Integer ]
+
+    # How often what stands in front of the place matches at the least, with
+    # the place behind what says so.
+    # @rbs source: String
+    # @rbs at: Integer
+    # : (String, Integer) -> [Integer, Integer]
+    def self.repeated: (String, Integer) -> [ Integer, Integer ]
+
+    # @rbs source: String
+    # @rbs at: Integer
+    # : (String, Integer) -> Integer?
+    def self.class_end: (String, Integer) -> Integer?
+
+    # @rbs ways: Array[Array[Prism::Node]] -- each settled read of a group, with the nodes around it
+    # @rbs &sources: (Prism::Node) -> Array[[String, Integer, bool]] -- by such a read, the pattern of each match in the def with the number of the group, and whether case counts
+    # : (Array[Array[Prism::Node]]) { (Prism::Node, Prism::Node) -> Array[[String, Integer, bool]] } -> Array[FilteredLists::place]
+    def self.edits: (Array[Array[Prism::Node]]) { (Prism::Node, Prism::Node) -> Array[[ String, Integer, bool ]] } -> Array[FilteredLists::place]
+
+    # The local that the read is given to, where nothing else gives it a value
+    # or changes the text.
+    # @rbs way: Array[Prism::Node]
+    # @rbs around: Prism::Node
+    # : (Array[Prism::Node], Prism::Node) -> Symbol?
+    def self.named: (Array[Prism::Node], Prism::Node) -> Symbol?
+
+    # @rbs name: Symbol
+    # @rbs around: Prism::Node
+    # : (Symbol, Prism::Node) -> Array[Prism::CallNode]
+    def self.calls_on: (Symbol, Prism::Node) -> Array[Prism::CallNode]
+
+    # @rbs node: Prism::Node?
+    # @rbs name: Symbol
+    # : (Prism::Node?, Symbol) -> bool
+    def self.named?: (Prism::Node?, Symbol) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs &block: (Prism::Node) -> void
+    # : (Prism::Node) { (Prism::Node) -> void } -> void
+    def self.inside: (Prism::Node) { (Prism::Node) -> void } -> void
+  end
+end
