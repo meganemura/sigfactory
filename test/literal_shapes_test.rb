@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "securerandom"
 
 # What the literal a method of Ruby is called with says of the elements it
 # gives. Each line of RUNS runs in Ruby, and each of
@@ -27,6 +28,8 @@ class LiteralShapesTest < Minitest::Test
     CSV.parse("name,size\nred,3", headers: true) { |row| row["name"] }
     CSV.parse("name,size\nred,3").map { |row| row.first.to_s }
     CSV.parse("name;size\nred;3", col_sep: ";").size
+    SecureRandom.random_bytes(4).unpack1("N").succ
+    (byte = Random.bytes(1)) && byte.unpack1("C").succ
   RUBY
 
   REFUSED = <<~'RUBY'
@@ -45,6 +48,10 @@ class LiteralShapesTest < Minitest::Test
     CSV.parse("name,size\nred,3", headers: true).map { |row| row.fecth("name") }
     CSV.parse("name,size\nred,3").map { |row| row["name"] }
     CSV.parse("name,size\nred,3").mpa(&:first)
+    SecureRandom.random_bytes(3).unpack1("N").succ
+    SecureRandom.random_bytes(4).unpack1("N").succc
+    (byte = Random.bytes(1)) && byte.clear && byte.unpack1("C").succ
+    (byte = Random.bytes(rand(2))) && byte.unpack1("C").succ
   RUBY
 
   def test_the_literal_says_what_the_elements_are
@@ -53,7 +60,7 @@ class LiteralShapesTest < Minitest::Test
       root = File.realpath(dir)
       { "labels.gemspec" => "Gem::Specification.new { |s| s.name = %(labels) }",
         "Steepfile" => "target :lib do\n  signature \"sig\"\n  check \"lib\"\nend\n",
-        "lib/labels.rb" => "class Labels\n#{lines.each_with_index.map { |line, at| "  def m#{at} = (#{line})\n" }.join}end\nrequire \"csv\"\n" }.each { |path, text| Probe.write(root, path, text) }
+        "lib/labels.rb" => "class Labels\n#{lines.each_with_index.map { |line, at| "  def m#{at} = (#{line})\n" }.join}end\nrequire \"csv\"\nrequire \"securerandom\"\n" }.each { |path, text| Probe.write(root, path, text) }
       status, out, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, status, out + err
       out = Shop.sigfactory(root, "check", "--no-baseline")[1]

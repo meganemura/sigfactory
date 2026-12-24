@@ -821,6 +821,20 @@ module Sigfactory
       reading(facts, declared, outlines, contracts).module_selves(typed)
     end
 
+    # The same for the modules of the code that the autoloaders do not load,
+    # as a test's, which a statement at the top of a file mixes into classes
+    # and modules by name (Outline.mixed_at_top), and nothing else holds.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs contracts: Array[Contracts::Contract]
+    # @rbs mixed: Array[[String, String, Outline::Reference]]
+    #: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract], Array[[String, String, Outline::Reference]]) -> Hash[String, String]
+    def self.mixed_selves(facts, declared, outlines, contracts, mixed)
+      mixed = mixed.reject { |_, _, held| facts.namespace(held.path.delete_prefix("::")) }
+      mixed.empty? ? {} : reading(facts, declared, outlines, contracts).mixed_selves(mixed, outlines)
+    end
+
     # What TestHelperSelf asks of the classes that hold a module of the
     # tests.
     # @rbs facts: Facts
@@ -2418,6 +2432,20 @@ module Sigfactory
             holders.reject { |each| ((lines.fetch(each) - [each]) & holders).any? || !known?(each) }.map { "#{written.call(_1)} & ::#{name}" }
           end
           [name, types.join(" | ")] if types.size > (typed ? 1 : 0)
+        end.to_h
+      end
+
+      # The type of self in each module that only a statement at the top of a
+      # text mixes in, by the classes and modules it names.
+      # @rbs mixed: Array[[String, String, Outline::Reference]]
+      # @rbs outlines: Array[Outline::Namespace]
+      #: (Array[[String, String, Outline::Reference]], Array[Outline::Namespace]) -> Hash[String, String]
+      def mixed_selves(mixed, outlines)
+        held = outlines.flat_map { _1.includes + _1.extends }.map { _1.path.split("::").last }
+        mixed.group_by { |_, _, module_| module_.path.delete_prefix("::") }.filter_map do |name, rows|
+          next if !known?(name) || self_typed?(name) || @declared.self_type?(name) || held.include?(name.split("::").last) || !rows.all? { |target, _, _| known?(target) }
+
+          [name, rows.map { |target, how, _| "#{how == "extend" ? "singleton(::#{target})" : "::#{target}"} & ::#{name}" }.uniq.join(" | ")]
         end.to_h
       end
 
