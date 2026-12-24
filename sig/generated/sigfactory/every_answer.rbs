@@ -50,7 +50,8 @@ module Sigfactory
     # classes of what they are called on: a class below one may answer with
     # something else. "File." is the class itself. And the bodies of them that
     # a person read, which give true or false too, or for `send` what the
-    # method gives.
+    # method gives. RubyGems holds a copy of Resolv under Gem, which its own
+    # installer loads.
     LEANED: Hash[String, Array[String]]
 
     KNOWN: Array[String]
