@@ -5435,9 +5435,10 @@ module Sigfactory
       end #: ^(String) -> Array[Redefined::Definition]
       # A Struct, a reader, and a forwarder define it by its name, so any
       # text that spells the name counts.
-      open = gives.call("to_ary").any? || texts.merge(other_texts(texts.keys)).each_value.any? { _1.include?("to_ary") }
-      # An object that answers names it does not define may answer this one.
-      missing = %w[method_missing respond_to_missing? respond_to?].flat_map { gives.call(_1) }
+      open = texts.merge(other_texts(texts.keys)).each_value.any? { _1.include?("to_ary") }
+      # An object that answers names it does not define may answer this one,
+      # and so may one whose class takes a module that the text does not show.
+      missing = %w[to_ary method_missing respond_to_missing? respond_to?].flat_map { gives.call(_1) }
       open ||= missing.any? { _1.owners.nil? } || texts.each_value.any? { _1.include?("delegate_missing_to") }
       apart = missing.flat_map { _1.owners || [] }.map { _1.delete_prefix("::") }.uniq
       ->(arm) { %w[nil bool].include?(arm) || (!open && (BlockTypes.whole?(arm) || (arm.match?(/\A(?:::[A-Z]\w*)+\z/) && writer.handed_whole?(arm.delete_prefix("::"), apart)))) }

@@ -1875,8 +1875,15 @@ module Sigfactory
       # a controller an action, a test case a test.
       UNASKED: Array[String]
 
-      # Whether Ruby refuses such a run of the method before its body, since
-      # the method needs an argument. An optional one would take its default.
+      # The classes of Minitest's tests. Of the methods that no text names,
+      # it runs those alone whose name starts with `test_`, and hands them
+      # nothing.
+      TESTS: Array[String]
+
+      # Whether no such run reaches the method's body with an argument it
+      # took from no call: Ruby refuses the run where the method needs one,
+      # and Minitest runs the tests alone. An optional one would take its
+      # default.
       # @rbs method: Facts::Method
       # @rbs owner: String
       # : (Facts::Method, String) -> bool

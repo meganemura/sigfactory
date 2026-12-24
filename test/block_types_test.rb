@@ -167,6 +167,15 @@ class BlockTypesTest < Minitest::Test
     end
   end
 
+  # A module that the text does not show may answer it on the class it goes
+  # into, and on any where the text does not say the class.
+  def test_an_object_whose_class_takes_a_module
+    desk = "class Pair\nend\nclass Desk\n  def one = yield(Pair.new)\nend\n"
+    { "Other::Box.prepend(Other::Odd)\n" => { "one" => "::Pair" }, "Pair.prepend(Other::Odd)\n" => {}, "def mix(any) = any.prepend(Other::Odd)\n" => {} }.each do |text, found|
+      assert_equal found, blocks_of(desk + text), text
+    end
+  end
+
   # A block may run on another object, where self and what it gives are that
   # object's. Ruby's own iterators run it on the def's.
   def test_a_value_that_hangs_on_self_in_a_block
