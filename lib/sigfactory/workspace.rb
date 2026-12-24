@@ -42,6 +42,7 @@ require_relative "overrides"
 require_relative "every_value"
 require_relative "nil_calls"
 require_relative "nil_stops"
+require_relative "names/foreign_classes"
 require_relative "current_attributes"
 require_relative "keyed_writers"
 require_relative "other_bodies"
@@ -5154,6 +5155,8 @@ module Sigfactory
         kind = outside_kinds.fetch(name, nil)
         kind ? kind == "class" : declared.library?(name) && !declared.alias?(name) && !declared.module?(name)
       end #: ^(String) -> bool
+      foreign_classes = ForeignClasses.new(every_text.merge(unseen).values, (facts.namespaces + (facts.outside || []).map(&:namespace)).map(&:name))
+      foreign = Hash.new { |all, path| all[path] = foreign_classes.calls(texts.fetch(path, "")) } #: Hash[String, Hash[Integer, String]]
       stops = NilStops.new(every_text, Redefined.definitions(every_text), related, above: library_class, hides: ->(name) { nil_calls&.raises_or_stands_in?(name) || false }) { nil_calls&.raises?(_1) || false }
       publics = Workspace.following(bodies, publics).map { _1.with(stops:) }
       # What runs a job or a mailer's action is written on its class
@@ -5483,6 +5486,11 @@ module Sigfactory
           else
             call
           end
+        end
+        reached = reached.map do |call|
+          next call unless call.name == "new" && call.receiver == "const" && call.kind != "typed" && (constant = foreign[call.path][call.line])
+
+          call.with(receiver_type: ForeignClasses.type(constant))
         end
         reached = reached.map { collections.arguments(_1) }
         reached = requesting(reached, found_calls, requested, request_closed) unless requested.empty?

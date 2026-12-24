@@ -1,0 +1,134 @@
+# frozen_string_literal: true
+# rbs_inline: enabled
+
+require "prism"
+require "set"
+require_relative "../outline"
+require_relative "../trees"
+require_relative "held_constants"
+
+module Sigfactory
+  # The calls of `new` on a constant that no class of the app has:
+  #
+  #     task :play do
+  #       Printer::Runner.new("ruby/rdoc", "4.0.0").print
+  #     end
+  #
+  # Where nothing declares `Printer::Runner`, the checker gives the call no
+  # type, and each `initialize` of the app that takes two arguments would
+  # count it as one of its own. But a constant gives a class of the app only
+  # under a name that some text gives it. So such a call builds an object of
+  # a library's class, or raises a NameError.
+  #
+  # The last name of the constant decides, since the text does not say which
+  # module Ruby finds it in. It must be the name of no class, module, or
+  # constant that the app writes, and of no superclass of one: a class of a
+  # library may build one that inherits from it.
+  #
+  # It is pure: the app's texts and the names the booted app gives in, the
+  # places of those calls out. It knows Prism and nothing of Steep or files.
+  class ForeignClasses
+    # @rbs @own: Set[String]
+    # @rbs @any: bool
+
+    # Calls that give a constant another value, or make one, by a name in a
+    # string.
+    GIVERS = %i[stub_const autoload].freeze #: Array[Symbol]
+
+    # What a call is said to be made on, by the constant's name.
+    # @rbs written: String
+    #: (String) -> String
+    def self.type(written) = "singleton(::#{written.delete_prefix("::")})"
+
+    # texts are all of the app's, checked or not, and names the classes and
+    # modules that the booted app has beside them.
+    # @rbs texts: Array[String]
+    # @rbs names: Array[String]
+    #: (Array[String], Array[String]) -> void
+    def initialize(texts, names)
+      trees = texts.map { Trees.of(_1).value }
+      held = HeldConstants.new(trees)
+      @any = held.any
+      @own = names.to_set { last(_1) } | held.last | texts.flat_map { Outline.constant_writes(_1).compact }
+      trees.each { gather(_1) }
+    end
+
+    # The places in a text of each `new` on such a constant, with the
+    # constant as it is written: a line and the constant, where each `new` on
+    # a constant in that line is one.
+    # @rbs text: String
+    #: (String) -> Hash[Integer, String]
+    def calls(text)
+      found = {} #: Hash[Integer, String]
+      return found if @any
+
+      mixed = Set.new #: Set[Integer]
+      waiting = [Trees.of(text).value] #: Array[Prism::Node]
+      while (node = waiting.pop)
+        waiting.concat(node.compact_child_nodes)
+        next unless node.is_a?(Prism::CallNode) && node.name == :new && (constant = node.receiver)
+
+        lines = [node.location.start_line, node.message_loc&.start_line || node.location.start_line].uniq
+        if named?(constant) && !@own.include?(last(constant.slice)) then lines.each { found[_1] = constant.slice }
+        else mixed.merge(lines)
+        end
+      end
+      found.except(*mixed.to_a)
+    end
+
+    private
+
+    # @rbs name: String
+    #: (String) -> String
+    def last(name) = name.split("::").last.to_s
+
+    # Whether the node is a constant with nothing but constants in front.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def named?(node) = node.is_a?(Prism::ConstantReadNode) || (node.is_a?(Prism::ConstantPathNode) && (node.parent.nil? || named?(node.parent)))
+
+    # The names that a tree gives a class, or that a class stands below, and
+    # whether it answers for a constant that is missing.
+    # @rbs tree: Prism::Node
+    #: (Prism::Node) -> void
+    def gather(tree)
+      waiting = [tree]
+      while (node = waiting.pop)
+        waiting.concat(node.compact_child_nodes)
+        case node
+        when Prism::ClassNode
+          @own << last(node.constant_path.slice)
+          constants(node.superclass) if node.superclass
+        when Prism::ModuleNode then @own << last(node.constant_path.slice)
+        when Prism::DefNode then @any = true if node.name == :const_missing
+        when Prism::SymbolNode then @any = true if node.unescaped == "const_missing"
+        when Prism::CallNode
+          given = node.arguments&.arguments || []
+          given.each { constants(_1) } if node.name == :new && node.receiver&.slice.to_s.delete_prefix("::") == "Class"
+          named(given.first) if GIVERS.include?(node.name)
+        end
+      end
+    end
+
+    # The last name of each constant in the node.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> void
+    def constants(node)
+      waiting = [node]
+      while (one = waiting.pop)
+        waiting.concat(one.compact_child_nodes)
+        @own << one.name.to_s if one.is_a?(Prism::ConstantReadNode) || one.is_a?(Prism::ConstantPathNode)
+      end
+    end
+
+    # @rbs given: Prism::Node?
+    #: (Prism::Node?) -> void
+    def named(given)
+      case given
+      when Prism::SymbolNode, Prism::StringNode then @own << last(given.unescaped)
+      when nil then nil
+      else @any = true
+      end
+    end
+  end
+end

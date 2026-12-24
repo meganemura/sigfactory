@@ -52,6 +52,7 @@ class ParametersTest < Minitest::Test
     assert_equal ["after_ship"], names.("after_ship Stamp.new, if: :paid?")
     assert_empty names.("before_ship :stamp, if: :paid?")
     assert_equal ["before_ship"], names.("Order.before_ship(STAMP)")
+    assert_empty names.("def late? = before_noon?(self) || after_noon!(STAMP)")
     assert_equal ["before_ship"], names.("set_callback :ship, :before, STAMP")
     assert_equal [nil], names.("set_callback name, :before, STAMP")
     assert_empty names.("set_callback :ship, :before, :stamp")

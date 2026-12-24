@@ -1005,6 +1005,12 @@ module Sigfactory
     # : (Prism::Node?) -> bool
     def self.evaluates?: (Prism::Node?) -> bool
 
+    # The name of a macro that `define_model_callbacks :ship` makes. Active
+    # Support puts the name of the callbacks in the middle of methods that it
+    # writes as text, so none ends in `?` or `!`: `before_noon?(order)` is a
+    # call of the app's own method.
+    MODEL_CALLBACK: Regexp
+
     # The names that Rails makes of what a class macro takes and calls with
     # a value of its own: `before_ship STAMP` calls STAMP.before_ship(record)
     # (ActiveModel::Callbacks), `set_callback :ship, :before, STAMP` does too, and `attribute_method_suffix "_was"` has a
