@@ -27,11 +27,12 @@ A list that may be nil reaches none of them, and the block's parameter has no ty
 
 - Another body of one of these methods in the booted app, or a method in front of one.
 - A def of `set!`, `array!`, `_set`, `_array`, or `map` anywhere in the app's texts.
-- A text that names `Jbuilder` other than to call a method on it or to open it, as `class Loud < Jbuilder` does: a class below it could answer the keys its own way. What a call or an open class changes, the booted app shows.
-- A render that hands a template a `json` of its own, as `locals: { json: other }`.
+- A text that names `Jbuilder` or `JbuilderTemplate` other than to call `new`, `encode`, `key_format`, `ignore_nil`, or `deep_format_keys` on it. A class below it, a module put into it, or a body that opens it could answer the keys its own way: each of the two classes has a `method_missing` of its own.
+- A text that may hand a template a `json` that is not its own builder: that key in a Hash, a keyword of a call, or an index that is written, and an object that a partial gets `as: :json`. A literal value, such as the Hash of `http.post(url, json: { title: 1 })`, is none, since it has no method with the name of a key. Nor is `render json: book`, which names no template.
 - For one key, a def of its name on Jbuilder.
 
 ## What it assumes
 
 - No library gives Jbuilder a method with the name of a key.
-- A render hands a Jbuilder template no `json` but a builder. The template would call the keys on that value and fail.
+- No library puts another `method_missing` or `_blank?` in place of Jbuilder's.
+- A render hands a Jbuilder template no `json` but a builder, by a way that spells neither the name nor `as: :json`. The template would call the keys on that value and fail.

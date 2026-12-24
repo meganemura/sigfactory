@@ -49,7 +49,7 @@ module Contracts
     at_run_time "collection.map", assumed: "the map of a value whose type is an Enumerable of T gives its block what each gives, as Ruby's own does, a pair for each entry of a Hash"
     at_run_time "value", :argument
     observed_by "builder_blocks_conformance", on: :archives
-    assumes "no library gives Jbuilder a method with the name of a key, and a render hands a Jbuilder template no json but a builder"
+    assumes "no library gives Jbuilder a method with the name of a key or a method_missing of its own, and a render hands a Jbuilder template no json but a builder"
 
     REST = "(*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped"
     # What the block of a list gets, by the elements. The first form takes a

@@ -91,7 +91,7 @@
       "answered": [],
       "assumed": [
         "the map of a value whose type is an Enumerable of T gives its block what each gives, as Ruby's own does, a pair for each entry of a Hash",
-        "no library gives Jbuilder a method with the name of a key, and a render hands a Jbuilder template no json but a builder"
+        "no library gives Jbuilder a method with the name of a key or a method_missing of its own, and a render hands a Jbuilder template no json but a builder"
       ],
       "string_ids": false,
       "forwards": [],
@@ -216,7 +216,7 @@
       "answered": [],
       "assumed": [
         "the map of a value whose type is an Enumerable of T gives its block what each gives, as Ruby's own does, a pair for each entry of a Hash",
-        "no library gives Jbuilder a method with the name of a key, and a render hands a Jbuilder template no json but a builder"
+        "no library gives Jbuilder a method with the name of a key or a method_missing of its own, and a render hands a Jbuilder template no json but a builder"
       ],
       "string_ids": false,
       "forwards": [],
@@ -364,7 +364,7 @@
       "answered": [],
       "assumed": [
         "the map of a value whose type is an Enumerable of T gives its block what each gives, as Ruby's own does, a pair for each entry of a Hash",
-        "no library gives Jbuilder a method with the name of a key, and a render hands a Jbuilder template no json but a builder"
+        "no library gives Jbuilder a method with the name of a key or a method_missing of its own, and a render hands a Jbuilder template no json but a builder"
       ],
       "string_ids": false,
       "forwards": [],
@@ -477,7 +477,7 @@
       "answered": [],
       "assumed": [
         "the map of a value whose type is an Enumerable of T gives its block what each gives, as Ruby's own does, a pair for each entry of a Hash",
-        "no library gives Jbuilder a method with the name of a key, and a render hands a Jbuilder template no json but a builder"
+        "no library gives Jbuilder a method with the name of a key or a method_missing of its own, and a render hands a Jbuilder template no json but a builder"
       ],
       "string_ids": false,
       "forwards": [],
@@ -637,7 +637,7 @@
       "answered": [],
       "assumed": [
         "the map of a value whose type is an Enumerable of T gives its block what each gives, as Ruby's own does, a pair for each entry of a Hash",
-        "no library gives Jbuilder a method with the name of a key, and a render hands a Jbuilder template no json but a builder"
+        "no library gives Jbuilder a method with the name of a key or a method_missing of its own, and a render hands a Jbuilder template no json but a builder"
       ],
       "string_ids": false,
       "forwards": [],
@@ -791,7 +791,7 @@
       ],
       "assumed": [
         "the map of a value whose type is an Enumerable of T gives its block what each gives, as Ruby's own does, a pair for each entry of a Hash",
-        "no library gives Jbuilder a method with the name of a key, and a render hands a Jbuilder template no json but a builder"
+        "no library gives Jbuilder a method with the name of a key or a method_missing of its own, and a render hands a Jbuilder template no json but a builder"
       ],
       "string_ids": false,
       "forwards": [],

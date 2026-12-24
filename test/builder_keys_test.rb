@@ -52,6 +52,18 @@ class BuilderKeysTest < Minitest::Test
     assert_nil handed.("render json: book, status: :created")
     assert_nil handed.("json.lines(rows) { |row| json.partial! \"line\", json: json, row: row }")
     assert_nil handed.("post books_url, json: { title: 1 }")
+    assert_equal 1, handed.("locals = defaults.merge(json: other)")
+    assert_equal 1, handed.("locals[:json] = other")
+    assert_equal 1, handed.("locals[:json] ||= other")
+    assert_equal 1, handed.('render partial: "line", object: other, as: :json')
+    assert_equal 1, handed.('json.partial! "line", collection: others, as: "json"')
+    assert_equal 1, handed.('def line(json) = render("line", json: json)')
+    assert_equal 1, handed.('other.tap { |json| render "line", json: json }')
+    assert_equal 1, handed.('other.tap { |json| render "line", json: }')
+    assert_nil handed.('Jbuilder.new { |json| render "line", json: json }')
+    assert_nil handed.('json||=JbuilderTemplate.new(self); json.partial! "line", json: json')
+    assert_nil handed.("post books_url, params: { title: 1 }, as: :json")
+    assert_nil handed.("params[:json]\nrespond_to { |format| format.json { render json: book } }")
   end
 
   def test_a_use_of_jbuilder_that_may_make_a_builder_of_another_class_is_found
@@ -60,7 +72,9 @@ class BuilderKeysTest < Minitest::Test
     assert_equal 1, other.("Class.new(JbuilderTemplate) { def title = 1 }")
     assert_equal 2, other.("base =\n  ::Jbuilder")
     assert_equal 1, other.('"JbuilderTemplate".constantize')
-    assert_nil other.("JbuilderTemplate.prepend(Loud)\nclass Jbuilder\n  def loud = 1\nend")
+    assert_equal 1, other.("JbuilderTemplate.prepend(Loud)")
+    assert_equal 1, other.("class Jbuilder\n  def loud = 1\nend")
+    assert_equal 1, other.("JbuilderTemplate.define_method(:method_missing) { |key, *| set!(key, 1) }")
     assert_nil other.("Jbuilder.key_format camelize: :lower\nJbuilder.new { |json| json.title 1 }\njson||=JbuilderTemplate.new(self)")
   end
 

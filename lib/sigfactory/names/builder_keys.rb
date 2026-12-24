@@ -42,11 +42,21 @@ module Sigfactory
     HANDED = "json=" #: String
     # A call that takes a template's locals beside its name.
     RENDERS = /render|partial/ #: Regexp
+    # The calls on the class that change nothing of what a builder answers.
+    ASKS = %i[new encode key_format ignore_nil deep_format_keys].to_set.freeze #: Set[Symbol]
+    # The options beside which `as:` names the local of a partial, and not
+    # the format of a request, as in a test's `post path, as: :json`.
+    PARTIALS = %w[partial object collection cached].freeze #: Array[String]
+    # A value that has no method with the name of a key, so it runs no block
+    # of one: `http.post(url, json: { title: 1 })`.
+    DATA = [Prism::HashNode, Prism::ArrayNode, Prism::StringNode, Prism::InterpolatedStringNode, Prism::IntegerNode, Prism::FloatNode,
+            Prism::NilNode, Prism::TrueNode, Prism::FalseNode].freeze #: Array[singleton(Prism::Node)]
 
     # The line where a text may make a builder that answers a key its own
-    # way, or nil. A class below Jbuilder may, so any use of the class
-    # counts but a call on it and a class body that opens it: the booted app
-    # shows what those change.
+    # way, or nil. A class below Jbuilder may, and so may a method_missing
+    # that a class body, a mixin, or a definer puts in Jbuilder's or in
+    # JbuilderTemplate's place, each of which has one. So any use of the
+    # class counts but the calls that only ask it for something.
     # @rbs text: String
     #: (String) -> Integer?
     def self.other_builder(text)
@@ -58,8 +68,8 @@ module Sigfactory
       nodes = [result.value] #: Array[Prism::Node]
       while (node = nodes.pop)
         case node
-        when Prism::CallNode, Prism::ClassNode
-          plain = node.is_a?(Prism::CallNode) ? node.receiver : node.constant_path
+        when Prism::CallNode
+          plain = node.receiver if ASKS.include?(node.name)
           nodes.concat(node.compact_child_nodes.reject { _1.equal?(plain) && _1.slice.match?(CLASSES) })
           next
         when Prism::ConstantReadNode, Prism::ConstantPathNode, Prism::StringNode, Prism::SymbolNode
@@ -71,39 +81,88 @@ module Sigfactory
     end
 
     # The line where a text gives a template a `json` that may be no builder
-    # of its own: a Hash with that key, or `render "line", json: other`. A
-    # `render json: book` names no template and is none. The template's own
-    # `json` handed on is the builder, unless the text writes the local.
+    # of its own: a value under that key, in a Hash, as a keyword, or by an
+    # index, or an object that a partial gets `as: :json`. A `render json:
+    # book` names no template and is none. The template's own `json` handed
+    # on is the builder, unless the text gives that name another value.
     # @rbs root: Prism::Node
     #: (Prism::Node) -> Integer?
     def self.handed(root)
       written = false
       nodes = [root] #: Array[Prism::Node]
-      hashes = [] #: Array[Prism::HashNode | Prism::KeywordHashNode]
-      while (node = nodes.pop)
+      pairs = [] #: Array[[Prism::Node, Prism::Node]]
+      builders = Set.new #: Set[Integer]
+      while (node = nodes.shift)
         nodes.concat(node.compact_child_nodes)
         case node
-        when Prism::LocalVariableWriteNode, Prism::LocalVariableTargetNode then written ||= node.name == BUILDER
-        when Prism::HashNode then hashes << node
+        when Prism::LocalVariableOrWriteNode
+          # Each compiled template starts with `json ||= JbuilderTemplate.new(self)`.
+          written ||= node.name == BUILDER && !((made = node.value).is_a?(Prism::CallNode) && made.name == :new && made.receiver&.slice.to_s.match?(CLASSES))
+        when Prism::LocalVariableWriteNode, Prism::LocalVariableTargetNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode,
+             Prism::RequiredParameterNode, Prism::OptionalParameterNode, Prism::RequiredKeywordParameterNode, Prism::OptionalKeywordParameterNode, Prism::BlockLocalVariableNode
+          written ||= node.name == BUILDER && !builders.include?(node.node_id)
+        when Prism::HashNode then pairs.concat(json_pairs(node, false))
+        when Prism::IndexOrWriteNode, Prism::IndexAndWriteNode, Prism::IndexOperatorWriteNode
+          pairs << [node, node.value] if node.arguments&.arguments&.any? { json?(_1) }
         when Prism::CallNode
-          first, *others = node.arguments&.arguments
-          named = first && !first.is_a?(Prism::KeywordHashNode) && node.name.to_s.match?(RENDERS)
-          others&.each { hashes << _1 if _1.is_a?(Prism::KeywordHashNode) } if named
+          first = builder_of(node, [BUILDER])
+          builders << first.node_id if first
+          given = node.arguments&.arguments || []
+          renders = node.name.match?(RENDERS)
+          pairs << [node, node] if %i[[]= store].include?(node.name) && given.first && json?(given.first)
+          given.each_with_index do |argument, at|
+            pairs.concat(json_pairs(argument, renders)) if argument.is_a?(Prism::KeywordHashNode) && !(renders && at.zero? && !as_json?(argument, renders))
+          end
         end
       end
-      hashes.each do |hash|
-        hash.elements.each do |pair|
-          next unless pair.is_a?(Prism::AssocNode)
+      pairs.find { |_, value| written || !builder?(value, [BUILDER]) }&.first&.location&.start_line
+    end
 
-          key = pair.key
-          next unless (key.is_a?(Prism::SymbolNode) || key.is_a?(Prism::StringNode)) && key.unescaped == BUILDER.to_s
+    # The pairs of a Hash that give a `json`, each with its value.
+    # @rbs hash: Prism::HashNode | Prism::KeywordHashNode
+    # @rbs renders: bool -- whether the call that takes it renders
+    #: (Prism::HashNode | Prism::KeywordHashNode, bool) -> Array[[Prism::Node, Prism::Node]]
+    def self.json_pairs(hash, renders)
+      return [[hash, hash]] if as_json?(hash, renders)
 
-          value = pair.value #: Prism::Node
-          value = value.value if value.is_a?(Prism::ImplicitNode)
-          return pair.location.start_line if written || !builder?(value, [BUILDER])
-        end
+      hash.elements.filter_map do |pair|
+        next unless pair.is_a?(Prism::AssocNode) && json?(pair.key)
+
+        value = pair.value
+        value = value.value if value.is_a?(Prism::ImplicitNode)
+        [pair, value] unless value.nil? || DATA.any? { value.is_a?(_1) }
       end
-      nil
+    end
+
+    # Whether a partial gets its object under the name `json`.
+    # @rbs hash: Prism::HashNode | Prism::KeywordHashNode
+    # @rbs renders: bool
+    #: (Prism::HashNode | Prism::KeywordHashNode, bool) -> bool
+    def self.as_json?(hash, renders)
+      given = {} #: Hash[String, Prism::Node?]
+      hash.elements.each do |pair|
+        key = pair.key if pair.is_a?(Prism::AssocNode)
+        given[key.unescaped] = pair.value if key.is_a?(Prism::SymbolNode) || key.is_a?(Prism::StringNode)
+      end
+      (renders || PARTIALS.any? { given.key?(_1) }) && (name = given["as"]) ? json?(name) : false
+    end
+
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.json?(node) = (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && node.unescaped == BUILDER.to_s
+
+    # The parameter of the call's block that holds a builder, or nil. The
+    # block of a call with a list gets the elements of the list.
+    # @rbs node: Prism::CallNode
+    # @rbs builders: Array[Symbol]
+    #: (Prism::CallNode, Array[Symbol]) -> Prism::RequiredParameterNode?
+    def self.builder_of(node, builders)
+      receiver = node.receiver or return
+      given = node.block if (builder?(receiver, builders) && node.arguments.nil?) || receiver.slice.match?(CLASSES)
+      return unless given.is_a?(Prism::BlockNode) && (parameters = given.parameters).is_a?(Prism::BlockParametersNode)
+
+      first = parameters.parameters&.requireds&.first
+      first if first.is_a?(Prism::RequiredParameterNode)
     end
 
     # @rbs node: Prism::Node
@@ -114,12 +173,8 @@ module Sigfactory
       if node.is_a?(Prism::CallNode) && (receiver = node.receiver)
         own = builder?(receiver, builders)
         found << node.name.to_s if own && node.name.match?(KEY)
-        # The block of a call with a list gets the elements of the list.
-        given = node.block if (own && node.arguments.nil?) || receiver.slice.match?(CLASSES)
-        if given.is_a?(Prism::BlockNode) && (parameters = given.parameters).is_a?(Prism::BlockParametersNode)
-          first = parameters.parameters&.requireds&.first
-          builders += [first.name] if first.is_a?(Prism::RequiredParameterNode)
-        end
+        first = builder_of(node, builders)
+        builders += [first.name] if first
       end
       node.compact_child_nodes.each { read(_1, builders, found) }
     end
@@ -135,6 +190,6 @@ module Sigfactory
       end
     end
 
-    private_class_method :read, :builder?, :handed
+    private_class_method :read, :builder?, :builder_of, :handed, :json_pairs, :as_json?, :json?
   end
 end
