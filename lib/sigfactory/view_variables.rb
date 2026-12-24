@@ -93,6 +93,9 @@ module Sigfactory
     # `layouts/`, or named by a path this matches (Layouts#_normalize_layout).
     LAYOUT = /\blayouts/ #: Regexp
 
+    # The classes of Rails that a controller or a mailer of the app ends in.
+    ROOTS = %w[ActionController::Base ActionController::API ActionMailer::Base].freeze #: Array[String]
+
     # The calls on self that render the page of the action that runs.
     DEFAULTS = %i[default_render respond_with].freeze #: Array[Symbol]
     # The calls on self that can render a page.
@@ -412,6 +415,7 @@ module Sigfactory
       # @rbs @read: Hash[String, Set[String]]
       # @rbs @written: Set[String]
       # @rbs @by_path: Hash[String, Facts::Template]
+      # @rbs @may_run: Hash[String, Array[String]]
       # @rbs @safe: Hash[[String, String], [Array[String]?, String?]]
       # @rbs @writes: Hash[String, Array[Results::Assignment]]
       # @rbs @helper_targets: Hash[Site, Array[Target]?]
@@ -463,6 +467,7 @@ module Sigfactory
         end
         @by_path = @templates.to_h { [_1.path, _1] }
         @safe = {}
+        @may_run = {}
         # By identity: a Site compares by its members, nodes among them,
         # and the sites are made once, above.
         targets = {} #: Hash[Site, Array[Target]?]
@@ -539,18 +544,29 @@ module Sigfactory
         return [nil, "a template writes it too, #{left}"] if @written.include?(name)
         return [nil, "a text of the app changes the folders a controller finds its pages in, #{left}"] if @moved
 
-        helper = helper_writing(members, name)
-        return [nil, "the helper #{helper} writes it on the view, #{left}"] if helper
+        given, unknown = given_by_helpers(members, name)
+        return [nil, "#{unknown}, #{left}"] if unknown
 
         owners = [] #: Array[String]
+        early = nil #: String?
         members.sort_by(&:path).each do |template|
           found, reason = safe(template, name)
-          return [nil, "#{reason}, #{left}"] unless found
-
+          unless found
+            early ||= reason
+            found = may_run(template)
+          end
           owners |= found
         end
+        # A render that may come before the write reads nil.
+        given |= ["nil"] if early
         types = owners.sort.map do |owner|
           row = row(owner, name)
+          if row.nil? && early
+            other = written_unseen(owner, name)
+            return [nil, "#{early}, and #{other}, #{left}"] if other
+
+            next "nil"
+          end
           return [nil, "#{owner.delete_prefix("::")} never writes it, #{left}"] unless row
           type = row.type
           return [nil, "#{owner.delete_prefix("::")} leaves #{name} untyped, #{left}"] unless type
@@ -562,28 +578,94 @@ module Sigfactory
         end
         return [nil, "no controller renders a template of #{view.delete_prefix("::")} that reads it, #{left}"] if types.empty?
 
-        type = Results.union(types)
-        # The checker narrows no instance variable, and a template has no
-        # place for the note that narrows one in a def, so a guarded read
-        # of a value that can be nil would be flagged.
-        return [nil, "it can be nil (`#{type}`), and the checker does not narrow it after a test in a template, #{left}"] if Results.arms(type).include?("nil")
+        type = Results.union(types + given)
+        return [nil, "#{early}, #{left}"] if early && type == "nil"
 
         Results.typed(type, "its type", ", #{left}")
       end
 
-      # The first helper of a view that the members run in which writes
-      # the variable.
+      # The types of what the helpers of a view that the members run in write
+      # to the variable, on the view itself, or none and the reason that one
+      # is not known.
       # @rbs members: Array[Facts::Template]
       # @rbs name: String
-      #: (Array[Facts::Template], String) -> String?
-      def helper_writing(members, name)
+      #: (Array[Facts::Template], String) -> [Array[String], String?]
+      def given_by_helpers(members, name)
         helpers = members.flat_map(&:owners).uniq.flat_map do |owner|
           @facts.views.find { _1.owner == owner }&.helpers || []
         end
-        helpers.uniq.sort.find do |helper|
-          body = @code.modules["::#{helper.delete_prefix("::")}"] or next false
-          body.defs.each_value.any? { Assigned::Code.writes(_1.node).include?(name.to_sym) }
+        given = [] #: Array[String]
+        helpers.uniq.sort.each do |helper|
+          own = "::#{helper.delete_prefix("::")}"
+          body = @code.modules[own] or next
+          next unless body.defs.each_value.any? { Assigned::Code.writes(_1.node).include?(name.to_sym) }
+
+          writes = @writes.fetch(name, []).select { _1.owner == own }
+          types = writes.map { |write| CapturedSelf.copied(write.type, own) || "untyped" }
+          return [[], "the helper #{helper} writes it on the view"] if types.empty? || types.any? { Results.arms(_1).include?("untyped") }
+
+          given |= types
         end
+        [given, nil]
+      end
+
+      # The controllers whose views may run the template, whatever the order
+      # of their writes: all of them where no text says which.
+      # @rbs template: Facts::Template
+      #: (Facts::Template) -> Array[String]
+      def may_run(template) = @may_run[template.path] ||= read_may_run(template, Set.new)
+
+      # @rbs template: Facts::Template
+      # @rbs seen: Set[String]
+      #: (Facts::Template, Set[String]) -> Array[String]
+      def read_may_run(template, seen)
+        return [] unless seen.add?(template.path)
+
+        if partial?(template)
+          renderers = template.rendered_by || []
+          pages = renderers.map { @by_path[_1] }
+          return @controllers.keys if pages.empty? || pages.include?(nil)
+
+          return pages.compact.flat_map { read_may_run(_1, seen) }.uniq
+        end
+        owner = template.owners.first
+        return @controllers.keys unless owner && template.owners.size == 1 && @controllers.key?(owner) && template.path.start_with?(VIEWS)
+
+        full = template.path.delete_prefix(VIEWS).sub(/\.[^\/]*\z/, "")
+        return @controllers.keys if full.match?(LAYOUT)
+
+        family = family(owner)
+        action = File.basename(full)
+        owners = [owner, *@sites.select { renders?(_1, full, action, family) || _1.target.kind == :unknown }.map(&:owner)]
+        return @controllers.keys unless owners.all? { @controllers.key?(_1.to_s) }
+
+        owners.uniq.flat_map { family(_1.to_s).to_a }.uniq.select { @controllers.key?(_1) }
+      end
+
+      # What may write the variable on a controller that has no row for it,
+      # or nil where nothing does, so that a read gives nil: a write of the
+      # texts that lands on it, a signature's declaration, or a library's
+      # class or module that is not Rails' own.
+      # @rbs owner: String
+      # @rbs name: String
+      #: (String, String) -> String?
+      def written_unseen(owner, name)
+        chain = @code.chain(owner)
+        write = @writes.fetch(name, []).find { |each| each.owner.nil? || chain.include?(each.owner.to_s) || @code.modules.key?(each.owner.to_s) }
+        return "the write at #{write.path}:#{write.line} may land on #{owner.delete_prefix("::")}" if write
+
+        klass = owner.delete_prefix("::")
+        seen = Set.new #: Set[String]
+        until ROOTS.include?(klass)
+          found = @facts.namespace(klass) if seen.add?(klass)
+          return "#{klass}, a class of a library, may write it" unless found
+
+          mixed = [*found.includes, *found.prepends].map { "::#{_1.delete_prefix("::")}" }.find { !@code.modules.key?(_1) }
+          return "#{mixed.delete_prefix("::")}, a module of a library, may write it" if mixed
+
+          klass = found.superclass.to_s.delete_prefix("::")
+        end
+        nil
       end
 
       # The controllers whose views run the template on a path that wrote

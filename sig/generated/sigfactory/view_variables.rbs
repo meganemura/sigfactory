@@ -82,6 +82,9 @@ module Sigfactory
     # `layouts/`, or named by a path this matches (Layouts#_normalize_layout).
     LAYOUT: Regexp
 
+    # The classes of Rails that a controller or a mailer of the app ends in.
+    ROOTS: Array[String]
+
     # The calls on self that render the page of the action that runs.
     DEFAULTS: Array[Symbol]
 
@@ -257,6 +260,8 @@ module Sigfactory
 
       @by_path: Hash[String, Facts::Template]
 
+      @may_run: Hash[String, Array[String]]
+
       @safe: Hash[[ String, String ], [ Array[String]?, String? ]]
 
       @writes: Hash[String, Array[Results::Assignment]]
@@ -307,12 +312,33 @@ module Sigfactory
       # : (String, Array[Facts::Template], String) -> [String?, String?]
       def decide: (String, Array[Facts::Template], String) -> [ String?, String? ]
 
-      # The first helper of a view that the members run in which writes
-      # the variable.
+      # The types of what the helpers of a view that the members run in write
+      # to the variable, on the view itself, or none and the reason that one
+      # is not known.
       # @rbs members: Array[Facts::Template]
       # @rbs name: String
-      # : (Array[Facts::Template], String) -> String?
-      def helper_writing: (Array[Facts::Template], String) -> String?
+      # : (Array[Facts::Template], String) -> [Array[String], String?]
+      def given_by_helpers: (Array[Facts::Template], String) -> [ Array[String], String? ]
+
+      # The controllers whose views may run the template, whatever the order
+      # of their writes: all of them where no text says which.
+      # @rbs template: Facts::Template
+      # : (Facts::Template) -> Array[String]
+      def may_run: (Facts::Template) -> Array[String]
+
+      # @rbs template: Facts::Template
+      # @rbs seen: Set[String]
+      # : (Facts::Template, Set[String]) -> Array[String]
+      def read_may_run: (Facts::Template, Set[String]) -> Array[String]
+
+      # What may write the variable on a controller that has no row for it,
+      # or nil where nothing does, so that a read gives nil: a write of the
+      # texts that lands on it, a signature's declaration, or a library's
+      # class or module that is not Rails' own.
+      # @rbs owner: String
+      # @rbs name: String
+      # : (String, String) -> String?
+      def written_unseen: (String, String) -> String?
 
       # The controllers whose views run the template on a path that wrote
       # the variable first, or nil and why a render can come first.
