@@ -29,7 +29,9 @@ class ConstantElementsTest < Minitest::Test
            "Shop::KINDS.method(:<<).call(1)", "case 1\nwhen Shop::KINDS then 1\nend", "Shop::OTHER = Shop::KINDS\nShop::OTHER << 1", "->(kinds = Shop::KINDS) { kinds << 1 }.call",
            "Shop.const_get(:KINDS) << 1", "Object.const_get(\"Shop::KINDS\") << 1", "Shop.const_get(Shop.constants.first) << 1", "Shop.constants.map { Shop.const_get(_1) }.each { |each| each << 1 }",
            "\"Shop::KINDS\".constantize << 1", "name.constantize << 1", "[name].map(&:constantize).first << 1", "send(:const_get, name) << 1", "ObjectSpace.each_object(Array) { _1 << 1 }",
-           "class Late\n  KINDS = [1]\nend\nLate::KINDS << nil", "Shop.class_eval { self::KINDS << 1 }", "Shop::KINDS => list\nlist << 1"].freeze
+           "class Late\n  KINDS = [1]\nend\nLate::KINDS << nil", "Shop.class_eval { self::KINDS << 1 }", "Shop::KINDS => list\nlist << 1",
+           "class Shop\n  SAME = KINDS = [\"a\"]\n  SAME << 1\nend", "class Shop\n  add(KINDS ||= [\"a\"])\nend", "Shop::KINDS.inject { |all, kind| all.size + kind.size }",
+           "Shop::KINDS.reduce(&:+)"].freeze
 
   def test_a_list_that_code_may_change_or_copy_has_no_elements
     MOVED.each { refute_equal KEPT, type(_1), _1 }
@@ -55,6 +57,7 @@ class ConstantElementsTest < Minitest::Test
 
   def test_a_reader_that_the_texts_define_may_hand_the_list_on
     assert_equal PLAIN, type("Shop::KINDS.first", answered: ->(name, *) { name == "first" })
+    assert_equal PLAIN, type("name.constantize.where", answered: ->(name, *) { name == "where" })
   end
 
   # A constant that reads another has its elements only where the other keeps

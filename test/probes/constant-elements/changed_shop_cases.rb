@@ -16,6 +16,7 @@ FORMS = {
   "MergedNote" => ["{ a: \"x\" }", "NAME.merge!(b: :odd)", ":odd", "NAME[:b]"],
   "SentNote" => ["%w[a b]", "NAME.public_send(:<<, :odd)", ":odd", "NAME.last"],
   "OtherNote" => ["%w[a b]", "OtherNote::NAME.push(:odd)", ":odd", "NAME.last"],
+  "TwiceNote" => ["%w[a b]\n  SAME_NAMES = NAME = %w[a b]", "SAME_NAMES << :odd", ":odd", "NAME.last"],
   "MixedNote" => ["[\"a\", :b]", "NAME.first", ":b", "NAME.last"],
   "EmptyNote" => ["[nil, \"a\"]", "NAME.first", "nil", "NAME.first"],
   "ReadNote" => ["%w[a b]", "NAME.map(&:upcase)", "\"b\"", "NAME.last"],

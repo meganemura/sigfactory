@@ -58,7 +58,8 @@ module Sigfactory
     # nil where the code calls on the value what a class alone answers.
     # @rbs node: Prism::CallNode
     # @rbs parent: Prism::Node?
-    # : (Prism::CallNode, Prism::Node?) -> String?
-    def self.asked: (Prism::CallNode, Prism::Node?) -> String?
+    # @rbs answered: ^(String) -> bool
+    # : (Prism::CallNode, Prism::Node?, ^(String) -> bool) -> String?
+    def self.asked: (Prism::CallNode, Prism::Node?, ^(String) -> bool) -> String?
   end
 end

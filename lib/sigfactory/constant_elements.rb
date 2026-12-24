@@ -54,8 +54,13 @@ module Sigfactory
           when Prism::ConstantReadNode, Prism::ConstantPathNode
             name = node.name.to_s
             moved << name if wanted.include?(name) && !read?(node, parent, answered)
+          when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode
+            # `OTHER = KINDS = [...]` gives the one list a second name.
+            moved << node.name.to_s unless parent.nil? || parent.is_a?(Prism::StatementsNode)
+          when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode
+            moved << node.target.name.to_s unless parent.nil? || parent.is_a?(Prism::StatementsNode)
           when Prism::CallNode
-            name = (asked(node, parent) if LOOKUPS.include?(node.name)) or next
+            name = (asked(node, parent, answered) if LOOKUPS.include?(node.name)) or next
             name.empty? ? reached = true : moved << name
           # Such a name may be the method that a send runs.
           when Prism::SymbolNode, Prism::StringNode then reached = true if LOOKUPS.include?(node.unescaped.scrub.to_sym)
@@ -81,6 +86,9 @@ module Sigfactory
     def self.read?(node, parent, answered)
       return true if parent.is_a?(Prism::SplatNode)
       return false unless parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node)
+      # RBS lets a fold with no value to start from give an element alone, so
+      # one that gives another value is refused where the elements have a type.
+      return false if %i[inject reduce].include?(parent.name) && parent.block && parent.arguments.nil?
 
       (parent.block ? WALKS + %i[fetch] : READS).include?(parent.name) && !answered.call(parent.name.to_s)
     end
@@ -90,9 +98,10 @@ module Sigfactory
     # nil where the code calls on the value what a class alone answers.
     # @rbs node: Prism::CallNode
     # @rbs parent: Prism::Node?
-    #: (Prism::CallNode, Prism::Node?) -> String?
-    def self.asked(node, parent)
-      return if parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node) && ON_CLASSES.include?(parent.name)
+    # @rbs answered: ^(String) -> bool
+    #: (Prism::CallNode, Prism::Node?, ^(String) -> bool) -> String?
+    def self.asked(node, parent, answered)
+      return if parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node) && ON_CLASSES.include?(parent.name) && !answered.call(parent.name.to_s)
 
       given = node.name == :const_get ? node.arguments&.arguments&.first : node.receiver
       given.is_a?(Prism::StringNode) || given.is_a?(Prism::SymbolNode) ? given.unescaped.scrub.split("::").last.to_s : ""
