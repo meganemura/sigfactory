@@ -1875,12 +1875,12 @@ module Sigfactory
       # a controller an action, a test case a test.
       UNASKED: Array[String]
 
-      # Whether Ruby refuses such a run of the method before its body, since
-      # the method needs an argument. An optional one would take its default.
-      # @rbs method: Facts::Method
+      # Whether an own class inherits from such a class. Ruby refuses such a
+      # run of a method that needs an argument before its body, and an
+      # optional one takes its default (Parameters::Method#unasked).
       # @rbs owner: String
-      # : (Facts::Method, String) -> bool
-      def raises_unasked?: (Facts::Method, String) -> bool
+      # : (String) -> bool
+      def unasked?: (String) -> bool
 
       # The library's class that an own class inherits from first, where it
       # may run the methods of its objects by names from elsewhere.
