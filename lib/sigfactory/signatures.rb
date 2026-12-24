@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require_relative "argument_answers"
+require_relative "block_answers"
 require_relative "captured_self"
 require_relative "controller_tests"
 require_relative "contracts"
@@ -1387,7 +1388,7 @@ module Sigfactory
     class Writer
       # What a decision holds for a method that gives back its argument, or
       # what a call on it gives.
-      GIVEN = [KeptArguments::TYPE, "#{KeptArguments::TYPE}?", ArgumentAnswers::TYPE].freeze #: Array[String]
+      GIVEN = [KeptArguments::TYPE, "#{KeptArguments::TYPE}?", ArgumentAnswers::TYPE, BlockAnswers::TYPE, "#{BlockAnswers::TYPE}?"].freeze #: Array[String]
 
       # @rbs @handed: Hash[String, Array[[[String, String], String]]]?
       # @rbs @mixing: Hash[String, Array[Facts::Namespace]]?
@@ -7024,6 +7025,7 @@ module Sigfactory
             @writer.from_body(@name, method)
             next "#{head}[#{KeptArguments::TYPE}] (#{KeptArguments::TYPE}) #{block} -> #{KeptArguments::TYPE}"
           end
+          block = BlockAnswers.block(block) if given&.delete_suffix("?") == BlockAnswers::TYPE
           @writer.from_body(@name, method) if own && !initialize
           @writer.from_calls(@name, method) if own
           result = initialize ? "void" : given || @writer.result_type(@name, method) || "untyped"

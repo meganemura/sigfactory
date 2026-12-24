@@ -18,6 +18,7 @@ require_relative "facts"
 require_relative "false_signatures"
 require_relative "init"
 require_relative "association_writes"
+require_relative "block_answers"
 require_relative "block_types"
 require_relative "interfaces"
 require_relative "late_changes"
@@ -5169,6 +5170,13 @@ module Sigfactory
       end
       decisions = with_lost_keys(decisions, methods, opened, texts, &hinted) if check
       decisions = with_blocks(decisions, ruled, methods, opened.reject { in_blocks.include?("#{_1.path}:#{_1.line}") }, texts, writer, project, doubted | held_back, called, local_notes.notes, &hinted) if check
+      if check
+        exits = lambda do |tried, places|
+          project.reread_signatures(write_wanted(writer.files_for(tried, hypotheses: @hypotheses)))
+          project.printed_exits(places)
+        end #: ^(Results::Decisions, Set[[String, Integer, String]]) -> Hash[[String, Integer, String], Array[String]]
+        decisions = with_block_answers(decisions, ruled, methods, opened, texts, facts, writer, doubted | held_back, exits, &hinted)
+      end
       decisions = steadied(decisions, methods, opened, called, texts, readers, declared, facts) if seen
       decisions = Workspace.clear_current(decisions) unless current.empty?
       marked = write_wanted(needed(writer.files_for(decisions, hypotheses: @hypotheses), facts, declared, outlines, decisions, writes, project))
@@ -5816,6 +5824,69 @@ module Sigfactory
 
         rows -= lost
       end
+    end
+
+    # The decisions with the type of what the block gives for each method
+    # that only hands that on (BlockAnswers) and that nothing else types. A
+    # method that reads as one may give back the value of a method of
+    # another, so all of them are written at once, and the ones whose ways out
+    # the checker does not print so are taken back until none is left. It
+    # comes last, so no other type stands on it.
+    # @rbs decisions: Results::Decisions
+    # @rbs ruled: Results::Decisions -- the ones before a rule put a narrower type for an untyped result
+    # @rbs methods: Array[Results::Method]
+    # @rbs results: Array[Results::Result]
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs writer: Signatures::Writer
+    # @rbs doubted: Set[[String, Integer]] -- the lines where the checker may read a value wrong, and of the defs that hold one
+    # @rbs exits: ^(Results::Decisions, Set[[String, Integer, String]]) -> Hash[[String, Integer, String], Array[String]] -- what the checker prints for the ways out with those decisions
+    # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
+    #: (Results::Decisions, Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Facts, Signatures::Writer, Set[[String, Integer]], ^(Results::Decisions, Set[[String, Integer, String]]) -> Hash[[String, Integer, String], Array[String]]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+    def with_block_answers(decisions, ruled, methods, results, texts, facts, writer, doubted, exits, &check)
+      found = texts.flat_map { |path, text| BlockAnswers.scan(text).map { |line, name| [path, line, name] } }.to_set #: Set[[String, Integer, String]]
+      return decisions if found.empty?
+
+      refused = [*texts.values, *facts.templates.filter_map(&:code)].reduce(Set.new) { |all, text| all | BlockAnswers.refused(text) } #: Set[String]
+      scopes = texts.transform_values { NewLines.scopes(_1) }
+      silent = scopes.values.flatten.select(&:silent).reduce(Set.new) { |all, scope| all | scope.names } #: Set[String]
+      open = ruled.methods.select { _1.type.nil? && _1.reason.to_s.match?(EXITS_UNTYPED) }.to_set { [_1.owner, _1.name, _1.singleton] }
+      alone = methods.select { _1.family.empty? && _1.library.nil? && _1.replaced.nil? && _1.taken.nil? }.to_set { [_1.owner, _1.name, _1.singleton] }
+      # The rule stands for what no type names yet, and void names none.
+      open &= decisions.methods.select { [nil, "void"].include?(_1.type) }.to_set { [_1.owner, _1.name, _1.singleton] }
+      left = {} #: Hash[NewLines::Written, [String, Integer, String]]
+      results.uniq { [_1.path, _1.line, _1.owner, _1.name, _1.singleton] }.group_by { [_1.owner.to_s, _1.name, _1.singleton] }.each_value do |rows|
+        row = rows.fetch(0)
+        key = [row.owner.to_s, row.name, row.singleton] #: [String, String, bool]
+        place = [row.path, row.line, row.name] #: [String, Integer, String]
+        next unless rows.one? && found.include?(place) && open.include?(key) && alone.include?(key) && !refused.include?(row.name) && !silent.include?(row.name)
+        next if writer.library_above?(key[0].delete_prefix("::"), row.singleton, row.name)
+
+        span = scopes.fetch(row.path).find { _1.lines.first == row.line && _1.name == row.name }&.lines
+        next if span.nil? || span.any? { doubted.include?([row.path, _1]) }
+
+        left[NewLines::Written.new(owner: key[0], name: row.name, singleton: row.singleton, type: BlockAnswers::TYPE, values: [])] = place
+      end
+      until left.empty?
+        types = left.keys.to_h { [[_1.owner, _1.name, _1.singleton], _1.type] }
+        tried = decisions.with(methods: decisions.methods.map do |row|
+          type = types.fetch([row.owner, row.name, row.singleton], nil)
+          type ? row.with(type: type, reason: nil) : row
+        end)
+        printed = exits.call(tried, left.values.to_set)
+        now = left.to_h { |row, place| [row, BlockAnswers.type(printed.fetch(place, []))] }
+        if now.any? { |row, type| type != row.type }
+          left = left.filter_map { |row, place| (type = now[row]) && [row.with(type: type), place] }.to_h
+          next
+        end
+
+        tried = without_new_lines(decisions, left.keys, scopes, &check)
+        kept = tried.methods.select { types.key?([_1.owner, _1.name, _1.singleton]) && Signatures::Writer::GIVEN.include?(_1.type) }.to_set { [_1.owner, _1.name, _1.singleton] }
+        return tried if kept.size == left.size
+
+        left = left.select { |row, _| kept.include?([row.owner, row.name, row.singleton]) }
+      end
+      decisions
     end
 
     # The methods that a call hands a value of more than one class, or one
