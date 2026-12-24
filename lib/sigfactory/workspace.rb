@@ -4773,7 +4773,7 @@ module Sigfactory
       # Neither where a text may give a view another helper than the ones the
       # booted app shows: that one comes ahead of what its views hold.
       # A page can do so to its own view.
-      page_mixes = page_codes(facts).each_value.any? { _1.match?(/\b(?:extend|include|prepend)\b(?!\?)/) }
+      page_mixes = page_codes(facts).each_value.any? { ViewWrites.mixes?(_1) }
       kept_views = plain? || (!page_mixes && helped_later(every_text, facts).nil?)
       answering = kept_views ? writer.views_answering(overrides, at_boot, given: elsewhere.given) : ->(_, _) {} #: ^(String, String) -> Array[String]?
       # No contract asks the texts about a named route's method, so any other
