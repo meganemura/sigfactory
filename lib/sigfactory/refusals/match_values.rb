@@ -3,6 +3,7 @@
 
 require "prism"
 require_relative "../filtered_lists"
+require_relative "matched_sizes"
 
 module Sigfactory
   # What a match gave, where the code runs only behind the match:
@@ -200,15 +201,35 @@ module Sigfactory
     #: (Prism::Node) -> Array[FilteredLists::place]
     def edits(program)
       found = [] #: Array[FilteredLists::place]
+      groups = [] #: Array[Array[Prism::Node]]
       reads(program, []).each do |way|
         read = way.last or next
         @closures = closures?(way)
-        found.push(*there(read)) if behind?(way, read, program)
+        next unless behind?(way, read, program)
+
+        found.push(*there(read))
+        groups << way if (number = group_of(read)) && number.positive?
       end
+      # The slice goes around the read in it.
+      found.push(*MatchedSizes.edits(groups) { |read, around| sources(read, around, program) })
       found + (@defines.call("match") ? [] : held(program, program))
     end
 
     private
+
+    # The source of each pattern in the def that has the group of the read,
+    # with the group's number, and whether case counts in it. One of the x
+    # flag counts for none.
+    # @rbs read: Prism::Node
+    # @rbs around: Prism::Node
+    # @rbs program: Prism::Node
+    #: (Prism::Node, Prism::Node, Prism::Node) -> Array[[String, Integer, bool]]
+    def sources(read, around, program)
+      number = group_of(read) or return []
+      found = [] #: Array[Prism::RegularExpressionNode | Prism::InterpolatedRegularExpressionNode]
+      each(around) { |node| (pattern = pattern_of(node, program)) && found << pattern }
+      found.map { |pattern| [pattern.extended? ? "" : source_of(pattern), number, !pattern.ignore_case?] }
+    end
 
     # @rbs read: Prism::Node
     #: (Prism::Node) -> Array[FilteredLists::place]

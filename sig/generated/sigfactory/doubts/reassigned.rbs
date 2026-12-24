@@ -30,6 +30,12 @@ module Sigfactory
     # The writes that also read the local.
     READ_WRITES: Array[singleton(Prism::Node)]
 
+    # The nodes that may run a part of what they hold, and the ones by which
+    # that part may not come to its end.
+    BRANCHES: Array[singleton(Prism::Node)]
+
+    LEAVES: Array[singleton(Prism::Node)]
+
     # A local of the def, or of one block or lambda in it, by the frame that
     # holds it: the def's is 0, and two blocks may each hold one of a name.
     class Local < Data
@@ -118,7 +124,8 @@ module Sigfactory
 
       # Notes the writes of a body that a rescue may cut short: after it, a
       # local may hold what any write of the body gave it, and the checker
-      # joins only the last one with what the local held before.
+      # joins only the last one with what the local held before. It does not
+      # join one in a branch that never comes to its end (Reassigned.dropped).
       # @rbs body: Prism::Node?
       # : (Prism::Node?) -> void
       def cut: (Prism::Node?) -> void
@@ -390,6 +397,19 @@ module Sigfactory
     # @rbs text: String
     # : (String) -> bool
     def self.members_closed?: (String) -> bool
+
+    # The writes of a body that stand in a branch with a call or a way out
+    # after them, by where they start. The call may be a `raise` or a method
+    # that never returns, and the checker then leaves the whole branch out of
+    # what the locals hold in the rescue:
+    #
+    #   if late
+    #     note = "late"
+    #     raise Late
+    #   end
+    # @rbs body: Prism::Node
+    # : (Prism::Node) -> Set[Integer]
+    def self.dropped: (Prism::Node) -> Set[Integer]
 
     # Whether the def holds a retry, which runs the body of its begin again.
     # @rbs node: Prism::DefNode

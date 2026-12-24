@@ -86,6 +86,12 @@ module Sigfactory
     # : (Prism::Node, String?, Symbol) -> bool
     def self.holds?: (Prism::Node, String?, Symbol) -> bool
 
+    # Whether the node gives a local or a parameter of the name a value.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> bool
+    def self.gives?: (Prism::Node, Symbol) -> bool
+
     # @rbs place: Prism::Location
     # @rbs text: String
     # : (Prism::Location, String) -> place

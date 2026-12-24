@@ -84,6 +84,22 @@ class WideArgumentsTest < Minitest::Test
     "Painter.new.paint(\"RED\".downcase)" => "Cannot pass a value of type `::String`"
   }.freeze
 
+  # Rails reads the id of each record in a list.
+  RECORDS = {
+    "Order.where(id: [Order.first!, Order.last!])" => nil,
+    "first = Order.first!; Order.where(id: [first], note: text)" => nil,
+    "Order.where(customer_id: [Customer.first!, Vip.new])" => nil,
+    "Order.where.not(id: [Order.first!, Order.first!.id])" => nil,
+    "Order.where(id: [Order.first!], totl: 5)" => "Order has no column totl.",
+    "Order.where(id: [Customer.first!])" => "Order.id takes",
+    "Order.where(id: [Order.first!, Customer.first!])" => "Order.id takes",
+    "Order.where(id: [Order.first])" => nil,
+    "Order.where(id: Order.first!)" => "Order.id takes",
+    "Order.where(customer_id: [Order.first!])" => "Order.customer_id takes",
+    "Order.where(note: [Order.first!])" => "Order.note takes",
+    "Order.new(customer_id: [Customer.first!])" => "Order.customer_id takes"
+  }.freeze
+
   def said(calls)
     body = calls.keys.each_with_index.map { |code, index| "  def self.call#{index}(text, **given) = (#{code})\n" }.join
     Dir.mktmpdir do |dir|
@@ -104,6 +120,8 @@ class WideArgumentsTest < Minitest::Test
   end
 
   def test_a_hash_from_a_variable_is_refused_only_for_a_name_the_text_shows = assert_said(HASHES)
+
+  def test_a_list_of_records_stands_for_their_ids = assert_said(RECORDS)
 
   def test_a_text_for_a_list_of_names_is_refused_only_where_none_can_fit = assert_said(NAMES)
 end

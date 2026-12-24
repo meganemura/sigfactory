@@ -40,6 +40,7 @@
           "path": "lib/action_view/rendering.rb",
           "key": "ActionView::Rendering::ClassMethods#view_context_class@0",
           "bodies": [
+            "5f2b9ff20570c32999914bce805daef4198de12e673383842e1b99d1761d5676",
             "94e66cd90e3e9961f885c583a0df487aceba781209c25228425d9306d35d3c52"
           ],
           "where_loaded": false,

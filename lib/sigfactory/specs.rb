@@ -81,6 +81,28 @@ module Sigfactory
     # too.
     LETS = %w[let let! given given! subject subject!].freeze #: Array[String]
 
+    # A `let` or one of its kind with the name written out, and one with
+    # another argument.
+    LET_NAMED = /\b(?:let|given|subject)\w*!?[\s(]*(?::["']?|["'])([A-Za-z_]\w*[?!]?)/ #: Regexp
+    LET_COMPUTED = /\b(?:let|given)\w*!?\(\s*[^\s:"')]/ #: Regexp
+
+    # The place of a `let` for each name that the texts give one, and of one
+    # whose name no text shows. A group answers the name before the modules
+    # that it includes.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> [Hash[String, String], String?]
+    def self.let_names(texts)
+      named = {} #: Hash[String, String]
+      computed = nil #: String?
+      texts.each do |path, text|
+        next unless text.match?(/\bdescribe\b|\bRSpec\b|\bshared_/)
+
+        text.scan(LET_NAMED) { |(name)| named[name.to_s] ||= path }
+        computed ||= path if text.match?(LET_COMPUTED)
+      end
+      [named, computed]
+    end
+
     # rspec-core's let, whose forwarding contract says what the method it
     # defines returns: what its block gives.
     LET = "RSpec::Core::MemoizedHelpers::ClassMethods#let" #: String

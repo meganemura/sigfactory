@@ -132,6 +132,43 @@ module Sigfactory
 
     private
 
+    # The reads of a part of a text where a test says that a later part is
+    # there, as `name` in `name, value = line.split("=", 2)` behind
+    # `return unless value`: `split` gives no nil, and no gap.
+    # @rbs path: String
+    # : (String) -> Array[FilteredLists::place]
+    def parted: (String) -> Array[FilteredLists::place]
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Array[FilteredLists::place]
+    def there: (Prism::Node?) -> Array[FilteredLists::place]
+
+    # Whether the last node of the way reads a part of a text, and a test that
+    # holds there says that a later one of the same text is there.
+    # @rbs way: Array[Prism::Node]
+    # @rbs parts: Hash[Symbol, [Prism::MultiWriteNode, Integer]]
+    # : (Array[Prism::Node], Hash[Symbol, [Prism::MultiWriteNode, Integer]]) -> bool
+    def later?: (Array[Prism::Node], Hash[Symbol, [ Prism::MultiWriteNode, Integer ]]) -> bool
+
+    # Whether the value is what `String#split` gives.
+    # @rbs node: Prism::Node
+    # @rbs path: String
+    # : (Prism::Node, String) -> bool
+    def split?: (Prism::Node, String) -> bool
+
+    # Each node of a def, or of the file, with none of another def's.
+    # @rbs node: Prism::Node
+    # @rbs &block: (Prism::Node) -> void
+    # : (Prism::Node) { (Prism::Node) -> void } -> void
+    def each_here: (Prism::Node) { (Prism::Node) -> void } -> void
+
+    # The same, each with the nodes from the def down to it.
+    # @rbs node: Prism::Node
+    # @rbs above: Array[Prism::Node]
+    # @rbs &block: (Array[Prism::Node]) -> void
+    # : (Prism::Node, Array[Prism::Node]) { (Array[Prism::Node]) -> void } -> void
+    def ways: (Prism::Node, Array[Prism::Node]) { (Array[Prism::Node]) -> void } -> void
+
     # Each slice, each call that is an argument or is taken apart, and each
     # `minmax`, with the nodes from the def around it down to it.
     # @rbs node: Prism::Node
@@ -196,12 +233,6 @@ module Sigfactory
     # @rbs read: Prism::LocalVariableReadNode
     # : (Array[Prism::Node], Prism::LocalVariableReadNode) -> Array[Prism::Node]?
     def written: (Array[Prism::Node], Prism::LocalVariableReadNode) -> Array[Prism::Node]?
-
-    # Whether the node gives a local or a parameter of the name a value.
-    # @rbs node: Prism::Node
-    # @rbs name: Symbol
-    # : (Prism::Node, Symbol) -> bool
-    def gives?: (Prism::Node, Symbol) -> bool
 
     # Whether the test, as it came out, says that the value is there.
     # @rbs held: Conditions::Held

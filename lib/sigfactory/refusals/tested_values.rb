@@ -49,8 +49,8 @@ module Sigfactory
     # The methods of Ruby and Rails that give the same value for the same
     # receiver and arguments, or ask the database again.
     STEADY = %i[
-      [] all at chomp compact dig downcase fetch find_by first host index keys last limit match max min not order parent_id path presence reverse rindex second sort squish strip third
-      to_a to_date to_i to_s to_sym to_time uniq upcase values where
+      [] all at chomp compact dig downcase fetch find_by first fragment host hostname index keys last limit match max min not order parent_id password path port presence query
+      reverse rindex scheme second sort squish strip third to_a to_date to_i to_s to_sym to_time uniq upcase user userinfo values where
     ].freeze #: Array[Symbol]
 
     # What gives a record of a relation, and nil only where it has none.
@@ -161,10 +161,99 @@ module Sigfactory
 
         found.push(*(PAIRS.include?(value.name) ? [FilteredLists.behind(value.location, BOTH)] : [FilteredLists.front(value.location, "("), FilteredLists.behind(value.location, "||::Kernel.raise)")]))
       end
-      found
+      found + parted(path)
     end
 
     private
+
+    # The reads of a part of a text where a test says that a later part is
+    # there, as `name` in `name, value = line.split("=", 2)` behind
+    # `return unless value`: `split` gives no nil, and no gap.
+    # @rbs path: String
+    #: (String) -> Array[FilteredLists::place]
+    def parted(path)
+      program = @trees[path] or return []
+      found = [] #: Array[FilteredLists::place]
+      scopes = [program] #: Array[Prism::Node]
+      each(program) { scopes << _1 if _1.is_a?(Prism::DefNode) }
+      scopes.each do |scope|
+        parts = {} #: Hash[Symbol, [Prism::MultiWriteNode, Integer]]
+        each_here(scope) do |node|
+          next unless node.is_a?(Prism::MultiWriteNode) && split?(node.value, path)
+
+          node.lefts.each_with_index { |name, at| parts[name.name] = [node, at] if name.is_a?(Prism::LocalVariableTargetNode) }
+        end
+        next if parts.size < 2
+
+        writes = Hash.new(0) #: Hash[Symbol, Integer]
+        each_here(scope) { |node| parts.each_key { writes[_1] += 1 if FilteredLists.gives?(node, _1) } }
+        parts.select! { |name, _| writes[name] == 1 }
+        ways(scope, []) { |way| found.push(*there(way.last)) if later?(way, parts) }
+      end
+      found
+    end
+
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> Array[FilteredLists::place]
+    def there(node) = node ? [FilteredLists.front(node.location, "("), FilteredLists.behind(node.location, "||::Kernel.raise)")] : []
+
+    # Whether the last node of the way reads a part of a text, and a test that
+    # holds there says that a later one of the same text is there.
+    # @rbs way: Array[Prism::Node]
+    # @rbs parts: Hash[Symbol, [Prism::MultiWriteNode, Integer]]
+    #: (Array[Prism::Node], Hash[Symbol, [Prism::MultiWriteNode, Integer]]) -> bool
+    def later?(way, parts)
+      read = way.last
+      write, place = parts[read.name] if read.is_a?(Prism::LocalVariableReadNode)
+      return false unless write && place && read && write.location.end_offset <= read.location.start_offset
+
+      Conditions.holding(way).any? do |held|
+        test = held.test
+        there = held.truth
+        if test.is_a?(Prism::CallNode) && test.arguments.nil? && !test.safe_navigation?
+          next false unless (held.truth ? THERE : GONE).include?(test.name)
+
+          test = test.receiver
+          there = true
+        end
+        next false unless there && test.is_a?(Prism::LocalVariableReadNode)
+
+        other, later = parts[test.name]
+        other.equal?(write) && !later.nil? && later > place && write.location.end_offset <= test.location.start_offset
+      end
+    end
+
+    # Whether the value is what `String#split` gives.
+    # @rbs node: Prism::Node
+    # @rbs path: String
+    #: (Prism::Node, String) -> bool
+    def split?(node, path)
+      node.is_a?(Prism::CallNode) && node.name == :split && node.block.nil? && !node.safe_navigation? && reached(node, path).then { |names| names.any? && names.all?("::String#split") } && !@defines.call("split", "String")
+    end
+
+    # Each node of a def, or of the file, with none of another def's.
+    # @rbs node: Prism::Node
+    # @rbs &block: (Prism::Node) -> void
+    #: (Prism::Node) { (Prism::Node) -> void } -> void
+    def each_here(node, &block)
+      node.compact_child_nodes.each do |inner|
+        next if inner.is_a?(Prism::DefNode)
+
+        yield inner
+        each_here(inner, &block)
+      end
+    end
+
+    # The same, each with the nodes from the def down to it.
+    # @rbs node: Prism::Node
+    # @rbs above: Array[Prism::Node]
+    # @rbs &block: (Array[Prism::Node]) -> void
+    #: (Prism::Node, Array[Prism::Node]) { (Array[Prism::Node]) -> void } -> void
+    def ways(node, above, &block)
+      way = [*above, node]
+      yield way
+      node.compact_child_nodes.each { ways(_1, way, &block) unless _1.is_a?(Prism::DefNode) }
+    end
 
     # Each slice, each call that is an argument or is taken apart, and each
     # `minmax`, with the nodes from the def around it down to it.
@@ -298,7 +387,7 @@ module Sigfactory
     def written(path, read)
       around = path.first or return
       places = [] #: Array[Prism::Node]
-      each(around) { places << _1 if gives?(_1, read.name) }
+      each(around) { places << _1 if FilteredLists.gives?(_1, read.name) }
       write = places.first
       return unless places.one? && write.is_a?(Prism::LocalVariableWriteNode)
 
@@ -309,20 +398,6 @@ module Sigfactory
         return [*path.take(at + 1), write, write.value] if before.any? { _1.equal?(write) }
       end
       nil
-    end
-
-    # Whether the node gives a local or a parameter of the name a value.
-    # @rbs node: Prism::Node
-    # @rbs name: Symbol
-    #: (Prism::Node, Symbol) -> bool
-    def gives?(node, name)
-      case node
-      when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableTargetNode,
-           Prism::RequiredParameterNode, Prism::OptionalParameterNode, Prism::RestParameterNode, Prism::RequiredKeywordParameterNode, Prism::OptionalKeywordParameterNode, Prism::KeywordRestParameterNode,
-           Prism::BlockParameterNode, Prism::BlockLocalVariableNode
-        node.name == name
-      else false
-      end
     end
 
     # Whether the test, as it came out, says that the value is there.
@@ -677,7 +752,11 @@ module Sigfactory
     # @rbs value: Prism::CallNode
     #: (Prism::Node, Prism::CallNode) -> bool
     def hands?(node, value)
-      return true if parts(value).any? { same?(_1, node) }
+      handed = parts(value)
+      # A slice is a new text or list each time, and whoever gets it leaves the
+      # one it was cut from as it is.
+      handed = handed.drop(1) if TestedSlices.slice?(value)
+      return true if handed.any? { same?(_1, node) }
 
       inner = node.compact_child_nodes
       inner = inner.reject { _1.equal?(node.receiver) } if node.is_a?(Prism::CallNode)
