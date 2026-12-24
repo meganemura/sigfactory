@@ -1757,7 +1757,7 @@ module Sigfactory
 
       columns = facts.models.flat_map { _1.attributes }.group_by(&:name)
       strings = columns.select { |_, same| same.all? { _1.type == "string" || _1.type == "text" } }.keys.to_set
-      places = RequestWrites.places(texts, keys.values.flatten.to_set, strings)
+      places = RequestWrites.places(texts, keys.values.flatten.to_set, strings, listed: facts.models.any? { _1.primary_key.is_a?(Array) })
       keys.filter_map { |name, own| own.filter_map { places[_1] }.first&.then { [name, _1] } }.to_h
     end
 

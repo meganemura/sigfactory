@@ -32,6 +32,21 @@ A template that the app reads from a file of data can hold any code, so a text t
 The older rule on the files of the controllers held every read of an application back for one line, `Current.request = request` in a concern.
 The question to all texts takes its place, since it finds every write that the older rule found and says which key it is for.
 
+## Names that stand for more than one thing
+
+A second attack ran 17 more forms in a booted app, and nine of them gave `params[:id]` another value.
+None needed a new group; each took one of the names above for less than it can be.
+
+- **The name of an action handed on.** `GoodsController.public_send(:action, :show)` and `GoodsController.method(:action)` run an action too. The words `action`, `dispatch`, `process`, and `process_action` count now unless the call that takes them is known to read a column, a key, or a title.
+- **The variable of the env**, `:@env`, counts as `:@_params` does.
+- **An action taken for a path.** `get "#{:show}"` and `get show_path` with `def show_path = :show` ask for an action. A text is a path only by its first part, and a `_path` helper only where no text defines the name.
+- **A name that another object answers.** `picked` was read from the def of another test, while this test had a reader or a module of the application with that name. A def counts only in the class body or the block around the call.
+- **`id` of something that is no record.** `Struct.new(:id)` gives back the list it was made with, and so does a model whose primary key is a list. A place that may make a reader of the name takes the answer away.
+- **`true.to_param`** is `true`, so `to_param` is asked of its receiver.
+
+Routes that a text hands on under another name, and a spec that gives the controller one, count as well.
+Asked about the texts of the four applications that the project measures, with no boot, the rule holds back the same keys as before.
+
 ## A trap in the probes
 
 The probes of the withdrawn type asked for the type of the action.

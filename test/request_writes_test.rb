@@ -126,6 +126,71 @@ class RequestWritesTest < Minitest::Test
     assert_empty places("test/goods_test.rb" => "path = one\nput path, params: given")
   end
 
+  # An action is no path, however the text spells it.
+  def test_a_controller_test_that_asks_for_an_action_by_another_name
+    test = ->(body, beside = "") { { "test/goods_test.rb" => "class GoodsControllerTest < ActionController::TestCase\n#{beside}  def test_show = #{body}\nend\n" } }
+    ["get(\"\#{:show}\", params: { id: [1] })", "get(\"\#{act}/\", params: { id: [1] })", "get(other.show_path, params: { id: [1] })"].each do |body|
+      assert_equal ["id"], places(test.(body)).keys, body
+    end
+    ["  def show_path = :show\n", "  define_method(:show_path) { :show }\n", "  attr_reader :show_path\n", "  let(:show_path) { :show }\n"].each do |beside|
+      assert_equal ["id"], places(test.("get(show_path, params: { id: [1] })", beside)).keys, beside
+    end
+    ["get(show_path, params: { id: [1] })", "get(\"/goods/\#{one}\", params: { id: [1] })", "get(\"\#{goods_url}?a=1\", params: { id: [1] })"].each { |body| assert_empty places(test.(body)), body }
+  end
+
+  # The value that a test hands over under a name is the one this test gives.
+  def test_a_name_that_another_text_may_answer
+    test = lambda do |value, beside = "", more = {}|
+      places({ "test/goods_test.rb" => "class GoodsControllerTest < ActionController::TestCase\n#{beside}  def test_show = get(:show, params: { id: #{value} })\nend\n",
+               "test/a_test.rb" => "class ATest\n  def picked = \"1\"\nend\n" }.merge(more), ["slug"]).keys
+    end
+    own = "  def picked = \"1\"\n"
+    assert_empty test.("picked", own)
+    ["", "  attr_reader :picked\n", "  define_method(:picked) { [1] }\n", "  include Picking\n", "#{own}  prepend(Module.new { attr_reader :picked })\n",
+     "#{own}  def self.other = define_method(:picked) { [1] }\n", "#{own}  let(name) { [1] }\n"].each do |beside|
+      assert_equal ["id"], test.("picked", beside), beside
+    end
+    assert_equal ["id"], test.("picked", own, "app/models/picking.rb" => "module Picking\n  def picked = [1]\nend")
+    assert_empty test.("PICKED", "  PICKED = \"1\"\n")
+    assert_equal ["id"], test.("PICKED", "", "test/b_test.rb" => "PICKED = \"1\"")
+    assert_equal ["id"], test.("PICKED", "  PICKED = \"1\"\n", "app/models/picking.rb" => "module Picking\n  PICKED = [1]\nend")
+    assert_equal ["id"], test.("@picked", "  setup { @picked = 1 }\n  attr_writer :picked\n")
+  end
+
+  # `id` is one value on a record alone.
+  def test_an_object_that_answers_id_with_what_it_was_given
+    test = lambda do |value, beside = "", more = {}, listed: false|
+      Sigfactory::RequestWrites.places({ "test/goods_test.rb" => "class GoodsControllerTest < ActionController::TestCase\n#{beside}  def test_show = get(:show, params: { id: #{value} })\nend\n" }.merge(more),
+                                       Set["id"], Set["slug"], listed:).keys
+    end
+    assert_empty test.("goods(:one).id")
+    assert_empty test.("goods(:one).id", "", { "app/models/good.rb" => "class Good\n  belongs_to :slug\n  self.primary_key = :id\n  def self.old = where(id: [1]).pluck(:id, :slug)\n  def self.made(id) = Good.new(id: id)\nend" })
+    assert_equal ["id"], test.("goods(:one).id", listed: true)
+    assert_equal ["id"], test.("goods(:one).id", "", { "app/models/good.rb" => "class Good\n  self.primary_key = [:shop, :code]\nend" })
+    ["  Row = Struct.new(:id)\n", "  Row = Data.define(:id)\n", "  Row = Struct.new(*NAMES)\n", "  attr_accessor :id\n", "  %i[id].each { |name| attr_reader name }\n",
+     "  def method_missing(name) = [1]\n"].each do |beside|
+      assert_equal ["id"], test.("row.id", beside), beside
+    end
+    ["OpenStruct.new(id: [1]).id", "OpenStruct.new(given).id", "double(id: [1]).id", "true.to_param", "nil.to_param", "goods(:one).to_param"].each do |value|
+      assert_equal ["id"], test.(value), value
+    end
+    ["OpenStruct.new(id: 1).id", "OpenStruct.new(name: [1]).id", "1.to_param", "goods(:one).id.to_param"].each { |value| assert_empty test.(value), value }
+    assert_equal ["id"], test.("row.slug", "  Row = Struct.new(:slug)\n")
+    listed = "  NAMES = %i[slug]\n"
+    assert_empty test.("good.slug", listed)
+    assert_empty test.("good.slug", "#{listed}  NAMES.each { |name| define_method(\"\#{name}?\") { true } }\n")
+    assert_equal ["id"], test.("good.slug", "#{listed}  NAMES.each { |name| define_method(name) { [1] } }\n")
+    assert_equal ["id"], test.("good.slug", "#{listed}  attr_reader(*NAMES)\n")
+  end
+
+  # A controller under another name is asked with the parameters of no route.
+  def test_a_spec_that_gives_the_controller_another_name
+    ["let(:one) { controller }", "subject(:one) { controller }", "it { one = controller; one.send(:read_id) }", "it { ask(controller) }"].each do |text|
+      assert_equal %w[id goods_id], places("spec/controllers/goods_spec.rb" => text).keys, text
+    end
+    assert_empty places("spec/controllers/goods_spec.rb" => "it { allow(controller).to receive(:sign_in) }")
+  end
+
   def test_a_column_that_the_app_reads_another_way_gives_what_its_def_gives
     test = "class T < ActionController::TestCase\n  def test_a = get(:show, params: { id: good(1).slug })\nend"
     given = ->(body) { places({ "test/a_test.rb" => test, "app/models/good.rb" => "class Good\n  def slug = #{body}\nend" }, ["slug"]).keys }
@@ -177,7 +242,25 @@ class RequestWritesTest < Minitest::Test
     "a template that a value gives" => "render inline: source",
     "a template that a value gives, by an option" => "options[:inline] = source",
     "a text that is run" => "eval(source)",
-    "a text that is run as a template" => "ERB.new(source).result(binding)"
+    "a text that is run as a template" => "ERB.new(source).result(binding)",
+    "an action, sent" => "GoodsController.public_send(:action, :show).call(env)",
+    "an action, by a method object" => "%i[show].map(&GoodsController.method(:action))",
+    "an action, by a list of names" => "%w[action].each { |name| GoodsController.public_send(name, :show) }",
+    "an action, by a constant" => "WAY = :action\nGoodsController.public_send(WAY, :show)",
+    "an action, by try" => "GoodsController.try(:action, :show)",
+    "an action, by a block of two values" => "{ GoodsController => :show }.select(&:action)",
+    "an action dispatched, sent" => "GoodsController.public_send(:dispatch, :show, request, response)",
+    "an action processed, sent" => "one.send(\"process_action\", :show)",
+    "the variable of the env" => "request.instance_variable_set(:@env, other)",
+    "the variable of the env, read" => "request.instance_variable_get(\"@env\")[key] = 1",
+    "the variable of the env, in a request's class" => "class OtherRequest < ActionDispatch::Request\n  def swap(env) = @env = env\nend",
+    "the variable of the env, in a module" => "module Swap\n  def swap(env) = @env = env\nend",
+    "the routes under a name" => "set = Rails.application.routes\nset.append { get \"all\" => \"goods#show\" }",
+    "the routes, handed on" => "draw_on(Rails.application.routes)",
+    "the routes, drawn by a send" => "Rails.application.routes.public_send(:draw) { get \"all\" => \"goods#show\" }",
+    "the routes, drawn by a proc" => "Rails.application.routes.eval_block(proc { get \"all\" => \"goods#show\" })",
+    "the routes, read from another file" => "Rails.application.routes_reloader.paths << path",
+    "a mapper of the routes" => "ActionDispatch::Routing::Mapper.new(set).get(\"all\" => \"goods#show\")"
   }.freeze
   BESIDE = {
     "a method that sends a request" => "def request(url) = Net::HTTP.get(url)",
@@ -197,7 +280,13 @@ class RequestWritesTest < Minitest::Test
     "a file sent" => "send_file path, disposition: :inline",
     "a setting of a controller" => "ApplicationController.new.cache_store",
     "a text that is written there" => "render inline: \"<b>a</b>\"",
-    "a block that is run" => "one.instance_eval { name }"
+    "a block that is run" => "one.instance_eval { name }",
+    "a column named action" => "Log.where(story:).pluck(:action)\nLog.where(story:).map(&:action)\nvalidates :action, presence: true",
+    "a key named action" => "route.defaults[:action]\nlog(action: 1)",
+    "a setting of names" => "config.active_record.query_log_tags = %i[controller action job]",
+    "a middleware's own env" => "class Settings\n  def initialize(env)\n    @env = env\n  end\n  def one(name) = @env[name]\nend",
+    "a question for the routes" => "Rails.application.routes.url_helpers.good_path(1)\nRails.application.routes.routes.each { |route| puts route }",
+    "the app for its errors" => "config.exceptions_app = routes"
   }.freeze
 
   def test_each_way_to_another_request_counts
