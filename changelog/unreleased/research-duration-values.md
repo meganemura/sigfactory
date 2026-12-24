@@ -1,0 +1,2 @@
+- Fewer places are left untyped because of a length of time such as `5.minutes`:
+  - sigfactory follows its value to the readers that may give it, and no longer every name of a method or a local that stands near one.

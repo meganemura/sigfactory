@@ -3,6 +3,7 @@
 
 require "prism"
 require "set"
+require_relative "duration_values"
 require_relative "next_values"
 require_relative "parameters"
 require_relative "results"
@@ -72,8 +73,7 @@ module Sigfactory
     SENDS = %i[public_send send __send__ try try!].to_set.freeze #: Set[Symbol]
 
     # A text that makes a length of time.
-    UNITS = /\.(?:second|minute|hour|day|week|fortnight|month|year)s?\b|\bDuration\b/ #: Regexp
-    UNIT = /\A(?:second|minute|hour|day|week|fortnight|month|year)s?\z/ #: Regexp
+    UNITS = /(?:\.|&:)(?:second|minute|hour|day|week|fortnight|month|year)s?\b|\bDuration\b/ #: Regexp
 
     WRITER = /\A([a-z_]\w*)=\z/ #: Regexp
 
@@ -256,17 +256,10 @@ module Sigfactory
     #: (Array[Parameters::Call], Hash[String, String], library: ^(String) -> bool) -> Set[String]
     def self.given(calls, texts, library:)
       names = calls.filter_map { |call| call.name[WRITER, 1] if why(call, false, library) }.to_set #: Set[String]
-      nodes = texts.each_value.select { _1.match?(UNITS) }.flat_map { nodes_of(_1) }
       handed = calls.filter_map { |call| call.name if call.arguments.any? { _1.last.to_s.include?(DURATION) } }.to_set #: Set[String]
-      defs = handed.empty? ? [] : texts.each_value.flat_map { nodes_of(_1) }.filter_map { _1 if _1.is_a?(Prism::DefNode) && handed.include?(_1.name.to_s) } #: Array[Prism::DefNode]
-      held = holders(nodes, defs)
-      # A text with neither a length nor a name that holds one writes none.
-      word = /\b(?:#{held.map { Regexp.escape(_1) }.join("|")})\b/ if held.any?
-      texts.each_value do |text|
-        next unless text.match?(UNITS) || (word && text.match?(word))
-
-        nodes_of(text).each { names.merge(written(_1, held)) }
-      end
+      defs = handed.empty? ? [] : texts.flat_map { |path, text| DurationValues.scoped(text, path) }.select { |node, _| node.is_a?(Prism::DefNode) && handed.include?(node.name.to_s) } #: Array[[Prism::Node, String]]
+      nodes, held = lengths(texts, defs)
+      nodes.each { |node, scope| names.merge(written(node, held, scope)) }
       return names if names.empty?
 
       pairs = texts.each_value.select { |text| text.match?(/\balias|\bdelegate\b/) && names.any? { text.include?(_1) } }.flat_map { |text| nodes_of(text).flat_map { renames(_1) } }
@@ -279,28 +272,27 @@ module Sigfactory
     end
 
     # The readers whose value a write with no call of the writer may make a
-    # Duration. A value written out as a literal is none, and so is a time
-    # that a Duration gives. Any other counts where a unit, or a name that
-    # holds a length, stands in the value.
+    # Duration.
     # @rbs node: Prism::Node
-    # @rbs held: Set[String] -- the names that hold a length (holders)
-    #: (Prism::Node, Set[String]) -> Array[String]
-    def self.written(node, held)
+    # @rbs held: Set[String] -- the names that hold a length (lengths)
+    # @rbs scope: String
+    #: (Prism::Node, Set[String], String) -> Array[String]
+    def self.written(node, held, scope)
       case node
       when Prism::MultiWriteNode
         value = node.value
-        return [] unless length?(value, held)
+        return [] unless length?(value, held, scope)
 
         values = value.elements if value.is_a?(Prism::ArrayNode) && value.elements.none?(Prism::SplatNode)
-        node.lefts.each_with_index.flat_map { |target, at| values && ((given = values[at]).nil? || plain?(given)) ? [] : targets(target) } +
+        node.lefts.each_with_index.flat_map { |target, at| values && ((given = values[at]).nil? || !length?(given, held, scope)) ? [] : targets(target) } +
           [node.rest, *node.rights].compact.flat_map { targets(_1) }
-      when Prism::CallOperatorWriteNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode then length?(node.value, held) ? [node.read_name.to_s] : []
-      when Prism::ForNode then length?(node.collection, held) ? targets(node.index) : []
+      when Prism::CallOperatorWriteNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode then length?(node.value, held, scope) ? [node.read_name.to_s] : []
+      when Prism::ForNode then length?(node.collection, held, scope) ? targets(node.index) : []
       when Prism::CallNode
         name, given = node.arguments&.arguments
         return [] unless SENDS.include?(node.name) && (name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode))
 
-        given && length?(given, held) ? [name.unescaped[WRITER, 1]].compact : []
+        given && length?(given, held, scope) ? [name.unescaped[WRITER, 1]].compact : []
       else []
       end
     end
@@ -319,62 +311,54 @@ module Sigfactory
     end
     private_class_method :targets
 
-    # Whether a value may be a length of time, or hold one: it is written
-    # with a unit somewhere, or with a name that holds one.
+    # Whether a value may be a length of time, or hold one: it comes from a
+    # number with a unit, or from a name that holds one.
     # @rbs node: Prism::Node
     # @rbs held: Set[String]
-    #: (Prism::Node, Set[String]) -> bool
-    def self.length?(node, held)
-      return false if plain?(node)
-
-      under(node).any? do |part|
-        case part
-        when Prism::CallNode then (part.receiver && part.arguments.nil? && UNIT.match?(part.name.to_s)) || held.include?(part.name.to_s)
-        when Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode, Prism::ClassVariableReadNode, Prism::GlobalVariableReadNode, Prism::ConstantReadNode, Prism::ConstantPathNode
-          %w[Duration].include?(part.name.to_s) || held.include?(part.name.to_s)
-        else false
-        end
-      end
-    end
+    # @rbs scope: String
+    #: (Prism::Node, Set[String], String) -> bool
+    def self.length?(node, held, scope) = DurationValues.of(node, scope).any? { _1 == DurationValues::LENGTH || held.include?(_1) }
     private_class_method :length?
 
-    # The variables, the constants, and the methods that a text gives a
-    # value written with a unit, by name, and the parameters of a method
-    # that a call hands a Duration.
-    # @rbs nodes: Array[Prism::Node]
-    # @rbs handed: Array[Prism::DefNode]
-    #: (Array[Prism::Node], Array[Prism::DefNode]) -> Set[String]
-    def self.holders(nodes, handed)
-      given = nodes.filter_map do |node|
-        case node
-        when Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode, Prism::ClassVariableWriteNode, Prism::GlobalVariableWriteNode, Prism::ConstantWriteNode,
-             Prism::LocalVariableOrWriteNode, Prism::InstanceVariableOrWriteNode, Prism::OptionalParameterNode, Prism::OptionalKeywordParameterNode then [node.name.to_s, node.value]
-        when Prism::DefNode
-          body = node.body
-          [node.name.to_s, body] if body
-        end
-      end #: Array[[String, Prism::Node]]
-      parameters = handed.flat_map { (all = _1.parameters) ? under(all) : [] } #: Array[untyped]
-      held = parameters.filter_map { _1.name&.to_s if _1.respond_to?(:name) }.to_set #: Set[String]
+    # The variables, the constants, and the methods whose value may be a
+    # length, by name, with the parameters of a method that a call hands a
+    # Duration, and the nodes of each text that writes a length or names one
+    # of those. A text with neither gives a length no new name.
+    # @rbs texts: Hash[String, String]
+    # @rbs handed: Array[[Prism::Node, String]] -- defs, each with its scope
+    #: (Hash[String, String], Array[[Prism::Node, String]]) -> [Array[[Prism::Node, String]], Set[String]]
+    def self.lengths(texts, handed)
+      held = handed.flat_map { |node, scope| node.is_a?(Prism::DefNode) && (all = node.parameters) ? DurationValues.parameters(all, scope) : [] }.to_set #: Set[String]
+      nodes = [] #: Array[[Prism::Node, String]]
+      given = [] #: Array[[String, Array[String]]]
+      left = texts.to_a
+      word = Regexp.union(UNITS, word_of(handed.filter_map { |node, _| node.name.to_s if node.is_a?(Prism::DefNode) }.to_set))
       loop do
-        more = given.filter_map { |name, value| name if !held.include?(name) && length?(value, held) }
-        return held if more.empty?
+        found, left = left.partition { |_, text| text.match?(word) }
+        fresh = found.flat_map { |path, text| DurationValues.scoped(text, path) }
+        nodes.concat(fresh)
+        given.concat(fresh.flat_map { |node, scope| DurationValues.given(node, scope) })
+        loop do
+          more = given.filter_map { |name, from| name if !held.include?(name) && from.any? { _1 == DurationValues::LENGTH || held.include?(_1) } }
+          break if more.empty?
 
-        held.merge(more)
+          held.merge(more)
+        end
+        return [nodes, held] if found.empty? || held.empty?
+
+        word = word_of(held)
       end
     end
-    private_class_method :holders
+    private_class_method :lengths
 
-    # @rbs node: Prism::Node
-    #: (Prism::Node) -> bool
-    def self.plain?(node)
-      case node
-      when Prism::IntegerNode, Prism::FloatNode, Prism::StringNode, Prism::InterpolatedStringNode, Prism::SymbolNode, Prism::NilNode, Prism::TrueNode, Prism::FalseNode then true
-      when Prism::CallNode then %i[ago from_now].include?(node.name) && node.arguments.nil?
-      else false
-      end
+    # A local is read in its own text alone.
+    # @rbs names: Set[String]
+    #: (Set[String]) -> Regexp
+    def self.word_of(names)
+      said = names.reject { _1.include?(" ") }.map { Regexp.escape(_1) }
+      said.empty? ? /(?!)/ : /(?<![\w@$])(?:#{said.join("|")})(?!\w)/
     end
-    private_class_method :plain?
+    private_class_method :word_of
 
     # Each name of a method that the node gives another one, with that one.
     # @rbs node: Prism::Node
