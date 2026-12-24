@@ -1053,7 +1053,11 @@ module Sigfactory
     # @rbs decisions: Hash[[String, String], Variable]
     #: (Array[Assignment], Array[String], Hash[[String, Integer, String], Array[String]], Hash[String, Set[String]], Hash[[String, String], Variable]) -> Array[Assignment]
     def self.waiting(writes, owners, reading, cycles, decisions)
+      # What a line reads is known, not which of its writes of a name does.
+      several = writes.group_by { [_1.path, _1.line, _1.name, _1.owner] }.reject { |_, one| one.one? }.each_value.flat_map(&:itself).to_set
       writes.select do |write|
+        next false if several.include?(write)
+
         reading.fetch([write.path, write.line, write.name], []).any? do |read|
           next false unless cycles.fetch(write.name, Set.new).include?(read)
 
@@ -1082,22 +1086,25 @@ module Sigfactory
       reading = reading_of(reads)
       cycles = cycles_of(assignments, reading)
       writes = assignments.select { cycles.fetch(_1.name, Set.new).any? }.group_by(&:name)
-      blamed = {} #: Hash[Variable, Assignment]
+      # A reason names a line, which may hold other writes of the name. One
+      # that says KEYS_LOST names a write that has a type and gives none.
+      blamed = {} #: Hash[Variable, Array[Assignment]]
       rows.each do |row|
-        next if row.type || (reason = row.reason).nil?
+        next if row.type || (reason = row.reason).nil? || reason.include?(KEYS_LOST)
 
-        write = writes.fetch(row.name, []).find { reason.start_with?("the value written at #{_1.path}:#{_1.line} is ") }
-        blamed[row] = write if write
+        named = writes.fetch(row.name, []).select { reason.start_with?("the value written at #{_1.path}:#{_1.line} is ") }
+        untyped = named.select { write_reason(_1) }
+        blamed[row] = untyped if named.one? || (untyped.empty? && named.any?)
       end
-      late = blamed.select { |_, write| write_reason(write).nil? }.keys.to_set #: Set[Variable]
+      late = blamed.select { |_, untyped| untyped.empty? }.keys.to_set #: Set[Variable]
       return rows if late.empty?
 
       loop do
         found = rows.map { late.include?(_1) ? _1.with(reason: NO_WRITE_TYPED) : _1 }
         decisions = found.to_h { [[_1.owner, _1.name], _1] } #: Hash[[String, String], Variable]
         more = blamed.keys.reject { late.include?(_1) }.select do |row|
-          write = [blamed.fetch(row)]
-          [[row.owner], [row.owner, *related.fetch(row.owner, [])]].all? { |owners| waiting(write, owners, reading, cycles, decisions).any? }
+          untyped = blamed.fetch(row)
+          [[row.owner], [row.owner, *related.fetch(row.owner, [])]].all? { |owners| waiting(untyped, owners, reading, cycles, decisions).size == untyped.size }
         end
         return found if more.empty?
 
