@@ -15,7 +15,7 @@ PACK = <<~RUBY
 RUBY
 NAMES = "Pack::NAMES"
 own_new = ->(name, head) { "#{head}class #{name}\n  def self.new(*) = super(1)\nend\n" }
-open_up = ->(name, head) { "#{head}class #{name}\n  public(*%w[stowpack])\nend\nclass PackUse\n  def odd(box) = box.stowpack(1)\nend\n" }
+open_up = ->(name, head) { "#{head}class #{name}\n  public(*private_instance_methods.grep(/\\Astow/))\nend\nclass PackUse\n  def odd(box) = box.stowpack(1)\nend\n" }
 heads = {
   "other" => ["PackShelf", ""],
   "below" => ["PackShelf < Pack", ""],
@@ -31,7 +31,7 @@ FORMS = {
   "new_nested" => ["module PackShelf\n  Area = ::Pack\n  class Area\n    def self.new(*) = super(1)\n  end\nend\n", "Pack#initialize(given)"],
   "new_above" => ["class PackShelf\n  def self.new(given) = Pack.new(given)\n  def self.kept = new(\"a\")\nend\nclass PackDeep < PackShelf\n  def self.new(*) = super(1)\nend\n", "PackShelf.new(given)"],
   "new_above_again" => ["class PackShelf\n  def self.new(given) = Pack.new(given)\n  def self.kept = new(\"a\")\nend\nclass PackDeep < PackShelf\n  def self.new(*) = super(1)\nend\n", "Pack#initialize(given)"],
-  "public_mixed" => ["module PackBase\n  def self.go(box) = box\n  def goes = basepack(\"a\")\n  private\n\n  def basepack(given) = given.to_s\nend\nmodule PackShelf\n  include PackBase\n  public(*%w[basepack])\nend\nclass PackNote\n  include PackShelf\nend\nclass PackUse\n  def odd(box) = box.basepack(1)\nend\n", "PackBase#basepack(given)"],
+  "public_mixed" => ["module PackBase\n  def self.go(box) = box\n  def goes = basepack(\"a\")\n  private\n\n  def basepack(given) = given.to_s\nend\nmodule PackShelf\n  include PackBase\n  public(*private_instance_methods.grep(/\\Abase/))\nend\nclass PackNote\n  include PackShelf\nend\nclass PackUse\n  def odd(box) = box.basepack(1)\nend\n", "PackBase#basepack(given)"],
   "public_mixed_right" => ["module PackBase\n  def goes = basepack(\"a\")\n  private\n\n  def basepack(given) = given.to_s\nend\nmodule PackShelf\n  include PackBase\nend\nclass PackNote\n  include PackShelf\nend\n", "PackBase#basepack(given)"]
 }.freeze
 only = ENV.fetch("ONLY", "new_other")

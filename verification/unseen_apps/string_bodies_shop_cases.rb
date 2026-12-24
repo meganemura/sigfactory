@@ -20,6 +20,13 @@ form = ->(code, target, value, inside: "", path: "app/models/pack_form.rb", more
 one = "Pack.new.one_x"
 FORMS = {
   "right" => form.(heredoc.("def \#{field}_x(pack)\n  pack\nend\n"), "Pack#packmark(given)", "\"a\""),
+  "right_fixed" => form.(heredoc.("def one_x(pack)\n  pack\nend\ndef note = \"\#{field}\"\n"), "Pack#packmark(given)", "\"a\""),
+  "call_fixed" => form.(heredoc.("def one_x(pack)\n  pack.packmark(1)\nend\ndef note = \"\#{field}\"\n"), "Pack#packmark(given)", "1"),
+  "call_fixed_lib" => form.(heredoc.("def one_x(pack)\n  pack.packmark(1)\nend\ndef note = \"\#{field}\"\n"), "Pack#packmark(given)", "1", path: "lib/pack_form.rb"),
+  "call_fixed_self" => form.("class PackNote\nend\n", "Pack#packmark(given)", "1", inside: heredoc.("def one_x\n  packmark(1)\nend\ndef note = \"\#{field}\"\n").lines[1..-2].join),
+  "write_fixed" => form.("class PackNote\nend\n", "Pack#read", "1", inside: heredoc.("def one_x\n  @packvar = 1\nend\ndef note = \"\#{field}\"\n").lines[1..-2].join),
+  "def_fixed_below" => form.(heredoc.("def packword\n  1\nend\ndef note = \"\#{field}\"\n", above: " < Pack"), "Pack#packword", "1"),
+  "new_fixed" => form.(heredoc.("def one_x\n  PackKind.new(1)\nend\ndef note = \"\#{field}\"\n"), "PackKind#initialize(given)", "1", more: { "app/models/pack_kind.rb" => "class PackKind\n  def self.kept = new(\"a\")\n  def initialize(given) = @given = given\nend\n" }),
   "right_var" => form.(heredoc.("def \#{field}_x(pack)\n  pack\nend\n"), "Pack#read", "\"a\""),
   "right_word" => form.(heredoc.("def \#{field}_x(pack)\n  pack\nend\n"), "Pack#packword", "\"a\""),
   "call" => form.(heredoc.("def \#{field}_x(pack)\n  pack.packmark(1)\nend\n"), "Pack#packmark(given)", "1"),
