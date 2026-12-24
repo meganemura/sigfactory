@@ -75,7 +75,8 @@ class ListPrependsTest < Minitest::Test
     refute_equal line, plain(line)
     refute_equal line, plain(line, "orders.each(&:excluding)\nputs excluding\n")
     ["def excluding(*) = Order\n", "def self.excluding(*) = Order\n", "class Order\n  class << self\n    attr_reader :size, :excluding\n  end\nend\n", "alias excluding itself\n",
-     "alias_method \"excluding\", :itself\n", "%i[size excluding].each { |name| define_method(name) { Order } }\n", "def prepend(*) = super\n", "alias_method :prepend, :include\n"].each do |other|
+     "alias_method \"excluding\", :itself\n", "%i[size excluding].each { |name| define_method(name) { Order } }\n", "def prepend(*) = super\n", "alias_method :prepend, :include\n",
+     "class Mixer < SimpleDelegator\n  def method_missing(name, *given) = super(name, *given.map { |each| Object.const_get(each) })\nend\n"].each do |other|
       assert_equal line, plain(line, other), other
     end
   end
