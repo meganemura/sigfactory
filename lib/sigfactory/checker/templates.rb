@@ -28,12 +28,17 @@ module Sigfactory
 
     # One template as the checker reads it: the template's path, the path
     # the checker reads it at, its text, and how many lines the template's
-    # code has.
+    # code has. view is its view class, start the byte where the code begins,
+    # and named the instance variables that the text reads through a local
+    # (with_locals), by the local's name.
     Read = Data.define(
       :path, #: String
       :checked, #: String
       :text, #: String
-      :lines #: Integer
+      :lines, #: Integer
+      :view, #: String?
+      :start, #: Integer
+      :named #: Hash[String, String]
     )
 
     # The method a template calls with `partial:` to render a partial into
@@ -106,7 +111,7 @@ module Sigfactory
           lines.fetch(line - 1) << "#{route.controller}.new.#{route.action}"
         end
         text = lines.map { _1.join("; ") }.join("\n")
-        Read.new(path:, checked: "#{ROUTES}#{path}.rb", text: "#{text}\n", lines: lines.size)
+        Read.new(path:, checked: "#{ROUTES}#{path}.rb", text: "#{text}\n", lines: lines.size, view: nil, start: 0, named: {})
       end
     end
 
@@ -120,10 +125,63 @@ module Sigfactory
     def self.read(facts, contracts)
       viewed(facts, contracts).filter_map do |template|
         code = template.code or next
-        header = "class #{view_class(template.owners, facts.views)}; def #{METHOD}(#{parameters(template.locals, code)}); #{undeclared(template.undeclared_locals)}"
-        Read.new(path: template.path, checked: "#{template.path}.rb", text: "#{header}#{code}\nend; end\n", lines: [code.lines.size, 1].max)
+        view = view_class(template.owners, facts.views)
+        header = "class #{view}; def #{METHOD}(#{parameters(template.locals, code)}); #{undeclared(template.undeclared_locals)}"
+        Read.new(path: template.path, checked: "#{template.path}.rb", text: "#{header}#{code}\nend; end\n", lines: [code.lines.size, 1].max, view:, start: header.bytesize, named: {})
       end
     end
+
+    # The template with each of the instance variables read through a local
+    # that takes its value first: `@user` as `user_`. The checker narrows a
+    # local after a test and no instance variable, so `if @user` keeps nil
+    # away from the reads below it. That is true where nothing writes the
+    # variable while the view renders, which the caller knows. The local is
+    # as long as the variable, so every column stays.
+    # @rbs read: Read
+    # @rbs names: Array[String]
+    #: (Read, Array[String]) -> Read
+    def self.with_locals(read, names)
+      code = read.text.byteslice(read.start..) || ""
+      found = names.filter_map { |name| (local = local_of(code, name)) && [local, name] }.to_h #: Hash[String, String]
+      return read if found.empty?
+
+      locals = found.invert
+      text = read.text.b
+      reads(Prism.parse(read.text).value).each do |node|
+        local = locals[node.name.to_s] or next
+        text[node.location.start_offset, node.location.length] = local.b
+      end
+      text.insert(read.start, found.map { |local, name| "#{local} = #{name}; " }.join.b)
+      read.with(text: text.force_encoding(read.text.encoding), named: found)
+    end
+
+    # The local that stands for the variable in the code of a template, nil
+    # where the code uses that name, or asks of the variable what a local
+    # answers otherwise.
+    # @rbs code: String
+    # @rbs name: String
+    #: (String, String) -> String?
+    def self.local_of(code, name)
+      return unless name.match?(/\A@[a-z_][A-Za-z0-9_]*\z/)
+
+      local = "#{name.delete_prefix("@")}_"
+      return if code.match?(/\b#{local}\b/) || code.match?(/\bdefined\?[ (]*#{name}\b/) || code.match?(/\b(?:def|class|module|binding|eval)\b/)
+
+      local
+    end
+
+    # @rbs tree: Prism::Node
+    #: (Prism::Node) -> Array[Prism::InstanceVariableReadNode]
+    def self.reads(tree)
+      found = [] #: Array[Prism::InstanceVariableReadNode]
+      nodes = [tree] #: Array[Prism::Node]
+      while (node = nodes.pop)
+        found << node if node.is_a?(Prism::InstanceVariableReadNode)
+        nodes.concat(node.compact_child_nodes)
+      end
+      found
+    end
+    private_class_method :reads
 
     # The parameters Action View gives the method of a template: the locals
     # by name, and those a strict locals comment names besides. The comment
@@ -176,6 +234,7 @@ module Sigfactory
       return :line if read.checked.start_with?(ROUTES)
 
       name = read.text.lines[line - 1]&.[](column..)&.[](NAME) || (caller_of(read.text, line, column) if argument) or return :handler
+      name = read.named.fetch(name, name)
       word = /(?<![A-Za-z0-9_@$])#{Regexp.escape(name)}(?![A-Za-z0-9_])/
       return :line if source.lines[line - 1]&.match?(word)
 

@@ -5169,7 +5169,9 @@ module Sigfactory
         # checker does not follow, and no result may stand on that: in the
         # rounds a column that can be nil can be nil at each read.
         project.widened_at(Widened.beside(widened.lines, local_notes.notes))
+        moved_views = project.view_locals(ViewVariables.nilable(rounds.zero? ? [] : decisions.variables))
         project.reread_signatures(write_wanted(read.call(rounds.zero? ? reading.files : reading.files_for(decisions, hypotheses: @hypotheses))))
+        project.reread if moved_views
         literal_exits = Set.new #: Set[String]
         results = project.is_a?(ScarpProject) ? project.results(typed, literal_exits: literal_exits, replaced: displaced) : project.results(typed)
         results = with_known_keys(project, results, sure) unless sure.empty?

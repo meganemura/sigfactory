@@ -981,7 +981,7 @@ module Sigfactory
       all.each do |read|
         path = File.join(folder, read.checked.delete_prefix(Templates::ROUTES))
         FileUtils.mkdir_p(File.dirname(path))
-        File.write(path, read.text)
+        File.write(path, project.templates.fetch(read.checked).text)
       end
       noted_entries = noted.map do |path, (original, text)|
         written = File.join(folder, NOTED, path)
@@ -1085,6 +1085,7 @@ module Sigfactory
       guarded, = guarded_code(project, facts, declared, sources, unsaved)
       mixed_code(project, facts, declared, sources)
       held_code(project, facts, decisions, unsaved, guarded, declared, sources)
+      project.view_locals(ViewVariables.nilable(decisions.variables))
       unsaved
     end
 

@@ -132,7 +132,7 @@ class TemplatesTest < Minitest::Test
   def test_whose_a_literal_is
     source = "é <%= tag_for(1, \"b\") %>\n<%= [2, 3 + 4] %>\n<%= 5 %>\n"
     text = "@output_buffer.safe_append='é '; @output_buffer.append=( tag_for(1, \"b\") );\n@output_buffer.append=( pick([2, 3 + 4]) );\n@output_buffer.append=( 5 );\n@output_buffer.safe_append=tag_for(6);\n"
-    read = Sigfactory::Templates::Read.new(path: "a.html.erb", checked: "a.html.erb.rb", text: text, lines: 3)
+    read = Sigfactory::Templates::Read.new(path: "a.html.erb", checked: "a.html.erb.rb", text: text, lines: 3, view: nil, start: 0, named: {})
     whose = ->(line, code, argument: true) { Sigfactory::Templates.written(read, source, line, text.lines[line - 1].index(code), argument:) }
     assert_equal %i[line line], [whose.(1, "1,"), whose.(1, "\"b\"")]
     assert_equal :handler, whose.(1, "'é")

@@ -178,6 +178,8 @@ module Sigfactory
   # sits on. Steep's type check service is not a public API, so this file is
   # the one place that touches it. ScarpProject answers the same from scarp.
   class Project
+    @file_owners: Hash[String, String]
+
     @raking: bool
 
     @modules_at: Hash[String, Hash[Integer, String]]
@@ -240,9 +242,11 @@ module Sigfactory
 
     @overloads: DeclaredOverloads?
 
-    @file_owners: Hash[String, String]
-
     @templates: Hash[String, Templates::Read]
+
+    @pages: Array[Templates::Read]
+
+    @view_locals: Hash[String, Array[String]]
 
     @loaded: bool
 
@@ -508,6 +512,14 @@ module Sigfactory
     # @rbs reads: Array[Templates::Read]
     # : (Array[Templates::Read]) -> void
     def templating: (Array[Templates::Read]) -> void
+
+    # Names the instance variables that may hold nil in a view, by the view
+    # class, which no code writes while a page renders. The templates then
+    # read each through a local (Templates.with_locals). Gives whether that
+    # changed what the checker reads.
+    # @rbs names: Hash[String, Array[String]]
+    # : (Hash[String, Array[String]]) -> bool
+    def view_locals: (Hash[String, Array[String]]) -> bool
 
     # Has the checker read the top level of each Rake file with self as
     # RakeFiles::MAIN, whose signature includes the modules Rake extends
