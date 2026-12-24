@@ -63,6 +63,13 @@ module Sigfactory
     # A class made in place with nothing above it.
     FRESH = /\A(?:::)?Class\.new(?:\(\))?\z/ #: Regexp
 
+    # The classes whose methods a module answers.
+    HOLDERS = %w[Module Object Kernel BasicObject].freeze #: Array[String]
+
+    # What Ruby calls on a module to mix it in. A module with one of its own
+    # may go anywhere from there.
+    HOOKS = %w[append_features included extend_object extended].freeze #: Array[String]
+
     # A class or module that an unread text states: the last names of what it
     # stands below and of what it mixes in, and its methods with the side of
     # each.
@@ -145,6 +152,8 @@ module Sigfactory
     # @rbs @spread: Hash[String?, String]
     # @rbs @fresh: Hash[String, String]
     # @rbs @class_known: bool
+    # @rbs @hooked: Set[String]?
+    # @rbs @main: bool
     # @rbs @spread_first: Set[String?]
 
     # The classes and modules of the unread texts.
@@ -162,7 +171,9 @@ module Sigfactory
 
     # The one module that a text mixes into a class it has just made with
     # nothing above it, as `Class.new.include(Loud)` does, by the last name,
-    # each with the place. No other class stands above that one but Object.
+    # each with the place. No other class stands above that one but Object. What
+    # the top of a text mixes in, as `include Loud` in a script does, is one too:
+    # it goes into Object, behind the methods of every other class.
     attr_reader :fresh #: Hash[String, String]
 
     # The ones among them that a text prepends. Such a module stands ahead of a
@@ -210,7 +221,11 @@ module Sigfactory
       @spread = {}
       @fresh = {}
       @class_known = !held.include?("Class")
+      hooks = @definitions.select { |each| each.names.nil? ? !each.owners.nil? : HOOKS.any? { |name| each.names.any? { _1 === name } } }
+      # One that no module's own body holds is in reach of each of them.
+      @hooked = hooks.any? { |each| each.owners.nil? || (!each.singleton && (each.names || each.owners.intersect?(HOLDERS))) } ? nil : hooks.select(&:singleton).flat_map { |each| each.owners.to_a.map { |owner| last(owner) } }.to_set
       @spread_first = Set.new
+      @main = texts.each_value.none? { Redefined.runs_text?(_1) }
       @matchers = Set.new.compare_by_identity
       trees.each { |path, tree| @matchers.merge(ClosedWorld.matchers(path, tree)) }
       trees.each { |path, tree| spread_in(path, tree, nil, false) }
@@ -626,6 +641,7 @@ module Sigfactory
         moved = false
       when Prism::DefNode, Prism::BlockNode, Prism::LambdaNode
         moved = true
+      when Prism::SingletonClassNode then moved ||= home.nil?
       when Prism::CallNode
         receiver = node.receiver
         given = node.arguments&.arguments || [] #: Array[Prism::Node]
@@ -642,9 +658,10 @@ module Sigfactory
         end
         mixed = nil if @matchers.include?(node)
         made = @class_known && !sent && given.one? && Outline::MIXERS.include?(mixer) && FRESH.match?(receiver&.slice.to_s)
+        made ||= @main && !sent && own && home.nil? && !moved && %i[include extend].include?(mixer)
         mixed&.each do |each|
           module_name = each.nil? || each.is_a?(Prism::SelfNode) ? home : (last(each.slice) if CONSTANT.match?(each.slice))
-          into = module_name && made ? @fresh : @spread #: Hash[untyped, String]
+          into = module_name && made && @hooked&.include?(module_name) == false ? @fresh : @spread #: Hash[untyped, String]
           into[module_name] ||= "#{path}:#{node.location.start_line}"
           @spread_first << module_name if FIRST.include?(mixer)
         end

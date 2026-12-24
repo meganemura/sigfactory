@@ -11,6 +11,7 @@ require_relative "picked_values"
 require_relative "implements"
 require_relative "interfaces"
 require_relative "parameters"
+require_relative "passed_blocks"
 require_relative "diagnosis"
 require_relative "registry"
 require_relative "results"
@@ -201,6 +202,41 @@ module Sigfactory
     end
 
     Steep::TypeConstruction.prepend(Construction)
+
+    # What Tests calls on the class of Steep's that it is put on.
+    # @rbs!
+    #   interface _Interpreter
+    #     def typing: () -> untyped
+    #     def guess_type_from_method: (untyped) -> untyped
+    #     def evaluate_node: (env: untyped, node: untyped, ?type: untyped) -> untyped
+    #   end
+
+    # What a test says of the value it asks. Steep reads `x.is_a?(String)`
+    # on an untyped x from the name, and only while the call has no type.
+    # @rbs module-self _Interpreter
+    module Tests
+      # @rbs env: untyped
+      # @rbs node: untyped
+      # @rbs type: untyped
+      #: (env: untyped, node: untyped, ?type: untyped) -> untyped
+      def evaluate_node(env:, node:, type: typing.type_of(node: node))
+        type = Steep::AST::Types::Any.instance if type.is_a?(Steep::AST::Types::Boolean) && told?(node)
+        super
+      end
+
+      private
+
+      # Whether the call has its type from the answers alone.
+      # @rbs node: untyped
+      #: (untyped) -> bool
+      def told?(node)
+        return false unless %i[send csend].include?(node.type) && (receiver = node.children[0])
+
+        (Thread.current[SteepJoins::ANSWERS] || {}).key?(node.children[1].to_s) && typing.type_of(node: receiver).is_a?(Steep::AST::Types::Any)
+      end
+    end
+
+    Steep::TypeInference::LogicTypeInterpreter.prepend(Tests)
   end
 
   # Takes the errors Steep logs while it checks a file, while a caller
@@ -971,7 +1007,7 @@ module Sigfactory
           found.concat(source_diagnostics(path, untyped: untyped, every: every, hints: hints))
         end
       end
-      in_templates(found)
+      in_templates(every ? found : without_procs(found))
     end
 
     # Where in the files the checker refused a call only because of the
@@ -2753,6 +2789,16 @@ module Sigfactory
     #: (Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def self.by_place(found) = found.each_with_index.sort_by { |(row, _), index| [row.line, row.column, index] }.map(&:first)
     
+    # The diagnostics without the refusals of a Proc in the place of a block
+    # (PassedBlocks).
+    # @rbs found: Array[[Diagnostic, (Call | Read)?]]
+    #: (Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_procs(found)
+      rows = found.map(&:first).select { _1.path.end_with?(".rb") }.group_by(&:path)
+      gone = rows.flat_map { |path, some| PassedBlocks.procs(some) { source(path) } }.to_set
+      gone.empty? ? found : found.reject { |row, _| gone.include?(row) }
+    end
+
     # @rbs path: Pathname
     # @rbs target: untyped
     # @rbs file: untyped

@@ -5,6 +5,7 @@ require "digest"
 require "prism"
 require "rbconfig"
 require "set"
+require_relative "library_cache"
 require_relative "tree_digest"
 
 module Sigfactory
@@ -70,6 +71,9 @@ module Sigfactory
       "Skiptrace::BindingLocations#method_missing" => %w[7fdcb0629565366dba9cbf9dd6b84b3b782a41b0db7a4931547ea78529e67c78],
       "RSpec::Rails::ViewRendering::EmptyTemplateResolver::ResolverDecorator#method_missing" => %w[eb76cefc7cc767525b27fd9dc0e1a757f95c76326216e767dc5ef8871ceaeddd],
       "RSpec::Matchers::MatcherDelegator#method_missing" => %w[2c5889586110cd265572e424b47664a19b2036769e4c031298caeb809e8b5d25],
+      # It wraps what the matcher gives where that is a matcher itself, which
+      # true, false, and nil are not.
+      "RSpec::Matchers::AliasedMatcher#method_missing" => %w[a1fc94fa961c54bf6a928cfdd34a610a26711857d362b8c63fa54840011e2969],
       "Minitest::Mock#method_missing" => %w[
         74b1d5d47ed59bdee84d66e40d55ae76dbbed1fba0f07115ec4975b90dc94ddc 8ff2f383948af6d1df2cd88237f2dd6804bb20279dec1b2a48fc39db1d215c27
         f9a33e2c5ce3706cb3908d3c8ca3951dc9ecb7debeeee0e0ed9c95c6aaa8ecf7 fbf2af7a30b0af3a2daacb4a822da25b2f12c50b91a11c412c2bc8d0bb748fd3
@@ -164,8 +168,15 @@ module Sigfactory
     }.freeze #: Hash[String, Array[String]]
     KNOWN = %w[
       ActiveModel::Validations::AcceptanceValidator::LazilyDefineAttributes#== ActiveSupport::ArrayInquirer#any? Concurrent::Agent#send FactoryBot::Decorator#send Minitest::Mock#__send__ Minitest::Mock#public_send Minitest::Mock#send
+      Gem::Resolv::DNS::Requester::ConnectedUDP::Sender#send Gem::Resolv::DNS::Requester::TCP::Sender#send Gem::Resolv::DNS::Requester::UnconnectedUDP::Sender#send
       REXML::Functions.send Resolv::DNS::Requester::ConnectedUDP::Sender#send Resolv::DNS::Requester::TCP::Sender#send Resolv::DNS::Requester::UnconnectedUDP::Sender#send
     ].freeze #: Array[String]
+    # The calls that a body of REVIEWED ends with only where what it handed the
+    # name on to gave an object: a matcher, a template, or a list of them.
+    ENDS_OF_OBJECTS = {
+      "RSpec::Matchers::AliasedMatcher#method_missing" => %w[new],
+      "RSpec::Rails::ViewRendering::EmptyTemplateResolver::ResolverDecorator#method_missing" => %w[first nullify_templates]
+    }.freeze #: Hash[String, Array[String]]
     # The bodies whose last `==` is asked of a class for sure, since what
     # stands before it raises for any other object.
     OF_A_CLASS = %w[Zip::FileSystem::File::Stat#kind_of?].freeze #: Array[String]
@@ -192,6 +203,8 @@ module Sigfactory
       "PubGrub" => /\A(?:Bundler::)?PubGrub::/,
       # `===` of what stands for a matcher of RSpec gives what that one gives.
       "WebMock" => /\AWebMock::Util::ValuesStringifier::NestedRSpecMatcher\b/,
+      # `present?` of a word of a grammar makes another word.
+      "Parslet" => /\AParslet::(?:Accelerator|Atoms)::/,
       "YARD" => /\AYARD::CodeObjects::Proxy\b/,
       "Jbuilder" => /\AJbuilder/,
       "Builder" => /\A(?:Builder::|BlankSlate\z)/,
@@ -245,6 +258,7 @@ module Sigfactory
       :leans #: Set[String]
     )
 
+    # @rbs @cache: LibraryCache
     # @rbs @modules: Array[Module]
     # @rbs @files: Array[String]
     # @rbs @later: Hash[String, Array[Later]]?
@@ -253,6 +267,7 @@ module Sigfactory
     # @rbs @texts: Hash[String, Prism::ParseResult]
     # @rbs @bare: Hash[String, Set[String]]
     # @rbs @leaning: Hash[String, String?]
+    # @rbs @prepended: Hash[Module, bool]
     # @rbs @own: ^(String) -> bool
     # @rbs @reads: Hash[[String, Integer, String], Read]
 
@@ -267,8 +282,10 @@ module Sigfactory
     # @rbs &shown: (String) -> String
     # @rbs files: Array[String]
     # @rbs own: (^(String) -> bool)?
-    #: (Array[Module], ?columns: Hash[String, String], ?files: Array[String], ?own: (^(String) -> bool)?) { (String) -> String } -> void
-    def initialize(modules, columns: {}, files: [], own: nil, &shown)
+    # @rbs cache: LibraryCache
+    #: (Array[Module], ?columns: Hash[String, String], ?files: Array[String], ?own: (^(String) -> bool)?, ?cache: LibraryCache) { (String) -> String } -> void
+    def initialize(modules, columns: {}, files: [], own: nil, cache: LibraryCache.new, &shown)
+      @cache = cache
       @modules = modules
       @columns = columns
       @files = files
@@ -278,6 +295,8 @@ module Sigfactory
       @reads = {} #: Hash[[String, Integer, String], Read]
       @bare = {} #: Hash[String, Set[String]]
       @leaning = {} #: Hash[String, String?]
+      @prepended = {} #: Hash[Module, bool]
+      @prepended.compare_by_identity
       @own = own || ->(_) { false }
     end
 
@@ -379,9 +398,20 @@ module Sigfactory
       return EveryAnswer.given(kinds: Set[:bool, :nil], asks: Set[]) if node.nil? && COMPILED_OR_NIL.include?(body.key)
       raise Unread if node.nil?
       return if !body.missing && !takes?(node, NAMES.fetch(name))
-      return Body.new(node, name, body.missing).reviewed(asked(name), OF_A_CLASS.include?(body.key)) if REVIEWED.fetch(body.key, []).include?(digest(node, body.result))
+      return by_hand(body.key, node, name, body.missing) if REVIEWED.fetch(body.key, []).include?(digest(node, body.result))
 
       EveryAnswer.read(node, name, missing: body.missing)
+    end
+
+    # What a body of REVIEWED gives.
+    # @rbs key: String
+    # @rbs node: Prism::DefNode
+    # @rbs name: String
+    # @rbs missing: bool
+    #: (String, Prism::DefNode, String, bool) -> Read
+    def by_hand(key, node, name, missing)
+      read = Body.new(node, name, missing).reviewed(asked(name), OF_A_CLASS.include?(key))
+      read.with(leans: read.leans - ENDS_OF_OBJECTS.fetch(key, []))
     end
 
     # Whether a def takes a call with so many arguments and no block.
@@ -399,19 +429,34 @@ module Sigfactory
     # The bodies of each name in the files that are not loaded. A class below
     # one without Ruby's own methods, whose text may stand in another file,
     # answers the names by its method_missing too.
+    #
+    # Most files give no body, and which ones do hangs on their
+    # texts alone, so the ones that gave none on the last boot are not parsed
+    # again.
     #: () -> Hash[String, Array[Later]]
     def later
       @later ||= begin
         found = {} #: Hash[String, Array[Later]]
+        key = LibraryCache.key(__FILE__).hexdigest
+        kept = @cache.read("every_answer", key) || [] #: Array[String]
+        silent = kept.to_set
+        now = [] #: Array[String]
         @files.each do |file|
           text = File.binread(file)
-          next unless text.match?(CHANGES)
+          digest = Digest::SHA256.hexdigest(text)
+          next now << digest if silent.include?(digest) || !text.match?(CHANGES)
 
           result = Prism.parse(text)
-          gather(result.value, "", file, result) { |name, body| (found[name] ||= []) << body }
+          any = false
+          gather(result.value, "", file, result) do |name, body|
+            any = true
+            (found[name] ||= []) << body
+          end
+          now << digest unless any
         rescue SystemCallError
           next
         end
+        @cache.write("every_answer", key, now) unless now == kept
         unsettled = found.delete("") || []
         NAMES.each_key do |name|
           below = unsettled
@@ -588,16 +633,25 @@ module Sigfactory
     # @rbs method: UnboundMethod?
     #: (Module, UnboundMethod?) -> Array[UnboundMethod]
     def own(mod, method)
-      return [method].compact.select { _1.owner.equal?(mod) } if ask(mod, :ancestors).first.equal?(mod)
+      return [] unless method
+      return [method].select { _1.owner.equal?(mod) } unless prepended?(mod)
 
       found = [] #: Array[UnboundMethod]
-      chain = [method].compact
+      chain = [method] #: Array[UnboundMethod]
       chain.each do |each|
         found << each if each.owner.equal?(mod)
         above = each.super_method
         chain << above if above
       end
       found
+    end
+
+    # Whether a module stands in front of the module itself. Each is asked
+    # once and not once a name, since the list of ancestors is long.
+    # @rbs mod: Module
+    #: (Module) -> bool
+    def prepended?(mod)
+      @prepended.fetch(mod) { @prepended[mod] = !ask(mod, :ancestors).first.equal?(mod) }
     end
 
     # The place of a body, other than Ruby's own, that may run where a body
@@ -715,7 +769,7 @@ module Sigfactory
 
       node = found.fetch(0)
       return EveryAnswer.given(kinds: Set[], asks: Set[name]) unless node.is_a?(Prism::DefNode)
-      return Body.new(node, name, missing).reviewed(asked(name), OF_A_CLASS.include?(key)) if REVIEWED.fetch(key, []).include?(digest(node, result))
+      return by_hand(key, node, name, missing) if REVIEWED.fetch(key, []).include?(digest(node, result))
 
       EveryAnswer.read(node, name, missing: missing)
     rescue SystemCallError
@@ -798,6 +852,10 @@ module Sigfactory
     # @rbs name: String
     #: (Module, String) -> UnboundMethod?
     def method_of(mod, name)
+      # Most modules have no such method, and an error costs far more than a
+      # question.
+      return unless ask(mod, :method_defined?, name) || ask(mod, :private_method_defined?, name)
+
       ask(mod, :instance_method, name)
     rescue NameError
       nil

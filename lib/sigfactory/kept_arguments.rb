@@ -60,7 +60,7 @@ module Sigfactory
     #: (Array[Results::Method], Array[Redefined::Definition], open: Set[String], ?ancestors: Hash[String, Array[String]], ?booted: Hash[[String, String], bool]) -> Set[[String, String, bool]]
     def self.decide(methods, among, open:, ancestors: {}, booted: {})
       writers = methods.select { _1.name.end_with?("=") && !open.include?(_1.name) }
-      made = among.select { MACROS.include?(_1.label) && _1.settled && _1.names&.all?(String) }
+      made = among.select { MACROS.include?(_1.label) && _1.names&.all?(String) }
       return Set.new if writers.empty? || made.empty?
 
       classes = ancestors.keys.to_set { _1.delete_prefix("::") }
@@ -79,6 +79,17 @@ module Sigfactory
 
         [method.owner, method.name, method.singleton] #: [String, String, bool]
       end.to_set
+    end
+
+    # The parameters with the type of the argument on the one of each such
+    # writer, as its signature has it. No other type stands on that row,
+    # since the writer has no body the checker reads.
+    # @rbs methods: Array[Results::Decision]
+    # @rbs parameters: Array[Parameters::Decision]
+    #: (Array[Results::Decision], Array[Parameters::Decision]) -> Array[Parameters::Decision]
+    def self.taken(methods, parameters)
+      writers = methods.select { _1.type == TYPE && _1.name.end_with?("=") }.to_set { [_1.owner, _1.singleton ? "self.#{_1.name}" : _1.name] }
+      parameters.map { writers.include?([_1.owner, _1.method]) ? _1.with(type: TYPE, reason: nil) : _1 }
     end
 
     # The names of the writers that some text assigns a value which the

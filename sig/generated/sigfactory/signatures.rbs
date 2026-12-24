@@ -879,7 +879,7 @@ module Sigfactory
       # what a call on it gives.
       GIVEN: Array[String]
 
-      @facts: Facts
+      @handed: Hash[String, Array[[ [ String, String ], String ]]]?
 
       @models: Hash[String, Model]
 
@@ -913,9 +913,9 @@ module Sigfactory
 
       @controller_tests: Set[String]
 
-      @writer_chains: Array[[ Array[String], Array[String] ]]?
+      @tested_routes: Array[String]?
 
-      @handed: Hash[String, Array[[ [ String, String ], String ]]]?
+      @booted: Set[String]
 
       @mixing: Hash[String, Array[Facts::Namespace]]?
 
@@ -951,7 +951,7 @@ module Sigfactory
 
       @library: Hash[String, Facts::Outside]
 
-      @record_hosts: Set[String]?
+      @facts: Facts
 
       @column_tags: Hash[bool, Hash[String, Integer]]
 
@@ -964,6 +964,10 @@ module Sigfactory
       @tested: Hash[String, String]
 
       @mailer_forwards: bool
+
+      @mailer_redelivers: bool
+
+      @job_road: bool
 
       @delegates: bool
 
@@ -984,10 +988,6 @@ module Sigfactory
       @shipped_contract_names: Set[[ String, String ]]?
 
       @resting: Array[[ String, Contracts::Contract ]]
-
-      @tested_routes: Array[String]?
-
-      @booted: Set[String]
 
       @test_lines: Raises::Lines?
 
@@ -1020,6 +1020,10 @@ module Sigfactory
       @blocks: Hash[[ String, bool, String ], Array[String]]
 
       @parameters: Hash[[ String, String ], Hash[String, String]]
+
+      @writer_chains: Array[[ Array[String], Array[String] ]]?
+
+      @record_hosts: Set[String]?
 
       attr_reader files: Hash[String, String]
 
@@ -1882,12 +1886,12 @@ module Sigfactory
       # a controller an action, a test case a test.
       UNASKED: Array[String]
 
-      # Whether Ruby refuses such a run of the method before its body, since
-      # the method needs an argument. An optional one would take its default.
-      # @rbs method: Facts::Method
+      # Whether an own class inherits from such a class. Ruby refuses such a
+      # run of a method that needs an argument before its body, and an
+      # optional one takes its default (Parameters::Method#unasked).
       # @rbs owner: String
-      # : (Facts::Method, String) -> bool
-      def raises_unasked?: (Facts::Method, String) -> bool
+      # : (String) -> bool
+      def unasked?: (String) -> bool
 
       # The library's class that an own class inherits from first, where it
       # may run the methods of its objects by names from elsewhere.
@@ -1909,6 +1913,34 @@ module Sigfactory
       # : (Array[String], Set[[String, bool]]) -> Array[Parameters::Method]
       def own_class_publics: (Array[String], Set[[ String, bool ]]) -> Array[Parameters::Method]
 
+      # The jobs of the app and the actions of its mailers, whose callers
+      # name the class and not the method: what Performed takes. Each method
+      # has the reason why Active Job, or an override, may hand it other
+      # arguments. lent holds, by owner and name, why a library that has the
+      # class of a mailer may run the action.
+      # : () -> { jobs: Array[Parameters::Method], mailers: Array[Parameters::Method], jobs_of: Performed::Family, mailers_of: Performed::Family, lent: Hash[[String, String], String] }
+      def own_deliveries: () -> { jobs: Array[Parameters::Method], mailers: Array[Parameters::Method], jobs_of: Performed::Family, mailers_of: Performed::Family, lent: Hash[[ String, String ], String] }
+
+      # The type of self in an instance method of each class and module of the
+      # app's own: the class, or the classes that mix the module in, the
+      # highest of each family. A module that a class extends, or that no
+      # class mixes in, has none.
+      # : () -> Hash[String, String?]
+      def own_selves: () -> Hash[String, String?]
+
+      # The classes named, each with the ones below it, and with every class
+      # and module whose code runs on it or on one of its objects.
+      # @rbs names: Array[String]
+      # : (Array[String]) -> Performed::Family
+      def family: (Array[String]) -> Performed::Family
+
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # @rbs callers: Array[String]
+      # @rbs stands: bool -- whether the contract of the road through Active Job does
+      # : (String, Facts::Method, Array[String], bool) -> Parameters::Method
+      def delivered: (String, Facts::Method, Array[String], bool) -> Parameters::Method
+
       # Why something other than a call of new that the checker sees may run
       # the initialize of the class or module named, nil when nothing can.
       # callers are the classes that inherit it.
@@ -1925,6 +1957,12 @@ module Sigfactory
       # @rbs callers: Array[String]
       # : (String, String, Array[String]) -> String?
       def overridden: (String, String, Array[String]) -> String?
+
+      # @rbs owner: String
+      # @rbs name: String
+      # @rbs callers: Array[String]
+      # : (String, String, Array[String]) -> String?
+      def overridden_below: (String, String, Array[String]) -> String?
 
       # Notes a method of a class or module of the app's own that the
       # skeleton writes from its body alone: its result is untyped unless
@@ -2062,12 +2100,14 @@ module Sigfactory
       # A method of the name in a module that a text mixes into a value: the
       # value may be a class below the owner, or an object of it. A class that
       # the text has just made is below no other class than Object, and a module
-      # that the owner holds already moves ahead of it only by a prepend.
+      # that the owner holds already moves ahead of it only by a prepend. behind
+      # asks for the ones that stand on Object alone too, where a super looks.
       # @rbs owner: String
       # @rbs name: String
       # @rbs overrides: Overrides
-      # : (String, String, Overrides) -> String?
-      def spread_ahead: (String, String, Overrides) -> String?
+      # @rbs behind: bool
+      # : (String, String, Overrides, ?behind: bool) -> String?
+      def spread_ahead: (String, String, Overrides, ?behind: bool) -> String?
 
       # What the texts mix into the class or module where no outline holds it.
       # @rbs name: String
@@ -2269,11 +2309,14 @@ module Sigfactory
 
       # Whether an object of the class or module, or the class or module
       # itself, has no raise but Kernel's, as far as its superclasses and
-      # its mixins say (raising_owners).
+      # its mixins say (raising_owners). A module among them that nothing
+      # declares, as a private one of Active Record is, may give another,
+      # unless the booted app was asked whose raise the object answers.
       # @rbs name: String
       # @rbs side: Symbol
-      # : (String, Symbol) -> bool
-      def kernel?: (String, Symbol) -> bool
+      # @rbs asked: bool
+      # : (String, Symbol, bool) -> bool
+      def kernel?: (String, Symbol, bool) -> bool
 
       # Whether an object of the class or module has no raise that a
       # signature declares, as Thread's is, and keeps Kernel's, which a
@@ -3153,6 +3196,12 @@ module Sigfactory
       # : () -> Array[[String, String]]
       def unsaid_methods: () -> Array[[ String, String ]]
 
+      # The methods of Kernel that the checked code calls on Process, where
+      # the booted app holds Ruby's own there, which take any arguments and
+      # name none, and no signature declares them (UnsaidMethods::PROCESS).
+      # : () -> Array[[String, String]]
+      def process_methods: () -> Array[[ String, String ]]
+
       # @rbs name: String
       # : (String) -> bool
       def configured?: (String) -> bool
@@ -3881,6 +3930,15 @@ module Sigfactory
     # @rbs text: String
     # : (String) -> String
     def self.unmarked: (String) -> String
+
+    # The text of a signature file with what every value gives by a name
+    # (EveryValue) on each method of the name that has no type. Whichever
+    # body answers there was read for the answer, a library's as the app's.
+    # Only the rounds read it, as they do for a value with no type.
+    # @rbs text: String
+    # @rbs answers: Hash[String, String]
+    # : (String, Hash[String, String]) -> String
+    def self.answering: (String, Hash[String, String]) -> String
 
     # The model and the name of each reader that has_rich_text made.
     # @rbs facts: Facts

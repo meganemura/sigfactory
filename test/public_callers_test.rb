@@ -142,6 +142,7 @@ class PublicCallersTest < Minitest::Test
                      "verified?" => "::Integer",
                      "packed_in_an_action" => "::Integer",
                      "packed_with_a_label" => "::String",
+                     "packed_in_an_action_that_needs_nothing" => "::Integer | nil",
                      "self.packed_on_the_class" => "::Integer" },
                    given(dir).reject { |_, type| %w[untyped Value].include?(type) })
       _status, out, = Shop.sigfactory(dir, "assumed")
