@@ -135,6 +135,517 @@
       "routed_tests": []
     },
     {
+      "name": "actionpack/strong_parameters: ActionController::Parameters#has_key?",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#initialize@0",
+          "bodies": [
+            "f28809762a00b44449a4cc60fbe36ae6c023d66cbe2c49b933be9a3d2d8d3ce6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#initialize_copy@0",
+          "bodies": [
+            "6ee9ab0ff66b320bc5b11e547f68cd1fe8347cb4588bfef4c551bbd0e62a488d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#deep_transform_keys!@0",
+          "bodies": [
+            "52fbcc8292c53c9e91900f201438fd34b2f6197b167219b44128b1152e5f0530"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#init_with@0",
+          "bodies": [
+            "5d8fbeb48603a53618e866f2402e728486fce4289b23d154850a9eb41f3b88ae"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/module/delegation.rb",
+          "key": "Module#delegate@0",
+          "bodies": [
+            "8320c6f6a6f35145c42162f18e00cb81e3ec026d7497167cbdbff0b1d8007c91"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/delegation.rb",
+          "key": "ActiveSupport::Delegation::<<self#generate@0",
+          "bodies": [
+            "dd6b26c4bfb37217c95e29600b91d009625bf6cceb46faf4a37dd9d4515ffb31"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/hash_with_indifferent_access.rb",
+          "key": "ActiveSupport::HashWithIndifferentAccess#key?@0",
+          "bodies": [
+            "1540f4671c8e968c8023582fa706247e5d26ffc598cc01de3182fa3a71e3b815"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionController::Parameters",
+          "name": "has_key?",
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "shape": "(*untyped, **untyped)",
+          "type": "(untyped) -> bool",
+          "defined_by": "84037d0b36c138bc2be47df66737d75c8c70546954275aec24f705ff7b5b8da6",
+          "statement": "delegate :keys, :empty?, :exclude?, :include?,\n      :as_json, :to_s, to: :@parameters",
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActionController::Parameters#initialize",
+            "ActionController::Parameters#initialize_copy",
+            "ActionController::Parameters#deep_transform_keys!",
+            "ActionController::Parameters#init_with",
+            "Module#delegate",
+            "ActiveSupport::Delegation::<<self#generate",
+            "ActiveSupport::HashWithIndifferentAccess#key?"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false,
+          "core": [
+            "Hash#key?"
+          ],
+          "variables": [
+            "@parameters"
+          ],
+          "alias_of": "include?"
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "request values are standard parsed HTTP parameters or permitted scalar objects",
+        "no custom parameter parser, forced parameter replacement, or overriding dispatch"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "actionpack/strong_parameters: ActionController::Parameters#include?",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#initialize@0",
+          "bodies": [
+            "f28809762a00b44449a4cc60fbe36ae6c023d66cbe2c49b933be9a3d2d8d3ce6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#initialize_copy@0",
+          "bodies": [
+            "6ee9ab0ff66b320bc5b11e547f68cd1fe8347cb4588bfef4c551bbd0e62a488d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#deep_transform_keys!@0",
+          "bodies": [
+            "52fbcc8292c53c9e91900f201438fd34b2f6197b167219b44128b1152e5f0530"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#init_with@0",
+          "bodies": [
+            "5d8fbeb48603a53618e866f2402e728486fce4289b23d154850a9eb41f3b88ae"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/module/delegation.rb",
+          "key": "Module#delegate@0",
+          "bodies": [
+            "8320c6f6a6f35145c42162f18e00cb81e3ec026d7497167cbdbff0b1d8007c91"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/delegation.rb",
+          "key": "ActiveSupport::Delegation::<<self#generate@0",
+          "bodies": [
+            "dd6b26c4bfb37217c95e29600b91d009625bf6cceb46faf4a37dd9d4515ffb31"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/hash_with_indifferent_access.rb",
+          "key": "ActiveSupport::HashWithIndifferentAccess#key?@0",
+          "bodies": [
+            "1540f4671c8e968c8023582fa706247e5d26ffc598cc01de3182fa3a71e3b815"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionController::Parameters",
+          "name": "include?",
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "shape": "(*untyped, **untyped)",
+          "type": "(untyped) -> bool",
+          "defined_by": "84037d0b36c138bc2be47df66737d75c8c70546954275aec24f705ff7b5b8da6",
+          "statement": "delegate :keys, :empty?, :exclude?, :include?,\n      :as_json, :to_s, to: :@parameters",
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActionController::Parameters#initialize",
+            "ActionController::Parameters#initialize_copy",
+            "ActionController::Parameters#deep_transform_keys!",
+            "ActionController::Parameters#init_with",
+            "Module#delegate",
+            "ActiveSupport::Delegation::<<self#generate",
+            "ActiveSupport::HashWithIndifferentAccess#key?"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false,
+          "core": [
+            "Hash#key?"
+          ],
+          "variables": [
+            "@parameters"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "request values are standard parsed HTTP parameters or permitted scalar objects",
+        "no custom parameter parser, forced parameter replacement, or overriding dispatch"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "actionpack/strong_parameters: ActionController::Parameters#key?",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#initialize@0",
+          "bodies": [
+            "f28809762a00b44449a4cc60fbe36ae6c023d66cbe2c49b933be9a3d2d8d3ce6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#initialize_copy@0",
+          "bodies": [
+            "6ee9ab0ff66b320bc5b11e547f68cd1fe8347cb4588bfef4c551bbd0e62a488d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#deep_transform_keys!@0",
+          "bodies": [
+            "52fbcc8292c53c9e91900f201438fd34b2f6197b167219b44128b1152e5f0530"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#init_with@0",
+          "bodies": [
+            "5d8fbeb48603a53618e866f2402e728486fce4289b23d154850a9eb41f3b88ae"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/module/delegation.rb",
+          "key": "Module#delegate@0",
+          "bodies": [
+            "8320c6f6a6f35145c42162f18e00cb81e3ec026d7497167cbdbff0b1d8007c91"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/delegation.rb",
+          "key": "ActiveSupport::Delegation::<<self#generate@0",
+          "bodies": [
+            "dd6b26c4bfb37217c95e29600b91d009625bf6cceb46faf4a37dd9d4515ffb31"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/hash_with_indifferent_access.rb",
+          "key": "ActiveSupport::HashWithIndifferentAccess#key?@0",
+          "bodies": [
+            "1540f4671c8e968c8023582fa706247e5d26ffc598cc01de3182fa3a71e3b815"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionController::Parameters",
+          "name": "key?",
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "shape": "(*untyped, **untyped)",
+          "type": "(untyped) -> bool",
+          "defined_by": "84037d0b36c138bc2be47df66737d75c8c70546954275aec24f705ff7b5b8da6",
+          "statement": "delegate :keys, :empty?, :exclude?, :include?,\n      :as_json, :to_s, to: :@parameters",
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActionController::Parameters#initialize",
+            "ActionController::Parameters#initialize_copy",
+            "ActionController::Parameters#deep_transform_keys!",
+            "ActionController::Parameters#init_with",
+            "Module#delegate",
+            "ActiveSupport::Delegation::<<self#generate",
+            "ActiveSupport::HashWithIndifferentAccess#key?"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false,
+          "core": [
+            "Hash#key?"
+          ],
+          "variables": [
+            "@parameters"
+          ],
+          "alias_of": "include?"
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "request values are standard parsed HTTP parameters or permitted scalar objects",
+        "no custom parameter parser, forced parameter replacement, or overriding dispatch"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "actionpack/strong_parameters: ActionController::Parameters#member?",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#initialize@0",
+          "bodies": [
+            "f28809762a00b44449a4cc60fbe36ae6c023d66cbe2c49b933be9a3d2d8d3ce6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#initialize_copy@0",
+          "bodies": [
+            "6ee9ab0ff66b320bc5b11e547f68cd1fe8347cb4588bfef4c551bbd0e62a488d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#deep_transform_keys!@0",
+          "bodies": [
+            "52fbcc8292c53c9e91900f201438fd34b2f6197b167219b44128b1152e5f0530"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#init_with@0",
+          "bodies": [
+            "5d8fbeb48603a53618e866f2402e728486fce4289b23d154850a9eb41f3b88ae"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/module/delegation.rb",
+          "key": "Module#delegate@0",
+          "bodies": [
+            "8320c6f6a6f35145c42162f18e00cb81e3ec026d7497167cbdbff0b1d8007c91"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/delegation.rb",
+          "key": "ActiveSupport::Delegation::<<self#generate@0",
+          "bodies": [
+            "dd6b26c4bfb37217c95e29600b91d009625bf6cceb46faf4a37dd9d4515ffb31"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/hash_with_indifferent_access.rb",
+          "key": "ActiveSupport::HashWithIndifferentAccess#key?@0",
+          "bodies": [
+            "1540f4671c8e968c8023582fa706247e5d26ffc598cc01de3182fa3a71e3b815"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionController::Parameters",
+          "name": "member?",
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "shape": "(*untyped, **untyped)",
+          "type": "(untyped) -> bool",
+          "defined_by": "84037d0b36c138bc2be47df66737d75c8c70546954275aec24f705ff7b5b8da6",
+          "statement": "delegate :keys, :empty?, :exclude?, :include?,\n      :as_json, :to_s, to: :@parameters",
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActionController::Parameters#initialize",
+            "ActionController::Parameters#initialize_copy",
+            "ActionController::Parameters#deep_transform_keys!",
+            "ActionController::Parameters#init_with",
+            "Module#delegate",
+            "ActiveSupport::Delegation::<<self#generate",
+            "ActiveSupport::HashWithIndifferentAccess#key?"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false,
+          "core": [
+            "Hash#key?"
+          ],
+          "variables": [
+            "@parameters"
+          ],
+          "alias_of": "include?"
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "request values are standard parsed HTTP parameters or permitted scalar objects",
+        "no custom parameter parser, forced parameter replacement, or overriding dispatch"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "actionpack/strong_parameters: ActionController::Parameters#merge",
       "premises": [
         {
@@ -472,6 +983,249 @@
           "partial": false,
           "calls": [],
           "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "request values are standard parsed HTTP parameters or permitted scalar objects",
+        "no custom parameter parser, forced parameter replacement, or overriding dispatch"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "actionpack/strong_parameters: ActionController::Parameters#to_h",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#initialize@0",
+          "bodies": [
+            "f28809762a00b44449a4cc60fbe36ae6c023d66cbe2c49b933be9a3d2d8d3ce6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#initialize_copy@0",
+          "bodies": [
+            "6ee9ab0ff66b320bc5b11e547f68cd1fe8347cb4588bfef4c551bbd0e62a488d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#deep_transform_keys!@0",
+          "bodies": [
+            "52fbcc8292c53c9e91900f201438fd34b2f6197b167219b44128b1152e5f0530"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#init_with@0",
+          "bodies": [
+            "5d8fbeb48603a53618e866f2402e728486fce4289b23d154850a9eb41f3b88ae"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#to_h@0",
+          "bodies": [
+            "f4e0325a709055f59ea5f963ada78ebfb9cd9a070a493c4ec47e8ff966b4f144"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#convert_parameters_to_hashes@0",
+          "bodies": [
+            "dad9ddd0c02c5ddb7e9fa52eb134b557ccb0000d2eb434ca21b12d48ba6564d1",
+            "fceab318fd387384efecde838b88d52d3acbc5d5e5563c7f408d594b45c7c9fd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/hash/indifferent_access.rb",
+          "key": "Hash#with_indifferent_access@0",
+          "bodies": [
+            "b6069d2258aa24651d7db908ce3051c9df6daa35666dab42477b3c0f28dd2a5e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionController::Parameters",
+          "name": "to_h",
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "shape": "()",
+          "type": "() ?{ (untyped, untyped) -> untyped } -> ::ActiveSupport::HashWithIndifferentAccess",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActionController::Parameters#initialize",
+            "ActionController::Parameters#initialize_copy",
+            "ActionController::Parameters#deep_transform_keys!",
+            "ActionController::Parameters#init_with",
+            "ActionController::Parameters#to_h",
+            "ActionController::Parameters#convert_parameters_to_hashes",
+            "Hash#with_indifferent_access"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActionController::Parameters#convert_parameters_to_hashes"
+          ],
+          "closed": false,
+          "variables": [
+            "@parameters"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "request values are standard parsed HTTP parameters or permitted scalar objects",
+        "no custom parameter parser, forced parameter replacement, or overriding dispatch"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "actionpack/strong_parameters: ActionController::Parameters#to_s",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#initialize@0",
+          "bodies": [
+            "f28809762a00b44449a4cc60fbe36ae6c023d66cbe2c49b933be9a3d2d8d3ce6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#initialize_copy@0",
+          "bodies": [
+            "6ee9ab0ff66b320bc5b11e547f68cd1fe8347cb4588bfef4c551bbd0e62a488d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#deep_transform_keys!@0",
+          "bodies": [
+            "52fbcc8292c53c9e91900f201438fd34b2f6197b167219b44128b1152e5f0530"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#init_with@0",
+          "bodies": [
+            "5d8fbeb48603a53618e866f2402e728486fce4289b23d154850a9eb41f3b88ae"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/module/delegation.rb",
+          "key": "Module#delegate@0",
+          "bodies": [
+            "8320c6f6a6f35145c42162f18e00cb81e3ec026d7497167cbdbff0b1d8007c91"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/delegation.rb",
+          "key": "ActiveSupport::Delegation::<<self#generate@0",
+          "bodies": [
+            "dd6b26c4bfb37217c95e29600b91d009625bf6cceb46faf4a37dd9d4515ffb31"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionController::Parameters",
+          "name": "to_s",
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "shape": "(*untyped, **untyped)",
+          "type": "() -> ::String",
+          "defined_by": "84037d0b36c138bc2be47df66737d75c8c70546954275aec24f705ff7b5b8da6",
+          "statement": "delegate :keys, :empty?, :exclude?, :include?,\n      :as_json, :to_s, to: :@parameters",
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActionController::Parameters#initialize",
+            "ActionController::Parameters#initialize_copy",
+            "ActionController::Parameters#deep_transform_keys!",
+            "ActionController::Parameters#init_with",
+            "Module#delegate",
+            "ActiveSupport::Delegation::<<self#generate"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false,
+          "core": [
+            "Hash#to_s"
+          ],
+          "variables": [
+            "@parameters"
+          ]
         }
       ],
       "guards": [],

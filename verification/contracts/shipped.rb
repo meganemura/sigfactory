@@ -470,9 +470,10 @@ module Contracts
     end
 
     # The premise of one `by:` method: its reviewed bodies, in a file the
-    # contract stands on.
+    # contract stands on. "@1" after the name is the second def of it.
     def self.premise(folder, method, reviewed)
-      found = stood(folder).map { |gem, path, _| [gem, path, "#{gem} #{path} #{method}@0"] }.uniq.select { reviewed.key?(_3) }
+      place = method.match?(/@\d+\z/) ? method : "#{method}@0"
+      found = stood(folder).map { |gem, path, _| [gem, path, "#{gem} #{path} #{place}"] }.uniq.select { reviewed.key?(_3) }
       if found.empty?
         files = stood(folder).map { "#{_1} #{_2}" }.uniq.join(", ")
         raise Refused, "#{folder.name} stands by #{method}, and the reviewed list holds no body of it in a file the contract stands on (#{files}). " \
@@ -488,7 +489,7 @@ module Contracts
       bodies = (entry["reviewed"] || {}).keys.sort
       raise Refused, "#{folder.name} stands by #{method}, and nobody read a body of it" if bodies.empty?
 
-      Sigfactory::Contracts::Premise.new(gem:, path:, key: "#{method}@0", bodies:, where_loaded: folder.implementation.where_loaded.include?(path),
+      Sigfactory::Contracts::Premise.new(gem:, path:, key: place, bodies:, where_loaded: folder.implementation.where_loaded.include?(path),
                                          where_written: sometimes(folder).include?("#{path} #{method}"))
     end
 
@@ -537,12 +538,10 @@ module Contracts
       end
       locked = Inventory.packages(lock, cache).map { _1[:name] }
       absent = files.keys - locked
-      unless absent.empty?
-        raise Refused, "#{folder.name} stands on #{absent.join(', ')}, which the shop's lock lacks, and on #{(files.keys & locked).join(', ')}, which it holds: stand on one or the other" unless absent == files.keys
+      read = absent.empty? ? {} : archived_files(folder, files.slice(*absent), reviewed, cache)
+      files = files.except(*absent)
+      return read if files.empty?
 
-        return archived_files(folder, files, reviewed, cache)
-      end
-      read = {}
       by_path = stood(folder).to_h { |gem, path, _| [path, gem] }
       evidence = LockedFiles.evidence(lock, cache, files:) do |path, source|
         read[[by_path.fetch(path), path]] = source
@@ -557,8 +556,8 @@ module Contracts
     # lock lacks, such as a parser library no Rails app needs: read from
     # the archive of each version the reviewed list names for a def of the
     # file, as a generator's body is. Every version must hold every
-    # marker, and give the one text, so the member's shape is not a pick
-    # among versions.
+    # marker, and write every def with the same parameters, so the member's
+    # shape is not a pick among versions.
     def self.archived_files(folder, files, reviewed, cache)
       files.each_with_object({}) do |(gem, paths), read|
         paths.each do |path, markers|
@@ -572,9 +571,10 @@ module Contracts
 
             source
           end
-          raise Refused, "#{folder.name} stands on #{gem} #{path}, whose text differs among #{ids.join(', ')}: the member is read from one text" unless texts.uniq.size == 1
+          shapes = texts.uniq.map { |text| Sigfactory::Outline.of(text).map { |namespace| [namespace.name, namespace.defined_methods.map { [_1.name, _1.singleton, _1.parameters] }] } }
+          raise Refused, "#{folder.name} stands on #{gem} #{path}, whose defs differ among #{ids.join(', ')}: the member is read from one shape" unless shapes.uniq.size == 1
 
-          read[[gem, path]] = texts.first
+          read[[gem, path]] = texts.last
         end
       end
     end
@@ -601,10 +601,14 @@ module Contracts
       # `class << self` keys it `Owner::<<self#name`: both are the method.
       bodies = [held, *("#{written_in}.#{name}@0" if singleton)]
       found = sources.filter_map do |(gem, path), source|
-        written = Sigfactory::Outline.of(source).find { _1.name == written_in }&.defined_methods&.find { _1.singleton == singleton && _1.name == name }
+        methods = Sigfactory::Outline.of(source).find { _1.name == written_in }&.defined_methods.to_a.select { _1.name == name }
+        written = methods.find { _1.singleton == singleton }
         next unless written
 
-        [gem, path, written, Sigfactory::Bodies.of(source).any? { bodies.include?(_1.key) }]
+        # `module_function :name` gives the module's object the instance def
+        # of the name, whose body is keyed `Owner#name`.
+        keys = singleton && methods.any? { !_1.singleton } ? [*bodies, "#{written_in}##{name}@0"] : bodies
+        [gem, path, written, Sigfactory::Bodies.of(source).any? { keys.include?(_1.key) }]
       end
       raise Refused, "#{folder.name} gives #{method}, and no file it stands on in the shop's lock defines it" if found.empty?
       raise Refused, "#{folder.name} gives #{method}, which #{found.map { _2 }.join(' and ')} define: stand on one" if found.size > 1

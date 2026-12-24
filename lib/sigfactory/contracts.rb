@@ -684,7 +684,7 @@ end
     # Each with the keys of its values, as Reflect::EXPANSION_FILLS gives
     # them for the values the app fills.
     CHECKED_EXPANSIONS = { "predicate_matchers" => %w[accessor], "custom_matchers" => %w[accessor], "negated_matchers" => %w[accessor],
-                            "environment_questions" => %w[accessor], "text_questions" => %w[accessor] }.freeze #: Hash[String, Array[String]]
+                            "environment_questions" => %w[accessor], "text_questions" => %w[accessor], "custom_tags" => %w[accessor] }.freeze #: Hash[String, Array[String]]
 
     # The names of the values the booted app fills the contracts'
     # templates with.

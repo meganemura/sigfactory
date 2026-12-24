@@ -800,6 +800,7 @@ module Sigfactory
       facts = facts.with(held_constants: knowing(checked, facts, declared) { without_same_named(literal_constants(facts), facts) })
       local = SpecConstants.new if facts.reads_tests?
       names = [] #: Array[String]
+      tags = [] #: Array[String]
       rows = {} #: Hash[String, Array[Hash[String, String]]]
       checked.sort.each do |path|
         next unless local || Project.ruby?(path)
@@ -808,6 +809,7 @@ module Sigfactory
         next unless Project.ruby?(path)
 
         names.concat(Outline.matchers(text))
+        tags.concat(Outline.tags(text))
         Outline.environment_questions(text).each { (rows["environment_questions"] ||= []) << { "accessor" => _1 } }
         Outline.custom_matchers(text).each do |source, name, line|
           entry = name ? { "accessor" => name } : { "place" => "#{path}:#{line}" }
@@ -816,6 +818,8 @@ module Sigfactory
       end
       questions = text_questions(checked)
       rows["text_questions"] = questions.map { { "accessor" => _1 } } unless questions.empty?
+      tags = tags.uniq.sort.reject { before.read_from == "text" || any_object_answers?(before, _1) }
+      rows["custom_tags"] = tags.map { { "accessor" => _1 } } unless tags.empty?
       rows["predicate_matchers"] = names.uniq.sort.map { { "accessor" => _1 } } unless names.empty?
       if local
         names_to_add = local.names.reject { declared.declared?(_1) || facts.namespace(_1) || facts.untyped_constants.include?(_1) }
@@ -1305,7 +1309,10 @@ module Sigfactory
       # A plain project boots no Rails, so no signature it reads declares the
       # tag builder, and reopening it would make the whole environment fail;
       # there a call on `tag` is the project's own method.
-      tags = tags.uniq.reject { any_object_answers?(facts, _1) }
+      # The contract that types an element declares the ones that no method
+      # of the builder makes.
+      declares = @contracts.any? { |contract| contract.answered.any? { _1.expands == "custom_tags" } } && facts.outside&.any? { _1.namespace.name == TAG_BUILDER }
+      tags = tags.uniq.reject { declares || any_object_answers?(facts, _1) }
       tags.empty? || facts.read_from == "text" ? found : [*found, tag_builder(tags.sort)]
     end
 
@@ -2120,7 +2127,8 @@ module Sigfactory
           asked << [name, owner, Signatures.call_key(member, name), in_sight]
         end
       end
-      questions.each { asked << [_1.name, _1.owner, "#{_1.owner}##{_1.name}", true] }
+      # Another method_missing of the class answers in place of the library's.
+      questions.each { |row| [row.name, row.answered_by.rpartition("#").last].each { asked << [_1, row.owner, "#{row.owner}##{row.name}", true] } }
       # A form's reader stands on the bodies of Active Model between it and
       # the class (Signatures::FORM_READER).
       standing = @contracts.select { !facts.forms.nil? && _1.forwards.include?(Signatures::FORM_READER) }

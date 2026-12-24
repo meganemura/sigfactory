@@ -2,7 +2,7 @@
 module ::ActionView::Helpers::SanitizeHelper
   extend ::ActiveSupport::Concern
 
-  def sanitize: (untyped html, ?untyped options) ?{ (untyped) -> untyped } -> untyped
+  def sanitize: (untyped html, ?untyped options) -> (::ActiveSupport::SafeBuffer | nil)
   def sanitize_css: (untyped style) ?{ (untyped) -> untyped } -> untyped
   def sanitizer_vendor: () ?{ (untyped) -> untyped } -> untyped
   def sanitizer_vendor=: (untyped val) ?{ (untyped) -> untyped } -> untyped
