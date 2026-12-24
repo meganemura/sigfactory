@@ -87,6 +87,37 @@ class DurationSumsTest < Minitest::Test
     assert_equal({ 2 => true }, Sums.scan("class Line\n def open_timeout = super\nend\n", [], Set.new, timed: true, library: ->(_) { true }, given: read).defs.transform_values { true })
   end
 
+  def test_a_read_of_the_app_s_own_method_shows_no_length_that_a_library_s_reader_is_given
+    read = Set["port"]
+    text = "def ask(v, w)\n  v.port + w.port\nend\n"
+    lines = ->(calls, given: read, forwarded: Set.new) { Sums.scan(text, calls, Set.new, timed: true, library: ->(name) { name == "Net::HTTP" }, given:, forwarded:).lines.to_a }
+    own = call("port", "::Line", nil, reached: ["::Line#port"], line: 2)
+    theirs = call("port", "::Net::HTTP", nil, reached: ["::Net::HTTP#port"], line: 2)
+    unknown = call("port", "untyped", nil, line: 2)
+
+    assert_empty lines.([own])
+    assert_empty lines.([own, unknown])
+    refute_empty lines.([theirs])
+    refute_empty lines.([own, theirs])
+    # A receiver whose class is known and that answers no such name.
+    refute_empty lines.([own, call("port", "::Line", nil, line: 2)])
+    # No row, a method that hands a library's value on, or nobody who says.
+    refute_empty lines.([])
+    refute_empty lines.([own], forwarded: read)
+    refute_empty lines.([own], forwarded: nil)
+  end
+
+  def test_the_readers_that_a_method_of_the_app_s_hands_on
+    forwarded = ->(text) { Sums.forwarded(Set["port", "host"], { "a.rb" => text }).to_a }
+
+    assert_equal ["port"], forwarded.("delegate :port, :name, to: :http")
+    assert_equal ["port"], forwarded.("def_delegators :@http, :port")
+    assert_equal ["port"], forwarded.("alias port open_timeout")
+    assert_equal ["port"], forwarded.("alias_method :port, :open_timeout")
+    assert_equal ["host"], forwarded.("delegate(*%w[host], to: :http)")
+    assert_empty forwarded.("attr_accessor :port\nalias other port\ndelegate :name, to: :http")
+  end
+
   def test_the_readers_that_give_a_length
     given = ->(calls, text = "") { Sums.given(calls, { "a.rb" => text }, library: ->(name) { name == "Net::HTTP" }).to_a }
     write = call("open_timeout=", "::Net::HTTP", LENGTH, reached: ["::Net::HTTP#open_timeout="])

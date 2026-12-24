@@ -85,8 +85,9 @@ module Sigfactory
     # @rbs timed: bool -- whether Active Support may be loaded
     # @rbs library: ^(String) -> bool -- whether a signature of Ruby's or of a library declares the class, by its name
     # @rbs given: Set[String] -- the readers that may give a Duration (given)
-    #: (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool, ?given: Set[String]) -> NextValues::Found
-    def self.scan(text, calls, dated, timed:, library:, given: Set.new)
+    # @rbs forwarded: Set[String]? -- those that a method of the app's may hand on (forwarded), nil for any
+    #: (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool, ?given: Set[String], ?forwarded: Set[String]?) -> NextValues::Found
+    def self.scan(text, calls, dated, timed:, library:, given: Set.new, forwarded: nil)
       found = calls.filter_map do |call|
         next if kept?(call)
 
@@ -103,6 +104,7 @@ module Sigfactory
 
       defs = {} #: Hash[Integer, String]
       lines = Set.new #: Set[Integer]
+      own = reads && forwarded ? own_reads(calls, given - forwarded, library) : Set.new #: Set[[Integer, String]]
       queue = [[result.value, result.value]] #: Array[[Prism::Node, Prism::Node]]
       queue.each do |node, scope|
         node.compact_child_nodes.each { |child| queue << [child, NextValues::SCOPES.any? { child.is_a?(_1) } ? child : scope] }
@@ -111,6 +113,7 @@ module Sigfactory
         why = found[line] if line
         line, why = node.location.start_line, "it adds a value to a Date, which gives a time where the value is an ActiveSupport::Duration," if why.nil? && adds && adds?(node, dated)
         reader = reads && why.nil? ? reader(node, scope) : nil
+        reader = nil if reader && node.is_a?(Prism::CallNode) && own.include?([(node.message_loc || node.location).start_line, reader])
         line, why = node.location.start_line, "it reads `#{reader}`, which is given an ActiveSupport::Duration that Ruby's signatures do not know of," if reader && given.include?(reader)
         next unless line && why
         lines << line
@@ -125,6 +128,33 @@ module Sigfactory
       end
       NextValues::Found.new(defs: defs, lines: lines)
     end
+
+    # The lines and names of the reads that all reach a method of the app's,
+    # whose type comes from what the app gives it and not from a library's
+    # signature: `comment.vote` gives a Vote, though some text writes
+    # `box.vote ||= length`. A read on a value with no type has none itself.
+    # A read of another object on the same line is told apart by no row, so
+    # one that reaches a library keeps them all.
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs names: Set[String]
+    # @rbs library: ^(String) -> bool
+    #: (Array[Parameters::Call], Set[String], ^(String) -> bool) -> Set[[Integer, String]]
+    def self.own_reads(calls, names, library)
+      own, others = calls.select { names.include?(_1.name) }.partition do |call|
+        call.receiver_type == "untyped" || (call.reached.any? && call.reached.none? { library.call(owner(_1)) })
+      end
+      found = Set.new #: Set[[Integer, String]]
+      own.each { |call| found << [call.line, call.name] }
+      others.each { |call| found.delete([call.line, call.name]) }
+      found
+    end
+    private_class_method :own_reads
+
+    # The class or module of a method that a call reached.
+    # @rbs reached: String
+    #: (String) -> String
+    def self.owner(reached) = reached[/\A(?:singleton\()?(?:::)?([\w:]+)/, 1].to_s
+    private_class_method :owner
 
     # Adds the lines of a class body or of a file that may carry the value of
     # the node. A statement there with no local of its own, as most tests are,
@@ -276,6 +306,27 @@ module Sigfactory
 
         names.merge(more)
       end
+    end
+
+    # Those of the readers that a method of the app's may give under its own
+    # name, with the type of a library's: one that a delegate line makes, and
+    # an alias.
+    # @rbs names: Set[String] -- as given gives them
+    # @rbs texts: Hash[String, String]
+    #: (Set[String], Hash[String, String]) -> Set[String]
+    def self.forwarded(names, texts)
+      return names if names.empty?
+
+      found = Set.new #: Set[String]
+      texts.each_value do |text|
+        next unless text.match?(/\balias|deleg/i) && names.any? { text.include?(_1) }
+
+        nodes_of(text).each do |node|
+          found.merge(renames(node).map(&:last))
+          found.merge(under(node).filter_map { _1.unescaped if _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) }) if node.is_a?(Prism::CallNode) && node.name.match?(/deleg/i)
+        end
+      end
+      names & found
     end
 
     # The readers whose value a write with no call of the writer may make a
@@ -439,7 +490,7 @@ module Sigfactory
 
       given = [*call.arguments.map(&:last), *call.keywords.values, call.spread].compact
       if given.any? { _1.include?(DURATION) }
-        "it hands an ActiveSupport::Duration to #{call.name}, which Ruby's signatures do not know of," if call.reached.empty? || call.reached.any? { library.call(_1[/\A(?:singleton\()?(?:::)?([\w:]+)/, 1].to_s) }
+        "it hands an ActiveSupport::Duration to #{call.name}, which Ruby's signatures do not know of," if call.reached.empty? || call.reached.any? { library.call(owner(_1)) }
       elsif timed && given.any? { _1.match?(/\buntyped\b/) } && call.reached.any? { |one| DATED.key?(one) && (on = DATED[one]; on.nil? || call.receiver_type.to_s.match?(on)) }
         "it adds a value with no type to a Date, which gives a time where the value is an ActiveSupport::Duration,"
       elsif call.name == "sum" && given.any? { _1.include?("::Date") } && call.receiver_type.to_s.match?(/\buntyped\b|#{DURATION}/)

@@ -82,8 +82,26 @@ module Sigfactory
     # @rbs timed: bool -- whether Active Support may be loaded
     # @rbs library: ^(String) -> bool -- whether a signature of Ruby's or of a library declares the class, by its name
     # @rbs given: Set[String] -- the readers that may give a Duration (given)
-    # : (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool, ?given: Set[String]) -> NextValues::Found
-    def self.scan: (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool, ?given: Set[String]) -> NextValues::Found
+    # @rbs forwarded: Set[String]? -- those that a method of the app's may hand on (forwarded), nil for any
+    # : (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool, ?given: Set[String], ?forwarded: Set[String]?) -> NextValues::Found
+    def self.scan: (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool, ?given: Set[String], ?forwarded: Set[String]?) -> NextValues::Found
+
+    # The lines and names of the reads that all reach a method of the app's,
+    # whose type comes from what the app gives it and not from a library's
+    # signature: `comment.vote` gives a Vote, though some text writes
+    # `box.vote ||= length`. A read on a value with no type has none itself.
+    # A read of another object on the same line is told apart by no row, so
+    # one that reaches a library keeps them all.
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs names: Set[String]
+    # @rbs library: ^(String) -> bool
+    # : (Array[Parameters::Call], Set[String], ^(String) -> bool) -> Set[[Integer, String]]
+    def self.own_reads: (Array[Parameters::Call], Set[String], ^(String) -> bool) -> Set[[ Integer, String ]]
+
+    # The class or module of a method that a call reached.
+    # @rbs reached: String
+    # : (String) -> String
+    def self.owner: (String) -> String
 
     # Adds the lines of a class body or of a file that may carry the value of
     # the node. A statement there with no local of its own, as most tests are,
@@ -146,6 +164,14 @@ module Sigfactory
     # @rbs library: ^(String) -> bool -- as scan takes it
     # : (Array[Parameters::Call], Hash[String, String], library: ^(String) -> bool) -> Set[String]
     def self.given: (Array[Parameters::Call], Hash[String, String], library: ^(String) -> bool) -> Set[String]
+
+    # Those of the readers that a method of the app's may give under its own
+    # name, with the type of a library's: one that a delegate line makes, and
+    # an alias.
+    # @rbs names: Set[String] -- as given gives them
+    # @rbs texts: Hash[String, String]
+    # : (Set[String], Hash[String, String]) -> Set[String]
+    def self.forwarded: (Set[String], Hash[String, String]) -> Set[String]
 
     # The readers whose value a write with no call of the writer may make a
     # Duration. A value written out as a literal is none, and so is a time
