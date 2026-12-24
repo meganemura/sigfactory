@@ -478,6 +478,9 @@ module Sigfactory
     # : (Method, Integer, Array[String]) -> bool
     def self.binds?: (Method, Integer, Array[String]) -> bool
 
+    # How the reason of a method starts that no call may reach.
+    UNREACHED: String
+
     # The first reason a call the checker did not resolve may reach the
     # public method, nil when every call of its name is resolved and one
     # reaches it.
@@ -491,7 +494,7 @@ module Sigfactory
     # Why a library may run the method by a name that it joins, so that no
     # text holds the name (Elsewhere.joined). open says that the method is
     # public: the calls of a route's name, of NESTED, and of SECRET reach no
-    # other.
+    # other, and KeyedWriters answers for a public writer.
     # @rbs method: Method
     # @rbs names: Names
     # @rbs open: bool

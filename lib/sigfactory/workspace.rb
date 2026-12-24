@@ -37,6 +37,7 @@ require_relative "overrides"
 require_relative "every_value"
 require_relative "nil_calls"
 require_relative "current_attributes"
+require_relative "keyed_writers"
 require_relative "other_bodies"
 require_relative "parameters"
 require_relative "passed_on"
@@ -3976,73 +3977,25 @@ module Sigfactory
       [names, all, own]
     end
 
-    # A name no writer has: some call may reach any writer.
-    ANY_WRITER = "*=" #: String
+    # The name of the value that a writer made by attr_writer takes, which
+    # Ruby leaves unnamed.
+    STORED = "value" #: String
 
-    # Research (SIGFACTORY_WRITER_CALLS, under the closed-world premise):
-    # the attribute writers that store nothing, since no code calls them.
-    # The premise takes code outside the checked files as absent, as it
-    # does for public parameters. A writer counts only on a plain class,
-    # which inherits from nothing outside the app and mixes nothing in, so
-    # no library calls it by name, as Active Model's mass assignment does.
-    # It stores nothing where no checked file calls its name (with a
-    # receiver or not, in a multiple write or an operator write), no symbol
-    # or string names it, no send by a computed name may hand one value to
-    # it, and no file the check does not read writes it.
-    # @rbs attributes: Array[[String, String]]
-    # @rbs checked: Array[String]
-    # @rbs names: Array[Parameters::Name]
-    # @rbs facts: Facts
-    #: (Array[[String, String]], Array[String], Array[Parameters::Name], Facts) -> Array[[String, String]]
-    def uncalled_writers(attributes, checked, names, facts)
-      return [] if names.any? { %w[dynamic public].include?(_1.how) && (_1.passes.nil? || _1.passes == 1) }
+    # The attribute writers that stay open, and what the others store, from
+    # the types that the calls of each pass to it: one write of the variable,
+    # at the place of the attribute, or none where no call reaches the writer.
+    # @rbs decisions: Array[Parameters::Decision]
+    # @rbs attributes: Hash[[String, String], [String, Integer]]
+    #: (Array[Parameters::Decision], Hash[[String, String], [String, Integer]]) -> [Array[[String, String]], Array[Results::Assignment]]
+    def self.stored(decisions, attributes)
+      settled = decisions.select { _1.type || _1.reason.to_s.start_with?(Parameters::UNREACHED) }.to_h { [[_1.owner, "@#{_1.method.delete_suffix("=")}"], _1.type] } #: Hash[[String, String], String?]
+      writes = settled.filter_map do |(owner, name), type|
+        next if type.nil?
 
-      texts = checked.map { code_text(_1) }
-      outlines = texts.flat_map { Outline.of(_1, hooks: HOOKS) }
-      written = Set.new #: Set[String]
-      texts.each do |text|
-        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
-        nodes.each do |node|
-          nodes.concat(node.compact_child_nodes)
-          case node
-          when Prism::CallNode
-            written << node.name.to_s
-            # A send or a method object by a name the text does not give
-            # may reach the writer with one value.
-            first = node.arguments&.arguments&.first
-            by_name = Parameters::BY_NAME.include?(node.name.to_s) &&
-                      !first.is_a?(Prism::SymbolNode) && !first.is_a?(Prism::StringNode)
-            # A string run as code may call it where no node shows.
-            written << ANY_WRITER if by_name || ClosedWorld::STRING_EVALS.include?(node.name)
-          when Prism::CallTargetNode then written << node.name.to_s
-          when Prism::CallOperatorWriteNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode then written << node.write_name.to_s
-          end
-        end
+        path, line = attributes.fetch([owner, name])
+        Results::Assignment.new(path:, line:, owner:, name:, type:, input: nil, within: "#{name.delete_prefix("@")}=", singleton: false, built: false)
       end
-      unread = unread_writes(checked)
-      attributes.select do |owner, variable|
-        writer = "#{variable.delete_prefix("@")}="
-        short = owner.delete_prefix("::")
-        mine = outlines.select { _1.name == short }
-        booted = facts.namespaces.find { _1.name == short }
-        plain = !mine.empty? && mine.all? { _1.kind == "class" && _1.superclass.nil? && _1.includes.empty? && _1.extends.empty? } &&
-                (booted.nil? || ([nil, "Object"].include?(booted.superclass) && booted.includes.empty? && booted.extends.empty? && booted.prepends.empty?))
-        plain && !written.include?(writer) && !written.include?(ANY_WRITER) && !unread.include?(writer) &&
-          names.none? { %w[symbol string].include?(_1.how) && _1.name == writer }
-      end
-    end
-
-    # The names of the attribute writers that a file the check does not
-    # read may call: `x =` after a dot, or `x=` as a symbol or a string.
-    # @rbs checked: Array[String]
-    #: (Array[String]) -> Set[String]
-    def unread_writes(checked)
-      found = Set.new #: Set[String]
-      other_texts(checked).each_value do |text|
-        text.scan(/\.\s*([a-z_][a-zA-Z0-9_]*)\s*(?:=(?![=~>])|,)/) { found << "#{Regexp.last_match(1)}=" }
-        text.scan(/[:"']([a-z_][a-zA-Z0-9_]*)=/) { found << "#{Regexp.last_match(1)}=" }
-      end
-      found
+      [attributes.keys - settled.keys, writes]
     end
 
     # The app's files with code that the checker does not read: the ones the
@@ -4260,12 +4213,23 @@ module Sigfactory
       modules = writer.own_modules
       related = writer.related_classes(overrides.loose, overrides.unread)
       ancestors = writer.ancestor_classes
-      attributes = checked.flat_map do |path|
+      # Each attribute writer, with the first line that spells the attribute.
+      attribute_places = {} #: Hash[[String, String], [String, Integer]]
+      checked.each do |path|
         text = code_text(path)
-        Outline.attribute_writers(text, hooks: HOOKS)
+        Outline.attribute_writers(text, hooks: HOOKS).each do |owner, name|
+          attribute_places[[owner, name]] ||= [path, text.each_line.find_index { _1.match?(/\battr.*\b#{name.delete_prefix("@")}\b/) }.to_i + 1]
+        end
       end
-      shown_writers = attributes
-      attributes -= uncalled_writers(attributes, checked, names, facts) if ENV["SIGFACTORY_WRITER_CALLS"] == "1"
+      attributes = attribute_places.keys
+      generated, publics = publics.partition { writer.stores?(_1) && attribute_places.key?([_1.owner, "@#{_1.name.delete_suffix("=")}"]) }
+      generated.map! { _1.with(parameters: [Facts::Parameter.new(kind: "req", name: STORED)]) }
+      keyed_writers = KeyedWriters.new(checked.to_h { [_1, code_text(_1)] }.merge(unseen, read_pages.to_h { [_1.path, _1.text] })) if (generated + publics).any? { _1.name.end_with?("=") }
+      around = (generated + publics).select { _1.name.end_with?("=") }.to_h do |method|
+        holders = method.name.start_with?("self.") ? [] : [method.owner, *method.callers].map { _1.delete_prefix("::") }.uniq #: Array[String]
+        [[method.owner, method.name], writer.around(holders)]
+      end #: Hash[[String, String], [Array[String], Array[String]]]
+      open_writers = ->(methods, calls) { keyed_writers ? keyed_writers.opened(methods, calls, around) : methods } #: ^(Array[Parameters::Method], Array[Parameters::Call]) -> Array[Parameters::Method]
       forwards, unforwarded = helper_forwards(facts)
       class_forwards, class_unforwarded = current_forwards(facts)
       delegations = checked.flat_map do |path|
@@ -4456,7 +4420,7 @@ module Sigfactory
         one.names.nil? && Outline::WRITER_MACROS.include?(one.label) &&
           (one.singleton != false || one.owners.nil? || one.owners.empty? || one.owners.any? { ClassState.on_classes?(reached_hosts, _1) })
       end
-      unshown = Workspace.with_every(Workspace.made_writers(every_text, shown_writers, facts, at_boot), everywhere)
+      unshown = Workspace.with_every(Workspace.made_writers(every_text, attribute_places.keys, facts, at_boot), everywhere)
       # A Binding writes a local by its name, from any file (FrameWrites).
       outside = library(facts, texts.keys)
       every, unread = framed(texts, apart, facts)
@@ -4820,6 +4784,12 @@ module Sigfactory
           sets = sets_of.call(still) if still != kept
           kept = still
         end
+        public_rows = @closed_world ? Parameters.decide_public(open_writers.(publics, reached + paged), reached + paged, names + page_names, unread_words.merge(unchecked), defaults: literals, kept: unshared) : [] #: Array[Parameters::Decision]
+        # What Ruby's own writers store is what the calls of them pass.
+        stores = generated.empty? ? [] : Parameters.decide_public(open_writers.(generated, reached + paged), reached + paged, names + page_names, unread_words.merge(unchecked)) #: Array[Parameters::Decision]
+        attributes, stored = Workspace.stored(stores, attribute_places)
+        assignments += stored
+        seen = [results, reached, assignments]
         variables = Results.variables(assignments, declared: known, modules: modules, settled: settled, related: related, attributes: attributes, reads: reads, before: decisions.variables, unchecked: unchecked,
                                       ancestors: ancestors, hosted: reached_hosts, mixins: hierarchy)
         variables = Results.with_concerns(variables, assignments, concerns, hierarchy, known, attributes:, unchecked:, ancestors:, reads:, before: decisions.variables)
@@ -4847,8 +4817,7 @@ module Sigfactory
                                    writers: kept_arguments) + current_rows,
           variables: variables,
           parameters: Parameters.decide(takers, reached + paged, names + page_names, elsewhere: unread_calls, unchecked: unchecked,
-                                                                     fitted: fitted, defaults: literals, kept: unshared) +
-                      (@closed_world ? Parameters.decide_public(publics, reached + paged, names + page_names, unread_words.merge(unchecked), defaults: literals, kept: unshared) : []),
+                                                                     fitted: fitted, defaults: literals, kept: unshared) + public_rows,
           interfaces: [],
           blocks: []
         )
@@ -6239,7 +6208,7 @@ module Sigfactory
     KEYED_SWITCHES = %w[
       SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS
       SIGFACTORY_INTERFACES SIGFACTORY_IVAR_MEMO SIGFACTORY_LEDGER
-      SIGFACTORY_RESULT_FLOW SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_WRITER_CALLS
+      SIGFACTORY_RESULT_FLOW SIGFACTORY_STATIC_HYPOTHESIS
       SIGFACTORY_COLLECTION_WRITES SIGFACTORY_UNSHARED_OBJECTS SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_LOST_KEYS SIGFACTORY_LITERAL_RESULTS
     ].freeze #: Array[String]
 

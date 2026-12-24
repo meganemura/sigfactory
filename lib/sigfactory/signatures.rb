@@ -3078,6 +3078,17 @@ module Sigfactory
         end + (every ? own_class_publics(own, kept) : [])
       end
 
+      # Whether Ruby itself wrote the writer, which stores what it is given.
+      # @rbs method: Parameters::Method
+      #: (Parameters::Method) -> bool
+      def stores?(method) = namespace_of(method.owner.delete_prefix("::")).defined_methods.any? { !_1.singleton && _1.name == method.name && _1.attribute_writer }
+
+      # What stands above the classes and modules: the ones outside the app's
+      # code, and the app's own with the ones asked about.
+      # @rbs names: Array[String]
+      #: (Array[String]) -> [Array[String], Array[String]]
+      def around(names) = lineage(names).uniq.partition { outside?(_1) || namespace_named(_1).nil? }
+
       # Why something outside the app's text may call the method on any
       # object: Ruby does, a signature of a library declares one of the
       # name, or, which only every asks and which answers for the
@@ -3090,7 +3101,7 @@ module Sigfactory
         name = method.name
         return if kept && !name.match?(UnsharedObjects::WALKED)
 
-        if !name.match?(/\A[a-z_][a-zA-Z0-9_]*[?!]?\z/) then "Ruby or a library calls #{name} by its form"
+        if !name.match?(every ? /\A[a-z_][a-zA-Z0-9_]*[?!=]?\z/ : /\A[a-z_][a-zA-Z0-9_]*[?!]?\z/) then "Ruby or a library calls #{name} by its form"
         elsif !every then ("a signature declares a method #{name}, which a library may call" if @declared.method_named?(name))
         elsif RubyCalls.may_run?(name, method.parameters.map(&:kind)) then "Ruby itself may call a method named #{name}"
         else

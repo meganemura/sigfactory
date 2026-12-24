@@ -582,6 +582,9 @@ module Sigfactory
       parameters.select { _1.kind == "keyreq" }.all? { written.include?(_1.name.to_s) }
     end
 
+    # How the reason of a method starts that no call may reach.
+    UNREACHED = "no call the checker read reaches it" #: String
+
     # The first reason a call the checker did not resolve may reach the
     # public method, nil when every call of its name is resolved and one
     # reaches it.
@@ -615,13 +618,13 @@ module Sigfactory
       ran = through_super(method, names) || in_a_string(method, names) || in_part(method, names) || joined(method, names, open: true)
       return "#{ran}, #{left}" if ran
 
-      "no call the checker read reaches it, #{left}" if reaching(method, by_name).empty? && loose(method, by_name).empty?
+      "#{UNREACHED}, #{left}" if reaching(method, by_name).empty? && loose(method, by_name).empty?
     end
 
     # Why a library may run the method by a name that it joins, so that no
     # text holds the name (Elsewhere.joined). open says that the method is
     # public: the calls of a route's name, of NESTED, and of SECRET reach no
-    # other.
+    # other, and KeyedWriters answers for a public writer.
     # @rbs method: Method
     # @rbs names: Names
     # @rbs open: bool
@@ -635,7 +638,7 @@ module Sigfactory
 
       Elsewhere.joined(bare).each do |how|
         case how
-        when :writer then return "a library may join the name #{bare} and hand it a value" if takes
+        when :writer then return "a library may join the name #{bare} and hand it a value" if takes && !open
         when :callback then return "Rails may run #{bare} on an object given as a callback" if takes
         when :route then return "Rails may run #{bare} for a link to a record" if open && method.parameters.any? { %w[req opt rest].include?(_1.kind) }
         when :guard then return "Devise may run #{bare} with options" if takes || binds?(method, 0, %w[force])

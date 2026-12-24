@@ -1841,6 +1841,17 @@ module Sigfactory
       # : (?every: bool, ?templates: bool, ?kept: Set[[String, bool]]) -> Array[Parameters::Method]
       def own_publics: (?every: bool, ?templates: bool, ?kept: Set[[ String, bool ]]) -> Array[Parameters::Method]
 
+      # Whether Ruby itself wrote the writer, which stores what it is given.
+      # @rbs method: Parameters::Method
+      # : (Parameters::Method) -> bool
+      def stores?: (Parameters::Method) -> bool
+
+      # What stands above the classes and modules: the ones outside the app's
+      # code, and the app's own with the ones asked about.
+      # @rbs names: Array[String]
+      # : (Array[String]) -> [Array[String], Array[String]]
+      def around: (Array[String]) -> [ Array[String], Array[String] ]
+
       # Why something outside the app's text may call the method on any
       # object: Ruby does, a signature of a library declares one of the
       # name, or, which only every asks and which answers for the

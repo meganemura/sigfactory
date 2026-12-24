@@ -1,60 +1,63 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "tmpdir"
 
-# Research, with SIGFACTORY_WRITER_CALLS=1 under the closed-world premise:
-# an attribute writer of a plain class that no checked code calls stores
-# nothing, so the variable takes the types its other writes give. Any call
-# of the writer's name, a symbol of it, or a class that is not plain keeps
-# today's reason.
+# Which attribute writers a text may call where the checker shows no call.
 class WriterCallsTest < Minitest::Test
-  def types(source, env)
-    Dir.mktmpdir do |root|
-      FileUtils.mkdir_p(File.join(root, "lib"))
-      File.write(File.join(root, "sample.gemspec"), "Gem::Specification.new { |s| s.name = 'sample' }")
-      File.write(File.join(root, "lib/sample.rb"), source)
-      status, _, err = Shop.sigfactory(root, "init")
-      assert_equal 0, status, err
-      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
-      begin
-        env.each { |k, v| ENV[k] = v }
-        status, _, err = Shop.sigfactory(root, "rbs")
-      ensure
-        env.each_key { ENV.delete(_1) }
-      end
-      assert_equal 0, status, err
-      variables = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("variables")
-      variables.select { _1["owner"] == "::Box" }.to_h { [_1["name"], _1["type"]] }
+  Keyed = Sigfactory::KeyedWriters
+
+  RECORD = %w[ActiveRecord::Base Object].freeze
+
+  # @param rows [path, line, name, receiver, receiver type, argument types]
+  def why(text, writer: "size=", above: RECORD, family: ["Box"], rows: [])
+    calls = rows.map do |line, name, receiver, type, *given|
+      Sigfactory::Parameters::Call.new(path: "a.rb", line:, name:, kind: type == "untyped" ? "untyped" : "typed", receiver:, receiver_type: type, reached: [],
+                                       arguments: given.map { ["lvar", _1] }, keywords: {}, spread: nil, placed: nil)
     end
+    method = Sigfactory::Parameters::Method.new(owner: "::Box", name: writer, parameters: [], callers: [], open: nil, forwarders: [], above: [], unfollowed: {})
+    Keyed.new({ "a.rb" => text }).opened([method], calls, { ["::Box", writer] => [above, family] }).first.open
   end
 
-  BOX = <<~RUBY
-    class Box
-      attr_accessor :size
-      def initialize = @size = 1
+  def test_a_key_that_a_text_spells_opens_the_writer_of_a_record
+    ["Box.new(size: 1)", "Box.new(\"size\" => 1)", "params.permit(:size)", "keys = %w[size]"].each do |text|
+      assert_equal "a hash may hand it to size= by the name at a.rb:1", why(text), text
+      assert_nil why(text, above: ["Object"]), text
     end
-  RUBY
-
-  ON = { "SIGFACTORY_WRITER_CALLS" => "1" }.freeze
-
-  def test_an_uncalled_writer_of_a_plain_class_stores_nothing
-    assert_equal({ "@size" => nil }, types(BOX, {}), "off without the switch")
-    assert_equal({ "@size" => "::Integer" }, types(BOX, ON))
+    assert_nil why("class Box\n  attr_accessor :size\n  validates :size, presence: true\nend")
   end
 
-  def test_a_call_or_a_name_of_the_writer_keeps_it_open
-    [
-      "class User\n  def go(b) = b.size = \"s\"\nend\n",
-      "class User\n  def go(b) = (b.size, x = \"s\", 1)\nend\n",
-      "class User\n  def go(b) = b.size ||= \"s\"\nend\n",
-      "class User\n  def go(b) = b.public_send(:size=, \"s\")\nend\n",
-      "class User\n  def go(b, n) = b.send(n, \"s\")\nend\n",
-      "class User\n  def go(b, n) = b.try(n, \"s\")\nend\n",
-      "class Box\n  include Comparable\nend\n",
-      "class Base\nend\nclass Box < Base\nend\n"
-    ].each do |tail|
-      assert_equal({ "@size" => nil }, types(BOX + tail, ON), tail)
+  def test_with_and_a_factory_write_to_an_object_of_any_class
+    assert_equal "a hash may hand it to size= by the name at a.rb:1", why("box.with(size: 1) { go }", above: ["Object"])
+    assert_equal "a hash may hand it to size= by the name at a.rb:1", why("FactoryBot.define { factory(:box) { size { 1 } } }", above: ["Object"])
+  end
+
+  def test_a_write_that_the_checker_does_not_show_opens_the_writer
+    ["box.size += 1", "box.size ||= 1", "box.size, rest = 1, 2", "begin; rescue => box.size; end"].each do |text|
+      assert_equal "the write at a.rb:1 calls size=, and the checker gives no type of what it passes", why(text, above: ["Object"]), text
     end
+    assert_nil why("box.size ||= 1", rows: [[1, "size=", "lvar", "::Box", "::Integer"]])
+  end
+
+  def test_a_hash_of_unknown_keys_opens_the_writers_of_the_record_it_may_fill
+    reason = "the call of %s at a.rb:1 may hand it a hash whose keys no text spells"
+    assert_equal format(reason, "new"), why("Box.new(row)")
+    assert_equal format(reason, "new"), why("Box.new(row)", rows: [[1, "new", "const", "singleton(::Box)", "::Hash[::String, untyped]"]])
+    assert_equal format(reason, "new"), why("kind.new(row)", rows: [[1, "new", "lvar", "untyped", "untyped"]])
+    assert_equal format(reason, "build"), why("shelf.boxes.build(row)", rows: [[1, "build", "send", "::Box::ActiveRecord_Associations_CollectionProxy", "untyped"]])
+    assert_equal format(reason, "create!"), why("class Box; def self.load(row) = create!(row); end", rows: [[1, "create!", nil, nil, "untyped"]])
+    assert_equal format(reason, "create!"), why("module Loads; def load(row) = create!(row); end", rows: [[1, "create!", nil, nil, "untyped"]])
+    assert_equal format(reason, "new"), why("Box.new(lids_attributes: row)", rows: [[1, "new", "const", "singleton(::Box)"]].map { [*_1, "::Hash[untyped, untyped]"] })
+    assert_equal format(reason, "update_attribute"), why("box.update_attribute(name, 1)", rows: [[1, "update_attribute", "lvar", "::Box", "untyped"]])
+
+    assert_nil why("Lid.new(row)", rows: [[1, "new", "const", "singleton(::Lid)", "untyped"]])
+    assert_nil why("Box.new(row)", rows: [[1, "new", "const", "singleton(::Box)", "::ActionController::Parameters"]])
+    assert_nil why("class Lid; def self.load(row) = create!(row); end", rows: [[1, "create!", nil, nil, "untyped"]])
+    assert_nil why("Box.new(row)", above: ["Object"])
+    assert_nil why("Box.new(colour: 1, lids_attributes: [{ depth: 1 }])")
+  end
+
+  def test_parameters_that_permit_any_key_are_a_hash_of_unknown_keys
+    rows = [[1, "new", "const", "singleton(::Box)", "::ActionController::Parameters"]]
+    assert_equal "the call of new at a.rb:1 may hand it a hash whose keys no text spells", why("Box.new(params.permit!)", rows:)
   end
 end
