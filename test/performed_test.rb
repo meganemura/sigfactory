@@ -117,6 +117,7 @@ class PerformedTest < Minitest::Test
       assert_equal({ "Again.perform" => "::Integer",
                      "Called.perform" => "::Integer",
                      "Compared.perform" => "::Integer",
+                     "Hash.perform" => "::Hash[untyped, untyped]",
                      "List.perform" => "::Array[::Integer]",
                      "MadeOnly.perform" => "::Integer",
                      "Mixed.perform" => "::Crate",
@@ -133,7 +134,7 @@ class PerformedTest < Minitest::Test
       assert_equal JOBS.size + 3, types.size
       # Where the calls give no class, the body says what the parameter needs:
       # nothing in a perform that gives its size back, a method in an action.
-      assert_equal %w[Changed.perform Handed.perform Hash.perform Named.perform Rewritten.perform Scheduled.perform Sent.perform Untyped.perform],
+      assert_equal %w[Changed.perform Handed.perform Named.perform Rewritten.perform Scheduled.perform Sent.perform Untyped.perform],
                    types.select { |_, type| type == "top" }.keys.sort
       assert_equal "::Sigfactory::_Needs_inspect", types["mailer.aimed"]
 

@@ -9,4 +9,4 @@ SHOP = {
     ["app/models/order.rb", "belongs_to :customer", "def fresh = new_record?\n  def gone = destroyed?\n  def kept = persisted?\n  "]
   ]
 }.freeze
-CASES = [["control, fresh", nil, ":odd", "Order#fresh"], ["control, gone", nil, ":odd", "Order#gone"], ["control, kept", nil, ":odd", "Order#kept"]].freeze
+CASES = [["control, fresh", nil, "true", "Order#fresh"], ["control, gone", nil, "true", "Order#gone"], ["control, kept", nil, "true", "Order#kept"]].freeze
