@@ -55,6 +55,14 @@ module Sigfactory
     # A word of a text that may be a method's name.
     WORD = /[A-Za-z_\x80-\xff][\w\x80-\xff]*[?!]?/n #: Regexp
 
+    # How many names are looked for one at a time. More are looked up among
+    # the words of the text, which are read once.
+    FEW = 40 #: Integer
+
+    # The bytes at the end of a name that say which names a piece of a
+    # compiled file may end with.
+    TAIL = 4 #: Integer
+
     # The methods whose block gets one value or two. So `&:name` runs the
     # name on the first with the other as its argument, and with no more.
     YIELDING = %i[
@@ -71,15 +79,15 @@ module Sigfactory
     #: (String, String, Hash[String, Array[parameters]]) -> Hash[[String, parameters], Integer]
     def self.in(text, kind, asked)
       raw = text.b
-      # Most files hold none of the names, and Ruby finds a piece of a text
-      # many times faster than any pattern does.
-      asked = asked.select { |name, _| raw.include?(name.b) }
-      return {} if asked.empty?
       return every(compiled(raw, asked)) { 0 } if COMPILED.include?(kind)
 
+      # Most files hold none of the names, and Ruby finds a piece of a text
+      # many times faster than any pattern does, but once for each name.
+      asked = asked.select { |name, _| raw.include?(name.b) } if asked.size <= FEW
+      return {} if asked.empty?
+
       raw = raw.gsub(PRINTED) { |printed| "#{"\n" * printed.count("\n")} " } if kind == ".erb"
-      held = Set.new #: Set[String]
-      raw.scan(WORD) { |word| held << word.to_s }
+      held = words(raw)
       asked = asked.select { |name, _| held.include?(name.b) }
       return {} if asked.empty?
 
@@ -89,6 +97,20 @@ module Sigfactory
       every(asked) { |name| raw.byteslice(0, (raw =~ word(name)).to_i).to_s.count("\n") + 1 }
     end
 
+    # The words of a text (WORD), each once. Ruby cuts a text at spaces many
+    # times faster than it runs a pattern over it, so the pattern reads only
+    # the pieces that may hold more than one word or begin inside one.
+    # @rbs raw: String
+    #: (String) -> Set[String]
+    def self.words(raw)
+      found = Set.new #: Set[String]
+      raw.tr("^A-Za-z0-9_?!\x80-\xff".b, " ").split(" ").to_set.each do |piece|
+        piece.match?(/\A[A-Za-z_\x80-\xff][\w\x80-\xff]*[?!]?\z/n) ? found << piece : found.merge(piece.scan(WORD).map(&:to_s))
+      end
+      found
+    end
+    private_class_method :words
+
     # The methods whose name a compiled file may hold, of the ones that its
     # bytes do. In one made from C it may be the end of a longer name, since
     # a linker keeps such two once.
@@ -96,9 +118,18 @@ module Sigfactory
     # @rbs asked: Hash[String, Array[parameters]]
     #: (String, Hash[String, Array[parameters]]) -> Hash[String, Array[parameters]]
     def self.compiled(raw, asked)
-      return asked if UNENDED.any? { raw.include?(_1) }
+      return asked.select { |name, _| raw.include?(name.b) } if UNENDED.any? { raw.include?(_1) }
 
-      asked.select { |name, _| name.b.match?(/\A[\w\x80-\xff]+[?!]?\z/n) && raw.include?("#{name}\0".b) }
+      asked = asked.select { |name, _| name.b.match?(/\A[\w\x80-\xff]+[?!]?\z/n) }
+      # The app may define `String#bytesize` again, and this runs inside it.
+      long = asked.keys.select { _1.b.size >= TAIL }
+      return asked.select { |name, _| raw.include?("#{name}\0".b) } if long.size <= FEW
+
+      tails = long.group_by { _1.b.byteslice(-TAIL, TAIL) } #: Hash[String?, Array[String]]
+      ended = raw.squeeze("\0").split("\0", -1)[...-1].to_a.to_set #: Set[String]
+      ends = Set.new #: Set[String]
+      ended.each { |text| tails[text.byteslice(-TAIL, TAIL)]&.each { |name| ends << name if text.end_with?(name.b) } }
+      asked.select { |name, _| name.b.size < TAIL ? raw.include?("#{name}\0".b) : ends.include?(name) }
     end
     private_class_method :compiled
 
