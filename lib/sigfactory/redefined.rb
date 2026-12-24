@@ -3,13 +3,13 @@
 
 require_relative "literal"
 require "prism"
-require_relative "app_paths"
-require_relative "block_symbols"
+require_relative "names/app_paths"
+require_relative "names/block_symbols"
 require_relative "closed_world"
-require_relative "folds"
-require_relative "held_constants"
+require_relative "names/folds"
+require_relative "names/held_constants"
 require_relative "outline"
-require_relative "ruby_calls"
+require_relative "names/ruby_calls"
 require "set"
 
 module Sigfactory
@@ -4075,9 +4075,9 @@ end
 end
 
 # Both read this file's module, so they come after it.
-require_relative "computed_names"
-require_relative "elsewhere"
+require_relative "names/computed_names"
+require_relative "names/elsewhere"
 # PlainShadows reads DEFINERS at load, so it comes after it, whichever of
 # these files is asked for first.
-require_relative "given_names"
+require_relative "names/given_names"
 require_relative "plain_shadows"

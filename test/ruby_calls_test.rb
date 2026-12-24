@@ -2,7 +2,7 @@
 
 require "test_helper"
 require "ripper"
-require "sigfactory/ruby_calls"
+require "sigfactory/names/ruby_calls"
 
 # The names Ruby itself may call a method by. Each name here was seen to
 # run a private method of an object on Ruby 3.4.10.

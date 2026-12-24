@@ -69,6 +69,8 @@ module Sigfactory
     :nil_answers, #: Array[String]?
     :class_answers, #: Array[String]?
     :other_holders, #: Array[String]
+    :odd_defaults, #: Array[String]?
+    :library_writes, #: Hash[String, String]?
     :answers, #: Array[Facts::Answer]
     :infer_types, #: bool
     :check_templates, #: bool
@@ -1256,6 +1258,8 @@ end
         nil_answers: nil_answers,
         class_answers: class_answers,
         other_holders: other_holders,
+        odd_defaults: odd_defaults,
+        library_writes: library_writes,
         views: views.map { { owner: _1.owner, helpers: _1.helpers, helper_methods: _1.helper_methods.map(&:to_json_value) } },
         controllers: controllers.map { _1.to_h.merge(callbacks: _1.callbacks.map(&:to_h), arounds: _1.arounds.map(&:to_h), defined: _1.defined.transform_values(&:to_h)) },
         templates: templates.map(&:to_h),
@@ -1396,6 +1400,8 @@ end
           nil_answers: self["nil_answers"].value.nil? ? nil : each("nil_answers") { _1.as(String) },
           class_answers: self["class_answers"].value.nil? ? nil : each("class_answers") { _1.as(String) },
           other_holders: each("other_holders") { _1.as(String) },
+          odd_defaults: self["odd_defaults"].value.nil? ? nil : each("odd_defaults") { _1.as(String) },
+          library_writes: self["library_writes"].value.nil? ? nil : self["library_writes"].then { |found| fetch("library_writes", Hash).keys.to_h { [_1, found.fetch(_1, String)] } },
           views: each("views") { View.new(owner: _1.fetch("owner", String), helpers: _1.each("helpers") { |name| name.as(String) }, helper_methods: _1.each("helper_methods") { |method| method.defined_method }) },
           controllers: each("controllers") { _1.controller },
           templates: each("templates") { _1.template },

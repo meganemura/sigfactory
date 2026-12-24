@@ -1,0 +1,276 @@
+# Generated from lib/sigfactory/rails/form_writes.rb with RBS::Inline
+
+module Sigfactory
+  # Finds where the app's code may change what an attribute of
+  # ActiveModel::Attributes reads as, in a way the booted app cannot say:
+  # it declares or renames an attribute after the boot, or it writes the
+  # set of values around the cast. Pure: texts in, places out. It knows
+  # Prism and nothing of files or Steep. What gives a reader another body
+  # is Redefined's, and a value that the cast cannot read is the writer's
+  # type to refuse.
+  #
+  # A name counts wherever a text spells it, and not only in the calls that
+  # are known to use it: a list of those calls is never whole.
+  class FormWrites
+    # The class methods of Active Model that change which attributes a class
+    # has, what they are called, or their types. A test holds them to the
+    # ones the installed Active Model defines.
+    CHANGERS: Array[Symbol]
+
+    # What only Active Model's own code reads: the set a class starts its
+    # objects with, and the changes it is made of.
+    HIDDEN: Array[String]
+
+    # The set of values, and the variables that hold the sets and the types.
+    SET: String
+
+    VARIABLES: Array[String]
+
+    BY_NAME: Array[Symbol]
+
+    # What to look for: the calls that change a declaration, and the names
+    # and variables that reach one some other way. GraphqlUses gives the
+    # ones of graphql-ruby, which are held the same way.
+    class Words < Data
+      attr_reader changers(): Array[Symbol]
+
+      attr_reader naming(): Array[Symbol]
+
+      attr_reader bare(): Array[Symbol]
+
+      attr_reader hidden(): Array[String]
+
+      attr_reader variables(): Array[String]
+
+      attr_reader spelled(): Array[String]
+
+      attr_reader code(): Regexp
+
+      attr_reader renaming(): Array[String]
+
+      attr_reader blocks(): Array[Symbol]
+
+      def self.new: (Array[Symbol] changers, Array[Symbol] naming, Array[Symbol] bare, Array[String] hidden, Array[String] variables, Array[String] spelled, Regexp code, Array[String] renaming, Array[Symbol] blocks) -> instance
+                  | (changers: Array[Symbol], naming: Array[Symbol], bare: Array[Symbol], hidden: Array[String], variables: Array[String], spelled: Array[String], code: Regexp, renaming: Array[String], blocks: Array[Symbol]) -> instance
+
+      def self.members: () -> [ :changers, :naming, :bare, :hidden, :variables, :spelled, :code, :renaming, :blocks ]
+
+      def members: () -> [ :changers, :naming, :bare, :hidden, :variables, :spelled, :code, :renaming, :blocks ]
+    end
+
+    # The calls that run a text. One that is no literal hides its code,
+    # which may change any attribute.
+    EVALS: Array[Symbol]
+
+    # A text that holds code which reaches one of them.
+    CODE: Regexp
+
+    WORDS: Words
+
+    # The blocks that run on another object than the text around them says.
+    ELSEWHERE: Array[Symbol]
+
+    # What the caller knows of the booted app. All names are last names.
+    class Known < Data
+      attr_reader ran(): Set[String]
+
+      attr_reader boot(): ClosedWorld::Boot
+
+      attr_reader mixed(): Set[String]?
+
+      attr_reader family(): Set[String]
+
+      attr_reader held(): Set[String]
+
+      attr_reader declaring(): Set[String]
+
+      def self.new: (Set[String] ran, ClosedWorld::Boot boot, Set[String]? mixed, Set[String] family, Set[String] held, Set[String] declaring) -> instance
+                  | (ran: Set[String], boot: ClosedWorld::Boot, mixed: Set[String]?, family: Set[String], held: Set[String], declaring: Set[String]) -> instance
+
+      def self.members: () -> [ :ran, :boot, :mixed, :family, :held, :declaring ]
+
+      def members: () -> [ :ran, :boot, :mixed, :family, :held, :declaring ]
+    end
+
+    # Where a node stands: the class or module around it, whether self is
+    # one of its instances, and whether the text says what self is.
+    class Place < Data
+      attr_reader name(): String?
+
+      attr_reader kind(): Symbol
+
+      attr_reader parent(): String?
+
+      attr_reader instance(): bool
+
+      attr_reader sure(): bool
+
+      attr_reader singleton(): bool
+
+      attr_reader hosted(): [ String, Integer ]?
+
+      attr_reader method(): String?
+
+      def self.new: (String? name, Symbol kind, String? parent, bool instance, bool sure, bool singleton, [ String, Integer ]? hosted, String? method) -> instance
+                  | (name: String?, kind: Symbol, parent: String?, instance: bool, sure: bool, singleton: bool, hosted: [ String, Integer ]?, method: String?) -> instance
+
+      def self.members: () -> [ :name, :kind, :parent, :instance, :sure, :singleton, :hosted, :method ]
+
+      def members: () -> [ :name, :kind, :parent, :instance, :sure, :singleton, :hosted, :method ]
+    end
+
+    TOP: Place
+
+    # Each attribute that a text may change, by name, with the place, and
+    # nil for a text that may change any.
+    # @rbs texts: Hash[String, String]
+    # @rbs known: Known
+    # @rbs words: Words
+    # : (Hash[String, String], Known, ?words: Words) -> Hash[String?, String]
+    def self.of: (Hash[String, String], Known, ?words: Words) -> Hash[String?, String]
+
+    # Whether a text that is not Ruby alone, such as a template that no
+    # reader compiled, names a changer or the set anywhere.
+    # @rbs text: String
+    # : (String) -> bool
+    def self.names?: (String) -> bool
+
+    @passed: Set[String]
+
+    @words: Words
+
+    @macros: Set[String]
+
+    @read: Set[Prism::Node]
+
+    @found: Array[[ String?, Integer ]]
+
+    @skipped: Array[Range[Integer]]
+
+    @loaders: Loaders
+
+    @known: Known
+
+    @tree: Prism::Node
+
+    @path: String
+
+    # The class methods that call a changer on the class itself, such as
+    # `def self.money(name) = attribute(name, :decimal)`.
+    attr_reader passed: Set[String]
+
+    # @rbs path: String
+    # @rbs text: String
+    # @rbs tree: Prism::Node
+    # @rbs known: Known
+    # @rbs loaders: Loaders
+    # @rbs macros: Set[String]
+    # @rbs words: Words
+    # : (String, String, Prism::Node, Known, Loaders, Set[String], Words) -> void
+    def initialize: (String, String, Prism::Node, Known, Loaders, Set[String], Words) -> void
+
+    # : () -> Array[[String?, Integer]]
+    def found: () -> Array[[ String?, Integer ]]
+
+    private
+
+    # @rbs node: Prism::Node
+    # @rbs place: Place
+    # : (Prism::Node, Place) -> void
+    def walk: (Prism::Node, Place) -> void
+
+    # Counts the block of a changer that the boot ran as run too, but for
+    # the lambdas, the defs, and the blocks of other calls in it.
+    # @rbs node: Prism::CallNode
+    # @rbs place: Place
+    # : (Prism::CallNode, Place) -> void
+    def open: (Prism::CallNode, Place) -> void
+
+    # : (Prism::Node) -> void
+    def any: (Prism::Node) -> void
+
+    # The names that reach a changer, the set, or a variable when something
+    # sends them, and a string of code that holds one.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> void
+    def name: (Prism::Node) -> void
+
+    # @rbs node: Prism::CallNode
+    # @rbs place: Place
+    # : (Prism::CallNode, Place) -> void
+    def call: (Prism::CallNode, Place) -> void
+
+    # A read of a variable by a name the text gives is that variable's; one
+    # by another name may be the set's. The set changes in place, so to read
+    # it is to be able to write it.
+    # @rbs node: Prism::CallNode
+    # @rbs given: Array[Prism::Node]
+    # @rbs place: Place
+    # : (Prism::CallNode, Array[Prism::Node], Place) -> void
+    def variable: (Prism::CallNode, Array[Prism::Node], Place) -> void
+
+    # Whether the call runs code that the text does not show, after the boot
+    # and where it may reach a form: on one, or in a frame, from which it
+    # reaches every class.
+    # @rbs node: Prism::CallNode
+    # @rbs place: Place
+    # : (Prism::CallNode, Place) -> bool
+    def hides_code?: (Prism::CallNode, Place) -> bool
+
+    # The attributes a changer names, or any where the text does not say.
+    # @rbs node: Prism::CallNode
+    # @rbs given: Array[Prism::Node]
+    # : (Prism::CallNode, Array[Prism::Node]) -> void
+    def changed: (Prism::CallNode, Array[Prism::Node]) -> void
+
+    # Whether an option says that the first argument is not the name.
+    # @rbs given: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> bool
+    def renamed?: (Array[Prism::Node]) -> bool
+
+    # Whether the call changes no form after the boot: the boot ran it, or
+    # self is an instance, which has none of the changers, or it is on a
+    # class that is no form.
+    # @rbs node: Prism::CallNode
+    # @rbs place: Place
+    # : (Prism::CallNode, Place) -> bool
+    def settled?: (Prism::CallNode, Place) -> bool
+
+    # Whether the boot ran the call, and nothing runs it again.
+    # @rbs node: Prism::CallNode
+    # @rbs place: Place
+    # : (Prism::CallNode, Place) -> bool
+    def boot_ran?: (Prism::CallNode, Place) -> bool
+
+    # Whether the receiver of a call may be a form, or an object of one.
+    # @rbs node: Prism::CallNode
+    # @rbs place: Place
+    # : (Prism::CallNode, Place) -> bool
+    def lands?: (Prism::CallNode, Place) -> bool
+
+    # Whether self may be a form or an object of one. A class that the
+    # booted app does not hold is one of its own, unless what it inherits
+    # from is a form or is not known.
+    # @rbs place: Place
+    # : (Place) -> bool
+    def own?: (Place) -> bool
+
+    # Where the child of a node stands.
+    # @rbs node: Prism::Node
+    # @rbs child: Prism::Node
+    # @rbs place: Place
+    # : (Prism::Node, Prism::Node, Place) -> Place
+    def inside: (Prism::Node, Prism::Node, Place) -> Place
+
+    # Self in the block of a call: a concern's included block runs on the
+    # class that mixes it in, and the evals run theirs on their receiver.
+    # @rbs node: Prism::CallNode
+    # @rbs place: Place
+    # : (Prism::CallNode, Place) -> Place
+    def block: (Prism::CallNode, Place) -> Place
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> String?
+    def spelled: (Prism::Node?) -> String?
+  end
+end

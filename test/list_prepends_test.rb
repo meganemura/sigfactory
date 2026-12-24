@@ -2,7 +2,7 @@
 
 require "test_helper"
 require "active_support/core_ext/array/access"
-require "sigfactory/renamed"
+require "sigfactory/names/renamed"
 
 # Array#prepend and String#prepend have the name of the call that mixes a
 # module in. Ruby is the judge: each line of ADDS mixes nothing in, whatever

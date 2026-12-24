@@ -7,24 +7,24 @@ require_relative "doubts/captured_self"
 require_relative "controller_tests"
 require_relative "contracts"
 require_relative "declarations"
-require_relative "extended_relations"
+require_relative "rails/extended_relations"
 require_relative "facts"
 require_relative "checker/rake_files"
-require_relative "graphql_uses"
-require_relative "grouped_scopes"
+require_relative "rails/graphql_uses"
+require_relative "rails/grouped_scopes"
 require_relative "guards"
 require_relative "helper_self"
 require_relative "test_helper_self"
 require_relative "block_types"
 require_relative "interfaces"
 require_relative "unshared_objects"
-require_relative "late_changes"
-require_relative "models_below"
+require_relative "rails/late_changes"
+require_relative "rails/models_below"
 require_relative "outline"
 require_relative "parameters"
 require_relative "raises"
 require_relative "registry"
-require_relative "ruby_calls"
+require_relative "names/ruby_calls"
 require_relative "results"
 require_relative "scope_bodies"
 require_relative "checker/templates"
@@ -3298,13 +3298,34 @@ module Sigfactory
         end
       end
 
+      # What an exception of the app inherits from in Ruby. Its code makes a
+      # new object of the class only by `exception`, which runs `initialize`.
+      THROWN = %w[Exception StandardError RuntimeError ArgumentError].freeze #: Array[String]
+
+      # The classes and modules of the app that stand above each one of it, on
+      # either side: its superclasses, and what it, or one of those, mixes in.
+      #: () -> Hash[String, Set[String]]
+      def own_lineages
+        own = @facts.namespaces.reject { outside?(_1.name) }.to_h { [_1.name, [_1.superclass, *_1.includes, *_1.prepends, *_1.extends].compact] }
+        own.to_h do |name, above|
+          seen = Set.new #: Set[String]
+          pending = above.dup
+          while (each = pending.shift)
+            pending.concat(own.fetch(each)) if own.key?(each) && seen.add?(each)
+          end
+          [name, seen]
+        end
+      end
+
       # The app's own modules, and its classes that stand on nothing but Ruby's
-      # Object, Struct, and Data, each with every class of the app below it.
+      # Object, Struct, and Data, or on an exception of Ruby's, each with every
+      # class of the app below it.
       #: () -> Array[UnsharedObjects::Family]
       def kept_families
         own = @facts.namespaces.reject { outside?(_1.name) || @declared.library?(_1.name) }
         names = own.to_set(&:name)
-        plain = [nil, "Object", "Struct", "Data"] #: Array[String?]
+        alone = [nil, "Object"] #: Array[String?]
+        plain = [*alone, "Struct", "Data", *THROWN] #: Array[String?]
         roots = own.group_by do |space|
           [space.name, *superclasses(space.name)].take_while { names.include?(_1) }.last || space.name
         end
@@ -3314,7 +3335,8 @@ module Sigfactory
           next unless spaces.all? { |space| (space.includes + space.prepends + space.extends).all? { names.include?(_1) || UnsharedObjects::MIXED.include?(_1) } }
 
           singles, objects = spaces.flat_map(&:defined_methods).partition(&:singleton)
-          UnsharedObjects::Family.new(names: spaces.map(&:name).sort, objects: objects.to_set(&:name), classes: singles.to_set(&:name), module: top.kind == "module")
+          UnsharedObjects::Family.new(names: spaces.map(&:name).sort, objects: objects.to_set(&:name), classes: singles.to_set(&:name), module: top.kind == "module",
+                                      alone: alone.include?(top.superclass) && spaces.none? { (_1.includes + _1.prepends).any? { |mixed| UnsharedObjects::MIXED.include?(mixed) } }, thrown: THROWN.include?(top.superclass))
         end
       end
 

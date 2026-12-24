@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/loaded_blocks"
+require "sigfactory/names/loaded_blocks"
 
 class LoadedBlocksTest < Minitest::Test
   def named(text) = Sigfactory::LoadedBlocks.named({ "a.rb" => text }).fetch("a.rb")
