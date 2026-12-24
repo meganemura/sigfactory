@@ -247,6 +247,8 @@ class UnsharedObjectsTest < Minitest::Test
     assert handed?({ "a.rb" => "Cart \xFF" })
     refute handed?({ "a.png" => "Cart \xFF <%" })
     assert handed?({ "config/jobs.yml" => "class: Cart\n" })
+    assert handed?({ "config/recurring.yml" => "cart:\n  command: \"Cart.new(:odd)\"\n  schedule: every hour\n" })
+    assert handed?({ ".github/workflows/cart.yml" => "jobs:\n  a:\n    steps:\n      - run: bin/rails runner 'Cart.new(:odd)'\n" })
     refute handed?({ "README.md" => "class: Cart\n" })
     assert handed?({ "page.html.erb" => "<%= Registry.add(Cart.new) %>" })
   end

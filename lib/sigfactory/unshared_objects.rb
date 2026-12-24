@@ -815,12 +815,15 @@ module Sigfactory
 
     # Whether a file that is no Ruby of the app's names one of the family for
     # something that looks a class up: as a whole value of a file of data, or
-    # anywhere in code that no one reads.
+    # anywhere in code that no one reads, such as the Ruby that a workflow or a
+    # list of jobs hands to a program.
     #: (String, String) -> bool
     def tells?(path, text)
       text = text.scrub
       return @last.any? { text.match?(/\b#{_1}\b/) } if code?(path)
 
+      run = LoadedFiles.commands(path, text)
+      return true if run && @last.any? { run.match?(/\b#{_1}\b/) }
       return true if text.include?("!ruby/") && @last.any? { text.include?(_1) }
 
       @family.names.any? { |name| text.include?(name) && text.match?(/(?:^|[:\-\[,{]\s*|["'])(?:::)?#{name}(?=["']|\s*(?:$|[,\]}]))/) }
