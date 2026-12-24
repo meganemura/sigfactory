@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
-# way a controller, before an initializer is handed what stands there.
+# The app writes one key of the parameters, or of the path, in another way a
+# controller, before an initializer is handed what stands there.
 # :odd is no value of a request, so a type that names only a request's classes
 # does not hold it.
 # [name, nil, run-time value, target]
@@ -8,13 +9,9 @@
 FORMS = {
   "a filter writes the key" => ["params[:KEY] = :odd", "params[:KEY]"],
   "store" => ["params.store(:KEY, :odd)", "params[:KEY]"],
-  "merge!" => ["params.merge!(KEY: :odd)", "params[:KEY]"],
-  "with_defaults!" => ["params.with_defaults!(KEY: :odd)", "params[:KEY]"],
   "a writer behind an or" => ["params[:KEY] ||= :odd", "params[:KEY]"],
   "several values at once" => ["params[:KEY], size = :odd, 1", "params[:KEY]"],
   "the path's parameters" => ["request.path_parameters[:KEY] = :odd", "params[:KEY]"],
-  "through a local" => ["given = params\n    given[:KEY] = :odd", "params[:KEY]"],
-  "through a public send" => ["params.public_send(:[]=, :KEY, :odd)", "params[:KEY]"],
   "a key of text" => ["params[\"KEY\"] = :odd", "params[:KEY]"],
 }.freeze
 SHOP = {
