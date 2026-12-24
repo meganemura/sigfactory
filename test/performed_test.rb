@@ -11,11 +11,13 @@ require "tmpdir"
 class PerformedTest < Minitest::Test
   # Each job, with the code of its class ahead of perform.
   JOBS = {
-    "Record" => "", "TextLater" => "", "TextNow" => "", "SetLater" => "", "List" => "", "MadeOnly" => "", "Self" => "", "Mixed" => "", "Compared" => "",
+    "Record" => "", "TextLater" => "", "TextNow" => "", "SetLater" => "", "List" => "", "LooseList" => "", "LooseHash" => "", "MadeOnly" => "", "Self" => "", "Mixed" => "", "Compared" => "",
     "Hash" => "", "Untyped" => "", "Handed" => "", "Sent" => "", "Scheduled" => "", "Named" => "", "Task" => "", "Called" => "",
     "Changed" => "before_perform { |job| job.arguments[0] = \"large\" }\n",
     "Rewritten" => "def deserialize(job_data)\n    super(job_data.merge(\"arguments\" => [\"large\"]))\n  end\n",
     "Watched" => "def deserialize(job_data)\n    super\n    @trace = job_data[\"trace\"]\n  end\n",
+    "Found" => "around_perform do |job, block|\n    size_or_id = job.arguments[0]\n    size = size_or_id.is_a?(Integer) ? Crate.find(size_or_id) : size_or_id\n    job.arguments[0] = size\n    block.call\n  end\n",
+    "FoundMaybe" => "around_perform(if: :id?) do |job, block|\n    size_or_id = job.arguments[0]\n    size = size_or_id.is_a?(Integer) ? Crate.find(size_or_id) : size_or_id\n    job.arguments[0] = size\n    block.call\n  end\n",
     "Again" => "retry_on(StandardError) { |job, error| raise error if job.arguments[0].nil? }\n"
   }.freeze
   # A type that says what the body needs, and no class.
@@ -60,6 +62,8 @@ class PerformedTest < Minitest::Test
         SetLaterCrateJob.perform_later(1)
         SetLaterCrateJob.set(wait: 1).perform_later("large")
         ListCrateJob.perform_later([1, 2])
+        LooseListCrateJob.perform_later([any].map { |one| one })
+        LooseHashCrateJob.perform_later({ 1 => any }.merge({ 2 => 3 }))
         MadeOnlyCrateJob.new(1).enqueue
         ComparedCrateJob.perform_later(1)
         ComparedCrateJob.name == any
@@ -78,6 +82,9 @@ class PerformedTest < Minitest::Test
         RewrittenCrateJob.perform_later(1)
         WatchedCrateJob.perform_later(1)
         AgainCrateJob.perform_later(1)
+        FoundCrateJob.perform_later(1)
+        FoundCrateJob.perform_later(Crate.first!)
+        FoundMaybeCrateJob.perform_later(1)
         CrateMailer.packed(Crate.first!).deliver_later
         CrateMailer.with(size: 1).labeled(1).deliver_now
         CrateMailer.labeled("large").deliver_later
@@ -117,8 +124,11 @@ class PerformedTest < Minitest::Test
       assert_equal({ "Again.perform" => "::Integer",
                      "Called.perform" => "::Integer",
                      "Compared.perform" => "::Integer",
+                     "Found.perform" => "::Crate",
                      "Hash.perform" => "::Hash[untyped, untyped]",
                      "List.perform" => "::Array[::Integer]",
+                     "LooseHash.perform" => "::Hash[untyped, untyped]",
+                     "LooseList.perform" => "::Array[untyped]",
                      "MadeOnly.perform" => "::Integer",
                      "Mixed.perform" => "::Crate",
                      "Record.perform" => "::Crate",
@@ -134,7 +144,7 @@ class PerformedTest < Minitest::Test
       assert_equal JOBS.size + 3, types.size
       # Where the calls give no class, the body says what the parameter needs:
       # nothing in a perform that gives its size back, a method in an action.
-      assert_equal %w[Changed.perform Handed.perform Named.perform Rewritten.perform Scheduled.perform Sent.perform Untyped.perform],
+      assert_equal %w[Changed.perform FoundMaybe.perform Handed.perform Named.perform Rewritten.perform Scheduled.perform Sent.perform Untyped.perform],
                    types.select { |_, type| type == "top" }.keys.sort
       assert_equal "::Sigfactory::_Needs_inspect", types["mailer.aimed"]
 

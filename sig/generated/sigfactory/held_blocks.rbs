@@ -1,0 +1,83 @@
+# Generated from lib/sigfactory/held_blocks.rb with RBS::Inline
+
+module Sigfactory
+  # What a block that code keeps and runs later by `call` can do to the object
+  # around it: the instance variables that some block of the texts writes, and
+  # the methods that one calls on self. A block runs on the self it was written
+  # with, so `fetcher.call(page)` on a local writes no variable that no block
+  # writes. A block straight in the body of a class has the class as self, and
+  # what runs it on an object, as a callback does, is a library and no `call`.
+  # A method object runs the method whose name it was asked for.
+  #
+  # A block may know the object by another name than self, as in
+  # `desk = self; -> { desk.clear }`, so a call in one counts whatever it is on.
+  # An object of the app's that answers `call` may keep the object too, so the
+  # body of a `def call` counts as a block does, and so do the defs of each name
+  # that either calls. Where a class hands its self on
+  # as a value, what gets it may hold it anywhere, and any call may write.
+  # Pure: it knows Prism and nothing of the checker, Rails, or files.
+  class HeldBlocks
+    @reached: Set[Symbol]?
+
+    @opens: Set[Symbol]
+
+    @runs: Hash[Symbol, Set[Symbol]]
+
+    @loose: bool
+
+    @handed: Set[String]
+
+    @open: bool
+
+    @called: Set[Symbol]
+
+    @written: Set[Symbol]
+
+    @texts: Array[String]
+
+    # The calls that hand their receiver to their block.
+    PASSING: Set[Symbol]
+
+    # @rbs texts: Array[String]
+    # : (Array[String]) -> void
+    def initialize: (Array[String]) -> void
+
+    # Whether a block may write the variable of an object. classes holds the
+    # last part of the name of each class whose lines run on it, and the caller
+    # says whether a call of a method on it can. A module that hands self on
+    # counts on every class.
+    # @rbs name: Symbol
+    # @rbs classes: Array[String]
+    # : (Symbol, ?classes: Array[String]) { (Symbol) -> bool } -> bool
+    def write?: (Symbol, ?classes: Array[String]) { (Symbol) -> bool } -> bool
+
+    private
+
+    # The names that a held block's run may call: the ones in it, and the ones
+    # in each def of a name reached, whatever class it is of.
+    # : () -> Set[Symbol]
+    def reached: () -> Set[Symbol]
+
+    # : () -> void
+    def read: () -> void
+
+    # What the node calls a method on, or defines one on: self there goes to
+    # no one.
+    # : (Prism::Node) -> Prism::Node?
+    def receiver: (Prism::Node) -> Prism::Node?
+
+    # : (Prism::CallNode) -> bool
+    def own?: (Prism::CallNode) -> bool
+
+    # The calls of the defs of a name. A line in no def runs when its file is
+    # loaded, and no held block runs it.
+    # : (Symbol?) -> Set[Symbol]
+    def runs: (Symbol?) -> Set[Symbol]
+
+    # @rbs node: Prism::CallNode
+    # @rbs held: bool
+    # @rbs inside: Symbol? -- the def around it
+    # : (Prism::CallNode, bool, Symbol?) -> void
+    def call: (Prism::CallNode, bool, Symbol?) -> void
+  end
+end

@@ -483,6 +483,53 @@ module Sigfactory
     # : (Array[Redefined::Definition], Hash[String, String], Array[Facts::Namespace]) -> (^(Symbol) -> bool)
     def self.replaced_on_lists: (Array[Redefined::Definition], Hash[String, String], Array[Facts::Namespace]) -> ^(Symbol) -> bool
 
+    # What a hash, a list, their classes, and those above them are called.
+    BUILT_IN: Set[String]
+
+    # The methods whose block runs on an object that its text does not show.
+    ELSEWHERE: Set[Symbol]
+
+    # What a class of BUILT_IN is asked for an object by, or for a class by
+    # its name, and the calls that only compare the one they are handed.
+    MAKES: Set[Symbol]
+
+    COMPARES_CLASS: Set[Symbol]
+
+    # The same as replaced, for a call on a hash that Ruby made or on its
+    # class. A macro gives its method to the class whose body it stands in,
+    # or to the constant it is called on, so a name counts only where that
+    # may be a class that a hash is an object of: `Data.define(:name, :fetch)`
+    # and `expect(io).to receive(:fetch)` say nothing of a hash.
+    # @rbs definitions: Array[Redefined::Definition] -- those of all of the app's code
+    # @rbs texts: Hash[String, String] -- all of the app's code
+    # @rbs namespaces: Array[Facts::Namespace] -- the classes and modules of the booted app
+    # : (Array[Redefined::Definition], Hash[String, String], Array[Facts::Namespace]) -> (^(Symbol) -> bool)
+    def self.replaced_on_hashes: (Array[Redefined::Definition], Hash[String, String], Array[Facts::Namespace]) -> ^(Symbol) -> bool
+
+    # Whether a text does more with a class of BUILT_IN than ask it for an
+    # object or compare it. One that opens the class does.
+    # @rbs text: String
+    # : (String) -> bool
+    def self.hands_built_in?: (String) -> bool
+
+    # @rbs node: Prism::node
+    # @rbs parent: Prism::node?
+    # @rbs above: Prism::node?
+    # : (Prism::node, Prism::node?, Prism::node?) -> bool
+    def self.asked_of?: (Prism::node, Prism::node?, Prism::node?) -> bool
+
+    # What RSpec gives a method to is the one object that `allow` or `expect`
+    # is handed, so a hash that a text hands there is one it hands on.
+    # @rbs receiver: Prism::node?
+    # : (Prism::node?) -> bool
+    def self.stubs?: (Prism::node?) -> bool
+
+    # The names that a text hands to a call on an object that it does not
+    # show to be none of BUILT_IN.
+    # @rbs text: String
+    # : (String) -> Array[String]
+    def self.given_elsewhere: (String) -> Array[String]
+
     # The same for an object of any of the classes.
     # @rbs classes: Array[String]
     # @rbs definitions: Array[Redefined::Definition] -- those of all of the app's code
@@ -534,6 +581,10 @@ module Sigfactory
     # @rbs text: String
     # : (String) -> Array[String]
     def self.handed_on: (String) -> Array[String]
+
+    # @rbs tree: Prism::node
+    # : (Prism::node) -> Array[String]
+    def self.names_handed: (Prism::node) -> Array[String]
 
     # Whether each Rollback that the texts name is raised in the block of a
     # transaction itself, where Needs reads it. Raised by a method that the

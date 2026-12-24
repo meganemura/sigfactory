@@ -30,7 +30,8 @@
           "path": "lib/active_model/validations.rb",
           "key": "ActiveModel::Validations#init_internals@0",
           "bodies": [
-            "7279d689d8cb7f982dc53f403cd507031c0502b939d377cfc4db7650410397e9"
+            "7279d689d8cb7f982dc53f403cd507031c0502b939d377cfc4db7650410397e9",
+            "936b221eccf8e951c361669181b207d680783be0d233e4298efe97b3d54f3652"
           ],
           "where_loaded": false,
           "where_written": false

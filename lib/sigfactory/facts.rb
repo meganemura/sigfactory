@@ -95,7 +95,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 137 #: Integer
+    FORMAT = 139 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -177,6 +177,8 @@ module Sigfactory
     # mailer, "exact" where deliver_later gives its action the arguments
     # of the class call as Active Job gives them back, and for a job where
     # its perform gets those of the call that names it, else why not.
+    # runs_around holds the place of each block of around_perform that a job
+    # runs around its perform every time.
     Namespace = Data.define(
       :name, #: String
       :kind, #: String
@@ -193,7 +195,8 @@ module Sigfactory
       :mailer_prefixes, #: Array[String]
       :prepends, #: Array[String]
       :gem_methods, #: Array[String]
-      :delivered_later #: String?
+      :delivered_later, #: String?
+      :runs_around #: Array[String]
     )
 
     class Namespace
@@ -213,9 +216,10 @@ module Sigfactory
       # @rbs prepends: Array[String]
       # @rbs gem_methods: Array[String]
       # @rbs delivered_later: String?
-      #: (name: String, kind: String, superclass: String?, includes: Array[String], extends: Array[String], self_type: String?, constants: Array[String], defined_methods: Array[Method], record: Record?, url_helpers: String?, generated_methods: Array[Method], mailer_actions: Array[Method], mailer_prefixes: Array[String], prepends: Array[String], gem_methods: Array[String], ?delivered_later: String?) -> void
+      # @rbs runs_around: Array[String]
+      #: (name: String, kind: String, superclass: String?, includes: Array[String], extends: Array[String], self_type: String?, constants: Array[String], defined_methods: Array[Method], record: Record?, url_helpers: String?, generated_methods: Array[Method], mailer_actions: Array[Method], mailer_prefixes: Array[String], prepends: Array[String], gem_methods: Array[String], ?delivered_later: String?, ?runs_around: Array[String]) -> void
       def initialize(name:, kind:, superclass:, includes:, extends:, self_type:, constants:, defined_methods:, record:, url_helpers:, generated_methods:, mailer_actions:, mailer_prefixes:,
-                     prepends:, gem_methods:, delivered_later: nil)
+                     prepends:, gem_methods:, delivered_later: nil, runs_around: [])
         super
       end
 
@@ -1548,7 +1552,8 @@ end
           mailer_prefixes: each("mailer_prefixes") { _1.as(String) },
           prepends: each("prepends") { _1.as(String) },
           gem_methods: each("gem_methods") { _1.as(String) },
-          delivered_later: optional("delivered_later", String)
+          delivered_later: optional("delivered_later", String),
+          runs_around: names("runs_around")
         )
       end
 

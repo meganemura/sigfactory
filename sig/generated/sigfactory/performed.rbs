@@ -26,6 +26,10 @@ module Sigfactory
   # app's and the contracts' to say, in each method's open reason
   # (Signatures::Writer#own_deliveries).
   #
+  # One change of the arguments keeps a type: an `around_perform` that puts
+  # the record in the place of its id (JobRecords). perform then gets the
+  # record where the call passes the id.
+  #
   # It knows Prism, and nothing of the checker, Rails, or files.
   class Performed
     # The calls that name a job by its class. `new` runs nothing, but the job
@@ -79,6 +83,14 @@ module Sigfactory
 
     # What Active Job gives back as it was: Results.union sorts the rest.
     KEPT: Array[String]
+
+    # A list comes back as a list and a hash as a hash, whatever is in them:
+    # Active Job takes each value in them on its own, and raises for one that
+    # it cannot pack.
+    HASH: String
+
+    # A record that is not saved yet, as a type says it.
+    UNSAVED: Regexp
 
     # What gives the class of something, or a class by its name.
     SOURCES: Set[Symbol]
@@ -223,6 +235,25 @@ module Sigfactory
       def members: () -> [ :path, :line, :owner, :kind, :at ]
     end
 
+    # The block of a job's class that puts a record in the place of an id.
+    class Swapped < Data
+      attr_reader path(): String
+
+      attr_reader swap(): JobRecords::Swap
+
+      attr_reader model(): String
+
+      def self.new: (String path, JobRecords::Swap swap, String model) -> instance
+                  | (path: String, swap: JobRecords::Swap, model: String) -> instance
+
+      def self.members: () -> [ :path, :swap, :model ]
+
+      def members: () -> [ :path, :swap, :model ]
+    end
+
+    # What the callbacks of a job are changed by after the boot.
+    UNWRAPS: Regexp
+
     # What one text holds.
     class Text < Data
       attr_reader sites(): Hash[[ Integer, String ], Array[Site]]
@@ -281,6 +312,8 @@ module Sigfactory
       def members: () -> [ :sites, :handed, :uses, :quiet, :helped, :stubbed, :strings, :codes, :performs, :opened, :held, :mixed, :added, :module_defs, :loose, :aimed, :lent, :built, :kept, :passed, :valued, :made, :defines, :reruns ]
     end
 
+    @records: Hash[String, Set[String]]
+
     @actions: Set[String]
 
     @free: Set[Parameters::Method]
@@ -311,8 +344,6 @@ module Sigfactory
 
     @jobs: Array[Parameters::Method]
 
-    @records: Hash[String, Set[String]]
-
     @selves: Hash[String, String?]
 
     @home_names: Set[String]
@@ -339,6 +370,12 @@ module Sigfactory
 
     @quiet: Hash[[ String, Integer, String ], Integer]
 
+    @wrapped: Hash[String, Array[String]]
+
+    @swaps: Hash[String, Swapped]
+
+    @alone: Set[[ String, Integer ]]
+
     # jobs_of and mailers_of say which classes are jobs and mailers, lent why a
     # library may run a mailer's action once it holds the class, by owner
     # and name, selves the type of self in a def of each class and module of
@@ -346,7 +383,8 @@ module Sigfactory
     # comes back through Active Record's own find, each with the last names of
     # the classes and modules that the find comes through. unread holds the texts
     # whose calls the checker does not give, and spoken the ones that are no
-    # Ruby.
+    # Ruby. wrapped holds, for each job, the place of each block that the
+    # booted app runs around it on every run.
     # @rbs jobs: Array[Parameters::Method]
     # @rbs mailers: Array[Parameters::Method]
     # @rbs jobs_of: Family
@@ -357,8 +395,9 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # @rbs unread: Hash[String, String]
     # @rbs spoken: Hash[String, String]
-    # : (jobs: Array[Parameters::Method], mailers: Array[Parameters::Method], jobs_of: Family, mailers_of: Family, lent: Hash[[String, String], String], selves: Hash[String, String?], records: Hash[String, Set[String]], texts: Hash[String, String], unread: Hash[String, String], spoken: Hash[String, String]) -> void
-    def initialize: (jobs: Array[Parameters::Method], mailers: Array[Parameters::Method], jobs_of: Family, mailers_of: Family, lent: Hash[[ String, String ], String], selves: Hash[String, String?], records: Hash[String, Set[String]], texts: Hash[String, String], unread: Hash[String, String], spoken: Hash[String, String]) -> void
+    # @rbs wrapped: Hash[String, Array[String]]
+    # : (jobs: Array[Parameters::Method], mailers: Array[Parameters::Method], jobs_of: Family, mailers_of: Family, lent: Hash[[String, String], String], selves: Hash[String, String?], records: Hash[String, Set[String]], texts: Hash[String, String], unread: Hash[String, String], spoken: Hash[String, String], ?wrapped: Hash[String, Array[String]]) -> void
+    def initialize: (jobs: Array[Parameters::Method], mailers: Array[Parameters::Method], jobs_of: Family, mailers_of: Family, lent: Hash[[ String, String ], String], selves: Hash[String, String?], records: Hash[String, Set[String]], texts: Hash[String, String], unread: Hash[String, String], spoken: Hash[String, String], ?wrapped: Hash[String, Array[String]]) -> void
 
     # @rbs calls: Array[Parameters::Call]
     # @rbs names: Array[Parameters::Name]
@@ -384,6 +423,46 @@ module Sigfactory
     # @rbs lost: Hash[String, String]
     # : (Array[Parameters::Call], Hash[String, String]) -> Array[Parameters::Call]
     def mailed: (Array[Parameters::Call], Hash[String, String]) -> Array[Parameters::Call]
+
+    # The block of each job, by the owner of its perform, that puts a record
+    # in the place of an id. The booted app runs it around every class that
+    # has the perform, one block a job, and the names it reads are Ruby's
+    # class and the one model.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, Swapped]
+    def swapped: (Hash[String, String]) -> Hash[String, Swapped]
+
+    # @rbs klass: String
+    # @rbs one: Swapped
+    # : (String, Swapped) -> bool
+    def runs?: (String, Swapped) -> bool
+
+    # The model that a constant in a job's class names, nil where another
+    # class or a constant that code writes may have the name.
+    # @rbs written: String
+    # : (String) -> String?
+    def model_named: (String) -> String?
+
+    # Whether a job's class, or what it is made of, may hold another constant
+    # of the name, or code writes one.
+    # @rbs name: String
+    # : (String) -> bool
+    def named_again?: (String) -> bool
+
+    # The call with what perform gets once the job's block has run: the model
+    # for the class of its id, and each other class as it is. A type that
+    # may hold an id under another name leaves the argument untyped.
+    # @rbs job: Parameters::Method
+    # @rbs call: Parameters::Call
+    # : (Parameters::Method, Parameters::Call) -> Parameters::Call
+    def with_record: (Parameters::Method, Parameters::Call) -> Parameters::Call
+
+    # Whether the call passes the id in whose place the job's block puts the
+    # record.
+    # @rbs job: Parameters::Method
+    # @rbs call: Parameters::Call
+    # : (Parameters::Method, Parameters::Call) -> bool
+    def finds?: (Parameters::Method, Parameters::Call) -> bool
 
     # The jobs whose class the call names, and whether it may name any.
     # @rbs call: Parameters::Call

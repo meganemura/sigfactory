@@ -172,6 +172,31 @@ class AnyValueTest < Minitest::Test
     assert_equal [true, false, false, false], %w[m n o p].map { found.takes?("::Q##{_1}", 0) }
   end
 
+  # An element that a line writes: the key goes where PlainHashes says, the
+  # value to whoever reads the element.
+  def test_a_key_that_a_line_writes
+    bodies = {
+      "RATES[x] = 1" => true, "RATES[x] ||= 1" => true, "RATES[x] &&= 1" => true, "RATES[x] += 1" => true, "RATES[x] ||= x.to_s" => true, "y = x\n    RATES[y] ||= 1" => true,
+      "RATES[1] = x" => false, "RATES[1] ||= x" => false, "RATES[x] ||= x" => false, "RATES[x] ||= [x]" => false, "RATES[x.size] ||= 1" => false, "RATES[[x]] ||= 1" => false,
+      "rates[x] = 1" => false, "rates[x] ||= 1" => false, "x[1] ||= 1" => false, "RATES[x] ||= 1\n    raise unless RATES[x]" => false
+    }
+    targets = ->(_, _) { [] }
+    bodies.each do |body, taken|
+      needs = Sigfactory::Needs.new({ "q.rb" => "class Q\n  def m(x)\n    #{body}\n  end\nend\n" }, targets)
+      found = Sigfactory::AnyValue.new(needs.methods, targets, everyone: ->(name) { name != "size" }, looks: ->(node) { node.receiver&.slice == "RATES" })
+      assert_equal taken, found.takes?("::Q#m", 0), body
+    end
+  end
+
+  # What such a line gives is the element, never its key.
+  def test_what_a_line_that_writes_an_element_gives
+    source = "class Q\n  def m(x) = n(x).upcase\n  def n(x) = RATES[x] ||= 1\n  def o(x) = p(x).upcase\n  def p(x) = x\nend\n"
+    targets = ->(_, call) { %i[n p].include?(call.name) ? ["::Q##{call.name}"] : [] }
+    needs = Sigfactory::Needs.new({ "q.rb" => source }, targets)
+    found = Sigfactory::AnyValue.new(needs.methods, targets, everyone: ->(name) { name != "upcase" }, looks: ->(node) { node.receiver&.slice == "RATES" })
+    assert_equal [true, true, false, true], %w[m n o p].map { found.takes?("::Q##{_1}", 0) }
+  end
+
   def test_what_the_checker_knows_a_class_for
     call = lambda do |line, type, kind: "typed", reached: ["::String#go"], arguments: [], keywords: {}|
       Sigfactory::Parameters::Call.new(**Sigfactory::Parameters::Call.members.to_h { [_1, nil] }, path: "q.rb", line:, name: "go", kind:, receiver_type: type, reached:, arguments:, keywords:)

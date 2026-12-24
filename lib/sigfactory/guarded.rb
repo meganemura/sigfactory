@@ -8,6 +8,7 @@ require_relative "facts"
 require_relative "assigned"
 require_relative "away_modules"
 require_relative "closed_world"
+require_relative "held_blocks"
 require_relative "results"
 require_relative "names/ruby_calls"
 
@@ -108,12 +109,13 @@ module Sigfactory
       callbacks = controllers.empty? ? Set.new : callback_names([*files.values, *others.values]) #: Set[Symbol]
       used = taken.transform_values(&:dup)
       groups = writes.group_by { [_1.owner.to_s, _1.name] }
+      blocks = HeldBlocks.new([*files.values, *Assigned.run(others).values])
       variables.sort.flat_map do |owner, name, type|
         held = held(type)
         next [] unless code.classes.key?(owner)
 
         ways = code.family(owner).all? { named.include?(_1) } ? running : unwalked
-        walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:, truths:, unwalked: ways, callbacks:)
+        walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:, truths:, unwalked: ways, callbacks:, blocks:)
         choices = walk.narrower(type, groups.fetch([owner, name], [])).to_h
         walk.guarded.each { |found| choices[found] ||= held } if held
         walk.reading.each { |found| choices[found] ||= held } if held && built.include?([owner, name])
@@ -514,9 +516,11 @@ module Sigfactory
       # @rbs @unwalked: Set[Symbol?]
       # @rbs @sent: Set[Symbol?]
       # @rbs @callbacks: Set[Symbol]
+      # @rbs @blocks: HeldBlocks?
 
-      #: (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol]) -> void
-      def initialize(code, modules, controllers, owner, name, seen: Set.new, written: Set.new, truths: Set.new, unwalked: Set.new, callbacks: Set.new)
+      #: (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?) -> void
+      def initialize(code, modules, controllers, owner, name, seen: Set.new, written: Set.new, truths: Set.new, unwalked: Set.new, callbacks: Set.new, blocks: nil)
+        @blocks = blocks
         @callbacks = callbacks
         @unwalked = unwalked
         @truths = truths
@@ -701,7 +705,7 @@ module Sigfactory
       #: (String, Prism::CallNode) -> bool
       def clearing?(klass, node)
         receiver = node.receiver
-        return true if node.name == :call && receiver.is_a?(Prism::LocalVariableReadNode)
+        return true if node.name == :call && receiver.is_a?(Prism::LocalVariableReadNode) && held_block?(klass)
         return true if node.arguments&.arguments&.any?(Prism::SelfNode)
         return false unless receiver.nil? || receiver.is_a?(Prism::SelfNode)
         return true if %i[instance_variable_set remove_instance_variable binding].include?(node.name)
@@ -714,6 +718,14 @@ module Sigfactory
         when Prism::SymbolNode, Prism::StringNode then writes?(klass, Literal.symbol(first.unescaped))
         else true
         end
+      end
+
+      # Whether a block that a local holds can write the variable.
+      #: (String) -> bool
+      def held_block?(klass)
+        blocks = @blocks or return true
+        lines = (@code.family(klass) | @code.chain(klass)).map { _1.split("::").last.to_s }
+        blocks.write?(@name, classes: lines) { writes?(klass, _1) }
       end
 
       #: (Symbol, bool) -> bool

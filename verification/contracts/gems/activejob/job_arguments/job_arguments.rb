@@ -4,9 +4,9 @@
 # job: as they came by perform_now, and as Active Job gives them back by
 # perform_later, with keywords as keywords, a list as a new list of what
 # its elements give, and each plain value and record as the contract on
-# delivered arguments says. Signatures then counts such a call as a call
-# of perform (Performed). README.md beside this file says what it stands
-# on.
+# delivered arguments says. What a block around perform writes into the arguments is
+# what perform gets. Signatures then counts such a call as a call of
+# perform (Performed). README.md beside this file says what it stands on.
 #
 # Boundary: this file reads what the conformance saw. It writes no
 # signature and reads no app code.
@@ -43,7 +43,8 @@ module Contracts
       ],
       "lib/active_job/configured_job.rb" => [
         "ActiveJob::ConfiguredJob#perform_now: @job_class.new(...).set(@options).perform_now",
-        "ActiveJob::ConfiguredJob#perform_later: job = @job_class.new(...)"
+        ["ActiveJob::ConfiguredJob#perform_later: job = @job_class.new(...)",
+         "ActiveJob::ConfiguredJob#perform_later: @job_class.new(...).enqueue @options"]
       ],
       "lib/active_job/arguments.rb" => [
         "ActiveJob::Arguments#serialize: arguments.map { |argument| serialize_argument(argument) }",
@@ -75,9 +76,13 @@ module Contracts
       "lib/active_job/serializers/symbol_serializer.rb" => [
         "ActiveJob::Serializers::SymbolSerializer#deserialize: argument[\"value\"].to_sym"
       ]
+    stands_on "activesupport", "lib/active_support/callbacks.rb" => [
+      "ActiveSupport::Callbacks#run_callbacks: env = Filters::Environment.new(self, false, nil)",
+      "ActiveSupport::Callbacks#run_callbacks: env.value = !env.halted && (!block_given? || yield)"
+    ]
     stands_on "globalid", "lib/global_id/locator.rb" => [
       "GlobalID::Locator::<<self#locate: locator = locator_for(gid)",
-      "GlobalID::Locator::<<self#locator_for: @locators.fetch(normalize_app(gid.app)) { default_locator }",
+      ["GlobalID::Locator::<<self#locator_for: @locators.fetch(normalize_app(gid.app)) { default_locator }", "GlobalID::Locator::<<self#locator_for: @locators.fetch(normalize_app(gid.app)) { DEFAULT_LOCATOR }"],
       "GlobalID::Locator::<<self#fetch: fetch_record(gid, options.except(:only)) or raise RecordNotFound, \"Couldn't find record for \#{gid}\"",
       "GlobalID::Locator::<<self#fetch_record: locator_for(gid).locate_many([gid], options.merge(ignore_missing: true)).first",
       "GlobalID::Locator::<<self#locate_many: locator.locate_many(allowed_gids, options)",
@@ -87,7 +92,7 @@ module Contracts
     ]
     at_run_time "each job's methods on the way, the Global ID locators, and the Active Job serializers",
       free: "Reflect reads them from the booted app for each job (delivered_later)"
-    at_run_time "the callbacks of a job", free: "one that changes the arguments does so in the app's own text, which Performed reads"
+    at_run_time "the callbacks of a job", free: "one that changes the arguments does so in the app's own text, which Performed reads, and Reflect says which blocks a job runs around its perform every time (runs_around)"
     observed_by "job_arguments_conformance"
     assumes "A model's find and where, where the app does not define them, give records of the model's class",
       "A job that waits in the queue was put there by the code as it is now, and not by an earlier version of it or by hand",
@@ -108,6 +113,7 @@ module Contracts
       "ActiveJob::Execution::ClassMethods#perform_now",
       "ActiveJob::Execution::ClassMethods#execute",
       "ActiveJob::Execution#_perform_job",
+      "ActiveSupport::Callbacks#run_callbacks",
       "ActiveJob::Enqueuing::ClassMethods#perform_later",
       "ActiveJob::Enqueuing::ClassMethods#job_or_instantiate",
       "ActiveJob::ConfiguredJob#perform_now",
@@ -139,7 +145,7 @@ module Contracts
     # What perform got by each way: an Integer, a record, a list of a String
     # and a Symbol, a list of two records, and a keyword.
     GOT = ["Integer", "record", %w[Array String Symbol], %w[Array record record], { "note" => "Symbol" }].freeze
-    SEEN = %w[perform_now perform_later set_perform_now set_perform_later new_enqueue].to_h { [_1, GOT] }.freeze
+    SEEN = %w[perform_now perform_later set_perform_now set_perform_later new_enqueue written_perform_now written_perform_later].to_h { [_1, GOT] }.freeze
 
     # Lean holds what the conformance saw to the model: each way gave
     # perform the same shape.

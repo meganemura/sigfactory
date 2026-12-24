@@ -422,4 +422,14 @@ def test_a_fail_the_app_defines_does_not_guard
   assert_empty Sigfactory::Guarded.notes({ "shop.rb" => text }, [], [["::Shelf", "@box", "::Box | nil"]])
   refute_empty Sigfactory::Guarded.notes({ "shop.rb" => text.sub("  def fail = nil\n\n", "") }, [], [["::Shelf", "@box", "::Box | nil"]])
 end
+
+  # A local that is called may hold an object of the app, or a block. No
+  # block of the texts writes the variable, so the call leaves it alone.
+  def test_a_call_of_a_local_keeps_the_guard_where_no_block_writes
+    text = "class Fetch\n  def run(page)\n    @page = page\n    load(page)\n  end\n\n  private\n\n  def load(source)\n    source.call(1)\n    @page.x\n  end\nend\n"
+    noted = ->(other) { Sigfactory::Guarded.notes({ "a.rb" => text, "b.rb" => other }, [], [["::Fetch", "@page", "::Page | nil"]], written: Set[["a.rb", 3, "@page"]]).map(&:line) }
+    assert_equal [9], noted.("class Other\n  def go = @page = 1\nend\n")
+    assert_empty noted.("class Other\n  def go = keep { @page = nil }\nend\n")
+    assert_empty noted.("class Other\n  def go(job) = job.instance_exec { keep { run(nil) } }\nend\n")
+  end
 end

@@ -26,17 +26,35 @@ module Sigfactory
     # What a text may call on such a hash and still be the only one to have it.
     USES: Set[Symbol]
 
+    # What gives a key of the hash back. any? and count do where they have a
+    # block, or an argument that is asked about each pair.
+    GIVES: Set[Symbol]
+
     # What gives a class the methods of a module.
     MIXERS: Set[Symbol]
 
     WRITERS: Set[Symbol]
 
+    # What gives code outside of a class the value of a variable.
+    READERS: Set[Symbol]
+
+    # What gives it each variable, or one by a name that it computes.
+    ALL_VALUES: Set[Symbol]
+
     # What may run its block on an object of another class.
     ELSEWHERE: Set[Symbol]
+
+    type keyed = Prism::CallNode | Prism::IndexOrWriteNode | Prism::IndexAndWriteNode | Prism::IndexOperatorWriteNode
+
+    @listed: ^(Symbol) -> bool
 
     @replaced: ^(Symbol) -> bool
 
     @owners: Set[String]
+
+    @outside: bool
+
+    @given: Set[String | [ Symbol, Integer ]]
 
     @reads: Set[[ Symbol, Integer ]]
 
@@ -45,14 +63,21 @@ module Sigfactory
     @names: Set[String]
 
     # @rbs texts: Hash[String, String] -- every text of the app
-    # @rbs replaced: ^(Symbol) -> bool -- whether the app may give a name of Ruby's own a method of its own
+    # @rbs replaced: ^(Symbol) -> bool -- whether the app may give a name of Ruby's own a method of its own, on any object
+    # @rbs listed: ^(Symbol) -> bool -- the same for a hash or a list of Ruby's own, and for its class: `def [](id)` of a class of the app says nothing of a hash
     # @rbs held: ^() -> Set[String]? -- the instance variables that code writes with no such line, nil where it may be any
-    # : (Hash[String, String] texts, ^(Symbol) -> bool replaced, ?held: ^() -> Set[String]?) -> void
-    def initialize: (Hash[String, String] texts, ^(Symbol) -> bool replaced, ?held: ^() -> Set[String]?) -> void
+    # : (Hash[String, String] texts, ^(Symbol) -> bool replaced, ?listed: ^(Symbol) -> bool, ?held: ^() -> Set[String]?) -> void
+    def initialize: (Hash[String, String] texts, ^(Symbol) -> bool replaced, ?listed: ^(Symbol) -> bool, ?held: ^() -> Set[String]?) -> void
 
     # Whether a call only looks for its first argument in such a hash.
-    # : (Prism::CallNode call) -> bool
-    def reads?: (Prism::CallNode call) -> bool
+    # : (keyed call) -> bool
+    def reads?: (keyed call) -> bool
+
+    # Whether a write of an element, as `@users[id] ||= find(id)` is, does
+    # the same with its key: the hash holds the key from then on, and no
+    # line of the texts gives it back.
+    # : (keyed node) -> bool
+    def keeps?: (keyed node) -> bool
 
     private
 
@@ -67,6 +92,10 @@ module Sigfactory
     # : (Array[Prism::node] path) -> bool
     def handed?: (Array[Prism::node] path) -> bool
 
+    # Whether the call on the hash at the end of the path gives a key back.
+    # : (Array[Prism::node] path) -> bool
+    def gives?: (Array[Prism::node] path) -> bool
+
     # Whether the value at the end of the path goes on to anything.
     # : (Array[Prism::node] path) -> bool
     def given?: (Array[Prism::node] path) -> bool
@@ -80,6 +109,12 @@ module Sigfactory
     # : (Hash[String, String] texts, ^() -> Set[String]? held) -> Set[[Symbol, Integer]]
     def reads: (Hash[String, String] texts, ^() -> Set[String]? held) -> Set[[ Symbol, Integer ]]
 
+    # The variables that a text names in another way than a line that reads
+    # one, as `attr_reader :rates`, `delegate :each_key, to: :@rates`, and
+    # `eval("@rates")` do. Nil where it may name any.
+    # : (Array[Prism::node] trees) -> Set[Symbol]?
+    def named_outside: (Array[Prism::node] trees) -> Set[Symbol]?
+
     # Adds the last part of the name of each class, and of each one that takes
     # something from another or gives something to one.
     # : (Prism::node tree, Set[String] classes, Set[String] shared) -> void
@@ -88,8 +123,8 @@ module Sigfactory
     # Adds what each line does with an instance variable, by the class it
     # stands in, and to loose what it writes on an object of a class that it
     # does not show, and each one that it hands on. False where a writer hides its name there.
-    # : (Prism::node tree, Set[String] classes, Hash[[String, Symbol], Array[bool]] writes, Hash[[Symbol, Integer], Array[String?]] reads, Set[Symbol] loose, Set[String] shared) -> bool
-    def stored: (Prism::node tree, Set[String] classes, Hash[[ String, Symbol ], Array[bool]] writes, Hash[[ Symbol, Integer ], Array[String?]] reads, Set[Symbol] loose, Set[String] shared) -> bool
+    # : (Prism::node tree, Set[String] classes, Hash[[String, Symbol], Array[bool]] writes, Hash[[Symbol, Integer], Array[String?]] reads, Set[Symbol] loose, Set[String] shared, Set[Symbol] giving) -> bool
+    def stored: (Prism::node tree, Set[String] classes, Hash[[ String, Symbol ], Array[bool]] writes, Hash[[ Symbol, Integer ], Array[String?]] reads, Set[Symbol] loose, Set[String] shared, Set[Symbol] giving) -> bool
 
     # Adds the variables of a line such as `attr_accessor :name`, whose value
     # is what the writer is called with. False where no text shows the class,
