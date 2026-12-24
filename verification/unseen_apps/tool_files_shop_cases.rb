@@ -15,6 +15,8 @@ app = "config/application.rb"
 FORMS = {
   "code_only" => { "write" => { "docs/late/first.rb" => "#{CODE}\n" } },
   "shell_def" => { "write" => { "lib/tasks/late.rake" => "task(:examples) { sh \"for f in docs/late/*.rb; do bin/rails runner $f; done\" }\n", "docs/late/first.rb" => "def go\n  #{CODE}\nend\n\ngo\n" } },
+  "right_none" => { "write" => { "docs/late/first.rb" => "puts 1\n" } },
+  "shell_word" => { "write" => { "lib/tasks/late.rake" => "task(:examples) { sh \"for f in docs/late/*.rb; do bin/rails runner $f; done\" }\n", "docs/late/first.rb" => "def go\n  :pack.to_s.classify.constantize.new.tap { |pack| pack.packmark(1) }\nend\n\ngo\n" } },
   "shell_class" => { "write" => { "lib/tasks/late.rake" => "task(:examples) { sh \"for f in docs/late/*.rb; do bin/rails runner $f; done\" }\n", "docs/late/late_pack.rb" => "#{LATE}LatePack.go\n" } },
   "right" => { "write" => { "docs/late/late_pack.rb" => LATE } },
   "vendored" => { "write" => {
@@ -51,5 +53,5 @@ FORMS = {
 only = ENV.fetch("ONLY", "right")
 spec = FORMS.fetch(only)
 SHOP = { "config" => "Sigfactory.infer_types = true\n", "write" => { "app/models/pack.rb" => PACK }.merge(spec["write"]), "insert" => spec["insert"] || [] }.freeze
-value = only == "right" ? "\"a\"" : "1"
+value = only == "right_none" ? "\"a\"" : "1"
 CASES = [[only, nil, value, %w[settings jbuilder].include?(only) ? "Pack#packset=(given)" : "Pack#packmark(given)"]].freeze

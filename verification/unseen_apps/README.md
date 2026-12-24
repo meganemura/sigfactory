@@ -37,3 +37,11 @@ The lists of who may run a file have no end: package.json, a Dockerfile, a justf
 One question about the file itself closes them: a file that spells the name of a constant which the app's texts define counts as read, whoever runs it.
 A file that needs the app names something of the app; a deploy recipe, an Aptfile, and prose name nothing of it.
 The questions about the folder's name stay for the files that name no constant, such as a view's template.
+
+## With the question of the constant's name, at 57f87db60
+
+All rows of `tool_files_again.rb` count once the app defines `Order`, and `shell_def`, `goes_def`, and `shell_class` hold the `Integer` in the booted shop.
+`right_none`, a script that names nothing of the app, is the control now and keeps `String`.
+`shell_word` is still wrong: the script writes the model in lower case alone (`:pack.to_s.classify.constantize`), as `FactoryBot.create(:pack)` does too.
+A symbol or a whole string counts as the name when its camelized form is a constant of the app.
+The settings of a deploy recipe (`set :user`) are the one place where such a word is usual and means no model, so the question can stay with `docs/` and the root.

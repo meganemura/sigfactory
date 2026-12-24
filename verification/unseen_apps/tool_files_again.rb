@@ -48,6 +48,8 @@ RUNS.each do |name, (path, text, files)|
   files ||= LATE
   ruby = path.match?(/\.(?:rb|rake|ru)\z|\ARakefile\z/)
   texts = ruby ? files.merge(path => "#{text}\n") : files
+  # The app defines what the files name.
+  texts = texts.merge("app/models/order.rb" => "class Order\n  def mark(given) = given.to_s\nend\n")
   commands = !ruby && path.match?(Sigfactory::ToolFiles::COMMANDS) ? [text] : []
   apart = Sigfactory::ToolFiles.of(texts, commands:)
   puts "#{(files.keys & apart.to_a).empty? ? "counted" : "APART  "} #{name}"
