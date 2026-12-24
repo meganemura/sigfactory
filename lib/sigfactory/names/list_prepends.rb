@@ -20,7 +20,9 @@ module Sigfactory
   # The readers that ask what the app may replace all look for the word, so
   # each such call is given to them as `unshift`, Array's own second name for
   # the method, which has as many letters. Where a text of the app may define
-  # one of the names, a receiver says nothing and the call stays.
+  # one of the names, a receiver says nothing and the call stays. A
+  # method_missing may take the call and hand on another argument, so with one
+  # every call stays too.
   #
   # It is pure: texts in, texts out, each place where it was. It knows Prism
   # and nothing of Steep or files.
@@ -60,7 +62,7 @@ module Sigfactory
     #: (Hash[String, String]) -> Hash[String, String]
     def plain(texts)
       held = texts.select { |_, text| text.valid_encoding? && text.match?(HINT) }
-      return texts if held.empty? || own?("prepend") || own?("unshift")
+      return texts if held.empty? || own?("prepend") || own?("unshift") || own?("method_missing")
 
       changed = held.to_h { |path, text| [path, plain_text(text)] }
       changed.all? { |path, text| text.equal?(texts[path]) } ? texts : texts.merge(changed)
