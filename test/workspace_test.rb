@@ -65,6 +65,21 @@ class WorkspaceTest < Minitest::Test
     assert_equal Sigfactory::Assigned::ENDS.to_a, replaced.("config/fold.rb", "class Crate\n  prepend Fold\nend\n")
     facts = facts.with(namespaces: facts.namespaces.map { _1.name == "Crate" ? _1.with(prepends: ["Fold"]) : _1 })
     assert_equal [], replaced.("config/fold.rb", "class Crate\n  prepend Fold\nend\n")
+    # An initializer's module is in the facts though no gem holds it.
+    late = "module Late\n  def fold = 1\nend\nCrate.prepend(Late)\n"
+    fold = Sigfactory::Facts::Method.new(name: "fold", singleton: false, visibility: "public", parameters: [])
+    held = above.with(name: "Late", kind: "module", superclass: nil, defined_methods: [fold])
+    base = facts
+    shown = ->(namespace, **others) { facts = base.with(outside: base.outside + [Sigfactory::Facts::Outside.new(library: nil, namespace:, app_methods: [fold], **others)]) }
+    shown.(held)
+    assert_equal [], replaced.("config/late.rb", late)
+    shown.(held, library: "late")
+    assert_includes replaced.("config/late.rb", late), :raise
+    shown.(held.with(includes: ["Gem::Quiet"]))
+    assert_includes replaced.("config/late.rb", late), :raise
+    shown.(held.with(defined_methods: [fold, fold.with(name: "redirect_to")]))
+    assert_includes replaced.("config/late.rb", late), :raise
+    facts = base
     assert_equal [], replaced.("test/quiet_test.rb", "module Quiet\n  def redirect_to(*) = nil\nend\n")
     assert_equal [], replaced.("bin/box", "load File.join(__dir__, ARGV.first)\n")
   end

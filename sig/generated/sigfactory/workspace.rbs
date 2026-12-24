@@ -832,6 +832,14 @@ module Sigfactory
     # : (Facts) -> Set[String]
     def library_names: (Facts) -> Set[String]
 
+    # The modules that only files of the app define, though no autoloader
+    # loads them, as one that an initializer writes and prepends to a class
+    # of a gem: no gem holds the module, a file of the app defines each of
+    # its methods, and it mixes in nothing that could bring others.
+    # @rbs facts: Facts
+    # : (Facts) -> Set[String]
+    def app_modules: (Facts) -> Set[String]
+
     # Runs the block with the names that the sends of the app's code call by
     # (GivenNames#sent), which take every caller in the app to see, and with
     # the modules of its libraries, as the facts name them and the signatures
