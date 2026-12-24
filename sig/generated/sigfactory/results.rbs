@@ -734,6 +734,14 @@ module Sigfactory
     # : (Decisions, Decisions) -> bool
     def self.settled?: (Decisions, Decisions) -> bool
 
+    # Whether a round only gave types to rows that had none: a chain of
+    # methods that read each other gains one link a round, so such rounds
+    # end by themselves, since each one leaves fewer rows untyped.
+    # @rbs before: Decisions
+    # @rbs after: Decisions
+    # : (Decisions, Decisions) -> bool
+    def self.grown?: (Decisions, Decisions) -> bool
+
     # The type, or nil and the reason when RBS cannot read it: the checker
     # prints some types it keeps for itself.
     # @rbs type: String

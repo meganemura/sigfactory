@@ -1203,6 +1203,22 @@ module Sigfactory
         before.parameters.to_set == after.parameters.to_set
     end
 
+    # Whether a round only gave types to rows that had none: a chain of
+    # methods that read each other gains one link a round, so such rounds
+    # end by themselves, since each one leaves fewer rows untyped.
+    # @rbs before: Decisions
+    # @rbs after: Decisions
+    #: (Decisions, Decisions) -> bool
+    def self.grown?(before, after)
+      pairs = [
+        [before.methods.to_h { [[_1.owner, _1.name, _1.singleton], _1.type] }, after.methods.to_h { [[_1.owner, _1.name, _1.singleton], _1.type] }],
+        [before.variables.to_h { [[_1.owner, _1.name], _1.type] }, after.variables.to_h { [[_1.owner, _1.name], _1.type] }],
+        [before.parameters.to_h { [[_1.owner, _1.method, _1.parameter], _1.type] }, after.parameters.to_h { [[_1.owner, _1.method, _1.parameter], _1.type] }]
+      ] #: Array[[Hash[Array[untyped], String?], Hash[Array[untyped], String?]]]
+      pairs.all? { |old, new| old.all? { |key, type| type.nil? || new.fetch(key, nil) == type } } &&
+        pairs.any? { |old, new| new.any? { |key, type| type && old.fetch(key, nil).nil? } }
+    end
+
     # The type, or nil and the reason when RBS cannot read it: the checker
     # prints some types it keeps for itself.
     # @rbs type: String

@@ -1690,7 +1690,8 @@ module Sigfactory
     def put_back: (Hash[String, String]) -> void
 
     # The most rounds of writing and checking before sigfactory stops
-    # looking for types that no longer change.
+    # looking for types that no longer change. Rounds that only give types
+    # to what had none go on.
     ROUNDS: Integer
 
     # The calls whose block Ruby runs once, in the module that the call

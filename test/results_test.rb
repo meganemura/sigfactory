@@ -583,6 +583,18 @@ end
     assert_empty R.stuck(writes.map { _1.with(type: "untyped") }, reads, lost)
   end
 
+  def test_a_round_that_only_gives_types_to_untyped_rows_has_grown
+    typed = R::Decision.new(owner: "::Order", name: "total", singleton: false, type: "::Integer", reason: nil, pure: false)
+    open = typed.with(name: "label", type: nil, reason: "not yet")
+    round = ->(*methods) { R::Decisions.new(methods:, variables: [], parameters: []) }
+
+    assert R.grown?(round.(typed, open), round.(typed, open.with(type: "::String", reason: nil)))
+    refute R.grown?(round.(typed, open), round.(typed, open)), "nothing new"
+    refute R.grown?(round.(typed, open), round.(typed, open.with(reason: "another"))), "a reason is no type"
+    refute R.grown?(round.(typed, open), round.(typed.with(type: "::Float"), open.with(type: "::String", reason: nil))), "a type that changed"
+    refute R.grown?(round.(typed, open), round.(open.with(type: "::String", reason: nil))), "a type that went"
+  end
+
   def test_a_round_that_changes_nothing_is_settled
     one = R::Decision.new(owner: OWNER, name: "weight", singleton: false, type: "::Integer", reason: nil, pure: false)
     two = R::Decision.new(owner: OWNER, name: "label", singleton: false, type: nil, reason: "why", pure: false)

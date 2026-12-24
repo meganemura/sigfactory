@@ -691,7 +691,7 @@ end
       assert_equal 0, status, err
       variables = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("variables").to_h { [_1["name"], _1["type"]] }
 
-      assert_equal({ "@open" => "bool", "@rows" => "::Hash[untyped, untyped]", "@names" => "::Hash[untyped, untyped]", "@both" => nil, "@given" => nil, "@last" => nil },
+      assert_equal({ "@open" => "bool", "@rows" => "::Hash[untyped, untyped]", "@names" => "::Hash[untyped, untyped]", "@both" => nil, "@given" => "::Hash[untyped, untyped]", "@last" => nil },
                    variables.slice("@open", "@rows", "@names", "@both", "@given", "@last"))
     end
   end
