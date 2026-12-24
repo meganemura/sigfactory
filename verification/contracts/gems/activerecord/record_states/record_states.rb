@@ -84,12 +84,28 @@ module Contracts
       "#{CORE}#readonly?" => "@readonly",
       "#{AUTOSAVE}#marked_for_destruction?" => "@marked_for_destruction"
     }.freeze
-    READERS.each { |reader, variable| gives reader, TYPE, by: [reader, *WRITERS.fetch(variable)], keeps: variable }
+    # A record has nil in each variable until these have run, so a class of
+    # the app with one of its own, which may leave out super or ask first,
+    # gives no type. becomes copies the answers of the methods to a record
+    # of another class.
+    FIRST = "#{CORE}#initialize"
+    COPIED = { "@new_record" => "#{PERSISTENCE}#new_record?", "@previously_new_record" => "#{PERSISTENCE}#previously_new_record?",
+               "@destroyed" => "#{PERSISTENCE}#destroyed?", "@marked_for_destruction" => "#{AUTOSAVE}#marked_for_destruction?" }.freeze
+    # What else builds a record: only Active Record has methods of the
+    # first two names, and the rest build an object from data.
+    BUILDERS = %w[init_internals init_with_attributes init_with encode_with marshal_load marshal_dump].freeze
+    # A caller of either says itself what new_record? gives.
+    FILLERS = %w[init_with_attributes init_with].freeze
+    READERS.each do |reader, variable|
+      gives reader, TYPE, by: [reader, FIRST, *WRITERS.fetch(variable)].uniq, keeps: variable, calls: [FIRST, *COPIED[variable]], kept_names: BUILDERS,
+        writers: variable == "@new_record" ? FILLERS : []
+    end
     # `!` gives true or false whatever the variables hold.
     gives "#{PERSISTENCE}#persisted?", TYPE, by: ["#{PERSISTENCE}#persisted?"]
     # It gives false, or what destroyed? gives.
     gives "#{PERSISTENCE}#previously_persisted?", TYPE,
-      by: ["#{PERSISTENCE}#previously_persisted?", "#{PERSISTENCE}#destroyed?", *WRITERS.fetch("@destroyed")], keeps: "@destroyed"
+      by: ["#{PERSISTENCE}#previously_persisted?", "#{PERSISTENCE}#new_record?", "#{PERSISTENCE}#destroyed?", FIRST, *WRITERS.fetch("@destroyed")], keeps: "@destroyed",
+      calls: [FIRST, *COPIED.values_at("@new_record", "@destroyed")], kept_names: BUILDERS
 
     # The questions in the order the conformance asks them.
     QUESTIONS = %w[new_record? destroyed? previously_new_record? readonly? marked_for_destruction? persisted? previously_persisted?].freeze

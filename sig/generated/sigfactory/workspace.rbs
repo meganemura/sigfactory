@@ -646,6 +646,15 @@ module Sigfactory
     # : (Hash[String, String], Facts, ?Declarations?) -> Hash[String, String]
     def variables_written: (Hash[String, String], Facts, ?Declarations?) -> Hash[String, String]
 
+    # The method that builds a record from data (contract record_states).
+    RECORD_BUILDER: String
+
+    # The first place of the texts that may fill an object's variables with no
+    # text to name them (Loaders.unnamed).
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> String?
+    def filled_unnamed: (Hash[String, String]) -> String?
+
     # The variables of a view that code may write through the values a view
     # is given, each with the place. Action View writes one for each of its
     # assigns, by the name without the @: `view.assign("tag_builder" => x)`,

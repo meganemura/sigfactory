@@ -33,6 +33,8 @@ module Contracts
       ]
     stands_on "actionpack",
       "lib/action_dispatch/http/request.rb" => [
+        "ActionDispatch::Request#initialize: @request_method    = nil",
+        "ActionDispatch::Request#request_method=: @request_method = set_header(\"REQUEST_METHOD\", request_method)",
         "ActionDispatch::Request#request_method: @request_method ||= check_method(super)",
         "ActionDispatch::Request#check_method: HTTP_METHOD_LOOKUP[name] || raise(ActionController::UnknownHttpMethod, \"\#{name}, accepted HTTP methods are \#{HTTP_METHODS.to_sentence(locale: false)}\")"
       ]
@@ -40,11 +42,13 @@ module Contracts
     # It asks all eight of a request of each verb, and sees that Rails refuses
     # a verb that is no String.
     observed_by "request_verbs_conformance"
-    assumes "nothing replaces == of a String"
+    assumes "nothing replaces == of a String, and no class below String that a request gets for its verb has another"
 
     TYPE = "() -> bool"
     QUESTIONS.each do |question|
-      gives "#{OWNER}##{question}", TYPE, by: ["#{OWNER}##{question}", "ActionDispatch::Request#request_method", "ActionDispatch::Request#check_method"]
+      gives "#{OWNER}##{question}", TYPE, by: ["#{OWNER}##{question}", "ActionDispatch::Request#initialize", "ActionDispatch::Request#request_method", "ActionDispatch::Request#request_method=",
+        "ActionDispatch::Request#check_method"],
+        calls: ["ActionDispatch::Request#request_method"], variables: ["@request_method"]
     end
 
     # What the conformance must see: for the request of each verb, which

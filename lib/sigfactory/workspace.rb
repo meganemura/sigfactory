@@ -1558,6 +1558,11 @@ module Sigfactory
       found.merge!(ahead_of_routes(whole, facts), controller_tests(whole, facts))
       graphql_uses(every, uncompiled, facts, boot, mixed).each { |name, place| found[name] ||= place }
       ClosedWorld.defined_names(definitions, whole, typed.flat_map(&:kept_names).uniq).each { |name, place| found["def #{name}"] = place }
+      # What a record holds comes from its builder, or from data that a text
+      # loads into an object of any class.
+      if typed.any? { _1.kept_names.include?(RECORD_BUILDER) } && (place = filled_unnamed(every.merge(uncompiled)))
+        found["def #{RECORD_BUILDER}"] ||= place
+      end
       makers = typed.reject { _1.makes.empty? }
       sources = every.merge(uncompiled)
       # A line of a class's body that hands a method on by its name made it
@@ -1628,9 +1633,11 @@ module Sigfactory
           found[name] = path if lands.(name, owner)
         end
         # An object that allocate makes holds none of its variables, so a
-        # reader gives nil there. A constant is each class of its name.
+        # reader gives nil there. A constant is each class of its name, or
+        # any class where a text gives the name a value itself.
         Outline.allocated(text).each do |last|
-          owners = last && hierarchy ? hierarchy.parents.keys.select { _1 == last || _1.end_with?("::#{last}") } : [] #: Array[String?]
+          own = last && hierarchy && sources.none? { |_, one| one.match?(/\b#{last}\s*(?:\|\|)?=(?![=~>])|[:"']#{last}\b/) }
+          owners = own && hierarchy ? hierarchy.parents.keys.select { _1 == last || _1.end_with?("::#{last}") } : [] #: Array[String?]
           owners = [nil] if owners.empty?
           readers.each_key do |name|
             found[name] ||= "#{path}, which makes an object with allocate, where no variable is set" if owners.any? { lands.(name, _1) }
@@ -1645,6 +1652,25 @@ module Sigfactory
       end
       uncompiled.each { |path, text| Outline.template_calls(text, writers + readers.keys).each { found[_1] ||= path } }
       found
+    end
+
+    # The method that builds a record from data (contract record_states).
+    RECORD_BUILDER = "init_with" #: String
+
+    # The first place of the texts that may fill an object's variables with no
+    # text to name them (Loaders.unnamed).
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> String?
+    def filled_unnamed(texts)
+      spelled = texts.select { |_, text| text.match?(Loaders::MENTION) }
+      return if spelled.empty?
+
+      owned = texts.each_value.map { Loaders.owned(Prism.parse(_1).value) }.reduce(Set.new, :|) #: Set[String?]
+      spelled.sort.each do |path, text|
+        line = Loaders.unnamed(Prism.parse(text).value, owned)
+        return "#{path}:#{line}" if line
+      end
+      nil
     end
 
     # The variables of a view that code may write through the values a view

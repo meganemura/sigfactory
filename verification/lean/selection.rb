@@ -511,7 +511,9 @@ module VerifiedGeneration
     rows = keys.map do |key, members|
       owner, name = members.first.owner, members.first.name
       deps = members.flat_map do |member|
-        member.by.map do |dep|
+        # A method that the app answered for on the class it is called on
+        # needs no type of its own (Contracts.withdrawn).
+        member.by.reject { Sigfactory::Contracts.asked_there?(member, _1) }.map do |dep|
           keys.key?(dep) ? dep : answered.fetch([member.owner, dep], dep)
         end
       end

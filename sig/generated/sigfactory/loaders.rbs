@@ -62,6 +62,24 @@ module Sigfactory
     # : (Prism::Node?) -> bool
     def self.yaml?: (Prism::Node?) -> bool
 
+    # The first line of a tree where an object of a class of the app may come
+    # to hold variables that no text names: a load of data that builds any
+    # class, or an instance_variable_set of a computed name.
+    # @rbs tree: Prism::Node
+    # @rbs owned: Set[String?]
+    # : (Prism::Node, Set[String?]) -> Integer?
+    def self.unnamed: (Prism::Node, Set[String?]) -> Integer?
+
+    SETTER: String
+
+    # A text with none of these words fills no object so.
+    MENTION: Regexp
+
+    # A name that the text spells is read where it stands, and the setter as
+    # a value may be sent with any name.
+    # : (Prism::Node) -> bool
+    def self.computed?: (Prism::Node) -> bool
+
     # Whether the call writes data with Marshal, which builds no object. The
     # load that reads the data is another call.
     # : (Prism::CallNode) -> bool

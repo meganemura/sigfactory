@@ -18,6 +18,17 @@
         {
           "gem": "activerecord",
           "path": "lib/active_record/core.rb",
+          "key": "ActiveRecord::Core#initialize@0",
+          "bodies": [
+            "36310e78044217e5cab7f0b904fc4369f825cc7138ad93a486966f2437653d46",
+            "a11cfbd20dfc2cc57a2b3d4bf98d683933f458cba788df683081b103a41604ac"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/core.rb",
           "key": "ActiveRecord::Core#init_internals@0",
           "bodies": [
             "691e29227b2e049ed9679b06134abb9e41430a0def0e1c3a64b366c36f9a9c91"
@@ -75,6 +86,7 @@
           "answered_by": null,
           "by": [
             "ActiveRecord::AutosaveAssociation#marked_for_destruction?",
+            "ActiveRecord::Core#initialize",
             "ActiveRecord::Core#init_internals",
             "ActiveRecord::Persistence#becomes",
             "ActiveRecord::AutosaveAssociation#reload",
@@ -82,8 +94,19 @@
           ],
           "registry": null,
           "partial": false,
-          "calls": [],
-          "closed": false
+          "calls": [
+            "ActiveRecord::Core#initialize",
+            "ActiveRecord::AutosaveAssociation#marked_for_destruction?"
+          ],
+          "closed": false,
+          "kept_names": [
+            "init_internals",
+            "init_with_attributes",
+            "init_with",
+            "encode_with",
+            "marshal_load",
+            "marshal_dump"
+          ]
         }
       ],
       "guards": [],
@@ -113,6 +136,17 @@
           "key": "ActiveRecord::Core#readonly?@0",
           "bodies": [
             "0c315cd65f1149fe10abd37865901f58c7756f4629e7dfd5e31d5a87b180c0ad"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/core.rb",
+          "key": "ActiveRecord::Core#initialize@0",
+          "bodies": [
+            "36310e78044217e5cab7f0b904fc4369f825cc7138ad93a486966f2437653d46",
+            "a11cfbd20dfc2cc57a2b3d4bf98d683933f458cba788df683081b103a41604ac"
           ],
           "where_loaded": false,
           "where_written": false
@@ -156,13 +190,24 @@
           "answered_by": null,
           "by": [
             "ActiveRecord::Core#readonly?",
+            "ActiveRecord::Core#initialize",
             "ActiveRecord::Core#init_internals",
             "ActiveRecord::Core#readonly!"
           ],
           "registry": null,
           "partial": false,
-          "calls": [],
-          "closed": false
+          "calls": [
+            "ActiveRecord::Core#initialize"
+          ],
+          "closed": false,
+          "kept_names": [
+            "init_internals",
+            "init_with_attributes",
+            "init_with",
+            "encode_with",
+            "marshal_load",
+            "marshal_dump"
+          ]
         }
       ],
       "guards": [],
@@ -192,6 +237,17 @@
           "key": "ActiveRecord::Persistence#destroyed?@0",
           "bodies": [
             "763dac80b792a8c4f335dfeaacca149032e7799903468ba4ad8a6b846967ce13"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/core.rb",
+          "key": "ActiveRecord::Core#initialize@0",
+          "bodies": [
+            "36310e78044217e5cab7f0b904fc4369f825cc7138ad93a486966f2437653d46",
+            "a11cfbd20dfc2cc57a2b3d4bf98d683933f458cba788df683081b103a41604ac"
           ],
           "where_loaded": false,
           "where_written": false
@@ -287,6 +343,7 @@
           "answered_by": null,
           "by": [
             "ActiveRecord::Persistence#destroyed?",
+            "ActiveRecord::Core#initialize",
             "ActiveRecord::Core#init_internals",
             "ActiveRecord::Core#initialize_dup",
             "ActiveRecord::Persistence#delete",
@@ -297,8 +354,19 @@
           ],
           "registry": null,
           "partial": false,
-          "calls": [],
-          "closed": false
+          "calls": [
+            "ActiveRecord::Core#initialize",
+            "ActiveRecord::Persistence#destroyed?"
+          ],
+          "closed": false,
+          "kept_names": [
+            "init_internals",
+            "init_with_attributes",
+            "init_with",
+            "encode_with",
+            "marshal_load",
+            "marshal_dump"
+          ]
         }
       ],
       "guards": [],
@@ -440,7 +508,10 @@
           "statement": null,
           "reads": null,
           "reaches": "@new_record",
-          "writers": [],
+          "writers": [
+            "init_with_attributes",
+            "init_with"
+          ],
           "generator": null,
           "expands": null,
           "answered_by": null,
@@ -458,8 +529,19 @@
           ],
           "registry": null,
           "partial": false,
-          "calls": [],
-          "closed": false
+          "calls": [
+            "ActiveRecord::Core#initialize",
+            "ActiveRecord::Persistence#new_record?"
+          ],
+          "closed": false,
+          "kept_names": [
+            "init_internals",
+            "init_with_attributes",
+            "init_with",
+            "encode_with",
+            "marshal_load",
+            "marshal_dump"
+          ]
         }
       ],
       "guards": [],
@@ -545,6 +627,17 @@
           "key": "ActiveRecord::Persistence#previously_new_record?@0",
           "bodies": [
             "8d464cb113186831d28736aaafe9597bd0ecb36fa21a9471cb9237b482960ab9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/core.rb",
+          "key": "ActiveRecord::Core#initialize@0",
+          "bodies": [
+            "36310e78044217e5cab7f0b904fc4369f825cc7138ad93a486966f2437653d46",
+            "a11cfbd20dfc2cc57a2b3d4bf98d683933f458cba788df683081b103a41604ac"
           ],
           "where_loaded": false,
           "where_written": false
@@ -681,6 +774,7 @@
           "answered_by": null,
           "by": [
             "ActiveRecord::Persistence#previously_new_record?",
+            "ActiveRecord::Core#initialize",
             "ActiveRecord::Core#init_internals",
             "ActiveRecord::Core#initialize_dup",
             "ActiveRecord::Persistence#init_internals",
@@ -695,8 +789,19 @@
           ],
           "registry": null,
           "partial": false,
-          "calls": [],
-          "closed": false
+          "calls": [
+            "ActiveRecord::Core#initialize",
+            "ActiveRecord::Persistence#previously_new_record?"
+          ],
+          "closed": false,
+          "kept_names": [
+            "init_internals",
+            "init_with_attributes",
+            "init_with",
+            "encode_with",
+            "marshal_load",
+            "marshal_dump"
+          ]
         }
       ],
       "guards": [],
@@ -733,9 +838,30 @@
         {
           "gem": "activerecord",
           "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence#new_record?@0",
+          "bodies": [
+            "dda47dd0c51982093bd171a5aed35d329f095a8f60354bc043c282886e11c7ee"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
           "key": "ActiveRecord::Persistence#destroyed?@0",
           "bodies": [
             "763dac80b792a8c4f335dfeaacca149032e7799903468ba4ad8a6b846967ce13"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/core.rb",
+          "key": "ActiveRecord::Core#initialize@0",
+          "bodies": [
+            "36310e78044217e5cab7f0b904fc4369f825cc7138ad93a486966f2437653d46",
+            "a11cfbd20dfc2cc57a2b3d4bf98d683933f458cba788df683081b103a41604ac"
           ],
           "where_loaded": false,
           "where_written": false
@@ -831,7 +957,9 @@
           "answered_by": null,
           "by": [
             "ActiveRecord::Persistence#previously_persisted?",
+            "ActiveRecord::Persistence#new_record?",
             "ActiveRecord::Persistence#destroyed?",
+            "ActiveRecord::Core#initialize",
             "ActiveRecord::Core#init_internals",
             "ActiveRecord::Core#initialize_dup",
             "ActiveRecord::Persistence#delete",
@@ -842,8 +970,20 @@
           ],
           "registry": null,
           "partial": false,
-          "calls": [],
-          "closed": false
+          "calls": [
+            "ActiveRecord::Core#initialize",
+            "ActiveRecord::Persistence#new_record?",
+            "ActiveRecord::Persistence#destroyed?"
+          ],
+          "closed": false,
+          "kept_names": [
+            "init_internals",
+            "init_with_attributes",
+            "init_with",
+            "encode_with",
+            "marshal_load",
+            "marshal_dump"
+          ]
         }
       ],
       "guards": [],

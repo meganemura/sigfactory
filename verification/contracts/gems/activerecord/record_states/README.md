@@ -17,6 +17,14 @@ One type for each question (`gives`).
 A model that defines one of these methods itself declares it in its own skeleton, which hides the module's.
 A file of the application that writes one of the variables on an object that is not plain keeps that question untyped.
 
+These keep the questions that read a variable untyped too, since a record may hold nil then:
+
+- A class of records with an `initialize` of its own. It may leave out `super`, or ask before it.
+- A def in the application of `init_internals`, `init_with_attributes`, `init_with`, `encode_with`, `marshal_load`, or `marshal_dump`, and a call of `init_with` or `init_with_attributes` for `new_record?`.
+- A constant that a text gives a value itself, asked for `allocate`.
+
+`becomes` copies the answers of `new_record?`, `previously_new_record?`, `destroyed?`, and `marked_for_destruction?` to a record of another class. So a class with its own def of one of them keeps that question untyped on every record, and `previously_persisted?` with it.
+
 ## What it stands on
 
 - The marker lines of `stands_on`, and the reviewed bodies of the defs that hold them.
