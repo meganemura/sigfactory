@@ -177,8 +177,8 @@ not measured
 not measured: {1!}
 計測なし: {1}
 
-This build did not measure every app. The numbers of {1} are from an earlier build.
-今回は計れなかったアプリがあります。{1} の数字は、前回までの計測のものです。
+The numbers of each app are from its last whole measurement: {1}.
+各アプリの数字は、最後まで終わった計測のうち、いちばん新しいものです: {1}。
 
 Class or value also counts a parameter shown to take any value (<code>top</code>). An interface names only the methods a value needs. <code>void</code> says that no caller reads the result.
 「クラスか値」には、どんな値でも受け取るとわかった引数(<code>top</code>)も入ります。インターフェースは、値に必要なメソッドだけを書いた型です。<code>void</code> は、返り値をだれも使っていないという意味です。
@@ -203,9 +203,6 @@ Total
 
 Calls
 呼び出し
-
-Measured in an earlier build<br>{1}
-前回までの計測<br>{1}
 
 Measured<br>{1}
 計測<br>{1}

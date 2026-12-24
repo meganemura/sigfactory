@@ -143,15 +143,15 @@ class ProgressTest < Minitest::Test
     assert_includes Dashboard.applications([], []), "Not measured"
   end
 
-  def test_missing_sample_file_is_not_measured
+  def test_an_app_with_no_sample_is_not_measured
     Dir.mktmpdir do |dir|
       history = File.join(dir, "kpi.jsonl")
       reviews = File.join(dir, "review.json")
-      samples = File.join(dir, "samples")
+      samples = File.join(dir, "generation.jsonl")
       out = File.join(dir, "site")
       File.write(history, "")
       File.write(reviews, '{"pending":[]}')
-      FileUtils.mkdir_p(samples)
+      File.write(samples, "")
       script = File.expand_path("dashboard.rb", __dir__)
       assert system("ruby", script, history, out, reviews, samples)
       html = File.read(File.join(out, "index.html"))
