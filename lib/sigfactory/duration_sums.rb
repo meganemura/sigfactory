@@ -62,6 +62,9 @@ module Sigfactory
     COUNTED = (WHOLE | %w[Float Rational nil]).freeze #: Set[String]
     LETTER = /\A[A-Z]\w*\(\d+\)\z/ #: Regexp
 
+    # The nodes that give a local a value.
+    LOCAL = /\APrism::LocalVariable\w*(?:Write|Target)Node\z/ #: Regexp
+
     WRITER = /\A([a-z_]\w*)=\z/ #: Regexp
 
     NO_OVERLOAD = /\ACannot find compatible overloading of method `([^`]+)` of type `(.+)`/ #: Regexp
@@ -100,14 +103,73 @@ module Sigfactory
         reader = reads && why.nil? ? reader(node, scope) : nil
         line, why = node.location.start_line, "it reads `#{reader}`, which is given an ActiveSupport::Duration that Ruby's signatures do not know of," if reader && given.include?(reader)
         next unless line && why
-        next if scope.is_a?(Prism::DefNode) ? defs.key?(scope.location.start_line) : lines.include?(line)
-
-        defs[scope.location.start_line] = "#{why} on line #{line}" if scope.is_a?(Prism::DefNode)
-        NextValues.carriers(scope, scope, lines)
         lines << line
+        unless scope.is_a?(Prism::DefNode)
+          carried(scope, node, lines)
+          next
+        end
+        next if defs.key?(scope.location.start_line)
+
+        defs[scope.location.start_line] = "#{why} on line #{line}"
+        NextValues.carriers(scope, scope, lines)
       end
       NextValues::Found.new(defs: defs, lines: lines)
     end
+
+    # Adds the lines of a class body or of a file that may carry the value of
+    # the node. A statement there with no local of its own, as most tests are,
+    # hands a value on only through what stands around the node: the calls it
+    # is given to, and the write that keeps the last of them. Any other body
+    # is held whole.
+    # @rbs scope: Prism::Node
+    # @rbs node: Prism::Node
+    # @rbs lines: Set[Integer]
+    #: (Prism::Node, Prism::Node, Set[Integer]) -> void
+    def self.carried(scope, node, lines)
+      around = [node] #: Array[Prism::Node]
+      parents = {}.compare_by_identity #: Hash[Prism::Node, Prism::Node]
+      inside = [scope] #: Array[Prism::Node]
+      inside.each do |each|
+        each.compact_child_nodes.each do |child|
+          next if NextValues::SCOPES.any? { child.is_a?(_1) }
+
+          parents[child] = each
+          inside << child
+        end
+      end
+      while (parent = parents[around.last])
+        around << parent
+      end
+      at = around.rindex { _1.is_a?(Prism::StatementsNode) }
+      statement = around[at - 1] if at&.positive?
+      return NextValues.carriers(scope, scope, lines) if statement.nil? || locals?(statement)
+
+      queue = [statement] #: Array[Prism::Node]
+      queue.each do |each|
+        lines << each.location.start_line if NextValues::CARRIERS.any? { each.is_a?(_1) }
+        on_way = around.any? { _1.equal?(each) }
+        each.compact_child_nodes.each do |child|
+          next if NextValues::SCOPES.any? { child.is_a?(_1) }
+          next if on_way && (each.is_a?(Prism::StatementsNode) || each.is_a?(Prism::BlockNode) || child.is_a?(Prism::BlockNode)) && around.none? { _1.equal?(child) }
+
+          queue << child
+        end
+      end
+    end
+    private_class_method :carried
+
+    # Whether the statement writes a local, or holds a block that takes a
+    # value.
+    # @rbs statement: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.locals?(statement)
+      nodes = [statement] #: Array[Prism::Node]
+      nodes.any? do |node|
+        nodes.concat(node.compact_child_nodes.reject { |child| NextValues::SCOPES.any? { child.is_a?(_1) } })
+        node.class.name.to_s.match?(LOCAL) || ((node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode)) && !node.parameters.nil?)
+      end
+    end
+    private_class_method :locals?
 
     # Whether the node adds to a variable or a reader that may hold a Date
     # what may be a Duration.

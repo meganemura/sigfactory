@@ -34,6 +34,22 @@ class DurationSumsTest < Minitest::Test
     assert held?([call("sum", "::Array[untyped]", "::Date", reached: ["::Enumerable#sum"])], body: "v.sum(w)")
   end
 
+  # The lines that hold a value where `now + 1.hour` stands on the line.
+  def lines_of(text, line)
+    Sums.scan(text, [call("+", "::Time", LENGTH, reached: ["::Time#+"], line:)], Set.new, timed: true, library: ->(name) { name == "Time" }).lines.sort
+  end
+
+  def test_a_statement_of_a_class_body_hands_a_value_to_what_stands_around_it
+    text = "class CartTest\n  test \"a\" do\n    clock.stub(:now, now + 1.hour) do\n      cart.ship(user)\n    end\n    cart.pack(user)\n  end\n  test \"b\" do\n    cart.ship(user)\n  end\nend\n"
+    assert_equal [2, 3], lines_of(text, 3)
+    given = text.sub("clock.stub(:now, now + 1.hour) do", "clock.at(now + 1.hour) do |time|")
+    assert_equal [2, 3, 4, 6, 8, 9], lines_of(given, 3)
+    kept = text.sub("cart.pack(user)", "at = now + 1.hour")
+    assert_equal [2, 3, 4, 6, 8, 9], lines_of(kept, 6)
+    written = text.sub("cart.pack(user)", "@at = cart.at(\n      user,\n      now + 1.hour).then_ship(user)")
+    assert_equal [2, 6, 7, 8], lines_of(written, 8)
+  end
+
   # The checker gives no call for `v += w`.
   def test_a_write_that_adds
     assert held?([], body: "v += w", dated: Set[2])
