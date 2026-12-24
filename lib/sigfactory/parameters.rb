@@ -97,7 +97,8 @@ module Sigfactory
     #
     # A "published" name is one a `public` or `protected` names, so a call on
     # any receiver may reach the method it makes callable there, nil where
-    # the text does not give it. A "block" name is one a call with no
+    # the text does not give it. A "hides" name is a def of the app's own
+    # that takes the place of `private` or its kind. A "block" name is one a call with no
     # receiver, or on self, writes in a block: the checker reads it on the
     # self of the code around, and instance_eval may run it on another. It
     # is "iterated" where only calls of KEEPERS take the blocks around it,
@@ -481,7 +482,7 @@ module Sigfactory
           next typed.map { Decision.new(owner: method.owner, method: method.name, parameter: _1.name.to_s, type: nil, reason: reason) }
         end
 
-        types(method, reaching(method, by_name), loose: loose(method, by_name), defaults:, public: true).map do |parameter, (type, why)|
+        types(method, reaching(method, by_name), loose: loose(method, by_name, all), defaults:, public: true).map do |parameter, (type, why)|
           Decision.new(owner: method.owner, method: method.name, parameter: parameter, type: type, reason: why)
         end
       end
@@ -605,6 +606,9 @@ module Sigfactory
         spelled = named.how == "symbol" ? ":#{bare}" : "\"#{bare}\""
         return "#{spelled} at #{named.path}:#{named.line} names it, and something may call it by that name, #{left}"
       end
+      hides = names.said(%w[hides]).first
+      return "the def of #{hides.name} at #{hides.path}:#{hides.line} may call the names it is given, #{left}" if hides
+
       callers = method.callers.to_set
       dynamic = names.said(%w[dynamic public]).find { callers.include?(_1.owner.to_s) && accepts?(method, _1.passes) }
       return "a call at #{dynamic.path}:#{dynamic.line} names the method it calls at run time, #{left}" if dynamic
@@ -619,7 +623,7 @@ module Sigfactory
       ran = through_super(method, names) || in_a_string(method, names) || in_part(method, names) || joined(method, names, open: true)
       return "#{ran}, #{left}" if ran
 
-      "no call the checker read reaches it, #{left}" if reaching(method, by_name).empty? && loose(method, by_name).empty?
+      "no call the checker read reaches it, #{left}" if reaching(method, by_name).empty? && loose(method, by_name, names).empty?
     end
 
     # Why a library may run the method by a name that it joins, so that no
@@ -677,15 +681,37 @@ module Sigfactory
     # The calls of the name that may reach the method, though the checker
     # does not say what they reach: the receiver has no type, or one that
     # names no class. Ruby matches the arguments before the body runs, so a
-    # call whose arguments do not fit passes nothing.
+    # call whose arguments do not fit passes nothing. A call with no receiver
+    # in a block is one of them too: the checker reads it on the self of the
+    # code around, and the block may run on another object.
     # @rbs method: Method
     # @rbs by_name: Hash[String, Array[Call]]
-    #: (Method, Hash[String, Array[Call]]) -> Array[Call]
-    def self.loose(method, by_name)
-      by_name.fetch(called_as(method), []).select do |call|
+    # @rbs names: Names
+    #: (Method, Hash[String, Array[Call]], Names) -> Array[Call]
+    def self.loose(method, by_name, names)
+      calls = by_name.fetch(called_as(method), [])
+      return [] if calls.empty?
+
+      moved = moved_places(called_as(method), names)
+      target = target(method)
+      calls.select do |call|
         open = call.kind != "typed" || call.reached.empty? || call.reached.any? { _1[/\A(.+?)[#.][^#.]*\z/, 1].to_s.split("::").last.to_s.start_with?("_") }
+        open ||= (call.receiver.nil? || call.receiver == "self") && moved.include?([call.path, call.line]) && !call.reached.include?(target)
         open && takes?(method, call)
       end
+    end
+
+    # The lines where a block that may run on another object calls the name on
+    # self.
+    # @rbs bare: String
+    # @rbs names: Names
+    #: (String, Names) -> Set[[String, Integer]]
+    def self.moved_places(bare, names)
+      moving = names.said(%w[defines]).filter_map(&:name).to_set
+      names.spelled(%w[block iterated], [bare]).filter_map do |name|
+        place = [name.path, name.line] #: [String, Integer]
+        place if name.how == "block" || name.around.any? { moving.include?(_1) }
+      end.to_set
     end
 
     # The same for a private method, which only a call on self reaches, and
@@ -1475,6 +1501,8 @@ module Sigfactory
       # A `private` of the app's own may leave a method public.
       if node.is_a?(Prism::DefNode) && VISIBILITY.include?(node.name.to_s)
         found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: "published", passes: nil, around: [])
+        # It gets the names that it is given, and may call them.
+        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: node.name.to_s, how: "hides", passes: nil, around: [])
       end
       if node.is_a?(Prism::DefNode)
         frame = frame.with(kind: node.receiver || frame.name ? "loose" : frame.kind, name: node.name.to_s)

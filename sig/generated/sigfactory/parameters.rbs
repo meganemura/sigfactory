@@ -93,7 +93,8 @@ module Sigfactory
     #
     # A "published" name is one a `public` or `protected` names, so a call on
     # any receiver may reach the method it makes callable there, nil where
-    # the text does not give it. A "block" name is one a call with no
+    # the text does not give it. A "hides" name is a def of the app's own
+    # that takes the place of `private` or its kind. A "block" name is one a call with no
     # receiver, or on self, writes in a block: the checker reads it on the
     # self of the code around, and instance_eval may run it on another. It
     # is "iterated" where only calls of KEEPERS take the blocks around it,
@@ -513,11 +514,21 @@ module Sigfactory
     # The calls of the name that may reach the method, though the checker
     # does not say what they reach: the receiver has no type, or one that
     # names no class. Ruby matches the arguments before the body runs, so a
-    # call whose arguments do not fit passes nothing.
+    # call whose arguments do not fit passes nothing. A call with no receiver
+    # in a block is one of them too: the checker reads it on the self of the
+    # code around, and the block may run on another object.
     # @rbs method: Method
     # @rbs by_name: Hash[String, Array[Call]]
-    # : (Method, Hash[String, Array[Call]]) -> Array[Call]
-    def self.loose: (Method, Hash[String, Array[Call]]) -> Array[Call]
+    # @rbs names: Names
+    # : (Method, Hash[String, Array[Call]], Names) -> Array[Call]
+    def self.loose: (Method, Hash[String, Array[Call]], Names) -> Array[Call]
+
+    # The lines where a block that may run on another object calls the name on
+    # self.
+    # @rbs bare: String
+    # @rbs names: Names
+    # : (String, Names) -> Set[[String, Integer]]
+    def self.moved_places: (String, Names) -> Set[[ String, Integer ]]
 
     # The same for a private method, which only a call on self reaches, and
     # for initialize, which a new on a value of no known class may run.
