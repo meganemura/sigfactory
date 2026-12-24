@@ -37,10 +37,14 @@ module Sigfactory
     def self.reasons: (Hash[String, String], Array[Redefined::Definition], Set[String]?) -> Hash[[ String, Integer ], String]
 
     # The last names of the modules that the texts read only to mix them into
-    # a class that stands there, or into Object at the top of a text.
+    # a class that stands there, or into Object at the top of a text. alone
+    # asks for the ones that go into Object and nowhere else: a class that a
+    # test opens to mix one in finds it ahead of what it inherits, and the
+    # booted app does not show it there.
     # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> Set[String]
-    def self.behind: (Hash[String, String]) -> Set[String]
+    # @rbs alone: bool
+    # : (Hash[String, String], ?alone: bool) -> Set[String]
+    def self.behind: (Hash[String, String], ?alone: bool) -> Set[String]
 
     # The name that the text writes for the class or module around each def,
     # by its path and offset. Redefined gives a def no owner where that name
@@ -79,13 +83,15 @@ module Sigfactory
     # no text gives another class or a module, or the one whose body holds the call. The
     # call is a statement of that body, or of the top of a text: one in a def
     # runs after the signatures are read. root asks for the ones that the top
-    # of a text mixes into Object by an include or an extend with no receiver.
+    # of a text mixes into Object by an include or an extend with no receiver,
+    # and stand for the ones of a class.
     # @rbs trees: Hash[String, Prism::Node]
     # @rbs renamed: Array[String]
     # @rbs any: Set[String]?
     # @rbs root: bool
-    # : (Hash[String, Prism::Node], Array[String], Set[String]?, ?root: bool) -> Set[String]
-    def self.placed: (Hash[String, Prism::Node], Array[String], Set[String]?, ?root: bool) -> Set[String]
+    # @rbs stand: bool
+    # : (Hash[String, Prism::Node], Array[String], Set[String]?, ?root: bool, ?stand: bool) -> Set[String]
+    def self.placed: (Hash[String, Prism::Node], Array[String], Set[String]?, ?root: bool, ?stand: bool) -> Set[String]
 
     # @rbs receiver: Prism::Node?
     # @rbs place: Symbol?
