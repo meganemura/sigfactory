@@ -5,3 +5,4 @@
 - `words.pop.upcase` behind `if words.any?` or in `until words.empty?`, and what is picked from a list that another one gives, as in `words.map(&:size).max_by { |size| size }` behind `return if words.empty?`, are no longer reported as nil either.
 - `line.split.map { |word| word[0].upcase }` is no longer reported: `split` with no argument leaves no text empty, and neither do `lines`, `chars`, and `reject(&:empty?)`. With `split(",")` alone it stays reported.
 - `year, month = found.captures` and `year, month = found.captures.map(&:to_i)`, behind a match of a literal pattern that always fills its groups, are no longer nil either.
+- What `max_by`, `first`, and the like pick from a list or a hash that is written out with something in it is there: `prices = { "a" => 1 }` and then `prices.min_by { |_, price| price }.first`, and a frozen constant `SIZES = { "s" => 1 }.freeze`.

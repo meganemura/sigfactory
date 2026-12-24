@@ -139,6 +139,25 @@ module Sigfactory
     # : (Array[Prism::Node], Prism::CallNode, String) -> bool
     def settled?: (Array[Prism::Node], Prism::CallNode, String) -> bool
 
+    # Whether the value is picked from a list or a hash that is written out
+    # with something in it, there or in the one line that gives the local, or
+    # in a frozen constant of the file.
+    # @rbs path: Array[Prism::Node]
+    # @rbs value: Prism::CallNode
+    # @rbs file: String
+    # : (Array[Prism::Node], Prism::CallNode, String) -> bool
+    def literal?: (Array[Prism::Node], Prism::CallNode, String) -> bool
+
+    # The value of a constant that the file writes once.
+    # @rbs name: Symbol
+    # @rbs file: String
+    # : (Symbol, String) -> Prism::Node?
+    def constant: (Symbol, String) -> Prism::Node?
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def filled?: (Prism::Node?) -> bool
+
     # Whether the value is a slice of what a block is given, from a list whose
     # texts are all long enough: `line.split.map { |word| word[0].upcase }`.
     # @rbs path: Array[Prism::Node]

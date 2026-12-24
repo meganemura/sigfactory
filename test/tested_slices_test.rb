@@ -4,7 +4,8 @@ require "test_helper"
 
 # A slice of a text or a list behind a test that says how long it is, and what
 # is taken from a list or handed on behind a test of the same value. A line marked wrong can meet a
-# nil, or names a method that nothing answers; each other one cannot.
+# nil, or names a method that nothing answers; each other one cannot, but for
+# one that says so.
 class TestedSlicesTest < Minitest::Test
   LABEL = <<~'RUBY'
     class Label
@@ -535,6 +536,44 @@ class TestedSlicesTest < Minitest::Test
           x.upcase + y.upcase
         end
       end
+
+      SIZES = { "s" => 1, "m" => 2 }.freeze
+      COLORS = %w[a bb].freeze
+      LOOSE = %w[a bb]
+
+      def listed_a = SIZES.max_by { |_, n| n }.first.upcase
+      def listed_b = COLORS.max_by(&:size).upcase
+      def listed_c = LOOSE.max_by(&:size).upcase # wrong
+      def listed_d = [1, 2].map(&:to_s).max_by(&:size).upcase
+      def listed_e(text)
+        prices = { "a" => 1, "b" => 2 }
+        prices.min_by { |_, v| v }.first.upcase
+        prices.clear
+        prices.min_by { |_, v| v }.first.upcase # wrong
+      end
+
+      def listed_f(text)
+        words = ["#{text}", "b"]
+        File.basename(words.max_by(&:size))
+        words.max_by(&:size).upcsae # wrong
+      end
+
+      def listed_g(text)
+        list = ["#{text}", "b"].select { |w| w.size > 2 }
+        list.max_by(&:size).upcase # wrong
+      end
+
+      def listed_h(text)
+        words = "#{text}".split(",")
+        ["b", *words].max_by(&:size).upcase
+        [*words].max_by(&:size).upcase # wrong
+      end
+
+      def listed_i(text)
+        words = "#{text}".split(",")
+        words = ["a"] if words.empty?
+        words.max_by(&:size).upcase # said, though the line above fills it: wrong
+      end
     end
   RUBY
 
@@ -543,12 +582,13 @@ class TestedSlicesTest < Minitest::Test
       root = File.realpath(dir)
       { "labels.gemspec" => "Gem::Specification.new { |s| s.name = %(labels) }",
         "Steepfile" => "target :lib do\n  signature \"sig\"\n  check \"lib\"\nend\n",
+        "sig/label.rbs" => "class Label\n  SIZES: Hash[String, Integer]\n  COLORS: Array[String]\n  LOOSE: Array[String]\nend\n",
         "lib/label.rb" => LABEL }.each { |path, text| Probe.write(root, path, text) }
       status, out, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, status, out + err
       _, out, err = Shop.sigfactory(root, "check", "--no-baseline")
       lines = LABEL.lines
-      assert_equal lines.each_index.select { lines[_1].include?("# wrong") }.map { [_1 + 1, lines[_1].strip] },
+      assert_equal lines.each_index.select { lines[_1].match?(/#.*\bwrong$/) }.map { [_1 + 1, lines[_1].strip] },
                    out.scan(/label\.rb:(\d+):\d+: \[error\]/).map { [Integer(_1[0]), lines[Integer(_1[0]) - 1].strip] }.uniq, out + err
     end
   end

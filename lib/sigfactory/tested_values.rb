@@ -177,7 +177,48 @@ module Sigfactory
     # @rbs file: String
     #: (Array[Prism::Node], Prism::CallNode, String) -> bool
     def settled?(path, value, file)
-      Conditions.holding(path).any? { |held| !held.outside && settles?(held, value, file) && !between(path, held.test, value).any? { changes?(_1, value, file) } } || found?(path, value, file) || chosen?(path, value, file) || drawn?(path, value, file)
+      Conditions.holding(path).any? { |held| !held.outside && settles?(held, value, file) && !between(path, held.test, value).any? { changes?(_1, value, file) } } || found?(path, value, file) || chosen?(path, value, file) || drawn?(path, value, file) || literal?(path, value, file)
+    end
+
+    # Whether the value is picked from a list or a hash that is written out
+    # with something in it, there or in the one line that gives the local, or
+    # in a frozen constant of the file.
+    # @rbs path: Array[Prism::Node]
+    # @rbs value: Prism::CallNode
+    # @rbs file: String
+    #: (Array[Prism::Node], Prism::CallNode, String) -> bool
+    def literal?(path, value, file)
+      list = source(value.receiver, file)
+      case list
+      when Prism::ArrayNode, Prism::HashNode then filled?(list) && picked?(value, file)
+      when Prism::LocalVariableReadNode
+        given = written(path, list)&.last
+        !given.nil? && filled?(given) && picked?(value, file) && between(path, given, value).none? { changes?(_1, value, file) }
+      when Prism::ConstantReadNode
+        given = constant(list.name, file)
+        given.is_a?(Prism::CallNode) && given.name == :freeze && filled?(given.receiver) && picked?(value, file)
+      else false
+      end
+    end
+
+    # The value of a constant that the file writes once.
+    # @rbs name: Symbol
+    # @rbs file: String
+    #: (Symbol, String) -> Prism::Node?
+    def constant(name, file)
+      program = @trees[file] or return
+      writes = [] #: Array[Prism::ConstantWriteNode]
+      each(program) { writes << _1 if _1.is_a?(Prism::ConstantWriteNode) && _1.name == name }
+      writes.first&.value if writes.one?
+    end
+
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def filled?(node)
+      case node
+      when Prism::ArrayNode, Prism::HashNode then node.elements.any? { !_1.is_a?(Prism::SplatNode) && !_1.is_a?(Prism::AssocSplatNode) }
+      else false
+      end
     end
 
     # Whether the value is a slice of what a block is given, from a list whose
