@@ -259,6 +259,12 @@ module Sigfactory
     # def there, or a define_method in blocks that keep self, defines on it
     # whatever the kind, and unnamed says that the node is in a define_method
     # whose name the text does not give.
+    #
+    # steady says that self is the class around: the body itself, or a method
+    # of its own, there or in the ClassMethods of a module, and in a block that
+    # a list there runs, which rest names where it is what `*names` takes. The
+    # block of a define_method there runs on the objects of the class, and
+    # objects is the class or the module.
     class Frame < Data
       attr_reader kind(): String
 
@@ -272,12 +278,18 @@ module Sigfactory
 
       attr_reader unnamed(): bool
 
-      def self.new: (String kind, String? name, bool sure, Hash[Prism::Node, Array[String]] data, String? on, bool unnamed) -> instance
-                  | (kind: String, name: String?, sure: bool, data: Hash[Prism::Node, Array[String]], on: String?, unnamed: bool) -> instance
+      attr_reader steady(): bool
 
-      def self.members: () -> [ :kind, :name, :sure, :data, :on, :unnamed ]
+      attr_reader rest(): Symbol?
 
-      def members: () -> [ :kind, :name, :sure, :data, :on, :unnamed ]
+      attr_reader objects(): String?
+
+      def self.new: (String kind, String? name, bool sure, Hash[Prism::Node, Array[String]] data, String? on, bool unnamed, bool steady, Symbol? rest, String? objects) -> instance
+                  | (kind: String, name: String?, sure: bool, data: Hash[Prism::Node, Array[String]], on: String?, unnamed: bool, steady: bool, rest: Symbol?, objects: String?) -> instance
+
+      def self.members: () -> [ :kind, :name, :sure, :data, :on, :unnamed, :steady, :rest, :objects ]
+
+      def members: () -> [ :kind, :name, :sure, :data, :on, :unnamed, :steady, :rest, :objects ]
     end
 
     # What was decided for one parameter: its type, or nil with the reason.
@@ -853,6 +865,14 @@ module Sigfactory
     # : (Array[Facts::Parameter], Call) -> Hash[String, Array[String]]
     def self.beyond: (Array[Facts::Parameter], Call) -> Hash[String, Array[String]]
 
+    # The names, where a send of a computed name in a module whose methods may
+    # run on an object that no text shows to hold it (`shelf.include(Priced)`
+    # in a def) counts for every object.
+    # @rbs names: Array[Name]
+    # @rbs unseen: ^(String) -> bool -- whether a module, by its name, is such a one
+    # : (Array[Name], ^(String) -> bool) -> Array[Name]
+    def self.held_by_anyone: (Array[Name], ^(String) -> bool) -> Array[Name]
+
     # The names with the ones that the texts settle in their place: what each
     # caller writes for a send, and what the code of a string calls once the
     # callers' names stand in it. A send on another receiver is no name of
@@ -999,6 +1019,29 @@ module Sigfactory
     # @rbs frame: Frame
     # : (Prism::CallNode, Frame) -> Frame
     def self.block_frame: (Prism::CallNode, Frame) -> Frame
+
+    # The frame of a call's block with what self is there: the same as around
+    # it where a list runs the block, and an object of the class around where
+    # define_method makes a method of it.
+    # @rbs call: Prism::CallNode
+    # @rbs inner: Frame -- as block_frame gives it
+    # @rbs frame: Frame -- the one of the call
+    # @rbs owner: String?
+    # : (Prism::CallNode, Frame, Frame, String?) -> Frame
+    def self.running: (Prism::CallNode, Frame, Frame, String?) -> Frame
+
+    # Whether a value is an array for sure: one written out, or the rest of
+    # the arguments, as it is or with some calls that give another array.
+    # @rbs node: Prism::Node?
+    # @rbs rest: Symbol?
+    # : (Prism::Node?, Symbol?) -> bool
+    def self.list?: (Prism::Node?, Symbol?) -> bool
+
+    # The name of the parameter that takes the rest of the arguments, where
+    # nothing in the def writes it again.
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> Symbol?
+    def self.rest_of: (Prism::DefNode) -> Symbol?
 
     # Whether the module's body extends Active Support's Concern.
     # @rbs node: Prism::ModuleNode

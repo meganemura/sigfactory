@@ -4971,7 +4971,7 @@ module Sigfactory
       every, unread = framed(texts, apart, facts)
       by_name = binding_writer(every, unread, facts)
       seen_sends = sends_seen(every.merge(unseen), by_name, outside)
-      names = Parameters.settled(names, seen_sends)
+      names = Parameters.held_by_anyone(Parameters.settled(names, seen_sends), held_unseen)
       page_names = page_names.flat_map { |name| seen_sends.names.key?([name.path, name.line]) && %w[dynamic public].include?(name.how) ? page_names.take(0) : [name] }
       all = every.merge(unseen)
       renamed = Elsewhere.renamed(all)

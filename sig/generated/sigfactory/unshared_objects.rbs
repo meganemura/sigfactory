@@ -634,8 +634,26 @@ module Sigfactory
     # Whether a node stands in a body that says nothing of the family: of a
     # class outside it, or of a module that none of its classes mixes in and
     # no text mixes into every object. A concern's blocks count with it.
+    #
+    # A call in a method that define_method makes of the class around it, in
+    # the body or in a method of the class itself, runs on that class's
+    # objects, so it counts with the class too.
     # : (Source, Prism::Node) -> bool
     def stands_outside?: (Source, Prism::Node) -> bool
+
+    # The blocks and the def around a node that keep self the class, where the
+    # node is straight in a method that a define_method on self makes of it:
+    # that block, the blocks that an array runs around it, and the def of the
+    # class's own, there or in its concern's ClassMethods. nil where something
+    # else stands between, since another self may run it.
+    # : (Source, Prism::Node) -> Array[Prism::Node]?
+    def made_method: (Source, Prism::Node) -> Array[Prism::Node]?
+
+    # Whether a def is a method of the class around it: `def self.priced`, or
+    # one straight in the `class_methods do` of a concern or in a module named
+    # ClassMethods.
+    # : (Source, Prism::DefNode) -> bool
+    def own_def?: (Source, Prism::DefNode) -> bool
 
     # Whether a value of the family may have what a module gives: the boot
     # mixed it, or one that it holds, into a class of the family, or some text

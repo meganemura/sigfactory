@@ -241,13 +241,22 @@ module Sigfactory
     # def there, or a define_method in blocks that keep self, defines on it
     # whatever the kind, and unnamed says that the node is in a define_method
     # whose name the text does not give.
+    #
+    # steady says that self is the class around: the body itself, or a method
+    # of its own, there or in the ClassMethods of a module, and in a block that
+    # a list there runs, which rest names where it is what `*names` takes. The
+    # block of a define_method there runs on the objects of the class, and
+    # objects is the class or the module.
     Frame = Data.define(
       :kind, #: String
       :name, #: String?
       :sure, #: bool
       :data, #: Hash[Prism::Node, Array[String]]
       :on, #: String?
-      :unnamed #: bool
+      :unnamed, #: bool
+      :steady, #: bool
+      :rest, #: Symbol?
+      :objects #: String?
     )
 
     # What was decided for one parameter: its type, or nil with the reason.
@@ -698,7 +707,7 @@ module Sigfactory
       return "the def of #{hides.name} at #{hides.path}:#{hides.line} may call the names it is given, #{left}" if hides
 
       callers = method.callers.to_set
-      dynamic = names.said(%w[dynamic public]).find { callers.include?(_1.owner.to_s) && hands?(method, _1.passes, empty, run_at(_1)) }
+      dynamic = names.said(%w[dynamic public]).find { (callers.include?(_1.owner.to_s) || EVERYONE.include?(_1.owner.to_s)) && hands?(method, _1.passes, empty, run_at(_1)) }
       return "a call at #{dynamic.path}:#{dynamic.line} names the method it calls at run time, #{left}" if dynamic
 
       # An enumerator or a delegator of a computed name runs a public method too.
@@ -1423,6 +1432,20 @@ module Sigfactory
       { "rest" => given[ahead...(given.size - behind)] || [], "keyrest" => call.keywords.except(*named).values.compact }
     end
 
+    # The names, where a send of a computed name in a module whose methods may
+    # run on an object that no text shows to hold it (`shelf.include(Priced)`
+    # in a def) counts for every object.
+    # @rbs names: Array[Name]
+    # @rbs unseen: ^(String) -> bool -- whether a module, by its name, is such a one
+    #: (Array[Name], ^(String) -> bool) -> Array[Name]
+    def self.held_by_anyone(names, unseen)
+      names.map do |name|
+        next name unless name.name.nil? && (owner = name.owner) && %w[dynamic public builder].include?(name.how)
+
+        unseen.(owner.delete_prefix("::")) ? name.with(owner: "::Object") : name
+      end
+    end
+
     # The names with the ones that the texts settle in their place: what each
     # caller writes for a send, and what the code of a string calls once the
     # callers' names stand in it. A send on another receiver is no name of
@@ -1457,7 +1480,7 @@ module Sigfactory
     def self.names_in(path, text, data: false)
       found = [] #: Array[Name]
       tree = Prism.parse(text).value
-      walk(tree, [], path, found, false, nil, Frame.new(kind: "loose", name: nil, sure: false, data: data ? DataNames.in(tree) : NO_DATA, on: nil, unnamed: false))
+      walk(tree, [], path, found, false, nil, Frame.new(kind: "loose", name: nil, sure: false, data: data ? DataNames.in(tree) : NO_DATA, on: nil, unnamed: false, steady: false, rest: nil, objects: nil))
       found.concat(DataNames.taking(tree).map { Name.new(path: path, line: _1.location.start_line, owner: nil, name: nil, how: "loose", passes: nil, around: []) }) if data
       # The macro that takes the name may stand in any class, since a hash or
       # a call can hand it on.
@@ -1543,11 +1566,11 @@ module Sigfactory
         # another class than the nesting says.
         sure = nesting.empty? || (frame.sure && node.constant_path.is_a?(Prism::ConstantReadNode))
         on = "::#{inner.join("::")}" if kind == "class" && sure
-        node.compact_child_nodes.each { walk(_1, inner, path, found, false, nil, frame.with(kind: kind, name: nil, sure:, on:, unnamed: false)) }
+        node.compact_child_nodes.each { walk(_1, inner, path, found, false, nil, frame.with(kind: kind, name: nil, sure:, on:, unnamed: false, steady: sure && kind != "loose", rest: nil, objects: nil)) }
         return
       when Prism::SingletonClassNode
         own = node.expression.is_a?(Prism::SelfNode) && frame.kind == "class" && frame.name.nil? && frame.sure && !blocked
-        node.compact_child_nodes.each { walk(_1, nesting, path, found, false, blocked, frame.with(kind: own ? "own" : "loose", name: nil, on: nil, unnamed: false)) }
+        node.compact_child_nodes.each { walk(_1, nesting, path, found, false, blocked, frame.with(kind: own ? "own" : "loose", name: nil, on: nil, unnamed: false, steady: false, rest: nil, objects: nil)) }
         return
       when Prism::ConstantWriteNode
         # `Line = Data.define(:sku) do` runs its block on the class it
@@ -1556,7 +1579,7 @@ module Sigfactory
         if !blocked && frame.name.nil? && value.is_a?(Prism::CallNode) && record?(value) && (body = value.block).is_a?(Prism::BlockNode) &&
            (value.arguments&.arguments || []).all?(Prism::SymbolNode)
           value.arguments&.then { walk(_1, nesting, path, found, false, nil, frame) }
-          walk(body, nesting + [node.name.to_s], path, found, false, nil, frame.with(kind: "class", name: nil, on: nil, unnamed: false))
+          walk(body, nesting + [node.name.to_s], path, found, false, nil, frame.with(kind: "class", name: nil, on: nil, unnamed: false, steady: false, rest: nil, objects: nil))
           return
         end
       when Prism::AssocNode
@@ -1599,11 +1622,14 @@ module Sigfactory
           found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: how, passes: plain ? given.arguments.size - 1 : nil, around: [])
           # Where self may be a class, the name may be `new`. A module may
           # extend one, whatever class that is, and a block may run on one.
-          unless (frame.kind == "class" && frame.name && !blocked&.include?(ANY_CALL)) || Elsewhere.ends(given.arguments.first)
+          unless frame.objects || (frame.kind == "class" && frame.name && !blocked&.include?(ANY_CALL)) || Elsewhere.ends(given.arguments.first)
             anywhere = blocked&.include?(ANY_CALL) || %w[module concern].include?(frame.kind)
             found << Name.new(path: path, line: node.location.start_line, owner: anywhere ? nil : owner, name: nil, how: "builder", passes: plain ? given.arguments.size - 1 : nil, around: [])
           end
-          if blocked&.include?(ANY_CALL) && how == "dynamic"
+          if (made = frame.objects)
+            # The classes that include a module answer its ClassMethods.
+            found << Name.new(path: path, line: node.location.start_line, owner: made.delete_suffix("::ClassMethods"), name: nil, how: how, passes: plain ? given.arguments.size - 1 : nil, around: []) if made.end_with?("::ClassMethods")
+          elsif blocked&.include?(ANY_CALL) && how == "dynamic"
             found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: "loose", passes: plain ? given.arguments.size - 1 : nil, around: [])
           end
         end
@@ -1647,14 +1673,14 @@ module Sigfactory
         # Active Support runs the block of a concern's `class_methods do` on
         # the module ClassMethods, whose methods the classes answer.
         if node.name == :class_methods && frame.kind == "concern" && frame.name.nil? && !blocked && node.receiver.nil? && node.arguments.nil? && (body = node.block).is_a?(Prism::BlockNode)
-          walk(body, nesting + ["ClassMethods"], path, found, false, nil, frame.with(kind: "module", name: nil, on: nil, unnamed: false))
+          walk(body, nesting + ["ClassMethods"], path, found, false, nil, frame.with(kind: "module", name: nil, on: nil, unnamed: false, steady: false, rest: nil, objects: nil))
           return
         end
         action = COMPARING.include?(node.name.to_s) || (node.receiver.nil? && ACTION_TAKERS.include?(node.name.to_s))
         parts = action ? [*unlike_new(node.receiver), *(node.arguments&.arguments || []).flat_map { |part| unlike_new(part) }, node.block].compact : node.compact_child_nodes
         parts.each do |part|
           block = part.is_a?(Prism::BlockNode)
-          walk(part, nesting, path, found, hushed && part.equal?(node.arguments), block ? taken : blocked, block ? block_frame(node, frame) : frame)
+          walk(part, nesting, path, found, hushed && part.equal?(node.arguments), block ? taken : blocked, block ? running(node, block_frame(node, frame), frame, owner) : frame)
         end
         return
       when Prism::AliasMethodNode
@@ -1694,10 +1720,16 @@ module Sigfactory
       if node.is_a?(Prism::DefNode)
         kind = node.receiver.is_a?(Prism::SelfNode) && frame.kind == "class" && frame.sure && !blocked ? "own" : "loose"
         inside = frame.name || frame.unnamed
-        frame = frame.with(kind: node.receiver || inside ? (inside ? "loose" : kind) : frame.kind, name: node.name.to_s, on: (frame.on unless node.receiver || inside), unnamed: false)
+        kind = frame.kind unless node.receiver || inside
+        kind = "loose" if inside
+        steady = !blocked && (kind == "own" || (kind == "module" && frame.sure && nesting.size > 1 && nesting.last == "ClassMethods"))
+        frame = frame.with(kind:, name: node.name.to_s, on: (frame.on unless node.receiver || inside), unnamed: false, steady:, rest: rest_of(node), objects: nil)
       end
       # super hands its block to a method the text does not name.
-      blocked = [ANY_CALL] if node.is_a?(Prism::LambdaNode) || node.is_a?(Prism::SuperNode) || node.is_a?(Prism::ForwardingSuperNode)
+      if node.is_a?(Prism::LambdaNode) || node.is_a?(Prism::SuperNode) || node.is_a?(Prism::ForwardingSuperNode)
+        blocked = [ANY_CALL]
+        frame = frame.with(steady: false, objects: nil)
+      end
       node.compact_child_nodes.each { walk(_1, nesting, path, found, false, blocked, frame) }
     end
 
@@ -1878,6 +1910,44 @@ module Sigfactory
 
       keeps = ITERATORS.include?(call.name.to_s) || (ON_SELF.include?(call.name) && (call.receiver.nil? || call.receiver.is_a?(Prism::SelfNode)))
       frame.with(kind: record?(call) ? "class" : "loose", name: nil, on: (frame.on if keeps))
+    end
+
+    # The frame of a call's block with what self is there: the same as around
+    # it where a list runs the block, and an object of the class around where
+    # define_method makes a method of it.
+    # @rbs call: Prism::CallNode
+    # @rbs inner: Frame -- as block_frame gives it
+    # @rbs frame: Frame -- the one of the call
+    # @rbs owner: String?
+    #: (Prism::CallNode, Frame, Frame, String?) -> Frame
+    def self.running(call, inner, frame, owner)
+      return inner.with(steady: false, objects: owner) if frame.steady && call.name == :define_method && (call.receiver.nil? || call.receiver.is_a?(Prism::SelfNode))
+
+      listed = ITERATORS.include?(call.name.to_s) && list?(call.receiver, frame.rest)
+      inner.with(steady: frame.steady && listed, objects: (frame.objects if listed))
+    end
+
+    # Whether a value is an array for sure: one written out, or the rest of
+    # the arguments, as it is or with some calls that give another array.
+    # @rbs node: Prism::Node?
+    # @rbs rest: Symbol?
+    #: (Prism::Node?, Symbol?) -> bool
+    def self.list?(node, rest)
+      case node
+      when Prism::ArrayNode then true
+      when Prism::LocalVariableReadNode then node.name == rest
+      when Prism::CallNode then %i[flatten compact uniq freeze].include?(node.name) && node.block.nil? && list?(node.receiver, rest)
+      else false
+      end
+    end
+
+    # The name of the parameter that takes the rest of the arguments, where
+    # nothing in the def writes it again.
+    # @rbs node: Prism::DefNode
+    #: (Prism::DefNode) -> Symbol?
+    def self.rest_of(node)
+      rest = node.parameters&.rest
+      rest.name if rest.is_a?(Prism::RestParameterNode) && rest.name && GivenNames.bindings(node, rest.name) == 1
     end
 
     # Whether the module's body extends Active Support's Concern.

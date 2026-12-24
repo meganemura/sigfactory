@@ -97,7 +97,7 @@ CASES = [
       def self.hold(one, by) = one.extend(by)
     end
   RUBY
-  ["a write by a name on a class of the list", <<~RUBY, "Crate.new.tap(&:stamp).mark", "Signed#mark"]
+  ["a write by a name on a class of the list", <<~RUBY, "Crate.new.tap(&:stamp).mark", "Signed#mark"],
     #{SIGNED}
     class Parcel
       include Signed
@@ -106,5 +106,42 @@ CASES = [
       def stamp = instance_variable_set(:@mark, 1)
     end
     [Crate].each { |one| one.include Signed }
+  RUBY
+  ["a def gives the module with the send to another class", <<~RUBY, "Crate.tap { |crate| Use.new.go(crate) }.new.tap { |crate| crate.go(:fill) }.title", "Crate#title"],
+    module Kit
+      def go(name) = send(name, 1)
+    end
+    class Crate
+      attr_reader :title
+
+      def initialize = fill("a")
+
+      private
+
+      def fill(item) = @title = item
+    end
+    class Other
+      include Kit
+    end
+    class Use
+      def go(on) = on.include(Kit)
+    end
+  RUBY
+  ["no code gives the module with the send to the class", <<~RUBY, "Crate.new.title", "Crate#title"]
+    module Kit
+      def go(name) = send(name, 1)
+    end
+    class Crate
+      attr_reader :title
+
+      def initialize = fill("a")
+
+      private
+
+      def fill(item) = @title = item
+    end
+    class Other
+      include Kit
+    end
   RUBY
 ].freeze

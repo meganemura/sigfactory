@@ -1277,21 +1277,30 @@ module Sigfactory
     # Whether a node stands in a body that says nothing of the family: of a
     # class outside it, or of a module that none of its classes mixes in and
     # no text mixes into every object. A concern's blocks count with it.
+    #
+    # A call in a method that define_method makes of the class around it, in
+    # the body or in a method of the class itself, runs on that class's
+    # objects, so it counts with the class too.
     #: (Source, Prism::Node) -> bool
     def stands_outside?(source, node)
+      made = made_method(source, node)
       while (up = source.parent(node))
         case up
         when Prism::ClassNode then return !EVERYONE.include?(source.name_of(up)) && !@family.names.include?(source.name_of(up))
         when Prism::ModuleNode
           name = source.name_of(up)
-          return !EVERYONE.include?(name) && !@family.names.include?(name) && !mixes?(name)
+          return !EVERYONE.include?(name) && !@family.names.include?(name) && !mixes?(name) && (made.nil? || !mixes?("#{name}::ClassMethods"))
         when Prism::BlockNode
           run = source.parent(up)
           return false unless run.is_a?(Prism::CallNode)
           # A class with no name is its own; one below the family is handed out.
           return true if MADE.include?([run.receiver&.slice.to_s.delete_prefix("::"), run.name])
-          return false unless run.receiver.nil? && CONCERNS.include?(run.name) && source.parent(source.parent(run) || run).is_a?(Prism::ModuleNode)
-        when Prism::LambdaNode, Prism::DefNode then return false
+
+          unless made&.include?(up)
+            return false unless run.receiver.nil? && CONCERNS.include?(run.name) && source.parent(source.parent(run) || run).is_a?(Prism::ModuleNode)
+          end
+        when Prism::LambdaNode then return false
+        when Prism::DefNode then return false unless made&.include?(up)
         when Prism::SingletonClassNode
           on = up.expression
           return !EVERYONE.include?(on.slice.delete_prefix("::")) && !named?(source, on) if constant?(on)
@@ -1300,6 +1309,57 @@ module Sigfactory
         node = up
       end
       false
+    end
+
+    # The blocks and the def around a node that keep self the class, where the
+    # node is straight in a method that a define_method on self makes of it:
+    # that block, the blocks that an array runs around it, and the def of the
+    # class's own, there or in its concern's ClassMethods. nil where something
+    # else stands between, since another self may run it.
+    #: (Source, Prism::Node) -> Array[Prism::Node]?
+    def made_method(source, node)
+      kept = [] #: Array[Prism::Node]
+      lists = [] #: Array[Prism::Node?]
+      while (up = source.parent(node))
+        case up
+        when Prism::BlockNode
+          run = source.parent(up)
+          return unless run.is_a?(Prism::CallNode)
+
+          if kept.empty?
+            return unless run.name == :define_method && (run.receiver.nil? || run.receiver.is_a?(Prism::SelfNode))
+          else
+            return unless Parameters::ITERATORS.include?(run.name.to_s)
+
+            lists << run.receiver
+          end
+          kept << up
+        when Prism::DefNode
+          return if kept.empty? || !own_def?(source, up)
+
+          rest = Parameters.rest_of(up)
+          return lists.all? { Parameters.list?(_1, rest) } ? kept << up : nil
+        when Prism::ClassNode, Prism::ModuleNode then return (kept unless kept.empty? || !lists.all? { Parameters.list?(_1, nil) })
+        when Prism::LambdaNode, Prism::SingletonClassNode then return
+        end
+        node = up
+      end
+      nil
+    end
+
+    # Whether a def is a method of the class around it: `def self.priced`, or
+    # one straight in the `class_methods do` of a concern or in a module named
+    # ClassMethods.
+    #: (Source, Prism::DefNode) -> bool
+    def own_def?(source, method)
+      return true if method.receiver.is_a?(Prism::SelfNode)
+      return false if method.receiver
+
+      around = source.parent(source.parent(method) || method)
+      return around.constant_path.slice.end_with?("ClassMethods") if around.is_a?(Prism::ModuleNode)
+
+      run = around.is_a?(Prism::BlockNode) ? source.parent(around) : nil
+      run.is_a?(Prism::CallNode) && run.receiver.nil? && run.name == :class_methods
     end
 
     # Whether a value of the family may have what a module gives: the boot

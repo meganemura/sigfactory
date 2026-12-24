@@ -31,6 +31,34 @@ class ParametersTest < Minitest::Test
 
   def names(text) = P.names_in(PATH, text)
 
+  # `define_method("#{field}_x") { send(field) }` in a method of a class makes
+  # a method of that class's objects, so the send reaches those alone.
+  def test_a_macro_of_a_class_sends_to_its_own_objects
+    sends = ->(text) { names(text).select { _1.name.nil? && %w[dynamic loose builder].include?(_1.how) }.map { [_1.how, _1.owner] } }
+    made = ->(head, list = "fields") { "#{head}\n    #{list}.each { |field| define_method(\"\#{field}_x\") { |*all| self.send(field, *all) } }\n  end\nend\n" }
+
+    assert_equal [["dynamic", "::Crate"]], sends.(made.("class Crate\n  def self.priced(*fields)"))
+    assert_equal [["dynamic", "::Priced::ClassMethods"], ["dynamic", "::Priced"]], sends.("#{made.("module Priced\n  extend ActiveSupport::Concern\n  class_methods do\n  def priced(*fields)")}end\n")
+    assert_equal [["dynamic", "::Priced::ClassMethods"], ["dynamic", "::Priced"]], sends.("#{made.("module Priced\n  module ClassMethods\n  def priced(*fields)")}end\n")
+    assert_equal [["dynamic", "::Crate"]], sends.("class Crate\n  %i[a b].each { |field| define_method(\"\#{field}_x\") { send(field, 1) } }\nend\n")
+    # Another list, another receiver, a lambda, or a rest that is written again
+    # may run the block on anything.
+    [made.("class Crate\n  def self.priced(fields)"), made.("class Crate\n  def self.priced(*fields)", "Fields.new(fields)"), made.("class Crate\n  def self.priced(*fields)\n    fields = Fields.new"),
+     made.("class Crate\n  def self.priced(*fields)").sub("define_method", "Shelf.define_method"), made.("class Crate\n  def self.priced(*fields)").sub("{ |*all| self", "{ |*all| lambda { self").sub("*all) }", "*all) } }")].each do |text|
+      assert_includes sends.(text).map(&:first), "loose", text
+    end
+  end
+
+  # A module that code gives to a class while the app runs may be on any object.
+  def test_a_send_in_a_module_that_code_mixes_in_counts_anywhere
+    found = names("module Kit\n  def go(name) = send(name, 1)\nend\nclass Shelf\n  def go(name) = send(name, 1)\nend\n")
+    owners = ->(unseen) { P.held_by_anyone(found, unseen).select { _1.name.nil? && _1.how == "dynamic" }.map(&:owner) }
+    assert_equal %w[::Kit ::Shelf], owners.(->(_) { false })
+    assert_equal %w[::Object ::Shelf], owners.(->(name) { name == "Kit" })
+    assert_match(/names the method it calls at run time/, decide(method, [call], P.held_by_anyone(found, ->(name) { name == "Kit" })).fetch("item"))
+    assert_equal "::Integer", decide(method, [call], found).fetch("item")
+  end
+
   # A test case runs a method by its name with no argument.
   def test_a_run_with_no_argument_leaves_each_value_to_its_default
     asked = call("stow", [["a", "::Integer"]], keywords: { "c" => "::Symbol" })
