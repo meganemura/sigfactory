@@ -44,6 +44,7 @@ module Contracts
         "ActionView::Helpers::TagHelper#tag_builder: @tag_builder ||= TagBuilder.new(self)",
         'ActionView::Helpers::TagHelper::TagBuilder#content_tag_string: "<#{name}#{tag_options}>#{PRE_CONTENT_STRINGS[name]}#{content}</#{name}>".html_safe',
         "ActionView::Helpers::TagHelper::TagBuilder#tag_string: content_tag_string(name, content, options, escape)",
+        "ActionView::Helpers::TagHelper::TagBuilder#method_missing: TagHelper.ensure_valid_html5_tag_name(name)",
         'ActionView::Helpers::TagHelper::TagBuilder#self_closing_tag_string: "<#{name}#{tag_options(options, escape)}#{tag_suffix}".html_safe'
       ],
       "lib/action_view/helpers/url_helper.rb" => [
@@ -111,7 +112,8 @@ module Contracts
       # The elements of the builder: one that takes content, and one for
       # an element that holds none, such as br. Ruby takes a key that is no
       # Symbol, a splat, and forwarded arguments too, which the checker
-      # refuses for named parameters.
+      # refuses for named parameters. An element that HTML does not name,
+      # such as price_list, takes and gives the same.
       "#{BUILDER}#%{element}" => "(*untyped, **untyped) #{BLOCK} -> #{BUFFER} | (*untyped) #{BLOCK} -> #{BUFFER}",
       "#{BUILDER}#%{void}" => "(*untyped, **untyped) #{BLOCK} -> #{BUFFER} | (*untyped) #{BLOCK} -> #{BUFFER}",
       "#{TAG}#content_tag" => "(untyped name, ?untyped content_or_options_with_block, ?untyped options, ?untyped escape) #{BLOCK} -> #{BUFFER}",
@@ -129,7 +131,7 @@ module Contracts
       method = "ActiveSupport::SafeBuffer##{name}"
       gives method, TYPES.fetch(method), by: [method]
     end
-    gives "#{TAG}#tag", TYPES.fetch("#{TAG}#tag"), by: ["#{TAG}#tag", "#{TAG}#tag_builder", SAFE], keeps: "@tag_builder", makes: [*MADE, BUILDER], calls: ["#{TAG}#tag_builder"]
+    gives "#{TAG}#tag", TYPES.fetch("#{TAG}#tag"), by: ["#{TAG}#tag", "#{TAG}#tag_builder", *ELEMENTS, SAFE], keeps: "@tag_builder", makes: [*MADE, BUILDER], calls: ["#{TAG}#tag_builder", *ELEMENTS]
     # The builder has a method for each element, which it makes from text.
     # Each returns what tag_string or self_closing_tag_string gives, as the
     # booted app reads from its compiled code.
@@ -137,6 +139,11 @@ module Contracts
       gives "#{BUILDER}#%{#{key}}", TYPES.fetch("#{BUILDER}#%{#{key}}"), by: [*ELEMENTS, SAFE], expands: names, compiled: %w[tag_string self_closing_tag_string],
         shape:, calls: ELEMENTS
     end
+    # Any other name, as in `tag.price_list`: the builder has no method for
+    # it, and its method_missing ends with tag_string. The checked files say
+    # which names the app calls.
+    answers "#{BUILDER}#%{accessor}", TYPES.fetch("#{BUILDER}#%{element}"), by: ["#{BUILDER}#method_missing", *ELEMENTS, SAFE], answered_by: "#{BUILDER}#method_missing",
+      expands: "custom_tags", where_typed: "#{TAG}#tag"
     gives "#{TAG}#content_tag", TYPES.fetch("#{TAG}#content_tag"), by: CONTENT, keeps: "@tag_builder", makes: [*MADE, BUILDER],
       calls: ["#{TAG}#tag_builder", "#{BUILDER}#content_tag_string"]
     gives "#{HELPERS}::UrlHelper#link_to", TYPES.fetch("#{HELPERS}::UrlHelper#link_to"), by: ["#{HELPERS}::UrlHelper#link_to", *CONTENT]
@@ -163,7 +170,7 @@ module Contracts
     # String, a call of another method of the list whose value it gives, a
     # value that something is added to, or one of two of these.
     ENDS = {
-      "html_safe" => "safe", "tag" => "safe", "content_tag" => "safe", "tag_string" => %w[call content_tag], "self_closing_tag_string" => "safe", "raw" => "safe", "safe_join" => "safe",
+      "html_safe" => "safe", "tag" => "safe", "content_tag" => "safe", "tag_string" => %w[call content_tag], "method_missing" => %w[call tag_string], "self_closing_tag_string" => "safe", "raw" => "safe", "safe_join" => "safe",
       "link_to" => %w[call content_tag], "image_tag" => %w[call tag],
       # prevent_content_exfiltration gives its argument, or a buffer of
       # its own with the argument added.
@@ -175,7 +182,7 @@ module Contracts
 
     # What the conformance must see: the class of what each call gave.
     SEEN = {
-      "html_safe" => %w[buffer], "plus" => %w[buffer buffer buffer], "tag" => %w[buffer buffer builder], "elements" => %w[buffer buffer buffer buffer], "content_tag" => %w[buffer buffer],
+      "html_safe" => %w[buffer], "plus" => %w[buffer buffer buffer], "tag" => %w[buffer buffer builder], "elements" => %w[buffer buffer buffer buffer buffer buffer], "content_tag" => %w[buffer buffer],
       "raw" => %w[buffer buffer buffer buffer], "safe_join" => %w[buffer buffer], "link_to" => %w[buffer buffer], "image_tag" => %w[buffer],
       "button_to" => %w[buffer buffer buffer], "form_with" => %w[buffer buffer buffer]
     }.freeze

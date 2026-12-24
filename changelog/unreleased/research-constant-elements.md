@@ -1,0 +1,2 @@
+- A constant that holds a list or a table written as a literal has the type of its elements where every place that names it only reads it: `COLORS = %w[red blue]` is `::Array[::String]`, so `COLORS[0]`, `COLORS.sample`, and the parameter of `COLORS.each_with_index` have a type. A constant that is handed on as a value, or that code may reach by a name it computes, keeps untyped elements.
+- An element that HTML does not name, such as `tag.price_list("a")`, returns `ActiveSupport::SafeBuffer`, as `tag.div` does.

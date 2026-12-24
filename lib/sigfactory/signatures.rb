@@ -229,6 +229,8 @@ module Sigfactory
     # What every object is: a module mixed into one of these is an
     # ancestor of Object.
     OBJECT_ANCESTORS = %w[Object Kernel BasicObject].freeze #: Array[String]
+    # The method_missing that answers any name that no class of the object has.
+    ANSWERS_ANY = ["ActiveSupport::StringInquirer#method_missing", "ActionView::Helpers::TagHelper::TagBuilder#method_missing"].freeze #: Array[String]
     # The methods of Ruby that give back, unchanged, what another method of an
     # object gives, whatever their signature says: Exception#message calls
     # to_s, and Array#<=> the <=> of the elements.
@@ -5723,7 +5725,7 @@ module Sigfactory
             end
 
             # method_missing answers no name that a class of the object has.
-            next if answer.answered_by == "ActiveSupport::StringInquirer#method_missing" && lineage([answer.owner, *OBJECT_ANCESTORS]).any? { instance_method?(_1, answer.name) }
+            next if ANSWERS_ANY.include?(answer.answered_by) && lineage([answer.owner, *OBJECT_ANCESTORS]).any? { instance_method?(_1, answer.name) }
 
             subject = "method #{answer.name}"
             reason, fix = broken_premise(stood)
