@@ -4450,11 +4450,12 @@ module Sigfactory
       # The names that raise on nil (NilCalls), which the rounds alone
       # declare so: the files written at the end hold no such line.
       nil_calls = nil_calls(facts, declared, texts, apart, elsewhere.mixed, project)
-      project.untyped_answers(every_value(facts, texts, apart, declared))
+      alike = every_value(facts, texts, apart, declared)
+      project.untyped_answers(alike)
       raising = Set.new #: Set[String]
       taken = Set.new #: Set[String]
       read = lambda do |found|
-        files = found.transform_values { Signatures.unmarked(_1) }
+        files = found.transform_values { Signatures.answering(Signatures.unmarked(_1), alike) }
         raising.empty? ? files : files.merge(NIL_SIGNATURE => Signatures::HEADER + NilCalls.signature(raising))
       end
       loop do
@@ -4804,6 +4805,7 @@ module Sigfactory
       decisions = with_void(decisions, methods, opened, called, texts, writer, facts, declared) unless plain?
       decisions = with_literals(decisions, methods, opened, texts, &hinted) if check && ENV["SIGFACTORY_LITERAL_RESULTS"] == "1"
       decisions = with_same(decisions, methods, opened, texts, writer, facts, &hinted) if check
+      decisions = decisions.with(parameters: KeptArguments.taken(decisions.methods, decisions.parameters))
       decisions = with_lost_keys(decisions, methods, opened, texts, &hinted) if check && ENV["SIGFACTORY_LOST_KEYS"] == "1"
       decisions = with_blocks(decisions, ruled, methods, opened.reject { in_blocks.include?("#{_1.path}:#{_1.line}") }, texts, writer, project, doubted | held_back, called, local_notes.notes, &hinted) if check
       decisions = steadied(decisions, methods, opened, called, texts, readers, declared, facts) if seen

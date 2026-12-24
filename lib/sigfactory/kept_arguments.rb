@@ -81,6 +81,17 @@ module Sigfactory
       end.to_set
     end
 
+    # The parameters with the type of the argument on the one of each such
+    # writer, as its signature has it. No other type stands on that row,
+    # since the writer has no body the checker reads.
+    # @rbs methods: Array[Results::Decision]
+    # @rbs parameters: Array[Parameters::Decision]
+    #: (Array[Results::Decision], Array[Parameters::Decision]) -> Array[Parameters::Decision]
+    def self.taken(methods, parameters)
+      writers = methods.select { _1.type == TYPE && _1.name.end_with?("=") }.to_set { [_1.owner, _1.singleton ? "self.#{_1.name}" : _1.name] }
+      parameters.map { writers.include?([_1.owner, _1.method]) ? _1.with(type: TYPE, reason: nil) : _1 }
+    end
+
     # The names of the writers that some text assigns a value which the
     # checker may read in another way once the parameter has a type. The
     # receiver says nothing here: which class it is of is the checker's to

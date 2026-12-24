@@ -126,4 +126,13 @@ class KeptArgumentsTest < Minitest::Test
     classes = %w[::Box ::Tin ::Late ::Base].to_h { [_1, []] }.merge("::Box" => above)
     Sigfactory::KeptArguments.decide(methods, Sigfactory::Redefined.definitions(texts), open: Sigfactory::KeptArguments.open(texts.values), ancestors: classes, booted: booted).to_a
   end
+
+  # The row of the parameter says what the signature says.
+  def test_the_parameter_of_such_a_writer_has_its_type
+    writers = [["::Order", false, "Value"], ["::Order", true, nil]].map { |owner, singleton, type| Sigfactory::Results::Decision.new(owner:, name: "label=", singleton:, type:, reason: nil, pure: false) }
+    rows = %w[label= self.label= mark=].map { Sigfactory::Parameters::Decision.new(owner: "::Order", method: _1, parameter: "val", type: nil, reason: "no call") }
+
+    assert_equal ["Value", nil, nil], Sigfactory::KeptArguments.taken(writers, rows).map(&:type)
+    assert_equal [nil, "no call", "no call"], Sigfactory::KeptArguments.taken(writers, rows).map(&:reason)
+  end
 end

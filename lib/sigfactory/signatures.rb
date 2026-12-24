@@ -7342,6 +7342,20 @@ module Sigfactory
     #: (String) -> String
     def self.unmarked(text) = text.gsub(/%a\{pure\}\s+/, "")
 
+    # The text of a signature file with what every value gives by a name
+    # (EveryValue) on each method of the name that has no type. Whichever
+    # body answers there was read for the answer, a library's as the app's.
+    # Only the rounds read it, as they do for a value with no type.
+    # @rbs text: String
+    # @rbs answers: Hash[String, String]
+    #: (String, Hash[String, String]) -> String
+    def self.answering(text, answers)
+      return text if answers.empty?
+
+      names = Regexp.union(answers.keys).source
+      text.gsub(/^(\s*(?:%a\{[^}]*\}\s+)*def (?:self\??\.)?`?(#{names})`?: .*[)}] -> )untyped$/) { "#{$1}#{answers.fetch($2.to_s)}" }
+    end
+
     # The model and the name of each reader that has_rich_text made.
     # @rbs facts: Facts
     #: (Facts) -> Array[[String, String]]
