@@ -250,8 +250,6 @@ module Sigfactory
                       "or the root is no Pathname, so it stays untyped",
       "rails_environment" => "sigfactory types it as Active Support's own class of an environment, and here Rails.env is another object, " \
                              "or something put a method or a module on it, so it stays untyped",
-      "connection_adapter" => "sigfactory types it as the adapter of the app's database, and the booted app does not settle one adapter " \
-                              "(its database configurations name several or none, or its code connects to a database that is no configuration by its name), so it stays untyped",
       "mail_delivery_jobs" => "sigfactory types it as the Active Job that a mailer's delivery_job makes, and here a mailer has no class of Active Job there, or a file of the app names delivery_job, " \
         "so it stays untyped",
       "text_inquirer" => "sigfactory types it as Active Support's own class of a text that answers questions, and here a module or a method of its own stands before String's methods, " \

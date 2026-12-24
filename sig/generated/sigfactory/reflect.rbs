@@ -1224,28 +1224,12 @@ module Sigfactory
       def self.answerer: (untyped, Symbol) -> String?
     end
 
-    # The class of the connection a class of Active Record holds, where the
-    # booted app settles it: every database configuration of every
-    # environment, and the one of each class that names its own, names one
-    # adapter class, whose `new` is Ruby's own, and no configuration of the
-    # app at all can give another. The configurations are read as the app
-    # gives them; none is connected to. That they agree is not enough: a
-    # process of another environment takes DATABASE_URL ahead of the file,
-    # and the app's code may connect a class to a configuration of its own
-    # once it runs.
+    # Whether every connection of the app is of one adapter class.
     module Connections
-      # What a text writes that may give the app other configurations or
-      # another handler, or a class no connection at all: in a block that
-      # prevents a permanent checkout, one that was given back is nil.
-      ANOTHER_LEASE: Regexp
-
       # The adapter classes of Active Record's own, by the gem whose
       # version each one's file asks Bundler for before it defines the
       # class.
       DRIVERS: Hash[String, String]
-
-      # : () -> String?
-      def self.adapter: () -> String?
 
       # Whether no configuration at all can give a connection of another
       # class. Active Record finds the class by a name in its table of
@@ -1259,34 +1243,6 @@ module Sigfactory
       # @rbs texts: Array[String]
       # : (String, Array[String]) -> bool
       def self.only_driver?: (String, Array[String]) -> bool
-
-      # Whether a text leaves the app no configuration that is an object of
-      # its own. Active Record builds each one from a name, a URL, or a
-      # Hash itself, and takes no other value for a connection, but the
-      # writer takes an Array as it is, and the list that
-      # `configurations.configurations` gives can be added to. So the
-      # writer is only called with a Hash or with what
-      # ActiveRecord::Base.configurations gave before, and the reader only
-      # on a class. Any other form that spells the name counts.
-      # @rbs text: String
-      # @rbs texts: Array[String]
-      # : (String, Array[String]) -> bool
-      def self.plain_configurations?: (String, Array[String]) -> bool
-
-      # Whether an instance variable only holds what
-      # ActiveRecord::Base.configurations gave: each place that spells its
-      # name, in any text, reads it or writes that call to it, and no text
-      # sets a variable by a name it computes.
-      # @rbs name: Symbol
-      # @rbs nodes: Array[Prism::Node]
-      # @rbs texts: Array[String]
-      # : (Symbol, Array[Prism::Node], Array[String]) -> bool
-      def self.kept_configurations?: (Symbol, Array[Prism::Node], Array[String]) -> bool
-
-      # Whether the node is ActiveRecord::Base.configurations.
-      # @rbs node: Prism::Node
-      # : (Prism::Node) -> bool
-      def self.configurations_read?: (Prism::Node) -> bool
     end
 
     # What a migration's connection is, where the booted app settles it.

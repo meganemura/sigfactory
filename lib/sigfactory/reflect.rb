@@ -1252,7 +1252,6 @@ def self.check_scripts = @check_scripts
       "factory_called_back_traited" => %w[model names strategy traits],
       "migration_statements" => %w[statement],
       "migration_tables" => %w[definition table],
-      "connection_adapter" => %w[connection],
       "forwarded_time_methods" => %w[statement],
       "forwarded_number_methods" => %w[statement],
       "route_parameters" => %w[controller names parameters],
@@ -1538,12 +1537,6 @@ def self.check_scripts = @check_scripts
       # connection makes (Migrations).
       "migration_statements" => -> { Migrations.statements },
       "migration_tables" => -> { Migrations.tables },
-      # Active Record hands a class the connection of its own database, an
-      # object of the adapter class its configuration names.
-      "connection_adapter" => lambda do
-        adapter = Connections.adapter or next []
-        [{ "connection" => adapter }]
-      end,
       # A TimeWithZone sends each name that it has no public method of to
       # the Time of its zone's clock, in method_missing. So it answers
       # every public method of Time, with those that Active Support,
@@ -3192,21 +3185,8 @@ def self.check_scripts = @check_scripts
       end
     end
 
-    # The class of the connection a class of Active Record holds, where the
-    # booted app settles it: every database configuration of every
-    # environment, and the one of each class that names its own, names one
-    # adapter class, whose `new` is Ruby's own, and no configuration of the
-    # app at all can give another. The configurations are read as the app
-    # gives them; none is connected to. That they agree is not enough: a
-    # process of another environment takes DATABASE_URL ahead of the file,
-    # and the app's code may connect a class to a configuration of its own
-    # once it runs.
+    # Whether every connection of the app is of one adapter class.
     module Connections
-      # What a text writes that may give the app other configurations or
-      # another handler, or a class no connection at all: in a block that
-      # prevents a permanent checkout, one that was given back is nil.
-      ANOTHER_LEASE = /prevent_permanent_checkout|connection_lease|@(?:pinned_connection|adapter_class|configurations|db_config|pool_config|leases)\b|\bconnection_handler\s*=(?![=~])|default_connection_handler|db_config_handler/ #: Regexp
-
       # The adapter classes of Active Record's own, by the gem whose
       # version each one's file asks Bundler for before it defines the
       # class.
@@ -3214,25 +3194,6 @@ def self.check_scripts = @check_scripts
         "sqlite3" => "ActiveRecord::ConnectionAdapters::SQLite3Adapter", "pg" => "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter",
         "mysql2" => "ActiveRecord::ConnectionAdapters::Mysql2Adapter", "trilogy" => "ActiveRecord::ConnectionAdapters::TrilogyAdapter"
       }.freeze #: Hash[String, String]
-
-      #: () -> String?
-      def self.adapter
-        return nil unless defined?(ActiveRecord::Base) && defined?(Rails.root)
-        texts = Subclasses.texts
-        return nil if texts.any? { _1.b.match?(ANOTHER_LEASE) }
-
-        base = Object.const_get("ActiveRecord::Base") #: untyped
-        configured = base.configurations.configurations.map(&:adapter_class)
-        pooled = base.connection_handler.connection_pool_list(:all).map { _1.db_config.adapter_class }
-        adapters = (configured + pooled).uniq
-        adapter = adapters.first #: untyped
-        return nil unless adapters.one? && adapter.is_a?(Class) && adapter.method(:new).owner == Class
-
-        name = Module.instance_method(:name).bind_call(adapter) #: String
-        name if only_driver?(name, texts) && texts.all? { plain_configurations?(_1, texts) }
-      rescue StandardError, ScriptError
-        nil
-      end
 
       # Whether no configuration at all can give a connection of another
       # class. Active Record finds the class by a name in its table of
@@ -3262,70 +3223,6 @@ def self.check_scripts = @check_scripts
           Dir.glob("**/*.rb", base: spec.full_gem_path).none? { File.binread(File.join(spec.full_gem_path, _1)).match?(/ConnectionAdapters(?:\.|::)register|connection_adapters\/\w+_adapter\b/) }
         end
       end
-
-      # Whether a text leaves the app no configuration that is an object of
-      # its own. Active Record builds each one from a name, a URL, or a
-      # Hash itself, and takes no other value for a connection, but the
-      # writer takes an Array as it is, and the list that
-      # `configurations.configurations` gives can be added to. So the
-      # writer is only called with a Hash or with what
-      # ActiveRecord::Base.configurations gave before, and the reader only
-      # on a class. Any other form that spells the name counts.
-      # @rbs text: String
-      # @rbs texts: Array[String]
-      #: (String, Array[String]) -> bool
-      def self.plain_configurations?(text, texts)
-        return true unless text.b.match?(/configurations|\\[xu0-7]/)
-
-        require "prism"
-        parsed = Prism.parse(text)
-        return false unless parsed.success?
-
-        nodes = [parsed.value] #: Array[Prism::Node]
-        nodes.each { nodes.concat(_1.compact_child_nodes) }
-        nodes.all? do |node|
-          case node
-          when Prism::SymbolNode, Prism::StringNode, Prism::XStringNode then !node.unescaped.to_s.b.include?("configurations")
-          when Prism::CallTargetNode then node.name != :configurations=
-          when Prism::CallOperatorWriteNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode then node.write_name != :configurations=
-          when Prism::CallNode
-            given = node.arguments&.arguments&.first
-            case node.name
-            when :configurations then node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode) || node.receiver.is_a?(Prism::ConstantPathNode) || node.receiver.is_a?(Prism::ConstantReadNode)
-            when :configurations= then given.is_a?(Prism::HashNode) || (given.is_a?(Prism::InstanceVariableReadNode) && kept_configurations?(given.name, nodes, texts))
-            else true
-            end
-          else true
-          end
-        end
-      end
-
-      # Whether an instance variable only holds what
-      # ActiveRecord::Base.configurations gave: each place that spells its
-      # name, in any text, reads it or writes that call to it, and no text
-      # sets a variable by a name it computes.
-      # @rbs name: Symbol
-      # @rbs nodes: Array[Prism::Node]
-      # @rbs texts: Array[String]
-      #: (Symbol, Array[Prism::Node], Array[String]) -> bool
-      def self.kept_configurations?(name, nodes, texts)
-        return false if texts.any? { _1.b.match?(/instance_variable_set(?!\s*\(?\s*:@\w)/) }
-
-        writes = nodes.filter_map { _1.value if _1.is_a?(Prism::InstanceVariableWriteNode) && _1.name == name }
-        return false unless writes.any? && writes.all? { configurations_read?(_1) }
-
-        reads = nodes.count { _1.is_a?(Prism::InstanceVariableReadNode) && _1.name == name }
-        texts.sum { _1.scan(name.to_s.delete_prefix("@")).size } == writes.size + reads
-      end
-
-      # Whether the node is ActiveRecord::Base.configurations.
-      # @rbs node: Prism::Node
-      #: (Prism::Node) -> bool
-      def self.configurations_read?(node)
-        node.is_a?(Prism::CallNode) && node.name == :configurations && node.arguments.nil? && node.block.nil? &&
-          %w[ActiveRecord::Base ::ActiveRecord::Base].include?(node.receiver&.slice)
-      end
-
     end
 
     # What a migration's connection is, where the booted app settles it.
