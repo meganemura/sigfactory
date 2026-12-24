@@ -1405,6 +1405,7 @@ module Sigfactory
       # @rbs @facts: Facts
       # @rbs @models: Hash[String, Model]
       # @rbs @shared: Hash[String, Array[String]]
+      # @rbs @nil_names: Set[String]?
       # @rbs @model_class_methods: Array[[String, String]]?
       # @rbs @before_enumerable: Hash[String, Array[[String, String]]]
       # @rbs @asked: Hash[String, Array[String]]
@@ -4142,6 +4143,14 @@ module Sigfactory
         outside?(owner) && namespace_of(owner).defined_methods.any? { !_1.singleton && _1.name == name && _1.visibility == "public" }
       end
 
+      # Whether a column of the name reads nil in some model.
+      # @rbs attribute: Facts::Attribute
+      #: (Facts::Attribute) -> bool
+      def nil_somewhere?(attribute)
+        names = @nil_names ||= @facts.models.flat_map(&:attributes).select { Signatures.reads_nil?(_1) }.to_set(&:name)
+        names.include?(attribute.name) || Signatures.reads_nil?(attribute)
+      end
+
       # Whether two or more models include the module named, and nothing
       # else does.
       # @rbs name: String
@@ -6362,6 +6371,10 @@ module Sigfactory
       #: (Facts::Method) -> bool
       def pure_reader?(method) = @writer.pure_reader?(@name, method)
 
+      # @rbs attribute: Facts::Attribute
+      #: (Facts::Attribute) -> bool
+      def nil_somewhere?(attribute) = @writer.nil_somewhere?(attribute)
+
       # The methods a contract gives a class Active Record made for a
       # model, or the model's own object, with their types
       # (Writer#answered).
@@ -8228,7 +8241,10 @@ module Sigfactory
             next written if answered_otherwise?(attribute.name)
 
             @unsaved[attribute.name] = Signatures.optional(reads) if held
-            Signatures.reads_nil?(attribute) && reads != "untyped" ? Signatures.pure(written) : written
+            # The self of a module that several models include is any of them,
+            # and a checker keeps a test of such a value only where each reader
+            # is pure, that of a column with no nil too.
+            reads != "untyped" && @skeleton.nil_somewhere?(attribute) ? Signatures.pure(written) : written
           end
         end
       end

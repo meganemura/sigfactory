@@ -21,7 +21,9 @@ class LibraryObjectsTest < Minitest::Test
 
   def test_a_text_that_may_change_the_name_or_the_class
     [
-      "JbuilderTemplate = Cart", "JbuilderTemplate ||= Cart", "JbuilderTemplate, B = Cart, 1", "Object.const_set(name, Cart)", "Object.send(:remove_const, name)",
+      "JbuilderTemplate = Cart", "for JbuilderTemplate in [Cart] do end", "A, (B, JbuilderTemplate) = 1, [1, Cart]", "JbuilderTemplate \\\n  = Cart", "::JbuilderTemplate &&= Cart",
+      "Object.class_eval(\"\\x4abuilderTemplate = Cart\")", "Object.class_eval(\"Jbuilder\" \"Template = Cart\")", "Object.class_eval(\"for Jbuilder\\x54emplate in [Cart] do end\")", "Object.class_eval(<<~CODE)\n  A, (B, JbuilderTemplate) = 1, [1, Cart]\nCODE",
+      "JbuilderTemplate ||= Cart", "JbuilderTemplate, B = Cart, 1", "Object.const_set(name, Cart)", "Object.send(:remove_const, name)",
       "class JbuilderTemplate\n  def self.new(*) = Cart.new(1)\nend", "JbuilderTemplate.define_singleton_method(:new) { |*| Cart.new(1) }",
       "JbuilderTemplate.extend Making", "JbuilderTemplate.singleton_class.prepend Making",
       "class << JbuilderTemplate\n  def new(*) = Cart.new(1)\nend"
@@ -45,6 +47,9 @@ class LibraryObjectsTest < Minitest::Test
     values = ->(text) { Sigfactory::LibraryObjects.values({ "a.rb" => text })&.reject(&:empty?)&.sort }
     assert_equal ["Failure"], values.("class Cart\n  Failure = StandardError\nend")
     assert_equal ["Failure"], values.("Object.const_set(:Failure, StandardError)")
+    ["for Failure in [IOError] do end", "(a, Failure), c = [1, IOError], 2", "Failure \\\n  = IOError", "eval(\"\\x46ailure = IOError\")"].each { |text| assert_equal ["Failure"], values.(text), text }
+    assert_equal ["Failure"], values.("<% Failure = IOError %>"), "no Ruby"
+    assert_empty values.("class Failure\nend\nputs(Failure)\nputs('Failure of a cart')")
     assert_nil values.("Object.const_set(name, StandardError)")
   end
 
