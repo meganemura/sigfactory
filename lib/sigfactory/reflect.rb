@@ -373,7 +373,7 @@ def self.check_scripts = @check_scripts
       graphql = graphql()
       held = reader.held_constants
       facts = {
-        sigfactory: 128,
+        sigfactory: 129,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -6419,7 +6419,8 @@ def self.check_scripts = @check_scripts
         # DisableJoinsAssociationRelation, never the association relation.
         disable_joins: collection && reflection.options[:disable_joins] ? true : false,
         ids: collection ? "#{name.singularize}_ids" : nil,
-        extensions: extensions(reflection, untyped)
+        extensions: extensions(reflection, untyped),
+        extended: reflection.extensions.any? { !adds_names?(_1, models) }
       }
     end
 
@@ -6449,6 +6450,26 @@ def self.check_scripts = @check_scripts
 
         untyped << { subject: "association #{reflection.name}", reason: "it extends a module with no name, so its proxy answers none of that module's methods", fix: "name the module with a constant" }
         nil
+      end
+    end
+
+    # Whether the module that a proxy extends does nothing but add names:
+    # no relation and no model answers one of them, no module stands behind
+    # it, and nothing on the module itself runs as it extends an object. A
+    # merge copies the module to the other relation, which then answers
+    # each of its own names as before.
+    # @rbs mod: untyped
+    # @rbs models: Array[untyped]
+    #: (untyped, Array[untyped]) -> bool
+    def self.adds_names?(mod, models)
+      own = Object.instance_method(:singleton_class).bind_call(mod) #: untyped
+      return false unless ancestors_of(mod) == [mod] && ancestors_of(own).first(2) == [own, Module]
+      return false unless ask(own, :instance_methods, false).empty? && ask(own, :private_instance_methods, false).empty?
+
+      relations = %w[ActiveRecord::Relation ActiveRecord::AssociationRelation ActiveRecord::Associations::CollectionProxy].map { Object.const_get(_1) }
+      answering = relations + models.map { Object.instance_method(:singleton_class).bind_call(_1) }
+      (ask(mod, :instance_methods) + ask(mod, :private_instance_methods)).none? do |name|
+        answering.any? { ask(_1, :method_defined?, name) || ask(_1, :private_method_defined?, name) }
       end
     end
 

@@ -87,7 +87,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 128 #: Integer
+    FORMAT = 129 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -249,6 +249,8 @@ module Sigfactory
     # so Rails defines no build_ or create_ method for it. disable_joins
     # says a collection reads its records with a query per step of its
     # through chain, so its queries do not give the association relation.
+    # extended says that a module its proxy extends may do more than add
+    # names that no relation and no model answers.
     Association = Data.define(
       :name, #: String
       :macro, #: String
@@ -263,7 +265,8 @@ module Sigfactory
       :polymorphic, #: bool
       :disable_joins, #: bool
       :ids, #: String?
-      :extensions #: Array[String]
+      :extensions, #: Array[String]
+      :extended #: bool
     )
 
     # plural is the class method that returns the mapping.
@@ -1762,7 +1765,8 @@ end
           polymorphic: boolean("polymorphic"),
           disable_joins: boolean("disable_joins"),
           ids: optional("ids", String),
-          extensions: each("extensions") { _1.as(String) }
+          extensions: each("extensions") { _1.as(String) },
+          extended: boolean("extended")
         )
       end
 

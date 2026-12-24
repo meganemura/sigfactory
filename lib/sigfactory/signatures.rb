@@ -8212,8 +8212,10 @@ module Sigfactory
       end
 
       # Whether no relation of the model can carry an extending module into
-      # a merge: no scope with a block, no association whose records are the
-      # model's that extends its relation, no scope Reflect does not show to
+      # a merge, but one that only adds names no relation and no model
+      # answers (Reflect.adds_names?): no scope with a block, no association
+      # whose records are the model's that extends its relation with another,
+      # no scope Reflect does not show to
       # give a plain relation, no all of the app's own, and no collection
       # with disable_joins, whose relation is not one the types name.
       #: () -> bool
@@ -8222,9 +8224,7 @@ module Sigfactory
 
         @facts.models.none? do |owner|
           owner.associations.any? do |association|
-            next false unless association.collection && association.model == @model.name
-
-            !association.extensions.empty? || owner.untyped.any? { _1.subject == "association #{association.name}" && _1.reason.start_with?("it extends a module with no name") }
+            association.collection && association.model == @model.name && association.extended
           end
         end
       end

@@ -2652,6 +2652,16 @@ module Sigfactory
     # : (untyped, Array[Hash[Symbol, untyped]]) -> Array[String]
     def self.extensions: (untyped, Array[Hash[Symbol, untyped]]) -> Array[String]
 
+    # Whether the module that a proxy extends does nothing but add names:
+    # no relation and no model answers one of them, no module stands behind
+    # it, and nothing on the module itself runs as it extends an object. A
+    # merge copies the module to the other relation, which then answers
+    # each of its own names as before.
+    # @rbs mod: untyped
+    # @rbs models: Array[untyped]
+    # : (untyped, Array[untyped]) -> bool
+    def self.adds_names?: (untyped, Array[untyped]) -> bool
+
     # The model an association holds, or nil when it holds one sigfactory
     # cannot name, with the reason recorded.
     # @rbs reflection: untyped
