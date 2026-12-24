@@ -121,14 +121,15 @@ module Sigfactory
       return asked.select { |name, _| raw.include?(name.b) } if UNENDED.any? { raw.include?(_1) }
 
       asked = asked.select { |name, _| name.b.match?(/\A[\w\x80-\xff]+[?!]?\z/n) }
-      long = asked.keys.select { _1.bytesize >= TAIL }
+      # The app may define `String#bytesize` again, and this runs inside it.
+      long = asked.keys.select { _1.b.size >= TAIL }
       return asked.select { |name, _| raw.include?("#{name}\0".b) } if long.size <= FEW
 
       tails = long.group_by { _1.b.byteslice(-TAIL, TAIL) } #: Hash[String?, Array[String]]
       ended = raw.squeeze("\0").split("\0", -1)[...-1].to_a.to_set #: Set[String]
       ends = Set.new #: Set[String]
       ended.each { |text| tails[text.byteslice(-TAIL, TAIL)]&.each { |name| ends << name if text.end_with?(name.b) } }
-      asked.select { |name, _| name.bytesize < TAIL ? raw.include?("#{name}\0".b) : ends.include?(name) }
+      asked.select { |name, _| name.b.size < TAIL ? raw.include?("#{name}\0".b) : ends.include?(name) }
     end
     private_class_method :compiled
 
