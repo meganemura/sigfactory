@@ -6,3 +6,4 @@
   - A method that `helper_method` names has the type of the concern's method where a concern defines it.
   - A call of `new` on a class of a gem that no signature describes, as each jbuilder template and `RuboCop::RakeTask.new` make one, no longer keeps the parameters of the app's own `initialize` methods untyped.
   - The parameters of an `initialize` stay untyped where the app hands the class to a library that may build it, as `config.middleware.use Guard` does.
+  - A parameter of a method defined at the top of a file, as a script does, has the types that its calls pass.
