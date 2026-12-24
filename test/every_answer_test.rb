@@ -191,6 +191,8 @@ end" => { "nil?" => nil },
     "class Dsl < Other\n  [:gem].each { |x| undef_method x }\n  def method_missing(name, *) = [name]\nend" => {},
     "class Dsl < Other\n  [:gem, :nil?].each { |x| undef_method x }\n  def method_missing(name, *) = [name]\nend" => { "!" => nil, "!=" => nil, "equal?" => nil, "is_a?" => nil, "kind_of?" => nil, "instance_of?" => nil, "nil?" => nil, "present?" => nil, "blank?" => nil, "==" => nil, "eql?" => nil },
     "class Below < Lib::Top\n  def method_missing(name, *) = [name]\nend\nclass Top < BasicObject\n  def method_missing(name, *) = @held.send(name)\nend" => { "is_a?" => nil, "kind_of?" => nil, "instance_of?" => nil, "nil?" => nil, "present?" => nil, "blank?" => nil, "eql?" => nil },
+    "class Odd\n  [:==, :<].each do |name|\n    define_method(name) { |other| [name, other] }\n  end\nend" => { "==" => nil },
+    "class Odd\n  [:==, :<].each { |name| puts name }\nend" => {},
     "class Fine\n  def method_missing(name, *) = [name]\nend" => {}
   }.freeze
 

@@ -91,6 +91,8 @@ class EveryValueTest < Minitest::Test
     "ScoutApm" => ["ScoutApm::Environment.instance.app_server_integration\n"],
     "XPath" => ["XPath.descendant(:a)\n", "Capybara.add_selector(:row) { xpath { |a| a } }\n"],
     "YARD" => ["YARD::Registry.all\n"],
+    "Parslet" => ["class Page < Parslet::Parser\n  rule(:line) { match(\"a\").present? }\nend\n"],
+    "RSpec::Be" => ["def three = (be == 3)\n", "x = be\n", "keep(a_value)\n", "RSpec::Matchers.alias_matcher :a_flag, :be\n", "send(\"be\")\n", "RSpec::Matchers::BuiltIn::Be.new\n", "be(*list)\n", "other.to be\n"],
     "RSpec::Mocks" => ["x = allow_any_instance_of(Order).to receive(:a)\nkeep(x)\n", "def stub = allow_any_instance_of(Order).to(receive(:a))\n"],
     "ActiveRecord::Transaction" => [
       "ActiveSupport::Notifications.subscribe(\"sql.active_record\") { |*, payload| keep(payload[:transaction]) }\n", "ActiveSupport::Notifications.subscribe(/active_record/) { |*, payload| keep(payload) }\n",
@@ -123,6 +125,7 @@ class EveryValueTest < Minitest::Test
   NAMED = {
     "Jbuilder" => ["test \"Jbuilder keeps its cache\" do\nend\n", "# Jbuilder keeps its own cache\nrequire \"jbuilder/jbuilder_template\"\n", "module Kept\n  private\n\n  def keep(key) = @context.cache.write(key, yield)\nend\nJbuilderTemplate.prepend(Kept)\n"],
     "ScoutApm" => ["ScoutApm::Context.add(user: 1)\n"],
+    "RSpec::Be" => ["it \"has to be three\" do\n  expect(size).to be > 3\n  expect(size).not_to be\n  expect(size).to be(3)\n  expect(size).to be_nil\nend\n"],
     "RSpec::Mocks" => ["it \"a\" do\n  allow_any_instance_of(Order).to receive(:a)\n  allow_any_instance_of(Order).to receive(:a).and_return(1)\nend\n"],
     "ActiveRecord::Transaction" => [
       "ActiveSupport::Notifications.subscribe(\"sql.active_record\") { |event| warn(event.payload[:sql]) if event.duration > 1 }\n",

@@ -70,6 +70,9 @@ module Sigfactory
       "Skiptrace::BindingLocations#method_missing" => %w[7fdcb0629565366dba9cbf9dd6b84b3b782a41b0db7a4931547ea78529e67c78],
       "RSpec::Rails::ViewRendering::EmptyTemplateResolver::ResolverDecorator#method_missing" => %w[eb76cefc7cc767525b27fd9dc0e1a757f95c76326216e767dc5ef8871ceaeddd],
       "RSpec::Matchers::MatcherDelegator#method_missing" => %w[2c5889586110cd265572e424b47664a19b2036769e4c031298caeb809e8b5d25],
+      # It wraps what the one above gives where that is a matcher, which an
+      # answer to one of the questions is not (APART has the one that is).
+      "RSpec::Matchers::AliasedMatcher#method_missing" => %w[a1fc94fa961c54bf6a928cfdd34a610a26711857d362b8c63fa54840011e2969],
       "Minitest::Mock#method_missing" => %w[
         74b1d5d47ed59bdee84d66e40d55ae76dbbed1fba0f07115ec4975b90dc94ddc 8ff2f383948af6d1df2cd88237f2dd6804bb20279dec1b2a48fc39db1d215c27
         f9a33e2c5ce3706cb3908d3c8ca3951dc9ecb7debeeee0e0ed9c95c6aaa8ecf7 fbf2af7a30b0af3a2daacb4a822da25b2f12c50b91a11c412c2bc8d0bb748fd3
@@ -182,6 +185,10 @@ module Sigfactory
       "ActiveRecord::Transaction" => /\AActiveRecord::Transaction\b/,
       # What `allow_any_instance_of(...).to receive(...)` gives.
       "RSpec::Mocks" => /\ARSpec::Mocks::AnyInstance::FluentInterfaceProxy\b/,
+      # `be == 3` gives a matcher.
+      "RSpec::Be" => /\ARSpec::Matchers::BuiltIn::Be\b/,
+      # `present?` of a piece of a grammar gives a grammar.
+      "Parslet" => /\AParslet::/,
       # `is_a?` of an object that YARD has not resolved gives what Module#<=
       # gives, which may be nil.
       # `send` of a Ractor hands it a message, so what a proxy of one gives is
@@ -486,6 +493,7 @@ module Sigfactory
     #: (Prism::CallNode, String, [String, Integer], Prism::ParseResult, bool) { (String, Later) -> void } -> void
     def made(node, owner, place, result, inside, &give)
       given = node.arguments&.arguments || []
+      listed(node).each { |name| give.call(name, Later.new(key: "#{owner}##{name}", place: place, node: nil, result: result, missing: false, above: nil, hands: nil)) }
       return aliased(given.first, given[1], owner, place, result, &give) if node.name == :alias_method
       return unless node.name.to_s.match?(MAKERS) || (!inside && node.receiver.nil? && !KEEPERS.include?(node.name))
 
@@ -495,6 +503,23 @@ module Sigfactory
 
         give.call(name, Later.new(key: "#{owner}##{name}", place: place, node: nil, result: result, missing: false, above: nil, hands: name))
       end
+    end
+
+    # The names that a loop over a list written in place hands to what makes a
+    # method, as `[:==, :<].each { |name| define_method(name) { ... } }`.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> Array[String]
+    def listed(call)
+      list = call.receiver
+      block = call.block
+      return [] unless list.is_a?(Prism::ArrayNode) && block.is_a?(Prism::BlockNode)
+
+      names = list.elements.filter_map { spelled(_1) }.select { NAMES.key?(_1) }
+      return [] if names.empty?
+
+      nodes = [block] #: Array[Prism::Node]
+      nodes.each { nodes.concat(_1.compact_child_nodes) }
+      nodes.any? { |each| each.is_a?(Prism::CallNode) && each.name.to_s.match?(MAKERS) && (each.arguments&.arguments || []).any? { spelled(_1).nil? } } ? names : []
     end
 
     # @rbs made: Prism::Node?

@@ -203,6 +203,13 @@ module Sigfactory
     # : (String) -> bool
     def expected?: (String) -> bool
 
+    # Whether a text may hold RSpec's matcher `be` with no value of its own,
+    # whose `==` gives another matcher. `expect(size).to be > 3` and
+    # `expect(line).to be` hand it to RSpec alone.
+    # @rbs path: String
+    # : (String) -> bool
+    def matcher?: (String) -> bool
+
     # The ways a text may be given an image with no name of its class, and
     # what an image gives that is none.
     PIPELINES: Regexp

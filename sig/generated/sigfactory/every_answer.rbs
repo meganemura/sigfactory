@@ -273,6 +273,12 @@ module Sigfactory
     # : (Prism::CallNode, String, [String, Integer], Prism::ParseResult, bool) { (String, Later) -> void } -> void
     def made: (Prism::CallNode, String, [ String, Integer ], Prism::ParseResult, bool) { (String, Later) -> void } -> void
 
+    # The names that a loop over a list written in place hands to what makes a
+    # method, as `[:==, :<].each { |name| define_method(name) { ... } }`.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Array[String]
+    def listed: (Prism::CallNode) -> Array[String]
+
     # @rbs made: Prism::Node?
     # @rbs from: Prism::Node?
     # @rbs owner: String

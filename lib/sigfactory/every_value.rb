@@ -82,7 +82,8 @@ module Sigfactory
       "Molinillo" => /\bMolinillo\b/,
       "PubGrub" => /\bPubGrub\b/,
       "WebMock" => /\bNestedRSpecMatcher\b/,
-      "YARD" => /\bYARD\b/
+      "YARD" => /\bYARD\b/,
+      "Parslet" => /\bparslet\b/i
     }.freeze #: Hash[String, Regexp]
 
     # The local that the compiled templates of each handler keep it in.
@@ -341,6 +342,7 @@ module Sigfactory
       return @texts.keys.find { image?(_1) } if library == "Vips"
       return @texts.keys.find { transaction?(_1) || (@texts.fetch(_1).match?(NOTIFIED) && EventPayloads.transaction?(tree(_1))) } if library == "ActiveRecord::Transaction"
       return @texts.keys.find { expected?(_1) } if library == "RSpec::Mocks"
+      return @texts.keys.find { matcher?(_1) } if library == "RSpec::Be"
 
       pattern = HELD[library] or return "a place that is not known"
       handler, local = BUILDERS[library]
@@ -391,6 +393,31 @@ module Sigfactory
       nodes = tree(path)
       objects = KeptObjects.new(nodes, asked: NAMES, plain: NOTHING)
       nodes.any? { |node| node.is_a?(Prism::CallNode) && %i[allow_any_instance_of expect_any_instance_of].include?(node.name) && objects.kept?(node) }
+    end
+
+    # Whether a text may hold RSpec's matcher `be` with no value of its own,
+    # whose `==` gives another matcher. `expect(size).to be > 3` and
+    # `expect(line).to be` hand it to RSpec alone.
+    # @rbs path: String
+    #: (String) -> bool
+    def matcher?(path)
+      return false unless @texts.fetch(path).match?(/\b(?:be|a_value|BuiltIn)\b/)
+
+      spent = Set.new.compare_by_identity #: Set[Prism::Node]
+      tree(path).each do |node|
+        next unless node.is_a?(Prism::CallNode) && (receiver = node.receiver)
+
+        spent << receiver if %i[< <= > >= =~].include?(node.name)
+        spent.merge(node.arguments&.arguments || []) if %i[to not_to to_not].include?(node.name) && receiver.is_a?(Prism::CallNode) && %i[expect is_expected].include?(receiver.name)
+      end
+      tree(path).any? do |node|
+        case node
+        when Prism::SymbolNode, Prism::StringNode then %w[be a_value].include?(node.unescaped)
+        when Prism::ConstantReadNode, Prism::ConstantPathNode then node.name == :BuiltIn
+        when Prism::CallNode then %i[be a_value].include?(node.name) && (node.arguments&.arguments || []).none? { !_1.is_a?(Prism::SplatNode) } && !spent.include?(node)
+        else false
+        end
+      end
     end
 
     # The ways a text may be given an image with no name of its class, and
