@@ -53,7 +53,8 @@ module Sigfactory
         # The bodies are read again until no value grows, and nothing that
         # this answers from changes between two readings.
         known = @answered[classes] ||= {}
-        known.fetch([entry, on]) { |key| known[key] = ahead_later?(mixins, entry, on, classes) }
+        key = [entry, on] #: [Entry, Set[Atom]]
+        known.fetch(key) { known[key] = ahead_later?(mixins, entry, on, classes) }
       end
 
       private
