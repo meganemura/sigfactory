@@ -154,8 +154,17 @@ module Sigfactory
     GETS = %i[const_get class_variable_get].freeze #: Array[Symbol]
 
     # A send of a name that a call on a constant, a global, or a class
-    # variable gives.
-    ANSWERED = /\b(?:#{Regexp.union((SENDS + ClosedWorld::METHOD_OBJECTS).map(&:to_s)).source})[ (]+(?:(?:(?:::)?[A-Z][\w:]*|(?:\$|@@)\w+)[ \n]*(?:&?\.|\[)|[^\n]*\b(?:#{Regexp.union(GETS.map(&:to_s)).source})\b)|\b(?:#{Regexp.union(Folds::NAMES.map(&:to_s)).source})[ (]+(?:[^\n]*,[ \n]*)?(?:(?:::)?[A-Z][\w:]*|(?:\$|@@)\w+)[ \n]*(?:&?\.|\[)|\b[A-Z][\w:]*&?\.\w+[?!]?\.to_proc\b/n #: Regexp
+    # variable gives, first in its arguments, also past a parenthesis, a
+    # splat, or a line's end, or behind a condition. Such a value handed on
+    # as a block (`each(&Owner.pick)`) is a callable in nearly every library,
+    # Rails among them, and counting it as a name takes every type away.
+    HELD = "(?:(?:::)?[A-Z][\\w:]*|(?:\\$|@@)\\w+)" #: String
+    ANSWERS = "#{HELD}[ \\n]*(?:&?\\.|::(?=[a-z_])|\\[)" #: String
+    ANSWERED = Regexp.new(
+      "\\b(?:#{Regexp.union((SENDS + ClosedWorld::METHOD_OBJECTS).map(&:to_s)).source})(?:[ \\t]+|[ \\t]*\\([ \\t\\n]*)" \
+      "(?:(?:[^\\n,]*[^\\w:.$@,\\n])?#{ANSWERS}|[^\\n]*\\b(?:#{Regexp.union(GETS.map(&:to_s)).source})\\b)" \
+      "|\\b(?:#{Regexp.union(Folds::NAMES.map(&:to_s)).source})[ (]+(?:[^\\n]*,[ \\n]*)?#{HELD}[ \\n]*(?:&?\\.|\\[)|\\b[A-Z][\\w:]*(?:&?\\.\\w+[?!]?)+\\.to_proc\\b", Regexp::NOENCODING
+    ) #: Regexp
 
     # A second name for a method: an alias, or a method made of the first.
     RENAMES = /\balias(?:_method)?[ (]+:?["']?(\w+[?!]?)["']?,?\s+:?["']?(\w+[?!]?)|\bdefine_method[ (]+:?["']?(\w+[?!]?)["']?\s*,([^\n]*)/n #: Regexp
@@ -214,11 +223,11 @@ module Sigfactory
     # @rbs sends: Array[Symbol]
     # @rbs values: LibraryValues
     # @rbs about: Array[Regexp] -- the texts to read, which many calls share
-    # @rbs tables: Set[Symbol] -- the constants that hold a list or a hash (tables)
+    # @rbs tables: Hash[Symbol, bool] -- the constants that hold a list or a hash (tables)
     # @rbs injectors: Set[[String, Symbol]] -- the modules with a fold's name of their own (injectors)
     # @rbs above: Hash[String, ClassesAbove::Related?] -- the classes whose objects may have the private method of the name, nil for any
-    #: (String, Hash[String, Array[String]], Set[String], ?Array[Symbol], ?LibraryValues, ?Array[Regexp], ?Set[Symbol], ?Set[[String, Symbol]], ?Hash[String, ClassesAbove::Related?]) -> Hash[String, Array[passed]]
-    def self.in(text, names, selves, sends = SENDS, values = LibraryValues.none(names.keys), about = about(values), tables = Set.new, injectors = Set.new, above = {})
+    #: (String, Hash[String, Array[String]], Set[String], ?Array[Symbol], ?LibraryValues, ?Array[Regexp], ?Hash[Symbol, bool], ?Set[[String, Symbol]], ?Hash[String, ClassesAbove::Related?]) -> Hash[String, Array[passed]]
+    def self.in(text, names, selves, sends = SENDS, values = LibraryValues.none(names.keys), about = about(values), tables = Hash.new, injectors = Set.new, above = {})
       found = {} #: Hash[String, Array[passed]]
       raw = text.b
       return found if names.empty? || about.none? { raw.match?(_1) }
@@ -254,10 +263,9 @@ module Sigfactory
       nodes.each do |node|
         nodes.concat(node.compact_child_nodes)
         case node
-
         when Prism::CallNode then modules << node.block if node.name == :class_methods && node.receiver.nil?
         when Prism::ClassNode, Prism::ModuleNode
-          near.merge(own_tables(node))
+          near.merge(own_tables(node).reject { tables[_1.name] == false })
           folds.merge(own_folds(node)) if node.is_a?(Prism::ClassNode)
         when Prism::AliasMethodNode then settled << node.new_name << node.old_name
         # An alias of the def that stands beside it.
@@ -538,7 +546,8 @@ module Sigfactory
     #: (Prism::CallNode, Prism::Node, Array[Symbol]) -> Array[passed]
     def self.unwritten(node, by, sends)
       call, arguments = sent(node, sends)
-      return [nil] if by.is_a?(Prism::BlockArgumentNode)
+      # A list may hold more than the name.
+      return [nil] if by.is_a?(Prism::BlockArgumentNode) || by.is_a?(Prism::SplatNode)
       # A fold hands the method one element, or, where the name is a send's,
       # calls by the element with nothing.
       return FOLDED if Folds::NAMES.include?(call)
@@ -558,17 +567,22 @@ module Sigfactory
     # it holds, so no text shows which name that is. An element of a list or a
     # hash is what some text puts there, which LibraryValues follows as it
     # does the constant itself.
-    # @rbs by: Prism::Node
-    # @rbs tables: Set[Symbol]
+    # @rbs by: Prism::Node?
+    # @rbs tables: Hash[Symbol, bool]
     # @rbs near: Set[Prism::Node?] -- the reads of the lists and hashes of the class around them
-    #: (Prism::Node, ?Set[Symbol], ?Set[Prism::Node?]) -> bool
-    def self.answered?(by, tables = Set.new, near = Set.new)
-      return false unless by.is_a?(Prism::CallNode)
+    #: (Prism::Node?, ?Hash[Symbol, bool], ?Set[Prism::Node?]) -> bool
+    def self.answered?(by, tables = Hash.new, near = Set.new)
+      case by
+      when Prism::CallNode
+        from = by.receiver
+        return false if ELEMENTS.include?(by.name) && by.block.nil? && constant?(from) && (near.include?(from) || tables[(_ = from).name])
 
-      from = by.receiver
-      return false if ELEMENTS.include?(by.name) && by.block.nil? && constant?(from) && (near.include?(from) || tables.include?((_ = from).name))
-
-      GETS.include?(by.name) || (!from.nil? && (LibraryValues::WIDE.any? { from.is_a?(_1) } || answered?(from)))
+        GETS.include?(by.name) || (!from.nil? && (LibraryValues::WIDE.any? { from.is_a?(_1) } || answered?(from)))
+      when Prism::SplatNode then answered?(by.expression, tables, near)
+      when Prism::DefNode, Prism::LambdaNode, Prism::BlockArgumentNode, nil then false
+      # A choice, a parenthesis, or a string made of it gives it on.
+      else by.compact_child_nodes.any? { answered?(_1, tables, near) }
+      end
     end
     private_class_method :answered?
 
@@ -577,7 +591,7 @@ module Sigfactory
     # finds that one before any other of the name, but in a class or a module
     # inside, which may have its own.
     # @rbs node: Prism::ClassNode | Prism::ModuleNode
-    #: (Prism::ClassNode | Prism::ModuleNode) -> Array[Prism::Node]
+    #: (Prism::ClassNode | Prism::ModuleNode) -> Array[Prism::ConstantReadNode]
     def self.own_tables(node)
       body = node.body
       return [] unless body.is_a?(Prism::StatementsNode)
@@ -588,7 +602,7 @@ module Sigfactory
 
       nodes = body.body.dup #: Array[Prism::Node]
       nodes.each { |each| nodes.concat(each.compact_child_nodes) unless each.is_a?(Prism::ClassNode) || each.is_a?(Prism::ModuleNode) || each.is_a?(Prism::SingletonClassNode) }
-      nodes.select { _1.is_a?(Prism::ConstantReadNode) && own.key?(_1.name) }
+      nodes.filter_map { _1 if _1.is_a?(Prism::ConstantReadNode) && own.key?(_1.name) }
     end
     private_class_method :own_tables
 
@@ -693,51 +707,109 @@ module Sigfactory
     # A send of an element of a constant.
     TAKEN = /\b(?:#{Regexp.union((SENDS + ClosedWorld::METHOD_OBJECTS).map(&:to_s)).source})[ (]+(?:::)?(?:[A-Z]\w*::)*([A-Z]\w*)(?:\[|&?\.fetch\b)/n #: Regexp
 
+    # The calls on a list or a hash that put nothing in it.
+    READS = %i[[] fetch dig key key? value? keys values values_at include? has_key? has_value? member? index invert each each_key each_value each_pair each_with_index
+               map flat_map filter_map to_h to_a select reject find any? all? none? sort size length count empty? first last freeze frozen? dup slice except
+               == != ! nil? is_a? hash inspect to_s].to_set.freeze #: Set[Symbol]
+
     # The constants, by their last names, of which some text sends an element
-    # and that each text that writes one gives a list or a hash. A name that
-    # is a class or a module somewhere is left out, since a class can answer
-    # `[]` with anything.
+    # and that each text that writes one gives a list or a hash of names that
+    # stand there. A name that is a class or a module somewhere is left out,
+    # since a class can answer `[]` with anything. It is false where a text
+    # may put a name in that it computes, whichever constant it means.
     # @rbs texts: Enumerable[String]
-    #: (Enumerable[String]) -> Set[Symbol]
+    #: (Enumerable[String]) -> Hash[Symbol, bool]
     def self.tables(texts)
       asked = Set.new #: Set[String]
       texts.each { |text| text.b.scan(TAKEN) { asked << Regexp.last_match(1).to_s } }
-      return Set.new if asked.empty?
+      return Hash.new if asked.empty?
 
       about = Regexp.new("\\b(?:#{asked.map { Regexp.escape(_1) }.join("|")})\\b", Regexp::NOENCODING)
       written = Hash.new { |all, name| all[name] = [] } #: Hash[Symbol, Array[bool]]
+      filled = Set.new #: Set[Symbol]
       texts.each do |text|
         next unless text.b.match?(about)
 
         nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        listed = nil #: Set[Prism::Node]?
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
           case node
           when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode then written[node.name] << table?(node.value)
+          when Prism::ConstantOperatorWriteNode, Prism::ConstantAndWriteNode then written[node.name] << false
           when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode then written[node.target.name.to_s.to_sym] << table?(node.value)
           when Prism::ClassNode, Prism::ModuleNode, Prism::ConstantTargetNode, Prism::ConstantPathTargetNode then written[node.name.to_s.to_sym] << false
+          when Prism::IndexOrWriteNode, Prism::IndexAndWriteNode, Prism::IndexOperatorWriteNode, Prism::IndexTargetNode
+            filled << (_ = node.receiver).name if constant?(node.receiver)
+          when Prism::CallNode
+            next if !constant?(node.receiver) || READS.include?(node.name)
+
+            own = (listed ||= listed_names(nodes.fetch(0)))
+            filled << (_ = node.receiver).name unless node.block.nil? && (node.arguments&.arguments || []).last(node.name == :[]= ? 1 : 9).all? { stands?(_1, own) }
           end
         end
       end
-      asked.map(&:to_sym).select { written.fetch(_1, [false]).all? }.to_set
+      asked.map(&:to_sym).select { filled.include?(_1) || written.fetch(_1, [false]).all? }.to_h { [_1, !filled.include?(_1)] }
     end
 
-    # Whether a value is a list or a hash whatever the code in it gives.
+    # The reads, in the block of `instance_methods(false).each` that a class
+    # of the library runs on itself, of the name the block is handed. The
+    # class defines that method, so it is none of the app's.
+    # @rbs tree: Prism::Node
+    #: (Prism::Node) -> Set[Prism::Node]
+    def self.listed_names(tree)
+      found = Set.new.compare_by_identity #: Set[Prism::Node]
+      nodes = [tree] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        next unless node.is_a?(Prism::CallNode) && node.name == :each && (block = node.block).is_a?(Prism::BlockNode) && (list = node.receiver).is_a?(Prism::CallNode)
+        next unless %i[instance_methods private_instance_methods].include?(list.name) && list.receiver.nil? && list.arguments&.arguments&.first.is_a?(Prism::FalseNode)
+
+        inside = [block] #: Array[Prism::Node]
+        inside.each { inside.concat(_1.compact_child_nodes) }
+        name = block.parameters&.then { _1.is_a?(Prism::BlockParametersNode) ? _1.parameters&.requireds&.first : nil }
+        next unless name.is_a?(Prism::RequiredParameterNode)
+
+        reads, others = inside.select { (_ = _1).respond_to?(:name) && !_1.is_a?(Prism::CallNode) && (_ = _1).name == name.name && _1 != name }.partition { _1.is_a?(Prism::LocalVariableReadNode) }
+        found.merge(reads) if others.empty?
+      end
+      found
+    end
+    private_class_method :listed_names
+
+    # Whether a value is a list or a hash whose names all stand in the text.
     # @rbs node: Prism::Node
     #: (Prism::Node) -> bool
     def self.table?(node)
       case node
-      when Prism::HashNode, Prism::ArrayNode then true
+      when Prism::HashNode, Prism::ArrayNode then stands?(node)
       when Prism::CallNode
         if %i[freeze compare_by_identity].include?(node.name) then (from = node.receiver) ? table?(from) : false
-        elsif node.name == :new then spelling_table?(node)
-        else
-          node.name == :each_with_object && node.block.is_a?(Prism::BlockNode) && (held = node.arguments&.arguments&.first) ? table?(held) : false
+        else node.name == :new && spelling_table?(node)
         end
       else false
       end
     end
     private_class_method :table?
+
+    # Whether a value stands in the text, so that LibraryValues reads each name
+    # it holds. A call may put one together, as `["lo", "ad"].join` does, and
+    # a local may hold what such a call gives.
+    # @rbs node: Prism::Node
+    # @rbs listed: Set[Prism::Node] -- the reads that give a method of the library's class (listed_names)
+    #: (Prism::Node, ?Set[Prism::Node]) -> bool
+    def self.stands?(node, listed = Set.new)
+      case node
+      when Prism::SymbolNode, Prism::StringNode, Prism::IntegerNode, Prism::FloatNode, Prism::NilNode, Prism::TrueNode, Prism::FalseNode, Prism::RegularExpressionNode, Prism::LambdaNode then true
+      when Prism::ArrayNode, Prism::HashNode, Prism::KeywordHashNode then node.elements.all? { stands?(_1, listed) }
+      when Prism::AssocNode then stands?(node.value, listed)
+      when Prism::ParenthesesNode then (body = node.body).is_a?(Prism::StatementsNode) && body.body.size == 1 && stands?(body.body.fetch(0), listed)
+      when Prism::LocalVariableReadNode then listed.include?(node)
+      when Prism::CallNode then %i[freeze to_sym to_s].include?(node.name) && node.arguments.nil? && (from = node.receiver) ? stands?(from, listed) : false
+      else false
+      end
+    end
+    private_class_method :stands?
 
     # Whether the call makes a hash that fills itself with names whose text
     # stands there, as `Hash.new { |all, type| all[type] = :"on_#{type}" }`

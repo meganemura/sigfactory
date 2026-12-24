@@ -44,6 +44,35 @@ class ReplacedCallsTest < Minitest::Test
     assert_empty affected("class Box\n  def go = count\nend\n#{row}", call("count", 2, ["::Kernel#count"])).first
   end
 
+  # Zeitwerk runs the block before any code has the class, so a module that it
+  # mixes in is in the ancestors that the booted app shows.
+  def test_a_block_that_a_loader_runs_with_a_class_it_loaded_mixes_in_nothing_later
+    mixed = lambda do |text, hooks, own = ""|
+      texts = { "lib/loud.rb" => "module Loud\n  def go = 1\nend\n#{text}\n", "lib/own.rb" => own }
+      Sigfactory::ReplacedCalls.new(texts, {}, Sigfactory::Receivers.hierarchy(parents: {}, modules: %w[Loud].to_set, mixins: {}), ->(_) { false },
+                                    booted: { ran: texts.keys.to_set, held: Set["Shelf"], named: Set["Shelf"], hooks:, holds: {} }).mixed
+    end
+    block = "Rails.autoloaders.once.on_load(\"Shop::Shelf\") { ::Shop::Shelf.prepend Loud }"
+    known = { "Shop::Shelf" => "Shop::Shelf" }
+    assert_equal Set[], mixed.(block, known)
+    # A class that the boot did not load, and what is no such block.
+    assert_equal Set["Loud"], mixed.(block, {})
+    assert_equal Set["Loud"], mixed.(block, known, "class Loader\n  def on_load(name) = 1\nend\n")
+    ["Rails.autoloaders.once.on_load(\"Shop::Shelf\") { ::Shop::Shelf.prepend Loud if late? }", "loader.on_load(\"Shop::Shelf\") { ::Shop::Shelf.prepend Loud }",
+     "Rails.autoloaders.main.on_load(:\"Shop::Shelf\") { ::Shop::Shelf.prepend Loud }"].each { |text| assert_equal Set["Loud"], mixed.(text, known), text }
+  end
+
+  # The facts say what a class of a library holds, and nothing of an object.
+  def test_a_module_that_the_boot_gave_to_a_class_it_names_is_on_no_other_object
+    given = lambda do |text|
+      texts = { "lib/loud.rb" => "module Loud\n  def go = 1\nend\n#{text}\n" }
+      Sigfactory::ReplacedCalls.new(texts, {}, Sigfactory::Receivers.hierarchy(parents: {}, modules: %w[Loud].to_set, mixins: {}), ->(_) { false },
+                                    booted: { ran: texts.keys.to_set, held: Set["Shelf"], named: Set["Kit::Shelf"], hooks: {}, holds: {} }).given
+    end
+    assert_equal Set[], given.("::Kit::Shelf.include Loud")
+    ["Shelf.include Loud", "Other::Shelf.include Loud", "shelf.extend(Loud)", "def late = Kit::Shelf.include(Loud)"].each { |text| assert_equal Set["Loud"], given.(text), text }
+  end
+
   # What nothing reads holds the lines of its own statement alone.
   def test_a_call_whose_value_goes_nowhere_holds_its_statement
     source = "class Box\n  def go\n    7.count(\n      2\n    )\n    n = 1\n    n\n  end\nend\nclass Integer\n  def count = 7\nend\n"
@@ -201,7 +230,7 @@ class ReplacedCallsTest < Minitest::Test
   def test_a_module_that_the_booted_app_shows_on_the_class_a_text_names_is_in_sight
     unseen = lambda do |code, on: { false => %w[Loud], true => %w[Loud] }, more: {}|
       texts = { "a.rb" => code }
-      booted = { ran: Set.new, held: Set["Errors"], hooks: {}, holds: { "Kit::Errors" => on, "Card" => { false => [], true => [] } }.merge(more) }
+      booted = { ran: Set.new, held: Set["Errors"], named: Set["Kit::Errors", "Card"], hooks: {}, holds: { "Kit::Errors" => on, "Card" => { false => [], true => [] } }.merge(more) }
       Sigfactory::ReplacedCalls.new(texts, texts, Sigfactory::Receivers.hierarchy(parents: {}, modules: %w[Loud].to_set, mixins: {}), ->(each) { LIBRARY.include?(each) }, booted:).held_unseen?("Loud", false)
     end
     on_class = ["Kit::Errors.include Loud", "Kit::Errors.singleton_class.prepend Loud", "Kit::Errors.extend(Loud)", "Errors.include(Loud)", "def go = Kit::Errors.include(Loud)", "class Kit::Errors\n  include Loud\nend"]

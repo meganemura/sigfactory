@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
 # The contract of Active Record transactions: `transaction` on a model
-# class and on a record gives the block's value or nil, and the handle the
-# block gets answers `open?` with a bool and `closed?` with one of the
-# values the locked bodies can return. README.md beside this file says
-# what it stands on.
+# class and on a record gives the block's value or nil, `with_lock` on a
+# record gives the same, and the handle the block gets answers `open?` with
+# a bool and `closed?` with one of the values the locked bodies can return.
+# README.md beside this file says what it stands on.
 #
 # Boundary: this file reads the locked source and what the conformance
 # saw, and writes signatures. It loads no gem of the application;
@@ -15,7 +15,7 @@ require_relative "../../../contract"
 
 module Contracts
   class Transaction < Contract
-    about "Active Record transactions: transaction gives the block's value or nil, and the handle's closed? gives nil, true, or a state."
+    about "Active Record transactions: transaction and with_lock give the block's value or nil, and the handle's closed? gives nil, true, or a state."
     after "core_ext"
 
     stands_on "activerecord",
@@ -24,6 +24,7 @@ module Contracts
       "lib/active_record/connection_adapters/abstract/database_statements.rb" => ["def transaction(requires_new: nil, isolation: nil, joinable: true, &block)",
         "if !requires_new && current_transaction.joinable?", "yield current_transaction.user_transaction",
         "within_new_transaction(isolation: isolation, joinable: joinable, &block)", "rescue ActiveRecord::Rollback"]
+    stands_on "activerecord", "lib/active_record/locking/pessimistic.rb" => ["def with_lock(*args)", "transaction(**transaction_opts) do", "lock!(lock)", "yield"]
     # The values closed? can return are read from the locked bodies, not
     # from a reviewed digest of each file, so a version that moves other
     # code in these files keeps the contract. Each file gives its part:
@@ -51,6 +52,15 @@ module Contracts
           "ActiveRecord::ConnectionAdapters::TransactionManager#within_new_transaction"].freeze
     gives "ActiveRecord::Transactions::ClassMethods#transaction", TRANSACTION_TYPE, by: BY
     gives "ActiveRecord::Transactions#transaction", TRANSACTION_TYPE, by: ["ActiveRecord::Transactions#transaction", *BY]
+
+    # with_lock runs its block in a transaction of the record, after lock!,
+    # which gives nothing to the block. The record's own transaction and its
+    # class's are what it calls, so one of the app takes the type away. A block
+    # handed on may be nil, which with_lock does not need written: the second
+    # overload takes it, and says nothing of the value.
+    gives "ActiveRecord::Locking::Pessimistic#with_lock", "[A] (*untyped, **untyped) { () -> A } -> A? | (*untyped, **untyped) ?{ () -> untyped } -> untyped",
+      by: ["ActiveRecord::Locking::Pessimistic#with_lock", "ActiveRecord::Transactions#transaction", *BY],
+      calls: ["ActiveRecord::Transactions#transaction", "ActiveRecord::Transactions::ClassMethods#transaction"]
 
     CASES = {
       "committed" => ["value", true], "false_value" => ["falseValue", true],

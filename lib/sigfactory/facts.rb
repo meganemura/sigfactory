@@ -35,6 +35,7 @@ module Sigfactory
     :models, #: Array[Facts::Model]
     :tableless, #: Array[Facts::Tableless]
     :unloaded, #: Array[String]
+    :required, #: Array[String]
     :outside, #: Array[Facts::Outside]?
     :referenced, #: Array[Facts::Reference]?
     :indexed, #: Hash[String, String]
@@ -81,7 +82,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 122 #: Integer
+    FORMAT = 125 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -1212,6 +1213,7 @@ end
         end,
         tableless: tableless.map(&:to_h),
         unloaded: unloaded,
+        required: required,
         outside: outside&.map { { library: _1.library, namespace: Facts.namespace_value(_1.namespace), app_methods: _1.app_methods.map(&:to_json_value) } },
         referenced: referenced&.map(&:to_h),
         indexed: indexed,
@@ -1346,6 +1348,7 @@ end
           models: each("models") { _1.model },
           tableless: each("tableless") { Tableless.new(name: _1.fetch("name", String), table: _1.fetch("table", String)) },
           unloaded: each("unloaded") { _1.as(String) },
+          required: each("required") { _1.as(String) },
           outside: self["outside"].value.nil? ? nil : each("outside") { Outside.new(library: _1.optional("library", String), namespace: _1["namespace"].namespace, app_methods: _1.each("app_methods") { |method| method.defined_method }) },
           referenced: self["referenced"].value.nil? ? nil : each("referenced") { Reference.new(path: _1.fetch("path", String), nesting: _1.each("nesting") { |name| name.as(String) }) },
           indexed: fetch("indexed", Hash).to_h { |text, name| [text, Reader.new(name, "facts.indexed[#{text.inspect}]").as(String)] },

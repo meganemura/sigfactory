@@ -291,6 +291,17 @@ class ParametersTest < Minitest::Test
   end
 
   # The name of a writer is no word of the code that calls it.
+  # A string is code by whichever way it reaches the call that runs it.
+  def test_code_in_a_string_that_another_call_runs
+    ran = ->(code) { P.names_in(PATH, code).select { _1.how == "run" }.map(&:name).then { |names| names.include?(nil) ? nil : names } }
+    ['send(:class_eval, "stow(5)")', 'crate.public_send(:instance_eval, "self.stow = 5")', 'try(:instance_eval, "stow(5)")', 'ERB.new("<%= stow(5) %>").result(binding)'].each { |code| assert_includes ran.(code), "stow", code }
+    assert_includes ran.('eval("class Box < Crate; def stow=(item); super(:odd); end; end")'), "stow="
+    ['method(:instance_eval).call("stow(5)")', "alias_method :run, :instance_eval", "alias run instance_eval", '[self, "stow(5)"].reduce(:instance_eval)', "codes.each(&:eval)", "send(:eval, code)", "ERB.new(text)"].each { |code| assert_nil ran.(code), code }
+    ["respond_to?(:instance_eval)", "private :eval", "name == :eval", 'ERB.new(File.read("a.erb"))'].each { |code| assert_empty ran.(code), code }
+    # A call of `method` or `try` that is given no name takes none.
+    assert_equal %w[request method], ran.('eval("request.method")')
+  end
+
   def test_a_string_run_as_code_that_writes_opens_the_writer
     writer = method("item=")
     names = ->(code) { P.names_in(PATH, "Crate.class_eval(#{code.dump})").select { _1.how == "run" }.map(&:name) }
@@ -491,6 +502,14 @@ end
     assert_match(/names the method it calls at run time/, decide(method("initialize"), calls, names("def_delegator :crate, :public_send, :render"))["item"])
     ["Crate.method(:new)", "delegate :new, to: :crate", "values.map(&:new)", "pick([:new])", "render pick(:new)", "crate.render(:new)"].each do |text|
       assert_match(/names it, and something may call it by that name/, decide(method("initialize"), calls, names(text))["item"], text)
+    end
+    # The checker reports no call by these, so any of them may take the name
+    # that a table gives an action.
+    ["Crate.enum_for(OPTIONS[:only], 1)", "Crate.to_enum(name)", "def_delegator :crate, OPTIONS[:only], :make", "delegate(*NAMES, to: :crate)"].each do |text|
+      assert_match(/names it, and something may call it by that name/, decide(method("initialize"), calls, names("OPTIONS = { only: :new }\n#{text}"))["item"], text)
+    end
+    ["Crate.enum_for(:each)", "def each = to_enum(__method__)", "delegate :size, to: :crate"].each do |text|
+      assert_equal({ "item" => "::Integer" }, decide(method("initialize"), calls, names("OPTIONS = { only: :new }\n#{text}")), text)
     end
   end
 

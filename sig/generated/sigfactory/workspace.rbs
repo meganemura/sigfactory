@@ -702,7 +702,8 @@ module Sigfactory
 
     # The Ruby files whose top level the boot ran, so what the facts say of a
     # class holds what they mix in: the ones it loaded, as the facts' inputs
-    # name them. A template runs when it is rendered, a file of
+    # name them, and of the ones that the autoloaders ignore those that the
+    # app required itself, as an initializer does. A template runs when it is rendered, a file of
     # config/environments in its own environment alone, and what defines
     # test data when a test asks.
     # @rbs facts: Facts
@@ -730,6 +731,18 @@ module Sigfactory
     # @rbs facts: Facts
     # : (Facts) -> Hash[String, Hash[bool, Array[String]]]
     def booted_mixins: (Facts) -> Hash[String, Hash[bool, Array[String]]]
+
+    # What the booted app says to the rules on code that runs elsewhere
+    # (ReplacedCalls).
+    # @rbs facts: Facts
+    # : (Facts) -> { ran: Set[String], held: Set[String], named: Set[String], hooks: Hash[String, String?], holds: Hash[String, Hash[bool, Array[String]]] }
+    def booted_app: (Facts) -> { ran: Set[String], held: Set[String], named: Set[String], hooks: Hash[String, String?], holds: Hash[String, Hash[bool, Array[String]]] }
+
+    # What the boot ran each hook on: a load hook of Rails by its name, and
+    # the block that Zeitwerk runs with a class it loads by the class's path.
+    # @rbs facts: Facts
+    # : (Facts) -> Hash[String, String?]
+    def hooks: (Facts) -> Hash[String, String?]
 
     # The typed methods of a library, as "Owner#name", that a text gives
     # another body where the booted app cannot say so, each with the place:
@@ -1792,6 +1805,12 @@ module Sigfactory
     # : (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]]) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
     def settle: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[ String, String ]]) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
 
+    # The methods whose type gives a collection that the code may change with
+    # no type of sigfactory's own in doubt: the ones a person's signature
+    # types, and the readers of columns that hold a list.
+    # : (Facts) -> [Hash[Symbol, bool], Set[String]]
+    def listed_readers: (Facts) -> [ Hash[Symbol, bool], Set[String] ]
+
     # The outlines of a plain project with what its concerns do to the
     # classes that include them. A booted app says that itself.
     # @rbs outlines: Array[Outline::Namespace]
@@ -2412,12 +2431,26 @@ module Sigfactory
     SHAPED_TYPE: ::String
 
     # The defs of the checked files whose one exit is a call shape, keyed by
-    # path and line, where a shipped contract that types permit stands in
-    # the app.
+    # path and line, where the shipped contracts that type permit, and each
+    # call after the shape, stand in the app, and no code gives one of them
+    # another body after the boot (written, as written_variables keys it).
+    # A shape says Parameters since no other value of a request answers
+    # permit, so it is none where an object of the app may (answers_permit?).
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
-    # : (Hash[String, String], Facts) -> Hash[[String, Integer], CallShapes::Found]
-    def call_shapes: (Hash[String, String], Facts) -> Hash[[ String, Integer ], CallShapes::Found]
+    # @rbs every_text: Hash[String, String]
+    # @rbs written: Hash[String, String]
+    # : (Hash[String, String], Facts, Hash[String, String], Hash[String, String]) -> Hash[[String, Integer], CallShapes::Found]
+    def call_shapes: (Hash[String, String], Facts, Hash[String, String], Hash[String, String]) -> Hash[[ String, Integer ], CallShapes::Found]
+
+    # Whether an object of the app may answer permit: a text defines it on
+    # whatever object, spells it as a name, which `scope :permit` and other
+    # makers of methods take, or has a method_missing. One that
+    # delegate_missing_to makes hands the name to an object that needs one of
+    # these to answer it.
+    # @rbs every_text: Hash[String, String]
+    # : (Hash[String, String]) -> bool
+    def answers_permit?: (Hash[String, String]) -> bool
 
     # A body the checker left untyped takes the shape's type where every
     # call the checker saw at the shape's start has a Parameters receiver.

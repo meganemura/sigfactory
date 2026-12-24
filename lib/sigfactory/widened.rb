@@ -78,8 +78,9 @@ module Sigfactory
     # their block gives.
     TESTS = %i[select filter reject any? all? none? one? count find detect find_index partition take_while drop_while].freeze #: Array[Symbol]
 
-    # Whose method such a call reached.
-    TESTED = /\A::(?:Array|Hash|Set|Range|Enumerable|Enumerator(?:::Lazy)?|ActiveRecord::[\w:]+)#/ #: Regexp
+    # Whose method such a call reached. The classes of a model's queries bear
+    # its name, and declare what Active Record's own answer.
+    TESTED = /\A::(?:Array|Hash|Set|Range|Enumerable|Enumerator(?:::Lazy)?|ActiveRecord::[\w:]+|[\w:]+::ActiveRecord_(?:Relation|AssociationRelation|Associations_CollectionProxy))#/ #: Regexp
 
     #: () -> void
     def initialize

@@ -134,15 +134,6 @@ module Sigfactory
     # The reads that give every record of the relation at once.
     RECORD_LISTS: Array[String]
 
-    # The registry's methods whose result a group changes, or whose
-    # argument is a relation a grouped one may not fit, which the grouped
-    # relation's class declares untyped.
-    GROUPED_UNKEPT: Array[String]
-
-    # The methods that read the records of a relation, which that class
-    # declares untyped too.
-    GROUPED_RECORD_READS: Array[String]
-
     # The registry's methods that a model's class defines itself, where
     # Active Record hands the others on to a relation (Querying).
     OWN_QUERIES: Array[String]
@@ -150,10 +141,6 @@ module Sigfactory
     # The query that each of these runs on the same receiver, whose answer
     # it gives.
     RUN_QUERIES: Hash[String, String]
-
-    # Research: whether group gives the model's grouped relation.
-    # : () -> bool
-    def self.grouped_relations?: () -> bool
 
     # The self of a helper module, which Rails mixes into every view.
     VIEW: String
@@ -268,6 +255,18 @@ module Sigfactory
     # code of the app gives chosen columns where no signature shows it
     # (ProjectedScopes).
     PROJECTED: String
+
+    # The key, among what the app's files write, of a model whose values
+    # before a change some text reads (EarlierValues).
+    EARLIER: String
+
+    # The key of the place where some text may read the list of columns a
+    # relation was given (EarlierValues.chosen_list).
+    CHOSEN: String
+
+    # The key, among what the app's files write, of a model that a text lists
+    # with many others (ModelLists).
+    LISTED: String
 
     # The facts with no type for each such column and association, so that
     # no query takes or gives one either, and with a scope that is not shown
@@ -875,7 +874,7 @@ module Sigfactory
       # What a decision holds for a method that gives back its argument.
       GIVEN: Array[String]
 
-      @library: Hash[String, Facts::Outside]
+      @handed: Hash[String, Array[[ [ String, String ], String ]]]?
 
       @facts: Facts
 
@@ -909,13 +908,9 @@ module Sigfactory
 
       @routed: Set[String]
 
-      @writer_chains: Array[[ Array[String], Array[String] ]]?
-
-      @handed: Hash[String, Array[[ [ String, String ], String ]]]?
+      @controller_tests: Set[String]
 
       @mixing: Hash[String, Array[Facts::Namespace]]?
-
-      @relation_names: Array[String]?
 
       @library_runs: Hash[String, Array[Facts::LibraryRun]]?
 
@@ -946,6 +941,10 @@ module Sigfactory
       @standard: Array[Facts::Outside]
 
       @outside: Set[String]
+
+      @library: Hash[String, Facts::Outside]
+
+      @tested_routes: Array[String]?
 
       @record_hosts: Set[String]?
 
@@ -981,10 +980,6 @@ module Sigfactory
 
       @resting: Array[[ String, Contracts::Contract ]]
 
-      @controller_tests: Set[String]
-
-      @tested_routes: Array[String]?
-
       @booted: Set[String]
 
       @test_lines: Raises::Lines?
@@ -1016,6 +1011,8 @@ module Sigfactory
       @blocks: Hash[[ String, bool, String ], Array[String]]
 
       @parameters: Hash[[ String, String ], Hash[String, String]]
+
+      @writer_chains: Array[[ Array[String], Array[String] ]]?
 
       attr_reader files: Hash[String, String]
 
@@ -1524,6 +1521,23 @@ module Sigfactory
       # : (String) -> Array[String]
       def unanswered: (String) -> Array[String]
 
+      # Where a text of the app reads a value of the model from before a
+      # change (EarlierValues).
+      # @rbs model: String
+      # : (String) -> String?
+      def earlier_read: (String) -> String?
+
+      # Where a text of the app may read the list of columns a relation was
+      # given (EarlierValues.chosen_list).
+      # : () -> String?
+      def chosen_list: () -> String?
+
+      # Where a text of the app lists the model with many others
+      # (ModelLists).
+      # @rbs model: String
+      # : (String) -> String?
+      def listed_at: (String) -> String?
+
       # The registry entry whose overloads a contract's member writes for
       # the method of the class named (Contracts::Member#registry), nil
       # for a member whose type is its own.
@@ -1958,13 +1972,21 @@ module Sigfactory
       # of `map(&:to_s)`, and then looks for the first method itself. given
       # holds the last names of the modules that code gives to objects of
       # classes that no fact names, or nil for any (ReplacedCalls#given): the
-      # class of such an object may answer any name first. The last argument of
+      # class of such an object may answer any name first. A module's own object
+      # is none of them. The last argument of
       # the answer says that the object may be of any class.
       # @rbs overrides: Overrides
       # @rbs ran: ^(Redefined::Definition) -> bool
       # @rbs given: Set[String]?
       # : (Overrides, ^(Redefined::Definition) -> bool, ?given: Set[String]?) -> ^(String, bool, String, Set[[String, bool]]?, ?bool) -> String?
       def answering_first: (Overrides, ^(Redefined::Definition) -> bool, ?given: Set[String]?) -> ^(String, bool, String, Set[[ String, bool ]]?, ?bool) -> String?
+
+      # Where a method of the app's own stands that an object of a class, or of
+      # one below it, may run under a name, by the class and the name.
+      # @rbs overrides: Overrides
+      # @rbs ran: ^(Redefined::Definition) -> bool
+      # : (Overrides, ^(Redefined::Definition) -> bool) -> ^(String, String) -> String?
+      def written_for: (Overrides, ^(Redefined::Definition) -> bool) -> ^(String, String) -> String?
 
       # Where another body may answer a class method on the class of an object
       # that runs a module's methods: one that a class of the project's own, or
@@ -2013,6 +2035,12 @@ module Sigfactory
       # : (Array[Overrides::Mixin]) -> Set[[String, String]]
       def add_mixins: (Array[Overrides::Mixin]) -> Set[[ String, String ]]
 
+      # Ruby's module that gives class methods to each class that includes it,
+      # and their names.
+      SINGLETON_MODULE: String
+
+      OF_SINGLETONS: Array[String]
+
       # A module of a library that may answer the method ahead of the owner's on
       # an object of a class that has the owner's: one that a class below mixes
       # in, as `include Comparable` does with ==, or one that stands beside a
@@ -2025,8 +2053,9 @@ module Sigfactory
       def library_ahead: (String, bool, String) -> String?
 
       # A method of the name in a module that a text mixes into a value: the
-      # value may be a class below the owner, or an object of it. A module that
-      # the owner holds already moves ahead of it only by a prepend.
+      # value may be a class below the owner, or an object of it. A class that
+      # the text has just made is below no other class than Object, and a module
+      # that the owner holds already moves ahead of it only by a prepend.
       # @rbs owner: String
       # @rbs name: String
       # @rbs overrides: Overrides
@@ -2267,16 +2296,6 @@ module Sigfactory
       # @rbs name: String
       # : (String) -> Array[[String, String]]
       def before_enumerable: (String) -> Array[[ String, String ]]
-
-      # Research (SIGFACTORY_GROUPED_RELATIONS=1): the public instance
-      # methods a relation or an association relation answers, as the
-      # signatures the app reads (with the module of query methods a
-      # collection declares for every relation) and the booted app's classes
-      # outside it say, past Enumerable's and Object's.
-      # A grouped relation answers each of them, so its class declares every
-      # one, untyped where its type is not one a group keeps.
-      # : () -> Array[String]
-      def relation_names: () -> Array[String]
 
       # Whether the relations of some model carry no extension into a merge
       # (Model#unextended?), so that the marker module they include is
@@ -3220,6 +3239,21 @@ module Sigfactory
       # : (String) -> Array[String]
       def unanswered: (String) -> Array[String]
 
+      # Where a text reads a value of the model from before a change
+      # (Writer#earlier_read).
+      # @rbs model: String
+      # : (String) -> String?
+      def earlier_read: (String) -> String?
+
+      # As the writer says.
+      # : () -> String?
+      def chosen_list: () -> String?
+
+      # As the writer says.
+      # @rbs model: String
+      # : (String) -> String?
+      def listed_at: (String) -> String?
+
       # @rbs owner: String
       # @rbs name: String
       # : (String, String) -> String?
@@ -3375,10 +3409,6 @@ module Sigfactory
       # Which of a model's relations something may extend (Writer#extended).
       # : () -> ExtendedRelations
       def extended: () -> ExtendedRelations
-
-      # The names a relation answers (Writer#relation_names).
-      # : () -> Array[String]
-      def relation_names: () -> Array[String]
 
       # Whether some model's relations can carry no extension into a merge
       # (Writer#unextended?).
@@ -3962,29 +3992,27 @@ module Sigfactory
       # takes. pluck and pick, whose results differ by column, take READS.
       HASHES: Hash[String, String]
 
-      @key_reads: String
-
-      @extended: ExtendedRelations
-
-      @joinless: bool
-
-      @either: String
-
-      @grouped: String
-
-      @associated: String
-
-      @proxy: String
-
-      @relation: String
-
-      @name: String
-
-      @skeleton: Skeleton
+      @model: Facts::Model
 
       @facts: Facts
 
-      @model: Facts::Model
+      @skeleton: Skeleton
+
+      @name: String
+
+      @relation: String
+
+      @proxy: String
+
+      @associated: String
+
+      @either: String
+
+      @joinless: bool
+
+      @extended: ExtendedRelations
+
+      @key_reads: String
 
       @string_id: bool
 
@@ -4245,33 +4273,17 @@ module Sigfactory
       # : (Symbol) -> String
       def relation_of: (Symbol) -> String
 
-      # Research (SIGFACTORY_GROUPED_RELATIONS=1): group gives the model's
-      # grouped relation, where the receiver's queries give a relation class
-      # the signatures name. A collection with disable_joins makes none.
-      # Only names of the model's columns, as Symbols, surely add a group
-      # value: group drops blank arguments (check_if_method_has_arguments!
-      # runs compact_blank! on them), so `group("")` leaves the relation
-      # ungrouped and its count an Integer. Any other argument, a String, an
-      # Arel node, or a list, keeps the result untyped.
-      # @rbs entry: Registry::Entry
+      # What select gives where the primary key stands first among names of
+      # columns: the relation that the receiver's queries give. Its records
+      # have their id, and a reader of a column that is left out raises, so
+      # no reader gives a value its type does not hold but the ones of a
+      # value before a change: `status_was` gives a bare Object there. A
+      # text that names one of those for the model keeps the result untyped,
+      # as any other form of the call does: SQL puts any value under a name,
+      # and without the key the id is nil.
       # @rbs receiver: Symbol
-      # : (Registry::Entry, Symbol) -> Array[String]?
-      def grouping: (Registry::Entry, Symbol) -> Array[String]?
-
-      # Research (SIGFACTORY_GROUPED_RELATIONS=1): the class of a relation
-      # that group made, which Rails keeps through every query method after
-      # it. Its count gives a Hash by the group's values (Calculations#count
-      # reaches execute_grouped_calculation while group_values holds any, and
-      # a NullRelation gives an empty Hash), and with a block it counts the
-      # records. The query methods the registry types on a relation give the
-      # grouped class again, and its finders give records as the relation's
-      # do. where with no argument is untyped: its chain's methods give the
-      # plain relation. Every other name a relation answers is declared
-      # untyped, so a type a library signature gives the plain relation, such
-      # as a count of Integer, never reaches a grouped one, and the class has
-      # no superclass to inherit one from.
-      # : () -> String
-      def grouped_class: () -> String
+      # : (Symbol) -> Array[String]
+      def keyed_select: (Symbol) -> Array[String]
 
       # The class a receiver's methods are written in.
       # @rbs receiver: Symbol

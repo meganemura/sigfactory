@@ -78,7 +78,8 @@ module Sigfactory
     # their block gives.
     TESTS: Array[Symbol]
 
-    # Whose method such a call reached.
+    # Whose method such a call reached. The classes of a model's queries bear
+    # its name, and declare what Active Record's own answer.
     TESTED: Regexp
 
     # : () -> void

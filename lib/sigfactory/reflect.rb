@@ -291,6 +291,8 @@ def self.check_scripts = @check_scripts
       config = File.join(root, "config/sigfactory.rb")
       load config if File.file?(config)
       eager_load(root, roots)
+      # Before a question below can load one more.
+      ran = required(root, [])
 
       asked = JSON.parse(File.read(request, encoding: "UTF-8"))
       # Before anything below looks a constant up: a lookup can load a
@@ -360,7 +362,7 @@ def self.check_scripts = @check_scripts
       forms = forms(root)
       graphql = graphql()
       facts = {
-        sigfactory: 122,
+        sigfactory: 125,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -374,7 +376,8 @@ def self.check_scripts = @check_scripts
         held_constants: reader.held_constants,
         models: read.map(&:last),
         tableless: tableless.map { { name: _1.name, table: _1.table_name } },
-        unloaded: unloaded(root, inputs),
+        unloaded: (ignored = unloaded(root, inputs)),
+        required: ignored & ran,
         outside: declared && reader.outside(namespaces, declared, (referenced || []).filter_map { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) } - untyped_constants +
                                                                     patches.flat_map { [*_1[:includes], *_1[:extends]] } +
                                                                     view_classes.flat_map { _1[:helpers] } + value_classes(read.map(&:last)) +
@@ -1202,6 +1205,7 @@ def self.check_scripts = @check_scripts
       "application_routes" => %w[application routes],
       "rails_root" => [], #: Array[String]
       "rails_environment" => [], #: Array[String]
+      "content_sanitizer" => [], #: Array[String]
       "fixture_sets" => %w[accessor model names],
       "unsettled_fixture_sets" => %w[accessor],
       "factory_attributes" => %w[accessor],
@@ -1400,6 +1404,26 @@ def self.check_scripts = @check_scripts
 
         own = Module.instance_method(:instance_methods).bind_call(singleton, false) + Module.instance_method(:private_instance_methods).bind_call(singleton, false)
         own.empty? ? [{}] : [] #: Array[Hash[String, String]]
+      rescue NameError, TypeError
+        [] #: Array[Hash[String, String]]
+      end,
+      # The sanitizer of Action Text's helper, which the engine writes once
+      # Action View loads: an object of a safe list sanitizer's own class
+      # that nothing changed, where no text writes the class variable that
+      # holds it. The value is a gate.
+      "content_sanitizer" => lambda do
+        next [] unless Object.const_defined?(:ActionText) && Object.const_defined?(:ActionView)
+
+        Object.const_get("ActionView::Base")
+        held = Module.instance_method(:class_variable_get).bind_call(Object.const_get("ActionText::ContentHelper"), :@@sanitizer)
+        klass = %w[Rails::HTML4::SafeListSanitizer Rails::HTML5::SafeListSanitizer].map { Object.const_get(_1) }.find { |each| Object.instance_method(:instance_of?).bind_call(held, each) }
+        next [] unless klass
+
+        singleton = Object.instance_method(:singleton_class).bind_call(held)
+        own = Module.instance_method(:instance_methods).bind_call(singleton, false) + Module.instance_method(:private_instance_methods).bind_call(singleton, false)
+        next [] unless own.empty? && Module.instance_method(:ancestors).bind_call(singleton)[1].equal?(klass)
+
+        Subclasses.unspelled?(/@@sanitizer\b|class_variable_set/) ? [{}] : [] #: Array[Hash[String, String]]
       rescue NameError, TypeError
         [] #: Array[Hash[String, String]]
       end,
