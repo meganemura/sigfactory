@@ -2,12 +2,12 @@
 # rbs_inline: enabled
 
 require "prism"
-require_relative "closed_world"
+require_relative "../closed_world"
 require_relative "computed_names"
 require_relative "folds"
 require_relative "given_names"
-require_relative "literal"
-require_relative "outline"
+require_relative "../literal"
+require_relative "../outline"
 
 module Sigfactory
   # The app's other names for the methods of Ruby that change a class or

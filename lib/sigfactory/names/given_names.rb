@@ -2,8 +2,8 @@
 # rbs_inline: enabled
 
 require "prism"
-require_relative "literal"
-require_relative "closed_world"
+require_relative "../literal"
+require_relative "../closed_world"
 require_relative "loaded_files"
 
 module Sigfactory
@@ -808,4 +808,4 @@ module Sigfactory
 end
 
 # It reads the texts with this one's help, so it comes last.
-require_relative "library_calls"
+require_relative "../library_calls"

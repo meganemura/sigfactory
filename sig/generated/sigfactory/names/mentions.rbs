@@ -1,4 +1,4 @@
-# Generated from lib/sigfactory/mentions.rb with RBS::Inline
+# Generated from lib/sigfactory/names/mentions.rb with RBS::Inline
 
 module Sigfactory
   # Where the texts of the app spell a name: each call, symbol, alias, word of

@@ -3,10 +3,10 @@
 
 require "prism"
 require "set"
-require_relative "closed_world"
+require_relative "../closed_world"
 require_relative "given_names"
-require_relative "literal"
-require_relative "outline"
+require_relative "../literal"
+require_relative "../outline"
 
 module Sigfactory
   # Pure: the trees of a project's texts in, the places that make a proc of a

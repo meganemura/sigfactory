@@ -2,7 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
-require_relative "closed_world"
+require_relative "../closed_world"
 
 module Sigfactory
   # Which names of the texts may stand for a class or a module that has

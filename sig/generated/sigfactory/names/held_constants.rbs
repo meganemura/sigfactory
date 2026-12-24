@@ -1,4 +1,4 @@
-# Generated from lib/sigfactory/held_constants.rb with RBS::Inline
+# Generated from lib/sigfactory/names/held_constants.rb with RBS::Inline
 
 module Sigfactory
   # Which names of the texts may stand for a class or a module that has

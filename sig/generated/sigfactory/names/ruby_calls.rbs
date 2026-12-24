@@ -1,4 +1,4 @@
-# Generated from lib/sigfactory/ruby_calls.rb with RBS::Inline
+# Generated from lib/sigfactory/names/ruby_calls.rb with RBS::Inline
 
 module Sigfactory
   # The names Ruby itself may call a method by, so that a rule which counts

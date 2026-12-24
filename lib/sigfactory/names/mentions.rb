@@ -4,7 +4,7 @@
 require "prism"
 require "set"
 
-require_relative "literal"
+require_relative "../literal"
 
 module Sigfactory
   # Where the texts of the app spell a name: each call, symbol, alias, word of

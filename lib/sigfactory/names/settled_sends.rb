@@ -3,13 +3,13 @@
 
 require "prism"
 require "set"
-require_relative "closed_world"
+require_relative "../closed_world"
 require_relative "computed_names"
 require_relative "elsewhere"
 require_relative "given_names"
-require_relative "literal"
+require_relative "../literal"
 require_relative "loaded_files"
-require_relative "redefined"
+require_relative "../redefined"
 
 module Sigfactory
   # The names that a call by a computed name can take, and the code that a

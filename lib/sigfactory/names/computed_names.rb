@@ -2,8 +2,8 @@
 # rbs_inline: enabled
 
 require "prism"
-require_relative "literal"
-require_relative "closed_world"
+require_relative "../literal"
+require_relative "../closed_world"
 require_relative "folds"
 require_relative "given_names"
 

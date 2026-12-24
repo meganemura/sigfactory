@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Writes lib/sigfactory/ruby_calls.rb: the names that Ruby's own code may
+# Writes lib/sigfactory/names/ruby_calls.rb: the names that Ruby's own code may
 # call a method by, whatever its visibility.
 #
 #   ruby verification/dependencies/ruby_calls.rb SOURCE...
@@ -18,7 +18,7 @@
 #
 # Knows the macros of the C sources. Knows nothing of sigfactory's rules.
 module RubyCallsList
-  TARGET = File.expand_path("../../lib/sigfactory/ruby_calls.rb", __dir__)
+  TARGET = File.expand_path("../../lib/sigfactory/names/ruby_calls.rb", __dir__)
 
   # The folders whose code no program of an app runs, and the gems that a
   # release holds beside its own code.

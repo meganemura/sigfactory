@@ -2,8 +2,8 @@
 # rbs_inline: enabled
 
 require "prism"
-require_relative "closed_world"
-require_relative "literal_constants"
+require_relative "../closed_world"
+require_relative "../literal_constants"
 
 module Sigfactory
   # Pure: the app's Ruby texts by path in, the paths of the scripts that run

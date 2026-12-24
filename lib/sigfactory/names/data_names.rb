@@ -3,9 +3,9 @@
 
 require "prism"
 require "set"
-require_relative "closed_world"
-require_relative "outline"
-require_relative "redefined"
+require_relative "../closed_world"
+require_relative "../outline"
+require_relative "../redefined"
 
 module Sigfactory
   # The literals that a call takes as plain data: `params[:period]`,

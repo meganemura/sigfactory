@@ -1,4 +1,4 @@
-# Generated from lib/sigfactory/given_names.rb with RBS::Inline
+# Generated from lib/sigfactory/names/given_names.rb with RBS::Inline
 
 module Sigfactory
   # Which names a parameter can hold, where a method calls by a name one of

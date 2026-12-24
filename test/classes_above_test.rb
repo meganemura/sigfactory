@@ -2,7 +2,7 @@
 
 require_relative "test_helper"
 require "sigfactory/classes_above"
-require "sigfactory/given_names"
+require "sigfactory/names/given_names"
 require "sigfactory/library_calls"
 require "sigfactory/reflect"
 

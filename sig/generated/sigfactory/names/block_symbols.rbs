@@ -1,4 +1,4 @@
-# Generated from lib/sigfactory/block_symbols.rb with RBS::Inline
+# Generated from lib/sigfactory/names/block_symbols.rb with RBS::Inline
 
 module Sigfactory
   # Pure: the trees of a project's texts in, the places that make a proc of a

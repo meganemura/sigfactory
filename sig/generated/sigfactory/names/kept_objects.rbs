@@ -1,4 +1,4 @@
-# Generated from lib/sigfactory/kept_objects.rb with RBS::Inline
+# Generated from lib/sigfactory/names/kept_objects.rb with RBS::Inline
 
 module Sigfactory
   # Says whether a text keeps an object of a library that it makes, or only

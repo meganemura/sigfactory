@@ -4,8 +4,8 @@
 require "prism"
 require "set"
 require_relative "kept_objects"
-require_relative "name_definers"
-require_relative "outline"
+require_relative "../name_definers"
+require_relative "../outline"
 
 module Sigfactory
   # Finds a text that hands a name in hand to a method of a library that
