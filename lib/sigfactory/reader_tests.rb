@@ -473,10 +473,11 @@ module Sigfactory
       def readers_of(test, locals, joined)
         return if test.message == "not"
 
-        on_nil, receivers = @safe.settled(test, segments(test)) || return
+        segments = segments(test)
+        on_nil, receivers = @safe.settled(test, segments) || return
         return if on_nil && joined == :and
 
-        read = not_nil(test, receivers, locals)
+        read = not_nil(test, receivers, locals, segments)
         return if read.empty?
 
         on_nil ? read.map { "#{_1}.nil? || " }.join : read.map { "#{_1} && " }.join
@@ -516,14 +517,15 @@ module Sigfactory
       # @rbs test: Prism::Node
       # @rbs receivers: Array[Prism::Node]
       # @rbs locals: Set[Symbol]
-      #: (Prism::Node, Array[Prism::Node], Set[Symbol]) -> Array[String]
-      def not_nil(test, receivers, locals)
+      # @rbs segments: Set[Prism::Node] -- reads of params, which change nothing
+      #: (Prism::Node, Array[Prism::Node], Set[Symbol], ?Set[Prism::Node]) -> Array[String]
+      def not_nil(test, receivers, locals, segments = Set.new)
         quiet = nil #: bool?
         receivers.filter_map do |receiver|
           next receiver.slice if receiver.is_a?(Prism::LocalVariableReadNode)
 
           reader = reader_in(receiver, locals) or next
-          quiet = quiet?(test) if quiet.nil?
+          quiet = quiet?(test, segments) if quiet.nil?
           reader if quiet
         end.uniq
       end
@@ -549,14 +551,17 @@ module Sigfactory
       # what Ruby's and Active Support's own values ask of themselves, as
       # `past?`.
       # @rbs node: Prism::Node
-      #: (Prism::Node) -> bool
-      def quiet?(node)
+      # @rbs segments: Set[Prism::Node] -- as not_nil takes it
+      #: (Prism::Node, ?Set[Prism::Node]) -> bool
+      def quiet?(node, segments = Set.new)
+        return true if segments.include?(node)
+
         plain = node.is_a?(Prism::CallNode) && !node.safe_navigation? && SafeNavigation::ANSWERS.fetch(NilClass).include?(node.name)
         if node.is_a?(Prism::CallNode) && !plain && !SafeNavigation::COMPARES.include?(node.name)
           names = reached(node)
           return false if names.empty? || !(names.all? { ASKS.match?(_1) } || @changes_nothing.(names))
         end
-        node.compact_child_nodes.all? { quiet?(_1) }
+        node.compact_child_nodes.all? { quiet?(_1, segments) }
       end
 
       # The body of a test that calls a method of self with no argument,

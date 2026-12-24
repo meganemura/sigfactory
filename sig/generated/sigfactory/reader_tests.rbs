@@ -293,8 +293,9 @@ module Sigfactory
       # @rbs test: Prism::Node
       # @rbs receivers: Array[Prism::Node]
       # @rbs locals: Set[Symbol]
-      # : (Prism::Node, Array[Prism::Node], Set[Symbol]) -> Array[String]
-      def not_nil: (Prism::Node, Array[Prism::Node], Set[Symbol]) -> Array[String]
+      # @rbs segments: Set[Prism::Node] -- reads of params, which change nothing
+      # : (Prism::Node, Array[Prism::Node], Set[Symbol], ?Set[Prism::Node]) -> Array[String]
+      def not_nil: (Prism::Node, Array[Prism::Node], Set[Symbol], ?Set[Prism::Node]) -> Array[String]
 
       # A local, a reader of self, or a chain of readers on one of them, with
       # `.` for each `&.`, since a reader before it in the text rules its nil
@@ -309,8 +310,9 @@ module Sigfactory
       # what Ruby's and Active Support's own values ask of themselves, as
       # `past?`.
       # @rbs node: Prism::Node
-      # : (Prism::Node) -> bool
-      def quiet?: (Prism::Node) -> bool
+      # @rbs segments: Set[Prism::Node] -- as not_nil takes it
+      # : (Prism::Node, ?Set[Prism::Node]) -> bool
+      def quiet?: (Prism::Node, ?Set[Prism::Node]) -> bool
 
       # The body of a test that calls a method of self with no argument,
       # where that body is one expression on one line that means the same

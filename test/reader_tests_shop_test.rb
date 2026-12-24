@@ -255,6 +255,11 @@ class ReaderTestsShopTest < Minitest::Test
     order.id if order&.coupon&.code.to_s == params[:name]
   end
 
+  def by_segment_and_its_reader
+    order = Order.find_by(note: "x")
+    order.coupon.code if order&.coupon&.code.to_s == params[:name]
+  end
+
   def by_segment_first
     order = Order.find_by(note: "x")
     return if params["name"] != order&.note.to_s
