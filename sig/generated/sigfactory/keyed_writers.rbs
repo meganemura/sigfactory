@@ -61,6 +61,9 @@ module Sigfactory
     # Libraries that write to an object of any class by the names a text spells.
     BUILDERS: Regexp
 
+    # The first line of a script that another program than Ruby runs.
+    SHELL: Regexp
+
     # The builders beside FactoryBot, and what writes a local that no text shows.
     OTHERS: Regexp
 
@@ -138,6 +141,9 @@ module Sigfactory
 
     type place = [ String, Integer, String ]
 
+    # the classes, each with a module that it mixes in
+    @mixes: Array[[ String, String ]]
+
     # the calls that hand on a key that no text spells, whatever the checker says of the types
     @sure: Set[place]
 
@@ -184,9 +190,6 @@ module Sigfactory
     # those calls, each with the class and the method around it
     @open: Array[[ place, String?, Prism::CallNode, Prism::Node? ]]
 
-    # the classes, each with a module that it mixes in
-    @mixes: Array[[ String, String ]]
-
     # the last names of the classes that mix in a module of a library's
     @lent: Set[String]
 
@@ -227,6 +230,9 @@ module Sigfactory
 
     # the associations that give one record, and that no text defines a method for
     @linked: Set[String]
+
+    # the scripts of a shell, which Ruby cannot read, so that `set -e` there is no call
+    @shells: Set[String]
 
     # a call of Object#with whose keys no text spells
     @swaps: String?

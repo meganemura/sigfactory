@@ -72,6 +72,9 @@ module Sigfactory
     # Libraries that write to an object of any class by the names a text spells.
     BUILDERS = /\b(?:FactoryBot|FactoryGirl|Fabricator|Fabricate|Machinist)\b/ #: Regexp
 
+    # The first line of a script that another program than Ruby runs.
+    SHELL = %r{\A#!(?!.*ruby).*\b(?:ba|da|z|k)?sh\b} #: Regexp
+
     # The builders beside FactoryBot, and what writes a local that no text shows.
     OTHERS = /\b(?:FactoryGirl|Fabricator|Fabricate|Machinist|local_variable_set)\b/ #: Regexp
 
@@ -175,6 +178,7 @@ module Sigfactory
     # @rbs @shaped: Hash[place, Array[Regexp]] -- what the keys that a call joins from parts look like, where it has no other unspelled key
     # @rbs @handed: String? -- a place that hands on the name of a call of FILLS
     # @rbs @swaps: String? -- a call of Object#with whose keys no text spells
+    # @rbs @shells: Set[String] -- the scripts of a shell, which Ruby cannot read, so that `set -e` there is no call
     # @rbs @linked: Set[String] -- the associations that give one record, and that no text defines a method for
     # @rbs @asked: Hash[place, String] -- the constant that the call is written on
     # @rbs @scope: Prism::Node?
@@ -212,7 +216,12 @@ module Sigfactory
       @nesting = []
       @around = nil
       @permits = texts.find { |_, text| text.match?(PERMITS_ANY) }&.first
-      trees = texts.map { |path, text| [path, Prism.parse(text).value] } #: Array[[String, Prism::ProgramNode]]
+      @shells = Set.new
+      trees = texts.map do |path, text|
+        parsed = Prism.parse(text)
+        @shells << path if text.match?(SHELL) && !parsed.errors.empty?
+        [path, parsed.value]
+      end #: Array[[String, Prism::ProgramNode]]
       optioned = texts.any? { |_, text| text.match?(OPTIONS) } && trees.any? { |_, tree| into?(tree) }
       @builds = optioned || texts.any? { |_, text| text.match?(BUILDERS) }
       @defined = Set.new(texts.values.flat_map { |text| text.scan(DEFINES).flatten })
@@ -829,7 +838,7 @@ module Sigfactory
           @fills[[path, line, node.name.to_s]] = @around
           @sure << [path, line, node.name.to_s]
         end
-      elsif node.name.match?(FILLS) && !given.empty?
+      elsif node.name.match?(FILLS) && !given.empty? && !(node.name == :set && node.receiver.nil? && @shells.include?(path))
         @given[node.arguments] = node if node.arguments
         @open << [[path, line, node.name.to_s], @around, node, @scope]
       end

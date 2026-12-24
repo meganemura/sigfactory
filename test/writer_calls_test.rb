@@ -278,6 +278,14 @@ class WriterCallsTest < Minitest::Test
     ["box.with(colour: 1) { 1 }", "expect(box).to receive(:go).with(**row)", "box.expects(:go).with(**row)"].each { |text| assert_nil why(text, above: ["Object"]), text }
   end
 
+  # Ruby cannot load a script of a shell, whose `set` is a word of the shell's.
+  def test_a_set_in_a_script_of_a_shell_is_no_call
+    held = "the call of set at a.rb:3 may hand it a hash whose keys no text spells"
+    assert_nil why("#!/bin/bash\ntrap 'exit 1' EXIT\nset -e\n")
+    assert_equal held, why("#!/usr/bin/env ruby\ntrap 'exit 1' EXIT\nset -e\n")
+    assert_equal held, why("#!/bin/bash\n\nset row\n")
+  end
+
   # A macro of a library may give the attribute a value by the name.
   def test_only_the_callbacks_of_rails_name_an_attribute_and_write_none
     assert_nil why("class Box; before_save :size; validates_presence_of :size; after_create_commit :size; end")
