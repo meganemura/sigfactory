@@ -269,12 +269,17 @@ module Sigfactory
       # The interfaces of parameters are asked for by the lines that a check
       # gives, so the project reads the code as one does.
       templates = facts.check_templates ? Templates.read(facts, @workspace.contracts) + Templates.routes(facts) : [] #: Array[Templates::Read]
+      noted = nil #: Results::Decisions?
       done = @workspace.settle(answering, facts, declared, sources, settled: settled) do |tried, plain, hints|
         # What the checker says when it reads the signatures by itself.
         next by_itself(facts).diagnostics(every: true, hints: hints || false).map(&:first) if plain
 
         project.templating(templates) if facts.check_templates
-        note_code(project, facts, declared, sources, tried)
+        # The notes stand on the types of the methods and the variables. An
+        # interface gives neither, and one round after another tries them.
+        apart = tried.with(interfaces: [])
+        note_code(project, facts, declared, sources, tried) unless noted == apart
+        noted = apart
         project.reread
         project.diagnostics(hints: hints || false).map(&:first)
       end

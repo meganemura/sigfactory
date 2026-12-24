@@ -3224,7 +3224,7 @@ module Sigfactory
       # @rbs callers: Array[String]
       #: (String, String, Array[String]) -> String?
       def overridden(owner, name, callers)
-        above = ancestors_of(owner, false).find { |ancestor, _| answers?(ancestor, :instance, name) }&.first
+        above = ancestors_of(owner, false).find { |ancestor, _| ancestor != owner && answers?(ancestor, :instance, name) }&.first
         return "it overrides #{above}##{name}" if above
 
         below = callers.find { |other| other != owner && namespace_of(other).defined_methods.any? { !_1.singleton && _1.name == name } }
