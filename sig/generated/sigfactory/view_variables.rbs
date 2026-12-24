@@ -274,7 +274,7 @@ module Sigfactory
 
       @locals: Hash[[ String, String ], [ String? ]]
 
-      @writers: Hash[String, Array[String]]
+      @writers: ViewWriters?
 
       @lands: (^(String, String) -> bool)?
 
@@ -351,12 +351,6 @@ module Sigfactory
       # @rbs name: String
       # : (Array[Facts::Template], String) -> String?
       def unnarrowed: (Array[Facts::Template], String) -> String?
-
-      # The methods of the app's modules that write the variable, and those
-      # that name one of them, however far.
-      # @rbs name: String
-      # : (String) -> Array[String]
-      def writers_of: (String) -> Array[String]
 
       # The controllers whose views may run the template, whatever the order
       # of their writes: all of them where no text says which.

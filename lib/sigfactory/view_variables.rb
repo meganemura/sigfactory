@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require_relative "doubts/captured_self"
+require_relative "doubts/view_writers"
 require_relative "literal"
 require "prism"
 require "set"
@@ -429,7 +430,7 @@ module Sigfactory
       # @rbs @may_run: Hash[String, Array[String]]
       # @rbs @early: Hash[[String, String], String]
       # @rbs @locals: Hash[[String, String], [String?]]
-      # @rbs @writers: Hash[String, Array[String]]
+      # @rbs @writers: ViewWriters?
       # @rbs @lands: (^(String, String) -> bool)?
       # @rbs @settled: (^(Results::Variable) -> Results::Variable)?
       # @rbs @safe: Hash[[String, String], [Array[String]?, String?]]
@@ -486,7 +487,7 @@ module Sigfactory
         @may_run = {}
         @early = {}
         @locals = {}
-        @writers = {}
+        @writers = nil
         @lands = nil
         @settled = nil
         # By identity: a Site compares by its members, nodes among them,
@@ -657,30 +658,13 @@ module Sigfactory
         odd = members.find { |one| (@locals[[one.path, name]] ||= [Templates.local_of(one.code.to_s, name)]).first.nil? }
         return "the checker does not narrow it after a test in #{odd.path}" if odd
 
-        writers = @writers[name] ||= writers_of(name)
-        return if writers.empty?
+        writers = @writers ||= ViewWriters.new(@texts)
+        names = writers.names(name) or return "a method of the app that writes it may run after a test"
+        return if names.empty?
 
         owners = members.flat_map(&:owners).to_set
-        word = /\b(?:#{writers.map { Regexp.escape(_1) }.join("|")})(?![\w])/
-        found = @templates.find { |one| (one.owners.empty? || one.owners.any? { owners.include?(_1) }) && one.code.to_s.match?(word) }
+        found = @templates.find { |one| (one.owners.empty? || one.owners.any? { owners.include?(_1) }) && ViewWriters.run_by?(one.code.to_s, names) }
         "#{found.path} may change it after a test" if found
-      end
-
-      # The methods of the app's modules that write the variable, and those
-      # that name one of them, however far.
-      # @rbs name: String
-      #: (String) -> Array[String]
-      def writers_of(name)
-        defs = @code.modules.each_value.flat_map { |body| body.defs.map { |called, one| [called.to_s, one.node] } } #: Array[[String, Prism::DefNode]]
-        found = defs.filter_map { |called, node| called if Assigned::Code.writes(node).include?(name.to_sym) }.uniq
-        until found.empty?
-          word = /\b(?:#{found.map { Regexp.escape(_1) }.join("|")})(?![\w])/
-          more = defs.filter_map { |called, node| called if node.slice.match?(word) }.uniq - found
-          break if more.empty?
-
-          found += more
-        end
-        found
       end
 
       # The controllers whose views may run the template, whatever the order
