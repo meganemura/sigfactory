@@ -17,8 +17,10 @@ module Sigfactory
   # nothing, though, since each object that `new` made has the list.
   #
   # A read of the variable itself gets a note where the def has room for one
-  # (Guarded). This is for the calls that a note does not reach: on what a reader
-  # gives, and in a def of one line.
+  # (Guarded). This is for what a note does not reach: a call on what a reader
+  # gives, and a def of one line, whose reads `edits` writes as
+  # `(@started||::Kernel.raise)` for the checker (LiteralShapes), since the
+  # nil may be refused as an argument there too: `Time.now - @started`.
   #
   # It is pure: the variables (Assigned.built), the readers, the checker's
   # calls, a text, and a diagnostic in. It knows Prism and nothing of Steep
@@ -39,6 +41,21 @@ module Sigfactory
     # @rbs node: Prism::DefNode
     # : (Prism::DefNode) -> String?
     def self.read_in: (Prism::DefNode) -> String?
+
+    # The reads of such variables in the defs that hold no note on them, by
+    # path, each place as FilteredLists gives it. variables are the owner, the
+    # name, and the type of each, and noted the lines of the notes by path and
+    # name. One that may hold false is left as it is.
+    # @rbs files: Hash[String, String]
+    # @rbs variables: Array[[String, String, String]]
+    # @rbs noted: Hash[[String, String], Array[Integer]]
+    # : (Hash[String, String], Array[[String, String, String]], Hash[[String, String], Array[Integer]]) -> Hash[String, Array[FilteredLists::place]]
+    def self.edits: (Hash[String, String], Array[[ String, String, String ]], Hash[[ String, String ], Array[Integer]]) -> Hash[String, Array[FilteredLists::place]]
+
+    # @rbs node: Prism::Node
+    # @rbs name: String
+    # : (Prism::Node, String) -> Array[Prism::Location]
+    def self.reads: (Prism::Node, String) -> Array[Prism::Location]
 
     # built holds the variables, by owner and name, and readers the methods
     # that give a variable, by the name the checker gives each.

@@ -3,7 +3,9 @@
 
 require "prism"
 require "set"
+require_relative "assigned"
 require_relative "diagnosis"
+require_relative "filtered_lists"
 require_relative "parameters"
 require_relative "test_nils"
 
@@ -24,8 +26,10 @@ module Sigfactory
   # nothing, though, since each object that `new` made has the list.
   #
   # A read of the variable itself gets a note where the def has room for one
-  # (Guarded). This is for the calls that a note does not reach: on what a reader
-  # gives, and in a def of one line.
+  # (Guarded). This is for what a note does not reach: a call on what a reader
+  # gives, and a def of one line, whose reads `edits` writes as
+  # `(@started||::Kernel.raise)` for the checker (LiteralShapes), since the
+  # nil may be refused as an argument there too: `Time.now - @started`.
   #
   # It is pure: the variables (Assigned.built), the readers, the checker's
   # calls, a text, and a diagnostic in. It knows Prism and nothing of Steep
@@ -46,6 +50,51 @@ module Sigfactory
       only = body.body.first if body.is_a?(Prism::StatementsNode) && body.body.size == 1
       only.name.to_s if only.is_a?(Prism::InstanceVariableReadNode) && node.parameters.nil?
     end
+
+    # The reads of such variables in the defs that hold no note on them, by
+    # path, each place as FilteredLists gives it. variables are the owner, the
+    # name, and the type of each, and noted the lines of the notes by path and
+    # name. One that may hold false is left as it is.
+    # @rbs files: Hash[String, String]
+    # @rbs variables: Array[[String, String, String]]
+    # @rbs noted: Hash[[String, String], Array[Integer]]
+    #: (Hash[String, String], Array[[String, String, String]], Hash[[String, String], Array[Integer]]) -> Hash[String, Array[FilteredLists::place]]
+    def self.edits(files, variables, noted)
+      return {} if variables.empty?
+
+      code = Assigned::Code.new(files)
+      found = {} #: Hash[String, Array[FilteredLists::place]]
+      variables.each do |owner, name, type|
+        next if type.match?(/\b(?:bool|false)\b/) || !code.classes.key?(owner)
+
+        code.family(owner).each do |klass|
+          code.classes.fetch(klass).defs.each_value do |one|
+            lines = one.node.location.start_line..one.node.location.end_line
+            next if noted.fetch([one.path, name], []).any? { lines.cover?(_1) }
+
+            reads(one.node, name).each { |place| (found[one.path] ||= []) << FilteredLists.over(place, "(#{name}||::Kernel.raise)") }
+          end
+        end
+      end
+      found.transform_values(&:uniq)
+    end
+
+    # @rbs node: Prism::Node
+    # @rbs name: String
+    #: (Prism::Node, String) -> Array[Prism::Location]
+    def self.reads(node, name)
+      found = [] #: Array[Prism::Location]
+      waiting = [node] #: Array[Prism::Node]
+      while (one = waiting.shift)
+        # `"#@name"` has no place for more than the name.
+        next if one.is_a?(Prism::EmbeddedVariableNode) || one.is_a?(Prism::DefinedNode)
+
+        found << one.location if one.is_a?(Prism::InstanceVariableReadNode) && one.name.to_s == name
+        waiting.concat(one.compact_child_nodes)
+      end
+      found
+    end
+    private_class_method :reads
 
     # built holds the variables, by owner and name, and readers the methods
     # that give a variable, by the name the checker gives each.

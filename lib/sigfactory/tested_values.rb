@@ -15,6 +15,9 @@ module Sigfactory
   #     order.placed_at.to_date if order.placed_at?
   #     ENV["PORT"].to_i if ENV["PORT"]
   #
+  # and, behind `return if counts.empty?`, `top.first` where the line in
+  # between is `top = counts.max_by { |_, count| count }`.
+  #
   # The checker follows a test of a local and of a reader that signatures
   # call pure. It takes each other call for a new value, so it says that
   # `first` may be nil in the branch where the association has records.
@@ -45,6 +48,10 @@ module Sigfactory
 
     # What gives a record of a relation, and nil only where it has none.
     PICKS = %i[first last take sample].freeze #: Array[Symbol]
+
+    # What gives an element of a list or a pair of a hash, and nil only where
+    # it is empty. Each may take a block.
+    ENDS = %i[max max_by min min_by].freeze #: Array[Symbol]
     RELATION = /\A::(?:[\w:]+::ActiveRecord_(?:Relation|AssociationRelation|Associations_CollectionProxy)#|ActiveRecord::)/ #: Regexp
 
     # The questions that say a relation holds a record, and that it holds
@@ -101,6 +108,8 @@ module Sigfactory
       path = path.drop(path.rindex { _1.is_a?(Prism::DefNode) } || 0)
       call = path.last
       value = call.receiver if call.is_a?(Prism::CallNode)
+      path = written(path, value) or return false if value.is_a?(Prism::LocalVariableReadNode)
+      value = path.last if value.is_a?(Prism::LocalVariableReadNode)
       return false unless value.is_a?(Prism::CallNode)
 
       Conditions.holding(path).any? { |held| !held.outside && settles?(held, value, diagnostic.path) && !between(path, held.test, value).any? { changes?(_1, value) } }
@@ -122,6 +131,42 @@ module Sigfactory
       [node] if place && place.start_line == diagnostic.line && place.start_character_column == diagnostic.column
     end
 
+    # The nodes down to the value that a local holds where it is read, nil
+    # unless the def writes it once, in a line that runs before the read.
+    # What runs in between changes no local that is written once.
+    # @rbs path: Array[Prism::Node]
+    # @rbs read: Prism::LocalVariableReadNode
+    #: (Array[Prism::Node], Prism::LocalVariableReadNode) -> Array[Prism::Node]?
+    def written(path, read)
+      around = path.first or return
+      places = [] #: Array[Prism::Node]
+      each(around) { places << _1 if gives?(_1, read.name) }
+      write = places.first
+      return unless places.one? && write.is_a?(Prism::LocalVariableWriteNode)
+
+      path.each_cons(2).with_index do |(node, inner), at|
+        next unless node.is_a?(Prism::StatementsNode)
+
+        before = node.body.take_while { !_1.equal?(inner) }
+        return [*path.take(at + 1), write, write.value] if before.any? { _1.equal?(write) }
+      end
+      nil
+    end
+
+    # Whether the node gives a local or a parameter of the name a value.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    #: (Prism::Node, Symbol) -> bool
+    def gives?(node, name)
+      case node
+      when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableTargetNode,
+           Prism::RequiredParameterNode, Prism::OptionalParameterNode, Prism::RestParameterNode, Prism::RequiredKeywordParameterNode, Prism::OptionalKeywordParameterNode, Prism::KeywordRestParameterNode,
+           Prism::BlockParameterNode, Prism::BlockLocalVariableNode
+        node.name == name
+      else false
+      end
+    end
+
     # Whether the test, as it came out, says that the value is there.
     # @rbs held: Conditions::Held
     # @rbs value: Prism::CallNode
@@ -137,7 +182,35 @@ module Sigfactory
       return held.truth && question?(test, value, path) if test.name.to_s == "#{value.name}?"
       return held.truth && key?(test, value, path) if KEYS.include?(test.name)
 
-      PICKS.include?(value.name) && value.arguments.nil? && value.block.nil? && (relation?(value, path) || whole?(value, path, "Array")) && steady?(value.receiver, path) && some?(held, value, path)
+      picked?(value, path) && steady?(value.receiver, path) && some?(held, value, path)
+    end
+
+    # Whether the value is one that a relation, a list, or a hash holds, and
+    # nil only where there is none.
+    # @rbs value: Prism::CallNode
+    # @rbs path: String
+    #: (Prism::CallNode, String) -> bool
+    def picked?(value, path)
+      return false unless value.arguments.nil?
+      return value.block.nil? && (relation?(value, path) || whole?(value, path, "Array")) if PICKS.include?(value.name)
+      return false unless ENDS.include?(value.name)
+
+      # A `break` gives nil on a list that holds something.
+      left = false
+      value.block&.then { |block| each(block) { left = true if _1.is_a?(Prism::BreakNode) } }
+      !left && (whole?(value, path, "Array") || pair?(value, path))
+    end
+
+    # Whether the value is picked from a hash, which gives a pair.
+    # @rbs value: Prism::CallNode
+    # @rbs path: String
+    #: (Prism::CallNode, String) -> bool
+    def pair?(value, path)
+      rows = calls_of(value, path)
+      rows.any? && %w[Hash Enumerable].none? { @defines.call(value.name.to_s, _1) } && rows.all? do |row|
+        type = row.receiver_type.to_s
+        type.start_with?("::Hash[") && type.end_with?("]") && Results.arms(type).one? && row.reached == ["::Enumerable##{value.name}"]
+      end
     end
 
     # @rbs one: Prism::Node?
@@ -217,10 +290,10 @@ module Sigfactory
     #: (Prism::CallNode, String, String) -> bool
     def whole?(value, path, holder)
       rows = calls_of(value, path)
-      rows.any? && !@defines.call(value.name.to_s, holder) && rows.all? do |row|
+      rows.any? && [holder, "Enumerable"].none? { @defines.call(value.name.to_s, _1) } && rows.all? do |row|
         type = row.receiver_type.to_s
         inside = Results.arms_of_arguments(type).last if type.start_with?("::#{holder}[") && type.end_with?("]") && Results.arms(type).one?
-        row.reached == ["::#{holder}##{value.name}"] && !inside.nil? && Results.arms(inside).none? { %w[nil untyped top bool].include?(_1) || _1.end_with?("?") }
+        [["::#{holder}##{value.name}"], ["::Enumerable##{value.name}"]].include?(row.reached) && !inside.nil? && Results.arms(inside).none? { %w[nil untyped top bool].include?(_1) || _1.end_with?("?") }
       end
     end
 

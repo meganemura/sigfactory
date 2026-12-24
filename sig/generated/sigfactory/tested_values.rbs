@@ -7,6 +7,9 @@ module Sigfactory
   #     order.placed_at.to_date if order.placed_at?
   #     ENV["PORT"].to_i if ENV["PORT"]
   #
+  # and, behind `return if counts.empty?`, `top.first` where the line in
+  # between is `top = counts.max_by { |_, count| count }`.
+  #
   # The checker follows a test of a local and of a reader that signatures
   # call pure. It takes each other call for a new value, so it says that
   # `first` may be nil in the branch where the association has records.
@@ -34,6 +37,10 @@ module Sigfactory
 
     # What gives a record of a relation, and nil only where it has none.
     PICKS: Array[Symbol]
+
+    # What gives an element of a list or a pair of a hash, and nil only where
+    # it is empty. Each may take a block.
+    ENDS: Array[Symbol]
 
     RELATION: Regexp
 
@@ -94,12 +101,39 @@ module Sigfactory
     # : (Prism::Node, Diagnostic) -> Array[Prism::Node]?
     def path_to: (Prism::Node, Diagnostic) -> Array[Prism::Node]?
 
+    # The nodes down to the value that a local holds where it is read, nil
+    # unless the def writes it once, in a line that runs before the read.
+    # What runs in between changes no local that is written once.
+    # @rbs path: Array[Prism::Node]
+    # @rbs read: Prism::LocalVariableReadNode
+    # : (Array[Prism::Node], Prism::LocalVariableReadNode) -> Array[Prism::Node]?
+    def written: (Array[Prism::Node], Prism::LocalVariableReadNode) -> Array[Prism::Node]?
+
+    # Whether the node gives a local or a parameter of the name a value.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> bool
+    def gives?: (Prism::Node, Symbol) -> bool
+
     # Whether the test, as it came out, says that the value is there.
     # @rbs held: Conditions::Held
     # @rbs value: Prism::CallNode
     # @rbs path: String
     # : (Conditions::Held, Prism::CallNode, String) -> bool
     def settles?: (Conditions::Held, Prism::CallNode, String) -> bool
+
+    # Whether the value is one that a relation, a list, or a hash holds, and
+    # nil only where there is none.
+    # @rbs value: Prism::CallNode
+    # @rbs path: String
+    # : (Prism::CallNode, String) -> bool
+    def picked?: (Prism::CallNode, String) -> bool
+
+    # Whether the value is picked from a hash, which gives a pair.
+    # @rbs value: Prism::CallNode
+    # @rbs path: String
+    # : (Prism::CallNode, String) -> bool
+    def pair?: (Prism::CallNode, String) -> bool
 
     # @rbs one: Prism::Node?
     # @rbs other: Prism::Node?

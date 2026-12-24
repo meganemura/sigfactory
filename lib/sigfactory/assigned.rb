@@ -1701,18 +1701,20 @@ module Sigfactory
         return false if @code.record?(@owner, models)
 
         constructor = @code.find(@owner, :initialize)&.last or return false
-        Code.writes(constructor.node).include?(@name) && !@code.bypass?(@owner) && passed_down?(constructor) && writes_first?(constructor)
+        Code.writes(constructor.node).include?(@name) && !@code.bypass?(@owner) && passed_down?(constructor, walked: true) && writes_first?(constructor)
       end
 
       # A descendant whose own initialize runs instead of this one may never
       # write the variable, yet every method of the class reads it on that
       # object, a generated reader or not. Its initialize stands only where
       # it calls this one through super on every path before anything can
-      # read the variable.
-      #: (Def) -> bool
-      def passed_down?(constructor)
+      # read the variable. walked asks of what this one runs only what a read
+      # finds there, as writes_first? does, and not whether a generated
+      # reader might be called.
+      #: (Def, ?walked: bool) -> bool
+      def passed_down?(constructor, walked: false)
         others = @code.family(@owner).filter_map { @code.find(_1, :initialize) }.uniq { _1.last }
-        others.all? { |at, found| found == constructor || through_super?(at, found, constructor) }
+        others.all? { |at, found| found == constructor || through_super?(at, found, constructor, walked:) }
       end
 
       # Whether initialize writes the variable on every path, ahead of each
@@ -1769,11 +1771,11 @@ module Sigfactory
       # the one that writes it: its super must reach that def directly, and
       # the flow, which counts that super as the write, must see no read
       # first and the variable written at every end.
-      #: (String, Def, Def) -> bool
-      def through_super?(at, found, constructor)
+      #: (String, Def, Def, ?walked: bool) -> bool
+      def through_super?(at, found, constructor, walked: false)
         return false unless above(at, :initialize)&.last == constructor
 
-        flow = Flow.new(self, @owner, @name, halts: false, inline: Set[found.node], at:, super_writes: constructor.node)
+        flow = Flow.new(self, @owner, @name, halts: false, inline: Set[found.node], at:, super_writes: constructor.node, walked:)
         flow.run(found.node.parameters, false)
         after = flow.run(found.node.body, false)
         flow.unsettled.empty? && !flow.early_return && after == true
@@ -1949,6 +1951,7 @@ module Sigfactory
       # @rbs @inline: Set[Prism::DefNode]?
       # @rbs @at: String
       # @rbs @super_writes: Prism::DefNode?
+      # @rbs @walked: bool
 
       # With inline, the flow follows every call on self that runs while the
       # variable is unset into each def it may reach, and counts that def's
@@ -1957,9 +1960,12 @@ module Sigfactory
       # class whose body holds the def the flow reads, where super starts.
       # super_writes is the def that writes the variable on every path; a
       # super that reaches it from the def the flow reads counts as the write.
-      #: (Verdict, String, Symbol, halts: bool, ?probes: Set[Integer], ?inline: Set[Prism::DefNode]?, ?at: String?, ?super_writes: Prism::DefNode?) -> void
-      def initialize(verdict, klass, name, halts:, probes: Set.new, inline: nil, at: nil, super_writes: nil)
+      # With walked, that super reads nothing first where the flow through that
+      # def finds no read.
+      #: (Verdict, String, Symbol, halts: bool, ?probes: Set[Integer], ?inline: Set[Prism::DefNode]?, ?at: String?, ?super_writes: Prism::DefNode?, ?walked: bool) -> void
+      def initialize(verdict, klass, name, halts:, probes: Set.new, inline: nil, at: nil, super_writes: nil, walked: false)
         @verdict = verdict
+        @walked = walked
         @super_writes = super_writes
         @klass = klass
         @inline = inline
@@ -2054,7 +2060,7 @@ module Sigfactory
           step(node.body, state)
           state
         when Prism::SuperNode, Prism::ForwardingSuperNode
-          @unsettled << node.location if !state && @verdict.reader?
+          @unsettled << node.location if !state && @verdict.reader? && !(@walked && state == false && writes_through?(node))
           after = node.compact_child_nodes.inject(state) { |at, child| step(child, at) }
           inline_super(node, after)
           after == false && writes_through?(node) ? true : after

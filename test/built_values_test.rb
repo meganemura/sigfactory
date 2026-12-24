@@ -71,6 +71,7 @@ class BuiltValuesTest < Minitest::Test
         def initialize(text)
           @items = {}
           @text = "#{text}"
+          @started = Time.now
         end
 
         def add(name) = @items[name] = 1
@@ -82,9 +83,58 @@ class BuiltValuesTest < Minitest::Test
         def halves = @text.scan(/(\w)=(\w)?/).map { |key, value| key.upcase + value.strip } # wrong
         def cut(name) = @text[name, 2, 3] = "a" # wrong
         def late(name) = @late[name] = 1 # wrong
+        def age = Time.now - @started
+        def root = Integer.sqrt(@text) # wrong
+        def spelled = File.join(@text, @text.upcsae) # wrong
+        def asked = defined?(@text) && "#@text#{@text.strip}"
 
         def fill
           @late = {}
+        end
+      end
+    RUBY
+    # A reader that Ruby writes, and a class below whose initialize runs the
+    # one that fills the variable.
+    "app/services/box.rb" => <<~RUBY,
+      class Box
+        attr_reader :items
+
+        def initialize
+          @items = ["a"]
+        end
+
+        def size
+          @items.size
+        end
+      end
+
+      class SmallBox < Box
+        def initialize(name)
+          super()
+          @name = "\#{name}"
+        end
+
+        def label
+          @name.upcase + items.join
+        end
+      end
+
+      class ReadBox
+        attr_reader :items
+
+        def initialize
+          @items = ["a"]
+        end
+
+        def size
+          @items.size # wrong
+        end
+      end
+
+      class ReadFirst < ReadBox
+        def initialize
+          items.size # wrong
+          super
         end
       end
     RUBY
