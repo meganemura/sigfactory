@@ -78,7 +78,9 @@ module Sigfactory
     # checker typed without nil. writes holds the values themselves, so
     # a def can exclude types written only in another action. replaced
     # holds the calls that end a request which a file of the app, checked or
-    # not, may define again.
+    # not, may define again. built holds the variables, by owner and name,
+    # that every object `new` makes holds with a value from the start: each
+    # def that reads one gets a note.
     # @rbs files: Hash[String, String]
     # @rbs controllers: Array[Facts::Controller]
     # @rbs variables: Array[[String, String, String]]
@@ -89,8 +91,9 @@ module Sigfactory
     # @rbs truths: Set[[String, Integer, Integer, String]]
     # @rbs others: Hash[String, String]
     # @rbs replaced: Set[Symbol]?
-    # : (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?) -> Array[Note]
-    def self.notes: (Hash[String, String], Array[Facts::Controller], Array[[ String, String, String ]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?writes: Array[Results::Assignment], ?truths: Set[[ String, Integer, Integer, String ]], ?others: Hash[String, String], ?replaced: Set[Symbol]?) -> Array[Note]
+    # @rbs built: Set[[String, String]]
+    # : (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[String, String]]) -> Array[Note]
+    def self.notes: (Hash[String, String], Array[Facts::Controller], Array[[ String, String, String ]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?writes: Array[Results::Assignment], ?truths: Set[[ String, Integer, Integer, String ]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[ String, String ]]) -> Array[Note]
 
     # The defs of the app's modules, by name: a class that includes a
     # module runs them as its own, so a call on self that no class
@@ -104,22 +107,30 @@ module Sigfactory
     # a block outside any def, or anywhere in a file the check leaves out, by
     # its name. A super in such a def runs the def of its own name. A send
     # counts by the name it spells, on any receiver, and nil stands for one on
-    # self that spells none.
+    # self that spells none. Given the controllers, the calls are those that
+    # can run a def of one, so the modules that stand in none are left out
+    # (AwayModules): `public_send(name)` in a concern of a model runs no
+    # action.
     # @rbs files: Hash[String, String]
     # @rbs others: Hash[String, String]
-    # : (Hash[String, String], ?Hash[String, String]) -> Set[Symbol?]
-    def self.unwalked: (Hash[String, String], ?Hash[String, String]) -> Set[Symbol?]
+    # @rbs controllers: Array[Facts::Controller]
+    # : (Hash[String, String], ?Hash[String, String], ?controllers: Array[Facts::Controller]) -> Set[Symbol?]
+    def self.unwalked: (Hash[String, String], ?Hash[String, String], ?controllers: Array[Facts::Controller]) -> Set[Symbol?]
+
+    # The calls whose block runs on self, or on what a concern stands in.
+    WITHIN: Array[Symbol]
 
     # Adds the names of the methods the node calls on self: by name, through
     # super in the def of the name within, and through a send or a method
     # object. A class method runs with its class as self, which is no
     # controller's object: `new` in `def self.parse` is not the action. A
-    # block in it may run on any object.
+    # block in it may run on any object. The nodes of without are not read.
     # @rbs node: Prism::Node
     # @rbs within: Symbol?
     # @rbs found: Set[Symbol?]
-    # : (Prism::Node, Symbol?, Set[Symbol?]) -> void
-    def self.called_on_self: (Prism::Node, Symbol?, Set[Symbol?]) -> void
+    # @rbs without: Array[Prism::Node]
+    # : (Prism::Node, Symbol?, Set[Symbol?], ?without: Array[Prism::Node]) -> void
+    def self.called_on_self: (Prism::Node, Symbol?, Set[Symbol?], ?without: Array[Prism::Node]) -> void
 
     # Whether a call makes a class and runs its block as the class's body.
     # @rbs node: Prism::CallNode
@@ -251,6 +262,10 @@ module Sigfactory
       # : () -> Array[Assigned::Def]
       def guarded: () -> Array[Assigned::Def]
 
+      # The defs of the class and its subclasses that read the variable.
+      # : () -> Array[Assigned::Def]
+      def reading: () -> Array[Assigned::Def]
+
       # A note covers a whole def. A direct write must precede every
       # read, with no other write or call that can change it afterwards.
       # A callback may supply the write only for the actions it reaches.
@@ -350,10 +365,13 @@ module Sigfactory
       def action?: (String, Symbol, Assigned::Def) -> bool?
 
       # Whether the before_actions that run for the action leave the
-      # variable guarded: each one that can write it ends guarded, and one
-      # without a condition does. A block callback may write it, and the
-      # text of a block is not read here. An around callback can write it on
-      # its way to the action too, wherever it stands in the chain.
+      # variable guarded: one without a condition ends guarded, whatever ran
+      # before it did, and each one after it that can write the variable
+      # does too. A block callback may write it, and the text of a block is
+      # not read here; the one of `allow_browser`, which a new application
+      # calls, runs ahead of what its controllers add. An around callback can
+      # write it on its way to the action too, wherever it stands in the
+      # chain.
       # : (Facts::Controller, String) -> bool
       def guards?: (Facts::Controller, String) -> bool
 

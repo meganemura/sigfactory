@@ -25,7 +25,7 @@ theorem lower (price off : Nat)
 
 **ハル**: +👍
 
-**ハル**: この「もし」を **前提(premise)** という。`some_price` は、1 つめの前提につけた名前。第7話の契約(contract)にも出てきたね。
+**ハル**: この「もし」を **前提(premise)** という。`some_price` は、1 つ目の前提につけた名前。第7話の契約(contract)にも出てきたね。
 
 **ソラ**: 0 円引きのクーポンは?
 
@@ -71,11 +71,11 @@ flowchart TB
 | 回数 | 残っている型 |
 | --- | --- |
 | `params` が消えた | `gift_params` `red_gift` `page_title` `shop_name` |
-| 1 回め | `red_gift` `page_title` `shop_name` |
-| 2 回め | `page_title` `shop_name` |
-| 3 回め | `page_title` `shop_name` |
+| 1 回目 | `red_gift` `page_title` `shop_name` |
+| 2 回目 | `page_title` `shop_name` |
+| 3 回目 | `page_title` `shop_name` |
 
-**ソラ**: 3 回めは、何も変わらない。
+**ソラ**: 3 回目は、何も変わらない。
 
 **ハル**: そこで終わり。Shop アプリで本当に `params` を置きかえてみると、`gift_params` と `red_gift` が `untyped` になって、あとの 2 つは `String` のまま残った。
 
@@ -88,11 +88,11 @@ flowchart TB
 
 ## 3. 定理を 1 つ読む
 
-**ハル**: 1 回めのあとの `red_gift` を見て。頼る相手の `gift_params` は?
+**ハル**: 1 回目のあとの `red_gift` を見て。頼る相手の `gift_params` は?
 
-**ソラ**: もう消えている。だから、2 回めで `red_gift` も消えた。
+**ソラ**: もう消えている。だから、2 回目で `red_gift` も消えた。
 
-**ハル**: 3 回めには、そういう型がもうない。これを 1 つの文で言うと?
+**ハル**: 3 回目には、そういう型がもうない。これを 1 つの文で言うと?
 
 **ソラ**: 「一覧が変わらなくなったら、残っている型が頼る相手は、みんな残っている」。
 
@@ -171,7 +171,7 @@ theorem nothing_left_over (rows : List Row)
 **ハル**: 契約どうしも、同じように頼り合っている。[本物の定理](https://github.com/meganemura/sigfactory/blob/main/verification/lean/Withdrawal.lean) が扱うのは、契約の型を、変わらなくなるまで引っこめた結果だよ。
 どんなにたくさんの型が、どんな形で頼り合っていても、この 2 つが成り立つ。
 
-**ハル**: 残す条件には、「頼る相手がいる」のほかに、「別の定義が先に答えない」も入っているよ。第7話の `params` の置きかえが、それだね。
+**ハル**: 残す条件には、「頼る相手がいる」のほかに、「別の定義に上書きされていない」も入っているよ。第7話の `params` の置きかえが、それだね。
 それから、この定理は契約の型だけの話。自分のコードの型は、まだ入っていない。
 
 ::: unpin

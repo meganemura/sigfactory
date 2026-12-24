@@ -1,0 +1,79 @@
+# Generated from lib/sigfactory/away_modules.rb with RBS::Inline
+
+module Sigfactory
+  # The modules of the app whose code runs on no controller:
+  #
+  #     module Positionable
+  #       def neighbours = public_send(list_name).to_a
+  #     end
+  #
+  # A `send` on self by a computed name could run an action with no callback
+  # in front of it, but only where self is a controller. The booted app says
+  # where each method of a controller is written, so a module none of whose
+  # methods a controller answers is in none of them.
+  #
+  # Code may still put a module on an object while it runs. So a module is
+  # away only where the texts name it as the module they open, in front of a
+  # longer name, or in an `include`, `extend`, or `prepend` with no receiver
+  # outside any def, which the boot ran. A mixer that is given a module the
+  # text does not name, in a def or on a receiver, leaves none away.
+  #
+  # It is pure: texts and the facts' controllers in. It knows Prism and
+  # nothing of files or Rails.
+  module AwayModules
+    # The mixers that a class body calls.
+    MIXING: Array[Symbol]
+
+    type seen = [ Hash[String, Set[String]], Set[String?] ]
+
+    # @rbs trees: Array[Prism::Node]
+    # @rbs controllers: Array[Facts::Controller]
+    # : (Array[Prism::Node], Array[Facts::Controller]) -> Set[String]
+    def self.names: (Array[Prism::Node], Array[Facts::Controller]) -> Set[String]
+
+    # The outermost modules of a tree that are among the names and open no
+    # class, each with the name of what stands around it.
+    # @rbs tree: Prism::Node
+    # @rbs names: Set[String]
+    # @rbs around: String
+    # : (Prism::Node, Set[String], ?String) -> Array[[Prism::Node, String]]
+    def self.nodes: (Prism::Node, Set[String], ?String) -> Array[[ Prism::Node, String ]]
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.classes?: (Prism::Node) -> bool
+
+    # The name of the module that the node opens in the one around it.
+    # @rbs node: Prism::ModuleNode | Prism::ClassNode
+    # @rbs around: String
+    # : (Prism::ModuleNode | Prism::ClassNode, String) -> String
+    def self.opened: (Prism::ModuleNode | Prism::ClassNode, String) -> String
+
+    # Around is the name of the class or module around the node, and late
+    # whether a def, a lambda, or a block of a method is, so that the node
+    # may run after the boot.
+    # @rbs node: Prism::Node
+    # @rbs around: String
+    # @rbs late: bool
+    # @rbs defs: Hash[String, Set[String]]
+    # @rbs used: Set[String?]
+    # : (Prism::Node, String, bool, Hash[String, Set[String]], Set[String?]) -> void
+    def self.walk: (Prism::Node, String, bool, Hash[String, Set[String]], Set[String?]) -> void
+
+    # @rbs node: Prism::CallNode
+    # @rbs around: String
+    # @rbs late: bool
+    # @rbs defs: Hash[String, Set[String]]
+    # @rbs used: Set[String?]
+    # : (Prism::CallNode, String, bool, Hash[String, Set[String]], Set[String?]) -> void
+    def self.call: (Prism::CallNode, String, bool, Hash[String, Set[String]], Set[String?]) -> void
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.constant?: (Prism::Node) -> bool
+
+    # @rbs name: String
+    # : (String) -> String
+    def self.last: (String) -> String
+  end
+end
