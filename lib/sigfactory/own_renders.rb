@@ -2,6 +2,8 @@
 # rbs_inline: enabled
 
 require "prism"
+require "set"
+require_relative "controller_reach"
 
 module Sigfactory
   # Pure: the texts of the app and a call of `render` in, whether it runs a
@@ -10,9 +12,11 @@ module Sigfactory
   # of the renders that run a page. What that `render` runs in turn stands in
   # a text too and is looked at there.
   #
-  # It lists what shows it. The receiver is `Name.new(...)`. Every class
+  # It lists what shows it. The receiver is `Name.new(...)`, and the path
+  # written there leads to a class statement of the texts. Every class
   # statement of that last name writes `render` itself, with no `super`, and
-  # holds nothing else but defs, constants, and the calls of PLAIN. No text
+  # holds nothing else but defs, constants, and the calls of PLAIN. Its defs
+  # neither hand the object on nor change what it answers. No text
   # uses the name for anything but such a statement, a superclass, or a call
   # of `new`, since any other use may give the class or its objects another
   # method, and none holds it as a string or a symbol, or gives `new` another
@@ -32,31 +36,51 @@ module Sigfactory
     # of the app say nothing of one that is reached under the same name.
     PAGES = %w[Base Metal API Renderer AbstractRenderer TemplateRenderer PartialRenderer CollectionRenderer ObjectRenderer StreamingTemplateRenderer
                Template].freeze #: Array[String]
+    # What a def of the class may not call on self, since it gives the object
+    # on or another method: those of ControllerReach, and the definers.
+    CHANGES = (ControllerReach::GIVES + ControllerReach::ODD + ControllerReach::EVALS + ControllerReach::MIXES +
+      %w[singleton_class class define_singleton_method instance_variable_set initialize_copy]).to_set.freeze #: Set[String]
     # The classes and modules whose methods every class has.
     ROOTS = %w[Class Module Object Kernel BasicObject].freeze #: Array[String]
 
     # @rbs @texts: Hash[String, String]
-    # @rbs @shown: Hash[String, bool]
+    # @rbs @shown: Hash[String, Set[String]]
     # @rbs @new: bool?
+    # @rbs @spaces: Set[String]?
 
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> void
     def initialize(texts)
       @texts = texts
-      @shown = {} #: Hash[String, bool]
+      @shown = {} #: Hash[String, Set[String]]
       @new = nil
     end
 
+    # @rbs path: String -- the text that holds the call
     # @rbs call: Prism::CallNode
-    #: (Prism::CallNode) -> bool
-    def own?(call)
+    #: (String, Prism::CallNode) -> bool
+    def own?(path, call)
       made = call.receiver
       return false unless call.name == :render && made.is_a?(Prism::CallNode) && made.name == :new && !made.block.is_a?(Prism::BlockArgumentNode)
 
       name = OwnRenders.last_name(made.receiver)
       return false if name.nil? || PAGES.include?(name)
 
-      @shown.fetch(name) { @shown[name] = shown?(name) && plain_new? }
+      held = @shown.fetch(name) { @shown[name] = plain_new? ? shown(name) : Set.new }
+      return false if held.empty?
+
+      reached = reached(@texts.fetch(path, ""), call, made.receiver&.slice.to_s)
+      !reached.nil? && held.include?(reached)
+    end
+
+    # The full name of a class or a module opened in the space.
+    # @rbs space: String?
+    # @rbs written: String
+    #: (String?, String) -> String
+    def self.full(space, written)
+      return written.delete_prefix("::") if space.nil? || written.start_with?("::")
+
+      "#{space}::#{written}"
     end
 
     # The last part of a constant's name, when the node is one.
@@ -71,32 +95,100 @@ module Sigfactory
 
     private
 
+    # The full name of the class that the path means at the call, or nil
+    # where a class or a module that no text shows may hold the name: Ruby
+    # asks the ones written around the call, then what the innermost of them
+    # inherits from and mixes in, and the top last.
+    # @rbs text: String
+    # @rbs call: Prism::CallNode
+    # @rbs written: String
+    #: (String, Prism::CallNode, String) -> String?
+    def reached(text, call, written)
+      return written.delete_prefix("::") if written.start_with?("::")
+
+      around = [] #: Array[Prism::ClassNode | Prism::ModuleNode]
+      offset = call.location.start_offset
+      pending = [Prism.parse(text).value] #: Array[Prism::Node]
+      while (node = pending.pop)
+        return nil if node.is_a?(Prism::SingletonClassNode)
+
+        around << node if (node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)) && offset >= (node.body&.location&.start_offset || offset + 1)
+        pending = node.compact_child_nodes.select { |each| each.location.start_offset <= offset && offset < each.location.end_offset }
+      end
+      return written if around.empty?
+
+      names = around.map { _1.constant_path.slice }
+      return nil if names.any? { _1.start_with?("::") }
+
+      first = written[/\A\w+/]
+      (names.size - 1).downto(0) do |at|
+        space = names[0..at].to_a.join("::")
+        return "#{space}::#{written}" if spaces.include?("#{space}::#{first}")
+      end
+      inner = around.last
+      return nil if inner.is_a?(Prism::ClassNode) && inner.superclass
+
+      holds_mixin?(inner) ? nil : written
+    end
+
+    # The full name of each class and module that the texts open.
+    #: () -> Set[String]
+    def spaces
+      @spaces ||= @texts.each_value.with_object(Set.new) do |text, found|
+        pending = [[Prism.parse(text).value, nil]] #: Array[[Prism::Node, String?]]
+        while (pair = pending.pop)
+          node, space = pair
+          if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
+            space = OwnRenders.full(space, node.constant_path.slice)
+            found << space
+          end
+          node.compact_child_nodes.each { pending << [_1, space] }
+        end
+      end
+    end
+
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def holds_mixin?(node)
+      pending = [node].compact #: Array[Prism::Node]
+      while (part = pending.pop)
+        return true if part.is_a?(Prism::CallNode) && ControllerReach::MIXES.include?(part.name.to_s)
+
+        pending.concat(part.compact_child_nodes)
+      end
+      false
+    end
+
+    # The full names of the classes with that last name, or none where a
+    # text uses the name in a way that is not known.
     # @rbs name: String
-    #: (String) -> bool
-    def shown?(name)
-      bodies = [] #: Array[Prism::ClassNode]
+    #: (String) -> Set[String]
+    def shown(name)
+      bodies = [] #: Array[[Prism::ClassNode, String]]
       @texts.each_value do |text|
         next unless text.b.include?(name.b)
 
         tree = Prism.parse(text)
-        return false unless tree.success? && used?(tree.value, name, bodies)
+        return Set.new unless tree.success? && used?(tree.value, name, bodies)
       end
-      !bodies.empty? && bodies.all? { writes_render?(_1) }
+      bodies.all? { |node, _| writes_render?(node) } ? bodies.to_set(&:last) : Set.new
     end
 
     # Whether every use of the name below the node is one that this file
     # knows. It keeps the class statements of the name.
     # @rbs root: Prism::Node
     # @rbs name: String
-    # @rbs bodies: Array[Prism::ClassNode]
-    #: (Prism::Node, String, Array[Prism::ClassNode]) -> bool
+    # @rbs bodies: Array[[Prism::ClassNode, String]]
+    #: (Prism::Node, String, Array[[Prism::ClassNode, String]]) -> bool
     def used?(root, name, bodies)
-      pending = [root] #: Array[Prism::Node]
-      while (node = pending.pop)
+      pending = [[root, nil]] #: Array[[Prism::Node, String?]]
+      while (pair = pending.pop)
+        node, space = pair
         known = [] #: Array[Prism::Node?]
+        space = OwnRenders.full(space, node.constant_path.slice) if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
         case node
         when Prism::ClassNode
-          bodies << node if node.name.to_s == name
+          bodies << [node, space.to_s] if node.name.to_s == name
           known = [node.constant_path, node.superclass]
         when Prism::CallNode
           known = [node.receiver] if node.name == :new
@@ -109,9 +201,9 @@ module Sigfactory
         node.compact_child_nodes.each do |each|
           # The name's own parts, such as the module it stands in, are read on.
           if known.any? { _1.equal?(each) } && OwnRenders.last_name(each) == name
-            pending.concat(each.compact_child_nodes)
+            each.compact_child_nodes.each { pending << [_1, space] }
           else
-            pending << each
+            pending << [each, space]
           end
         end
       end
@@ -128,6 +220,9 @@ module Sigfactory
 
       statements = body.body.flat_map { |each| kept(each) }
       renders = statements.select { _1.is_a?(Prism::DefNode) && _1.name == :render }
+      # One that answers any name may send the call on, past a private render.
+      return false if statements.any? { _1.is_a?(Prism::DefNode) && _1.name == :method_missing }
+
       statements.all? { plain?(_1) } && !renders.empty? && renders.none? { holds?(_1, Prism::ForwardingSuperNode, Prism::SuperNode) }
     end
 
@@ -145,13 +240,30 @@ module Sigfactory
     #: (Prism::Node) -> bool
     def plain?(node)
       case node
-      when Prism::DefNode then node.receiver.nil? && !holds?(node, Prism::DefNode, Prism::SingletonClassNode, but: node)
+      when Prism::DefNode then node.receiver.nil? && !holds?(node, Prism::DefNode, Prism::SingletonClassNode, but: node) && keeps_self?(node)
       when Prism::ConstantWriteNode then !holds?(node, Prism::CallNode, but: nil) || node.value.is_a?(Prism::CallNode) && frozen?(node.value)
       when Prism::CallNode
         node.receiver.nil? && node.block.nil? && PLAIN.include?(node.name) &&
           (node.arguments&.arguments || []).none? { |each| names?(each) }
       else false
       end
+    end
+
+    # Whether the def leaves the object as the class makes it: it calls none
+    # of CHANGES on self, and writes `self` as nothing but a receiver.
+    # @rbs root: Prism::DefNode
+    #: (Prism::DefNode) -> bool
+    def keeps_self?(root)
+      pending = [root] #: Array[Prism::Node]
+      while (node = pending.pop)
+        return false if node.is_a?(Prism::SelfNode)
+
+        own = node.is_a?(Prism::CallNode) && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)) #: bool
+        return false if own && node.is_a?(Prism::CallNode) && CHANGES.include?(node.name.to_s)
+
+        pending.concat(node.compact_child_nodes.reject { own && _1.is_a?(Prism::SelfNode) })
+      end
+      true
     end
 
     # A literal that is frozen, `%w[a b].freeze`.

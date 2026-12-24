@@ -503,7 +503,7 @@ module Sigfactory
         handed = found.any? { |_, each| !each.named } && texts.each_value.any? { OutsideRenders.hands_on?(_1) }
         own = OwnRenders.new(texts)
         found.filter_map do |path, each|
-          next unless each.named || (handed && !own.own?(each.call))
+          next unless each.named || (handed && !own.own?(path, each.call))
 
           target = each.sent ? Target.new(kind: :unknown, name: nil) : ViewVariables.target(each.call)
           # Which views a partial runs in, the facts say.

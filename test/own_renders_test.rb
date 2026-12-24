@@ -28,12 +28,13 @@ class OwnRendersTest < Minitest::Test
   RUBY
   CALL = "Labels::Presentation.new(parcel, context: self).render"
 
-  def own?(label: LABEL, call: CALL, more: nil)
-    texts = { "app/helpers/labels/presentation.rb" => label, "app/helpers/labels_helper.rb" => "module LabelsHelper\n  def label(parcel) = #{call}\nend\n",
+  def own?(label: LABEL, call: CALL, more: nil, around: "module LabelsHelper\n  def label(parcel) = %s\nend\n")
+    text = around.sub("%s") { call }
+    texts = { "app/helpers/labels/presentation.rb" => label, "app/helpers/labels_helper.rb" => text,
               "app/controllers/parcels_controller.rb" => "class ParcelsController\n  def new = nil\n  before_action :find, only: [:new]\nend\n", "lib/more.rb" => more }
-    pending = [Prism.parse(call).value]
+    pending = [Prism.parse(text).value]
     while (node = pending.pop)
-      return Sigfactory::OwnRenders.new(texts.compact).own?(node) if node.is_a?(Prism::CallNode) && node.name == :render
+      return Sigfactory::OwnRenders.new(texts.compact).own?("app/helpers/labels_helper.rb", node) if node.is_a?(Prism::CallNode) && node.name == :render && node.receiver
 
       pending.concat(node.compact_child_nodes)
     end
@@ -49,9 +50,35 @@ class OwnRendersTest < Minitest::Test
     ["include Drawn", "extend Drawn", "prepend Drawn", "class << self\n    def new = ParcelsController\n  end", "def self.new(*) = ParcelsController.renderer",
      "define_method(name) { nil }", "alias_method :render, :draw", "alias render draw", "attr_reader :render", "delegate :render, to: :context",
      "delegate(*NAMES, to: :context)", "delegate :draw, to: :context, prefix: :render", "delegate(:draw) { nil }", "NAMES = draw(self)",
-     "def draw\n    def render = nil\n  end", "draw", "ParcelsController.renderer"].each do |line|
+     "def draw\n    def render = nil\n  end", "def method_missing(name, *) = @context.public_send(name, *)", "draw", "ParcelsController.renderer"].each do |line|
       refute own?(label: LABEL.sub("  SIZES", "  #{line}\n  SIZES")), line
     end
+  end
+
+  # What another object may do to this one, and what a def does to self.
+  def test_a_def_that_changes_the_object_or_hands_it_on_is_not_shown
+    ["extend(Library::Pages)", "self.extend(Library::Pages)", "singleton_class.prepend(Library::Pages)", "self.class.prepend(Library::Pages)", "Library.dress(self)",
+     "define_singleton_method(:render) { nil }", "instance_eval { extend(Library::Pages) }", "tap { |one| Library.dress(one) }", "send(name, Library::Pages)", "@kept = self", "Library.dress(binding)",
+     "class << self\n    end", "then { Library.dress(_1) }", "method(:extend).call(Library::Pages)"].each do |line|
+      refute own?(label: LABEL.sub("    @parcel, @context = parcel, context\n", "    #{line}\n")), line
+    end
+    ["self.parcel.weigh", "context.extend(Library::Pages)", "parcel.send(:weigh)"].each do |line|
+      assert own?(label: LABEL.sub("    @parcel, @context = parcel, context\n", "    #{line}\n")), line
+    end
+  end
+
+  # The same last name in a library, and a name that may be found elsewhere
+  # before the top is asked.
+  def test_the_path_has_to_lead_to_a_class_of_the_texts
+    refute own?(call: "Library::Presentation.new(1).render(:show)")
+    refute own?(call: "Presentation.new(1).render(:show)")
+    assert own?(call: "::Labels::Presentation.new(1).render")
+    assert own?(around: "%s\n")
+    assert own?(around: "module Shop\n  class Page\n    def go = %s\n  end\nend\n")
+    assert own?(around: "class Labels::Page\n  def go = Labels::Presentation.new(1).render\nend\n")
+    assert own?(around: "module Labels\n  class Page < Base\n    def go = Presentation.new(1).render\n  end\nend\n")
+    ["class Page < Base\n  def go = %s\nend\n", "class Page\n  include Library\n  def go = %s\nend\n", "module Shop\n  module Labels\n  end\n  def self.go = %s\nend\n", "class Page\n  class << self\n    def go = %s\n  end\nend\n",
+     "class Page < Base\n  def go = Labels::Presentation.new(1).render(:show)\nend\n"].each { refute own?(around: _1), _1 }
   end
 
   def test_a_render_that_is_not_the_class_own_is_not_shown
