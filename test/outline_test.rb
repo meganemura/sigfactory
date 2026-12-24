@@ -1164,4 +1164,15 @@ end
      "[One].each { |host| eval(line)\nhost.include(Kept) }", "[One].each { |host| host.new.extend(Kept) }", "[One].each { |(host, two)| host.include(Kept) }", "[One].each { |host = other| host.include(Kept) }", "[One].each { |*host| host.include(Kept) }",
      "[One].each { |two, host| host.include(Kept) }", "[One].map { |host| host.include(Kept) }", "[*One].each { |host| host.include(Kept) }"].each { |text| assert_equal 0, known.(text), text }
   end
+
+  # allocate runs no initialize, so a variable the library sets there is nil.
+  def test_a_text_that_allocates_names_the_class_where_it_shows_one
+    of = ->(text) { Sigfactory::Outline.allocated(text) }
+    assert_equal ["Order"], of.("Order.allocate.new_record?")
+    assert_equal ["Order"], of.("Shop::Order.allocate")
+    assert_equal [nil], of.("def self.bare = allocate")
+    assert_equal [nil], of.("kind.allocate")
+    assert_equal [nil], of.("Order.public_send(:allocate)")
+    assert_empty of.("# allocate a blob\nOrder.new")
+  end
 end

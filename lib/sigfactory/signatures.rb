@@ -305,6 +305,15 @@ module Sigfactory
     #: (String, String | Regexp) -> String
     def self.late_key(owner, name) = "#{LATE}#{owner}##{name.is_a?(Regexp) ? name.source : "\\A#{Regexp.escape(name)}\\z"}"
 
+    # The key, among what the app's files write, of a method that a member's
+    # own body calls, or of its own name, where another body may answer it.
+    # The member is part of it: what counts as another body depends on the
+    # premises of the member, so one member's answer holds for no other.
+    # @rbs member: Contracts::Member
+    # @rbs name: String
+    #: (Contracts::Member, String) -> String
+    def self.call_key(member, name) = "#{member.method_name} calls #{name}"
+
     # The key, among what the app's files write, of an instance method that
     # one of them defines and that a test may answer ahead of the route
     # helpers: its owner, "*" where the text does not say one, and the name
@@ -5761,10 +5770,10 @@ module Sigfactory
         if member.closed || member.answered_by || member.core.any?
           # A model's own def of the member's name is in its signature already.
           calls = member.closed || member.answered_by ? member.calls : [] #: Array[String]
-          ahead = [*(member.name if member.closed), *(calls + member.core).map { _1.split("#", 2).last }, *("new" if member.closed && member.makes.any?)].find { @written.key?("##{_1}") }
+          ahead = [*(member.name if member.closed), *(calls + member.core).map { _1.split("#", 2).last }, *("new" if member.closed && member.makes.any?)].compact.find { @written.key?(Signatures.call_key(member, _1)) }
           if ahead
             return ["#{member.gem}'s #{member.name} has a type only where nothing answers #{ahead} ahead of the method it read after the app booted, " \
-                    "and #{@written.fetch("##{ahead}")} may (a module mixed in where the boot does not run it, or a definition of #{ahead}), so it stays untyped",
+                    "and #{@written.fetch(Signatures.call_key(member, ahead))} may (a module mixed in where the boot does not run it, or a definition of #{ahead}), so it stays untyped",
                     "mix modules in where a class body or a boot block runs, or declare #{member.name} on the app's class in the app's own signature files if you know its type there"]
           end
         end
@@ -7592,6 +7601,15 @@ module Sigfactory
       values
     end
 
+    # Whether the column is Rails' own Integer, which a query casts a String
+    # to. A typed id or a custom attribute takes what its own type says.
+    # @rbs attribute: Facts::Attribute
+    #: (Facts::Attribute) -> bool
+    def self.casts_text?(attribute)
+      attribute.reads == "::Integer" && attribute.writes == "::Integer" &&
+        %w[ActiveModel::Type::Integer ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer ActiveRecord::Type::UnsignedInteger].include?(attribute.type)
+    end
+
     # Each keyword a query condition takes, with its type: a column or an
     # alias of one, a belongs_to by its record, and an association or a
     # table for nested conditions.
@@ -8017,6 +8035,7 @@ module Sigfactory
       # @rbs @extended: ExtendedRelations
       # @rbs @key_reads: String
       # @rbs @string_id: bool
+      # @rbs @string_keys: Array[String]
       # @rbs @scanned: bool
       # @rbs @key_writes: String
       # @rbs @written: Set[[String, bool, String]]
@@ -8055,8 +8074,11 @@ module Sigfactory
         key = model.key_attribute
         # The database casts an id used in a lookup. An assignment and
         # a custom attribute still take only what their own type says.
-        @string_id = skeleton.string_ids? && !key.nil? && key.name == "id" && key.reads == "::Integer" && key.writes == "::Integer" &&
-                     %w[ActiveModel::Type::Integer ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer ActiveRecord::Type::UnsignedInteger].include?(key.type)
+        @string_id = skeleton.string_ids? && !key.nil? && key.name == "id" && Signatures.casts_text?(key) #: bool
+        # A foreign key comes from a request as text too, and the database
+        # casts it as it casts the id.
+        foreign = model.associations.select { _1.macro == "belongs_to" }.map(&:foreign_key) #: Array[String | Array[String]]
+        @string_keys = model.attributes.select { foreign.include?(_1.name) && Signatures.casts_text?(_1) }.map(&:name) #: Array[String]
         @key_reads = key&.reads || "untyped" #: String
         @key_writes = key&.writes || "untyped" #: String
         # The proxy class is the model's, whichever association holds it, so
@@ -9065,7 +9087,7 @@ module Sigfactory
         when :conditions
           conditions = Signatures.conditions(@model, @facts)
           if string_id && %w[where find_by find_by!].include?(entry.name)
-            conditions["id"] = "#{conditions.fetch("id")} | ::String"
+            ["id", *@string_keys].each { |name| conditions[name] = "#{conditions.fetch(name)} | ::String" }
           end
           creates = entry.name.match?(/create|initialize/)
           open = taken_otherwise(entry, returns) if creates

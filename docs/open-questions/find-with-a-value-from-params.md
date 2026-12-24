@@ -11,12 +11,12 @@ end
 ```
 
 A caller of the action can send `?id[]=1`, and `params[:id]` is then an Array, unless the route itself gives `:id`.
-A route's key wins over the query, but any code that is handed the request can write its parameters ([the note on the withdrawn type](../research/2026-12/22-route-keys-withdrawn.md)).
 So the true type is `Book | Array[Book]`, and with it the checker refuses `@book.title` in an app that is right.
 
 ## What the code does now
 
-`params[:id]` is `untyped`, so the checker cannot tell the overloads of `find` apart (`Registry`, the `:key` kind), and the value stays `untyped`, as does every variable that holds it.
+A key that every route to the read gives is a `String`, unless a text of the app may write another value ([the note on who writes the request](../research/2026-12/24-route-keys-again.md)), and `find` gives one record for it.
+Any other `params[:id]` is `untyped`, so the checker cannot tell the overloads of `find` apart (`Registry`, the `:key` kind), and the value stays `untyped`, as does every variable that holds it.
 
 ## Size
 
@@ -32,5 +32,4 @@ The findings that Writebook gains are nils: `@user` is `User | nil` in an action
 
 ## What would settle it
 
-A rule that says who writes the parameters of a request, and not which files look harmless, as the note on the withdrawn type asks.
-Then a route's key is a `String`, and `find` gives one record for it.
+For a key that comes from the query or the body, a type that says "one record, or a list where the caller sends one" and that the checker does not hold against `@book.title`.

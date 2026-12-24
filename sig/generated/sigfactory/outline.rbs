@@ -436,6 +436,14 @@ module Sigfactory
     # : (Prism::Node) -> Array[String]?
     def self.called: (Prism::Node) -> Array[String]?
 
+    # The classes a text makes an object of with allocate, which runs no
+    # initialize and so sets no variable: each as the last part of the
+    # constant it is called on, or nil where the text shows no constant, as
+    # for the name as a symbol. An object made so gives nil for a variable
+    # that every initialize of the library sets.
+    # : (String) -> Array[String?]
+    def self.allocated: (String) -> Array[String?]
+
     # Where the text writes the instance variables named, as `writes`
     # sees them, each with the plain class whose own object the write is
     # on, or nil. A write is on a plain class's object when it sits in
