@@ -16,5 +16,7 @@ cleaner = "class Qq\n  def cleaned = Rails.backtrace_cleaner.remove_silencers!\n
   ["& with an own coerce", service["class Qq\n  def fetched = 1 & Oo1.new\nend\n"].merge("app/services/oo1.rb" => "class Oo1\n  def coerce(o) = [self, o]\n  def &(o) = 's'\nend\n"), "Qq.new.fetched", "Qq#fetched"],
   ["stored attributes of a model", service["class Qq\n  def shown\n    Customer.store_accessor(:settings, :colour)\n    Customer.local_stored_attributes\n  end\nend\n"], "Qq.new.shown", "Qq#shown"],
   ["control layout", { "app/controllers/qq_controller.rb" => "class QqController < ActionController::Base\n  def laid = action_has_layout?\nend\n" }, "QqController.new.laid", "QqController#laid"],
-  ["layout turned off", { "app/controllers/qq_controller.rb" => "class QqController < ActionController::Base\n  def bare = self.action_has_layout = false\n  def laid = action_has_layout?\nend\n" }, "c = QqController.new; c.bare; c.laid", "QqController#laid"]
+  ["layout turned off", { "app/controllers/qq_controller.rb" => "class QqController < ActionController::Base\n  def bare = self.action_has_layout = false\n  def laid = action_has_layout?\nend\n" }, "c = QqController.new; c.bare; c.laid", "QqController#laid"],
+  ["a variable read before the write of a gem's value", service["class Qq\n  def initialize\n    @zlate = @zearly\n    @zearly = Rails.backtrace_cleaner.remove_silencers!\n  end\n\n  def shown = @zlate\nend\n"], "Qq.new.shown", "Qq#shown"],
+  ["the same, from a method", service["class Qq\n  def initialize\n    @zlate = seen\n    @zearly = Rails.backtrace_cleaner.remove_silencers!\n  end\n\n  def seen = @zearly\n  def shown = @zlate\nend\n"], "Qq.new.shown", "Qq#shown"]
 ]

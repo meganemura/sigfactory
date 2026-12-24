@@ -57,7 +57,7 @@ READER=lib_reader LOOKUP=<checkout>/lib/sigfactory/booted/lookup.rb CHECKOUT=<ch
 
 `shop_run.rb` runs `shop_forms.rb` over the whole path, one booted copy of the shop a form: the class Ruby gives, the type with the switch, and the type without it.
 
-At sigfactory 4373577fe, one of the 226 forms above is wrong, `allocate` called outside the texts, and it is wrong without the reader too. `forms/head.rb` holds 64 new forms. Its causes, each with a way out:
+At sigfactory 4373577fe, one of the 226 forms above is wrong, `allocate` called outside the texts, and it is wrong without the reader too. With `BARE=1` it is the one wrong form too. `forms/head.rb` holds 64 new forms. Its causes, each with a way out:
 
 1. A string key counts as a keyword (`pick('a' => 's')`). Only a symbol key does.
 2. `super` in a method reached by an alias looks for the alias. Ruby looks for the name the def was written with.
@@ -70,5 +70,6 @@ At sigfactory 4373577fe, one of the 226 forms above is wrong, `allocate` called 
 9. `class << self` in the block of `included` is read as the module's own singleton class. Self there is the class that includes: `local_stored_attributes` is `nil` and holds a Hash after `store_accessor`.
 10. RBS's annotation `%a{implicitly-returns-nil}` is not read: `Module#name`, `Exception#backtrace`, `Array#first`, `Hash#[]`, and 17 more of Ruby's core can give nil.
 11. A method of a module is read only for the classes that had the module at boot. Where each of them writes its own, the module's body is never read, and a class made later gets it.
+12. `initialize` reads a variable above its write (`@late = @early; @early = ...`), and only the reader knows the type of the variable: nil is left out. With `BARE=1` two forms show it, and `shop_forms.rb` has it over the whole path. Read by a method that `initialize` calls, it holds.
 
 Way to find 8 to 11: put the names of all methods the booted app holds in one file of the app as words, so that each typed library method gets a row, then run the app with a TracePoint on `:return` and compare each value with its row.
