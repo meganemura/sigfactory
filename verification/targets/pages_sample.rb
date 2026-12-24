@@ -53,10 +53,11 @@ module PagesSample
     File.write("#{output}.tmp", JSON.generate(report))
     File.rename("#{output}.tmp", output)
     setting = %i[forms body default].find { report.key?(_1) }
-    puts JSON.generate(report.slice(:at, :pin, :sha, :files, :versions, setting))
+    puts JSON.generate(report.slice(:at, :pin, :patch, :sha, :files, :versions, setting))
   end
 
-  def self.run(app, pin, sha, output)
+  # patch: the digest of the patch the app was measured with, if it has one.
+  def self.run(app, pin, sha, output, patch = "")
     files = DeclarationCoverage.sources(app)
     abort "missing sources" if files.empty?
     inventory = DeclarationCoverage.new(files)
@@ -66,6 +67,7 @@ module PagesSample
       versions[match[1]] = match[2] if match
     end
     report = { at: Time.now.utc.iso8601, pin:, sha:, files: files.size, versions: }
+    report[:patch] = patch unless patch.empty?
     if (dir = ENV["SIGFACTORY_SAMPLE_DIR"])
       report[:init_cost] = resources(File.join(dir, "init.time"))
     end
