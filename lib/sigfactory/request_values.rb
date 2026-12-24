@@ -162,7 +162,8 @@ module Sigfactory
       calls.select { _1.kind == "error" }.group_by(&:path).flat_map do |path, rows|
         scopes = NewLines.scopes(texts.fetch(path, ""))
         rows.flat_map do |call|
-          passed = call.arguments.map(&:last) + call.keywords.values
+          # A checker writes a union it passes in parentheses.
+          passed = (call.arguments.map(&:last) + call.keywords.values).map { _1.delete_prefix("(").delete_suffix(")") }
           inside = scopes.select { _1.lines.cover?(call.line) }.min_by { _1.lines.count }&.name
           held.select { |row| passed.include?(row.type) && row.method.delete_prefix("self.") == inside }.map { [_1.owner, _1.method, _1.parameter] }
         end

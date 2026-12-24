@@ -63,7 +63,7 @@ class RequestValuesTest < Minitest::Test
     row = ->(method, name, type = V::TYPE) { Sigfactory::Parameters::Decision.new(owner: "::Token", method:, parameter: name, type:, reason: nil) }
     rows = [row.("self.make", "code"), row.("self.make", "note", "#{V::TYPE} | ::Symbol"), row.("other", "code")]
     refused = ->(given) { V.refused([given.with(path: "a.rb", line: 3)], rows, { "a.rb" => text }) }
-    assert_equal [["::Token", "self.make", "code"]], refused.(call([], { "code" => V::TYPE }).with(kind: "error"))
+    assert_equal [["::Token", "self.make", "code"]], refused.(call([], { "code" => "(#{V::TYPE})" }).with(kind: "error"))
     assert_equal [["::Token", "self.make", "code"]], refused.(call([["lvar", V::TYPE]]).with(kind: "error"))
     assert_empty refused.(call([], { "code" => V::TYPE }))
     assert_empty refused.(call([%w[lvar ::String]]).with(kind: "error"))
