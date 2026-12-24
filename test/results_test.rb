@@ -615,6 +615,19 @@ end
     assert_equal Sigfactory::Signatures.of(Shop.facts, Shop.declarations, outlines, [], decisions), files
   end
 
+  # The interface that stands for a model's own methods is how a module of
+  # the model's reaches another's, so its copy of a module's method has the
+  # module's type, also when only the module's decision moved.
+  def test_the_models_interface_gives_a_modules_method_the_modules_type
+    copies = ->(files) { files.fetch("order.rbs")[/^interface ::Order::_Record\n.*?^end\n/m].to_s.lines.grep(/ def heading:/).map(&:strip) }
+    writer = Sigfactory::Signatures::Writer.new(Shop.facts, Shop.declarations, Shop.outlines, [])
+    assert_equal ["def heading: () ?{ (?) -> untyped } -> untyped"], copies.(writer.files)
+    decisions = R::Decisions.new(methods: [R::Decision.new(owner: "::Order::Printable", name: "heading", singleton: false, type: "::String", reason: nil, pure: false)], variables: [], parameters: [])
+    files = writer.files_for(decisions)
+    assert_equal ["def heading: () ?{ (?) -> untyped } -> ::String"], copies.(files)
+    assert_equal Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines, [], decisions), files
+  end
+
   def test_a_variable_a_file_the_checker_gave_no_answer_for_names_stays_untyped
     unchecked = Sigfactory::Parameters.words({ "app/helpers/parcel_helper.rb" => "def weigh = @weight = 1.5\n" })
     variables = R.variables([write("@weight", "::Integer"), write("@label", "::String")], unchecked: unchecked)
