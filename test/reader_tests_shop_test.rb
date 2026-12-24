@@ -248,6 +248,64 @@ class ReaderTestsShopTest < Minitest::Test
     assert_equal %w[modified_too_late kept_with_another_test named_by_an_enum changed written_by_the_test ensured branched later denied answered_by_nil a_local], refused(ORDER)
   end
 
+  # `nil.to_s` is an empty text, and a segment of the path never is.
+  ACTIONS = <<~'RUBY'
+  def by_segment
+    order = Order.find_by(note: "x")
+    order.id if order&.coupon&.code.to_s == params[:name]
+  end
+
+  def by_segment_first
+    order = Order.find_by(note: "x")
+    return if params["name"] != order&.note.to_s
+    order.id
+  end
+
+  def by_another_key
+    order = Order.find_by(note: "x")
+    order.id if order&.note.to_s == params[:note]
+  end
+
+  def by_a_part_of_it
+    order = Order.find_by(note: "x")
+    order.id if order&.note.to_s == params[:name].strip
+  end
+
+  def by_an_open_segment
+    order = Order.find_by(note: "x")
+    order.id if order&.note.to_s == params[:name]
+  end
+
+  def unlike_a_segment
+    order = Order.find_by(note: "x")
+    order.id if order&.note.to_s != params[:name]
+  end
+  RUBY
+
+  def test_a_segment_of_the_path_is_no_nil
+    assert_equal %w[by_another_key by_a_part_of_it by_an_open_segment unlike_a_segment], refused_actions(ACTIONS)
+  end
+
+  # The names of the actions in which the command refuses a nil, each in a
+  # controller of its own, since one params class speaks for all the actions
+  # of a controller.
+  def refused_actions(defs)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      actions = defs.scan(/^def (\w+)\n.*?^end\n/m).flatten.zip(defs.scan(/^def \w+\n.*?^end\n/m))
+      actions.each do |name, text|
+        path = File.join(dir, "app/controllers/#{name}_controller.rb")
+        FileUtils.mkdir_p(File.dirname(path))
+        File.write(path, "class #{name.split("_").map(&:capitalize).join}Controller < ActionController::Base\n#{text.gsub(/^(?=.)/, "  ")}end\n")
+      end
+      drawn = actions.map { |name,| "  get \"/#{name}/:name\", to: \"#{name}##{name}\"#{", constraints: { name: /.*/ }" if name.include?("open")}\n" }
+      File.write(File.join(dir, "config/routes.rb"), "Rails.application.routes.draw do\n#{drawn.join}end\n")
+      _, out, err = Shop.sigfactory(dir, "check", *actions.map { |name,| "app/controllers/#{name}_controller.rb" })
+      assert_includes out + err, "controller"
+      actions.map(&:first).select { |name| out.lines.any? { _1.include?("/#{name}_controller.rb:") && _1.include?("nil") } }
+    end
+  end
+
   private
 
   # The names of the defs of the text, added to Order, in which the command

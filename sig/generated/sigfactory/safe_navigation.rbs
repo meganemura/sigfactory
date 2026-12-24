@@ -19,8 +19,13 @@ module Sigfactory
     # What the text does not say.
     UNKNOWN: Object
 
+    # A text of at least one character that the source does not give.
+    FILLED: Object
+
     # The values that are one plain object, not nil.
     SPELLED: Array[singleton(Prism::Node)]
+
+    NONE: Set[Prism::Node]
 
     # The calls worked out on each plain value.
     ANSWERS: Hash[Class, Array[Symbol]]
@@ -41,10 +46,13 @@ module Sigfactory
     # the receiver of each `&.` and the call itself, whose nil alone settles
     # that, the outer ones last. With false they are not nil wherever the
     # condition is true, with true wherever it is false. nil where no `&.` settles it, or where they
-    # do not agree.
+    # do not agree. filled are the nodes in it whose value is a text that is
+    # never empty: `nil.to_s == params[:id]` is false where the route gives
+    # the id.
     # @rbs condition: Prism::Node
-    # : (Prism::Node) -> [bool, Array[Prism::Node]]?
-    def settled: (Prism::Node) -> [ bool, Array[Prism::Node] ]?
+    # @rbs filled: Set[Prism::Node]
+    # : (Prism::Node, ?Set[Prism::Node]) -> [bool, Array[Prism::Node]]?
+    def settled: (Prism::Node, ?Set[Prism::Node]) -> [ bool, Array[Prism::Node] ]?
 
     # The receivers of the value of a `case` that are not nil in a `when`
     # whose every value the text spells, none of them nil:
@@ -81,12 +89,22 @@ module Sigfactory
     # The value of the node where the receiver of the link is nil.
     # @rbs node: Prism::Node?
     # @rbs link: Prism::CallNode
-    # : (Prism::Node?, Prism::CallNode) -> untyped
-    def value: (Prism::Node?, Prism::CallNode) -> untyped
+    # @rbs filled: Set[Prism::Node]
+    # : (Prism::Node?, Prism::CallNode, Set[Prism::Node]) -> untyped
+    def value: (Prism::Node?, Prism::CallNode, Set[Prism::Node]) -> untyped
 
     # @rbs node: Prism::CallNode
     # @rbs link: Prism::CallNode
-    # : (Prism::CallNode, Prism::CallNode) -> untyped
-    def answer: (Prism::CallNode, Prism::CallNode) -> untyped
+    # @rbs filled: Set[Prism::Node]
+    # : (Prism::CallNode, Prism::CallNode, Set[Prism::Node]) -> untyped
+    def answer: (Prism::CallNode, Prism::CallNode, Set[Prism::Node]) -> untyped
+
+    # What `==` and `!=` give where one side is a text that is not empty and
+    # the other is no such text. Whether two texts are the same stays open.
+    # @rbs receiver: untyped
+    # @rbs name: Symbol
+    # @rbs given: Array[untyped]
+    # : (untyped, Symbol, Array[untyped]) -> untyped
+    def compared: (untyped, Symbol, Array[untyped]) -> untyped
   end
 end
