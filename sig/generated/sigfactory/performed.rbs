@@ -567,9 +567,14 @@ module Sigfactory
     # A call that takes the class of the job as an argument, which the text
     # alone may not show, as `run(self.class)` and `run(job.class)`.
     # @rbs job: Parameters::Method
-    # @rbs calls: Array[Parameters::Call]
+    # @rbs calls: Array[Parameters::Call] -- the ones that takes_class? names
     # : (Parameters::Method, Array[Parameters::Call]) -> String?
     def given_out: (Parameters::Method, Array[Parameters::Call]) -> String?
+
+    # Whether a call takes a class as a value, in a way that may run it.
+    # @rbs call: Parameters::Call
+    # : (Parameters::Call) -> bool
+    def takes_class?: (Parameters::Call) -> bool
 
     # @rbs call: Parameters::Call
     # : (Parameters::Call) -> bool

@@ -332,6 +332,7 @@ module Sigfactory
     # @rbs @told_at: Hash[String, Array[ReaderTests::Place]]
     # @rbs @in_place: Hash[String, String]
     # @rbs @said_anew: Hash[String, String]
+    # @rbs @read_texts: Hash[String, String]
     # @rbs @written_out: Hash[String, String]
     # @rbs @mixed_at: Hash[String, Hash[Integer, String]]
     # @rbs @modules_at: Hash[String, Hash[Integer, String]]
@@ -459,6 +460,7 @@ module Sigfactory
       @told_at = {}
       @in_place = {}
       @said_anew = {}
+      @read_texts = {}
       @written_out = {}
       @mixed_at = {}
       @modules_at = {}
@@ -822,7 +824,15 @@ module Sigfactory
     # A file's text, or the one said in its place (saying_anew).
     # @rbs path: String
     #: (String) -> String
-    def own_text(path) = @said_anew.fetch(path) { @written_out[path] || File.read(File.join(@root, path), encoding: "UTF-8") }
+    def own_text(path)
+      @said_anew.fetch(path) do
+        @written_out[path] || begin
+          text = File.read(File.join(@root, path), encoding: "UTF-8")
+          # One object while the file says the same: Trees knows a text by it.
+          @read_texts[path] == text ? @read_texts.fetch(path) : @read_texts[path] = text
+        end
+      end
+    end
 
     # The text with an element in place of each pick from a list written out.
     # @rbs text: String
