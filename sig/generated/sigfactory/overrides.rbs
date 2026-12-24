@@ -159,6 +159,9 @@ module Sigfactory
     # The ones that mix in what no text names, which may give any method.
     attr_reader carrying: Set[String]
 
+    # A text that may give RSpec's own words another meaning.
+    RSPEC_CHANGED: Regexp
+
     @definitions: Array[Redefined::Definition]
 
     @unspelled: Hash[String, String]
@@ -173,17 +176,21 @@ module Sigfactory
 
     @unnamed: String?
 
+    @spread: Hash[String?, String]
+
+    @taken_any: String?
+
     @taken: Hash[String, String]
 
     @matchers: Set[Prism::Node]
 
     @spec_words: Set[String]
 
-    @taken_any: String?
-
-    @spread: Hash[String?, String]
-
     @fresh: Hash[String, String]
+
+    @grouped: Hash[String, String]
+
+    @group_calls: Set[Prism::Node]
 
     @class_known: bool
 
@@ -212,6 +219,11 @@ module Sigfactory
     # the top of a text mixes in, as `include Loud` in a script does, is one too:
     # it goes into Object, behind the methods of every other class.
     attr_reader fresh: Hash[String, String]
+
+    # The ones that a text includes in RSpec's example groups alone, as
+    # `config.include Loud` in the block of `RSpec.configure` does, by the last
+    # name, each with the place. No group stands below a class of the app.
+    attr_reader grouped: Hash[String, String]
 
     # The ones among them that a text prepends. Such a module stands ahead of a
     # class that holds it already, where an include or an extend adds nothing.
@@ -386,6 +398,18 @@ module Sigfactory
     # @rbs moved: bool
     # : (String, Prism::Node, String?, bool) -> void
     def spread_in: (String, Prism::Node, String?, bool) -> void
+
+    # Keeps the calls of `include` on the configuration that `RSpec.configure`
+    # hands its block, where the block gives that name to nothing else.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> void
+    def group_calls: (Prism::Node) -> void
+
+    # The calls of `include` on the first parameter of the block, none where
+    # the block gives the name to something else too.
+    # @rbs block: Prism::BlockNode
+    # : (Prism::BlockNode) -> Array[Prism::Node]
+    def includes_on: (Prism::BlockNode) -> Array[Prism::Node]
 
     # The same in a string of code. A string with a part that the text does not
     # spell may mix in any module, where a part that it spells names a mixer.

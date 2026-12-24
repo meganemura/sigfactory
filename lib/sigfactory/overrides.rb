@@ -137,6 +137,9 @@ module Sigfactory
     # The ones that mix in what no text names, which may give any method.
     attr_reader :carrying #: Set[String]
 
+    # A text that may give RSpec's own words another meaning.
+    RSPEC_CHANGED = /\b(?:module|class)\s+(?:<<\s*)?(?:::)?RSpec\b|\bRSpec\s*=(?![=~>])|\bdef\s+(?:::)?RSpec\b|\bRSpec\.(?!(?:configure|configuration|[xf]?describe|[xf]?context|feature|current_example|shared_\w+)\b)|\bRSpec::Core\b|[:"']RSpec\b/ #: Regexp
+
     # @rbs @definitions: Array[Redefined::Definition]
     # @rbs @unspelled: Hash[String, String]
     # @rbs @structs: Hash[String, String]
@@ -151,6 +154,8 @@ module Sigfactory
     # @rbs @taken_any: String?
     # @rbs @spread: Hash[String?, String]
     # @rbs @fresh: Hash[String, String]
+    # @rbs @grouped: Hash[String, String]
+    # @rbs @group_calls: Set[Prism::Node]
     # @rbs @class_known: bool
     # @rbs @hooked: Set[String]?
     # @rbs @main: bool
@@ -175,6 +180,11 @@ module Sigfactory
     # the top of a text mixes in, as `include Loud` in a script does, is one too:
     # it goes into Object, behind the methods of every other class.
     attr_reader :fresh #: Hash[String, String]
+
+    # The ones that a text includes in RSpec's example groups alone, as
+    # `config.include Loud` in the block of `RSpec.configure` does, by the last
+    # name, each with the place. No group stands below a class of the app.
+    attr_reader :grouped #: Hash[String, String]
 
     # The ones among them that a text prepends. Such a module stands ahead of a
     # class that holds it already, where an include or an extend adds nothing.
@@ -220,6 +230,9 @@ module Sigfactory
       end
       @spread = {}
       @fresh = {}
+      @grouped = {}
+      @group_calls = Set.new.compare_by_identity
+      trees.each_value { group_calls(_1) } if texts.each_value.none? { _1.match?(RSPEC_CHANGED) }
       @class_known = !held.include?("Class")
       hooks = @definitions.select { |each| each.names.nil? ? !each.owners.nil? : HOOKS.any? { |name| each.names.any? { _1 === name } } }
       # One that no module's own body holds is in reach of each of them.
@@ -661,13 +674,54 @@ module Sigfactory
         made ||= @main && !sent && own && home.nil? && !moved && %i[include extend].include?(mixer)
         mixed&.each do |each|
           module_name = each.nil? || each.is_a?(Prism::SelfNode) ? home : (last(each.slice) if CONSTANT.match?(each.slice))
-          into = module_name && made && @hooked&.include?(module_name) == false ? @fresh : @spread #: Hash[untyped, String]
+          plain = module_name && @hooked&.include?(module_name) == false
+          next if each.is_a?(Prism::KeywordHashNode) && @group_calls.include?(node)
+
+          into = plain && @group_calls.include?(node) ? @grouped : plain && made ? @fresh : @spread #: Hash[untyped, String]
           into[module_name] ||= "#{path}:#{node.location.start_line}"
           @spread_first << module_name if FIRST.include?(mixer)
         end
         spread_in_code(path, first, node.location.start_line) if Redefined::EVALS.include?(node.name)
       end
       node.compact_child_nodes.each { spread_in(path, _1, home, moved) }
+    end
+
+    # Keeps the calls of `include` on the configuration that `RSpec.configure`
+    # hands its block, where the block gives that name to nothing else.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> void
+    def group_calls(node)
+      block = node.block if node.is_a?(Prism::CallNode) && node.name == :configure && node.receiver&.slice.to_s.delete_prefix("::") == "RSpec"
+      @group_calls.merge(includes_on(block)) if block.is_a?(Prism::BlockNode)
+      node.compact_child_nodes.each { group_calls(_1) }
+    end
+
+    # The calls of `include` on the first parameter of the block, none where
+    # the block gives the name to something else too.
+    # @rbs block: Prism::BlockNode
+    #: (Prism::BlockNode) -> Array[Prism::Node]
+    def includes_on(block)
+      parameters = block.parameters
+      one = parameters.is_a?(Prism::BlockParametersNode) ? parameters.parameters&.requireds&.first : nil
+      return [] unless one.is_a?(Prism::RequiredParameterNode)
+
+      found = [] #: Array[Prism::Node]
+      parts = block.compact_child_nodes.reject { _1.equal?(parameters) }
+      until parts.empty?
+        part = parts.shift or break
+        case part
+        when Prism::CallNode
+          receiver = part.receiver
+          found << part if part.name == :include && receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name == one.name
+        when Prism::LocalVariableReadNode then nil
+        when Prism::RequiredParameterNode, Prism::OptionalParameterNode, Prism::RestParameterNode, Prism::RequiredKeywordParameterNode,
+             Prism::OptionalKeywordParameterNode, Prism::KeywordRestParameterNode, Prism::BlockParameterNode, Prism::LocalVariableWriteNode,
+             Prism::LocalVariableTargetNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode
+          return [] if part.name == one.name
+        end
+        parts.concat(part.compact_child_nodes)
+      end
+      found
     end
 
     # The same in a string of code. A string with a part that the text does not

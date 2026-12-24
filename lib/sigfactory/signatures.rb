@@ -3734,6 +3734,7 @@ module Sigfactory
       def spread_ahead(owner, name, overrides, behind: false)
         spread = overrides.spread
         spread = overrides.fresh.merge(spread) if behind || OBJECT_ANCESTORS.include?(owner) || namespace_named(owner)&.kind != "class"
+        spread = overrides.grouped.merge(spread) if behind || owner.start_with?("#{Specs::NAMESPACE}::") || OBJECT_ANCESTORS.include?(owner) || namespace_named(owner)&.kind != "class"
         return if spread.empty?
 
         own = [owner, *ancestors_of(owner, false).map(&:first)].to_set { last_name(_1) }

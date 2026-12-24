@@ -122,6 +122,26 @@ class OverridesTest < Minitest::Test
     assert_empty overrides("def go(late) = late.extend(Loud)").spread_first
   end
 
+  # RSpec's configuration takes a module for its example groups, which no class
+  # of the app stands above.
+  def test_a_module_that_rspec_includes_goes_into_its_groups_alone
+    kept = ->(code) { found = overrides(code); [found.grouped.keys, found.spread.keys] }
+    ["config.include Loud", "config.include(Loud, type: :feature)", "config.include ::Low::Loud if big"].each do |call|
+      assert_equal [["Loud"], []], kept.("RSpec.configure do |config|\n  #{call}\nend"), call
+    end
+    ["config.prepend Loud", "config.extend Loud", "config = Late\n  config.include Loud", "Late.each { |config| config.include Loud }",
+     "late.include Loud", "def go(config) = config.include(Loud)"].each do |call|
+      assert_equal [[], ["Loud"]], kept.("RSpec.configure do |config|\n  #{call}\nend"), call
+    end
+    assert_equal [[], [nil]], kept.("RSpec.configure { |config| config.include loud }")
+    assert_equal [[], ["Loud"]], kept.("Late.configure { |config| config.include Loud }")
+    ["module RSpec\n  def self.configure = yield(Late)\nend", "def RSpec.configure = yield(Late)", "RSpec = Late", "RSpec.singleton_class.prepend(Low)"].each do |text|
+      assert_includes kept.("RSpec.configure { |config| config.include Loud }\n#{text}")[1], "Loud", text
+    end
+    hooked = "module Loud\n  def self.included(base) = Late.include(self)\nend"
+    assert_includes kept.("RSpec.configure { |config| config.include Loud }\n#{hooked}")[1], "Loud"
+  end
+
   def test_a_class_that_is_given_a_module_no_constant_names
     ["class Late\nend\n[Loud].each { |mod| Late.include(mod) }", "class Late\nend\nLate.include(*[Loud])"].each { assert_equal Set["Late"], overrides(_1).loose, _1 }
     assert_empty overrides("class Late\nend\nLate.include(Loud)").loose

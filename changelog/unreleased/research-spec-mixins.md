@@ -1,0 +1,1 @@
+- A module that `config.include` in `RSpec.configure` gives to the example groups takes no type away from a method of the same name in the app's classes.
