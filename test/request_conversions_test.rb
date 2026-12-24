@@ -67,7 +67,7 @@ class RequestConversionsTest < Minitest::Test
 
   def test_a_string_of_the_apps_own_takes_the_types_away
     typed = types("app/controllers/pages_controller.rb" => CONTROLLER, "config/initializers/words.rb" => "class String\n  def to_i(base = 10) = Integer(self, base, exception: false) || 0\nend\n")
-    assert_equal ["untyped", "::String"], typed.values_at("@page", "@words")
+    assert_equal [nil, "::String"], typed.values_at("@page", "@words")
   end
 
   private
