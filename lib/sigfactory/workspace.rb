@@ -5670,9 +5670,10 @@ module Sigfactory
         end
       end
       hidden = facts.namespaces.flat_map { |space| space.defined_methods.select { _1.visibility == "private" }.map { |one| ["::#{space.name.delete_prefix("::")}", one.name, one.singleton] } }.to_set
+      shown = facts.namespaces.flat_map { |space| space.defined_methods.select { _1.visibility == "public" }.map { |one| ["::#{space.name.delete_prefix("::")}", one.name, one.singleton] } }.to_set
       asked = methods.filter_map do |method|
         key = [method.owner, method.name, method.singleton] #: [String, String, bool]
-        next unless !method.declared && method.replaced.nil? && method.taken.nil?
+        next if method.declared || method.taken
         # A type that the body gives stays, and a method above it can be
         # void beside it. The typed one is asked about too: a call may reach
         # either, and its `super` hands the value of the one above on.
@@ -5683,12 +5684,24 @@ module Sigfactory
         name = method.owner.delete_prefix("::")
         found = places.fetch(key, []) #: Array[[String, Integer]]
         action = !method.singleton && !found.empty? && found.all? { actions.key?(_1) }
-        job = method.name == "perform" && writer.holds?(name, VoidResults::JOB)
+        job = method.name == "perform" && !method.singleton && writer.held_with?(name, VoidResults::JOB)
         moves = VoidResults::MIGRATES.include?(method.name) && !method.singleton && writer.holds?(name, VoidResults::MIGRATION)
-        next if !action && !job && !moves && (method.library || writer.library_above?(name, method.singleton, method.name))
+        listens = !method.singleton && writer.held_with?(name, VoidResults::CHANNEL) &&
+          (VoidResults::SUBSCRIBES.include?(method.name) || (shown.include?(key) && !writer.library_above?(name, false, method.name))) #: bool
+        connects = VoidResults::CONNECTS.include?(method.name) && shown.include?(key) && !method.singleton && writer.held_with?(name, VoidResults::CONNECTION) #: bool
+        # What runs a job or a channel drops the value of any body that
+        # answers, so one that a text puts ahead changes nothing there.
+        next if method.replaced && !job && !listens && !connects
+        next if !action && !job && !moves && !listens && !connects && (method.library || writer.library_above?(name, method.singleton, method.name))
 
-        VoidResults::Asked.new(owner: method.owner, name: method.name, singleton: method.singleton, places: found, hidden: hidden.include?(key), action: action || moves,
-                                through: moves ? VoidResults::RUNS_MIGRATION : VoidResults::RUNS_ACTION, arounds: found.flat_map { actions.fetch(_1, []) }.uniq)
+        through = if moves then VoidResults::RUNS_MIGRATION
+                  elsif job then VoidResults::RUNS_JOB
+                  elsif listens then VoidResults::RUNS_CHANNEL
+                  elsif connects then VoidResults::RUNS_CONNECTION
+                  else VoidResults::RUNS_ACTION
+                  end
+        VoidResults::Asked.new(owner: method.owner, name: method.name, singleton: method.singleton, places: found, hidden: hidden.include?(key), action: action || moves || job || listens || connects,
+                                through:, arounds: found.flat_map { actions.fetch(_1, []) }.uniq)
       end
       types = calls.group_by { [_1.path, _1.line, _1.name] }.transform_values { |rows| rows.map { _1.receiver_type || "untyped" }.uniq } #: Hash[[String, Integer, String], Array[String]]
       reader = void_reader(texts, writer, facts, types)
@@ -5711,7 +5724,8 @@ module Sigfactory
       VoidResults.new(texts.merge(ruby.to_h), pages.to_h { [_1.path, _1.code.to_s] }, words.map(&:last) + raw, ->(owner, above) { writer.held_with?(owner.delete_prefix("::"), above) }, types,
                                relations: facts.models.flat_map { |model| model.associations.map(&:name) }.to_set,
                                owned: ->(name) { writer.own_kind(name.delete_prefix("::")) }, mixed: ->(owner, above) { writer.written_on?(owner.delete_prefix("::"), above) },
-                               code: words.map { |path, text| path.end_with?(".yml", ".yaml", ".json", ".md") ? text.scan(/<%.*?%>/m).join("\n") : text } + raw)
+                               code: words.map { |path, text| path.end_with?(".yml", ".yaml", ".json", ".md") ? text.scan(/<%.*?%>/m).join("\n") : text } + raw,
+                               classes: facts.namespaces.map(&:name))
     end
 
     # Whether one object may answer the methods of both of two classes or
