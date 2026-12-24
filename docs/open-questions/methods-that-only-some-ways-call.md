@@ -29,8 +29,10 @@ Six parameters of the four target applications have such a condition, five of th
 
 ## Size
 
-132 parameters of the four target applications, with inference, interfaces, and handed-on types on (December 23, 2026).
-That is about a tenth of all their parameters, and the count before the overloads above took their part.
+111 parameters in `app/` and `lib/` of the four target applications (December 24, 2026): Campfire 43, Lobsters 35, Writebook 17, and CodeTriage 16.
+That is a fifth of the 569 parameters there that have no type, and the largest group with one cause.
+Most of their callers pass a value that has no type itself, and the checker refuses no such value.
+So the count below would be near 0 for these applications, and it would say little about others.
 
 ## What would settle it
 

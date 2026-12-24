@@ -73,7 +73,7 @@ Say only
 what it needs
 :::
 
-**Haru**: To write an `interface` by hand, see [extra 3](interfaces.md).
+**Haru**: To write an `interface` by hand, see [extra 3 on RBS](interfaces.md).
 
 ## 3. What it finds
 
@@ -279,14 +279,7 @@ of what the body needs;
 **Sora**: Five have an `interface`, and three more can be anything.
 
 **Haru**: This part is still an experiment. We sometimes find code where it asks for too much, and fix that.
-It is off by default. It runs only with `infer_types` on, and with this in front of the command.
-
-```
-$ SIGFACTORY_INTERFACES=1 \
-    bundle exec sigfactory check
-```
-
-**Haru**: Put it in front of `rbs` and `stats` too. A run without it takes every `interface` away again.
+It comes with `infer_types`, which is off by default. Turn `infer_types` off again, and every `interface` goes away.
 
 ::: summary What Sora learned
 - When any code can call a method, nobody can say which class its argument is.

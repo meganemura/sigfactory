@@ -3166,13 +3166,23 @@ module Sigfactory
       UNASKED = %w[ActionController::Base ActionController::API ActionController::Metal ActionController::TestCase ActionDispatch::IntegrationTest ActionDispatch::SystemTestCase
                    ActionMailer::TestCase ActionView::TestCase ActiveJob::TestCase ActiveSupport::TestCase Minitest::Test RSpec::Core::ExampleGroup].freeze #: Array[String]
 
-      # Whether Ruby refuses such a run of the method before its body, since
-      # the method needs an argument. An optional one would take its default.
+      # The classes of Minitest's tests. Of the methods that no text names,
+      # it runs those alone whose name starts with `test_`, and hands them
+      # nothing.
+      TESTS = %w[ActionCable::Channel::TestCase ActionCable::Connection::TestCase ActionController::TestCase ActionDispatch::IntegrationTest ActionDispatch::SystemTestCase
+                 ActionMailer::TestCase ActionView::TestCase ActiveJob::TestCase ActiveSupport::TestCase Minitest::Test].freeze #: Array[String]
+
+      # Whether no such run reaches the method's body with an argument it
+      # took from no call: Ruby refuses the run where the method needs one,
+      # and Minitest runs the tests alone. An optional one would take its
+      # default.
       # @rbs method: Facts::Method
       # @rbs owner: String
       #: (Facts::Method, String) -> bool
       def raises_unasked?(method, owner)
         above = superclasses(owner).find { |name| outside?(name) || @facts.namespaces.none? { |space| space.name == name } }
+        return true if TESTS.include?(above) && !method.name.start_with?("test")
+
         UNASKED.include?(above) && method.parameters.any? { %w[req keyreq].include?(_1.kind) }
       end
 
@@ -3707,15 +3717,16 @@ module Sigfactory
       # @rbs owner: String
       # @rbs singleton: bool
       # @rbs method: String
-      #: (String, bool, String) -> bool
-      def library_above?(owner, singleton, method)
+      # @rbs but: Array[String] -- the classes and modules that do not count
+      #: (String, bool, String, ?but: Array[String]) -> bool
+      def library_above?(owner, singleton, method, but: [])
         side = singleton ? :singleton : :instance #: Symbol
         held = holders.fetch([owner, side], Set.new).to_a
         outer = singleton ? [] : mixed_outside(owner) #: Array[[String, Symbol]]
         return true if !singleton && namespace_named(owner)&.kind == "module" && outer.empty? && held.none? { |name, kind| kind == :singleton || namespace_named(name)&.kind != "module" }
 
         above = [[owner, side], *held].uniq.flat_map { |name, kind| ancestors_of(name, kind == :singleton) } + outer.flat_map { |name, kind| [[name, kind], *ancestors_of(name, kind == :singleton)] } #: Array[[String, Symbol]]
-        above.uniq.any? { |name, kind| outside?(name) && answers?(name, kind, method) }
+        above.uniq.any? { |name, kind| !but.include?(name) && outside?(name) && answers?(name, kind, method) }
       end
 
       # The classes and modules outside the app's code that mix the module
@@ -3760,8 +3771,9 @@ module Sigfactory
       # @rbs apart: Array[String]
       #: (String, Array[String]) -> bool
       def handed_whole?(name, apart)
+        return false if apart.any? { meet?(name, _1, :instance) }
         return true if @facts.model(name)
-        return false if namespace_named(name)&.kind != "class" || outside?(name) || apart.any? { meet?(name, _1, :instance) }
+        return false if namespace_named(name)&.kind != "class" || outside?(name)
 
         # What a library mixes into every object cannot answer `to_ary`: no
         # block would take any value whole.

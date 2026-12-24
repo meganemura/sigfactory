@@ -85,6 +85,7 @@ module Sigfactory
     # @rbs @unanswered: Hash[String, String]
     # @rbs @left_to_tests: Array[Diagnostic]
     # @rbs @said_anew: Hash[String, String]
+    # @rbs @publics: [[Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]], Array[Parameters::Method]]?
 
     # A signature file sigfactory writes: what reads? and libraries ask about.
     SIGNATURE = File.join(Workspace::SIGNATURES, "x.rbs") #: String
@@ -102,6 +103,7 @@ module Sigfactory
       @left_to_tests = []
       @said_anew = {}
       @project = nil
+      @publics = nil
     end
 
     # @rbs argv: Array[String]
@@ -274,12 +276,17 @@ module Sigfactory
       # The interfaces of parameters are asked for by the lines that a check
       # gives, so the project reads the code as one does.
       templates = facts.check_templates ? Templates.read(facts, @workspace.contracts) + Templates.routes(facts) : [] #: Array[Templates::Read]
+      noted = nil #: Results::Decisions?
       done = @workspace.settle(answering, facts, declared, sources, settled: settled) do |tried, plain, hints|
         # What the checker says when it reads the signatures by itself.
         next by_itself(facts).diagnostics(every: true, hints: hints || false).map(&:first) if plain
 
         project.templating(templates) if facts.check_templates
-        note_code(project, facts, declared, sources, tried)
+        # The notes stand on the types of the methods and the variables. An
+        # interface gives neither, and one round after another tries them.
+        apart = tried.with(interfaces: [])
+        note_code(project, facts, declared, sources, tried) unless noted == apart
+        noted = apart
         project.reread
         project.diagnostics(hints: hints || false).map(&:first)
       end
@@ -1107,8 +1114,22 @@ module Sigfactory
                            .select { |_, rows| rows.all? { holds_value?(_1.type) } }
                            .keys.to_set #: Set[[String, Integer, String]]
       names = files.flat_map { |path, text| Parameters.names_in(path, text) }
-      publics = Signatures::Writer.new(facts, declared, sources, @workspace.contracts).own_publics
-      [Parameters.seen(publics, calls, names, unread_names(files.keys.to_set - failed.keys)), written, assignments, truths]
+      [Parameters.seen(own_publics(facts, declared, sources), calls, names, unread_names(files.keys.to_set - failed.keys)), written, assignments, truths]
+    end
+
+    # The public methods of the app's own that guard_starts asks about. A
+    # run asks for them at each check of the interfaces with the same
+    # facts, and a writer reads all of these to say it.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs sources: Array[Outline::Namespace]
+    #: (Facts, Declarations, Array[Outline::Namespace]) -> Array[Parameters::Method]
+    def own_publics(facts, declared, sources)
+      from = [facts, declared, sources, @workspace.contracts] #: [Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]]
+      held = @publics
+      return held.last if held && held.first.zip(from).all? { |one, other| one.equal?(other) }
+
+      Signatures::Writer.new(facts, declared, sources, @workspace.contracts).own_publics.tap { @publics = [from, _1] }
     end
 
     # What sigfactory could not take from a file Steep raised on.

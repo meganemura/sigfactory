@@ -159,7 +159,7 @@ puts best[1] + 1
 - あとで中身を変えると、型と合わなくなることがある。Steep は気づかない。読むだけのものに使う。
 :::
 
-**ハル**: 発展編はここまで。RBS の書き方は、[公式の説明(英語)](https://github.com/ruby/rbs/blob/master/docs/syntax.md) に全部のっているよ。
+**ハル**: RBS の発展編はここまで。RBS の書き方は、[公式の説明(英語)](https://github.com/ruby/rbs/blob/master/docs/syntax.md) に全部のっているよ。
 
 **ソラ**: もう読める気がする。
 

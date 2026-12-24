@@ -363,7 +363,7 @@ def self.check_scripts = @check_scripts
       graphql = graphql()
       held = reader.held_constants
       facts = {
-        sigfactory: 124,
+        sigfactory: 126,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -388,7 +388,7 @@ def self.check_scripts = @check_scripts
                                                                     value_classes([{ attributes: (forms || []).flat_map { _1.fetch(:attributes) }, virtual_attributes: [] }]) + graphql_values(graphql) + graphql_definitions),
         referenced: referenced,
         indexed: indexed(reader, referenced || []),
-        lineages: lineages(namespaces),
+        lineages: lineages(namespaces, reader, referenced || []),
         installations: installations(root, inputs),
         libraries: libraries,
         bodies: nil,
@@ -454,6 +454,7 @@ def self.check_scripts = @check_scripts
       facts[:core_places] = asked["core_places"] && { asked: asked["core_places"].fetch("asked"), replaced: replaced_core(asked["core_places"].fetch("methods")) }
       # After all of the library code: a part of it may add a method to nil.
       facts[:nil_answers] = nil_answers
+      facts[:class_answers] = class_answers
       facts[:every_answers] = answers = (_ = every_answers(root, models)) #: Hash[String, Hash[Symbol, untyped]]
       facts[:name_definers] = name_definers(root, answers.keys | answers.each_value.flat_map { _1.fetch(:leans) })
       File.write(path, JSON.generate(facts))
@@ -3432,12 +3433,21 @@ def self.check_scripts = @check_scripts
     # of the app inherits from, so a reader of two families of the app's
     # classes knows that no class of the app stands above that class. A
     # superclass never changes, so what the boot shows holds on. A class
-    # with no name is left out: no text names it.
+    # with no name is left out: no text names it. The boot loads no test, so
+    # a class that the checked code names counts too, where each place that
+    # writes its path means that class: a test inherits from
+    # ActionDispatch::IntegrationTest, and with no word of what stands above
+    # it, a variable of a test could be one of a controller.
     # @rbs namespaces: Array[Hash[Symbol, untyped]]
-    #: (Array[Hash[Symbol, untyped]]) -> Hash[String, Array[String]]
-    def self.lineages(namespaces)
+    # @rbs reader: Namespaces
+    # @rbs referenced: Array[Hash[String, untyped]]
+    #: (Array[Hash[Symbol, untyped]], Namespaces, Array[Hash[String, untyped]]) -> Hash[String, Array[String]]
+    def self.lineages(namespaces, reader, referenced)
       own = namespaces.to_set { _1.fetch(:name).to_s.delete_prefix("::") } #: Set[String]
-      above = namespaces.filter_map { _1[:superclass]&.to_s&.delete_prefix("::") }.uniq - own.to_a - %w[Object BasicObject] #: Array[String]
+      written = referenced.group_by { _1.fetch("path").to_s.delete_prefix("::") }.filter_map do |path, places|
+        path if places.all? { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) == path } && Class === Object.const_get(path)
+      end #: Array[String]
+      above = (namespaces.filter_map { _1[:superclass]&.to_s&.delete_prefix("::") } | written) - own.to_a - %w[Object BasicObject] #: Array[String]
       above.sort.to_h do |name|
         [name, ancestors_of(Object.const_get(name)).grep(Class).drop(1).filter_map { Namespaces::MODULE_NAME.bind_call(_1) }]
       end
@@ -3536,6 +3546,17 @@ def self.check_scripts = @check_scripts
     def self.nil_answers
       names = ask(NilClass, :public_instance_methods) #: Array[Symbol]
       missing = ask(NilClass, :instance_method, :method_missing) #: untyped
+      names |= [:method_missing] unless missing.owner.equal?(BasicObject) && missing.source_location.nil?
+      names.map(&:to_s).sort
+    end
+
+    # The name of every public method that any class answers, and
+    # method_missing where a library gives classes one. A class of the app
+    # answers its own beside them, and any other name raises.
+    #: () -> Array[String]
+    def self.class_answers
+      names = ask(Class, :public_instance_methods) #: Array[Symbol]
+      missing = ask(Class, :instance_method, :method_missing) #: untyped
       names |= [:method_missing] unless missing.owner.equal?(BasicObject) && missing.source_location.nil?
       names.map(&:to_s).sort
     end

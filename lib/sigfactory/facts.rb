@@ -62,6 +62,7 @@ module Sigfactory
     :every_answers, #: Hash[String, Facts::EveryAnswer]?
     :name_definers, #: Array[NameDefiners::Definer]
     :nil_answers, #: Array[String]?
+    :class_answers, #: Array[String]?
     :answers, #: Array[Facts::Answer]
     :infer_types, #: bool
     :check_templates, #: bool
@@ -84,7 +85,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 124 #: Integer
+    FORMAT = 126 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -1237,6 +1238,7 @@ end
         every_answers: every_answers&.transform_values(&:to_h),
         name_definers: name_definers.map(&:to_h),
         nil_answers: nil_answers,
+        class_answers: class_answers,
         views: views.map { { owner: _1.owner, helpers: _1.helpers, helper_methods: _1.helper_methods.map(&:to_json_value) } },
         controllers: controllers.map { _1.to_h.merge(callbacks: _1.callbacks.map(&:to_h), arounds: _1.arounds.map(&:to_h), defined: _1.defined.transform_values(&:to_h)) },
         templates: templates.map(&:to_h),
@@ -1373,6 +1375,7 @@ end
           every_answers: self["every_answers"].value.nil? ? nil : fetch("every_answers", Hash).keys.to_h { |name| [name, self["every_answers"][name].every_answer] },
           name_definers: each("name_definers") { _1.name_definer },
           nil_answers: self["nil_answers"].value.nil? ? nil : each("nil_answers") { _1.as(String) },
+          class_answers: self["class_answers"].value.nil? ? nil : each("class_answers") { _1.as(String) },
           views: each("views") { View.new(owner: _1.fetch("owner", String), helpers: _1.each("helpers") { |name| name.as(String) }, helper_methods: _1.each("helper_methods") { |method| method.defined_method }) },
           controllers: each("controllers") { _1.controller },
           templates: each("templates") { _1.template },

@@ -123,9 +123,9 @@ Some can come from missing types, such as the report that `resources` is unknown
 sigfactory reads the app's views and routes, each compiled to Ruby, and reports on the lines of the original files.
 To leave them out, set `Sigfactory.check_templates = false`.
 
-With `infer_types` on, a parameter of a public method still has no type, since any code may call the method.
-As an experiment, sigfactory can write what the method needs from it instead.
-Set the environment variable `SIGFACTORY_INTERFACES=1` for each command, and a parameter whose body always calls `name` gets an RBS interface with `name`:
+With `infer_types` on, a parameter of one of the app's methods gets the types that its callers pass.
+Where a caller passes a value with no type, sigfactory writes what the method needs from the parameter instead.
+One whose body always calls `name` gets an RBS interface with `name`:
 
 ```rbs
 def greeting: (::Sigfactory::_Needs_name person) ?{ (?) -> untyped } -> ::String

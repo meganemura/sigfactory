@@ -72,7 +72,7 @@ end
 必要なものだけ書く
 :::
 
-**ハル**: 自分の手で `interface` を書く話は、[発展編 3](interfaces.md) にあるよ。
+**ハル**: 自分の手で `interface` を書く話は、[RBS 発展編 3](interfaces.md) にあるよ。
 
 ## 3. これで見つかるもの
 
@@ -278,14 +278,7 @@ of what the body needs;
 **ソラ**: 「`interface` がついた引数が 5 つ。ほかに、何でもいい引数が 3 つ」。
 
 **ハル**: この機能は、まだ実験中。なくても動くメソッドまで「必要」と書いてしまうコードが見つかって、直すこともある。
-初期設定ではオフで、`infer_types` をオンにして、コマンドの前にこう書いたときだけ動く。
-
-```
-$ SIGFACTORY_INTERFACES=1 \
-    bundle exec sigfactory check
-```
-
-**ハル**: `rbs` にも `stats` にも、同じように書く。書かずに動かすと、`interface` は消えるよ。
+`infer_types` をオンにすると、いっしょに動く。初期設定ではオフで、`infer_types` をオフに戻すと `interface` も消えるよ。
 
 ::: summary ソラのまとめ
 - どこからでも呼べるメソッドの引数は、何のクラスか決められない。
