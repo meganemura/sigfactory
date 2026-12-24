@@ -149,6 +149,7 @@ class RequestValuesTest < Minitest::Test
 
   # What page caching does: the controller stands in a variable, as in a test.
   def test_a_library_may_keep_the_controller
-    assert_empty W.every("class Pages\n  def initialize(controller) = @controller = controller\n  def folder = @controller.send(@folder)\nend\n", "pages lib/pages.rb")
+    assert_empty W.every("class Pages\n  def initialize(controller) = @controller = controller\n  def folder = @controller.send(@folder)\nend\n", "pages lib/pages.rb") { [] }
+    assert_empty W.every("class Pages\n  def told = Reporter.notice(request.env)\n  def again(name) = name.constantize.action(:new).call(request.env)\nend\n", "pages lib/pages.rb") { [] }
   end
 end

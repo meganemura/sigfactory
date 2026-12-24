@@ -26,7 +26,8 @@ Where the checker refuses the body of the method for one of the classes, the par
 
 - The marker lines of `stands_on` in the locked Action Pack and Active Support: every body between the request and the read. The query and the form become pairs of texts and files, a JSON body goes through `ActiveSupport::JSON.decode`, the three are joined, and `Parameters#[]` turns a Hash into Parameters.
 - What the booted app holds, which the gem asks (`Reflect.other_holders`): Rails' own parser for JSON and no other, `ActiveSupport.parse_json_times` off, the builder of Rails, and the json gem behind `JSON.parse`.
-- What the app's texts say: no place writes the parameters under the key (`lib/sigfactory/request_writes.rb`), or the query and the body, or gives a controller test a parser of its own (`lib/sigfactory/request_values.rb`).
+- What the app's texts say: no place writes the parameters under the key (`lib/sigfactory/request_writes.rb`), or the query and the body, or gives a controller test a parser of its own (`lib/sigfactory/request_values.rb`). The text of the routes counts too, since a route may stand under a condition that the booted app did not meet.
+- What the booted app says of its routes and its gems: a default of another class that a route gives (`Reflect.odd_defaults`), and a gem's method on a controller that writes the parameters (`Reflect.library_writes`). A gem's own class that is handed them and only reads them, as Devise's sanitizer does, is no write until a text of the app opens it.
 - `request_values_conformance.rb` sends queries, forms, files, JSON bodies, and paths through a controller of its own, among them texts that a parser of times or of classes would read as another object, and says of which class each value was.
 
 ## What Lean proves
@@ -39,4 +40,5 @@ Where the checker refuses the body of the method for one of the classes, the par
 
 ## What it assumes
 
-No gem writes a value of another class into the parameters of a request, and none puts a module in front of a method that reads them.
+No middleware of a gem writes a value of another class into the parameters of a request, and no gem puts a module in front of a method that reads them.
+A gem's method that a controller answers is read, as said above, for each place that names the parameters. One that writes them through the whole `env` of the request is not seen.

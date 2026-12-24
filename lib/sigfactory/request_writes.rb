@@ -195,7 +195,10 @@ module Sigfactory
     # files of that library that may define a class of the name. A class that
     # the file makes from the parameters, and that only reads them, stands as
     # ANY with its name after it: a text of the app that names it may open it.
-    # Tests are not asked about, since no request runs one of a library.
+    # Only a place that names the parameters is asked about. A library that
+    # hands on the whole env, as one that reports errors does, or that runs an
+    # action by its name is the premise that the values of a library rest on
+    # (docs/open-questions/requests-that-a-gem-hands-on.md).
     # @rbs text: String
     # @rbs path: String
     # @rbs &library: (String) -> Array[String]
@@ -286,7 +289,7 @@ module Sigfactory
         return path if path.end_with?(".haml", ".slim") && RequestWrites.spelled?(text)
         next if path.end_with?(".haml", ".slim")
 
-        found = nodes(text).find { counts?(_1) || elsewhere?(_1, path) }
+        found = nodes(text).find { counts?(_1) || (@library.nil? && elsewhere?(_1, path)) }
         return "#{path}:#{found.location.start_line}" if found
       end
       nil
