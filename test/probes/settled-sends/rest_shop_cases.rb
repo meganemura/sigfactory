@@ -15,6 +15,6 @@ FILES = {
 SHOP = { "config" => "Sigfactory.infer_types = true\n", "write" => FILES.transform_keys { "app/models/#{_1}.rb" } }.freeze
 CASES = [
   ["a method that no caller of the macro names", nil, "\"a\"", "RestPlain#fill(item)"],
-  ["one that a caller names", nil, "(RestNamed.new.pour_x(k: 1); { k: 1 })", "RestNamed#pour(item)"],
-  ["one that a caller names beside a hash", nil, "(RestHash.new.total(k: 1); { k: 1 })", "RestHash#brew(item)"]
+  ["one that a caller names", nil, "{ k: 1 }", "RestNamed#pour(item)"],
+  ["one that a caller names beside a hash", nil, "{ k: 1 }", "RestHash#brew(item)"]
 ].freeze

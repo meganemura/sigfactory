@@ -287,7 +287,7 @@ module Sigfactory
       known, self_of, instance_of = Signatures.known(facts, declared, sources, @workspace.contracts)
       project.implementing(known, self_of, instance_of)
       unsaved_code(project, facts)
-      texts = ruby_texts(project, every: true)
+      texts = ruby_texts(project, every: true).reject { |path, _| @workspace.tool_files.include?(path) }
       sends = @workspace.sends_of(project, texts.keys, facts, declared).reads
       settled = Assigned.variables(texts, facts.controllers, templates: facts.templates, plain: facts.read_from == "text", models: facts.models.map(&:name), library: @workspace.library(facts, texts.keys), sends:).select(&:settled?).map { [_1.owner, _1.name] } #: Array[[String, String]]
       answering = project.answering_results

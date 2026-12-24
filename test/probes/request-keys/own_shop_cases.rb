@@ -10,4 +10,4 @@ SHOP = {
     "app/controllers/keyed_controller.rb" => "class KeyedController < ActionController::Base\n  HOW = ->(name) { KeyedCrate.send(name, KeyedLate) }\n  def params = HOW\n  def index = params[:prepend]\nend\n"
   }
 }.freeze
-CASES = [["beside a controller with a proc for its params", nil, "(KeyedController.new.index; KeyedCrate.new.title)", "KeyedCrate#title"]].freeze
+CASES = [["beside a controller with a proc for its params", nil, "1", "KeyedCrate#title"]].freeze

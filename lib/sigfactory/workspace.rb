@@ -4680,7 +4680,11 @@ module Sigfactory
       # A template's Ruby may yield, which stands in a method alone.
       templates = compiled.transform_values { "def template\n#{_1}\nend" }
       texts = others.merge(templates, uncompiled, uncompiled_code(uncompiled), checked.to_h { [_1, code_text(_1)] })
-      written = WrittenOut.of(texts, facts.library_calls, placed)
+      # A file that a tool alone runs, in a process with none of the app, says
+      # nothing of what the app replaces or calls: its code goes, and its lines
+      # stay. Its own methods have no body then, and no type.
+      tools = checked.select { tool_files.include?(_1) }
+      written = WrittenOut.of(texts.except(*tools), facts.library_calls, placed).merge(tools.to_h { [_1, texts.fetch(_1).gsub(/[^\n]+/, "")] })
       return yield if written.empty?
 
       begin
