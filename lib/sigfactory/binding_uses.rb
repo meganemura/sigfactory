@@ -61,12 +61,23 @@ module Sigfactory
     # @rbs text: String
     # @rbs asserts: bool
     #: (String, ?asserts: bool) -> Integer?
-    def self.writer(text, asserts: false)
-      return nil unless text.b.match?(MAY)
+    def self.writer(text, asserts: false) = places(text, asserts:).compact.first
+
+    # The first line that may write a local of any frame, and the first one
+    # that reaches a frame only through a block of it, as `block.binding`
+    # does: a def that holds no block keeps its locals from that one. The
+    # receiver may be a TracePoint, which has the Binding of any frame, so
+    # who asks has to see that nothing hands the text one (traces?).
+    # @rbs text: String
+    # @rbs asserts: bool
+    #: (String, ?asserts: bool) -> [Integer?, Integer?]
+    def self.places(text, asserts: false)
+      by_block = nil #: Integer?
+      return [nil, nil] unless text.b.match?(MAY)
 
       result = Prism.parse(text)
       # A template of a generator is no Ruby that ran.
-      return nil unless result.success?
+      return [nil, nil] unless result.success?
 
       quiet = Set.new.compare_by_identity #: Set[Prism::Node]
       # A Binding answers what a refinement or a method_missing gives it.
@@ -81,16 +92,16 @@ module Sigfactory
         end
         case node
         when Prism::IfNode, Prism::UnlessNode then quiet.merge(tested(node.predicate))
-        when Prism::BlockArgumentNode then return node.location.start_line if named?(node.expression)
-        when Prism::AliasMethodNode then return node.location.start_line if named?(node.old_name)
+        when Prism::BlockArgumentNode then return [node.location.start_line, by_block] if named?(node.expression)
+        when Prism::AliasMethodNode then return [node.location.start_line, by_block] if named?(node.old_name)
         when Prism::CallNode
           receiver = node.receiver
           block = node.block
           first = node.arguments&.arguments&.first
           to_given = receiver.is_a?(Prism::LocalVariableReadNode) && given.include?(receiver.name)
-          return node.location.start_line if handed(node).any? { named?(_1) } || (to_given && (node.name == :extend || (node.name == :instance_eval && first && !reads?(first))))
+          return [node.location.start_line, by_block] if handed(node).any? { named?(_1) } || (to_given && (node.name == :extend || (node.name == :instance_eval && first && !reads?(first))))
           # A method of a module that no Proc includes, bound to the block.
-          return node.location.start_line if BINDS.include?(node.name) && first.is_a?(Prism::LocalVariableReadNode) && given.include?(first.name)
+          return [node.location.start_line, by_block] if BINDS.include?(node.name) && first.is_a?(Prism::LocalVariableReadNode) && given.include?(first.name)
 
           if block.is_a?(Prism::BlockNode) && ((node.name == :define_singleton_method && other?(receiver)) || (to_given && ON_SELF.include?(node.name)))
             queue << [block, true, given]
@@ -105,12 +116,24 @@ module Sigfactory
           elsif asserts && node.name == :_expression_to_callable
             quiet.merge(node.arguments&.arguments || [])
           end
-          return node.location.start_line if (TRACES.include?(node.name) && !drops?(node.arguments&.arguments&.first, result.value)) || (gives?(node, in_proc) && !quiet.include?(node))
+          return [node.location.start_line, by_block] if TRACES.include?(node.name) && !drops?(node.arguments&.arguments&.first, result.value)
+
+          by_block ||= node.location.start_line if gives?(node, in_proc) && !quiet.include?(node)
         end
         node.compact_child_nodes.each { queue << [_1, in_proc, given] unless _1.is_a?(Prism::BlockNode) && quiet.include?(_1) }
       end
-      nil
+      [nil, by_block]
     end
+
+    # What gives the Binding of any frame: a trace, and the inspector of
+    # frames that the gem debug_inspector writes in C, as binding_of_caller uses.
+    ANY_FRAME = /TracePoint|DebugInspector|debug_inspector|binding_of_caller|\bof_caller\b/n #: Regexp
+
+    # Whether a text names what gives the Binding of a frame that holds no
+    # block. A comment counts too: the words are rare.
+    # @rbs text: String
+    #: (String) -> bool
+    def self.traces?(text) = text.b.match?(ANY_FRAME)
 
     # The locals of a method that hold the block it takes: its parameter,
     # and each one that another of them is written to.
