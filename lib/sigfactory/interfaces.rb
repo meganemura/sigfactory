@@ -469,7 +469,7 @@ module Sigfactory
     TAG_BUILDER = "::ActionView::Helpers::TagHelper::TagBuilder" #: String
 
     # The public methods of the builder that are no element.
-    BUILDERS_OWN = %w[attributes content_tag_string tag_options].freeze #: Array[String]
+    BUILDERS_OWN = %w[attributes boolean_tag_option content_tag_string self_closing_tag_string tag_option tag_options tag_string].freeze #: Array[String]
 
     # What runs between such a call and the text of the element. Another one
     # of the app's may ask an attribute for more. The checker says which `tag`

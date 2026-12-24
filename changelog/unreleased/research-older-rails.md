@@ -1,1 +1,3 @@
 - Many more types of Rails' own methods are written on Rails 8.0 and 7.2, such as those of relations, records, time zones, and jobs. Before, most were left untyped there, since the bodies of those versions had not been read.
+- `sigfactory` no longer stops on an app with Rails 7.2, where it called a method of the routes that only later versions have.
+- A type of a library's method stays when a new version of the library only moves its lines, or when the method takes fewer keywords than the version the type was written from.
