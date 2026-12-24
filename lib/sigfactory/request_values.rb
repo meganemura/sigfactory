@@ -207,8 +207,9 @@ module Sigfactory
     # that the parameters are built from, or the call that a read of a value
     # may end with, which another class may answer.
     NAMED = %w[query_parameters request_parameters GET POST presence].to_set.freeze #: Set[String]
-    # The calls that ask whether a word is in a list, and compare it.
-    COMPARED = %i[include? member? exclude? in? == != === eql? casecmp casecmp? start_with? end_with?].to_set.freeze #: Set[Symbol]
+    # The calls that ask whether a word is in a list, compare it, or take it
+    # out of one.
+    COMPARED = %i[include? member? exclude? in? - & == != === eql? casecmp casecmp? start_with? end_with?].to_set.freeze #: Set[Symbol]
 
     # The words GET and POST that name the method of a request and no method
     # of an object: under a key (`via: %i[GET]`), in a comparison, and in a
@@ -220,6 +221,7 @@ module Sigfactory
         case node
         when Prism::AssocNode then [node.value]
         when Prism::WhenNode then node.conditions
+        when Prism::OptionalKeywordParameterNode, Prism::OptionalParameterNode then node.name.end_with?("method", "verb") ? [node.value] : []
         when Prism::CallNode then COMPARED.include?(node.name) ? [node.receiver, *node.arguments&.arguments] : []
         else []
         end #: Array[Prism::Node?]
@@ -228,6 +230,9 @@ module Sigfactory
 
     # What draws a route, beside a file of config/routes.
     DRAWING = /\broutes\s*\.\s*(?:draw|append|prepend)\b|\.draw\b/ #: Regexp
+
+    # The calls that take the options of a route.
+    DRAWS = %i[get post put patch delete options connect match root scope defaults with_options resources resource namespace controller].to_set.freeze #: Set[Symbol]
 
     # The keys that a route may give a value of a class that no request holds,
     # as `get "all", to: "crates#show", size: :big` does, each with the place.
@@ -273,7 +278,7 @@ module Sigfactory
     def self.options?(call)
       given = call.arguments&.arguments || [] #: Array[Prism::Node]
       last = given.last
-      return false if last.nil? || (given.one? && !%i[scope defaults with_options].include?(call.name))
+      return false if last.nil? || !DRAWS.include?(call.name) || (given.one? && !%i[scope defaults with_options].include?(call.name))
 
       [Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode, Prism::ConstantReadNode, Prism::ConstantPathNode, Prism::CallNode, Prism::ForwardingArgumentsNode].any? { last.is_a?(_1) }
     end

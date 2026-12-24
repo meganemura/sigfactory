@@ -3901,7 +3901,8 @@ def self.check_scripts = @check_scripts
       metal = Object.const_get("ActionController::Metal") #: untyped
       gems = Gem.loaded_specs.values.filter_map { |spec| (dir = real(spec.full_gem_path)) && ["#{dir}/", spec.name] } #: Array[[String, String]]
       controllers = ObjectSpace.each_object(Class).select { ancestors_of(_1).include?(metal) }
-      above = controllers.flat_map { ancestors_of(_1) + ancestors_of(_1.singleton_class) }.uniq - [Object, Kernel, BasicObject, Class, Module]
+      # What every object answers is no method of a controller.
+      above = controllers.flat_map { ancestors_of(_1) + ancestors_of(_1.singleton_class) }.uniq - ancestors_of(Object) - ancestors_of(Object.singleton_class)
       files = above.flat_map do |mod|
         made = ask(mod, :instance_methods, false) + ask(mod, :private_instance_methods, false) #: Array[Symbol]
         name = ask(mod, :name)

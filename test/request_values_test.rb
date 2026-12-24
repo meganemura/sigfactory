@@ -92,7 +92,7 @@ class RequestValuesTest < Minitest::Test
   def test_a_method_of_a_request_named_for_a_send_opens_it
     ["request.public_send(:GET)[\"item\"] = 1", "%i[GET POST].each { |name| request.public_send(name)[\"item\"] = 1 }", "SOURCES = %w[GET POST]", "request.method(\"POST\").call",
      "class String\n  def presence = to_sym\nend", "String.define_method(:presence) { to_sym }", "class String\n  alias presence to_sym\nend"].each { |text| assert opened?(text), text }
-    ["match \"a\", via: %i[GET POST]", "%w[GET HEAD].include?(request.method)", "request.request_method == \"GET\"", "request.method.in?(%w[GET POST])", "case request.method\nwhen \"GET\", \"POST\" then 1\nend",
+    ["match \"a\", via: %i[GET POST]", "%w[GET HEAD].include?(request.method)", "request.request_method == \"GET\"", "request.method.in?(%w[GET POST])", "verbs = route.verb.split(\"|\") - %w[GET HEAD]", "def served(path, method: \"GET\") = path", "case request.method\nwhen \"GET\", \"POST\" then 1\nend",
      "Net::HTTP.start(host, method: \"POST\")", "validates :title, presence: true", "params[:title].presence"].each { |text| refute opened?(text), text }
   end
 
@@ -111,7 +111,7 @@ class RequestValuesTest < Minitest::Test
      "with_options(item: :big) { get \"big\", to: \"crates#show\" }"].each { |line| assert_equal ["item"], routed.call(line), line }
     ["get \"big\", to: \"crates#show\", **more", "get \"big\", more", "scope more do\nend", "defaults(more) { }", "get \"big\", to: \"crates#show\", name => :big"].each { |line| assert_equal %w[item size], routed.call(line), line }
     ["get \"big\", to: \"crates#show\", item: \"big\", size: 1", "get \"big\", to: \"crates#show\", as: :big, via: :all", "get \"big/:item\", to: \"crates#show\", constraints: { item: /\d+/ }", "mount Desk::Engine => \"/desk\"", "mount Desk::Engine, at: \"/desk\"",
-     "resources :crates, only: %i[show]", "devise_for :users", "get path, to: \"crates#show\"", "namespace name do\nend"].each { |line| assert_empty routed.call(line), line }
+     "resources :crates, only: %i[show]", "devise_for :users", "get path, to: \"crates#show\"", "namespace name do\nend", "direct(:book) { |book, more| route_for :shelf, book, more }", "authenticate :user, lambda { |user| user.staff? }"].each { |line| assert_empty routed.call(line), line }
     assert_equal ["item"], V.routed({ "config/routes/desk.rb" => "get \"big\", item: :big" }, keys).keys
     assert_empty V.routed({ "app/models/crate.rb" => "keep item: :big" }, keys)
   end
