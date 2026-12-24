@@ -204,4 +204,114 @@ class ReadingTest < Minitest::Test
     read = reader(app_text: "module Priced\n  def total = 's'\nend\nclass Cart\n  include Priced\n  def total = 1\nend\n")
     assert_equal %w[Integer String], names(read.result("Priced", false, :total))
   end
+
+  # In each, a loop of a method that calls itself reads another method with a
+  # value that the next round no longer has. The reader keeps what it read for
+  # the next question, so an answer that hangs on an early round shows here.
+  ORDERS = {
+    "top then one" => [%w[top one], <<~RUBY],
+      class Q
+        def top = get(5)
+        def get(n)
+          v = 1
+          i = 0
+          while i < 3
+            step(v, 5) if n > 9
+            v = "s"
+            i += 1
+          end
+          n > 0 ? "a" : 2.5
+        end
+        def step(v, n) = n == 0 ? nil : get(0)
+        def one = step(1, 5)
+      end
+    RUBY
+    "write" => [%w[top one seen], <<~RUBY],
+      class Q
+        def top = get(5)
+        def get(n)
+          v = 1
+          i = 0
+          while i < 3
+            step(v, 5) if n > 9
+            v = "s"
+            i += 1
+          end
+          n > 0 ? "a" : 2.5
+        end
+        def step(v, n)
+          @seen = n == 0 ? nil : get(0)
+          nil
+        end
+        def one = step(1, 5)
+        def seen = @seen
+      end
+    RUBY
+    "in a block" => [%w[top one], <<~RUBY],
+      class Q
+        def top = get
+        def get
+          v = nil
+          3.times do
+            go(v) if v == 7
+            v = v.nil? ? 1 : :b
+          end
+          "end"
+        end
+        def go(v) = v == 7 ? get : 2.5
+        def one = go(7)
+      end
+    RUBY
+    "receiver" => [%w[top one], <<~RUBY],
+      class A; def go(q) = q.get; end
+      class B < A; end
+      class C < A; end
+      class Q
+        def top = get
+        def get
+          v = B.new
+          i = 0
+          while i < 2
+            v.go(self) if i > 5
+            v = C.new
+            i += 1
+          end
+          "end"
+        end
+        def one = B.new.go(self)
+      end
+    RUBY
+    "tree walk" => [%w[all leaf_text], <<~RUBY],
+      class Node
+        def initialize(up) = @up = up
+        def all = text
+        def text
+          part = 1
+          [1, 2].each do |x|
+            show(part) if x > 5
+            part = "s"
+          end
+          @up ? 2.5 : "text"
+        end
+        def show(part) = part == 0 ? nil : text
+        def leaf_text = show(1)
+      end
+    RUBY
+  }.freeze
+
+  def test_an_answer_hangs_on_no_question_before_it
+    ORDERS.each do |form, (asked, text)|
+      @dir = Dir.mktmpdir
+      owner = text.include?("class Q") ? "Q" : "Node"
+      ask = ->(read, name) { names(read.result(owner, false, name.to_sym)) }
+      fresh = asked.to_h { [_1, ask.(reader(app_text: text), _1)] }
+      asked.permutation.each do |order|
+        read = reader(app_text: text)
+        assert_equal fresh, order.to_h { [_1, ask.(read, _1)] }, "#{form}, asked in the order #{order.join(", ")}"
+      end
+    ensure
+      FileUtils.remove_entry(@dir)
+      @dir = nil
+    end
+  end
 end

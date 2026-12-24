@@ -130,8 +130,9 @@ module Sigfactory
           return value if value.is_a?(Unknown)
           next if @moved
 
-          # No value of these bodies can grow, whatever is asked next.
-          @done.update(@bodies)
+          # No value of the bodies of this round can grow, whatever is asked
+          # next. One that an early round alone read may have more to come.
+          @done.update(@bodies.select { |key, _| @seen.include?(key) })
           @settled.update(@written)
           return value
         end
