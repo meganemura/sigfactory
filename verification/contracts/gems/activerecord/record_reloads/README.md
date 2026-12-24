@@ -14,7 +14,7 @@ It raises where it cannot read the row, as for a record that was never saved, an
 
 - Each `reload` stands on the ones of Active Record behind it. A definition of anybody else that answers the name ahead of `Persistence#reload`, as a gem's module on Active Record's base does, takes its type, and every other one falls with it, since `super` may then give what that definition gives.
 - An app without Active Storage loads four of them or three, and the types stand on those.
-- A text of the app that defines a method named `tap`.
+- A text of the app that defines a method named `tap`, or a model that has one from Rails: a column, an association, a store's accessor, or `composed_of` of that name.
 
 A model that writes `reload` itself has its own def in its own signature, which hides the module's.
 

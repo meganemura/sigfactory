@@ -1634,6 +1634,9 @@ module Sigfactory
       end
       graphql_uses(every, uncompiled, facts, boot, mixed).each { |name, place| found[name] ||= place }
       ClosedWorld.defined_names(definitions, whole, typed.flat_map(&:kept_names).uniq).each { |name, place| found["def #{name}"] = place }
+      # A member that a macro makes keeps the name of its own reader, which
+      # each model of it has.
+      made_by_models(facts, typed.reject(&:defined_by).flat_map(&:kept_names).uniq).each { |name, place| found["def #{name}"] ||= place }
       # What a record holds comes from its builder, or from data that a text
       # loads into an object of any class.
       if typed.any? { _1.kept_names.include?(RECORD_BUILDER) } && (place = filled_unnamed(every.merge(uncompiled)))
@@ -1774,6 +1777,23 @@ module Sigfactory
         end
       end
       found
+    end
+
+    # The names that a record of the app answers with a method Rails made for
+    # it, as `tap` in a model with `has_one :tap`, each with what made it: no
+    # text has a def of such a name.
+    # @rbs facts: Facts
+    # @rbs names: Array[String]
+    #: (Facts, Array[String]) -> Hash[String, String]
+    def made_by_models(facts, names)
+      return {} if names.empty?
+
+      facts.models.each_with_object({}) do |model, found| #$ Hash[String, String]
+        columns = (model.attributes + model.virtual_attributes).map(&:name) + model.aliases.keys
+        { "column" => columns, "association" => model.associations.map(&:name), "store" => model.accessors, "macro" => model.generated_methods.reject(&:singleton).map(&:name) }.each do |kind, made|
+          (names & made).each { found[_1] ||= "a #{kind} of #{model.name}" }
+        end
+      end
     end
 
     # The params of Grape routes that the app's texts may write outside the

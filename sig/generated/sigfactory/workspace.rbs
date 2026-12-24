@@ -696,6 +696,14 @@ module Sigfactory
     # : (Array[Contracts::Member], Hash[String, String]) -> Hash[String, String]
     def assigned_by_name: (Array[Contracts::Member], Hash[String, String]) -> Hash[String, String]
 
+    # The names that a record of the app answers with a method Rails made for
+    # it, as `tap` in a model with `has_one :tap`, each with what made it: no
+    # text has a def of such a name.
+    # @rbs facts: Facts
+    # @rbs names: Array[String]
+    # : (Facts, Array[String]) -> Hash[String, String]
+    def made_by_models: (Facts, Array[String]) -> Hash[String, String]
+
     # The params of Grape routes that the app's texts may write outside the
     # code an endpoint runs, each under Signatures::ENDPOINT_PARAMS, with
     # the first place. Any file of the app counts, wherever it lies: a
