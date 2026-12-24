@@ -245,7 +245,7 @@ is false
 
 ## 6. It becomes a type
 
-**Haru**: Last, your app. Turn on `infer_types` and the experimental switch from chat 9 (`SIGFACTORY_INTERFACES=1`). Then the argument of `place` gets this type.
+**Haru**: Last, your app. Turn on `infer_types`, the switch from chat 8. Then the argument of `place` gets this type.
 
 ```rbs
 def place:
