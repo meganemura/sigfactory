@@ -5155,7 +5155,7 @@ module Sigfactory
         kind = outside_kinds.fetch(name, nil)
         kind ? kind == "class" : declared.library?(name) && !declared.alias?(name) && !declared.module?(name)
       end #: ^(String) -> bool
-      foreign_classes = ForeignClasses.new(every_text.merge(unseen).values, (facts.namespaces + (facts.outside || []).map(&:namespace)).map(&:name))
+      foreign_classes = ForeignClasses.new(every_text.merge(unseen).values, (facts.namespaces + (facts.outside || []).map(&:namespace).select { _1.kind == "class" }).map(&:name))
       foreign = Hash.new { |all, path| all[path] = foreign_classes.calls(texts.fetch(path, "")) } #: Hash[String, Hash[Integer, String]]
       stops = NilStops.new(every_text, Redefined.definitions(every_text), related, above: library_class, hides: ->(name) { nil_calls&.raises_or_stands_in?(name) || false }) { nil_calls&.raises?(_1) || false }
       publics = Workspace.following(bodies, publics).map { _1.with(stops:) }

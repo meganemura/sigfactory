@@ -41,7 +41,9 @@ module Sigfactory
     def self.type(written) = "singleton(::#{written.delete_prefix("::")})"
 
     # texts are all of the app's, checked or not, and names the classes and
-    # modules that the booted app has beside them.
+    # modules of the app that the boot gives, with the library's classes that
+    # the app's stand below. A library's module builds nothing, so
+    # `ActionDispatch::Integration::Runner` says nothing of a `Runner.new`.
     # @rbs texts: Array[String]
     # @rbs names: Array[String]
     #: (Array[String], Array[String]) -> void
