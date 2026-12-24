@@ -3129,7 +3129,7 @@ end
         name = Redefined::SAME_AS.fetch(name, name)
         # A block in a class body may run on an object, as a callback's does,
         # and the text does not say which blocks do.
-        lent = on_self && !scope.instance && !scope.settled && !@body && @def.nil?
+        lent = on_self && !scope.instance && !scope.settled && !@body && @def.nil? && !scope.nesting.empty?
         if on_self && (scope.instance || lent) && OBJECT_DEFINERS.include?(name)
           first = %i[define_singleton_method].include?(name) ? names(arguments.first, scope) : nil
           add(node, scope, Redefined.here(scope.nesting)&.then { @hierarchy.descendants(_1) }, false, first, "#{name} on the object")
