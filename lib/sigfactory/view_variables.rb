@@ -427,6 +427,8 @@ module Sigfactory
       # @rbs @written: Set[String]
       # @rbs @by_path: Hash[String, Facts::Template]
       # @rbs @may_run: Hash[String, Array[String]]
+      # @rbs @early: Hash[[String, String], String]
+      # @rbs @locals: Hash[[String, String], [String?]]
       # @rbs @writers: Hash[String, Array[String]]
       # @rbs @safe: Hash[[String, String], [Array[String]?, String?]]
       # @rbs @writes: Hash[String, Array[Results::Assignment]]
@@ -480,6 +482,8 @@ module Sigfactory
         @by_path = @templates.to_h { [_1.path, _1] }
         @safe = {}
         @may_run = {}
+        @early = {}
+        @locals = {}
         @writers = {}
         # By identity: a Site compares by its members, nodes among them,
         # and the sites are made once, above.
@@ -488,6 +492,10 @@ module Sigfactory
         @helper_callers = {}
       end
 
+      # Why a variable of a view may be read before a write, by the view and
+      # the name, for the ones that `variables` last gave.
+      attr_reader :early #: Hash[[String, String], String]
+
       # The rounds ask again with the rows and the writes of each round.
       # What the texts say of the renders does not change with them, and to
       # read it took seconds a round on a large app.
@@ -495,6 +503,7 @@ module Sigfactory
       # @rbs assignments: Array[Results::Assignment]
       #: (Array[Results::Variable], Array[Results::Assignment]) -> Array[Results::Variable]
       def variables(rows, assignments)
+        @early = {}
         @rows = rows.to_h { [[_1.owner, _1.name], _1] }
         @writes = assignments.group_by(&:name)
         classes = @templates.group_by { Templates.view_class(_1.owners, @facts.views) }
@@ -572,6 +581,7 @@ module Sigfactory
         end
         # A render that may come before the write reads nil.
         given |= ["nil"] if early
+        @early[[view, name]] = early if early
         types = owners.sort.map do |owner|
           row = row(owner, name)
           if row.nil? && early
@@ -636,7 +646,7 @@ module Sigfactory
       # @rbs name: String
       #: (Array[Facts::Template], String) -> String?
       def unnarrowed(members, name)
-        odd = members.find { |one| Templates.local_of(one.code.to_s, name).nil? }
+        odd = members.find { |one| (@locals[[one.path, name]] ||= [Templates.local_of(one.code.to_s, name)]).first.nil? }
         return "the checker does not narrow it after a test in #{odd.path}" if odd
 
         writers = @writers[name] ||= writers_of(name)

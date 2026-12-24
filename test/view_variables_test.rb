@@ -13,7 +13,6 @@ class ViewVariablesTest < Minitest::Test
   include Hegel::Syntax::Methods
   VIEW = "::Sigfactory::Views::ParcelsController"
   LEFT = "so sigfactory leaves it untyped"
-  NILABLE = "it can be nil (`::Parcel | nil`), and the checker does not narrow it after a test in a template, #{LEFT}"
 
   PARCELS = <<~RUBY
     class ParcelsController < ApplicationController
@@ -70,7 +69,13 @@ class ViewVariablesTest < Minitest::Test
   def decide(templates, text: PARCELS, actions: %w[show index edit update], rows: [row("::Parcel")], controllers: nil, files: {}, writes: [])
     controllers ||= [controller(text, actions)]
     texts = { "app/controllers/parcels_controller.rb" => text, **files }
-    Sigfactory::ViewVariables.decide(texts, facts(controllers), templates, rows, writes).to_h { [[_1.owner, _1.name], [_1.type, _1.reason]] }
+    decision = Sigfactory::ViewVariables::Decision.new(texts, facts(controllers), templates)
+    decision.variables(rows, writes).to_h do |row|
+      early = decision.early[[row.owner, row.name]]
+      # A render that may come before the write gives nil beside the type.
+      assert_includes row.type, "nil" if early && row.type
+      [[row.owner, row.name], early ? [nil, "#{early}, #{LEFT}"] : [row.type, row.reason]]
+    end
   end
 
   def test_a_template_its_action_writes_before_its_end_reads_the_controllers_type
@@ -156,7 +161,7 @@ class ViewVariablesTest < Minitest::Test
     end
 
     assert_equal ["::Parcel"], ask.("index")
-    assert_equal [nil], ask.("show")
+    assert_equal ["::Parcel | nil"], ask.("show")
   end
 
   def test_a_return_to_the_action_needs_a_write
@@ -271,13 +276,34 @@ def test_the_view_drops_the_nil_of_a_read_before_any_write
   assert_equal ["::Parcel", nil], decide(show, rows: [row("::Parcel | nil")], writes: [write("::Parcel")]).fetch([VIEW, "@parcel"])
 end
 
-def test_a_value_that_can_be_nil_stays_untyped
+def test_a_value_that_can_be_nil_keeps_its_nil
   show = [template("app/views/parcels/show.html.erb", "@parcel.weight\n")]
   rows = [row("::Parcel | nil")]
 
-  assert_equal [nil, NILABLE], decide(show, rows:, writes: [write("::Parcel"), write("::Parcel?", line: 9)]).fetch([VIEW, "@parcel"])
-  assert_equal [nil, NILABLE], decide(show, rows:).fetch([VIEW, "@parcel"])
+  assert_equal ["::Parcel | nil", nil], decide(show, rows:, writes: [write("::Parcel"), write("::Parcel?", line: 9)]).fetch([VIEW, "@parcel"])
+  assert_equal ["::Parcel | nil", nil], decide(show, rows:).fetch([VIEW, "@parcel"])
 end
+
+  CHANGERS = {
+    "itself" => ["@parcel = nil\n", ["change_parcel\n@parcel.weight\n"], nil],
+    "through another method" => ["@parcel = nil\n", ["change_later\n@parcel.weight\n"], nil],
+    "in a partial of the same view" => ["@parcel = nil\n", ["render \"row\"\n@parcel.weight\n", "change_parcel\n"], nil],
+    "and no template calls it" => ["@parcel = nil\n", ["@parcel.weight\n"], "::Parcel | nil"]
+  }.freeze
+
+  # The checker reads the variable through a local, so a helper that writes
+  # it in the middle of the template would go unseen.
+  CHANGERS.each do |shape, (body, (page, partial), type)|
+    define_method("test_a_helper_that_writes_a_variable_that_can_be_nil_#{shape.tr(" ", "_")}") do
+      pages = [template("app/views/parcels/show.html.erb", page)]
+      pages << template("app/views/parcels/_row.html.erb", partial, rendered_by: ["app/views/parcels/show.html.erb"]) if partial
+      files = { "app/helpers/parcel_changes.rb" => "module ParcelChanges\n  def change_parcel\n    #{body}  end\n\n  def change_later = change_parcel\nend\n" }
+
+      found, reason = decide(pages, rows: [row("::Parcel | nil")], files:).fetch([VIEW, "@parcel"])
+      type ? assert_equal(type, found) : assert_nil(found)
+      type ? assert_nil(reason) : assert_match(/ may change it after a test, #{LEFT}\z/, reason)
+    end
+  end
 
   def test_a_mailer_renders_at_mail
     mailer = <<~RUBY

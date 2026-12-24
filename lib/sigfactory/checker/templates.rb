@@ -147,7 +147,9 @@ module Sigfactory
 
       locals = found.invert
       text = read.text.b
-      reads(Prism.parse(read.text).value).each do |node|
+      nodes(Prism.parse(read.text).value).each do |node|
+        next unless node.is_a?(Prism::InstanceVariableReadNode)
+
         local = locals[node.name.to_s] or next
         text[node.location.start_offset, node.location.length] = local.b
       end
@@ -165,23 +167,31 @@ module Sigfactory
       return unless name.match?(/\A@[a-z_][A-Za-z0-9_]*\z/)
 
       local = "#{name.delete_prefix("@")}_"
-      return if code.match?(/\b#{local}\b/) || code.match?(/\bdefined\?[ (]*#{name}\b/) || code.match?(/\b(?:def|class|module|binding|eval)\b/)
+      return if code.match?(/\b#{local}\b/)
+      return local unless code.match?(ODD)
 
+      nodes(Prism.parse(code).value).each do |node|
+        case node
+        when Prism::DefNode, Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode then return
+        when Prism::CallNode then return if %i[binding eval instance_eval instance_exec].include?(node.name)
+        when Prism::DefinedNode then return if node.value.slice.include?(name)
+        end
+      end
       local
     end
 
+    # The words of what `local_of` asks the tree about. Markup holds them
+    # too, as in `class="row"`, so a word alone settles nothing.
+    ODD = /\b(?:def|class|module|binding|eval|instance_eval|instance_exec|defined\?)/ #: Regexp
+    private_constant :ODD
+
     # @rbs tree: Prism::Node
-    #: (Prism::Node) -> Array[Prism::InstanceVariableReadNode]
-    def self.reads(tree)
-      found = [] #: Array[Prism::InstanceVariableReadNode]
-      nodes = [tree] #: Array[Prism::Node]
-      while (node = nodes.pop)
-        found << node if node.is_a?(Prism::InstanceVariableReadNode)
-        nodes.concat(node.compact_child_nodes)
-      end
-      found
+    #: (Prism::Node) -> Array[Prism::Node]
+    def self.nodes(tree)
+      found = [tree] #: Array[Prism::Node]
+      found.each { |node| found.concat(node.compact_child_nodes) }
     end
-    private_class_method :reads
+    private_class_method :nodes
 
     # The parameters Action View gives the method of a template: the locals
     # by name, and those a strict locals comment names besides. The comment

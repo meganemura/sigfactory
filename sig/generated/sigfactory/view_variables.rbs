@@ -270,6 +270,10 @@ module Sigfactory
 
       @may_run: Hash[String, Array[String]]
 
+      @early: Hash[[ String, String ], String]
+
+      @locals: Hash[[ String, String ], [ String? ]]
+
       @writers: Hash[String, Array[String]]
 
       @safe: Hash[[ String, String ], [ Array[String]?, String? ]]
@@ -287,6 +291,10 @@ module Sigfactory
       # @rbs ahead: WrittenFirst? -- which before_action writes a variable, by the def the booted app runs
       # : (Hash[String, String], Facts, Array[Facts::Template], ?replaced: Set[Symbol]?, ?ahead: WrittenFirst?) -> void
       def initialize: (Hash[String, String], Facts, Array[Facts::Template], ?replaced: Set[Symbol]?, ?ahead: WrittenFirst?) -> void
+
+      # Why a variable of a view may be read before a write, by the view and
+      # the name, for the ones that `variables` last gave.
+      attr_reader early: Hash[[ String, String ], String]
 
       # The rounds ask again with the rows and the writes of each round.
       # What the texts say of the renders does not change with them, and to

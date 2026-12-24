@@ -120,9 +120,13 @@ module Sigfactory
     # : (String, String) -> String?
     def self.local_of: (String, String) -> String?
 
+    # The words of what `local_of` asks the tree about. Markup holds them
+    # too, as in `class="row"`, so a word alone settles nothing.
+    ODD: Regexp
+
     # @rbs tree: Prism::Node
-    # : (Prism::Node) -> Array[Prism::InstanceVariableReadNode]
-    def self.reads: (Prism::Node) -> Array[Prism::InstanceVariableReadNode]
+    # : (Prism::Node) -> Array[Prism::Node]
+    def self.nodes: (Prism::Node) -> Array[Prism::Node]
 
     # The parameters Action View gives the method of a template: the locals
     # by name, and those a strict locals comment names besides. The comment
