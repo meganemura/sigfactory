@@ -1755,14 +1755,24 @@ module Sigfactory
     # : (Array[String], Array[String], ?LibraryCache) -> Hash[String, Array[Array[String?]?]]
     def self.library_calls: (Array[String], Array[String], ?LibraryCache) -> Hash[String, Array[Array[String?]?]]
 
+    # What the texts say whatever methods are asked about. One run reads the
+    # app up to three times, each time with more methods, and a change of the
+    # app asks about others, while the texts stay the same.
+    # @rbs texts: Array[String]
+    # @rbs key: String
+    # @rbs cache: LibraryCache
+    # : (Array[String], String, LibraryCache) -> LibraryCalls::Shared
+    def self.shared_of: (Array[String], String, LibraryCache) -> LibraryCalls::Shared
+
     # The same for methods whose answers may widen one another, from the
     # texts.
     # @rbs methods: Array[String]
-    # @rbs texts: Enumerable[String]
+    # @rbs texts: Array[String]
     # @rbs selves: Set[String]
     # @rbs classes: ClassesAbove
-    # : (Array[String], Enumerable[String], Set[String], ClassesAbove) -> Hash[String, Array[Array[String?]?]]
-    def self.calls_among: (Array[String], Enumerable[String], Set[String], ClassesAbove) -> Hash[String, Array[Array[String?]?]]
+    # @rbs shared: LibraryCalls::Shared
+    # : (Array[String], Array[String], Set[String], ClassesAbove, LibraryCalls::Shared) -> Hash[String, Array[Array[String?]?]]
+    def self.calls_among: (Array[String], Array[String], Set[String], ClassesAbove, LibraryCalls::Shared) -> Hash[String, Array[Array[String?]?]]
 
     # The methods of the app's own that take an argument and that code outside
     # the app may run, each as its name and what it takes: the public ones, and
