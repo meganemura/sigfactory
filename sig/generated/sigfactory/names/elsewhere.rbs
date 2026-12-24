@@ -120,6 +120,8 @@ module Sigfactory
 
     # The names that Rails joins for a method of a callback object: the kind
     # and the name of the callback, in the order that its `scope:` gives.
+    # `define_callbacks` writes the name into the middle of a def's, so none
+    # ends in `?` or `!`.
     CALLBACK: Regexp
 
     # The macros of Active Model that say what stands around `attribute` in
