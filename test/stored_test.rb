@@ -112,11 +112,51 @@ class StoredTest < Minitest::Test
       "def m(x)\n  @x = x\n  other\n  y = @x\n  y.title\nend\ndef other = 1" => nil,
       "def m(x)\n  other\n  @x = x\n  y = @x\n  other\n  y.title\nend\ndef other = 1" => ["title"],
       "def m(x)\n  @x = x\n  @x.title\n  @x.name\nend" => ["title"],
-      "def m(x)\n  @x = x\n  other\n  @x = x\n  @x.title\nend\ndef other = 1" => nil
+      "def m(x)\n  @x = x\n  other\n  @x = x\n  @x.title\nend\ndef other = 1" => ["title"]
     }.each do |body, expected|
       expected.nil? ? assert_nil(asked(klass(body), "Q#m x"), body) : assert_equal(expected, asked(klass(body), "Q#m x"), body)
       assert_raises(NoMethodError, body) { build(klass(body)).new.m(Blank.new) } if expected
     end
+  end
+
+  # Another method writes the variable too, so a read is one of the
+  # parameter only right after the store.
+  def test_a_variable_that_other_code_writes_too
+    other = "def n = @x = \"\"\n"
+    {
+      "def m(x)\n  @x = x\n  @x.title\nend" => ["title"],
+      "def m(x)\n  @x, @y = x, 1\n  @x.title\nend" => ["title"],
+      "def m(x)\n  @x = \"\"\n  @x = x\n  @x.title\nend" => ["title"],
+      "def m(x)\n  @x = x if x\n  @x.title\nend" => ["title"],
+      "def m(x)\n  @x = x\n  read\nend\ndef read = @x.title" => ["title"],
+      "attr_reader :x\ndef m(x)\n  @x = x\n  read\nend\ndef read = self.x.title" => ["title"],
+      "def initialize(y = nil) = @y = y\ndef m(x)\n  @x = x\n  [1, @x.title].each { @x.name }\nend" => ["title"],
+      "def m(x)\n  @x = x\n  other\n  @x.upcase\nend\ndef other = 1" => nil,
+      "def m(x)\n  @x = x\n  n\n  @x.upcase\nend" => nil,
+      "def m(x)\n  @x = x\n  read\nend\ndef read\n  @x = \"\"\n  @x.upcase\nend" => nil,
+      "def m(x)\n  @x = x\n  @x = \"\"\n  @x.upcase\nend" => nil,
+      "def m(x)\n  @x = x\n  @x, @y = \"\", 1\n  @x.upcase\nend" => nil,
+      "def m(x)\n  @x = x\n  @x ||= \"\"\n  @x.upcase\nend" => nil,
+      "def m(x)\n  @x = x\n  @x &&= \"\"\n  @x&.upcase\nend" => nil,
+      "def m(x)\n  @x = x\n  @x = \"\" if x\n  @x.upcase\nend" => nil,
+      "def m(x)\n  @x = x\n  for @x in [\"\"] do end\n  @x.upcase\nend" => nil,
+      "def m(x)\n  @x = x\n  begin\n    raise \"\"\n  rescue => @x\n    @x.message\n  end\nend" => nil,
+      "def m(x)\n  @x = x\n  while @x.itself.nil?\n    @x = \"\"\n  end\n  @x.upcase rescue 1\nend" => nil,
+      "def m(x)\n  @x = x\n  y = (@x = \"\")\n  @x.upcase\nend" => nil,
+      "def m(x)\n  @x = \"\"\n  [1].each { @x = x }\n  @x.upcase rescue 1\nend" => nil,
+      "def m(x)\n  @x = \"\"\n  Object.new.instance_eval { @x = x }\n  @x.upcase\nend" => nil,
+      "def m(x)\n  @x = x\n  tap { @x = \"\" }\n  @x.upcase\nend" => nil,
+      "def m(x)\n  @x = x\n  Object.new.instance_eval { @x.to_a }\nend" => nil,
+      "def m(x)\n  @x = x\nend\ndef read = @x.title" => nil
+    }.each do |body, expected|
+      expected.nil? ? assert_nil(asked(klass(other + body), "Q#m x"), body) : assert_equal(expected, asked(klass(other + body), "Q#m x"), body)
+      next if expected.nil?
+
+      assert_raises(NoMethodError, body) { build(klass(other + body)).new.m(Blank.new) }
+    end
+    # What an initialize keeps so is no part of what its object asks.
+    assert_nil asked("class Q\n  def initialize(x) = @x = x\n  def n = @x = \"\"\n  def read = @x.title\nend\n", "Q#initialize x")
+    assert_equal ["title"], asked("class Q\n  def initialize(x)\n    @x = x\n    @x.title\n  end\n  def n = @x = \"\"\nend\n", "Q#initialize x")
   end
 
   # Something else may stand in the variable when it is read.

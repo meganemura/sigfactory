@@ -266,6 +266,7 @@ module Sigfactory
       def read(node, way)
         return if node.nil? || way.ended?
         return read_stored(node, way) if @through&.stored&.written(node)&.any?
+        return read_other(node, way) if @through&.loose&.any? && Needs.variable_written(node)&.then { written(node).include?(_1) }
 
         if STILL.any? { node.is_a?(_1) }
           @ends << way.copy if node.is_a?(Prism::ForwardingArgumentsNode) || (node.is_a?(Prism::LocalVariableReadNode) && node.name == @block)
@@ -354,6 +355,14 @@ module Sigfactory
         # Another value may be in the variable now.
         stores.each { |name, _| give(name, false, way) }
         held.each { |name, stale| give(name, true, way, stale:) }
+      end
+
+      # A write that may leave another value in a variable that held the
+      # parameter so far.
+      #: (Prism::node node, Way way) -> void
+      def read_other(node, way)
+        read_children(node, way) if node.is_a?(Prism::InstanceVariableWriteNode)
+        lose(node, way) unless way.ended?
       end
 
       # The variables among the names that hold the parameter.
@@ -769,7 +778,10 @@ module Sigfactory
       end
 
       #: (Prism::node node) -> Set[Symbol]
-      def written(node) = Needs.written(node)
+      def written(node)
+        loose = @through&.loose || Set.new
+        loose.empty? ? Needs.written(node) : Needs.written(node) | (Needs.variables_written(node) & loose)
+      end
 
       # A value that runs no code: a literal, or a read of a variable.
       #: (Prism::node node) -> bool
@@ -792,13 +804,39 @@ module Sigfactory
     # (Stored): stored knows the writes, reader the variable that a call on
     # self gives back, and asks what the methods that a call reaches ask of
     # the variables, where the call is on self or on the object just made.
-    # passing holds the variables that code which runs may write again.
+    # passing holds the variables that code which runs may write again, and
+    # loose those that the text may write another value to.
     Through = Data.define(
       :stored, #: Stored
       :reader, #: ^(Prism::CallNode) -> Symbol?
       :asks, #: ^(Prism::CallNode, Set[Symbol], ^(Prism::node) -> bool) -> Hash[String, bool]
-      :passing #: Set[Symbol]
+      :passing, #: Set[Symbol]
+      :loose #: Set[Symbol]
     )
+
+    # The instance variable that a node writes.
+    #: (Prism::node node) -> Symbol?
+    def self.variable_written(node)
+      case node
+      when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableOrWriteNode,
+           Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableTargetNode then node.name
+      end
+    end
+
+    # The instance variables that a part of a body writes.
+    #: (Prism::node node) -> Set[Symbol]
+    def self.variables_written(node)
+      found = Set.new #: Set[Symbol]
+      queue = [node] #: Array[Prism::node]
+      while (current = queue.pop)
+        next if current.is_a?(Prism::DefNode)
+
+        name = variable_written(current)
+        found << name unless name.nil?
+        queue.concat(current.compact_child_nodes)
+      end
+      found
+    end
 
     # The locals that a part of a body writes, in blocks and patterns too.
     #: (Prism::node node) -> Set[Symbol]
@@ -1149,7 +1187,7 @@ module Sigfactory
 
       Through.new(stored:, reader: ->(call) { stored.reader(definition.path, call) },
                   asks: ->(call, variables, holds) { through_variables(definition, call, variables, holds, reading) },
-                  passing: stored.passing(definition.key.partition("#").first))
+                  passing: stored.passing(definition.key.partition("#").first), loose: stored.loose(definition.key.partition("#").first))
     end
 
     # What the methods that a call surely reaches ask of the variables that
