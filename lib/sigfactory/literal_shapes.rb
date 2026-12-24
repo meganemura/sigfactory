@@ -14,6 +14,7 @@ require_relative "passed_blocks"
 require_relative "rescued_locals"
 require_relative "saved_records"
 require_relative "string_streams"
+require_relative "temp_paths"
 
 module Sigfactory
   # The refusals of a call on what a method of Ruby's gives, where the literal
@@ -44,8 +45,8 @@ module Sigfactory
   # tests that ask for a nil in other words (AskedNils), and a block that is
   # handed on where there may be none (PassedBlocks), what a match gave behind
   # that match (MatchValues), what a process left behind (ChildStatus), a slice
-  # from the start (LeadingSlices), and a StringIO in the place of `$stdout`
-  # (StringStreams).
+  # from the start (LeadingSlices), a StringIO in the place of `$stdout`
+  # (StringStreams), and the path of a Tempfile (TempPaths).
   #
   # `written` gives the text with another chain of Ruby's own methods in
   # place of each such call, one that the checker gives the exact type:
@@ -58,7 +59,7 @@ module Sigfactory
     # What the checker says of a value whose class is another one.
     REFUSALS = %w[Ruby::NoMethod Ruby::ArgumentTypeMismatch Ruby::BlockTypeMismatch Ruby::UnresolvedOverloading].freeze #: Array[String]
 
-    CALLED = /\b(?:scan|each_cons|each_slice|combination|permutation|step|CSV|not|unpack1|rescue|ensure|#{FilteredLists::NAMES.join("|")})\b|#{AskedNils::CALLED}|#{PassedBlocks::CALLED}|#{MatchValues::CALLED}|#{LeadingSlices::CALLED}|#{ChildStatus::CALLED}|#{StringStreams::CALLED}/ #: Regexp
+    CALLED = /\b(?:scan|each_cons|each_slice|combination|permutation|step|CSV|not|unpack1|rescue|ensure|#{FilteredLists::NAMES.join("|")})\b|#{AskedNils::CALLED}|#{PassedBlocks::CALLED}|#{MatchValues::CALLED}|#{LeadingSlices::CALLED}|#{ChildStatus::CALLED}|#{StringStreams::CALLED}|#{TempPaths::CALLED}/ #: Regexp
 
     # Ruby's own methods, as the checker names them.
     OWN = {
@@ -132,6 +133,7 @@ module Sigfactory
       more += MatchValues.new(defines).edits(@program)
       more += ChildStatus.edits(@program) if ChildStatus::CALLED.match?(text)
       more += StringStreams.edits(@program) if StringStreams::CALLED.match?(text)
+      more += TempPaths.edits(@program) if TempPaths::CALLED.match?(text)
       @edits = edits(reached, more)
     end
 
