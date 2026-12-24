@@ -2862,7 +2862,8 @@ module Sigfactory
       booted = (facts.namespaces + (facts.outside || []).map(&:namespace)).to_set(&:name)
       lent = facts.read_from == "text" ? nil : Raises.lent(by_own_names(whole), facts.namespaces.to_set(&:name))
       concerns = facts.read_from != "text" && Redefined.definitions(whole).none? { ClosedWorld.gives?(_1, "class_methods") }
-      [names, writer.raising_owners(booted, Raises.lines(whole), lent), texts, concerns]
+      asked = facts.read_from == "text" ? Set.new : facts.namespaces.to_set(&:name)
+      [names, writer.raising_owners(booted, Raises.lines(whole), lent, asked: asked), texts, concerns]
     end
 
     # What each module of the checked files can call on its self

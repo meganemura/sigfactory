@@ -2184,12 +2184,13 @@ module Sigfactory
       # other, only where the texts settle its line of them (settled_line?).
       # Of a class that the booted app holds, the app says whose raise it
       # answers (Facts#other_raises), as of one whose Struct makes a member of
-      # the name.
+      # the name. asked are those that it was asked about.
+      # @rbs asked: Set[String]
       # @rbs booted: Set[String]
       # @rbs lines: Raises::Lines
       # @rbs lent: Set[String]?
-      # : (Set[String], Raises::Lines, Set[String]?) -> Set[[String, Symbol]]
-      def raising_owners: (Set[String], Raises::Lines, Set[String]?) -> Set[[ String, Symbol ]]
+      # : (Set[String], Raises::Lines, Set[String]?, ?asked: Set[String]) -> Set[[String, Symbol]]
+      def raising_owners: (Set[String], Raises::Lines, Set[String]?, ?asked: Set[String]) -> Set[[ String, Symbol ]]
 
       # Whether the superclasses and mixins the facts give for the class or
       # module are the ones Ruby gives it. Where the booted app did not load
@@ -2229,11 +2230,14 @@ module Sigfactory
 
       # Whether an object of the class or module, or the class or module
       # itself, has no raise but Kernel's, as far as its superclasses and
-      # its mixins say (raising_owners).
+      # its mixins say (raising_owners). A mixin that nothing here holds, as one
+      # that a gem adds to every job, may bring its own, except where the
+      # booted app was asked.
       # @rbs name: String
       # @rbs side: Symbol
-      # : (String, Symbol) -> bool
-      def kernel?: (String, Symbol) -> bool
+      # @rbs asked: Set[String]
+      # : (String, Symbol, Set[String]) -> bool
+      def kernel?: (String, Symbol, Set[String]) -> bool
 
       # Whether an object of the class or module has no raise that a
       # signature declares, as Thread's is, and keeps Kernel's, which a

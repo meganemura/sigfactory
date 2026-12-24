@@ -3817,22 +3817,24 @@ module Sigfactory
       # other, only where the texts settle its line of them (settled_line?).
       # Of a class that the booted app holds, the app says whose raise it
       # answers (Facts#other_raises), as of one whose Struct makes a member of
-      # the name.
+      # the name. asked are those that it was asked about.
+      # @rbs asked: Set[String]
       # @rbs booted: Set[String]
       # @rbs lines: Raises::Lines
       # @rbs lent: Set[String]?
-      #: (Set[String], Raises::Lines, Set[String]?) -> Set[[String, Symbol]]
-      def raising_owners(booted, lines, lent)
+      #: (Set[String], Raises::Lines, Set[String]?, ?asked: Set[String]) -> Set[[String, Symbol]]
+      def raising_owners(booted, lines, lent, asked: Set.new)
         patched = @facts.patches.flat_map { _1.includes + _1.prepends + _1.extends }
         plain = {} #: Hash[[String, Symbol], bool]
         kernels = Set.new #: Set[[String, Symbol]]
         others = @facts.other_raises.to_set
+
         @facts.namespaces.each do |space|
           next unless settled_line?(space.name, booted, lines)
 
-          kernels << [space.name, :singleton] if kernel?(space.name, :singleton)
+          kernels << [space.name, :singleton] if kernel?(space.name, :singleton, asked)
           alone = space.kind == "class" || (!lent.nil? && booted.include?(space.name) && !lent.include?(last_name(space.name)) && !patched.include?(space.name) && holders.fetch([space.name, :instance], Set.new).all? { |name, side| plain.fetch([name, side]) { plain[[name, side]] = keeps_kernels?(name, side) } })
-          kernels << [space.name, :instance] if alone && kernel?(space.name, :instance)
+          kernels << [space.name, :instance] if alone && kernel?(space.name, :instance, space.kind == "class" ? asked : Set.new)
         end
         kernels.reject! { |name, side| others.include?("#{name}#{side == :singleton ? "." : "#"}raise") }
         kernels.select { holders.fetch(_1, Set.new).subset?(kernels) }.to_set
@@ -3900,15 +3902,18 @@ module Sigfactory
 
       # Whether an object of the class or module, or the class or module
       # itself, has no raise but Kernel's, as far as its superclasses and
-      # its mixins say (raising_owners).
+      # its mixins say (raising_owners). A mixin that nothing here holds, as one
+      # that a gem adds to every job, may bring its own, except where the
+      # booted app was asked.
       # @rbs name: String
       # @rbs side: Symbol
-      #: (String, Symbol) -> bool
-      def kernel?(name, side)
+      # @rbs asked: Set[String]
+      #: (String, Symbol, Set[String]) -> bool
+      def kernel?(name, side, asked)
         chain = [name, *superclasses(name)]
         return false if chain.any? { Raises::ROOTS.include?(_1) || _1 == "OpenStruct" }
 
-        (chain + chain.flat_map { mixins_of(_1, side == :singleton) }).all? { !namespace_named(_1).nil? || @declared.declared?(_1) }
+        asked.include?(name) || (chain + chain.flat_map { mixins_of(_1, side == :singleton) }).all? { !namespace_named(_1).nil? || @declared.declared?(_1) }
       end
 
       # Whether an object of the class or module has no raise that a
