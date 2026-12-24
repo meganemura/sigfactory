@@ -23,6 +23,10 @@ module Sigfactory
   #
   # The path must be settled by the text (AppPaths), directly, by a local
   # that one statement writes, or by a constant that the texts write once.
+  # A local that an `if` gives one path or another stands for both, and a tag
+  # may run a second template that is settled the same way:
+  # `<%= ERB.new(File.read(path)).result %>`.
+  #
   # YAML with no tag is no file that other_texts gives, so a `.yml` that is
   # not there holds no code. A template from anywhere else stays.
   #
@@ -111,20 +115,8 @@ module Sigfactory
     # @rbs program: Prism::Node
     #: (Prism::CallNode, Prism::Node, String, Prism::Node) -> Array[[Prism::Location, String]]
     def edits(call, scope, path, program)
-      return [] unless RUNS.include?(call.name) && call.block.nil? && !call.safe_navigation? && (at = call.message_loc)
-
-      made = call.receiver
-      if made.is_a?(Prism::LocalVariableReadNode)
-        held = made
-        made = written(held.name, scope)
-        # The template goes to nothing but runs, or another call may change it.
-        return [] unless made && reads(held.name, scope).all? { |each| RUNS.include?(each&.name) }
-      end
-      return [] unless made.is_a?(Prism::CallNode) && template?(made)
-
-      # A template that runs on a binding may write the locals around it.
-      text = text_of(made.arguments&.arguments&.first, scope, path, program)
-      return [] unless text && quiet?(text, apart: call.name != :result || call.arguments.nil?)
+      made = settled(call, scope, path, program)
+      return [] unless made && (at = call.message_loc)
 
       name = made.message_loc
       from = made.receiver&.location
@@ -132,6 +124,33 @@ module Sigfactory
 
       # Spaces fill what is left in front of the words.
       [[at, "to_s"], [from.join(name), "String"]]
+    end
+
+    # The call that makes the template, where the texts hold every file that
+    # it may be made of, and none of them leaves anything behind. above names
+    # the files whose tags are being read, since one may run itself.
+    # @rbs call: Prism::CallNode
+    # @rbs scope: Prism::Node
+    # @rbs path: String
+    # @rbs program: Prism::Node
+    # @rbs above: Array[String]
+    #: (Prism::CallNode, Prism::Node, String, Prism::Node, ?above: Array[String]) -> Prism::CallNode?
+    def settled(call, scope, path, program, above: [])
+      return unless RUNS.include?(call.name) && call.block.nil? && !call.safe_navigation?
+
+      made = call.receiver
+      if made.is_a?(Prism::LocalVariableReadNode)
+        held = made
+        made = written(held.name, scope)
+        # The template goes to nothing but runs, or another call may change it.
+        return unless made && reads(held.name, scope).all? { |each| RUNS.include?(each&.name) }
+      end
+      return unless made.is_a?(Prism::CallNode) && template?(made)
+
+      # A template that runs on a binding may write the locals around it.
+      apart = call.name != :result || call.arguments.nil?
+      files = files_of(made.arguments&.arguments&.first, scope, path, program)
+      made if files&.all? { |file| !above.include?(file) && (text = text_of(file)) && quiet?(text, file, apart:, above: [*above, file]) }
     end
 
     # `ERB.new(text)`, with options that are literals.
@@ -145,28 +164,34 @@ module Sigfactory
         options.all? { |each| each.is_a?(Prism::NilNode) || (each.is_a?(Prism::StringNode) && !each.unescaped.include?("%")) }
     end
 
-    # The text of the file that a node reads, empty for YAML with no tag, and
-    # nil where no text says it.
+    # The files that a node may read, nil where the text does not say.
     # @rbs node: Prism::Node?
     # @rbs scope: Prism::Node
     # @rbs path: String
     # @rbs program: Prism::Node
-    #: (Prism::Node?, Prism::Node, String, Prism::Node) -> String?
-    def text_of(node, scope, path, program)
+    #: (Prism::Node?, Prism::Node, String, Prism::Node) -> Array[String]?
+    def files_of(node, scope, path, program)
       node = written(node.name, scope) if node.is_a?(Prism::LocalVariableReadNode)
-      file = file(node, scope, path, program) if node.is_a?(Prism::CallNode)
-      return if file.nil? || WRITTEN.include?(file.split("/").first)
+      file(node, scope, path, program) if node.is_a?(Prism::CallNode)
+    end
+
+    # The text of a file, empty for YAML with no tag, and nil where no text
+    # says it.
+    # @rbs file: String
+    #: (String) -> String?
+    def text_of(file)
+      return if WRITTEN.include?(file.split("/").first)
 
       @texts[file] || ("" if file.end_with?(".yml", ".yaml"))
     end
 
-    # The file of the app that a call reads whole: `File.read(path)`, or
-    # `path.read`.
+    # The files of the app, one of which a call reads whole:
+    # `File.read(path)`, or `path.read`.
     # @rbs call: Prism::CallNode
     # @rbs scope: Prism::Node
     # @rbs path: String
     # @rbs program: Prism::Node
-    #: (Prism::CallNode, Prism::Node, String, Prism::Node) -> String?
+    #: (Prism::CallNode, Prism::Node, String, Prism::Node) -> Array[String]?
     def file(call, scope, path, program)
       return unless READS.include?(call.name) && call.block.nil? && !call.safe_navigation?
 
@@ -183,19 +208,44 @@ module Sigfactory
       end
     end
 
-    # The path from the app's root that a value gives. A path in a string
-    # alone starts where the app does, as a load of one is read.
+    # The paths from the app's root that a value may give, nil where one is
+    # not shown. A path in a string alone starts where the app does, as a load
+    # of one is read.
     # @rbs value: Prism::Node?
     # @rbs scope: Prism::Node
     # @rbs path: String
     # @rbs program: Prism::Node
-    #: (Prism::Node?, Prism::Node, String, Prism::Node) -> String?
+    #: (Prism::Node?, Prism::Node, String, Prism::Node) -> Array[String]?
     def placed(value, scope, path, program)
       value = written(value.name, scope) if value.is_a?(Prism::LocalVariableReadNode)
+      # The locals around a constant's value stand in another text.
+      away = value.is_a?(Prism::ConstantReadNode)
       path, value = constant(value.name) || [path, nil] if value.is_a?(Prism::ConstantReadNode)
-      return value.unescaped.delete_prefix("./") if value.is_a?(Prism::StringNode) && !value.unescaped.start_with?("/", "~", "../")
+      paths = AppPaths.new(path, program, linked: true, own: ->(name) { own?(name) }, locals: ->(name) { away ? [] : [written(name, scope)].compact }, gems: ->(name) { gem_folder(name) })
+      found = ends(value).map do |each|
+        if each.is_a?(Prism::StringNode) then each.unescaped.delete_prefix("./") unless each.unescaped.start_with?("/", "~", "../")
+        elsif each.is_a?(Prism::CallNode) then paths.placed(each)
+        end
+      end
+      found.compact if found.none?(&:nil?)
+    end
 
-      AppPaths.new(path, program, linked: true, own: ->(name) { own?(name) }).placed(value) if value.is_a?(Prism::CallNode)
+    # The values that a value may be: the ends of an `if` with an `else`.
+    #: (Prism::Node?) -> Array[Prism::Node?]
+    def ends(value)
+      return [value] unless value.is_a?(Prism::IfNode) || value.is_a?(Prism::UnlessNode)
+
+      other = value.is_a?(Prism::IfNode) ? value.subsequent : value.else_clause
+      last = value.statements&.body&.last
+      rest = other.is_a?(Prism::ElseNode) ? ends(other.statements&.body&.last) : ends(other)
+      [*ends(last), *rest]
+    end
+
+    # The folder in the app that holds the specification of a gem.
+    #: (String) -> String?
+    def gem_folder(name)
+      found = @texts.keys.select { File.basename(_1) == "#{name}.gemspec" }
+      File.dirname(found.first.to_s) if found.one?
     end
 
     # The value of a constant that the texts write once, with its file.
@@ -238,16 +288,24 @@ module Sigfactory
     # Whether the tags of a template define nothing and leave nothing behind.
     # apart says that it runs apart from the locals of the code around.
     # @rbs text: String
+    # @rbs path: String
     # @rbs apart: bool
-    #: (String, apart: bool) -> bool
-    def quiet?(text, apart:)
+    # @rbs above: Array[String]
+    #: (String, String, apart: bool, above: Array[String]) -> bool
+    def quiet?(text, path, apart:, above:)
       code = text.scan(TAG).filter_map { |mark, code| code unless %w[# %].include?(mark) }
       result = Prism.parse("def template\n#{code.join("\n")}\nend")
       return false unless result.success?
 
-      nodes = (_ = result.value).statements.body.first.body.then { [_1] }.compact #: Array[Prism::Node]
+      program = result.value
+      scope = (_ = program).statements.body.first #: Prism::DefNode
+      nodes = [scope.body].compact #: Array[Prism::Node]
       nodes.none? do |node|
         nodes.concat(node.compact_child_nodes)
+        # `__dir__` is the template's folder where the caller named its file,
+        # and the folder that the process runs in where it did not.
+        next if node.is_a?(Prism::CallNode) && [path, File.basename(path)].all? { settled(node, scope, _1, program, above:) }
+
         CHANGES.any? { node.is_a?(_1) } || (node.class.name.to_s.match?(WRITES) && !(apart && local?(node))) ||
           (node.is_a?(Prism::CallNode) && (HEAVY.include?(node.name) || node.attribute_write? || node.name == :[]=))
       end

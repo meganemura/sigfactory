@@ -16,6 +16,10 @@ module Sigfactory
   #
   # The path must be settled by the text (AppPaths), directly, by a local
   # that one statement writes, or by a constant that the texts write once.
+  # A local that an `if` gives one path or another stands for both, and a tag
+  # may run a second template that is settled the same way:
+  # `<%= ERB.new(File.read(path)).result %>`.
+  #
   # YAML with no tag is no file that other_texts gives, so a `.yml` that is
   # not there holds no code. A template from anywhere else stays.
   #
@@ -78,37 +82,62 @@ module Sigfactory
     # : (Prism::CallNode, Prism::Node, String, Prism::Node) -> Array[[Prism::Location, String]]
     def edits: (Prism::CallNode, Prism::Node, String, Prism::Node) -> Array[[ Prism::Location, String ]]
 
+    # The call that makes the template, where the texts hold every file that
+    # it may be made of, and none of them leaves anything behind. above names
+    # the files whose tags are being read, since one may run itself.
+    # @rbs call: Prism::CallNode
+    # @rbs scope: Prism::Node
+    # @rbs path: String
+    # @rbs program: Prism::Node
+    # @rbs above: Array[String]
+    # : (Prism::CallNode, Prism::Node, String, Prism::Node, ?above: Array[String]) -> Prism::CallNode?
+    def settled: (Prism::CallNode, Prism::Node, String, Prism::Node, ?above: Array[String]) -> Prism::CallNode?
+
     # `ERB.new(text)`, with options that are literals.
     # @rbs call: Prism::CallNode
     # : (Prism::CallNode) -> bool
     def template?: (Prism::CallNode) -> bool
 
-    # The text of the file that a node reads, empty for YAML with no tag, and
-    # nil where no text says it.
+    # The files that a node may read, nil where the text does not say.
     # @rbs node: Prism::Node?
     # @rbs scope: Prism::Node
     # @rbs path: String
     # @rbs program: Prism::Node
-    # : (Prism::Node?, Prism::Node, String, Prism::Node) -> String?
-    def text_of: (Prism::Node?, Prism::Node, String, Prism::Node) -> String?
+    # : (Prism::Node?, Prism::Node, String, Prism::Node) -> Array[String]?
+    def files_of: (Prism::Node?, Prism::Node, String, Prism::Node) -> Array[String]?
 
-    # The file of the app that a call reads whole: `File.read(path)`, or
-    # `path.read`.
+    # The text of a file, empty for YAML with no tag, and nil where no text
+    # says it.
+    # @rbs file: String
+    # : (String) -> String?
+    def text_of: (String) -> String?
+
+    # The files of the app, one of which a call reads whole:
+    # `File.read(path)`, or `path.read`.
     # @rbs call: Prism::CallNode
     # @rbs scope: Prism::Node
     # @rbs path: String
     # @rbs program: Prism::Node
-    # : (Prism::CallNode, Prism::Node, String, Prism::Node) -> String?
-    def file: (Prism::CallNode, Prism::Node, String, Prism::Node) -> String?
+    # : (Prism::CallNode, Prism::Node, String, Prism::Node) -> Array[String]?
+    def file: (Prism::CallNode, Prism::Node, String, Prism::Node) -> Array[String]?
 
-    # The path from the app's root that a value gives. A path in a string
-    # alone starts where the app does, as a load of one is read.
+    # The paths from the app's root that a value may give, nil where one is
+    # not shown. A path in a string alone starts where the app does, as a load
+    # of one is read.
     # @rbs value: Prism::Node?
     # @rbs scope: Prism::Node
     # @rbs path: String
     # @rbs program: Prism::Node
-    # : (Prism::Node?, Prism::Node, String, Prism::Node) -> String?
-    def placed: (Prism::Node?, Prism::Node, String, Prism::Node) -> String?
+    # : (Prism::Node?, Prism::Node, String, Prism::Node) -> Array[String]?
+    def placed: (Prism::Node?, Prism::Node, String, Prism::Node) -> Array[String]?
+
+    # The values that a value may be: the ends of an `if` with an `else`.
+    # : (Prism::Node?) -> Array[Prism::Node?]
+    def ends: (Prism::Node?) -> Array[Prism::Node?]
+
+    # The folder in the app that holds the specification of a gem.
+    # : (String) -> String?
+    def gem_folder: (String) -> String?
 
     # The value of a constant that the texts write once, with its file.
     # @rbs name: Symbol
@@ -123,9 +152,11 @@ module Sigfactory
     # Whether the tags of a template define nothing and leave nothing behind.
     # apart says that it runs apart from the locals of the code around.
     # @rbs text: String
+    # @rbs path: String
     # @rbs apart: bool
-    # : (String, apart: bool) -> bool
-    def quiet?: (String, apart: bool) -> bool
+    # @rbs above: Array[String]
+    # : (String, String, apart: bool, above: Array[String]) -> bool
+    def quiet?: (String, String, apart: bool, above: Array[String]) -> bool
 
     # Whether a write is one of a local of the template.
     # @rbs node: Prism::Node

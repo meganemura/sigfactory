@@ -6,6 +6,9 @@ module Sigfactory
     # what is put together from another folder never looks like the app's.
     ROOT: String
 
+    # What gives the folder of a gem's specification.
+    GEM_FOLDERS: Array[Symbol]
+
     # What a text may call on `Rails` with no change to the folder it says.
     # Any other call may stub it or give it methods, so this names what is
     # left alone.
@@ -109,6 +112,8 @@ module Sigfactory
 
     @following: Set[Symbol]
 
+    @gems: ^(String) -> String?
+
     @locals: (^(Symbol) -> Array[Prism::Node]?)?
 
     @linked: bool
@@ -122,14 +127,16 @@ module Sigfactory
     # path is the text's own, and program its tree. own says whether a text
     # of the app defines a method or a constant of a name. linked says that
     # some of the texts are run through a link. locals gives the values that
-    # the text gives a local, nil where one is not shown.
+    # the text gives a local, nil where one is not shown. gems gives the folder
+    # of a gem that lies in the app, by its name.
     # @rbs path: String?
     # @rbs program: Prism::Node?
     # @rbs own: ^(String) -> bool
     # @rbs linked: bool
     # @rbs locals: (^(Symbol) -> Array[Prism::Node]?)?
-    # : (String?, Prism::Node?, own: ^(String) -> bool, ?linked: bool, ?locals: (^(Symbol) -> Array[Prism::Node]?)?) -> void
-    def initialize: (String?, Prism::Node?, own: ^(String) -> bool, ?linked: bool, ?locals: (^(Symbol) -> Array[Prism::Node]?)?) -> void
+    # @rbs gems: ^(String) -> String?
+    # : (String?, Prism::Node?, own: ^(String) -> bool, ?linked: bool, ?locals: (^(Symbol) -> Array[Prism::Node]?)?, ?gems: ^(String) -> String?) -> void
+    def initialize: (String?, Prism::Node?, own: ^(String) -> bool, ?linked: bool, ?locals: (^(Symbol) -> Array[Prism::Node]?)?, ?gems: ^(String) -> String?) -> void
 
     # The path from the app's root that a value gives, nil where the text
     # does not settle it. A path that starts at no known folder depends on
@@ -150,6 +157,11 @@ module Sigfactory
     # The path that a call puts together.
     # : (Prism::CallNode) -> String?
     def joined: (Prism::CallNode) -> String?
+
+    # The folder of the gem that a call finds by a name the text spells:
+    # `Gem::Specification.find_by_name("shop-extras")`.
+    # : (Prism::Node?) -> String?
+    def of_gem: (Prism::Node?) -> String?
 
     # Whether the text shows that a value is a Pathname, where a String of
     # the same path has another `+`.

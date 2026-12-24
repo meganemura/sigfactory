@@ -22,6 +22,9 @@ module Sigfactory
     # what is put together from another folder never looks like the app's.
     ROOT = "\0" #: String
 
+    # What gives the folder of a gem's specification.
+    GEM_FOLDERS = %i[gem_dir full_gem_path].freeze #: Array[Symbol]
+
     # What a text may call on `Rails` with no change to the folder it says.
     # Any other call may stub it or give it methods, so this names what is
     # left alone.
@@ -228,24 +231,28 @@ module Sigfactory
     # @rbs @own: ^(String) -> bool
     # @rbs @linked: bool
     # @rbs @locals: (^(Symbol) -> Array[Prism::Node]?)?
+    # @rbs @gems: ^(String) -> String?
     # @rbs @following: Set[Symbol]
 
     # path is the text's own, and program its tree. own says whether a text
     # of the app defines a method or a constant of a name. linked says that
     # some of the texts are run through a link. locals gives the values that
-    # the text gives a local, nil where one is not shown.
+    # the text gives a local, nil where one is not shown. gems gives the folder
+    # of a gem that lies in the app, by its name.
     # @rbs path: String?
     # @rbs program: Prism::Node?
     # @rbs own: ^(String) -> bool
     # @rbs linked: bool
     # @rbs locals: (^(Symbol) -> Array[Prism::Node]?)?
-    #: (String?, Prism::Node?, own: ^(String) -> bool, ?linked: bool, ?locals: (^(Symbol) -> Array[Prism::Node]?)?) -> void
-    def initialize(path, program, own:, linked: false, locals: nil)
+    # @rbs gems: ^(String) -> String?
+    #: (String?, Prism::Node?, own: ^(String) -> bool, ?linked: bool, ?locals: (^(Symbol) -> Array[Prism::Node]?)?, ?gems: ^(String) -> String?) -> void
+    def initialize(path, program, own:, linked: false, locals: nil, gems: ->(_) {})
       @path = path
       @program = program
       @own = own
       @linked = linked
       @locals = locals
+      @gems = gems
       @following = Set.new
     end
 
@@ -295,6 +302,8 @@ module Sigfactory
       return given.empty? && root?(receiver) ? ROOT : nil if node.name == :root
       return node.name == :__dir__ && !@own.("__dir__") && (path = @path) ? "#{ROOT}/#{File.dirname(path)}" : nil if receiver.nil?
 
+      return of_gem(receiver) if GEM_FOLDERS.include?(node.name) && given.empty?
+
       paths = together(given.map { resolve(_1) })
       return nil if paths.nil?
 
@@ -306,6 +315,17 @@ module Sigfactory
         # Pathname#join starts again at an argument that is a whole path.
         paths.inject(base) { |path, part| part.start_with?(ROOT) ? part : "#{path}/#{part}" } if base&.start_with?(ROOT)
       end
+    end
+
+    # The folder of the gem that a call finds by a name the text spells:
+    # `Gem::Specification.find_by_name("shop-extras")`.
+    #: (Prism::Node?) -> String?
+    def of_gem(found)
+      return unless found.is_a?(Prism::CallNode) && found.name == :find_by_name && %w[Gem::Specification ::Gem::Specification].include?(found.receiver&.slice) && !@own.("Gem")
+
+      name, *rest = found.arguments&.arguments || []
+      folder = @gems.call(name.unescaped) if name.is_a?(Prism::StringNode) && rest.empty?
+      "#{ROOT}/#{folder}" if folder
     end
 
     # Whether the text shows that a value is a Pathname, where a String of

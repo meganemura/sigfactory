@@ -61,6 +61,34 @@ class FileTemplatesTest < Minitest::Test
     assert quiet?(QUIET.first, FILES.merge("config/shop.yml" => "a: <%# def Order.total = 1 %><%% def total %>\n")), "a comment and an escape"
   end
 
+  # A template that runs another one, of the app or of a gem that lies in it.
+  NESTED = {
+    "config/shop.yml" => "<%\n  path = if Shop.hosted?\n    folder = Gem::Specification.find_by_name(\"shop-extras\").gem_dir\n    File.join(folder, \"config\", \"shop.yml\")\n  else\n    File.join(__dir__, \"shop.own.yml\")\n  end\n%>\n<%= ERB.new(File.read(path)).result %>\n",
+    "config/shop.own.yml" => "name: <%= ENV[\"NAME\"] %>\n",
+    "extras/config/shop.yml" => "<% stage = Rails.env %>\nname: <%= stage %>\n",
+    "extras/shop-extras.gemspec" => "Gem::Specification.new { |spec| spec.name = \"shop-extras\" }\n"
+  }.freeze
+
+  def test_a_template_that_runs_another_is_read_with_it
+    assert quiet?(QUIET.first, NESTED)
+    ["config/shop.own.yml", "extras/config/shop.yml"].each { |path| refute quiet?(QUIET.first, NESTED.merge(path => "a: <% def Order.total = 1 %>\n")), path }
+    # With no name for the template, `__dir__` is where the process runs.
+    refute quiet?(QUIET.first, NESTED.merge("shop.own.yml" => "a: <% def Order.total = 1 %>\n"))
+    refute quiet?(QUIET.first, NESTED.except("extras/shop-extras.gemspec")), "a gem of another place"
+    refute quiet?(QUIET.first, NESTED.merge("old/shop-extras.gemspec" => "")), "two of the name"
+    refute quiet?(QUIET.first, NESTED, "module Gem\nend\n"), "a Gem of the app"
+    { "File.join(__dir__" => "File.join(name", "\"shop-extras\"" => "name", "  else\n    File.join(__dir__, \"shop.own.yml\")\n" => "", "File.read(path)" => "File.read(path + name)", "shop.own.yml" => "shop.yml" }.each do |from, to|
+      text = NESTED.fetch("config/shop.yml")
+      refute quiet?(QUIET.first, NESTED.merge("config/shop.yml" => text.sub(from, to).tap { refute_equal text, _1 })), to
+    end
+  end
+
+  def test_a_local_beside_a_constant_is_not_the_constants
+    files = FILES.merge("lib/kept.rb" => "at = name\nKEPT = Rails.root.join(\"config\", at)\n")
+    refute quiet?("at = \"shop.yml\"; ERB.new(File.read(KEPT)).result", files)
+    assert quiet?("at = \"shop.yml\"; ERB.new(File.read(Rails.root.join(\"config\", at))).result", files)
+  end
+
   def test_a_file_class_of_the_app_reads_what_it_likes
     ["def File.read(path) = path", "File.singleton_class.prepend(Loud)", "class ERB\n  def initialize(text) = super(text.upcase)\nend", "File = Finder"].each { |text| refute quiet?(QUIET.first, FILES, text), text }
     line = QUIET.find { _1.include?("IO.read") }
