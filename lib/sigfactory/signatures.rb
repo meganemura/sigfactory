@@ -1532,6 +1532,7 @@ module Sigfactory
       # @rbs @base_helpers: Array[String]
       # @rbs @mixed_helper_holders: Hash[String, Array[String]]?
       # @rbs @tested: Hash[String, String]
+      # @rbs @read_fixtures: Set[String]?
       # @rbs @mailer_forwards: bool
       # @rbs @mailer_redelivers: bool
       # @rbs @job_road: bool
@@ -3686,7 +3687,7 @@ module Sigfactory
             others = places - owners
             open = given.nil? || given.include?(last_name(helper)) || loose.include?([helper, :instance]) || holders.fetch([helper, :instance], Set.new).intersect?(loose)
             found[[helper, name]] =
-              if owners.empty? || owners.any? { |one, side| side || outside?(one) || @declared.answers?(one, :instance, name) } ||
+              if owners.empty? || read_fixtures.include?(name) || owners.any? { |one, side| side || outside?(one) || @declared.answers?(one, :instance, name) } ||
                  above_all.any? { instance_method?(_1, name) } || others.any? { |one, side| side ? @declared.answers?(one, :singleton, name) : instance_method?(one, name) } ||
                  places.any? { |one, _| any_name?(one, above_all) } || overrides.unlisted(MISSING, places, ->(_, _) { false }, ran) || overrides.unlisted(name, places, ->(one, side) { listed.(one, side, name) }, ran) || (open && overrides.anywhere(name))
                 nil
@@ -3697,15 +3698,21 @@ module Sigfactory
         end
       end
 
+      # The names under which a test reads its fixtures.
+      #: () -> Set[String]
+      def read_fixtures
+        @read_fixtures ||= %w[fixture_sets unsettled_fixture_sets].flat_map { @facts.expansions&.fetch(_1, nil) || [] }.filter_map { _1["accessor"] }.to_set
+      end
+
       # Whether an object of the class or module may answer a name that no
-      # method has: one with a method_missing, as a delegator has. A test of a
-      # view has one too, which answers the named routes alone.
+      # method has: one with a method_missing, as a delegator has. A test has
+      # two, which answer the named routes and the fixtures alone.
       # @rbs name: String
       # @rbs above: Array[String] -- what stands above a view
       #: (String, Array[String]) -> bool
       def any_name?(name, above)
         return true if ANY_NAME.include?(name)
-        return false if OBJECT_ANCESTORS.include?(name) || above.include?(name) || name.start_with?("ActionView::TestCase", "ActionDispatch::")
+        return false if OBJECT_ANCESTORS.include?(name) || above.include?(name) || name.start_with?("ActionView::TestCase", "ActionDispatch::", "ActiveRecord::TestFixtures")
 
         answers?(name, :instance, MISSING) || added?(name, MISSING)
       end

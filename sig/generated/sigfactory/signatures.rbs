@@ -938,7 +938,7 @@ module Sigfactory
       # what a call on it gives.
       GIVEN: Array[String]
 
-      @library: Hash[String, Facts::Outside]
+      @handed: Hash[String, Array[[ [ String, String ], String ]]]?
 
       @facts: Facts
 
@@ -976,7 +976,7 @@ module Sigfactory
 
       @controller_tests: Set[String]
 
-      @handed: Hash[String, Array[[ [ String, String ], String ]]]?
+      @tested_routes: Array[String]?
 
       @mixing: Hash[String, Array[Facts::Namespace]]?
 
@@ -1014,7 +1014,7 @@ module Sigfactory
 
       @outside: Set[String]
 
-      @record_hosts: Set[String]?
+      @library: Hash[String, Facts::Outside]
 
       @column_tags: Hash[bool, Hash[String, Integer]]
 
@@ -1025,6 +1025,8 @@ module Sigfactory
       @mixed_helper_holders: Hash[String, Array[String]]?
 
       @tested: Hash[String, String]
+
+      @read_fixtures: Set[String]?
 
       @mailer_forwards: bool
 
@@ -1051,8 +1053,6 @@ module Sigfactory
       @shipped_contract_names: Set[[ String, String ]]?
 
       @resting: Array[[ String, Contracts::Contract ]]
-
-      @tested_routes: Array[String]?
 
       @booted: Set[String]
 
@@ -1089,6 +1089,8 @@ module Sigfactory
       @parameters: Hash[[ String, String ], Hash[String, String]]
 
       @writer_chains: Array[[ Array[String], Array[String] ]]?
+
+      @record_hosts: Set[String]?
 
       attr_reader files: Hash[String, String]
 
@@ -2152,9 +2154,13 @@ module Sigfactory
       # : (Overrides, ^(Redefined::Definition) -> bool, ?given: Set[String]?) -> ^(String, String) -> Array[String]?
       def views_answering: (Overrides, ^(Redefined::Definition) -> bool, ?given: Set[String]?) -> ^(String, String) -> Array[String]?
 
+      # The names under which a test reads its fixtures.
+      # : () -> Set[String]
+      def read_fixtures: () -> Set[String]
+
       # Whether an object of the class or module may answer a name that no
-      # method has: one with a method_missing, as a delegator has. A test of a
-      # view has one too, which answers the named routes alone.
+      # method has: one with a method_missing, as a delegator has. A test has
+      # two, which answer the named routes and the fixtures alone.
       # @rbs name: String
       # @rbs above: Array[String] -- what stands above a view
       # : (String, Array[String]) -> bool
