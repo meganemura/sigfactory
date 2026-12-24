@@ -162,6 +162,16 @@ class AnyValueTest < Minitest::Test
     assert_equal [true, false, false, false], %w[m n o c].map { found.takes?("::Q##{_1}", 0) }
   end
 
+  # A body that ends where the hash does not hold the key takes the keys'
+  # class.
+  def test_a_key_of_a_hash
+    source = "class Q\n  def m(x) = RATES[x]\n  def n(x)\n    raise \"no\" unless RATES[x]\n    1\n  end\n  def o(x)\n    rate = RATES[x]\n    raise \"no\" if rate.nil?\n    rate\n  end\n  def p(x) = rates[x]\nend\n"
+    targets = ->(_, _) { [] }
+    needs = Sigfactory::Needs.new({ "q.rb" => source }, targets)
+    found = Sigfactory::AnyValue.new(needs.methods, targets, everyone: ->(_) { true }, looks: ->(call) { call.receiver&.slice == "RATES" })
+    assert_equal [true, false, false, false], %w[m n o p].map { found.takes?("::Q##{_1}", 0) }
+  end
+
   def test_what_the_checker_knows_a_class_for
     call = lambda do |line, type, kind: "typed", reached: ["::String#go"], arguments: [], keywords: {}|
       Sigfactory::Parameters::Call.new(**Sigfactory::Parameters::Call.members.to_h { [_1, nil] }, path: "q.rb", line:, name: "go", kind:, receiver_type: type, reached:, arguments:, keywords:)

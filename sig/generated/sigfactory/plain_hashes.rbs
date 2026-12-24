@@ -9,7 +9,8 @@ module Sigfactory
   # Prism and nothing of the checker or files.
   class PlainHashes
     # The methods of a hash that look for a key. What `fetch` gives in place
-    # of a missing one is another place of the call.
+    # of a missing one is another place of the call. With nothing there, it
+    # refuses every key that the hash does not hold, so a class could be written.
     READS: Set[Symbol]
 
     # Methods of a list that give a new hash, made with no block of its own.

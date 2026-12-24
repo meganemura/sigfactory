@@ -14,7 +14,8 @@ module Sigfactory
   # Prism and nothing of the checker or files.
   class PlainHashes
     # The methods of a hash that look for a key. What `fetch` gives in place
-    # of a missing one is another place of the call.
+    # of a missing one is another place of the call. With nothing there, it
+    # refuses every key that the hash does not hold, so a class could be written.
     READS = %i[[] fetch key? has_key? include? member? dig].to_set.freeze #: Set[Symbol]
 
     # Methods of a list that give a new hash, made with no block of its own.
@@ -60,7 +61,7 @@ module Sigfactory
     def reads?(call)
       arguments = call.arguments&.arguments || [] #: Array[Prism::node]
       return false unless READS.include?(call.name) && call.block.nil? && !@replaced.call(call.name) && !@replaced.call(:hash)
-      return false unless arguments.size == 1 || (call.name == :fetch && arguments.size == 2)
+      return false unless arguments.size == (call.name == :fetch ? 2 : 1)
 
       hash?(call.receiver)
     end

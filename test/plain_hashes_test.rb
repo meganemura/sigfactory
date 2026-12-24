@@ -14,10 +14,10 @@ class PlainHashesTest < Minitest::Test
   HELD = "class Cart\n  RATES = { \"a\" => 1 }.freeze\n  BY_NAME = %w[a b].index_by(&:to_s)\n  ALL = [1, 2].freeze\n  INDEX = ALL.group_by(&:to_s).freeze\nend\n"
 
   def test_a_key_that_is_looked_up
-    ["RATES[key]", "Cart::RATES[key]", "RATES.fetch(key)", "RATES.fetch(key, 1)", "RATES.key?(key)", "BY_NAME[key]", "Cart::INDEX[key]", "{ a: 1 }[key]", "(RATES)[key]", "RATES.dig(key)"].each { |call| assert reads?(call, HELD), call }
+    ["RATES[key]", "Cart::RATES[key]", "RATES.fetch(key, 1)", "RATES.key?(key)", "BY_NAME[key]", "Cart::INDEX[key]", "{ a: 1 }[key]", "(RATES)[key]", "RATES.dig(key)"].each { |call| assert reads?(call, HELD), call }
     # A block gets the key, the second name of dig goes to what was found, and
     # nothing is known of the others.
-    ["RATES.fetch(key) { _1.size }", "RATES.dig(key, 1)", "RATES.delete(key)", "OTHER[key]", "rates[key]", "@rates[key]", "RATES.to_a[key]", "RATES[key, 1]", "Money::RATES[key]"].each { |call| refute reads?(call, HELD), call }
+    ["RATES.fetch(key)", "RATES.fetch(key) { _1.size }", "RATES.dig(key, 1)", "RATES.delete(key)", "OTHER[key]", "rates[key]", "@rates[key]", "RATES.to_a[key]", "RATES[key, 1]", "Money::RATES[key]"].each { |call| refute reads?(call, HELD), call }
   end
 
   # A hash with a block of its own hands it the key.

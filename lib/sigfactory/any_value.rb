@@ -49,7 +49,7 @@ module Sigfactory
 
     # What finds a value among others, whose class it then has: a body that
     # ends for one that is not among them takes that class.
-    FINDS = %i[=== include? member? in? key? has_key? value? has_value? cover? index find_index fetch values_at dig].to_set.freeze #: Set[Symbol]
+    FINDS = %i[=== [] include? member? in? key? has_key? value? has_value? cover? index find_index fetch values_at dig].to_set.freeze #: Set[Symbol]
 
     # Comparisons, which take any object on the right where the receiver's
     # are Ruby's or Active Record's.
