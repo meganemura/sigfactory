@@ -17,7 +17,7 @@ class LibraryValuesTest < Minitest::Test
   # The keys under which the check finds a place that takes the member's
   # type away, as Signatures reads them.
   def self.keys(member)
-    [member.method_name, member.reads, member.reaches, *member.writers, "##{member.name}", *member.calls.map { "##{_1.split("#", 2).last}" },
+    [member.method_name, member.reads, member.reaches, *member.writers, *[member.name, *member.calls.map { _1.split("#", 2).last }].map { Sigfactory::Signatures.call_key(member, _1) },
      *member.makes.map { "#{Sigfactory::Contracts.factory(_1)}#new" }].compact
   end
 

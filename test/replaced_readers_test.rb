@@ -60,9 +60,9 @@ class ReplacedReadersTest < Minitest::Test
     typed = [member("Coupon", "code", calls: ["Coupon#spell", "Report#print"])]
     contracts = [C::Contract.new(name: "shop/readers", premises: [], typed:, guards: [], assumed: [C::LIBRARY_VALUES])]
     {
-      "def go = Coupon.class_eval { private def spell = 7 }" => ["#spell", "Coupon#code"],
-      "def go(coupon) = coupon.define_singleton_method(:spell) { 7 }" => ["#spell", "Coupon#code"],
-      "def go = Report.define_method(:print) { 7 }" => ["#print", "Coupon#code"],
+      "def go = Coupon.class_eval { private def spell = 7 }" => ["Coupon#code", "Coupon#code calls spell"],
+      "def go(coupon) = coupon.define_singleton_method(:spell) { 7 }" => ["Coupon#code", "Coupon#code calls spell"],
+      "def go = Report.define_method(:print) { 7 }" => ["Coupon#code", "Coupon#code calls print"],
       "def go = Coupon.define_method(:other) { 7 }" => [],
       "def go = Report.define_method(:spell) { 7 }" => []
     }.each { |text, keys| assert_equal keys, found(text, contracts:).keys.sort, text }
@@ -141,12 +141,13 @@ class ReplacedReadersTest < Minitest::Test
       "module Odd\n  %w[a b].each { |name| define_method(name.succ) { 7 } }\nend\ndef go(coupon) = coupon.extend(Odd)" => READERS
     }.each { |text, keys| assert_equal keys, found(text, contracts: contracts(assumed: [])).keys, text }
 
-    # One that both sorts call by name on self counts as the strict one.
+    # What both sorts call by name on self is asked for each: a type that
+    # does not rest on the premise takes nothing from one that does.
     closed = ->(assumed, name) { C::Contract.new(name: "shop/#{name}", premises: [], typed: [member("Coupon", name, closed: true, calls: ["Coupon#code"])], guards: [], assumed:) }
     text = "def go(coupon, name) = coupon.define_singleton_method(name) { 7 }"
     assert_empty found(text, contracts: [closed.([C::LIBRARY_VALUES], "label")])
-    assert_equal ["#code", "#label", "Coupon#label"], found(text, contracts: [closed.([], "label")]).keys.sort
-    assert_equal ["#code", "#percent", "Coupon#percent"], found(text, contracts: [closed.([C::LIBRARY_VALUES], "label"), closed.([], "percent")]).keys.sort
+    assert_equal ["Coupon#label", "Coupon#label calls code", "Coupon#label calls label"], found(text, contracts: [closed.([], "label")]).keys.sort
+    assert_equal ["Coupon#percent", "Coupon#percent calls code", "Coupon#percent calls percent"], found(text, contracts: [closed.([C::LIBRARY_VALUES], "label"), closed.([], "percent")]).keys.sort
   end
 
   # The same calls where a literal of the text gives the name.
@@ -422,7 +423,7 @@ class ReplacedReadersTest < Minitest::Test
   def test_a_method_that_the_typed_one_calls_counts
     calling = [C::Contract.new(name: "shop/calls", premises: [], typed: [member("Report", "total", closed: true, calls: ["Coupon#code"])], guards: [], assumed: [])]
     text = "module Odd\n  def code = 7\nend\nCoupon.prepend(Odd) if go"
-    assert_equal ["#code", "Report#total"], found(text, path: "config/initializers/late.rb", contracts: calling).keys.sort
+    assert_equal ["Report#total", "Report#total calls code"], found(text, path: "config/initializers/late.rb", contracts: calling).keys.sort
     assert_empty found("class Checkout\n  def code = 7\nend", path: "config/initializers/late.rb", contracts: calling)
   end
 
@@ -432,9 +433,9 @@ class ReplacedReadersTest < Minitest::Test
     calling = ->(closed) { [C::Contract.new(name: "shop/calls", premises: [], typed: [member("Coupon", "add", closed:, core: ["Array#<<"])], guards: [], assumed: [])] }
     own = "class LateCoupon < Coupon\n  def add(row) = super\nend"
     assert_empty found(own, contracts: calling.(false))
-    assert_equal ["#add"], found(own, contracts: calling.(true)).keys
+    assert_equal ["Coupon#add calls add"], found(own, contracts: calling.(true)).keys
     ["class Array\n  def <<(row) = 7\nend", "def go(list) = list.define_singleton_method(:<<) { 7 }"].each do |text|
-      assert_equal ["#<<"], found(text, contracts: calling.(false)).keys, text
+      assert_equal ["Coupon#add calls <<"], found(text, contracts: calling.(false)).keys, text
     end
     assert_equal ["Coupon#add"], found("def go(coupon) = coupon.define_singleton_method(:add) { 7 }", contracts: calling.(false)).keys
   end
