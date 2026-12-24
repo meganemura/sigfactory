@@ -161,6 +161,16 @@ module Sigfactory
     #: (Hash[String, String], Set[String], ?Set[String], ?listed: bool) -> Hash[String, String]
     def self.places(texts, keys, strings = Set.new, listed: false) = new(texts, keys, strings, listed:).places
 
+    # The names that give a String on every model that holds one: a column or
+    # an attribute of the name reads as a String. What the database calls the
+    # type says less, since the facts hold the class of Active Model that
+    # casts it.
+    # @rbs models: Array[Facts::Model]
+    #: (Array[Facts::Model]) -> Set[String]
+    def self.strings(models)
+      models.flat_map { [*_1.attributes, *_1.virtual_attributes] }.group_by(&:name).select { |_, same| same.all? { |column| column.reads == "::String" } }.keys.to_set
+    end
+
     # The key that stands for every key, in what a library may write.
     ANY = "*" #: String
     # A key that no text reads.

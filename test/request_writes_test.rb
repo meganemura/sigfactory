@@ -67,6 +67,19 @@ class RequestWritesTest < Minitest::Test
   # @rbs texts: Hash[String, String]
   def places(texts, strings = []) = Sigfactory::RequestWrites.places(texts, Set["id", "goods_id"], strings.to_set)
 
+  # The facts name a column's type by the class that casts it, which differs
+  # from one database to another.
+  def test_a_column_that_reads_as_a_string_on_every_model_gives_one
+    strings = Sigfactory::RequestWrites.strings(Shop.facts.models)
+    models = Shop.facts.models.map(&:name)
+    assert_includes models, "Customer"
+    assert_includes strings, "email"
+    refute_includes strings, "id"
+    refute_includes strings, "created_at"
+    listed = Shop.facts.model("Customer").then { |model| model.with(name: "Listed", attributes: model.attributes.map { _1.with(reads: "::Array[::String]") }) }
+    refute_includes Sigfactory::RequestWrites.strings([*Shop.facts.models, listed]), "email"
+  end
+
   def test_each_other_use_of_the_parameters_counts
     WRITES.each { |name, text| assert_equal %w[id goods_id], places("lib/a.rb" => text).keys, name }
   end
