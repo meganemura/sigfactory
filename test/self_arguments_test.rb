@@ -30,7 +30,17 @@ class SelfArgumentsTest < Minitest::Test
     assert_nil carried.("<p><%= method(name).call %></p>")
     assert_equal Set["note", "tell!"], carried.("one.method(:note)", "map(&method(\"tell!\"))")
     ["Part.instance_method(:note)", "one.method(:note).unbind", "one.method(name)", "one.method name", "one.method(@name)", "refine(String) { import_methods Part }",
-     "module Part\n  module_function\nend"].each { |text| assert_nil carried.("x = 1", text), text }
+     "module Part\n  module_function(*names)\nend", "module Part\n  module_function [:note]\nend", "Part.send(:module_function, :note)",
+     "Part.module_eval(\"module_function\")"].each { |text| assert_nil carried.("x = 1", text), text }
+  end
+
+  # `module_function` gives the module itself a copy of the defs it is for.
+  def test_the_defs_that_module_function_gives_to_the_module
+    carried = ->(*texts) { Sigfactory::SelfArguments.carried(texts.each_with_index.to_h { |text, i| ["#{i}.rb", text] }) }
+    assert_equal Set["note"], carried.("module Part\n  def note = 1\n  def tell = 2\n  module_function :note\nend")
+    assert_equal Set["note", "tell"], carried.("module Part\n  module_function\n\n  def note = 1\n  def tell = 2\nend", "module Other\n  def send_out = 1\nend")
+    assert_equal Set["note", "close"], carried.("module Part\n  def note = 1\n  module_function \"note\"\nend", "one.method(:close)")
+    assert_nil carried.("module Part\n  module_function def note = 1\nend")
   end
 
   # A block of each keeps the self around it. Another method, or a lambda,
