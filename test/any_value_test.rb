@@ -78,6 +78,20 @@ class AnyValueTest < Minitest::Test
     assert_equal ENDS_FOR_ANOTHER, ENDS_FOR_ANOTHER.select { any(source.call(_1), { refuse: ["::Q#refuse"] }).takes?("::Q#m", 0) }
   end
 
+  # A method that the body calls may end the run for a reason of its own,
+  # which is this value's only where the call gets what was found out of it.
+  def test_a_method_that_may_end_the_run_for_a_reason_of_its_own
+    source = ->(body) { "class Q\n  def m(x, y = nil)\n#{body}\n  end\n  def load(z = 1) = (raise(\"no\") if rand > 2)\n  def check!(z = 1) = load\n  def stop\n    rand\n    raise \"no\"\n  end\nend\n" }
+    reached = { load: ["::Q#load"], check!: ["::Q#check!"], stop: ["::Q#stop"] }
+    apart = ["load if x\n1", "return 1 unless x\nload", "if x.nil?\n  check!(y)\nend\n1", "z = x.nil?\nload\nz ? 1 : 2", "x ? load(x) : 1"]
+    assert_equal apart, apart.select { any(source.call(_1), reached).takes?("::Q#m", 0) }
+    from = [
+      "stop unless x\n1", "load(x.nil?)", "z = x.nil?\nload(z)", "z = x.nil?\nw = !z\ncheck!(w)", "z, w = x.nil?, 1\nload(z)", "@z = x.nil?\nload", "y.z = x.nil?\nload", "load(z: x.nil?)", "load(*[x.nil?])",
+      "x.nil?.load", "load { x.nil? }\nstop"
+    ]
+    assert_equal [], from.select { any(source.call(_1), reached).takes?("::Q#m", 0) }
+  end
+
   def test_what_every_object_answers_asks_nothing
     assert_equal FREE, FREE.select { takes?(_1) }
   end
