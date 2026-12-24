@@ -15,3 +15,5 @@ At commit e403aa571, `bool` is written and Rails gives nil for a model
 All other odd forms are untyped, and `presence` or `in?` of a class that has its own is the Integer that it gives.
 
 `in?` has a type in the shop only when `prepend RoundedPrice` is taken out of `app/services/shipping_quote.rb`; without that, a control says nothing.
+
+At commit f65197707 `bool` is also written, and the value is 7, for `previously_persisted?` of a model that defines `destroyed?` itself, or has a class below that does, and for `new_record?` of what `becomes` makes from a model with its own `new_record?`. With an `init_with` of its own a record read from YAML gives nil. A request whose `request_method` is replaced in five ways is untyped.
