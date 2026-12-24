@@ -4247,7 +4247,7 @@ module Sigfactory
       reading = bare == facts.namespaces ? writer : Signatures::Writer.new(facts.with(namespaces: bare), declared, outlines, @contracts, written: writes, calls:)
       shared = SharedCollections.new(texts, apart)
       listed, owners = listed_readers(facts)
-      signed = SignedLists.new(texts, apart, listed, owners)
+      signed = SignedLists.new(texts, apart, listed, owners, shared: Declarations.listing(library_signatures(project).map(&:last)))
       choices = ElementChoices.new(texts, ->(call, block) { project.choice_by_elements?(call, block) })
       # A class below may override a library's method that the checker reads
       # from the type above it (OverriddenCalls).
