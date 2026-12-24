@@ -206,7 +206,8 @@
           "any": true,
           "calls": [
             "safe_join"
-          ]
+          ],
+          "shapes": null
         }
       ]
     },
@@ -410,7 +411,8 @@
           "asks": [],
           "passes": [],
           "any": true,
-          "calls": []
+          "calls": [],
+          "shapes": null
         }
       ]
     }
