@@ -45,6 +45,19 @@ module Sigfactory
 
     PASSED: Regexp
 
+    # A method of Ruby's own that asks for a whole number gets one from a
+    # Duration, which hands to_int on to its value: `[1, 2].first(1.second)`.
+    # One that takes a Float alone, as Math.sqrt, raises. The signature of
+    # Timeout.timeout names its number by a letter, and its body only adds
+    # to it.
+    ASKED: Regexp
+
+    WHOLE: Set[String]
+
+    COUNTED: Set[String]
+
+    LETTER: Regexp
+
     NO_OVERLOAD: Regexp
 
     # @rbs text: String
@@ -52,8 +65,9 @@ module Sigfactory
     # @rbs dated: Set[Integer] -- the lines where a variable is given a Date
     # @rbs timed: bool -- whether Active Support may be loaded
     # @rbs library: ^(String) -> bool -- whether a signature of Ruby's or of a library declares the class, by its name
-    # : (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool) -> NextValues::Found
-    def self.scan: (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool) -> NextValues::Found
+    # @rbs read: Set[String]? -- the names of every call of the app, nil where they are not known
+    # : (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool, ?read: Set[String]?) -> NextValues::Found
+    def self.scan: (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool, ?read: Set[String]?) -> NextValues::Found
 
     # Whether the node adds to a variable or a reader that may hold a Date
     # what may be a Duration.
@@ -66,6 +80,14 @@ module Sigfactory
     # @rbs rows: Array[Reassigned::LocalWrite | Results::Assignment]
     # : (Array[Reassigned::LocalWrite | Results::Assignment]) -> Hash[String, Set[Integer]]
     def self.dated: (Array[Reassigned::LocalWrite | Results::Assignment]) -> Hash[String, Set[Integer]]
+
+    # Whether the call shows no value of another class: one on a value with
+    # no type has none itself, and a write such as `http.open_timeout = 5.seconds`
+    # is the Duration, as the checker says, and is read by its name alone.
+    # @rbs call: Parameters::Call
+    # @rbs read: Set[String]?
+    # : (Parameters::Call, Set[String]?) -> bool
+    def self.kept?: (Parameters::Call, Set[String]?) -> bool
 
     # Why the value of the call may be of another class than the checker says,
     # or nil.
@@ -80,8 +102,18 @@ module Sigfactory
     # @rbs diagnostic: Diagnostic
     # @rbs calls: Array[Parameters::Call] -- the calls on the diagnostic's line
     # @rbs text: String -- the text of its file
-    # : (Diagnostic, Array[Parameters::Call], String) -> bool
-    def self.runs?: (Diagnostic, Array[Parameters::Call], String) -> bool
+    # @rbs library: ^(String) -> bool -- as scan takes it
+    # : (Diagnostic, Array[Parameters::Call], String, library: ^(String) -> bool) -> bool
+    def self.runs?: (Diagnostic, Array[Parameters::Call], String, library: ^(String) -> bool) -> bool
+
+    # Whether the message refuses a Duration where a method of a library asks
+    # for a whole number. A number's own methods are SIGNS's to answer: they
+    # look at the class of what they get.
+    # @rbs message: String
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs library: ^(String) -> bool
+    # : (String, Array[Parameters::Call], ^(String) -> bool) -> bool
+    def self.counts?: (String, Array[Parameters::Call], ^(String) -> bool) -> bool
 
     # The write such as `at += 1.hour` where the diagnostic stands: on its
     # value, as both checkers say it, or on the whole.
