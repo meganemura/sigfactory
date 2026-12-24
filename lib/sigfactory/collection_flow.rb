@@ -894,6 +894,7 @@ module Sigfactory
       loose = [] #: Array[[Assigned::Def, String]]
       sets = Set.new #: Set[String]
       merged = [] #: Array[String]
+      plain = Set.new.compare_by_identity #: Set[Prism::Node]
       methods.each do |entry|
         fn = entry.node
         nodes = [fn] #: Array[Prism::Node]
@@ -956,6 +957,9 @@ module Sigfactory
             # or a super method, changes where the checker does not follow it.
             node.compact_child_nodes.each do |part|
               part = part.value if part.is_a?(Prism::AssocNode)
+              # A keyword of a call, where the checker said that it holds none.
+              next if plain.include?(part)
+
               part = part.arguments.first if part.is_a?(Prism::ArgumentsNode) && part.arguments.one?
               changed.merge(references(fn.name, part))
               part.compact_child_nodes.each { changed.merge(references(fn.name, _1)) } if part.is_a?(Prism::ArgumentsNode)
@@ -975,6 +979,7 @@ module Sigfactory
           when Prism::CallNode
             formals = params[node.name]
             flats = flat_arguments(entry.path, node)
+            plain.merge(flats)
             bound = Set.new #: Set[Prism::Node]
             if formals && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
               bindings(node, formals).each do |target, actual|

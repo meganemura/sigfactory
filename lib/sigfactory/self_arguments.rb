@@ -184,8 +184,8 @@ module Sigfactory
     private_class_method :functions
 
     # The names that the calls of a text make method objects of, nil where one
-    # may be of any name: a call with anything but one literal, or a name of
-    # such a call handed to a send.
+    # may be of any name: a call with anything but one literal, a name of such a
+    # call handed to a send, or a method object of the call itself.
     # @rbs text: String
     #: (String) -> Array[String]?
     def self.objects(text)
@@ -201,6 +201,8 @@ module Sigfactory
           first = given.first
           if ClosedWorld::METHOD_OBJECTS.include?(node.name) && first
             return nil unless given.one? && (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode))
+
+            return nil if (ClosedWorld::METHOD_OBJECTS + ClosedWorld::SENDS).include?(first.unescaped.to_sym)
 
             found << first.unescaped
           elsif ClosedWorld::SENDS.include?(node.name) && ClosedWorld::METHOD_OBJECTS.include?(Outline.literal_name(first)&.to_sym)

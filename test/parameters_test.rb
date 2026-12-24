@@ -375,6 +375,22 @@ class ParametersTest < Minitest::Test
     ["def a = to_enum(:each, 5)", "alias_method :twin, :size", "rescue_from Lost, with: :lost", "validates :size, format: { with: PATTERN }", "normalizes :size, with: -> { it }", "validates :size, with: /a/", "def a = fill_in(\"size\", with: text)", "send(:public, :size)", "def a = \"Ruby and Rails stow it\"", "def a = \"stow it\""].each { |text| assert_equal typed, inside.(text), text }
   end
 
+  # A call in a block that the checker reads on the class around, which has a
+  # method of the name too, may run on the object that the block is given to.
+  def test_a_call_in_a_block_that_may_run_on_another_object_reaches_a_public_method
+    around = call("stow", [["\"a\"", "::String"]], line: 3, reached: ["::Shelf#stow"])
+    decided = ->(body) { public_decide(method, [call, around], P.names_in(PATH, "class Shelf\n  def stow(x) = x\n  #{body}\nend")).fetch("item") }
+    ["def go(c) = c.instance_eval { stow(\"a\") }", "def go = -> { stow(\"a\") }", "def go(c) = c.class_eval { def x = stow(\"a\") }"].each { |body| refute_equal "::Integer", decided.(body), body }
+    ["def go(c) = stow(\"a\")", "def go(c) = [1].each { stow(\"a\") }"].each { |body| assert_equal "::Integer", decided.(body), body }
+  end
+
+  # A `private_class_method` of the app's own gets the name, and may call it.
+  def test_a_def_that_takes_the_place_of_a_visibility_call_opens_a_public_method
+    text = "class Crate\n  def self.private_class_method(name) = send(name, 5)\n  private_class_method :stow\nend"
+    assert_equal "::Integer", public_decide(method, [call], P.names_in(PATH, "class Crate\n  private_class_method :stow\nend")).fetch("item")
+    assert_match(/the def of private_class_method at app.models.crate.rb:2 may call/, public_decide(method, [call], P.names_in(PATH, text)).fetch("item"))
+  end
+
   # Another class can hold the name that a macro takes.
   def test_a_handler_named_in_another_class_opens_it
     refute_equal({ "item" => "::Integer" }, decide(method, [call], P.names_in(PATH, "class Shelf\n  OPTS = { with: name }\nend")))

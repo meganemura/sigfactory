@@ -3889,13 +3889,15 @@ def self.check_scripts = @check_scripts
       end.reduce({}, :merge)
     end
 
-    # The public methods of the app's own that take an argument, each as its
-    # name and what it takes.
+    # The methods of the app's own that take an argument and that code outside
+    # the app may run, each as its name and what it takes: the public ones, and
+    # a class's own private ones, since a library's module that goes into the
+    # class, or its block of `included`, calls them on self.
     # @rbs namespaces: Array[Hash[Symbol, untyped]]
     #: (Array[Hash[Symbol, untyped]]) -> Array[[String, Array[[String, String?]]]]
     def self.taking(namespaces)
       methods = namespaces.flat_map { _1.fetch(:defined_methods) } #: Array[Hash[Symbol, untyped]]
-      methods = methods.select { _1.fetch(:visibility).to_s == "public" && !_1.fetch(:parameters).empty? }
+      methods = methods.select { (_1.fetch(:visibility).to_s == "public" || (_1.fetch(:visibility).to_s == "private" && _1.fetch(:singleton))) && !_1.fetch(:parameters).empty? }
       rows = methods.map { |method| [method.fetch(:name).to_s, method.fetch(:parameters).map { |kind, name| [kind.to_s, name&.to_s] }] } #: Array[[String, Array[[String, String?]]]]
       rows.uniq
     end

@@ -3228,7 +3228,8 @@ module Sigfactory
         above unless above.nil? || GIVEN_NAMES.include?(above)
       end
 
-      # The public class methods of the app's own classes and modules, as
+      # The class methods of the app's own classes and modules, private ones
+      # too, since a library's module that goes into the class calls them, as
       # Parameters takes them, named `self.name`. A call reaches one on the
       # class, on a class that inherits it, or on a relation or collection
       # proxy of a model whose class answers the name with it: Active
@@ -3244,7 +3245,7 @@ module Sigfactory
         below = own.to_h { |name| [name, own.select { superclasses(_1).include?(name) }] }
         own.sort.flat_map do |owner|
           namespace_of(owner).defined_methods.filter_map do |method|
-            next unless method.singleton && method.visibility == "public"
+            next unless method.singleton && %w[public private].include?(method.visibility)
 
             name = method.name
             heirs = below.fetch(owner)

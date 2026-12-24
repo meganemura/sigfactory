@@ -344,7 +344,6 @@ module Sigfactory
       end
     end
 
-
     # Whether a type, or one in it, has a self of its own.
     # @rbs type: untyped -- a method type, or a type
     #: (untyped) -> bool

@@ -247,6 +247,8 @@ module Sigfactory
 
       @texts: Hash[String, String]
 
+      @ahead: WrittenFirst?
+
       @code: Assigned::Code
 
       @rows: Hash[[ String, String ], Results::Variable]
@@ -259,8 +261,9 @@ module Sigfactory
       # @rbs facts: Facts
       # @rbs templates: Array[Facts::Template]
       # @rbs replaced: Set[Symbol]?
-      # : (Hash[String, String], Facts, Array[Facts::Template], ?replaced: Set[Symbol]?) -> void
-      def initialize: (Hash[String, String], Facts, Array[Facts::Template], ?replaced: Set[Symbol]?) -> void
+      # @rbs ahead: WrittenFirst? -- which before_action writes a variable, by the def the booted app runs
+      # : (Hash[String, String], Facts, Array[Facts::Template], ?replaced: Set[Symbol]?, ?ahead: WrittenFirst?) -> void
+      def initialize: (Hash[String, String], Facts, Array[Facts::Template], ?replaced: Set[Symbol]?, ?ahead: WrittenFirst?) -> void
 
       # The rounds ask again with the rows and the writes of each round.
       # What the texts say of the renders does not change with them, and to
@@ -307,6 +310,23 @@ module Sigfactory
       # @rbs name: String
       # : (Facts::Template, String) -> [Array[String]?, String?]
       def safe_page: (Facts::Template, String) -> [ Array[String]?, String? ]
+
+      # The other controllers that render the owner's page, or the reason one
+      # may that the facts do not name. A controller finds a page in its own
+      # folder and in those of the classes above it, so one below the owner
+      # may render the page and one above it may not, and the booted app says
+      # which do for an action of the page's name.
+      # @rbs template: Facts::Template
+      # @rbs controller: Facts::Controller
+      # @rbs action: String
+      # @rbs family: Set[String]
+      # : (Facts::Template, Facts::Controller, String, Set[String]) -> (Array[Facts::Controller] | String)
+      def running: (Facts::Template, Facts::Controller, String, Set[String]) -> (Array[Facts::Controller] | String)
+
+      # @rbs owner: String
+      # @rbs path: String
+      # : (String, String) -> String
+      def unrendered: (String, String) -> String
 
       # @rbs controller: Facts::Controller
       # @rbs full: String

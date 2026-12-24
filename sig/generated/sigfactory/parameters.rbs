@@ -49,12 +49,14 @@ module Sigfactory
 
       attr_reader placed(): PlacedArguments::Placed?
 
-      def self.new: (String path, Integer line, String name, String kind, String? receiver, String? receiver_type, Array[String] reached, Array[[ String, String ]] arguments, Hash[String, String] keywords, String? spread, PlacedArguments::Placed? placed) -> instance
-                  | (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[ String, String ]], keywords: Hash[String, String], spread: String?, placed: PlacedArguments::Placed?) -> instance
+      attr_reader gives(): String?
 
-      def self.members: () -> [ :path, :line, :name, :kind, :receiver, :receiver_type, :reached, :arguments, :keywords, :spread, :placed ]
+      def self.new: (String path, Integer line, String name, String kind, String? receiver, String? receiver_type, Array[String] reached, Array[[ String, String ]] arguments, Hash[String, String] keywords, String? spread, PlacedArguments::Placed? placed, String? gives) -> instance
+                  | (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[ String, String ]], keywords: Hash[String, String], spread: String?, placed: PlacedArguments::Placed?, gives: String?) -> instance
 
-      def members: () -> [ :path, :line, :name, :kind, :receiver, :receiver_type, :reached, :arguments, :keywords, :spread, :placed ]
+      def self.members: () -> [ :path, :line, :name, :kind, :receiver, :receiver_type, :reached, :arguments, :keywords, :spread, :placed, :gives ]
+
+      def members: () -> [ :path, :line, :name, :kind, :receiver, :receiver_type, :reached, :arguments, :keywords, :spread, :placed, :gives ]
     end
 
     class Call
@@ -69,8 +71,9 @@ module Sigfactory
       # @rbs keywords: Hash[String, String]
       # @rbs spread: String?
       # @rbs placed: PlacedArguments::Placed? -- what a splat leaves in its place, nil where that is not known
-      # : (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[String, String]], keywords: Hash[String, String], spread: String?, ?placed: PlacedArguments::Placed?) -> void
-      def initialize: (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[ String, String ]], keywords: Hash[String, String], spread: String?, ?placed: PlacedArguments::Placed?) -> void
+      # @rbs gives: String? -- the type of its result, nil where it holds for one overload alone or is not known
+      # : (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[String, String]], keywords: Hash[String, String], spread: String?, ?placed: PlacedArguments::Placed?, ?gives: String?) -> void
+      def initialize: (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[ String, String ]], keywords: Hash[String, String], spread: String?, ?placed: PlacedArguments::Placed?, ?gives: String?) -> void
     end
 
     # The methods a typed call reached. The checkers write the places of a
@@ -93,7 +96,8 @@ module Sigfactory
     #
     # A "published" name is one a `public` or `protected` names, so a call on
     # any receiver may reach the method it makes callable there, nil where
-    # the text does not give it. A "block" name is one a call with no
+    # the text does not give it. A "hides" name is a def of the app's own
+    # that takes the place of `private` or its kind. A "block" name is one a call with no
     # receiver, or on self, writes in a block: the checker reads it on the
     # self of the code around, and instance_eval may run it on another. It
     # is "iterated" where only calls of KEEPERS take the blocks around it,
@@ -516,11 +520,21 @@ module Sigfactory
     # The calls of the name that may reach the method, though the checker
     # does not say what they reach: the receiver has no type, or one that
     # names no class. Ruby matches the arguments before the body runs, so a
-    # call whose arguments do not fit passes nothing.
+    # call whose arguments do not fit passes nothing. A call with no receiver
+    # in a block is one of them too: the checker reads it on the self of the
+    # code around, and the block may run on another object.
     # @rbs method: Method
     # @rbs by_name: Hash[String, Array[Call]]
-    # : (Method, Hash[String, Array[Call]]) -> Array[Call]
-    def self.loose: (Method, Hash[String, Array[Call]]) -> Array[Call]
+    # @rbs names: Names
+    # : (Method, Hash[String, Array[Call]], Names) -> Array[Call]
+    def self.loose: (Method, Hash[String, Array[Call]], Names) -> Array[Call]
+
+    # The lines where a block that may run on another object calls the name on
+    # self.
+    # @rbs bare: String
+    # @rbs names: Names
+    # : (String, Names) -> Set[[String, Integer]]
+    def self.moved_places: (String, Names) -> Set[[ String, Integer ]]
 
     # The same for a private method, which only a call on self reaches, and
     # for initialize, which a new on a value of no known class may run.

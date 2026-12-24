@@ -84,8 +84,8 @@ module Sigfactory
     def self.functions: (String) -> Set[String]?
 
     # The names that the calls of a text make method objects of, nil where one
-    # may be of any name: a call with anything but one literal, or a name of
-    # such a call handed to a send.
+    # may be of any name: a call with anything but one literal, a name of such a
+    # call handed to a send, or a method object of the call itself.
     # @rbs text: String
     # : (String) -> Array[String]?
     def self.objects: (String) -> Array[String]?

@@ -30,8 +30,8 @@ class SelfArgumentsTest < Minitest::Test
     assert_nil carried.("<p><%= method(name).call %></p>")
     assert_equal Set["note", "tell!"], carried.("one.method(:note)", "map(&method(\"tell!\"))")
     assert_equal Set["note", "tell"], carried.("one.public_method(:note)", "one.singleton_method(\"tell\")")
-    ["one.method(\"no\" \"te\")", "one.method(:\"no\#{\"te\"}\")", "one.public_method(*names)", "one.method(\"no\" + \"te\")", "one.send(:method, :note)", "%i[note].map(&one.public_method(:method))\nnames.map(&:method)",
-     "one.public_method([:note].first)", "one.method(Part::WORD)"].each { |text| assert_nil carried.(text), text }
+    ["one.method(\"no\" \"te\")", "one.method(:\"no\#{\"te\"}\")", "one.public_method(*names)", "one.method(\"no\" + \"te\")", "one.send(:method, :note)", "%i[note].map(&one.public_method(:method))", "one.method(:send)", "names.map(&:method)",
+     %(<p>The <%= one.method("no" "te").call %></p>), "one.public_method([:note].first)", "one.method(Part::WORD)"].each { |text| assert_nil carried.(text), text }
     ["Part.instance_method(:note)", "one.method(:note).unbind", "one.method(name)", "one.method name", "one.method(@name)", "refine(String) { import_methods Part }",
      "module Part\n  module_function(*names)\nend", "module Part\n  module_function [:note]\nend", "Part.send(:module_function, :note)",
      "Part.module_eval(\"module_function\")"].each { |text| assert_nil carried.("x = 1", text), text }
