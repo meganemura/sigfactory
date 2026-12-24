@@ -1055,8 +1055,10 @@ module Sigfactory
         reading.fetch([write.path, write.line, write.name], []).any? do |read|
           next false unless cycles.fetch(write.name, Set.new).include?(read)
 
-          row = [*owners, write.owner.to_s].filter_map { decisions[[_1, read]] }.first
-          row.nil? || (row.type.nil? && row.reason == NO_WRITE_TYPED)
+          rows = [*owners, write.owner.to_s].filter_map { decisions.fetch([_1, read], nil) }.first(1)
+          # What a module reads has its row on the classes that hold it.
+          rows = decisions.each_value.select { _1.name == read } if rows.empty?
+          rows.all? { _1.type.nil? && _1.reason == NO_WRITE_TYPED }
         end
       end
     end

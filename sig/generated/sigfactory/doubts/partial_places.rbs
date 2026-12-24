@@ -40,6 +40,9 @@ module Sigfactory
     # The methods that give a view as a value.
     VIEWS: Set[Symbol]
 
+    # The methods that give their receiver to a block.
+    GIVES_SELF: Set[Symbol]
+
     # The renders that do not say what they render.
     attr_reader open: Array[Place]
 
@@ -48,6 +51,9 @@ module Sigfactory
 
     # the views given to one that keeps them nowhere
     @lent: Array[Prism::Node?]
+
+    # the classes of form builders
+    @builders: Set[String?]
 
     # the ones that something other than self runs
     @asked: Array[Place]

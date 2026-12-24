@@ -276,6 +276,8 @@ module Sigfactory
 
       @writers: ViewWriters?
 
+      @layouts: Array[LayoutNames::Found]?
+
       @places: PartialPlaces?
 
       # what each open render may render
@@ -425,6 +427,21 @@ module Sigfactory
       # : (String) -> Array[String]?
       def names_kept: (String) -> Array[String]?
 
+      # What a test of a name calls on it.
+      TESTS: Set[Symbol]
+
+      # Whether a literal in the variable may hold other text by the time it is
+      # rendered: a writer of its name gives one, or it is read anywhere but in
+      # a render and in a test, as `@above << "row"` reads it.
+      # @rbs name: String
+      # : (String) -> bool
+      def changed_elsewhere?: (String) -> bool
+
+      # @rbs tree: Prism::Node
+      # @rbs name: Symbol
+      # : (Prism::Node, Symbol) -> bool
+      def read_elsewhere?: (Prism::Node, Symbol) -> bool
+
       # The names of the partials of the records that an instance variable
       # holds in the views of the place.
       # @rbs owners: Array[String]
@@ -523,15 +540,23 @@ module Sigfactory
       # a render outside an action, as a callback's or a rescue handler's:
       # any controller may name it (`layout`, `render layout:`), and one that
       # inherits it renders it with no site of its own. So its variable is
-      # typed only where every controller of the app of the kind writes the
-      # variable before any action runs (always_entered?), and no render
+      # typed only where every controller that may take the file (layout_users)
+      # writes the variable before any action runs (always_entered?), and no render
       # outside an action and a template can run before that.
       # @rbs template: Facts::Template
       # @rbs name: String
+      # @rbs users: Array[String]
+      # : (Facts::Template, String, Array[String]) -> [Array[String]?, String?]
+      def safe_layout: (Facts::Template, String, Array[String]) -> [ Array[String]?, String? ]
+
+      # The controllers that may take a layout: each of its owner's kind, and
+      # each of the other kind where a text of that kind names the file, or
+      # names a layout by a value. A mailer and a controller look a layout up
+      # in the same folder.
+      # @rbs full: String
       # @rbs owner: String
-      # @rbs mailer: bool
-      # : (Facts::Template, String, String, bool) -> [Array[String]?, String?]
-      def safe_layout: (Facts::Template, String, String, bool) -> [ Array[String]?, String? ]
+      # : (String, String) -> Array[String]
+      def layout_users: (String, String) -> Array[String]
 
       # Whether every request the controller handles writes the variable
       # before its action runs, whatever the action: its initialize does, or

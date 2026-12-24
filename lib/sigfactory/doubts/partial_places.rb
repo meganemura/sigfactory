@@ -29,13 +29,15 @@ module Sigfactory
     ROUTES = %r{\Aconfig/routes(?:\.rb\z|/)} #: Regexp
     # The methods that give a view as a value.
     VIEWS = %i[view_context helpers binding itself].to_set.freeze #: Set[Symbol]
-
+    # The methods that give their receiver to a block.
+    GIVES_SELF = %i[tap then yield_self].to_set.freeze #: Set[Symbol]
 
     # The renders that do not say what they render.
     attr_reader :open #: Array[Place]
 
     # @rbs @named: Hash[String, Array[Place]]
     # @rbs @asked: Array[Place] -- the ones that something other than self runs
+    # @rbs @builders: Set[String?] -- the classes of form builders
     # @rbs @lent: Array[Prism::Node?] -- the views given to one that keeps them nowhere
     # @rbs @handed: Set[String?] -- the classes and modules that give self on, and nil for other code that may give a view on
 
@@ -48,10 +50,12 @@ module Sigfactory
       @asked = []
       @handed = Set.new
       @lent = [] #: Array[Prism::Node?]
+      @builders = Set.new
       texts.sort.each { |path, text| read(Prism.parse(text).value, [], Place.new(path:, owner: nil, def_node: nil, module: false, given: nil)) }
       # A Markdown renderer or a component is asked to `render` too, and runs
       # no template unless it was given a view or a controller.
-      @open += @asked if @handed.any? { _1.nil? || on_view.call(_1) } || (@asked.any? && texts.each_value.any? { OutsideRenders.hands_on?(_1) })
+      @open += @asked.select { @builders.include?(_1.owner) }
+      @open |= @asked if @handed.any? { _1.nil? || on_view.call(_1) } || (@asked.any? && texts.each_value.any? { OutsideRenders.hands_on?(_1) })
     end
 
     # The places that spell the partial's name: each that renders by it, and
@@ -124,6 +128,8 @@ module Sigfactory
         written = node.constant_path.slice
         nesting = [*nesting, written.start_with?("::") ? written : "#{nesting.last}::#{written}"]
         place = place.with(owner: nesting.last, def_node: nil, module: node.is_a?(Prism::ModuleNode))
+        # Rails gives a form builder the view of its form.
+        @builders << nesting.last if (node.is_a?(Prism::ClassNode) && node.superclass&.slice.to_s.end_with?("FormBuilder")) || written.end_with?("FormBuilder")
       when Prism::DefNode
         place = place.with(def_node: node)
         # Rails hands the view to an object that a page renders.
@@ -135,6 +141,8 @@ module Sigfactory
       when Prism::CallNode
         read_call(node, place)
         @lent << lent(node)
+        # `tap { |view| }` names self with no self in the text.
+        @handed << place.owner if GIVES_SELF.include?(node.name) && node.block && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
         @handed << nil if VIEWS.include?(node.name) && @lent.none? { _1.equal?(node) } && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
       when Prism::SelfNode
         @handed << place.owner if @lent.none? { _1.equal?(node) }

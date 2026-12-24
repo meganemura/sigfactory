@@ -43,6 +43,18 @@ class PartialPlacesTest < Minitest::Test
     OPEN.each { |body| assert_equal IN_ROWS, places("row", helper(body)), body }
   end
 
+  def test_who_has_the_view_with_no_self_in_the_text
+    kept = "class KeptRow\n  def show(name) = @page.render(name)\nend\n"
+    own = [["::KeptRow", :show, false]]
+    assert_empty places("row", kept)
+    ["tap { |page| KeptRow.new(page) }", "self.then { KeptRow.new(it) }", "yield_self(&KeptRow)"].each { |body| assert_equal own, places("row", kept + helper(body)), body }
+    ["given.tap { |page| KeptRow.new(page) }", "given.then { 1 }"].each { |body| assert_empty places("row", kept + helper(body)), body }
+    # Rails gives a form builder a view, and what another class asks to render has none.
+    builder = "class RowBuilder < ActionView::Helpers::FormBuilder\n  def row(name) = @template.render(name)\nend\n"
+    assert_equal [["::RowBuilder", :row, false]], places("row", builder)
+    assert_equal [["::RowBuilder", :row, false]], places("row", builder + kept)
+  end
+
   def test_a_render_that_another_object_is_asked_counts_where_a_view_is_given_on
     ASKED.each do |body|
       assert_empty places("row", helper(body)), body

@@ -843,7 +843,7 @@ module Sigfactory
       def names_kept(name)
         nodes = [*@texts.values, *@templates.map { _1.code.to_s }].select { _1.include?(name) }.flat_map { Assigned::Code.write_nodes(Prism.parse(_1).value) }
         nodes = nodes.select { Assigned::Code.written_names([_1]).include?(name.to_sym) }
-        return if nodes.empty?
+        return if nodes.empty? || changed_elsewhere?(name)
 
         nodes.flat_map do |node|
           value = node.value if node.is_a?(Prism::InstanceVariableWriteNode) || node.is_a?(Prism::InstanceVariableOrWriteNode)
@@ -851,6 +851,48 @@ module Sigfactory
           text = value && PartialPlaces.literal(value) or return
           text.empty? ? [] : [PartialPlaces.name(text)]
         end
+      end
+
+      # What a test of a name calls on it.
+      TESTS = %i[nil? present? blank? ! == !=].to_set.freeze #: Set[Symbol]
+
+      # Whether a literal in the variable may hold other text by the time it is
+      # rendered: a writer of its name gives one, or it is read anywhere but in
+      # a render and in a test, as `@above << "row"` reads it.
+      # @rbs name: String
+      #: (String) -> bool
+      def changed_elsewhere?(name)
+        bare = Regexp.escape(name.delete_prefix("@"))
+        [*@texts.values, *@templates.map { _1.code.to_s }].any? do |text|
+          next false unless text.include?(name.delete_prefix("@"))
+          next true if text.scrub.match?(/\battr(?:_accessor|_writer)?\b[^\n]*\b#{bare}\b/)
+
+          text.include?(name) && read_elsewhere?(Prism.parse(text).value, name.to_sym)
+        end
+      end
+
+      # @rbs tree: Prism::Node
+      # @rbs name: Symbol
+      #: (Prism::Node, Symbol) -> bool
+      def read_elsewhere?(tree, name)
+        known = [] #: Array[Prism::Node?]
+        nodes = [tree] #: Array[Prism::Node]
+        while (node = nodes.pop)
+          case node
+          when Prism::CallNode
+            known << node.receiver if TESTS.include?(node.name)
+            if PartialPlaces::RENDERS.include?(node.name)
+              given = node.arguments&.arguments || []
+              known.concat(given)
+              given.each { |one| one.elements.each { known << _1.value } if one.is_a?(Prism::KeywordHashNode) }
+            end
+          when Prism::IfNode, Prism::UnlessNode then known << node.predicate
+          when Prism::AndNode then known << node.left
+          when Prism::InstanceVariableReadNode then return true if node.name == name && known.none? { _1.equal?(node) }
+          end
+          nodes.concat(node.compact_child_nodes)
+        end
+        false
       end
 
       # The names of the partials of the records that an instance variable
