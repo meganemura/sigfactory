@@ -2778,6 +2778,9 @@ end
 
     # One walk of one text.
     class Walk
+      # The calls whose block runs on a class or a module.
+      CLASS_BLOCKS = [*HOOKS, *AT_LOAD, :module_eval, :class_exec, :module_exec].freeze #: Array[Symbol]
+
       # @rbs @path: String
       # @rbs @tables: Hash[Symbol, Prism::ArrayNode]
       # @rbs @found: Array[Definition]
@@ -2796,6 +2799,8 @@ end
       # @rbs @pathed: Integer
       # @rbs @scopes: Integer
       # @rbs @body: bool
+      # @rbs @class_blocks: Hash[Prism::Node, bool]
+      # @rbs @runs_on_class: bool
       # @rbs @keys: Set[Integer]
       # The tree of the walk, and the lists its splats hand on (attribute_lists).
       # @rbs @root: Prism::Node?
@@ -2836,6 +2841,9 @@ end
         # Whether self is the class or module whose body is innermost, as
         # in a body inside a block, which still opens that class.
         @body = false
+        blocks = {} #: Hash[Prism::Node, bool]
+        @class_blocks = blocks.compare_by_identity
+        @runs_on_class = false
         @keys = Set.new
         @aliases = aliases
         # What the aliases say of each name the file calls: a name with
@@ -2997,6 +3005,7 @@ end
           receiver = node.receiver
           arguments = node.arguments
           block = node.block
+          @class_blocks[block] = true if block && (CLASS_BLOCKS.include?(node.name) || (%i[new define].include?(node.name) && %w[Class Module Struct Data].include?(receiver&.slice&.delete_prefix("::"))))
           if Redefined::HOOKS.include?(node.name) && block && !receiver
             # A concern runs the block of class_methods once, in the module
             # that it keeps under this name.
@@ -3094,10 +3103,11 @@ end
             return
           end
         when Prism::BlockNode, Prism::LambdaNode
-          body = @body
+          body, runs_on_class = @body, @runs_on_class
           @body = false
+          @runs_on_class = @class_blocks.key?(node)
           node.compact_child_nodes.each { visit(_1, scope.with(settled: false)) }
-          @body = body
+          @body, @runs_on_class = body, runs_on_class
           return
         end
         node.compact_child_nodes.each { visit(_1, scope) }
@@ -3127,12 +3137,14 @@ end
         # definers still put a method ahead of its class's: a singleton
         # method, a module it extends, or a string it runs.
         name = Redefined::SAME_AS.fetch(name, name)
-        # A block in a class body may run on an object, as a callback's does,
-        # and the text does not say which blocks do.
-        lent = on_self && !scope.instance && !scope.settled && !@body && @def.nil? && !scope.nesting.empty?
-        if on_self && (scope.instance || lent) && OBJECT_DEFINERS.include?(name)
+        # A block in a class body may run on an object of the class, as a
+        # callback's does, and the text does not say which blocks do, but for
+        # those that Rails and Ruby run on a class.
+        around = scope.nesting.reverse.find { _1 != Redefined::ANY } if on_self && !scope.instance && !scope.settled && !@body && @def.nil? && !@runs_on_class
+        if on_self && (scope.instance || around) && OBJECT_DEFINERS.include?(name)
           first = %i[define_singleton_method].include?(name) ? names(arguments.first, scope) : nil
-          add(node, scope, Redefined.here(scope.nesting)&.then { @hierarchy.descendants(_1) }, false, first, "#{name} on the object")
+          home = around ? [around] : scope.nesting
+          add(node, scope, Redefined.here(home)&.then { @hierarchy.descendants(_1) }, false, first, "#{name} on the object")
         end
         return if on_self && scope.instance
 
