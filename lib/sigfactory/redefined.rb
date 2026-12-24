@@ -500,11 +500,11 @@ module Sigfactory
       # A gem's executable by literal names is settled only where nothing
       # may give Gem another bin_path.
       # The names of each prepend say whether that one may.
-      named = prepended(found, prepends, hierarchy)
+      named = handed_blocks(found, prepends, hierarchy, trees)
       if gem_bin_reopened?(named, trees)
         places = found.to_set { [_1.path, _1.offset] }
         found.concat(runners(trees, templates, aliases:, procs:, gem_bin: false).reject { places.include?([_1.path, _1.offset]) })
-        named = prepended(found, prepends, hierarchy)
+        named = handed_blocks(found, prepends, hierarchy, trees)
       end
       [named, aliases, wild]
     end
@@ -564,6 +564,57 @@ module Sigfactory
     # @rbs found: Array[Definition]
     #: (Definition, Array[Definition]) -> Definition?
     def self.other(mine, found) = found.find { |each| !each.equal?(mine) && same?(mine, each) && !before?(each, mine) }
+
+    # What ends the label of a call that runs a block it is handed as the
+    # body of a class or an object (`Order.class_eval(&body)`).
+    HANDED = "a block it is passed" #: String
+
+    # The definitions with the names of each prepend (prepended), and those
+    # of each call that runs a block it is handed. Such a block is one that a
+    # text writes, or the lambda of one, so it defines no name but those that
+    # a block of the texts defines, each of which is one of the definitions
+    # already. A symbol handed as a block calls the method of its name, which
+    # BlockSymbols and proc_symbol read, and a method object keeps its own
+    # self. What a library writes in a block of its own is the library's
+    # code, as what it does with a class it is handed.
+    #
+    # A block may prepend a module, whose names wait for the names here, so
+    # both are read again until neither gains one.
+    # @rbs found: Array[Definition]
+    # @rbs prepends: Array[[Definition, Array[String]?]]
+    # @rbs hierarchy: Hierarchy
+    # @rbs trees: Array[[String, Prism::Node]]
+    #: (Array[Definition], Array[[Definition, Array[String]?]], Hierarchy, Array[[String, Prism::Node]]) -> Array[Definition]
+    def self.handed_blocks(found, prepends, hierarchy, trees)
+      return prepended(found, prepends, hierarchy) if found.none? { _1.label.end_with?(HANDED) }
+
+      blocks = trees.to_h { |path, tree| [path, run_later(tree) + evaluated(tree)] }
+      names = [] #: Array[String | Regexp]
+      loop do
+        named = prepended(found.map { _1.label.end_with?(HANDED) ? _1.with(names:) : _1 }, prepends, hierarchy)
+        held = named.select { |each| !each.label.end_with?(HANDED) && blocks.fetch(each.path, []).any? { |range| range.cover?(each.offset) } }
+        return prepended(found, prepends, hierarchy) if held.any? { _1.names.nil? }
+
+        more = names | held.flat_map { _1.names || [] }
+        return named if more.size == names.size
+
+        names = more
+      end
+    end
+
+    # The places of the strings that a text runs as code, whose blocks no
+    # other reader places.
+    # @rbs tree: Prism::Node
+    #: (Prism::Node) -> Array[Range[Integer]]
+    def self.evaluated(tree)
+      nodes = [tree] #: Array[Prism::Node]
+      nodes.filter_map do |node|
+        nodes.concat(node.compact_child_nodes)
+        node.location.start_offset...node.location.end_offset if node.is_a?(Prism::CallNode) && node.arguments && (ClosedWorld::STRING_EVALS + SENDS).include?(node.name)
+      end
+    end
+    private_class_method :evaluated
+    private_class_method :handed_blocks
 
     # The definitions with the names of each prepend: the instance methods
     # the texts define on the module it names, or any name where it names
@@ -3104,7 +3155,7 @@ end
             inner = nesting + [entry(owners)]
             # A block it is passed (`&blk`) is written elsewhere, and its defs
             # define on the receiver any name.
-            add(node, scope, owners, nil, nil, "#{called} of a block it is passed") if block.is_a?(Prism::BlockArgumentNode)
+            add(node, scope, owners, nil, nil, "#{called} of #{Redefined::HANDED}") if block.is_a?(Prism::BlockArgumentNode)
             visit(block, scope.with(nesting: inner, singleton: side, settled: false, instance: false, own: nil, space: "module"))
             return
           end
@@ -3119,7 +3170,7 @@ end
           end
           # `Class.new(Box, &body)` gives a class below Box any method.
           if block.is_a?(Prism::BlockArgumentNode) && node.name == :new && (made = made_from(node, scope)) && made != Redefined::MADE
-            add(node, scope, made == Redefined::ANY ? nil : made.split("|"), false, nil, "a class made with a block it is passed")
+            add(node, scope, made == Redefined::ANY ? nil : made.split("|"), false, nil, "a class made with #{Redefined::HANDED}")
           end
           # The block of `Class.new(Box)` runs on a class below Box, and one
           # that makes a class from nothing on no class that a text names.
