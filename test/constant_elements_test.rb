@@ -60,6 +60,40 @@ class ConstantElementsTest < Minitest::Test
     assert_equal PLAIN, type("name.constantize.where", answered: ->(name, *) { name == "where" })
   end
 
+  CLASSES = "class Shop\n  class Crate\n  end\n  class Note\n  end\nend\n"
+
+  # The type of a list of classes, or of objects, where the booted app holds
+  # these in it.
+  def of(value, held, *texts, answered: ->(*) { false })
+    texts = ["class Shop\n  KINDS = #{value}\nend\n", CLASSES, *texts].each_with_index.to_h { |text, index| ["lib/#{index}.rb", text] }
+    Sigfactory::LiteralConstants.types(texts, answered:, readable: %w[Shop::KINDS], elements: { "Shop::KINDS" => held })["Shop::KINDS"]
+  end
+
+  def test_a_list_of_classes_and_one_of_objects
+    crate, note = "singleton(::Shop::Crate)", "singleton(::Shop::Note)"
+    both = %w[singleton(Shop::Crate) singleton(Shop::Note)]
+    assert_equal "::Array[#{crate}]", of("[Crate]", both.first(1))
+    assert_equal "::Array[(#{crate} | #{note})]", of("[Crate, Shop::Note]", both)
+    assert_equal "::Hash[untyped, (#{crate} | nil)]".sub("(#{crate} | nil)", "#{crate}?"), of("{ a: Crate, b: nil }", both.first(1))
+    assert_equal "::Array[(::String | #{crate})]", of("[\"a\", Crate]", both.first(1))
+    assert_equal "::Array[::Shop::Crate]", of("[Crate.new, Crate.new]", %w[Shop::Crate])
+    assert_equal "::Array[singleton(::Timeout::Error)]", of("[Timeout::Error]", %w[singleton(Timeout::Error)])
+  end
+
+  def test_a_list_of_classes_that_another_run_may_fill_otherwise
+    held = %w[singleton(Shop::Crate)]
+    assert_equal PLAIN, of("[Crate]", [])
+    assert_equal PLAIN, of("[Crate]", %w[Shop::Crate])
+    assert_equal PLAIN, of("[Crate, OTHER]", held)
+    assert_equal PLAIN, of("[Crate, find(:note)]", held)
+    assert_equal PLAIN, of("[Crate]", [*held, "singleton(Old::Crate)"])
+    assert_equal PLAIN, of("[Crate]", held, "class Crate\nend\n")
+    assert_equal PLAIN, of("[Crate]", held, "Shop::Crate = pick\n")
+    assert_equal PLAIN, of("[Crate]", held, "Shop::KINDS << 1\n")
+    assert_equal PLAIN, of("[Crate.new]", %w[Shop::Crate], answered: ->(name, *) { name == "new" })
+    assert_equal PLAIN, of("[Crate.build]", %w[Shop::Crate])
+  end
+
   # A constant that reads another has its elements only where the other keeps
   # them.
   def test_a_table_that_adds_to_another

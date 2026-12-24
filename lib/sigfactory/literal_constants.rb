@@ -102,6 +102,8 @@ module Sigfactory
     # What the type of an object made by a class starts with, before the class
     # as the text writes it. The booted app says which class that is.
     MADE = "new " #: String
+    # The same for a class or a module that is an element itself.
+    OF = "class " #: String
 
     EVALS = %i[eval class_eval module_eval instance_eval].freeze #: Array[Symbol]
     # The calls that run a method by the name in their first argument.
@@ -189,7 +191,8 @@ module Sigfactory
     # linked says that some of the texts are run through a link. readable are
     # the paths whose name the booted app shows in no library, so a value of
     # another constant may read one. held has the class of the value of each
-    # constant that the booted app holds. answered says whether a definition
+    # constant that the booted app holds, and elements the classes in each
+    # list and table of those (Facts#held_elements). answered says whether a definition
     # of the texts may answer a name on an object of one of the classes, or
     # on the class itself.
     # @rbs texts: Hash[String, String]
@@ -199,9 +202,10 @@ module Sigfactory
     # @rbs linked: bool
     # @rbs readable: Array[String]
     # @rbs held: Hash[String, String]
+    # @rbs elements: Hash[String, Array[String]]
     # @rbs answered: ^(String, Array[String], bool) -> bool
-    #: (Hash[String, String], ?Array[String], ?Array[String], ?skipped: Array[String], ?linked: bool, ?readable: Array[String], ?held: Hash[String, String], ?answered: ^(String, Array[String], bool) -> bool) -> Hash[String, String]
-    def self.types(texts, templates = [], others = [], skipped: [], linked: false, readable: [], held: {}, answered: ->(_, _, _) { true })
+    #: (Hash[String, String], ?Array[String], ?Array[String], ?skipped: Array[String], ?linked: bool, ?readable: Array[String], ?held: Hash[String, String], ?elements: Hash[String, Array[String]], ?answered: ^(String, Array[String], bool) -> bool) -> Hash[String, String]
+    def self.types(texts, templates = [], others = [], skipped: [], linked: false, readable: [], held: {}, elements: {}, answered: ->(_, _, _) { true })
       none = {} #: Hash[String, String]
       ruby, rest = others.partition { ruby?(_1) }
       trees = texts.transform_values { tree(_1) }
@@ -221,7 +225,7 @@ module Sigfactory
       templates.each { reader.template(_1) }
       rest.each { reader.search(_1) }
       reader.run
-      reader.types(readable, held, answered, templates + rest)
+      reader.types(readable, held, elements, answered, templates + rest)
     end
 
     # Whether Ruby runs the text, whatever its file is called.
@@ -278,6 +282,7 @@ module Sigfactory
       # @rbs @readable: Set[String]
       # @rbs @settled: Hash[String, String?]
       # @rbs @held: Hash[String, String]
+      # @rbs @elements: Hash[String, Array[String]]
       # @rbs @answered: ^(String, Array[String], bool) -> bool
       # The path of the constant whose value is read.
       # @rbs @around: String?
@@ -318,6 +323,7 @@ module Sigfactory
         @readable = Set.new
         @settled = {}
         @held = {}
+        @elements = {}
         @answered = ->(_, _, _) { true }
         @around = nil
         @kept = Set.new
@@ -373,14 +379,16 @@ module Sigfactory
 
       # @rbs readable: Array[String]
       # @rbs held: Hash[String, String]
+      # @rbs elements: Hash[String, Array[String]]
       # @rbs answered: ^(String, Array[String], bool) -> bool
       # @rbs unparsed: Array[String]
-      #: (Array[String], Hash[String, String], ^(String, Array[String], bool) -> bool, Array[String]) -> Hash[String, String]
-      def types(readable, held, answered, unparsed)
+      #: (Array[String], Hash[String, String], Hash[String, Array[String]], ^(String, Array[String], bool) -> bool, Array[String]) -> Hash[String, String]
+      def types(readable, held, elements, answered, unparsed)
         none = {} #: Hash[String, String]
         return none if @unknown || (@passing && @elsewhere)
 
         @held = held
+        @elements = elements
         @answered = answered
         # A method given to an alias is on the value of the other name.
         @writes.each { |write| shared(write.value)&.then { @reopened << _1 if @reopened.include?(write.name) } }
@@ -407,8 +415,14 @@ module Sigfactory
         when Prism::ClassNode, Prism::ModuleNode
           path = Outline.written(node.constant_path)
           # `class A::B` opens A as well, a class or a module and no literal.
-          path ? path.split("::").each { write(_1, opened: true) } : write(nil)
           nesting = nested(nesting, path)
+          if path
+            parts = nesting&.join("::").to_s.split("::")
+            names = path.delete_prefix("::").split("::")
+            names.each_with_index { |name, index| write(name, nil, parts.empty? ? nil : parts[0..index - names.size].to_a.join("::"), opened: true) }
+          else
+            write(nil)
+          end
         when Prism::SymbolNode, Prism::StringNode, Prism::XStringNode
           spell(node.unescaped, key: @keys.include?(node)) unless @known.include?(node)
           define(node.unescaped) if node.is_a?(Prism::SymbolNode) && ARITHMETIC.include?(node.unescaped) && !@known.include?(node)
@@ -1045,9 +1059,10 @@ module Sigfactory
         return unless @kept.include?(name) && !@asked.include?(name)
 
         @asked << name
-        found = @named.fetch(name).map { elements(_1.value) }
+        found = @named.fetch(name).map { |write| elements(write.value)&.map { of_class(_1, write.path) } }
         @asked.delete(name)
-        found.include?(nil) ? nil : found.compact.flatten
+        all = found.include?(nil) ? [nil] : found.flatten
+        all.include?(nil) ? nil : all.compact
       end
 
       #: (Prism::Node?) -> Array[String]?
@@ -1066,14 +1081,39 @@ module Sigfactory
         found.filter_map(&:itself) unless found.nil? || found.include?(nil)
       end
 
-      # The type of one element. The class of an object that `new` makes is
-      # known for a constant alone, by what the booted app holds.
+      # The type of one element. What a class is, and the class of an object
+      # that `new` makes, is what the booted app holds (of_class): here it is
+      # the name that the text writes, after OF or MADE.
       #: (Prism::Node) -> String?
       def element(node)
         return "nil" if node.is_a?(Prism::NilNode)
 
-        type = type(node)
-        type unless type&.start_with?(MADE)
+        found = type(node) and return found
+        written = Outline.written(node)
+        "#{OF}#{written}" if written
+      end
+
+      # The type of an element whose class the text only names, by the one
+      # class of that name that the booted app holds in the list or the table,
+      # nil where it holds none or two, or where the texts have another class
+      # that the name may stand for in a boot that loads them in another order.
+      # @rbs element: String
+      # @rbs path: String?
+      #: (String, String?) -> String?
+      def of_class(element, path)
+        itself = element.start_with?(OF)
+        return element unless itself || element.start_with?(MADE)
+
+        written = element.delete_prefix(itself ? OF : MADE).delete_prefix("::")
+        names = @elements.fetch(path.to_s) { [] }.map { itself ? _1[/\Asingleton\((.+)\)\z/, 1] : _1 }
+        found = names.select { "::#{_1}".end_with?("::#{written}") }
+        name = found.first
+        last = written.split("::").last.to_s
+        return if name.nil? || found.size > 1 || !one_class?(last)
+        return if @named.fetch(last) { [] }.any? { _1.path.nil? || (_1.path != name && "::#{_1.path}".end_with?("::#{written}")) }
+        return "singleton(::#{name})" if itself
+
+        "::#{name}" unless @answered.call("new", [name], true)
       end
 
       #: (Prism::Node?) -> bool

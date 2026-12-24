@@ -100,6 +100,9 @@ module Sigfactory
     # as the text writes it. The booted app says which class that is.
     MADE: String
 
+    # The same for a class or a module that is an element itself.
+    OF: String
+
     EVALS: Array[Symbol]
 
     # The calls that run a method by the name in their first argument.
@@ -212,7 +215,8 @@ module Sigfactory
     # linked says that some of the texts are run through a link. readable are
     # the paths whose name the booted app shows in no library, so a value of
     # another constant may read one. held has the class of the value of each
-    # constant that the booted app holds. answered says whether a definition
+    # constant that the booted app holds, and elements the classes in each
+    # list and table of those (Facts#held_elements). answered says whether a definition
     # of the texts may answer a name on an object of one of the classes, or
     # on the class itself.
     # @rbs texts: Hash[String, String]
@@ -222,9 +226,10 @@ module Sigfactory
     # @rbs linked: bool
     # @rbs readable: Array[String]
     # @rbs held: Hash[String, String]
+    # @rbs elements: Hash[String, Array[String]]
     # @rbs answered: ^(String, Array[String], bool) -> bool
-    # : (Hash[String, String], ?Array[String], ?Array[String], ?skipped: Array[String], ?linked: bool, ?readable: Array[String], ?held: Hash[String, String], ?answered: ^(String, Array[String], bool) -> bool) -> Hash[String, String]
-    def self.types: (Hash[String, String], ?Array[String], ?Array[String], ?skipped: Array[String], ?linked: bool, ?readable: Array[String], ?held: Hash[String, String], ?answered: ^(String, Array[String], bool) -> bool) -> Hash[String, String]
+    # : (Hash[String, String], ?Array[String], ?Array[String], ?skipped: Array[String], ?linked: bool, ?readable: Array[String], ?held: Hash[String, String], ?elements: Hash[String, Array[String]], ?answered: ^(String, Array[String], bool) -> bool) -> Hash[String, String]
+    def self.types: (Hash[String, String], ?Array[String], ?Array[String], ?skipped: Array[String], ?linked: bool, ?readable: Array[String], ?held: Hash[String, String], ?elements: Hash[String, Array[String]], ?answered: ^(String, Array[String], bool) -> bool) -> Hash[String, String]
 
     # Whether Ruby runs the text, whatever its file is called.
     # : (String) -> bool
@@ -293,6 +298,8 @@ module Sigfactory
 
       @held: Hash[String, String]
 
+      @elements: Hash[String, Array[String]]
+
       @answered: ^(String, Array[String], bool) -> bool
 
       @around: String?
@@ -331,10 +338,11 @@ module Sigfactory
 
       # @rbs readable: Array[String]
       # @rbs held: Hash[String, String]
+      # @rbs elements: Hash[String, Array[String]]
       # @rbs answered: ^(String, Array[String], bool) -> bool
       # @rbs unparsed: Array[String]
-      # : (Array[String], Hash[String, String], ^(String, Array[String], bool) -> bool, Array[String]) -> Hash[String, String]
-      def types: (Array[String], Hash[String, String], ^(String, Array[String], bool) -> bool, Array[String]) -> Hash[String, String]
+      # : (Array[String], Hash[String, String], Hash[String, Array[String]], ^(String, Array[String], bool) -> bool, Array[String]) -> Hash[String, String]
+      def types: (Array[String], Hash[String, String], Hash[String, Array[String]], ^(String, Array[String], bool) -> bool, Array[String]) -> Hash[String, String]
 
       # nesting is the names of the classes and modules around the node, nil
       # where a constant written there has no path the text settles.
@@ -585,10 +593,20 @@ module Sigfactory
       # : (Prism::Node?) -> Array[String]?
       def elements: (Prism::Node?) -> Array[String]?
 
-      # The type of one element. The class of an object that `new` makes is
-      # known for a constant alone, by what the booted app holds.
+      # The type of one element. What a class is, and the class of an object
+      # that `new` makes, is what the booted app holds (of_class): here it is
+      # the name that the text writes, after OF or MADE.
       # : (Prism::Node) -> String?
       def element: (Prism::Node) -> String?
+
+      # The type of an element whose class the text only names, by the one
+      # class of that name that the booted app holds in the list or the table,
+      # nil where it holds none or two, or where the texts have another class
+      # that the name may stand for in a boot that loads them in another order.
+      # @rbs element: String
+      # @rbs path: String?
+      # : (String, String?) -> String?
+      def of_class: (String, String?) -> String?
 
       # : (Prism::Node?) -> bool
       def frozen?: (Prism::Node?) -> bool
