@@ -19,6 +19,7 @@ class ListPrependsTest < Minitest::Test
     names = [home].compact; names = names.uniq; names.prepend(item)
     names = []; [1].each { names.prepend(item) }
     home.prepend(item, partial: "orders/order")
+    [1].map { next home }.prepend(item)
     home.prepend("orders", item)
     home.prepend(item, :orders)
     +"a".prepend(item)
@@ -34,6 +35,9 @@ class ListPrependsTest < Minitest::Test
     names = [home]; binding.local_variable_set(:names, home); names.prepend(item)
     (home).prepend(item)
     home.itself.prepend(item)
+    [1].map { break home }.prepend(item)
+    [2, 1].sort_by { |each| break home if each }.prepend(item)
+    names = [1].collect { break home }; names.prepend(item)
     home.prepend(item, item)
     home.then { _1.prepend(item) }
     home.freeze.prepend(item) rescue Class.new.prepend(item)
