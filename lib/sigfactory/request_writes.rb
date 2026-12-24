@@ -195,8 +195,8 @@ module Sigfactory
     # with what it hands them to, by the digest of the body. Another body
     # counts as any place does.
     REVIEWED = {
-      # Its filter fills a new hash (Sentry::DataCollection::KeyValueCollection#filter).
-      "Sentry::Rails::ControllerTransaction#sentry_around_action@0" => %w[c583991ecfa7c3d232598f105083262b44bc5d87c14365a13da2474b5854dadb]
+      # Its filter fills a new hash (Sentry::DataCollection::KeyValueCollection#filter), in 7.0.0 and in 7.3.0, whose bodies differ in `rescue nil` alone.
+      "Sentry::Rails::ControllerTransaction#sentry_around_action@0" => %w[56ecffb9dcaeb6aa37cd1adf3f9a41367eded4e3cd73beb4ca762a0dd547f0ad c583991ecfa7c3d232598f105083262b44bc5d87c14365a13da2474b5854dadb]
     }.freeze #: Hash[String, Array[String]]
 
     # Each key that a file of a library may write, with the place, or ANY
