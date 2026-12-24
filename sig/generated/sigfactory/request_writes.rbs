@@ -84,6 +84,9 @@ module Sigfactory
 
     ENGINES: Regexp
 
+    # The calls that give a class a method of the name they are handed.
+    DEFINERS: Set[Symbol]
+
     SENDS: Set[Symbol]
 
     # The calls on the parameters that change none of them. What a call
@@ -111,6 +114,9 @@ module Sigfactory
     TESTED: Regexp
 
     STUBS: Set[Symbol]
+
+    # The calls of a test library that take a method's name as the key of what it gives.
+    STUBBED: Set[Symbol]
 
     # The calls that give a String on any receiver.
     TEXTS: Set[Symbol]
@@ -192,6 +198,12 @@ module Sigfactory
     # @rbs node: Prism::SymbolNode | Prism::StringNode
     # : (Prism::SymbolNode | Prism::StringNode) -> bool
     def names_request?: (Prism::SymbolNode | Prism::StringNode) -> bool
+
+    # Whether the name gives a class another reader of the request, or a
+    # controller another request while a test runs.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def reads_request?: (Prism::Node) -> bool
 
     # Whether a call gives a controller another request, or hands on or
     # changes the whole env of one.
@@ -352,6 +364,11 @@ module Sigfactory
     # @rbs text: String
     # : (Prism::Node, String) -> bool
     def named?: (Prism::Node, String) -> bool
+
+    # Whether a pair is one of a stub: `controller.stubs(params: { id: 1 })`.
+    # @rbs pair: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def stubbed?: (Prism::Node?) -> bool
 
     # Whether the place only reads the parameters that the node gives.
     # @rbs node: Prism::Node

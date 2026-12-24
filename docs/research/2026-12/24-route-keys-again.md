@@ -14,10 +14,23 @@ The query and the body do not count, since a key of the path wins over both.
 
 It takes for granted what the types of other values of a library do: no code replaces a library's value under a hidden name.
 
-## Two ways in that spell no name
+## Ways in that name no parameters
 
-- `constraints(->(given, request) { given[:id] = 1 })` gets the Hash of the path itself. Rails looks at how many arguments the constraint takes, so the boot side does too, and gives no key where one takes two.
-- A test of `ActionController::TestCase` hands its action the path's keys with no router. `params: { id: [1] }` stays a list there, and a `to_param` of the app can give a number. The keys given such a value stay untyped.
+The first draft asked only for the names above, and an attack found 20 forms that go around them.
+They fall into five groups, and each group is now a question of its own.
+
+- **Code in a string.** `eval("given = params; given[:id] = 1")` holds the word without a call beside it. Any string that holds the word and a sign of code counts.
+- **Another request, or another env.** `controller.request = other` and `request.env.replace(other)` name no parameters. A writer of the request counts, and so does an env that is used in any way but by one key that the text spells.
+- **No route at all.** `GoodsController.action(:show)`, routes drawn after the boot, and `GoodsController.new` run an action or a reader with no path. Each of them counts. A view can be rendered with no request too, as `GoodsController.render(:show)` and a broadcast do, and that is plain code. So a method that a view may run holds no key: what `helper_method` names, what a view calls on its controller, the layout, and the methods that a library calls by name.
+- **The reader itself.** A text that opens, refines, or hands on `ActionController::Parameters` or `ActiveSupport::HashWithIndifferentAccess` counts. Asking for the class, or making an object of it, does not.
+- **A controller test.** `ActionController::TestCase` hands its action the path's keys with no router, and a list stays a list there. The draft listed what gives a list, and `"1 2".scan(/\d/)`, `1 == 1`, and the parameter of a helper were not on the list. Now the test has to show that the value ends as one `String`: a literal, an id, a column that holds a `String`, `to_s`, or a name whose every value is one of these.
+
+Two more stay on the side of the booted app.
+`constraints(->(given, request) { given[:id] = 1 })` gets the Hash of the path itself, and Rails looks at how many arguments the constraint takes, so no key is given where one takes two.
+A template that the app reads from a file of data can hold any code, so a text that names Action View's templates or resolvers, or that runs a string which is not written there, counts as well.
+
+The older rule on the files of the controllers held every read of an application back for one line, `Current.request = request` in a concern.
+The question to all texts takes its place, since it finds every write that the older rule found and says which key it is for.
 
 ## A trap in the probes
 

@@ -71,6 +71,8 @@ module Sigfactory
     # The calls that run a text, and the classes that make code of one.
     EVALS = %i[eval instance_eval class_eval module_eval].to_set.freeze #: Set[Symbol]
     ENGINES = /\A(?:::)?(?:ERB|Erubi::Engine|Erubi|ActionView::\S+)\z/ #: Regexp
+    # The calls that give a class a method of the name they are handed.
+    DEFINERS = %i[define_method define_singleton_method alias_method attr attr_reader attr_accessor attr_writer delegate].to_set.freeze #: Set[Symbol]
     SENDS = %i[send public_send __send__ method public_method].to_set.freeze #: Set[Symbol]
 
     # The calls on the parameters that change none of them. What a call
@@ -96,6 +98,8 @@ module Sigfactory
     # value in the place of an action is a path.
     TESTED = /ActionController::TestCase|module ActionController\b|[=:>]\s*:controller\b|infer_spec_type_from_file_location!/ #: Regexp
     STUBS = %i[allow expect allow_any_instance_of].to_set.freeze #: Set[Symbol]
+    # The calls of a test library that take a method's name as the key of what it gives.
+    STUBBED = %i[receive receive_messages stubs expects stub].to_set.freeze #: Set[Symbol]
     # The calls that give a String on any receiver.
     TEXTS = %i[to_s to_param join parameterize].to_set.freeze #: Set[Symbol]
 
@@ -185,6 +189,9 @@ module Sigfactory
       when Prism::ConstantReadNode, Prism::ConstantPathNode
         node.name == HEADER_NAME || (HOLDERS.include?(node.name || :"") && !asks_class?(node)) ||
           (node.slice.match?(TEMPLATES) && !@parents[node].is_a?(Prism::ConstantPathNode))
+      # A controller's own reader of its request takes nothing.
+      when Prism::DefNode then node.name == :request && node.receiver.nil? && node.parameters.nil?
+      when Prism::AliasMethodNode then word(node.new_name) == "request"
       when Prism::ModuleNode then node.constant_path.slice.delete_prefix("::") == "ActionView"
       else false
       end
@@ -199,11 +206,27 @@ module Sigfactory
     #: (Prism::SymbolNode | Prism::StringNode) -> bool
     def names_request?(node)
       around = @parents[node]
-      return false if around.is_a?(Prism::AssocNode) && around.key.equal?(node)
+      return false if around.is_a?(Prism::AssocNode) && around.key.equal?(node) && !stubbed?(around)
       return true if REQUESTS.include?(node.unescaped)
+      return reads_request?(node) if node.unescaped == "request"
       return false unless node.unescaped == "env"
 
       around.is_a?(Prism::BlockArgumentNode) || (around.is_a?(Prism::ArgumentsNode) && @parents[around].then { _1.is_a?(Prism::CallNode) && SENDS.include?(_1.name) })
+    end
+
+    # Whether the name gives a class another reader of the request, or a
+    # controller another request while a test runs.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def reads_request?(node)
+      around = @parents[node]
+      call = @parents[around] if around.is_a?(Prism::ArgumentsNode)
+      return DEFINERS.include?(call.name) if call.is_a?(Prism::CallNode) && !STUBBED.include?(call.name)
+      return false unless stubbed?(around)
+
+      top = around #: Prism::Node?
+      top = @parents[top] until top.nil? || @parents[top].is_a?(Prism::StatementsNode)
+      !top.nil? && top.slice.match?(/controller/i)
     end
 
     # Whether a call gives a controller another request, or hands on or
@@ -606,13 +629,22 @@ module Sigfactory
       return true if text.match?(HEADER)
 
       around = @parents[node]
-      return !(around.is_a?(Prism::AssocNode) && around.key.equal?(node)) if NAMES.include?(text)
+      return !(around.is_a?(Prism::AssocNode) && around.key.equal?(node)) || stubbed?(around) if NAMES.include?(text)
       return false unless text.match?(WORD)
 
       call = @parents[around] if around.is_a?(Prism::ArgumentsNode)
       return text.match?(SIGNS) unless call.is_a?(Prism::CallNode)
 
       RUN.include?(call.name) || (text.match?(SIGNS) && !(TITLED.include?(call.name) && call.receiver.nil? && call.block.is_a?(Prism::BlockNode)))
+    end
+
+    # Whether a pair is one of a stub: `controller.stubs(params: { id: 1 })`.
+    # @rbs pair: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def stubbed?(pair)
+      call = pair #: Prism::Node?
+      call = @parents[call] while call && [Prism::AssocNode, Prism::KeywordHashNode, Prism::HashNode, Prism::ArgumentsNode].any? { call.is_a?(_1) }
+      call.is_a?(Prism::CallNode) && STUBBED.include?(call.name)
     end
 
     # Whether the place only reads the parameters that the node gives.

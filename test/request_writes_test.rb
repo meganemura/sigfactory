@@ -137,6 +137,14 @@ class RequestWritesTest < Minitest::Test
 
   # What gives a read another request, or runs it with no route.
   ELSEWHERE = {
+    "a stub of the parameters" => "controller.stubs(params: { id: 1 })",
+    "a stub of the parameters, by RSpec" => "allow(controller).to receive_messages(params: given)",
+    "a stub of the request" => "@controller.stubs(:request).returns(other)",
+    "a stub of the request, by RSpec" => "allow_any_instance_of(GoodsController).to receive(:request).and_return(other)",
+    "a stub of the request, by its key" => "allow(controller).to receive_messages(request: other)",
+    "another reader of the request" => "def request = OTHER",
+    "another reader of the request, by its name" => "define_method(:request) { OTHER }",
+    "another reader of the request, by an alias" => "alias request other",
     "another request" => "controller.request = other",
     "another request, by its other name" => "controller.set_request!(other)",
     "another request, by a name" => "controller.public_send(:request=, other)",
@@ -172,6 +180,9 @@ class RequestWritesTest < Minitest::Test
     "a text that is run as a template" => "ERB.new(source).result(binding)"
   }.freeze
   BESIDE = {
+    "a method that sends a request" => "def request(url) = Net::HTTP.get(url)",
+    "a stub of a client" => "client.expects(:request).returns(one)",
+    "the request of the current user" => "attribute :session, :request\ndelegate :host, to: :request",
     "a class that keeps the request" => "Current.request = request",
     "one header of the env" => "request.env[\"HTTP_USER_AGENT\"].to_s",
     "one header of the env, written" => "request.env[\"devise.mapping\"] = 1",
