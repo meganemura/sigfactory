@@ -3,6 +3,7 @@
 
 require "prism"
 require_relative "../diagnosis"
+require_relative "test_nils"
 
 module Sigfactory
   # What Ruby's own library does and its signatures in RBS leave out, where
@@ -29,9 +30,19 @@ module Sigfactory
   # `(1..).each { |number| number * 2 }`: the signatures take the missing end
   # for a nil that the elements may be. They start at the number.
   #
+  # `TCPServer.new("127.0.0.1", 0)`: the host may be left out in front of the
+  # port, a form the checker cannot read, and the signatures give the `open`
+  # of a socket as the one of a file.
+  #
+  # `def label(size = 1, name)`: the checker reads no such parameter in a
+  # signature either, so it finds that none fits the def.
+  #
   # `Hash.new { |names, id| names[id] = id.to_s }`: the signature gives the
   # block's key the interface of what a hash asks of a key, `hash` and `eql?`,
   # and says nothing of its class.
+  #
+  # `caller_locations(1, 1).first.path`: a place has no path only where no
+  # Ruby code runs below it, and a def is called from some.
   #
   # It is pure: a text and a diagnostic in. It knows Prism and nothing of
   # Steep or files.
@@ -39,6 +50,17 @@ module Sigfactory
     OPEN3 = /\ACannot find compatible overloading of method `(?:capture2e?|capture3|popen2e?|popen3)` of type `singleton\(::Open3\)`/ #: Regexp
     PART = /\AType `\((?:::String \| nil|nil \| ::String)\)` does not have method/ #: Regexp
     MAYBE = /\AType `(?=[^`]*(?:\| nil\b|\(nil \|))\([^`]*\)` does not have method/ #: Regexp
+
+    PARAMETERS = /\AThe method parameter is incompatible with the declaration `\(\*untyped|\AMethod parameters are incompatible with declaration `\(\*untyped/ #: Regexp
+
+    REFUSED = /\A(?:Unexpected positional argument\z|Cannot pass a value of type `|Cannot find compatible overloading of method `(?:open|(?:tc|ud)p_server_(?:sockets|loop))` )/ #: Regexp
+
+    # How many arguments the class takes to make a socket.
+    SOCKETS = { "TCPServer" => 1..2, "TCPSocket" => 2..4, "UNIXServer" => 1..1, "UNIXSocket" => 1..1, "UDPSocket" => 0..1 }.freeze #: Hash[String, Range[Integer]]
+    SERVERS = %i[tcp_server_sockets tcp_server_loop udp_server_sockets udp_server_loop].freeze #: Array[Symbol]
+
+    # What no socket takes.
+    ODD = [Prism::ArrayNode, Prism::HashNode, Prism::SymbolNode, Prism::FloatNode, Prism::SplatNode, Prism::KeywordHashNode, Prism::TrueNode, Prism::FalseNode].freeze #: Array[singleton(Prism::Node)]
 
     KEY = /\A(?:Type `::Hash::_Key` does not have method|Cannot pass a value of type `::Hash::_Key` as an argument)/ #: Regexp
 
@@ -84,9 +106,12 @@ module Sigfactory
     #: (Diagnostic) -> bool
     def known?(diagnostic)
       return true if KEY.match?(diagnostic.message)
-      return false unless [OPEN3, MAYBE, NUMBER].any? { _1.match?(diagnostic.message) }
+      return false unless [OPEN3, MAYBE, NUMBER, PARAMETERS, REFUSED].any? { _1.match?(diagnostic.message) }
 
       program = @trees[diagnostic.path] ||= Prism.parse(@text.call(diagnostic.path) || "").value
+      return last_required?(program, diagnostic) if PARAMETERS.match?(diagnostic.message)
+      return true if REFUSED.match?(diagnostic.message) && socket?(program, diagnostic)
+
       if OPEN3.match?(diagnostic.message)
         way = down(program) { |node| node.is_a?(Prism::CallNode) && node.receiver&.slice&.delete_prefix("::") == "Open3" && at?(node.location, diagnostic) }
         !way.nil? && environment?(way)
@@ -95,8 +120,8 @@ module Sigfactory
         call = way&.last
         call.is_a?(Prism::CallNode) && call.receiver.nil? && !@defines.call(call.name.to_s, nil)
       else
-        way = down(program) { |node| node.is_a?(Prism::CallNode) && at?(node.message_loc, diagnostic) }
-        !way.nil? && (picked?(way, program) || counted?(way) || (PART.match?(diagnostic.message) && part?(way)))
+        way = down(program) { |node| node.is_a?(Prism::CallNode) && at?(TestNils.place(node), diagnostic) }
+        !way.nil? && (picked?(way, program) || counted?(way) || (PART.match?(diagnostic.message) && (part?(way) || caller?(way))))
       end
     end
 
@@ -198,6 +223,32 @@ module Sigfactory
       list.is_a?(Prism::ArrayNode) && list.elements.any? && list.elements.all? { VALUES.include?(_1.class) }
     end
 
+    # Whether the def has a required parameter behind one that it does not
+    # require.
+    # @rbs program: Prism::Node
+    # @rbs diagnostic: Diagnostic
+    #: (Prism::Node, Diagnostic) -> bool
+    def last_required?(program, diagnostic)
+      way = down(program) { |node| node.is_a?(Prism::DefNode) && node.location.start_line <= diagnostic.line && (node.rparen_loc || node.name_loc).end_line >= diagnostic.line }
+      made = way&.last
+      made.is_a?(Prism::DefNode) && !(made.parameters&.posts || []).empty?
+    end
+
+    # Whether the call makes a socket of as many values as Ruby takes for one.
+    # @rbs program: Prism::Node
+    # @rbs diagnostic: Diagnostic
+    #: (Prism::Node, Diagnostic) -> bool
+    def socket?(program, diagnostic)
+      way = down(program) do |node|
+        next false unless node.is_a?(Prism::CallNode) && (owner = node.receiver&.slice&.delete_prefix("::"))
+
+        given = node.arguments&.arguments || [] #: Array[Prism::Node]
+        takes = owner == "Socket" ? (1..2 if SERVERS.include?(node.name)) : (SOCKETS[owner] if %i[new open].include?(node.name))
+        !takes.nil? && takes.cover?(given.size) && given.none? { ODD.include?(_1.class) } && [node, *given].any? { at?(_1.location, diagnostic) }
+      end
+      !way.nil?
+    end
+
     # Whether the call is on a number that an endless range hands a block.
     # @rbs way: Array[Prism::Node]
     #: (Array[Prism::Node]) -> bool
@@ -245,6 +296,17 @@ module Sigfactory
       only = writes.first
       value = only.value if writes.one? && only.is_a?(Prism::ConstantWriteNode)
       value.receiver if value.is_a?(Prism::CallNode) && value.name == :freeze && value.arguments.nil?
+    end
+
+    # Whether the call is on the path of the place that called the method.
+    # @rbs way: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> bool
+    def caller?(way)
+      call = way.last
+      path = call.receiver if call.is_a?(Prism::CallNode)
+      place = path.receiver if path.is_a?(Prism::CallNode) && path.name == :path && path.arguments.nil?
+      list = place.receiver if place.is_a?(Prism::CallNode) && place.name == :first && place.arguments.nil?
+      list.is_a?(Prism::CallNode) && list.name == :caller_locations && list.receiver.nil? && !@defines.call("caller_locations", nil) && !@defines.call("path", "Thread::Backtrace::Location")
     end
 
     # Whether the call is on a part of a URI that a test in front of it rules

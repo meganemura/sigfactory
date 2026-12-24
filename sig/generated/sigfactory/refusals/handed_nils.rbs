@@ -1,0 +1,221 @@
+# Generated from lib/sigfactory/refusals/handed_nils.rb with RBS::Inline
+
+module Sigfactory
+  # The nil that a parameter holds only because a caller's test does not show
+  # in the type of what it hands on:
+  #
+  #     order.merge_into!(others.first) if others.one?
+  #
+  #     def merge_into!(other)
+  #       other.save!
+  #     end
+  #
+  # The type of `other` is what the callers pass, and `others.first` may be
+  # nil by its type. The check knows better where the call is
+  # `others.first.save!` itself, by the test in front of it. So this asks it
+  # just that: `asked` writes the refused call at each caller, on what the
+  # caller hands on, and where the check has nothing left to say of it at any
+  # of them, `edits` writes a value that is no nil in place of the
+  # parameter's reads, and the checker says what is left of its refusals. A
+  # caller without the test keeps the finding, and so does a misspelled call.
+  #
+  # What `initialize` keeps in a variable that nothing else writes is the same
+  # value, so the reads of the variable in the class, and of its
+  # `attr_reader`, are read so too.
+  #
+  # The type of the parameter stays as it is: the test may be one that holds
+  # only while nothing else changes the rows of a table in between.
+  #
+  # It is pure: the app's texts, the parameters' types, the checker's calls,
+  # and its refusals in, the places of each text and what to write there out.
+  # It knows Prism and nothing of Steep or files.
+  class HandedNils
+    # A parameter whose type holds a nil, with its def and the names of the
+    # methods it was refused for.
+    class Taken < Data
+      attr_reader path(): String
+
+      attr_reader name(): String
+
+      attr_reader parameter(): String
+
+      attr_reader index(): Integer?
+
+      attr_reader reads(): Array[Prism::LocalVariableReadNode | Prism::InstanceVariableReadNode | Prism::CallNode]
+
+      attr_reader asks(): Array[String]
+
+      attr_reader refused(): bool
+
+      def self.new: (String path, String name, String parameter, Integer? index, Array[Prism::LocalVariableReadNode | Prism::InstanceVariableReadNode | Prism::CallNode] reads, Array[String] asks, bool refused) -> instance
+                  | (path: String, name: String, parameter: String, index: Integer?, reads: Array[Prism::LocalVariableReadNode | Prism::InstanceVariableReadNode | Prism::CallNode], asks: Array[String], refused: bool) -> instance
+
+      def self.members: () -> [ :path, :name, :parameter, :index, :reads, :asks, :refused ]
+
+      def members: () -> [ :path, :name, :parameter, :index, :reads, :asks, :refused ]
+    end
+
+    # A call written at a caller.
+    class Probe < Data
+      attr_reader path(): String
+
+      attr_reader line(): Integer
+
+      attr_reader ask(): String
+
+      def self.new: (String path, Integer line, String ask) -> instance
+                  | (path: String, line: Integer, ask: String) -> instance
+
+      def self.members: () -> [ :path, :line, :ask ]
+
+      def members: () -> [ :path, :line, :ask ]
+    end
+
+    REFUSED: Regexp
+
+    HANDED: Regexp
+
+    # What each of Ruby's own classes answers and nil does not, for a
+    # parameter that is only handed on. A model's record answers `save`.
+    ANSWERS: Hash[String, String]
+
+    # A method that a call with no argument may be written of.
+    PLAIN: Regexp
+
+    # Names tried for one parameter: the first may be a misspelled one.
+    TRIED: Integer
+
+    @taken: Array[Taken]
+
+    @trees: Hash[String, Prism::Node]
+
+    @models: Set[String]
+
+    @texts: Hash[String, String]
+
+    # Whether the diagnostic may stand on such a nil.
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> bool
+    def self.may?: (Diagnostic) -> bool
+
+    # The parameters that a refusal may stand on, and the ones that may hand
+    # them their nil. models are the names of the
+    # app's models.
+    # @rbs texts: Hash[String, String]
+    # @rbs decided: Array[Parameters::Decision]
+    # @rbs refused: Array[Diagnostic]
+    # @rbs models: Set[String]
+    # : (Hash[String, String], Array[Parameters::Decision], Array[Diagnostic], Set[String]) -> void
+    def initialize: (Hash[String, String], Array[Parameters::Decision], Array[Diagnostic], Set[String]) -> void
+
+    attr_reader taken: Array[Taken]
+
+    # What to write at the callers of the parameter, with the probes there,
+    # and nil where a caller hands on what no test can stand in front of, or
+    # one that the checker did not match to the parameter. The texts are the
+    # ones the calls were found in.
+    # @rbs one: Taken
+    # @rbs calls: Array[Parameters::Call]
+    # : (Taken, Array[Parameters::Call]) -> [Hash[String, Array[FilteredLists::place]], Array[Probe]]?
+    def asked: (Taken, Array[Parameters::Call]) -> [ Hash[String, Array[FilteredLists::place]], Array[Probe] ]?
+
+    # Whether the checker refuses the probe for a nil among these rows.
+    # @rbs probe: Probe
+    # @rbs rows: Array[Diagnostic]
+    # : (Probe, Array[Diagnostic]) -> bool
+    def self.refused?: (Probe, Array[Diagnostic]) -> bool
+
+    # A value that is no nil in place of each read of the parameter, and of
+    # the variable that keeps it.
+    # @rbs one: Taken
+    # : (Taken) -> Array[FilteredLists::place]
+    def self.edits: (Taken) -> Array[FilteredLists::place]
+
+    private
+
+    # @rbs type: String
+    # : (String) -> bool
+    def holds_nil?: (String) -> bool
+
+    # @rbs type: String
+    # : (String) -> bool
+    def solely_nil?: (String) -> bool
+
+    # The methods to ask of the value: one that its class answers for sure,
+    # and else the ones the parameter was refused for.
+    # @rbs type: String
+    # @rbs refused: Array[String]
+    # : (String, Array[String]) -> Array[String]
+    def asks: (String, Array[String]) -> Array[String]
+
+    # @rbs path: String
+    # @rbs rows: Array[Diagnostic]
+    # @rbs nils: Array[Parameters::Decision]
+    # : (String, Array[Diagnostic], Array[Parameters::Decision]) -> Array[Taken]
+    def found_in: (String, Array[Diagnostic], Array[Parameters::Decision]) -> Array[Taken]
+
+    # The place of a parameter that has no default, and `:keyword` for one
+    # that is called by its name.
+    # @rbs node: Prism::DefNode
+    # @rbs name: String
+    # : (Prism::DefNode, String) -> (Integer | :keyword | nil)
+    def placed: (Prism::DefNode, String) -> (Integer | :keyword | nil)
+
+    # The reads of the parameter, and nil where the def gives the name
+    # another value, or reads it in a shape that no expression can take.
+    # @rbs node: Prism::DefNode
+    # @rbs name: String
+    # : (Prism::DefNode, String) -> Array[Prism::LocalVariableReadNode]?
+    def reads: (Prism::DefNode, String) -> Array[Prism::LocalVariableReadNode]?
+
+    # The reads, in the class's body in this file, of the variable that
+    # `initialize` puts the parameter in, where no other code of the app
+    # writes a variable of the name.
+    # @rbs path: String
+    # @rbs owner: String
+    # @rbs node: Prism::DefNode
+    # @rbs name: String
+    # : (String, String, Prism::DefNode, String) -> Array[Prism::InstanceVariableReadNode | Prism::CallNode]
+    def kept: (String, String, Prism::DefNode, String) -> Array[Prism::InstanceVariableReadNode | Prism::CallNode]
+
+    # The bodies of a class in a tree.
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # @rbs owner: String
+    # : (Prism::Node, Array[String], String) -> Array[Prism::Node]
+    def bodies: (Prism::Node, Array[String], String) -> Array[Prism::Node]
+
+    # Each node but what a class or a module inside it holds.
+    # @rbs node: Prism::Node
+    # @rbs &block: (Prism::Node) -> void
+    # : (Prism::Node) { (Prism::Node) -> void } -> void
+    def each: (Prism::Node) { (Prism::Node) -> void } -> void
+
+    # What the callers on one line hand on for the parameter, fewer than the
+    # calls where the line has another call of the name, or where a value may
+    # not say the same when it is read twice.
+    # @rbs one: Taken
+    # @rbs rows: Array[Parameters::Call]
+    # : (Taken, Array[Parameters::Call]) -> Array[Prism::Node]
+    def handed: (Taken, Array[Parameters::Call]) -> Array[Prism::Node]
+
+    # @rbs call: Parameters::Call
+    # : (Parameters::Call) -> Array[Prism::CallNode]
+    def calls_at: (Parameters::Call) -> Array[Prism::CallNode]
+
+    # @rbs value: Prism::Node
+    # : (Prism::Node) -> bool
+    def plain?: (Prism::Node) -> bool
+
+    # @rbs path: String
+    # : (String) -> Prism::Node
+    def tree: (String) -> Prism::Node
+
+    # Each def with the class or module it is written in.
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # @rbs &block: (String, Prism::DefNode) -> void
+    # : (Prism::Node, Array[String]) { (String, Prism::DefNode) -> void } -> void
+    def defs: (Prism::Node, Array[String]) { (String, Prism::DefNode) -> void } -> void
+  end
+end

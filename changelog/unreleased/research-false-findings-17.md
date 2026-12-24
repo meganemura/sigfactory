@@ -1,0 +1,2 @@
+- The skeleton of a class that the text alone shows, as each class of a gem and of a test is, holds the methods that Ruby's `Forwardable` makes: `def_delegators :@log, :info` had `info("sent")` refused as a method the class does not have. The macros of `SingleForwardable` define them on the class itself.
+- `sigfactory check` knows that `file.path` of a local with a new Tempfile is there as long as no line may have deleted the file.

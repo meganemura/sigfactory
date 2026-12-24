@@ -60,9 +60,9 @@ module Sigfactory
     end
 
     # Whether the condition holds where a `&.` in it stands on a nil, with
-    # the receivers of each `&.` whose nil alone settles that, the outer ones
-    # last. With false they are not nil wherever the condition is true, with
-    # true wherever it is false. nil where no `&.` settles it, or where they
+    # the receiver of each `&.` and the call itself, whose nil alone settles
+    # that, the outer ones last. With false they are not nil wherever the
+    # condition is true, with true wherever it is false. nil where no `&.` settles it, or where they
     # do not agree.
     # @rbs condition: Prism::Node
     #: (Prism::Node) -> [bool, Array[Prism::Node]]?
@@ -72,10 +72,10 @@ module Sigfactory
       found = links(condition).filter_map do |link|
         value = value(condition, link)
         receiver = link.receiver
-        [value ? true : false, receiver] if receiver && !UNKNOWN.equal?(value)
-      end #: Array[[bool, Prism::Node]]
+        [value ? true : false, [receiver, link]] if receiver && !UNKNOWN.equal?(value)
+      end #: Array[[bool, Array[Prism::Node]]]
       answers = found.map(&:first).uniq
-      [answers.fetch(0), found.map(&:last)] if answers.size == 1
+      [answers.fetch(0), found.flat_map(&:last)] if answers.size == 1
     end
 
     # The receivers of the value of a `case` that are not nil in a `when`
@@ -87,7 +87,7 @@ module Sigfactory
     def chosen(value, branch)
       return [] if @replaced.include?(:===) || writes?(value) || !branch.conditions.all? { SPELLED.include?(_1.class) }
 
-      links(value).filter_map { |link| link.receiver if value(value, link).nil? }
+      links(value).select { value(value, _1).nil? }.flat_map { |link| [link.receiver, link].compact }
     end
 
     private
