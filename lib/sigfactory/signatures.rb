@@ -759,6 +759,9 @@ module Sigfactory
       Writer.new(facts, declared, outlines, contracts, written:, files: false).guards
     end
 
+    # @rbs!
+    #   self.@reading: [[Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]], Writer]?
+
     # A writer that writes no file, for the questions that `check` asks one
     # after the other of the same facts. Making one takes most of the time of
     # such a question, so the last one answers again while it is given the
