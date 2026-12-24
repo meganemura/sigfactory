@@ -929,6 +929,7 @@ module Sigfactory
     # @rbs @apart: ^(String) -> bool
     # @rbs @takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [String, bool]]
     # @rbs @wants: ^(String, Prism::CallNode, Array[place]) -> Array[[String, bool]]
+    # @rbs @looks: ^(Prism::CallNode) -> bool
     # @rbs @library: ^(String, place, Array[String]?) -> LibraryPlaces::Place?
     # @rbs @told: ^(String, Prism::CallNode, place?) -> bool
     # @rbs @asked: Hash[[String, place, Symbol], Hash[String, bool]]
@@ -965,11 +966,13 @@ module Sigfactory
     # @rbs stored: Stored? -- the variables that keep a parameter of the methods of the same texts
     # @rbs told: ^(String, Prism::CallNode, place?) -> bool -- whether the checker knows a class for the receiver of a call, or for the argument at a place
     # @rbs apart: ^(String) -> bool -- whether a constant is a class of exceptions that a missing method raises none of
-    #: (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool, ?listed: ^(Symbol) -> bool, ?others: Array[String], ?takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [String, bool]], ?wants: ^(String, Prism::CallNode, Array[place]) -> Array[[String, bool]], ?library: ^(String, place, Array[String]?) -> LibraryPlaces::Place?, ?told: ^(String, Prism::CallNode, place?) -> bool, ?stored: Stored?, ?apart: ^(String) -> bool) -> void
-    def initialize(texts, targets, once: ->(_, _) { false }, replaced: ->(_) { false }, listed: replaced, others: [], takes: ->(_, _) { {} }, wants: ->(_, _, _) { [] }, library: ->(_, _, _) {}, told: ->(_, _, _) { false }, stored: nil, apart: ->(_) { false })
+    # @rbs looks: ^(Prism::CallNode) -> bool -- whether a call only looks for its first argument in a hash (PlainHashes)
+    #: (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool, ?listed: ^(Symbol) -> bool, ?others: Array[String], ?takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [String, bool]], ?wants: ^(String, Prism::CallNode, Array[place]) -> Array[[String, bool]], ?library: ^(String, place, Array[String]?) -> LibraryPlaces::Place?, ?told: ^(String, Prism::CallNode, place?) -> bool, ?stored: Stored?, ?apart: ^(String) -> bool, ?looks: ^(Prism::CallNode) -> bool) -> void
+    def initialize(texts, targets, once: ->(_, _) { false }, replaced: ->(_) { false }, listed: replaced, others: [], takes: ->(_, _) { {} }, wants: ->(_, _, _) { [] }, library: ->(_, _, _) {}, told: ->(_, _, _) { false }, stored: nil, apart: ->(_) { false }, looks: ->(_) { false })
       @targets = targets
       @takes = takes
       @wants = wants
+      @looks = looks
       @library = library
       @told = told
       @once = once
@@ -1371,7 +1374,9 @@ module Sigfactory
       places = Needs.handed(call, holds).reject { @told.call(definition.path, call, _1) }
       return Set.new if places.empty?
 
-      @targets.call(definition.path, call).flat_map { |key| places.map { |place| @some.fetch([key, place, reading]) { sometimes_listed(key, place, reading, call) } } }.reduce(Set.new) { |all, each| all | each }
+      # A hash looks for a key by its hash, which a BasicObject has not.
+      found = Set.new(@looks.call(call) && places.include?(0) ? ["hash"] : []) #: Set[String]
+      @targets.call(definition.path, call).flat_map { |key| places.map { |place| @some.fetch([key, place, reading]) { sometimes_listed(key, place, reading, call) } } }.reduce(found) { |all, each| all | each }
     end
 
     # What a parameter is where a call leaves it out, nil where a call may

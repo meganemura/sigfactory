@@ -5564,10 +5564,11 @@ module Sigfactory
 
         own.call(name) || (kinds.call(name) && !writer.declared.module?(name) && outer[name] != "module")
       end #: ^(String) -> bool
-      needs = Needs.new(texts, targets, once:, replaced:, listed: on_lists, others: apart.values, takes:, library:, told:, stored:, apart: apart_from, wants: ->(path, call, spots) { !plain? ? handed.types(path, call, spots) : [] })
       hashes = PlainHashes.new(whole, ->(name) { on_lists.call(name) || replaced.call(name) })
+      looks = ->(call) { hashes.reads?(call) } #: ^(Prism::CallNode) -> bool
+      needs = Needs.new(texts, targets, once:, replaced:, listed: on_lists, others: apart.values, takes:, library:, told:, stored:, apart: apart_from, looks:, wants: ->(path, call, spots) { !plain? ? handed.types(path, call, spots) : [] })
       any = AnyValue.new(needs.methods, targets, everyone: known.everyone, equals: Interfaces.equals(calls, facts.models.map { "::#{_1.name}" }, replaced),
-                                                 narrowed: told, classes: Interfaces.classes(facts.namespaces.map(&:name), replaced), kinds:, looks: ->(call) { hashes.reads?(call) }, library:,
+                                                 narrowed: told, classes: Interfaces.classes(facts.namespaces.map(&:name), replaced), kinds:, looks:, library:,
                                                  landed: ->(key, call, place) { needs.landed(key, call, place) }, listed: on_lists, uses: ->(definition, place) { needs.uses(definition, place) }, stored:)
       only = lambda do |key, place|
         found = methods_of.fetch(key, [])

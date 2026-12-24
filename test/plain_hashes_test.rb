@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "sigfactory/needs"
 require "sigfactory/plain_hashes"
 
 # Whether a read of a hash asks its key for what every object answers alone.
@@ -26,6 +27,13 @@ class PlainHashesTest < Minitest::Test
       "Cart.const_set(:RATES, load)", "Cart.const_set(name, load)", "Cart::RATES.default_proc = proc { _2.size }", "RATES = { a: 1 }.merge(more)", "RATES = books.index_by(&:id)"
     ].each { |text| refute reads?("RATES[key]", "#{HELD}#{text}\n"), text }
     assert reads?("RATES[key]", "#{HELD}class Other\n  RATES = {}\nend\nRATES == 1\n")
+  end
+
+  # A BasicObject has no hash, so the parameter is written as one that has.
+  def test_what_a_key_is_asked_for
+    needs = Sigfactory::Needs.new({ "q.rb" => "class Q\n  def rate(key, other) = RATES[key] + OTHERS[other]\nend\n" }, ->(_, _) { [] }, looks: ->(call) { call.receiver&.slice == "RATES" })
+    assert_equal ["hash"], needs.some("::Q#rate", 0).to_h.values.flat_map(&:to_a).uniq
+    assert_empty needs.some("::Q#rate", 1).to_h.values.flat_map(&:to_a)
   end
 
   def test_a_name_that_the_app_gives_a_method_of_its_own
