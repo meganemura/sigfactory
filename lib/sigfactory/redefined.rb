@@ -485,11 +485,12 @@ module Sigfactory
       hierarchy = Hierarchy.new(trees.map(&:last), handed, blocks: texts.each_value.all? { concern_blocks?(_1) })
       prepends = [] #: Array[[Definition, Array[String]?]]
       assigned = assigned_constants(trees.map(&:last))
+      own = defined_names(trees.map(&:last))
       wild = [] #: Array[String]
       walks = 0
       loop do
         walks += 1
-        found = runners(trees, templates, aliases:, procs:) + unnamed
+        found = runners(trees, templates, aliases:, procs:, own:) + unnamed
         pairs = [] #: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]]
         prepends = []
         trees.each { |path, tree| Walk.new(path, tables, found, hierarchy, nil, aliases, pairs, prepends, assigned, code, macros, handed).visit(tree, Scope.new(nesting: [], singleton: false, settled: true, bound: {}, instance: false, own: nil, space: "module", held: false)) }
@@ -508,7 +509,7 @@ module Sigfactory
       named = prepended(found, prepends, hierarchy)
       if gem_bin_reopened?(named, trees)
         places = found.to_set { [_1.path, _1.offset] }
-        found.concat(runners(trees, templates, aliases:, procs:, gem_bin: false).reject { places.include?([_1.path, _1.offset]) })
+        found.concat(runners(trees, templates, aliases:, procs:, gem_bin: false, own:).reject { places.include?([_1.path, _1.offset]) })
         named = prepended(found, prepends, hierarchy)
       end
       [named, aliases, wild]
@@ -775,16 +776,14 @@ module Sigfactory
     # @rbs aliases: Hash[Symbol | Regexp, Symbol]?
     # @rbs procs: bool
     # @rbs gem_bin: bool
-    #: (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?, ?aliases: Hash[Symbol | Regexp, Symbol]?, ?procs: bool, ?gem_bin: bool) -> Array[Definition]
-    def self.runners(trees, templates, aliases: nil, procs: true, gem_bin: true)
+    # @rbs own: ^(String) -> bool
+    #: (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?, ?aliases: Hash[Symbol | Regexp, Symbol]?, ?procs: bool, ?gem_bin: bool, ?own: ^(String) -> bool) -> Array[Definition]
+    def self.runners(trees, templates, aliases: nil, procs: true, gem_bin: true, own: defined_names(trees.map(&:last)))
       found = [] #: Array[Definition]
       paths = trees.map { |path, _| File.expand_path(path, "/") }
       code = RUNNERS + CODE_RUNNERS + (templates.nil? || !templates.empty? ? TEMPLATE_RUNNERS : [])
-      own = defined_names(trees.map(&:last))
       trees.each do |path, tree|
-        nodes = [tree] #: Array[Prism::Node]
-        nodes.each do |node|
-          nodes.concat(node.compact_child_nodes)
+        Trees.nodes(tree).each do |node|
           # A runner's name made a proc (`each(&:result)`,
           # `:define_method.to_proc.call(Box, :x) { }`) runs it on whatever
           # the proc is called with, any name on any owner.
@@ -949,8 +948,10 @@ module Sigfactory
     # call or the value of a local that is read only as the receiver of
     # calls, where the write is a statement whose value nothing takes. Any
     # other mention, as a subclass, a constant held in a value,
-    # or the class's name in a string or a comment, may hand a template to
-    # any receiver.
+    # or the class's name in a string, may hand a template to
+    # any receiver. The word that opens and closes a heredoc (`<<~ERB`) is no
+    # part of its string and names nothing, and neither does a word in a text
+    # for people or a shell (`step "Style: ERB"`).
     # @rbs trees: Array[[String, Prism::Node]]
     #: (Array[[String, Prism::Node]]) -> Hash[String, Array[Symbol]]?
     def self.templates(trees)
@@ -962,10 +963,12 @@ module Sigfactory
 
         # A comment runs nothing, so a name in one is no use of the class.
         total -= Prism.parse_comments(text).sum { _1.slice.scan(TEMPLATES).size }
+        total -= heredoc_words(tree).sum { _1.scan(TEMPLATES).size } if total.positive? && text.include?("<<")
+        total -= prose(tree, trees).sum { _1.scan(TEMPLATES).size } if total.positive?
         next if total.zero?
 
         seen = 0
-        dropped = dropped_writes(tree)
+        dropped = Trees.once(tree, :dropped_writes) { dropped_writes(tree) }
         locals = [] #: Array[Symbol]
         reads = [] #: Array[[Prism::LocalVariableReadNode, Prism::Node?]]
         stack = [[tree, nil, nil]] #: Array[[Prism::Node, Prism::Node?, Prism::Node?]]
@@ -1001,6 +1004,61 @@ module Sigfactory
       end
       found
     end
+
+    # The words that open and close the heredocs of a text.
+    # @rbs tree: Prism::Node
+    #: (Prism::Node) -> Array[String]
+    def self.heredoc_words(tree)
+      words = [] #: Array[String]
+      nodes = [tree] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        case node
+        when Prism::StringNode, Prism::InterpolatedStringNode, Prism::XStringNode, Prism::InterpolatedXStringNode
+          opening = node.opening_loc&.slice
+          words.push(opening, node.closing_loc&.slice.to_s) if opening&.start_with?("<<")
+        end
+      end
+      words
+    end
+    private_class_method :heredoc_words
+
+    # The strings of a text that name no class: a command for a shell, and a
+    # text for people. A constant's name holds no space, but code can cut one
+    # out of a longer string (`"ERB,Haml".split(",")`), so a text for people
+    # is only what stands as an argument of a call with no receiver whose
+    # method the app does not write (`step "Style: ERB"`, `raise "No ERB"`).
+    # @rbs tree: Prism::Node
+    # @rbs trees: Array[[String, Prism::Node]]
+    #: (Prism::Node, Array[[String, Prism::Node]]) -> Array[String]
+    def self.prose(tree, trees)
+      found = [] #: Array[String]
+      nodes = [tree] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        strings = case node
+                  when Prism::XStringNode, Prism::InterpolatedXStringNode then [node]
+                  when Prism::CallNode
+                    next unless node.receiver.nil? && !EVALS.include?(node.name) && !SENDS.include?(node.name)
+
+                    node.arguments&.arguments || next
+                  else next
+                  end
+        parts = strings.flat_map do |string|
+          case string
+          when Prism::StringNode, Prism::XStringNode then [string.content_loc.slice]
+          when Prism::InterpolatedStringNode, Prism::InterpolatedXStringNode then string.parts.filter_map { _1.content_loc.slice if _1.is_a?(Prism::StringNode) }
+          else []
+          end
+        end
+        parts = parts.select { _1.match?(TEMPLATES) }
+        next if parts.empty? || parts.none? { _1.b.strip.match?(/[^\w:]/n) }
+
+        found.concat(parts) unless node.is_a?(Prism::CallNode) && trees.any? { |_, each| each.slice.match?(/(?:\b(?:def|alias)\s+(?:self\.)?|:["']?)#{Regexp.escape(node.name.name)}(?![\w?!])/) }
+      end
+      found
+    end
+    private_class_method :prose
 
     # The local writes of a text whose own value nothing takes: a statement
     # that is not the last of its body, or any statement at the top of the
@@ -1274,11 +1332,9 @@ module Sigfactory
       named = Set.new #: Set[String]
       open = Set.new #: Set[Symbol]
       trees.each do |_, tree|
-        return {} if computed_proc?(tree, nil, 0, procs) || ComputedNames.runs(tree).any?
+        return {} if computed_proc?(tree, nil, 0, procs) || Trees.once(tree, :runs) { ComputedNames.runs(tree) }.any?
 
-        nodes = [tree] #: Array[Prism::Node]
-        nodes.each do |node|
-          nodes.concat(node.compact_child_nodes)
+        Trees.nodes(tree).each do |node|
           if node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
             # The name of a fold or of to_proc as a value: a method object,
             # an alias, or a send can run it (`names.method(:reduce).call(x)`)
@@ -1887,9 +1943,7 @@ module Sigfactory
     def self.runner_objects?(trees)
       literal = ->(node) { node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode) ? Literal.symbol(node.unescaped) : nil } #: ^(Prism::Node?) -> Symbol?
       runs = ->(node) { (held = literal.(node)).nil? || RUNNERS.include?(held) } #: ^(Prism::Node?) -> bool
-      nodes = trees.dup
-      nodes.any? do |node|
-        nodes.concat(node.compact_child_nodes)
+      found = lambda do |node|
         next false unless node.is_a?(Prism::CallNode)
 
         arguments = node.arguments&.arguments || []
@@ -1901,7 +1955,8 @@ module Sigfactory
           first.nil? ? arguments.drop(1).any? { runs.(_1) } : (first == :to_proc || %i[method public_method instance_method singleton_method public_instance_method].include?(first) && ClosedWorld.method_object?(arguments.drop(1))) && runs.(arguments[1])
         else false
         end
-      end
+      end #: ^(Prism::Node) -> bool
+      trees.any? { |tree| Trees.once(tree, :runner_objects) { Trees.nodes(tree).any?(&found) } }
     end
 
 # The constants some text writes with `=`, `||=`, or as a target, by
@@ -1909,10 +1964,14 @@ module Sigfactory
 # @rbs trees: Array[Prism::Node]
 #: (Array[Prism::Node]) -> Set[Symbol]
 def self.assigned_constants(trees)
+  trees.reduce(Set.new) { |all, tree| all.merge(Trees.once(tree, :assigned) { assigned_in(tree) }) }
+end
+
+# @rbs tree: Prism::Node
+#: (Prism::Node) -> Set[Symbol]
+def self.assigned_in(tree)
   found = Set.new #: Set[Symbol]
-  nodes = trees.dup
-  nodes.each do |node|
-    nodes.concat(node.compact_child_nodes)
+  Trees.nodes(tree).each do |node|
     case node
     when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantOperatorWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantTargetNode
       found << node.name
@@ -1933,9 +1992,7 @@ end
     def self.tables(trees)
       writes = {} #: Hash[Symbol, Array[Prism::Node]]
       trees.each do |tree|
-        nodes = [tree] #: Array[Prism::Node]
-        nodes.each do |node|
-          nodes.concat(node.compact_child_nodes)
+        Trees.nodes(tree).each do |node|
           case node
           when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantOperatorWriteNode
             (writes[node.name] ||= []) << node.value
@@ -2237,9 +2294,7 @@ end
         @assigned_any = false
         @handed_makers = Set.new
         asked = Set.new #: Set[Integer]
-        nodes = trees.dup
-        nodes.each do |node|
-          nodes.concat(node.compact_child_nodes)
+        trees.flat_map { Trees.nodes(_1) }.each do |node|
           node.compact_child_nodes.each do |each|
             next unless (each.is_a?(Prism::ConstantReadNode) || each.is_a?(Prism::ConstantPathNode)) && MADE.include?(each.name.to_s)
 
@@ -2897,7 +2952,7 @@ end
       #: (Prism::Node, Scope) -> void
       def visit_node(node, scope)
         # A string a call evaluates may read a local the text writes elsewhere.
-        @new_modules = Redefined.new_modules(node) if node.is_a?(Prism::ProgramNode) && @at.nil?
+        @new_modules = Trees.once(node, :new_modules) { Redefined.new_modules(node) } if node.is_a?(Prism::ProgramNode) && @at.nil?
         # The call the walk is at, which a read of a local is checked in.
         @call = node.is_a?(Prism::CallNode) ? node : nil
         # The name of a prepend as a value (a send, an alias, a method
@@ -3436,7 +3491,7 @@ end
       #: (Prism::SplatNode, Scope) -> Array[String | Regexp]?
       def listed(node, scope)
         root = @root or return
-        table = (@lists ||= Redefined.attribute_lists(root))[node] || table_of(node.expression) or return
+        table = (@lists ||= Trees.once(root, :attribute_lists) { Redefined.attribute_lists(root) })[node] || table_of(node.expression) or return
         found = table.elements.map { names(_1, scope) }
         found.flatten.compact if found.all?
       end

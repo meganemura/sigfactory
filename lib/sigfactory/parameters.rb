@@ -227,13 +227,15 @@ module Sigfactory
     # it is in. In a "class" body with a plain superclass, a def overrides
     # only what the classes say. A "module" may be prepended anywhere, and a
     # "loose" body (a block, a singleton) belongs to an object or a class
-    # that the text does not name.
+    # that the text does not name. An "own" body defines on the class itself.
     #
     # data has the literals of the text that a call takes as plain data
-    # (DataNames), each with what would take that away.
+    # (DataNames), each with what would take that away. sure says that the
+    # nesting spells the name of the class around it.
     Frame = Data.define(
       :kind, #: String
       :name, #: String?
+      :sure, #: bool
       :data #: Hash[Prism::Node, Array[String]]
     )
 
@@ -529,6 +531,7 @@ module Sigfactory
       open = unsettled(method, held, by_name, names, public:) - sure
       reason = if method.open then method.open.to_s.end_with?(left) ? method.open : "#{method.open}, #{left}"
                elsif held.named.include?(bare) then "a text calls #{bare} on it by its name, #{left}"
+               elsif !public && (why = published(method, names)) then "#{why}, #{left}"
                elsif (place = sites.find { !read.include?(_1) }) then "the check does not read the call at #{place[0]}:#{place[1]}, #{left}"
                elsif (why = through_super(method, names) || in_a_string(method, names)) then "#{why}, #{left}"
                elsif public && (matcher = names.spelled(%w[matcher], [bare]).first) then "a matcher at #{matcher.path}:#{matcher.line} may run #{bare}, #{left}"
@@ -982,16 +985,29 @@ module Sigfactory
       nil
     end
 
+    # The calls that copy an object, or a class with its methods.
+    COPIES = %w[clone dup].freeze #: Array[String]
+
+    # The owners whose methods every class and module answers.
+    EVERYONES = %w[::Object ::Kernel ::BasicObject].freeze #: Array[String]
+
     # Why a call on any receiver may reach a private method: some class, a
     # subclass of the owner for one, makes the name public again. The
-    # receiver of an unresolved call is unknown, so only the name counts.
+    # receiver of an unresolved call is unknown, so the name counts wherever
+    # the class that makes it public runs the method, and in any class where
+    # some text copies one (`Shelf = Crate.clone`).
     # @rbs method: Method
     # @rbs names: Names
     #: (Method, Names) -> String?
     def self.published(method, names)
       return if method.name == "initialize"
 
-      name = names.spelled(%w[published], [nil, method.name]).first or return
+      anywhere = EVERYONES.include?(method.owner) || names.said(%w[copied]).any?
+      name = names.spelled(["published", "published here"], [nil, method.name]).find do |each|
+        anywhere || each.how == "published" || method.callers.include?(each.owner.to_s)
+      end
+      return unless name
+
       "a visibility call at #{name.path}:#{name.line} may make it public"
     end
 
@@ -1019,12 +1035,16 @@ module Sigfactory
     # singleton stands in front of it. What the classes' own defs do is
     # read from the hierarchy, before the calls. A `new` in front of a class's
     # own hands initialize its arguments, and a class method is written there
-    # by its bare name.
+    # by its bare name. Of a "new" name, the text shows whose own it is.
     # @rbs method: Method
     # @rbs names: Names
     #: (Method, Names) -> String?
     def self.through_super(method, names)
-      name = names.spelled(%w[super], [nil, called_as(method), method.name]).first or return
+      name = names.spelled(%w[super], [nil, called_as(method), method.name]).first
+      # A `new` of a class's own builds that class or one below it.
+      name ||= names.said(%w[new]).find { (method.callers + method.above).include?(_1.owner.to_s) } if method.name == "initialize"
+      return unless name
+
       "the super at #{name.path}:#{name.line} may hand it other values"
     end
 
@@ -1079,6 +1099,9 @@ module Sigfactory
     #: (Call, Set[String], ?builds: bool) -> bool
     def self.by_name_on_any?(call, callers, builds: false)
       return false unless BY_NAME.include?(call.name) && call.receiver && call.receiver != "self"
+      # Each takes a name, so `request.method` with nothing handed to it is
+      # another method of the name.
+      return false if call.arguments.empty? && call.spread.nil?
 
       first = call.arguments.first
       return false if first && %w[sym str].include?(first[0])
@@ -1403,7 +1426,7 @@ module Sigfactory
     def self.names_in(path, text, data: false)
       found = [] #: Array[Name]
       tree = Trees.of(text).value
-      walk(tree, [], path, found, false, nil, Frame.new(kind: "loose", name: nil, data: data ? DataNames.in(tree) : NO_DATA))
+      walk(tree, [], path, found, false, nil, Frame.new(kind: "loose", name: nil, sure: false, data: data ? DataNames.in(tree) : NO_DATA))
       found.concat(DataNames.taking(tree).map { Name.new(path: path, line: _1.location.start_line, owner: nil, name: nil, how: "loose", passes: nil, around: []) }) if data
       # The macro that takes the name may stand in any class, since a hash or
       # a call can hand it on.
@@ -1485,10 +1508,14 @@ module Sigfactory
         above = node.is_a?(Prism::ClassNode) ? node.superclass : nil
         plain = above.nil? || above.is_a?(Prism::ConstantReadNode) || above.is_a?(Prism::ConstantPathNode) || record?(above)
         kind = node.is_a?(Prism::ModuleNode) ? (concern?(node) ? "concern" : "module") : (plain ? "class" : "loose")
-        node.compact_child_nodes.each { walk(_1, inner, path, found, false, nil, frame.with(kind: kind, name: nil)) }
+        # `class ::Order` in a module, or `class Shop::Order` in one, may be
+        # another class than the nesting says.
+        sure = nesting.empty? || (frame.sure && node.constant_path.is_a?(Prism::ConstantReadNode))
+        node.compact_child_nodes.each { walk(_1, inner, path, found, false, nil, frame.with(kind: kind, name: nil, sure:)) }
         return
       when Prism::SingletonClassNode
-        node.compact_child_nodes.each { walk(_1, nesting, path, found, false, blocked, frame.with(kind: "loose", name: nil)) }
+        own = node.expression.is_a?(Prism::SelfNode) && frame.kind == "class" && frame.name.nil? && frame.sure && !blocked
+        node.compact_child_nodes.each { walk(_1, nesting, path, found, false, blocked, frame.with(kind: own ? "own" : "loose", name: nil)) }
         return
       when Prism::ConstantWriteNode
         # `Line = Data.define(:sku) do` runs its block on the class it
@@ -1567,7 +1594,13 @@ module Sigfactory
         # A super in an initialize is no such call: the class above gets
         # its values from it, and `through_super` reads it.
         note.("initialize", "again") if node.name == :initialize
-        publishes(node).each { note.(_1, "published") }
+        # Straight in the body of a class or a module, the call publishes for
+        # the objects of that one and of the ones below it.
+        here = own && !blocked && frame.sure && frame.name.nil? && %w[class module].include?(frame.kind)
+        publishes(node).each { note.(_1, here ? "published here" : "published") }
+        # A copy of a class is another class with the same methods.
+        copied = COPIES.include?(node.name.to_s) && (own ? frame.name.nil? || frame.kind != "class" : node.receiver.is_a?(Prism::ConstantReadNode) || node.receiver.is_a?(Prism::ConstantPathNode))
+        note.(nil, "copied") if copied && !node.receiver&.slice&.match?(/(?:\A|::)[A-Z][A-Z\d_]{4,}\z/)
         note.("new", "builds") if (node.receiver.nil? ? !ACTION_TAKERS.include?(node.name.to_s) : HANDS_ON.include?(node.name.to_s)) && node.arguments&.arguments&.any? { _1.is_a?(Prism::StringNode) && _1.unescaped == "new" && !frame.data.key?(_1) }
         run_words(node).each { note.(_1, "run") }
         page_words(node).each { note.(_1, "run") }
@@ -1610,7 +1643,8 @@ module Sigfactory
       # So may a method that gets an iterator's name by an alias.
       (given_names(node) & KEEPERS).each { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: _1, how: "defines", passes: nil, around: []) }
       if (node.is_a?(Prism::SuperNode) || node.is_a?(Prism::ForwardingSuperNode)) && frame.kind != "class"
-        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: frame.name, how: "super", passes: nil, around: [])
+        how = frame.kind == "own" && frame.name == "new" && !blocked ? "new" : "super"
+        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: frame.name, how: how, passes: nil, around: [])
       end
       # A `private` of the app's own may leave a method public.
       if node.is_a?(Prism::DefNode) && VISIBILITY.include?(node.name.to_s)
@@ -1619,7 +1653,8 @@ module Sigfactory
         found << Name.new(path: path, line: node.location.start_line, owner: owner, name: node.name.to_s, how: "hides", passes: nil, around: [])
       end
       if node.is_a?(Prism::DefNode)
-        frame = frame.with(kind: node.receiver || frame.name ? "loose" : frame.kind, name: node.name.to_s)
+        kind = node.receiver.is_a?(Prism::SelfNode) && frame.kind == "class" && frame.sure && !blocked ? "own" : "loose"
+        frame = frame.with(kind: node.receiver || frame.name ? (frame.name ? "loose" : kind) : frame.kind, name: node.name.to_s)
       end
       # super hands its block to a method the text does not name.
       blocked = [ANY_CALL] if node.is_a?(Prism::LambdaNode) || node.is_a?(Prism::SuperNode) || node.is_a?(Prism::ForwardingSuperNode)

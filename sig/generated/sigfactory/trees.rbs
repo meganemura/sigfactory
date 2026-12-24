@@ -19,8 +19,22 @@ module Sigfactory
 
     self.@kept: Hash[String, [ String, Prism::ParseResult ]]
 
+    self.@told: Hash[Prism::Node, Hash[Symbol, untyped]]
+
     # @rbs text: String
     # : (String) -> Prism::ParseResult
     def self.of: (String) -> Prism::ParseResult
+
+    # What the block says of a tree, asked once for each tree that `of`
+    # keeps: the same files are read again with a few others beside them for
+    # each question. The answer must follow from the tree alone, and it is
+    # shared, so no reader changes it.
+    # : [Answer] (Prism::Node, Symbol) { () -> Answer } -> Answer
+    def self.once: [Answer] (Prism::Node, Symbol) { () -> Answer } -> Answer
+
+    # Every node of a tree, a parent before its children, and the nodes that
+    # stand less deep first.
+    # : (Prism::Node) -> Array[Prism::Node]
+    def self.nodes: (Prism::Node) -> Array[Prism::Node]
   end
 end

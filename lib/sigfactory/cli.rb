@@ -424,7 +424,7 @@ module Sigfactory
       apart = facts&.test_patches&.any? || false
       tests = project.checking_tests(facts&.reads_tests? || false, apart: apart)
       db = project.checking_db(facts&.check_db || false)
-      scripts = project.checking_scripts(facts&.reads_scripts? || false)
+      scripts = project.checking_scripts(facts&.reads_scripts? || false, beside: facts&.reads_scripts? ? @workspace.tool_files : Set.new)
       project.only_reading(tests: facts&.reads_tests? && !facts.check_tests, scripts: facts&.reads_scripts? && !facts.check_scripts)
       # The signatures declare RakeFiles::MAIN only where Reflect saw what
       # Rake extends main with.
@@ -814,6 +814,11 @@ module Sigfactory
       wanted = scope(paths, project, facts) or return 2
       contracts = Signatures.assumed(facts, declared, sources, @workspace.contracts, written: written(project, facts, declared))
       contracts.each { |method, sentence| @out.puts(json ? JSON.generate({ method: method, assumed: sentence }) : "#{method}: #{sentence}") }
+      columns = facts.models.sum { _1.attributes.size }
+      unless columns.zero?
+        method = "#{count(columns, "column")} of the app's tables"
+        @out.puts(json ? JSON.generate({ method:, assumed: Signatures::COLUMNS_PREMISE }) : "#{method}: #{Signatures::COLUMNS_PREMISE}")
+      end
       named_sends(project, facts, declared, decisions, json:) if facts.infer_types
       callers = @workspace.typed_by_callers(facts, decisions)
       unless callers.empty?
@@ -1357,7 +1362,7 @@ module Sigfactory
     #: (Project, ?every: bool) -> Hash[String, String]
     def ruby_texts(project, every: false)
       silent = every ? Set.new : project.only_read #: Set[String]
-      @workspace.by_own_names(project.checked_files.select { Project.ruby?(_1) && !silent.include?(_1) }.to_h { [_1, text_of(_1) || ""] })
+      @workspace.by_own_names(project.checked_files.select { Project.ruby?(_1) && !silent.include?(_1) }.to_h { [_1, text_of(_1) || ""] }, lists: false)
     end
 
     # What the project takes of the notes: by path, each line with the type

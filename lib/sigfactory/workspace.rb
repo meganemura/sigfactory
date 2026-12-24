@@ -65,7 +65,9 @@ require_relative "duration_sums"
 require_relative "closed_world"
 require_relative "controller_tests"
 require_relative "redefined"
+require_relative "inline_templates"
 require_relative "names/renamed"
+require_relative "names/tool_files"
 require_relative "literal_constants"
 require_relative "literal_arguments"
 require_relative "picked_values"
@@ -171,6 +173,9 @@ module Sigfactory
     # The file that process loads before bin/rails.
     BOOT = File.expand_path("boot.rb", File.dirname(__FILE__)) #: String
 
+    # The file that process runs where the app's bin/rails is no Ruby.
+    RAILS_COMMAND = File.expand_path("rails_command.rb", File.dirname(__FILE__)) #: String
+
     # The app did not boot, or Reflect failed inside it.
     class BootFailed < StandardError
       attr_reader :output #: String
@@ -202,6 +207,8 @@ module Sigfactory
     # @rbs @hypotheses: Array[String]
     # @rbs @closed_world_unread: Hash[String, String]?
     # @rbs @other_texts: Hash[String, String]?
+    # @rbs @code_texts: [Hash[String, String], Set[String]]?
+    # @rbs @evaluations: Hash[String, Array[String]]
     # @rbs @renamed: Renamed?
     # @rbs @kernels_raises: [[Array[String], Integer, Integer], [Array[String], Set[[String, Symbol]], Hash[String, String], bool]]?
     # @rbs @loaded_blocks: bool?
@@ -228,6 +235,7 @@ module Sigfactory
       # The files that the rounds read with the methods of the app's macros
       # written out.
       @written_out = {} #: Hash[String, String]
+      @evaluations = {} #: Hash[String, Array[String]]
       # Whether a link leads to some of the files that code_files read.
       @linked = false
       # The hypotheses the types of a run stand on, recorded with them.
@@ -374,7 +382,7 @@ module Sigfactory
       raise BootFailed.new(reason, "") if reason
       return read_text(declared, referenced, read, checked) if plain?
 
-      rails = File.join(@root, "bin/rails")
+      rails = ruby_file?(File.join(@root, "bin/rails")) ? File.join(@root, "bin/rails") : RAILS_COMMAND
       FileUtils.mkdir_p(File.join(@root, ".sigfactory"))
       scratch = File.join(@root, ".sigfactory", "facts.#{Process.pid}.json")
       request = File.join(@root, ".sigfactory", "request.#{Process.pid}.json")
@@ -421,6 +429,8 @@ module Sigfactory
           raise BootFailed.new("bin/rails runner failed while sigfactory read the app's models (exit #{status.exitstatus})", output)
         end
 
+        # What Reflect could not load, which the app's owner may want to know.
+        output.scrub.lines(chomp: true).grep(/\Asigfactory: /).uniq.each { warn _1 }
         facts = Facts.given(scratch)
         # A missing SQLite file is created empty, and the boot still
         # succeeds. Every model then fails table_exists?, so the facts
@@ -452,6 +462,15 @@ module Sigfactory
       ensure
         FileUtils.rm_f([scratch, request])
       end
+    end
+
+    # Whether Ruby takes the file as its own: a first line that starts another
+    # program, as `#!/bin/sh`, makes it look for a later line that names ruby.
+    # @rbs path: String
+    #: (String) -> bool
+    def ruby_file?(path)
+      first = File.open(path, "rb", &:gets).to_s
+      !first.start_with?("#!") || first.include?("ruby")
     end
 
     # The environment bin/rails runner boots the app in, as Rails picks it.
@@ -524,6 +543,28 @@ module Sigfactory
     #: (Array[String]) -> Hash[String, String]
     def other_texts(read)
       texts = @other_texts ||= begin
+        texts, apart = code_texts
+        found = texts.except(*apart.to_a)
+        found = found.merge(InlineTemplates.texts(found))
+        renamed = Renamed.new(found, @evaluations)
+        @renamed = renamed
+        found = renamed.plain(found)
+        @loaded_blocks = LoadedBlocks.plain?(found)
+        @loaded_blocks ? LoadedBlocks.named(found) : found
+      end
+      taken = read.to_set
+      texts.reject { |path, _| taken.include?(path) }
+    end
+
+    # The app's files that never run beside its code (ToolFiles).
+    #: () -> Set[String]
+    def tool_files = code_texts.last
+
+    # Every file of other_texts with its text as written, and the ones of
+    # them that never run beside the app.
+    #: () -> [Hash[String, String], Set[String]]
+    def code_texts
+      @code_texts ||= begin
         files = Dir.glob("**/*", File::FNM_DOTMATCH, base: @root).sort.reject { %w[.git .sigfactory].include?(_1.split("/").first) || _1.match?(INSTALLED_GEMS) }
         written = files.select { File.basename(_1) == CALLS }.flat_map { copies(File.dirname(_1)) }.to_set
         gone = @replaced
@@ -541,14 +582,18 @@ module Sigfactory
           added = paths.filter_map { |path| (text = code_of(path)) && [path, text] }.to_h
           found.merge!(added)
         end
-        renamed = Renamed.new(found)
-        @renamed = renamed
-        found = renamed.plain(found)
-        @loaded_blocks = LoadedBlocks.plain?(found)
-        @loaded_blocks ? LoadedBlocks.named(found) : found
+        # The texts hold a shell script as the Ruby in it, or as Ruby where
+        # it happens to parse, so ToolFiles gets it as it is written too.
+        commands = files.select { _1.match?(ToolFiles::COMMANDS) && File.extname(_1) != ".rb" && File.file?(File.join(@root, _1)) }.map { File.binread(File.join(@root, _1)) }.grep_v(/\A#!.*ruby/)
+        [found, ToolFiles.of(found, lock: bundled, commands:)] #: [Hash[String, String], Set[String]]
       end
-      taken = read.to_set
-      texts.reject { |path, _| taken.include?(path) }
+    end
+
+    # The text of the lock that Bundler reads in the app's folder.
+    #: () -> String?
+    def bundled
+      path = %w[Gemfile.lock gems.locked].map { File.join(@root, _1) }.find { File.file?(_1) }
+      File.read(path, encoding: "UTF-8").scrub if path
     end
 
     # The files of other_texts whose code runs with the checked files. The
@@ -589,7 +634,7 @@ module Sigfactory
     #: (String) -> void
     def replacing(folder)
       @replaced = "#{folder.delete_prefix("#{File.expand_path(@root)}/")}/"
-      @other_texts = nil
+      @other_texts = @code_texts = nil
       @renamed = nil
     end
 
@@ -631,13 +676,20 @@ module Sigfactory
     # Ruby's own names where the app gives another to one of Ruby's methods
     # that change a class (Renamed), and with a class that a loader hands to
     # a block under its own name (LoadedBlocks), as other_texts are already.
+    # lists is false for a reader that hands the texts to the checker.
     # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> Hash[String, String]
-    def by_own_names(texts)
+    # @rbs lists: bool
+    #: (Hash[String, String], ?lists: bool) -> Hash[String, String]
+    def by_own_names(texts, lists: true)
       other_texts([]) unless @renamed
-      texts = @renamed&.plain(texts) || texts
+      texts = @renamed&.plain(texts, lists:) || texts
       @loaded_blocks ? LoadedBlocks.named(texts) : texts
     end
+
+    # The checker's calls with the names that the texts of by_own_names have.
+    # @rbs calls: Array[Parameters::Call]
+    #: (Array[Parameters::Call]) -> Array[Parameters::Call]
+    def calls_by_own_names(calls) = @renamed&.called(calls) || calls
 
     # Whether a file holds code by its kind.
     # @rbs path: String
@@ -697,7 +749,7 @@ module Sigfactory
         read_from: "text", ruby: Inputs::RUBY, rails: "", inputs: Inputs.read(@root, [*Inputs::PLAIN, *Inputs::SIGNATURES]),
         routes: empty, route_extensions: empty, route_helpers: empty, route_overrides: {}, named_route_helpers: empty, namespaces: empty, models: empty, tableless: empty, unloaded: empty, required: empty,
         outside: (empty if declared), referenced: referenced, indexed: {}, lineages: {}, installations: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
-        patches: empty, views: empty, tested_view: nil, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, other_raises: empty, class_named: empty, association_targets: {}, stand_ins: empty, other_holders: empty, odd_defaults: empty, library_writes: {}, core_places: nil, nil_answers: nil, class_answers: nil, every_answers: nil, name_definers: empty, answers: empty,
+        patches: empty, views: empty, tested_view: nil, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, other_raises: empty, class_named: empty, association_targets: {}, stand_ins: empty, evaluations: {}, other_holders: empty, odd_defaults: empty, library_writes: {}, core_places: nil, nil_answers: nil, class_answers: nil, every_answers: nil, name_definers: empty, answers: empty,
         infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_scripts: switches.fetch("check_scripts"),
         untyped_constants: empty, constants: empty, held_constants: {}, beside_constants: {}, held_elements: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}, library_runs: nil
       )
@@ -1611,6 +1663,8 @@ module Sigfactory
       mixing = loaded.sort.find { whole.fetch(_1).match?(ClosedWorld::MIXING) }
       late = [true, false].to_h { |in_sight| [in_sight, closed.empty? ? nil : ClosedWorld.late_mixins(texts, in_sight:).first || mixing] } #: Hash[bool, String?]
       inventory = closed.empty? || late.values.all? ? [] : definitions.select { texts.key?(_1.path) || loaded.include?(_1.path) } #: Array[Redefined::Definition]
+      # All that answered_ahead asks of a definition with no name.
+      inventory = ClosedWorld.first_unnamed(inventory) { [_1.path, _1.owners, _1.singleton, _1.label.match?(ClosedWorld::UNSEEN_BODY)] }
       shown = shown_classes(receivers(every.values, facts), texts, others, facts, declared) unless closed.empty? && readers.empty?
       alone = shown.nil? ? [] : plain_classes(shown, every.values) #: Array[String]
       lines = closed.empty? ? {} : ancestries(facts, texts, alone) #: Hash[String, Set[String]]
@@ -2448,9 +2502,9 @@ module Sigfactory
     # (SettledSends). A Binding that code apart takes could give a
     # parameter another value, so none stands beside one.
     # @rbs texts: Hash[String, String]
-    # @rbs by_name: String?
+    # @rbs by_name: (FrameWrites::Place | String)?
     # @rbs outside: Assigned::Library
-    #: (Hash[String, String], String?, Assigned::Library) -> SettledSends::Found
+    #: (Hash[String, String], (FrameWrites::Place | String)?, Assigned::Library) -> SettledSends::Found
     def sends_seen(texts, by_name, outside)
       return SettledSends::NONE if by_name
 
@@ -2530,7 +2584,7 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # @rbs unread: Array[String]
     # @rbs facts: Facts
-    #: (Hash[String, String], Array[String], Facts) -> String?
+    #: (Hash[String, String], Array[String], Facts) -> (FrameWrites::Place | String)?
     def binding_writer(texts, unread, facts)
       # Only an assertion that puts an id into its code asks this, and most
       # apps write none.
@@ -3737,7 +3791,9 @@ module Sigfactory
       # A page of another language than plain ERB is read as what its handler makes
       # of it.
       compiled = (facts.templates || []).filter_map { |page| [page.path, page.code] if page.code && page.handler != "erb" }.to_h #: Hash[String, String]
-      kept, = UnsharedObjects.new(ruby.merge(templates).merge(rest).merge(compiled), spelled, writer.hidden_methods, writer.stood_on, answered: facts.class_answers&.to_set, mixed: writer.own_lineages, settled:).of(writer.kept_families)
+      # The strings that a class ran as code are in no file (StringBodies).
+      every = unseen.merge(ruby, templates, rest, compiled)
+      kept, = UnsharedObjects.new(every, spelled, writer.hidden_methods, writer.stood_on, answered: facts.class_answers&.to_set, mixed: writer.own_lineages, settled:).of(writer.kept_families)
       kept.flat_map do |family, found|
         family.names.flat_map { |name| (found.objects ? [true, false] : [true]).map { |own| [["::#{name}", own], found] } }
       end.to_h
@@ -4559,14 +4615,16 @@ module Sigfactory
     # The app's files with code that the checker does not read: the ones the
     # check leaves out, and each template, less the ones whose Ruby the
     # checker is given. A template is given as its Ruby where the facts
-    # hold it, which tells a call from the text of the page.
+    # hold it, which tells a call from the text of the page. The strings
+    # that a checked class ran as code count too (StringBodies).
     # @rbs project: Project
     # @rbs checked: Array[String]
     # @rbs facts: Facts
     #: (Project, Array[String], Facts) -> Hash[String, String]
     def unread_code(project, checked, facts)
       ruby = facts.templates.filter_map { |template| (code = template.code) && [template.path, code] }.to_h
-      others = left_out(checked + ruby.keys)
+      strings = @evaluations.empty? ? {} : StringBodies.new(@evaluations).apart(checked.to_h { |path| [path, code_text(path)] }) #: Hash[String, String]
+      others = left_out(checked + ruby.keys).merge(by_own_names(strings))
       project.reads_templates? ? others : others.merge(ruby)
     end
 
@@ -4679,6 +4737,10 @@ module Sigfactory
     def writing_out(project, facts, &)
       return yield if plain?
 
+      unless @evaluations == facts.evaluations
+        @evaluations = facts.evaluations
+        forget_texts
+      end
       checked = project.checked_files.select { _1.end_with?(".rb") && File.file?(File.join(@root, _1)) }
       placed = ->(owner, name) { facts.model(owner)&.unsaved&.defined&.fetch(name, nil) } #: ^(String, String) -> Facts::Place?
       others, compiled, uncompiled = other_code(checked, facts)
@@ -4701,7 +4763,7 @@ module Sigfactory
     # Reads the app's code again when it is asked next.
     #: () -> void
     def forget_texts
-      @kernels_raises = @other_texts = @renamed = @closed_world_unread = @known_names = @all_definitions = @code_files = nil
+      @kernels_raises = @other_texts = @code_texts = @renamed = @closed_world_unread = @known_names = @all_definitions = @code_files = nil
     end
 
     # A file's text as the rounds read it.
@@ -4736,7 +4798,10 @@ module Sigfactory
       sources = checked.to_h { |path| [path, code_text(path)] }
       unread = Assigned.run(left_out(sources.keys + facts.templates.map(&:path))).except(*sources.keys, *facts.inputs.files.keys.select { facts.inputs.autoloaded?(_1) && !facts.unloaded.include?(_1) }) #: Hash[String, String]
       sources = Assigned.run(left_out(sources.keys + facts.templates.map(&:path))).merge(sources)
-      overrides = Overrides.new(sources, outlines, facts.namespaces.to_set(&:name), unread:, hooks: HOOKS)
+      # What the app may replace or call by name is read as in the files that
+      # the check leaves out.
+      own_names = by_own_names(sources)
+      overrides = Overrides.new(own_names, outlines, facts.namespaces.to_set(&:name), unread:, hooks: HOOKS)
       mixing = {} #: Hash[String, Set[String]]
       # The outlines hold what a text mixes in from outside the body too.
       [*sources.each_value.flat_map { Outline.of(_1, hooks: HOOKS) }, *outlines].each { |each| (mixing[each.name] ||= Set.new).merge([*each.includes, *each.extends].map { |one| one.path.split("::").last.to_s }) }
@@ -4763,7 +4828,7 @@ module Sigfactory
       fitted = ENV["SIGFACTORY_SPELLED_CALLERS"] == "1" ? Parameters.fitted(checked.to_h { [_1, code_text(_1)] }.merge(unread_code(project, checked, facts))) : nil
       unseen = unread_code(project, checked, facts)
       unread_words = @closed_world ? spoken(checked + facts.templates.map(&:path)).merge(Parameters.words(unseen)) : {} #: Hash[String, String]
-      names = checked.flat_map { |path| Parameters.names_in(path, code_text(path), data: true) } + unseen.flat_map { |path, text| Parameters.affixes(path, text) }
+      names = checked.flat_map { |path| Parameters.names_in(path, own_names.fetch(path), data: true) } + unseen.flat_map { |path, text| Parameters.affixes(path, text) }
       # A send by a computed name in a template may run a method of the view,
       # which mixes in each helper, so it counts for every method.
       page_names = read_pages.flat_map { |page| Parameters.names_in(page.path, page.text, data: true) }.map { %w[dynamic public].include?(_1.how) ? _1.with(owner: nil) : _1 }
@@ -5230,7 +5295,7 @@ module Sigfactory
         literal_exits = Set.new #: Set[String]
         results = project.is_a?(ScarpProject) ? project.results(typed, literal_exits: literal_exits, replaced: displaced) : project.results(typed)
         results = with_known_keys(project, results, sure) unless sure.empty?
-        found_calls = project.calls(typed)
+        found_calls = calls_by_own_names(project.calls(typed))
         keeping = SelfArguments.kept(found_calls, iterators + macros.keys, own_roots)
         observed = found_calls.map do |found|
           of_self = SelfArguments.type(selves[[found.path, found.line, found.name]], found.path, keeping)
@@ -5648,7 +5713,7 @@ module Sigfactory
       if check
         again = lambda do |tried|
           project.reread_signatures(write_wanted(writer.files_for(tried, hypotheses: @hypotheses)))
-          project.calls(typed)
+          calls_by_own_names(project.calls(typed))
         end #: ^(Results::Decisions) -> Array[Parameters::Call]
         decisions = with_answers(decisions, methods, opened, called, texts, apart, writer, declaring, again, &hinted)
       end
@@ -6609,6 +6674,7 @@ module Sigfactory
     #: (Hash[String, String], Signatures::Writer) -> ^(String) -> bool
     def handed_whole(texts, writer)
       definitions = Redefined.definitions(texts)
+      answering = %w[to_ary method_missing respond_to_missing? respond_to?]
       gives = lambda do |name|
         definitions.select { |one| ClosedWorld.gives_in_sight?(one, name) { Outline.spelled_in(texts.fetch(one.path), [name]).to_set } }
       end #: ^(String) -> Array[Redefined::Definition]
@@ -6617,7 +6683,7 @@ module Sigfactory
       open = texts.merge(other_texts(texts.keys)).each_value.any? { _1.include?("to_ary") }
       # An object that answers names it does not define may answer this one,
       # and so may one whose class takes a module that the text does not show.
-      missing = %w[to_ary method_missing respond_to_missing? respond_to?].flat_map { gives.call(_1) }
+      missing = answering.flat_map { gives.call(_1) }
       open ||= missing.any? { _1.owners.nil? } || texts.each_value.any? { _1.include?("delegate_missing_to") }
       apart = missing.flat_map { _1.owners || [] }.map { _1.delete_prefix("::") }.uniq
       ->(arm) { %w[nil bool].include?(arm) || (!open && (BlockTypes.whole?(arm) || (arm.match?(/\A(?:::[A-Z]\w*)+\z/) && writer.handed_whole?(arm.delete_prefix("::"), apart)))) }

@@ -109,9 +109,23 @@ module Sigfactory
     # : (Prism::Node, String) -> bool
     def self.names?: (Prism::Node, String) -> bool
 
+    # The calls that run a string, as a text spells them.
+    EVAL_NAMES: Array[String]
+
+    # The same for any of several names.
+    # : (Prism::Node, Array[String]) -> bool
+    def self.names_one?: (Prism::Node, Array[String]) -> bool
+
+    # What a node says of a name: the name that it spells, a pattern where
+    # code computes a part of it, or nil where it says nothing. The callers
+    # ask every node of an app about name after name, and most of the nodes
+    # that say something spell a word, which needs no pattern.
+    # : (Prism::Node) -> (String | Regexp | nil)
+    def self.said: (Prism::Node) -> (String | Regexp | nil)
+
     # Whether a setting is Rails's own in the app, and its value stays
-    # there: no text defines a name on the way to it, defines a constant
-    # named Rails, or reads the setting back.
+    # there: no text defines a name on the way to it or reads the setting
+    # back. The caller asks whether one defines a constant named Rails.
     # @rbs trees: Array[Prism::ProgramNode]
     # @rbs definitions: Array[Redefined::Definition]
     # @rbs reader: String

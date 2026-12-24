@@ -879,6 +879,11 @@ module Sigfactory
     #: (String) -> String
     def self.guard_interface(callback) = "::#{GUARDS}::_#{callback.delete_suffix("!").delete_suffix("?").split("_").map(&:capitalize).join}"
 
+    # What the types of a table's columns take for granted. They say what the
+    # database and an assignment give, and a loader writes past both.
+    COLUMNS_PREMISE = "a record comes from the database or from the app's own code, and none is read back from a text or data that holds " \
+      "objects, as YAML.unsafe_load and Marshal.load read one: a dump that was edited, or that older code wrote, can hold any value in a column" #: String
+
     # What the contracts take for granted where the app gets their types:
     # each sentence of a contract with a member that is written, with the
     # member as `Owner#name`.
@@ -1582,6 +1587,13 @@ module Sigfactory
       # @rbs @late_mixins: Hash[String, Array[Overrides::Mixin]]?
       # @rbs @holders: Hash[[String, Symbol], Set[[String, Symbol]]]?
       # @rbs @prepended: Set[String]?
+      # @rbs @every_prepended: Set[String]?
+      # @rbs @libraries_ahead: Hash[[String, bool], Array[String]]?
+      # @rbs @lines_through: Hash[[String, Symbol], Set[[String, Symbol]]]?
+      # @rbs @lines_ahead: Hash[String, Array[String]]?
+      # @rbs @last_names_above: Hash[String, Set[String]]?
+      # @rbs @from_modules: Hash[String, Array[String]]?
+      # @rbs @defined_by_name: Hash[String, Set[[String, bool]]]?
       # @rbs @from_calls: Hash[[String, String], Facts::Method]?
       # @rbs @answers: Array[ArgumentAnswers::Row]
       # @rbs @blocks: Hash[[String, bool, String], Array[String]]
@@ -3661,20 +3673,28 @@ module Sigfactory
         named = found.keys.group_by { |_, singleton, name| [singleton, name] }
         add_holders(overrides.unread) if overrides
         fronts = add_mixins(overrides&.mixins || [])
+        # These were read from the holders as they stood before.
+        @libraries_ahead = {}
+        @lines_through = {}
         mixing = overrides.mixins.group_by { last_name(_1.host) }.then { |by| mixing.merge(@facts.namespaces.to_h { |each| [each.name, (mixing[each.name] || Set.new) | (by[last_name(each.name)] || []).map(&:mixed)] }) } if overrides
         overrides&.unread&.each { |space| mixing = mixing.merge(space.name => (mixing[space.name] || Set.new) | space.mixins) }
         # What stands in one ancestry with a loose class is loose too.
         given = overrides&.loose || Set.new #: Set[String]
         shared = held_by(given)
+        @from_modules = found.keys.reject { |each, singleton, _| singleton || namespace_named(each)&.kind != "module" }.group_by(&:last).transform_values { |keys| keys.map(&:first) }
         modules = @facts.namespaces.select { _1.kind == "module" }.to_set(&:name)
         loose = found.keys.map(&:first).uniq.select { |each| given.include?(each) || %i[instance singleton].any? { |side| holders.fetch([each, side], Set.new).intersect?(shared) } }.to_set | given
+        # Every method of an owner asks the same of the classes and modules
+        # around it, and a definition of any name asks it for each method.
+        apart = {} #: Hash[[String, bool], Hash[String, bool]]
         found.keys.sort_by { [_1[0], _1[1] ? 1 : 0, _1[2]] }.map do |key|
           owner, singleton, name = key
           kind = singleton ? :singleton : :instance
           above = ancestors_of(owner, singleton)
           family = named.fetch([singleton, name]).filter_map { |other, _, _| other if other != owner && (loose.include?(other) || loose.include?(owner) || meet?(owner, other, kind)) }
           listed = ->(other) { found.key?([other, singleton, name]) || answers?(other, kind, name) }
-          below = ->(other) { !above.include?([other, kind]) && (loose.include?(other) || meet?(owner, other, kind)) }
+          around = apart[[owner, singleton]] ||= {} #: Hash[String, bool]
+          below = ->(other) { around.fetch(other) { around[other] = !above.include?([other, kind]) && (loose.include?(other) || meet?(owner, other, kind)) } }
           values = given.any? { |other| other != owner && (overrides&.rootless&.include?(other) || meet?(owner, other, kind)) }
           replaced = overrides&.place(name, singleton, listed, below, own: ((@prepended || Set.new).one? { last_name(_1) == last_name(owner) } ? owner : nil), values:)
           # A module that a class extends answers for a class method.
@@ -3727,7 +3747,9 @@ module Sigfactory
 
         carrying = holders.fetch([other, :instance], Set.new).select { _2 == :instance }.to_set(&:first)
         return false if carrying.intersect?(@prepended || Set.new)
-        return false if (@facts.namespaces + @facts.patches).any? { |space| space.prepends.any? { carrying.include?(_1) } }
+
+        prepended = @every_prepended ||= (@facts.namespaces + @facts.patches).flat_map(&:prepends).to_set
+        return false if carrying.intersect?(prepended)
 
         apart = carrying.reject { |name| name == owner || holders.fetch([owner, :instance], Set.new).include?([name, :instance]) }.to_set { last_name(_1) }
         holders.fetch([owner, :instance], Set.new).none? { |name, _| name != owner && (mixing[name] || Set.new).intersect?(apart) }
@@ -4067,26 +4089,38 @@ module Sigfactory
       # @rbs name: String
       #: (String, bool, String) -> String?
       def library_ahead(owner, singleton, name)
-        side = singleton ? :singleton : :instance #: Symbol
-        behind = [owner, *ancestors_of(owner, singleton).map(&:first)].to_set
-        holders.fetch([owner, side], Set.new).each do |held, kind|
-          next if held == owner
+        libraries_ahead(owner, singleton).find { |each| each == SINGLETON_MODULE ? OF_SINGLETONS.include?(name) : answers?(each, :instance, name) }
+      end
 
-          [held, *superclasses(held)].each do |level|
-            break if level == owner
+      # Those modules in the order in which they are asked, whatever the name.
+      # Ruby's Singleton gives the class that includes it methods too, and
+      # stands behind the others of the same class.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      #: (String, bool) -> Array[String]
+      def libraries_ahead(owner, singleton)
+        known = @libraries_ahead ||= {} #: Hash[[String, bool], Array[String]]
+        known[[owner, singleton]] ||= begin
+          side = singleton ? :singleton : :instance #: Symbol
+          behind = [owner, *ancestors_of(owner, singleton).map(&:first)].to_set
+          found = Set.new #: Set[String]
+          holders.fetch([owner, side], Set.new).each do |held, kind|
+            next if held == owner
 
-            space = namespace_named(level)
-            mixed = kind == :singleton ? space&.extends || [] : (space&.prepends || []) + (space&.includes || [])
-            written = late_mixins(level).select { (_1.how == :extend) == (kind == :singleton) }.map(&:mixed)
-            beside = lineage(mixed)
-            found = (beside + written).uniq.find { |each| !behind.include?(each) && library_module?(each) && (@declared.answers?(each, :instance, name) || answers?(each, :instance, name)) }
-            # Ruby's Singleton gives the class that includes it methods too.
-            found ||= SINGLETON_MODULE if kind == :singleton && [*space&.includes, *late_mixins(level).map(&:mixed)].any? { |each| each.to_s.delete_prefix("::") == SINGLETON_MODULE } && OF_SINGLETONS.include?(name)
-            return found if found
-            break if beside.include?(owner)
+            [held, *superclasses(held)].each do |level|
+              break if level == owner
+
+              space = namespace_named(level)
+              mixed = kind == :singleton ? space&.extends || [] : (space&.prepends || []) + (space&.includes || [])
+              written = late_mixins(level).select { (_1.how == :extend) == (kind == :singleton) }.map(&:mixed)
+              beside = lineage(mixed)
+              found.merge((beside + written).select { |each| !behind.include?(each) && library_module?(each) })
+              found << SINGLETON_MODULE if kind == :singleton && [*space&.includes, *late_mixins(level).map(&:mixed)].any? { |each| each.to_s.delete_prefix("::") == SINGLETON_MODULE }
+              break if beside.include?(owner)
+            end
           end
+          found.to_a
         end
-        nil
       end
 
       # A method of the name in a module that a text mixes into a value: the
@@ -4104,19 +4138,22 @@ module Sigfactory
         spread = overrides.fresh.merge(spread) if behind || OBJECT_ANCESTORS.include?(owner) || namespace_named(owner)&.kind != "class"
         return if spread.empty?
 
-        own = [owner, *ancestors_of(owner, false).map(&:first)].to_set { last_name(_1) }
+        last = last_name(owner)
+        lines = @lines_ahead ||= {} #: Hash[String, Array[String]]
+        names = @last_names_above ||= {} #: Hash[String, Set[String]]
+        own = names[owner] ||= [owner, *ancestors_of(owner, false).map(&:first)].to_set { last_name(_1) }
         any = spread.fetch(nil, nil)
         found = spread.find do |mixed, _|
-          next if mixed.nil? || mixed == last_name(owner) || (own.include?(mixed) && !overrides.spread_first.include?(mixed))
+          next if mixed.nil? || mixed == last || (own.include?(mixed) && !overrides.spread_first.include?(mixed))
 
-          places = namespaces_by_last.fetch(mixed, [mixed])
-          lineage(places).any? { |each| !OBJECT_ANCESTORS.include?(each) && last_name(each) != last_name(owner) && answers?(each, :instance, name) }
+          above = lines[mixed] ||= lineage(namespaces_by_last.fetch(mixed, [mixed])) - OBJECT_ANCESTORS
+          above.any? { |each| answers?(each, :instance, name) && last_name(each) != last }
         end
         return "#{found[0]}##{name}, which #{found[1]} mixes into a value," if found
         return unless any
 
-        other = (@from_body || {}).each_key.find { |each, singleton, named| named == name && !singleton && each != owner && namespace_named(each)&.kind == "module" }
-        other && "#{other[0]}##{name}, which #{any} may mix into a value,"
+        other = (@from_modules || {}).fetch(name, []).find { _1 != owner }
+        other && "#{other}##{name}, which #{any} may mix into a value,"
       end
 
       # What the texts mix into the class or module where no outline holds it.
@@ -4140,7 +4177,8 @@ module Sigfactory
       #: (String, bool, String, Overrides, Set[String]) -> String?
       def super_unseen(owner, singleton, name, overrides, loose)
         own = [owner, singleton ? :singleton : :instance] #: [String, Symbol]
-        line = holders.filter_map { |held, by| held if by.include?(own) }.to_set | [own] | OBJECT_ANCESTORS.map { [_1, :instance] }
+        through = @lines_through ||= {} #: Hash[[String, Symbol], Set[[String, Symbol]]]
+        line = through[own] ||= holders.filter_map { |held, by| held if by.include?(own) }.to_set | [own] | OBJECT_ANCESTORS.map { [_1, :instance] }
         open = line.find { |held, _| loose.include?(held) }
         return "what #{open[0]} mixes in or inherits" if open
 
@@ -5303,7 +5341,9 @@ module Sigfactory
       def answers?(name, kind, method)
         return true if @declared.answers?(name, kind, method)
 
-        (namespace_named(name)&.defined_methods || []).any? { _1.name == method && _1.singleton == (kind == :singleton) }
+        defined = @defined_by_name ||= {} #: Hash[String, Set[[String, bool]]]
+        own = defined[name] ||= (namespace_named(name)&.defined_methods || []).to_set { [_1.name, _1.singleton] }
+        own.include?([method, kind == :singleton])
       end
 
       # The types the contracts give, by owner and method name, for the

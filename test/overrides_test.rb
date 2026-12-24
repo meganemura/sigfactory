@@ -18,6 +18,14 @@ class OverridesTest < Minitest::Test
     overrides(code).place(name, singleton, ->(owner) { owner == "Box" }, ->(owner) { owner == "Crate" })
   end
 
+  # Each call that may define any method is read once for its owner and side,
+  # and one of another owner or side still counts.
+  def test_a_definition_of_any_name_counts_for_each_owner_and_side
+    late = "class Box\n  define_method(NAME) { 1 }\n  define_method(NAME) { 2 }\nend\nclass Crate\n  define_singleton_method(NAME) { 1 }\n  define_method(NAME) { 1 }\n  define_method(NAME) { 2 }\nend\n"
+    assert_match(/ at lib\/late\.rb:7\z/, place(late))
+    assert_match(/ at lib\/late\.rb:6\z/, place(late, singleton: true))
+  end
+
   def test_a_body_that_no_class_statement_shows_has_a_place
     ["Crate.class_eval do\n  def title = 1\nend", "Crate.class_exec { attr_reader :title }", "Crate.define_method(:title) { 1 }", "class Crate\n  def go\n    def title = 1\n  end\nend"].each do |code|
       assert_match(/ at lib\/late\.rb:\d\z/, place(code), code)
