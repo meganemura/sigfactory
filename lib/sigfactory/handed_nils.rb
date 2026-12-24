@@ -29,6 +29,10 @@ module Sigfactory
   # parameter's reads, and the checker says what is left of its refusals. A
   # caller without the test keeps the finding, and so does a misspelled call.
   #
+  # What `initialize` keeps in a variable that nothing else writes is the same
+  # value, so the reads of the variable in the class, and of its
+  # `attr_reader`, are read so too.
+  #
   # The type of the parameter stays as it is: the test may be one that holds
   # only while nothing else changes the rows of a table in between.
   #
@@ -43,7 +47,7 @@ module Sigfactory
       :name, #: String -- the method as the checker names it, `::Order#merge_into!`
       :parameter, #: String
       :index, #: Integer? -- its place among the arguments, nil for a keyword
-      :reads, #: Array[Prism::LocalVariableReadNode]
+      :reads, #: Array[Prism::LocalVariableReadNode | Prism::InstanceVariableReadNode | Prism::CallNode]
       :asks, #: Array[String]
       :refused #: bool -- whether a refusal stands on it, else it is only handed on
     )
@@ -147,10 +151,11 @@ module Sigfactory
       rows.any? { |row| row.path == probe.path && row.line == probe.line && row.message[REFUSED, 1] == probe.ask }
     end
 
-    # A value that is no nil in place of each read of the parameter.
+    # A value that is no nil in place of each read of the parameter, and of
+    # the variable that keeps it.
     # @rbs one: Taken
     #: (Taken) -> Array[FilteredLists::place]
-    def self.edits(one) = one.reads.map { FilteredLists.over(_1.location, "(#{one.parameter}||::Kernel.raise)") }
+    def self.edits(one) = one.reads.map { FilteredLists.over(_1.location, "(#{_1.slice}||::Kernel.raise)") }
 
     private
 
@@ -181,15 +186,14 @@ module Sigfactory
     def found_in(path, rows, nils)
       found = [] #: Array[Taken]
       defs(tree(path), []) do |owner, node|
-        lines = node.location.start_line..node.location.end_line
-        here = rows.select { lines.cover?(_1.line) }
         named = "#{"self." if node.receiver}#{node.name}"
         nils.each do |row|
           next unless row.owner.delete_prefix("::") == owner && row.method == named
 
           index = placed(node, row.parameter) or next
           reads = reads(node, row.parameter) or next
-          on = here.select { |one| reads.any? { |read| one.line.between?(read.location.start_line, read.location.end_line + 1) } }
+          reads += kept(path, owner, node, row.parameter) if named == "initialize"
+          on = rows.select { |one| reads.any? { |read| one.line.between?(read.location.start_line, read.location.end_line + 1) } }
           name = node.name == :initialize ? "::#{owner}.new" : "::#{owner}#{node.receiver ? "." : "#"}#{node.name}"
           asks = on.filter_map { _1.message[REFUSED, 1] }.grep(PLAIN).tally.sort_by { |ask, count| [-count, ask] }.map(&:first)
           found << Taken.new(path:, name:, parameter: row.parameter, index: (index if index.is_a?(Integer)), reads:, asks:, refused: on.any?)
@@ -233,6 +237,62 @@ module Sigfactory
         waiting.concat(one.compact_child_nodes)
       end
       found unless found.empty?
+    end
+
+    # The reads, in the class's body in this file, of the variable that
+    # `initialize` puts the parameter in, where no other code of the app
+    # writes a variable of the name.
+    # @rbs path: String
+    # @rbs owner: String
+    # @rbs node: Prism::DefNode
+    # @rbs name: String
+    #: (String, String, Prism::DefNode, String) -> Array[Prism::InstanceVariableReadNode | Prism::CallNode]
+    def kept(path, owner, node, name)
+      writes = [] #: Array[Prism::InstanceVariableWriteNode]
+      each(node) { writes << _1 if _1.is_a?(Prism::InstanceVariableWriteNode) && (value = _1.value).is_a?(Prism::LocalVariableReadNode) && value.name.to_s == name }
+      variable = writes.first&.name
+      return [] if variable.nil? || writes.size > 1 || @texts.each_value.sum { |text| text.scan(/#{variable}\s*(?:[-+*\/|&]{0,2}=(?![=~>])|,)|\battr_(?:writer|accessor)\b.*:#{variable.to_s.delete_prefix("@")}\b/).size } != 1
+
+      found = [] #: Array[Prism::InstanceVariableReadNode | Prism::CallNode]
+      bodies(tree(path), [], owner).each do |body|
+        reader = variable.to_s.delete_prefix("@")
+        shown = false
+        named = false
+        each(body) do |one|
+          case one
+          when Prism::DefNode then named ||= one.name.to_s == reader
+          when Prism::CallNode
+            shown ||= one.name == :attr_reader && (one.arguments&.arguments || []).any? { |given| given.is_a?(Prism::SymbolNode) && given.unescaped == reader }
+          end
+        end
+        each(body) do |one|
+          found << one if one.is_a?(Prism::InstanceVariableReadNode) && one.name == variable
+          found << one if shown && !named && one.is_a?(Prism::CallNode) && one.variable_call? && one.name.to_s == reader
+        end
+      end
+      found
+    end
+
+    # The bodies of a class in a tree.
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # @rbs owner: String
+    #: (Prism::Node, Array[String], String) -> Array[Prism::Node]
+    def bodies(node, nesting, owner)
+      if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
+        nesting += [Implements.path(node.constant_path).to_s.delete_prefix("::")]
+        return [node.body].compact if nesting.join("::") == owner
+      end
+      node.compact_child_nodes.flat_map { bodies(_1, nesting, owner) }
+    end
+
+    # Each node but what a class or a module inside it holds.
+    # @rbs node: Prism::Node
+    # @rbs &block: (Prism::Node) -> void
+    #: (Prism::Node) { (Prism::Node) -> void } -> void
+    def each(node, &block)
+      yield node
+      node.compact_child_nodes.each { |child| each(child, &block) unless child.is_a?(Prism::ClassNode) || child.is_a?(Prism::ModuleNode) }
     end
 
     # What the callers on one line hand on for the parameter, fewer than the

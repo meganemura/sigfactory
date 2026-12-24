@@ -16,7 +16,8 @@ class HandedNilsTest < Minitest::Test
         list = "#{line}".split(",")
         return if list.empty?
 
-        pack(list.first, label: list.last)
+        tagged(list.last)
+        pack(label: ENV["SHOP"]) if ENV.key?("SHOP")
       end
 
       def through(line)
@@ -32,6 +33,13 @@ class HandedNilsTest < Minitest::Test
       def made(line)
         list = "#{line}".split(",")
         Parcel.new(list.first) if list.any?
+      end
+
+      def kept(line)
+        list = "#{line}".split(",")
+        Label.new(list.first) if list.any?
+        Stamp.new(list.first) if list.any?
+        Crate.new(list.first)
       end
 
       def unasked(line)
@@ -82,10 +90,7 @@ class HandedNilsTest < Minitest::Test
         File.join("a", word)
       end
 
-      def pack(word, label:)
-        puts word.upcase
-        puts label.upcase
-      end
+      def pack(label:) = label.upcase
 
       def pass(word) = passed(word)
       def passed(word) = word.upcase
@@ -117,6 +122,38 @@ class HandedNilsTest < Minitest::Test
         @size = word.size
       end
     end
+
+    class Label
+      attr_reader :text
+
+      def initialize(text)
+        @text = text
+      end
+
+      def shout = text.upcase
+      def size = @text.size
+      def again = text.siez # stays
+    end
+
+    class Stamp
+      def initialize(ink)
+        @ink = ink
+      end
+
+      def dry
+        @ink = nil
+      end
+
+      def size = @ink.size # stays
+    end
+
+    class Crate
+      def initialize(wood)
+        @wood = wood
+      end
+
+      def size = @wood.size # stays
+    end
   RUBY
 
   def test_a_nil_that_each_caller_rules_out
@@ -127,8 +164,10 @@ class HandedNilsTest < Minitest::Test
       status, out, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, status, out + err
       # The types say what the callers' values are by their own types.
-      written = File.read(File.join(root, "sig/sigfactory/orders.rbs"))
+      written = Dir[File.join(root, "sig/sigfactory/*.rbs")].sort.map { File.read(_1) }.join
       %w[ship passed tagged weigh send_off mark relayed sealed reopen].each { assert_match(/def #{_1}: \(::String \| nil word\)/, written) }
+      assert_match(/def pack: \(label: ::String \| nil\)/, written)
+      assert_equal 4, written.scan(/def initialize: \(::String \| nil/).size
       _, out, err = Shop.sigfactory(root, "check", "--no-baseline")
       stays = ORDERS.lines.each_with_index.filter_map { |line, at| at + 1 if line.include?("# stays") }
       assert_equal stays, out.scan(/orders\.rb:(\d+):\d+: \[error\] Type `[^`]*nil\)` does not have method/).flatten.map(&:to_i), out + err

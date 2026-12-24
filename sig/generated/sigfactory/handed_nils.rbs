@@ -19,6 +19,10 @@ module Sigfactory
   # parameter's reads, and the checker says what is left of its refusals. A
   # caller without the test keeps the finding, and so does a misspelled call.
   #
+  # What `initialize` keeps in a variable that nothing else writes is the same
+  # value, so the reads of the variable in the class, and of its
+  # `attr_reader`, are read so too.
+  #
   # The type of the parameter stays as it is: the test may be one that holds
   # only while nothing else changes the rows of a table in between.
   #
@@ -37,14 +41,14 @@ module Sigfactory
 
       attr_reader index(): Integer?
 
-      attr_reader reads(): Array[Prism::LocalVariableReadNode]
+      attr_reader reads(): Array[Prism::LocalVariableReadNode | Prism::InstanceVariableReadNode | Prism::CallNode]
 
       attr_reader asks(): Array[String]
 
       attr_reader refused(): bool
 
-      def self.new: (String path, String name, String parameter, Integer? index, Array[Prism::LocalVariableReadNode] reads, Array[String] asks, bool refused) -> instance
-                  | (path: String, name: String, parameter: String, index: Integer?, reads: Array[Prism::LocalVariableReadNode], asks: Array[String], refused: bool) -> instance
+      def self.new: (String path, String name, String parameter, Integer? index, Array[Prism::LocalVariableReadNode | Prism::InstanceVariableReadNode | Prism::CallNode] reads, Array[String] asks, bool refused) -> instance
+                  | (path: String, name: String, parameter: String, index: Integer?, reads: Array[Prism::LocalVariableReadNode | Prism::InstanceVariableReadNode | Prism::CallNode], asks: Array[String], refused: bool) -> instance
 
       def self.members: () -> [ :path, :name, :parameter, :index, :reads, :asks, :refused ]
 
@@ -121,7 +125,8 @@ module Sigfactory
     # : (Probe, Array[Diagnostic]) -> bool
     def self.refused?: (Probe, Array[Diagnostic]) -> bool
 
-    # A value that is no nil in place of each read of the parameter.
+    # A value that is no nil in place of each read of the parameter, and of
+    # the variable that keeps it.
     # @rbs one: Taken
     # : (Taken) -> Array[FilteredLists::place]
     def self.edits: (Taken) -> Array[FilteredLists::place]
@@ -162,6 +167,29 @@ module Sigfactory
     # @rbs name: String
     # : (Prism::DefNode, String) -> Array[Prism::LocalVariableReadNode]?
     def reads: (Prism::DefNode, String) -> Array[Prism::LocalVariableReadNode]?
+
+    # The reads, in the class's body in this file, of the variable that
+    # `initialize` puts the parameter in, where no other code of the app
+    # writes a variable of the name.
+    # @rbs path: String
+    # @rbs owner: String
+    # @rbs node: Prism::DefNode
+    # @rbs name: String
+    # : (String, String, Prism::DefNode, String) -> Array[Prism::InstanceVariableReadNode | Prism::CallNode]
+    def kept: (String, String, Prism::DefNode, String) -> Array[Prism::InstanceVariableReadNode | Prism::CallNode]
+
+    # The bodies of a class in a tree.
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # @rbs owner: String
+    # : (Prism::Node, Array[String], String) -> Array[Prism::Node]
+    def bodies: (Prism::Node, Array[String], String) -> Array[Prism::Node]
+
+    # Each node but what a class or a module inside it holds.
+    # @rbs node: Prism::Node
+    # @rbs &block: (Prism::Node) -> void
+    # : (Prism::Node) { (Prism::Node) -> void } -> void
+    def each: (Prism::Node) { (Prism::Node) -> void } -> void
 
     # What the callers on one line hand on for the parameter, fewer than the
     # calls where the line has another call of the name, or where a value may
