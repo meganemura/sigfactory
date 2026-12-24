@@ -5404,11 +5404,17 @@ module Sigfactory
         rooted = Workspace.written_by_every(assignments, attributes, everywhere)
         # A view's variable takes its controllers' types, so the writes the
         # checker does not see withhold the controllers' rows first.
-        variables = Workspace.set_writes(variables, sets, related, hierarchy: reached_hosts, unread: written_apart)
-        variables = Workspace.set_writes(variables, unshown, related, by: "the writer that a call makes")
-        variables = Workspace.set_writes(variables, rooted, by: "a method of every object")
+        withheld = lambda do |held|
+          held = Workspace.set_writes(held, sets, related, hierarchy: reached_hosts, unread: written_apart)
+          held = Workspace.set_writes(held, unshown, related, by: "the writer that a call makes")
+          Workspace.set_writes(held, rooted, by: "a method of every object")
+        end #: ^(Array[Results::Variable]) -> Array[Results::Variable]
+        variables = withheld.call(variables)
         views ||= view_variables(texts, facts, ahead)
-        variables += views.variables(variables, assignments) if views
+        if views
+          view_lands = ->(reader, by) { Receivers.lands?(reached_hosts, reader.delete_prefix("::"), by.delete_prefix("::")) } #: ^(String, String) -> bool
+          variables += views.variables(variables, assignments, lands: view_lands, settled: ->(row) { foreign_writes(withheld.call([row])).fetch(0) })
+        end
         variables = foreign_writes(variables)
         variables = Workspace.set_writes(variables, sets, related, hierarchy: reached_hosts, unread: written_apart)
         variables = Workspace.set_writes(variables, unshown, related, by: "the writer that a call makes")

@@ -276,6 +276,10 @@ module Sigfactory
 
       @writers: Hash[String, Array[String]]
 
+      @lands: (^(String, String) -> bool)?
+
+      @settled: (^(Results::Variable) -> Results::Variable)?
+
       @safe: Hash[[ String, String ], [ Array[String]?, String? ]]
 
       @writes: Hash[String, Array[Results::Assignment]]
@@ -301,8 +305,10 @@ module Sigfactory
       # read it took seconds a round on a large app.
       # @rbs rows: Array[Results::Variable]
       # @rbs assignments: Array[Results::Assignment]
-      # : (Array[Results::Variable], Array[Results::Assignment]) -> Array[Results::Variable]
-      def variables: (Array[Results::Variable], Array[Results::Assignment]) -> Array[Results::Variable]
+      # @rbs lands: ^(String, String) -> bool -- whether a write by code of the second class can land on an object of the first
+      # @rbs settled: ^(Results::Variable) -> Results::Variable -- the variable with what a write by its name takes from it
+      # : (Array[Results::Variable], Array[Results::Assignment], ?lands: (^(String, String) -> bool)?, ?settled: (^(Results::Variable) -> Results::Variable)?) -> Array[Results::Variable]
+      def variables: (Array[Results::Variable], Array[Results::Assignment], ?lands: (^(String, String) -> bool)?, ?settled: (^(Results::Variable) -> Results::Variable)?) -> Array[Results::Variable]
 
       private
 

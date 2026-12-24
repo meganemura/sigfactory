@@ -430,6 +430,8 @@ module Sigfactory
       # @rbs @early: Hash[[String, String], String]
       # @rbs @locals: Hash[[String, String], [String?]]
       # @rbs @writers: Hash[String, Array[String]]
+      # @rbs @lands: (^(String, String) -> bool)?
+      # @rbs @settled: (^(Results::Variable) -> Results::Variable)?
       # @rbs @safe: Hash[[String, String], [Array[String]?, String?]]
       # @rbs @writes: Hash[String, Array[Results::Assignment]]
       # @rbs @helper_targets: Hash[Site, Array[Target]?]
@@ -485,6 +487,8 @@ module Sigfactory
         @early = {}
         @locals = {}
         @writers = {}
+        @lands = nil
+        @settled = nil
         # By identity: a Site compares by its members, nodes among them,
         # and the sites are made once, above.
         targets = {} #: Hash[Site, Array[Target]?]
@@ -501,9 +505,13 @@ module Sigfactory
       # read it took seconds a round on a large app.
       # @rbs rows: Array[Results::Variable]
       # @rbs assignments: Array[Results::Assignment]
-      #: (Array[Results::Variable], Array[Results::Assignment]) -> Array[Results::Variable]
-      def variables(rows, assignments)
+      # @rbs lands: ^(String, String) -> bool -- whether a write by code of the second class can land on an object of the first
+      # @rbs settled: ^(Results::Variable) -> Results::Variable -- the variable with what a write by its name takes from it
+      #: (Array[Results::Variable], Array[Results::Assignment], ?lands: (^(String, String) -> bool)?, ?settled: (^(Results::Variable) -> Results::Variable)?) -> Array[Results::Variable]
+      def variables(rows, assignments, lands: nil, settled: nil)
         @early = {}
+        @lands = lands
+        @settled = settled
         @rows = rows.to_h { [[_1.owner, _1.name], _1] }
         @writes = assignments.group_by(&:name)
         classes = @templates.group_by { Templates.view_class(_1.owners, @facts.views) }
@@ -717,8 +725,16 @@ module Sigfactory
       #: (String, String) -> String?
       def written_unseen(owner, name)
         chain = @code.chain(owner)
-        write = @writes.fetch(name, []).find { |each| each.owner.nil? || chain.include?(each.owner.to_s) || @code.modules.key?(each.owner.to_s) }
+        lands = @lands
+        write = @writes.fetch(name, []).find do |each|
+          writer = each.owner or next true
+          chain.include?(writer) || (@code.modules.key?(writer) && (lands.nil? || lands.call(owner, writer)))
+        end
         return "the write at #{write.path}:#{write.line} may land on #{owner.delete_prefix("::")}" if write
+
+        settled = @settled
+        unset = Results::Variable.new(owner:, name:, type: "nil", reason: nil)
+        return "a write by its name may land on #{owner.delete_prefix("::")}" if settled && settled.call(unset).type.nil?
 
         klass = owner.delete_prefix("::")
         seen = Set.new #: Set[String]
