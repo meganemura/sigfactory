@@ -70,6 +70,9 @@ module Sigfactory
       "Skiptrace::BindingLocations#method_missing" => %w[7fdcb0629565366dba9cbf9dd6b84b3b782a41b0db7a4931547ea78529e67c78],
       "RSpec::Rails::ViewRendering::EmptyTemplateResolver::ResolverDecorator#method_missing" => %w[eb76cefc7cc767525b27fd9dc0e1a757f95c76326216e767dc5ef8871ceaeddd],
       "RSpec::Matchers::MatcherDelegator#method_missing" => %w[2c5889586110cd265572e424b47664a19b2036769e4c031298caeb809e8b5d25],
+      # It wraps what the matcher gives where that is a matcher itself, which
+      # true, false, and nil are not.
+      "RSpec::Matchers::AliasedMatcher#method_missing" => %w[a1fc94fa961c54bf6a928cfdd34a610a26711857d362b8c63fa54840011e2969],
       "Minitest::Mock#method_missing" => %w[
         74b1d5d47ed59bdee84d66e40d55ae76dbbed1fba0f07115ec4975b90dc94ddc 8ff2f383948af6d1df2cd88237f2dd6804bb20279dec1b2a48fc39db1d215c27
         f9a33e2c5ce3706cb3908d3c8ca3951dc9ecb7debeeee0e0ed9c95c6aaa8ecf7 fbf2af7a30b0af3a2daacb4a822da25b2f12c50b91a11c412c2bc8d0bb748fd3
@@ -167,6 +170,12 @@ module Sigfactory
       Gem::Resolv::DNS::Requester::ConnectedUDP::Sender#send Gem::Resolv::DNS::Requester::TCP::Sender#send Gem::Resolv::DNS::Requester::UnconnectedUDP::Sender#send
       REXML::Functions.send Resolv::DNS::Requester::ConnectedUDP::Sender#send Resolv::DNS::Requester::TCP::Sender#send Resolv::DNS::Requester::UnconnectedUDP::Sender#send
     ].freeze #: Array[String]
+    # The calls that a body of REVIEWED ends with only where what it handed the
+    # name on to gave an object: a matcher, a template, or a list of them.
+    ENDS_OF_OBJECTS = {
+      "RSpec::Matchers::AliasedMatcher#method_missing" => %w[new],
+      "RSpec::Rails::ViewRendering::EmptyTemplateResolver::ResolverDecorator#method_missing" => %w[first nullify_templates]
+    }.freeze #: Hash[String, Array[String]]
     # The bodies whose last `==` is asked of a class for sure, since what
     # stands before it raises for any other object.
     OF_A_CLASS = %w[Zip::FileSystem::File::Stat#kind_of?].freeze #: Array[String]
@@ -193,6 +202,8 @@ module Sigfactory
       "PubGrub" => /\A(?:Bundler::)?PubGrub::/,
       # `===` of what stands for a matcher of RSpec gives what that one gives.
       "WebMock" => /\AWebMock::Util::ValuesStringifier::NestedRSpecMatcher\b/,
+      # `present?` of a word of a grammar makes another word.
+      "Parslet" => /\AParslet::(?:Accelerator|Atoms)::/,
       "YARD" => /\AYARD::CodeObjects::Proxy\b/,
       "Jbuilder" => /\AJbuilder/,
       "Builder" => /\A(?:Builder::|BlankSlate\z)/,
@@ -380,9 +391,20 @@ module Sigfactory
       return EveryAnswer.given(kinds: Set[:bool, :nil], asks: Set[]) if node.nil? && COMPILED_OR_NIL.include?(body.key)
       raise Unread if node.nil?
       return if !body.missing && !takes?(node, NAMES.fetch(name))
-      return Body.new(node, name, body.missing).reviewed(asked(name), OF_A_CLASS.include?(body.key)) if REVIEWED.fetch(body.key, []).include?(digest(node, body.result))
+      return by_hand(body.key, node, name, body.missing) if REVIEWED.fetch(body.key, []).include?(digest(node, body.result))
 
       EveryAnswer.read(node, name, missing: body.missing)
+    end
+
+    # What a body of REVIEWED gives.
+    # @rbs key: String
+    # @rbs node: Prism::DefNode
+    # @rbs name: String
+    # @rbs missing: bool
+    #: (String, Prism::DefNode, String, bool) -> Read
+    def by_hand(key, node, name, missing)
+      read = Body.new(node, name, missing).reviewed(asked(name), OF_A_CLASS.include?(key))
+      read.with(leans: read.leans - ENDS_OF_OBJECTS.fetch(key, []))
     end
 
     # Whether a def takes a call with so many arguments and no block.
@@ -716,7 +738,7 @@ module Sigfactory
 
       node = found.fetch(0)
       return EveryAnswer.given(kinds: Set[], asks: Set[name]) unless node.is_a?(Prism::DefNode)
-      return Body.new(node, name, missing).reviewed(asked(name), OF_A_CLASS.include?(key)) if REVIEWED.fetch(key, []).include?(digest(node, result))
+      return by_hand(key, node, name, missing) if REVIEWED.fetch(key, []).include?(digest(node, result))
 
       EveryAnswer.read(node, name, missing: missing)
     rescue SystemCallError

@@ -92,6 +92,7 @@ class EveryValueTest < Minitest::Test
     "ScoutApm" => ["ScoutApm::Environment.instance.app_server_integration\n"],
     "XPath" => ["XPath.descendant(:a)\n", "Capybara.add_selector(:row) { xpath { |a| a } }\n"],
     "YARD" => ["YARD::Registry.all\n"],
+    "Parslet" => ["class Query < Parslet::Parser\n  rule(:word) { match(\"a\").present? }\nend\n"],
     "RSpec::Mocks" => ["x = allow_any_instance_of(Order).to receive(:a)\nkeep(x)\n", "def stub = allow_any_instance_of(Order).to(receive(:a))\n"],
     "ActiveRecord::Transaction" => [
       "ActiveSupport::Notifications.subscribe(\"sql.active_record\") { |*, payload| keep(payload[:transaction]) }\n", "ActiveSupport::Notifications.subscribe(/active_record/) { |*, payload| keep(payload) }\n",
