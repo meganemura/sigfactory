@@ -1,0 +1,2 @@
+load File.join(__dir__, "forms.rb"); DATA = { "kw" + "size" => 1 }
+FORMS.each { |n, (files, run)| pid = fork { r = begin; files.sort_by { |p, _| p[/bin|desk/] ? (files["app/models/bin.rb"].include?("< Lid") || p[/desk/] ? 1 : 0) : 0 }.each { |p, t| Object.class_eval(t) if p.start_with?("app") }; x = eval(run); x.public_send(n == "pragma" ? :cid : :kwsize); rescue Exception; $!.class.to_s + " " + $!.message[0, 90]; end; $stdout.puts "real #{n}: #{r.inspect}"; $stdout.flush; exit! }; Process.wait pid }

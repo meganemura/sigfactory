@@ -1,3 +1,4 @@
+require "tmpdir"
 T="class Note\n  def title = \"a\"\nend\n"
 UP="class Up\n  def show(one) = one\nend\nclass Low < Up\n  def show(one) = one.title.upcase\nend\n"
 OBJ="def show(one) = one\nclass Low\n  def show(one) = one.title.upcase\nend\n"
@@ -29,4 +30,4 @@ FORMS0={
 }
 FORMS=FORMS0.transform_values { |(t)| ["$one = 1\n" + t.gsub("show(1)", "show($one)").gsub(":show, 1", ":show, $one")] }
 N=ENV["ONLY"]; TEXT=T+FORMS.fetch(N)[0] if N
-if $0==__FILE__ then FORMS.each{|n,(t)| File.write("/tmp/o_one.rb",T+t+"p Go.new.go\n"); puts "real #{n}: #{`ruby -W0 /tmp/o_one.rb 2>&1`.lines.first&.chomp&.slice(0,110)}"} end
+if $0==__FILE__ then FORMS.each{|n,(t)| File.write(File.join(Dir.tmpdir, "one_o.rb"),T+t+"p Go.new.go\n"); puts "real #{n}: #{`ruby -W0 #{File.join(Dir.tmpdir, "one_o.rb")} 2>&1`.lines.first&.chomp&.slice(0,110)}"} end

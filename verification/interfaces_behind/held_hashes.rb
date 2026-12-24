@@ -1,3 +1,4 @@
+require "tmpdir"
 A="class Desk\n  def initialize\n    @held = {}\n  end\n  def at(id) = @held[id]\nend\n"
 W="Hash.new { |_, k| k.title }"
 def go(set) = "class Go\n  def go\n    one = Desk.new\n    #{set}\n    one.at(Note.new)\n  end\nend\n"
@@ -25,4 +26,4 @@ FORMS={
 }.transform_values{|t| [t]}
 T="class Note\n  def title = \"a\"\nend\nSEEN = Class.new { def self.on(x) = x }\n"
 N=ENV["ONLY"]; TEXT=T+FORMS.fetch(N)[0] if N
-if $0==__FILE__ then FORMS.each{|n,(t)| File.write("/tmp/n_one.rb",T+t+"p Go.new.go\n"); puts "real #{n}: #{`ruby -W0 /tmp/n_one.rb 2>&1`.lines.first&.chomp&.slice(0,110)}"} end
+if $0==__FILE__ then FORMS.each{|n,(t)| File.write(File.join(Dir.tmpdir, "one_n.rb"),T+t+"p Go.new.go\n"); puts "real #{n}: #{`ruby -W0 #{File.join(Dir.tmpdir, "one_n.rb")} 2>&1`.lines.first&.chomp&.slice(0,110)}"} end
