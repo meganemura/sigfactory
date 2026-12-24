@@ -977,6 +977,10 @@ module Sigfactory
       # what a call on it gives.
       GIVEN: Array[String]
 
+      @helper_views: Hash[String, Array[Facts::View]]
+
+      @models: Hash[String, Model]
+
       @shared: Hash[String, Array[String]]
 
       @nil_names: Set[String]?
@@ -1020,7 +1024,7 @@ module Sigfactory
 
       @ahead_answers: Hash[[ Array[String], String ], String?]
 
-      @record_hosts: Set[String]?
+      @handed_parameters: Hash[[ String, String ], String]
 
       @handed: Hash[String, Array[[ [ String, String ], String ]]]?
 
@@ -1064,7 +1068,7 @@ module Sigfactory
 
       @facts: Facts
 
-      @models: Hash[String, Model]
+      @record_hosts: Set[String]?
 
       @column_tags: Hash[bool, Hash[String, Integer]]
 
@@ -1479,6 +1483,17 @@ module Sigfactory
       # @rbs name: String
       # : (String) -> String?
       def handed_type: (String) -> String?
+
+      # The parameters of a method in the interface of a helper module: where
+      # helper_method hands the method to each view that mixes in the module,
+      # those that each view class is written with. With any arguments, the
+      # interface would ask for more than a view answers whose method is
+      # known to take none. The checker would then refuse every helper of
+      # every view, and it writes a list of all methods of the view for each.
+      # @rbs name: String
+      # @rbs method: Facts::Method
+      # : (String, Facts::Method) -> String
+      def handed_parameters: (String, Facts::Method) -> String
 
       # The classes and modules that include or prepend the module named.
       # @rbs name: String
