@@ -16,7 +16,7 @@ module JoinReturns
       ["lib/docs_doctor/loader.rb", 25, :array, '[__dir__, "parsers", lang, name_extension].join("/")']
   }.freeze
   CONTRACTS = {
-    file: ["File", :singleton, "::File.join", "singleton(::File)", "(*path) -> String"],
+    file: ["File", :singleton, "::File.join", "singleton(::File)", "(*join_path) -> String"],
     array: ["Array", :instance, "::Array#join", "::Array[untyped]", "(?string? separator) -> String"]
   }.freeze
   module_function
