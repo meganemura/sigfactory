@@ -85,7 +85,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 126 #: Integer
+    FORMAT = 128 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(

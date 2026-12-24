@@ -2170,6 +2170,21 @@ module Sigfactory
       row.library.nil? && !methods.empty? && (methods - row.app_methods.map { [_1.name, _1.singleton] }).empty? && [space.includes, space.extends, space.prepends].all?(&:empty?)
     end
 
+    # The modules that only files of the app define, though no autoloader
+    # loads them, as one that an initializer writes and prepends to a class
+    # of a gem: no gem holds the module, a file of the app defines each of
+    # its methods, and it mixes in nothing that could bring others.
+    # @rbs facts: Facts
+    #: (Facts) -> Set[String]
+    def app_modules(facts)
+      found = (facts.outside || []).select do |each|
+        held = each.namespace
+        each.library.nil? && held.kind == "module" && held.includes.empty? && held.prepends.empty? &&
+          held.defined_methods.reject(&:singleton).all? { |method| each.app_methods.any? { _1.name == method.name && !_1.singleton } }
+      end
+      found.to_set { _1.namespace.name }
+    end
+
     # Runs the block with the names that the sends of the app's code call by
     # (GivenNames#sent), which take every caller in the app to see, and with
     # the modules of its libraries, as the facts name them and the signatures
@@ -2757,7 +2772,7 @@ module Sigfactory
       trees = every.transform_values { Prism.parse(_1).value }
       found = [Set.new, Set.new] #: [Set[String], Set[String]]
       trees.each_value { Redefined.modules_in(_1, nil, found) }
-      theirs = library_names(facts)
+      theirs = library_names(facts) - app_modules(facts)
       modules = found[0].reject { |name| theirs.include?(name) || found[1].include?(name.split("::").last.to_s) }.to_set
       ahead = facts.namespaces.to_h { |namespace| [namespace.name.delete_prefix("::"), namespace.prepends.map { _1.delete_prefix("::") }] }
       lines = ancestries(facts, every)
@@ -4542,6 +4557,8 @@ module Sigfactory
       templates = facts.templates.map { File.join(@root, _1.path) }.select { File.file?(_1) }.map { File.read(_1, encoding: "UTF-8").scrub }
       class_state = ClassState.scan(facts.templates.filter_map { |one| [one.path, one.code] if one.code }.to_h.merge(every_text), raw: templates)
       everywhere = Workspace.on_every_object(hierarchy, facts, ->(name) { declared.library?(name) })
+      libraries = library_names(facts)
+      patched_writes = BlockSelf.library_writes(every_text, ->(name) { declared.library?(name) || libraries.include?(name) || libraries.include?("::#{name}") })
       # The blocks that run with the self around them change what a write
       # reaches, and the checker's word on a call may change with a round.
       # @type var sets_of: ^(Hash[String, Set[Integer]]) -> [Hash[String, String], String?, Hash[[String, String?], String]]
@@ -4549,6 +4566,7 @@ module Sigfactory
         sets = Workspace.variable_sets(apart.merge(texts), responders: responding, kept:, shown:, held:, ran: booted)
         sets[0].merge!(overrides.written_anywhere) { |_, first, _| first }
         overrides.written_on.each { |(owner, name), place| sets[2][["::#{owner}", name]] ||= place }
+        patched_writes.each { |key, place| sets[2][key] ||= place }
         Workspace.with_every(sets, everywhere)
       end
       written_apart = overrides.written_on.keys.to_set { |owner, name| ["::#{owner}", name] } #: Set[[String, String]]
@@ -5621,7 +5639,9 @@ module Sigfactory
     # The decisions with the type of its own argument for each method that
     # gives one back (SameEnds) and that nothing else leaves untyped. The
     # type is written on the parameter too, where no call and no interface
-    # gave it one. It comes after the rounds, so no other type stands on it.
+    # gave it one. It says more than that the parameter takes any value, so
+    # it takes the place of such a type. It comes after the rounds, so no
+    # other type stands on it.
     # @rbs decisions: Results::Decisions
     # @rbs methods: Array[Results::Method]
     # @rbs results: Array[Results::Result]
@@ -5641,9 +5661,7 @@ module Sigfactory
       open = decisions.methods.select { _1.type.nil? && _1.reason.to_s.match?(EXITS_UNTYPED) }.to_set { [_1.owner, _1.name, _1.singleton] }
       alone = methods.select { _1.family.empty? && _1.library.nil? }.to_set { [_1.owner, _1.name, _1.singleton] }
       typed = decisions.parameters.select(&:type).to_set { [_1.owner, _1.method, _1.parameter] }
-      # A parameter that takes any value takes the caller's own type as well,
-      # and that one says what the method gives back too.
-      asked = decisions.interfaces.reject { Interfaces.top?(_1) }.to_set { [_1.owner, _1.method] }
+      asked = decisions.interfaces.select { _1.reason.nil? }.group_by { [_1.owner, _1.method] }
       given = {} #: Hash[[String, String, bool], [String, String]]
       left = results.uniq { [_1.path, _1.line, _1.owner, _1.name, _1.singleton] }.filter_map do |row|
         key = [row.owner.to_s, row.name, row.singleton] #: [String, String, bool]
@@ -5652,7 +5670,7 @@ module Sigfactory
 
         owner = key[0].delete_prefix("::")
         method = row.singleton ? "self.#{row.name}" : row.name
-        next if typed.include?([key[0], method, each.parameter]) || asked.include?([key[0], method])
+        next if typed.include?([key[0], method, each.parameter]) || asked.fetch([key[0], method], []).any? { _1.parameter == each.parameter ? !Interfaces.any?(_1) : _1.asks != [Interfaces::TOP] }
         next if writer.library_above?(owner, row.singleton, row.name)
         next if each.raises && !((TupleEnds::RAISES.map(&:to_s) - names).empty? && owners.include?([owner, row.singleton ? :singleton : :instance]) && writer.unshadowed?(owner, row.singleton, BotResults::RAISES))
 
@@ -5667,9 +5685,7 @@ module Sigfactory
           parameter, type = given.fetch([row.owner, row.name, row.singleton])
           Parameters::Decision.new(owner: row.owner, method: row.singleton ? "self.#{row.name}" : row.name, parameter: parameter, type: type, reason: nil)
         end
-        places = rows.to_set { [_1.owner, _1.method, _1.parameter] }
-        tried.with(parameters: tried.parameters.reject { places.include?([_1.owner, _1.method, _1.parameter]) } + rows,
-                   interfaces: tried.interfaces.reject { places.include?([_1.owner, _1.method, _1.parameter]) })
+        Workspace.given_parameters(tried, rows)
       end #: ^(Results::Decisions) -> Results::Decisions
       whole.call(without_new_lines(decisions, left, scopes) { check.call(whole.call(_1)) })
     end
@@ -5700,7 +5716,8 @@ module Sigfactory
       silent = scopes.values.flatten.select(&:silent).reduce(Set.new) { |all, scope| all | scope.names } #: Set[String]
       open = decisions.methods.select { _1.type.nil? && _1.reason.to_s.match?(EXITS_UNTYPED) }.to_set { [_1.owner, _1.name, _1.singleton] }
       alone = methods.select { _1.family.empty? && _1.library.nil? && _1.replaced.nil? && _1.taken.nil? }.to_set { [_1.owner, _1.name, _1.singleton] }
-      settled = decisions.parameters.select(&:type).to_set { [_1.owner, _1.method, _1.parameter] } | decisions.interfaces.to_set { [_1.owner, _1.method, _1.parameter] }
+      settled = decisions.parameters.select(&:type).to_set { [_1.owner, _1.method, _1.parameter] }
+      asking = decisions.interfaces.select { _1.reason.nil? }.group_by { [_1.owner, _1.method] }
       # A method of the app's that gives back its argument has a type
       # parameter as one of a library's does.
       unsaid = Declarations.unsaid(declaring)
@@ -5723,7 +5740,10 @@ module Sigfactory
         key = [row.owner.to_s, row.name, row.singleton] #: [String, String, bool]
         each = found.fetch([row.path, row.line, row.name], nil)
         next unless each && open.include?(key) && alone.include?(key) && !silent.include?(row.name)
-        next if settled.include?([key[0], row.singleton ? "self.#{row.name}" : row.name, each.parameter])
+        method = row.singleton ? "self.#{row.name}" : row.name
+        next if settled.include?([key[0], method, each.parameter])
+        # The interface of the one method that the chain starts with says less.
+        next if asking.fetch([key[0], method], []).any? { asks_beside?(_1, each) }
         next if writer.library_above?(key[0].delete_prefix("::"), row.singleton, row.name)
 
         next if each.chain.any? { ahead.include?(_1.first.to_s) }
@@ -5744,8 +5764,7 @@ module Sigfactory
         given = kept.map do |row|
           Parameters::Decision.new(owner: row.owner, method: row.singleton ? "self.#{row.name}" : row.name, parameter: row.parameter, type: ArgumentAnswers.type(names.fetch([row.owner, row.name, row.singleton])), reason: nil)
         end
-        places = given.to_set { [_1.owner, _1.method, _1.parameter] }
-        tried.with(parameters: tried.parameters.reject { places.include?([_1.owner, _1.method, _1.parameter]) } + given, answers: kept)
+        Workspace.given_parameters(tried, given).with(answers: kept)
       end #: ^(Results::Decisions) -> Results::Decisions
       # A value with no type may get one from this very rule, so the callers
       # are asked again with what it wrote.
@@ -5760,6 +5779,28 @@ module Sigfactory
 
         rows -= lost
       end
+    end
+
+    # The decisions with those of the parameters in the place of what was
+    # decided for each before.
+    # @rbs decisions: Results::Decisions
+    # @rbs given: Array[Parameters::Decision]
+    #: (Results::Decisions, Array[Parameters::Decision]) -> Results::Decisions
+    def self.given_parameters(decisions, given)
+      places = given.to_set { [_1.owner, _1.method, _1.parameter] }
+      decisions.with(parameters: decisions.parameters.reject { places.include?([_1.owner, _1.method, _1.parameter]) } + given,
+                     interfaces: decisions.interfaces.reject { places.include?([_1.owner, _1.method, _1.parameter]) })
+    end
+
+    # Whether an interface of a method says more than the chain of calls on
+    # one of its parameters does.
+    # @rbs decision: Interfaces::Decision
+    # @rbs chain: ArgumentAnswers::Found
+    #: (Interfaces::Decision, ArgumentAnswers::Found) -> bool
+    def asks_beside?(decision, chain)
+      return decision.asks != [Interfaces::TOP] if decision.parameter != chain.parameter
+
+      decision.asks - [Interfaces::TOP] != [chain.chain.fetch(0).first.to_s] || decision.passes.any? || decision.given.any?
     end
 
     # The methods that a call hands a value of more than one class, or one

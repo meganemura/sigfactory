@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/own_readers"
+require "sigfactory/refusals/own_readers"
 
 # A reader that the app writes for its own variable, behind the app's own
 # test of it.

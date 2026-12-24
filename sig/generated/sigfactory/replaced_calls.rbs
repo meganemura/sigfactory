@@ -58,6 +58,8 @@ module Sigfactory
 
     @behind: Set[String]
 
+    @inside: Hash[String, Set[String]]
+
     @classes: Set[String]
 
     @readers: Set[String]
@@ -194,11 +196,13 @@ module Sigfactory
     # : (Hash[String, String], Receivers::Hierarchy, Set[String], Set[String], Hash[String, String?]) -> Set[String]?
     def handed: (Hash[String, String], Receivers::Hierarchy, Set[String], Set[String], Hash[String, String?]) -> Set[String]?
 
-    # The last names of modules, with those of the modules that they hold.
+    # The last names of modules, with those of the modules that they hold, or
+    # nil for any. A concern that includes a concern does not hold it: Active
+    # Support puts both into the class later. So the texts say it too.
     # @rbs found: Set[String]
     # @rbs hierarchy: Receivers::Hierarchy
-    # : (Set[String], Receivers::Hierarchy) -> Set[String]
-    def holding: (Set[String], Receivers::Hierarchy) -> Set[String]
+    # : (Set[String], Receivers::Hierarchy) -> Set[String]?
+    def holding: (Set[String], Receivers::Hierarchy) -> Set[String]?
 
     # The last names of the modules that a text gives to an object by their
     # names, as `card.extend(MoneyHelper)` does. The boot may have run that

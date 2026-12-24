@@ -84,15 +84,31 @@ module Sigfactory
 
     # Whether a string is a sentence and no code, not even a part of some:
     # two words stand side by side where Ruby takes one, as in `sorts 2
-    # orders and does include them`. A line, or what stands in a tag of a
-    # template, can be taken out of a longer text and run.
+    # orders and does include them`. A part of a text can be taken out of it
+    # and run, such as a line, what stands in a tag of a template, or a call
+    # after a few words (lends?), so none of these may stand in it.
     #: (String) -> bool
     def self.sentence?(text)
       return false if text.match?(/[\n%]/)
 
-      Prism.parse(text).errors.any? { _1.type == :expect_eol_after_statement && _1.message.start_with?("unexpected local variable or method") }
+      parsed = Prism.parse(text)
+      parsed.errors.any? { _1.type == :expect_eol_after_statement && _1.message.start_with?("unexpected local variable or method") } && !lends?(parsed.value)
     end
     private_class_method :sentence?
+
+    # Whether code in a sentence gives a module to something: a lender called
+    # on a receiver or with a constant, or its name for a send to take.
+    #: (Prism::Node) -> bool
+    def self.lends?(tree)
+      nodes = [tree] #: Array[Prism::Node]
+      nodes.any? do |node|
+        nodes.concat(node.compact_child_nodes)
+        next hands_out?(node, LENDERS) unless node.is_a?(Prism::CallNode) && LENDERS.include?(node.name)
+
+        !node.receiver.nil? || (node.arguments&.arguments || []).any? { constant?(_1) }
+      end
+    end
+    private_class_method :lends?
 
     # The settings of Rails that take :raise as a word of their own, by the
     # reader of `config` and the writer. Rails compares the value and writes

@@ -64,7 +64,7 @@ class ReassignedShopTest < Minitest::Test
       # `(nil value)` for store.
       refute_includes written, "@kept: nil"
       assert_includes written, "def last: () ?{ (?) -> untyped } -> untyped"
-      assert_includes written, "private def store: (untyped value)"
+      assert_includes written, "private def store: (top value)"
       # Both writes of `found` have a type here, so a note says the two.
       assert_includes written, "def picked: () ?{ (?) -> untyped } -> (::String | nil)"
       # Every write of `text` is a String, the type of its first write, so

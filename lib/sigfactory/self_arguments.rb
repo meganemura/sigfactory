@@ -53,7 +53,7 @@ module Sigfactory
     # object of a name that the text computes may be of any def.
     # `module_function` does so too, and only for the defs that it names or that
     # follow it in its body (functions).
-    CARRIERS = /\b(?:(?:public_)?instance_method|unbind|import_methods|module_function)\b|\bmethod\b\s*(?:\(\s*[a-z_@]|[a-z_@])/ #: Regexp
+    CARRIERS = /\b(?:(?:public_)?instance_method|unbind|import_methods|module_function)\b|\b(?:public_|singleton_)?method\b\s*(?:\(\s*[a-z_@*]|[a-z_@])/ #: Regexp
 
     Passed = Data.define(
       :type, #: String
@@ -147,7 +147,9 @@ module Sigfactory
       end
       return nil if written.any? { |text| text.match?(CARRIERS) }
 
-      names.merge(written.flat_map { |text| text.scan(/\bmethod\b\s*\(?\s*:?["']?(\w+[?!=]?)/).flatten })
+      names.merge(written.flat_map { |text| text.scan(/\b(?:public_|singleton_)?method\b\s*\(?\s*:?["']?(\w+[?!=]?)/).flatten })
+      written.each { |text| objects(text)&.then { names.merge(_1) } || (return nil) }
+      names
     end
 
     # The names that the calls of `module_function` in a text may give to the
@@ -180,6 +182,37 @@ module Sigfactory
       bare ? names.merge(defs) : names
     end
     private_class_method :functions
+
+    # The names that the calls of a text make method objects of, nil where one
+    # may be of any name: a call with anything but one literal, or a name of
+    # such a call handed to a send.
+    # @rbs text: String
+    #: (String) -> Array[String]?
+    def self.objects(text)
+      found = [] #: Array[String]
+      return found unless text.match?(/method\b/)
+
+      nodes = [Prism.parse(code(text)).value] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        case node
+        when Prism::CallNode
+          given = node.arguments&.arguments || []
+          first = given.first
+          if ClosedWorld::METHOD_OBJECTS.include?(node.name) && first
+            return nil unless given.one? && (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode))
+
+            found << first.unescaped
+          elsif ClosedWorld::SENDS.include?(node.name) && ClosedWorld::METHOD_OBJECTS.include?(Outline.literal_name(first)&.to_sym)
+            return nil
+          end
+        when Prism::BlockArgumentNode
+          return nil if ClosedWorld::METHOD_OBJECTS.include?(Outline.literal_name(node.expression)&.to_sym)
+        end
+      end
+      found
+    end
+    private_class_method :objects
 
     # A text without its comments, where "the method of a line" is no call,
     # and a template's Ruby without what it prints.

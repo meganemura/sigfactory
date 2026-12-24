@@ -56,6 +56,9 @@ module Sigfactory
       :name #: String
     )
 
+    # The calls that run a block as the body of the class they are on.
+    EVALUATES = /\A(?:class|module)_(?:eval|exec)\z/ #: Regexp
+
     # The writes of a text in the blocks of ON_TESTS written straight in the
     # body of a class. A def, a class, or a module in the block has another
     # self. The checker gives a write by its line, so a call is left out
@@ -93,6 +96,57 @@ module Sigfactory
       mixed = found.select { others.include?(_1.line) }.to_set { [_1.call, _1.name] }
       found.reject { mixed.include?([_1.call, _1.name]) }
     end
+
+    # The variables that the texts write in the body of a library's class or
+    # module, each with the class and the first place: test_helper.rb may open
+    # ActiveSupport::TestCase again, whose `setup` runs on every test. A body
+    # is the block of `class_eval` on the name too.
+    # @rbs texts: Hash[String, String]
+    # @rbs library: ^(String) -> bool
+    #: (Hash[String, String], ^(String) -> bool) -> Hash[[String, String], String]
+    def self.library_writes(texts, library)
+      found = {} #: Hash[[String, String], String]
+      texts.each do |path, text|
+        next unless text.b.include?("@")
+
+        nodes = [[Prism.parse(text).value, nil]] #: Array[[Prism::Node, String?]]
+        nodes.each do |node, around|
+          case node
+          when Prism::ClassNode, Prism::ModuleNode
+            name = node.constant_path.slice
+            # Ruby makes a class named alone where the statement stands, and
+            # looks the start of a path up in what stands around it.
+            around = (named(name, around, library) if name.include?("::")) || [around, name.delete_prefix("::")].compact.join("::")
+          when Prism::CallNode
+            receiver = node.receiver
+            on = named(receiver.slice, around, library) if receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)
+            if on && EVALUATES.match?(node.name) && node.block.is_a?(Prism::BlockNode)
+              nodes << [node.block, on]
+              next
+            end
+          when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode,
+               Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableTargetNode
+            found[["::#{around}", node.name.to_s]] ||= "#{path}:#{node.location.start_line}" if around && library.call(around)
+          end
+          node.compact_child_nodes.each { nodes << [_1, around] }
+        end
+      end
+      found
+    end
+
+    # The library's class or module that a constant written there names, from
+    # the nearest name around it out, or nil.
+    # @rbs written: String
+    # @rbs around: String?
+    # @rbs library: ^(String) -> bool
+    #: (String, String?, ^(String) -> bool) -> String?
+    def self.named(written, around, library)
+      return library.call(written.delete_prefix("::")) ? written.delete_prefix("::") : nil if written.start_with?("::")
+
+      spaces = around.to_s.split("::")
+      spaces.size.downto(0).map { [*spaces.first(_1), written].join("::") }.find { library.call(_1) }
+    end
+    private_class_method :named
 
     # Whether each call that the checker found at such a place reached the
     # method of Rails' test class.

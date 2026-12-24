@@ -226,12 +226,13 @@ class PublicCallersTest < Minitest::Test
     end
   end
 
-  # The type of the first parameter of each method that the files write.
+  # The type of the first parameter of each method that the files write, where
+  # the calls give one: `top` comes from a body that takes any value.
   def given(dir, names = %w[crate_packer small_crate_packer crate_channel crate_sizes_controller])
     status, _out, err = Shop.sigfactory(dir, "rbs")
     assert_equal 0, status, err
     names.flat_map do |name|
       File.read(File.join(dir, "sig/sigfactory/#{name}.rbs")).scan(/def ((?:self\.)?[\w\[\]?]+): (?:\[Value\] )?\(\??(.*?) size[,)]/)
-    end.to_h
+    end.to_h.reject { |_, type| type == "top" }
   end
 end

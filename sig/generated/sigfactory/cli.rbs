@@ -36,13 +36,13 @@ module Sigfactory
 
     @said_anew: Hash[String, String]
 
-    @publics: [ [ Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract] ], Array[Parameters::Method] ]?
-
     @held: Hash[String, Hash[Integer, [ String, String ]]]?
 
     @held_with_reads: Hash[String, Hash[Integer, [ String, String ]]]?
 
     @own_reads: Hash[String, Array[FilteredLists::place]]?
+
+    @publics: [ [ Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract] ], Array[Parameters::Method] ]?
 
     # A signature file sigfactory writes: what reads? and libraries ask about.
     SIGNATURE: String

@@ -354,6 +354,38 @@
     end
   end
 
+  # What a raise under a modifier leaves of a value stays with it on the lines
+  # after, so a result that ends with the value is not wider than the test.
+  def test_a_raise_under_a_modifier_narrows_the_value_it_tests
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p(File.join(dir, "app/models"))
+      FileUtils.mkdir_p(File.join(dir, "sig"))
+      File.write(File.join(dir, "Steepfile"), "target :app do\n  check %(app)\n  signature %(sig)\nend\n")
+      File.write(File.join(dir, "sig/probe_kept.rbs"), "class ProbeKept\n  def kept: (untyped) -> untyped\n  def held: (::String | nil) -> untyped\nend\n")
+      File.write(File.join(dir, PATH), <<~CODE)
+        class ProbeKept
+          def kept(x)
+            raise unless x.is_a?(String)
+            x
+          end
+          def held(x)
+            raise "no" if x.nil?
+            x
+          end
+        end
+      CODE
+      checkers = [Sigfactory::Project]
+      checkers << Sigfactory::ScarpProject if Sigfactory::ScarpProject.results_supported?
+      checkers.product([Set.new, Set[[PATH, 3, 4], [PATH, 7, 4]]]).each do |checker, raising|
+        project = checker.new(dir)
+        project.reading([])
+        project.raise_ends(raising)
+        bodies = project.results([PATH]).to_h { [_1.name, _1.body] }
+        assert_equal %w[::String ::String], bodies.values_at("kept", "held"), "#{checker.name} #{raising.size}"
+      end
+    end
+  end
+
   def test_a_literal_of_only_untyped_calls_leaves_nothing_out
     Dir.mktmpdir do |dir|
       FileUtils.mkdir_p(File.join(dir, "app/models"))

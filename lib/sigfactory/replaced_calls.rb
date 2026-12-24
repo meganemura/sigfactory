@@ -50,6 +50,7 @@ module Sigfactory
     # @rbs @confined: Hash[String, ConfinedCalls]
     # @rbs @stops: Set[Symbol]
     # @rbs @behind: Set[String]
+    # @rbs @inside: Hash[String, Set[String]]
     # @rbs @classes: Set[String]
     # @rbs @readers: Set[String]
 
@@ -102,6 +103,7 @@ module Sigfactory
       @places = {} #: Hash[[Symbol, String], Array[Redefined::Definition]]
       @unwritten = [] #: Array[[String, Integer, String]]
       @passed = [] #: Array[[String, Integer, String]]
+      @inside = OtherBodies.inside(texts.transform_values { Prism.parse(_1).value })
       apart = made_classes(texts)
       @modules = {} #: Hash[String, Array[[Integer, Integer]]]
       @made, @definitions = Redefined.definitions(texts).partition { apart.include?([_1.path, _1.offset]) }
@@ -283,13 +285,21 @@ module Sigfactory
       holding(found, hierarchy)
     end
 
-    # The last names of modules, with those of the modules that they hold.
+    # The last names of modules, with those of the modules that they hold, or
+    # nil for any. A concern that includes a concern does not hold it: Active
+    # Support puts both into the class later. So the texts say it too.
     # @rbs found: Set[String]
     # @rbs hierarchy: Receivers::Hierarchy
-    #: (Set[String], Receivers::Hierarchy) -> Set[String]
+    #: (Set[String], Receivers::Hierarchy) -> Set[String]?
     def holding(found, hierarchy)
       names = found.to_a
-      names.each { |name| hierarchy.mixins.each { |host, held_there| names.concat(held_there.map { last(_1) } - names) if last(host) == name } }
+      names.each do |name|
+        written = @inside.fetch(name, []).to_a
+        return if written.include?(OtherBodies::ANY)
+
+        names.concat(written - names)
+        hierarchy.mixins.each { |host, held_there| names.concat(held_there.map { last(_1) } - names) if last(host) == name }
+      end
       names.to_set
     end
 
