@@ -46,7 +46,8 @@ flowchart TB
 
 ::: pin
 ```lean
-def run (rows : List Row) : List Row :=
+def run (rows : List Row) :
+    List Row :=
   if (step rows).length < rows.length
   then run (step rows)
   else rows
@@ -118,9 +119,11 @@ def Closed (rows : List Row) : Prop :=
 
 ::: pin
 ```lean
-theorem run_is_greatest (rows : List Row) :
+theorem run_is_greatest
+    (rows : List Row) :
     Closed (run rows) ∧
-    ∀ good, good ⊆ rows → Closed good →
+    ∀ good, good ⊆ rows →
+      Closed good →
       good ⊆ run rows
 ```
 | 書いてあること | 読み方 |
@@ -152,7 +155,8 @@ theorem run_is_greatest (rows : List Row) :
 **ソラ**: `good` の中の型は、頼る相手も `good` の中にいる。ということは、今の一覧の中にいる。……消されない!
 
 ```lean
-theorem step_keeps (rows good : List Row)
+theorem step_keeps
+    (rows good : List Row)
     (from_rows : good ⊆ rows)
     (closed : Closed good) :
     good ⊆ step rows

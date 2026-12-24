@@ -52,9 +52,11 @@ inductive Body (V : Type) where
   | stop                -- raise
   | hand (next : Body V)
       -- name をそのまま渡す
-  | change (make : V → V) (next : Body V)
+  | change (make : V → V)
+      (next : Body V)
       -- name.to_s のように変えて渡す
-  | choose (way : V → Bool) (yes no : Body V)
+  | choose (way : V → Bool)
+      (yes no : Body V)
       -- if で分かれる
 ```
 :::
@@ -73,7 +75,8 @@ def always : Body V → Bool
   | .stop => true
   | .hand next => only next
   | .change _ _ => false
-  | .choose _ yes no => always yes && always no
+  | .choose _ yes no =>
+      always yes && always no
 ```
 
 **ソラ**: 渡さずに `done` なら `false`。変えて渡しても `false`。`if` なら、両方とも `true` でないとだめ。
@@ -134,7 +137,8 @@ theorem same_as_the_callee
 -- 渡す先は true だけを受け取る。
 -- 呼ぶ人は false を渡す。
 example :
-    let T := fun v : Bool => v = true
+    let T := fun v : Bool =>
+      v = true
     let body : Body Bool :=
       .change (fun _ => true) .done
     (∀ w ∈ handed body false, T w) ∧

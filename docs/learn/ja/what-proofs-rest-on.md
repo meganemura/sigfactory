@@ -13,7 +13,8 @@ title: "Lean 発展編 6: 証明が立っている土台"
 **ハル**: ずるをしてみよう。「どんな値段も 0 円より安い」を「証明」する。
 
 ```lean
-theorem free (price : Nat) : price < 0 := by
+theorem free (price : Nat) :
+    price < 0 := by
   sorry
 ```
 
@@ -77,7 +78,8 @@ theorem impossible : 2 + 2 = 5 := by
 axioms: [propext, Classical.choice,
 Quot.sound]
 
-'Sigfactory.CoreRuby.inferIvarType_sound'
+'Sigfactory.CoreRuby.
+  inferIvarType_sound'
 depends on axioms: [propext,
 Classical.choice, Quot.sound]
 ```
@@ -93,7 +95,8 @@ Classical.choice, Quot.sound]
 ::: pin
 ```lean
 theorem current_user_is_optional :
-    runtime "current_user" = .optionalModel := by
+    runtime "current_user" =
+      .optionalModel := by
   native_decide
 ```
 ```
@@ -191,8 +194,10 @@ theorem current_user_is_optional :
 - 手元に [Lean](https://lean-lang.org/install/) があるなら、sigfactory のリポジトリで、次のように。
 
 ```
-$ lean docs/learn/examples/proofs.lean
-$ lean verification/lean/Withdrawal.lean
+$ lean \
+  docs/learn/examples/proofs.lean
+$ lean \
+  verification/lean/Withdrawal.lean
 ```
 
 **ハル**: 1 つ目は、`#eval` と `#print axioms` の答えを出す。2 つ目は、発展編 2 の本物。何も言わなければ合格だよ。

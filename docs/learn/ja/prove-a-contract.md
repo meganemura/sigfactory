@@ -21,9 +21,12 @@ end
 :::
 
 ```
-ActiveRecord::AssociationTypeMismatch:
-Customer(#4352) expected, got #<Coupon …>
-which is an instance of Coupon(#4336)
+ActiveRecord::
+  AssociationTypeMismatch:
+Customer(#4352) expected,
+got #<Coupon …>
+which is an instance of
+Coupon(#4336)
 ```
 
 **ソラ**: 「`Customer` がほしいのに、`Coupon` が来た」。Rails が止めてくれた。(`Coupon` の中身は長いので省いたよ。)
@@ -59,9 +62,10 @@ def replace(record)
 ```
 ```lean
 inductive Value where
-  | empty                    -- nil
-  | no                       -- false
-  | object (ofClass : Bool)  -- そのクラス?
+  | empty   -- nil
+  | no      -- false
+  | object (ofClass : Bool)
+      -- そのクラス?
 
 def replace : Value → Option Value
   | .object false => none
@@ -99,15 +103,18 @@ def Value.taken : Value → Bool
   | .no => true
   | .object ofClass => ofClass
 
-theorem written_is_taken (value : Value)
-    (back : (replace value).isSome = true) :
+theorem written_is_taken
+    (value : Value)
+    (back : (replace value).isSome
+      = true) :
     value.taken = true := by
   cases value with
   | empty => rfl
   | no => rfl
   | object ofClass =>
     cases ofClass <;>
-      simp_all [Value.taken, replace]
+      simp_all
+        [Value.taken, replace]
 ```
 | 書いてあること | 読み方 |
 | --- | --- |
@@ -132,7 +139,7 @@ theorem written_is_taken (value : Value)
 
 **ソラ**: でも、4 つ目の形を模型に書き忘れたら?
 
-**ハル**: いい質問。それは Lean にはわからない。第12話の、写し間違いの話だね。だから、5 で本物と比べる。
+**ハル**: いい質問。それは Lean にはわからない。第12話の、写し間違いの話だね。だから、この話の 5 で本物と比べる。
 
 ::: unpin
 :::
@@ -148,17 +155,24 @@ theorem written_is_taken (value : Value)
 ::: pin
 ```lean
 theorem assigned_is_taken
-    (attributes : List Attribute) (value : Value)
-    (back : assign attributes = true)
-    (given : .belongsTo value ∈ attributes) :
+    (attributes : List Attribute)
+    (value : Value)
+    (back :
+      assign attributes = true)
+    (given : .belongsTo value
+      ∈ attributes) :
     value.taken = true := by
   induction attributes with
   | nil => cases given
   | cons first rest ih =>
-    simp only [assign, Bool.and_eq_true] at back
+    simp only [assign,
+      Bool.and_eq_true] at back
     cases given with
-    | head => exact written_is_taken value back.1
-    | tail _ later => exact ih back.2 later
+    | head =>
+      exact written_is_taken
+        value back.1
+    | tail _ later =>
+      exact ih back.2 later
 ```
 :::
 
@@ -200,16 +214,16 @@ theorem assigned_is_taken
 ::: pin
 ```lean
 theorem what_we_saw : agrees [
-    (.object true, true),    -- Customer
-    (.empty, true),          -- nil
-    (.object false, false)]  -- Coupon
+  (.object true, true),  -- Customer
+  (.empty, true),        -- nil
+  (.object false, false)] -- Coupon
     = true := by decide +kernel
 ```
 :::
 
 **ソラ**: `agrees` は、「見た結果が、全部 `replace` の答えと同じ」?
 
-**ハル**: そう。もし「別のクラスのレコードでも戻ってきた」と書きかえると、Lean はこう断る。長いので、終わりのほうだけ。
+**ハル**: そう。もし「別のクラスのレコードでも戻ってきた」と書きかえると、Lean はこう断る。長いので、中を省いて見せるね。
 
 ```
 error: Tactic `decide` proved that
@@ -232,15 +246,16 @@ is false
 **ハル**: 最後に、アプリで使うところ。第9話の実験中のスイッチ(`SIGFACTORY_INTERFACES=1`)と `infer_types` をオンにすると、`place` の引数はこうなる。
 
 ```rbs
-def place:
-  ((::Customer | false)? customer) -> …
+def place: (
+    (::Customer | false)? customer
+  ) -> …
 ```
 
 ```
 app/services/till.rb:4:21: [error]
 Cannot pass `Coupon` as `customer`:
-`Basket#place` needs a value of class
-`Customer`
+`Basket#place` needs a value
+of class `Customer`
 ```
 
 **ソラ**: 動かす前に、`Coupon` が見つかった!

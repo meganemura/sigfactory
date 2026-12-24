@@ -29,10 +29,14 @@ flowchart TB
 ::: pin
 ```lean
 inductive Code where
-  | write (kind : Kind)       -- @used = 0
-  | both (first next : Code)  -- 続けて実行
-  | either (yes no : Code)    -- if と else
-  | anything                  -- eval(text)
+  | write (kind : Kind)
+      -- @used = 0
+  | both (first next : Code)
+      -- 続けて実行
+  | either (yes no : Code)
+      -- if と else
+  | anything
+      -- eval(text)
 ```
 :::
 
@@ -43,13 +47,17 @@ inductive Code where
 **ハル**: 次に、どう動くか。`Runs code before after` は「`code` を動かすと、`@used` が `before` から `after` になることがある」と読む。
 
 ```lean
-inductive Runs : Code → Kind → Kind → Prop where
-  | write : Runs (.write kind) before kind
+inductive Runs :
+    Code → Kind → Kind → Prop where
+  | write :
+      Runs (.write kind) before kind
   | both : Runs a before mid →
       Runs b mid after →
       Runs (.both a b) before after
-  -- if と else は、どちらの道も通れる(省略)
-  | anything : Runs .anything before after
+  -- if と else は、どちらも通れる
+  -- (省略)
+  | anything :
+      Runs .anything before after
 ```
 
 **ソラ**: `write` は、前が何でも、書いた値になる。`anything` は……前が何でも、後ろも何でも!
@@ -69,18 +77,22 @@ inductive Runs : Code → Kind → Kind → Prop where
 
 ::: pin
 ```lean
-def kinds : Code → Option (List Kind)
+def kinds :
+    Code → Option (List Kind)
   | .write kind => some [kind]
   | .both a b =>
-      do return (← kinds a) ++ (← kinds b)
+      do return (← kinds a)
+        ++ (← kinds b)
   | .either a b =>
-      do return (← kinds a) ++ (← kinds b)
+      do return (← kinds a)
+        ++ (← kinds b)
   | .anything => none
 ```
 ```lean
 theorem kinds_hold (code : Code)
     (found : List Kind)
-    (typed : kinds code = some found)
+    (typed :
+      kinds code = some found)
     (run : Runs code before after) :
     after ∈ found
 ```

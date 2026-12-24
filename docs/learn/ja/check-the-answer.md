@@ -34,13 +34,17 @@ Lean で証明したのは、Lean で書いた `run`。でも、型を引っこ�
 ```lean
 def accepts (rows : List Row)
     (answer : List String) : Bool :=
-  answer.all (· ∈ names (run rows)) &&
-  (names (run rows)).all (· ∈ answer)
+  answer.all
+    (· ∈ names (run rows)) &&
+  (names (run rows)).all
+    (· ∈ answer)
 ```
 ```lean
-#eval accepts start ["left", "right"]
+#eval accepts start
+  ["left", "right"]
 -- true
-#eval accepts start ["left", "right", "press"]
+#eval accepts start
+  ["left", "right", "press"]
 -- false
 #eval accepts start []
 -- false
@@ -58,8 +62,10 @@ def accepts (rows : List Row)
 ```lean
 theorem accepted (rows : List Row)
     (answer : List String)
-    (ok : accepts rows answer = true) :
-    ∀ n, n ∈ answer ↔ n ∈ names (run rows)
+    (ok :
+      accepts rows answer = true) :
+    ∀ n, n ∈ answer ↔
+      n ∈ names (run rows)
 ```
 
 **ソラ**: `↔` は?
