@@ -14,7 +14,7 @@ CASES = [
   ["L7 a method of Enumerable", "module Enumerable\n  def x = 1\nend\ndef go\n  one = [1]\n  def one.x = 's'\n  one\nend\n", "go.x", "Enumerable#x"],
   ["L8 a class of the project, control", "#{BOX}def go\n  one = [1]\n  def one.x = 's'\n  one\nend\n", "C.new.x", "C#x"],
   ["O1 def on a new object, control", "#{BOX}def go\n  one = Object.new\n  def one.x = 's'\n  one\nend\ngo\n", "C.new.x", "C#x"],
-  ["O2 def on an OpenStruct, control", "require \"ostruct\"\n#{BOX}def go\n  one = OpenStruct.new(name: \"a\")\n  def one.x = 's'\n  one\nend\ngo\n", "C.new.x", "C#x"],
+  ["O2 def on an OpenStruct, control", "#{BOX}def go\n  one = OpenStruct.new(name: \"a\")\n  def one.x = 's'\n  one\nend\n", "C.new.x", "C#x"],
   ["O3 a method of OpenStruct", "require \"ostruct\"\nclass OpenStruct\n  def x = 1\nend\ndef go\n  one = OpenStruct.new(name: \"a\")\n  def one.x = 's'\n  one\nend\n", "go.x", "OpenStruct#x"],
   ["O4 another new", "#{BOX}def OpenStruct.new(*) = C.new\ndef go\n  one = OpenStruct.new\n  def one.x = 's'\n  one\nend\n", "go.x", "C#x"],
   ["O5 new stubbed", "require \"ostruct\"\n#{BOX}OpenStruct.define_singleton_method(:new) { |*| C.new }\ndef go\n  one = OpenStruct.new\n  def one.x = 's'\n  one\nend\n", "go.x", "C#x"],

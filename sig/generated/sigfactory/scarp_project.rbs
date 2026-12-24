@@ -126,7 +126,8 @@ module Sigfactory
     # type of such a literal leaves out an untyped element (Project#lossy_hash?
     # reads the elements in Steep's typing), and scarp's document gives the
     # literal's type alone, so only a literal of literals is sure to hold
-    # nothing the checker did not type.
+    # nothing the checker did not type. A call that hands on a keyword rest
+    # with no name says so too, since the document leaves that out.
     # @rbs text: String
     # @rbs calls: Array[Parameters::Call]
     # : (String, Array[Parameters::Call]) -> Array[Parameters::Call]
