@@ -343,7 +343,8 @@ module Sigfactory
           path: path, line: entry.dig("start", "line"), name: entry.fetch("method_name"), kind: kind,
           receiver: receiver && receiver["node"], receiver_type: receiver && entry["receiver_type"],
           reached: kind == "typed" ? Parameters.answered((entry["method_decls"] || []).uniq.sort, entry.fetch("method_name"), entry["receiver_type"]) : [],
-          arguments: arguments, keywords: (entry["keywords"] || {}).transform_values { _1 || "untyped" }, spread: spread, placed: nil
+          arguments: arguments, keywords: (entry["keywords"] || {}).transform_values { _1 || "untyped" }, spread: spread, placed: nil,
+          gives: %w[typed untyped].include?(kind) ? entry["return_type"] : nil
         )
       end
     end
@@ -793,6 +794,7 @@ module Sigfactory
 
         choices << [entry.dig("start", "line"), entry.fetch("method_name")]
       end
+      calls = calls.map { choices.include?([_1.line, _1.name]) ? _1.with(gives: nil) : _1 } unless choices.empty?
       hold_loop_arguments(calls, root, parents, choices)
     end
 

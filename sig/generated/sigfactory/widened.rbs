@@ -18,6 +18,10 @@ module Sigfactory
   # defs that stand out. It knows Prism and RBS, and nothing of files,
   # Rails, or how a note reaches the checker.
   class Widened
+    @apart: ^(String) -> bool
+
+    @constants: Set[Symbol]
+
     @lines: Hash[String, Hash[Integer, [ String, String ]]]
 
     @stands: Set[[ String, Integer ]]
@@ -53,6 +57,20 @@ module Sigfactory
     # The classes that have no elements, or write each one in their type.
     PLAIN: Array[String]
 
+    # Ruby's and Rails' own classes of one value, which hold no element.
+    LONE: Array[String]
+
+    # The types that say nothing of a value's class.
+    OPEN: Regexp
+
+    # The queries of a model. Those of a record's association are left out:
+    # the array in one can change.
+    QUERIES: Regexp
+
+    # The methods that Ruby calls on an object that code takes apart, with no
+    # call of the name in the text. A for calls each, so reread? asks for one.
+    TAKING: Array[String]
+
     # How often the notes of a def may change. A type that a note gives may
     # make another note, and one that never settles would hold up the rounds
     # of every other def, so its def is held whole from then on.
@@ -82,8 +100,10 @@ module Sigfactory
     # its name, and declare what Active Record's own answer.
     TESTED: Regexp
 
-    # : () -> void
-    def initialize: () -> void
+    # @rbs constants: Set[Symbol] -- the constants whose name, on any owner, is a class or a module
+    # @rbs apart: ^(String) -> bool -- whether an object of the class is no collection and gives none unasked
+    # : (?constants: Set[Symbol], ?apart: ^(String) -> bool) -> void
+    def initialize: (?constants: Set[Symbol], ?apart: ^(String) -> bool) -> void
 
     # The notes the checker is to read the next time: by path and line, the
     # local's name and type.
@@ -222,6 +242,20 @@ module Sigfactory
     # : (Held, Array[Prism::Node], Hash[Prism::Node, Prism::Node], Hash[[Integer, String], Array[Parameters::Call]], Hash[[Integer, Integer], Array[Reassigned::LocalWrite]]) -> bool
     def reread?: (Held, Array[Prism::Node], Hash[Prism::Node, Prism::Node], Hash[[ Integer, String ], Array[Parameters::Call]], Hash[[ Integer, Integer ], Array[Reassigned::LocalWrite]]) -> bool
 
+    # What the value of a call or of a constant may be, by itself and whatever
+    # becomes of it: none where its class is no collection, since a list that
+    # it holds comes out by a call of its own, and named where the checker has
+    # no type for it. nil where its type says that it may be a collection.
+    # @rbs node: Prism::Node
+    # @rbs rows: Hash[[Integer, String], Array[Parameters::Call]]
+    # : (Prism::Node, Hash[[Integer, String], Array[Parameters::Call]]) -> (:none | :named)?
+    def given: (Prism::Node, Hash[[ Integer, String ], Array[Parameters::Call]]) -> (:none | :named)?
+
+    # Whether each class that a type names is no collection. A relation makes
+    # each list it gives from an array that it freezes.
+    # : (String) -> bool
+    def single?: (String) -> bool
+
     # The name of an instance variable that a node reads, or of a method that
     # it calls on self.
     # : (Prism::Node) -> Symbol?
@@ -294,13 +328,18 @@ module Sigfactory
     # : (Prism::CallNode, Hash[[Integer, String], Array[Parameters::Call]]) -> bool
     def hands_wide?: (Prism::CallNode, Hash[[ Integer, String ], Array[Parameters::Call]]) -> bool
 
+    # Whether each row of a call reached Kernel's raise, which gives no value.
+    # : (Array[Parameters::Call]) -> bool
+    def ends?: (Array[Parameters::Call]) -> bool
+
     # Whether the arguments of a call give its block nothing with elements.
     # : (Prism::ArgumentsNode?) -> bool
     def plain?: (Prism::ArgumentsNode?) -> bool
 
     # Whether a value goes only where a row or this rule speaks of its type:
-    # it is asked for a method while its elements are untyped, is written to a
-    # name, leaves the def, or is only tested or dropped.
+    # it is asked for a method while its elements are untyped, is handed to one
+    # with a type that names none, is written to a name, leaves the def, or is
+    # only tested or dropped.
     # @rbs node: Prism::Node
     # @rbs above: Hash[Prism::Node, Prism::Node]
     # @rbs rows: Hash[[Integer, String], Array[Parameters::Call]]

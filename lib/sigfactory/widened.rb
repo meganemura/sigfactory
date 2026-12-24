@@ -33,6 +33,8 @@ module Sigfactory
     # @rbs @turns: Hash[[String, Integer], Integer]
     # @rbs @stands: Set[[String, Integer]]
     # @rbs @lines: Hash[String, Hash[Integer, [String, String]]]
+    # @rbs @constants: Set[Symbol]
+    # @rbs @apart: ^(String) -> bool
 
     # A def that reads a changed collection: unsafe has the names, as
     # CollectionFlow spells them, that may be one, and open says that no note
@@ -52,6 +54,23 @@ module Sigfactory
       ::Array ::Hash ::Set ::Enumerator ::Enumerator::Lazy ::Range ::String ::Symbol ::Integer ::Float ::Rational ::Complex
       ::BigDecimal ::NilClass ::TrueClass ::FalseClass ::Time ::Date ::DateTime ::Regexp ::Proc ::Method
     ].freeze #: Array[String]
+
+    # Ruby's and Rails' own classes of one value, which hold no element.
+    LONE = %w[
+      ::String ::Symbol ::Integer ::Float ::Rational ::Complex ::BigDecimal ::NilClass ::TrueClass ::FalseClass ::Time ::Date ::DateTime
+      ::Regexp ::ActiveSupport::TimeWithZone ::ActiveSupport::SafeBuffer
+    ].freeze #: Array[String]
+
+    # The types that say nothing of a value's class.
+    OPEN = /\b(?<!:)(?:untyped|void|top|self|instance|class)\b(?!:)/ #: Regexp
+
+    # The queries of a model. Those of a record's association are left out:
+    # the array in one can change.
+    QUERIES = /\A::[\w:]+::ActiveRecord_(?:Relation|AssociationRelation)\z/ #: Regexp
+
+    # The methods that Ruby calls on an object that code takes apart, with no
+    # call of the name in the text. A for calls each, so reread? asks for one.
+    TAKING = %w[to_a to_ary to_hash to_proc deconstruct deconstruct_keys].freeze #: Array[String]
 
     # How often the notes of a def may change. A type that a note gives may
     # make another note, and one that never settles would hold up the rounds
@@ -82,8 +101,12 @@ module Sigfactory
     # its name, and declare what Active Record's own answer.
     TESTED = /\A::(?:Array|Hash|Set|Range|Enumerable|Enumerator(?:::Lazy)?|ActiveRecord::[\w:]+|[\w:]+::ActiveRecord_(?:Relation|AssociationRelation|Associations_CollectionProxy))#/ #: Regexp
 
-    #: () -> void
-    def initialize
+    # @rbs constants: Set[Symbol] -- the constants whose name, on any owner, is a class or a module
+    # @rbs apart: ^(String) -> bool -- whether an object of the class is no collection and gives none unasked
+    #: (?constants: Set[Symbol], ?apart: ^(String) -> bool) -> void
+    def initialize(constants: Set.new, apart: ->(_) { false })
+      @constants = constants
+      @apart = apart
       @types = {}
       @notes = {}
       @turns = {}
@@ -398,7 +421,7 @@ module Sigfactory
           !unnoted.include?(:it) || fed.include?(:it) || used_wide?(node, above, rows)
         when Prism::CallNode
           own = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
-          !own || !held.unsafe.include?(node.name.to_s) || used_wide?(node, above, rows)
+          !own || ends?(rows.fetch([node.location.start_line, node.name.to_s], [])) || !held.unsafe.include?(node.name.to_s) || used_wide?(node, above, rows)
         when Prism::IndexOrWriteNode, Prism::IndexAndWriteNode, Prism::IndexOperatorWriteNode, Prism::IndexTargetNode,
              Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode, Prism::CallTargetNode
           # No row says what such a write stores in.
@@ -426,6 +449,9 @@ module Sigfactory
     #: (Held, Array[Prism::Node], Hash[Prism::Node, Prism::Node], Hash[[Integer, String], Array[Parameters::Call]], Hash[[Integer, Integer], Array[Reassigned::LocalWrite]]) -> bool
     def reread?(held, nodes, above, rows, writes)
       fn = held.entry.node
+      # An overload that an untyped argument chose may give another class, and
+      # what is called on its value goes by the wrong one.
+      told = nodes.none?(Prism::ForNode) && rows.each_value.none? { |found| found.any? { _1.kind == "typed" && _1.gives.nil? } }
       sources = parameters(fn).count { |name, _| held.unsafe.include?("#{fn.name}:#{name}") }
       typed = 0
       nodes.each do |node|
@@ -436,7 +462,7 @@ module Sigfactory
           # seen? asks what the checker says of it here.
           use = :named
         elsif outside?(node, above, rows)
-          use = use(node, above, rows, writes)
+          use = (given(node, rows) if told) || use(node, above, rows, writes)
           use = :named if use == :typed && node.is_a?(Prism::CallNode) && unknown?(rows.fetch([node.location.start_line, node.name.to_s], []))
         else next
         end
@@ -444,6 +470,37 @@ module Sigfactory
         typed += 1 if use == :typed
       end
       sources > 1 && typed.positive?
+    end
+
+    # What the value of a call or of a constant may be, by itself and whatever
+    # becomes of it: none where its class is no collection, since a list that
+    # it holds comes out by a call of its own, and named where the checker has
+    # no type for it. nil where its type says that it may be a collection.
+    # @rbs node: Prism::Node
+    # @rbs rows: Hash[[Integer, String], Array[Parameters::Call]]
+    #: (Prism::Node, Hash[[Integer, String], Array[Parameters::Call]]) -> (:none | :named)?
+    def given(node, rows)
+      case node
+      when Prism::ConstantReadNode then :none if @constants.include?(node.name)
+      when Prism::ConstantPathNode then :none if node.name && @constants.include?(node.name)
+      when Prism::CallNode
+        types = rows.fetch([node.location.start_line, node.name.to_s], []).map(&:gives)
+        return if types.empty?
+        return :none if types.all? { _1 && single?(_1) }
+
+        :named if types.all? { _1 && (%w[untyped void].include?(_1) || single?(_1)) }
+      end
+    end
+
+    # Whether each class that a type names is no collection. A relation makes
+    # each list it gives from an array that it freezes.
+    #: (String) -> bool
+    def single?(type)
+      return false if type.match?(/[\[{^]/) || type.match?(ALIAS) || type.match?(OPEN)
+
+      # A class's own object answers what the class extends.
+      names = type.scan(/::[A-Z][\w:]*/) #: Array[String]
+      names.all? { LONE.include?(_1) || _1.match?(QUERIES) || @apart.call(_1) }
     end
 
     # The name of an instance variable that a node reads, or of a method that
@@ -625,6 +682,10 @@ module Sigfactory
       end
     end
 
+    # Whether each row of a call reached Kernel's raise, which gives no value.
+    #: (Array[Parameters::Call]) -> bool
+    def ends?(found) = !found.empty? && found.all? { ENDS.include?(_1.reached) }
+
     # Whether the arguments of a call give its block nothing with elements.
     #: (Prism::ArgumentsNode?) -> bool
     def plain?(arguments)
@@ -638,8 +699,9 @@ module Sigfactory
     end
 
     # Whether a value goes only where a row or this rule speaks of its type:
-    # it is asked for a method while its elements are untyped, is written to a
-    # name, leaves the def, or is only tested or dropped.
+    # it is asked for a method while its elements are untyped, is handed to one
+    # with a type that names none, is written to a name, leaves the def, or is
+    # only tested or dropped.
     # @rbs node: Prism::Node
     # @rbs above: Hash[Prism::Node, Prism::Node]
     # @rbs rows: Hash[[Integer, String], Array[Parameters::Call]]
@@ -667,8 +729,12 @@ module Sigfactory
           return false if outer.predicate.equal?(node)
         when Prism::WhenNode
           return false unless outer.statements.equal?(node)
-        when Prism::ParenthesesNode, Prism::ElseNode, Prism::BeginNode, Prism::RescueNode
-          # The value goes on to what is around it.
+        when Prism::ArgumentsNode then return use(node, above, rows, {}) != :typed
+        when Prism::AssocNode
+          return use(node, above, rows, {}) != :typed if above[outer].is_a?(Prism::KeywordHashNode)
+        when Prism::ParenthesesNode, Prism::ElseNode, Prism::BeginNode, Prism::RescueNode, Prism::AndNode, Prism::OrNode, Prism::ArrayNode, Prism::HashNode
+          # The value goes on to what is around it. A literal has the
+          # elements' type in its own, which is asked there.
         else return false
         end
         node = outer

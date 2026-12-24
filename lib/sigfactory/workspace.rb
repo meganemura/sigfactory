@@ -2656,6 +2656,62 @@ module Sigfactory
       found
     end
 
+    # The names that no constant but a class or a module of the app has: a
+    # text writes none of them, nor takes one from a name it does not spell.
+    # One that may answer the calls of a collection itself is left out.
+    # @rbs code: Assigned::Code
+    # @rbs texts: Hash[String, String]
+    # @rbs hierarchy: Receivers::Hierarchy
+    #: (Assigned::Code, Hash[String, String], Receivers::Hierarchy) -> Set[Symbol]
+    def class_constants(code, texts, hierarchy)
+      own = code.modules.keys.group_by { _1.split("::").last.to_s }
+      names = own.keys.select { |last| own.fetch(last).all? { |name| hierarchy.modules.include?(name) ? unlisted?(hierarchy, [name]) : lone?(hierarchy, name) } }
+      (names - ClosedWorld.constants_given(texts.values, names, beside: true)).to_set(&:to_sym)
+    end
+
+    # Whether an object of a class is no collection, and gives none to code
+    # that takes it apart: each class and module above it is known up to
+    # Object or a base class of Rails, and none of them is Enumerable.
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs elsewhere: ReplacedCalls
+    #: (Receivers::Hierarchy, ReplacedCalls) -> ^(String) -> bool
+    def lone_objects(hierarchy, elsewhere)
+      return ->(_) { false } if elsewhere.gives?(Widened::TAKING)
+
+      known = {} #: Hash[String, bool]
+      lambda do |type|
+        name = type.delete_prefix("::")
+        known.fetch(name) { known[name] = lone?(hierarchy, name) }
+      end
+    end
+
+    # The classes of Rails whose objects hold their lists in methods alone.
+    BASES = %w[ActiveRecord::Base ActionController::Base ActionMailer::Base ActiveJob::Base].freeze #: Array[String]
+
+    # @rbs hierarchy: Receivers::Hierarchy
+    #: (Receivers::Hierarchy, String) -> bool
+    def lone?(hierarchy, name)
+      above, whole = Receivers.ancestry(hierarchy.parents, name)
+      return false unless whole || (above.size > 1 && BASES.include?(above.last))
+
+      unlisted?(hierarchy, above)
+    end
+
+    # Whether each module that the classes and modules mix in, also through
+    # another, is known, and none is Enumerable.
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs names: Array[String]
+    #: (Receivers::Hierarchy, Array[String]) -> bool
+    def unlisted?(hierarchy, names)
+      mixed = names.flat_map { hierarchy.mixins.fetch(_1, []) }.uniq
+      mixed.each do |mod|
+        return false if mod == "Enumerable" || !hierarchy.modules.include?(mod)
+
+        mixed.concat(hierarchy.mixins.fetch(mod, []) - mixed)
+      end
+      true
+    end
+
     # The calls that end a path or a request (Assigned::HALTS) which some
     # file of the app, checked or left out, may define again for a
     # controller, so a call of the name may return. A definition on a class
@@ -4504,7 +4560,7 @@ module Sigfactory
       filled = collections.filled(code, texts, exposed) if ENV["SIGFACTORY_FILLED_COLLECTIONS"] == "1"
       # A def that reads a changed collection keeps its types where the
       # checker can be told that the elements are in doubt.
-      widened = Widened.new
+      widened = Widened.new(constants: class_constants(code, apart.merge(texts), hierarchy), apart: lone_objects(hierarchy, elsewhere))
       apart_writes = ENV["SIGFACTORY_COLLECTION_WRITES"] == "1"
       concerns = Assigned.concerns(code, facts.controllers, hierarchy)
       ahead = nil #: WrittenFirst?
