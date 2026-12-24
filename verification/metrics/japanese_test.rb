@@ -31,7 +31,7 @@ class JapaneseTest < Minitest::Test
 
   def runs
     [made(10, { "codetriage" => row(kpi(40)), "lobsters" => row(kpi(30)) }),
-     made(12, { "codetriage" => row(kpi(50)), "lobsters" => row(kpi(35)) }),
+     made(12, { "codetriage" => row(kpi(50)), "lobsters" => row(kpi(35)).merge("patch" => "1" * 12) }),
      made(13, { "codetriage" => row(kpi(60)), "lobsters" => row(nil, status: 1) }, pending: 1),
      made(14, { "codetriage" => row(kpi(60).merge("shop_rbs" => shop("failed"))), "lobsters" => row({}) }, pending: 2)]
   end
@@ -44,14 +44,15 @@ class JapaneseTest < Minitest::Test
   def samples
     whole = { "at" => "2026-12-14T01:00:00Z", "sha" => "b" * 40, "pin" => "c" * 40, "default" => counts(5), "body" => counts(9), "forms" => counts(12),
               "versions" => { "ruby" => "3.4.10", "rails" => "8.1.4", "rbs" => "4.3.0" }, "init_cost" => { "seconds" => 30.2, "peak_kib" => 500_000 } }
-    { "lobsters" => whole, "codetriage" => whole, "campfire" => whole.merge("body" => nil), "writebook" => whole.merge("default" => counts(5, partial: true)) }
+    { "lobsters" => whole.merge("patch" => "1" * 12), "codetriage" => whole, "campfire" => whole.merge("body" => nil), "writebook" => whole.merge("default" => counts(5, partial: true)) }
   end
 
   def history
-    line = ->(day, files, pin) do
-      { "target" => "lobsters", "sha" => day.to_s * 20, "at" => "2026-12-#{day}T01:00:00Z", "pin" => pin * 40, "files" => files, "on" => counts(9), "off" => counts(5), "forms" => counts(12) }
+    line = ->(day, files, pin, patch = nil) do
+      { "target" => "lobsters", "sha" => day.to_s * 20, "at" => "2026-12-#{day}T01:00:00Z", "pin" => pin * 40, "files" => files, "patch" => patch, "on" => counts(9), "off" => counts(5), "forms" => counts(12) }
     end
-    found = Dashboard.coverage_runs([line.(11, 3, "d"), line.(12, 4, "d"), line.(13, 4, "e"), line.(14, 4, "e")].map { JSON.generate(_1) }.join("\n"))
+    found = Dashboard.coverage_runs([line.(11, 3, "d"), line.(12, 4, "d"), line.(13, 4, "e"), line.(14, 4, "e", "1" * 12),
+                                     line.(15, 4, "e", "2" * 12), line.(16, 4, "e"), line.(17, 4, "e")].map { JSON.generate(_1) }.join("\n"))
     [*found[0..-2], found.last.with(pending: 1)]
   end
 
