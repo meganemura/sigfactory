@@ -261,6 +261,28 @@ class ParametersTest < Minitest::Test
     end
   end
 
+  # What define_method makes in a class body has the classes above that one
+  # behind it, whatever name it gives.
+  def test_a_super_in_a_define_method_of_a_class_opens_the_methods_above_it
+    crate = method(callers: ["::Crate", "::Case"])
+    others = P::Method.new(owner: "::Other", name: "way", parameters: [], callers: ["::Other"], open: nil)
+    typed = lambda do |text|
+      P.decide([crate, others], [call], P.names_in(PATH, text)).find { _1.owner == "::Crate" }.type == "::Integer"
+    end
+    lines = ["define_method(way) { |x| super(5) }", "define_method(way) { |x| keep { super(5) } }", "WAYS.each { |way| define_method(way) { |x| super(5) } }",
+             "WAYS.each { |way| class_eval { define_method(way) { |x| super(5) } } }", "WAYS.each { |way| class_eval { def stow(x) = super(5) } }"]
+    lines.each do |line|
+      assert typed.("class Other\n  #{line}\nend"), line
+      refute typed.("class Case\n  #{line}\nend"), line
+      refute typed.("class Unknown\n  #{line}\nend"), line
+      refute typed.("module Other\n  #{line}\nend"), line
+      refute typed.("class Other\n  #{line}\nend\ndef each(&b) = instance_exec(&b)"), line
+    end
+    ["hook { define_method(way) { |x| super(5) } }", "Crate.define_method(way) { |x| super(5) }", "Crate.class_eval { define_method(way) { |x| super(5) } }",
+     "define_singleton_method(way) { |x| super(5) }", "class << self\n    define_method(way) { |x| super(5) }\n  end", "def self.go = define_method(way) { |x| super(5) }",
+     "def go = self.class.define_method(way) { |x| super(5) }"].each { |line| refute typed.("class Other\n  #{line}\nend"), line }
+  end
+
   # The super of a class's own `new` builds that class or one below it.
   def test_a_super_in_a_new_of_a_class_opens_the_initialize_of_that_class
     built = [call("new", [["int", "::Integer"]], reached: ["::Crate.new"], receiver: "const")]

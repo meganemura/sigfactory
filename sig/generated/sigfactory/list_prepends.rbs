@@ -45,6 +45,13 @@ module Sigfactory
     # : (Hash[String, String]) -> Hash[String, String]
     def plain: (Hash[String, String]) -> Hash[String, String]
 
+    # Every node of the scope that gives the local a value, a parameter of a
+    # block of the same name too.
+    # @rbs scope: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> Array[Prism::Node]
+    def self.given: (Prism::Node, Symbol) -> Array[Prism::Node]
+
     private
 
     # Whether a text may define a method of the name: a def, or the name
@@ -76,12 +83,5 @@ module Sigfactory
     # @rbs block: Prism::Node?
     # : (Prism::Node?) -> bool
     def breaks?: (Prism::Node?) -> bool
-
-    # Every node of the scope that gives the local a value, a parameter of a
-    # block of the same name too.
-    # @rbs scope: Prism::Node
-    # @rbs name: Symbol
-    # : (Prism::Node, Symbol) -> Array[Prism::Node]
-    def given: (Prism::Node, Symbol) -> Array[Prism::Node]
   end
 end

@@ -392,6 +392,34 @@ module Sigfactory
     # : (Definition, Array[Definition]) -> Definition?
     def self.other: (Definition, Array[Definition]) -> Definition?
 
+    # What ends the label of a call that runs a block it is handed as the
+    # body of a class or an object (`Order.class_eval(&body)`).
+    HANDED: String
+
+    # The definitions with the names of each prepend (prepended), and those
+    # of each call that runs a block it is handed. Such a block is one that a
+    # text writes, or the lambda of one, so it defines no name but those that
+    # a block of the texts defines, each of which is one of the definitions
+    # already. A symbol handed as a block calls the method of its name, which
+    # BlockSymbols and proc_symbol read, and a method object keeps its own
+    # self. What a library writes in a block of its own is the library's
+    # code, as what it does with a class it is handed.
+    #
+    # A block may prepend a module, whose names wait for the names here, so
+    # both are read again until neither gains one.
+    # @rbs found: Array[Definition]
+    # @rbs prepends: Array[[Definition, Array[String]?]]
+    # @rbs hierarchy: Hierarchy
+    # @rbs trees: Array[[String, Prism::Node]]
+    # : (Array[Definition], Array[[Definition, Array[String]?]], Hierarchy, Array[[String, Prism::Node]]) -> Array[Definition]
+    def self.handed_blocks: (Array[Definition], Array[[ Definition, Array[String]? ]], Hierarchy, Array[[ String, Prism::Node ]]) -> Array[Definition]
+
+    # The places of the strings that a text runs as code, whose blocks no
+    # other reader places.
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Array[Range[Integer]]
+    def self.evaluated: (Prism::Node) -> Array[Range[Integer]]
+
     # The definitions with the names of each prepend: the instance methods
     # the texts define on the module it names, or any name where it names
     # a module the texts do not define, one that mixes in another, or one

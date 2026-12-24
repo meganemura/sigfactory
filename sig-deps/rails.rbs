@@ -21,6 +21,9 @@ module Rails
 end
 
 module ActiveRecord
+  class ActiveRecordError < StandardError
+  end
+
   # The verifiers that sign the ids of records, by name.
   def self.message_verifiers: () -> ActiveSupport::MessageVerifiers?
 

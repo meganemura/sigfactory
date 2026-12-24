@@ -22,8 +22,9 @@ module Sigfactory
   # One of Ruby's names that a literal gives in parts or by an escape, as
   # `:"ex\x74end"` does, is written out first, since each reader looks for
   # the word before it parses a text. And a `prepend` that adds to a list or
-  # a string goes by another word (ListPrepends), and a string that a class
-  # body ran as code is the block that does the same (StringBodies).
+  # a string goes by another word (ListPrepends), a template of a file that
+  # the texts hold is a string (FileTemplates), and a string that a class body
+  # ran as code is the block that does the same (StringBodies).
   class Renamed
     # The methods of Ruby that the readers look for by name. GivenNames gives
     # its own list, since a name missing here hides a caller from it.
@@ -65,6 +66,8 @@ module Sigfactory
     ANY_MIXIN: String
 
     @bodies: StringBodies
+
+    @files: FileTemplates
 
     @lists: ListPrepends
 

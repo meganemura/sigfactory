@@ -124,6 +124,12 @@ module Sigfactory
     # : (Prism::CallNode, Array[String], Array[Edit]) -> bool
     def sent: (Prism::CallNode, Array[String], Array[Edit]) -> bool
 
+    # The name of a method, as the value that gives all of it or a string.
+    # @rbs text: String
+    # @rbs values: Array[String]
+    # : (String, Array[String]) -> String
+    def named: (String, Array[String]) -> String
+
     # @rbs text: String
     # @rbs values: Array[String]
     # : (String, Array[String]) -> String

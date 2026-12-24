@@ -66,6 +66,21 @@ module Sigfactory
       changed.all? { |path, text| text.equal?(texts[path]) } ? texts : texts.merge(changed)
     end
 
+    # Every node of the scope that gives the local a value, a parameter of a
+    # block of the same name too.
+    # @rbs scope: Prism::Node
+    # @rbs name: Symbol
+    #: (Prism::Node, Symbol) -> Array[Prism::Node]
+    def self.given(scope, name)
+      found = [] #: Array[Prism::Node]
+      nodes = [scope] #: Array[Prism::Node]
+      nodes.each do |node|
+        found << node if GIVES.include?(node.class) && (_ = node).name == name
+        nodes.concat(node.compact_child_nodes)
+      end
+      found
+    end
+
     private
 
     # Whether a text may define a method of the name: a def, or the name
@@ -131,7 +146,7 @@ module Sigfactory
         return true if within.include?(value.name)
         return false if text.match?(UNSEEN)
 
-        writes = given(scope, value.name)
+        writes = ListPrepends.given(scope, value.name)
         writes.any? && writes.all? { |write| write.is_a?(Prism::LocalVariableWriteNode) && list?(write.value, scope, text, within + [value.name]) }
       else false
       end
@@ -147,21 +162,6 @@ module Sigfactory
         nodes.concat(node.compact_child_nodes)
         node.is_a?(Prism::BreakNode)
       end
-    end
-
-    # Every node of the scope that gives the local a value, a parameter of a
-    # block of the same name too.
-    # @rbs scope: Prism::Node
-    # @rbs name: Symbol
-    #: (Prism::Node, Symbol) -> Array[Prism::Node]
-    def given(scope, name)
-      found = [] #: Array[Prism::Node]
-      nodes = [scope] #: Array[Prism::Node]
-      nodes.each do |node|
-        found << node if GIVES.include?(node.class) && (_ = node).name == name
-        nodes.concat(node.compact_child_nodes)
-      end
-      found
     end
   end
 end

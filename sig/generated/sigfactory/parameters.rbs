@@ -105,7 +105,8 @@ module Sigfactory
     # and that may run its block on another object is a "defines" name.
     # A "super" name is the method a super hands its arguments up from, where
     # the classes do not say what stands above it (Frame), nil where the text
-    # does not give the name. A "loose" name is a computed send in a block,
+    # does not give the name; around has the class it is on, where the text
+    # says which. A "loose" name is a computed send in a block,
     # whose self may be any object. A "made" name is one that Rails makes of
     # what a class macro takes. A "run" name is a word of a string that
     # is run as code, or of one given to ERB, nil where the text does not
@@ -162,9 +163,13 @@ module Sigfactory
 
       @words: Hash[Array[String], Hash[String?, Array[[ Name, Integer ]]]]
 
+      # The classes that the methods know, each with the ones above it.
+      attr_reader classes: Set[String]
+
       # @rbs names: Array[Name]
-      # : (Array[Name]) -> void
-      def initialize: (Array[Name]) -> void
+      # @rbs classes: Set[String]
+      # : (Array[Name], ?Set[String]) -> void
+      def initialize: (Array[Name], ?Set[String]) -> void
 
       # The names that stand in one of the ways, in the order of the texts.
       # @rbs hows: Array[String]
@@ -249,7 +254,10 @@ module Sigfactory
     #
     # data has the literals of the text that a call takes as plain data
     # (DataNames), each with what would take that away. sure says that the
-    # nesting spells the name of the class around it.
+    # nesting spells the name of the class around it. on is that class where a
+    # def there, or a define_method in blocks that keep self, defines on it
+    # whatever the kind, and unnamed says that the node is in a define_method
+    # whose name the text does not give.
     class Frame < Data
       attr_reader kind(): String
 
@@ -259,12 +267,16 @@ module Sigfactory
 
       attr_reader data(): Hash[Prism::Node, Array[String]]
 
-      def self.new: (String kind, String? name, bool sure, Hash[Prism::Node, Array[String]] data) -> instance
-                  | (kind: String, name: String?, sure: bool, data: Hash[Prism::Node, Array[String]]) -> instance
+      attr_reader on(): String?
 
-      def self.members: () -> [ :kind, :name, :sure, :data ]
+      attr_reader unnamed(): bool
 
-      def members: () -> [ :kind, :name, :sure, :data ]
+      def self.new: (String kind, String? name, bool sure, Hash[Prism::Node, Array[String]] data, String? on, bool unnamed) -> instance
+                  | (kind: String, name: String?, sure: bool, data: Hash[Prism::Node, Array[String]], on: String?, unnamed: bool) -> instance
+
+      def self.members: () -> [ :kind, :name, :sure, :data, :on, :unnamed ]
+
+      def members: () -> [ :kind, :name, :sure, :data, :on, :unnamed ]
     end
 
     # What was decided for one parameter: its type, or nil with the reason.
@@ -337,6 +349,9 @@ module Sigfactory
 
     # The calls whose block becomes the body of a method.
     BODIES: Array[Symbol]
+
+    # The calls that run their block as the body of the class they are on.
+    ON_SELF: Array[Symbol]
 
     # The types of a receiver that may be an instance of any class.
     ANY: Array[String]
@@ -675,6 +690,10 @@ module Sigfactory
     # read from the hierarchy, before the calls. A `new` in front of a class's
     # own hands initialize its arguments, and a class method is written there
     # by its bare name. Of a "new" name, the text shows whose own it is.
+    #
+    # A super in what `define_method` makes in a class body goes to a class or
+    # a module above that class, so it reaches only a method that the class's
+    # own objects answer.
     # @rbs method: Method
     # @rbs names: Names
     # : (Method, Names) -> String?

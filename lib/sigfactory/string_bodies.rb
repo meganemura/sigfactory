@@ -246,7 +246,7 @@ module Sigfactory
       within = node.location.start_line_slice.match?(/\S/)
       head = "(#{head}" if within
       stop = (node.rparen_loc || node.name_loc).end_offset
-      edits << Edit.new(start: node.location.start_offset, stop: given ? given.location.start_offset : stop, text: "#{head}(\"#{filled(node.name.name, values)}\") do#{" |" if given}")
+      edits << Edit.new(start: node.location.start_offset, stop: given ? given.location.start_offset : stop, text: "#{head}(#{named(node.name.name, values)}) do#{" |" if given}")
       edits << Edit.new(start: given.location.end_offset, stop:, text: "|") if given
       edits << Edit.new(start: node.location.end_offset, stop: node.location.end_offset, text: ")") if within
       true
@@ -273,6 +273,15 @@ module Sigfactory
         edits << Edit.new(start: at.start_offset, stop: at.end_offset, text: "send(#{name})")
       end
       true
+    end
+
+    # The name of a method, as the value that gives all of it or a string.
+    # @rbs text: String
+    # @rbs values: Array[String]
+    #: (String, Array[String]) -> String
+    def named(text, values)
+      whole = text[/\A#{SLOT}\z/, 1]
+      whole ? values.fetch(whole.to_i) : "\"#{filled(text, values)}\""
     end
 
     # @rbs text: String

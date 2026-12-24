@@ -2763,9 +2763,10 @@ module Sigfactory
     def self.association: (untyped, untyped, Array[untyped], Array[Hash[Symbol, untyped]], Array[[ String, String, String ]]) -> Hash[Symbol, untyped]
 
     # Why a through association cannot load, or nil. Rails defines its reader
-    # even when through: names no association of the model, and the reader
-    # raises HasManyThroughAssociationNotFoundError when it is called, so the
-    # association is kept with an untyped target.
+    # even when through: names no association of the model, or one whose
+    # model has no association of the name or does not exist. The reader
+    # raises when it is called, so the association is kept with an untyped
+    # target.
     # @rbs klass: untyped
     # @rbs reflection: untyped
     # : (untyped, untyped) -> String?

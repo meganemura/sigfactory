@@ -49,12 +49,12 @@ class StringBodiesTest < Minitest::Test
   # Each code of the string, with what it is in the block.
   SLOTS = {
     "def self.\#{field} = 1" => nil,
-    "def self.\#{field}\n1\nend" => "define_singleton_method(\"\#{field}\") do\n1\nend",
+    "def self.\#{field}\n1\nend" => "define_singleton_method(field) do\n1\nend",
     "def \#{field}=(value)\n@\#{field} = value\nend" => "define_method(\"\#{field}=\") do |value|\ninstance_variable_set(\"@\#{field}\", value)\nend",
     "def \#{field}?\n!@\#{field}.nil?\nend" => "define_method(\"\#{field}?\") do\n!instance_variable_get(\"@\#{field}\").nil?\nend",
-    "def \#{field}\n@\#{field} ||= order.\#{field}\nend" => "define_method(\"\#{field}\") do\n(instance_variable_get(\"@\#{field}\") || instance_variable_set(\"@\#{field}\", order.send(\"\#{field}\")))\nend",
-    "def \#{field}\nread_\#{field}(1, 2)\nend" => "define_method(\"\#{field}\") do\nsend(\"read_\#{field}\", 1, 2)\nend",
-    "private def \#{field}(a)\na\nend" => "private (define_method(\"\#{field}\") do |a|\na\nend)",
+    "def \#{field}\n@\#{field} ||= order.\#{field}\nend" => "define_method(field) do\n(instance_variable_get(\"@\#{field}\") || instance_variable_set(\"@\#{field}\", order.send(\"\#{field}\")))\nend",
+    "def \#{field}\nread_\#{field}(1, 2)\nend" => "define_method(field) do\nsend(\"read_\#{field}\", 1, 2)\nend",
+    "private def \#{field}(a)\na\nend" => "private (define_method(field) do |a|\na\nend)",
     "private :\#{field}" => "private :\"\#{field}\"",
     # A value on its own may be any code.
     "def \#{field}\n\#{field}\nend" => nil,
