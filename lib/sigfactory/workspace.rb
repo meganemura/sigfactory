@@ -4333,7 +4333,7 @@ module Sigfactory
       macros = Signatures.callback_macros.reject { |name, _| definitions.any? { ClosedWorld.gives?(_1, name) } }
       macros.clear unless SelfArguments.callbacks_stand?(apart.merge(texts)) { defined.include?(_1) }
       selves = passed_selves(texts, written_defs, facts, declared, outlines, iterators, macros)
-      built = LibraryObjects.built(facts.untyped_constants, facts.templates.filter_map { |one| (code = one.code) && [one.path, code] }.to_h.merge(texts), apart)
+      built = LibraryObjects.built(facts.untyped_constants, facts.templates.filter_map { |one| [one.path, one.code] if one.code }.to_h.merge(texts), apart)
       own_roots = (facts.namespaces + outlines).filter_map { _1.name.delete_prefix("::")[/\A\w+/] }.to_set
       placed_there = {} #: Hash[String, Hash[[Integer, String], PlacedArguments::Placed]]
       core_hypotheses = {} #: Hash[String, Array[String]]
