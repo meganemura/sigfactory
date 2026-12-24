@@ -6,21 +6,34 @@ module Dashboard
   APPS = SOURCES.keys.freeze
   COLUMNS = %w[Returns Parameters Ivars Total Calls].freeze
 
-  def self.generation_cell(count)
-    typed, total = count&.values_at("typed", "total")
-    return "Unavailable" unless total.is_a?(Integer) && typed.is_a?(Integer) && typed.between?(0, total)
-    return "No slots" if total.zero?
+  # What a count of a sample is made of: every place, the ones known by a
+  # class or a value, the ones known only by the methods they need, and the
+  # results that no caller reads. The sample counts the last among the
+  # typed ones; `unread` is nil in a sample from before it was counted
+  # apart, and those are then still in `known`.
+  Typed = Data.define(:total, :known, :needed, :unread) do
+    # Every share of the page is this one, so all of them rise to 100% and
+    # none reads as a second count of the same places. A class, an interface
+    # and `void` say different things, so each place that shows the share
+    # names its parts.
+    def all = known + needed + unread.to_i
+  end
 
-    # Never added to the share: these have no class, only the methods the
-    # app's code asks of them.
-    needed = count["interface"].to_i
-    more = needed.positive? ? "<span>+ #{needed} by interface only</span>" : ""
-    # The sample counts them among the typed ones, and a result that no
-    # caller reads has no class either.
-    unread = count["void"].to_i
-    typed -= unread
-    more += "<span>+ #{unread} <code>void</code></span>" if unread.positive?
-    "<strong>#{format('%.2f%%', 100.0 * typed / total)}</strong><span>#{typed} / #{total}</span>#{more}"
+  def self.typed(count)
+    typed, total, needed, unread = count&.values_at("typed", "total", "interface", "void")
+    return unless total.is_a?(Integer) && typed.is_a?(Integer) && (typed + needed.to_i).between?(0, total)
+
+    Typed.new(total:, known: typed - unread.to_i, needed: needed.to_i, unread:)
+  end
+
+  def self.generation_cell(count)
+    found = typed(count) or return "Unavailable"
+    return "No slots" if found.total.zero?
+
+    parts = []
+    parts << "<span>incl. #{found.needed} by interface only</span>" if found.needed.positive?
+    parts << "<span>incl. #{found.unread} <code>void</code></span>" if found.unread.to_i.positive?
+    "<strong>#{format('%.2f%%', 100.0 * found.all / found.total)}</strong><span>#{found.all} / #{found.total}</span>#{parts.join}"
   end
 
   def self.generation_table(samples, setting)
@@ -49,46 +62,43 @@ module Dashboard
     HTML
   end
 
-  # The places with no type, which come first: the goal is none. What has
-  # one is told apart, since a class, the methods a value needs, and
-  # `void` do not say the same.
-  UNTYPED_ROWS = { "body" => "Inference on", "forms" => "Inference and every finished form on" }.freeze
+  # The share of places with a type, which comes first: the goal is 100%.
+  TYPED_ROWS = { "body" => "Inference on", "forms" => "Inference and every finished form on" }.freeze
 
-  def self.left_table(samples)
-    rows = UNTYPED_ROWS.flat_map do |setting, label|
-      counts = APPS.to_h { |app| [app, left_counts(samples.dig(app, setting, "total"))] }
+  def self.typed_table(samples)
+    rows = TYPED_ROWS.flat_map do |setting, label|
+      counts = APPS.to_h { |app| [app, typed(samples.dig(app, setting, "total"))] }
       # A sum with an app missing would read as a gain.
-      whole = counts.values.compact.then { |all| all.size == APPS.size ? all.transpose.map { |column| column.include?(nil) ? nil : column.sum } : nil }
+      whole = typed_sum(counts.values) unless counts.value?(nil)
       [["All four apps", whole], *APPS.map { [NAMES.fetch(_1), counts[_1]] }].each_with_index.map do |(name, found), index|
         head = index.zero? ? %(<tr class="setting"><th scope="rowgroup" colspan="5">#{label}</th></tr>) : ""
-        "#{head}<tr><th scope=\"row\">#{name}</th>#{left_cells(found)}</tr>"
+        "#{head}<tr><th scope=\"row\">#{name}</th>#{typed_cells(found)}</tr>"
       end
     end
     <<~HTML
-      <div class="wide"><table class="applications generation left"><thead><tr><th>App</th><th>Untyped</th><th>Class or value</th><th>Interface only</th><th><code>void</code></th></tr></thead>
+      <div class="wide"><table class="applications generation shares"><thead><tr><th>App</th><th>With a type (goal 100%)</th><th><i class="known"></i>Class or value</th><th><i class="needed"></i>Interface only</th><th><i class="unread"></i><code>void</code></th></tr></thead>
       <tbody>#{rows.join}</tbody></table></div>
     HTML
   end
 
-  # [total, typed, interface, void]; void is nil in a sample from before it
-  # was counted, and is then still among the typed ones.
-  def self.left_counts(count)
-    typed, total = count&.values_at("typed", "total")
-    return unless typed.is_a?(Integer) && total.is_a?(Integer) && total.positive?
-
-    [total, typed, count["interface"].to_i, count["void"]]
+  # One app that did not count `void` apart leaves the sum without it too.
+  def self.typed_sum(counts)
+    apart = counts.none? { _1.unread.nil? }
+    Typed.new(total: counts.sum(&:total), needed: counts.sum(&:needed), unread: apart ? counts.sum(&:unread) : nil,
+              known: counts.sum { apart ? _1.known : _1.known + _1.unread.to_i })
   end
 
-  def self.left_cells(found)
-    return %(<td colspan="4">Not measured</td>) unless found
+  def self.typed_cells(found)
+    return %(<td colspan="4">Not measured</td>) unless found&.total&.positive?
 
-    total, typed, needed, void = found
-    share = ->(n) { format("%.1f%%", 100.0 * n / total) }
+    share = ->(n) { format("%.1f%%", 100.0 * n / found.total) }
     cell = ->(label, n) { %(<td data-label="#{label}">#{n}<span>#{share.(n)}</span></td>) }
-    left = total - typed - needed
-    %(<td data-label="Untyped"><strong>#{left} of #{total}</strong><span>#{share.(left)}</span></td>) +
-      cell.("Class or value", typed - void.to_i) + cell.("Interface only", needed) +
-      (void ? cell.("void", void) : %(<td data-label="void">Not counted</td>))
+    bar = { "known" => found.known, "needed" => found.needed, "unread" => found.unread.to_i }
+          .map { |part, n| %(<i class="#{part}" style="width:#{share.(n)}"></i>) }.join
+    %(<td data-label="With a type"><strong>#{share.(found.all)}</strong><span>#{found.all} of #{found.total}</span>) +
+      %(<div class="track" aria-hidden="true">#{bar}</div></td>) +
+      cell.("Class or value", found.known) + cell.("Interface only", found.needed) +
+      (found.unread ? cell.("void", found.unread) : %(<td data-label="void">Not counted apart</td>))
   end
 
   # Said only where a table shows such a count.
@@ -98,7 +108,7 @@ module Dashboard
     end
     return "" unless shown
 
-    "<p><strong>By interface only</strong> counts places where no class is known, and the signature names the methods the value needs. The share does not include them.</p>"
+    "<p><strong>By interface only</strong> counts places where no class is known, and the signature names the methods the value needs. The share includes them, and the count beside it says how many they are.</p>"
   end
 
   def self.generate(samples, preliminary, history = [])
@@ -147,12 +157,13 @@ module Dashboard
         <h2>How much of my app gets typed?</h2>
         <p>Default <code>init</code> on four pinned Rails apps in the test environment, without handwritten RBS or a collection. Each measured row shows the app revision, UTC measurement time and sigfactory commit.</p>
         #{'<p class="bad">Preliminary measurements · review pending</p>' if preliminary}
-        <h3 id="untyped">Places still untyped</h3>
-        <p>The first goal is none. A place is a method's result, a parameter, or an instance variable of the app. These rows have <code>Sigfactory.infer_types = true</code>, which is off by default. An interface names only the methods a value needs, and <code>void</code> says that no caller reads the result, so each has a column of its own. The second group also turns on every finished form that is still behind a switch, interfaces among them.</p>
-        #{left_table(samples)}
+        <h3 id="typed">Places with a type</h3>
+        <p><strong>Higher is better, and the goal is 100%.</strong> A place is a method's result, a parameter, or an instance variable of the app. It has a type when the signature says something true about it. In the rest of each bar the signature still says <code>untyped</code>.</p>
+        <p>The other columns split the share, since its parts do not say the same. An interface names only the methods a value needs, and <code>void</code> says that no caller reads the result. A parameter shown to take any value (<code>top</code>) counts under class or value. These rows have <code>Sigfactory.infer_types = true</code>, which is off by default. The second group also turns on every finished form that is still behind a switch, interfaces among them.</p>
+        #{typed_table(samples)}
         <h3>With the defaults</h3>
         #{generation_table(samples, "default")}
-        <p>We count application declarations in every folder <code>init</code> checks: <code>app/</code>, <code>lib/</code> and the other folders the app autoloads. Total combines method returns, parameter positions and instance variables written directly in instance methods. Each cell shows typed / eligible. A result written <code>void</code>, which no caller reads, stands beside the share and is not in it.</p>
+        <p>We count application declarations in every folder <code>init</code> checks: <code>app/</code>, <code>lib/</code> and the other folders the app autoloads. Total combines method returns, parameter positions and instance variables written directly in instance methods. Each cell shows typed / eligible, and under it how many of the typed ones are by interface only or <code>void</code>.</p>
         <p><strong>Calls count separately.</strong> Call coverage divides typed calls by all typed, untyped and error calls. A partial check may miss calls. Rails can type a query even when your own method has an unknown return type.</p>
         #{%(<details class="trend"><summary>Runtime and gem versions</summary><p>Single CI runs on Linux. Wall time includes Bundler startup. Peak RSS is the largest resident set reported by GNU time across processes, without adding concurrent workers.</p><ul>#{environment.join}</ul></details>) unless environment.empty?}
         <details class="trend"><summary>Experiment · infer types from method bodies</summary>

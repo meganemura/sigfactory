@@ -170,3 +170,11 @@ svg .dot:not(.early) {filter:drop-shadow(0 0 3px currentColor)}
 .charts.coverage {grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:8px 20px}
 .coverage .what {min-height:0}
 .overview h4 {margin:24px 0 0;font-size:1.04rem}
+
+.shares .track {display:flex;min-width:130px}
+.shares th i {display:inline-block;width:10px;height:10px;margin-right:5px;border-radius:2px}
+.shares .track i {border-radius:0}
+.shares i.known {background:#df0036}
+.shares i.needed {background:var(--s4)}
+.shares i.unread {background:var(--text-secondary)}
+@media(max-width:700px){.shares .track {grid-column:1/-1}}
