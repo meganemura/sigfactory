@@ -67,6 +67,7 @@ require_relative "unshared_objects"
 require_relative "library_calls"
 require_relative "data_names"
 require_relative "default_values"
+require_relative "handed_classes"
 require_relative "named_constants"
 require_relative "self_arguments"
 require_relative "settled_sends"
@@ -4499,7 +4500,8 @@ module Sigfactory
       handing = undelegated ? {} : delegate_takes(delegations, methods, writer, facts, apart.merge(texts)) #: Hash[[String, String], String]
       handing = handing.merge(helper_takes(forwards, methods, writer, facts, apart.merge(texts)))
       bodies = Needs.new(texts, ->(_, _) { [] }, others: apart.values)
-      takers = Workspace.following(bodies, takers)
+      classes_handed = HandedClasses.new(every)
+      takers = Workspace.following(bodies, takers).map { classes_handed.opening(_1) }
       publics = Workspace.following(bodies, publics)
       # A variable an attribute reader hands out, or one the texts read by
       # reflection, may hold a collection that code outside changes.
