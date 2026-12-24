@@ -78,7 +78,7 @@ module Contracts
       ]
     stands_on "globalid", "lib/global_id/locator.rb" => [
       "GlobalID::Locator::<<self#locate: locator = locator_for(gid)",
-      "GlobalID::Locator::<<self#locator_for: @locators.fetch(normalize_app(gid.app)) { default_locator }",
+      ["GlobalID::Locator::<<self#locator_for: @locators.fetch(normalize_app(gid.app)) { default_locator }", "GlobalID::Locator::<<self#locator_for: @locators.fetch(normalize_app(gid.app)) { DEFAULT_LOCATOR }"],
       "GlobalID::Locator::<<self#fetch: fetch_record(gid, options.except(:only)) or raise RecordNotFound, \"Couldn't find record for \#{gid}\"",
       "GlobalID::Locator::<<self#fetch_record: locator_for(gid).locate_many([gid], options.merge(ignore_missing: true)).first",
       "GlobalID::Locator::<<self#locate_many: locator.locate_many(allowed_gids, options)",

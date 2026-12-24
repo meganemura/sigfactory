@@ -48,8 +48,8 @@ module Contracts
         "FactoryBot::DefinitionProxy#association: raise AssociationDefinitionError.new(",
         "FactoryBot::DefinitionProxy#transient: proxy = DefinitionProxy.new(@definition, true)",
         "FactoryBot::DefinitionProxy#transient: proxy.instance_eval(&block)",
-        "FactoryBot::DefinitionProxy#factory: child_factories << [name, options, block]",
-        "FactoryBot::DefinitionProxy#trait: @definition.define_trait(Trait.new(name, uri_paths: @definition.uri_manager.to_a, &block))",
+        ["FactoryBot::DefinitionProxy#factory: child_factories << [name, options, block]", "FactoryBot::DefinitionProxy#factory: @child_factories << [name, options, block]"],
+        ["FactoryBot::DefinitionProxy#trait: @definition.define_trait(Trait.new(name, uri_paths: @definition.uri_manager.to_a, &block))", "FactoryBot::DefinitionProxy#trait: @definition.define_trait(Trait.new(name, &block))"],
         "FactoryBot::DefinitionProxy#initialize_with: @definition.define_constructor(&block)"
       ],
       "lib/factory_bot/definition.rb" => [

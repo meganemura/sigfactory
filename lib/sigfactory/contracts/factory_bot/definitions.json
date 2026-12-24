@@ -329,6 +329,7 @@
           "path": "lib/factory_bot/definition_proxy.rb",
           "key": "FactoryBot::DefinitionProxy#factory@0",
           "bodies": [
+            "0c78fc6c8e3a6e09124b3a725d1e3c9482fefeb453e32e93899699dc5cd693f9",
             "26b2cc9a2587c96bddaef2da0ccfa1d27d2147e5774b394b756db4f798dab374"
           ],
           "where_loaded": false,
@@ -481,7 +482,8 @@
           "path": "lib/factory_bot/definition_proxy.rb",
           "key": "FactoryBot::DefinitionProxy#trait@0",
           "bodies": [
-            "4ade84d52f2e3b44337f5b10c5776e82ca5d890e5662207d39f73adcb49a2515"
+            "4ade84d52f2e3b44337f5b10c5776e82ca5d890e5662207d39f73adcb49a2515",
+            "e219e6d80d864781c846178c3508b7c7d8a3dc980bfa35ed6f7be6b6fb04ed0a"
           ],
           "where_loaded": false,
           "where_written": false
@@ -491,7 +493,8 @@
           "path": "lib/factory_bot/trait.rb",
           "key": "FactoryBot::Trait#initialize@0",
           "bodies": [
-            "9e667f3896315e6f0ee36d490e3a2a208b64ff23734bac6c8bd1008ceae515cd"
+            "9e667f3896315e6f0ee36d490e3a2a208b64ff23734bac6c8bd1008ceae515cd",
+            "badb3c5b2ec02cb772b7c015aab87d4792935bb2965488fed5af130e64343444"
           ],
           "where_loaded": false,
           "where_written": false
@@ -729,7 +732,8 @@
           "path": "lib/factory_bot/trait.rb",
           "key": "FactoryBot::Trait#initialize@0",
           "bodies": [
-            "9e667f3896315e6f0ee36d490e3a2a208b64ff23734bac6c8bd1008ceae515cd"
+            "9e667f3896315e6f0ee36d490e3a2a208b64ff23734bac6c8bd1008ceae515cd",
+            "badb3c5b2ec02cb772b7c015aab87d4792935bb2965488fed5af130e64343444"
           ],
           "where_loaded": false,
           "where_written": false

@@ -50,7 +50,7 @@ module Contracts
         "ActiveSupport::JSON::Encoding::<<self#encode_without_escape: @encoder_without_escape.encode(value)",
         "ActiveSupport::JSON::Encoding::<<self#json_encoder=: @json_encoder = encoder",
         "ActiveSupport::JSON::Encoding::JSONGemEncoder#encode: json = stringify(jsonify(value))",
-        "ActiveSupport::JSON::Encoding::JSONGemEncoder#stringify: ::JSON.generate(jsonified)",
+        ["ActiveSupport::JSON::Encoding::JSONGemEncoder#stringify: ::JSON.generate(jsonified)", "ActiveSupport::JSON::Encoding::JSONGemEncoder#stringify: ::JSON.generate(jsonified, quirks_mode: true, max_nesting: false)"],
         "ActiveSupport::JSON::Encoding::JSONGemCoderEncoder#encode: json = CODER.dump(value)"
       ]
     stands_on "i18n",

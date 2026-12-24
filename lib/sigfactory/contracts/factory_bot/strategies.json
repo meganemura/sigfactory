@@ -51,7 +51,9 @@
           "path": "lib/factory_bot/factory.rb",
           "key": "FactoryBot::Factory#run@0",
           "bodies": [
-            "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343"
+            "1437abeb83749ea2601b2f7833ccc211e306eb27fa9edccbbc779d10ea7a3547",
+            "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343",
+            "b6ad5b334aa79529c3475028f0dd97cb47f77ff9d9797b598d4a1279b6681b9e"
           ],
           "where_loaded": false,
           "where_written": false
@@ -74,14 +76,45 @@
             "b01472729ceaab2aacecc53a103607265029a607d89dac5b1c3fda4ed86a0cf1"
           ],
           "where_loaded": false,
-          "where_written": false
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy@0",
+          "bodies": [
+            "3c09ce6be07ed16f0bf7958ff1e5755c78af8c90fdc5fb0848bdff5435df0c6f"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy_is_object?@0",
+          "bodies": [
+            "8b22b876ff0282489b0ffe80b4f38a2f0743d4b52fda647ef3c835bc6dc0f16f"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy_name_to_object@0",
+          "bodies": [
+            "2a8136601cf97a4e74495da4ca73cafc84855ac31ecaab601a5b6fa0f7d08e2d"
+          ],
+          "where_loaded": false,
+          "where_written": true
         },
         {
           "gem": "factory_bot",
           "path": "lib/factory_bot/attribute_assigner.rb",
           "key": "FactoryBot::AttributeAssigner#object@0",
           "bodies": [
-            "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e"
+            "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e",
+            "f7cf294642856ce43c8fa9c51be19983998fed064a3a3006179a91712e82f5fe"
           ],
           "where_loaded": false,
           "where_written": false
@@ -141,7 +174,8 @@
           "path": "lib/factory_bot/strategy/build.rb",
           "key": "FactoryBot::Strategy::Build#result@0",
           "bodies": [
-            "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068"
+            "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068",
+            "792555b080c76b7d22d9376de7fa9f953b299dec7986c9c2a4fc25bfb01ca647"
           ],
           "where_loaded": false,
           "where_written": false
@@ -151,7 +185,8 @@
           "path": "lib/factory_bot/strategy/create.rb",
           "key": "FactoryBot::Strategy::Create#result@0",
           "bodies": [
-            "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72"
+            "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72",
+            "a58ce64614885f4f09341d6d0d673838594b12d9645a9cd6ee77bb004466e275"
           ],
           "where_loaded": false,
           "where_written": false
@@ -233,6 +268,9 @@
             "FactoryBot::Factory#run",
             "FactoryBot::Factory#compiled_constructor",
             "FactoryBot::Strategy.lookup_strategy",
+            "FactoryBot::StrategyCalculator#strategy",
+            "FactoryBot::StrategyCalculator#strategy_is_object?",
+            "FactoryBot::StrategyCalculator#strategy_name_to_object",
             "FactoryBot::AttributeAssigner#object",
             "FactoryBot::AttributeAssigner#build_class_instance",
             "FactoryBot::AttributeAssigner#decorated_evaluator",
@@ -320,7 +358,9 @@
           "path": "lib/factory_bot/factory.rb",
           "key": "FactoryBot::Factory#run@0",
           "bodies": [
-            "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343"
+            "1437abeb83749ea2601b2f7833ccc211e306eb27fa9edccbbc779d10ea7a3547",
+            "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343",
+            "b6ad5b334aa79529c3475028f0dd97cb47f77ff9d9797b598d4a1279b6681b9e"
           ],
           "where_loaded": false,
           "where_written": false
@@ -343,14 +383,45 @@
             "b01472729ceaab2aacecc53a103607265029a607d89dac5b1c3fda4ed86a0cf1"
           ],
           "where_loaded": false,
-          "where_written": false
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy@0",
+          "bodies": [
+            "3c09ce6be07ed16f0bf7958ff1e5755c78af8c90fdc5fb0848bdff5435df0c6f"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy_is_object?@0",
+          "bodies": [
+            "8b22b876ff0282489b0ffe80b4f38a2f0743d4b52fda647ef3c835bc6dc0f16f"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy_name_to_object@0",
+          "bodies": [
+            "2a8136601cf97a4e74495da4ca73cafc84855ac31ecaab601a5b6fa0f7d08e2d"
+          ],
+          "where_loaded": false,
+          "where_written": true
         },
         {
           "gem": "factory_bot",
           "path": "lib/factory_bot/attribute_assigner.rb",
           "key": "FactoryBot::AttributeAssigner#object@0",
           "bodies": [
-            "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e"
+            "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e",
+            "f7cf294642856ce43c8fa9c51be19983998fed064a3a3006179a91712e82f5fe"
           ],
           "where_loaded": false,
           "where_written": false
@@ -410,7 +481,8 @@
           "path": "lib/factory_bot/strategy/build.rb",
           "key": "FactoryBot::Strategy::Build#result@0",
           "bodies": [
-            "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068"
+            "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068",
+            "792555b080c76b7d22d9376de7fa9f953b299dec7986c9c2a4fc25bfb01ca647"
           ],
           "where_loaded": false,
           "where_written": false
@@ -420,7 +492,8 @@
           "path": "lib/factory_bot/strategy/create.rb",
           "key": "FactoryBot::Strategy::Create#result@0",
           "bodies": [
-            "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72"
+            "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72",
+            "a58ce64614885f4f09341d6d0d673838594b12d9645a9cd6ee77bb004466e275"
           ],
           "where_loaded": false,
           "where_written": false
@@ -603,6 +676,9 @@
             "FactoryBot::Factory#run",
             "FactoryBot::Factory#compiled_constructor",
             "FactoryBot::Strategy.lookup_strategy",
+            "FactoryBot::StrategyCalculator#strategy",
+            "FactoryBot::StrategyCalculator#strategy_is_object?",
+            "FactoryBot::StrategyCalculator#strategy_name_to_object",
             "FactoryBot::AttributeAssigner#object",
             "FactoryBot::AttributeAssigner#build_class_instance",
             "FactoryBot::AttributeAssigner#decorated_evaluator",
@@ -700,7 +776,9 @@
           "path": "lib/factory_bot/factory.rb",
           "key": "FactoryBot::Factory#run@0",
           "bodies": [
-            "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343"
+            "1437abeb83749ea2601b2f7833ccc211e306eb27fa9edccbbc779d10ea7a3547",
+            "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343",
+            "b6ad5b334aa79529c3475028f0dd97cb47f77ff9d9797b598d4a1279b6681b9e"
           ],
           "where_loaded": false,
           "where_written": false
@@ -723,14 +801,45 @@
             "b01472729ceaab2aacecc53a103607265029a607d89dac5b1c3fda4ed86a0cf1"
           ],
           "where_loaded": false,
-          "where_written": false
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy@0",
+          "bodies": [
+            "3c09ce6be07ed16f0bf7958ff1e5755c78af8c90fdc5fb0848bdff5435df0c6f"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy_is_object?@0",
+          "bodies": [
+            "8b22b876ff0282489b0ffe80b4f38a2f0743d4b52fda647ef3c835bc6dc0f16f"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy_name_to_object@0",
+          "bodies": [
+            "2a8136601cf97a4e74495da4ca73cafc84855ac31ecaab601a5b6fa0f7d08e2d"
+          ],
+          "where_loaded": false,
+          "where_written": true
         },
         {
           "gem": "factory_bot",
           "path": "lib/factory_bot/attribute_assigner.rb",
           "key": "FactoryBot::AttributeAssigner#object@0",
           "bodies": [
-            "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e"
+            "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e",
+            "f7cf294642856ce43c8fa9c51be19983998fed064a3a3006179a91712e82f5fe"
           ],
           "where_loaded": false,
           "where_written": false
@@ -790,7 +899,8 @@
           "path": "lib/factory_bot/strategy/build.rb",
           "key": "FactoryBot::Strategy::Build#result@0",
           "bodies": [
-            "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068"
+            "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068",
+            "792555b080c76b7d22d9376de7fa9f953b299dec7986c9c2a4fc25bfb01ca647"
           ],
           "where_loaded": false,
           "where_written": false
@@ -800,7 +910,8 @@
           "path": "lib/factory_bot/strategy/create.rb",
           "key": "FactoryBot::Strategy::Create#result@0",
           "bodies": [
-            "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72"
+            "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72",
+            "a58ce64614885f4f09341d6d0d673838594b12d9645a9cd6ee77bb004466e275"
           ],
           "where_loaded": false,
           "where_written": false
@@ -882,6 +993,9 @@
             "FactoryBot::Factory#run",
             "FactoryBot::Factory#compiled_constructor",
             "FactoryBot::Strategy.lookup_strategy",
+            "FactoryBot::StrategyCalculator#strategy",
+            "FactoryBot::StrategyCalculator#strategy_is_object?",
+            "FactoryBot::StrategyCalculator#strategy_name_to_object",
             "FactoryBot::AttributeAssigner#object",
             "FactoryBot::AttributeAssigner#build_class_instance",
             "FactoryBot::AttributeAssigner#decorated_evaluator",
@@ -968,7 +1082,9 @@
           "path": "lib/factory_bot/factory.rb",
           "key": "FactoryBot::Factory#run@0",
           "bodies": [
-            "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343"
+            "1437abeb83749ea2601b2f7833ccc211e306eb27fa9edccbbc779d10ea7a3547",
+            "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343",
+            "b6ad5b334aa79529c3475028f0dd97cb47f77ff9d9797b598d4a1279b6681b9e"
           ],
           "where_loaded": false,
           "where_written": false
@@ -991,14 +1107,45 @@
             "b01472729ceaab2aacecc53a103607265029a607d89dac5b1c3fda4ed86a0cf1"
           ],
           "where_loaded": false,
-          "where_written": false
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy@0",
+          "bodies": [
+            "3c09ce6be07ed16f0bf7958ff1e5755c78af8c90fdc5fb0848bdff5435df0c6f"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy_is_object?@0",
+          "bodies": [
+            "8b22b876ff0282489b0ffe80b4f38a2f0743d4b52fda647ef3c835bc6dc0f16f"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy_name_to_object@0",
+          "bodies": [
+            "2a8136601cf97a4e74495da4ca73cafc84855ac31ecaab601a5b6fa0f7d08e2d"
+          ],
+          "where_loaded": false,
+          "where_written": true
         },
         {
           "gem": "factory_bot",
           "path": "lib/factory_bot/attribute_assigner.rb",
           "key": "FactoryBot::AttributeAssigner#object@0",
           "bodies": [
-            "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e"
+            "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e",
+            "f7cf294642856ce43c8fa9c51be19983998fed064a3a3006179a91712e82f5fe"
           ],
           "where_loaded": false,
           "where_written": false
@@ -1058,7 +1205,8 @@
           "path": "lib/factory_bot/strategy/build.rb",
           "key": "FactoryBot::Strategy::Build#result@0",
           "bodies": [
-            "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068"
+            "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068",
+            "792555b080c76b7d22d9376de7fa9f953b299dec7986c9c2a4fc25bfb01ca647"
           ],
           "where_loaded": false,
           "where_written": false
@@ -1068,7 +1216,8 @@
           "path": "lib/factory_bot/strategy/create.rb",
           "key": "FactoryBot::Strategy::Create#result@0",
           "bodies": [
-            "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72"
+            "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72",
+            "a58ce64614885f4f09341d6d0d673838594b12d9645a9cd6ee77bb004466e275"
           ],
           "where_loaded": false,
           "where_written": false
@@ -1251,6 +1400,9 @@
             "FactoryBot::Factory#run",
             "FactoryBot::Factory#compiled_constructor",
             "FactoryBot::Strategy.lookup_strategy",
+            "FactoryBot::StrategyCalculator#strategy",
+            "FactoryBot::StrategyCalculator#strategy_is_object?",
+            "FactoryBot::StrategyCalculator#strategy_name_to_object",
             "FactoryBot::AttributeAssigner#object",
             "FactoryBot::AttributeAssigner#build_class_instance",
             "FactoryBot::AttributeAssigner#decorated_evaluator",
@@ -1347,7 +1499,9 @@
           "path": "lib/factory_bot/factory.rb",
           "key": "FactoryBot::Factory#run@0",
           "bodies": [
-            "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343"
+            "1437abeb83749ea2601b2f7833ccc211e306eb27fa9edccbbc779d10ea7a3547",
+            "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343",
+            "b6ad5b334aa79529c3475028f0dd97cb47f77ff9d9797b598d4a1279b6681b9e"
           ],
           "where_loaded": false,
           "where_written": false
@@ -1370,14 +1524,45 @@
             "b01472729ceaab2aacecc53a103607265029a607d89dac5b1c3fda4ed86a0cf1"
           ],
           "where_loaded": false,
-          "where_written": false
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy@0",
+          "bodies": [
+            "3c09ce6be07ed16f0bf7958ff1e5755c78af8c90fdc5fb0848bdff5435df0c6f"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy_is_object?@0",
+          "bodies": [
+            "8b22b876ff0282489b0ffe80b4f38a2f0743d4b52fda647ef3c835bc6dc0f16f"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy_name_to_object@0",
+          "bodies": [
+            "2a8136601cf97a4e74495da4ca73cafc84855ac31ecaab601a5b6fa0f7d08e2d"
+          ],
+          "where_loaded": false,
+          "where_written": true
         },
         {
           "gem": "factory_bot",
           "path": "lib/factory_bot/attribute_assigner.rb",
           "key": "FactoryBot::AttributeAssigner#object@0",
           "bodies": [
-            "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e"
+            "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e",
+            "f7cf294642856ce43c8fa9c51be19983998fed064a3a3006179a91712e82f5fe"
           ],
           "where_loaded": false,
           "where_written": false
@@ -1437,7 +1622,8 @@
           "path": "lib/factory_bot/strategy/build.rb",
           "key": "FactoryBot::Strategy::Build#result@0",
           "bodies": [
-            "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068"
+            "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068",
+            "792555b080c76b7d22d9376de7fa9f953b299dec7986c9c2a4fc25bfb01ca647"
           ],
           "where_loaded": false,
           "where_written": false
@@ -1447,7 +1633,8 @@
           "path": "lib/factory_bot/strategy/create.rb",
           "key": "FactoryBot::Strategy::Create#result@0",
           "bodies": [
-            "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72"
+            "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72",
+            "a58ce64614885f4f09341d6d0d673838594b12d9645a9cd6ee77bb004466e275"
           ],
           "where_loaded": false,
           "where_written": false
@@ -1509,6 +1696,9 @@
             "FactoryBot::Factory#run",
             "FactoryBot::Factory#compiled_constructor",
             "FactoryBot::Strategy.lookup_strategy",
+            "FactoryBot::StrategyCalculator#strategy",
+            "FactoryBot::StrategyCalculator#strategy_is_object?",
+            "FactoryBot::StrategyCalculator#strategy_name_to_object",
             "FactoryBot::AttributeAssigner#object",
             "FactoryBot::AttributeAssigner#build_class_instance",
             "FactoryBot::AttributeAssigner#decorated_evaluator",
@@ -1593,7 +1783,9 @@
           "path": "lib/factory_bot/factory.rb",
           "key": "FactoryBot::Factory#run@0",
           "bodies": [
-            "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343"
+            "1437abeb83749ea2601b2f7833ccc211e306eb27fa9edccbbc779d10ea7a3547",
+            "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343",
+            "b6ad5b334aa79529c3475028f0dd97cb47f77ff9d9797b598d4a1279b6681b9e"
           ],
           "where_loaded": false,
           "where_written": false
@@ -1616,14 +1808,45 @@
             "b01472729ceaab2aacecc53a103607265029a607d89dac5b1c3fda4ed86a0cf1"
           ],
           "where_loaded": false,
-          "where_written": false
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy@0",
+          "bodies": [
+            "3c09ce6be07ed16f0bf7958ff1e5755c78af8c90fdc5fb0848bdff5435df0c6f"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy_is_object?@0",
+          "bodies": [
+            "8b22b876ff0282489b0ffe80b4f38a2f0743d4b52fda647ef3c835bc6dc0f16f"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy_name_to_object@0",
+          "bodies": [
+            "2a8136601cf97a4e74495da4ca73cafc84855ac31ecaab601a5b6fa0f7d08e2d"
+          ],
+          "where_loaded": false,
+          "where_written": true
         },
         {
           "gem": "factory_bot",
           "path": "lib/factory_bot/attribute_assigner.rb",
           "key": "FactoryBot::AttributeAssigner#object@0",
           "bodies": [
-            "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e"
+            "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e",
+            "f7cf294642856ce43c8fa9c51be19983998fed064a3a3006179a91712e82f5fe"
           ],
           "where_loaded": false,
           "where_written": false
@@ -1683,7 +1906,8 @@
           "path": "lib/factory_bot/strategy/build.rb",
           "key": "FactoryBot::Strategy::Build#result@0",
           "bodies": [
-            "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068"
+            "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068",
+            "792555b080c76b7d22d9376de7fa9f953b299dec7986c9c2a4fc25bfb01ca647"
           ],
           "where_loaded": false,
           "where_written": false
@@ -1693,7 +1917,8 @@
           "path": "lib/factory_bot/strategy/create.rb",
           "key": "FactoryBot::Strategy::Create#result@0",
           "bodies": [
-            "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72"
+            "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72",
+            "a58ce64614885f4f09341d6d0d673838594b12d9645a9cd6ee77bb004466e275"
           ],
           "where_loaded": false,
           "where_written": false
@@ -1856,6 +2081,9 @@
             "FactoryBot::Factory#run",
             "FactoryBot::Factory#compiled_constructor",
             "FactoryBot::Strategy.lookup_strategy",
+            "FactoryBot::StrategyCalculator#strategy",
+            "FactoryBot::StrategyCalculator#strategy_is_object?",
+            "FactoryBot::StrategyCalculator#strategy_name_to_object",
             "FactoryBot::AttributeAssigner#object",
             "FactoryBot::AttributeAssigner#build_class_instance",
             "FactoryBot::AttributeAssigner#decorated_evaluator",
@@ -1950,7 +2178,9 @@
           "path": "lib/factory_bot/factory.rb",
           "key": "FactoryBot::Factory#run@0",
           "bodies": [
-            "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343"
+            "1437abeb83749ea2601b2f7833ccc211e306eb27fa9edccbbc779d10ea7a3547",
+            "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343",
+            "b6ad5b334aa79529c3475028f0dd97cb47f77ff9d9797b598d4a1279b6681b9e"
           ],
           "where_loaded": false,
           "where_written": false
@@ -1973,14 +2203,45 @@
             "b01472729ceaab2aacecc53a103607265029a607d89dac5b1c3fda4ed86a0cf1"
           ],
           "where_loaded": false,
-          "where_written": false
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy@0",
+          "bodies": [
+            "3c09ce6be07ed16f0bf7958ff1e5755c78af8c90fdc5fb0848bdff5435df0c6f"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy_is_object?@0",
+          "bodies": [
+            "8b22b876ff0282489b0ffe80b4f38a2f0743d4b52fda647ef3c835bc6dc0f16f"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy_name_to_object@0",
+          "bodies": [
+            "2a8136601cf97a4e74495da4ca73cafc84855ac31ecaab601a5b6fa0f7d08e2d"
+          ],
+          "where_loaded": false,
+          "where_written": true
         },
         {
           "gem": "factory_bot",
           "path": "lib/factory_bot/attribute_assigner.rb",
           "key": "FactoryBot::AttributeAssigner#object@0",
           "bodies": [
-            "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e"
+            "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e",
+            "f7cf294642856ce43c8fa9c51be19983998fed064a3a3006179a91712e82f5fe"
           ],
           "where_loaded": false,
           "where_written": false
@@ -2040,7 +2301,8 @@
           "path": "lib/factory_bot/strategy/build.rb",
           "key": "FactoryBot::Strategy::Build#result@0",
           "bodies": [
-            "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068"
+            "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068",
+            "792555b080c76b7d22d9376de7fa9f953b299dec7986c9c2a4fc25bfb01ca647"
           ],
           "where_loaded": false,
           "where_written": false
@@ -2050,7 +2312,8 @@
           "path": "lib/factory_bot/strategy/create.rb",
           "key": "FactoryBot::Strategy::Create#result@0",
           "bodies": [
-            "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72"
+            "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72",
+            "a58ce64614885f4f09341d6d0d673838594b12d9645a9cd6ee77bb004466e275"
           ],
           "where_loaded": false,
           "where_written": false
@@ -2142,6 +2405,9 @@
             "FactoryBot::Factory#run",
             "FactoryBot::Factory#compiled_constructor",
             "FactoryBot::Strategy.lookup_strategy",
+            "FactoryBot::StrategyCalculator#strategy",
+            "FactoryBot::StrategyCalculator#strategy_is_object?",
+            "FactoryBot::StrategyCalculator#strategy_name_to_object",
             "FactoryBot::AttributeAssigner#object",
             "FactoryBot::AttributeAssigner#build_class_instance",
             "FactoryBot::AttributeAssigner#decorated_evaluator",
@@ -2230,7 +2496,9 @@
           "path": "lib/factory_bot/factory.rb",
           "key": "FactoryBot::Factory#run@0",
           "bodies": [
-            "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343"
+            "1437abeb83749ea2601b2f7833ccc211e306eb27fa9edccbbc779d10ea7a3547",
+            "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343",
+            "b6ad5b334aa79529c3475028f0dd97cb47f77ff9d9797b598d4a1279b6681b9e"
           ],
           "where_loaded": false,
           "where_written": false
@@ -2253,14 +2521,45 @@
             "b01472729ceaab2aacecc53a103607265029a607d89dac5b1c3fda4ed86a0cf1"
           ],
           "where_loaded": false,
-          "where_written": false
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy@0",
+          "bodies": [
+            "3c09ce6be07ed16f0bf7958ff1e5755c78af8c90fdc5fb0848bdff5435df0c6f"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy_is_object?@0",
+          "bodies": [
+            "8b22b876ff0282489b0ffe80b4f38a2f0743d4b52fda647ef3c835bc6dc0f16f"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy_name_to_object@0",
+          "bodies": [
+            "2a8136601cf97a4e74495da4ca73cafc84855ac31ecaab601a5b6fa0f7d08e2d"
+          ],
+          "where_loaded": false,
+          "where_written": true
         },
         {
           "gem": "factory_bot",
           "path": "lib/factory_bot/attribute_assigner.rb",
           "key": "FactoryBot::AttributeAssigner#object@0",
           "bodies": [
-            "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e"
+            "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e",
+            "f7cf294642856ce43c8fa9c51be19983998fed064a3a3006179a91712e82f5fe"
           ],
           "where_loaded": false,
           "where_written": false
@@ -2320,7 +2619,8 @@
           "path": "lib/factory_bot/strategy/build.rb",
           "key": "FactoryBot::Strategy::Build#result@0",
           "bodies": [
-            "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068"
+            "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068",
+            "792555b080c76b7d22d9376de7fa9f953b299dec7986c9c2a4fc25bfb01ca647"
           ],
           "where_loaded": false,
           "where_written": false
@@ -2330,7 +2630,8 @@
           "path": "lib/factory_bot/strategy/create.rb",
           "key": "FactoryBot::Strategy::Create#result@0",
           "bodies": [
-            "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72"
+            "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72",
+            "a58ce64614885f4f09341d6d0d673838594b12d9645a9cd6ee77bb004466e275"
           ],
           "where_loaded": false,
           "where_written": false
@@ -2523,6 +2824,9 @@
             "FactoryBot::Factory#run",
             "FactoryBot::Factory#compiled_constructor",
             "FactoryBot::Strategy.lookup_strategy",
+            "FactoryBot::StrategyCalculator#strategy",
+            "FactoryBot::StrategyCalculator#strategy_is_object?",
+            "FactoryBot::StrategyCalculator#strategy_name_to_object",
             "FactoryBot::AttributeAssigner#object",
             "FactoryBot::AttributeAssigner#build_class_instance",
             "FactoryBot::AttributeAssigner#decorated_evaluator",
@@ -2621,7 +2925,9 @@
           "path": "lib/factory_bot/factory.rb",
           "key": "FactoryBot::Factory#run@0",
           "bodies": [
-            "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343"
+            "1437abeb83749ea2601b2f7833ccc211e306eb27fa9edccbbc779d10ea7a3547",
+            "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343",
+            "b6ad5b334aa79529c3475028f0dd97cb47f77ff9d9797b598d4a1279b6681b9e"
           ],
           "where_loaded": false,
           "where_written": false
@@ -2644,14 +2950,45 @@
             "b01472729ceaab2aacecc53a103607265029a607d89dac5b1c3fda4ed86a0cf1"
           ],
           "where_loaded": false,
-          "where_written": false
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy@0",
+          "bodies": [
+            "3c09ce6be07ed16f0bf7958ff1e5755c78af8c90fdc5fb0848bdff5435df0c6f"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy_is_object?@0",
+          "bodies": [
+            "8b22b876ff0282489b0ffe80b4f38a2f0743d4b52fda647ef3c835bc6dc0f16f"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy_name_to_object@0",
+          "bodies": [
+            "2a8136601cf97a4e74495da4ca73cafc84855ac31ecaab601a5b6fa0f7d08e2d"
+          ],
+          "where_loaded": false,
+          "where_written": true
         },
         {
           "gem": "factory_bot",
           "path": "lib/factory_bot/attribute_assigner.rb",
           "key": "FactoryBot::AttributeAssigner#object@0",
           "bodies": [
-            "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e"
+            "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e",
+            "f7cf294642856ce43c8fa9c51be19983998fed064a3a3006179a91712e82f5fe"
           ],
           "where_loaded": false,
           "where_written": false
@@ -2711,7 +3048,8 @@
           "path": "lib/factory_bot/strategy/build.rb",
           "key": "FactoryBot::Strategy::Build#result@0",
           "bodies": [
-            "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068"
+            "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068",
+            "792555b080c76b7d22d9376de7fa9f953b299dec7986c9c2a4fc25bfb01ca647"
           ],
           "where_loaded": false,
           "where_written": false
@@ -2721,7 +3059,8 @@
           "path": "lib/factory_bot/strategy/create.rb",
           "key": "FactoryBot::Strategy::Create#result@0",
           "bodies": [
-            "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72"
+            "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72",
+            "a58ce64614885f4f09341d6d0d673838594b12d9645a9cd6ee77bb004466e275"
           ],
           "where_loaded": false,
           "where_written": false
@@ -2813,6 +3152,9 @@
             "FactoryBot::Factory#run",
             "FactoryBot::Factory#compiled_constructor",
             "FactoryBot::Strategy.lookup_strategy",
+            "FactoryBot::StrategyCalculator#strategy",
+            "FactoryBot::StrategyCalculator#strategy_is_object?",
+            "FactoryBot::StrategyCalculator#strategy_name_to_object",
             "FactoryBot::AttributeAssigner#object",
             "FactoryBot::AttributeAssigner#build_class_instance",
             "FactoryBot::AttributeAssigner#decorated_evaluator",
@@ -2900,7 +3242,9 @@
           "path": "lib/factory_bot/factory.rb",
           "key": "FactoryBot::Factory#run@0",
           "bodies": [
-            "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343"
+            "1437abeb83749ea2601b2f7833ccc211e306eb27fa9edccbbc779d10ea7a3547",
+            "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343",
+            "b6ad5b334aa79529c3475028f0dd97cb47f77ff9d9797b598d4a1279b6681b9e"
           ],
           "where_loaded": false,
           "where_written": false
@@ -2923,14 +3267,45 @@
             "b01472729ceaab2aacecc53a103607265029a607d89dac5b1c3fda4ed86a0cf1"
           ],
           "where_loaded": false,
-          "where_written": false
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy@0",
+          "bodies": [
+            "3c09ce6be07ed16f0bf7958ff1e5755c78af8c90fdc5fb0848bdff5435df0c6f"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy_is_object?@0",
+          "bodies": [
+            "8b22b876ff0282489b0ffe80b4f38a2f0743d4b52fda647ef3c835bc6dc0f16f"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy_name_to_object@0",
+          "bodies": [
+            "2a8136601cf97a4e74495da4ca73cafc84855ac31ecaab601a5b6fa0f7d08e2d"
+          ],
+          "where_loaded": false,
+          "where_written": true
         },
         {
           "gem": "factory_bot",
           "path": "lib/factory_bot/attribute_assigner.rb",
           "key": "FactoryBot::AttributeAssigner#object@0",
           "bodies": [
-            "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e"
+            "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e",
+            "f7cf294642856ce43c8fa9c51be19983998fed064a3a3006179a91712e82f5fe"
           ],
           "where_loaded": false,
           "where_written": false
@@ -2990,7 +3365,8 @@
           "path": "lib/factory_bot/strategy/build.rb",
           "key": "FactoryBot::Strategy::Build#result@0",
           "bodies": [
-            "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068"
+            "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068",
+            "792555b080c76b7d22d9376de7fa9f953b299dec7986c9c2a4fc25bfb01ca647"
           ],
           "where_loaded": false,
           "where_written": false
@@ -3000,7 +3376,8 @@
           "path": "lib/factory_bot/strategy/create.rb",
           "key": "FactoryBot::Strategy::Create#result@0",
           "bodies": [
-            "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72"
+            "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72",
+            "a58ce64614885f4f09341d6d0d673838594b12d9645a9cd6ee77bb004466e275"
           ],
           "where_loaded": false,
           "where_written": false
@@ -3193,6 +3570,9 @@
             "FactoryBot::Factory#run",
             "FactoryBot::Factory#compiled_constructor",
             "FactoryBot::Strategy.lookup_strategy",
+            "FactoryBot::StrategyCalculator#strategy",
+            "FactoryBot::StrategyCalculator#strategy_is_object?",
+            "FactoryBot::StrategyCalculator#strategy_name_to_object",
             "FactoryBot::AttributeAssigner#object",
             "FactoryBot::AttributeAssigner#build_class_instance",
             "FactoryBot::AttributeAssigner#decorated_evaluator",
@@ -3290,7 +3670,9 @@
           "path": "lib/factory_bot/factory.rb",
           "key": "FactoryBot::Factory#run@0",
           "bodies": [
-            "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343"
+            "1437abeb83749ea2601b2f7833ccc211e306eb27fa9edccbbc779d10ea7a3547",
+            "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343",
+            "b6ad5b334aa79529c3475028f0dd97cb47f77ff9d9797b598d4a1279b6681b9e"
           ],
           "where_loaded": false,
           "where_written": false
@@ -3313,14 +3695,45 @@
             "b01472729ceaab2aacecc53a103607265029a607d89dac5b1c3fda4ed86a0cf1"
           ],
           "where_loaded": false,
-          "where_written": false
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy@0",
+          "bodies": [
+            "3c09ce6be07ed16f0bf7958ff1e5755c78af8c90fdc5fb0848bdff5435df0c6f"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy_is_object?@0",
+          "bodies": [
+            "8b22b876ff0282489b0ffe80b4f38a2f0743d4b52fda647ef3c835bc6dc0f16f"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy_name_to_object@0",
+          "bodies": [
+            "2a8136601cf97a4e74495da4ca73cafc84855ac31ecaab601a5b6fa0f7d08e2d"
+          ],
+          "where_loaded": false,
+          "where_written": true
         },
         {
           "gem": "factory_bot",
           "path": "lib/factory_bot/attribute_assigner.rb",
           "key": "FactoryBot::AttributeAssigner#object@0",
           "bodies": [
-            "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e"
+            "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e",
+            "f7cf294642856ce43c8fa9c51be19983998fed064a3a3006179a91712e82f5fe"
           ],
           "where_loaded": false,
           "where_written": false
@@ -3380,7 +3793,8 @@
           "path": "lib/factory_bot/strategy/build.rb",
           "key": "FactoryBot::Strategy::Build#result@0",
           "bodies": [
-            "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068"
+            "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068",
+            "792555b080c76b7d22d9376de7fa9f953b299dec7986c9c2a4fc25bfb01ca647"
           ],
           "where_loaded": false,
           "where_written": false
@@ -3390,7 +3804,8 @@
           "path": "lib/factory_bot/strategy/create.rb",
           "key": "FactoryBot::Strategy::Create#result@0",
           "bodies": [
-            "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72"
+            "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72",
+            "a58ce64614885f4f09341d6d0d673838594b12d9645a9cd6ee77bb004466e275"
           ],
           "where_loaded": false,
           "where_written": false
@@ -3462,6 +3877,9 @@
             "FactoryBot::Factory#run",
             "FactoryBot::Factory#compiled_constructor",
             "FactoryBot::Strategy.lookup_strategy",
+            "FactoryBot::StrategyCalculator#strategy",
+            "FactoryBot::StrategyCalculator#strategy_is_object?",
+            "FactoryBot::StrategyCalculator#strategy_name_to_object",
             "FactoryBot::AttributeAssigner#object",
             "FactoryBot::AttributeAssigner#build_class_instance",
             "FactoryBot::AttributeAssigner#decorated_evaluator",
@@ -3547,7 +3965,9 @@
           "path": "lib/factory_bot/factory.rb",
           "key": "FactoryBot::Factory#run@0",
           "bodies": [
-            "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343"
+            "1437abeb83749ea2601b2f7833ccc211e306eb27fa9edccbbc779d10ea7a3547",
+            "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343",
+            "b6ad5b334aa79529c3475028f0dd97cb47f77ff9d9797b598d4a1279b6681b9e"
           ],
           "where_loaded": false,
           "where_written": false
@@ -3570,14 +3990,45 @@
             "b01472729ceaab2aacecc53a103607265029a607d89dac5b1c3fda4ed86a0cf1"
           ],
           "where_loaded": false,
-          "where_written": false
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy@0",
+          "bodies": [
+            "3c09ce6be07ed16f0bf7958ff1e5755c78af8c90fdc5fb0848bdff5435df0c6f"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy_is_object?@0",
+          "bodies": [
+            "8b22b876ff0282489b0ffe80b4f38a2f0743d4b52fda647ef3c835bc6dc0f16f"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy_name_to_object@0",
+          "bodies": [
+            "2a8136601cf97a4e74495da4ca73cafc84855ac31ecaab601a5b6fa0f7d08e2d"
+          ],
+          "where_loaded": false,
+          "where_written": true
         },
         {
           "gem": "factory_bot",
           "path": "lib/factory_bot/attribute_assigner.rb",
           "key": "FactoryBot::AttributeAssigner#object@0",
           "bodies": [
-            "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e"
+            "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e",
+            "f7cf294642856ce43c8fa9c51be19983998fed064a3a3006179a91712e82f5fe"
           ],
           "where_loaded": false,
           "where_written": false
@@ -3637,7 +4088,8 @@
           "path": "lib/factory_bot/strategy/build.rb",
           "key": "FactoryBot::Strategy::Build#result@0",
           "bodies": [
-            "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068"
+            "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068",
+            "792555b080c76b7d22d9376de7fa9f953b299dec7986c9c2a4fc25bfb01ca647"
           ],
           "where_loaded": false,
           "where_written": false
@@ -3647,7 +4099,8 @@
           "path": "lib/factory_bot/strategy/create.rb",
           "key": "FactoryBot::Strategy::Create#result@0",
           "bodies": [
-            "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72"
+            "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72",
+            "a58ce64614885f4f09341d6d0d673838594b12d9645a9cd6ee77bb004466e275"
           ],
           "where_loaded": false,
           "where_written": false
@@ -3820,6 +4273,9 @@
             "FactoryBot::Factory#run",
             "FactoryBot::Factory#compiled_constructor",
             "FactoryBot::Strategy.lookup_strategy",
+            "FactoryBot::StrategyCalculator#strategy",
+            "FactoryBot::StrategyCalculator#strategy_is_object?",
+            "FactoryBot::StrategyCalculator#strategy_name_to_object",
             "FactoryBot::AttributeAssigner#object",
             "FactoryBot::AttributeAssigner#build_class_instance",
             "FactoryBot::AttributeAssigner#decorated_evaluator",
@@ -3915,7 +4371,9 @@
           "path": "lib/factory_bot/factory.rb",
           "key": "FactoryBot::Factory#run@0",
           "bodies": [
-            "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343"
+            "1437abeb83749ea2601b2f7833ccc211e306eb27fa9edccbbc779d10ea7a3547",
+            "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343",
+            "b6ad5b334aa79529c3475028f0dd97cb47f77ff9d9797b598d4a1279b6681b9e"
           ],
           "where_loaded": false,
           "where_written": false
@@ -3938,14 +4396,45 @@
             "b01472729ceaab2aacecc53a103607265029a607d89dac5b1c3fda4ed86a0cf1"
           ],
           "where_loaded": false,
-          "where_written": false
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy@0",
+          "bodies": [
+            "3c09ce6be07ed16f0bf7958ff1e5755c78af8c90fdc5fb0848bdff5435df0c6f"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy_is_object?@0",
+          "bodies": [
+            "8b22b876ff0282489b0ffe80b4f38a2f0743d4b52fda647ef3c835bc6dc0f16f"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy_name_to_object@0",
+          "bodies": [
+            "2a8136601cf97a4e74495da4ca73cafc84855ac31ecaab601a5b6fa0f7d08e2d"
+          ],
+          "where_loaded": false,
+          "where_written": true
         },
         {
           "gem": "factory_bot",
           "path": "lib/factory_bot/attribute_assigner.rb",
           "key": "FactoryBot::AttributeAssigner#object@0",
           "bodies": [
-            "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e"
+            "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e",
+            "f7cf294642856ce43c8fa9c51be19983998fed064a3a3006179a91712e82f5fe"
           ],
           "where_loaded": false,
           "where_written": false
@@ -4005,7 +4494,8 @@
           "path": "lib/factory_bot/strategy/build.rb",
           "key": "FactoryBot::Strategy::Build#result@0",
           "bodies": [
-            "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068"
+            "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068",
+            "792555b080c76b7d22d9376de7fa9f953b299dec7986c9c2a4fc25bfb01ca647"
           ],
           "where_loaded": false,
           "where_written": false
@@ -4015,7 +4505,8 @@
           "path": "lib/factory_bot/strategy/create.rb",
           "key": "FactoryBot::Strategy::Create#result@0",
           "bodies": [
-            "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72"
+            "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72",
+            "a58ce64614885f4f09341d6d0d673838594b12d9645a9cd6ee77bb004466e275"
           ],
           "where_loaded": false,
           "where_written": false
@@ -4107,6 +4598,9 @@
             "FactoryBot::Factory#run",
             "FactoryBot::Factory#compiled_constructor",
             "FactoryBot::Strategy.lookup_strategy",
+            "FactoryBot::StrategyCalculator#strategy",
+            "FactoryBot::StrategyCalculator#strategy_is_object?",
+            "FactoryBot::StrategyCalculator#strategy_name_to_object",
             "FactoryBot::AttributeAssigner#object",
             "FactoryBot::AttributeAssigner#build_class_instance",
             "FactoryBot::AttributeAssigner#decorated_evaluator",
@@ -4195,7 +4689,9 @@
           "path": "lib/factory_bot/factory.rb",
           "key": "FactoryBot::Factory#run@0",
           "bodies": [
-            "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343"
+            "1437abeb83749ea2601b2f7833ccc211e306eb27fa9edccbbc779d10ea7a3547",
+            "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343",
+            "b6ad5b334aa79529c3475028f0dd97cb47f77ff9d9797b598d4a1279b6681b9e"
           ],
           "where_loaded": false,
           "where_written": false
@@ -4218,14 +4714,45 @@
             "b01472729ceaab2aacecc53a103607265029a607d89dac5b1c3fda4ed86a0cf1"
           ],
           "where_loaded": false,
-          "where_written": false
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy@0",
+          "bodies": [
+            "3c09ce6be07ed16f0bf7958ff1e5755c78af8c90fdc5fb0848bdff5435df0c6f"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy_is_object?@0",
+          "bodies": [
+            "8b22b876ff0282489b0ffe80b4f38a2f0743d4b52fda647ef3c835bc6dc0f16f"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy_name_to_object@0",
+          "bodies": [
+            "2a8136601cf97a4e74495da4ca73cafc84855ac31ecaab601a5b6fa0f7d08e2d"
+          ],
+          "where_loaded": false,
+          "where_written": true
         },
         {
           "gem": "factory_bot",
           "path": "lib/factory_bot/attribute_assigner.rb",
           "key": "FactoryBot::AttributeAssigner#object@0",
           "bodies": [
-            "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e"
+            "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e",
+            "f7cf294642856ce43c8fa9c51be19983998fed064a3a3006179a91712e82f5fe"
           ],
           "where_loaded": false,
           "where_written": false
@@ -4285,7 +4812,8 @@
           "path": "lib/factory_bot/strategy/build.rb",
           "key": "FactoryBot::Strategy::Build#result@0",
           "bodies": [
-            "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068"
+            "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068",
+            "792555b080c76b7d22d9376de7fa9f953b299dec7986c9c2a4fc25bfb01ca647"
           ],
           "where_loaded": false,
           "where_written": false
@@ -4295,7 +4823,8 @@
           "path": "lib/factory_bot/strategy/create.rb",
           "key": "FactoryBot::Strategy::Create#result@0",
           "bodies": [
-            "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72"
+            "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72",
+            "a58ce64614885f4f09341d6d0d673838594b12d9645a9cd6ee77bb004466e275"
           ],
           "where_loaded": false,
           "where_written": false
@@ -4488,6 +5017,9 @@
             "FactoryBot::Factory#run",
             "FactoryBot::Factory#compiled_constructor",
             "FactoryBot::Strategy.lookup_strategy",
+            "FactoryBot::StrategyCalculator#strategy",
+            "FactoryBot::StrategyCalculator#strategy_is_object?",
+            "FactoryBot::StrategyCalculator#strategy_name_to_object",
             "FactoryBot::AttributeAssigner#object",
             "FactoryBot::AttributeAssigner#build_class_instance",
             "FactoryBot::AttributeAssigner#decorated_evaluator",
@@ -4586,7 +5118,9 @@
           "path": "lib/factory_bot/factory.rb",
           "key": "FactoryBot::Factory#run@0",
           "bodies": [
-            "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343"
+            "1437abeb83749ea2601b2f7833ccc211e306eb27fa9edccbbc779d10ea7a3547",
+            "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343",
+            "b6ad5b334aa79529c3475028f0dd97cb47f77ff9d9797b598d4a1279b6681b9e"
           ],
           "where_loaded": false,
           "where_written": false
@@ -4609,14 +5143,45 @@
             "b01472729ceaab2aacecc53a103607265029a607d89dac5b1c3fda4ed86a0cf1"
           ],
           "where_loaded": false,
-          "where_written": false
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy@0",
+          "bodies": [
+            "3c09ce6be07ed16f0bf7958ff1e5755c78af8c90fdc5fb0848bdff5435df0c6f"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy_is_object?@0",
+          "bodies": [
+            "8b22b876ff0282489b0ffe80b4f38a2f0743d4b52fda647ef3c835bc6dc0f16f"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy_name_to_object@0",
+          "bodies": [
+            "2a8136601cf97a4e74495da4ca73cafc84855ac31ecaab601a5b6fa0f7d08e2d"
+          ],
+          "where_loaded": false,
+          "where_written": true
         },
         {
           "gem": "factory_bot",
           "path": "lib/factory_bot/attribute_assigner.rb",
           "key": "FactoryBot::AttributeAssigner#object@0",
           "bodies": [
-            "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e"
+            "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e",
+            "f7cf294642856ce43c8fa9c51be19983998fed064a3a3006179a91712e82f5fe"
           ],
           "where_loaded": false,
           "where_written": false
@@ -4676,7 +5241,8 @@
           "path": "lib/factory_bot/strategy/build.rb",
           "key": "FactoryBot::Strategy::Build#result@0",
           "bodies": [
-            "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068"
+            "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068",
+            "792555b080c76b7d22d9376de7fa9f953b299dec7986c9c2a4fc25bfb01ca647"
           ],
           "where_loaded": false,
           "where_written": false
@@ -4686,7 +5252,8 @@
           "path": "lib/factory_bot/strategy/create.rb",
           "key": "FactoryBot::Strategy::Create#result@0",
           "bodies": [
-            "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72"
+            "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72",
+            "a58ce64614885f4f09341d6d0d673838594b12d9645a9cd6ee77bb004466e275"
           ],
           "where_loaded": false,
           "where_written": false
@@ -4778,6 +5345,9 @@
             "FactoryBot::Factory#run",
             "FactoryBot::Factory#compiled_constructor",
             "FactoryBot::Strategy.lookup_strategy",
+            "FactoryBot::StrategyCalculator#strategy",
+            "FactoryBot::StrategyCalculator#strategy_is_object?",
+            "FactoryBot::StrategyCalculator#strategy_name_to_object",
             "FactoryBot::AttributeAssigner#object",
             "FactoryBot::AttributeAssigner#build_class_instance",
             "FactoryBot::AttributeAssigner#decorated_evaluator",
@@ -4865,7 +5435,9 @@
           "path": "lib/factory_bot/factory.rb",
           "key": "FactoryBot::Factory#run@0",
           "bodies": [
-            "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343"
+            "1437abeb83749ea2601b2f7833ccc211e306eb27fa9edccbbc779d10ea7a3547",
+            "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343",
+            "b6ad5b334aa79529c3475028f0dd97cb47f77ff9d9797b598d4a1279b6681b9e"
           ],
           "where_loaded": false,
           "where_written": false
@@ -4888,14 +5460,45 @@
             "b01472729ceaab2aacecc53a103607265029a607d89dac5b1c3fda4ed86a0cf1"
           ],
           "where_loaded": false,
-          "where_written": false
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy@0",
+          "bodies": [
+            "3c09ce6be07ed16f0bf7958ff1e5755c78af8c90fdc5fb0848bdff5435df0c6f"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy_is_object?@0",
+          "bodies": [
+            "8b22b876ff0282489b0ffe80b4f38a2f0743d4b52fda647ef3c835bc6dc0f16f"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy_name_to_object@0",
+          "bodies": [
+            "2a8136601cf97a4e74495da4ca73cafc84855ac31ecaab601a5b6fa0f7d08e2d"
+          ],
+          "where_loaded": false,
+          "where_written": true
         },
         {
           "gem": "factory_bot",
           "path": "lib/factory_bot/attribute_assigner.rb",
           "key": "FactoryBot::AttributeAssigner#object@0",
           "bodies": [
-            "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e"
+            "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e",
+            "f7cf294642856ce43c8fa9c51be19983998fed064a3a3006179a91712e82f5fe"
           ],
           "where_loaded": false,
           "where_written": false
@@ -4955,7 +5558,8 @@
           "path": "lib/factory_bot/strategy/build.rb",
           "key": "FactoryBot::Strategy::Build#result@0",
           "bodies": [
-            "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068"
+            "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068",
+            "792555b080c76b7d22d9376de7fa9f953b299dec7986c9c2a4fc25bfb01ca647"
           ],
           "where_loaded": false,
           "where_written": false
@@ -4965,7 +5569,8 @@
           "path": "lib/factory_bot/strategy/create.rb",
           "key": "FactoryBot::Strategy::Create#result@0",
           "bodies": [
-            "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72"
+            "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72",
+            "a58ce64614885f4f09341d6d0d673838594b12d9645a9cd6ee77bb004466e275"
           ],
           "where_loaded": false,
           "where_written": false
@@ -5158,6 +5763,9 @@
             "FactoryBot::Factory#run",
             "FactoryBot::Factory#compiled_constructor",
             "FactoryBot::Strategy.lookup_strategy",
+            "FactoryBot::StrategyCalculator#strategy",
+            "FactoryBot::StrategyCalculator#strategy_is_object?",
+            "FactoryBot::StrategyCalculator#strategy_name_to_object",
             "FactoryBot::AttributeAssigner#object",
             "FactoryBot::AttributeAssigner#build_class_instance",
             "FactoryBot::AttributeAssigner#decorated_evaluator",
@@ -5255,7 +5863,9 @@
           "path": "lib/factory_bot/factory.rb",
           "key": "FactoryBot::Factory#run@0",
           "bodies": [
-            "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343"
+            "1437abeb83749ea2601b2f7833ccc211e306eb27fa9edccbbc779d10ea7a3547",
+            "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343",
+            "b6ad5b334aa79529c3475028f0dd97cb47f77ff9d9797b598d4a1279b6681b9e"
           ],
           "where_loaded": false,
           "where_written": false
@@ -5278,14 +5888,45 @@
             "b01472729ceaab2aacecc53a103607265029a607d89dac5b1c3fda4ed86a0cf1"
           ],
           "where_loaded": false,
-          "where_written": false
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy@0",
+          "bodies": [
+            "3c09ce6be07ed16f0bf7958ff1e5755c78af8c90fdc5fb0848bdff5435df0c6f"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy_is_object?@0",
+          "bodies": [
+            "8b22b876ff0282489b0ffe80b4f38a2f0743d4b52fda647ef3c835bc6dc0f16f"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy_name_to_object@0",
+          "bodies": [
+            "2a8136601cf97a4e74495da4ca73cafc84855ac31ecaab601a5b6fa0f7d08e2d"
+          ],
+          "where_loaded": false,
+          "where_written": true
         },
         {
           "gem": "factory_bot",
           "path": "lib/factory_bot/attribute_assigner.rb",
           "key": "FactoryBot::AttributeAssigner#object@0",
           "bodies": [
-            "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e"
+            "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e",
+            "f7cf294642856ce43c8fa9c51be19983998fed064a3a3006179a91712e82f5fe"
           ],
           "where_loaded": false,
           "where_written": false
@@ -5345,7 +5986,8 @@
           "path": "lib/factory_bot/strategy/build.rb",
           "key": "FactoryBot::Strategy::Build#result@0",
           "bodies": [
-            "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068"
+            "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068",
+            "792555b080c76b7d22d9376de7fa9f953b299dec7986c9c2a4fc25bfb01ca647"
           ],
           "where_loaded": false,
           "where_written": false
@@ -5355,7 +5997,8 @@
           "path": "lib/factory_bot/strategy/create.rb",
           "key": "FactoryBot::Strategy::Create#result@0",
           "bodies": [
-            "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72"
+            "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72",
+            "a58ce64614885f4f09341d6d0d673838594b12d9645a9cd6ee77bb004466e275"
           ],
           "where_loaded": false,
           "where_written": false
@@ -5427,6 +6070,9 @@
             "FactoryBot::Factory#run",
             "FactoryBot::Factory#compiled_constructor",
             "FactoryBot::Strategy.lookup_strategy",
+            "FactoryBot::StrategyCalculator#strategy",
+            "FactoryBot::StrategyCalculator#strategy_is_object?",
+            "FactoryBot::StrategyCalculator#strategy_name_to_object",
             "FactoryBot::AttributeAssigner#object",
             "FactoryBot::AttributeAssigner#build_class_instance",
             "FactoryBot::AttributeAssigner#decorated_evaluator",
@@ -5512,7 +6158,9 @@
           "path": "lib/factory_bot/factory.rb",
           "key": "FactoryBot::Factory#run@0",
           "bodies": [
-            "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343"
+            "1437abeb83749ea2601b2f7833ccc211e306eb27fa9edccbbc779d10ea7a3547",
+            "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343",
+            "b6ad5b334aa79529c3475028f0dd97cb47f77ff9d9797b598d4a1279b6681b9e"
           ],
           "where_loaded": false,
           "where_written": false
@@ -5535,14 +6183,45 @@
             "b01472729ceaab2aacecc53a103607265029a607d89dac5b1c3fda4ed86a0cf1"
           ],
           "where_loaded": false,
-          "where_written": false
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy@0",
+          "bodies": [
+            "3c09ce6be07ed16f0bf7958ff1e5755c78af8c90fdc5fb0848bdff5435df0c6f"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy_is_object?@0",
+          "bodies": [
+            "8b22b876ff0282489b0ffe80b4f38a2f0743d4b52fda647ef3c835bc6dc0f16f"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_calculator.rb",
+          "key": "FactoryBot::StrategyCalculator#strategy_name_to_object@0",
+          "bodies": [
+            "2a8136601cf97a4e74495da4ca73cafc84855ac31ecaab601a5b6fa0f7d08e2d"
+          ],
+          "where_loaded": false,
+          "where_written": true
         },
         {
           "gem": "factory_bot",
           "path": "lib/factory_bot/attribute_assigner.rb",
           "key": "FactoryBot::AttributeAssigner#object@0",
           "bodies": [
-            "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e"
+            "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e",
+            "f7cf294642856ce43c8fa9c51be19983998fed064a3a3006179a91712e82f5fe"
           ],
           "where_loaded": false,
           "where_written": false
@@ -5602,7 +6281,8 @@
           "path": "lib/factory_bot/strategy/build.rb",
           "key": "FactoryBot::Strategy::Build#result@0",
           "bodies": [
-            "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068"
+            "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068",
+            "792555b080c76b7d22d9376de7fa9f953b299dec7986c9c2a4fc25bfb01ca647"
           ],
           "where_loaded": false,
           "where_written": false
@@ -5612,7 +6292,8 @@
           "path": "lib/factory_bot/strategy/create.rb",
           "key": "FactoryBot::Strategy::Create#result@0",
           "bodies": [
-            "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72"
+            "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72",
+            "a58ce64614885f4f09341d6d0d673838594b12d9645a9cd6ee77bb004466e275"
           ],
           "where_loaded": false,
           "where_written": false
@@ -5785,6 +6466,9 @@
             "FactoryBot::Factory#run",
             "FactoryBot::Factory#compiled_constructor",
             "FactoryBot::Strategy.lookup_strategy",
+            "FactoryBot::StrategyCalculator#strategy",
+            "FactoryBot::StrategyCalculator#strategy_is_object?",
+            "FactoryBot::StrategyCalculator#strategy_name_to_object",
             "FactoryBot::AttributeAssigner#object",
             "FactoryBot::AttributeAssigner#build_class_instance",
             "FactoryBot::AttributeAssigner#decorated_evaluator",

@@ -122,7 +122,8 @@
           "path": "lib/active_support/json/encoding.rb",
           "key": "ActiveSupport::JSON::Encoding::JSONGemEncoder#stringify@0",
           "bodies": [
-            "9f11fcfdee141a98413371bc87cfd6e2fd87f09ced3a36a3e323b5ce51742430"
+            "9f11fcfdee141a98413371bc87cfd6e2fd87f09ced3a36a3e323b5ce51742430",
+            "fe772af7c50c37b735527f92dffc75c19c59ce73a2a54b069a4dbd3752dd7d00"
           ],
           "where_loaded": false,
           "where_written": false
@@ -626,6 +627,7 @@
           "path": "lib/active_support/inflector/transliterate.rb",
           "key": "ActiveSupport::Inflector#parameterize@0",
           "bodies": [
+            "025c7ef0c40e7fb9999397b40bb9a245fdcf62db679ecaa3788ea552c390aa26",
             "56e686033ce10a5a76f3e9134f11c4ac211474e79f21512d973c8642b020d7af",
             "5f5a7ab27e55a5179cad57c4a0bf4e7260168e0f2658cf2c16cabf45ad14424d",
             "d3930836a138ebcc8525f354070f67410083c742add1998669bbaaec612183f5"

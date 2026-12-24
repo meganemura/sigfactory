@@ -34,7 +34,7 @@
             "fbfbe14c38b5dfd12507f609c99f8228f3aad25c9ff352556d8d0d63e6969847"
           ],
           "where_loaded": false,
-          "where_written": false
+          "where_written": true
         },
         {
           "gem": "actionpack",
