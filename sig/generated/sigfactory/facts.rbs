@@ -255,7 +255,10 @@ module Sigfactory
     # main_app, as an engine's controller does.
     # generated_methods are what Rails gives a class that is not a model and
     # no library signature can know, and mailer_actions are a mailer's
-    # actions, which the class answers too.
+    # actions, which the class answers too. delivered_later is, for a
+    # mailer, "exact" where deliver_later gives its action the arguments
+    # of the class call as Active Job gives them back, and for a job where
+    # its perform gets those of the call that names it, else why not.
     class Namespace < Data
       attr_reader name(): String
 
@@ -287,12 +290,14 @@ module Sigfactory
 
       attr_reader gem_methods(): Array[String]
 
-      def self.new: (String name, String kind, String? superclass, Array[String] includes, Array[String] extends, String? self_type, Array[String] constants, Array[Method] defined_methods, Record? record, String? url_helpers, Array[Method] generated_methods, Array[Method] mailer_actions, Array[String] mailer_prefixes, Array[String] prepends, Array[String] gem_methods) -> instance
-                  | (name: String, kind: String, superclass: String?, includes: Array[String], extends: Array[String], self_type: String?, constants: Array[String], defined_methods: Array[Method], record: Record?, url_helpers: String?, generated_methods: Array[Method], mailer_actions: Array[Method], mailer_prefixes: Array[String], prepends: Array[String], gem_methods: Array[String]) -> instance
+      attr_reader delivered_later(): String?
 
-      def self.members: () -> [ :name, :kind, :superclass, :includes, :extends, :self_type, :constants, :defined_methods, :record, :url_helpers, :generated_methods, :mailer_actions, :mailer_prefixes, :prepends, :gem_methods ]
+      def self.new: (String name, String kind, String? superclass, Array[String] includes, Array[String] extends, String? self_type, Array[String] constants, Array[Method] defined_methods, Record? record, String? url_helpers, Array[Method] generated_methods, Array[Method] mailer_actions, Array[String] mailer_prefixes, Array[String] prepends, Array[String] gem_methods, String? delivered_later) -> instance
+                  | (name: String, kind: String, superclass: String?, includes: Array[String], extends: Array[String], self_type: String?, constants: Array[String], defined_methods: Array[Method], record: Record?, url_helpers: String?, generated_methods: Array[Method], mailer_actions: Array[Method], mailer_prefixes: Array[String], prepends: Array[String], gem_methods: Array[String], delivered_later: String?) -> instance
 
-      def members: () -> [ :name, :kind, :superclass, :includes, :extends, :self_type, :constants, :defined_methods, :record, :url_helpers, :generated_methods, :mailer_actions, :mailer_prefixes, :prepends, :gem_methods ]
+      def self.members: () -> [ :name, :kind, :superclass, :includes, :extends, :self_type, :constants, :defined_methods, :record, :url_helpers, :generated_methods, :mailer_actions, :mailer_prefixes, :prepends, :gem_methods, :delivered_later ]
+
+      def members: () -> [ :name, :kind, :superclass, :includes, :extends, :self_type, :constants, :defined_methods, :record, :url_helpers, :generated_methods, :mailer_actions, :mailer_prefixes, :prepends, :gem_methods, :delivered_later ]
     end
 
     class Namespace
@@ -311,8 +316,9 @@ module Sigfactory
       # @rbs mailer_prefixes: Array[String]
       # @rbs prepends: Array[String]
       # @rbs gem_methods: Array[String]
-      # : (name: String, kind: String, superclass: String?, includes: Array[String], extends: Array[String], self_type: String?, constants: Array[String], defined_methods: Array[Method], record: Record?, url_helpers: String?, generated_methods: Array[Method], mailer_actions: Array[Method], mailer_prefixes: Array[String], prepends: Array[String], gem_methods: Array[String]) -> void
-      def initialize: (name: String, kind: String, superclass: String?, includes: Array[String], extends: Array[String], self_type: String?, constants: Array[String], defined_methods: Array[Method], record: Record?, url_helpers: String?, generated_methods: Array[Method], mailer_actions: Array[Method], mailer_prefixes: Array[String], prepends: Array[String], gem_methods: Array[String]) -> void
+      # @rbs delivered_later: String?
+      # : (name: String, kind: String, superclass: String?, includes: Array[String], extends: Array[String], self_type: String?, constants: Array[String], defined_methods: Array[Method], record: Record?, url_helpers: String?, generated_methods: Array[Method], mailer_actions: Array[Method], mailer_prefixes: Array[String], prepends: Array[String], gem_methods: Array[String], ?delivered_later: String?) -> void
+      def initialize: (name: String, kind: String, superclass: String?, includes: Array[String], extends: Array[String], self_type: String?, constants: Array[String], defined_methods: Array[Method], record: Record?, url_helpers: String?, generated_methods: Array[Method], mailer_actions: Array[Method], mailer_prefixes: Array[String], prepends: Array[String], gem_methods: Array[String], ?delivered_later: String?) -> void
 
       # Whether the gem, not a file of the app, defines the method.
       # @rbs method: Method

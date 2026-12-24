@@ -21,11 +21,28 @@ module Sigfactory
   # and Signatures writes the method untyped with the parameters Ruby gives.
   #
   # Two places count: a `new` with arguments on a constant, and a call with no
-  # receiver in a def of a class that the text reopens.
+  # receiver in a def of a class that the text reopens. A third is a call on
+  # Process of a method that Ruby's signatures give to Kernel alone (PROCESS).
   #
   # It is pure: the texts and the declarations in, the questions out. It
   # knows Prism and nothing of Steep, files, or the app.
   module UnsaidMethods
+    REDIRECTS = "?in: ::Kernel::redirect_fd, ?out: ::Kernel::redirect_fd, ?err: ::Kernel::redirect_fd" #: String
+    STARTS = "::String command, *::String args, ?unsetenv_others: bool, ?pgroup: true | ::Integer, ?umask: ::Integer, #{REDIRECTS}, ?close_others: bool, ?chdir: ::String" #: String
+    ENVIRONMENT = "::Hash[::string, ::string?] env" #: String
+    # The methods Ruby defines on Process and Kernel at once, with the types
+    # Kernel has them under. Ruby's signatures leave them out of Process,
+    # where the checker then finds the private ones of every object and
+    # refuses `Process.spawn(command)`.
+    PROCESS = {
+      "abort" => ["(?::string msg) -> bot"],
+      "exec" => ["(#{STARTS}) -> bot", "(#{ENVIRONMENT}, #{STARTS}) -> bot"],
+      "exit" => ["(?::int | bool status) -> bot"],
+      "exit!" => ["(?::int | bool status) -> bot"],
+      "fork" => ["() -> ::Integer?", "() { () -> void } -> ::Integer"],
+      "spawn" => ["(#{STARTS}) -> ::Integer", "(#{ENVIRONMENT}, #{STARTS}) -> ::Integer"]
+    }.freeze #: Hash[String, Array[String]]
+
     # @rbs texts: Hash[String, String]
     # @rbs declared: Declarations
     #: (Hash[String, String], Declarations) -> Array[FalseSignatures::Claims::Method]
@@ -43,6 +60,11 @@ module Sigfactory
 
           [question(name, "new", true, path, node), question(name, "initialize", false, path, node)]
         end
+        made.concat(reader.started.filter_map do |reference, node|
+          next unless Signatures.resolve(reference, known) == "Process" && declared.library?("Process") && !declared.member?("Process", :singleton, node.name.to_s)
+
+          question("Process", node.name.to_s, true, path, node)
+        end)
         made + reader.called.filter_map do |name, node|
           next if !unsaid.call(name) || [name, *Signatures::OBJECT_ANCESTORS].any? { declared.answers?(_1, :instance, node.name.to_s) }
 
@@ -68,6 +90,8 @@ module Sigfactory
     class Reader < Outline::Referrer
       # The constants that a call of `new` with arguments is on.
       attr_reader :made #: Array[[Outline::Reference, Prism::CallNode]]
+      # The constants that a call of a name of PROCESS is on.
+      attr_reader :started #: Array[[Outline::Reference, Prism::CallNode]]
       # The calls with no receiver in a def of a class, with its name.
       attr_reader :called #: Array[[String, Prism::CallNode]]
 
@@ -76,6 +100,7 @@ module Sigfactory
       def initialize #: void
         super
         @made = []
+        @started = []
         @called = []
         @inside = false
       end
@@ -86,6 +111,7 @@ module Sigfactory
         receiver = node.receiver
         path = Outline.written(receiver)
         @made << [Outline::Reference.new(path: path, nesting: @nesting.dup), node] if path && node.name == :new && node.arguments
+        @started << [Outline::Reference.new(path: path, nesting: @nesting.dup), node] if path && PROCESS.key?(node.name.to_s)
         owner = @nesting.first
         @called << [owner, node] if receiver.nil? && @inside && owner
         super

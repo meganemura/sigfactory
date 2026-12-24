@@ -39,7 +39,7 @@ class LineAdviceTest < Minitest::Test
       private
 
       def write(text)
-        text.strip.upcase
+        [text.strip.upcase]
       end
     end
 
@@ -98,9 +98,9 @@ class LineAdviceTest < Minitest::Test
           keep(name)
         end
 
-        def trim(text) = text.strip
+        def trim(text) = [text.strip]
 
-        def keep(text) = text.strip
+        def keep(text) = [text.strip]
       end
     RUBY
     assert_equal "only its own class calls it, with these types: make it private, or write the line in sig/", found.fetch("Label#trim").fetch("advice")

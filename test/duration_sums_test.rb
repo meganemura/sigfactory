@@ -10,8 +10,8 @@ class DurationSumsTest < Minitest::Test
 
   def call(name, on, type, reached: [], line: 2) = Sigfactory::Parameters::Call.new(path: "a.rb", line:, name:, kind: "typed", receiver: "v", receiver_type: on, reached:, arguments: type ? [["w", type]] : [], keywords: {}, spread: nil)
 
-  def held?(calls, body: "v + w", dated: Set.new, timed: true, read: nil)
-    found = Sums.scan("def ask(v, w)\n  #{body}\nend\n\ndef other = 1\n", calls, dated, timed:, library: ->(name) { %w[Integer Date Range Array Net::HTTP].include?(name) }, read:)
+  def held?(calls, body: "v + w", dated: Set.new, timed: true, given: Set.new)
+    found = Sums.scan("def ask(v, w)\n  #{body}\nend\n\ndef other = 1\n", calls, dated, timed:, library: ->(name) { %w[Integer Date Range Array Net::HTTP].include?(name) }, given:)
     refute found.defs.key?(5)
     found.defs.key?(1)
   end
@@ -58,13 +58,34 @@ class DurationSumsTest < Minitest::Test
     assert held?([call("timeout", "::Net::HTTP", LENGTH, reached: ["::Net::HTTP#timeout"])], body: "v.timeout(w)")
   end
 
-  # A reader of the name would give the Duration where the signature says a number.
+  # The write is the Duration, as the checker says. The reader is what gives
+  # one where the signature says a number, wherever it is written.
   def test_a_write_and_a_call_with_no_type
+    refute held?([call("open_timeout=", "::Net::HTTP", LENGTH, reached: ["::Net::HTTP#open_timeout="])], body: "v.open_timeout = w")
+    refute held?([call("clamp", "untyped", LENGTH)], body: "v.clamp(w)")
+    read = Set["open_timeout"]
+    ["v.open_timeout", "[v].map(&:open_timeout).first", "v.then(&:open_timeout)", "v.open_timeout ||= 1", "v.select(:open_timeout)", "v.method(\"open_timeout\").call"].each { assert held?([], body: _1, given: read), _1 }
+    ["v.open_timeout = w", "v.start(open_timeout: w)", "v.read_timeout"].each { refute held?([], body: _1, given: read), _1 }
+    assert_equal({ 2 => true }, Sums.scan("class Line\n def open_timeout = super\nend\n", [], Set.new, timed: true, library: ->(_) { true }, given: read).defs.transform_values { true })
+  end
+
+  def test_the_readers_that_give_a_length
+    given = ->(calls, text = "") { Sums.given(calls, { "a.rb" => text }, library: ->(name) { name == "Net::HTTP" }).to_a }
     write = call("open_timeout=", "::Net::HTTP", LENGTH, reached: ["::Net::HTTP#open_timeout="])
-    refute held?([write], body: "v.open_timeout = w", read: Set["open_timeout="])
-    assert held?([write], body: "v.open_timeout = w", read: Set["open_timeout"])
-    assert held?([write], body: "v.open_timeout = w")
-    refute held?([call("write", "untyped", LENGTH)], body: "v.write(w)")
+    assert_equal ["open_timeout"], given.([write])
+    assert_equal ["open_timeout"], given.([call("open_timeout=", "untyped", LENGTH)])
+    assert_empty given.([call("open_timeout=", "::Net::HTTP", "::Integer", reached: ["::Net::HTTP#open_timeout="])])
+    assert_empty given.([call("open_timeout=", "::Crate", LENGTH, reached: ["::Crate#open_timeout="])])
+    assert_equal %w[port], given.([], "v.port, rest = 1.hour, 2")
+    assert_equal %w[port], given.([], "v.port, v.host = 1.hour, 2")
+    assert_equal %w[port host], given.([], "v.port, v.host = 1.hour, name")
+    assert_equal %w[port host], given.([], "v.port, v.host = *lengths, 1.hour")
+    assert_empty given.([], "v.version, v.start = 2, 1.minute.ago")
+    assert_empty given.([], "v.port, rest = 1, 2")
+    ["alias limit open_timeout\nalias wait limit", "alias_method :limit, :open_timeout\nalias_method \"wait\", \"limit\""].each { assert_equal %w[open_timeout limit wait], given.([write], _1) }
+    assert_equal %w[open_timeout http_open_timeout], given.([write], "delegate :port, :open_timeout, to: :http, prefix: true")
+    assert_equal %w[open_timeout net_open_timeout], given.([write], "delegate :open_timeout, to: :http, prefix: :net")
+    assert_equal %w[open_timeout], given.([write], "delegate :open_timeout, to: :http")
   end
 
   def test_a_refused_number_that_a_length_gives

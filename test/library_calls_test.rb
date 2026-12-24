@@ -75,7 +75,7 @@ class LibraryCallsTest < Minitest::Test
   def test_a_module_with_an_inject_of_its_own
     kit = "module Kit\n  module Logger\n    class << self\n      def inject(items) = items\n    end\n  end\nend\n"
     call = "def go = Kit::Logger.inject(Kit.pick)\n"
-    read = ->(*texts) { Sigfactory::LibraryCalls.in(call, { "load" => ["Page"] }, Set["Object"], *[Sigfactory::LibraryCalls::SENDS, Sigfactory::LibraryValues.none(["load"])], [//], Set.new, Sigfactory::LibraryCalls.injectors([call, *texts])).fetch("load", []) }
+    read = ->(*texts) { Sigfactory::LibraryCalls.in(call, { "load" => ["Page"] }, Set["Object"], *[Sigfactory::LibraryCalls::SENDS, Sigfactory::LibraryValues.none(["load"])], [//], {}, Sigfactory::LibraryCalls.injectors([call, *texts])).fetch("load", []) }
     assert_empty read.(kit)
     assert_empty read.("class Kit::Logger\n  def self.inject(items) = items\nend\n")
     assert_equal [[], [nil]], read.(), "no module of the name"

@@ -84,6 +84,9 @@ module Sigfactory
 
     @code_files: [ Hash[String, String], Hash[String, String], Hash[String, String] ]?
 
+    # the shell scripts and the JSON that Ruby cannot read, whose lines may still start a job
+    @command_files: Hash[String, String]
+
     @linked: bool
 
     @all_definitions: [ Hash[String, String], Array[Redefined::Definition] ]?
@@ -444,6 +447,11 @@ module Sigfactory
     # finding of another rule away, so only this rule reads the wider one.
     # : () -> [Hash[String, String], Hash[String, String], Hash[String, String]]
     def code_files: () -> [ Hash[String, String], Hash[String, String], Hash[String, String] ]
+
+    # The texts of the app that are no Ruby and may name a class to be run:
+    # a schedule, a shell script, a line of a Procfile.
+    # : () -> Hash[String, String]
+    def spoken_files: () -> Hash[String, String]
 
     # Each file under a folder, through links to folders too, which a glob
     # does not follow: its path from the root as it is reached, and its real
@@ -868,10 +876,17 @@ module Sigfactory
     # : (Facts) -> Hash[String, String]
     def defining_templates: (Facts) -> Hash[String, String]
 
-    # The classes and modules of the facts that a library defines.
+    # The classes and modules of the facts that a library defines. A module
+    # that an initializer writes stands outside the app's namespaces, and the
+    # booted app shows that nothing but the app's files gave it a method or a
+    # module.
     # @rbs facts: Facts
     # : (Facts) -> Set[String]
     def library_names: (Facts) -> Set[String]
+
+    # @rbs row: Facts::Outside
+    # : (Facts::Outside) -> bool
+    def own_outside?: (Facts::Outside) -> bool
 
     # Runs the block with the names that the sends of the app's code call by
     # (GivenNames#sent), which take every caller in the app to see, and with
@@ -1672,6 +1687,18 @@ module Sigfactory
     # : (Array[Results::Variable]) -> Hash[[String, String], String]
     def self.held_by: (Array[Results::Variable]) -> Hash[[ String, String ], String]
 
+    # The models whose records Active Job gives back as a record of their
+    # class: the Global ID locator asks the class for them, so a model with
+    # one of those methods of the app's own, on itself, on a superclass of
+    # the app's, or from a module that one of them extends, is left out.
+    # Each comes with the last names of those classes and modules.
+    # @rbs facts: Facts
+    # : (Facts) -> Hash[String, Set[String]]
+    def self.found_records: (Facts) -> Hash[String, Set[String]]
+
+    # What a Global ID locator calls on a model's class.
+    LOCATES: Array[String]
+
     # The methods that code outside Ruby gives a class of Ruby's own, as
     # "Array#sum", and the name of a class that some module is prepended to,
     # whose methods come first whatever their names.
@@ -2158,6 +2185,40 @@ module Sigfactory
     # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
     # : (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Facts) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
     def with_same: (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Facts) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+
+    # The decisions with the caller's own type for each method that is a
+    # chain of calls on its argument (ArgumentAnswers) and that nothing else
+    # types. A name of the chain that code of the app may answer in place of
+    # a library's method, or whose signature does not say all it gives,
+    # keeps the method untyped. It comes after the rounds, so no other type
+    # stands on it, and `without_new_lines` asks the checker about the callers.
+    # @rbs decisions: Results::Decisions
+    # @rbs methods: Array[Results::Method]
+    # @rbs results: Array[Results::Result]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs texts: Hash[String, String]
+    # @rbs apart: Hash[String, String] -- the app's other code
+    # @rbs writer: Signatures::Writer
+    # @rbs declaring: Array[String] -- the signatures' texts
+    # @rbs again: ^(Results::Decisions) -> Array[Parameters::Call] -- the calls with those decisions written
+    # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
+    # : (Results::Decisions, Array[Results::Method], Array[Results::Result], Array[Parameters::Call], Hash[String, String], Hash[String, String], Signatures::Writer, Array[String], ^(Results::Decisions) -> Array[Parameters::Call]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+    def with_answers: (Results::Decisions, Array[Results::Method], Array[Results::Result], Array[Parameters::Call], Hash[String, String], Hash[String, String], Signatures::Writer, Array[String], ^(Results::Decisions) -> Array[Parameters::Call]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+
+    # The methods that a call hands a value of more than one class, or one
+    # that the text does not spell.
+    # @rbs calls: Array[Parameters::Call]
+    # : (Array[Parameters::Call]) -> Set[String]
+    def mixed_callers: (Array[Parameters::Call]) -> Set[String]
+
+    # Whether a definition of the app's may answer a method of the name
+    # where the signatures speak of a library's: any but a def on a class of
+    # the app's own that no library's method of the name stands above.
+    # @rbs definition: Redefined::Definition
+    # @rbs name: String
+    # @rbs writer: Signatures::Writer
+    # : (Redefined::Definition, String, Signatures::Writer) -> bool
+    def answers_ahead?: (Redefined::Definition, String, Signatures::Writer) -> bool
 
     # The decisions with what each method hands its block (BlockTypes), as
     # the checker types it once the rounds are done. A method that another

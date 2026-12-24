@@ -21,7 +21,13 @@
     "anything.md",
     "interfaces.md",
     "self.md",
-    "tuples-and-records.md"
+    "tuples-and-records.md",
+    "prove-a-contract.md",
+    "take-types-back.md",
+    "check-the-answer.md",
+    "pass-it-on.md",
+    "your-code-in-lean.md",
+    "what-proofs-rest-on.md"
   ],
   "articles": ["for-rbs-users.md"],
   "cast": {

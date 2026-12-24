@@ -54,6 +54,9 @@ module Sigfactory
     # A name that a text writes for a class or a module.
     CONSTANT: Regexp
 
+    # A class made in place with nothing above it.
+    FRESH: Regexp
+
     # A class or module that an unread text states: the last names of what it
     # stands below and of what it mixes in, and its methods with the side of
     # each.
@@ -131,16 +134,6 @@ module Sigfactory
     # binds a method of a module to an object of any class.
     DEFINES: Array[Symbol]
 
-    # The classes and modules whose methods make a class and mix a module in,
-    # and the names of the methods that `apart` reads. A method of the texts by
-    # such a name may do something else.
-    MADE_BY: Array[String]
-
-    APART: Array[String]
-
-    # What Ruby calls on a module to mix it in.
-    HOOKS: Array[String]
-
     # The names of those calls where a text spells one apart from a call.
     HANDED: Set[String]
 
@@ -173,9 +166,9 @@ module Sigfactory
 
     @unnamed: String?
 
-    @spec_words: Set[String]
-
     @matchers: Set[Prism::Node]
+
+    @spec_words: Set[String]
 
     @taken: Hash[String, String]
 
@@ -183,9 +176,11 @@ module Sigfactory
 
     @spread: Hash[String?, String]
 
-    @apart: Hash[String?, String]
+    @fresh: Hash[String, String]
 
-    @replaced: Set[String]
+    @class_known: bool
+
+    @main: bool
 
     @spread_first: Set[String?]
 
@@ -202,12 +197,12 @@ module Sigfactory
     # nil for a module that no constant names either.
     attr_reader spread: Hash[String?, String]
 
-    # The same for a value that no class of the project's own but Object stands
-    # above: main at the top of a file, a `Class.new` with no superclass, and
-    # the example groups that `RSpec.configure` gives a module to. What such a
-    # value gets answers ahead of a module's methods, and of what `super` in a
-    # class reaches, but never ahead of a class's own.
-    attr_reader apart: Hash[String?, String]
+    # The one module that a text mixes into a class it has just made with
+    # nothing above it, as `Class.new.include(Loud)` does, by the last name,
+    # each with the place. No other class stands above that one but Object. What
+    # the top of a text mixes in, as `include Loud` in a script does, is one too:
+    # it goes into Object, behind the methods of every other class.
+    attr_reader fresh: Hash[String, String]
 
     # The ones among them that a text prepends. Such a module stands ahead of a
     # class that holds it already, where an include or an extend adds nothing.
@@ -376,30 +371,12 @@ module Sigfactory
     # that a def or a block stands between the call and its body. In the block
     # of a hook that runs for each class that includes the module, such as
     # `included do`, self stands below the module as any other host does.
-    # groups holds the names of the block parameters around that RSpec gives
-    # its configuration to.
     # @rbs path: String
     # @rbs node: Prism::Node
     # @rbs home: String?
     # @rbs moved: bool
-    # @rbs groups: Array[Symbol]
-    # : (String, Prism::Node, String?, bool, Array[Symbol]) -> void
-    def spread_in: (String, Prism::Node, String?, bool, Array[Symbol]) -> void
-
-    # Whether the call mixes a module into a value that `apart` speaks of. main
-    # says that self is main where the call stands. A text that has a method of
-    # its own in place of one of these calls settles nothing.
-    # @rbs call: Prism::CallNode
-    # @rbs main: bool
-    # @rbs groups: Array[Symbol]
-    # : (Prism::CallNode, bool, Array[Symbol]) -> bool
-    def apart?: (Prism::CallNode, bool, Array[Symbol]) -> bool
-
-    # The name of the parameter that a block of `RSpec.configure` takes the
-    # configuration in, where nothing in the block writes the name again.
-    # @rbs call: Prism::CallNode
-    # : (Prism::CallNode) -> Symbol?
-    def configuration: (Prism::CallNode) -> Symbol?
+    # : (String, Prism::Node, String?, bool) -> void
+    def spread_in: (String, Prism::Node, String?, bool) -> void
 
     # The same in a string of code. A string with a part that the text does not
     # spell may mix in any module, where a part that it spells names a mixer.

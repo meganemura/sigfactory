@@ -58,6 +58,8 @@ module Sigfactory
 
     LETTER: Regexp
 
+    WRITER: Regexp
+
     NO_OVERLOAD: Regexp
 
     # @rbs text: String
@@ -65,9 +67,9 @@ module Sigfactory
     # @rbs dated: Set[Integer] -- the lines where a variable is given a Date
     # @rbs timed: bool -- whether Active Support may be loaded
     # @rbs library: ^(String) -> bool -- whether a signature of Ruby's or of a library declares the class, by its name
-    # @rbs read: Set[String]? -- the names of every call of the app, nil where they are not known
-    # : (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool, ?read: Set[String]?) -> NextValues::Found
-    def self.scan: (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool, ?read: Set[String]?) -> NextValues::Found
+    # @rbs given: Set[String] -- the readers that may give a Duration (given)
+    # : (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool, ?given: Set[String]) -> NextValues::Found
+    def self.scan: (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool, ?given: Set[String]) -> NextValues::Found
 
     # Whether the node adds to a variable or a reader that may hold a Date
     # what may be a Duration.
@@ -83,11 +85,47 @@ module Sigfactory
 
     # Whether the call shows no value of another class: one on a value with
     # no type has none itself, and a write such as `http.open_timeout = 5.seconds`
-    # is the Duration, as the checker says, and is read by its name alone.
+    # is the Duration, as the checker says. The reader is what shows one (given).
     # @rbs call: Parameters::Call
-    # @rbs read: Set[String]?
-    # : (Parameters::Call, Set[String]?) -> bool
-    def self.kept?: (Parameters::Call, Set[String]?) -> bool
+    # : (Parameters::Call) -> bool
+    def self.kept?: (Parameters::Call) -> bool
+
+    # The readers that give a Duration where the signatures of a library say
+    # a number, since code writes one there: `http.open_timeout = 5.seconds`,
+    # or the same in a multiple write. An alias, or a delegate with a prefix,
+    # gives the value under another name.
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs texts: Hash[String, String]
+    # @rbs library: ^(String) -> bool -- as scan takes it
+    # : (Array[Parameters::Call], Hash[String, String], library: ^(String) -> bool) -> Set[String]
+    def self.given: (Array[Parameters::Call], Hash[String, String], library: ^(String) -> bool) -> Set[String]
+
+    # The readers whose value a multiple write may make a Duration. A value
+    # written out as a literal is none, and so is a time that a Duration gives.
+    # @rbs node: Prism::MultiWriteNode
+    # : (Prism::MultiWriteNode) -> Array[String]
+    def self.written: (Prism::MultiWriteNode) -> Array[String]
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.plain?: (Prism::Node) -> bool
+
+    # Each name of a method that the node gives another one, with that one.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[[String, String]]
+    def self.renames: (Prism::Node) -> Array[[ String, String ]]
+
+    # The method whose value the node may give, by its name: a call, a name
+    # that is handed on, and a super of a def with that name. A key names no
+    # method.
+    # @rbs node: Prism::Node
+    # @rbs scope: Prism::Node
+    # : (Prism::Node, Prism::Node) -> String?
+    def self.reader: (Prism::Node, Prism::Node) -> String?
+
+    # @rbs text: String
+    # : (String) -> Array[Prism::Node]
+    def self.nodes_of: (String) -> Array[Prism::Node]
 
     # Why the value of the call may be of another class than the checker says,
     # or nil.

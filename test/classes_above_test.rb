@@ -52,7 +52,7 @@ class ClassesAboveTest < Minitest::Test
   end
 
   def test_a_call_of_a_class_on_its_own_self
-    passed = ->(text, above) { Sigfactory::LibraryCalls.in(text, { "refused" => ["#"] }, Set["Object"], Sigfactory::LibraryCalls::SENDS, Sigfactory::LibraryValues.none(["refused"]), [//], Set.new, Set.new, { "refused" => above&.to_set }).fetch("refused", []) }
+    passed = ->(text, above) { Sigfactory::LibraryCalls.in(text, { "refused" => ["#"] }, Set["Object"], Sigfactory::LibraryCalls::SENDS, Sigfactory::LibraryValues.none(["refused"]), [//], {}, Set.new, { "refused" => above&.to_set }).fetch("refused", []) }
     assert_empty passed.(VISITOR, %w[ShelfTest TestCase Object])
     assert_equal [[nil, nil]], passed.(VISITOR, %w[ShelfTest Visitor Object])
     assert_equal [[nil, nil]], passed.(VISITOR, nil)

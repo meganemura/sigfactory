@@ -20,8 +20,17 @@ module Sigfactory
   # missing. And a range that goes on by a whole number gives what its
   # signature's Numeric hides, the class it starts with. `CSV.parse` gives
   # what `CSV.read` and `CSV.foreach` do, whose signatures know the headers.
+  # And `unpack1("H*")` gives a string, an empty one at the least.
   #
-  # The tests of a block that picks elements say more too (FilteredLists).
+  # The tests of a block that picks elements say more too (FilteredLists),
+  # and so does what it asked of their readers (FilteredReaders). A call that
+  # saves a record says that its columns are filled (SavedRecords), and the
+  # first lines of a body what a `rescue` finds (RescuedLocals). So do the
+  # tests that ask for a nil in other words (AskedNils), and a block that is
+  # handed on where there may be none (PassedBlocks), what a match gave behind
+  # that match (MatchValues), what a process left behind (ChildStatus), a slice
+  # from the start (LeadingSlices), and a StringIO in the place of `$stdout`
+  # (StringStreams).
   #
   # `written` gives the text with another chain of Ruby's own methods in
   # place of each such call, one that the checker gives the exact type:
@@ -39,6 +48,9 @@ module Sigfactory
     # Ruby's own methods, as the checker names them.
     OWN: Hash[Symbol, Array[String]]
 
+    # The methods whose owner a text here is written by.
+    NAMES: Set[Symbol]
+
     # What gives the type of a `scan` by how many groups its pattern has, and
     # what gives the pairs of a list.
     LISTS: Array[String]
@@ -46,6 +58,9 @@ module Sigfactory
     PAIRS: String
 
     SLICES: String
+
+    # What `unpack1` reads a string by, however short the bytes are.
+    TEXTS: Regexp
 
     # What the checker says of the value of a def as a whole. With a block,
     # `each_cons` gives the list back, and the pairs in its place are another
@@ -75,6 +90,10 @@ module Sigfactory
       def members: () -> [ :line, :from, :to, :bytes, :text ]
     end
 
+    @saved: Set[String]
+
+    @associations: Set[String]
+
     @edits: Array[Edit]
 
     @program: Prism::Node
@@ -86,11 +105,18 @@ module Sigfactory
     # : (Diagnostic) -> bool
     def self.may?: (Diagnostic) -> bool
 
-    # The text of a file, and the calls the checker found in it.
+    # The text of a file, and the calls the checker found in it, with the
+    # names of the associations and the models that SavedRecords may follow,
+    # and what else is to be written in it. defines says whether a file of the
+    # project defines a method of a name.
     # @rbs text: String
     # @rbs calls: Array[Parameters::Call]
-    # : (String, Array[Parameters::Call]) -> void
-    def initialize: (String, Array[Parameters::Call]) -> void
+    # @rbs associations: Set[String]
+    # @rbs saved: Set[String]
+    # @rbs more: Array[FilteredLists::place]
+    # @rbs defines: ^(String) -> bool
+    # : (String, Array[Parameters::Call], ?Set[String], ?Set[String], ?Array[FilteredLists::place], ?defines: ^(String) -> bool) -> void
+    def initialize: (String, Array[Parameters::Call], ?Set[String], ?Set[String], ?Array[FilteredLists::place], ?defines: ^(String) -> bool) -> void
 
     # The text the checker is to read, or nil where it holds no such call.
     # : () -> String?
@@ -98,7 +124,9 @@ module Sigfactory
 
     # The refusals that are gone once the checker reads that text: before is
     # what it said of the file, and after what it says of the written text. A
-    # def where the written text brings a new one keeps all of its own.
+    # line where the written text brings a new one behind an old one, as
+    # `$1[1..].upcase` does, keeps its own, and so does a def where a new one
+    # stands on another line.
     # @rbs before: Array[Diagnostic]
     # @rbs after: Array[Diagnostic]
     # : (Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
@@ -119,8 +147,18 @@ module Sigfactory
     def scope_of: (Prism::Node, Integer, ?Prism::Node) -> Prism::Node
 
     # @rbs reached: Hash[[Integer, Symbol], Array[String]]
-    # : (Hash[[Integer, Symbol], Array[String]]) -> Array[Edit]
-    def edits: (Hash[[ Integer, Symbol ], Array[String]]) -> Array[Edit]
+    # @rbs more: Array[FilteredLists::place]
+    # : (Hash[[Integer, Symbol], Array[String]], Array[FilteredLists::place]) -> Array[Edit]
+    def edits: (Hash[[ Integer, Symbol ], Array[String]], Array[FilteredLists::place]) -> Array[Edit]
+
+    # @rbs place: FilteredLists::place
+    # : (FilteredLists::place) -> Edit
+    def placed: (FilteredLists::place) -> Edit
+
+    # @rbs call: Prism::CallNode
+    # @rbs reached: Hash[[Integer, Symbol], Array[String]]
+    # : (Prism::CallNode, Hash[[Integer, Symbol], Array[String]]) -> Array[String]
+    def reached_by: (Prism::CallNode, Hash[[ Integer, Symbol ], Array[String]]) -> Array[String]
 
     # What to write in place of the call.
     # @rbs call: Prism::CallNode

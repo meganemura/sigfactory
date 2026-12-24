@@ -143,9 +143,9 @@ class OtherOverloadsTest < Minitest::Test
   end
 
   # `Array(ids)` is, by the first overload, the empty list that nil gives.
-  # WrappedLists reads from the text which refusals of its elements go, since
-  # code may have put a value in that no overload tells of.
-  def test_the_elements_of_a_wrapped_list_are_left_to_the_text
+  # WrappedLists has the checker read such a list in another form, since code
+  # may have put a value in that no overload tells of.
+  def test_the_elements_of_a_wrapped_list_are_left_to_another_form
     assert_equal %w[2 3], lines(<<~RUBY, <<~RBS).map { _1[/\d+/] }.uniq
       def whole(ids) = Array(ids).map(&:to_i)
       def filled(ids) = Array(ids).fill(1).map { |one| one.upcase }
