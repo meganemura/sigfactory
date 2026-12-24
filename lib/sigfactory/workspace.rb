@@ -4954,7 +4954,7 @@ module Sigfactory
       # A def that reads a changed collection keeps its types where the
       # checker can be told that the elements are in doubt.
       widened = Widened.new(constants: class_constants(code, apart.merge(texts), hierarchy), apart: lone_objects(hierarchy, elsewhere))
-      apart_writes = ENV["SIGFACTORY_COLLECTION_WRITES"] == "1"
+      apart_writes = ENV["SIGFACTORY_COLLECTION_WRITES"] != "0"
       concerns = Assigned.concerns(code, facts.controllers, hierarchy)
       ahead = nil #: WrittenFirst?
       unless plain?
