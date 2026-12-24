@@ -17,7 +17,7 @@ A name that starts with `control` is the same shape with no trap. A control that
 
 ## Result
 
-127 forms on sigfactory ebf77faf4, Ruby 3.4.10: the reader's type does not hold the value in 87, holds it in 32, and is untyped in 8. All controls hold. `sigfactory rbs` is wrong in two, `allocate` and `an ended branch wrote, then rescue`. In 30 of the 87 it writes a type that holds.
+166 forms on sigfactory ebf77faf4, Ruby 3.4.10: the reader's type does not hold the value in 97 (`forms/second.rb` has 10 of them, one printed as `ERROR` for its class name), holds it in 59, and is untyped in 10. All controls hold. `sigfactory rbs` is wrong in two, `allocate` and `an ended branch wrote, then rescue`. In 30 of the 87 it writes a type that holds.
 
 With `BARE=1`, five more forms are wrong, all by causes in the list below: a `break` value, a method that `initialize` calls before the write, `self.class.kind`, and class methods that a class below defines again.
 
@@ -26,7 +26,7 @@ With `BARE=1`, five more forms are wrong, all by causes in the list below: a `br
 1. A statement whose value nobody reads still runs: a called lambda, a method on self that writes a variable, a method that fills a list.
 2. The locals of a branch that ends by `next`, `break`, `raise`, or `throw` reach the end of the loop, the rescue, or the block.
 3. A block is read until its locals settle, and its parameters take what it gave before (`inject`). A loop is read until it settles, its test included.
-4. A rescue starts from every value a local held in the body, and `retry` starts the body again from the rescue.
+4. A rescue starts from every value a local held in the body, and `retry` starts the body again from the rescue. The same holds for `ensure`, for a rescue modifier, and for a variable that a method called in the body wrote before it raised. `rescue *LIST` gives an exception of any class.
 5. A block or lambda that a method keeps, or that lies in a list, may run at any later point: what it writes stays open, and what it reads is every value of the local.
 6. A list, a hash, a set, or a keyword hash is known only while no other name, argument, block parameter, or variable holds it. `tap` and `each_with_object` change what they are given.
 7. An empty list gives no value only while it is surely empty. A method that gives no value never ends the way that calls it on that ground alone.
@@ -39,3 +39,4 @@ With `BARE=1`, five more forms are wrong, all by causes in the list below: a `br
 14. A splat calls `to_a`, a multiple write calls `to_ary`, and `for` calls `each`.
 15. `while` gives the value of `break`, `loop` gives the result of StopIteration, a `return` in `define_method` gives the call its value, `&&=` gives the old value where it is nil, and `_1` beside `_2` is the first of the pair.
 16. A class's own variable takes the writes of the class body and of every later method, whatever the boot shows.
+17. The writes of a variable include the modules that a class below mixes in, a module one object gets, a class that `Class.new` makes below, and a method that was removed or kept as an object.
