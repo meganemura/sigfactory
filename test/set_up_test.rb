@@ -5,8 +5,8 @@ require "test_helper"
 # The reads of a test that follow the write of its class's `setup`: the rule
 # on texts alone, and the check of a booted shop.
 class SetUpTest < Minitest::Test
-  def written(body, known: ["@order"])
-    Sigfactory::SetUp.new("class OrderTest < ActiveSupport::TestCase\n#{body}end\n", ->(owner, name) { owner == "OrderTest" && known.include?(name) }).written
+  def written(body, known: ["@order"], **more)
+    Sigfactory::SetUp.new("class OrderTest < ActiveSupport::TestCase\n#{body}end\n", ->(owner, name) { owner == "OrderTest" && known.include?(name) }, **more).written
   end
 
   def in_class(body) = "class OrderTest < ActiveSupport::TestCase\n#{body}end\n"
@@ -56,6 +56,55 @@ class SetUpTest < Minitest::Test
       "  test(\"a\") { @order.total }\n", "  def go\n    @order.total\n  end\n", "  test \"a\" do\n    def @order.total = 1\n    other { @order }\n  end\n",
       "  test \"a\" do\n    _order = 1\n    @order.total\n  end\n", "  test \"a\" do\n    \"\#@order\"\n  end\n", "  it \"a\" do\n    @order.total\n  end\n"
     ].each { |body| body.include?("def @order") ? assert(!written(WRITE + body)&.include?("other { _order")) : assert_nil(written(WRITE + body), body) }
+  end
+
+  # A method that only the tests call runs after `setup`, too.
+  def test_a_method_that_the_tests_call
+    called = ->(owner, method) { owner != "OrderTest" || !%w[paid owed].include?(method) }
+    opened = " _order = (@order || raise)"
+    use = "  test \"a\" do\n    paid(1)\n  end\n"
+    paid = ->(note, name) { "  private\n    def paid(sum)#{note}\n      #{name}.pay(sum)\n    end\n" }
+    before = paid.("", "@order")
+    after = paid.(opened, "_order")
+    [
+      WRITE + use, "  setup { @order = Order.new }\n#{use}", "#{WRITE}  def test_a = paid(1)\n", "#{WRITE}  teardown do\n    paid(1)\n  end\n",
+      "#{WRITE}  test \"a\" do\n    go { paid(1) }\n    send(:paid, 1)\n  end\n", "#{WRITE}#{use}  setup { note(:unpaid, repaid, paid?) }\n",
+      "  setup do\n    @order = Order.new\n    paid(1)\n  end\n", "  setup { @order = Order.new }\n  setup :paid\n", "  setup { @order = Order.new }\n  def setup\n    paid(1)\n  end\n"
+    ].each { |rest| assert_equal in_class(rest + after), written(rest + before, called:)&.sub(/^  setup do#{Regexp.escape(opened)}/, "  setup do"), rest }
+
+    inner = "    def owed\n      paid(1)\n    end\n"
+    assert_equal in_class("#{WRITE}  test \"a\" do\n    owed\n  end\n#{after}#{inner}"), written("#{WRITE}  test \"a\" do\n    owed\n  end\n#{before}#{inner}", called:)
+    assert_equal in_class("#{WRITE}#{use}  private def paid#{opened}\n    _order.pay\n  end\n"), written("#{WRITE}#{use}  private def paid\n    @order.pay\n  end\n", called:)
+    [
+      WRITE, "#{WRITE}#{use}  let(:a) { paid(1) }\n", "#{WRITE}#{use}  # paid\n", "  setup do\n    paid(1)\n    @order = Order.new\n  end\n#{use}", "  setup do\n    @order = paid(1)\n  end\n#{use}",
+      "  setup :paid\n  setup { @order = Order.new }\n", "  setup { @order = Order.new }\n  setup :paid, prepend: true\n", "#{WRITE}  setup { paid(1) }\n", "  setup { paid(1) }\n#{WRITE}",
+      "  setup do\n    send(\"pa\#{1}\")\n    @order = Order.new\n  end\n#{use}", "  setup do\n    owed\n    @order = Order.new\n  end\n  def owed\n    paid(1)\n  end\n#{use}",
+      "#{WRITE}#{use}  def paid = 1\n", "#{WRITE}#{use}  def before_setup\n    paid(1)\n  end\n"
+    ].each { |rest| assert_nil written(rest + before, called:)&.then { _1 if _1.include?("_order.pay") }, rest }
+    assert_nil written(WRITE + use + before)
+  end
+
+  # Ruby runs the block on the object that wrote it.
+  def test_a_lambda_and_a_block_that_the_test_runs
+    body = ->(name) { "    assert_difference -> { #{name}.size }, 1 do\n      #{name}.pay\n    end\n" }
+    others = "    other = -> { @order.pay }\n    go -> { @order.pay }\n"
+    assert_equal in_class("#{WRITE}  test \"a\" do _order = (@order || raise)\n#{body.("_order")}#{others}  end\n"), written("#{WRITE}  test \"a\" do\n#{body.("@order")}#{others}  end\n")
+    use = ->(note, name) { "#{WRITE}  test \"a\" do#{note}\n    twice(1) { #{name}.pay }\n  end\n" }
+    after = use.(" _order = (@order || raise)", "_order")
+    ["def twice(sum)\n    yield\n    yield sum\n  end\n", "def twice(sum, &block)\n    2.times { block.call(sum) }\n    note(sum) if block_given?\n  end\n", "private def twice(_) = yield\n"].each do |own|
+      assert_equal in_class("#{after}  #{own}"), written("#{use.("", "@order")}  #{own}"), own
+    end
+    ["", "def twice(sum, &block) = other.instance_exec(&block)\n", "def twice(sum, &) = other.go(&)\n", "def twice(...) = other.go(...)\n", "def twice(sum) = super\n", "def twice(sum) = super(1)\n",
+     "def twice(sum, &block) = go(block)\n", "def self.twice(sum) = yield\n", "def twice(sum) = yield\n  def twice(sum, &block) = go(&block)\n"].each { |own| assert_nil written("#{use.("", "@order")}  #{own}"), own }
+  end
+
+  def test_a_block_that_ruby_runs_itself
+    body = ->(name) { "    2.times { #{name}.pay }\n    Thread.new { #{name}.pay }\n    lines.each do |line|\n      #{name}.add(line)\n    end\n" }
+    others = "    other.new { @order.pay }\n    each { @order.pay }\n    lines.instance_exec { @order.pay }\n"
+    assert_equal in_class("#{WRITE}  test \"a\" do _order = (@order || raise)\n#{body.("_order")}#{others}  end\n"), written("#{WRITE}  test \"a\" do\n#{body.("@order")}#{others}  end\n", yields: true)
+    assert_nil written("#{WRITE}  test \"a\" do\n    2.times { @order.pay }\n  end\n")
+    assert Sigfactory::SetUp.yields?(["def each = @rows.each { yield _1 }", "def run = instance_eval { 1 }"])
+    refute Sigfactory::SetUp.yields?(["def each(&block) = instance_exec(&block)"])
   end
 
   def test_what_a_text_may_do_to_the_order_of_setup_and_tests

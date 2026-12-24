@@ -659,6 +659,17 @@ module Sigfactory
     # : (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract], ?typed: bool) -> Hash[String, String]
     def self.module_selves: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract], ?typed: bool) -> Hash[String, String]
 
+    # The same for the modules of the code that the autoloaders do not load,
+    # as a test's, which a statement at the top of a file mixes into classes
+    # and modules by name (Outline.mixed_at_top), and nothing else holds.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs contracts: Array[Contracts::Contract]
+    # @rbs mixed: Array[[String, String, Outline::Reference]]
+    # : (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract], Array[[String, String, Outline::Reference]]) -> Hash[String, String]
+    def self.mixed_selves: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract], Array[[ String, String, Outline::Reference ]]) -> Hash[String, String]
+
     # What TestHelperSelf asks of the classes that hold a module of the
     # tests.
     # @rbs facts: Facts
@@ -1487,6 +1498,13 @@ module Sigfactory
       # @rbs typed: bool
       # : (bool) -> Hash[String, String]
       def module_selves: (bool) -> Hash[String, String]
+
+      # The type of self in each module that only a statement at the top of a
+      # text mixes in, by the classes and modules it names.
+      # @rbs mixed: Array[[String, String, Outline::Reference]]
+      # @rbs outlines: Array[Outline::Namespace]
+      # : (Array[[String, String, Outline::Reference]], Array[Outline::Namespace]) -> Hash[String, String]
+      def mixed_selves: (Array[[ String, String, Outline::Reference ]], Array[Outline::Namespace]) -> Hash[String, String]
 
       # : () -> TestHelperSelf::Known
       def test_helpers: () -> TestHelperSelf::Known

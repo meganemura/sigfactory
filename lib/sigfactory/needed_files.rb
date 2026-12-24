@@ -9,7 +9,7 @@ module Sigfactory
   # files, so a class of theirs is left out of what the rounds leave behind,
   # unless a signature that stays names it, as the type of a parameter that
   # a test gives a double to does, or a note that a check writes into the
-  # code (ModuleSelf).
+  # code (ModuleSelf, HelperSelf, Implements).
   #
   # It is pure: the files and the names in, the files that stay out. It reads
   # a signature by the constants its text spells, and never leaves out one
