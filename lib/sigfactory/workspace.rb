@@ -3283,7 +3283,9 @@ module Sigfactory
     CURRENT_NIL = %w[nil NilClass ::NilClass].freeze #: Array[String]
 
     # An arm that a mark can go with: one plain class.
-    CURRENT_CLASS = /\A::[A-Z]\w*(::[A-Z]\w*)*\z/ #: Regexp
+    # A class, or a model's record as it is before a save, such as
+    # `::Session & ::Session::_Unsaved`, which `create!` gives.
+    CURRENT_CLASS = /\A(::[A-Z]\w*(?:::[A-Z]\w*)*)(?: & \1::_Unsaved)?\z/ #: Regexp
 
     # The hidden signature for the CurrentAttributes readers, and the
     # reader rows marked with it, from the reader decisions
@@ -3317,7 +3319,7 @@ module Sigfactory
     def self.current_plain(type)
       return type unless type.include?(CURRENT_PREFIX)
 
-      type.gsub(/\((::[\w:]+) & #{CURRENT_PREFIX}\w+\)/, '\1').gsub(/\(#{CURRENT_PREFIX}\w+ & (::[\w:]+)\)/, '\1').gsub(/ & #{CURRENT_PREFIX}\w+|#{CURRENT_PREFIX}\w+ & /, "")
+      type.gsub(/\((::[\w:]+(?: & ::[\w:]+::_Unsaved)?) & #{CURRENT_PREFIX}\w+\)/, '\1').gsub(/\(#{CURRENT_PREFIX}\w+ & (::[\w:]+(?: & ::[\w:]+::_Unsaved)?)\)/, '\1').gsub(/ & #{CURRENT_PREFIX}\w+|#{CURRENT_PREFIX}\w+ & /, "")
     end
 
     # The decisions with every method, variable, and parameter whose type

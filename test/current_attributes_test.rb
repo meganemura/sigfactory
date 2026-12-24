@@ -82,6 +82,21 @@ class CurrentAttributesTest < Minitest::Test
     assert_equal ["::Customer | nil"], decided.map(&:type).uniq
   end
 
+  # A record that `create!` gives is written with the interface of a record
+  # before its save, and the mark goes beside that too.
+  def test_a_new_record_and_a_found_one_are_both_values_a_reader_holds
+    type = "::Session | ::Session & ::Session::_Unsaved | nil"
+    row = Sigfactory::Results::Decision.new(owner: "::Current", name: "session", singleton: true, type:, reason: nil, pure: false, steady: false, takes: nil)
+    rows, marks = Sigfactory::Workspace.current_hidden([row])
+    held = "::Sigfactory::_CurrentHeld_Current_session"
+    assert_equal ["((::Session & #{held}) | (::Session & ::Session::_Unsaved & #{held}) | nil)"], rows.map(&:type)
+    assert_match(/interface _CurrentHeld_Current_session/, marks)
+    assert_equal "(::Session | ::Session & ::Session::_Unsaved | nil)", Sigfactory::Workspace.current_plain(rows.first.type)
+    # An interface that is not the record's own is no value of a class.
+    other = row.with(type: "::Session & ::Shopper::_Unsaved | nil")
+    assert_equal [[], ""], Sigfactory::Workspace.current_hidden([other])
+  end
+
   def test_what_the_texts_say_of_a_class
     said = lambda do |body|
       C.stated(["class Current < ActiveSupport::CurrentAttributes\n#{body}\nend\n"]).fetch("Current") { return [[], []] }.then { [_1.names.to_a, _1.handing.to_a] }
