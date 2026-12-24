@@ -48,6 +48,7 @@ class ReadingTest < Minitest::Test
 
   APP = <<~RUBY
     class Cart
+      def self.pick = new("a")
       def initialize(name)
         @label = Shelf::Label.of(name)
         @text = Shelf::Label.new("cart").copy
@@ -67,6 +68,12 @@ class ReadingTest < Minitest::Test
       def guarded = held.to_s
       def held = 1
       def replaced = "text"
+
+      def unpack
+        @first, second, @third = 1, "two"
+        @rest, @last = "a b".split
+        second
+      end
     end
   RUBY
 
@@ -102,7 +109,10 @@ class ReadingTest < Minitest::Test
   end
 
   def test_a_variable_of_the_app
-    assert_equal [["Shelf::Label"], ["Array"]], %i[@label @names].map { names(reader.variable("Cart", _1)) }
+    read = reader
+    held = %i[@label @names @first @third @last].map { names(read.variable("Cart", _1)) }
+    assert_equal [["Shelf::Label"], ["Array"], %w[Integer NilClass], ["NilClass"], nil], held
+    assert_equal ["String"], names(read.result("Cart", false, :unpack))
   end
 
   def test_what_another_rule_holds_and_what_may_be_replaced_is_unknown

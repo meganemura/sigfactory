@@ -187,13 +187,32 @@ module Sigfactory
       end
       private :parameters
 
+      # Each target of `a, @b = x, y` with what it takes, nil where the values
+      # end before it, or nil where the text does not say what goes where.
+      # @rbs node: Prism::MultiWriteNode
+      #: (Prism::MultiWriteNode) -> Array[[Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode, Prism::Node?]]?
+      def paired(node)
+        value = node.value
+        return nil unless value.is_a?(Prism::ArrayNode) && value.elements.none?(Prism::SplatNode) && node.rest.nil? && node.rights.empty?
+
+        node.lefts.each_with_index.map do |target, at|
+          return nil unless target.is_a?(Prism::LocalVariableTargetNode) || target.is_a?(Prism::InstanceVariableTargetNode)
+
+          [target, value.elements[at]] #: [Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode, Prism::Node?]
+        end
+      end
+      private :paired
+
       # What a call that unpacks a value writes is not known, nor what a
       # block is given.
       #: () -> void
       def targets
+        known = Set.new.compare_by_identity #: Set[Prism::Node]
         Sources.walk(@node) do |node|
           case node
-          when Prism::LocalVariableTargetNode then write(node.name, Values.unknown("a target"))
+          when Prism::MultiWriteNode then paired(node)&.each { known << _1[0] }
+          when Prism::LocalVariableTargetNode then write(node.name, Values.unknown("a target")) unless known.include?(node)
+          when Prism::InstanceVariableTargetNode then @reader.write(node, Values.unknown("a target")) unless known.include?(node)
           when Prism::BlockNode, Prism::LambdaNode
             next unless (list = node.parameters)
 
@@ -464,7 +483,12 @@ module Sigfactory
         when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode then local_write(node, at)
         when Prism::MultiWriteNode
           value = value_of(node.value, at)
-          parts(node.lefts + [node.rest] + node.rights, at)
+          pairs = paired(node)
+          pairs&.each do |target, element|
+            held = element ? value_of(element, at) : Values::NIL
+            target.is_a?(Prism::InstanceVariableTargetNode) ? @reader.write(target, held) : write(target.name, held)
+          end
+          parts(node.lefts + [node.rest] + node.rights, at) unless pairs
           value
         when Prism::InstanceVariableReadNode then variable(node.name)
         when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode then variable_write(node, at)

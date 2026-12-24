@@ -111,6 +111,12 @@ module Sigfactory
       # : () -> Set[Symbol]
       def parameters: () -> Set[Symbol]
 
+      # Each target of `a, @b = x, y` with what it takes, nil where the values
+      # end before it, or nil where the text does not say what goes where.
+      # @rbs node: Prism::MultiWriteNode
+      # : (Prism::MultiWriteNode) -> Array[[Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode, Prism::Node?]]?
+      def paired: (Prism::MultiWriteNode) -> Array[[ Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode, Prism::Node? ]]?
+
       # What a call that unpacks a value writes is not known, nor what a
       # block is given.
       # : () -> void

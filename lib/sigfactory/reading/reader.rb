@@ -332,7 +332,6 @@ module Sigfactory
         end
         why ||= "is written where no class shows (#{File.basename(site.path)})" unless on
         why ||= "is written outside a def" unless definition
-        why ||= "is a target" if site.node.is_a?(Prism::InstanceVariableTargetNode)
         return Values.unknown("#{name} #{why}") if why || on.nil? || definition.nil?
 
         itself = on.start_with?("<")
