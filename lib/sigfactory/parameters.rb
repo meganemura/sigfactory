@@ -1510,6 +1510,10 @@ module Sigfactory
         # what the text does not say.
         found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: "dynamic", passes: nil, around: []) if own && names_later?(node)
         note = ->(name, how) { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: name, how: how, passes: nil, around: []) }
+        # What the enumerator's own `each` is given goes to the def around it, or
+        # to the one that define_method makes of the block around it.
+        inside = frame.name unless blocked&.include?(ANY_CALL)
+        note.(inside, inside ? "symbol" : "loose") if ComputedNames::ENUMERATORS.include?(node.name) && ComputedNames.own_name?(node.arguments&.arguments&.first)
         found << in_blocks(path, node.location.start_line, owner, node.name.to_s, blocked, (0 if node.arguments.nil?)) if blocked && own
         if node.receiver.nil? && ACTION_TAKERS.include?(node.name.to_s) && (node.arguments&.arguments || []).any? { unlike_new(_1) != [_1] }
           note.(node.name.to_s, "taker")
