@@ -1896,6 +1896,7 @@ module Sigfactory
           args = node.arguments&.arguments || []
           line = node.location.start_line
           first = args.first
+          args = args.reject { |each| ClosedWorld::NOT_MODULES.any? { each.is_a?(_1) } } if MIXERS.include?(node.name)
           name = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? Literal.symbol(first.unescaped) : nil
           receiver = node.receiver
           on_self = receiver.nil? || receiver.is_a?(Prism::SelfNode)

@@ -1,0 +1,1 @@
+- With `infer_types`, an app tested with RSpec keeps more types. sigfactory read the matcher in `expect(names).to include(name)`, and the options in `config.include Helpers, type: :request`, as code that may mix any module into any class, so an instance variable or a method of a module lost its type.

@@ -1683,8 +1683,9 @@ module Sigfactory
     def self.plain_default?: (untyped) -> bool
 
     # Whether Rails' own code alone makes the values of a request: the one
-    # parser of a body is the one of Rails for JSON, which gives no times and
-    # stands on the json gem, and the builder of the parameters is Rails'.
+    # parser of a body, where the app left it, is the one of Rails for JSON,
+    # which gives no times and stands on the json gem, and the builder of the
+    # parameters is Rails'.
     # : () -> bool
     def self.plain_requests?: () -> bool
 

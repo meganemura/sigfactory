@@ -336,6 +336,8 @@ module Sigfactory
         return unless spot.stray || spot.sure
 
         (node.arguments&.arguments || []).each do |argument|
+          next if ClosedWorld::NOT_MODULES.any? { argument.is_a?(_1) }
+
           if !constant?(argument)
             @mixed << [nil, place, spot.stray] unless argument.is_a?(Prism::SelfNode)
           elsif spot.stray || !settled?(argument.slice, spot.nesting)

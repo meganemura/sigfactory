@@ -8,6 +8,7 @@ require_relative "folds"
 require_relative "given_names"
 require_relative "../literal"
 require_relative "../outline"
+require_relative "include_matchers"
 require_relative "list_prepends"
 require_relative "string_bodies"
 
@@ -33,7 +34,8 @@ module Sigfactory
   # One of Ruby's names that a literal gives in parts or by an escape, as
   # `:"ex\x74end"` does, is written out first, since each reader looks for
   # the word before it parses a text. And a `prepend` that adds to a list or
-  # a string goes by another word (ListPrepends), and a string that a class
+  # a string goes by another word (ListPrepends), so does RSpec's matcher
+  # `include` (IncludeMatchers), and a string that a class
   # body ran as code is the block that does the same (StringBodies).
   class Renamed
     # The methods of Ruby that the readers look for by name. GivenNames gives
@@ -79,6 +81,7 @@ module Sigfactory
     # @rbs @open: Set[String]
     # @rbs @shown: Hash[String, String]
     # @rbs @lists: ListPrepends
+    # @rbs @matchers: IncludeMatchers
     # @rbs @bodies: StringBodies
 
     # evaluations is what the booted app says of the strings (Facts).
@@ -92,6 +95,7 @@ module Sigfactory
       @bodies = StringBodies.new(evaluations)
       texts = shown(texts)
       @lists = ListPrepends.new(texts)
+      @matchers = IncludeMatchers.new(texts)
       trees = texts.filter_map { |path, text| [path, Prism.parse(text).value] if text.valid_encoding? && text.match?(HINT) && text.match?(WORDS) } #: Array[[String, Prism::Node]]
       trees.each { |path, tree| read(path, tree) }
       # A name may be given to a name of the app's own.
@@ -108,20 +112,20 @@ module Sigfactory
     # The texts with Ruby's names in place of the app's. The same object
     # where the app gives none and hides none. lists is false for a reader
     # that hands the texts on to a checker, for which String has no unshift
-    # (ListPrepends).
+    # (ListPrepends), and an example no other name of `include`.
     # @rbs texts: Hash[String, String]
     # @rbs lists: bool
     #: (Hash[String, String], ?lists: bool) -> Hash[String, String]
     def plain(texts, lists: true)
       texts = shown(texts)
       texts = texts.to_h { |path, text| [path, plain_text(path, text)] } unless @names.empty? && @open.empty?
-      lists ? @lists.plain(texts) : texts
+      lists ? @matchers.plain(@lists.plain(texts)) : texts
     end
 
     # The checker's calls with the names that the texts of #plain have.
     # @rbs calls: Array[Parameters::Call]
     #: (Array[Parameters::Call]) -> Array[Parameters::Call]
-    def called(calls) = @lists.called(calls)
+    def called(calls) = @matchers.called(@lists.called(calls))
 
     private
 

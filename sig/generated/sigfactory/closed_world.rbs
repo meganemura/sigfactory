@@ -528,8 +528,9 @@ module Sigfactory
     # : (Prism::CallNode) -> bool
     def self.spec_self?: (Prism::CallNode) -> bool
 
-    # Literals that are never a module, so a mixer handed only those raises
-    # and mixes in nothing.
+    # Literals that are never a module. A mixer that Ruby runs raises on one,
+    # and a method of the name that takes one, as `config.include(Helpers,
+    # type: :request)` and `name.prepend("the ")`, is no mixer of Ruby's.
     NOT_MODULES: Array[singleton(Prism::Node)]
 
     # : (Prism::CallNode, Hash[Integer, Array[String]]) -> bool

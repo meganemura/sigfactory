@@ -2558,6 +2558,8 @@ end
         return unless MIXERS.include?(name)
         # A literal is no module (String#prepend takes one).
         return if !arguments.empty? && arguments.all? { |each| Walk::LITERALS.any? { each.is_a?(_1) } }
+        # `config.include(Helpers, type: :request)` gains Helpers alone.
+        arguments = arguments.reject { |each| ClosedWorld::NOT_MODULES.any? { each.is_a?(_1) } }
 
         receiver = node.receiver
         here = @renamed ? nil : Redefined.here(nesting)

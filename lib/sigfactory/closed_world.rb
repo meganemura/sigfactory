@@ -1016,8 +1016,9 @@ module Sigfactory
       SPEC_GROUPS.include?(node.name) || (receiver.nil? && SPEC_EXAMPLES.include?(node.name))
     end
 
-    # Literals that are never a module, so a mixer handed only those raises
-    # and mixes in nothing.
+    # Literals that are never a module. A mixer that Ruby runs raises on one,
+    # and a method of the name that takes one, as `config.include(Helpers,
+    # type: :request)` and `name.prepend("the ")`, is no mixer of Ruby's.
     NOT_MODULES = [Prism::StringNode, Prism::InterpolatedStringNode, Prism::SymbolNode, Prism::IntegerNode, Prism::FloatNode,
                    Prism::ArrayNode, Prism::HashNode, Prism::KeywordHashNode, Prism::NilNode, Prism::TrueNode, Prism::FalseNode, Prism::RegularExpressionNode].freeze #: Array[singleton(Prism::Node)]
 
