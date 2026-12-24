@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Run with --env SIGFACTORY_LITERAL_RESULTS=1: a def whose every exit is a symbol or an integer written
+# A def whose every exit is a symbol or an integer written
 # there is typed as the union of them. The first cases must keep a type that holds; in the rest, the def
 # gives another value, or a caller puts one beside it.
 DIR = "class Q\n  def dir(x = 1) = x == 1 ? :asc : :desc\n"

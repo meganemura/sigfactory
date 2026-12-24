@@ -11,9 +11,8 @@ module Sigfactory
   # integer written there out, each with the union of them, as
   # `:asc | :desc` for `def direction = up? ? :asc : :desc`.
   #
-  # The union is true of the value by the text alone
-  # (SIGFACTORY_LITERAL_RESULTS=1, off by default). Which of them refuse a
-  # caller that runs is the checker's question (NewLines).
+  # The union is true of the value by the text alone. Which of them refuse
+  # a caller that runs is the checker's question (NewLines).
   #
   # A string is left out: `dup` and `+text` give a new one that can change,
   # and RBS says that it is the literal still. It knows Prism and nothing of
