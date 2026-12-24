@@ -1557,6 +1557,13 @@ module Sigfactory
     # : () -> Array[String]
     def self.other_holders: () -> Array[String]
 
+    # Active Storage's class of blobs. Asking whether it is defined loads it,
+    # and its body raises where the app has no config/storage.yml. Such an
+    # app gets no name for it, so a class that is half loaded counts as one
+    # that is not Rails' own.
+    # : () -> untyped
+    def self.blob_class: () -> untyped
+
     # Whether each of these classes holds an object of Rails' own. One that
     # cannot say counts as one that does not.
     # @rbs classes: Array[untyped]

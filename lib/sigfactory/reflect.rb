@@ -3779,7 +3779,7 @@ def self.check_scripts = @check_scripts
       end
       if defined?(ActiveRecord::SignedId)
         models = ObjectSpace.each_object(Class).select { Module.instance_method(:<=).bind_call(_1, ActiveRecord::Base) }
-        blobs = ActiveStorage::Blob.singleton_class if defined?(ActiveStorage::Blob)
+        blobs = blob_class&.singleton_class
         ours = own_holders?(models) do |model|
           kept = [model._signed_id_verifier, model.instance_variable_get(:@signed_id_verifier)].compact
           # Active Storage's blobs read a verifier of their own, by a reader
@@ -3793,6 +3793,17 @@ def self.check_scripts = @check_scripts
         found << "::ActiveRecord::SignedId::ClassMethods#find_signed!" unless ours
       end
       found.sort
+    end
+
+    # Active Storage's class of blobs. Asking whether it is defined loads it,
+    # and its body raises where the app has no config/storage.yml. Such an
+    # app gets no name for it, so a class that is half loaded counts as one
+    # that is not Rails' own.
+    #: () -> untyped
+    def self.blob_class
+      ActiveStorage::Blob if defined?(ActiveStorage::Blob)
+    rescue ScriptError, StandardError
+      nil
     end
 
     # Whether each of these classes holds an object of Rails' own. One that
