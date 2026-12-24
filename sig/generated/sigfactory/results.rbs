@@ -572,7 +572,7 @@ module Sigfactory
     # and modules. A
     # module's variable lives on the objects of the classes that mix the
     # module in, so its writes are every write that can land on such an
-    # object (Receivers.shared?), the module's own and its hosts' alike,
+    # object (Receivers.lands?), the module's own and its hosts' alike,
     # with nil, since a host may read it before any write. A class's
     # variable takes the writes of the modules that can land on it too.
     # Without it, a module's variable stays untyped.

@@ -34,7 +34,7 @@ class DeclaredOverloadsTest < Minitest::Test
   RBS
 
   def agree?(name, positionals: 1, block: false)
-    shape = Sigfactory::Overloads::Call.new(positionals: positionals, splat: false, keywords: [], keyword_splat: false, block: block)
+    shape = Sigfactory::Overloads::Call.new(positionals: positionals, splat: false, keywords: [], keyword_splat: false, block: block, loose: 0)
     (@overloads ||= Sigfactory::DeclaredOverloads.new.read("shop.rbs" => SIG)).agree?(["::Shop::Order#{name}"], [shape])
   end
 

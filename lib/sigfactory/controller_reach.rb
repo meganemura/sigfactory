@@ -31,6 +31,10 @@ module Sigfactory
     ROOTS = /(?:\A|::)(?:Object|BasicObject|Base|Metal|API)\z/ #: Regexp
     # The key under which Rails keeps the controller of a request.
     KEPT = "action_controller.instance" #: String
+    # The name of a request's whole Rack env, which holds the controller under
+    # that key, and the calls on it that take one value out by a key.
+    ENVS = %i[env @env _env].freeze #: Array[Symbol]
+    KEYED = %w[[] []= fetch dig delete key? has_key? include? member?].freeze #: Array[String]
     # In a text that is not read as code, the name where nothing shows that
     # it is a key, a word of another name, or asked for one of its own names.
     PASSED = %r{(?<![\w\-:"'/$])@?_?(?:controller|mailer)(?![\w\-:"'/]|\s*=>|\s*\.\s*(?:name|class|controller_name|controller_path|action_name|request|params)\b)|controller_instance|instance_values|\bself\.class\.new} #: Regexp
@@ -69,6 +73,8 @@ module Sigfactory
     ].freeze #: Array[singleton(Prism::Node)]
     # Where nothing says which class or module is written around a text.
     UNKNOWN = "?" #: String
+    # The parameter of a block that names none.
+    NUMBERED = /\A_[1-9]\z/ #: Regexp
     # What `ActiveSupport.on_load(:active_record) { ... }` runs its block on:
     # the class itself, which is no controller.
     LOADED = {
@@ -119,6 +125,8 @@ module Sigfactory
     # @rbs @classes: Set[String]
     # @rbs @macros: Set[String]
     # @rbs @built: bool
+    # @rbs @handed: Set[Prism::Node]
+    # @rbs @strange: Set[[String, Integer]]
     # @rbs @nodes: Array[Prism::Node]
     # @rbs @defs: Hash[String, Array[Prism::DefNode]]
     # @rbs @calls: Hash[String, Array[Prism::CallNode]]
@@ -151,6 +159,9 @@ module Sigfactory
       @texts = texts
       @leaks = Set.new
       @foreign = {}
+      handed = Set.new #: Set[Prism::Node]
+      @handed = handed.compare_by_identity
+      @strange = Set.new
       @path = ""
       @tested = false
       trees = texts.transform_values { Prism.parse(_1).value }
@@ -181,6 +192,7 @@ module Sigfactory
         @tested = tested?(nodes.fetch(path))
         read(tree, Scope.new(owner: nil, space: nil, object: false, name: nil, given: Set.new, hook: Set.new, routes: routes(tree)), true)
       end
+      nodes.each { |path, found| implicit(path, found) }
       # What a module given to something the boot does not show hands on may
       # be any object.
       @leaks << ANY if @loose.include?(ANY) ? @leaks.any? { @held.(_1) == "module" } : @leaks.any? { @loose.include?(_1.split("::").last.to_s) }
@@ -215,7 +227,8 @@ module Sigfactory
         return constant?(on) && !controller_class?(on) if %w[new allocate].include?(name)
 
         other?(path, on)
-      when Prism::LocalVariableReadNode then !node.name.start_with?("_") && node.name != :it && !node.name.match?(NAMED) && !@foreign.fetch(path, Set.new).include?(node.name)
+      when Prism::ItLocalVariableReadNode then !@strange.include?([path, node.location.start_offset])
+      when Prism::LocalVariableReadNode then (!node.name.start_with?("_") || node.name.match?(NUMBERED)) && node.name != :it && !node.name.match?(NAMED) && !@foreign.fetch(path, Set.new).include?(node.name)
       when Prism::ParenthesesNode
         body = node.body
         body.is_a?(Prism::StatementsNode) && other?(path, body.body.last)
@@ -593,6 +606,7 @@ module Sigfactory
     # @rbs value: bool
     #: (Prism::Node?, Scope, bool) -> void
     def read(node, scope, value)
+      @leaks << ANY if value && rack?(node)
       case node
       when nil then nil
       when Prism::ClassNode, Prism::ModuleNode
@@ -622,7 +636,7 @@ module Sigfactory
       when Prism::IfNode, Prism::UnlessNode
         read(node.predicate, scope, false)
         (node.compact_child_nodes - [node.predicate]).each { read(_1, scope, value) }
-      when Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode then read(node.value, scope, !node.name.match?(NAMED))
+      when Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode then read(node.value, scope, !(node.name.match?(NAMED) || (ENVS.include?(node.name) && rack?(node.value))))
       when Prism::LambdaNode
         # Whoever calls it may run it on a controller.
         read(node.parameters, scope, true)
@@ -695,7 +709,8 @@ module Sigfactory
       block = node.block
       return read(block, scope, true) unless block.is_a?(Prism::BlockNode)
 
-      foreign(block) if !(itself || ITERATORS.include?(name)) || own || (on.is_a?(Prism::CallNode) && names?(on))
+      strange = !(itself || ITERATORS.include?(name)) || own || (on.is_a?(Prism::CallNode) && names?(on)) #: bool
+      strange ? foreign(block) : @handed << block
       loaded = loaded(node)
       inner = loaded ? scope.with(owner: loaded, object: false, name: nil, given: Set.new, hook: Set.new) : around(scope, name, on)
       read(block.parameters, inner, true)
@@ -713,6 +728,7 @@ module Sigfactory
       on = node.receiver
       return true if on && on.slice.delete_prefix("::") == "ObjectSpace"
       return true if ODD.include?(name) && !own
+      return true if rack?(on) && !(KEYED.include?(name) && given.first.is_a?(Prism::StringNode))
       return true if value && given.empty? && node.block.nil? && name.match?(NAMED)
       return true if value && on.is_a?(Prism::CallNode) && on.name.match?(/(?:controller|mailer)s\z/i)
       return true if value && @tested && on.nil? && name == "subject" && node.block.nil?
@@ -847,6 +863,8 @@ module Sigfactory
     # @rbs scope: Scope
     #: (Prism::Node, Prism::CallNode, Scope) -> void
     def argument(node, call, scope)
+      return (@leaks << ANY if renamed?(call)) if rack?(node)
+
       own = scope.owner && !scope.object && call.receiver.nil?
       case node
       when Prism::LambdaNode
@@ -947,6 +965,59 @@ module Sigfactory
     def foreign(block)
       names = block.parameters&.slice.to_s.scan(/[a-z_]\w*/).map { _1.to_s.to_sym }
       (@foreign[@path] ||= Set.new).merge(names)
+    end
+
+    # Notes the blocks and lambdas of a text that name no parameter, where
+    # another call than one of Ruby's own iterators hands them the value.
+    # @rbs path: String
+    # @rbs nodes: Array[Prism::Node]
+    #: (String, Array[Prism::Node]) -> void
+    def implicit(path, nodes)
+      nodes.each do |node|
+        next unless (node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode)) && !@handed.include?(node)
+
+        case (given = node.parameters)
+        when Prism::ItParametersNode then its(node).each { |each| @strange << [path, each.location.start_offset] }
+        when Prism::NumberedParametersNode then (@foreign[path] ||= Set.new).merge((1..given.maximum).map { :"_#{_1}" })
+        end
+      end
+    end
+
+    # The reads of the `it` that a block or a lambda gives, and not one inside it.
+    # @rbs block: Prism::Node
+    #: (Prism::Node) -> Array[Prism::Node]
+    def its(block)
+      found = block.compact_child_nodes
+      found.each do |node|
+        next if (node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode)) && node.parameters.is_a?(Prism::ItParametersNode)
+
+        found.concat(node.compact_child_nodes)
+      end
+      found.select { _1.is_a?(Prism::ItLocalVariableReadNode) }
+    end
+
+    # Whether a node reads the whole Rack env of a request. `Rails.env` is
+    # the name of an environment.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def rack?(node)
+      case node
+      when Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode then ENVS.include?(node.name)
+      when Prism::CallNode then node.name == :env && node.arguments.nil? && node.block.nil? && !constant?(node.receiver)
+      else false
+      end
+    end
+
+    # Whether a def of the app may take what the call is given, under a name
+    # that does not say it is a Rack env. Each Rack app has a `call`, and takes
+    # one as `env` by custom.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def renamed?(call)
+      # The class of a library's takes it for what it is.
+      return false if call.name == :new && constant?(call.receiver) && @held.("::#{call.receiver&.slice.to_s.delete_prefix("::")}") != "class"
+
+      @defs.fetch(call.name == :new ? "initialize" : call.name.to_s, []).any? { |each| !(call.name == :call && parameters(each).size == 1) && !parameters(each).empty? && !parameters(each).include?("env") }
     end
   end
 end

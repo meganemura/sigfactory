@@ -255,6 +255,9 @@ module Sigfactory
 
     @page: bool
 
+    # What says of a receiver whether it may be a controller.
+    attr_reader reach: ControllerReach
+
     # texts are the app's Ruby, checked or not; pages the Ruby that its
     # templates compile to; words the texts that are not read as code; holds says whether a class of the app
     # holds a module of Rails.

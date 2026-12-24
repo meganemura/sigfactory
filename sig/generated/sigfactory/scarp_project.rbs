@@ -20,11 +20,7 @@ module Sigfactory
 
     self.@untyped_answers_supported: bool
 
-    @library_texts: [ untyped, Hash[String, String] ]?
-
     @overloads_key: String?
-
-    @overloads: DeclaredOverloads
 
     @refusals: KeptRefusals
 
@@ -462,6 +458,25 @@ module Sigfactory
     # @rbs signatures: bool
     # : (?results: bool, ?signatures: bool) -> Hash[String, Hash[String, untyped]]
     def check: (?results: bool, ?signatures: bool) -> Hash[String, Hash[String, untyped]]
+
+    # What a write of a variable is in the parser's tree.
+    WRITES: Array[Symbol]
+
+    # Marks each value of the document that holds a call whose last arguments
+    # may be nil and count as none, as `[3, 1].max(x)`: scarp weighs the
+    # overloads that take the arguments as they stand, and not the ones that
+    # take fewer. The mark is scarp's own, of a value whose type one overload
+    # of several gave.
+    # @rbs path: String
+    # @rbs file: Hash[String, untyped]
+    # : (String, Hash[String, untyped]) -> void
+    def mark_none_passed: (String, Hash[String, untyped]) -> void
+
+    # How many of a call's positional arguments at the end have no known type,
+    # so that each may be nil.
+    # @rbs entry: Hash[String, untyped]
+    # : (Hash[String, untyped]) -> Integer
+    def loose_arguments: (Hash[String, untyped]) -> Integer
 
     # The Ruby files scarp is to read other than they are on disk, and a
     # digest of everything a run reads that a run of sigfactory can change:

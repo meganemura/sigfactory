@@ -9,6 +9,7 @@ require_relative "doubts/collection_flow"
 require_relative "next_values"
 require_relative "outline"
 require_relative "redefined"
+require_relative "trees"
 
 module Sigfactory
   # The defs that read a value again where it may not be the one that an
@@ -175,7 +176,7 @@ module Sigfactory
         end
         computed = definitions.select { _1.names.nil? && !_1.label.start_with?("prepend", "extend", "load of") }.to_set(&:path)
         texts.each do |path, text|
-          pending = [Prism.parse(text).value] #: Array[Prism::Node]
+          pending = [Trees.of(text).value] #: Array[Prism::Node]
           pending.each do |node|
             names << node.name if node.is_a?(Prism::DefNode)
             code = Outline.code(node)
