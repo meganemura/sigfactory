@@ -79,7 +79,7 @@ class ReadingTest < Minitest::Test
 
   # The reader over both texts, with the methods named in held held back and
   # those in replaced open to another definition.
-  def reader(held: [], replaced: [], app_text: APP)
+  def reader(held: [], replaced: [], app_text: APP, &late)
     @dir ||= Dir.mktmpdir
     library, app, lookup = %w[library.rb app.rb lookup.json].map { File.join(File.realpath(@dir), _1) }
     unless File.exist?(lookup)
@@ -92,7 +92,7 @@ class ReadingTest < Minitest::Test
     loader = RBS::EnvironmentLoader.new
     loader.add(path: Pathname(signatures)) if File.directory?(signatures)
     env = RBS::Environment.from_loader(loader).resolve_type_names
-    Sigfactory::Reading.open(lookup, own: [app]).reader(env, signatures: signatures, held: held.to_set) { replaced.include?(_1.name) }
+    Sigfactory::Reading.open(lookup, own: [app]).reader(env, signatures: signatures, held: held.to_set, &late || ->(entry, _) { :late if replaced.include?(entry.name) })
   end
 
   def teardown = @dir && FileUtils.remove_entry(@dir)
@@ -123,6 +123,97 @@ class ReadingTest < Minitest::Test
     assert_nil names(reader(held: [["Cart", false, :held]]).result("Cart", false, :held))
     assert_equal ["String"], names(reader.result("Cart", false, :replaced))
     assert_nil names(reader(replaced: [:replaced]).result("Cart", false, :replaced))
+  end
+
+  # What code that no boot ran may put ahead of a method, with what is left of
+  # the types that the bodies give: text, a value of the library's; pick, an
+  # object that new of a class of the library makes; none, a call on nil.
+  AHEAD = {
+    "nothing" => ["", {}, %w[String Shelf::Wide Integer]],
+    "a def below the owner" => ["class Shelf::Wide\n  def to_s = 1\nend", {}, [nil, "Shelf::Wide", "Integer"]],
+    "a def of the class above" => ["class Object\n  def to_s = 1\nend", {}, [nil, "Shelf::Wide", "Integer"]],
+    "a def on another class" => ["class Array\n  def to_s = 1\nend", {}, %w[String Shelf::Wide Integer]],
+    "a def of a class of its own" => ["class Unseen\n  def to_s = 1\nend", {}, %w[String Shelf::Wide Integer]],
+    "a def of a class below that the booted app lacks" => ["class Unseen < Shelf::Wide\n  def to_s = 1\nend", { derived: Set["Unseen"] }, [nil, "Shelf::Wide", "Integer"]],
+    "a def on the class itself" => ["def (Shelf::Wide).new(_) = 7", {}, [nil, nil, "Integer"]],
+    "a def on another class itself" => ["class Array\n  def self.new = 7\nend", {}, %w[String Shelf::Wide Integer]],
+    "a def on some object" => ["def any(it) = it.define_singleton_method(:to_s) { 1 }", {}, [nil, "Shelf::Wide", "Integer"]],
+    "a def on nil" => ["class NilClass\n  def +(other) = :odd\nend", {}, ["String", "Shelf::Wide", nil]],
+    "method_missing on nil" => ["class NilClass\n  def method_missing(*) = :odd\nend", {}, ["String", "Shelf::Wide", nil]],
+    "a module with the name mixed in" => ["", { mixins: [[nil, "Loud"]] }, [nil, "Shelf::Wide", "Integer"]],
+    "a module without it" => ["", { mixins: [[nil, "Quiet"]] }, %w[String Shelf::Wide Integer]],
+    "a module of class methods with the name" => ["", { mixins: [[nil, "Wordy"]] }, [nil, nil, "Integer"]],
+    "a module that goes into the class" => ["", { mixins: [["Wide", "Loud"]] }, [nil, "Shelf::Wide", "Integer"]],
+    "a module that goes into the class above" => ["", { mixins: [["Label", "Loud"]] }, [nil, "Shelf::Wide", "Integer"]],
+    "a module that goes into another class" => ["", { mixins: [["Array", "Loud"]] }, %w[String Shelf::Wide Integer]],
+    "a module that goes into a class below one" => ["", { mixins: [["Wider", "Loud"]], derived: Set["Wider"] }, [nil, "Shelf::Wide", "Integer"]],
+    "a module that goes into a class of its own" => ["", { mixins: [["Wider", "Loud"]] }, %w[String Shelf::Wide Integer]],
+    "a module that the booted app lacks" => ["", { mixins: [[nil, "Unseen"]] }, [nil, nil, nil]],
+    "such a module into the class" => ["", { mixins: [["Wide", "Unseen"]] }, [nil, nil, "Integer"]],
+    "such a module into another class" => ["", { mixins: [["Array", "Unseen"]] }, %w[String Shelf::Wide Integer]],
+    "any module" => ["", { mixins: nil }, [nil, nil, nil]],
+    "a helper of another view" => ["", { helpers: Set["Shelf::Wide"] }, [nil, "Shelf::Wide", "Integer"]]
+  }.freeze
+
+  def test_what_code_that_runs_later_may_put_ahead
+    app = <<~RUBY
+      module Loud
+        def to_s = 1
+      end
+      module Quiet
+        def quiet = 1
+      end
+      module Wordy
+        module ClassMethods
+          def new(*) = 7
+        end
+      end
+      class Cart
+        def text = pick.to_s
+        def pick = Shelf::Wide.new("a")
+        def none = (true.nil? ? 1 : nil) + 1
+      end
+    RUBY
+    given = AHEAD.transform_values do |text, others, _|
+      late = Sigfactory::Reading::Late.new(Sigfactory::Redefined.definitions({ "lib/late.rb" => text }), mixins: [], derived: Set.new, helpers: nil, **others)
+      read = nil
+      read = reader(app_text: app) { |entry, on| :late if late.answers?(entry, on, read.classes) }
+      %i[text pick none].map { names(read.result("Cart", false, _1))&.first }
+    end
+    assert_equal AHEAD.transform_values(&:last), given
+  end
+
+  # A write by a name that comes from elsewhere: on an object that the app
+  # hands on, and on self in a block that some method runs.
+  def test_a_variable_that_a_computed_name_may_write
+    sheet = "class Sheet\n  def fill(all) = all.each_entry { |key, value| instance_variable_set(\"@\#{key}\", value) }\n  def tone = @tone ||= \"red\"\nend\n"
+    { "" => ["String"], "class Cart\n  def go(it) = it.fill(\"tone\" => 1)\nend\n" => nil, "class Cart\n  def go(it) = it.fill(\"tones\" => 1)\nend\n" => ["String"],
+      "class Cart\n  def go(it, name) = it.method(:instance_variable_set).call(name, 1)\nend\n" => nil }.each do |app, wanted|
+      @dir = Dir.mktmpdir
+      File.write(File.join(@dir, "sheet.rb"), sheet)
+      root = File.realpath(@dir)
+      booted = File.expand_path("../lib/sigfactory/booted/lookup.rb", __dir__)
+      File.write(File.join(root, "app.rb"), app)
+      assert system(RbConfig.ruby, "-r", booted, "-r", "#{root}/sheet.rb", "-r", "#{root}/app.rb", "-e", "Sigfactory::Lookup.write(ARGV.fetch(0))", "#{root}/lookup.json")
+      env = RBS::Environment.from_loader(RBS::EnvironmentLoader.new).resolve_type_names
+      read = Sigfactory::Reading.open("#{root}/lookup.json", own: ["#{root}/app.rb"]).reader(env, signatures: "#{root}/sig") {}
+      assert_equal [wanted], [names(read.result("Sheet", false, :tone))], app
+    ensure
+      FileUtils.remove_entry(@dir)
+      @dir = nil
+    end
+  end
+
+  # A signature speaks of the method that it was read from, so it does not
+  # stand in for one that another may answer.
+  def test_a_signature_of_a_method_that_another_may_answer
+    @dir = Dir.mktmpdir
+    FileUtils.mkdir_p(File.join(@dir, "sig"))
+    File.write(File.join(@dir, "sig/cart.rbs"), "class Cart\n  def total: (untyped) -> Integer\n  def asked: () -> untyped\nend\n")
+    app = "class Cart\n  def total(items) = items.sum\n  def asked = total([])\nend\n"
+    assert_equal ["Integer"], names(reader(app_text: app).result("Cart", false, :asked))
+    assert_nil names(reader(replaced: [:total]).result("Cart", false, :asked))
+    assert_equal(["Integer"], names(reader { |entry, _| :signed if entry.name == :total }.result("Cart", false, :asked)))
   end
 
   def test_a_type_as_rbs_writes_it

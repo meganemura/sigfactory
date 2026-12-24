@@ -26,6 +26,9 @@ module Sigfactory
       GIVES_NIL = "implicitly-returns-nil" #: String
       # Two of these answer alike: RBS writes a method of all objects at one.
       EVERY = %w[Object Kernel BasicObject].freeze #: Array[String]
+      # What the signatures of a model add to one that has no row, whose
+      # readers may give nil.
+      UNSAVED = :_Unsaved #: Symbol
       # How many aliases of aliases are read.
       DEEP = 8 #: Integer
 
@@ -306,7 +309,10 @@ module Sigfactory
         when RBS::Types::Bases::Self then on
         when RBS::Types::Bases::Instance then on.map { _1.with(itself: false) }.to_set.freeze
         when RBS::Types::Optional then Values.join(Values::NIL, value(type.type, on, depth + 1))
-        when RBS::Types::Intersection then met(type.types.map { value(_1, on, depth + 1) })
+        when RBS::Types::Intersection
+          return Values.unknown("a record with no row") if type.types.any? { _1.is_a?(RBS::Types::Interface) && _1.name.name == UNSAVED }
+
+          met(type.types.map { value(_1, on, depth + 1) })
         when RBS::Types::Union then joined(type.types.map { value(_1, on, depth + 1) })
         when RBS::Types::Literal
           case type.literal

@@ -1,0 +1,82 @@
+# Generated from lib/sigfactory/reading/late.rb with RBS::Inline
+
+module Sigfactory
+  module Reading
+    # What code that runs after the boot may put ahead of a method that the
+    # booted app answered with: a definition, a module mixed in, or a helper
+    # given to the views. The lookup shows none of them. It is pure: the
+    # caller says what the texts hold, and it knows neither texts nor bodies.
+    class Late
+      # The class whose objects are the views.
+      VIEW: String
+
+      @definitions: Array[Redefined::Definition]
+
+      @mixins: Array[[ String?, String? ]]?
+
+      @derived: Set[String]
+
+      @helpers: Set[String]?
+
+      @named: Hash[Classes, Hash[String, Array[String]]]
+
+      @lines: Hash[[ Classes, Atom ], Set[String]]
+
+      # @rbs definitions: Array[Redefined::Definition] -- those that the boot did not run
+      # @rbs mixins: Array[[String?, String?]]? -- each module mixed in later, after what it goes into, both by their last names (ClosedWorld.mixins_later), nil where it may be any, and nil for any at all
+      # @rbs derived: Set[String] -- the last names of the classes that a text puts below another
+      # @rbs helpers: Set[String]? -- the app's helper modules where a view may get another helper later, nil where none does
+      # : (Array[Redefined::Definition], mixins: Array[[String?, String?]]?, derived: Set[String], helpers: Set[String]?) -> void
+      def initialize: (Array[Redefined::Definition], mixins: Array[[ String?, String? ]]?, derived: Set[String], helpers: Set[String]?) -> void
+
+      # Whether another method may answer in place of the entry on the value.
+      # @rbs entry: Entry
+      # @rbs on: Set[Atom]
+      # @rbs classes: Classes
+      # : (Entry, Set[Atom], Classes) -> bool
+      def answers?: (Entry, Set[Atom], Classes) -> bool
+
+      private
+
+      # Whether a module with a method of the name goes into a class or module
+      # in which Ruby looks on one of the receivers. A class that the booted
+      # app lacks may stand below that of a receiver where a text says so,
+      # and a module that it lacks may have any name.
+      # @rbs host: String?
+      # @rbs name: String?
+      # @rbs entry: Entry
+      # @rbs on: Set[Atom]
+      # @rbs classes: Classes
+      # : (String?, String?, Entry, Set[Atom], Classes) -> bool
+      def mixes?: (String?, String?, Entry, Set[Atom], Classes) -> bool
+
+      # @rbs name: String
+      # : (String) -> String
+      def last: (String) -> String
+
+      # Whether the value may be a view, as self in a helper is.
+      # @rbs atom: Atom
+      # @rbs classes: Classes
+      # : (Atom, Classes) -> bool
+      def view?: (Atom, Classes) -> bool
+
+      # Whether the definition may take the place of the method on one of the
+      # receivers: on some object that the value may be, its owner stands in
+      # the line in which Ruby looks. One that the booted app lacks counts as
+      # in mixes?, and Redefined names no owner that may be another class.
+      # @rbs definition: Redefined::Definition
+      # @rbs entry: Entry
+      # @rbs on: Set[Atom]
+      # @rbs classes: Classes
+      # : (Redefined::Definition, Entry, Set[Atom], Classes) -> bool
+      def defines?: (Redefined::Definition, Entry, Set[Atom], Classes) -> bool
+
+      # The classes and modules in which Ruby looks on any object that the
+      # atom may be, a class's own methods in angle brackets.
+      # @rbs atom: Atom
+      # @rbs classes: Classes
+      # : (Atom, Classes) -> Set[String]
+      def line: (Atom, Classes) -> Set[String]
+    end
+  end
+end

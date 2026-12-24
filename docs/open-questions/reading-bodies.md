@@ -19,6 +19,8 @@ These changes no text shows, and the reading takes for granted that none of them
 The reading runs with `Sigfactory.infer_types = true`, in an application that sigfactory boots.
 It reads a method of a library with nothing known of what a call passes, so its type holds for every caller, and it reads a method of the application once the rounds have settled what they can.
 Everything that a text does not settle is unknown, and one unknown value leaves the whole result untyped: no way through a body is dropped as one that no run takes.
+What the application's own texts run after the boot counts wherever it may land: a definition or a module that goes into a class in which Ruby looks on the value (`lib/sigfactory/reading/late.rb`), a helper given to the views, and a variable that a library writes by a name which the application spells.
+A record that `new` makes has no row yet, so nothing is read from it.
 A method that another rule holds back is held back here too.
 A type that brings a new line of the check is withdrawn.
 

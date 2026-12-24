@@ -67,6 +67,7 @@ module Sigfactory
       # @rbs @named: Hash[Symbol, Array[Site]]
       # @rbs @computed: Array[Site]
       # @rbs @code: Array[[Site, String]]
+      # @rbs @handed: Set[String] -- the classes whose text writes a computed name on self in a block
       # @rbs @indexed: bool
 
       # @rbs classes: Classes
@@ -89,6 +90,7 @@ module Sigfactory
         @named = {}
         @computed = []
         @code = []
+        @handed = Set.new
         @indexed = false
       end
 
@@ -99,6 +101,20 @@ module Sigfactory
         index unless @indexed
         assigned = /#{Regexp.escape(name.to_s)}\s*(?:\|\||&&|[-+*\/])?=(?![=~>])/
         @named.fetch(name, []) + @computed.select { |site| name.to_s.start_with?(site.start.to_s) } + @code.filter_map { |site, text| site if text.match?(assigned) }
+      end
+
+      # Whether a class of the line writes on its objects by names that come
+      # from elsewhere, as a view does with what a controller assigns, and the
+      # app spells this one.
+      # @rbs name: Symbol
+      # @rbs line: Set[String]
+      #: (Symbol, Set[String]) -> bool
+      def handed?(name, line)
+        index unless @indexed
+        return false unless @handed.intersect?(line)
+
+        word = /(?<!\w)#{Regexp.escape(name.to_s.delete_prefix("@"))}(?![\w?!])/
+        @own.any? { text(_1).match?(word) } || @pages.any? { _1.match?(word) }
       end
 
       # Whether the texts build an object of the class with no initialize.
@@ -289,8 +305,9 @@ module Sigfactory
         if SENDS.include?(name) && first && (SETS + MAKES).include?(first.to_sym)
           name = first.to_sym
           arguments = arguments.drop(1)
-        elsif arguments.any? { _1.is_a?(Prism::SymbolNode) && HANDED.include?(_1.unescaped) }
-          computed(path, node, stand, here(stand), nil)
+        elsif arguments.any? { HANDED.include?(Sources.word(_1)) }
+          # `other.method(:instance_variable_set)` writes on the other.
+          computed(path, node, stand, (here(stand) unless @own.include?(path)), nil)
         end
         return if arguments.empty?
 
@@ -308,7 +325,9 @@ module Sigfactory
           on = here(stand) if mine
           word = Sources.word(arguments.first)
           if word then (@named[word.to_sym] ||= []) << site(path, node, :named, stand, on)
-          else computed(path, node, stand, on, spelled(arguments.first))
+          else
+            computed(path, node, stand, on, spelled(arguments.first))
+            @handed << stand.on.to_s if mine && on.nil? && stand.on
           end
         end
       end

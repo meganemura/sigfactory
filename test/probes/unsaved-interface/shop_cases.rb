@@ -52,7 +52,9 @@ COUPON_METHODS = {
   "yield_self" => [],
   "then" => [],
   "instance_eval" => [[:rest]],
-  "instance_exec" => [[:rest]]
+  "instance_exec" => [[:rest]],
+  "freeze" => [],
+  "inspect" => []
 }.freeze
 SHOP = {
   "insert" => [

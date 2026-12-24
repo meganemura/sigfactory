@@ -2538,9 +2538,9 @@ module Sigfactory
     # @rbs writer: Signatures::Writer
     # @rbs project: Project | ScarpProject
     # @rbs facts: Facts
-    # @rbs late: Array[Redefined::Definition] -- those that the boot did not run
-    # : (Results::Decisions, Array[Results::Method], Hash[String, String], Hash[String, String], Signatures::Writer, Project | ScarpProject, Facts, Array[Redefined::Definition]) -> Array[NewLines::Written]
-    def read_from_bodies: (Results::Decisions, Array[Results::Method], Hash[String, String], Hash[String, String], Signatures::Writer, Project | ScarpProject, Facts, Array[Redefined::Definition]) -> Array[NewLines::Written]
+    # @rbs late: Reading::Late
+    # : (Results::Decisions, Array[Results::Method], Hash[String, String], Hash[String, String], Signatures::Writer, Project | ScarpProject, Facts, Reading::Late) -> Array[NewLines::Written]
+    def read_from_bodies: (Results::Decisions, Array[Results::Method], Hash[String, String], Hash[String, String], Signatures::Writer, Project | ScarpProject, Facts, Reading::Late) -> Array[NewLines::Written]
 
     # The type that its own body gives each method of a library that the texts
     # name and that nothing else types, whatever a call passes. It is read
@@ -2551,9 +2551,9 @@ module Sigfactory
     # @rbs writer: Signatures::Writer
     # @rbs project: Project | ScarpProject
     # @rbs facts: Facts
-    # @rbs late: Array[Redefined::Definition]
-    # : (Hash[String, String], Hash[String, String], Signatures::Writer, Project | ScarpProject, Facts, Array[Redefined::Definition]) -> Array[Results::Decision]
-    def library_types: (Hash[String, String], Hash[String, String], Signatures::Writer, Project | ScarpProject, Facts, Array[Redefined::Definition]) -> Array[Results::Decision]
+    # @rbs late: Reading::Late
+    # : (Hash[String, String], Hash[String, String], Signatures::Writer, Project | ScarpProject, Facts, Reading::Late) -> Array[Results::Decision]
+    def library_types: (Hash[String, String], Hash[String, String], Signatures::Writer, Project | ScarpProject, Facts, Reading::Late) -> Array[Results::Decision]
 
     # The reader of the bodies with the signatures of the decisions, nil
     # where the booted app gave no answers to read them by.
@@ -2564,10 +2564,10 @@ module Sigfactory
     # @rbs facts: Facts
     # @rbs held: Set[[String, bool, Symbol]]
     # @rbs kept: Set[[String, Symbol]]
-    # @rbs late: Array[Redefined::Definition]
+    # @rbs late: Reading::Late
     # @rbs libraries: bool -- whether it leaves the app's own bodies unread
-    # : (Results::Decisions, Hash[String, String], Signatures::Writer, Project | ScarpProject, Facts, Set[[String, bool, Symbol]], Set[[String, Symbol]], Array[Redefined::Definition], ?libraries: bool) -> Reading::Reader?
-    def bodies_reader: (Results::Decisions, Hash[String, String], Signatures::Writer, Project | ScarpProject, Facts, Set[[ String, bool, Symbol ]], Set[[ String, Symbol ]], Array[Redefined::Definition], ?libraries: bool) -> Reading::Reader?
+    # : (Results::Decisions, Hash[String, String], Signatures::Writer, Project | ScarpProject, Facts, Set[[String, bool, Symbol]], Set[[String, Symbol]], Reading::Late, ?libraries: bool) -> Reading::Reader?
+    def bodies_reader: (Results::Decisions, Hash[String, String], Signatures::Writer, Project | ScarpProject, Facts, Set[[ String, bool, Symbol ]], Set[[ String, Symbol ]], Reading::Late, ?libraries: bool) -> Reading::Reader?
 
     # The decisions with those of the narrower types that bring no new line of
     # a check (NewLines): the block gives what a check says, hints included,

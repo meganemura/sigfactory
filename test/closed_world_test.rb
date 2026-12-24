@@ -269,4 +269,14 @@ end
       assert_includes sets.(texts), "@x", label
     end
   end
+
+  # Each module that goes in later, with what the text shows it goes into.
+  def test_what_a_module_mixed_in_later_goes_into
+    { "class Low\n  include Loud\nend\n" => [%w[Low Loud]], "class Low\n  class << self\n    include Loud\n  end\nend\n" => [%w[Low Loud]],
+      "class Low\n  def go = self.class.include(Loud)\n  def self.gone = include(Loud)\nend\n" => [[nil, "Loud"]], "Shop::Low.prepend(Loud)\n" => [%w[Low Loud]],
+      "Low.class_eval { include Loud }\n" => [[nil, "Loud"]], "Other = Low\nOther.include(Loud)\n" => [[nil, "Loud"]], "class Low\n  def self.go(any) = include(any)\nend\n" => nil }.each do |text, wanted|
+      boot = Sigfactory::ClosedWorld.boot({ "lib/late.rb" => text }, {}, [])
+      assert_equal [wanted], [Sigfactory::ClosedWorld.mixins_later({ "lib/late.rb" => text }, ran: Set.new, held: Set["Low"], boot: boot)&.uniq], text
+    end
+  end
 end

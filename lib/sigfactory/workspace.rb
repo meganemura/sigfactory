@@ -5122,7 +5122,13 @@ module Sigfactory
       bodied = [] #: Array[NewLines::Written]
       unbodied = nil #: Results::Decisions?
       asking = !check.nil? && !plain?
-      decisions = decisions.with(library: library_types(texts, apart, writer, project, facts, late.reject { at_boot.(_1) })) if asking
+      if asking
+        mixed_in = ClosedWorld.mixins_later(every_text, ran: ran(facts), held: booted_names(facts), boot: ClosedWorld.boot(every_text, hooks(facts), Redefined.definitions(every_text)))
+        mixed_in = OtherBodies.carried(every_text, mixed_in) if mixed_in
+        helpers = facts.namespaces.map(&:name).select { writer.viewed?(_1) }.to_set { _1.delete_prefix("::") } unless kept_views
+        ahead_later = Reading::Late.new(late.reject { at_boot.(_1) }, mixins: mixed_in, derived: ClosedWorld.derived(every_text), helpers:)
+        decisions = decisions.with(library: library_types(texts, apart, writer, project, facts, ahead_later))
+      end
       opened = [] #: Array[Results::Result]
       called = [] #: Array[Parameters::Call]
       project.returning_nil(true)
@@ -5499,10 +5505,10 @@ module Sigfactory
           # type a call that the rounds then follow. It stands on their
           # types and they on it, so it is read again until it gives the
           # same.
-          if asking
+          if ahead_later
             unbodied ||= decisions
             stripped = Workspace.unbodied(decisions, bodied)
-            read_now = read_from_bodies(stripped, methods, texts, apart, writer, project, facts, late.reject { at_boot.(_1) })
+            read_now = read_from_bodies(stripped, methods, texts, apart, writer, project, facts, ahead_later)
             if read_now.to_set != bodied.to_set
               bodied = read_now
               last = rounds + ROUNDS
@@ -6669,11 +6675,12 @@ module Sigfactory
     # @rbs writer: Signatures::Writer
     # @rbs project: Project | ScarpProject
     # @rbs facts: Facts
-    # @rbs late: Array[Redefined::Definition] -- those that the boot did not run
-    #: (Results::Decisions, Array[Results::Method], Hash[String, String], Hash[String, String], Signatures::Writer, Project | ScarpProject, Facts, Array[Redefined::Definition]) -> Array[NewLines::Written]
+    # @rbs late: Reading::Late
+    #: (Results::Decisions, Array[Results::Method], Hash[String, String], Hash[String, String], Signatures::Writer, Project | ScarpProject, Facts, Reading::Late) -> Array[NewLines::Written]
     def read_from_bodies(decisions, methods, texts, apart, writer, project, facts, late)
       waiting = ->(reason) { reason.to_s.match?(EXITS_UNTYPED) || reason.to_s.match?(VALUES_UNREAD) } #: ^(String?) -> bool
-      held = decisions.methods.reject { _1.type || waiting.(_1.reason) }.to_set { [_1.owner.delete_prefix("::"), _1.singleton, _1.name.to_sym] } #: Set[[String, bool, Symbol]]
+      # The rounds know more forms of a method that another may answer.
+      held = decisions.methods.reject { _1.type || (waiting.(_1.reason) && !_1.reason.to_s.include?(ReplacedCalls::IN_PLACE)) }.to_set { [_1.owner.delete_prefix("::"), _1.singleton, _1.name.to_sym] } #: Set[[String, bool, Symbol]]
       kept = decisions.variables.reject { _1.type || _1.reason.to_s.match?(WRITTEN_UNTYPED) }.to_set { [_1.owner.delete_prefix("::"), _1.name.to_sym] } #: Set[[String, Symbol]]
       reader = bodies_reader(decisions, texts.merge(apart), writer, project, facts, held, kept, late) or return []
 
@@ -6714,8 +6721,8 @@ module Sigfactory
     # @rbs writer: Signatures::Writer
     # @rbs project: Project | ScarpProject
     # @rbs facts: Facts
-    # @rbs late: Array[Redefined::Definition]
-    #: (Hash[String, String], Hash[String, String], Signatures::Writer, Project | ScarpProject, Facts, Array[Redefined::Definition]) -> Array[Results::Decision]
+    # @rbs late: Reading::Late
+    #: (Hash[String, String], Hash[String, String], Signatures::Writer, Project | ScarpProject, Facts, Reading::Late) -> Array[Results::Decision]
     def library_types(texts, apart, writer, project, facts, late)
       reader = bodies_reader(Results::NONE, texts.merge(apart), writer, project, facts, Set.new, Set.new, late, libraries: true) or return []
       words = [*texts.values, *facts.templates.map { _1.code.to_s }].reduce(Set.new) { |all, text| all.merge(text.gsub(/\w+[?!]?/)) } #: Set[String]
@@ -6740,9 +6747,9 @@ module Sigfactory
     # @rbs facts: Facts
     # @rbs held: Set[[String, bool, Symbol]]
     # @rbs kept: Set[[String, Symbol]]
-    # @rbs late: Array[Redefined::Definition]
+    # @rbs late: Reading::Late
     # @rbs libraries: bool -- whether it leaves the app's own bodies unread
-    #: (Results::Decisions, Hash[String, String], Signatures::Writer, Project | ScarpProject, Facts, Set[[String, bool, Symbol]], Set[[String, Symbol]], Array[Redefined::Definition], ?libraries: bool) -> Reading::Reader?
+    #: (Results::Decisions, Hash[String, String], Signatures::Writer, Project | ScarpProject, Facts, Set[[String, bool, Symbol]], Set[[String, Symbol]], Reading::Late, ?libraries: bool) -> Reading::Reader?
     def bodies_reader(decisions, texts, writer, project, facts, held, kept, late, libraries: false)
       return nil if texts.empty?
 
@@ -6758,11 +6765,11 @@ module Sigfactory
 
       @program = program
       reader = nil #: Reading::Reader?
-      reader = program.reader(env, signatures: signatures, held: held, held_variables: kept) do |entry|
+      reader = program.reader(env, signatures: signatures, held: held, held_variables: kept) do |entry, on|
         classes = reader&.classes
-        next true if libraries && entry.place.is_a?(Array) && (own.include?(entry.place[0]) || entry.place[0].start_with?("#{root}/"))
+        next :late if classes.nil? || late.answers?(entry, on, classes)
 
-        classes.nil? || late.any? { Reading.answers?(_1, entry, classes) }
+        :signed if libraries && entry.place.is_a?(Array) && (own.include?(entry.place[0]) || entry.place[0].start_with?("#{root}/"))
       end
     end
 

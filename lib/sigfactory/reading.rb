@@ -1,14 +1,15 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require_relative "reading/late"
 require_relative "reading/reader"
 
 module Sigfactory
   # Types read from the bodies that the booted app runs, its own and its
   # libraries', where no signature and no contract says what they give.
   # Reading::Reader is the way in; Workspace asks it once the rounds are done,
-  # for what they left untyped. A definition that the boot did not run is
-  # Redefined's to find, and `answers?` says which methods it may replace.
+  # for what they left untyped. What the boot did not run is Redefined's and
+  # ClosedWorld's to find, and Late says which methods it may replace.
   module Reading
     # Where Lookup's answers of the booted app lie. The number is their form's:
     # answers of another form are answers that are not there.
@@ -34,8 +35,8 @@ module Sigfactory
       # @rbs signatures: String -- the folder of the app's signatures
       # @rbs held: Set[[String, bool, Symbol]]
       # @rbs held_variables: Set[[String, Symbol]]
-      # @rbs &replaced: (Entry) -> bool
-      #: (RBS::Environment, signatures: String, ?held: Set[[String, bool, Symbol]], ?held_variables: Set[[String, Symbol]]) { (Entry) -> bool } -> Reader
+      # @rbs &replaced: (Entry, Set[Atom]) -> (:late | :signed)?
+      #: (RBS::Environment, signatures: String, ?held: Set[[String, bool, Symbol]], ?held_variables: Set[[String, Symbol]]) { (Entry, Set[Atom]) -> (:late | :signed)? } -> Reader
       def reader(env, signatures:, held: Set.new, held_variables: Set.new, &replaced)
         Reader.new(@classes, Signed.new(@classes, env, own: signatures), @sources, @writes, held: held, held_variables: held_variables, &replaced)
       end
@@ -48,26 +49,6 @@ module Sigfactory
     def self.open(path, own:, pages: [])
       classes = Classes.load(path) or return nil
       Program.new(classes, own, pages)
-    end
-
-    # Whether a definition that the boot did not run may take the place of
-    # the method, on an object of its class or of one below.
-    # @rbs definition: Redefined::Definition
-    # @rbs entry: Entry
-    # @rbs classes: Classes
-    #: (Redefined::Definition, Entry, Classes) -> bool
-    def self.answers?(definition, entry, classes)
-      names = definition.names
-      return false if names && names.none? { _1 === entry.name.to_s }
-      return false if !definition.singleton.nil? && definition.singleton != entry.itself
-
-      owners = definition.owners
-      return true if owners.nil? || owners.empty?
-
-      owners.any? do |owner|
-        plain = owner.delete_prefix("::")
-        !classes.known?(plain) || plain == entry.owner || classes.ancestors(plain, false).include?(entry.owner) || classes.ancestors(entry.owner, false).include?(plain)
-      end
     end
   end
 end

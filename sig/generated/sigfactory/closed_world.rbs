@@ -223,6 +223,28 @@ module Sigfactory
     # : (Hash[String, String], ran: Set[String], held: Set[String], boot: Boot) -> Set[String]?
     def self.mixed_later: (Hash[String, String], ran: Set[String], held: Set[String], boot: Boot) -> Set[String]?
 
+    # The same with what each module goes into, by its last name too: the
+    # class or module whose body mixes it in, or the constant that the mixer
+    # is called on, and nil where the text does not show which one it is.
+    # @rbs texts: Hash[String, String]
+    # @rbs ran: Set[String]
+    # @rbs held: Set[String]
+    # @rbs boot: Boot
+    # : (Hash[String, String], ran: Set[String], held: Set[String], boot: Boot) -> Array[[String?, String]]?
+    def self.mixins_later: (Hash[String, String], ran: Set[String], held: Set[String], boot: Boot) -> Array[[ String?, String ]]?
+
+    # What each call of the text would mix into, by its last name, where the
+    # text shows it. A call is known by its place: a short text is parsed
+    # anew each time it is asked for.
+    # @rbs text: String
+    # : (String) -> Hash[[Integer, Integer], String]
+    def self.hosts: (String) -> Hash[[ Integer, Integer ], String]
+
+    # The last names of the classes that a text puts below another.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Set[String]
+    def self.derived: (Hash[String, String]) -> Set[String]
+
     # The key of variables_written that says which modules code run after the
     # boot mixes in (mixed_later): their last names, or ANY_MODULE.
     MIXED: String

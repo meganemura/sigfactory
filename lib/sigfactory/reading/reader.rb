@@ -26,6 +26,7 @@ module Sigfactory
       READINGS = 4000 #: Integer
       ROUNDS = 20 #: Integer
       SENDS = Writes::SENDS #: Array[Symbol]
+      RECORD = "ActiveRecord::Base" #: String
       # Calls whose block may run on another object, or later.
       REBINDS = %i[
         new proc lambda send public_send __send__ define_method define_singleton_method instance_exec instance_eval class_exec
@@ -43,7 +44,7 @@ module Sigfactory
       # @rbs @writes: Writes
       # @rbs @held: Set[[String, bool, Symbol]]
       # @rbs @held_variables: Set[[String, Symbol]]
-      # @rbs @replaced: ^(Entry) -> bool
+      # @rbs @replaced: ^(Entry, Set[Atom]) -> (:late | :signed)?
       # @rbs @standard: String
       # @rbs @bodies: Hash[untyped, Body]
       # @rbs @seen: Set[untyped]
@@ -64,8 +65,8 @@ module Sigfactory
       # @rbs held: Set[[String, bool, Symbol]] -- the methods whose body another rule does not trust
       # @rbs held_variables: Set[[String, Symbol]]
       # @rbs standard: String -- the folder of Ruby's own library
-      # @rbs &replaced: (Entry) -> bool -- whether code of the app may put another method in its place
-      #: (Classes, Signed, Sources, Writes, ?held: Set[[String, bool, Symbol]], ?held_variables: Set[[String, Symbol]], ?standard: String) { (Entry) -> bool } -> void
+      # @rbs &replaced: (Entry, Set[Atom]) -> (:late | :signed)? -- why its body is not read on the value: code of the app may put another method in its place, or its signature speaks for it
+      #: (Classes, Signed, Sources, Writes, ?held: Set[[String, bool, Symbol]], ?held_variables: Set[[String, Symbol]], ?standard: String) { (Entry, Set[Atom]) -> (:late | :signed)? } -> void
       def initialize(classes, signed, sources, writes, held: Set.new, held_variables: Set.new, standard: RbConfig::CONFIG["rubylibdir"].to_s, &replaced)
         @classes = classes
         @signed = signed
@@ -170,7 +171,9 @@ module Sigfactory
 
         reached.reduce(Values::NONE) do |all, (entry, atoms)|
           value = run(entry, atoms, given, block)
-          value = @signed.said(atoms, name) || value if value.is_a?(Unknown) && after.nil?
+          # A signature speaks of the method that it was read from, never of
+          # the one that answers in its place.
+          value = @signed.said(atoms, name) || value if value.is_a?(Unknown) && after.nil? && @replaced.call(entry, atoms) != :late
           all = Values.join(all, value)
           return all if all.is_a?(Unknown)
 
@@ -212,8 +215,10 @@ module Sigfactory
         classes.each do |owner, itself|
           entry = @classes.answer(owner, itself, name, after: after)
           if entry.nil?
-            # nil raises on a name it lacks, so nothing comes back from there.
-            next if owner == "NilClass" && !itself && @classes.answer(owner, false, :method_missing)&.owner == "BasicObject"
+            # nil raises on a name it lacks, so nothing comes back from there,
+            # unless code that runs later gives it one.
+            missing = @classes.answer(owner, false, :method_missing) if owner == "NilClass" && !itself
+            next if missing && missing.owner == "BasicObject" && [missing, missing.with(name: name)].none? { @replaced.call(_1, Set[atom]) }
 
             return Values.unknown("no method #{name} on #{owner}")
           end
@@ -230,7 +235,7 @@ module Sigfactory
       # @rbs block: Block | :any | nil
       #: (Entry, Set[Atom], Given?, (Block | :any)?) -> (Unknown | Set[Atom])
       def run(entry, on, given, block)
-        return Values.unknown("code of the app may answer #{entry.name} in place of #{entry.owner}'s") if @replaced.call(entry)
+        return Values.unknown("code of the app may answer #{entry.name} in place of #{entry.owner}'s") if @replaced.call(entry, on)
         return made(on) if entry.name == :new && !textual?(entry) && (entry.owner == "Class" && !entry.itself || entry.owner == "String" && entry.itself)
 
         unless textual?(entry)
@@ -266,12 +271,15 @@ module Sigfactory
       end
       private :standard?
 
-      # The objects that `new` makes: of each class below too.
+      # The objects that `new` makes: of each class below too. A record has no
+      # row yet, and what the signatures say of one that has does not hold.
       # @rbs on: Set[Atom]
       #: (Set[Atom]) -> (Unknown | Set[Atom])
       def made(on)
         found = on.select(&:itself).map { _1.with(itself: false) }.to_set.freeze
-        found.size == on.size ? found : Values.unknown("new of any class")
+        return Values.unknown("new of any class") unless found.size == on.size
+
+        found.any? { @classes.ancestors(_1.name, false).include?(RECORD) } ? Values.unknown("a record with no row") : found
       end
       private :made
 
@@ -365,6 +373,7 @@ module Sigfactory
         # The text of such a writer need not show the name.
         return Values.unknown("#{name} has a writer") if line.any? { @classes.writer?(_1, name) }
         return Values.unknown("a loader may write #{name}") if @writes.revived?
+        return Values.unknown("a library may write #{name} by a name of the app's") if @writes.handed?(name, line)
 
         found = @writes.of(name).reduce(Values::NONE) do |all, site|
           next all unless site.on.nil? || line.include?(site.on)

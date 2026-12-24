@@ -99,6 +99,9 @@ module Sigfactory
 
       @code: Array[[ Site, String ]]
 
+      # the classes whose text writes a computed name on self in a block
+      @handed: Set[String]
+
       @indexed: bool
 
       # @rbs classes: Classes
@@ -113,6 +116,14 @@ module Sigfactory
       # @rbs name: Symbol
       # : (Symbol) -> Array[Site]
       def of: (Symbol) -> Array[Site]
+
+      # Whether a class of the line writes on its objects by names that come
+      # from elsewhere, as a view does with what a controller assigns, and the
+      # app spells this one.
+      # @rbs name: Symbol
+      # @rbs line: Set[String]
+      # : (Symbol, Set[String]) -> bool
+      def handed?: (Symbol, Set[String]) -> bool
 
       # Whether the texts build an object of the class with no initialize.
       # @rbs name: String

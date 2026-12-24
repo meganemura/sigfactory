@@ -20,6 +20,8 @@ module Sigfactory
 
       SENDS: Array[Symbol]
 
+      RECORD: String
+
       # Calls whose block may run on another object, or later.
       REBINDS: Array[Symbol]
 
@@ -36,7 +38,7 @@ module Sigfactory
 
       @standard: String
 
-      @replaced: ^(Entry) -> bool
+      @replaced: ^(Entry, Set[Atom]) -> (:late | :signed)?
 
       @held_variables: Set[[ String, Symbol ]]
 
@@ -79,9 +81,9 @@ module Sigfactory
       # @rbs held: Set[[String, bool, Symbol]] -- the methods whose body another rule does not trust
       # @rbs held_variables: Set[[String, Symbol]]
       # @rbs standard: String -- the folder of Ruby's own library
-      # @rbs &replaced: (Entry) -> bool -- whether code of the app may put another method in its place
-      # : (Classes, Signed, Sources, Writes, ?held: Set[[String, bool, Symbol]], ?held_variables: Set[[String, Symbol]], ?standard: String) { (Entry) -> bool } -> void
-      def initialize: (Classes, Signed, Sources, Writes, ?held: Set[[ String, bool, Symbol ]], ?held_variables: Set[[ String, Symbol ]], ?standard: String) { (Entry) -> bool } -> void
+      # @rbs &replaced: (Entry, Set[Atom]) -> (:late | :signed)? -- why its body is not read on the value: code of the app may put another method in its place, or its signature speaks for it
+      # : (Classes, Signed, Sources, Writes, ?held: Set[[String, bool, Symbol]], ?held_variables: Set[[String, Symbol]], ?standard: String) { (Entry, Set[Atom]) -> (:late | :signed)? } -> void
+      def initialize: (Classes, Signed, Sources, Writes, ?held: Set[[ String, bool, Symbol ]], ?held_variables: Set[[ String, Symbol ]], ?standard: String) { (Entry, Set[Atom]) -> (:late | :signed)? } -> void
 
       # What the method gives on an object of the class, or on the class
       # itself, whatever it is called with.
@@ -149,7 +151,8 @@ module Sigfactory
       # : (Entry) -> bool
       def standard?: (Entry) -> bool
 
-      # The objects that `new` makes: of each class below too.
+      # The objects that `new` makes: of each class below too. A record has no
+      # row yet, and what the signatures say of one that has does not hold.
       # @rbs on: Set[Atom]
       # : (Set[Atom]) -> (Unknown | Set[Atom])
       def made: (Set[Atom]) -> (Unknown | Set[Atom])

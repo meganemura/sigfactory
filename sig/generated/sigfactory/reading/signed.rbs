@@ -25,6 +25,10 @@ module Sigfactory
       # Two of these answer alike: RBS writes a method of all objects at one.
       EVERY: Array[String]
 
+      # What the signatures of a model add to one that has no row, whose
+      # readers may give nil.
+      UNSAVED: Symbol
+
       # How many aliases of aliases are read.
       DEEP: Integer
 

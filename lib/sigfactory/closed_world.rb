@@ -310,12 +310,24 @@ module Sigfactory
     # @rbs held: Set[String]
     # @rbs boot: Boot
     #: (Hash[String, String], ran: Set[String], held: Set[String], boot: Boot) -> Set[String]?
-    def self.mixed_later(texts, ran:, held:, boot:)
+    def self.mixed_later(texts, ran:, held:, boot:) = mixins_later(texts, ran:, held:, boot:)&.to_set(&:last)
+
+    # The same with what each module goes into, by its last name too: the
+    # class or module whose body mixes it in, or the constant that the mixer
+    # is called on, and nil where the text does not show which one it is.
+    # @rbs texts: Hash[String, String]
+    # @rbs ran: Set[String]
+    # @rbs held: Set[String]
+    # @rbs boot: Boot
+    #: (Hash[String, String], ran: Set[String], held: Set[String], boot: Boot) -> Array[[String?, String]]?
+    def self.mixins_later(texts, ran:, held:, boot:)
       found = Set.new #: Set[String]
+      into = Set.new #: Set[[String?, String]]
       once = Set.new #: Set[String]
       texts.each do |path, text|
         next unless text.match?(/\b(?:#{MIXERS.join("|")})\b/)
 
+        hosts = nil #: Hash[[Integer, Integer], String]?
         calls(path, text, held: (held unless ran.include?(path)), boot:).each do |node, own, later|
           next if own
 
@@ -323,14 +335,61 @@ module Sigfactory
             constant = each.is_a?(Prism::ConstantReadNode) || each.is_a?(Prism::ConstantPathNode)
             return nil unless constant || (!later && one_module?(each, boot, each.is_a?(Prism::LocalVariableReadNode) ? locals(text) : {}))
 
-            (later ? found : once) << each.slice.split("::").last.to_s if constant && each
+            next unless constant && each
+
+            name = each.slice.split("::").last.to_s
+            (later ? found : once) << name
+            into << [(hosts ||= hosts(text))[[node.location.start_offset, node.location.end_offset]], name] if later
           end
         end
       end
       naming = texts.each_value.select { |text| found.any? { text.include?(_1) } }
       return nil if naming.any? { |text| Outline.constant_writes(text).any? { found.include?(_1.to_s) } }
 
-      found unless once.any? && swapped?(texts, once, boot)
+      return nil if once.any? && swapped?(texts, once, boot)
+
+      renamed = into.empty? ? Set.new : texts.each_value.flat_map { Outline.constant_writes(_1) }.to_set(&:to_s) #: Set[String]
+      into.map { |host, name| [(host unless renamed.include?(host.to_s)), name] }
+    end
+
+    # What each call of the text would mix into, by its last name, where the
+    # text shows it. A call is known by its place: a short text is parsed
+    # anew each time it is asked for.
+    # @rbs text: String
+    #: (String) -> Hash[[Integer, Integer], String]
+    def self.hosts(text)
+      found = {} #: Hash[[Integer, Integer], String]
+      pending = [[Trees.of(text).value, nil]] #: Array[[Prism::Node, String?]]
+      until pending.empty?
+        node, around = pending.pop || break
+        case node
+        when Prism::ClassNode, Prism::ModuleNode then around = node.name.to_s
+        when Prism::SingletonClassNode then around = nil unless node.expression.is_a?(Prism::SelfNode)
+        when Prism::DefNode, Prism::BlockNode, Prism::LambdaNode then around = nil
+        when Prism::CallNode
+          receiver = node.receiver
+          host = receiver.nil? || receiver.is_a?(Prism::SelfNode) ? around : (receiver.name.to_s if receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode))
+          found[[node.location.start_offset, node.location.end_offset]] = host if host && !%i[append_features prepend_features extend_object].include?(node.name)
+        end
+        node.compact_child_nodes.each { pending << [_1, around] }
+      end
+      found
+    end
+    private_class_method :hosts
+
+    # The last names of the classes that a text puts below another.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Set[String]
+    def self.derived(texts)
+      found = Set.new #: Set[String]
+      texts.each_value do |text|
+        pending = [Trees.of(text).value] #: Array[Prism::Node]
+        while (node = pending.pop)
+          found << node.name.to_s if node.is_a?(Prism::ClassNode) && node.superclass
+          pending.concat(node.compact_child_nodes)
+        end
+      end
+      found
     end
 
     # The key of variables_written that says which modules code run after the
