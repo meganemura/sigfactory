@@ -23,7 +23,7 @@ class CoverageHistoryTest < Minitest::Test
     end
   end
 
-  # Each build's samples kept in turn, as the workflow does.
+  # Each run's samples kept in turn, as the workflow does.
   def history(*builds)
     Dir.mktmpdir do |folder|
       builds.each { keep(folder, _1) }
@@ -49,22 +49,29 @@ class CoverageHistoryTest < Minitest::Test
     refute_includes text, "default"
   end
 
+  def test_versions_and_costs_are_kept_and_only_as_such
+    given = sample("a", "2026-12-20T01:00:00Z").merge("versions" => { "ruby" => "3.4.10", "rails" => "<b>", "other" => "1.0" },
+                                                      "init_cost" => { "seconds" => 30.2, "peak_kib" => 5, "more" => 1 })
+    row = JSON.parse(history({ "lobsters" => given }))
+
+    assert_equal({ "ruby" => "3.4.10" }, row["versions"])
+    assert_equal({ "seconds" => 30.2, "peak_kib" => 5 }, row["init_cost"])
+  end
+
   # Lobsters was cut off twice on 2026-12-24, and the sum of the four apps
   # went off the page with it.
-  def test_an_app_that_this_build_did_not_measure_shows_its_last_whole_sample
+  def test_each_app_shows_its_last_whole_sample_with_its_commit
     count = { "typed" => 5, "interface" => 2, "void" => 1, "total" => 10 }
-    whole = %w[off on interfaces forms].to_h { [_1, { "total" => count }] }
-    row = ->(sha, settings) { JSON.generate({ "target" => "lobsters", "at" => "2026-12-23T22:56:06Z", "sha" => sha * 40, "pin" => "d" * 40, "files" => 1 }.merge(settings)) }
-    coverage = [row.("a", whole), row.("b", whole), row.("c", whole.except("forms"))].join("\n")
-    now = Dashboard::APPS.drop(1).to_h { [_1, { "sha" => "e" * 40, "body" => { "total" => count }, "forms" => { "total" => count } }] }
+    whole = %w[off on forms].to_h { [_1, { "total" => count }] }
+    row = ->(app, sha, settings) { JSON.generate({ "target" => app, "at" => "2026-12-23T22:56:06Z", "sha" => sha * 40, "pin" => "d" * 40, "files" => 1 }.merge(settings)) }
+    coverage = [row.("lobsters", "a", whole), row.("lobsters", "b", whole), *Dashboard::APPS.map { row.(_1, "c", _1 == "lobsters" ? whole.except("forms") : whole) }].join("\n")
 
-    samples = Dashboard.with_kept(now, coverage)
+    samples = Dashboard.samples(coverage)
     cards = Dashboard.typed_cards(samples)
-    assert_equal "b" * 40, samples.dig("lobsters", "sha"), "the last sample with every setting"
+    assert_equal %w[b c c c].map { _1 * 40 }, Dashboard::APPS.map { samples.dig(_1, "sha") }, "the last sample with every setting"
     assert_includes cards, "28 of 40"
-    assert_equal 1, cards.scan(/The numbers of Lobsters \(.*?\) are from an earlier build/).size, "for the one app alone"
-    assert_includes Dashboard.generation_table(samples, "default"), "Measured in an earlier build"
-    assert_equal now, Dashboard.with_kept(now, ""), "an app never measured stays out"
+    assert_match(/last whole measurement: Lobsters \(.*?bbbbbbbb.*?\), CodeTriage \(.*?cccccccc/, cards)
+    assert_empty Dashboard.samples(""), "an app never measured stays out"
   end
 
   def test_the_share_with_a_type_leads_with_its_parts_and_a_missing_app_leaves_no_sum

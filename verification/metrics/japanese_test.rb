@@ -44,7 +44,7 @@ class JapaneseTest < Minitest::Test
   def samples
     whole = { "at" => "2026-12-14T01:00:00Z", "sha" => "b" * 40, "pin" => "c" * 40, "default" => counts(5), "body" => counts(9), "forms" => counts(12),
               "versions" => { "ruby" => "3.4.10", "rails" => "8.1.4", "rbs" => "4.3.0" }, "init_cost" => { "seconds" => 30.2, "peak_kib" => 500_000 } }
-    { "lobsters" => whole, "codetriage" => whole.merge("kept" => true), "campfire" => whole.merge("body" => nil), "writebook" => whole.merge("default" => counts(5, partial: true)) }
+    { "lobsters" => whole, "codetriage" => whole, "campfire" => whole.merge("body" => nil), "writebook" => whole.merge("default" => counts(5, partial: true)) }
   end
 
   def history
