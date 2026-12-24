@@ -85,7 +85,7 @@ facts とアプリ自身の RBS ファイルから `sig/sigfactory/` を生成�
 型を付けたメソッド・変数・引数の件数と、繰り返した回数を 1 行で出力します。
 推論結果は `.sigfactory/results.json` に保存されるため、入力が変わっていなければ再計算しません。
 詳しくは [メソッドの本体から結果の型を書く](../signatures/README.ja.md#メソッドの本体から結果の型を書く) を参照してください。
-`SIGFACTORY_INTERFACES=1` を指定すると、未解決のまま残った引数に [本体が必要とするメソッドの interface](../signatures/README.ja.md#本体が必要とするメソッドの-interface-を引数につける) を付けます。
+そのあと、未解決のまま残った引数に [本体が必要とするメソッドの interface](../signatures/README.ja.md#本体が必要とするメソッドの-interface-を引数につける) を付けます。
 そのために、同じファイルをさらに数回検査します。
 インターフェースが付いた引数の数、[Active Record が受け取るクラス](../signatures/README.ja.md#active-record-が受け取るクラス) が付いた引数の数、[渡した先が受け取る型](../signatures/README.ja.md#渡した先が受け取る型) が付いた引数の数、どんな値でも受け入れる引数の数も併せて出力します。
 メソッドがインスタンス変数に代入した引数についても、[変数を経由した読み取りを追跡します](../signatures/README.ja.md#インスタンス変数に入れた値)。
@@ -229,6 +229,15 @@ sigfactory が `untyped` のまま残した箇所、その理由、アプリ側�
 `--all` を付けると 1 項目ずつ表示します。
 `--json` を付けると 1 項目につき 1 オブジェクトを出力し、`owner`、`subject`、`reason`、`fix` を含みます。
 
+interface だけが付き、クラスが決まらない引数は `untyped` ではありません。
+アプリの `untyped` の項目の後に、interface 名とクラスが決まらない理由を 1 行ずつ表示します。
+
+```
+Greeting parameter person of method heading has an interface alone, ::Sigfactory::_Needs_name, since its class is not known: the value passed at app/models/greeting.rb:10 is untyped
+```
+
+`--json` ではこれらを最後に、`owner`、`subject`、`interface`、`reason` を持つオブジェクトとして出力します。
+
 ## `sigfactory assumed [--json] [PATH ...]`
 
 `check` が前提を置いて通した箇所を一覧表示します。
@@ -313,7 +322,7 @@ Verified coverage: N/A (no verification evidence at .sigfactory/verified-methods
 メソッドのリネームツールが、型検査器がファイルをそのまま読まない箇所でも呼び出し先のメソッドを把握できるようにするためのコマンドです。
 `DIR` 内のパスは、アプリのルートからの相対パスでファイルを指します。
 
-- `templates.json`: `{"version": 1, "templates": [...], "forwards": {...}, "noted": [...]}`。
+- `templates.json`: `{"version": 1, "templates": [...], "forwards": {...}, "noted": [...], "apart": {...}}`。
   各テンプレートには `path` と `handler` があり、ハンドラが生成した Ruby ファイル `compiled`（`<path>.rb`）か、描画なしでは Ruby に変換できなかった理由 `reason` のいずれかが入ります。
   `forwards` は、`helper_method` によってビュークラスが代理で宣言するメソッドと、実際の定義元のメソッドとの対応表です。
 - コンパイルしたテンプレートごとに Ruby ファイルが 1 つ生成されます。
@@ -326,6 +335,13 @@ Verified coverage: N/A (no verification evidence at .sigfactory/verified-methods
   `def x = value` 内に注釈が必要な場合は、`def x ; value` と書き換えたうえで `end;` を次の行の空白に配置します。
   元ファイルに直接型検査器をかけるツールはこれらの注釈を読めないため、注釈があって初めて解決できる呼び出しが見えなくなります。
   出力された本文は、元ファイルの SHA-256 が `original` と一致しているあいだだけ使ってください。
+- `apart` は、レシーバの型がわからなくても、アプリのコントローラのインスタンスメソッドには届かない呼び出しの一覧です。
+  これにより、`@hat.update` のような呼び出しがアクション `update` のリネームを妨げなくなります。
+  `read` は、一覧の作成時に読んだ各ファイルの SHA-256 です。
+  `rows` の各行には、対象のコントローラと、コントローラだけが取り込むモジュール（`owners`）、メソッド名とパスごとの呼び出しの行番号と 0 から数えた列番号（`calls`）、前提とする文（`assumes`）が入ります。
+  前提は、gem がコントローラを別の名前でアプリに渡さないことです。
+  証明ではないため、この一覧を使うツールは前提の文を表示する必要があります。
+  アプリ自身がコントローラを他へ渡す場合や、`Marshal.load` のようにデータから任意のオブジェクトを作れる場合は、一覧が空になります。
 - `calls.json`: `{"version": 1, "files": [...]}`。
   `check` と同じシグネチャを用いて、型検査器がコンパイル済みファイルと注釈付き本文から検出した呼び出しの一覧です。
   各呼び出しには位置と種類が記録され、型が付いた呼び出しには解決先の宣言が含まれます。

@@ -3,7 +3,7 @@
 
 require "prism"
 require "set"
-require_relative "literal_names"
+require_relative "names/literal_names"
 require_relative "loaders"
 require_relative "outline"
 
@@ -126,21 +126,45 @@ module Sigfactory
     #: (Prism::Node) -> bool
     def struct?(node) = (node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)) && node.name == :OpenStruct
 
-    # The variables that every text gives only a new Hash or Array.
+    # The variables and constants that every text gives only a new Hash or
+    # Array, and ENV, which is Ruby's own, where no text gives it anything.
     #: () -> Set[Symbol]
     def collections
-      plain = Set.new #: Set[Symbol]
+      plain = Set[:ENV] #: Set[Symbol]
       other = Set.new #: Set[Symbol]
       @trees.each_value do |nodes|
         nodes.each do |node|
           case node
-          when Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode then (collection?(node.value) ? plain : other) << node.name
-          when Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableTargetNode then other << node.name
+          when Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode, Prism::ConstantWriteNode then (collection?(node.value) ? plain : other) << node.name
+          when Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableTargetNode,
+               Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantOperatorWriteNode, Prism::ConstantTargetNode then other << node.name
+          when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode, Prism::ConstantPathOperatorWriteNode then node.target.name&.then { other << _1 }
+          when Prism::ConstantPathTargetNode then node.name&.then { other << _1 }
+          when Prism::ClassNode, Prism::ModuleNode then other << node.name
+          # `const_set(:ENV, made)` gives a constant by its name.
+          when Prism::SymbolNode, Prism::StringNode then (name = node.unescaped).valid_encoding? && name.match?(/\A[[:upper:]][[:word:]]*\z/) && other << name.to_sym
           else (name = KeptObjects.written(node)) && other << name
           end
         end
       end
       plain - other
+    end
+
+    # Whether every text leaves `ENV` as Ruby made it, by a write of the
+    # constant or by its name, as `stub_const("ENV", double)` spells it.
+    #: () -> bool
+    def ruby?
+      @trees.each_value.none? do |nodes|
+        nodes.any? do |node|
+          case node
+          when Prism::StringNode, Prism::SymbolNode then node.unescaped == "ENV"
+          when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantOperatorWriteNode,
+               Prism::ConstantTargetNode, Prism::ConstantPathTargetNode, Prism::ConstantPathNode, Prism::ClassNode, Prism::ModuleNode
+            node.name == :ENV
+          else false
+          end
+        end
+      end
     end
 
     # @rbs node: Prism::Node
@@ -184,12 +208,14 @@ module Sigfactory
     end
 
     # Whether an object is a Hash or an Array for sure: a variable that is
-    # given nothing else, or the hash that the block of Hash.new is given.
+    # given nothing else, or the hash that the block of Hash.new is given. So
+    # is `ENV`, unless a text gives the name another object.
     # @rbs node: Prism::Node?
     # @rbs nodes: Array[Prism::Node]
     #: (Prism::Node?, Array[Prism::Node]) -> bool
     def own?(node, nodes)
       case node
+      when Prism::ConstantReadNode then @names.include?(node.name) || (node.name == :ENV && ruby?)
       when Prism::InstanceVariableReadNode then @names.include?(node.name)
       when Prism::LocalVariableReadNode
         return true if @names.include?(node.name)

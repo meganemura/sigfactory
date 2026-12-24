@@ -23,7 +23,7 @@ class GraphqlArgumentsTest < Minitest::Test
 
   # The gem writes for each scalar what the contract holds it to.
   def test_the_types_are_the_ones_the_gem_reads
-    require_relative "../../../../../lib/sigfactory/graphql_arguments"
+    require_relative "../../../../../lib/sigfactory/booted/graphql_arguments"
     Sigfactory::GraphqlArguments::GIVES.each do |klass, type|
       seen = Contracts::GraphqlArguments::CASTS.fetch(klass.delete_prefix("GraphQL::Types::"))
       assert_equal seen, type == "bool" ? %w[FalseClass TrueClass] : [type.delete_prefix("::")], klass

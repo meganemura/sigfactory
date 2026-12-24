@@ -36,13 +36,14 @@ module Sigfactory
     # argument, or an enumerator, so a `next` in their block changes no
     # type. Active Record's batches return nil with a block, as the shipped
     # contract types them and as the method is untyped where it does not
-    # stand. A method an app defines under one of these names gets an
+    # stand. Rake runs a task's block and drops what it gives.
+    # A method an app defines under one of these names gets an
     # untyped skeleton, whose block the checker does not solve either.
     IGNORED = %i[each each_with_index each_with_object reverse_each each_pair each_key each_value each_char
                  select filter find_all reject find detect find_index any? all? none? one? count partition
                  take_while drop_while min_by max_by sort_by uniq select! filter! reject! delete_if keep_if
                  each_line each_byte each_slice each_cons times upto downto step tap
-                 find_each find_in_batches in_batches].to_set.freeze #: Set[Symbol]
+                 find_each find_in_batches in_batches task].to_set.freeze #: Set[Symbol]
 
     # The methods that drop the nil their block gives, as filter_map's
     # signature says (`U | nil | false` in, `Array[U]` out): a bare `next`
@@ -53,7 +54,7 @@ module Sigfactory
     # variable: what the checker reports a type for at the node's first line.
     CARRIERS = [Prism::CallNode, Prism::YieldNode, Prism::SuperNode, Prism::ForwardingSuperNode, Prism::InstanceVariableWriteNode,
                 Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableOrWriteNode,
-                Prism::InstanceVariableAndWriteNode].freeze #: Array[singleton(Prism::Node)]
+                Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableTargetNode].freeze #: Array[singleton(Prism::Node)]
 
     # What the text holds: the reason for each def, by its first line, and
     # the lines of the calls and writes in the defs and bodies that hold

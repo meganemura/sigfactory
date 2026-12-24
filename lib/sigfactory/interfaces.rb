@@ -9,6 +9,7 @@ require_relative "interface_flags"
 require_relative "needs"
 require_relative "parameters"
 require_relative "results"
+require_relative "trees"
 
 module Sigfactory
   # The parameters whose class nothing settles, each with an interface of
@@ -75,6 +76,15 @@ module Sigfactory
       :line, #: Integer
       :reason, #: String?
       :kept #: bool
+    )
+
+    # A parameter that is counted with an interface alone, as `sigfactory
+    # untyped` lists it: the type it has, and why no class is known.
+    Alone = Data.define(
+      :owner, #: String
+      :subject, #: String
+      :interface, #: String
+      :reason #: String
     )
 
     # The reason of a parameter that no type is missing for (AnyValue), and
@@ -163,7 +173,11 @@ module Sigfactory
     #: (Array[Decision]) -> Hash[Array[String], String]
     def self.names(decisions)
       taken = {} #: Hash[String, Integer]
-      decisions.flat_map { |each| [each.asks, *each.given.map(&:asks)] }.map { _1 - taken(_1) }.reject(&:empty?).uniq.sort.to_h do |asks|
+      ways = decisions.flat_map { |each| [each.asks, *each.given.map(&:asks)] }
+      # A library that takes a class or what answers one method has no name
+      # for the second, so its row uses the one that is given here.
+      single = ways.flatten.flat_map { |ask| ask.scan(/::#{NAMESPACE}::#{PREFIX}([a-z]\w*)/).map { |found| [found.fetch(0).to_s] } }
+      (ways.map { _1 - taken(_1) } + single).reject(&:empty?).uniq.sort.to_h do |asks|
         words = asks.first(SPELLED).map { word(_1) }
         words << "#{asks.size - SPELLED}_more" if asks.size > SPELLED
         name = "#{PREFIX}#{words.join("_and_")}"
@@ -232,6 +246,23 @@ module Sigfactory
     # @rbs decision: Decision
     #: (Decision) -> bool
     def self.handed_on?(decision) = at_every_call?(decision) && !taken?(decision) && ways(decision).all? { |asks| taken(asks).any? { wanted?(_1) || classes?(_1) } }
+
+    # Every parameter that is counted with an interface alone. One that takes
+    # a type with a flag and another without has both. The reason says why no
+    # class is known, without the end that calls the parameter untyped.
+    # @rbs decisions: Results::Decisions
+    #: (Results::Decisions) -> Array[Alone]
+    def self.alone(decisions)
+      names = names(decisions.interfaces)
+      reasons = decisions.parameters.to_h { [[_1.owner, _1.method, _1.parameter], _1.reason] } #: Hash[[String, String, String], String?]
+      decisions.interfaces.filter_map do |decision|
+        next if !at_every_call?(decision) || taken?(decision) || handed_on?(decision)
+
+        reason = reasons.fetch([decision.owner, decision.method, decision.parameter], nil) or next
+        types = ways(decision).filter_map { spelled(_1, decision.passes, decision.body, names) }.uniq
+        Alone.new(owner: decision.owner.delete_prefix("::"), subject: "parameter #{decision.parameter} of method #{decision.method}", interface: types.join(" or "), reason: reason.sub(/, so sigfactory leaves (?:it|its parameters) untyped\z/, ""))
+      end.sort_by { [_1.owner, _1.subject] }
+    end
 
     # Whether a type names classes and no interface.
     # @rbs type: String
@@ -382,15 +413,22 @@ module Sigfactory
     #: (String) -> String
     def self.spell(name) = name.match?(/\A[A-Za-z_]\w*[?!=]?\z/) && !%w[self self? self!].include?(name) ? name : "`#{name}`"
 
+    # The class of a literal, by the name that the checkers give its node.
+    LITERALS = { "int" => "::Integer", "float" => "::Float", "str" => "::String", "dstr" => "::String", "sym" => "::Symbol", "dsym" => "::Symbol" }.freeze #: Hash[String, String]
+
     # The calls as they are with no interface: one on a value known only by
     # what is asked of it names no method of the app, and a value of such a
-    # type is untyped to whoever takes it.
+    # type is untyped to whoever takes it. A literal keeps its own class: the
+    # checker gives it the type of the parameter that it stands for.
     # @rbs calls: Array[Parameters::Call]
     #: (Array[Parameters::Call]) -> Array[Parameters::Call]
     def self.unsettled(calls)
       mark = "::#{NAMESPACE}::#{PREFIX}"
       plain = ->(type) { type.include?(mark) ? "untyped" : type } #: ^(String) -> String
       calls.map do |call|
+        if call.arguments.any? { |node, type| LITERALS.key?(node) && (type == "top" || type.include?(mark)) }
+          call = call.with(arguments: call.arguments.map { |node, type| [node, type == "top" || type.include?(mark) ? LITERALS.fetch(node, type) : type] })
+        end
         next call unless [call.receiver_type, *call.reached, *call.arguments.map(&:last), *call.keywords.values].any? { _1.to_s.include?(mark) }
 
         call = call.with(kind: "untyped", receiver_type: "untyped", reached: []) if call.receiver_type.to_s.include?(mark)
@@ -633,7 +671,7 @@ module Sigfactory
     #: (String) -> Array[String]
     def self.handed_on(text)
       found = [] #: Array[String]
-      queue = [[Prism.parse(text).value, true]] #: Array[[Prism::node, bool]]
+      queue = [[Trees.of(text).value, true]] #: Array[[Prism::node, bool]]
       while (entry = queue.pop)
         node, takes = entry
         spelled = Outline.spelled(node)
@@ -666,7 +704,7 @@ module Sigfactory
     # @rbs text: String
     #: (String) -> bool
     def self.rollbacks_in_sight?(text)
-      queue = [[Prism.parse(text).value, false, false]] #: Array[[Prism::node, bool, bool]]
+      queue = [[Trees.of(text).value, false, false]] #: Array[[Prism::node, bool, bool]]
       while (entry = queue.pop)
         node, within, raised = entry
         case node
@@ -895,7 +933,7 @@ module Sigfactory
     def self.mixed_names(texts)
       found = Set.new #: Set[String]
       texts.each_value do |text|
-        queue = [[Prism.parse(text).value, false]] #: Array[[Prism::node, bool]]
+        queue = [[Trees.of(text).value, false]] #: Array[[Prism::node, bool]]
         while (entry = queue.pop)
           node, loose = entry
           case node

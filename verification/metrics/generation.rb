@@ -36,6 +36,20 @@ module Dashboard
     "<strong>#{format('%.2f%%', 100.0 * found.all / found.total)}</strong><span>#{found.all} / #{found.total}</span>#{parts.join}"
   end
 
+  # The patch an app is measured with, and why. Said only from the first
+  # sample that has it, since the numbers before it are of the plain app.
+  def self.patch_said(samples)
+    return "" unless samples.dig("lobsters", "patch")
+
+    "<p class=\"note\">Lobsters is measured with <a href=\"#{patch_url('lobsters', samples.dig('lobsters', 'sha'))}\">one line changed</a>. " \
+      "Its task that loads a database dump calls <code>YAML.load_stream</code>, which can build an object of any class with any values inside. " \
+      "Because of that one line, every instance variable of the app would stay <code>untyped</code>. " \
+      "The patch calls <code>YAML.safe_load_stream</code> with the classes the dump needs. " \
+      "sigfactory never assumes what a file holds: <code>sigfactory untyped</code> names such a line, and the types come once the app changes it.</p>"
+  end
+
+  def self.patch_url(app, sha) = "#{REPOSITORY}/blob/#{sha.to_s[/\A\h{40}\z/] || 'main'}/verification/targets/#{app}.patch"
+
   def self.generation_table(samples, setting)
     rows = APPS.map do |app|
       sample = samples[app]
@@ -53,6 +67,7 @@ module Dashboard
       end
       pin = sample["pin"].to_s[/\A[0-9a-f]{40}\z/]
       source = pin && %(<a href="https://github.com/#{SOURCES.fetch(app)}/commit/#{pin}"><code>#{pin[0, 8]}</code></a>)
+      source = "#{source} · <a href=\"#{patch_url(app, sample['sha'])}\">one line patched</a>" if sample["patch"]
       stamp = "<br>#{h(sample['at'])} · #{revision(sample['sha'])}"
       "<tr><th scope=\"row\">#{NAMES.fetch(app)} #{source}<br><small>#{status}#{stamp}</small></th>#{cells.join}</tr>"
     end
@@ -60,6 +75,15 @@ module Dashboard
       <div class="wide"><table class="applications generation"><thead><tr><th>App · revision</th>
       #{COLUMNS.map { "<th>#{_1}</th>" }.join}</tr></thead><tbody>#{rows.join}</tbody></table></div>
     HTML
+  end
+
+  # The last whole sample of each app in generation.jsonl. One that was cut
+  # off has no "forms", and with it one slow app would take the sum of the
+  # four off the page. The apps can stand on different commits, so each
+  # place that shows a number names its commit.
+  def self.samples(coverage)
+    whole = coverage.each_line.reject { _1.strip.empty? }.map { JSON.parse(_1) }.select { _1.key?("forms") }
+    whole.to_h { |row| [row["target"], row.except("off", "on").merge("default" => row["off"], "body" => row["on"])] }.slice(*APPS)
   end
 
   # The share of places with a type, which comes first: the goal is 100%.
@@ -78,7 +102,14 @@ module Dashboard
       rows = counts.map { |app, found| "<li>#{typed_row(NAMES.fetch(app), found)}</li>" }
       %(<article><h4>#{title}</h4><p class="note">#{note}</p>#{typed_whole(whole)}<ul>#{rows.join}</ul></article>)
     end
-    %(<div class="shares">#{cards.join}</div>)
+    %(<div class="shares">#{cards.join}</div>#{measured_note(samples)})
+  end
+
+  def self.measured_note(samples)
+    return "" if samples.empty?
+
+    said = samples.map { |app, sample| "#{NAMES.fetch(app)} (#{revision(sample['sha'])})" }
+    %(<p class="note">The numbers of each app are from its last whole measurement: #{said.join(", ")}.</p>)
   end
 
   # One app that did not count `void` apart leaves the sum without it too.
@@ -175,6 +206,7 @@ module Dashboard
         <h3 id="typed">Places with a type</h3>
         <p><strong>Higher is better, and the goal is 100%.</strong> A place is a method's result, a parameter, or an instance variable of the app. In the empty part of each bar the signature still says <code>untyped</code>.</p>
         #{typed_cards(samples)}
+        #{patch_said(samples)}
         <p class="note">Class or value also counts a parameter shown to take any value (<code>top</code>). An interface names only the methods a value needs. <code>void</code> says that no caller reads the result.</p>
         <h3 id="defaults">With the defaults</h3>
         #{generation_table(samples, "default")}
@@ -182,16 +214,13 @@ module Dashboard
         <p><strong>Calls count separately.</strong> Call coverage divides typed calls by all typed, untyped and error calls. A partial check may miss calls. Rails can type a query even when your own method has an unknown return type.</p>
         #{%(<details class="trend"><summary>Runtime and gem versions</summary><p>Single CI runs on Linux. Wall time includes Bundler startup. Peak RSS is the largest resident set reported by GNU time across processes, without adding concurrent workers.</p><ul>#{environment.join}</ul></details>) unless environment.empty?}
         <details class="trend"><summary>Experiment · infer types from method bodies</summary>
-        <p>The same applications with <code>Sigfactory.infer_types = true</code>. These measurements stay separate from the defaults.</p>
+        <p>The same applications with <code>Sigfactory.infer_types = true</code>. These measurements stay separate from the defaults. A parameter whose class no call settles gets an RBS interface: the methods that every run of its method's body calls on it. <a href="./learn/what-it-needs.html">A short chat</a> shows one (<a href="./learn/ja/what-it-needs.html" lang="ja">日本語</a>).</p>
         #{generation_table(samples, "body")}</details>
-        <details class="trend" open><summary>Experiment · add interfaces for parameters</summary>
-        <p>The same again with <code>SIGFACTORY_INTERFACES=1</code>, which is off unless you set it. A parameter whose class no call settles gets an RBS interface: the methods that every run of its method's body calls on it. <a href="./learn/what-it-needs.html">A short chat</a> shows one (<a href="./learn/ja/what-it-needs.html" lang="ja">日本語</a>).</p>
-        #{generation_table(samples, "interfaces")}</details>
         #{interface_note(samples)}
         #{coverage(history)}
         <p>Default skeletons preserve method shapes. To fill in parameters we need evidence about callers. Dynamic dispatch can hide those callers, and a later write can invalidate a field type. Tracking these dependencies is an open research problem.</p>
         <a href="#{REPOSITORY}/blob/main/docs/research/2026-12/21-pages.md">Counting rules and limitations</a> ·
-        <a href="#{REPOSITORY}/actions/workflows/pages.yml">Measurement runs</a>
+        <a href="#{REPOSITORY}/actions/workflows/samples.yml">Measurement runs</a>
       </section>
     HTML
   end

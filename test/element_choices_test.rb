@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/element_choices"
+require "sigfactory/doubts/element_choices"
 
 # Which defs are held because an untyped part of an argument may choose the
 # overload that a call in them takes.
@@ -76,10 +76,10 @@ class ElementChoicesTest < Minitest::Test
     assert_equal [{}, Set.new, [[3, false]]], affected(call("pick", 3, "::Array[untyped]"), answer: false)
   end
 
-  def test_a_call_outside_every_def_holds_the_lines_of_no_def
+  def test_a_call_outside_every_def_holds_its_statement
     reasons, lines, = affected(call("pick", 8, "::Array[untyped]"))
 
     assert_empty reasons
-    assert_equal [1, 8, 9], lines.map(&:last).sort
+    assert_equal [8], lines.map(&:last)
   end
 end

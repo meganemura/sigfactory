@@ -2,7 +2,7 @@
 
 require "test_helper"
 require "sigfactory/closed_world"
-require "sigfactory/view_writes"
+require "sigfactory/rails/view_writes"
 
 # ViewWrites says where a text may give a controller another view than the
 # one its `helpers` gave when the app booted.
@@ -27,6 +27,12 @@ class ViewWritesTest < Minitest::Test
     ["Cards.class_eval { helper Loud }", "Class.new(Cards) { helper Loud }", "Cards.helper_method(:badge)", "Cards.send(:helper_method, :badge)", "[Loud].each(&Cards.method(:helper))",
      "Cards.then { |one| one.helper(Loud) }", "module Late\n  included do\n    helper Loud\n  end\nend", "module Shown\n  def self.included(base) = base.helper_method(:badge)\nend"].each { |text| assert place(text), text }
     assert place("class Cards\n  helper Loud\nend", ran: Set[])
+  end
+
+  # The code of a page holds its words as strings.
+  def test_a_page_that_mixes_a_module_in
+    ["extend Loud", "self.extend(Loud)", "send(:extend, Loud)", "send('include', Loud)", "class << self; include Loud; end"].each { assert Sigfactory::ViewWrites.mixes?(_1), _1 }
+    ["@out.safe_append='Please include your name '.freeze;", "rows.include?(1)", "f.select(:a, [], include_blank: true)", "plain"].each { refute Sigfactory::ViewWrites.mixes?(_1), _1 }
   end
 
   # A load hook runs its block on the classes the booted app names.

@@ -60,10 +60,13 @@ class CLITest < Minitest::Test
     Shop.require!(self)
     Dir.mktmpdir do |tmp|
       dir = Shop.copy(tmp, database: true)
-      File.write(File.join(dir, "config/sigfactory.rb"), "\nSigfactory.infer_types = true\n", mode: "a")
+      # The app is asked with the switch in mind, so it is read once.
+      File.write(File.join(dir, "config/sigfactory.rb"), "\nSigfactory.infer_types = true\nFile.write(Rails.root.join(\"tmp/reads\"), \"x\", mode: \"a\")\n", mode: "a")
+      FileUtils.mkdir_p(File.join(dir, "tmp"))
       before = signatures(dir)
       status, out, err = Shop.sigfactory(dir, "check", "--frozen")
       assert_equal [2, ""], [status, out], err
+      assert_equal "x", File.read(File.join(dir, "tmp/reads"))
       assert_match(/\Asigfactory: sig\/sigfactory\/\S+\.rbs is not what sigfactory rbs writes here /, err)
       assert_equal before, signatures(dir)
 
@@ -200,7 +203,7 @@ class CLITest < Minitest::Test
     in_copy do |dir|
       status, out, err = Shop.sigfactory(dir, "untyped")
       assert_equal [0, ""], [status, err]
-      assert_equal 84, out.lines.count { !_1.start_with?("  ") }
+      assert_equal 87, out.lines.count { !_1.start_with?("  ") }
       refute_includes out, "ActiveRecord::Base methods:"
       assert_includes out, "Tracking::Carrier methods: the signatures the app reads do not declare Tracking::Carrier, so sigfactory writes its methods untyped, as the booted app reports them\n  fix: declare it in a signature file under sig/\n"
       assert out.end_with?(<<~TEXT), out
@@ -219,7 +222,7 @@ class CLITest < Minitest::Test
 
       status, all, = Shop.sigfactory(dir, "untyped", "--all")
       assert_equal 0, status
-      assert_equal 676, all.lines.count { !_1.start_with?("  ") }
+      assert_equal 679, all.lines.count { !_1.start_with?("  ") }
       assert_includes all, "ActiveRecord::Base methods: the signatures the app reads do not declare ActiveRecord::Base, so sigfactory writes its methods untyped, as the booted app reports them (it comes from activerecord)\n"
       refute_includes all, "sigfactory untyped --all lists each"
       refute_match(/ReceiptMailer what its actions return/, out)
@@ -345,6 +348,12 @@ class CLITest < Minitest::Test
           fix: mix modules in where a class body or a boot block runs, or declare week on the app's class in the app's own signature files if you know its type there
         Numeric method weeks: activesupport's weeks has a type only where nothing answers weeks ahead of the method it read after the app booted, and app/services/overrides/blank_errors_override.rb:11 may (a module mixed in where the boot does not run it, or a definition of weeks), so it stays untyped
           fix: mix modules in where a class body or a boot block runs, or declare weeks on the app's class in the app's own signature files if you know its type there
+        Object method in?: activesupport's in? has a type only where nothing answers in? ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of in?), so it stays untyped
+          fix: mix modules in where a class body or a boot block runs, or declare in? on the app's class in the app's own signature files if you know its type there
+        Object method presence: sigfactory has a type for it, and here ActiveSupport::Deprecation::DeprecatedConstantProxy answers the name ahead of Object, so it stays untyped
+          fix: declare presence on the app's class in the app's own signature files if you know its type there
+        Object method presence_in: sigfactory has a type for it, and here ActiveSupport::OptionMerger answers the name ahead of Object, so it stays untyped
+          fix: declare presence_in on the app's class in the app's own signature files if you know its type there
         OpenSSL::Random added methods: libraries add methods to Ruby's module, and no signature declares 1 of them, so sigfactory writes them untyped, as the booted app reports them
           fix: declare a method in one of the app's signature files to give it a type
         Order::ActiveRecord_AssociationRelation methods in_batches: a shipped contract types them on Order::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
@@ -371,6 +380,8 @@ class CLITest < Minitest::Test
           fix: mix modules in where a class body or a boot block runs, or declare truncate on the app's class in the app's own signature files if you know its type there
         String method underscore: activesupport's underscore has a type only where nothing answers underscore ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of underscore), so it stays untyped
           fix: mix modules in where a class body or a boot block runs, or declare underscore on the app's class in the app's own signature files if you know its type there
+        String method inquiry: activesupport's inquiry has a type only where nothing answers inquiry ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of inquiry), so it stays untyped
+          fix: mix modules in where a class body or a boot block runs, or declare inquiry on the app's class in the app's own signature files if you know its type there
         String added methods: libraries add methods to Ruby's class, and no signature declares 3 of them, so sigfactory writes them untyped, as the booted app reports them
           fix: declare a method in one of the app's signature files to give it a type
         Thread added methods: libraries add methods to Ruby's class, and no signature declares 2 of them, so sigfactory writes them untyped, as the booted app reports them
@@ -417,7 +428,7 @@ class CLITest < Minitest::Test
       assert_includes entries, { "owner" => "ActiveRecord::Base", "subject" => "methods",
                                  "reason" => "the signatures the app reads do not declare ActiveRecord::Base, so sigfactory writes its methods untyped, as the booted app reports them (it comes from activerecord)",
                                  "fix" => nil, "library" => "activerecord" }
-      assert_equal 676, entries.size
+      assert_equal 679, entries.size
     end
   end
 

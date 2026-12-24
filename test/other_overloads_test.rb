@@ -142,10 +142,37 @@ class OtherOverloadsTest < Minitest::Test
     RBS
   end
 
+  # A gem that adds overloads to Integer#+, as bigdecimal does, puts its own
+  # first, so `sum + yield(row)` has its class. The last two give a String
+  # whatever `row` is, and a class no overload made.
+  def test_the_value_of_a_block_that_another_overload_makes_right_is_not_refused
+    rows = lines(<<~RUBY, <<~RBS)
+      def yielded = [1, 2].inject(0) { |sum, row| sum + yield(row) }
+      def given(price) = [1, 2].inject(0) { |sum, row| sum + price }
+
+      def lines(price)
+        [1, 2].each_with_index.inject(0) do |sum, (row, index)|
+          puts row
+          sum * price
+        end
+      end
+
+      def text(price) = [1, 2].inject(0) { |sum, row| (sum + price).to_s }
+      def other(price) = [1, 2].inject(0) { |sum, row| BigDecimal(price) }
+    RUBY
+      def yielded: () { (untyped) -> untyped } -> untyped
+      def given: (untyped price) -> untyped
+      def lines: (untyped price) -> untyped
+      def text: (untyped price) -> untyped
+      def other: (untyped price) -> untyped
+    RBS
+    assert_equal ["12: Cannot allow block body have type `::String` because declared as type `::Integer`", "13: Cannot allow block body have type `::BigDecimal` because declared as type `::Integer`"], rows
+  end
+
   # `Array(ids)` is, by the first overload, the empty list that nil gives.
-  # WrappedLists reads from the text which refusals of its elements go, since
-  # code may have put a value in that no overload tells of.
-  def test_the_elements_of_a_wrapped_list_are_left_to_the_text
+  # WrappedLists has the checker read such a list in another form, since code
+  # may have put a value in that no overload tells of.
+  def test_the_elements_of_a_wrapped_list_are_left_to_another_form
     assert_equal %w[2 3], lines(<<~RUBY, <<~RBS).map { _1[/\d+/] }.uniq
       def whole(ids) = Array(ids).map(&:to_i)
       def filled(ids) = Array(ids).fill(1).map { |one| one.upcase }

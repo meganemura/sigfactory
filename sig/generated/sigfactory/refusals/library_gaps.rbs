@@ -1,0 +1,235 @@
+# Generated from lib/sigfactory/refusals/library_gaps.rb with RBS::Inline
+
+module Sigfactory
+  # What Ruby's own library does and its signatures in RBS leave out, where
+  # the text of the call shows it. Each entry is a fact of the library's
+  # code, not of an app.
+  #
+  # `Open3.capture2e(env, "git", "clone")`: the first argument may be a hash of
+  # environment variables, as `Process.spawn` takes it, and the signatures
+  # know only strings.
+  #
+  # `uri.host.present? && uri.path.length`: `URI::Generic#path` is a String or
+  # nil, since `mailto:` has no path. The parser gives a path to each URI that
+  # has a host, an empty one at least, and a scheme to each `URI::HTTP`. So
+  # behind a test of the host the path is no nil, and behind a test of the
+  # class or of the scheme the scheme is none.
+  #
+  # `%w[red blue].sample.upcase`: Ruby gives nil for an empty list alone, and
+  # this one shows its elements, none of them nil. A constant of the same file
+  # that holds such a list frozen shows them too.
+  #
+  # `assert_in_delta 60, seconds, 2`: Minitest only compares the delta, so any
+  # number will do, and its signature names Float.
+  #
+  # `(1..).each { |number| number * 2 }`: the signatures take the missing end
+  # for a nil that the elements may be. They start at the number.
+  #
+  # `TCPServer.new("127.0.0.1", 0)`: the host may be left out in front of the
+  # port, a form the checker cannot read, and the signatures give the `open`
+  # of a socket as the one of a file.
+  #
+  # `def label(size = 1, name)`: the checker reads no such parameter in a
+  # signature either, so it finds that none fits the def.
+  #
+  # `Hash.new { |names, id| names[id] = id.to_s }`: the signature gives the
+  # block's key the interface of what a hash asks of a key, `hash` and `eql?`,
+  # and says nothing of its class.
+  #
+  # `caller_locations(1, 1).first.path`: a place has no path only where no
+  # Ruby code runs below it, and a def is called from some.
+  #
+  # It is pure: a text and a diagnostic in. It knows Prism and nothing of
+  # Steep or files.
+  class LibraryGaps
+    OPEN3: Regexp
+
+    PART: Regexp
+
+    MAYBE: Regexp
+
+    PARAMETERS: Regexp
+
+    REFUSED: Regexp
+
+    # How many arguments the class takes to make a socket.
+    SOCKETS: Hash[String, Range[Integer]]
+
+    SERVERS: Array[Symbol]
+
+    # What no socket takes.
+    ODD: Array[singleton(Prism::Node)]
+
+    KEY: Regexp
+
+    # Array's methods that give an element, and nil only where there is none.
+    PICKS: Array[Symbol]
+
+    NUMBER: Regexp
+
+    # Minitest's assertions whose third argument is how far apart two numbers
+    # may be, by the name as Rails also gives it.
+    NEAR: Array[Symbol]
+
+    # The methods of a range that hand a block its numbers, first of all.
+    COUNTS: Array[Symbol]
+
+    # The options of these methods and of Process.spawn that take no value of
+    # a class the text cannot show wrong.
+    OPTIONS: Array[String]
+
+    # The tests of a URI's host that hold only where it has one.
+    HOSTS: Array[Symbol]
+
+    WEB: Array[String]
+
+    # What an element is written as that is no nil.
+    VALUES: Array[singleton(Prism::Node)]
+
+    @trees: Hash[String, Prism::ProgramNode]
+
+    @text: ^(String) -> String?
+
+    @defines: ^(String, String?) -> bool
+
+    # defines says whether some code of the app may define a method of a name.
+    # @rbs defines: ^(String, String?) -> bool
+    # @rbs &text: (String) -> String?
+    # : (^(String, String?) -> bool) { (String) -> String? } -> void
+    def initialize: (^(String, String?) -> bool) { (String) -> String? } -> void
+
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> bool
+    def known?: (Diagnostic) -> bool
+
+    private
+
+    # @rbs node: Prism::Node
+    # @rbs &block: (Prism::Node) -> bool
+    # : (Prism::Node) { (Prism::Node) -> bool } -> Array[Prism::Node]?
+    def down: (Prism::Node) { (Prism::Node) -> bool } -> Array[Prism::Node]?
+
+    # @rbs place: Prism::Location?
+    # @rbs diagnostic: Diagnostic
+    # : (Prism::Location?, Diagnostic) -> bool
+    def at?: (Prism::Location?, Diagnostic) -> bool
+
+    # Whether the call is refused for its environment alone: a hash with
+    # strings for keys and values comes first, and the rest is what the
+    # signature takes.
+    # @rbs way: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> bool
+    def environment?: (Array[Prism::Node]) -> bool
+
+    # Whether the node is such a hash, written out or in a local that the
+    # block or def around it writes once.
+    # @rbs node: Prism::Node?
+    # @rbs way: Array[Prism::Node]
+    # : (Prism::Node?, Array[Prism::Node]) -> bool
+    def variables?: (Prism::Node?, Array[Prism::Node]) -> bool
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def string?: (Prism::Node) -> bool
+
+    # The value of a local that its def, or the file, writes in one place.
+    # @rbs name: Symbol
+    # @rbs way: Array[Prism::Node]
+    # : (Symbol, Array[Prism::Node]) -> Prism::Node?
+    def written: (Symbol, Array[Prism::Node]) -> Prism::Node?
+
+    # Whether the node gives a local of that name a value: a write, a
+    # parameter, or a target of either.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> bool
+    def names?: (Prism::Node, Symbol) -> bool
+
+    # Whether the call is on an element of a list that shows it has one.
+    # @rbs way: Array[Prism::Node]
+    # @rbs program: Prism::Node
+    # : (Array[Prism::Node], Prism::Node) -> bool
+    def picked?: (Array[Prism::Node], Prism::Node) -> bool
+
+    # Whether the def has a required parameter behind one that it does not
+    # require.
+    # @rbs program: Prism::Node
+    # @rbs diagnostic: Diagnostic
+    # : (Prism::Node, Diagnostic) -> bool
+    def last_required?: (Prism::Node, Diagnostic) -> bool
+
+    # Whether the call makes a socket of as many values as Ruby takes for one.
+    # @rbs program: Prism::Node
+    # @rbs diagnostic: Diagnostic
+    # : (Prism::Node, Diagnostic) -> bool
+    def socket?: (Prism::Node, Diagnostic) -> bool
+
+    # Whether the call is on a number that an endless range hands a block.
+    # @rbs way: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> bool
+    def counted?: (Array[Prism::Node]) -> bool
+
+    # Whether the node is a range from a number with no end, its lazy form,
+    # or its steps by a number.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def endless?: (Prism::Node?) -> bool
+
+    # The list that the file's one write of a constant of that name freezes.
+    # @rbs name: Symbol
+    # @rbs program: Prism::Node
+    # : (Symbol, Prism::Node) -> Prism::Node?
+    def frozen_list: (Symbol, Prism::Node) -> Prism::Node?
+
+    # Whether the call is on the path of the place that called the method.
+    # @rbs way: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> bool
+    def caller?: (Array[Prism::Node]) -> bool
+
+    # Whether the call is on a part of a URI that a test in front of it rules
+    # the nil out of.
+    # @rbs way: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> bool
+    def part?: (Array[Prism::Node]) -> bool
+
+    # Whether the local holds what `URI.parse` gave, as its one write or as
+    # the one parameter of a `tap` on it.
+    # @rbs name: Symbol
+    # @rbs way: Array[Prism::Node]
+    # : (Symbol, Array[Prism::Node]) -> bool
+    def parsed?: (Symbol, Array[Prism::Node]) -> bool
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def parse?: (Prism::Node?) -> bool
+
+    # Whether the code writes a part of the URI, but with a value made from
+    # the same part, as `uri.host = uri.host.downcase` is.
+    # @rbs name: Symbol
+    # @rbs way: Array[Prism::Node]
+    # : (Symbol, Array[Prism::Node]) -> bool
+    def changed?: (Symbol, Array[Prism::Node]) -> bool
+
+    # The conditions that hold where the call runs: what stands in front of an
+    # `&&` around it, and what an `if` around it asks.
+    # @rbs way: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> Array[Prism::Node]
+    def tests: (Array[Prism::Node]) -> Array[Prism::Node]
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def joined: (Prism::Node) -> Array[Prism::Node]
+
+    # Whether the condition says that the part of the URI is there.
+    # @rbs test: Prism::Node
+    # @rbs uri: Symbol
+    # @rbs part: Symbol
+    # : (Prism::Node, Symbol, Symbol) -> bool
+    def tells?: (Prism::Node, Symbol, Symbol) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs &block: (Prism::Node) -> void
+    # : (Prism::Node) { (Prism::Node) -> void } -> void
+    def each: (Prism::Node) { (Prism::Node) -> void } -> void
+  end
+end

@@ -1,0 +1,12 @@
+- With types from bodies on, more places have a type:
+  - A parameter that gets a list or a hash written out in the call (`redirect_to_client(code: code)`) is an `Array` or a `Hash`, also where the elements have no type.
+  - A parameter that gets `self` from a helper (`Card.new(message, context: self)`) keeps the helper's type where a `module_function` stands in another file, as in the `bin/bundle` that Bundler writes.
+  - A method of a module, or in a `class_methods` block, whose branch ends with `raise` has the type of its other branches.
+  - A method that `helper_method` names has the type of the concern's method where a concern defines it.
+  - A call of `new` on a class of a gem that no signature describes, as each jbuilder template and `RuboCop::RakeTask.new` make one, no longer keeps the parameters of the app's own `initialize` methods untyped.
+  - The parameters of an `initialize` stay untyped where the app hands the class to a library that may build it, as `config.middleware.use Guard` does.
+  - A parameter of a method defined at the top of a file, as a script does, has the types that its calls pass.
+  - A method that a send by a computed name may run with no argument (`Time.current.public_send(unit)`) keeps the types of its parameters: a parameter with a default takes the default as well, and a rest is empty.
+  - A method with two ways out, each a record or a hash with a value of no known type where the other has one, has the type of either, as `{ title: untyped, body: String } | { title: String, body: untyped }`. It was untyped as a whole. This needs scarp 0.4.5 where scarp checks.
+  - `lists.inject(first) { ... }` is untyped where a part of what the block gives has no known type and the first value's type says otherwise. The type left that value out.
+  - A `retry` no longer takes the type of a method away for a reader of a `URI` that is read again outside of the `begin` that runs again, or that only a writer of another `URI` gets.

@@ -7,8 +7,8 @@ require_relative "diagnosis"
 require_relative "reader_tests"
 
 module Sigfactory
-  # Finds the refusals of a nil that a test cannot read, since the class's
-  # `setup` writes the instance variable before each test:
+  # Finds the refusals of a nil that a test cannot read, since the instance
+  # variable was written before, as the class's `setup` does for each test:
   #
   #     class OrderTest < ActiveSupport::TestCase
   #       def setup
@@ -26,17 +26,34 @@ module Sigfactory
   # variable without nil. No read moves. The checker then says what is left
   # of its refusals, so a method that an Order lacks stays refused.
   #
-  # `setup` counts where it is a def in the body of the class, since a
-  # variable that a `setup` block writes gets no type, and writes the variable
-  # in a statement of its own that nothing before it can skip. A read counts in
+  # `setup` counts where it is a def in the body of the class or a call there
+  # with a block, and writes the variable in a statement of its own that
+  # nothing before it can skip. Rails runs the blocks one after another and
+  # passes over the rest where one throws `:abort`, so the caller says whether
+  # a text of the tests may do that. A read counts in
   # a `test` block or a `test_` def of that body, and in a block there only of a
   # call that is known to run it on the test. The caller names the variables
   # that no write gives nil.
   #
+  # So a variable that holds a value once holds one from then on. A read counts
+  # too behind a write in the same body (`@dir = Dir.mktmpdir` and then
+  # `File.join(@dir, "a")` in `setup` itself), and where a test of the variable
+  # leads to it (`Process.kill("TERM", @child) if @child`).
+  #
+  # A method of the class that only its tests call, as `build_order` is, runs
+  # after `setup` too. It counts by its name: any place of the file outside
+  # them that spells the name may be a call that comes first. One that a
+  # `setup` calls has the variables written before that call.
+  #
+  # `teardown` reads what `setup` wrote. It also runs after a `setup` that
+  # raised, with the variable still nil: that test has failed by then, and says
+  # so, so a finding there would ask for nothing more.
+  #
   # It is pure: a text and the diagnostics in. It knows Prism and nothing of
   # Steep, files, or Rails.
   class SetUp
-    # The test's own calls that run their block on the test itself.
+    # The test's own calls that run their block on the test itself, and a
+    # lambda that they are given (`assert_difference -> { @order.total }`).
     KEEPS = %i[
       assert_changes assert_difference assert_emails assert_enqueued_emails assert_enqueued_jobs assert_enqueued_with assert_no_changes
       assert_no_difference assert_no_emails assert_no_enqueued_emails assert_no_enqueued_jobs assert_no_performed_jobs assert_no_queries
@@ -47,6 +64,19 @@ module Sigfactory
     # What Minitest adds to every object, whose block it only yields to:
     # `Time.stub(:now, noon) { @order.total }`. A constant's alone counts.
     STUB = :stub #: Symbol
+
+    # The calls whose block runs on the object that wrote it: Ruby's own
+    # threads and iterators, and two of Rails. The names count on any
+    # receiver, so the caller says whether a text of the app may define one
+    # of them that runs the block on another object (`yields?`).
+    THREADS = %i[new start fork].freeze #: Array[Symbol]
+    YIELDS = %i[
+      all? any? count each each_pair each_slice each_with_index each_with_object filter_map find flat_map map none? reject select subscribed sum
+      tap then times transaction upto with_connection
+    ].to_set.freeze #: Set[Symbol]
+
+    # A call of a method by a name that the text may not give.
+    SENDS = /\b(?:public_send|send|__send__|method|public_method)\b/ #: Regexp
 
     # The library's classes whose `setup` runs before each test.
     CASES = %w[
@@ -59,7 +89,8 @@ module Sigfactory
     # variable is gone: a `test` or a `setup` of its own, a callback skipped.
     UNSETTLED = /\bremove_instance_variable\b|\bskip_callback\b|\bdef (?:self\.)?test\b|\bdef self\.setup\b|\b(?:define_\w*method|alias\w*|undef\w*|remove_method)\b.*\b(?:test|setup)\b(?!_)/ #: Regexp
 
-    # One test: where its text opens, and the reads in it.
+    # One test, or a method that the tests call: where its text opens, and the
+    # reads in it.
     Test = Data.define(
       :node, #: Prism::Node
       :at, #: Integer
@@ -75,22 +106,42 @@ module Sigfactory
       texts.none? { UNSETTLED.match?(_1) || named.match?(_1) }
     end
 
+    # Whether each method of a name in YIELDS that the texts define leaves
+    # its block on the object that wrote it.
+    # @rbs texts: Array[String]
+    #: (Array[String]) -> bool
+    def self.yields?(texts)
+      named = /\bdef (?:self\.)?(?:#{Regexp.union(YIELDS.map(&:to_s)).source})(?![\w?!=])/
+      texts.none? { _1.match?(/_(?:exec|eval)\b/) && named.match?(_1) }
+    end
+
     # Whether a text may hold such a test.
     # @rbs text: String
     #: (String) -> bool
-    def self.may?(text) = text.match?(/\bsetup\b/) && text.match?(/@\w+\s*=/)
+    def self.may?(text) = text.match?(/@\w+\s*=/)
 
     # @rbs @text: String
     # @rbs @tests: Array[Test]
+    # @rbs @blocks: bool
+    # @rbs @called: ^(String, String) -> bool
+    # @rbs @yields: bool
+    # @rbs @runs: Set[Symbol]
 
     # known says, by a class and the name of a variable of it, whether no
     # write gives it nil, and that the class is a test class which the texts
     # name nowhere else.
     # @rbs text: String
     # @rbs known: ^(String, String) -> bool
-    #: (String, ^(String, String) -> bool) -> void
-    def initialize(text, known)
+    # @rbs blocks: bool -- whether each block given to `setup` runs before the tests
+    # @rbs called: ^(String, String) -> bool -- by a class and a method of it, whether code outside the class may call the method
+    # @rbs yields: bool -- what `yields?` says of the app's texts
+    #: (String, ^(String, String) -> bool, ?blocks: bool, ?called: ^(String, String) -> bool, ?yields: bool) -> void
+    def initialize(text, known, blocks: true, called: ->(_, _) { true }, yields: false)
       @text = text
+      @blocks = blocks
+      @called = called
+      @yields = yields
+      @runs = Set.new #: Set[Symbol]
       @tests = [] #: Array[Test]
       each_class(Prism.parse(text).value, []) { |name, body| @tests.concat(tests(name, body, known)) }
     end
@@ -162,30 +213,120 @@ module Sigfactory
       # A module ahead of the class may have a `setup` of its own.
       return [] if body.any? { _1.is_a?(Prism::CallNode) && _1.name == :prepend }
 
-      held = body.flat_map { first_writes(_1) }.uniq.select { known.call(name, _1.to_s) }
-      return [] if held.empty?
-
-      body.filter_map do |node|
-        inside = test_body(node) or next
+      wrote = body.flat_map { first_writes(_1) }
+      written = wrote.map(&:first).uniq
+      later = later_calls(name, body)
+      valued = {} #: Hash[Symbol, bool]
+      @runs = body.filter_map { definition(_1) }.group_by(&:name).filter_map { |method, all| method if all.one? && all.all? { |node| calls_block?(node) } }.to_set
+      body.map { definition(_1) || _1 }.filter_map do |node|
+        first = node.is_a?(Prism::DefNode) ? later[node.name] : nil
+        inside = test_body(node) || around_body(node) || (first && node.is_a?(Prism::DefNode) ? node.body : nil) or next
         at = open_end(node) or next
         found = [] #: Array[Prism::InstanceVariableReadNode]
-        reads(inside, held, found)
-        taken = held.any? { |one| inside.slice.match?(/(?<![\w@])#{local(one.to_s)}(?!\w)/) }
+        held = first ? wrote.filter_map { |variable, place| variable if place < first }.uniq : written
+        reads(inside, named?(node, :setup) ? [] : held, found)
+        found.select! { |read| valued.fetch(read.name) { valued[read.name] = known.call(name, read.name.to_s) } }
+        taken = found.any? { |one| node.slice.match?(/(?<![\w@])#{local(one.name.to_s)}(?!\w)/) }
         Test.new(node: node, at: at, reads: found) unless found.empty? || taken
       end
     end
 
-    # The variables that the def of `setup` writes before the test, whatever
-    # it does.
-    # @rbs node: Prism::Node
-    #: (Prism::Node) -> Array[Symbol]
-    def first_writes(node)
-      return [] unless node.is_a?(Prism::DefNode) && node.name == :setup && node.receiver.nil? && node.parameters.nil?
+    # The methods of the class that only its own tests, `setup`, `teardown`,
+    # and other such methods call, each with the place of its first call
+    # among what `setup` does (`place`).
+    # @rbs name: String
+    # @rbs body: Array[Prism::Node]
+    #: (String, Array[Prism::Node]) -> Hash[Symbol, Numeric]
+    def later_calls(name, body)
+      return {} if body.any? { named?(_1, :setup) && _1.slice.match?(SENDS) }
 
-      body = node.body
+      defs = body.filter_map { definition(_1) }.group_by(&:name).filter_map do |method, all|
+        node = all.first or next
+        [method, node] if all.one? && node.receiver.nil? && node.body && !test_body(node) && !around_body(node) && !@called.call(name, method.to_s)
+      end.to_h
+      spelled = defs.to_h do |method, node|
+        places = [] #: Array[Integer]
+        @text.b.scan(/(?<![\w@$])#{Regexp.escape(method.to_s).b}(?![\w?!])/n) { places << ::Regexp.last_match&.begin(0).to_i }
+        [method, places - [node.name_loc.start_offset]]
+      end.reject { |_, places| places.empty? }
+      first = spelled.transform_values { Float::INFINITY } #: Hash[Symbol, Numeric]
+      loop do
+        found = spelled.to_h do |method, places|
+          [method, places.map do |at|
+            around = body.find { at.between?(_1.location.start_offset, _1.location.end_offset) }
+            around ? first.fetch(definition(around)&.name || :"") { place(around, at) } : -1
+          end.min || -1] #: [Symbol, Numeric]
+        end
+        break if found == first
+
+        first = found
+      end
+      first.reject { |_, at| at.negative? }
+    end
+
+    # The def that a statement of a class body is, or that it gives to
+    # `private`.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Prism::DefNode?
+    def definition(node)
+      given = node.arguments&.arguments || [] if node.is_a?(Prism::CallNode) && node.name == :private && node.receiver.nil?
+      node = given.first if given&.one?
+      node if node.is_a?(Prism::DefNode)
+    end
+
+    # Whether a method of the class does nothing with its block but to call
+    # it, so that it runs on the object that wrote it.
+    # @rbs node: Prism::DefNode
+    #: (Prism::DefNode) -> bool
+    def calls_block?(node)
+      block = node.parameters&.block
+      return false if node.receiver || node.parameters&.keyword_rest.is_a?(Prism::ForwardingParameterNode) || (block && block.name.nil?)
+
+      waiting = [node.body].compact #: Array[Prism::Node]
+      while (one = waiting.shift)
+        case one
+        when Prism::SuperNode, Prism::ForwardingSuperNode then return false
+        when Prism::LocalVariableReadNode then return false if one.name == block&.name
+        when Prism::CallNode then return false if one.name == :binding
+        end
+        below = one.compact_child_nodes
+        below -= [one.receiver] if one.is_a?(Prism::CallNode) && one.name == :call && one.receiver.is_a?(Prism::LocalVariableReadNode)
+        waiting.concat(below)
+      end
+      true
+    end
+
+    # Where a place of the text comes among what `setup` does: its offset in a
+    # block of `setup`, more than any of them in the def, which runs last, and
+    # without end in a test. -1 where nothing says that it comes later than
+    # `setup`.
+    # @rbs node: Prism::Node -- the statement of the class body that holds it
+    # @rbs at: Integer
+    #: (Prism::Node, Integer) -> Numeric
+    def place(node, at)
+      return Float::INFINITY if test_body(node) || named?(node, :teardown)
+      return -1 unless named?(node, :setup)
+      return at + @text.bytesize if node.is_a?(Prism::DefNode)
+
+      given = node.arguments&.arguments || [] if node.is_a?(Prism::CallNode)
+      given&.all?(Prism::SymbolNode) ? at : -1
+    end
+
+    # The variables that `setup` writes before the test, whatever it does,
+    # each with the place where its write ends.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Array[[Symbol, Numeric]]
+    def first_writes(node)
+      body =
+        case node
+        when Prism::DefNode then node.body if node.name == :setup && node.receiver.nil? && node.parameters.nil?
+        when Prism::CallNode
+          block = node.block
+          block.body if @blocks && node.name == :setup && node.receiver.nil? && node.arguments.nil? && block.is_a?(Prism::BlockNode) && block.parameters.nil?
+        end
       return [] unless body.is_a?(Prism::StatementsNode)
 
-      body.body.take_while { !leaves?(_1) }.filter_map { _1.name if _1.is_a?(Prism::InstanceVariableWriteNode) }
+      body.body.take_while { !leaves?(_1) }.filter_map { [_1.name, place(node, _1.location.end_offset)] if _1.is_a?(Prism::InstanceVariableWriteNode) }
     end
 
     # Whether a statement may end the body it is in with no error.
@@ -207,6 +348,26 @@ module Sigfactory
       end
     end
 
+    # What runs before or after a test on the test itself: the body of a
+    # `setup` or a `teardown`, as a def or as a block.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Prism::Node?
+    def around_body(node)
+      return unless named?(node, :setup) || named?(node, :teardown)
+
+      case node
+      when Prism::DefNode then node.body if node.parameters.nil?
+      when Prism::CallNode
+        block = node.block
+        block.body if block.is_a?(Prism::BlockNode) && block.parameters.nil?
+      end
+    end
+
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    #: (Prism::Node, Symbol) -> bool
+    def named?(node, name) = (node.is_a?(Prism::DefNode) || node.is_a?(Prism::CallNode)) && node.name == name && node.receiver.nil?
+
     # The place at the end of the line that a test opens on, where nothing
     # but the opening is on it.
     # @rbs node: Prism::Node
@@ -218,15 +379,19 @@ module Sigfactory
       at if at && @text.byteslice(at..).to_s.match?(/\A[ \t]*\r?\n/)
     end
 
-    # Whether the block of a call runs on the test, before the call returns.
+    # Whether the block of a call runs on the test, now or later.
     # @rbs node: Prism::CallNode
     #: (Prism::CallNode) -> bool
     def keeps?(node)
       receiver = node.receiver
-      receiver.nil? ? KEEPS.include?(node.name) : node.name == STUB && (receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode))
+      return KEEPS.include?(node.name) || @runs.include?(node.name) if receiver.nil?
+      return true if (@yields && YIELDS.include?(node.name)) || (THREADS.include?(node.name) && receiver.slice == "Thread")
+
+      node.name == STUB && (receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode))
     end
 
-    # The reads of the variables that run on the test.
+    # The reads that run on the test and that a value reaches: held names the
+    # variables that hold one when the node starts.
     # @rbs node: Prism::Node
     # @rbs held: Array[Symbol]
     # @rbs found: Array[Prism::InstanceVariableReadNode]
@@ -235,12 +400,43 @@ module Sigfactory
       case node
       when Prism::InstanceVariableReadNode then found << node if held.include?(node.name)
       when Prism::DefNode, Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode, Prism::EmbeddedVariableNode, Prism::LambdaNode then return
+      when Prism::StatementsNode
+        node.body.each do |one|
+          reads(one, held, found)
+          held |= [one.name] if one.is_a?(Prism::InstanceVariableWriteNode)
+        end
+        return
+      when Prism::IfNode
+        reads(node.predicate, held, found)
+        node.statements&.then { reads(_1, held | shown(node.predicate), found) }
+        node.subsequent&.then { reads(_1, held, found) }
+        return
+      when Prism::AndNode
+        reads(node.left, held, found)
+        reads(node.right, held | shown(node.left), found)
+        return
       when Prism::CallNode
         block = node.block
         node.compact_child_nodes.each { reads(_1, held, found) unless _1.equal?(block) && block.is_a?(Prism::BlockNode) && !keeps?(node) }
+        lambdas = node.receiver.nil? && KEEPS.include?(node.name) ? node.arguments&.arguments : nil
+        lambdas&.each { |one| reads(one.body, held, found) if one.is_a?(Prism::LambdaNode) && one.body }
         return
       end
       node.compact_child_nodes.each { reads(_1, held, found) }
+    end
+
+    # The variables that hold a value where the condition is true.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Array[Symbol]
+    def shown(node)
+      case node
+      when Prism::InstanceVariableReadNode then [node.name]
+      when Prism::AndNode then shown(node.left) | shown(node.right)
+      when Prism::ParenthesesNode
+        body = node.body
+        body.is_a?(Prism::StatementsNode) && body.body.one? ? shown(body.body.first || raise) : []
+      else []
+      end
     end
   end
 end

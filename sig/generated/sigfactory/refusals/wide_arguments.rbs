@@ -1,0 +1,248 @@
+# Generated from lib/sigfactory/refusals/wide_arguments.rb with RBS::Inline
+
+module Sigfactory
+  # The arguments whose type is only wider than what a call takes, so the
+  # value may be one that it takes: a Hash with symbol keys from a variable,
+  # as in `Customer.create!(attributes)`, whose type holds no names, a list
+  # of them for a bulk create, a String or a Symbol for the names of an enum
+  # or a direction, `order(column => :desc)`, and a list of records in the
+  # place of their ids, as in `Order.where(id: [first, second])`, which Rails
+  # asks for each one's id. The signatures name the
+  # keys and the values, and an overload that took any Hash with symbol keys
+  # would take a misspelled keyword too, so the refusal is left out here.
+  #
+  # A refusal stays where the text shows a value that the call does not take:
+  # a key or a name written in the literal that the argument comes from,
+  # through a local, a merge, or a branch. It then says that name. It also
+  # stays where another argument of the call is wrong, or may be.
+  #
+  # It is pure: a diagnostic with its call, the text of a file, and the
+  # facts in. It knows Prism and nothing of Steep or files.
+  class WideArguments
+    # What the checker says of an argument that no overload takes.
+    REFUSALS: Array[String]
+
+    MISMATCH: Regexp
+
+    # The methods that take a list of Hashes, one a record. `new` on the
+    # class takes one Hash alone.
+    LISTS: Array[String]
+
+    RELATION_LISTS: Array[String]
+
+    # A value of Ruby's own that has no class below it.
+    PLAIN: Regexp
+
+    @listed: Hash[String, String]
+
+    @writers: Hash[String, Array[String]]?
+
+    @programs: Hash[String, Prism::Node]
+
+    @text: ^(String) -> String?
+
+    @facts: Facts
+
+    # text gives the text of a file by its path from the root.
+    # @rbs facts: Facts
+    # @rbs &text: (String) -> String?
+    # : (Facts) { (String) -> String? } -> void
+    def initialize: (Facts) { (String) -> String? } -> void
+
+    # The diagnostic with the call as it stands without the arguments that
+    # are only wide, or nil where nothing else is wrong with it.
+    # @rbs diagnostic: Diagnostic
+    # @rbs call: (Call | Read)?
+    # : (Diagnostic, (Call | Read)?) -> [Diagnostic, (Call | Read)?]?
+    def settle: (Diagnostic, (Call | Read)?) -> [ Diagnostic, (Call | Read)? ]?
+
+    private
+
+    # What the method takes under each key, or nil for a method that takes
+    # no keys the facts name.
+    # @rbs model: Facts::Model
+    # @rbs entry: Registry::Entry
+    # : (Facts::Model, Registry::Entry) -> Hash[String, String]?
+    def taken: (Facts::Model, Registry::Entry) -> Hash[String, String]?
+
+    # Each name that a writer may take on a record of the model: Rails hands
+    # a key to the writer of its name. A writer of another model is none of
+    # this one's, unless one descends from the other. Which model a module's
+    # writer reaches is not asked.
+    # @rbs model: Facts::Model
+    # : (Facts::Model) -> Array[String]
+    def writers: (Facts::Model) -> Array[String]
+
+    # The classes and modules of the app that have a writer of each name.
+    # : () -> Hash[String, Array[String]]
+    def owners: () -> Hash[String, Array[String]]
+
+    # Whether the class is the other one or descends from it.
+    # @rbs name: String?
+    # @rbs other: String
+    # : (String?, String) -> bool
+    def kin?: (String?, String) -> bool
+
+    # @rbs diagnostic: Diagnostic
+    # @rbs call: Call
+    # @rbs taken: Hash[String, String]
+    # @rbs receiver: Symbol?
+    # : (Diagnostic, Call, Hash[String, String], Symbol?) -> [Diagnostic, (Call | Read)?]?
+    def queried: (Diagnostic, Call, Hash[String, String], Symbol?) -> [ Diagnostic, (Call | Read)? ]?
+
+    # What the text shows of the value at the end of the path. The call it
+    # is given to reads it, and so does a call of a model's class that takes
+    # keys the facts name.
+    # @rbs path: Array[Prism::Node]
+    # @rbs asked: Prism::Node?
+    # : (Array[Prism::Node], ?Prism::Node?) -> ShownValues::Shown
+    def shown: (Array[Prism::Node], ?Prism::Node?) -> ShownValues::Shown
+
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def reads?: (Prism::CallNode) -> bool
+
+    # Whether what the text shows of a value may go where the type is taken:
+    # not nil where none is, and no name where names are listed or no text is.
+    # @rbs shown: ShownValues::Shown
+    # @rbs accepted: String
+    # : (ShownValues::Shown, String) -> bool
+    def holds?: (ShownValues::Shown, String) -> bool
+
+    # The type to name for a value that a key does not take.
+    # @rbs shown: ShownValues::Shown
+    # @rbs value: String
+    # : (ShownValues::Shown, String) -> String
+    def type_of: (ShownValues::Shown, String) -> String
+
+    # Whether each type that the Hash's value has may be the value of a key
+    # that the text shows. A key that the text does not show may hold any.
+    # @rbs shown: ShownValues::Shown
+    # @rbs value: String
+    # @rbs taken: Hash[String, String]
+    # : (ShownValues::Shown, String, Hash[String, String]) -> bool
+    def fits?: (ShownValues::Shown, String, Hash[String, String]) -> bool
+
+    # Whether the member of a type is one whose text says which types take
+    # it: a value of Ruby's own that spells itself, or a record of a model.
+    # `self` and a class that the facts do not hold may descend from any.
+    # @rbs member: String
+    # : (String) -> bool
+    def settled?: (String) -> bool
+
+    # @rbs member: String
+    # @rbs accepted: String
+    # : (String, String) -> bool
+    def record?: (String, String) -> bool
+
+    # A call with its keys written out: the arguments that are only wide are
+    # left out, and the refusal goes where each other one is sure to fit.
+    # @rbs diagnostic: Diagnostic
+    # @rbs call: Call
+    # @rbs taken: Hash[String, String]
+    # @rbs written: Prism::KeywordHashNode | Prism::HashNode
+    # @rbs path: Array[Prism::Node]
+    # : (Diagnostic, Call, Hash[String, String], Prism::KeywordHashNode | Prism::HashNode, Array[Prism::Node]) -> [Diagnostic, (Call | Read)?]?
+    def pairs: (Diagnostic, Call, Hash[String, String], Prism::KeywordHashNode | Prism::HashNode, Array[Prism::Node]) -> [ Diagnostic, (Call | Read)? ]?
+
+    # How one pair stands to what the call takes under its key.
+    # @rbs diagnostic: Diagnostic
+    # @rbs call: Call
+    # @rbs taken: Hash[String, String]
+    # @rbs pair: Prism::AssocNode
+    # @rbs path: Array[Prism::Node]
+    # : (Diagnostic, Call, Hash[String, String], Prism::AssocNode, Array[Prism::Node]) -> Symbol?
+    def pair: (Diagnostic, Call, Hash[String, String], Prism::AssocNode, Array[Prism::Node]) -> Symbol?
+
+    # The model whose id each column of the model holds.
+    # @rbs model: Facts::Model
+    # : (Facts::Model) -> Hash[String, String]
+    def listed: (Facts::Model) -> Hash[String, String]
+
+    # Whether the type is a list of records whose id the column holds, beside
+    # values that it takes. Rails reads the id of each record in a list, and
+    # of none that stands alone. One of another model has the id of another
+    # table.
+    # @rbs type: String
+    # @rbs accepted: String
+    # @rbs name: String
+    # : (String, String, String) -> bool
+    def records?: (String, String, String) -> bool
+
+    # `column => :desc`: a key that code computes may name a column. The call
+    # has no type for the value, so the text or the refusal must show it.
+    # @rbs diagnostic: Diagnostic
+    # @rbs key: Prism::Node
+    # @rbs value: Prism::Node
+    # @rbs taken: Hash[String, String]
+    # @rbs path: Array[Prism::Node]
+    # : (Diagnostic, Prism::Node, Prism::Node, Hash[String, String], Array[Prism::Node]) -> Symbol?
+    def computed: (Diagnostic, Prism::Node, Prism::Node, Hash[String, String], Array[Prism::Node]) -> Symbol?
+
+    # A refusal that names one argument and the type it goes to, as a writer
+    # of an enum's column gives it: `order.status = text`. The method is one
+    # that takes the names of a column whose name it holds: a signature that
+    # the app wrote by hand says what its author wants, and stands.
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> bool
+    def named?: (Diagnostic) -> bool
+
+    # @rbs method: String
+    # @rbs names: Array[String]
+    # : (String, Array[String]) -> bool
+    def enum?: (String, Array[String]) -> bool
+
+    # How a value stands to what a place takes: `:sure` where its type fits,
+    # `:wide` where the type holds values that fit beside others and the text
+    # shows none of the others, else nil.
+    # @rbs type: String
+    # @rbs accepted: String
+    # @rbs path: Array[Prism::Node]
+    # : (String, String, Array[Prism::Node]) -> Symbol?
+    def kind: (String, String, Array[Prism::Node]) -> Symbol?
+
+    # The same for one member of the value's type.
+    # @rbs member: String
+    # @rbs accepted: String
+    # : (String, String) -> Symbol?
+    def fit: (String, String) -> Symbol?
+
+    # The names that a type spells out, also in the lists it takes.
+    # @rbs accepted: String
+    # : (String) -> Array[String]
+    def literals: (String) -> Array[String]
+
+    # What a Hash with symbol keys holds, or a list of such Hashes where the
+    # method takes one: nil for any other type.
+    # @rbs type: String
+    # @rbs method: String
+    # @rbs receiver: Symbol?
+    # : (String, String, Symbol?) -> String?
+    def hash_value: (String, String, Symbol?) -> String?
+
+    # @rbs path: String
+    # : (String) -> Prism::Node
+    def program: (String) -> Prism::Node
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> [Integer, Integer]
+    def place: (Prism::Node) -> [ Integer, Integer ]
+
+    # The innermost call of the method whose arguments hold the place, after
+    # the nodes around it.
+    # @rbs node: Prism::Node
+    # @rbs method: String
+    # @rbs at: [Integer, Integer]
+    # @rbs above: Array[Prism::Node]
+    # : (Prism::Node, String, [Integer, Integer], ?Array[Prism::Node]) -> Array[Prism::Node]?
+    def call_at: (Prism::Node, String, [ Integer, Integer ], ?Array[Prism::Node]) -> Array[Prism::Node]?
+
+    # The argument that starts at the place, after the nodes around it: the
+    # outermost node there that a call is given.
+    # @rbs node: Prism::Node
+    # @rbs at: [Integer, Integer]
+    # @rbs above: Array[Prism::Node]
+    # : (Prism::Node, [Integer, Integer], ?Array[Prism::Node]) -> Array[Prism::Node]?
+    def value_at: (Prism::Node, [ Integer, Integer ], ?Array[Prism::Node]) -> Array[Prism::Node]?
+  end
+end

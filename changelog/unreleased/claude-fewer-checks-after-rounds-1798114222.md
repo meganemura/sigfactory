@@ -1,0 +1,1 @@
+- `sigfactory rbs` with `Sigfactory.infer_types = true` takes less time after its rounds: it asks the checker nothing twice, runs the two checks of each step side by side, and has Steep read only the signature files that changed. The types it writes are the same.

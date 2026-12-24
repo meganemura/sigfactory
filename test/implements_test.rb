@@ -2,7 +2,7 @@
 
 require "test_helper"
 require "rbs"
-require "sigfactory/implements"
+require "sigfactory/checker/implements"
 
 # What Implements adds to a Ruby text for the checker: `@implements` on
 # the line a block opens on, where Ruby runs the block on a class or module

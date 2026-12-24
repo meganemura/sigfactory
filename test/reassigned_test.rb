@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/reassigned"
+require "sigfactory/doubts/reassigned"
 
 # Which defs read a local that is written again where the checker does not
 # follow the write: in a block, a lambda, a loop, a rescue, an ensure, or a
@@ -109,6 +109,17 @@ class ReassignedTest < Minitest::Test
     end
     assert_equal [1], defs("def get\n  x = 's'\n  bad\n  x = 1\nrescue\n  x\nend")
     ["x = nil\nbegin\nx = 1\nrescue\nend\nx", "x = 's'\nx = nil\nbegin\nx = 1\nrescue\nx = 2\nend", "x = 's'\nx = 1\nbad rescue x"].each { assert_empty defs("def get\n#{_1}\nend"), _1 }
+  end
+
+  # The checkers leave a branch that does not come to its end out of what the
+  # local holds in the rescue.
+  def test_a_write_in_a_branch_that_may_not_end_counts_before_a_rescue
+    ["if on\nx = 's'\nraise\nend", "on && (x = 's'; stop)", "on ? (x = 's'; raise) : 1", "case on\nwhen 1\nx = 's'\nstop!\nend"].each do |body|
+      assert_equal [1], defs("def get(on)\nx = 1\nbegin\n#{body}\nrescue\nreturn x\nend\n2\nend"), body
+    end
+    # The call comes before the write, and the branch goes on to its end.
+    assert_empty defs("def get(on)\nx = 1\nbegin\nif on\nbad\nx = made(2)\nend\nrescue\nreturn x\nend\n2\nend")
+    assert_empty defs("def get(on)\nx = 1\nif on\nx = 's'\nraise\nend\nx\nend")
   end
 
   def test_a_local_written_again_in_a_block_counts

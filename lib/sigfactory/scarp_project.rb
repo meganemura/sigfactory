@@ -9,12 +9,13 @@ require "set"
 require "tempfile"
 require "tmpdir"
 require_relative "project"
-require_relative "format_arms"
-require_relative "kept_refusals"
-require_relative "asked_defs"
+require_relative "ends/format_arms"
+require_relative "checker/kept_refusals"
+require_relative "checker/asked_defs"
 require_relative "assigned"
 require_relative "declarations"
-require_relative "declared_overloads"
+require_relative "checker/declared_overloads"
+require_relative "checker/nil_arguments"
 
 module Sigfactory
   # A project that scarp type checks: a checker that reports what Steep
@@ -28,17 +29,22 @@ module Sigfactory
     #   self.@available: bool
     #   self.@results_supported: bool
     #   self.@exact_joins_supported: bool
+    #   self.@skipping_supported: bool
     #   self.@with_fixes_supported: bool
     #   self.@untyped_answers_supported: bool
 
     # @rbs @trees: Hash[String, [untyped, Hash[untyped, untyped]]]
+    # The project of Steep that says what other overloads give. It keeps the
+    # signatures it read, since most of them stay the same between two checks.
+    # @rbs @asked: Project?
+    # @rbs @parsed: Hash[String, [String, [untyped, Hash[untyped, untyped]]]]
     # @rbs @files: Hash[String, Hash[String, untyped]]?
     # @rbs @with_results: bool
+    # @rbs @with_signatures: bool
+    # @rbs @last_run: [Hash[String, Hash[String, untyped]], Hash[String, [untyped, Hash[untyped, untyped]]], String?, bool, bool]?
     # @rbs @checked_key: String?
     # @rbs @refusals: KeptRefusals
-    # @rbs @overloads: DeclaredOverloads
     # @rbs @overloads_key: String?
-    # @rbs @library_texts: [untyped, Hash[String, String]]?
 
     # Tells sigfactory which checker to use whatever is installed: "steep" or
     # "scarp".
@@ -64,7 +70,7 @@ module Sigfactory
     def initialize(root, refusals: nil)
       super(root)
       @refusals = KeptRefusals.new(refusals)
-      @overloads = DeclaredOverloads.new
+      @parsed = {}
     end
 
     # Whether scarp can check a project here: its gem is installed with the
@@ -143,6 +149,15 @@ module Sigfactory
       @untyped_answers_supported = flags.include?(UNTYPED_ANSWERS)
     end
 
+    # Whether the installed scarp binary can leave out the check of the
+    # signature files, as Steep's `--validate=skip` does.
+    #: () -> bool
+    def self.skipping_supported?
+      return @skipping_supported if defined?(@skipping_supported)
+
+      @skipping_supported = flags.include?("--validate=")
+    end
+
     # The usage line of the installed scarp binary, which names its flags.
     #: () -> String
     def self.flags
@@ -210,12 +225,13 @@ module Sigfactory
     # type of such a literal leaves out an untyped element (Project#lossy_hash?
     # reads the elements in Steep's typing), and scarp's document gives the
     # literal's type alone, so only a literal of literals is sure to hold
-    # nothing the checker did not type.
+    # nothing the checker did not type. A call that hands on a keyword rest
+    # with no name says so too, since the document leaves that out.
     # @rbs text: String
     # @rbs calls: Array[Parameters::Call]
     #: (String, Array[Parameters::Call]) -> Array[Parameters::Call]
     def self.unread_hashes(text, calls)
-      return calls unless text.include?("{") || text.include?("=>") || text.include?(":")
+      return calls unless text.include?("{") || text.include?("=>") || text.include?(":") || text.include?("**")
 
       result = Prism.parse(text)
       return calls unless result.success?
@@ -223,6 +239,9 @@ module Sigfactory
       # Per line and name, the positions of the positional arguments and the
       # keywords that such a literal gives.
       lossy = {} #: Hash[[Integer, String], [Set[Integer], Set[String]]]
+      # The calls that hand on a `**` with no name, which the document leaves
+      # out: it shows `k.new(**)` as a call with no argument.
+      handing = Set.new #: Set[[Integer, String]]
       queue = [result.value] #: Array[Prism::Node]
       while (node = queue.pop)
         queue.concat(node.compact_child_nodes)
@@ -233,6 +252,7 @@ module Sigfactory
         positional.each_with_index do |argument, index|
           if argument.is_a?(Prism::KeywordHashNode)
             argument.elements.each do |element|
+              handing << [node.location.start_line, node.name.to_s] if element.is_a?(Prism::AssocSplatNode) && element.value.nil?
               next unless element.is_a?(Prism::AssocNode) && element.key.is_a?(Prism::SymbolNode)
 
               names << element.key.unescaped if element.value.is_a?(Prism::HashNode) && !literal?(element.value)
@@ -243,6 +263,7 @@ module Sigfactory
         end
       end
       calls.map do |call|
+        call = call.with(spread: call.spread || "forwarded arguments") if handing.include?([call.line, call.name])
         found = lossy.fetch([call.line, call.name], nil) or next call
         at, named = found
         next call if at.empty? && named.empty?
@@ -323,7 +344,9 @@ module Sigfactory
     def self.calls_from(file)
       path = file.fetch("path")
       (file["calls"] || []).reject { _1["built"] }.sort_by { [_1.dig("start", "line"), _1.dig("start", "column"), _1.dig("end", "line"), _1.dig("end", "column")] }.map do |entry|
-        kind = entry["kind"] || "unknown"
+        # Such a call reached its method, so what may stand in the method's
+        # place counts for it as for a call the checker took.
+        kind = entry["nil_refused"] ? "typed" : entry["kind"] || "unknown"
         arguments = [] #: Array[[String, String]]
         spread = nil #: String?
         (entry["arguments"] || []).each do |argument|
@@ -343,7 +366,8 @@ module Sigfactory
           path: path, line: entry.dig("start", "line"), name: entry.fetch("method_name"), kind: kind,
           receiver: receiver && receiver["node"], receiver_type: receiver && entry["receiver_type"],
           reached: kind == "typed" ? Parameters.answered((entry["method_decls"] || []).uniq.sort, entry.fetch("method_name"), entry["receiver_type"]) : [],
-          arguments: arguments, keywords: (entry["keywords"] || {}).transform_values { _1 || "untyped" }, spread: spread, placed: nil
+          arguments: arguments, keywords: (entry["keywords"] || {}).transform_values { _1 || "untyped" }, spread: spread, placed: nil,
+          gives: %w[typed untyped].include?(kind) ? entry["return_type"] : nil
         )
       end
     end
@@ -359,7 +383,7 @@ module Sigfactory
       # marks locals and assignments whose type came from an untyped overload
       # choice (`chosen_by_untyped`), so sigfactory does not report a column
       # mismatch on them.
-      files = check(results: self.class.results_supported?)
+      files = check(results: self.class.results_supported?, signatures: !@exact_joins || paths.empty? || paths.any? { _1.end_with?(".rbs") })
       asked = {} #: Hash[String, String]
       silent = paths.empty? ? only_read : Set.new #: Set[String]
       found = [] #: Array[[Diagnostic, (Call | Read)?]]
@@ -381,18 +405,19 @@ module Sigfactory
         refused = refusals_by_choice(asked, files.keys)
         found.reject! { |row, _| refused[row.path]&.include?([row.line, row.column, row.id]) }
       end
-      in_templates(found)
+      in_templates(every ? found : without_procs(found))
     end
 
     # The document of the files as they are is kept for the next question.
     # @rbs places: Hash[String, Array[ReaderTests::Place]]
     # @rbs in_place: Hash[String, String]
-    # @rbs &block: () -> Array[Diagnostic]
-    #: (Hash[String, Array[ReaderTests::Place]], ?in_place: Hash[String, String]) { () -> Array[Diagnostic] } -> Array[Diagnostic]
+    # @rbs &block: () -> T
+    #: [T] (Hash[String, Array[ReaderTests::Place]], ?in_place: Hash[String, String]) { () -> T } -> T
     def telling(places, in_place: {}, &block)
       files = @files
       key = @checked_key
       with_results = @with_results
+      with_signatures = @with_signatures
       trees = @trees
       begin
         super
@@ -400,6 +425,7 @@ module Sigfactory
         @files = files
         @checked_key = key
         @with_results = with_results
+        @with_signatures = with_signatures
         @trees = trees
       end
     end
@@ -748,6 +774,7 @@ module Sigfactory
     def local_writes_in(path, file)
       entries = file["locals"] || []
       containers = entries.select { self.class.holds_elements?(_1.fetch("type")) }.map { [_1.dig("start", "line"), _1.dig("start", "column")] }
+      mark_nil_refused(file)
       handed = containers.empty? ? Set.new : self.class.handed_writes(@templates[path]&.text || own_text(path), self.class.calls_from(file), containers.to_set)
       entries.map do |entry|
         place = [entry.dig("start", "line"), entry.dig("start", "column")]
@@ -786,6 +813,7 @@ module Sigfactory
     #: (String, Hash[String, untyped]) -> Array[Parameters::Call]
     def calls_in(path, file)
       root, parents = tree(path)
+      mark_nil_refused(file)
       calls = self.class.unread_hashes(@templates[path]&.text || own_text(path), self.class.calls_from(file))
       return calls unless root
 
@@ -803,6 +831,7 @@ module Sigfactory
 
         choices << [entry.dig("start", "line"), entry.fetch("method_name")]
       end
+      calls = calls.map { choices.include?([_1.line, _1.name]) ? _1.with(gives: nil) : _1 } unless choices.empty?
       hold_loop_arguments(calls, root, parents, choices)
     end
 
@@ -814,25 +843,21 @@ module Sigfactory
       nodes = (entry["arguments"] || []).map { _1["node"] }
       spread, single = nodes.partition { SPREADS.include?(_1) }
       blocks = entry.key?("block_pass") || BLOCK_CALLS.include?(entry["node"]) ? [true] : [true, false]
+      loose = loose_arguments(entry)
       blocks.map do |block|
         Overloads::Call.new(positionals: single.size, splat: !spread.empty?, keywords: (entry["keywords"] || {}).keys,
-                            keyword_splat: !(entry["keyword_splats"] || []).empty?, block: block)
+                            keyword_splat: !(entry["keyword_splats"] || []).empty?, block: block, loose: loose)
       end
     end
 
     # What the signatures of this check say of the overloads of a method.
     #: () -> DeclaredOverloads
     def declared_overloads
-      return @overloads if @overloads_key == @checked_key
+      kept = @overloads
+      return kept if kept && @overloads_key == @checked_key
 
-      # Another Steepfile text may name other libraries (Project#reading).
-      steep, texts = @library_texts
-      unless texts && steep.equal?(@steep)
-        texts = Declarations.library_files(@steep.targets.map(&:new_env_loader)).to_h { |path, text| [path.to_s, text] }
-        @library_texts = [@steep, texts]
-      end
       @overloads_key = @checked_key
-      @overloads.read(texts.merge(signature_files.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }))
+      (@overloads ||= DeclaredOverloads.new).read(library_texts.merge(signature_files.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }))
     end
 
     # The files of scarp's document, which is the calls JSON a rename tool
@@ -884,9 +909,13 @@ module Sigfactory
     #: (Array[String]) -> void
     def reread_signatures(_paths) = reread
 
-    # The next answer runs scarp again: the signatures may have changed.
+    # The next answer asks scarp again, since the signatures may have
+    # changed. Where nothing did, which the key of the inputs says, the
+    # document of the last run answers.
     #: () -> void
     def reread
+      files = @files
+      @last_run = [files, @trees, @checked_key, @with_results, @with_signatures] if files
       @files = nil
     end
 
@@ -910,8 +939,34 @@ module Sigfactory
       return false if !entries.empty? && raise_ends?(call) && entries.all? { _1["return_type"] == "bot" && raising_entry?(_1) }
 
       entries.empty? || entries.any? { |entry|
-        (entry["kind"] != "typed" && !(entry["kind"] == "untyped" && @untyped_answers.key?(call.children[1].to_s))) || !entry["return_type"] || %w[bot untyped].include?(entry["return_type"])
+        (entry["kind"] != "typed" && !(entry["kind"] == "untyped" && @untyped_answers.key?(call.children[1].to_s)) && !entry["nil_refused"]) || !entry["return_type"] || %w[bot untyped].include?(entry["return_type"])
       }
+    end
+
+    # Marks the refused calls that still give what their method declares
+    # (NilArguments). A call with another diagnostic anywhere in it keeps its
+    # doubt.
+    # @rbs file: Hash[String, untyped]
+    #: (Hash[String, untyped]) -> void
+    def mark_nil_refused(file)
+      return if file["nil_refused_marked"]
+
+      file["nil_refused_marked"] = true
+      refused = (file["calls"] || []).select { _1["kind"] == "error" && !["untyped", "bot", nil].include?(_1["return_type"]) }
+      refused.each do |entry|
+        first, last = range_in(entry).each_slice(2).to_a
+        found = (file["diagnostics"] || []).select do |row|
+          from, to = range_in(row).each_slice(2).to_a
+          (first <=> from).to_i <= 0 && (to <=> last).to_i <= 0
+        end
+        next if found.empty? || !found.all? { _1["code"] == NilArguments::ID && (type = NilArguments.refused_type(_1["header"].to_s)) && NilArguments.plain?(type) }
+
+        names = entry["method_decls"] || [] #: Array[String]
+        entry["nil_refused"] = !names.empty? && names.all? do |name|
+          overloads = declared_overloads.of(name)
+          overloads && NilArguments.settled?(name[/[^#.]+\z/].to_s, overloads, shapes_of(entry)) && declared_overloads.files_of(name).all? { NilArguments.rubys?(_1) }
+        end
+      end
     end
 
     # Whether scarp typed the call untyped, by every entry at its place.
@@ -938,6 +993,7 @@ module Sigfactory
     # @rbs parents: Hash[untyped, untyped]
     #: (Hash[String, untyped], untyped, Hash[untyped, untyped]) -> Hash[String, untyped]
     def with_compound_writes(file, root, parents)
+      mark_nil_refused(file)
       calls = (file["calls"] || []).reject { _1["built"] }.group_by { [range_in(_1), _1["method_name"]] }
       held = Set.new #: Set[[Integer, Integer, String]]
       [root, *parents.keys].each do |node|
@@ -1007,6 +1063,7 @@ module Sigfactory
 
         partial_writes << [entry.dig("start", "line"), entry.dig("start", "column"), entry.fetch("name")]
       end
+      mark_nil_refused(file)
       calls = (file["calls"] || []).reject { _1["built"] }.group_by { [range_in(_1), _1["method_name"]] }
       writes = Set.new #: Set[[Integer, Integer, String]]
       (file["assignments"] || []).each do |entry|
@@ -1120,16 +1177,31 @@ module Sigfactory
     # run of scarp took seconds on a large app, so a run whose inputs are
     # the ones of the last run gives that run's document again. A document
     # with results holds the diagnostics too.
+    #
+    # The rounds read the Ruby files alone, and what scarp says of those is
+    # the same with the check of the signature files and without. That check
+    # took half of a run on an app with 1,400 of them, so while the rounds
+    # read bodies (exact_joins) a run leaves it out.
     # @rbs results: bool
-    #: (?results: bool) -> Hash[String, Hash[String, untyped]]
-    def check(results: false)
+    # @rbs signatures: bool
+    #: (?results: bool, ?signatures: bool) -> Hash[String, Hash[String, untyped]]
+    def check(results: false, signatures: !@exact_joins)
       changed, key = checked_inputs
       files = @files
-      return files if files && key == @checked_key && (@with_results || !results)
+      signatures ||= !self.class.skipping_supported?
+      return files if files && key == @checked_key && (@with_results || !results) && (@with_signatures || !signatures)
 
+      if (last = @last_run) && last[2] == key && (last[3] || !results) && (last[4] || !signatures)
+        @files, @trees, @checked_key, @with_results, @with_signatures = last
+        return last.first
+      end
+
+      # A document of a large app takes much memory, and this one is past.
+      @last_run = nil
       @trees = {} #: Hash[String, [untyped, Hash[untyped, untyped]]]
       args = ["check", "--format=json", "--calls"]
       args << "--results" if results
+      args << "--validate=skip" unless signatures
       args << "--with-fixes" if self.class.with_fixes_supported?
       args << "--exact-joins" if @exact_joins && self.class.exact_joins_supported?
       args << "#{UNTYPED_ANSWERS}=#{@untyped_answers.map { |name, type| "#{name}:#{type}" }.join(",")}" if !@untyped_answers.empty? && self.class.untyped_answers_supported?
@@ -1147,8 +1219,55 @@ module Sigfactory
         JSON.parse(File.read(output.path, encoding: "UTF-8"))
       end
       @with_results = results
+      @with_signatures = signatures
       @checked_key = key
-      @files = document.fetch("files").to_h { [_1.fetch("path"), _1] } #: Hash[String, Hash[String, untyped]]
+      files = document.fetch("files").to_h { [_1.fetch("path"), _1] } #: Hash[String, Hash[String, untyped]]
+      @files = files
+      files.each { |path, file| mark_none_passed(path, file) } if results
+      files
+    end
+
+    # What a write of a variable is in the parser's tree.
+    WRITES = %i[ivasgn lvasgn optarg kwoptarg op_asgn or_asgn and_asgn masgn].freeze #: Array[Symbol]
+
+    # Marks each value of the document that holds a call whose last arguments
+    # may be nil and count as none, as `[3, 1].max(x)`: scarp weighs the
+    # overloads that take the arguments as they stand, and not the ones that
+    # take fewer. The mark is scarp's own, of a value whose type one overload
+    # of several gave.
+    # @rbs path: String
+    # @rbs file: Hash[String, untyped]
+    #: (String, Hash[String, untyped]) -> void
+    def mark_none_passed(path, file)
+      return unless file["kind"] == "ruby" && file["status"] == "typed"
+
+      places = (file["calls"] || []).filter_map do |entry| #$ [Integer, Integer]
+        next unless entry["kind"] == "typed" && entry["return_type"] != "untyped" && loose_arguments(entry).positive?
+        next if declared_overloads.agree?(entry["method_decls"] || [], shapes_of(entry))
+
+        [entry.dig("start", "line").to_i, entry.dig("start", "column").to_i]
+      end
+      return if places.empty?
+
+      root, parents = tree(path)
+      nodes = root ? [root, *parents.keys].select { _1.location.expression }.group_by { [_1.location.line, _1.location.column] } : {} #: Hash[[Integer, Integer], Array[untyped]]
+      { "results" => %i[def defs], "blocks" => %i[block numblock itblock], "assignments" => WRITES, "locals" => WRITES }.each do |list, kinds|
+        (file[list] || []).each do |entry|
+          around = nodes.fetch([entry.dig("start", "line"), entry.dig("start", "column")], []).select { kinds.include?(_1.type) }.max_by { _1.location.expression.size }
+          around = parents[around] while around && parents[around] && %i[mlhs masgn].include?(parents[around].type)
+          next if around && places.none? { |line, column| holds_place?(around, line, column) }
+
+          [entry, *entry["returns"]].each { _1["chosen_by_untyped"] = true }
+        end
+      end
+    end
+
+    # How many of a call's positional arguments at the end have no known type,
+    # so that each may be nil.
+    # @rbs entry: Hash[String, untyped]
+    #: (Hash[String, untyped]) -> Integer
+    def loose_arguments(entry)
+      (entry["arguments"] || []).reverse.take_while { !SPREADS.include?(_1["node"]) && Results.arms(_1["type"] || "untyped").include?("untyped") }.size
     end
 
     # The Ruby files scarp is to read other than they are on disk, and a
@@ -1238,17 +1357,23 @@ module Sigfactory
       end
     end
 
-    # The parser's tree of a file and each node's parent, read once a check.
+    # The parser's tree of a file and each node's parent, read once a check,
+    # and again only where the text is another than the last one: most files
+    # keep theirs through all the rounds.
     # @rbs path: String
     #: (String) -> [untyped, Hash[untyped, untyped]]
     def tree(path)
       @trees[path] ||= begin
         # The calls of scarp's document have the names of the text it read.
         text = @templates[path]&.text || with_picks(own_text(path))
-        buffer = ::Parser::Source::Buffer.new(path, 1, source: text)
-        root = Steep::Source.new_parser.parse(buffer)
-        parents = root ? parents_of(root) : {} #: Hash[untyped, untyped]
-        [root, parents]
+        read = @parsed[path]
+        unless read && read.first == text
+          buffer = ::Parser::Source::Buffer.new(path, 1, source: text)
+          root = Steep::Source.new_parser.parse(buffer)
+          parents = root ? parents_of(root) : {} #: Hash[untyped, untyped]
+          read = @parsed[path] = [text, [root, parents]]
+        end
+        read.last
       end
     end
 
@@ -1500,7 +1625,7 @@ module Sigfactory
     # @rbs checked: Array[String]
     #: (Hash[String, String], Array[String]) -> Hash[String, Array[[Integer, Integer, String]]]
     def refusals_by_choice(texts, checked)
-      ask = ->(left) { Project.new(@root).read_as(self).refused_by_choice(left) } #: ^(Hash[String, String]) -> Hash[String, Array[[Integer, Integer, String]]]
+      ask = ->(left) { (@asked ||= Project.new(@root)).read_as(self).refused_by_choice(left) } #: ^(Hash[String, String]) -> Hash[String, Array[[Integer, Integer, String]]]
       return ask.(texts) unless @refusals.on?
 
       around = around_the_texts
@@ -1571,7 +1696,7 @@ module Sigfactory
 
       root, parents = tree(file.fetch("path"))
       reported.select do |one|
-        node = node_of(one, root, parents)
+        node = one["code"] == OtherOverloads::BODY ? block_at(one, parents) : node_of(one, root, parents)
         # A method the receiver does not answer is refused for the receiver
         # alone: Steep looks at no argument of the call, and a call on self
         # has no receiver that a choice could have made.
@@ -1586,11 +1711,23 @@ module Sigfactory
         next true if one["code"] == UNRESOLVED && node && several_values?(file, node)
         next true if one["code"] == OtherOverloads::UNEXPECTED && node && (parents[node]&.children || []).any? { _1.is_a?(::Parser::AST::Node) && _1.type == :splat }
 
+        next node && made_by_choice?(file, node.children[2], parents, Set.new.compare_by_identity) if one["code"] == OtherOverloads::BODY
+
         # A value that does not fit sits in the call that takes it.
         node = parents[node] while node && !%i[send csend].include?(node.type) && ARGUMENT_PARTS.include?(parents[node]&.type)
         node = parents[node] if node && %i[send csend].include?(parents[node]&.type)
         node && node.children.any? { made_by_choice?(file, _1, parents, Set.new.compare_by_identity) }
       end.map { _1.dig("start", "line") }.uniq
+    end
+
+    # The block whose body a diagnostic refuses, which Steep reports from its
+    # brace or `do` on.
+    # @rbs reported: Hash[String, untyped]
+    # @rbs parents: Hash[untyped, untyped]
+    #: (Hash[String, untyped], Hash[untyped, untyped]) -> untyped
+    def block_at(reported, parents)
+      place = range_in(reported).take(2)
+      parents.keys.find { |node| OtherOverloads::BLOCKS.include?(node.type) && node.location.begin.then { [_1.line, _1.column] } == place }
     end
 
     # The name of a type alias, which starts with a small letter.

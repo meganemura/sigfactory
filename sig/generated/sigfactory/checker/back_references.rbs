@@ -1,0 +1,20 @@
+# Generated from lib/sigfactory/checker/back_references.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: a Ruby text in, the same text with `$1` in place of each read of
+  # "$&", "$`", "$'", and "$+" out, every line and column kept. Steep 2.1.0
+  # knows no such read: it raises on one, and the whole file goes unchecked.
+  # Both are a part of the last match, a String, or nil where nothing
+  # matched, and the checker gives `$1` that type everywhere: it never
+  # narrows it, so a test of the one says nothing of the other.
+  #
+  # The new name in `alias $MATCH $&` stays, since Ruby takes no `$1` there.
+  # It knows Prism and nothing of Steep or files.
+  module BackReferences
+    READ: Regexp
+
+    # @rbs text: String
+    # : (String) -> String
+    def self.numbered: (String) -> String
+  end
+end

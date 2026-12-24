@@ -1,0 +1,42 @@
+# Generated from lib/sigfactory/checker/kept_refusals.rb with RBS::Inline
+
+module Sigfactory
+  # What Steep said of a file's refused calls (Project#refused_by_choice),
+  # kept from one run to the next: asking takes Steep every signature of the
+  # app again, and most runs change none of what it reads. Each checked file
+  # has the key its answer was given for, and an answer under another key is
+  # none. ScarpProject makes the key, from everything the answer depends on.
+  # With no path nothing is kept.
+  class KeptRefusals
+    @path: String?
+
+    @entries: Hash[String, untyped]?
+
+    # @rbs path: String?
+    # : (String?) -> void
+    def initialize: (String?) -> void
+
+    # The line, column, and id of each refusal another overload explains,
+    # or nil when no answer was kept for this key.
+    # @rbs file: String
+    # @rbs key: String
+    # : (String, String) -> Array[[Integer, Integer, String]]?
+    def fetch: (String, String) -> Array[[ Integer, Integer, String ]]?
+
+    # Keeps the answers, each with its key, and forgets the files that are
+    # not among the checked ones any more.
+    # @rbs answers: Hash[String, [String, Array[[Integer, Integer, String]]]]
+    # @rbs checked: Array[String]
+    # : (Hash[String, [String, Array[[Integer, Integer, String]]]], Array[String]) -> void
+    def keep: (Hash[String, [ String, Array[[ Integer, Integer, String ]] ]], Array[String]) -> void
+
+    # Whether anything is kept.
+    # : () -> bool
+    def on?: () -> bool
+
+    private
+
+    # : () -> Hash[String, untyped]
+    def entries: () -> Hash[String, untyped]
+  end
+end

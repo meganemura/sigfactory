@@ -1,0 +1,116 @@
+# Generated from lib/sigfactory/doubts/clear_exits.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: a Ruby text, the line of a def, and the locals of it that the
+  # checker may keep at a wrong type (Reassigned) in, whether every value
+  # the def returns is one the checker typed without them out. Such a def
+  # keeps its result.
+  #
+  # Reading no such local in the exit is not enough. The wrong type goes on
+  # to whatever stands beside the local: a block's parameter (`[x].each {
+  # |y| return y }`), a list it is put in, a local written on a branch that
+  # the checker takes for dead (`y = "a" if x`). So the rule follows no
+  # flow and lists no carrier: every local that a statement of the def names
+  # together with a held one is held too. It knows Prism and nothing of
+  # Steep or files.
+  module ClearExits
+    # The nodes an exit may stand in where a held local decides whether it
+    # runs. Both checkers join the arms of these also where they take one
+    # for dead. They leave a dead arm of a `case` out.
+    ARMS: Array[singleton(Prism::Node)]
+
+    # The statements of these are read one by one, each for what it names
+    # itself. Those of any other node belong to the statement around it.
+    BRANCHES: Array[singleton(Prism::Node)]
+
+    # A value the def can return, with the nodes around it from the def's
+    # own statement inward.
+    class Exit < Data
+      attr_reader value(): Prism::Node
+
+      attr_reader around(): Array[Prism::Node]
+
+      def self.new: (Prism::Node value, Array[Prism::Node] around) -> instance
+                  | (value: Prism::Node, around: Array[Prism::Node]) -> instance
+
+      def self.members: () -> [ :value, :around ]
+
+      def members: () -> [ :value, :around ]
+    end
+
+    # @rbs text: String
+    # @rbs line: Integer
+    # @rbs names: Array[Symbol]
+    # : (String, Integer, Array[Symbol]) -> bool
+    def self.clear?: (String, Integer, Array[Symbol]) -> bool
+
+    # Every node under one, itself first, without those of a scope of its
+    # own unless into is set.
+    # @rbs root: Prism::Node
+    # @rbs into: bool
+    # : (Prism::Node, ?into: bool) -> Array[Prism::Node]
+    def self.nodes: (Prism::Node, ?into: bool) -> Array[Prism::Node]
+
+    # The statements of the def's own body, those of its rescue and ensure
+    # among them.
+    # @rbs body: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def self.parts: (Prism::Node) -> Array[Prism::Node]
+
+    # The names of the locals a node reads, writes, or binds, a block's
+    # parameters and `it` among them.
+    # @rbs root: Prism::Node
+    # : (Prism::Node) -> Set[Symbol]
+    def self.named: (Prism::Node) -> Set[Symbol]
+
+    # The held locals and the asked names (narrowed), each grown by the
+    # other: a local written from a value that a held one narrowed is held.
+    # @rbs statements: Array[Prism::Node]
+    # @rbs held: Set[Symbol]
+    # : (Array[Prism::Node], Set[Symbol]) -> [Set[Symbol], Set[Symbol]]
+    def self.joined: (Array[Prism::Node], Set[Symbol]) -> [ Set[Symbol], Set[Symbol] ]
+
+    # The name of each call, instance variable, and constant that stands in
+    # a statement that reads a held local: the checker may narrow it by that
+    # local from there on, as `kind == x or raise` and `case kind when x`
+    # do. The name counts and not the text, since `kind` and `self.kind()`
+    # are one call.
+    # @rbs statements: Array[Prism::Node]
+    # @rbs held: Set[Symbol]
+    # : (Array[Prism::Node], Set[Symbol]) -> Set[Symbol]
+    def self.narrowed: (Array[Prism::Node], Set[Symbol]) -> Set[Symbol]
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Symbol?
+    def self.read: (Prism::Node) -> Symbol?
+
+    # The name by which a node asks for a value that another node of the
+    # same name gives again.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Symbol?
+    def self.asking: (Prism::Node) -> Symbol?
+
+    # The statements the def's body can end with.
+    # @rbs body: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def self.ending: (Prism::Node) -> Array[Prism::Node]
+
+    # @rbs statement: Prism::Node
+    # @rbs last: Array[Prism::Node]
+    # : (Prism::Node, Array[Prism::Node]) -> Array[Exit]
+    def self.exits: (Prism::Node, Array[Prism::Node]) -> Array[Exit]
+
+    # The values a statement can end with. What is no arm is a value as it
+    # stands.
+    # @rbs node: Prism::Node
+    # @rbs around: Array[Prism::Node]
+    # : (Prism::Node, Array[Prism::Node]) -> Array[Exit]
+    def self.values: (Prism::Node, Array[Prism::Node]) -> Array[Exit]
+
+    # @rbs each: Exit
+    # @rbs held: Set[Symbol]
+    # @rbs asked: Set[Symbol]
+    # : (Exit, Set[Symbol], Set[Symbol]) -> bool
+    def self.clean?: (Exit, Set[Symbol], Set[Symbol]) -> bool
+  end
+end

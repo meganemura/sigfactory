@@ -23,7 +23,7 @@ class CoverageHistoryTest < Minitest::Test
     end
   end
 
-  # Each build's samples kept in turn, as the workflow does.
+  # Each run's samples kept in turn, as the workflow does.
   def history(*builds)
     Dir.mktmpdir do |folder|
       builds.each { keep(folder, _1) }
@@ -47,6 +47,31 @@ class CoverageHistoryTest < Minitest::Test
     assert_equal({ "typed" => 1, "total" => 10 }, rows[0].dig("off", "total"))
     assert_equal({ "typed" => 6, "total" => 10 }, rows[0].dig("on", "total"))
     refute_includes text, "default"
+  end
+
+  def test_versions_and_costs_are_kept_and_only_as_such
+    given = sample("a", "2026-12-20T01:00:00Z").merge("versions" => { "ruby" => "3.4.10", "rails" => "<b>", "other" => "1.0" },
+                                                      "init_cost" => { "seconds" => 30.2, "peak_kib" => 5, "more" => 1 })
+    row = JSON.parse(history({ "lobsters" => given }))
+
+    assert_equal({ "ruby" => "3.4.10" }, row["versions"])
+    assert_equal({ "seconds" => 30.2, "peak_kib" => 5 }, row["init_cost"])
+  end
+
+  # Lobsters was cut off twice on 2026-12-24, and the sum of the four apps
+  # went off the page with it.
+  def test_each_app_shows_its_last_whole_sample_with_its_commit
+    count = { "typed" => 5, "interface" => 2, "void" => 1, "total" => 10 }
+    whole = %w[off on forms].to_h { [_1, { "total" => count }] }
+    row = ->(app, sha, settings) { JSON.generate({ "target" => app, "at" => "2026-12-23T22:56:06Z", "sha" => sha * 40, "pin" => "d" * 40, "files" => 1 }.merge(settings)) }
+    coverage = [row.("lobsters", "a", whole), row.("lobsters", "b", whole), *Dashboard::APPS.map { row.(_1, "c", _1 == "lobsters" ? whole.except("forms") : whole) }].join("\n")
+
+    samples = Dashboard.samples(coverage)
+    cards = Dashboard.typed_cards(samples)
+    assert_equal %w[b c c c].map { _1 * 40 }, Dashboard::APPS.map { samples.dig(_1, "sha") }, "the last sample with every setting"
+    assert_includes cards, "28 of 40"
+    assert_match(/last whole measurement: Lobsters \(.*?bbbbbbbb.*?\), CodeTriage \(.*?cccccccc/, cards)
+    assert_empty Dashboard.samples(""), "an app never measured stays out"
   end
 
   def test_the_share_with_a_type_leads_with_its_parts_and_a_missing_app_leaves_no_sum
@@ -84,6 +109,21 @@ class CoverageHistoryTest < Minitest::Test
 
     assert_equal ["lobsters"], rows.map { _1["target"] }
     refute rows[0].key?("on")
+  end
+
+  # The patch gives types by itself, so the step must not read as a gain.
+  def test_a_patched_app_is_said_and_marked_from_its_first_sample
+    patched = sample("b", "2026-12-21T01:00:00Z").merge("patch" => "da9bb43d3e5b")
+    text = history({ "lobsters" => sample("a", "2026-12-20T01:00:00Z") }, { "lobsters" => patched }, { "lobsters" => patched.merge("sha" => "c" * 40, "at" => "2026-12-22T01:00:00Z") })
+    assert_equal [nil, "da9bb43d3e5b", "da9bb43d3e5b"], text.lines.map { JSON.parse(_1)["patch"] }
+
+    page = Dashboard.page([], samples: { "lobsters" => patched }, history: Dashboard.coverage_runs(text))
+    found = figure(page, "coverage-slots-lobsters")
+    assert_equal 1, found.scan('class="recount"').size
+    assert_includes found, "measured with one line changed, which gives it types by itself"
+    assert_includes page, %(/blob/#{"b" * 40}/verification/targets/lobsters.patch">one line patched</a>)
+    refute_includes Dashboard.page([], samples: { "lobsters" => sample("a", "2026-12-20T01:00:00Z") }), "one line"
+    assert_raises(ArgumentError) { history({ "lobsters" => patched.merge("patch" => "<b>") }) }
   end
 
   def test_a_sample_that_is_not_counts_is_refused

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/collection_flow"
+require "sigfactory/doubts/collection_flow"
 
 class PlacesTest < Minitest::Test
   FLOW = Sigfactory::CollectionFlow

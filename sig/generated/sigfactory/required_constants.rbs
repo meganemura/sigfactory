@@ -13,6 +13,10 @@ module Sigfactory
   # a require brings is what Reflect saw in a process of its own
   # (`Facts#required_constants`).
   #
+  # `Rails.application.load_tasks` at the top of a spec of a task is such a
+  # require too: it loads each file of lib/tasks, with the classes and modules
+  # that stand at the top of one.
+  #
   # The require shows the constant when it returns. Code that runs after it
   # can take the constant away, hide it, or give its name to something else,
   # and does so by writing the constant's name as a symbol or a string, or by
@@ -56,6 +60,13 @@ module Sigfactory
 
     LOADED: Array[Symbol]
 
+    # What loads the files of lib/tasks, and those files.
+    LOAD_TASKS: String
+
+    APPLICATION: String
+
+    TASKS: Regexp
+
     # A text that may define `require`, or run a text that does: what is
     # left of it without the lines that only call it.
     REQUIRES: Regexp
@@ -78,6 +89,8 @@ module Sigfactory
     # @rbs text: String
     # : (String) -> Hash[String, Integer]
     def self.requires: (String) -> Hash[String, Integer]
+
+    @in_tasks: Set[String]?
 
     @open: Hash[String, bool]
 
@@ -116,6 +129,17 @@ module Sigfactory
     ANY: String
 
     private
+
+    # The classes and modules that the files of lib/tasks open at their top,
+    # with the ones in them.
+    # : () -> Set[String]
+    def in_tasks: () -> Set[String]
+
+    # @rbs body: Prism::Node?
+    # @rbs around: String?
+    # @rbs found: Set[String]
+    # : (Prism::Node?, String?, Set[String]) -> void
+    def opened: (Prism::Node?, String?, Set[String]) -> void
 
     # Whether the app has a file of that name, which a load path can give in
     # place of the gem's.

@@ -4,7 +4,7 @@
 # verification/readers/schema_file/compare.rb holds it to a real database.
 
 require_relative "test_helper"
-require "sigfactory/structure_sql"
+require "sigfactory/booted/structure_sql"
 
 class StructureSqlTest < Minitest::Test
   def test_a_table_with_what_later_statements_add

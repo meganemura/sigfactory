@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/overloads"
+require "sigfactory/checker/overloads"
 
 # Which overloads a call with an untyped argument can reach, by its shape
 # alone, and whether they agree on the type they return.
@@ -13,7 +13,7 @@ class OverloadsTest < Minitest::Test
   end
 
   def call(positionals = 0, splat: false, keywords: [], keyword_splat: false, block: false)
-    O::Call.new(positionals:, splat:, keywords:, keyword_splat:, block:)
+    O::Call.new(positionals:, splat:, keywords:, keyword_splat:, block:, loose: 0)
   end
 
   # Model.where: one form takes nothing, the others the conditions.
@@ -62,6 +62,17 @@ class OverloadsTest < Minitest::Test
     refute O.agree?([overload("#{O::GENERIC} 0>", required: 1)], call(keyword_splat: true))
     assert O.agree?([overload("#{O::GENERIC} 0>", required: 1)], call(1))
     assert O.agree?([overload("A", required: 1)], call(keyword_splat: true))
+  end
+
+  # `max(nil)` runs as `max` does, and `first(nil)` raises.
+  def test_an_argument_that_may_be_nil_may_be_none
+    both = [overload("A"), overload("B", required: 1)]
+    given = call(1).with(loose: 1)
+    assert O.agree?(both, call(1))
+    refute O.agree?(both, given)
+    refute O.agree?(both, O.taken("::Array#max", given))
+    assert O.agree?(both, O.taken("::Array#first", given))
+    refute O.agree?(both, O.taken("::Shop#first", given))
   end
 
   def test_required_keywords_and_blocks_take_part

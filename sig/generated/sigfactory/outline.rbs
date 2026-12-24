@@ -10,7 +10,8 @@ module Sigfactory
   # with the nesting they were written in. Which class or module a written
   # name means depends on names this text cannot see, so the caller
   # resolves them. It knows Prism and nothing of Steep, Rails, or files,
-  # but for Active Support's delegate, which every Rails app has.
+  # but for Active Support's delegate, which every Rails app has, and the
+  # macros of Ruby's own Forwardable.
   # Where the text does not settle something, such as a method a block
   # defines or a class whose name depends on what another file defines, it
   # records nothing for it.
@@ -231,6 +232,13 @@ module Sigfactory
     # : (String) -> Array[String]
     def self.environment_questions: (String) -> Array[String]
 
+    # The questions a text asks of any value but self, as
+    # `authenticated_by.session?`: a text that inquiry made answers each name
+    # that ends so, whoever asks.
+    # @rbs text: String
+    # : (String) -> Array[String]
+    def self.questions: (String) -> Array[String]
+
     # @rbs node: Prism::Node?
     # : (Prism::Node?) -> bool
     def self.environment?: (Prism::Node?) -> bool
@@ -434,6 +442,14 @@ module Sigfactory
     # @rbs node: Prism::Node
     # : (Prism::Node) -> Array[String]?
     def self.called: (Prism::Node) -> Array[String]?
+
+    # The classes a text makes an object of with allocate, which runs no
+    # initialize and so sets no variable: each as the last part of the
+    # constant it is called on, or nil where the text shows no constant, as
+    # for the name as a symbol. An object made so gives nil for a variable
+    # that every initialize of the library sets.
+    # : (String) -> Array[String?]
+    def self.allocated: (String) -> Array[String?]
 
     # Where the text writes the instance variables named, as `writes`
     # sees them, each with the plain class whose own object the write is
@@ -719,6 +735,10 @@ module Sigfactory
 
     HOOKED: Array[Symbol]
 
+    # What makes a module of the methods of another one, which a class may then
+    # mix in by the name of the copy.
+    COPIES: Array[Symbol]
+
     # Every name that a send may take to put a module's methods on an object.
     MIXING: Array[Symbol]
 
@@ -728,7 +748,8 @@ module Sigfactory
     # receiver, in a def or a block, by send, or in a string an eval runs
     # (a statement of a class or module body is the static one Outline
     # reads), and a method taken out of a module (instance_method, then
-    # bind, bind_call, or define_method with it; unbind of any method).
+    # bind, bind_call, or define_method with it; unbind of any method), and a
+    # module that the text copies.
     # known holds the offsets of the mixers the caller has from the booted
     # app (boot_mixers), which are left out.
     # @rbs text: String
@@ -740,11 +761,21 @@ module Sigfactory
     # the booted app can say once it ran them: one with no receiver, or on a
     # constant that `held` says names a class or a module, by its last name.
     # Left out is one that mixes in on an object, or in a class that a block
-    # makes, which may have no name.
+    # makes, which may have no name. The parameter of a block that runs over a
+    # list of such constants, written out (`[One, Two].each do |host|`), stands
+    # for each of them.
     # @rbs text: String
     # @rbs held: Set[String]
     # : (String, Set[String]) -> Set[Integer]
     def self.boot_mixers: (String, Set[String]) -> Set[Integer]
+
+    # The reads of the parameter of a block that a call runs over a list of
+    # what `stands` takes, written out, where nothing in the block writes the
+    # name again.
+    # @rbs call: Prism::CallNode
+    # @rbs stands: ^(Prism::Node?) -> bool
+    # : (Prism::CallNode, ^(Prism::Node?) -> bool) -> Array[Prism::Node]
+    def self.listed: (Prism::CallNode, ^(Prism::Node?) -> bool) -> Array[Prism::Node]
 
     # The last names of the constants that a text gives a value other than
     # a new module, as `Rows = Listing`, which may be a module under a
@@ -849,10 +880,12 @@ module Sigfactory
     # the file that defines the module, so the class's own file never
     # says it. Only the top of the text counts, where a written name is
     # looked up from the top and settles which class it is; a statement
-    # in a body or a block may not run, or may name another class.
+    # in a body or a block may not run, or may name another class. A
+    # `prepend` counts where the caller asks for it.
     # @rbs text: String
-    # : (String) -> Array[[String, String, Reference]]
-    def self.mixed_at_top: (String) -> Array[[ String, String, Reference ]]
+    # @rbs ways: Array[String]
+    # : (String, ?Array[String]) -> Array[[String, String, Reference]]
+    def self.mixed_at_top: (String, ?Array[String]) -> Array[[ String, String, Reference ]]
 
     # Walks a whole tree for the constants it names, keeping the nesting.
     class Referrer < Prism::Visitor
@@ -914,6 +947,22 @@ module Sigfactory
     # @rbs node: Prism::Node?
     # : (Prism::Node?) -> String?
     def self.record_maker: (Prism::Node?) -> String?
+
+    # Ruby's own calls that take a def and leave its method as it is.
+    PLAIN_TAKERS: Array[Symbol]
+
+    # The defs of a text that are an argument of a call with no receiver, as in
+    # `memoize def total = 1`, each by its first line with the call's name. The
+    # call may put another method in the def's place.
+    # @rbs text: String
+    # : (String) -> Hash[Integer, String]
+    def self.wrapped: (String) -> Hash[Integer, String]
+
+    # The defs that the call gets as arguments, also through a call that only
+    # sets their visibility, as in `memoize private def total = 1`.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Array[Prism::DefNode]
+    def self.taken_defs: (Prism::CallNode) -> Array[Prism::DefNode]
 
     # The places of a text whose methods the text does not settle, each as
     # its line, the class or module it is written in (nil at the top), what
@@ -1256,6 +1305,12 @@ module Sigfactory
     # them, because a later statement can change what an earlier one
     # defined: a visibility call, an alias, a second def.
     class Reader
+      # Forwardable's macros, whose methods take what the call passes and
+      # are public whatever visibility is around them. The first four are
+      # SingleForwardable's too, where a class extends that one, and define
+      # on the class itself then, as the names with `single` always do.
+      FORWARDERS: Array[Symbol]
+
       # The receivers that are the class's own singleton class, as written.
       SINGLETON_CLASS: Array[String]
 
@@ -1588,6 +1643,24 @@ module Sigfactory
       # @rbs frame: Frame
       # : (Array[Prism::Node], Frame) -> Array[[bool, String]]
       def delegated: (Array[Prism::Node], Frame) -> Array[[ bool, String ]]
+
+      # The methods that one of Forwardable's macros makes: the names after
+      # the accessor, the last name of def_delegator, or the keys of the
+      # hash that `delegate` and its like take. A name the text does not
+      # give defines nothing here.
+      # @rbs name: Symbol
+      # @rbs arguments: Array[Prism::Node]
+      # @rbs frame: Frame
+      # : (Symbol, Array[Prism::Node], Frame) -> Array[[bool, String]]
+      def forwarded: (Symbol, Array[Prism::Node], Frame) -> Array[[ bool, String ]]
+
+      # Whether the class's macros of Forwardable define on the class itself:
+      # true where the last of the two modules it extends is
+      # SingleForwardable, false where it is Forwardable, and nil where the
+      # text extends neither.
+      # @rbs frame: Frame
+      # : (Frame) -> bool?
+      def forwardable: (Frame) -> bool?
 
       # An alias is a copy of the method as it is now, with its visibility.
       # The method of a superclass or a library is not in the text. Ruby

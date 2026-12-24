@@ -1,0 +1,74 @@
+# Generated from lib/sigfactory/refusals/cleared_columns.rb with RBS::Inline
+
+module Sigfactory
+  # Finds the refusals of a nil that a writer of a model puts in a column of
+  # its own only until the next lines give it a value:
+  #
+  #     def sku=(text)
+  #       self.product_id = nil
+  #       if (product = Product.find_by(sku: text))
+  #         self.product_id = product.id
+  #       end
+  #     end
+  #
+  # The column takes no null in the database, so its writer takes no nil in
+  # the signatures. Rails keeps any value in the record until it is saved,
+  # and here the code clears an old one first. Where no value comes, a
+  # validation or the database says so, as for a record that never had one.
+  #
+  # It counts where a literal nil goes to a column through `self`, and the
+  # statement behind it writes the same column and saves nothing. A nil that
+  # stays, or one that goes to a method of the app, keeps its refusal.
+  #
+  # It is pure: a diagnostic, the text of its file, and the facts in. It knows
+  # Prism and nothing of Steep or files.
+  class ClearedColumns
+    REFUSED: Regexp
+
+    # What may put the record in the database between the two.
+    SAVES: Regexp
+
+    @facts: Facts
+
+    @defines: ^(String, String?) -> bool
+
+    @text: ^(String) -> String?
+
+    # defines says whether the app may define a method of the name on an
+    # object of the class.
+    # @rbs facts: Facts
+    # @rbs defines: ^(String, String?) -> bool
+    # @rbs &text: (String) -> String?
+    # : (Facts, ^(String, String?) -> bool) { (String) -> String? } -> void
+    def initialize: (Facts, ^(String, String?) -> bool) { (String) -> String? } -> void
+
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> bool
+    def cleared?: (Diagnostic) -> bool
+
+    private
+
+    # @rbs node: Prism::Node
+    # @rbs diagnostic: Diagnostic
+    # @rbs nesting: Array[String]
+    # : (Prism::Node, Diagnostic, Array[String]) -> bool
+    def cleared_in?: (Prism::Node, Diagnostic, Array[String]) -> bool
+
+    # The name that `self.name = nil` writes.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> String?
+    def nil_to: (Prism::Node) -> String?
+
+    # Whether the name is a column that takes no null, written by Rails.
+    # @rbs owner: String
+    # @rbs name: String
+    # : (String, String) -> bool
+    def column?: (String, String) -> bool
+
+    # Whether the node writes a value to the name through `self`.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> bool
+    def writes?: (Prism::Node, Symbol) -> bool
+  end
+end

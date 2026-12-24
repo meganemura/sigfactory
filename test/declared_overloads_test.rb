@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
-require "sigfactory/declared_overloads"
+require "sigfactory/checker/declared_overloads"
 
 class DeclaredOverloadsTest < Minitest::Test
   SIG = <<~RBS
@@ -34,7 +34,7 @@ class DeclaredOverloadsTest < Minitest::Test
   RBS
 
   def agree?(name, positionals: 1, block: false)
-    shape = Sigfactory::Overloads::Call.new(positionals: positionals, splat: false, keywords: [], keyword_splat: false, block: block)
+    shape = Sigfactory::Overloads::Call.new(positionals: positionals, splat: false, keywords: [], keyword_splat: false, block: block, loose: 0)
     (@overloads ||= Sigfactory::DeclaredOverloads.new.read("shop.rbs" => SIG)).agree?(["::Shop::Order#{name}"], [shape])
   end
 
@@ -52,6 +52,28 @@ class DeclaredOverloadsTest < Minitest::Test
     # `...` and a second declaration leave overloads elsewhere.
     %w[#pick #chosen #made #more #twice #lost #missing .missing].each { refute agree?(_1), _1 }
     refute Sigfactory::DeclaredOverloads.new.agree?([], [])
+  end
+
+  # A text is parsed once a call names a class that it declares, however
+  # the declaration is written.
+  def test_a_declaration_is_found_in_every_form
+    text = <<~RBS
+      # What a base gives its class
+      class Plain
+        def x: () -> Integer
+      end
+      class # why
+        # and why again
+        ::Outer::Commented
+        def x: () -> Integer
+      end
+      module Outer module Joined[T]: Plain def x: () -> Integer end interface _Asked[T] def x: () -> Integer end end
+      class Outer::Below<Plain def x: () -> Integer end
+    RBS
+    overloads = Sigfactory::DeclaredOverloads.new.read("a.rbs" => text)
+    %w[::Plain#x ::Outer::Commented#x ::Outer::Joined#x ::Outer::_Asked#x ::Outer::Below#x].each do |name|
+      assert_equal ["Integer"], overloads.of(name)&.map(&:returns), name
+    end
   end
 
   def test_a_changed_text_is_read_again

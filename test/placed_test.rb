@@ -40,6 +40,19 @@ class PlacedTest < Minitest::Test
     assert_equal ["@x"], scan(CRATE, templates: { "a.erb" => "Crate.instance_exec { @x = 's' }" }).loose.keys
   end
 
+  def test_a_module_and_the_classes_that_hold_it_give_a_variable_one_type
+    hierarchy = Receivers.hierarchy(parents: { "Crate" => nil, "Barrel" => "Crate", "Shelf" => nil }, modules: Set["Marked"], mixins: { "Crate" => ["Marked"] })
+    types = lambda do |rows|
+      Placed.agreed(rows.map { |owner, type| Sigfactory::Results::Variable.new(owner: "::#{owner}", name: "@x", type:, reason: nil) }, hierarchy).map(&:type)
+    end
+    assert_equal ["::Integer | nil", "nil | ::Integer"], types.({ "Marked" => "::Integer | nil", "Crate" => "nil | ::Integer" })
+    assert_equal [nil, "::Integer"], types.({ "Marked" => "::Integer | nil", "Crate" => "::Integer" })
+    # A class below one that holds the module has it among its ancestors.
+    assert_equal [nil, "::Integer"], types.({ "Marked" => "::Integer | nil", "Barrel" => "::Integer" })
+    assert_equal ["::Integer | nil", "::String"], types.({ "Marked" => "::Integer | nil", "Shelf" => "::String" })
+    assert_equal ["::Integer", nil], types.({ "Marked" => "::Integer", "Crate" => nil })
+  end
+
   def test_a_write_with_no_place_adds_its_type_or_takes_the_type_away
     found = scan("#{CRATE}crate = Crate.new\ndef crate.poke = @x = 's'\n")
     hierarchy = Receivers.hierarchy(parents: { "Crate" => nil }, modules: Set.new, mixins: {})

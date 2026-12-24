@@ -4,10 +4,10 @@
 require "prism"
 require "set"
 require_relative "closed_world"
-require_relative "computed_names"
+require_relative "names/computed_names"
 require_relative "facts"
 require_relative "assigned"
-require_relative "implements"
+require_relative "checker/implements"
 require_relative "parameters"
 require_relative "route_reach"
 
@@ -226,7 +226,7 @@ module Sigfactory
       # of a holder.
       #: (Mixed, String) -> bool
       def computed?(mixed, name)
-        method = Parameters::Method.new(owner: mixed.name, name:, parameters: mixed.methods.fetch(name), callers: [mixed.name], open: nil, forwarders: [mixed.name], above: [], unfollowed: {})
+        method = Parameters::Method.new(owner: mixed.name, name:, parameters: mixed.methods.fetch(name), callers: [mixed.name], open: nil, forwarders: [mixed.name], above: [], unfollowed: {}, unasked: nil)
         @computed.any? do |call|
           owner = call.owner
           next false if owner && @known.(owner) && !mixed.selves.include?(owner)

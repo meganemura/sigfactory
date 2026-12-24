@@ -5,8 +5,8 @@
 # check` says of such modules in the booted shop.
 
 require "test_helper"
-require "sigfactory/implements"
-require "sigfactory/module_self"
+require "sigfactory/checker/implements"
+require "sigfactory/refusals/module_self"
 
 class ModuleSelfTest < Minitest::Test
   def test_a_module_is_found_by_the_name_its_nesting_gives_it

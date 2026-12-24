@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/graphql_uses"
+require "sigfactory/rails/graphql_uses"
 
 # Where the app's code may hand a GraphQL resolver or an input object a
 # value that the declarations do not say, by what each place takes away.

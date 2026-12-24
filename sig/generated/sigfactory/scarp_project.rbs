@@ -14,23 +14,29 @@ module Sigfactory
 
     self.@exact_joins_supported: bool
 
+    self.@skipping_supported: bool
+
     self.@with_fixes_supported: bool
 
     self.@untyped_answers_supported: bool
 
-    @library_texts: [ untyped, Hash[String, String] ]?
-
     @overloads_key: String?
-
-    @overloads: DeclaredOverloads
 
     @refusals: KeptRefusals
 
     @checked_key: String?
 
+    @last_run: [ Hash[String, Hash[String, untyped]], Hash[String, [ untyped, Hash[untyped, untyped] ]], String?, bool, bool ]?
+
+    @with_signatures: bool
+
     @with_results: bool
 
     @files: Hash[String, Hash[String, untyped]]?
+
+    @parsed: Hash[String, [ String, [ untyped, Hash[untyped, untyped] ] ]]
+
+    @asked: Project?
 
     @trees: Hash[String, [ untyped, Hash[untyped, untyped] ]]
 
@@ -98,6 +104,11 @@ module Sigfactory
     # : () -> bool
     def self.untyped_answers_supported?: () -> bool
 
+    # Whether the installed scarp binary can leave out the check of the
+    # signature files, as Steep's `--validate=skip` does.
+    # : () -> bool
+    def self.skipping_supported?: () -> bool
+
     # The usage line of the installed scarp binary, which names its flags.
     # : () -> String
     def self.flags: () -> String
@@ -126,7 +137,8 @@ module Sigfactory
     # type of such a literal leaves out an untyped element (Project#lossy_hash?
     # reads the elements in Steep's typing), and scarp's document gives the
     # literal's type alone, so only a literal of literals is sure to hold
-    # nothing the checker did not type.
+    # nothing the checker did not type. A call that hands on a keyword rest
+    # with no name says so too, since the document leaves that out.
     # @rbs text: String
     # @rbs calls: Array[Parameters::Call]
     # : (String, Array[Parameters::Call]) -> Array[Parameters::Call]
@@ -175,9 +187,9 @@ module Sigfactory
     # The document of the files as they are is kept for the next question.
     # @rbs places: Hash[String, Array[ReaderTests::Place]]
     # @rbs in_place: Hash[String, String]
-    # @rbs &block: () -> Array[Diagnostic]
-    # : (Hash[String, Array[ReaderTests::Place]], ?in_place: Hash[String, String]) { () -> Array[Diagnostic] } -> Array[Diagnostic]
-    def telling: (Hash[String, Array[ReaderTests::Place]], ?in_place: Hash[String, String]) { () -> Array[Diagnostic] } -> Array[Diagnostic]
+    # @rbs &block: () -> T
+    # : [T] (Hash[String, Array[ReaderTests::Place]], ?in_place: Hash[String, String]) { () -> T } -> T
+    def telling: [T] (Hash[String, Array[ReaderTests::Place]], ?in_place: Hash[String, String]) { () -> T } -> T
 
     # @rbs paths: Array[String]
     # @rbs roots: bool
@@ -348,7 +360,9 @@ module Sigfactory
     # : (Array[String]) -> void
     def reread_signatures: (Array[String]) -> void
 
-    # The next answer runs scarp again: the signatures may have changed.
+    # The next answer asks scarp again, since the signatures may have
+    # changed. Where nothing did, which the key of the inputs says, the
+    # document of the last run answers.
     # : () -> void
     def reread: () -> void
 
@@ -359,6 +373,13 @@ module Sigfactory
     # @rbs bottom: bool
     # : (untyped, untyped, bool) -> bool
     def partial_send?: (untyped, untyped, bool) -> bool
+
+    # Marks the refused calls that still give what their method declares
+    # (NilArguments). A call with another diagnostic anywhere in it keeps its
+    # doubt.
+    # @rbs file: Hash[String, untyped]
+    # : (Hash[String, untyped]) -> void
+    def mark_nil_refused: (Hash[String, untyped]) -> void
 
     # Whether scarp typed the call untyped, by every entry at its place.
     # @rbs n: untyped
@@ -428,9 +449,34 @@ module Sigfactory
     # run of scarp took seconds on a large app, so a run whose inputs are
     # the ones of the last run gives that run's document again. A document
     # with results holds the diagnostics too.
+    #
+    # The rounds read the Ruby files alone, and what scarp says of those is
+    # the same with the check of the signature files and without. That check
+    # took half of a run on an app with 1,400 of them, so while the rounds
+    # read bodies (exact_joins) a run leaves it out.
     # @rbs results: bool
-    # : (?results: bool) -> Hash[String, Hash[String, untyped]]
-    def check: (?results: bool) -> Hash[String, Hash[String, untyped]]
+    # @rbs signatures: bool
+    # : (?results: bool, ?signatures: bool) -> Hash[String, Hash[String, untyped]]
+    def check: (?results: bool, ?signatures: bool) -> Hash[String, Hash[String, untyped]]
+
+    # What a write of a variable is in the parser's tree.
+    WRITES: Array[Symbol]
+
+    # Marks each value of the document that holds a call whose last arguments
+    # may be nil and count as none, as `[3, 1].max(x)`: scarp weighs the
+    # overloads that take the arguments as they stand, and not the ones that
+    # take fewer. The mark is scarp's own, of a value whose type one overload
+    # of several gave.
+    # @rbs path: String
+    # @rbs file: Hash[String, untyped]
+    # : (String, Hash[String, untyped]) -> void
+    def mark_none_passed: (String, Hash[String, untyped]) -> void
+
+    # How many of a call's positional arguments at the end have no known type,
+    # so that each may be nil.
+    # @rbs entry: Hash[String, untyped]
+    # : (Hash[String, untyped]) -> Integer
+    def loose_arguments: (Hash[String, untyped]) -> Integer
 
     # The Ruby files scarp is to read other than they are on disk, and a
     # digest of everything a run reads that a run of sigfactory can change:
@@ -464,7 +510,9 @@ module Sigfactory
     # : (String, String, Hash[String, String], Set[String]) -> void
     def mirror: (String, String, Hash[String, String], Set[String]) -> void
 
-    # The parser's tree of a file and each node's parent, read once a check.
+    # The parser's tree of a file and each node's parent, read once a check,
+    # and again only where the text is another than the last one: most files
+    # keep theirs through all the rounds.
     # @rbs path: String
     # : (String) -> [untyped, Hash[untyped, untyped]]
     def tree: (String) -> [ untyped, Hash[untyped, untyped] ]
@@ -606,6 +654,13 @@ module Sigfactory
     # @rbs file: Hash[String, untyped]
     # : (Hash[String, untyped]) -> Array[Integer]
     def lines_of_choice: (Hash[String, untyped]) -> Array[Integer]
+
+    # The block whose body a diagnostic refuses, which Steep reports from its
+    # brace or `do` on.
+    # @rbs reported: Hash[String, untyped]
+    # @rbs parents: Hash[untyped, untyped]
+    # : (Hash[String, untyped], Hash[untyped, untyped]) -> untyped
+    def block_at: (Hash[String, untyped], Hash[untyped, untyped]) -> untyped
 
     # The name of a type alias, which starts with a small letter.
     TYPE_ALIAS: Regexp

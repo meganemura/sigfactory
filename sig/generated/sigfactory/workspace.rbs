@@ -76,13 +76,16 @@ module Sigfactory
 
     @renamed: Renamed?
 
-    @kernels_raises: [ [ Array[String], Integer, Integer ], [ Array[String], Set[[ String, Symbol ]], Hash[String, String] ] ]?
+    @kernels_raises: [ [ Array[String], Integer, Integer ], [ Array[String], Set[[ String, Symbol ]], Hash[String, String], bool ] ]?
 
     @loaded_blocks: bool?
 
     @replaced: String?
 
     @code_files: [ Hash[String, String], Hash[String, String], Hash[String, String] ]?
+
+    # the shell scripts and the JSON that Ruby cannot read, whose lines may still start a job
+    @command_files: Hash[String, String]
 
     @linked: bool
 
@@ -177,8 +180,9 @@ module Sigfactory
     # @rbs rake: bool
     # requires lists each file a checked file requires at its top.
     # @rbs requires: Array[String]
-    # brief leaves out what the texts of the libraries say, whose reading
-    # takes most of the time.
+    # brief leaves out what the texts of the libraries say and what every
+    # class answers, whose reading takes most of the time. No such facts
+    # stand: without core_places, fresh_facts reads the app again.
     # @rbs brief: bool
     # : (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[String, String]], ?rake: bool, ?requires: Array[String], ?brief: bool) -> Facts
     def reflect: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[ String, String ]], ?rake: bool, ?requires: Array[String], ?brief: bool) -> Facts
@@ -347,14 +351,10 @@ module Sigfactory
     # as the facts an older sigfactory wrote do not.
     # @rbs reading: Array[String]
     # brief says that the caller asks again, so a first boot may leave out
-    # what the texts of the libraries say.
+    # what takes most of its time (reflect).
     # @rbs brief: bool
     # : (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String], ?brief: bool) -> Facts
     def fresh_facts: (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String], ?brief: bool) -> Facts
-
-    # Whether the facts are to say what the texts of the libraries hold.
-    # : () -> bool
-    def reads_library_texts?: () -> bool
 
     # What the app is asked: whether what its own signature files claim is
     # so, and what the methods take that the checked code calls on a class of
@@ -373,6 +373,16 @@ module Sigfactory
     # @rbs declared: Declarations
     # : (Facts, Array[String], Declarations) -> Facts
     def with_checked: (Facts, Array[String], Declarations) -> Facts
+
+    # The questions the checked files ask of any value (Outline.questions),
+    # where one of them makes a text that answers each. No text says which
+    # value is asked, and such a text answers every one.
+    # @rbs checked: Array[String]
+    # : (Array[String]) -> Array[String]
+    def text_questions: (Array[String]) -> Array[String]
+
+    # What a text says that makes a text which answers questions.
+    INQUIRY: Regexp
 
     # The files that Ruby reads as they are, by their ending and by their name.
     RUBY_KINDS: Array[String]
@@ -398,10 +408,29 @@ module Sigfactory
     # Ruby file of the app is read, checked or not, since each may write the
     # constant, as a test that stubs it does. It stands on
     # LiteralConstants::PREMISE.
-    # @rbs held: Hash[String, String]
-    # @rbs beside: Hash[String, Array[String]] -- as Facts#beside_constants
-    # : (Hash[String, String], ?Hash[String, Array[String]]) -> Hash[String, String]
-    def literal_constants: (Hash[String, String], ?Hash[String, Array[String]]) -> Hash[String, String]
+    # @rbs facts: Facts
+    # : (Facts) -> Hash[String, String]
+    def literal_constants: (Facts) -> Hash[String, String]
+
+    # Whether a definition of the texts may answer a method that Ruby or a
+    # library defines, on an object of one of the classes, or with itself on
+    # the class itself. The definition of a module may, as code may mix it
+    # in, and that of a class of the app's own only where the classes descend
+    # from it. A module of the texts that code prepends answers with its own
+    # definitions, which count alone.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs name: String
+    # @rbs owners: Array[String]
+    # @rbs itself: bool
+    # : (Hash[String, String], Facts, String, Array[String], bool) -> bool
+    def answered?: (Hash[String, String], Facts, String, Array[String], bool) -> bool
+
+    # Whether the texts open a module of the name.
+    # @rbs texts: Hash[String, String]
+    # @rbs name: String
+    # : (Hash[String, String], String) -> bool
+    def module_text?: (Hash[String, String], String) -> bool
 
     # The same constants, less each that shares its name with one of a library
     # where a read may give that one: a text reads the name in a place that
@@ -425,6 +454,11 @@ module Sigfactory
     # finding of another rule away, so only this rule reads the wider one.
     # : () -> [Hash[String, String], Hash[String, String], Hash[String, String]]
     def code_files: () -> [ Hash[String, String], Hash[String, String], Hash[String, String] ]
+
+    # The texts of the app that are no Ruby and may name a class to be run:
+    # a schedule, a shell script, a line of a Procfile.
+    # : () -> Hash[String, String]
+    def spoken_files: () -> Hash[String, String]
 
     # Each file under a folder, through links to folders too, which a glob
     # does not follow: its path from the root as it is reached, and its real
@@ -455,7 +489,8 @@ module Sigfactory
     # : (Facts, Results::Decisions) -> Array[Parameters::Decision]
     def typed_by_callers: (Facts, Results::Decisions) -> Array[Parameters::Decision]
 
-    # The public methods of the checked files that take an argument, as
+    # The methods of the checked files that take an argument and that code
+    # outside the app may run, public ones and a class's own private ones, as
     # Reflect is asked about them (Facts::LibraryRun). It knows by itself
     # the ones that a boot loads.
     # @rbs checked: Array[String]
@@ -638,6 +673,15 @@ module Sigfactory
     # : (Hash[String, String], Facts, ?Declarations?) -> Hash[String, String]
     def variables_written: (Hash[String, String], Facts, ?Declarations?) -> Hash[String, String]
 
+    # The method that builds a record from data (contract record_states).
+    RECORD_BUILDER: String
+
+    # The first place of the texts that may fill an object's variables with no
+    # text to name them (Loaders.unnamed).
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> String?
+    def filled_unnamed: (Hash[String, String]) -> String?
+
     # The variables of a view that code may write through the values a view
     # is given, each with the place. Action View writes one for each of its
     # assigns, by the name without the @: `view.assign("tag_builder" => x)`,
@@ -694,12 +738,37 @@ module Sigfactory
     # : (Array[String], Facts) -> [Hash[String, String], Hash[String, String], Hash[String, String]]
     def other_code: (Array[String], Facts) -> [ Hash[String, String], Hash[String, String], Hash[String, String] ]
 
+    # The controllers whose params may hold another value than the String of
+    # the path, with the place that may write it (RequestWrites).
+    # @rbs typed: Array[Contracts::Member]
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Array[Contracts::Member], Hash[String, String], Facts) -> Hash[String, String]
+    def written_keys: (Array[Contracts::Member], Hash[String, String], Facts) -> Hash[String, String]
+
+    # The concerns whose params hold a key of the route on every controller,
+    # and that a text of the app may give an object which no route reached:
+    # a page that extends its view, a controller that only a test makes, or a
+    # test that includes the concern itself. Tests and pages are no input of
+    # the facts, so every text is asked on each run.
+    # @rbs typed: Array[Contracts::Member]
+    # @rbs facts: Facts
+    # : (Array[Contracts::Member], Facts) -> Hash[String, String]
+    def handed_concerns: (Array[Contracts::Member], Facts) -> Hash[String, String]
+
     # The Ruby in the tags of each ERB template that the facts hold no code
     # of, as where the app loads no Action View. It stands in a method of a
     # class with no name, so it defines nothing on a class of the app.
     # @rbs templates: Hash[String, String]
     # : (Hash[String, String]) -> Hash[String, String]
     def uncompiled_code: (Hash[String, String]) -> Hash[String, String]
+
+    # Every template as Ruby, by path. One that no handler gave the facts
+    # code of, and that is no ERB, is a string that holds its text.
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    # : (Array[String], Facts) -> Hash[String, String]
+    def page_code: (Array[String], Facts) -> Hash[String, String]
 
     # The variables a template writes, each with the template's path. A write
     # on self is on the view, so it counts only where a view may hold the
@@ -735,6 +804,16 @@ module Sigfactory
     # @rbs mixed: Set[String]?
     # : (Hash[String, String], Facts, Array[Redefined::Definition], Set[String]?) -> Set[[String, Integer]]
     def hosted_at_boot: (Hash[String, String], Facts, Array[Redefined::Definition], Set[String]?) -> Set[[ String, Integer ]]
+
+    # The place of a call of `helper` or its kind that the boot did not run,
+    # on a mailer as on a controller; nil where every one ran then.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Facts) -> String?
+    def helped_later: (Hash[String, String], Facts) -> String?
+
+    # A file that a text requires as it is read, by the last part of its path.
+    REQUIRED_AT_TOP: Regexp
 
     # The last names of the classes and modules the booted app holds.
     # @rbs facts: Facts
@@ -778,12 +857,14 @@ module Sigfactory
     # member's value (makes) is such a method too, which Ruby's Class
     # answers. A method that a typed one calls by name
     # (Contracts::Member#calls) is asked for the same way, for the typed one
-    # and keyed by "#" and its name, as answered_ahead keys it, and so is one
-    # of Ruby's own that it calls (#core), by that key. resting names the methods whose
+    # and keyed by both (Signatures.call_key), and so is one of Ruby's own
+    # that it calls (#core). resting names the methods whose
     # type takes it for granted that no code hides what it replaces: a
     # definition of a computed name that its text does not spell counts for
     # every other. alone names the classes of the texts with nothing between
     # them and Object (plain_classes), so a definition in one is its own.
+    # questions holds the names with a type that a library's method_missing
+    # answers, each of which a definition of the name takes over.
     # @rbs typed: Array[Contracts::Member]
     # @rbs resting: Set[String]
     # @rbs texts: Hash[String, String]
@@ -792,8 +873,9 @@ module Sigfactory
     # @rbs boot: ClosedWorld::Boot
     # @rbs mixed: Set[String]?
     # @rbs alone: Array[String]
-    # : (Array[Contracts::Member], Set[String], Hash[String, String], Facts, Array[Redefined::Definition], ClosedWorld::Boot, Set[String]?, Array[String]) -> Hash[String, String]
-    def replaced_readers: (Array[Contracts::Member], Set[String], Hash[String, String], Facts, Array[Redefined::Definition], ClosedWorld::Boot, Set[String]?, Array[String]) -> Hash[String, String]
+    # @rbs questions: Array[Contracts::Answered]
+    # : (Array[Contracts::Member], Set[String], Hash[String, String], Facts, Array[Redefined::Definition], ClosedWorld::Boot, Set[String]?, Array[String], Array[Contracts::Answered]) -> Hash[String, String]
+    def replaced_readers: (Array[Contracts::Member], Set[String], Hash[String, String], Facts, Array[Redefined::Definition], ClosedWorld::Boot, Set[String]?, Array[String], Array[Contracts::Answered]) -> Hash[String, String]
 
     # Whether the boot ran a definition of the texts for sure, asked of the
     # files that it ran unless the call names others.
@@ -842,10 +924,30 @@ module Sigfactory
     # : (Facts) -> Hash[String, String]
     def defining_templates: (Facts) -> Hash[String, String]
 
-    # The classes and modules of the facts that a library defines.
+    # The Ruby of each template, by its path.
+    # @rbs facts: Facts
+    # : (Facts) -> Hash[String, String]
+    def page_codes: (Facts) -> Hash[String, String]
+
+    # The classes and modules of the facts that a library defines. A module
+    # that an initializer writes stands outside the app's namespaces, and the
+    # booted app shows that nothing but the app's files gave it a method or a
+    # module.
     # @rbs facts: Facts
     # : (Facts) -> Set[String]
     def library_names: (Facts) -> Set[String]
+
+    # @rbs row: Facts::Outside
+    # : (Facts::Outside) -> bool
+    def own_outside?: (Facts::Outside) -> bool
+
+    # The modules that only files of the app define, though no autoloader
+    # loads them, as one that an initializer writes and prepends to a class
+    # of a gem: no gem holds the module, a file of the app defines each of
+    # its methods, and it mixes in nothing that could bring others.
+    # @rbs facts: Facts
+    # : (Facts) -> Set[String]
+    def app_modules: (Facts) -> Set[String]
 
     # Runs the block with the names that the sends of the app's code call by
     # (GivenNames#sent), which take every caller in the app to see, and with
@@ -1079,9 +1181,8 @@ module Sigfactory
     def answers_itself?: (Facts::Namespace, String, Hash[String, Facts::Namespace]) -> bool
 
     # The methods whose type rests on the premise of a library's values, and
-    # those that every such type alone calls on self, as replaced_readers
-    # and answered_ahead key them. A method that a type off the premise
-    # needs too is not among them.
+    # the makers of what such types alone make. A method that a type off the
+    # premise needs too is not among them.
     # @rbs contracts: Array[Contracts::Contract]
     # : (Array[Contracts::Contract]) -> Set[String]
     def resting_members: (Array[Contracts::Contract]) -> Set[String]
@@ -1091,8 +1192,7 @@ module Sigfactory
 
     # For each name a closed member stands on (Contracts::Member#closed)
     # that the checked code may answer ahead of the library after the boot
-    # (ClosedWorld.may_answer_ahead?), keyed by "#" and the name, so no
-    # variable or writer meets it, the place that may: the first mixin
+    # (ClosedWorld.may_answer_ahead?), the place that may: the first mixin
     # that may run late, or the first definition that may give the name a
     # body. The closed members are a controller's, so a definition whose
     # every owner is a class aside from them (Workspace#aside) answers no
@@ -1142,6 +1242,37 @@ module Sigfactory
     # @rbs found: Set[String]
     # : (Facts, String, ?Set[String]) -> Set[String]
     def above: (Facts, String, ?Set[String]) -> Set[String]
+
+    # The names that no constant but a class or a module of the app has: a
+    # text writes none of them, nor takes one from a name it does not spell.
+    # One that may answer the calls of a collection itself is left out.
+    # @rbs code: Assigned::Code
+    # @rbs texts: Hash[String, String]
+    # @rbs hierarchy: Receivers::Hierarchy
+    # : (Assigned::Code, Hash[String, String], Receivers::Hierarchy) -> Set[Symbol]
+    def class_constants: (Assigned::Code, Hash[String, String], Receivers::Hierarchy) -> Set[Symbol]
+
+    # Whether an object of a class is no collection, and gives none to code
+    # that takes it apart: each class and module above it is known up to
+    # Object or a base class of Rails, and none of them is Enumerable.
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs elsewhere: ReplacedCalls
+    # : (Receivers::Hierarchy, ReplacedCalls) -> ^(String) -> bool
+    def lone_objects: (Receivers::Hierarchy, ReplacedCalls) -> ^(String) -> bool
+
+    # The classes of Rails whose objects hold their lists in methods alone.
+    BASES: Array[String]
+
+    # @rbs hierarchy: Receivers::Hierarchy
+    # : (Receivers::Hierarchy, String) -> bool
+    def lone?: (Receivers::Hierarchy, String) -> bool
+
+    # Whether each module that the classes and modules mix in, also through
+    # another, is known, and none is Enumerable.
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs names: Array[String]
+    # : (Receivers::Hierarchy, Array[String]) -> bool
+    def unlisted?: (Receivers::Hierarchy, Array[String]) -> bool
 
     # The calls that end a path or a request (Assigned::HALTS) which some
     # file of the app, checked or left out, may define again for a
@@ -1243,19 +1374,19 @@ module Sigfactory
     def raising_defs: (Array[String], Facts, Signatures::Writer) -> Array[String]
 
     # The names of raise and fail that nothing in the app gives to a method,
-    # whose methods run only on objects that take them from Kernel, and the
-    # checked texts.
+    # whose methods run only on objects that take them from Kernel, the
+    # checked texts, and whether `class_methods` is Rails's in each.
     # @rbs checked: Array[String]
     # @rbs facts: Facts
     # @rbs writer: Signatures::Writer
-    # : (Array[String], Facts, Signatures::Writer) -> [Array[String], Set[[String, Symbol]], Hash[String, String]]
-    def kernels_raises: (Array[String], Facts, Signatures::Writer) -> [ Array[String], Set[[ String, Symbol ]], Hash[String, String] ]
+    # : (Array[String], Facts, Signatures::Writer) -> [Array[String], Set[[String, Symbol]], Hash[String, String], bool]
+    def kernels_raises: (Array[String], Facts, Signatures::Writer) -> [ Array[String], Set[[ String, Symbol ]], Hash[String, String], bool ]
 
     # @rbs checked: Array[String]
     # @rbs facts: Facts
     # @rbs writer: Signatures::Writer
-    # : (Array[String], Facts, Signatures::Writer) -> [Array[String], Set[[String, Symbol]], Hash[String, String]]
-    def read_kernels_raises: (Array[String], Facts, Signatures::Writer) -> [ Array[String], Set[[ String, Symbol ]], Hash[String, String] ]
+    # : (Array[String], Facts, Signatures::Writer) -> [Array[String], Set[[String, Symbol]], Hash[String, String], bool]
+    def read_kernels_raises: (Array[String], Facts, Signatures::Writer) -> [ Array[String], Set[[ String, Symbol ]], Hash[String, String], bool ]
 
     # What each module of the checked files can call on its self
     # (Outline.module_calls), over every file that opens it: nil for a
@@ -1320,12 +1451,24 @@ module Sigfactory
     # Each method that Rails' helper_method writes into a controller's or
     # a mailer's HelperMethods module, with the method it calls: the
     # module's def is `controller.send(:name, ...)`, so it returns what the
-    # controller's method of the name returns. That holds where a shipped
+    # controller's method of the name returns, its own or the one of a
+    # concern that it includes. That holds where a shipped
     # contract that forwards helper_method stands; elsewhere each such
     # method is in the second hash, with why it is not followed.
     # @rbs facts: Facts
     # : (Facts) -> [Hash[[String, String], [String, String]], Hash[[String, String], String]]
     def helper_forwards: (Facts) -> [ Hash[[ String, String ], [ String, String ]], Hash[[ String, String ], String] ]
+
+    # The app's class or module whose def an object of the class runs for the
+    # name: the class itself, then what it includes, the last included first,
+    # then the class above it. nil where a module or a class outside the app
+    # stands ahead, since the facts do not hold all of its methods, and where a
+    # prepended one does.
+    # @rbs facts: Facts
+    # @rbs owner: String
+    # @rbs name: String
+    # : (Facts, String, String) -> String?
+    def definer: (Facts, String, String) -> String?
 
     # The library method that writes the class methods of current_forwards.
     CURRENT_METHOD_ADDED: String
@@ -1353,6 +1496,58 @@ module Sigfactory
     NIL_SIGNATURE: String
 
     PICK_SIGNATURE: String
+
+    # The file of the rounds alone that declares the mark of the value that
+    # each CurrentAttributes reader gives (current_hidden).
+    CURRENT_SIGNATURE: String
+
+    # The whole name of a mark begins with this. A type that still names one
+    # after the rounds is written untyped (clear_current).
+    CURRENT_PREFIX: String
+
+    # The arms of a reader's type that are nil, not a value class.
+    CURRENT_NIL: Array[String]
+
+    # An arm that a mark can go with: one plain class.
+    # A class, or a model's record as it is before a save, such as
+    # `::Session & ::Session::_Unsaved`, which `create!` gives.
+    CURRENT_CLASS: Regexp
+
+    # The hidden signature for the CurrentAttributes readers, and the
+    # reader rows marked with it, from the reader decisions
+    # (CurrentAttributes.decide). The mark is an interface that asks for
+    # nothing, beside the class of the value, so the rounds resolve a call on
+    # the value (User#books) to a type that holds no mark, while a direct
+    # read of the reader, whose type still names it, is written untyped
+    # (clear_current). It is no class below the value's: the checker takes an
+    # object of one for no Admin, where `Current.user.is_a?(Admin)` asks.
+    # @rbs readers: Array[Results::Decision]
+    # : (Array[Results::Decision]) -> [Array[Results::Decision], String]
+    def self.current_hidden: (Array[Results::Decision]) -> [ Array[Results::Decision], String ]
+
+    # A type with no mark of the rounds in it: a value read from one
+    # attribute and written to another is of its class.
+    # @rbs type: String
+    # : (String) -> String
+    def self.current_plain: (String) -> String
+
+    # The decisions with a row for each method that a helper module asks its
+    # view for and that the app's own helpers answer, under the name of the
+    # module's interface: the call gives what one of them gives. The rows of
+    # an earlier round are taken out first.
+    # @rbs decisions: Results::Decisions
+    # @rbs asked: Array[[String, String, Array[String]]] -- each module, the name, and the modules that answer
+    # : (Results::Decisions, Array[[String, String, Array[String]]]) -> Results::Decisions
+    def self.answering_views: (Results::Decisions, Array[[ String, String, Array[String] ]]) -> Results::Decisions
+
+    # The decisions with every method, variable, and parameter whose type
+    # still names a mark of the rounds written untyped: a reader of such
+    # an attribute, and a value read straight from one (`@u = Current.user`).
+    # A type that reached the value class through a call (`Current.user.books`)
+    # holds no mark and stays, which is the whole point of the rule.
+    # @rbs decisions: Results::Decisions
+    # : (Results::Decisions) -> Results::Decisions
+    def self.clear_current: (Results::Decisions) -> Results::Decisions
 
     # What says which calls raise on nil, nil where nothing does: only the
     # booted app says every method that nil has.
@@ -1433,8 +1628,9 @@ module Sigfactory
     # @rbs writer: Signatures::Writer
     # @rbs names: Array[Parameters::Name] -- what the checked files and the pages spell
     # @rbs unseen: Hash[String, String]
-    # : (Signatures::Writer, Array[Parameters::Name], Hash[String, String]) -> Hash[[String, bool], UnsharedObjects::Kept]
-    def unshared_objects: (Signatures::Writer, Array[Parameters::Name], Hash[String, String]) -> Hash[[ String, bool ], UnsharedObjects::Kept]
+    # @rbs settled: Hash[[String, Integer], Array[String]] -- what the computed sends of a line can call (SettledSends)
+    # : (Signatures::Writer, Facts, Array[Parameters::Name], Hash[String, String], Hash[[String, Integer], Array[String]]) -> Hash[[String, bool], UnsharedObjects::Kept]
+    def unshared_objects: (Signatures::Writer, Facts, Array[Parameters::Name], Hash[String, String], Hash[[ String, Integer ], Array[String]]) -> Hash[[ String, bool ], UnsharedObjects::Kept]
 
     # The class that `self` is where a method of the app passes it on
     # (SelfArguments).
@@ -1445,8 +1641,9 @@ module Sigfactory
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs iterators: Array[String] -- the ones no text of the app defines
     # @rbs macros: Hash[String, bool] -- the callback macros no text of the app defines
-    # : (Hash[String, String], Hash[String, Array[Needs::Method]], Facts, Declarations, Array[Outline::Namespace], Array[String], Hash[String, bool]) -> Hash[[String, Integer, String], SelfArguments::Passed?]
-    def passed_selves: (Hash[String, String], Hash[String, Array[Needs::Method]], Facts, Declarations, Array[Outline::Namespace], Array[String], Hash[String, bool]) -> Hash[[ String, Integer, String ], SelfArguments::Passed?]
+    # @rbs carried: Set[String]? -- the defs that may run on an object without their module, nil for any
+    # : (Hash[String, String], Hash[String, Array[Needs::Method]], Facts, Declarations, Array[Outline::Namespace], Array[String], Hash[String, bool], Set[String]?) -> Hash[[String, Integer, String], SelfArguments::Passed?]
+    def passed_selves: (Hash[String, String], Hash[String, Array[Needs::Method]], Facts, Declarations, Array[Outline::Namespace], Array[String], Hash[String, bool], Set[String]?) -> Hash[[ String, Integer, String ], SelfArguments::Passed?]
 
     # The signature files that stay when the rounds are over. A class of a
     # file that no check reads, or one of a library that only such files
@@ -1566,19 +1763,6 @@ module Sigfactory
     # : (Array[Results::Variable], [Hash[String, String], String?, Hash[[String, String?], String]], ?Hash[String, Array[String]], ?by: String, ?hierarchy: Receivers::Hierarchy?, ?unread: Set[[String, String]]) -> Array[Results::Variable]
     def self.set_writes: (Array[Results::Variable], [ Hash[String, String], String?, Hash[[ String, String? ], String] ], ?Hash[String, Array[String]], ?by: String, ?hierarchy: Receivers::Hierarchy?, ?unread: Set[[ String, String ]]) -> Array[Results::Variable]
 
-    # Whether a write on self by code of the writer can land on an object
-    # that the reader names. A module's objects are those of its hosts, and
-    # the hierarchy holds each host the booted app shows (patched). A view class is no class of the hierarchy, so
-    # what Receivers says of it is asked here the other way: a view object is
-    # one of the classes above ActionView::Base or what those mix in, or
-    # what the view's own helpers hold.
-    # @rbs hierarchy: Receivers::Hierarchy
-    # @rbs reader: String
-    # @rbs writer: String
-    # @rbs seen: Set[String]
-    # : (Receivers::Hierarchy, String, String, ?Set[String]) -> bool
-    def self.lands?: (Receivers::Hierarchy, String, String, ?Set[String]) -> bool
-
     # The attribute writers that no outline shows, as variable_sets gives the
     # writes by a name: `attr_accessor(*FIELDS)` may make a writer of any
     # variable of its class, and `Order.attr_writer :note` stands outside the
@@ -1603,6 +1787,32 @@ module Sigfactory
     # @rbs variables: Array[Results::Variable]
     # : (Array[Results::Variable]) -> Hash[[String, String], String]
     def self.held_by: (Array[Results::Variable]) -> Hash[[ String, String ], String]
+
+    # What to change in each line that lets YAML build any class
+    # (Loaders.safer), where the rounds count such a line.
+    # @rbs checked: Array[String]
+    # : (Array[String]) -> Hash[String, String]
+    def safer_loads: (Array[String]) -> Hash[String, String]
+
+    # What to do at a place that holds variables back, nil where no change of
+    # the line alone would free them. Every such line has to go, so the fix
+    # names the others.
+    # @rbs place: String
+    # @rbs safer: Hash[String, String]
+    # : (String, Hash[String, String]) -> String?
+    def self.freed_by: (String, Hash[String, String]) -> String?
+
+    # The models whose records Active Job gives back as a record of their
+    # class: the Global ID locator asks the class for them, so a model with
+    # one of those methods of the app's own, on itself, on a superclass of
+    # the app's, or from a module that one of them extends, is left out.
+    # Each comes with the last names of those classes and modules.
+    # @rbs facts: Facts
+    # : (Facts) -> Hash[String, Set[String]]
+    def self.found_records: (Facts) -> Hash[String, Set[String]]
+
+    # What a Global ID locator calls on a model's class.
+    LOCATES: Array[String]
 
     # The methods that code outside Ruby gives a class of Ruby's own, as
     # "Array#sum", and the name of a class that some module is prepended to,
@@ -1735,6 +1945,33 @@ module Sigfactory
     # : (Hash[String, String], Facts, Array[Redefined::Definition], Array[Redefined::Definition]) -> (^(Symbol) -> bool)?
     def displaced_arms: (Hash[String, String], Facts, Array[Redefined::Definition], Array[Redefined::Definition]) -> (^(Symbol) -> bool)?
 
+    # The variables of each write whose name the method computes from the
+    # name of its object's class (ClassNamed), by the path and the offset:
+    # for each class, the one the booted app gives. None where the booted app
+    # does not hold a class that the texts put below the method's owner, or
+    # where a text may give one of the calls another body after the boot.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs late: Array[Redefined::Definition]
+    # @rbs booted: Set[String]
+    # @rbs hosted: Receivers::Hierarchy -- hierarchy, with each module open that unseen code may take
+    # : (Hash[String, String], Facts, Receivers::Hierarchy, Array[Redefined::Definition], Set[String], Receivers::Hierarchy) -> Hash[[String, Integer], Hash[String, String]]
+    def self.class_named: (Hash[String, String], Facts, Receivers::Hierarchy, Array[Redefined::Definition], Set[String], Receivers::Hierarchy) -> Hash[[ String, Integer ], Hash[String, String]]
+
+    # The classes and modules whose objects all hold an association, by its
+    # name: the models that the booted app shows with it, and the modules that
+    # only those take. A record that an association gives is no class, unless
+    # a text gives the name another method.
+    # @rbs facts: Facts
+    # @rbs hosted: Receivers::Hierarchy
+    # @rbs definitions: Array[Redefined::Definition]
+    # : (Facts, Receivers::Hierarchy, Array[Redefined::Definition]) -> Hash[String, Set[String]]
+    def self.association_holders: (Facts, Receivers::Hierarchy, Array[Redefined::Definition]) -> Hash[String, Set[String]]
+
+    # What answers the calls that make a name from a class's.
+    CLASS_NAMING: Array[String]
+
     # Each variable the texts write by instance_variable_set, with the first
     # place, and the first place of a call that may write any variable.
     # responders names the controllers whose `respond_to` blocks run on
@@ -1749,34 +1986,36 @@ module Sigfactory
     # @rbs shown: Hash[String, Set[Integer]]
     # @rbs held: Set[[String, String]]
     # @rbs ran: Set[String]
-    # : (Hash[String, String], ?responders: Set[String], ?kept: Hash[String, Set[Integer]], ?shown: Hash[String, Set[Integer]], ?held: Set[[String, String]], ?ran: Set[String]) -> [Hash[String, String], String?, Hash[[String, String?], String]]
-    def self.variable_sets: (Hash[String, String], ?responders: Set[String], ?kept: Hash[String, Set[Integer]], ?shown: Hash[String, Set[Integer]], ?held: Set[[ String, String ]], ?ran: Set[String]) -> [ Hash[String, String], String?, Hash[[ String, String? ], String] ]
+    # named gives the variables of the calls whose name the class of the
+    # object settles, by the path and the offset (class_named).
+    # @rbs named: Hash[[String, Integer], Hash[String, String]]
+    # : (Hash[String, String], ?responders: Set[String], ?kept: Hash[String, Set[Integer]], ?shown: Hash[String, Set[Integer]], ?held: Set[[String, String]], ?ran: Set[String], ?named: Hash[[String, Integer], Hash[String, String]]) -> [Hash[String, String], String?, Hash[[String, String?], String]]
+    def self.variable_sets: (Hash[String, String], ?responders: Set[String], ?kept: Hash[String, Set[Integer]], ?shown: Hash[String, Set[Integer]], ?held: Set[[ String, String ]], ?ran: Set[String], ?named: Hash[[ String, Integer ], Hash[String, String]]) -> [ Hash[String, String], String?, Hash[[ String, String? ], String] ]
 
-    # A name no writer has: some call may reach any writer.
-    ANY_WRITER: String
+    # The name of the value that a writer made by attr_writer takes, which
+    # Ruby leaves unnamed.
+    STORED: String
 
-    # Research (SIGFACTORY_WRITER_CALLS, under the closed-world premise):
-    # the attribute writers that store nothing, since no code calls them.
-    # The premise takes code outside the checked files as absent, as it
-    # does for public parameters. A writer counts only on a plain class,
-    # which inherits from nothing outside the app and mixes nothing in, so
-    # no library calls it by name, as Active Model's mass assignment does.
-    # It stores nothing where no checked file calls its name (with a
-    # receiver or not, in a multiple write or an operator write), no symbol
-    # or string names it, no send by a computed name may hand one value to
-    # it, and no file the check does not read writes it.
-    # @rbs attributes: Array[[String, String]]
-    # @rbs checked: Array[String]
-    # @rbs names: Array[Parameters::Name]
-    # @rbs facts: Facts
-    # : (Array[[String, String]], Array[String], Array[Parameters::Name], Facts) -> Array[[String, String]]
-    def uncalled_writers: (Array[[ String, String ]], Array[String], Array[Parameters::Name], Facts) -> Array[[ String, String ]]
+    # Why each writer that stays open does, by its class and the variable.
+    # @rbs decisions: Array[Parameters::Decision]
+    # : (Array[Parameters::Decision]) -> Hash[[String, String], String]
+    def self.open_writers: (Array[Parameters::Decision]) -> Hash[[ String, String ], String]
 
-    # The names of the attribute writers that a file the check does not
-    # read may call: `x =` after a dot, or `x=` as a symbol or a string.
-    # @rbs checked: Array[String]
-    # : (Array[String]) -> Set[String]
-    def unread_writes: (Array[String]) -> Set[String]
+    # The reason of a variable or of a reader that a writer keeps untyped, with
+    # why the writer is open.
+    # @rbs reason: String?
+    # @rbs owner: String
+    # @rbs why: Hash[[String, String], String]
+    # : (String?, String, Hash[[String, String], String]) -> String?
+    def self.with_writer: (String?, String, Hash[[ String, String ], String]) -> String?
+
+    # The attribute writers that stay open, and what the others store, from
+    # the types that the calls of each pass to it: one write of the variable,
+    # at the place of the attribute, or none where no call reaches the writer.
+    # @rbs decisions: Array[Parameters::Decision]
+    # @rbs attributes: Hash[[String, String], [String, Integer]]
+    # : (Array[Parameters::Decision], Hash[[String, String], [String, Integer]]) -> [Array[[String, String]], Array[Results::Assignment]]
+    def self.stored: (Array[Parameters::Decision], Hash[[ String, String ], [ String, Integer ]]) -> [ Array[[ String, String ]], Array[Results::Assignment] ]
 
     # The app's files with code that the checker does not read: the ones the
     # check leaves out, and each template, less the ones whose Ruby the
@@ -1821,6 +2060,16 @@ module Sigfactory
     # @rbs &check: (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] -- what a check says with the signatures of the decisions, or the checker by itself (plain), with its hints too (hints)
     # : (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]]) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
     def settle: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[ String, String ]]) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
+
+    # The writes with each one in a block that Rails runs on the test told as
+    # that of an instance method (BlockSelf.test_writes), where the checker
+    # says that the block's call is Rails' own.
+    # @rbs assigned: Array[Results::Assignment]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs writes: Hash[String, Hash[Integer, BlockSelf::TestWrite]]
+    # @rbs places: Set[[String, Integer, String]]
+    # : (Array[Results::Assignment], Array[Parameters::Call], Hash[String, Hash[Integer, BlockSelf::TestWrite]], Set[[String, Integer, String]]) -> Array[Results::Assignment]
+    def on_tests: (Array[Results::Assignment], Array[Parameters::Call], Hash[String, Hash[Integer, BlockSelf::TestWrite]], Set[[ String, Integer, String ]]) -> Array[Results::Assignment]
 
     # The methods whose type gives a collection that the code may change with
     # no type of sigfactory's own in doubt: the ones a person's signature
@@ -1924,6 +2173,52 @@ module Sigfactory
     # @rbs declared: Declarations
     # : (Results::Decisions, Array[Results::Method], Array[Results::Result], Array[Parameters::Call], Hash[String, String], Signatures::Writer, Facts, Declarations) -> Results::Decisions
     def with_void: (Results::Decisions, Array[Results::Method], Array[Results::Result], Array[Parameters::Call], Hash[String, String], Signatures::Writer, Facts, Declarations) -> Results::Decisions
+
+    # The calls that reach no instance method of the app's controllers,
+    # though their receiver may have no type (ApartCalls), as a rename tool
+    # reads them: every text they were read from with a digest, and the calls
+    # by method name and by the path that calls.json gives the text. A
+    # template is read at its compiled path, whose line 1 starts with what
+    # Templates writes in front.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs writer: Signatures::Writer
+    # @rbs pages: Array[Templates::Read]
+    # : (Hash[String, String], Facts, Signatures::Writer, Array[Templates::Read]) -> Hash[String, untyped]
+    def apart_calls: (Hash[String, String], Facts, Signatures::Writer, Array[Templates::Read]) -> Hash[String, untyped]
+
+    # The reader of the places that name the app's methods.
+    # @rbs texts: Hash[String, String]
+    # @rbs writer: Signatures::Writer
+    # @rbs facts: Facts
+    # @rbs types: Hash[[String, Integer, String], Array[String]] -- what the checker gave the receiver of each call
+    # : (Hash[String, String], Signatures::Writer, Facts, Hash[[String, Integer, String], Array[String]]) -> VoidResults
+    def void_reader: (Hash[String, String], Signatures::Writer, Facts, Hash[[ String, Integer, String ], Array[String]]) -> VoidResults
+
+    # Whether one object may answer the methods of both of two classes or
+    # modules.
+    # @rbs writer: Signatures::Writer
+    # : (Signatures::Writer) -> ^(String?, String) -> bool
+    def meeting: (Signatures::Writer) -> ^(String?, String) -> bool
+
+    # The modules that a page puts on its view, or on an object it reads, as
+    # `<% extend OrderReads %>`, each with its place. A page whose Ruby the
+    # facts do not hold puts every module there that its text names.
+    # @rbs facts: Facts
+    # @rbs hierarchy: Receivers::Hierarchy
+    # : (Facts, Receivers::Hierarchy) -> Array[[String?, String]]
+    def page_mixins: (Facts, Receivers::Hierarchy) -> Array[[ String?, String ]]
+
+    # Which reads of a controller's variables come after a write.
+    # @rbs code: Assigned::Code
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs writer: Signatures::Writer
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs replaced: Set[[String, Integer]] -- the defs that other code may give another body
+    # @rbs mixed: Set[String?] -- the modules that code mixes in while it runs, nil for one it does not name
+    # : (Assigned::Code, Hash[String, String], Facts, Signatures::Writer, Receivers::Hierarchy, Set[[String, Integer]], Set[String?]) -> WrittenFirst
+    def written_first: (Assigned::Code, Hash[String, String], Facts, Signatures::Writer, Receivers::Hierarchy, Set[[ String, Integer ]], Set[String?]) -> WrittenFirst
 
     # The methods typed as an Array whose def gives a new list of one fixed
     # length and that were not asked about before, each with that length
@@ -2070,7 +2365,9 @@ module Sigfactory
     # The decisions with the type of its own argument for each method that
     # gives one back (SameEnds) and that nothing else leaves untyped. The
     # type is written on the parameter too, where no call and no interface
-    # gave it one. It comes after the rounds, so no other type stands on it.
+    # gave it one. It says more than that the parameter takes any value, so
+    # it takes the place of such a type. It comes after the rounds, so no
+    # other type stands on it.
     # @rbs decisions: Results::Decisions
     # @rbs methods: Array[Results::Method]
     # @rbs results: Array[Results::Result]
@@ -2099,6 +2396,39 @@ module Sigfactory
     # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
     # : (Results::Decisions, Array[Results::Method], Array[Results::Result], Array[Parameters::Call], Hash[String, String], Hash[String, String], Signatures::Writer, Array[String], ^(Results::Decisions) -> Array[Parameters::Call]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
     def with_answers: (Results::Decisions, Array[Results::Method], Array[Results::Result], Array[Parameters::Call], Hash[String, String], Hash[String, String], Signatures::Writer, Array[String], ^(Results::Decisions) -> Array[Parameters::Call]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+
+    # The decisions with those of the parameters in the place of what was
+    # decided for each before.
+    # @rbs decisions: Results::Decisions
+    # @rbs given: Array[Parameters::Decision]
+    # : (Results::Decisions, Array[Parameters::Decision]) -> Results::Decisions
+    def self.given_parameters: (Results::Decisions, Array[Parameters::Decision]) -> Results::Decisions
+
+    # Whether an interface of a method says more than the chain of calls on
+    # one of its parameters does.
+    # @rbs decision: Interfaces::Decision
+    # @rbs chain: ArgumentAnswers::Found
+    # : (Interfaces::Decision, ArgumentAnswers::Found) -> bool
+    def asks_beside?: (Interfaces::Decision, ArgumentAnswers::Found) -> bool
+
+    # The decisions with the type of what the block gives for each method
+    # that only hands that on (BlockAnswers) and that nothing else types. A
+    # method that reads as one may give back the value of a method of
+    # another, so all of them are written at once, and the ones whose ways out
+    # the checker does not print so are taken back until none is left. It
+    # comes last, so no other type stands on it.
+    # @rbs decisions: Results::Decisions
+    # @rbs ruled: Results::Decisions -- the ones before a rule put a narrower type for an untyped result
+    # @rbs methods: Array[Results::Method]
+    # @rbs results: Array[Results::Result]
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs writer: Signatures::Writer
+    # @rbs doubted: Set[[String, Integer]] -- the lines where the checker may read a value wrong, and of the defs that hold one
+    # @rbs exits: ^(Results::Decisions, Set[[String, Integer, String]]) -> Hash[[String, Integer, String], Array[String]] -- what the checker prints for the ways out with those decisions
+    # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
+    # : (Results::Decisions, Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Facts, Signatures::Writer, Set[[String, Integer]], ^(Results::Decisions, Set[[String, Integer, String]]) -> Hash[[String, Integer, String], Array[String]]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+    def with_block_answers: (Results::Decisions, Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Facts, Signatures::Writer, Set[[ String, Integer ]], ^(Results::Decisions, Set[[ String, Integer, String ]]) -> Hash[[ String, Integer, String ], Array[String]]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
 
     # The methods that a call hands a value of more than one class, or one
     # that the text does not spell.
@@ -2129,9 +2459,28 @@ module Sigfactory
     # @rbs doubted: Set[[String, Integer]] -- the lines where the checker may read a value wrong, and of the defs that hold one
     # @rbs calls: Array[Parameters::Call]
     # @rbs notes: Hash[String, Hash[Integer, [String, String]]] -- of the locals the rounds read as untyped (LocalNotes)
+    # @rbs read: Hash[String, [Array[BlockTypes::Found], String]] -- as BlockTypes reads each text that yields
     # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
-    # : (Results::Decisions, Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Project, Set[[String, Integer]], Array[Parameters::Call], Hash[String, Hash[Integer, [String, String]]]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
-    def with_blocks: (Results::Decisions, Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Project, Set[[ String, Integer ]], Array[Parameters::Call], Hash[String, Hash[Integer, [ String, String ]]]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+    # : (Results::Decisions, Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Project, Set[[String, Integer]], Array[Parameters::Call], Hash[String, Hash[Integer, [String, String]]], Hash[String, [Array[BlockTypes::Found], String]]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+    def with_blocks: (Results::Decisions, Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Project, Set[[ String, Integer ]], Array[Parameters::Call], Hash[String, Hash[Integer, [ String, String ]]], Hash[String, [ Array[BlockTypes::Found], String ]]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+
+    # Where the signatures have the functions of Kernel's.
+    KERNEL: Array[String]
+
+    # What each method hands its block under the decisions that the project
+    # reads now.
+    # @rbs ruled: Results::Decisions
+    # @rbs methods: Array[Results::Method]
+    # @rbs results: Array[Results::Result]
+    # @rbs texts: Hash[String, String]
+    # @rbs writer: Signatures::Writer
+    # @rbs project: Project
+    # @rbs doubted: Set[[String, Integer]]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs notes: Hash[String, Hash[Integer, [String, String]]]
+    # @rbs read: Hash[String, [Array[BlockTypes::Found], String]]
+    # : (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Project, Set[[String, Integer]], Array[Parameters::Call], Hash[String, Hash[Integer, [String, String]]], Hash[String, [Array[BlockTypes::Found], String]]) -> Array[Results::Block]
+    def handed_blocks: (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Project, Set[[ String, Integer ]], Array[Parameters::Call], Hash[String, Hash[Integer, [ String, String ]]], Hash[String, [ Array[BlockTypes::Found], String ]]) -> Array[Results::Block]
 
     # Whether Ruby hands an object of a class to a block of two parameters
     # as it is: it takes one apart that answers `to_ary`.
@@ -2161,6 +2510,9 @@ module Sigfactory
     # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
     # : (Results::Decisions, Array[NewLines::Written], Hash[String, Array[NewLines::Scope]]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
     def without_new_lines: (Results::Decisions, Array[NewLines::Written], Hash[String, Array[NewLines::Scope]]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+
+    # The classes that a missing method's exception is one of.
+    MISSING: Array[String]
 
     # The interface of each parameter that has no type and that every run of
     # the body asks for a method (Interfaces), after the callers were asked:
@@ -2274,6 +2626,16 @@ module Sigfactory
     # : (Array[Diagnostic]) -> Hash[[String, Integer, Integer, String], Interfaces::Line]
     def said: (Array[Diagnostic]) -> Hash[[ String, Integer, Integer, String ], Interfaces::Line]
 
+    # The defs held for a collection that they change whose result no element
+    # of it decides (CalledEnds), by path and line.
+    # @rbs project: Project | ScarpProject
+    # @rbs results: Array[Results::Result]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs held: Hash[[String, Integer], Widened::Held]
+    # @rbs given: Hash[[String, String], Array[String]]
+    # : (Project | ScarpProject, Array[Results::Result], Array[Parameters::Call], Hash[[String, Integer], Widened::Held], Hash[[String, String], Array[String]]) -> Set[[String, Integer]]
+    def apart_results: (Project | ScarpProject, Array[Results::Result], Array[Parameters::Call], Hash[[ String, Integer ], Widened::Held], Hash[[ String, String ], Array[String]]) -> Set[[ String, Integer ]]
+
     # The defs that read a local the checker does not follow, as
     # "path:line", and the lines around its reads, by path: each local of
     # Reassigned's, but those whose writes the checker typed at the type of
@@ -2372,8 +2734,9 @@ module Sigfactory
     # contract that reads those bodies stands in the app, nil elsewhere.
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
-    # : (Hash[String, String], Facts) -> ViewVariables::Decision?
-    def view_variables: (Hash[String, String], Facts) -> ViewVariables::Decision?
+    # @rbs ahead: WrittenFirst?
+    # : (Hash[String, String], Facts, ?WrittenFirst?) -> ViewVariables::Decision?
+    def view_variables: (Hash[String, String], Facts, ?WrittenFirst?) -> ViewVariables::Decision?
 
     # The decisions RESULTS holds for the project's code as it is now, nil
     # when it holds none for it.
@@ -2474,6 +2837,36 @@ module Sigfactory
     # @rbs written: Hash[String, String]
     # : (Hash[String, String], Facts, Hash[String, String], Hash[String, String]) -> Hash[[String, Integer], CallShapes::Found]
     def call_shapes: (Hash[String, String], Facts, Hash[String, String], Hash[String, String]) -> Hash[[ String, Integer ], CallShapes::Found]
+
+    # What each line of the checked files hands on from the parameters of a
+    # request (RequestValues), and why a value there may be of another class;
+    # none where the contract on what a request holds does not stand in the
+    # app, or the booted app reads a request another way.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs every_text: Hash[String, String]
+    # @rbs written: Hash[String, String]
+    # : (Hash[String, String], Facts, Hash[String, String], Hash[String, String]) -> [Hash[String, Hash[[Integer, String], RequestValues::Handed]], Hash[String, String]]
+    def request_values: (Hash[String, String], Facts, Hash[String, String], Hash[String, String]) -> [ Hash[String, Hash[[ Integer, String ], RequestValues::Handed]], Hash[String, String] ]
+
+    # The calls with the type of what they hand on from the parameters of a
+    # request, where the checker read `params` there as Parameters.
+    # @rbs reached: Array[Parameters::Call]
+    # @rbs found: Array[Parameters::Call]
+    # @rbs requested: Hash[String, Hash[[Integer, String], RequestValues::Handed]]
+    # @rbs closed: Hash[String, String]
+    # : (Array[Parameters::Call], Array[Parameters::Call], Hash[String, Hash[[Integer, String], RequestValues::Handed]], Hash[String, String]) -> Array[Parameters::Call]
+    def requesting: (Array[Parameters::Call], Array[Parameters::Call], Hash[String, Hash[[ Integer, String ], RequestValues::Handed]], Hash[String, String]) -> Array[Parameters::Call]
+
+    # The decisions without the type of a request's value for the parameters
+    # of each method whose body the checker then refuses: a body may take it
+    # that a String is all that comes, and what it does for another value is
+    # what the parameter has always been, untyped.
+    # @rbs decisions: Results::Decisions
+    # @rbs texts: Hash[String, String]
+    # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
+    # : (Results::Decisions, Hash[String, String]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+    def fitting_requests: (Results::Decisions, Hash[String, String]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
 
     # Whether an object of the app may answer permit: a text defines it on
     # whatever object, spells it as a name, which `scope :permit` and other

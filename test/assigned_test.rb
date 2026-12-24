@@ -465,7 +465,25 @@ end
       refute x.(format(box, expr)).settled?, expr
     end
     # Kernel methods that neither yield self nor return it keep it settled.
-    ["2", "puts 1", "raise ArgumentError if $stop", "format(\"%d\", 1)"].each { assert x.(format(box, _1)).settled?, _1 }
+    ["2", "puts 1", "raise ArgumentError if $stop", "format(\"%d\", 1)", "Pathname(\"a\")", "URI(\"http://shop.test\")", "p(1)", "catch(:done) { 1 }", "__dir__"].each { assert x.(format(box, _1)).settled?, _1 }
+    # Self handed to one goes on, and what a library adds to Kernel is looked
+    # up in method_missing where the library is not there.
+    ["p(self).peek", "pp(self).peek", "catch(self) { _1.peek }", "Pathname(self)", "select { 1 }"].each { refute x.(format(box, _1)).settled?, _1 }
+    # A generated reader reads through none of them either.
+    made = "class Box\n  attr_reader :x\n  def initialize(size)\n    @x = %s\n  end\n  def peek = x\nend\n"
+    ["Integer(size)", "Pathname(size)", "rand(size)", "Integer(size) || raise(\"no\")"].each { assert x.(format(made, _1)).settled?, _1 }
+    ["Whole(size)", "p(self)", "tap { _1.x }", "Integer(x)", "puts(&HOOK)"].each { refute x.(format(made, _1)).settled?, _1 }
+    refute x.(format(made, "Integer(size)") + "module Kernel\n  def Integer(_) = then { _1.x }\nend\n").settled?
+    # Code whose text nothing shows may give Kernel's name another body. A
+    # type counts with it, and a finding does not.
+    unseen = format(made, "Integer(size)") + "ERB.new(File.read(\"a.erb\")).result\n"
+    refute x.(unseen).settled?
+    assert_equal [["::Box", "@x"]], Sigfactory::Assigned.built({ "box.rb" => unseen }).keys
+    assert_empty Sigfactory::Assigned.built({ "box.rb" => format(made, "Integer(size)") + "module Kernel\n  def Integer(_) = then { _1.x }\nend\n" })
+    missing = "class Box\n  def method_missing(*) = peek\nend\n"
+    refute x.(format(box, "Pathname(\"a\")") + missing).settled?
+    assert x.(format(box, "puts(\"a\")") + missing).settled?
+    refute x.(format(box, "Pathname(\"a\")") + "def Pathname(_) = peek\n").settled?
     assert x.(box.sub("@x\n", "@y\n").then { format(_1, "peek") }).settled?
     sub = "class Base\n  def initialize\n    @y = peek\n  end\nend\nclass Box < Base\n  def initialize\n    super\n    @x = 1\n  end\n  def peek = @x\nend\n"
     refute x.(sub).settled?
@@ -636,6 +654,23 @@ end
      "class Other; def marshal_load(data) = nil; end", "class Box; alias_method :heading, :v; alias label v; end"].each do |line|
       assert Sigfactory::Assigned.variables({ "box.rb" => src, "use.rb" => line }, [], plain: true).find { _1.owner == "::Box" }.settled?, line
     end
+  end
+
+  # A reader that Ruby writes gives no nil where every class below runs the
+  # `initialize` that writes the variable ahead of all else. The type of the
+  # variable keeps its nil, since that asks for more.
+  def test_a_class_below_that_calls_super_first_leaves_the_variable_built
+    built = lambda do |low, body = "@lines = []", rest: "", head: "def initialize"|
+      text = "class Other; def go(name) = public_send(name); end; class Cart; attr_reader :lines; #{head}; #{body}; end; #{rest}; end; #{low}"
+      Sigfactory::Assigned.built({ "cart.rb" => text }).keys.any? { _1.last == "@lines" }
+    end
+    low = ->(body, name = "initialize", rest: "") { "class Low < Cart; def #{name}; #{body}; @size = 1; end; #{rest}; end" }
+    [low.("super"), low.("super()"), low.("super(size: 1)", "initialize(size)"), "class Low < Cart; end", ""].each { assert built.(_1), _1 }
+    [low.("puts lines; super"), low.("super(lines)"), low.("super if go?"), low.("super", "initialize(all = lines)"), low.("self.lines; super()"), low.("")].each { refute built.(_1), _1 }
+    refute built.(low.("super"), "prepare; @lines = []", rest: "def prepare = lines.size")
+    refute built.(low.("super", rest: "def prepare = lines.size"), "prepare; @lines = []", rest: "def prepare = nil")
+    refute built.(low.("super"), head: "def initialize(all = lines)")
+    refute built.(low.("super { |cart| cart.lines }"), "yield self; @lines = []")
   end
 
   LINK = "class Link; def self.go(on, name, size) = on.public_send(name, size); end; "

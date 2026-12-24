@@ -1,0 +1,151 @@
+# Generated from lib/sigfactory/refusals/tested_slices.rb with RBS::Inline
+
+module Sigfactory
+  # What a test says of the length of a text or a list, for a slice of it:
+  #
+  #     name[1..].upcase if name.start_with?("@")
+  #     name[0].upcase unless name.empty?
+  #     words[1..].map(&:upcase) if words.size > 1
+  #     name[/\d+/].to_i if name.match?(/\d+/)
+  #     at = line.index(":") or return
+  #     line[at + 1..].strip
+  #
+  # `String#[]` and `Array#[]` give nil only for a place that is not there, so
+  # a slice is there where the value is as long as the slice asks for. `needs`
+  # says how long that is, and `least` how long a test shows the value to be.
+  # What neither knows, as a size held in a variable, says nothing, and the
+  # refusal stays.
+  #
+  # Whether a test holds where the slice runs, and whether anything between
+  # them changes the value, is TestedValues' to say.
+  #
+  # It is pure: nodes in, numbers and answers out. It knows Prism and nothing
+  # of the checker or files.
+  module TestedSlices
+    NAMES: Array[Symbol]
+
+    OWN: Array[String]
+
+    SIZES: Array[Symbol]
+
+    PLACES: Array[Symbol]
+
+    MATCHES: Array[Symbol]
+
+    # The questions a test may ask here. One that the app defines itself may
+    # answer anything.
+    ASKED: Array[Symbol]
+
+    # Whether the call may be a slice by what the text shows.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def self.slice?: (Prism::CallNode) -> bool
+
+    # Whether the node calls something on the text whose size says where the
+    # slice starts, or hands it on: `name[prefix.size..]` is as long as the
+    # prefix is by then.
+    # @rbs slice: Prism::CallNode
+    # @rbs node: Prism::Node
+    # : (Prism::CallNode, Prism::Node) -> bool
+    def self.part?: (Prism::CallNode, Prism::Node) -> bool
+
+    # Whether the call reads one place, and no range of them.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def self.element?: (Prism::CallNode) -> bool
+
+    # Whether the test, as it came out, says that the slice is there. A list
+    # that holds a text says nothing of how long the list is.
+    # @rbs test: Prism::Node
+    # @rbs truth: bool
+    # @rbs slice: Prism::CallNode
+    # @rbs list: bool
+    # : (Prism::Node, bool, Prism::CallNode, bool) -> bool
+    def self.there?: (Prism::Node, bool, Prism::CallNode, bool) -> bool
+
+    # Whether the slice starts at a place that `index` found in the same
+    # value, or up to as many behind it as the text that was found is long.
+    # @rbs slice: Prism::CallNode
+    # @rbs place: Prism::LocalVariableWriteNode
+    # @rbs list: bool
+    # : (Prism::CallNode, Prism::LocalVariableWriteNode, bool) -> bool
+    def self.from?: (Prism::CallNode, Prism::LocalVariableWriteNode, bool) -> bool
+
+    # `case line[0] when "+", "-" then line[1..]`.
+    # @rbs asked: Prism::Node
+    # @rbs branch: Prism::WhenNode
+    # @rbs slice: Prism::CallNode
+    # @rbs list: bool
+    # : (Prism::Node, Prism::WhenNode, Prism::CallNode, bool) -> bool
+    def self.chosen?: (Prism::Node, Prism::WhenNode, Prism::CallNode, bool) -> bool
+
+    # How long the value has to be for the slice, nil where the text does not
+    # say. A slice may start right behind the last place, and gives an empty
+    # one there; a single place has to be there itself.
+    # @rbs slice: Prism::CallNode
+    # : (Prism::CallNode) -> Integer?
+    def self.needs: (Prism::CallNode) -> Integer?
+
+    # How long the test, as it came out, shows the value to be.
+    # @rbs test: Prism::CallNode
+    # @rbs truth: bool
+    # @rbs value: Prism::Node?
+    # @rbs list: bool
+    # : (Prism::CallNode, bool, Prism::Node?, bool) -> Integer?
+    def self.least: (Prism::CallNode, bool, Prism::Node?, bool) -> Integer?
+
+    # `name[0] == "@"`: what is not there equals no text.
+    # @rbs asked: Prism::Node?
+    # @rbs text: Prism::Node?
+    # @rbs value: Prism::Node?
+    # : (Prism::Node?, Prism::Node?, Prism::Node?) -> Integer?
+    def self.equal: (Prism::Node?, Prism::Node?, Prism::Node?) -> Integer?
+
+    # What a comparison of the size says.
+    # @rbs name: Symbol
+    # @rbs truth: bool
+    # @rbs given: Array[Prism::Node]
+    # : (Symbol, bool, Array[Prism::Node]) -> Integer?
+    def self.compared: (Symbol, bool, Array[Prism::Node]) -> Integer?
+
+    # `name[/\d+/]` behind a match of the same pattern, as it is written.
+    # @rbs test: Prism::CallNode
+    # @rbs slice: Prism::CallNode
+    # : (Prism::CallNode, Prism::CallNode) -> bool
+    def self.matched?: (Prism::CallNode, Prism::CallNode) -> bool
+
+    # `name[prefix.size..]` behind `name.start_with?(prefix)`.
+    # @rbs test: Prism::CallNode
+    # @rbs slice: Prism::CallNode
+    # : (Prism::CallNode, Prism::CallNode) -> bool
+    def self.behind?: (Prism::CallNode, Prism::CallNode) -> bool
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Integer
+    def self.length: (Prism::Node?) -> Integer
+
+    # Where a slice of more than one place starts.
+    # @rbs slice: Prism::CallNode
+    # : (Prism::CallNode) -> Prism::Node?
+    def self.start_of: (Prism::CallNode) -> Prism::Node?
+
+    # @rbs node: Prism::Node?
+    # @rbs value: Prism::Node?
+    # : (Prism::Node?, Prism::Node?) -> bool
+    def self.size_of?: (Prism::Node?, Prism::Node?) -> bool
+
+    # What stands in brackets alone.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Prism::Node?
+    def self.only: (Prism::Node?) -> Prism::Node?
+
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Array[Prism::Node]
+    def self.arguments: (Prism::CallNode) -> Array[Prism::Node]
+
+    # @rbs one: Prism::Node?
+    # @rbs other: Prism::Node?
+    # : (Prism::Node?, Prism::Node?) -> bool
+    def self.same?: (Prism::Node?, Prism::Node?) -> bool
+  end
+end

@@ -72,12 +72,20 @@ module Sigfactory
     #: (Facts::CorePlaces?, String) -> Array[Place]
     def self.standing(core, ruby) = core && core.asked == ASKED && RUBIES.include?(ruby) ? RUBY.reject { core.replaced.key?(_1.method) } : []
 
+    # The one method of Rails that every helper of a named route runs. The
+    # app's routes name the helpers, so a contract can only speak of this
+    # method, and its row holds for each argument of each of them.
+    ROUTE = "::ActionDispatch::Routing::RouteSet::NamedRouteCollection::UrlHelper#call" #: String
+
     # @rbs @places: Hash[[String, Integer | String], Array[Place]]
+    # @rbs @routes: Set[String]
 
     # @rbs places: Array[Place]
-    #: (?Array[Place]) -> void
-    def initialize(places = RUBY)
+    # @rbs routes: Array[String] -- the helpers of named routes, as the checker names their methods
+    #: (?Array[Place], ?routes: Array[String]) -> void
+    def initialize(places = RUBY, routes: [])
       @places = places.group_by { [_1.method, _1.place] }
+      @routes = routes.to_set
     end
 
     # The row that holds for a call, whatever shape of those given it has.
@@ -86,6 +94,8 @@ module Sigfactory
     # @rbs shapes: Array[String]? -- the shapes the call may have, nil where its text does not show them
     #: (String, Integer | String, Array[String]?) -> Place?
     def at(method, place, shapes)
+      # The anchor is the one option that the row speaks of.
+      method, place = ROUTE, place == "anchor" ? place : 0 if @routes.include?(method) && (place.is_a?(Integer) || place == "anchor")
       every = "#{method[/\A.*#/]}*"
       rows = @places[[method, place]] || @places[[every, place]] || (@places[[every, KEYS]] if place.is_a?(String))
       rows&.find { |row| row.shapes.nil? || (shapes && (shapes - row.shapes).empty?) }

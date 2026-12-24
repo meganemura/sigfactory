@@ -166,6 +166,20 @@ module Sigfactory
     end
     private_class_method :holds?
 
+    # Whether the node gives a local or a parameter of the name a value.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    #: (Prism::Node, Symbol) -> bool
+    def self.gives?(node, name)
+      case node
+      when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableTargetNode,
+           Prism::RequiredParameterNode, Prism::OptionalParameterNode, Prism::RestParameterNode, Prism::RequiredKeywordParameterNode, Prism::OptionalKeywordParameterNode, Prism::KeywordRestParameterNode,
+           Prism::BlockParameterNode, Prism::BlockLocalVariableNode
+        node.name == name
+      else false
+      end
+    end
+
     # @rbs place: Prism::Location
     # @rbs text: String
     #: (Prism::Location, String) -> place
@@ -180,6 +194,5 @@ module Sigfactory
     # @rbs text: String
     #: (Prism::Location, String) -> place
     def self.over(place, text) = [place.start_line, place.start_character_column, place.end_character_column, place.start_offset, place.end_offset, text]
-    private_class_method :front, :behind, :over
   end
 end

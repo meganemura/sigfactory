@@ -6,7 +6,8 @@ require "prism"
 require_relative "facts"
 require_relative "loaders"
 require_relative "specs"
-require_relative "reassigned"
+require_relative "doubts/reassigned"
+require_relative "trees"
 
 module Sigfactory
   # The classes and modules a Ruby text defines, read from the text alone,
@@ -18,7 +19,8 @@ module Sigfactory
   # with the nesting they were written in. Which class or module a written
   # name means depends on names this text cannot see, so the caller
   # resolves them. It knows Prism and nothing of Steep, Rails, or files,
-  # but for Active Support's delegate, which every Rails app has.
+  # but for Active Support's delegate, which every Rails app has, and the
+  # macros of Ruby's own Forwardable.
   # Where the text does not settle something, such as a method a block
   # defines or a class whose name depends on what another file defines, it
   # records nothing for it.
@@ -111,7 +113,7 @@ module Sigfactory
     # @rbs text: String
     #: (String) -> Array[Reference]
     def self.references(text)
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       referrer = Referrer.new
@@ -127,7 +129,7 @@ module Sigfactory
     def self.tags(text)
       return [] unless text.include?("tag.")
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       found = [] #: Array[String]
@@ -156,7 +158,7 @@ module Sigfactory
     def self.block_defs(text, once: [])
       return [] unless text.include?("def ")
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       found = [] #: Array[Integer]
@@ -188,7 +190,7 @@ module Sigfactory
     def self.opened_in_blocks(text)
       return [] unless text.include?("def ")
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       none = [] #: Array[String]
@@ -235,7 +237,7 @@ module Sigfactory
     def self.after_return(text)
       return [] unless text.match?(/^\s*return\b/)
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       lines = [] #: Array[Integer]
@@ -260,7 +262,7 @@ module Sigfactory
     # @rbs text: String
     #: (String) -> Array[Integer]
     def self.called_early(text)
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       lines = [] #: Array[Integer]
@@ -309,7 +311,7 @@ module Sigfactory
     def self.supers_in(text, kind)
       return [] unless text.match?(/\bsuper\b/)
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       found = Set.new #: Set[Integer]
@@ -345,7 +347,7 @@ module Sigfactory
     # @rbs text: String
     #: (String) -> Array[String?]
     def self.opened(text)
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       found = [] #: Array[String?]
@@ -403,7 +405,7 @@ module Sigfactory
     def self.custom_matchers(text)
       return [] unless text.include?("Matchers")
 
-      parsed = Prism.parse(text)
+      parsed = Trees.of(text)
       return [] unless parsed.success?
 
       parsed.value.statements.body.filter_map do |node|
@@ -430,7 +432,7 @@ module Sigfactory
     def self.matchers(text)
       return [] unless text.match?(/\b(?:be|have)_/)
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       found = [] #: Array[String]
@@ -453,9 +455,26 @@ module Sigfactory
       return [] unless text.match?(/\bRails\s*(?:\.|::)\s*env\b/)
 
       found = [] #: Array[String]
-      queue = [Prism.parse(text).value] #: Array[Prism::Node]
+      queue = [Trees.of(text).value] #: Array[Prism::Node]
       while (node = queue.pop)
         found << node.name.to_s if node.is_a?(Prism::CallNode) && node.name.match?(/\A[a-z_]\w*\?\z/) && environment?(node.receiver)
+        queue.concat(node.compact_child_nodes)
+      end
+      found.uniq.sort
+    end
+
+    # The questions a text asks of any value but self, as
+    # `authenticated_by.session?`: a text that inquiry made answers each name
+    # that ends so, whoever asks.
+    # @rbs text: String
+    #: (String) -> Array[String]
+    def self.questions(text)
+      return [] unless text.include?("?")
+
+      found = [] #: Array[String]
+      queue = [Trees.of(text).value] #: Array[Prism::Node]
+      while (node = queue.pop)
+        found << node.name.to_s if node.is_a?(Prism::CallNode) && node.receiver && node.name.match?(/\A[a-z_]\w*\?\z/)
         queue.concat(node.compact_child_nodes)
       end
       found.uniq.sort
@@ -499,7 +518,7 @@ module Sigfactory
       wanted = text.include?("\\") || text.match?(SPLIT_LITERAL) || text.match?(WITH) || text.match?(CALLED) ? names : names.select { text.include?(_1.delete_suffix("=")) }
       return [] if wanted.empty?
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       found = [] #: Array[String]
@@ -542,7 +561,7 @@ module Sigfactory
     def self.super_from?(text, name)
       return false unless text.include?("super") && (text.include?(name) || hides_name?(text))
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return true unless result.success?
 
       queue = [[result.value, false]] #: Array[[Prism::Node, bool]]
@@ -839,7 +858,7 @@ module Sigfactory
     def self.module_calls(text)
       return {} unless text.include?("module ")
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return {} unless result.success?
 
       found = {} #: Hash[String, Array[String]?]
@@ -894,6 +913,34 @@ module Sigfactory
       found.uniq
     end
 
+    # The classes a text makes an object of with allocate, which runs no
+    # initialize and so sets no variable: each as the last part of the
+    # constant it is called on, or nil where the text shows no constant, as
+    # for the name as a symbol. An object made so gives nil for a variable
+    # that every initialize of the library sets.
+    #: (String) -> Array[String?]
+    def self.allocated(text)
+      return [] unless text.include?("allocate")
+
+      result = Trees.of(text)
+      return [] unless result.success?
+
+      found = [] #: Array[String?]
+      queue = [result.value] #: Array[Prism::Node]
+      while (node = queue.pop)
+        case node
+        when Prism::CallNode
+          if node.name == :allocate
+            on = node.receiver
+            found << (on.is_a?(Prism::ConstantReadNode) || on.is_a?(Prism::ConstantPathNode) ? on.name.to_s : nil)
+          end
+        when Prism::SymbolNode, Prism::StringNode then found << nil if node.unescaped == "allocate"
+        end
+        queue.concat(node.compact_child_nodes)
+      end
+      found.uniq
+    end
+
     # Where the text writes the instance variables named, as `writes`
     # sees them, each with the plain class whose own object the write is
     # on, or nil. A write is on a plain class's object when it sits in
@@ -930,7 +977,7 @@ module Sigfactory
       wanted = computed ? names : names.select { text.include?(_1.delete_prefix("@")) || text.include?(_1.delete_prefix("@_")) && (possible || internal) }
       return [] if wanted.empty?
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       found = [] #: Array[[String, String?]]
@@ -1160,7 +1207,7 @@ module Sigfactory
     # @rbs kept: Set[Integer]
     #: (String, ?iterators: Array[String], ?responders: Set[String], ?formats: Set[String], ?owned: Set[String?], ?kept: Set[Integer]) -> Array[[String?, Integer]]
     def self.variable_sets(text, iterators: [], responders: Set.new, formats: Set.new, owned: Set[nil], kept: Set.new)
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       own = own_sets_below(result.value, []).to_set { _1[3] }
@@ -1335,7 +1382,7 @@ module Sigfactory
     # @rbs text: String
     #: (String) -> Array[[String, String?, Integer, Integer, String]]
     def self.own_variable_sets(text)
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       own_sets_below(result.value, [])
@@ -1385,7 +1432,7 @@ module Sigfactory
     # @rbs text: String
     #: (String) -> Array[String?]
     def self.constant_writes(text)
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       found = [] #: Array[String?]
@@ -1626,6 +1673,9 @@ module Sigfactory
     MIXERS = %i[include extend prepend].freeze #: Array[Symbol]
     TRANSPLANTS = %i[instance_method public_instance_method].freeze #: Array[Symbol]
     HOOKED = %i[append_features prepend_features extend_object].freeze #: Array[Symbol]
+    # What makes a module of the methods of another one, which a class may then
+    # mix in by the name of the copy.
+    COPIES = %i[clone dup].freeze #: Array[Symbol]
     # Every name that a send may take to put a module's methods on an object.
     MIXING = (MIXERS + TRANSPLANTS + HOOKED + %i[unbind import_methods send public_send __send__ instance_eval class_eval module_eval eval instance_exec class_exec
                                                  module_exec method public_method singleton_method]).freeze #: Array[Symbol]
@@ -1636,14 +1686,15 @@ module Sigfactory
     # receiver, in a def or a block, by send, or in a string an eval runs
     # (a statement of a class or module body is the static one Outline
     # reads), and a method taken out of a module (instance_method, then
-    # bind, bind_call, or define_method with it; unbind of any method).
+    # bind, bind_call, or define_method with it; unbind of any method), and a
+    # module that the text copies.
     # known holds the offsets of the mixers the caller has from the booted
     # app (boot_mixers), which are left out.
     # @rbs text: String
     # @rbs known: Set[Integer]
     #: (String, ?known: Set[Integer]) -> Array[[String?, Integer]]
     def self.dynamic_mixins(text, known: Set.new)
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       dynamic_mixins_in(result.value, false, known)
@@ -1653,22 +1704,27 @@ module Sigfactory
     # the booted app can say once it ran them: one with no receiver, or on a
     # constant that `held` says names a class or a module, by its last name.
     # Left out is one that mixes in on an object, or in a class that a block
-    # makes, which may have no name.
+    # makes, which may have no name. The parameter of a block that runs over a
+    # list of such constants, written out (`[One, Two].each do |host|`), stands
+    # for each of them.
     # @rbs text: String
     # @rbs held: Set[String]
     #: (String, Set[String]) -> Set[Integer]
     def self.boot_mixers(text, held)
       found = Set.new #: Set[Integer]
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return found unless result.success?
 
+      stands = ->(node) { (node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)) && held.include?(node.name.to_s) } #: ^(Prism::Node?) -> bool
       nodes = [result.value] #: Array[Prism::Node]
+      each = Set.new.compare_by_identity #: Set[Prism::Node]
       while (node = nodes.pop)
         next if node.is_a?(Prism::SingletonClassNode) && !node.expression.is_a?(Prism::SelfNode)
 
         if node.is_a?(Prism::CallNode)
+          each.merge(listed(node, stands))
           receiver = node.receiver
-          named = receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode) ? held.include?(receiver.name.to_s) : false
+          named = stands.call(receiver) || each.include?(receiver)
           found << node.location.start_offset if MIXERS.include?(node.name) && (receiver.nil? || receiver.is_a?(Prism::SelfNode) || named)
           nodes.concat([node.receiver, node.arguments].compact)
           # A body that makes a class, or runs on another object.
@@ -1680,6 +1736,38 @@ module Sigfactory
       found
     end
 
+    # The reads of the parameter of a block that a call runs over a list of
+    # what `stands` takes, written out, where nothing in the block writes the
+    # name again.
+    # @rbs call: Prism::CallNode
+    # @rbs stands: ^(Prism::Node?) -> bool
+    #: (Prism::CallNode, ^(Prism::Node?) -> bool) -> Array[Prism::Node]
+    def self.listed(call, stands)
+      list = call.receiver
+      block = call.block
+      return [] unless call.name == :each && call.arguments.nil? && list.is_a?(Prism::ArrayNode) && list.elements.any? && list.elements.all?(&stands) && block.is_a?(Prism::BlockNode)
+
+      taken = block.parameters
+      taken = taken.parameters if taken.is_a?(Prism::BlockParametersNode)
+      return [] unless taken.is_a?(Prism::ParametersNode) && taken.compact_child_nodes.one? && (one = taken.requireds.first).is_a?(Prism::RequiredParameterNode)
+
+      reads = [] #: Array[Prism::Node]
+      nodes = block.compact_child_nodes - [block.parameters]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        case node
+        when Prism::LocalVariableReadNode then reads << node if node.name == one.name
+        when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableTargetNode,
+             Prism::RequiredParameterNode, Prism::OptionalParameterNode, Prism::RequiredKeywordParameterNode, Prism::OptionalKeywordParameterNode, Prism::RestParameterNode,
+             Prism::KeywordRestParameterNode, Prism::BlockParameterNode, Prism::BlockLocalVariableNode
+          return [] if node.name == one.name
+        when Prism::CallNode
+          return [] if %i[binding eval].include?(node.name)
+        end
+      end
+      reads
+    end
+
     # The last names of the constants that a text gives a value other than
     # a new module, as `Rows = Listing`, which may be a module under a
     # second name. nil stands for a const_set whose name the text does not
@@ -1688,7 +1776,7 @@ module Sigfactory
     #: (String) -> Set[String?]
     def self.second_names(text)
       found = Set.new #: Set[String?]
-      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes = [Trees.of(text).value] #: Array[Prism::Node]
       while (node = nodes.pop)
         nodes.concat(node.compact_child_nodes)
         case node
@@ -1729,7 +1817,7 @@ module Sigfactory
       return [] if names.empty?
 
       found = [] #: Array[[String?, Integer]]
-      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes = [Trees.of(text).value] #: Array[Prism::Node]
       while (node = nodes.pop)
         nodes.concat(node.compact_child_nodes)
         next unless node.is_a?(Prism::CallNode) && !known.include?(node.location.start_offset)
@@ -1779,6 +1867,8 @@ module Sigfactory
             # The hooks that include, prepend, and extend call mix in their
             # receiver; import_methods copies its arguments into a refinement.
             found << [receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode) ? written(receiver) : nil, line]
+          elsif COPIES.include?(node.name) || (%i[send public_send __send__].include?(node.name) && COPIES.include?(name))
+            found << [written(receiver), line] if receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)
           elsif node.name == :import_methods
             modules.(args, line)
           elsif node.name == :unbind
@@ -1831,7 +1921,7 @@ module Sigfactory
     def self.variable_reads(text)
       return [] unless text.include?("@")
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       found = [] #: Array[[Integer, String, String]]
@@ -1904,7 +1994,7 @@ module Sigfactory
     # @rbs bases: bool
     #: (String, ?bases: bool) -> Array[String]
     def self.mixed(text, bases: true)
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       last = ->(node) { node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode) ? node.slice.split("::").last : nil }
@@ -1960,7 +2050,7 @@ module Sigfactory
     def self.prepended(text)
       return [] unless text.include?("prepend") || text.match?(/_eval|_exec|send/)
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       last = ->(node) { node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode) ? node.slice.split("::").last : nil }
@@ -2008,22 +2098,24 @@ module Sigfactory
     # the file that defines the module, so the class's own file never
     # says it. Only the top of the text counts, where a written name is
     # looked up from the top and settles which class it is; a statement
-    # in a body or a block may not run, or may name another class.
+    # in a body or a block may not run, or may name another class. A
+    # `prepend` counts where the caller asks for it.
     # @rbs text: String
-    #: (String) -> Array[[String, String, Reference]]
-    def self.mixed_at_top(text)
-      return [] unless text.include?("include") || text.include?("extend")
+    # @rbs ways: Array[String]
+    #: (String, ?Array[String]) -> Array[[String, String, Reference]]
+    def self.mixed_at_top(text, ways = %w[include extend])
+      return [] unless ways.any? { text.include?(_1) }
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       result.value.statements.body.flat_map do |node| #$ [String, String, Reference]
         next [] unless node.is_a?(Prism::CallNode) && (target = node.receiver && written(node.receiver))
 
-        how, arguments = if %i[include extend].include?(node.name)
+        how, arguments = if ways.include?(node.name.to_s)
                            [node.name.to_s, node.arguments&.arguments || []]
                          elsif %i[send __send__].include?(node.name) && (first = node.arguments&.arguments&.first).is_a?(Prism::SymbolNode) &&
-                               %w[include extend].include?(first.unescaped)
+                               ways.include?(first.unescaped)
                            [first.unescaped, node.arguments&.arguments&.drop(1) || []]
                          end
         next [] unless how && arguments
@@ -2155,6 +2247,42 @@ module Sigfactory
       kind && written
     end
 
+    # Ruby's own calls that take a def and leave its method as it is.
+    PLAIN_TAKERS = %i[private public protected module_function private_class_method public_class_method].freeze #: Array[Symbol]
+
+    # The defs of a text that are an argument of a call with no receiver, as in
+    # `memoize def total = 1`, each by its first line with the call's name. The
+    # call may put another method in the def's place.
+    # @rbs text: String
+    #: (String) -> Hash[Integer, String]
+    def self.wrapped(text)
+      found = {} #: Hash[Integer, String]
+      waiting = [Trees.of(text).value] #: Array[Prism::Node]
+      while (node = waiting.shift)
+        waiting.concat(node.compact_child_nodes)
+        taken_defs(node).each { found[_1.location.start_line] = node.name.to_s } if node.is_a?(Prism::CallNode)
+      end
+      found
+    end
+
+    # The defs that the call gets as arguments, also through a call that only
+    # sets their visibility, as in `memoize private def total = 1`.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> Array[Prism::DefNode]
+    def self.taken_defs(call)
+      return [] if !call.receiver.nil? || PLAIN_TAKERS.include?(call.name)
+
+      waiting = (call.arguments&.arguments || []).dup #: Array[Prism::Node]
+      found = [] #: Array[Prism::DefNode]
+      while (node = waiting.shift)
+        case node
+        when Prism::DefNode then found << node
+        when Prism::CallNode then waiting.concat(node.arguments&.arguments || []) if node.receiver.nil?
+        end
+      end
+      found
+    end
+
     # The places of a text whose methods the text does not settle, each as
     # its line, the class or module it is written in (nil at the top), what
     # it is, and why the outline leaves it out: a define_method, a def in a
@@ -2167,7 +2295,7 @@ module Sigfactory
     # @rbs hooks: Array[String]
     #: (String, ?hooks: Array[String]) -> Array[[Integer, String?, String, String]]
     def self.unsettled(text, hooks: [])
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [[1, nil, "file", "it does not parse, so sigfactory reads no class or module of it"]] unless result.success?
 
       found = [] #: Array[[Integer, String?, String, String]]
@@ -2256,7 +2384,7 @@ module Sigfactory
     # @rbs concerns: bool
     #: (String, ?hooks: Array[String], ?path: String?, ?matchers: bool, ?concerns: bool) -> Array[Namespace]
     def self.of(text, hooks: [], path: nil, matchers: false, concerns: false)
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       spaces = Reader.new(hooks, path, concerns: concerns).read(result.value, matchers: matchers)
@@ -2281,7 +2409,7 @@ module Sigfactory
       return [] unless text.match?(/\b(?:attr_writer|attr_accessor|attr_internal\w*|class_attribute)\b/)
 
       reader = Reader.new(hooks)
-      reader.read(Prism.parse(text).value)
+      reader.read(Trees.of(text).value)
       reader.attribute_writers
     end
 
@@ -2295,7 +2423,7 @@ module Sigfactory
       return [] unless text.match?(/\battr(?:_reader|_accessor)?\b/)
 
       reader = Reader.new(hooks)
-      reader.read(Prism.parse(text).value)
+      reader.read(Trees.of(text).value)
       reader.attribute_readers
     end
 
@@ -2311,7 +2439,7 @@ module Sigfactory
       return [] unless text.include?("alias")
 
       reader = Reader.new(hooks)
-      reader.read(Prism.parse(text).value)
+      reader.read(Trees.of(text).value)
       reader.aliases
     end
 
@@ -2331,7 +2459,7 @@ module Sigfactory
     def self.lets(text, path:, hooks: [])
       return [] unless text.include?("let") || text.include?("subject")
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       reader = Reader.new(hooks, path)
@@ -2715,7 +2843,7 @@ module Sigfactory
     #: (String, path: String) -> String?
     def self.adds_lets(text, path:)
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return nil unless result.success?
 
       # Once the example is held in a value, any code may stub it or
@@ -2771,7 +2899,7 @@ module Sigfactory
     def self.prepends_to_groups?(text)
       return false unless text.include?("prepend")
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       parts = [result.value] #: Array[Prism::Node]
       until parts.empty?
         part = parts.pop || raise
@@ -2833,7 +2961,7 @@ module Sigfactory
       return [] unless text.include?("delegate")
 
       reader = Reader.new(hooks)
-      reader.read(Prism.parse(text).value)
+      reader.read(Trees.of(text).value)
       reader.delegations
     end
 
@@ -2849,7 +2977,7 @@ module Sigfactory
     def self.included_delegations(text)
       return [] unless text.include?("included") && text.include?("delegate")
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       found = [] #: Array[[String, String, String, String, bool?]]
@@ -2894,7 +3022,7 @@ module Sigfactory
     # @rbs text: String
     #: (String) -> [Array[String], Hash[String, Array[String]], bool]
     def self.block_names(text)
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [[], {}, true] unless result.success?
 
       anywhere = [] #: Array[String]
@@ -3032,6 +3160,12 @@ module Sigfactory
     # them, because a later statement can change what an earlier one
     # defined: a visibility call, an alias, a second def.
     class Reader
+      # Forwardable's macros, whose methods take what the call passes and
+      # are public whatever visibility is around them. The first four are
+      # SingleForwardable's too, where a class extends that one, and define
+      # on the class itself then, as the names with `single` always do.
+      FORWARDERS = %i[def_delegator def_delegators def_instance_delegator def_instance_delegators instance_delegate
+                      def_single_delegator def_single_delegators single_delegate].freeze #: Array[Symbol]
       # The receivers that are the class's own singleton class, as written.
       SINGLETON_CLASS = ["singleton_class", "self.singleton_class"].freeze #: Array[String]
       # The macros read on one. Ruby takes the visibility around a call for
@@ -3569,6 +3703,8 @@ module Sigfactory
       #: (Prism::CallNode, Frame) -> Array[[bool, String]]
       def macro(node, frame)
         arguments = node.arguments&.arguments || []
+        return forwarded(node.name, arguments, frame) if FORWARDERS.include?(node.name)
+
         shared_attributes(node.name, arguments, frame) if SHARED_ATTRIBUTES.key?(node.name)
         internal_attributes(node.name, arguments, frame) if INTERNAL_ATTRIBUTES.key?(node.name)
         case node.name
@@ -3577,7 +3713,7 @@ module Sigfactory
         when :public_class_method, :private_class_method then class_visibility(node.name, arguments, frame)
         when :module_function then module_function(arguments, frame)
         when :attr_reader, :attr_writer, :attr_accessor, :attr then return attributes(node.name, arguments, frame)
-        when :delegate then return delegated(arguments, frame)
+        when :delegate then return !forwardable(frame).nil? && arguments.size == 1 ? forwarded(node.name, arguments, frame) : delegated(arguments, frame)
         when :tests then frame.builder.tests = tested(arguments, frame) unless frame.singleton
         when :alias_method
           return [] unless arguments.size == 2
@@ -3587,6 +3723,10 @@ module Sigfactory
         when :private_constant
           frame.builder.private_constants.concat(arguments.filter_map { literal(_1) }) unless frame.singleton
         when :remove_method, :undef_method then arguments.each { remove(literal(_1), frame) }
+        else
+          # `memoize def total = 1`: Ruby makes the method before the call
+          # gets its name, whatever the call then does with it.
+          return arguments.select { _1.is_a?(Prism::DefNode) || _1.is_a?(Prism::CallNode) }.flat_map { named(_1, frame, frame.singleton) }
         end
         []
       end
@@ -3849,6 +3989,43 @@ module Sigfactory
           put(frame.builder, frame.singleton, method, visibility, parameters, [:delegate, method, name, to, allow_nil])
           [frame.singleton, method]
         end
+      end
+
+      # The methods that one of Forwardable's macros makes: the names after
+      # the accessor, the last name of def_delegator, or the keys of the
+      # hash that `delegate` and its like take. A name the text does not
+      # give defines nothing here.
+      # @rbs name: Symbol
+      # @rbs arguments: Array[Prism::Node]
+      # @rbs frame: Frame
+      #: (Symbol, Array[Prism::Node], Frame) -> Array[[bool, String]]
+      def forwarded(name, arguments, frame)
+        single = name.name.include?("single") || (!name.name.include?("instance") && forwardable(frame) == true)
+        # Ruby has neither macro in the other place without another extend.
+        return [] if single && frame.singleton
+
+        given = arguments.flat_map { _1.is_a?(Prism::SplatNode) && (list = _1.expression).is_a?(Prism::ArrayNode) ? list.elements : [_1] }
+        names =
+          if name.end_with?("delegators") then given.drop(1).filter_map { literal(_1) } - %w[__send__ __id__]
+          elsif name.end_with?("delegator") then given.size.between?(2, 3) ? given.last(1).filter_map { literal(_1) } : []
+          else
+            hash = given.first
+            pairs = hash.is_a?(Prism::KeywordHashNode) || hash.is_a?(Prism::HashNode) ? hash.elements : [] #: Array[Prism::Node]
+            pairs.flat_map { |pair| pair.is_a?(Prism::AssocNode) ? ((keys = pair.key).is_a?(Prism::ArrayNode) ? keys.elements : [keys]) : [] }.filter_map { literal(_1) }
+          end #: Array[String]
+        names.each { put(frame.builder, frame.singleton || single, _1, "public", FORWARDING, [:forwarded, _1]) }
+        single ? [] : names.map { [frame.singleton, _1] }
+      end
+
+      # Whether the class's macros of Forwardable define on the class itself:
+      # true where the last of the two modules it extends is
+      # SingleForwardable, false where it is Forwardable, and nil where the
+      # text extends neither.
+      # @rbs frame: Frame
+      #: (Frame) -> bool?
+      def forwardable(frame)
+        found = frame.builder.extends.map { _1.path.delete_prefix("::") }.reverse.find { %w[Forwardable SingleForwardable].include?(_1) }
+        found && found == "SingleForwardable"
       end
 
       # An alias is a copy of the method as it is now, with its visibility.

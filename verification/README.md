@@ -11,6 +11,7 @@ A file goes in the directory of the Ruby or Rails behavior its contract describe
 A generator, its conformance, its certificate writer, and its test sit together. Every Lean model of these directories sits in `lean/`, and generated certificates import it by its bare module name.
 A new contract does not go into an area directory: it gets a folder of its own under [contracts/](contracts/README.md), with its Lean model in it, and the pipeline finds it there. The contracts of the area directories move there one at a time.
 `check.sh` fails when a `.rb` or `.lean` file sits directly in `verification/`, and when a file of `readers/` loads a file of another folder.
+Shared code here calls `lib/` through the entries that [metrics/lib_entries.rb](metrics/lib_entries.rb) names. A test, a conformance, and a contract may name the one file of `lib/` they are about. `check.sh` fails on any other use that [the list](metrics/lib_entries.txt) does not hold.
 
 | Directory | What its contracts describe |
 | --- | --- |

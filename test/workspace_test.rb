@@ -65,6 +65,21 @@ class WorkspaceTest < Minitest::Test
     assert_equal Sigfactory::Assigned::ENDS.to_a, replaced.("config/fold.rb", "class Crate\n  prepend Fold\nend\n")
     facts = facts.with(namespaces: facts.namespaces.map { _1.name == "Crate" ? _1.with(prepends: ["Fold"]) : _1 })
     assert_equal [], replaced.("config/fold.rb", "class Crate\n  prepend Fold\nend\n")
+    # An initializer's module is in the facts though no gem holds it.
+    late = "module Late\n  def fold = 1\nend\nCrate.prepend(Late)\n"
+    fold = Sigfactory::Facts::Method.new(name: "fold", singleton: false, visibility: "public", parameters: [])
+    held = above.with(name: "Late", kind: "module", superclass: nil, defined_methods: [fold])
+    base = facts
+    shown = ->(namespace, **others) { facts = base.with(outside: base.outside + [Sigfactory::Facts::Outside.new(library: nil, namespace:, app_methods: [fold], **others)]) }
+    shown.(held)
+    assert_equal [], replaced.("config/late.rb", late)
+    shown.(held, library: "late")
+    assert_includes replaced.("config/late.rb", late), :raise
+    shown.(held.with(includes: ["Gem::Quiet"]))
+    assert_includes replaced.("config/late.rb", late), :raise
+    shown.(held.with(defined_methods: [fold, fold.with(name: "redirect_to")]))
+    assert_includes replaced.("config/late.rb", late), :raise
+    facts = base
     assert_equal [], replaced.("test/quiet_test.rb", "module Quiet\n  def redirect_to(*) = nil\nend\n")
     assert_equal [], replaced.("bin/box", "load File.join(__dir__, ARGV.first)\n")
   end
@@ -238,6 +253,21 @@ class WorkspaceTest < Minitest::Test
     assert inputs.autoloaded?("app/models/order.rb")
   end
 
+  # With no facts on disk the app is read twice, and the first read leaves out
+  # what every class answers. The facts that stay are those of a full read.
+  def test_the_first_facts_are_those_of_a_full_read
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      path = File.join(dir, ".sigfactory/facts.json")
+      full = Dir[File.join(dir, ".sigfactory/{facts.json,facts/*.json}")].to_h { [_1, File.read(_1)] }
+      full.each_key { FileUtils.rm(_1) }
+      assert_equal 0, Shop.sigfactory(dir, "facts").first
+      refute_nil JSON.parse(File.read(path)).fetch("core_places")
+      full.each { |file, text| assert_equal text, File.read(file), File.basename(file) }
+    end
+  end
+
   # Rails loads an initializer on every boot, so a new one changes the
   # facts: sigfactory rbs reads the app again and sees what it does.
   def test_a_new_initializer_reads_the_app_again
@@ -296,5 +326,22 @@ class WorkspaceTest < Minitest::Test
       assert_equal ["Order#total", Sigfactory::FalseSignatures::Place.new(path: "sig/order.rbs", line: 3, column: 2)], claims.unanswered(Shop.facts.answers)
       assert_raises(Sigfactory::Workspace::BootFailed) { workspace.fresh_facts(declared, libraries: false) }
     end
+  end
+
+  # An initializer's module stands among the classes outside the app, and
+  # counts as the app's where no library gave it anything.
+  def test_a_module_that_an_initializer_writes
+    method = Sigfactory::Facts::Method.new(name: "tell", singleton: false, visibility: "public", parameters: [])
+    space = Shop.facts.namespaces.first.with(name: "Teller", kind: "module", superclass: nil, includes: [], extends: [], prepends: [], defined_methods: [method])
+    names = lambda do |namespace, library: nil, app: [method]|
+      row = Sigfactory::Facts::Outside.new(library:, namespace:, app_methods: app)
+      Sigfactory::Workspace.new(Dir.pwd).send(:library_names, Shop.facts.with(outside: [row])).include?("Teller")
+    end
+
+    refute names.(space)
+    assert names.(space, library: "teller")
+    assert names.(space, app: [])
+    assert names.(space.with(includes: ["Kit"]))
+    assert names.(space.with(defined_methods: []), app: [])
   end
 end

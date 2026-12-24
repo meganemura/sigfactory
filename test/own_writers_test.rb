@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/first_super"
+require "sigfactory/booted/first_super"
 
 # A model whose attributes go through a method that is not Rails' takes what
 # that method takes. Each model below maps the shop's orders and lets

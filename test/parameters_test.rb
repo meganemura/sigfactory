@@ -31,6 +31,19 @@ class ParametersTest < Minitest::Test
 
   def names(text) = P.names_in(PATH, text)
 
+  # A test case runs a method by its name with no argument.
+  def test_a_run_with_no_argument_leaves_each_value_to_its_default
+    asked = call("stow", [["a", "::Integer"]], keywords: { "c" => "::Symbol" })
+    found = method("stow", [parameter("opt", "b"), parameter("key", "c")]).with(unasked: "CrateTest")
+    left = "CrateTest may run it with no argument, which leaves it to its default, so sigfactory leaves it untyped"
+
+    assert_equal({ "b" => left, "c" => left }, decide(found, [asked]))
+    known = P.decide([found], [asked], [], defaults: { ["::Crate", "stow", "b"] => "nil" }).to_h { [_1.parameter, _1.type || _1.reason] }
+    assert_equal({ "b" => "::Integer | nil", "c" => left }, known)
+    needed = found.with(parameters: [parameter("req", "b"), parameter("keyreq", "c")])
+    assert_equal({ "b" => "::Integer", "c" => "::Symbol" }, decide(needed, [asked]))
+  end
+
   # Rails calls an object given to a callback, and an attribute's method, by a
   # name that it makes, with a value that no text shows.
   def test_the_names_that_rails_makes_of_a_macro
@@ -145,11 +158,21 @@ class ParametersTest < Minitest::Test
   # Ruby hands the keywords to a method that names none as one hash.
   def test_keywords_fill_the_place_of_a_hash
     call = call("stow", [["int", "::Integer"]], keywords: { "size" => "::Integer" })
-    hash = "the value passed at app/models/crate.rb:3 is untyped, so sigfactory leaves it untyped"
-    assert_equal({ "a" => "::Integer", "options" => hash }, decide(method("stow", [parameter("req", "a"), parameter("opt", "options")]), [call]))
+    hash = "the value passed at app/models/crate.rb:3 is a list or a hash, which the body may change, so sigfactory leaves it untyped"
+    assert_equal({ "a" => "::Integer", "options" => "::Hash[untyped, untyped]" }, decide(method("stow", [parameter("req", "a"), parameter("opt", "options")]), [call]))
     assert_equal({ "a" => "::Integer", "more" => hash }, decide(method("stow", [parameter("req", "a"), parameter("rest", "more")]), [call]))
     assert_match(/do not match its parameters/, decide(method("stow", [parameter("req", "a")]), [call]).fetch("a"))
     assert_match(/do not match its parameters/, decide(method("stow", [parameter("req", "a"), parameter("key", "tag")]), [call]).fetch("a"))
+  end
+
+  # A list or a hash written at the call is one, whatever stands in it, and
+  # the checker reads an element of two lists by the types of both.
+  def test_a_literal_with_untyped_elements_keeps_its_class
+    given = ->(*types) { decide(method, types.each_with_index.map { |argument, at| call("stow", [argument], line: at + 3) }).fetch("item") }
+    assert_equal "::Array[untyped]", given.(["array", "untyped"])
+    assert_equal "::Hash[untyped, untyped]", given.(["hash", "untyped"], ["hash", "::Hash[::Symbol, ::Integer]"])
+    assert_equal "::Array[untyped] | ::Hash[::Symbol, ::Integer] | nil", given.(["lvar", "::Array[::Integer] | nil"], ["array", "untyped"], ["hash", "::Hash[::Symbol, ::Integer]"])
+    assert_match(/crate.rb:3 is untyped/, given.(["lvar", "untyped"], ["array", "untyped"]))
   end
 
   def test_arguments_that_do_not_fit_leave_every_parameter_untyped
@@ -352,6 +375,22 @@ class ParametersTest < Minitest::Test
     ["def a = to_enum(:each, 5)", "alias_method :twin, :size", "rescue_from Lost, with: :lost", "validates :size, format: { with: PATTERN }", "normalizes :size, with: -> { it }", "validates :size, with: /a/", "def a = fill_in(\"size\", with: text)", "send(:public, :size)", "def a = \"Ruby and Rails stow it\"", "def a = \"stow it\""].each { |text| assert_equal typed, inside.(text), text }
   end
 
+  # A call in a block that the checker reads on the class around, which has a
+  # method of the name too, may run on the object that the block is given to.
+  def test_a_call_in_a_block_that_may_run_on_another_object_reaches_a_public_method
+    around = call("stow", [["\"a\"", "::String"]], line: 3, reached: ["::Shelf#stow"])
+    decided = ->(body) { public_decide(method, [call, around], P.names_in(PATH, "class Shelf\n  def stow(x) = x\n  #{body}\nend")).fetch("item") }
+    ["def go(c) = c.instance_eval { stow(\"a\") }", "def go = -> { stow(\"a\") }", "def go(c) = c.class_eval { def x = stow(\"a\") }"].each { |body| refute_equal "::Integer", decided.(body), body }
+    ["def go(c) = stow(\"a\")", "def go(c) = [1].each { stow(\"a\") }"].each { |body| assert_equal "::Integer", decided.(body), body }
+  end
+
+  # A `private_class_method` of the app's own gets the name, and may call it.
+  def test_a_def_that_takes_the_place_of_a_visibility_call_opens_a_public_method
+    text = "class Crate\n  def self.private_class_method(name) = send(name, 5)\n  private_class_method :stow\nend"
+    assert_equal "::Integer", public_decide(method, [call], P.names_in(PATH, "class Crate\n  private_class_method :stow\nend")).fetch("item")
+    assert_match(/the def of private_class_method at app.models.crate.rb:2 may call/, public_decide(method, [call], P.names_in(PATH, text)).fetch("item"))
+  end
+
   # Another class can hold the name that a macro takes.
   def test_a_handler_named_in_another_class_opens_it
     refute_equal({ "item" => "::Integer" }, decide(method, [call], P.names_in(PATH, "class Shelf\n  OPTS = { with: name }\nend")))
@@ -416,7 +455,7 @@ class ParametersTest < Minitest::Test
   def test_a_call_with_no_argument_in_a_block_opens_only_a_method_that_takes_none
     names = P.names_in(PATH, "class Shelf\n  included { before { stow } }\nend")
     assert_equal({ "item" => "::Integer" }, decide(method, [call], names))
-    assert_match(/may run on another object/, decide(method("stow", [parameter("opt", "item")]), [call], names).fetch("item"))
+    assert_equal("a call at app/models/crate.rb:2 may run it with no argument, which leaves it to its default, so sigfactory leaves it untyped", decide(method("stow", [parameter("opt", "item")]), [call], names).fetch("item"))
     assert_match(/may run on another object/, decide(method, [call], P.names_in(PATH, "class Shelf\n  included { before { stow(*all) } }\nend")).fetch("item"))
   end
 
@@ -611,21 +650,37 @@ end
   # elsewhere and a call on an unknown value say nothing.
   def test_a_method_of_a_kept_object_takes_what_its_own_calls_pass
     left = "so sigfactory leaves its parameters untyped"
-    held = ->(*calls, named: []) { { ["::Crate", false] => Sigfactory::UnsharedObjects::Kept.new(calls: calls.to_set, named: named.to_set, needs: Set.new, objects: true) } }
+    held = ->(*calls, named: [], maybe: []) { { ["::Crate", false] => Sigfactory::UnsharedObjects::Kept.new(calls: calls.to_set, named: named.to_set, maybe: maybe.to_set, needs: Set.new, objects: true, thrown: false) } }
     decide = lambda do |calls, kept, names = [], **options|
       P.decide_public([method(callers: nil, **options)], calls, names, { "stow" => "bin/run" }, kept: kept).to_h { [_1.parameter, _1.type || _1.reason] }
     end
     spelled = P.names_in(PATH, "Registry.on(:stow)\nx.send(name, 1)")
-    unknown = call("stow", [["str", "::String"]], line: 9, kind: "untyped", reached: [])
+    unknown = call("stow", [["str", "::String"]], line: 9, kind: "untyped", reached: [], receiver: "lvar")
 
-    assert_equal({ "item" => "::Integer" }, decide.([call, unknown], held.([PATH, 3, "stow"]), spelled))
-    refute_equal({ "item" => "::Integer" }, decide.([call, unknown], {}, spelled))
-    # The unknown value may be one of the kept objects where the texts say so.
-    refute_equal({ "item" => "::Integer" }, decide.([call, unknown], held.([PATH, 3, "stow"], [PATH, 9, "stow"])))
+    assert_equal({ "item" => "::Integer" }, decide.([call], held.([PATH, 3, "stow"]), spelled))
+    refute_equal({ "item" => "::Integer" }, decide.([call], {}, spelled))
+    # A call on an unknown value may run on one of the kept objects, also where
+    # the texts follow none to it: the way there may be one that nobody listed.
+    may = "the call at #{PATH}:9 passes ::String and may reach it, on a receiver the checker does not know, so sigfactory leaves it untyped"
+    assert_equal({ "item" => may }, decide.([call, unknown], held.([PATH, 3, "stow"]), spelled))
+    assert_equal({ "item" => "the check does not read the call at bin/run:4, #{left}" }, decide.([call], held.([PATH, 3, "stow"], maybe: [["bin/run", 4, "stow"]])))
     assert_equal({ "item" => "a text calls stow on it by its name, #{left}" }, decide.([call], held.([PATH, 3, "stow"], named: %w[stow])))
     assert_equal({ "item" => "the check does not read the call at bin/run:2, #{left}" }, decide.([call], held.([PATH, 3, "stow"], ["bin/run", 2, "stow"])))
-    assert_equal({ "item" => "no call the checker read reaches it, #{left}" }, decide.([unknown], held.()))
+    assert_equal({ "item" => "no call the checker read reaches it, #{left}" }, decide.([], held.()))
     assert_equal({ "item" => "Kernel is open, #{left}" }, decide.([call], held.([PATH, 3, "stow"]), open: "Kernel is open"))
+    # A call on self in a block runs on it where the texts say that it may.
+    alone = call("stow", [["str", "::String"]], line: 9, kind: "untyped", reached: [], receiver: nil)
+    assert_equal({ "item" => "::Integer" }, decide.([call, alone], held.([PATH, 3, "stow"])))
+    assert_equal({ "item" => may }, decide.([call, alone], held.([PATH, 3, "stow"], maybe: [[PATH, 9, "stow"]])))
+  end
+
+  # Those calls run a public method of any object as well.
+  def test_an_enumerator_of_a_computed_name_opens_a_public_method
+    typed = ->(line) { public_decide(method, [call], P.names_in(PATH, "class Other\n  def go(held, name, memo) = #{line}\nend\n")).fetch("item") }
+    ["held.to_enum(name).each(memo) {}", "held.enum_for(name, memo)", "assert_operator(held, name, memo)", "def_delegator(:@held, name, :other)"].each do |line|
+      assert_equal "a call at #{PATH}:2 names the method it calls at run time, so sigfactory leaves its parameters untyped", typed.(line), line
+    end
+    ["held.to_enum(:each, memo)", "assert_operator(held, :<, memo)"].each { assert_equal "::Integer", typed.(_1), _1 }
   end
 
   def public_decide(method, calls, names = [], unread = {}) = P.decide_public([method], calls, names, unread).to_h { [_1.parameter, _1.type || _1.reason] }
@@ -686,7 +741,7 @@ end
     assert_equal "::Integer | nil", public_decide(found, [call.with(arguments: [["nil", "nil"]]), loose]).fetch("item")
     assert_equal "::Integer", public_decide(found, [call, symbol.with(arguments: [])]).fetch("item")
     # A hash of keywords is one more argument of a method that names none.
-    assert_match(/the value passed at app\/models\/crate.rb:5 is/, public_decide(found, [call, loose.with(arguments: [], keywords: { "size" => "::Integer" })]).fetch("item"))
+    assert_match(/crate.rb:5 passes ::Hash\[untyped, untyped\]/, public_decide(found, [call, loose.with(arguments: [], keywords: { "size" => "::Integer" })]).fetch("item"))
     assert_match(/the value passed at app\/models\/crate.rb:5 is/, public_decide(found, [call, loose.with(arguments: [["lvar", "untyped"]])]).fetch("item"))
     # A receiver whose type is an interface answers with the method of any class.
     duck = call("stow", [["int", "::Integer"]], line: 6, reached: ["::Sigfactory::_Needs_stow#stow"], receiver: "lvar", receiver_type: "::Sigfactory::_Needs_stow")
@@ -710,7 +765,7 @@ end
     weigh = ->(method, calls, defaults = {}) { P.decide([method], calls, [], defaults:).first.then { _1.type || _1.reason } }
     other = call("new", [], line: 8, kind: "untyped", reached: [], receiver: "ivar", keywords: { "repo" => "::Repo", "at" => "::Time" })
     assert_match(/could not resolve the call at app\/models\/crate.rb:8/, P.decide([built], [made, other], []).first.reason)
-    assert_match(/the value passed at app\/models\/crate.rb:8 is untyped/, weigh.(built, [made, other]), "its keywords arrive as one hash")
+    assert_match(/crate.rb:8 passes ::Hash\[untyped, untyped\] and may reach it/, weigh.(built, [made, other]), "its keywords arrive as one hash")
     assert_equal "::Integer", weigh.(built.with(parameters: [parameter("req", "item"), parameter("key", "size")]), [made, other])
     assert_equal "::Integer", weigh.(built, [made, other.with(keywords: {}, arguments: [["int", "::Integer"]])])
     assert_match(/crate.rb:8 passes ::String and may reach it/, weigh.(built, [made, other.with(keywords: {}, arguments: [["str", "::String"]])]))
@@ -750,7 +805,7 @@ end
     sent = call("public_send", [["lvar", "::String"]], line: 6, reached: ["::Kernel#public_send"], receiver: "lvar", receiver_type: "untyped")
     assert_equal({ "item" => "::Integer" }, public_decide(method, [call, sent]), "a call with no argument cannot run a method that requires one")
     optional = method("stow", [parameter("opt", "item")])
-    assert_match(/public_send at app\/models\/crate.rb:6/, public_decide(optional, [call, sent]).fetch("item"))
+    assert_match(/a call at app\/models\/crate.rb:6 may run it with no argument/, public_decide(optional, [call, sent]).fetch("item"))
     dynamic = P::Name.new(path: PATH, line: 8, owner: "::Crate", name: nil, how: "dynamic", passes: 1, around: [])
     assert_match(/a call at app\/models\/crate.rb:8/, public_decide(method, [call], [dynamic]).fetch("item"))
     assert_equal "::Integer", public_decide(method, [call], [dynamic.with(passes: 0)]).fetch("item")
@@ -854,7 +909,8 @@ end
     assert_equal({ "item" => reason }, decide(method, [call, sent.with(arguments: [["lvar", "::Symbol"], ["int", "::Integer"]])]))
     assert_equal({ "item" => reason }, decide(method, [call, sent.with(arguments: [["lvar", "::Symbol"], ["lvar", "::Symbol"], ["int", "::Integer"]])]), "send(:send, :stow, 1)")
     optional = method("stow", [parameter("opt", "item")])
-    assert_equal({ "item" => reason }, decide(optional, [call, sent]), "an optional one may take its default")
+    assert_equal({ "item" => "a call at app/models/crate.rb:6 may run it with no argument, which leaves it to its default, so sigfactory leaves it untyped" }, decide(optional, [call, sent]))
+    assert_equal({ "item" => reason }, decide(optional, [call, sent.with(arguments: [["lvar", "::Symbol"], ["int", "::Integer"]])]))
     assert_equal({ "item" => reason }, decide(method, [call, sent.with(spread: "splat")]))
     assert_equal({ "item" => reason }, decide(method, [call, sent.with(keywords: { "x" => "::Integer" })]))
     unbound = call("method", [["lvar", "::Symbol"]], line: 6, reached: ["::Object#method"], receiver: "lvar", receiver_type: "untyped")
@@ -867,13 +923,14 @@ end
   # Each runs a private method of any object, from the class of another.
   def test_a_call_of_a_library_that_sends_a_name_opens_the_method
     typed = ->(line) { decide(method, [call], P.names_in(PATH, "class Other\n  def go(held, name, memo) = #{line}\nend\n")).fetch("item") }
-    ["held.enum_for(name, memo)", "send_action(name, memo)", "assert_operator(held, name, memo)", "RubyVM::InstructionSequence.compile(name).eval", "def_delegator(:@held, name, :other)",
+    ["held.enum_for(name, memo)", "held.enum_for(name).each(memo) {}", "held.to_enum(name)", "define_method(:walk) { to_enum(__method__) }", "send_action(name, memo)", "assert_operator(held, name, memo)", "RubyVM::InstructionSequence.compile(name).eval", "def_delegator(:@held, name, :other)",
      "def_single_delegator(:@held, name, :other)", "def_single_delegators(:@held, *name)", "single_delegate([name] => :@held)",
      ":enum_for.to_proc.call(held, name, memo)", "held.method(:enum_for).call(name, memo)", "Kernel.instance_method(:to_enum).bind_call(held, name, memo)", "held.send(:enum_for, name, memo)"].each do |line|
       assert_equal "a call at #{PATH}:2 names the method it calls at run time, so sigfactory leaves its parameters untyped", typed.(line), line
     end
     assert_match(/names the method it calls at run time/, decide(method, [call], P.names_in(PATH, "class Object\n  alias walk to_enum\nend\n")).fetch("item"))
-    ["held.enum_for(name)", "held.enum_for(:each, memo)", "p(delegate: held)", "send_action(name)", "assert_operator(held, :<, memo)"].each { assert_equal "::Integer", typed.(_1), _1 }
+    assert_match(/\A:.* names it/, decide(method, [call], P.names_in(PATH, "class Other\n  def #{method.name}(item = 2) = to_enum(__method__).each(1)\nend\n")).fetch("item"))
+    ["to_enum(__method__)", "held.enum_for(:each, memo)", "p(delegate: held)", "send_action(name)", "assert_operator(held, :<, memo)"].each { assert_equal "::Integer", typed.(_1), _1 }
   end
 
   # A library joins these names itself, so no text of the app spells them.
@@ -901,6 +958,27 @@ end
     ["crate_path", "build_keeper"].each { assert_equal({ "item" => "::Integer" }, decide(method(_1), [call(_1, reached: ["::Crate##{_1}"])], nested)) }
   end
 
+  # What runs a method with no argument passes it no value: an optional
+  # parameter takes its default, and a rest holds nothing.
+  def test_a_run_with_no_argument_adds_the_default_alone
+    sent = call("public_send", [["lvar", "::String"]], line: 6, reached: ["::Kernel#public_send"], receiver: "lvar", receiver_type: "untyped")
+    optional = method("stow", [parameter("opt", "item")])
+    type = ->(method, calls, names = [], defaults = {}) { P.decide_public([method], calls, names, {}, defaults:).first&.type }
+    known = { ["::Crate", "stow", "item"] => "nil" }
+    assert_equal "::Integer | nil", type.(optional, [call, sent], [], known)
+    assert_nil type.(optional, [call, sent])
+    assert_nil type.(optional, [call, sent.with(arguments: [["lvar", "::String"], ["str", "::String"]])], [], known)
+    rest = method("stow", [parameter("rest", "items")])
+    assert_equal "::Integer", type.(rest, [call, sent])
+    assert_nil type.(rest, [call, sent.with(spread: "splat")])
+    partly = ->(passes) { [P::Name.new(path: PATH, line: 8, owner: nil, name: "st\0", how: "partly", passes: passes, around: [])] }
+    assert_equal "::Integer", type.(rest, [call], partly.(0))
+    [1, nil].each { |passes| assert_nil type.(rest, [call], partly.(passes)) }
+    ["Shelf.new.public_send(:stow, 1)", "Shelf.new.method(:stow)"].each { |line| assert_nil type.(rest, [call], P.names_in(PATH, line)), line }
+    # A rule that asks whether it sees every run still sees none of these.
+    assert_empty P.seen([rest], [call(receiver: nil), sent], [], {})
+  end
+
   # RSpec joins `heavy?` from be_heavy, so no text holds the name.
   def test_a_matcher_of_rspec_opens_the_predicate_it_calls
     why = lambda do |name, text, required: true|
@@ -914,7 +992,7 @@ end
     assert_match(/may run has_lid\?/, why.("has_lid?", "have_lid(1)").to_s)
     ["to be_heavy", "to(be_heavy)", "be_heavy.and(be_light)"].each do |text|
       assert_nil why.("heavy?", text), text
-      assert_match(/may run heavy\?/, why.("heavy?", text, required: false).to_s, text)
+      assert_nil why.("heavy?", text, required: false), text
     end
     assert_nil why.("lid?", "have_lid(1)")
   end

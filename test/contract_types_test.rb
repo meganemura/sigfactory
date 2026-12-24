@@ -91,9 +91,10 @@ class ContractTypesTest < Minitest::Test
       # What the text may do to a record is written beside it.
       check = -> { workspace.send(:written_variables, ["app.rb"], given).reject { |key, _| key.start_with?("late ", "changed ") } }
       File.write(file, "module Extra\n  def self.controller_path = 1\n  def self.lookup = 2\nend")
-      assert_equal({ "#lookup" => "app.rb:3" }, check.call)
+      keys = [[instance, "controller_path"], [singleton, "lookup"]].map { |member, name| Sigfactory::Signatures.call_key(member, name) }
+      assert_equal({ keys.last => "app.rb:3" }, check.call)
       File.write(file, "def later = target.prepend(Extra)")
-      assert_equal({ "#controller_path" => "app.rb:1", "#lookup" => "app.rb:1", Sigfactory::ClosedWorld::MIXED => "Extra" }, check.call)
+      assert_equal({ **keys.to_h { [_1, "app.rb:1"] }, Sigfactory::ClosedWorld::MIXED => "Extra" }, check.call)
       File.write(file, "")
       assert_empty check.call
     end
@@ -275,8 +276,8 @@ class ContractTypesTest < Minitest::Test
     assert_equal ["sigfactory has a type for it, and here Module#name, which it calls, is answered by #{OWNER}#controller_path in actionpack/#{PATH}, so it stays untyped"], reasons(app.(**read), [named])
     # The member is not closed: a def of its own name in the app takes
     # nothing away, and one of the method it calls does.
-    replaced = ->(name) { Sigfactory::Signatures.of(app.(), Shop.declarations, Shop.outlines, [called], written: { name => "app/late.rb:3" }).fetch(FILE) }
-    assert_equal [plain.sub(UNTYPED, TYPED), plain], %w[#controller_path #name].map(&replaced)
+    replaced = ->(name) { Sigfactory::Signatures.of(app.(), Shop.declarations, Shop.outlines, [called], written: { Sigfactory::Signatures.call_key(called.typed.first, name) => "app/late.rb:3" }).fetch(FILE) }
+    assert_equal [plain.sub(UNTYPED, TYPED), plain], %w[controller_path name].map(&replaced)
     { app.(state: "absent", defined_as: "library", defined_by: nil) => "Module#name, which it calls, is not there",
       app.(gem: "loud", path: "lib/loud.rb", defined_as: "library", defined_by: "Loud#name") => "Module#name, which it calls, is answered by Loud#name in loud/lib/loud.rb",
       app.(defined_as: "library", defined_by: "Module#to_s") => "Module#name, which it calls, is answered by Module#to_s",
@@ -385,6 +386,8 @@ class ContractTypesTest < Minitest::Test
       ::ActionMailer::Base#headers
       ::ActionMailer::Base#mail
       ::ActionMailer::Base#message
+      ::ActionMailer::MessageDelivery#deliver_later
+      ::ActionMailer::MessageDelivery#deliver_later!
       ::ActionMailer::MessageDelivery#deliver_now
       ::ActionView::Helpers::AssetTagHelper#image_tag
       ::ActionView::Helpers::ControllerHelper#cookies
@@ -529,6 +532,12 @@ class ContractTypesTest < Minitest::Test
       ::ActiveJob::Core::ClassMethods#set
       ::ActiveJob::Enqueuing::ClassMethods#perform_later
       ::ActiveModel::Validations#errors
+      ::ActiveRecord::AutosaveAssociation#marked_for_destruction?
+      ::ActiveRecord::Core#readonly?
+      ::ActiveRecord::Persistence#destroyed?
+      ::ActiveRecord::Persistence#new_record?
+      ::ActiveRecord::Persistence#previously_new_record?
+      ::ActiveRecord::Persistence#previously_persisted?
       ::ActiveRecord::SignedId#signed_id
       ::ActiveRecord::TokenFor#generate_token_for
       ::ActiveSupport::CachingKeyGenerator#generate_key
@@ -622,6 +631,7 @@ class ContractTypesTest < Minitest::Test
       ::Shop::Application#routes
       ::String#demodulize
       ::String#html_safe
+      ::String#inquiry
       ::String#parameterize
       ::String#remove
       ::String#singularize
@@ -712,5 +722,20 @@ class ContractTypesTest < Minitest::Test
                    "give `#{OWNER}#controller_path` its type, and this one follows"]], untyped.map { [_2.reason, _2.fix] }
     # The order of the contracts does not decide it.
     assert_equal plain, written(with.("bb"), [inspected, PATHS]).fetch(FILE)
+  end
+
+  # String#in? runs Object's def, which the booted app says of the class the
+  # member calls it on (core:). Another class that answers in? itself takes
+  # the type of Object#in? away, and nothing from the member.
+  def test_a_member_keeps_its_type_where_the_app_said_what_runs_on_the_class_it_calls
+    asked = MEMBER.with(owner: "Object", name: "in?")
+    member = MEMBER.with(name: "local?", by: ["#{OWNER}#local?", "Object#in?"])
+    assert_equal [[member, asked]], C.withdrawn([member], [asked, member])
+    assert_equal [], C.withdrawn([member.with(core: ["String#in?"])], [asked, member])
+    # A name that ends the same is another method, and so is one of a class itself.
+    assert_equal [[member, asked]], C.withdrawn([member.with(core: ["String#built_in?"])], [asked, member]).map { [_1.with(core: []), _2] }
+    own = asked.with(owner: "Object::<<self")
+    held = member.with(by: [own.method_name], core: ["String#in?"])
+    assert_equal [[held, own]], C.withdrawn([held], [own, held])
   end
 end

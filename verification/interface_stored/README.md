@@ -1,6 +1,6 @@
 # Parameters kept in an instance variable
 
-`lib/sigfactory/stored.rb` builds the three rules below for every run that writes interfaces (`SIGFACTORY_INTERFACES=1`). `test/stored_test.rb` holds each case to what Ruby does.
+`lib/sigfactory/stored.rb` builds the three rules below for every run that writes interfaces. `test/stored_test.rb` holds each case to what Ruby does.
 
 `@user = user` ends the reading of a parameter today: what the class does with `@user` afterwards is not counted as something done with `user`.
 Three rules read on. The first two need no new kind of statement. The third does, and [the goals](../../docs/goals.md#where-types-come-from) name it apart.

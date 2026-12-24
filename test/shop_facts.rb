@@ -5,6 +5,7 @@ require "digest"
 require "fileutils"
 require "open3"
 require "rbconfig"
+require "tmpdir"
 
 # The facts of the invented app under test/fixture/shop, which no commit
 # holds: they are what sigfactory reads from the booted shop, so each change
@@ -27,7 +28,8 @@ module ShopFacts
 
   # What no copy of the shop holds: the database, the logs, and what a run
   # of sigfactory in the fixture itself leaves there.
-  LEFT_OUT = %w[db/development.sqlite3 log tmp .sigfactory/facts.json .sigfactory/facts .sigfactory/results.json .sigfactory/cache].freeze
+  DATABASE = "db/development.sqlite3"
+  LEFT_OUT = [DATABASE, *%w[log tmp .sigfactory/facts.json .sigfactory/facts .sigfactory/results.json .sigfactory/cache]].freeze
 
   # Copies kept from earlier code. A person goes back and forth between
   # two branches, and each copy takes a few megabytes.
@@ -49,6 +51,19 @@ module ShopFacts
       # The committed signatures stay as they are on the Ruby that wrote
       # them, so a test sees where a change left them behind.
       run(dir, Sigfactory::Inputs::RUBY == SIGNATURES_RUBY ? "facts" : "rbs")
+      keep_library_texts(dir)
+    end
+  end
+
+  # Types from bodies ask the gems' texts for more than the shop itself does.
+  # Each test that turns them on read those texts anew, about 5 s each time.
+  def self.keep_library_texts(dir)
+    Dir.mktmpdir do |inferring|
+      FileUtils.cp_r(File.join(dir, "."), inferring)
+      File.write(File.join(inferring, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
+      run(inferring, "facts")
+      cache = ".sigfactory/cache/libraries.json"
+      FileUtils.cp(File.join(inferring, cache), File.join(dir, cache))
     end
   end
 
@@ -63,6 +78,22 @@ module ShopFacts
     end
   end
 
+  # A database with the shop's schema and no rows, which every copy that
+  # boots starts from. Loading the schema boots the app, so it is kept as the
+  # facts are.
+  def self.database
+    @database ||= File.join(kept("database", shop_files(SHOP) + [__FILE__]) do |dir|
+      Dir.mktmpdir do |shop|
+        lay_shop(shop)
+        output, status = Open3.capture2e(Bundler.unbundled_env, RbConfig.ruby, "bin/rails", "db:schema:load", chdir: shop, unsetenv_others: true)
+        raise "db:schema:load failed in #{shop}:\n#{output}" unless status.success?
+
+        FileUtils.mkdir_p(dir)
+        FileUtils.cp(File.join(shop, DATABASE), dir)
+      end
+    end, File.basename(DATABASE))
+  end
+
   # Copies the shop's own files, with no facts.
   def self.lay_shop(dir)
     FileUtils.mkdir_p(dir)
@@ -75,12 +106,16 @@ module ShopFacts
   # checkout's: bin/probe runs a base in this checkout's shop.
   def self.sigfactory = @sigfactory ||= File.expand_path("../../..", Object.const_source_location("Sigfactory::Workspace").first)
 
+  # The shop's own files.
+  def self.shop_files(shop)
+    out = LEFT_OUT.map { File.join(shop, _1) }
+    Dir.glob("**/*", File::FNM_DOTMATCH, base: shop).map { File.join(shop, _1) }.reject { |path| path.include?(".sqlite3") || out.any? { path == _1 || path.start_with?("#{_1}/") } }
+  end
+
   # Every file that the facts are made from.
   def self.inputs(shop)
-    out = LEFT_OUT.map { File.join(shop, _1) }
-    files = Dir.glob("**/*", File::FNM_DOTMATCH, base: shop).map { File.join(shop, _1) }.reject { |path| path.include?(".sqlite3") || out.any? { path == _1 || path.start_with?("#{_1}/") } }
     own = %w[lib/**/* exe/* Gemfile.lock].flat_map { Dir.glob(_1, base: sigfactory).map { |path| File.join(sigfactory, path) } }
-    files + own + [__FILE__]
+    shop_files(shop) + own + [__FILE__]
   end
 
   # The folder made from these files, made now where there is none. The

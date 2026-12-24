@@ -62,11 +62,17 @@ module Sigfactory
     COUNTED = (WHOLE | %w[Float Rational nil]).freeze #: Set[String]
     LETTER = /\A[A-Z]\w*\(\d+\)\z/ #: Regexp
 
+    # The operators that change neither side.
+    KEEPS_NONE = %i[+ - * / % == != < <= > >= <=>].to_set.freeze #: Set[Symbol]
+
+    # The nodes that give a local a value.
+    LOCAL = /\APrism::LocalVariable\w*(?:Write|Target)Node\z/ #: Regexp
+
     # The calls that write by a name that the text gives.
     SENDS = %i[public_send send __send__ try try!].to_set.freeze #: Set[Symbol]
+
     # A text that makes a length of time.
     UNITS = /\.(?:second|minute|hour|day|week|fortnight|month|year)s?\b|\bDuration\b/ #: Regexp
-
     UNIT = /\A(?:second|minute|hour|day|week|fortnight|month|year)s?\z/ #: Regexp
 
     WRITER = /\A([a-z_]\w*)=\z/ #: Regexp
@@ -107,14 +113,107 @@ module Sigfactory
         reader = reads && why.nil? ? reader(node, scope) : nil
         line, why = node.location.start_line, "it reads `#{reader}`, which is given an ActiveSupport::Duration that Ruby's signatures do not know of," if reader && given.include?(reader)
         next unless line && why
-        next if scope.is_a?(Prism::DefNode) ? defs.key?(scope.location.start_line) : lines.include?(line)
-
-        defs[scope.location.start_line] = "#{why} on line #{line}" if scope.is_a?(Prism::DefNode)
-        NextValues.carriers(scope, scope, lines)
         lines << line
+        unless scope.is_a?(Prism::DefNode)
+          carried(scope, node, lines)
+          next
+        end
+        next if defs.key?(scope.location.start_line)
+
+        defs[scope.location.start_line] = "#{why} on line #{line}"
+        NextValues.carriers(scope, scope, lines)
       end
       NextValues::Found.new(defs: defs, lines: lines)
     end
+
+    # Adds the lines of a class body or of a file that may carry the value of
+    # the node. A statement there with no local of its own, as most tests are,
+    # hands a value on only through what stands around the node: the calls it
+    # is given to, and the write that keeps the last of them. Any other body
+    # is held whole.
+    # @rbs scope: Prism::Node
+    # @rbs node: Prism::Node
+    # @rbs lines: Set[Integer]
+    #: (Prism::Node, Prism::Node, Set[Integer]) -> void
+    def self.carried(scope, node, lines)
+      around = [node] #: Array[Prism::Node]
+      parents = {} #: Hash[Prism::Node, Prism::Node]
+      parents.compare_by_identity
+      inside = [scope] #: Array[Prism::Node]
+      inside.each do |each|
+        each.compact_child_nodes.each do |child|
+          next if NextValues::SCOPES.any? { child.is_a?(_1) }
+
+          parents[child] = each
+          inside << child
+        end
+      end
+      while (parent = parents[around.last])
+        around << parent
+      end
+      at = around.rindex { _1.is_a?(Prism::StatementsNode) }
+      statement = around[at - 1] if at&.positive?
+      return NextValues.carriers(scope, scope, lines) if statement.nil? || locals?(statement) || around.drop(1).zip(around).any? { |outer, inner| inner && kept_by?(outer, inner) }
+
+      queue = [statement] #: Array[Prism::Node]
+      queue.each do |each|
+        lines << each.location.start_line if NextValues::CARRIERS.any? { each.is_a?(_1) }
+        on_way = around.any? { _1.equal?(each) }
+        each.compact_child_nodes.each do |child|
+          next if NextValues::SCOPES.any? { child.is_a?(_1) }
+          next if on_way && (each.is_a?(Prism::StatementsNode) || each.is_a?(Prism::BlockNode) || child.is_a?(Prism::BlockNode)) && around.none? { _1.equal?(child) }
+
+          queue << child
+        end
+      end
+    end
+    private_class_method :carried
+
+    # Whether the call hands what stands in it to an object that stays after
+    # the statement: `@days << Date.today + 1.hour`, where a later statement
+    # reads the list. Such an object is a variable of the class's, a constant
+    # that holds no class, or what a reader gives. A method of the project's
+    # own needs no such care, since its parameter gets no type from the line.
+    # @rbs call: Prism::Node
+    # @rbs part: Prism::Node -- the part of the call that holds the value
+    #: (Prism::Node, Prism::Node) -> bool
+    def self.kept_by?(call, part)
+      return false unless call.respond_to?(:receiver)
+
+      node = call #: untyped
+      receiver = node.receiver
+      return false if receiver.nil? || receiver.equal?(part) || (node.respond_to?(:name) && KEEPS_NONE.include?(node.name))
+
+      nodes = [root(receiver)] #: Array[Prism::Node]
+      nodes.any? do |each|
+        nodes.concat(each.compact_child_nodes) unless each.is_a?(Prism::CallNode)
+        case each
+        when Prism::CallNode then each.receiver.nil? && each.arguments.nil? && each.block.nil?
+        when Prism::ConstantReadNode, Prism::ConstantPathNode then !each.name.to_s.match?(/[a-z]/)
+        else each.class.name.to_s.match?(/\APrism::(?:Instance|Class|Global)Variable/)
+        end
+      end
+    end
+    private_class_method :kept_by?
+
+    # What a chain of calls starts from: `@days` of `@days.first.hours`.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Prism::Node
+    def self.root(node) = node.is_a?(Prism::CallNode) && (on = node.receiver) ? root(on) : node
+    private_class_method :root
+
+    # Whether the statement writes a local, or holds a block that takes a
+    # value.
+    # @rbs statement: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.locals?(statement)
+      nodes = [statement] #: Array[Prism::Node]
+      nodes.any? do |node|
+        nodes.concat(node.compact_child_nodes.reject { |child| NextValues::SCOPES.any? { child.is_a?(_1) } })
+        node.class.name.to_s.match?(LOCAL) || ((node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode)) && !node.parameters.nil?)
+      end
+    end
+    private_class_method :locals?
 
     # Whether the node adds to a variable or a reader that may hold a Date
     # what may be a Duration.

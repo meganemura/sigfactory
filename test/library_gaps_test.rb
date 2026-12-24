@@ -23,6 +23,26 @@ class LibraryGapsTest < Minitest::Test
      "env = { \"A\" => \"1\" }\nenv = 1\n«Open3».capture2e(env, \"git\")\n", "def a(env) = «Open3».capture2e(env, \"git\")\n"].each { refute known?(_1, RUN), _1 }
   end
 
+  def test_a_socket_is_made_of_a_host_and_a_port
+    more = "Unexpected positional argument"
+    ["TCPServer.new(\"127.0.0.1\", «80»)\n", "::TCPServer.new(host, «port»)\n", "TCPServer.new(host, «0») { |server| server }\n"].each { assert known?(_1, more), _1 }
+    ["TCPServer.new(\"127.0.0.1\", 80, «1»)\n", "TCPServer.new([], «80»)\n", "Server.new(host, «port»)\n", "TCPServer.nwe(host, «port»)\n", "TCPServer.new(host, port.to_s(1, «2»))\n", "TCPSocket.new(*list, «1»)\n"].each { refute known?(_1, more), _1 }
+    assert known?("TCPServer.new(«80»)\n", "Cannot pass a value of type `::Integer` as an argument of type `(::String | nil)`")
+    assert known?("TCPSocket.open(«\"a\"», 1)\n", "Cannot pass a value of type `::String` as an argument of type `::int`")
+    assert known?("«Socket».tcp_server_sockets(\"a\", 1)\n", "Cannot find compatible overloading of method `tcp_server_sockets` of type `singleton(::Socket)`")
+    refute known?("File.open(«\"a\"», 1)\n", "Cannot pass a value of type `::String` as an argument of type `::int`")
+  end
+
+  def test_a_required_parameter_behind_one_that_is_not
+    one = "The method parameter is incompatible with the declaration `(*untyped) ?{ -> untyped } -> untyped`"
+    whole = "Method parameters are incompatible with declaration `(*untyped, ?k: untyped) ?{ -> untyped } -> untyped`"
+    assert known?("def label(size = 1, «name») = name\n", one)
+    assert known?("def self.label(size = 1,\n  «name»)\n  name\nend\n", one)
+    assert known?("def «label»(size = 1, *rest, name, k: 1) = name\n", whole)
+    refute known?("def label(size = 1, «name» = 2) = name\n", one)
+    refute known?("def label(size = 1, «name») = name\n", "The method parameter is incompatible with the declaration `(::Integer) -> untyped`")
+  end
+
   def test_the_distance_of_two_numbers
     whole = "Cannot pass a value of type `::Integer` as an argument of type `::Float`"
     assert known?("assert_in_delta 60, seconds, «2»\n", whole)
@@ -44,12 +64,11 @@ class LibraryGapsTest < Minitest::Test
     refute known?("%w[a b].sample.«size»\n", "Type `::String` does not have method `size`")
   end
 
-  def test_a_slice_from_the_start
-    ["digest[0, 8].«size»\n", "note[0..20].«size»\n", "note[..-2].«size»\n", "note[0...3].«size»\n", "a.b[0..].«size»\n", "note.slice(0, 2).«size»\n"].each { assert known?(_1), _1 }
-    assert known?("rows[0, 2].«size»\n", "Type `(::Array[::Integer] | nil)` does not have method `size`")
-    ["note[0].«size»\n", "note[1..].«size»\n", "note[1, 2].«size»\n", "note[-3..].«size»\n", "note[0, -1].«size»\n", "note[0, max].«size»\n", "note[0..max].«size»\n", "note[/a/, 0].«size»\n",
-     "note&.slice(0, 2).«size»\n", "note[0, 2].strip.«size»\n", "note[\"a\"].«size»\n", "note[from..3].«size»\n"].each { refute known?(_1), _1 }
-    refute known?("cart[0, 2].«size»\n", "Type `(::Order | nil)` does not have method `size`")
+  def test_the_key_that_a_hash_hands_its_block
+    text = "Hash.new { |names, id| names[id] = id.«upcase» }\n"
+    assert known?(text, "Type `::Hash::_Key` does not have method `upcase`")
+    assert known?(text, "Cannot pass a value of type `::Hash::_Key` as an argument of type `::String`")
+    refute known?(text, "Type `::Hash[::Hash::_Key, ::String]` does not have method `upcase`")
   end
 
   def test_the_numbers_of_a_range_with_no_end
@@ -59,6 +78,13 @@ class LibraryGapsTest < Minitest::Test
     ["(nil..).each { |n| n «*» 2 }\n", "(a..).each { |n| n «*» 2 }\n", "(1..).each { |n| n = b\n n «*» 2 }\n", "(1..).lazy.map { b }.each { |n| n «*» 2 }\n", "n = 1\n(1..).each { |m| n «*» 2 }\n",
      "(1..).each_slice(2) { |n| n «*» 2 }\n", "(1..).each { |m| list.each { |n| n «*» 2 } }\n", "(1..).each_with_index { |m, n| n «*» 2 }\n"].each { refute known?(_1, number), _1 }
     refute known?("(1..).each { |n| n «*» 2 }\n", number, defines: true)
+  end
+
+  def test_the_path_of_the_caller
+    maybe = "Type `(::String | nil)` does not have method `size`"
+    ["caller_locations(1, 1).first.path.«size»\n", "caller_locations.first.path.«size»\n"].each { assert known?(_1, maybe), _1 }
+    ["caller_locations(1, 1).first.label.«size»\n", "caller_locations(1, 1).first.absolute_path.«size»\n", "error.backtrace_locations.first.path.«size»\n", "tool.caller_locations.first.path.«size»\n"].each { refute known?(_1, maybe), _1 }
+    refute known?("caller_locations(1, 1).first.path.«size»\n", maybe, defines: true)
   end
 
   def test_the_parts_of_a_uri_with_a_host

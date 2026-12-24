@@ -78,21 +78,33 @@ class BlockTypesTest < Minitest::Test
   end
 
   # The blocks sigfactory writes for a project with this text, by method.
+  # The parameters of each block, whether or not the method gives back what the
+  # block gives.
   def blocks_of(text)
+    in_project(text) do |root|
+      blocks = lambda do
+        written(root).scan(/def (\w+[?!]?): .*?\{ \((.*?)\) -> (?:untyped|Given) \}/).reject { _2 == "?" }.to_h
+      end
+      found = blocks.call
+      assert_equal found, blocks.call, "from the decisions on disk"
+      found
+    end
+  end
+
+  def written(root)
+    status, out, err = Shop.sigfactory(root, "rbs")
+    assert_equal 0, status, out + err
+    Dir[File.join(root, "sig/sigfactory/**/*.rbs")].sort.map { File.read(_1) }.join
+  end
+
+  def in_project(text)
     Dir.mktmpdir do |root|
       File.write(File.join(root, "desk.gemspec"), "Gem::Specification.new { |s| s.name = \"desk\"; s.version = \"1\" }\n")
       FileUtils.mkdir_p([File.join(root, "lib"), File.join(root, "config")])
       File.write(File.join(root, "lib/desk.rb"), text)
       Shop.sigfactory(root, "init")
       File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
-      blocks = lambda do
-        status, out, err = Shop.sigfactory(root, "rbs")
-        assert_equal 0, status, out + err
-        Dir[File.join(root, "sig/sigfactory/**/*.rbs")].sort.flat_map { File.read(_1).scan(/def (\w+[?!]?): .*?\?\{ \((.*?)\) -> untyped \}/) }.reject { _2 == "?" }.to_h
-      end
-      found = blocks.call
-      assert_equal found, blocks.call, "from the decisions on disk"
-      found
+      yield root
     end
   end
 
@@ -157,6 +169,15 @@ class BlockTypesTest < Minitest::Test
     end
   end
 
+  # A module that the text does not show may answer it on the class it goes
+  # into, and on any where the text does not say the class.
+  def test_an_object_whose_class_takes_a_module
+    desk = "class Pair\nend\nclass Desk\n  def one = yield(Pair.new)\nend\n"
+    { "Other::Box.prepend(Other::Odd)\n" => { "one" => "::Pair" }, "Pair.prepend(Other::Odd)\n" => {}, "def mix(any) = any.prepend(Other::Odd)\n" => {} }.each do |text, found|
+      assert_equal found, blocks_of(desk + text), text
+    end
+  end
+
   # A block may run on another object, where self and what it gives are that
   # object's. Ruby's own iterators run it on the def's.
   def test_a_value_that_hangs_on_self_in_a_block
@@ -175,5 +196,26 @@ class BlockTypesTest < Minitest::Test
         def by_times = 2.times { yield self, 1 }
       end
     APP
+  end
+
+  # The code of a block knows what the block is handed, and so does what
+  # stands on it: a second block's value, a result, and a parameter.
+  def test_what_a_block_is_handed_settles_more
+    text = <<~APP
+      class Archive
+        def self.open
+          yield new
+        end
+        def names = ["a"]
+        def head = yield(names.size)
+      end
+      class Import
+        def total = Archive.open { |archive| @total = add(archive.names.size) }
+        def first = Archive.open { |archive| archive.head { |size| @first = size } }
+        private def add(size) = size + 1
+      end
+    APP
+    sig = in_project(text) { written(_1) }
+    ["def self.open: () ?{ (::Archive) -> untyped }", "private def add: (::Integer size) ?{ (?) -> untyped } -> ::Integer", "@total: ::Integer", "@first: ::Integer"].each { assert_includes sig, _1 }
   end
 end

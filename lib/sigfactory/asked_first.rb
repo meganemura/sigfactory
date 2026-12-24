@@ -37,6 +37,22 @@ module Sigfactory
     # @rbs @text: ^(String) -> String?
     # @rbs @trees: Hash[String, Prism::Node]
 
+    # How often the code gives the local a value, a parameter of the name
+    # included.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    #: (Prism::Node, Symbol) -> Integer
+    def self.writes(node, name)
+      own =
+        case node
+        when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableTargetNode,
+             Prism::RequiredParameterNode, Prism::OptionalParameterNode, Prism::RestParameterNode, Prism::RequiredKeywordParameterNode, Prism::OptionalKeywordParameterNode,
+             Prism::KeywordRestParameterNode, Prism::BlockParameterNode, Prism::BlockLocalVariableNode then node.name == name ? 1 : 0
+        else 0
+        end
+      own + node.compact_child_nodes.sum { writes(_1, name) }
+    end
+
     # Whether a def of the text may answer `respond_to?` in place of Ruby's.
     # @rbs text: String
     #: (String) -> bool
@@ -132,25 +148,9 @@ module Sigfactory
       case value
       when Prism::ConstantReadNode, Prism::ConstantPathNode then receiver.class == value.class && receiver&.slice == value.slice
       when Prism::LocalVariableReadNode
-        receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name == value.name && !around.nil? && writes(around, value.name) <= 1
+        receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name == value.name && !around.nil? && AskedFirst.writes(around, value.name) <= 1
       else false
       end
-    end
-
-    # How often the code gives the local a value, a parameter of the name
-    # included.
-    # @rbs node: Prism::Node
-    # @rbs name: Symbol
-    #: (Prism::Node, Symbol) -> Integer
-    def writes(node, name)
-      own =
-        case node
-        when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableTargetNode,
-             Prism::RequiredParameterNode, Prism::OptionalParameterNode, Prism::RestParameterNode, Prism::RequiredKeywordParameterNode, Prism::OptionalKeywordParameterNode,
-             Prism::KeywordRestParameterNode, Prism::BlockParameterNode, Prism::BlockLocalVariableNode then node.name == name ? 1 : 0
-        else 0
-        end
-      own + node.compact_child_nodes.sum { writes(_1, name) }
     end
 
     # @rbs place: Prism::Location?

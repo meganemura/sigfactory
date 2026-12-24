@@ -169,12 +169,12 @@ jobs:
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       # run.sh keeps the target's static copy, its booted copy with the
       # bundle installed, and the gem archives here, and makes them again
-      # only when the pinned commit moves. So a run is the measuring and
-      # not the installing.
+      # only when the pinned commit or the target's patch moves. So a run is
+      # the measuring and not the installing.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.SIGFACTORY_TARGET_WORK }}/${{ inputs.target }}
-          key: targets-${{ inputs.target }}-ruby3.4-${{ hashFiles(format('verification/targets/{0}/Gemfile.lock', inputs.target), 'test/fixture/shop/Gemfile.lock') }}
+          key: targets-${{ inputs.target }}-ruby3.4-${{ hashFiles(format('verification/targets/{0}/Gemfile.lock', inputs.target), format('verification/targets/{0}.patch', inputs.target), 'test/fixture/shop/Gemfile.lock') }}
           restore-keys: targets-${{ inputs.target }}-ruby3.4-
       # The conformance results of the last run that had the same inputs,
       # or of the last run at all; conformance_cache.rb keys each result

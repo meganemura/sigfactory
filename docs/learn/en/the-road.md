@@ -3,7 +3,7 @@ title: "The road · Chat 14: Where it goes from here"
 ---
 
 ::: summary In this chat
-What is missing on the way to the goal, and in what order do we work on it? We also talk about what is not decided yet. This is how things stood on 23 December 2026.
+What is missing on the way to the goal, and in what order do we work on it? We also talk about what is not decided yet. This is how things stood on 24 December 2026.
 :::
 
 ## 1. What is missing?
@@ -61,12 +61,13 @@ end
 **Haru**: Once the type of `@story` is known, every call on `@story` in the view can be checked.
 After that come the values passed to partials, and the arguments and return values of methods.
 
-**Haru**: For arguments we are also trying the `interface` of chat 9. It finds wrong calls. But it does not say the class, so it gives us no more names to rename.
+**Haru**: For arguments, sigfactory now collects the calls and takes the class from them, as in chat 9.
+Where it cannot find every call, it writes an `interface`. That finds wrong calls. But it does not say the class, so it gives us no more names to rename.
 
 **Sora**: And the false findings?
 
-**Haru**: In the table of chat 13, more of them were in test files than in the app.
-Test tools like Capybara add methods while the tests run. We teach sigfactory about them one by one.
+**Haru**: In the table of chat 13, few of them were in test files. The day before, there were more there than in the app.
+Test tools like Capybara add methods while the tests run, and we taught sigfactory about them one by one. We fix the causes in the app the same way.
 
 ::: unpin
 :::

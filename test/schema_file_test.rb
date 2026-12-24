@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # The shop boots with no database: its tables come from db/schema.rb
-# (lib/sigfactory/schema_file.rb). verification/readers/schema_file/compare.rb
+# (lib/sigfactory/booted/schema_file.rb). verification/readers/schema_file/compare.rb
 # holds each type of a column to a real database of each adapter.
 
 require_relative "test_helper"

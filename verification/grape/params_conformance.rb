@@ -17,7 +17,7 @@ require "grape"
 require "bigdecimal"
 require "json"
 require "rack/mock"
-require "sigfactory/endpoints"
+require "sigfactory/booted/endpoints"
 
 SEEN = [] #: Array[untyped]
 TYPES = { i: Integer, f: Float, bd: BigDecimal, n: Numeric, s: String, sy: Symbol, d: Date, dt: DateTime, t: Time, b: Grape::API::Boolean }.freeze

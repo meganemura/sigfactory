@@ -7,13 +7,9 @@ require "time"
 require_relative "declaration_coverage"
 
 module PagesSample
-  # The environment of the last snapshot: a switch of its own, since no line
-  # of config/sigfactory.rb turns interfaces on.
-  INTERFACES = { "SIGFACTORY_INTERFACES" => "1" }.freeze
-
   # Every finished form of a type that is off unless a switch turns it on:
   # what is untyped here has no form yet. A new form joins with its switch.
-  FORMS = %w[INTERFACES BOT_RESULTS TUPLE_RESULTS LITERAL_RESULTS].to_h { ["SIGFACTORY_#{_1}", "1"] }.freeze
+  FORMS = %w[BOT_RESULTS TUPLE_RESULTS LITERAL_RESULTS].to_h { ["SIGFACTORY_#{_1}", "1"] }.freeze
 
   def self.read(app, *args, statuses: [0], switches: {})
     timer = []
@@ -56,11 +52,12 @@ module PagesSample
   def self.save(output, report)
     File.write("#{output}.tmp", JSON.generate(report))
     File.rename("#{output}.tmp", output)
-    setting = %i[forms interfaces body default].find { report.key?(_1) }
-    puts JSON.generate(report.slice(:at, :pin, :sha, :files, :versions, setting))
+    setting = %i[forms body default].find { report.key?(_1) }
+    puts JSON.generate(report.slice(:at, :pin, :patch, :sha, :files, :versions, setting))
   end
 
-  def self.run(app, pin, sha, output)
+  # patch: the digest of the patch the app was measured with, if it has one.
+  def self.run(app, pin, sha, output, patch = "")
     files = DeclarationCoverage.sources(app)
     abort "missing sources" if files.empty?
     inventory = DeclarationCoverage.new(files)
@@ -70,6 +67,7 @@ module PagesSample
       versions[match[1]] = match[2] if match
     end
     report = { at: Time.now.utc.iso8601, pin:, sha:, files: files.size, versions: }
+    report[:patch] = patch unless patch.empty?
     if (dir = ENV["SIGFACTORY_SAMPLE_DIR"])
       report[:init_cost] = resources(File.join(dir, "init.time"))
     end
@@ -79,10 +77,6 @@ module PagesSample
     File.open("#{app}/config/sigfactory.rb", "a") { _1.puts "\nSigfactory.infer_types = true" }
     read(app, "rbs")
     report[:body] = snapshot(app, inventory)
-    save(output, report)
-
-    read(app, "rbs", switches: INTERFACES)
-    report[:interfaces] = snapshot(app, inventory, INTERFACES)
     save(output, report)
 
     read(app, "rbs", switches: FORMS)

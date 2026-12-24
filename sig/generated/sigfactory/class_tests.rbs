@@ -35,6 +35,9 @@ module Sigfactory
     # The classes whose answers PASSES holds.
     READ: Array[String]
 
+    # The nodes whose text may be just a value's though they read nothing.
+    SAID: Array[singleton(Prism::Node)]
+
     # A mock with nothing behind it. Asked for its class, it raises, but
     # where it is told to expect the question (TOLD).
     MOCK: Regexp
@@ -148,6 +151,12 @@ module Sigfactory
     # @rbs above: Array[Prism::Node]
     # : (Prism::CallNode, Prism::Node, Array[Prism::Node]) -> Array[Prism::Node]
     def where_nil: (Prism::CallNode, Prism::Node, Array[Prism::Node]) -> Array[Prism::Node]
+
+    # The largest parts of the scope that hold nothing of the node.
+    # @rbs scope: Prism::Node
+    # @rbs node: Prism::Node
+    # : (Prism::Node, Prism::Node) -> Array[Prism::Node]
+    def beside: (Prism::Node, Prism::Node) -> Array[Prism::Node]
 
     # @rbs node: Prism::Node
     # : (Prism::Node) -> bool

@@ -65,6 +65,8 @@ module Sigfactory
 
     @run: Hash[Prism::node, Store]
 
+    @loose: Array[Store]
+
     @kept: Hash[Prism::node, Store]
 
     @found: Hash[[ String, Symbol ], Array[Needs::Method]?]?
@@ -93,6 +95,11 @@ module Sigfactory
     # The value that a write in a def gives a variable.
     # : (Prism::node node, Prism::node target) -> Prism::node?
     def self.values_in: (Prism::node node, Prism::node target) -> Prism::node?
+
+    # Whether a store is written on the def's own self: a block may run on
+    # another object.
+    # : (Store store) -> bool
+    def self.on_self?: (Store store) -> bool
 
     # The nodes below one, but for those of a def in it.
     # : (Prism::node node) { (Prism::node) -> void } -> void
@@ -130,6 +137,13 @@ module Sigfactory
     # initialize runs once.
     # : (String owner) -> Set[Symbol]
     def passing: (String owner) -> Set[Symbol]
+
+    # The variables of a class that other code writes too, or may. One holds
+    # the parameter only from the store on, until some code has run or the
+    # text writes it again, so nothing outside that run reads the parameter
+    # through it.
+    # : (String owner) -> Set[Symbol]
+    def loose: (String owner) -> Set[Symbol]
 
     # The variable that a call on self gives back, where every method it may
     # reach is Ruby's own reader of it.
@@ -169,6 +183,10 @@ module Sigfactory
     def reads?: (Prism::CallNode call, Symbol variable) -> bool
 
     private
+
+    # Whether methods of the class may run on an object that holds the store.
+    # : (Store store, String owner) -> bool
+    def met?: (Store store, String owner) -> bool
 
     # The public methods that every object of a class has, those below it
     # too, by their keys in the class.

@@ -328,6 +328,9 @@ module Sigfactory
     # class: such a call leaves the name untyped. With no enabled_by,
     # every instance of owner answers, as FactoryBot's definition proxy
     # answers each name it does not define.
+    # where_typed names a typed method, as `Owner#name`, without whose type
+    # the answer has none either: what replaces a method that both reach
+    # takes that method's type away.
     # For a forwarded name, reads names the live attribute reader it needs.
     # forwards_to needs a public method with the given parameters, even when inherited.
     # on_include installs a delegate on the including group, never on the module itself.
@@ -358,12 +361,37 @@ module Sigfactory
 
       attr_reader overridden_by(): Array[String]
 
-      def self.new: (String owner, String name, String type, String answered_by, String? enabled_by, String? reads, String? forwards_to, String? on_include, String? required, String? expands, Array[String] by, String? untyped, Array[String] overridden_by) -> instance
-                  | (owner: String, name: String, type: String, answered_by: String, enabled_by: String?, reads: String?, forwards_to: String?, on_include: String?, required: String?, expands: String?, by: Array[String], untyped: String?, overridden_by: Array[String]) -> instance
+      attr_reader where_typed(): String?
 
-      def self.members: () -> [ :owner, :name, :type, :answered_by, :enabled_by, :reads, :forwards_to, :on_include, :required, :expands, :by, :untyped, :overridden_by ]
+      def self.new: (String owner, String name, String type, String answered_by, String? enabled_by, String? reads, String? forwards_to, String? on_include, String? required, String? expands, Array[String] by, String? untyped, Array[String] overridden_by, String? where_typed) -> instance
+                  | (owner: String, name: String, type: String, answered_by: String, enabled_by: String?, reads: String?, forwards_to: String?, on_include: String?, required: String?, expands: String?, by: Array[String], untyped: String?, overridden_by: Array[String], where_typed: String?) -> instance
 
-      def members: () -> [ :owner, :name, :type, :answered_by, :enabled_by, :reads, :forwards_to, :on_include, :required, :expands, :by, :untyped, :overridden_by ]
+      def self.members: () -> [ :owner, :name, :type, :answered_by, :enabled_by, :reads, :forwards_to, :on_include, :required, :expands, :by, :untyped, :overridden_by, :where_typed ]
+
+      def members: () -> [ :owner, :name, :type, :answered_by, :enabled_by, :reads, :forwards_to, :on_include, :required, :expands, :by, :untyped, :overridden_by, :where_typed ]
+    end
+
+    class Answered
+      # @rbs owner: String
+      # @rbs name: String
+      # @rbs type: String
+      # @rbs answered_by: String
+      # @rbs enabled_by: String?
+      # @rbs reads: String?
+      # @rbs forwards_to: String?
+      # @rbs on_include: String?
+      # @rbs required: String?
+      # @rbs expands: String?
+      # @rbs by: Array[String]
+      # @rbs untyped: String?
+      # @rbs overridden_by: Array[String]
+      # @rbs where_typed: String?
+      # : (owner: String, name: String, type: String, answered_by: String, enabled_by: String?, reads: String?, forwards_to: String?, on_include: String?, required: String?, expands: String?, by: Array[String], untyped: String?, overridden_by: Array[String], ?where_typed: String?) -> void
+      def initialize: (owner: String, name: String, type: String, answered_by: String, enabled_by: String?, reads: String?, forwards_to: String?, on_include: String?, required: String?, expands: String?, by: Array[String], untyped: String?, overridden_by: Array[String], ?where_typed: String?) -> void
+
+      # The row dump writes, with where_typed only where there is one.
+      # : () -> Hash[Symbol, untyped]
+      def to_row: () -> Hash[Symbol, untyped]
     end
 
     # assumed holds what the type takes for granted and cannot show, each
@@ -775,7 +803,11 @@ module Sigfactory
 
     # The members of typed that lose their type because a method their
     # `by` names is one another of the shipped members types and that one
-    # has none in the app, each with the member it read through. A member
+    # has none in the app, each with the member it read through. Where its
+    # `core` names the class whose object it calls the method on, as String#in?
+    # for Object#in?, the booted app said that the reviewed body runs there
+    # (Signatures' replaced_core), so what another class answers takes nothing
+    # from it. A member
     # of a class made for each value names the module's def it stands on,
     # as update stands on ActiveRecord::Suppressor#save, and so falls with
     # the member of the same class that def answers (`answered_by`), as
@@ -787,6 +819,29 @@ module Sigfactory
     # @rbs members: Array[Member]
     # : (Array[Member], Array[Member]) -> Array[[Member, Member]]
     def self.withdrawn: (Array[Member], Array[Member]) -> Array[[ Member, Member ]]
+
+    # Of members that read through others (leaning), each whose own name is
+    # still kept and which reads through one whose name is not, with that one.
+    # @rbs leaning: Array[[Member, Array[Member]]]
+    # @rbs kept: Set[String]
+    # : (Array[[Member, Array[Member]]], Set[String]) -> Array[[Member, Member]]
+    def self.fallen: (Array[[ Member, Array[Member] ]], Set[String]) -> Array[[ Member, Member ]]
+
+    # The members of typed that read through another shipped member, each with
+    # the ones it reads through. It says nothing of which have a type so far,
+    # so a caller that drops members in rounds asks for it once: finding it
+    # took most of the time of a round.
+    # @rbs typed: Array[Member]
+    # @rbs members: Array[Member]
+    # : (Array[Member], Array[Member]) -> Array[[Member, Array[Member]]]
+    def self.leaning: (Array[Member], Array[Member]) -> Array[[ Member, Array[Member] ]]
+
+    # Whether the booted app was asked for the method on the one class that
+    # the member calls it on.
+    # @rbs member: Member
+    # @rbs method: String
+    # : (Member, String) -> bool
+    def self.asked_there?: (Member, String) -> bool
 
     # The classes and modules the types of the members name, which the
     # signatures an app reads have to know before a type can be written.

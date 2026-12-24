@@ -94,6 +94,14 @@ class EveryAnswerTest < Minitest::Test
     assert_nil Sigfactory::EveryAnswer.new(base + loaded("class Crate\n  def empty? = 3\nend")) { _1 }.send(:leaning, "empty?")
   end
 
+  def test_the_copy_of_resolv_in_rubygems_counts_as_resolv
+    require "resolv"
+    require "rubygems/vendor/resolv/lib/resolv"
+    senders = [Resolv, Gem::Resolv].map { _1::DNS::Requester::TCP::Sender }
+
+    assert_nil Sigfactory::EveryAnswer.new([BasicObject, Kernel, Object, *senders]) { _1 }.send(:leaning, "send")
+  end
+
   def test_a_form_that_does_not_show_its_value_is_not_read
     UNREAD.each do |body|
       assert_raises(Sigfactory::EveryAnswer::Unread, body) { Sigfactory::EveryAnswer.read(node("def nil?\n#{body}\nend"), "nil?") }
@@ -183,6 +191,8 @@ end" => { "nil?" => nil },
     "class Dsl < Other\n  [:gem].each { |x| undef_method x }\n  def method_missing(name, *) = [name]\nend" => {},
     "class Dsl < Other\n  [:gem, :nil?].each { |x| undef_method x }\n  def method_missing(name, *) = [name]\nend" => { "!" => nil, "!=" => nil, "equal?" => nil, "is_a?" => nil, "kind_of?" => nil, "instance_of?" => nil, "nil?" => nil, "present?" => nil, "blank?" => nil, "==" => nil, "eql?" => nil },
     "class Below < Lib::Top\n  def method_missing(name, *) = [name]\nend\nclass Top < BasicObject\n  def method_missing(name, *) = @held.send(name)\nend" => { "is_a?" => nil, "kind_of?" => nil, "instance_of?" => nil, "nil?" => nil, "present?" => nil, "blank?" => nil, "eql?" => nil },
+    "class Odd\n  [:==, :<].each do |name|\n    define_method(name) { |other| [name, other] }\n  end\nend" => { "==" => nil },
+    "class Odd\n  [:==, :<].each { |name| puts name }\nend" => {},
     "class Fine\n  def method_missing(name, *) = [name]\nend" => {}
   }.freeze
 
@@ -214,7 +224,14 @@ end" => { "nil?" => nil },
 
   def node(text) = Prism.parse(text).value.statements.body.first
 
-  def answers(modules, columns: {}, files: []) = Sigfactory::EveryAnswer.new(modules.uniq, columns: columns, files: files) { File.basename(_1) }.answers
+  # Asked twice, so each case also shows that what the first boot kept of the
+  # files changes no answer of the next one.
+  def answers(modules, columns: {}, files: [])
+    path = File.join(@dir ||= Dir.mktmpdir, "cache/#{@caches = @caches.to_i + 1}.json")
+    cold, warm = Array.new(2) { Sigfactory::EveryAnswer.new(modules.uniq, columns: columns, files: files, cache: Sigfactory::LibraryCache.new(path)) { File.basename(_1) }.answers }
+    assert_equal cold, warm
+    cold
+  end
 
   # The classes and modules that a text makes, in a namespace of its own.
   def loaded(text)

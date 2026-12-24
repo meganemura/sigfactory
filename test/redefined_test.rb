@@ -524,6 +524,15 @@ class RedefinedTest < Minitest::Test
     assert_includes places(shadowed).keys, [PATH, 2]
   end
 
+  # A callback runs its block on an object, whose own method stands ahead of
+  # the class's.
+  def test_a_block_in_a_class_body_may_put_a_method_on_an_object
+    kinds = "class Box\n  %s\n  def x = 1\nend\nclass Other\n  def x = 1\nend\n"
+    ["before_go { define_singleton_method(:x) { 2 } }", "before_go { extend Kit }", "before_go { items.each { extend Kit } }"].each { assert_equal [[PATH, 3]], places(format(kinds, _1)).keys, _1 }
+    ["included { extend Kit }", "Class.new { extend Kit }", "before_go { define_singleton_method(:y) { 2 } }"].each { assert_empty places(format(kinds, _1)), _1 }
+    assert_equal [[PATH, 3]], places(format(kinds, "included { before_go { extend Kit } }")).keys
+    assert_empty places("ActiveSupport.on_load(:active_record) { extend Kit }\ntask { extend Kit }\n" + format(kinds, ""))
+  end
   # A module's instance method reaches the classes that extend it, and
   # any class where an extend the texts do not settle may lend it.
   def test_a_module_method_reaches_the_classes_that_extend_it
@@ -579,7 +588,9 @@ class RedefinedTest < Minitest::Test
     text = "class Box\n  def self.x = 1\nend\nmodule Kit\n  def x = 2\nend\nmodule M\n  extend ActiveSupport::Concern\n  class_methods do\n    def y = 2\n  end\nend\nBox.prepend(M)\n"
     assert_empty whole { places(text) }
     ["M::ClassMethods.include(Kit)", "def go = ::M::ClassMethods.include(::Kit)", "M::ClassMethods.prepend(Lib)", "module M\n  ClassMethods.include(Kit)\nend"].each do |code|
-      assert_equal [[PATH, 2]], whole { places("#{text}#{code}\n") }.keys, code
+      # A module that no text defines may put any name ahead of the block's def.
+      expected = code.include?("prepend(Lib)") ? [[PATH, 2], [PATH, 10]] : [[PATH, 2]]
+      assert_equal expected, whole { places("#{text}#{code}\n") }.keys, code
     end
   end
 

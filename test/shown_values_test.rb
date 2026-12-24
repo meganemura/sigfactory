@@ -4,7 +4,7 @@ require "test_helper"
 require "active_support"
 require "active_support/core_ext/hash"
 require "hegel"
-require "sigfactory/shown_values"
+require "sigfactory/refusals/shown_values"
 
 # What the text shows of a value, held to what the same text gives when it
 # runs.

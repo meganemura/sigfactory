@@ -1,0 +1,247 @@
+# Generated from lib/sigfactory/booted/handed_locals.rb with RBS::Inline
+
+module Sigfactory
+  # The names a render of the app may hand a partial as a local. Action View
+  # writes the locals of a render ahead of every method of the view, so in a
+  # partial with no strict locals `session` is the order that
+  # `render "session", session: order` passes, though the view answers
+  # `session` too. Reflect asks it before it reads a bare name as a call.
+  #
+  # It asks by the name and follows no hash: a name that the app's code or
+  # its templates write as a key, a symbol, or a string may be handed on
+  # anywhere. A render whose locals the text does not spell, such as
+  # `**options` or a computed key, may hand its partial any name. Such a
+  # local is untyped, so a name too many loses a check and says nothing
+  # false. A render inside a gem is not seen. The tests are left out: what a
+  # view test passes no page passes. Reflect loads it in the app, so it needs
+  # nothing but Ripper.
+  #
+  # A page is no partial and gets a local from a render with `locals:` alone,
+  # so there it follows the page that render names (to_page?).
+  class HandedLocals
+    # The options that hand a partial a local with the partial's own name.
+    OWN: Array[String]
+
+    # The options that name the partials those reach.
+    NAMING: Array[String]
+
+    # The methods that render, the last one Jbuilder's, which takes the
+    # locals among its options.
+    RENDERS: Array[String]
+
+    # The option that holds the locals, and the one that names the local of
+    # an object or a collection.
+    LOCALS: String
+
+    AS: String
+
+    # What Action View adds to the name of a collection's local.
+    COUNTS: Regexp
+
+    # Files that render no page, and give routes a name by `as:`.
+    ROUTES: Regexp
+
+    # The options that name the page a render gives its locals to.
+    PAGES: Array[String]
+
+    @names: Set[String]
+
+    @pages: Hash[String?, Set[String]]
+
+    @open_pages: Set[String?]
+
+    @layouts: Set[String]
+
+    @first: Hash[untyped, String?]
+
+    @open: Set[String]
+
+    @all: bool
+
+    @own: Set[String]
+
+    @any: bool
+
+    # @rbs root: String
+    # @rbs templates: Array[untyped]
+    # : (String, Array[untyped]) -> HandedLocals
+    def self.read: (String, Array[untyped]) -> HandedLocals
+
+    # @rbs trees: Array[untyped]
+    # : (Array[untyped]) -> void
+    def initialize: (Array[untyped]) -> void
+
+    # Whether a render may hand the partial of the name in the folder a
+    # local of the name given. A partial's own name is a local where a
+    # render passes an object or a collection. `render "flash"` hands on no
+    # `flash`. The partial `orders/_order` is a record's own. A render whose
+    # locals the text does not spell, as `render "row", options` or
+    # `render "row", kind.to_sym => order`, may hand its partial any name,
+    # and one whose options it does not spell may hand any partial any name.
+    # @rbs partial: String
+    # @rbs folder: String
+    # @rbs name: String
+    # : (String, String, String) -> bool
+    def to?: (String, String, String) -> bool
+
+    # Whether a render may hand the page of the name in the folder a local of
+    # the name given. A page is no partial: only a render with `locals:`
+    # hands it any, so a name counts where such a render names the page, or
+    # names none that the text spells. The layout around a page gets the
+    # page's locals. Options made elsewhere count by the `locals` they are
+    # written with, so `render(options)` alone hands a page nothing.
+    # @rbs page: String
+    # @rbs folder: String
+    # @rbs name: String
+    # : (String, String, String) -> bool
+    def to_page?: (String, String, String) -> bool
+
+    private
+
+    # declaring: whether the node is in the body of a class, where
+    # `helper_method :current_user` hands a name to the class and to no
+    # render.
+    # @rbs node: untyped
+    # @rbs declaring: bool
+    # : (untyped, bool) -> void
+    def walk: (untyped, bool) -> void
+
+    # A concern's `included do` declares as the body of a class does, and
+    # any other block runs code.
+    # @rbs node: untyped
+    # @rbs declaring: bool
+    # : (untyped, bool) -> void
+    def walk_block: (untyped, bool) -> void
+
+    # The arguments of a declaration: what a hash or a call among them
+    # holds, without the names it lists.
+    # @rbs node: untyped
+    # : (untyped) -> void
+    def walk_arguments: (untyped) -> void
+
+    # The arguments of a render. The first, when it is a string, names a
+    # partial or a template.
+    # @rbs called: untyped
+    # @rbs node: untyped
+    # : (untyped, untyped) -> void
+    def walk_render: (untyped, untyped) -> void
+
+    # The options of a render are settled where the text spells the name of
+    # each: any other part, such as a splat, may bring `locals:`, `as:`, or
+    # another `partial:`.
+    # @rbs node: untyped
+    # : (untyped) -> void
+    def settle: (untyped) -> void
+
+    # @rbs pair: untyped
+    # : (untyped) -> String?
+    def option_of: (untyped) -> String?
+
+    # Whether the first argument of a render is a text, which names a partial.
+    # Any other may be a hash of options, whatever the code calls it, and
+    # Action View then reads no other argument.
+    # @rbs node: untyped
+    # : (untyped) -> bool
+    def text?: (untyped) -> bool
+
+    # The partials a hash names, each nil where the text does not spell it,
+    # or one nil where it names none.
+    # @rbs node: untyped
+    # : (untyped) -> Array[String?]
+    def partials: (untyped) -> Array[String?]
+
+    # A string with no escape in it, which Ripper gives as it is written.
+    # @rbs node: untyped
+    # : (untyped) -> String?
+    def literal: (untyped) -> String?
+
+    # @rbs node: untyped
+    # : (untyped) -> bool
+    def hash?: (untyped) -> bool
+
+    # Whether the text spells each key of a render's locals.
+    # @rbs node: untyped
+    # : (untyped) -> bool
+    def spelled_out?: (untyped) -> bool
+
+    # Whether the text spells a name whole, as a label, a symbol, or a
+    # string.
+    # @rbs node: untyped
+    # : (untyped) -> bool
+    def spelled?: (untyped) -> bool
+
+    # A hash that hands on a local whose name the text does not spell: in
+    # `locals:`, or as the name that `as:` gives an object or a collection,
+    # whose counter has a name made of it.
+    # @rbs node: untyped
+    # : (untyped) -> void
+    def options_name: (untyped) -> void
+
+    # What a hash with `locals:` hands a page: to the one it names, or that
+    # the text before it names, and else to any. One with `partial:` hands a
+    # partial its locals and no page.
+    # @rbs node: untyped
+    # : (untyped) -> void
+    def page_locals: (untyped) -> void
+
+    # The page a render names, as a view's folder and name with no format,
+    # or as a name alone; nil where the text does not spell it.
+    # @rbs node: untyped
+    # : (untyped) -> String?
+    def page_name: (untyped) -> String?
+
+    # The name of a local among the locals of a render, nil where the text
+    # does not spell it.
+    # @rbs pair: untyped
+    # : (untyped) -> String?
+    def local_name: (untyped) -> String?
+
+    # The strings among the arguments of a declaration.
+    # @rbs node: untyped
+    # : (untyped) -> Array[String]
+    def strings: (untyped) -> Array[String]
+
+    # @rbs node: untyped
+    # : (untyped) -> bool
+    def none?: (untyped) -> bool
+
+    # Any name may be a local of the partials, of every one where the text
+    # does not name one.
+    # @rbs partials: Array[String?]
+    # : (Array[String?]) -> void
+    def open_to: (Array[String?]) -> void
+
+    # @rbs node: untyped
+    # : (untyped) -> Array[untyped]
+    def entries_of: (untyped) -> Array[untyped]
+
+    # @rbs node: untyped
+    # : (untyped) -> bool
+    def render?: (untyped) -> bool
+
+    # The names a symbol, a string, or a list such as `%i[session flash]`
+    # spells.
+    # @rbs node: untyped
+    # : (untyped) -> void
+    def spelled: (untyped) -> void
+
+    # A name as Ruby reads it: Ripper gives the text with its escapes.
+    # @rbs text: String
+    # : (String) -> void
+    def name: (String) -> void
+
+    # The partials a hash with `object:` or `collection:` names, or any
+    # partial where it names one the text does not spell.
+    # @rbs node: untyped
+    # : (untyped) -> void
+    def own_name: (untyped) -> void
+
+    # The layout of a partial gets its locals: an object has the name of the
+    # partial there, or one that the text does not give, as in
+    # `partial: order, layout: "frame"`.
+    # @rbs options: Hash[String?, untyped]
+    # @rbs own: bool
+    # : (Hash[String?, untyped], bool) -> void
+    def layout_name: (Hash[String?, untyped], bool) -> void
+  end
+end

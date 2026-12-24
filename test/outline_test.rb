@@ -555,6 +555,58 @@ class OutlineTest < Minitest::Test
     assert_equal [], methods_of("class Probe\n  delegate :skipped, to: target\nend\n", "Probe")
   end
 
+  # Ruby itself says what the macros of Forwardable define.
+  def test_forwardable_defines_what_ruby_defines
+    text = <<~RUBY
+      class Probe
+        extend Forwardable
+        private
+        def_delegators :@log, :info, "warn", :title=, :[], :__send__, *%i[debug error]
+        def_delegator :@log, :level
+        def_instance_delegator :@log, :level, :log_level
+        delegate [:size, "first"] => :@list, last: :@list
+        instance_delegate %i[min max] => :@list
+        protected def_delegators(:@list, :sum, :tally)
+        private def_delegator :@list, :pop, :take_one
+        class << self
+          extend Forwardable
+          def_delegators :new, :info
+        end
+      end
+      module Settings
+        extend SingleForwardable
+        private
+        def_delegators :store, :get, :put
+        def_delegator :store, :clear, :reset
+        def_single_delegators :store, :keys
+        delegate size: :store
+      end
+      class Both
+        extend SingleForwardable, Forwardable
+        def_delegators :store, :get
+        def_single_delegator :store, :put
+      end
+    RUBY
+    report = <<~'RUBY'
+      require "forwardable"
+      eval($stdin.read)
+      [Probe, Settings, Both].flat_map { [_1, _1.singleton_class] }.each do |owner|
+        %i[public protected private].each do |visibility|
+          owner.send(:"#{visibility}_instance_methods", false).sort.each do |name|
+            puts "#{visibility} #{"self." if owner.singleton_class?}#{name} #{owner.instance_method(name).parameters.map { _1.map(&:to_s) }.inspect}"
+          end
+        end
+      end
+    RUBY
+    output, status = Open3.capture2e(RbConfig.ruby, "-e", report, stdin_data: text)
+    assert status.success?, output
+    # Ruby 3.4's own file names the parameters, and a later one does not.
+    kinds = ->(lines) { lines.map { |line| line.gsub(/\["(\w+)", "[^"]*"\]/, '\1') }.sort }
+    assert_equal kinds.call(output.lines(chomp: true)), kinds.call(%w[Probe Settings Both].flat_map { methods_of(text, _1) })
+    # Active Support's delegate is another one, and a name of no literal is skipped.
+    assert_equal [], methods_of("class Probe\n  delegate size: :@list\n  def_delegators :@list, *NAMES\n  def_delegator :@list, name\n  def_delegators\nend\n", "Probe")
+  end
+
   def test_a_hook_block_defines_its_classes_and_constants_where_it_is_written
     hooked = <<~RUBY
       module Shop
@@ -1099,5 +1151,28 @@ end
     text = "class Box\n  def a = super\n  def b = 1\n  def self.c = super()\nend\nmodule Loud\n  def d = super\nend\n"
     assert_equal [2, 4], Sigfactory::Outline.class_supers(text)
     assert_equal [7], Sigfactory::Outline.module_supers(text)
+  end
+
+  # The booted app says what a mixer on a constant did, and so on the
+  # parameter of a block that runs over constants written out.
+  def test_which_mixers_the_booted_app_can_say_the_hosts_of
+    known = ->(text) { Sigfactory::Outline.boot_mixers(text, Set["One", "Two"]).size }
+    ["One.include(Kept)", "[One, Shop::Two].each { |host| host.include(Kept) }", "[One].each do |host|\n  host.include Kept\n  host.before_action :go\nend",
+     "[One].each { |host| host.include(Kept) if ENV['x'] }"].each { |text| assert_equal 1, known.(text), text }
+    ["host.include(Kept)", "[One, Three].each { |host| host.include(Kept) }", "[One, other].each { |host| host.include(Kept) }", "[].each { |host| host.include(Kept) }", "list.each { |host| host.include(Kept) }",
+     "[One].each { |host| host = other\nhost.include(Kept) }", "[One].each { |host| host, two = both\nhost.include(Kept) }", "[One].each { |host| go { |host| host.include(Kept) } }", "[One].each { |host| binding.local_variable_set(:host, 1)\nhost.include(Kept) }",
+     "[One].each { |host| eval(line)\nhost.include(Kept) }", "[One].each { |host| host.new.extend(Kept) }", "[One].each { |(host, two)| host.include(Kept) }", "[One].each { |host = other| host.include(Kept) }", "[One].each { |*host| host.include(Kept) }",
+     "[One].each { |two, host| host.include(Kept) }", "[One].map { |host| host.include(Kept) }", "[*One].each { |host| host.include(Kept) }"].each { |text| assert_equal 0, known.(text), text }
+  end
+
+  # allocate runs no initialize, so a variable the library sets there is nil.
+  def test_a_text_that_allocates_names_the_class_where_it_shows_one
+    of = ->(text) { Sigfactory::Outline.allocated(text) }
+    assert_equal ["Order"], of.("Order.allocate.new_record?")
+    assert_equal ["Order"], of.("Shop::Order.allocate")
+    assert_equal [nil], of.("def self.bare = allocate")
+    assert_equal [nil], of.("kind.allocate")
+    assert_equal [nil], of.("Order.public_send(:allocate)")
+    assert_empty of.("# allocate a blob\nOrder.new")
   end
 end

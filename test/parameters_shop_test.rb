@@ -71,6 +71,12 @@ class ParametersShopTest < Minitest::Test
       def initialize(detail)
         super(detail.to_s)
       end
+
+      class Jam < StandardError
+        def initialize(detail)
+          super(detail.title) if $DEBUG
+        end
+      end
     end
   RUBY
 
@@ -126,14 +132,15 @@ RBS
       # `send(name)` passes nothing, so it raises on hop before its body.
       assert_match(/\(::Integer value\)/, line_of(hopper, "hop"))
       assert_equal "private def hooked: [Value] (Value value) ?{ (?) -> untyped } -> Value", line_of(hopper, "hooked")
-      assert_match(/\(untyped detail\)/, line_of(File.read(File.join(dir, "sig/sigfactory/fault.rbs")), "initialize"))
+      # Ruby's own code may build one, so the calls give no type. What the body needs holds for every caller.
+      assert_match(/\(::Sigfactory::_Needs_to_s detail\)/, line_of(File.read(File.join(dir, "sig/sigfactory/fault.rbs")), "initialize"))
 
       kept = JSON.parse(File.read(File.join(dir, Sigfactory::Workspace::RESULTS))).fetch("parameters")
       assert_includes kept, { "owner" => "::Tally", "method" => "counted_by", "parameter" => "count", "type" => "::Integer", "reason" => nil }
 
       status, out, err = Shop.sigfactory(dir, "untyped", "--all")
       assert_equal 0, status, err
-      assert_includes out, "Fault parameter detail of method initialize: Fault inherits from StandardError, whose code may build it, so sigfactory leaves its parameters untyped"
+      assert_includes out, "Fault::Jam parameter detail of method initialize: Fault::Jam inherits from StandardError, whose code may build it, so sigfactory leaves its parameters untyped"
       # `[Value] (Value) -> Value` says what these take, whoever calls them.
       %w[hooked hop padded unused].each { refute_includes out, "parameter value of method #{_1}:" }
     end
@@ -155,11 +162,11 @@ RBS
       assert_equal steep, scarp
       assert_includes steep, Sigfactory::Parameters::Call.new(
         path: "app/models/tally_start.rb", line: 2, name: "new", kind: "typed", receiver: "const", receiver_type: "singleton(::Tally)",
-        reached: ["::Tally.new"], arguments: [["int", "::Integer"], ["int", "::Integer"]], keywords: {}, spread: nil
+        reached: ["::Tally.new"], arguments: [["int", "::Integer"], ["int", "::Integer"]], keywords: {}, spread: nil, gives: "::Tally"
       )
       assert_includes steep, Sigfactory::Parameters::Call.new(
         path: "app/models/tally.rb", line: 9, name: "scaled", kind: "typed", receiver: nil, receiver_type: nil,
-        reached: ["::Tally#scaled"], arguments: [["nil", "nil"], ["int", "::Integer"]], keywords: {}, spread: nil
+        reached: ["::Tally#scaled"], arguments: [["nil", "nil"], ["int", "::Integer"]], keywords: {}, spread: nil, gives: "untyped"
       )
     end
   end

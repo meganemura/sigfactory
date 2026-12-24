@@ -10,18 +10,22 @@ on:
       - "verification/targets/**"
       - "verification/metrics/**"
       - "docs/learn/**"
+      - "docs/roadmap.html"
       - "verification/pipeline/together.rb"
       - ".github/workflows/target*.yml"
       - ".github/workflows/pages.yml"
+      - ".github/workflows/samples.yml"
       - ".github/workflows/reporting.yml"
   pull_request:
     paths:
       - "verification/targets/**"
       - "verification/metrics/**"
       - "docs/learn/**"
+      - "docs/roadmap.html"
       - "verification/pipeline/together.rb"
       - ".github/workflows/target*.yml"
       - ".github/workflows/pages.yml"
+      - ".github/workflows/samples.yml"
       - ".github/workflows/reporting.yml"
   workflow_dispatch:
 
@@ -44,9 +48,11 @@ jobs:
           ruby-version: "3.4"
           bundler-cache: true
       - run: bundle exec ruby verification/metrics/dashboard_test.rb
+      - run: bundle exec ruby verification/metrics/japanese_test.rb
       - run: bundle exec ruby verification/metrics/progress_test.rb
       - run: bundle exec ruby verification/metrics/coverage_history_test.rb
       - run: bundle exec ruby verification/targets/workflow_load_test.rb
+      - run: bundle exec ruby verification/targets/target_patch_test.rb
       - run: bundle exec ruby verification/targets/gamma_split_test.rb
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/widened"
-require "sigfactory/collection_flow"
+require "sigfactory/doubts/widened"
+require "sigfactory/doubts/collection_flow"
 
 # What the checker is told of the collections of a def whose elements are in
 # doubt, and which of those defs keep their types.
@@ -24,7 +24,7 @@ class WidenedTest < Minitest::Test
 
   # The notes and whether the def stands once the checker read them, for a
   # def whose unsafe names are given and whose writes have the given types.
-  def read(body, unsafe, types, calls = [], given: {})
+  def read(body, unsafe, types, calls = [], given: {}, constants: Set.new, apart: ->(_) { false })
     text = "class Q\n  def go(f)\n#{body.gsub(/^(?=.)/, "    ")}\n  end\nend\n"
     fn = Prism.parse(text).value.breadth_first_search { _1.is_a?(Prism::DefNode) }
     entry = Struct.new(:node, :path).new(fn, "a.rb")
@@ -34,13 +34,13 @@ class WidenedTest < Minitest::Test
     writes = nodes.grep(Prism::LocalVariableWriteNode).map do |node|
       Sigfactory::Reassigned::LocalWrite.new(path: "a.rb", name: node.name.to_s, line: node.location.start_line, column: node.location.start_character_column, type: types.fetch(node.name))
     end
-    widened = W.new
+    widened = W.new(constants:, apart:)
     turns = Array.new(2) { widened.read(held, { "a.rb" => text }, writes, calls, given, ->(call) { call.name == "<<" }) }
     [widened.lines.fetch("a.rb", {}).values, widened.stands?(["a.rb", 2]), turns]
   end
 
-  def call(line, name, type)
-    Sigfactory::Parameters::Call.new(path: "a.rb", line:, name:, kind: "typed", receiver: "lvar", receiver_type: type, reached: ["::Array##{name}"], arguments: [], keywords: {}, spread: nil)
+  def call(line, name, type, gives: nil, reached: ["::Array##{name}"])
+    Sigfactory::Parameters::Call.new(path: "a.rb", line:, name:, kind: "typed", receiver: "lvar", receiver_type: type, reached:, arguments: [], keywords: {}, spread: nil, gives:)
   end
 
   INTS = { x: "::Array[::Integer]", y: "::Array[::Integer]" }.freeze
@@ -84,6 +84,45 @@ class WidenedTest < Minitest::Test
     refute read("x = [f.list].first\nx << 1\nf.list.last", ["go:x"], INTS)[1]
     assert read("x = f.list\nx << 1\nf.list", ["go:x"], INTS, [call(4, "<<", "::Array[untyped]")])[1]
     assert read("x = f.list\nx << 1\nx", ["go:x"], INTS, [call(4, "<<", "::Array[untyped]")])[1]
+  end
+
+  # f.list is changed, and the other value is read with a type.
+  def test_a_value_of_a_class_that_holds_no_element_is_no_second_source
+    stands = lambda do |gives, **more|
+      read("x = f.list\nx << 1\nf.push(f.name)", ["go:x"], INTS, [call(4, "<<", "::Array[untyped]", gives: "::Array[untyped]"), call(5, "name", "::Tag", gives:, reached: ["::Tag#name"])], **more)[1]
+    end
+
+    assert stands.call("::String")
+    assert stands.call("::String | nil")
+    assert stands.call("::Order::ActiveRecord_Relation")
+    refute stands.call("::Order::ActiveRecord_Associations_CollectionProxy")
+    refute stands.call("::Array[::String]")
+    refute stands.call("::Order")
+    assert stands.call("::Order", apart: ->(name) { name == "::Order" })
+    # An overload that an untyped argument chose says nothing.
+    refute stands.call(nil)
+  end
+
+  def test_a_constant_that_names_a_class_is_no_second_source
+    body = "x = f.list\nx << 1\nf.push(Sizes)"
+    calls = [call(4, "<<", "::Array[untyped]", gives: "::Array[untyped]")]
+
+    refute read(body, ["go:x"], INTS, calls)[1]
+    assert read(body, ["go:x"], INTS, calls, constants: Set[:Sizes])[1]
+  end
+
+  # The literal's own type has the elements' type, so what is asked of the
+  # literal is asked of the list in it.
+  def test_a_list_in_a_literal_or_an_argument_goes_by_the_type_it_is_given_with
+    stands = lambda do |value, type|
+      push = call(4, "push", "untyped").with(arguments: [[value, type]], keywords: { "list" => type })
+      read("@list << f\nf.push(#{value})", ["@list"], {}, [call(3, "<<", "::Array[untyped]"), push])[1]
+    end
+
+    ["@list", "[@list]", "@list || 1", "list: @list"].each do |value|
+      assert stands.call(value, "::Array[untyped]"), value
+      refute stands.call(value, "::Array[::Integer]"), value
+    end
   end
 
   def test_the_authors_own_type_of_a_local_holds_the_def

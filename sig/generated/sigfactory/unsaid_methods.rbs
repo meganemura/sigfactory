@@ -13,11 +13,24 @@ module Sigfactory
   # and Signatures writes the method untyped with the parameters Ruby gives.
   #
   # Two places count: a `new` with arguments on a constant, and a call with no
-  # receiver in a def of a class that the text reopens.
+  # receiver in a def of a class that the text reopens. A third is a call on
+  # Process of a method that Ruby's signatures give to Kernel alone (PROCESS).
   #
   # It is pure: the texts and the declarations in, the questions out. It
   # knows Prism and nothing of Steep, files, or the app.
   module UnsaidMethods
+    REDIRECTS: String
+
+    STARTS: String
+
+    ENVIRONMENT: String
+
+    # The methods Ruby defines on Process and Kernel at once, with the types
+    # Kernel has them under. Ruby's signatures leave them out of Process,
+    # where the checker then finds the private ones of every object and
+    # refuses `Process.spawn(command)`.
+    PROCESS: Hash[String, Array[String]]
+
     # @rbs texts: Hash[String, String]
     # @rbs declared: Declarations
     # : (Hash[String, String], Declarations) -> Array[FalseSignatures::Claims::Method]
@@ -35,6 +48,9 @@ module Sigfactory
     class Reader < Outline::Referrer
       # The constants that a call of `new` with arguments is on.
       attr_reader made: Array[[ Outline::Reference, Prism::CallNode ]]
+
+      # The constants that a call of a name of PROCESS is on.
+      attr_reader started: Array[[ Outline::Reference, Prism::CallNode ]]
 
       # The calls with no receiver in a def of a class, with its name.
       attr_reader called: Array[[ String, Prism::CallNode ]]

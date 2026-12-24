@@ -1,0 +1,229 @@
+# Generated from lib/sigfactory/booted/endpoints.rb with RBS::Inline
+
+module Sigfactory
+  # Reads the endpoints of the Grape APIs the booted app holds: each block
+  # and helper method of the app's that Grape runs with an endpoint as
+  # self, and the helpers that endpoint answers. It runs inside the app,
+  # beside Reflect. It asks Grape's settings and never the text, so helpers from an API above, shared modules, namespaces, and
+  # mounts are resolved already. It writes no signature and knows no type.
+  #
+  # Grape keeps its settings in stores whose readers changed in 3.0 and
+  # 4.0, while every version since 2.0 gives them all in to_hash under the
+  # same names, so that is what this reads.
+  module Endpoints
+    # The filters Grape runs with instance_eval on the endpoint.
+    FILTERS: Array[Symbol]
+
+    # The settings that hold the blocks of rescue_from.
+    RESCUES: Array[Symbol]
+
+    MODULE_NAME: UnboundMethod
+
+    self.@readings: Hash[String, EndpointParams]
+
+    self.@known: Hash[untyped, untyped]
+
+    # What the endpoints of the app are, or nil where it has none. A place
+    # is a line of a file, by its path from the root, where a block or a def
+    # opens that runs on an endpoint; one that runs on several has the
+    # helpers all of them answer. helpers lists the distinct sets of them,
+    # and a place names its set by its index.
+    # @rbs root: String
+    # @rbs method_fact: ^(Symbol, untyped) -> Hash[Symbol, untyped]
+    # : (String, ^(Symbol, untyped) -> Hash[Symbol, untyped]) -> Hash[Symbol, untyped]?
+    def self.read: (String, ^(Symbol, untyped) -> Hash[Symbol, untyped]) -> Hash[Symbol, untyped]?
+
+    # The types a param of the name can have after Grape converted it, by
+    # what `type:` names. Every version since 2.0 gives an instance of the
+    # class, or nil for a blank value and for a null. Any other type stays
+    # untyped: an Array may hold nil and can be changed in place, and a
+    # class of the app's own, JSON, and File convert as they like.
+    TYPES: Hash[String, String]
+
+    # Grape's own validators that write no param. CoerceValidator writes the
+    # converted value and DefaultValidator the default; any other, such as a
+    # contract or a class of the app's, may write what it likes.
+    QUIET: Array[String]
+
+    COERCE: String
+
+    DEFAULT: String
+
+    # The params that hold one type in the block of an endpoint: for each
+    # block, by where it opens, the keys with their types, and for a key or
+    # a whole block that has none, the reason. Where several endpoints run
+    # one block, as a mounted API's do, a key has the type all of them give.
+    # Only the code that an endpoint runs is asked here: what any other text
+    # of the app writes is Workspace#changed_params's to say on each run.
+    # @rbs root: String
+    # : (String) -> Array[Hash[Symbol, untyped]]
+    def self.inputs: (String) -> Array[Hash[Symbol, untyped]]
+
+    # What one endpoint gives its block: the reason nothing has a type, or
+    # its params.
+    # @rbs endpoint: untyped
+    # : (untyped) -> Hash[Symbol, untyped]
+    def self.input: (untyped) -> Hash[Symbol, untyped]
+
+    # Why the endpoint's params are not the ones Grape itself gives, if so.
+    # @rbs endpoint: untyped
+    # @rbs setting: Hash[Symbol, Array[untyped]]
+    # @rbs modules: Array[untyped]
+    # : (untyped, Hash[Symbol, Array[untyped]], Array[untyped]) -> String?
+    def self.unlike: (untyped, Hash[Symbol, Array[untyped]], Array[untyped]) -> String?
+
+    # The validators of an endpoint, each with the class that runs, the keys
+    # it checks, its option, and what of the params it reaches: the top
+    # level on every request (:always), the top level under a condition
+    # (:given), or a Hash inside (:nested). Up to 3.0 Grape kept what it
+    # makes a validator from, since then the validator, and since 4.2 one
+    # that several scopes share.
+    # @rbs endpoint: untyped
+    # : (untyped) -> Array[Hash[Symbol, untyped]]
+    def self.validations: (untyped) -> Array[Hash[Symbol, untyped]]
+
+    # @rbs attributes: untyped
+    # : (untyped) -> Array[String]
+    def self.names: (untyped) -> Array[String]
+
+    # @rbs scope: untyped
+    # : (untyped) -> Symbol
+    def self.reach: (untyped) -> Symbol
+
+    # The type the validators of one key give it on every request, or nil
+    # with the reason.
+    # @rbs own: Array[Hash[Symbol, untyped]]
+    # : (Array[Hash[Symbol, untyped]]) -> [String?, String?]
+    def self.type: (Array[Hash[Symbol, untyped]]) -> [ String?, String? ]
+
+    # @rbs option: untyped
+    # : (untyped) -> String?
+    def self.converted: (untyped) -> String?
+
+    # @rbs value: untyped
+    # @rbs type: String
+    # : (untyped, String) -> bool
+    def self.instance?: (untyped, String) -> bool
+
+    # Whether the validators of a key let no nil through: a default that is
+    # not nil stands in for one, and a required param that may not be blank
+    # refuses one.
+    # @rbs own: Array[Hash[Symbol, untyped]]
+    # : (Array[Hash[Symbol, untyped]]) -> bool
+    def self.present?: (Array[Hash[Symbol, untyped]]) -> bool
+
+    # The names that every route of the endpoint gives as a segment its path
+    # must have. The router never gives a blank one.
+    # @rbs endpoint: untyped
+    # : (untyped) -> Array[String]
+    def self.segments: (untyped) -> Array[String]
+
+    # The keys the defs and blocks at the places write, each with where.
+    # @rbs places: Array[[String, Integer]?]
+    # : (Array[[String, Integer]?]) -> Hash[String, String]
+    def self.writes: (Array[[ String, Integer ]?]) -> Hash[String, String]
+
+    # A file, read once for all the endpoints that run code of it. One that
+    # cannot be read may write any param (EndpointParams#writes).
+    # @rbs path: String
+    # : (String) -> EndpointParams
+    def self.reading: (String) -> EndpointParams
+
+    # @rbs code: untyped
+    # : (untyped) -> [String, Integer]?
+    def self.code_place: (untyped) -> [ String, Integer ]?
+
+    # Where the methods of the helpers are, a gem's included. What Grape
+    # mixes into every module of helpers is its own.
+    # @rbs modules: Array[untyped]
+    # : (Array[untyped]) -> Array[[String, Integer]?]
+    def self.helper_places: (Array[untyped]) -> Array[[ String, Integer ]?]
+
+    # @rbs lists: Array[Array[Hash[Symbol, untyped]]]
+    # : (Array[Array[Hash[Symbol, untyped]]]) -> Array[Hash[Symbol, untyped]]
+    def self.agreed: (Array[Array[Hash[Symbol, untyped]]]) -> Array[Hash[Symbol, untyped]]
+
+    # Where the code of each method is that something other than Grape puts
+    # on every endpoint, by reopening Grape::Endpoint or including a module
+    # in it. A method that Forwardable makes calls the one method its
+    # statement names, and Grape has such methods of its own: the statement
+    # is in a text that Workspace#changed_params reads.
+    # @rbs endpoint: untyped
+    # : (untyped) -> Array[[String, Integer]?]
+    def self.added_places: (untyped) -> Array[[ String, Integer ]?]
+
+    # The helper modules of an endpoint, in the order Grape mixes them in,
+    # and the filters and rescue blocks that run on it. Grape 4.2 answers
+    # helpers and filters that the scope declares after the route too, from
+    # the scope itself.
+    # @rbs endpoint: untyped
+    # : (untyped) -> Hash[Symbol, Array[untyped]]
+    def self.settings: (untyped) -> Hash[Symbol, Array[untyped]]
+
+    # Whether Grape runs a block of rescue_from on the endpoint. Up to 2.0
+    # it ran on the middleware, and the method did not take the endpoint.
+    # : () -> bool
+    def self.rescues_on_endpoint?: () -> bool
+
+    # Every value a setting holds under the name, in whichever store.
+    # @rbs hash: Hash[untyped, untyped]
+    # @rbs name: Symbol
+    # : (Hash[untyped, untyped], Symbol) -> Array[untyped]
+    def self.held: (Hash[untyped, untyped], Symbol) -> Array[untyped]
+
+    # @rbs value: untyped
+    # : (untyped) -> Array[untyped]
+    def self.leaves: (untyped) -> Array[untyped]
+
+    # The helper modules that something besides an endpoint mixes in too,
+    # such as a controller: their methods run on that as well. Grape's
+    # middleware took the helpers up to 2.4, for the rescue blocks alone.
+    # @rbs modules: Array[untyped]
+    # : (Array[untyped]) -> Array[untyped]
+    def self.included_elsewhere: (Array[untyped]) -> Array[untyped]
+
+    # The helper modules two endpoints share. Grape runs `helpers do` again
+    # for each mount of an API, and makes another module with no name of
+    # the same defs, so such a module is known by where its methods are.
+    # @rbs one: Array[untyped]
+    # @rbs other: Array[untyped]
+    # : (Array[untyped], Array[untyped]) -> Array[untyped]
+    def self.shared: (Array[untyped], Array[untyped]) -> Array[untyped]
+
+    # @rbs mod: untyped
+    # : (untyped) -> untyped
+    def self.known: (untyped) -> untyped
+
+    # The named APIs and helper modules whose `params` is Grape's own, which
+    # runs its block on the scope of the params. Any other class of the same
+    # file may have a method of that name, and so may an API.
+    # @rbs modules: Array[untyped]
+    # : (Array[untyped]) -> Array[String]
+    def self.scopes: (Array[untyped]) -> Array[String]
+
+    # The app's files that define an API or a helper module.
+    # @rbs modules: Array[untyped]
+    # @rbs root: String
+    # : (Array[untyped], String) -> Array[String]
+    def self.defined_in: (Array[untyped], String) -> Array[String]
+
+    # The helpers a set of modules gives: the modules by name, nearest
+    # first, and the methods of those with no name, which `helpers do` makes.
+    # @rbs modules: Array[untyped]
+    # @rbs method_fact: ^(Symbol, untyped) -> Hash[Symbol, untyped]
+    # : (Array[untyped], ^(Symbol, untyped) -> Hash[Symbol, untyped]) -> Hash[Symbol, untyped]
+    def self.described: (Array[untyped], ^(Symbol, untyped) -> Hash[Symbol, untyped]) -> Hash[Symbol, untyped]
+
+    # Where a block or a method of the app's opens.
+    # @rbs code: untyped
+    # @rbs root: String
+    # : (untyped, String) -> [String, Integer]?
+    def self.place: (untyped, String) -> [ String, Integer ]?
+
+    # The path from the root, for a file of the app's own.
+    # @rbs path: String
+    # @rbs root: String
+    # : (String, String) -> String?
+    def self.within: (String, String) -> String?
+  end
+end

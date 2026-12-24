@@ -1,0 +1,143 @@
+# Generated from lib/sigfactory/refusals/test_blocks.rb with RBS::Inline
+
+module Sigfactory
+  # The names that a block of a test reads and that only the object it runs on
+  # answers. Four shapes, each settled by one text.
+  #
+  # A group of RSpec may leave a name to the groups in it:
+  #
+  #     context "a discount" do
+  #       let(:order) { Order.new(percent: percent) }
+  #
+  #       context "of ten" do
+  #         let(:percent) { 10 }
+  #         it { expect(order.total).to eq 90 }
+  #       end
+  #     end
+  #
+  # The outer `let` runs only for an example, and every example here is in a
+  # group that declares `percent`. One example without it, and the finding
+  # stays, as it does where the text holds a call that may bring examples.
+  #
+  # And a module of the tests may set its test up when it is included:
+  #
+  #     def self.included(base)
+  #       base.setup { stock_the_shelf }
+  #     end
+  #
+  # The block runs on the test, which has the module's own methods.
+  #
+  # An example may say its own type, and RSpec puts the modules of that type
+  # into the one object it runs on:
+  #
+  #     it "sends an old address on", type: :request do
+  #       get "/old"
+  #       expect(response).to redirect_to("/new")
+  #     end
+  #
+  # And a group of rspec-rails under `spec/routing` hands `url_for` to the
+  # routes of the app.
+  #
+  # It is pure: a text and a diagnostic in. It knows Prism, the names of
+  # RSpec's, rspec-rails', and Active Support's calls, and nothing of Steep or files.
+  class TestBlocks
+    GROUP: Regexp
+
+    MODULE: Regexp
+
+    GROUPS: Set[Symbol]
+
+    HELPERS: Set[Symbol]
+
+    HOOKS: Set[Symbol]
+
+    # The arguments of a hook that runs once for each example.
+    EACH: Set[Symbol]
+
+    EXAMPLES: Set[Symbol]
+
+    # What rspec-rails gives an example of a request, and no group of
+    # another type.
+    REQUEST: Set[String]
+
+    SETUPS: Set[Symbol]
+
+    @trees: Hash[String, Prism::ProgramNode]
+
+    @text: ^(String) -> String?
+
+    # @rbs &text: (String) -> String?
+    # : () { (String) -> String? } -> void
+    def initialize: () { (String) -> String? } -> void
+
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> bool
+    def answered?: (Diagnostic) -> bool
+
+    private
+
+    # The nodes from the file down to the call that the diagnostic refuses,
+    # where it has no receiver.
+    # @rbs diagnostic: Diagnostic
+    # @rbs name: String
+    # : (Diagnostic, String) -> Array[Prism::Node]?
+    def way: (Diagnostic, String) -> Array[Prism::Node]?
+
+    # @rbs node: Prism::Node
+    # @rbs &block: (Prism::Node) -> bool
+    # : (Prism::Node) { (Prism::Node) -> bool } -> Array[Prism::Node]?
+    def down: (Prism::Node) { (Prism::Node) -> bool } -> Array[Prism::Node]?
+
+    # Whether the call is of an example that says that it is a request.
+    # @rbs way: Array[Prism::Node]
+    # @rbs name: String
+    # : (Array[Prism::Node], String) -> bool
+    def request?: (Array[Prism::Node], String) -> bool
+
+    # Whether the call is in a group that has its type from its folder.
+    # @rbs way: Array[Prism::Node]
+    # @rbs path: String
+    # : (Array[Prism::Node], String) -> bool
+    def routing?: (Array[Prism::Node], String) -> bool
+
+    # Whether each example that can run the call is in a group that declares
+    # the name.
+    # @rbs way: Array[Prism::Node]
+    # @rbs name: String
+    # : (Array[Prism::Node], String) -> bool
+    def nested?: (Array[Prism::Node], String) -> bool
+
+    # Whether no example of the group stands outside the groups in it that
+    # declare the name.
+    # @rbs group: Prism::Node
+    # @rbs name: String
+    # : (Prism::Node, String) -> bool
+    def reached?: (Prism::Node, String) -> bool
+
+    # @rbs group: Prism::Node
+    # @rbs name: String
+    # : (Prism::Node, String) -> bool
+    def declares?: (Prism::Node, String) -> bool
+
+    # Whether the statement runs a block for each example and brings none.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def helper?: (Prism::CallNode) -> bool
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def group?: (Prism::Node) -> bool
+
+    # @rbs group: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def statements: (Prism::Node) -> Array[Prism::Node]
+
+    # Whether the call is in a block that `self.included(base)` of the module
+    # gives to `base.setup`, and the module defines the name.
+    # @rbs way: Array[Prism::Node]
+    # @rbs owner: String
+    # @rbs name: String
+    # : (Array[Prism::Node], String, String) -> bool
+    def included?: (Array[Prism::Node], String, String) -> bool
+  end
+end

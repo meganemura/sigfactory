@@ -117,6 +117,16 @@ module Sigfactory
     # : (Array[Results::Variable], Array[[String, String, String, String?]], Receivers::Hierarchy, Scan) -> Array[Results::Variable]
     def self.settle: (Array[Results::Variable], Array[[ String, String, String, String? ]], Receivers::Hierarchy, Scan) -> Array[Results::Variable]
 
+    # The rows with each variable of a module untyped where a class or a
+    # module that holds the module gives the variable another type. RBS keeps
+    # one type for a variable along all of the ancestors, and an open module
+    # takes in writes that its known hosts do not see (settle), so the two
+    # can part. The host keeps its own, which holds on its objects.
+    # @rbs variables: Array[Results::Variable]
+    # @rbs hierarchy: Receivers::Hierarchy
+    # : (Array[Results::Variable], Receivers::Hierarchy) -> Array[Results::Variable]
+    def self.agreed: (Array[Results::Variable], Receivers::Hierarchy) -> Array[Results::Variable]
+
     # Whether a type names classes and nil alone, so it says the same on any
     # object. self does not, and what a collection holds may change later.
     # @rbs type: String?

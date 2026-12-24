@@ -7,6 +7,7 @@ require_relative "closed_world"
 require_relative "literal"
 require_relative "outline"
 require_relative "redefined"
+require_relative "trees"
 
 module Sigfactory
   # The methods that a class below may answer with a body no namespace lists:
@@ -60,8 +61,23 @@ module Sigfactory
     # A name that a text writes for a class or a module.
     CONSTANT = /\A(?:::)?[A-Z]\w*(?:::[A-Z]\w*)*\z/ #: Regexp
 
+    # The files that Ruby runs with its own main as self. A library may run a
+    # config file, or a file of its own name as a Thorfile, on another object.
+    RUN = %r{\A(?!(?:.*/)?config/).*\.(?:rb|rake)\z|(?:\A|/)(?:(?:bin|exe|scripts?)/(?:[^./]+/)*[^./]+|Rakefile)\z} #: Regexp
+
     # A class made in place with nothing above it.
     FRESH = /\A(?:::)?Class\.new(?:\(\))?\z/ #: Regexp
+
+    # The classes whose methods a module answers.
+    HOLDERS = %w[Module Object Kernel BasicObject].freeze #: Array[String]
+
+    # What answers a mixer or `new` on main or on Class, or a word of RSpec's
+    # configuration.
+    MADE_BY = [*HOLDERS, "Class"].freeze #: Array[String]
+
+    # What Ruby calls on a module to mix it in. A module with one of its own
+    # may go anywhere from there.
+    HOOKS = %w[append_features included extend_object extended].freeze #: Array[String]
 
     # A class or module that an unread text states: the last names of what it
     # stands below and of what it mixes in, and its methods with the side of
@@ -145,6 +161,10 @@ module Sigfactory
     # @rbs @spread: Hash[String?, String]
     # @rbs @fresh: Hash[String, String]
     # @rbs @class_known: bool
+    # @rbs @hooked: Set[String]?
+    # @rbs @replaced: Array[Redefined::Definition]
+    # @rbs @main: bool
+    # @rbs @rspec_known: bool
     # @rbs @spread_first: Set[String?]
 
     # The classes and modules of the unread texts.
@@ -162,7 +182,10 @@ module Sigfactory
 
     # The one module that a text mixes into a class it has just made with
     # nothing above it, as `Class.new.include(Loud)` does, by the last name,
-    # each with the place. No other class stands above that one but Object.
+    # each with the place. No other class stands above that one but Object. What
+    # the top of a text mixes in, as `include Loud` in a script does, is one too:
+    # it goes into Object, behind the methods of every other class. An example
+    # group that `RSpec.configure` gives a module to has none above it either.
     attr_reader :fresh #: Hash[String, String]
 
     # The ones among them that a text prepends. Such a module stands ahead of a
@@ -199,21 +222,27 @@ module Sigfactory
       @carrying = outlines.reject { settled.include?(_1.name) }.select { mixes_value?(_1, written) }.to_set(&:name)
       @loose = @rootless | @carrying
       @loose.merge(outlines.map(&:name).select { copied.nil? || copied.include?(last(_1)) })
-      texts.each_value { |text| @carrying.merge(unnamed_mixins(Prism.parse(text).value, []) - settled.to_a) if text.match?(MIXES) }
+      texts.each_value { |text| @carrying.merge(unnamed_mixins(Trees.of(text).value, []) - settled.to_a) if text.match?(MIXES) }
       @loose.merge(@carrying)
       known = settled.to_set { last(_1) }
       told = outlines.group_by(&:name).transform_values { |parts| { include: parts.flat_map(&:includes), extend: parts.flat_map(&:extends) }.transform_values { |each| each.to_set { |one| last(one.path) } } }
-      trees = texts.select { |_, text| text.match?(MIXES) || text.match?(OPENS) }.transform_values { Prism.parse(_1).value }
+      trees = texts.select { |_, text| text.match?(MIXES) || text.match?(OPENS) }.transform_values { Trees.of(_1).value }
       @mixins = trees.each_value.flat_map { mixins_in(_1, [], false) }.uniq.reject do |each|
         settled.include?(each.host) || (!each.host.include?("::") && !held.include?(each.host) && known.include?(each.host)) || told.dig(each.host, each.how)&.include?(each.mixed)
       end
       @spread = {}
       @fresh = {}
-      @class_known = !held.include?("Class")
+      @class_known = !held.include?("Class") && !written.include?("Class")
+      @replaced = @definitions.select { |each| each.owners.nil? ? each.names : each.owners.intersect?(MADE_BY) || each.owners.any?(/\A(?:::)?RSpec\b/) }
+      hooks = @definitions.select { |each| each.names.nil? ? !each.owners.nil? : HOOKS.any? { |name| each.names.any? { _1 === name } } }
+      # One that no module's own body holds is in reach of each of them.
+      @hooked = hooks.any? { |each| each.owners.nil? || (!each.singleton && (each.names || each.owners.intersect?(HOLDERS))) } ? nil : hooks.select(&:singleton).flat_map { |each| each.owners.to_a.map { |owner| last(owner) } }.to_set
       @spread_first = Set.new
+      @main = texts.each_value.none? { Redefined.runs_text?(_1) }
       @matchers = Set.new.compare_by_identity
       trees.each { |path, tree| @matchers.merge(ClosedWorld.matchers(path, tree)) }
-      trees.each { |path, tree| spread_in(path, tree, nil, false) }
+      @rspec_known = !held.include?("RSpec") && !written.include?("RSpec")
+      trees.each { |path, tree| spread_in(path, tree, nil, false, []) }
       # A constant that is written with a value names a class made there, or
       # another name of any.
       trees.each { |path, tree| mixins_in(tree, [], false).each { |each| @spread[each.mixed] ||= path if written.include?(last(each.host)) } }
@@ -230,7 +259,7 @@ module Sigfactory
       @loose.merge(@unread.select { |each| each.mixins.any? { written.include?(_1) } }.map(&:name))
       @written_on = {}
       @written_anywhere = {}
-      unread.each { |path, text| variables(path, Prism.parse(text).value, [], true) }
+      unread.each { |path, text| variables(path, Trees.of(text).value, [], true) }
       mix(texts)
       # The classes whose superclass may answer any name, each with it: a
       # struct with members that the call does not spell, and a delegator.
@@ -251,7 +280,7 @@ module Sigfactory
       texts.each do |path, text|
         next unless text.match?(HANDS)
 
-        root = Prism.parse(text).value
+        root = Trees.of(text).value
         made(path, root, [], hands_on?(root))
         take(path, root)
       end
@@ -536,7 +565,7 @@ module Sigfactory
       texts.each_value do |text|
         next unless text.match?(COPIES)
 
-        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes = [Trees.of(text).value] #: Array[Prism::Node]
         named = Set.new #: Set[Prism::Node]
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
@@ -618,14 +647,16 @@ module Sigfactory
     # @rbs node: Prism::Node
     # @rbs home: String?
     # @rbs moved: bool
-    #: (String, Prism::Node, String?, bool) -> void
-    def spread_in(path, node, home, moved)
+    # @rbs groups: Array[Symbol]
+    #: (String, Prism::Node, String?, bool, Array[Symbol]) -> void
+    def spread_in(path, node, home, moved, groups)
       case node
       when Prism::ClassNode, Prism::ModuleNode
         home = last(node.constant_path.slice)
         moved = false
       when Prism::DefNode, Prism::BlockNode, Prism::LambdaNode
         moved = true
+      when Prism::SingletonClassNode then moved ||= home.nil?
       when Prism::CallNode
         receiver = node.receiver
         given = node.arguments&.arguments || [] #: Array[Prism::Node]
@@ -641,17 +672,60 @@ module Sigfactory
           sent ? given.drop(1) : given
         end
         mixed = nil if @matchers.include?(node)
-        made = @class_known && !sent && given.one? && Outline::MIXERS.include?(mixer) && FRESH.match?(receiver&.slice.to_s)
+        made = @class_known && !sent && given.one? && Outline::MIXERS.include?(mixer) && FRESH.match?(receiver&.slice.to_s) && !replaced?("new")
+        made ||= @main && !sent && own && home.nil? && !moved && %i[include extend].include?(mixer) && path.match?(RUN)
+        grouped = !sent && mixer == :include && receiver.is_a?(Prism::LocalVariableReadNode) && groups.include?(receiver.name)
+        made = (made || grouped) && !replaced?(mixer.to_s)
+        # RSpec takes what says which groups get the module there.
+        mixed = mixed&.grep_v(Prism::KeywordHashNode)&.grep_v(Prism::SymbolNode) if grouped
         mixed&.each do |each|
           module_name = each.nil? || each.is_a?(Prism::SelfNode) ? home : (last(each.slice) if CONSTANT.match?(each.slice))
-          into = module_name && made ? @fresh : @spread #: Hash[untyped, String]
+          into = module_name && made && @hooked&.include?(module_name) == false ? @fresh : @spread #: Hash[untyped, String]
           into[module_name] ||= "#{path}:#{node.location.start_line}"
           @spread_first << module_name if FIRST.include?(mixer)
         end
         spread_in_code(path, first, node.location.start_line) if Redefined::EVALS.include?(node.name)
+        groups += [configuration(node)].compact
       end
-      node.compact_child_nodes.each { spread_in(path, _1, home, moved) }
+      node.compact_child_nodes.each { spread_in(path, _1, home, moved, groups) }
     end
+
+    # The name of the parameter that a block of `RSpec.configure` takes the
+    # configuration in, where nothing in the block writes the name again. What
+    # it includes goes into example groups, and no class of the project stands
+    # above or below one but Object.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> Symbol?
+    def configuration(call)
+      return unless call.name == :configure && call.receiver&.slice&.match?(/\A(?:::)?RSpec\z/) && @rspec_known && !replaced?("configure")
+
+      block = call.block
+      parameters = block.is_a?(Prism::BlockNode) && block.parameters
+      parameter = parameters.is_a?(Prism::BlockParametersNode) && parameters.parameters&.requireds&.first
+      return unless block && parameter.is_a?(Prism::RequiredParameterNode)
+
+      nodes = [block] #: Array[Prism::Node]
+      nodes.each { nodes.concat(_1.compact_child_nodes) }
+      parameter.name if nodes.none? { !_1.equal?(parameter) && binds(_1) == parameter.name }
+    end
+
+    # The name of the local that a node gives a value.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Symbol?
+    def binds(node)
+      case node
+      when Prism::LocalVariableWriteNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableTargetNode,
+           Prism::RequiredParameterNode, Prism::OptionalParameterNode, Prism::RestParameterNode, Prism::RequiredKeywordParameterNode, Prism::OptionalKeywordParameterNode,
+           Prism::KeywordRestParameterNode, Prism::BlockParameterNode, Prism::BlockLocalVariableNode
+        node.name
+      end
+    end
+
+    # Whether a text has a method of its own that main or Class may answer the
+    # name with: it may mix the module into a class of the project.
+    # @rbs name: String
+    #: (String) -> bool
+    def replaced?(name) = @replaced.any? { |each| each.names.nil? || each.names.any? { _1 === name } }
 
     # The same in a string of code. A string with a part that the text does not
     # spell may mix in any module, where a part that it spells names a mixer.
@@ -665,7 +739,7 @@ module Sigfactory
         return unless code.unescaped.match?(MIXES)
 
         inner = Prism.parse(code.unescaped, line:).value
-        spread_in(path, inner, nil, true)
+        spread_in(path, inner, nil, true, [])
         mixins_in(inner, [], false).each { @spread[_1.mixed] ||= "#{path}:#{line}" }
         @spread[nil] ||= "#{path}:#{line}" unless given_unnamed(inner).empty? && unnamed_mixins(inner, []).empty?
       when Prism::InterpolatedStringNode
@@ -784,7 +858,7 @@ module Sigfactory
       texts.each do |path, text|
         next unless text.include?("module")
 
-        variables(path, Prism.parse(text).value, [], true)
+        variables(path, Trees.of(text).value, [], true)
         Outline.of(text).each { |outline| (mixed[last(outline.name)] ||= []).concat([*outline.includes, *outline.extends].map { last(_1.path) }) }
       end
       writes = @written_on.group_by { |(owner, _), _| last(owner) }
@@ -843,7 +917,7 @@ module Sigfactory
       stored = Set.new #: Set[String]
       any = false
       texts.each_value do |text|
-        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes = [Trees.of(text).value] #: Array[Prism::Node]
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
           case node

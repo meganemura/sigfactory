@@ -1,0 +1,332 @@
+# Generated from lib/sigfactory/rails/graphql_uses.rb with RBS::Inline
+
+module Sigfactory
+  # Finds where the app's code may hand a GraphQL resolver or an input
+  # object a value that the booted app's declarations do not say
+  # (GraphqlArguments): a call of `resolve` that is not graphql-ruby's, a
+  # call into the middle of it, a declaration that changes after the boot,
+  # and a query that runs with no validation. Pure: texts in, places out.
+  # It knows Prism and nothing of files or Steep.
+  #
+  # A call counts by its name alone, since a text cannot say what the
+  # receiver is, and a call that hands on what the text does not spell
+  # counts as one that hands on anything.
+  class GraphqlUses
+    # What a place takes away.
+    ANY: String
+
+    NIL: String
+
+    INPUTS: String
+
+    ENUMS: String
+
+    ARGUMENT: String
+
+    RESOLVE: String
+
+    WRITTEN: String
+
+    DEFAULT: String
+
+    CALLED: String
+
+    UNSEEN: String
+
+    DEFINED: String
+
+    # The methods that change an argument, a field, or a schema that has been
+    # read. The words that other libraries use too count as a call here, and
+    # as a name only where some call takes its method from a value.
+    DECLARING: Array[Symbol]
+
+    # The ones only graphql-ruby has.
+    OWN: Array[Symbol]
+
+    # What only the library's own code reads or calls.
+    HIDDEN: Array[String]
+
+    VARIABLES: Array[String]
+
+    SPELLED: Array[String]
+
+    CODE: Regexp
+
+    WORDS: FormWrites::Words
+
+    # The one method that changes an enum's values, which many objects have.
+    ENUM: FormWrites::Words
+
+    # The calls that take `validate: false` for a thing of their own.
+    VALIDATING: Array[Symbol]
+
+    # The names that turn a validation off, or run a query with none.
+    UNVALIDATED: Array[String]
+
+    # The options of a query and of a schema that do.
+    UNCHECKING: Array[String]
+
+    # A text that names the class of queries, so that a class some value
+    # holds may be it.
+    QUERY: Regexp
+
+    # The calls that define a method by a name, or run a text that does.
+    DEFINERS: Array[Symbol]
+
+    # What hides a declaration from a query.
+    VISIBLE: String
+
+    # What makes an input object by itself.
+    MAKING: Array[String]
+
+    RUNNING: Array[Symbol]
+
+    # The ones that take the options of each query as a list of hashes.
+    LISTS: Array[Symbol]
+
+    # The delegators that give `resolve` another name, by how many arguments
+    # say it keeps its own.
+    RENAMING: Array[Symbol]
+
+    # The class of a literal that a def gives a keyword left out.
+    LITERALS: Hash[singleton(Prism::Node), String]
+
+    # What the caller knows of the booted app, by last names.
+    class Known < Data
+      attr_reader writes(): FormWrites::Known
+
+      attr_reader schemas(): Set[String]
+
+      attr_reader inputs(): Set[String]
+
+      def self.new: (FormWrites::Known writes, Set[String] schemas, Set[String] inputs) -> instance
+                  | (writes: FormWrites::Known, schemas: Set[String], inputs: Set[String]) -> instance
+
+      def self.members: () -> [ :writes, :schemas, :inputs ]
+
+      def members: () -> [ :writes, :schemas, :inputs ]
+    end
+
+    # Each place that takes something away, by what it takes, and each
+    # default of a def (DEFAULT) by its class.
+    # @rbs texts: Hash[String, String]
+    # @rbs known: Known
+    # : (Hash[String, String], Known) -> Hash[String, String]
+    def self.of: (Hash[String, String], Known) -> Hash[String, String]
+
+    # What a value that a def gives by default adds to the types an argument
+    # has: the value itself beside the values of an enum, and else its class.
+    # @rbs reads: Array[String]
+    # @rbs default: String
+    # : (Array[String], String) -> Array[String]
+    def self.with_default: (Array[String], String) -> Array[String]
+
+    # Whether a text that no reader compiled holds a word of these.
+    # @rbs text: String
+    # : (String) -> bool
+    def self.names?: (String) -> bool
+
+    @labels: Set[Prism::Node]
+
+    @calls: Array[Symbol]
+
+    @mixins: Array[bool]
+
+    @defs: Array[Prism::DefNode]
+
+    @names: Array[String]
+
+    @late: Array[Range[Integer]]
+
+    @known: Known
+
+    @tree: Prism::Node
+
+    @path: String
+
+    attr_reader found: Hash[String, String]
+
+    # The names a symbol or a string spells, but as the label of a value.
+    attr_reader spelled: Set[String]
+
+    # The first call that takes its method from a value and hands on
+    # keywords, or what the text does not spell.
+    attr_reader computed: String?
+
+    # The first one that hands on nothing.
+    attr_reader bare: String?
+
+    # The first `new` whose class and options the text does not spell.
+    attr_reader opened: String?
+
+    # @rbs path: String
+    # @rbs text: String
+    # @rbs known: Known
+    # : (String, String, Known) -> void
+    def initialize: (String, String, Known) -> void
+
+    # : () -> void
+    def read: () -> void
+
+    private
+
+    # @rbs what: String
+    # @rbs node: Prism::Node
+    # : (String, Prism::Node) -> void
+    def take: (String, Prism::Node) -> void
+
+    # : (Prism::Node) -> String
+    def at: (Prism::Node) -> String
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> void
+    def walk: (Prism::Node) -> void
+
+    # @rbs [T] stack: Array[T]
+    # @rbs value: T
+    # @rbs &block: () -> void
+    # : [T] (Array[T], T) { () -> void } -> void
+    def within: [T] (Array[T], T) { () -> void } -> void
+
+    # A schema or a resolver that code makes after the boot was not asked.
+    # A resolver's arguments are calls of `argument`, which FormWrites holds.
+    # @rbs above: Prism::Node?
+    # @rbs node: Prism::Node
+    # : (Prism::Node?, Prism::Node) -> void
+    def made: (Prism::Node?, Prism::Node) -> void
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def late?: (Prism::Node) -> bool
+
+    # Whether what a text defines here may reach a declaration of GraphQL
+    # after the boot: in a module that such code mixes in, or in such code
+    # itself, unless that is the body of a class of another name.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def unseen?: (Prism::Node) -> bool
+
+    # : () -> bool
+    def resolving?: () -> bool
+
+    # What the def of a resolve does with its own keywords, and a method that
+    # loads an argument which the booted app did not have.
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> void
+    def defined: (Prism::DefNode) -> void
+
+    # What a default gives: a symbol or a string itself, where RBS writes it
+    # as Ruby does, and else its class.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> String
+    def literal: (Prism::Node) -> String
+
+    # A write by an attribute that is no call: `query.validate &&= false`, or
+    # one of several targets.
+    # @rbs name: Symbol
+    # @rbs node: Prism::Node
+    # : (Symbol, Prism::Node) -> void
+    def written_by: (Symbol, Prism::Node) -> void
+
+    # The locals a body, or a default of a def's parameters, writes, in its
+    # blocks too.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Set[String]
+    def writes: (Prism::Node?) -> Set[String]
+
+    # Whether a def takes its own frame as a Binding or runs a string in it,
+    # which may write any of its locals by name. A send by a name the text
+    # does not spell takes every resolve's types already.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def framed?: (Prism::Node) -> bool
+
+    # @rbs name: Symbol
+    # : (Symbol) -> bool
+    def frame?: (Symbol) -> bool
+
+    # @rbs node: Prism::Node?
+    # @rbs name: String
+    # : (Prism::Node?, String) -> bool
+    def reads?: (Prism::Node?, String) -> bool
+
+    # A bare super hands up each keyword as it stands there, and the hash of
+    # the rest as what any code did to it.
+    # @rbs node: Prism::ForwardingSuperNode
+    # : (Prism::ForwardingSuperNode) -> void
+    def passed_up: (Prism::ForwardingSuperNode) -> void
+
+    # What a call of resolve hands on. With no keyword it hands on nothing,
+    # but three values are the way into a field: object, arguments, context.
+    # @rbs given: Array[Prism::Node]
+    # @rbs node: Prism::Node
+    # : (Array[Prism::Node], Prism::Node) -> void
+    def handed: (Array[Prism::Node], Prism::Node) -> void
+
+    # Whether a call hands on what its text does not spell, or enough for a
+    # field.
+    # @rbs given: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> bool
+    def open?: (Array[Prism::Node]) -> bool
+
+    # @rbs given: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> bool
+    def splat?: (Array[Prism::Node]) -> bool
+
+    # The keywords of a call, and the hashes it spreads into them.
+    # @rbs given: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> Array[Prism::AssocNode | Prism::AssocSplatNode]
+    def options: (Array[Prism::Node]) -> Array[Prism::AssocNode | Prism::AssocSplatNode]
+
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> void
+    def call: (Prism::CallNode) -> void
+
+    # Whether a query runs with options that the text does not spell, and
+    # whether code makes a schema or an input object by itself.
+    # @rbs name: Symbol
+    # @rbs given: Array[Prism::Node]
+    # @rbs node: Prism::CallNode
+    # : (Symbol, Array[Prism::Node], Prism::CallNode) -> void
+    def run: (Symbol, Array[Prism::Node], Prism::CallNode) -> void
+
+    # Whether a value is a list of hashes whose every key the text spells, so
+    # an option that turns the validation off is one that `pair` reads: a
+    # literal, a map whose block ends with one, or a local that holds one.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def listed?: (Prism::Node) -> bool
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def hashed?: (Prism::Node?) -> bool
+
+    # Whether a block may give a value by next or break.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def leaves?: (Prism::Node) -> bool
+
+    # Each node that names a local.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> Array[Prism::Node]
+    def held: (Prism::Node, Symbol) -> Array[Prism::Node]
+
+    # @rbs given: Array[Prism::Node]
+    # @rbs node: Prism::CallNode
+    # : (Array[Prism::Node], Prism::CallNode) -> void
+    def renamed: (Array[Prism::Node], Prism::CallNode) -> void
+
+    # @rbs node: Prism::AssocNode
+    # : (Prism::AssocNode) -> void
+    def pair: (Prism::AssocNode) -> void
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> void
+    def name: (Prism::Node) -> void
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> String?
+    def spelling: (Prism::Node?) -> String?
+  end
+end

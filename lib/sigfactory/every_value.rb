@@ -6,13 +6,14 @@ require "set"
 require_relative "closed_world"
 require_relative "every_answer"
 require_relative "facts"
-require_relative "event_payloads"
-require_relative "handed_names"
-require_relative "kept_objects"
-require_relative "literal_names"
+require_relative "rails/event_payloads"
+require_relative "names/handed_names"
+require_relative "names/kept_objects"
+require_relative "names/literal_names"
 require_relative "struct_names"
 require_relative "outline"
 require_relative "redefined"
+require_relative "trees"
 
 module Sigfactory
   # The names that every value of the app answers alike, as `x.nil?` gives
@@ -82,7 +83,8 @@ module Sigfactory
       "Molinillo" => /\bMolinillo\b/,
       "PubGrub" => /\bPubGrub\b/,
       "WebMock" => /\bNestedRSpecMatcher\b/,
-      "YARD" => /\bYARD\b/
+      "YARD" => /\bYARD\b/,
+      "Parslet" => /\bParslet\b/
     }.freeze #: Hash[String, Regexp]
 
     # The local that the compiled templates of each handler keep it in.
@@ -330,7 +332,7 @@ module Sigfactory
 
     # @rbs path: String
     #: (String) -> Array[Prism::Node]
-    def tree(path) = @trees[path] ||= EveryValue.nodes(Prism.parse(@texts.fetch(path)).value)
+    def tree(path) = @trees[path] ||= EveryValue.nodes(Trees.of(@texts.fetch(path)).value)
 
     # The place where an object of the library may be a value like any other,
     # nil where the texts show that it never is.
@@ -341,6 +343,7 @@ module Sigfactory
       return @texts.keys.find { image?(_1) } if library == "Vips"
       return @texts.keys.find { transaction?(_1) || (@texts.fetch(_1).match?(NOTIFIED) && EventPayloads.transaction?(tree(_1))) } if library == "ActiveRecord::Transaction"
       return @texts.keys.find { expected?(_1) } if library == "RSpec::Mocks"
+      return @texts.keys.find { matcher?(_1) } if library == "RSpec::Be"
 
       pattern = HELD[library] or return "a place that is not known"
       handler, local = BUILDERS[library]
@@ -393,6 +396,31 @@ module Sigfactory
       nodes.any? { |node| node.is_a?(Prism::CallNode) && %i[allow_any_instance_of expect_any_instance_of].include?(node.name) && objects.kept?(node) }
     end
 
+    # Whether a text may hold RSpec's matcher `be` with no value of its own,
+    # whose `==` gives another matcher. `expect(size).to be > 3` and
+    # `expect(line).to be` hand it to RSpec alone.
+    # @rbs path: String
+    #: (String) -> bool
+    def matcher?(path)
+      return false unless @texts.fetch(path).match?(/\b(?:be|a_value|BuiltIn)\b/)
+
+      spent = Set.new.compare_by_identity #: Set[Prism::Node]
+      tree(path).each do |node|
+        next unless node.is_a?(Prism::CallNode) && (receiver = node.receiver)
+
+        spent << receiver if %i[< <= > >= =~].include?(node.name)
+        spent.merge(node.arguments&.arguments || []) if %i[to not_to to_not].include?(node.name) && receiver.is_a?(Prism::CallNode) && %i[expect is_expected].include?(receiver.name)
+      end
+      tree(path).any? do |node|
+        case node
+        when Prism::SymbolNode, Prism::StringNode then %w[be a_value].include?(node.unescaped)
+        when Prism::ConstantReadNode, Prism::ConstantPathNode then node.name == :BuiltIn
+        when Prism::CallNode then %i[be a_value].include?(node.name) && (node.arguments&.arguments || []).none? { !_1.is_a?(Prism::SplatNode) } && !spent.include?(node)
+        else false
+        end
+      end
+    end
+
     # The ways a text may be given an image with no name of its class, and
     # what an image gives that is none.
     PIPELINES = /\bImageProcessing|\bread_image\b|\bimage_processing\b/ #: Regexp
@@ -435,7 +463,7 @@ module Sigfactory
     #: (String) -> String
     def code(path)
       text = @texts.fetch(path).b
-      result = Prism.parse(@texts.fetch(path))
+      result = Trees.of(@texts.fetch(path))
       return text unless result.success?
 
       gone = result.comments.map(&:location)

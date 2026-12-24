@@ -1,0 +1,122 @@
+# Generated from lib/sigfactory/names/computed_names.rb with RBS::Inline
+
+module Sigfactory
+  # Where a text runs a method by a name it computes, by another way than a
+  # send or a method object, whose arguments Assigned reads itself: a value
+  # made a block, which a symbol turns into a call of its name, a fold, an
+  # enumerator, a delegator, or a second name for `send`. It is pure: a tree
+  # in, the places out, each with the words for it.
+  #
+  # A block value counts unless the text shows that it is a callable, so no
+  # list of ways to compute a symbol is needed. It knows Prism and nothing of
+  # Rails or files.
+  class ComputedNames
+    # The calls that run a method by a name they are given.
+    BY_NAME: Set[Symbol]
+
+    # The calls that run the method their last argument names, where they
+    # take no block, and the ones that do so with their first.
+    ENUMERATORS: Array[Symbol]
+
+    # The calls that define methods which run the methods they are given.
+    DELEGATORS: Array[Symbol]
+
+    # The calls of libraries that send a name to an object, private methods
+    # included, each with the place of the name: Action Pack's second name for
+    # `send`, and the assertions of Minitest, which run `one.__send__(op, two)`.
+    SENDERS: Hash[Symbol, Integer]
+
+    # The assertion that takes the object, the name, and the rest in a list.
+    LISTED: Array[Symbol]
+
+    # Ruby's own compiler, whose `compile(code).eval` runs a string.
+    COMPILER: String
+
+    # The names above, whose calls a text may make through the name alone.
+    SPELLED: Set[String]
+
+    # The calls and the reads of a tree that may run any method by a name, or
+    # code, that the text does not give, private ones included, and that are no
+    # send of Ruby's own: each with how many arguments it hands the method, nil
+    # where the text does not say, and for an enumerator, whose `each(item)`
+    # hands on more than the text gives here. `to_enum(__method__)` names the def
+    # around it, which only the caller knows. A name that is written may still be
+    # a send, which takes the next one.
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Array[[Prism::Node, Integer?]]
+    def self.runs: (Prism::Node) -> Array[[ Prism::Node, Integer? ]]
+
+    # Whether the node is `__method__`, the name of the def around it.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.own_name?: (Prism::Node?) -> bool
+
+    # The calls that take the name of a library.
+    LOADERS: Array[Symbol]
+
+    # The calls that give a callable, where no text defines one of the name.
+    CALLABLES: Array[Symbol]
+
+    # The names of the constants that hold a callable wherever a text writes
+    # them. Values are what each constant is set to, by its last name.
+    # @rbs values: Hash[String?, Array[Prism::Node?]]
+    # @rbs defined: Set[Symbol]
+    # : (Hash[String?, Array[Prism::Node?]], Set[Symbol]) -> Set[String]
+    def self.callables: (Hash[String?, Array[Prism::Node?]], Set[Symbol]) -> Set[String]
+
+    @defined: Set[Symbol]
+
+    @constants: Set[String]
+
+    # Constants are the names `callables` gives, and defined the names the
+    # texts define a method under.
+    # : (Set[String], Set[Symbol]) -> void
+    def initialize: (Set[String], Set[Symbol]) -> void
+
+    # The places of a tree.
+    # : (Prism::Node) -> Array[[Prism::Node, String]]
+    def places: (Prism::Node) -> Array[[ Prism::Node, String ]]
+
+    # Whether a call makes an enumerator or a delegator of a name that the text
+    # does not spell there. `to_enum(__method__)` names the def around it.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def makes_unnamed?: (Prism::CallNode) -> bool
+
+    # Whether a value a call takes as its block is a callable, or no block,
+    # as the text shows. Within is the def that holds the call, or the text.
+    # : (Prism::Node?, Prism::Node) -> bool
+    def callable?: (Prism::Node?, Prism::Node) -> bool
+
+    # What a delegator takes: names, an array of names written out, and
+    # options, whose keys instance_delegate reads as names.
+    # : (Prism::Node?) -> bool
+    def delegated?: (Prism::Node?) -> bool
+
+    # Whether a node spells a name, and none that runs another by its name.
+    # : (Prism::Node?) -> bool
+    def named?: (Prism::Node?) -> bool
+
+    private
+
+    # The words for a node that runs a method by a computed name.
+    # : (Prism::Node, Prism::Node) -> String?
+    def computed: (Prism::Node, Prism::Node) -> String?
+
+    # : (Prism::CallNode, Prism::Node) -> String?
+    def called: (Prism::CallNode, Prism::Node) -> String?
+
+    # : (Prism::Node?) -> bool
+    def hands_on?: (Prism::Node?) -> bool
+
+    # Whether a local is bound once in the def, as its own block or to a
+    # callable.
+    # : (Symbol, Prism::Node) -> bool
+    def local?: (Symbol, Prism::Node) -> bool
+
+    # Whether a call gives a callable: `proc { }`, `Proc.new { }`, or a
+    # method object, whose name is read where Assigned reads method objects.
+    # : (Prism::CallNode, Prism::Node) -> bool
+    def made?: (Prism::CallNode, Prism::Node) -> bool
+  end
+end

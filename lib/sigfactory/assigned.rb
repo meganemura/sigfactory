@@ -6,13 +6,14 @@ require "prism"
 require "set"
 require_relative "facts"
 require_relative "receivers"
-require_relative "ruby_calls"
+require_relative "names/ruby_calls"
 require_relative "closed_world"
-require_relative "computed_names"
-require_relative "folds"
-require_relative "given_names"
+require_relative "names/computed_names"
+require_relative "names/folds"
+require_relative "names/given_names"
 require_relative "loaders"
 require_relative "outline"
+require_relative "trees"
 
 module Sigfactory
   # Decides, for each instance variable that a class of the app writes in
@@ -147,11 +148,11 @@ module Sigfactory
       code = Code.new(files, templates, library:)
       records = models.to_set
       loose = Hash.new { |hash, name| hash[name] = [] } #: Hash[Symbol, Array[[String, Integer]]]
-      files.each { |path, text| outside_classes(Prism.parse(text).value) { |name, line| loose[name] << [path, line] } }
+      files.each { |path, text| outside_classes(Trees.of(text).value) { |name, line| loose[name] << [path, line] } }
       found = {} #: Hash[[String, String], Array[[String, Integer]]]
       code.classes.each_key do |owner|
         code.written(owner).each do |name|
-          next unless Verdict.new(code, [], owner, name).built?(records)
+          next unless Verdict.new(code, [], owner, name, in_sight: true).built?(records)
 
           by_name = /instance_variable_set\b[^\n]*#{name}\b/
           next if texts.any? { by_name.match?(_1) } || run(library.others).each_value.any? { _1.match?(/#{name}\s*(?:[-+*\/|&]*=(?![=~])|,)/) }
@@ -297,6 +298,8 @@ module Sigfactory
       # @rbs @foreign: Set[Symbol]
       # @rbs @replaced: Set[Symbol]?
       # @rbs @mixes: Hash[String, Array[Prism::Node]]
+      # @rbs @kernel_covered: bool
+      # @rbs @objects_listed: bool
       # @rbs @published: ^(String) -> bool
 
       # @rbs files: Hash[String, String]
@@ -341,7 +344,7 @@ module Sigfactory
         @published = published(files, Assigned.run(library.others))
         trees = [] #: Array[[String, Prism::Node]]
         files.sort.each do |path, text|
-          result = Prism.parse(text)
+          result = Trees.of(text)
           tree = result.value
           trees << [path, tree]
           @loud = true unless result.success?
@@ -351,7 +354,7 @@ module Sigfactory
           allocations(tree, nil)
         end
         @written = {} #: Hash[String, Set[Symbol]]
-        @defined = files.values.flat_map { Code.defined_names(Prism.parse(_1).value) }.to_set
+        @defined = files.values.flat_map { Code.defined_names(Trees.of(_1).value) }.to_set
         @files = files
         # The modules whose own body defines a hook that runs when they are
         # mixed in, read before any mixin of them is judged.
@@ -359,7 +362,7 @@ module Sigfactory
         trees.each { |_, tree| surveyed(tree) }
         views = templates.filter_map { |template| (source = template.code) && [template.path, Prism.parse(source).value] } #: Array[[String, Prism::Node]]
         rendered = views.map(&:last)
-        others = @library.others.transform_values { Prism.parse(_1) }.partition { |path, result| result.success? && !path.end_with?(".erb", ".haml", ".slim") }.map(&:to_h)
+        others = @library.others.transform_values { Trees.of(_1) }.partition { |path, result| result.success? && !path.end_with?(".erb", ".haml", ".slim") }.map(&:to_h)
         read = others.fetch(0).values.map(&:value) #: Array[Prism::Node]
         unread = @library.unread + others.fetch(1).keys.map { @library.others.fetch(_1) }
         @loud = true if unread.any? { _1.match?(UNREAD_BUILDS) } || Assigned.run(@library.others).any? { |path, text| path.end_with?(".yml", ".yaml") && text.match?(Loaders::TAG) }
@@ -383,6 +386,101 @@ module Sigfactory
           computed.places(tree).each { @loud = true }
           opens(tree, TOP)
         end
+        all = (trees + apart).map(&:last)
+        @kernel_covered = all.any? { covers_kernel?(_1, nil) }
+        @objects_listed = [*files.values, *Assigned.run(@library.others).values].any? { LISTS_OBJECTS.match?(_1) }
+      end
+
+      # Ruby's ways to find an object that nothing names.
+      LISTS_OBJECTS = /\b(?:each_object|_id2ref|reachable_objects\w*)\b/ #: Regexp
+
+      # Whether a text asks Ruby for the objects of a class. Code far from
+      # the constructor then finds one that it has not filled yet.
+      #: () -> bool
+      def objects_listed? = @objects_listed
+
+      # The classes and modules that every object of the texts has above it.
+      ROOTS = %w[Object Kernel BasicObject].freeze #: Array[String]
+
+      # Ruby's modules with none of Kernel's methods.
+      APART_FROM_KERNEL = %w[Comparable Enumerable FileUtils Math].freeze #: Array[String]
+
+      # Whether a call on self with no receiver may run something else than
+      # Kernel's method, though no text defines the name: in a class below
+      # BasicObject, where Ruby hands it to method_missing, and where a text
+      # mixes a module of a library into Object, which stands ahead of Kernel
+      # there, as `include Random::Formatter` at the top of a text does with
+      # its `rand`.
+      #: (String) -> bool
+      def kernel_covered?(owner)
+        return true if @kernel_covered
+
+        top = chain(owner).last.to_s
+        top.delete_prefix("::") == "BasicObject" || !@values.fetch(top.split("::").last.to_s, []).empty?
+      end
+
+      # around is the constant of the class or module whose body holds the
+      # node, "" for another body with a self of its own, nil at the top.
+      #: (Prism::Node, String?) -> bool
+      def covers_kernel?(node, around)
+        inside = around
+        case node
+        when Prism::ClassNode, Prism::ModuleNode then inside = node.constant_path.slice.delete_prefix("::")
+        when Prism::SingletonClassNode then inside = ""
+        when Prism::CallNode
+          return true if into_roots?(node, around)
+
+          block = node.block
+          if block.is_a?(Prism::BlockNode) && (receiver = node.receiver) && (BODIES_OF_SELF.include?(node.name) || node.name == :on_load)
+            return covers_kernel?(receiver, around) || (node.arguments&.arguments || []).any? { covers_kernel?(_1, around) } || block.compact_child_nodes.any? { covers_kernel?(_1, receiver.slice.delete_prefix("::")) }
+          end
+        end
+        node.compact_child_nodes.any? { covers_kernel?(_1, inside) }
+      end
+
+      BODIES_OF_SELF = ClosedWorld::BODIES #: Array[Symbol]
+
+      # Whether the call mixes a module that no text gives into one of ROOTS,
+      # or into what the text does not name.
+      #: (Prism::CallNode, String?) -> bool
+      def into_roots?(node, around)
+        given = node.arguments&.arguments || []
+        name = node.name
+        if ComputedNames::BY_NAME.include?(name)
+          first, *given = given
+          return false unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+          # Bytes that are no text name no mixin.
+          return false unless first.unescaped.valid_encoding?
+
+          name = first.unescaped.to_sym
+        end
+        receiver = node.receiver
+        # `Helper.append_features(Object)` changes its argument.
+        return given.any? { ROOTS.include?(_1.slice.delete_prefix("::")) } if ClosedWorld::MIXES_INTO.include?(name)
+        return false unless %i[include prepend].include?(name) && !given.empty? && !given.all? { apart_from_kernel?(_1) }
+
+        case receiver
+        when nil, Prism::SelfNode then around.nil? || ROOTS.include?(around)
+        else ROOTS.include?(receiver.slice.delete_prefix("::"))
+        end
+      end
+
+      # Whether a module holds no method of Kernel's name but those that the
+      # texts define: one of the texts, whose own mixins are such, or one of
+      # APART_FROM_KERNEL.
+      #: (Prism::Node, ?Set[String]) -> bool
+      def apart_from_kernel?(node, seen = Set.new)
+        return false unless node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
+
+        written = node.slice.delete_prefix("::")
+        return true if APART_FROM_KERNEL.include?(written)
+
+        short = written.split("::").last.to_s
+        return true if seen.include?(short)
+
+        seen << short
+        mixes = @mixes[short]
+        !mixes.nil? && mixes.all? { apart_from_kernel?(_1, seen) }
       end
 
       # Whether a call of the name with no receiver ends the path. raise and
@@ -407,13 +505,15 @@ module Sigfactory
 
       # Whether any definition of the texts, on any owner, by any way
       # ClosedWorld reads (a def, an alias, a definer, a send of one, a
-      # string of code), may give a method the name.
-      #: (Symbol) -> bool
-      def may_define?(name)
-        return true if defines?(name)
+      # string of code), may give a method the name. With in_sight, one whose
+      # name the text does not say counts for none, such as the code of a
+      # template that ERB runs.
+      #: (Symbol, ?in_sight: bool) -> bool
+      def may_define?(name, in_sight: false)
+        return true if in_sight ? @defined.include?(name) : defines?(name)
 
         definitions = (@definitions ||= Redefined.definitions(@files))
-        ClosedWorld.may_define?(@files, name.to_s, definitions:)
+        in_sight ? definitions.any? { ClosedWorld.gives?(_1, name.to_s) } : ClosedWorld.may_define?(@files, name.to_s, definitions:)
       end
 
       # What defined_names gives for a method defined under a name the text
@@ -1643,10 +1743,15 @@ module Sigfactory
       # @rbs @name: Symbol
       # @rbs @memo: Hash[[String, Symbol, bool], bool]
       # @rbs @calls: Hash[[String, Symbol], Array[bool]]
+      # @rbs @in_sight: bool
 
-      #: (Code, Array[Facts::Controller], String, Symbol) -> void
-      def initialize(code, controllers, owner, name)
+      # With in_sight, only a text that spells the name gives a method of
+      # Kernel's another body. The check asks so, since a finding has to be
+      # true, while a type may not be wrong.
+      #: (Code, Array[Facts::Controller], String, Symbol, ?in_sight: bool) -> void
+      def initialize(code, controllers, owner, name, in_sight: false)
         @code = code
+        @in_sight = in_sight
         @controllers = controllers
         @owner = owner
         @name = name
@@ -1666,6 +1771,7 @@ module Sigfactory
           return verdict(nil, nil, "a class it inherits from may build the object without initialize") if @code.foreign_base?(@owner)
           return verdict(nil, nil, "a loader or reflection in the program can build or fill the object without initialize") unless @code.built_by_new?(@owner)
 
+          return verdict(nil, nil, "a file lists the objects of a class, so it may read one that initialize has not filled") if @code.objects_listed?
           return verdict(nil, nil, "a subclass can skip the write in initialize") unless passed_down?(constructor)
           return verdict(nil, nil, nil) if writes_first?(constructor)
         end
@@ -1701,18 +1807,20 @@ module Sigfactory
         return false if @code.record?(@owner, models)
 
         constructor = @code.find(@owner, :initialize)&.last or return false
-        Code.writes(constructor.node).include?(@name) && !@code.bypass?(@owner) && passed_down?(constructor) && writes_first?(constructor)
+        Code.writes(constructor.node).include?(@name) && !@code.bypass?(@owner) && passed_down?(constructor, walked: true) && writes_first?(constructor)
       end
 
       # A descendant whose own initialize runs instead of this one may never
       # write the variable, yet every method of the class reads it on that
       # object, a generated reader or not. Its initialize stands only where
       # it calls this one through super on every path before anything can
-      # read the variable.
-      #: (Def) -> bool
-      def passed_down?(constructor)
+      # read the variable. walked asks of what this one runs only what a read
+      # finds there, as writes_first? does, and not whether a generated
+      # reader might be called.
+      #: (Def, ?walked: bool) -> bool
+      def passed_down?(constructor, walked: false)
         others = @code.family(@owner).filter_map { @code.find(_1, :initialize) }.uniq { _1.last }
-        others.all? { |at, found| found == constructor || through_super?(at, found, constructor) }
+        others.all? { |at, found| found == constructor || through_super?(at, found, constructor, walked:) }
       end
 
       # Whether initialize writes the variable on every path, ahead of each
@@ -1769,11 +1877,11 @@ module Sigfactory
       # the one that writes it: its super must reach that def directly, and
       # the flow, which counts that super as the write, must see no read
       # first and the variable written at every end.
-      #: (String, Def, Def) -> bool
-      def through_super?(at, found, constructor)
+      #: (String, Def, Def, ?walked: bool) -> bool
+      def through_super?(at, found, constructor, walked: false)
         return false unless above(at, :initialize)&.last == constructor
 
-        flow = Flow.new(self, @owner, @name, halts: false, inline: Set[found.node], at:, super_writes: constructor.node)
+        flow = Flow.new(self, @owner, @name, halts: false, inline: Set[found.node], at:, super_writes: constructor.node, walked:)
         flow.run(found.node.parameters, false)
         after = flow.run(found.node.body, false)
         flow.unsettled.empty? && !flow.early_return && after == true
@@ -1794,7 +1902,14 @@ module Sigfactory
       def module_read? = @code.module_reads.include?(@name)
 
       #: (Symbol) -> bool
-      def may_define?(name) = @code.may_define?(name)
+      def may_define?(name) = @code.may_define?(name, in_sight: @in_sight)
+
+      #: (String) -> bool
+      def kernel_covered?(klass) = @code.kernel_covered?(klass)
+
+      # Whether an object of the class may answer a name that nothing defines.
+      #: (String) -> bool
+      def takes_missing?(klass) = @in_sight ? !reached(klass, :method_missing).empty? : may_define?(:method_missing)
 
       # Each def a call on self of the name may reach from an object of the
       # class or of a class the texts derive from it.
@@ -1949,6 +2064,7 @@ module Sigfactory
       # @rbs @inline: Set[Prism::DefNode]?
       # @rbs @at: String
       # @rbs @super_writes: Prism::DefNode?
+      # @rbs @walked: bool
 
       # With inline, the flow follows every call on self that runs while the
       # variable is unset into each def it may reach, and counts that def's
@@ -1957,9 +2073,12 @@ module Sigfactory
       # class whose body holds the def the flow reads, where super starts.
       # super_writes is the def that writes the variable on every path; a
       # super that reaches it from the def the flow reads counts as the write.
-      #: (Verdict, String, Symbol, halts: bool, ?probes: Set[Integer], ?inline: Set[Prism::DefNode]?, ?at: String?, ?super_writes: Prism::DefNode?) -> void
-      def initialize(verdict, klass, name, halts:, probes: Set.new, inline: nil, at: nil, super_writes: nil)
+      # With walked, that super reads nothing first where the flow through that
+      # def finds no read.
+      #: (Verdict, String, Symbol, halts: bool, ?probes: Set[Integer], ?inline: Set[Prism::DefNode]?, ?at: String?, ?super_writes: Prism::DefNode?, ?walked: bool) -> void
+      def initialize(verdict, klass, name, halts:, probes: Set.new, inline: nil, at: nil, super_writes: nil, walked: false)
         @verdict = verdict
+        @walked = walked
         @super_writes = super_writes
         @klass = klass
         @inline = inline
@@ -2054,7 +2173,7 @@ module Sigfactory
           step(node.body, state)
           state
         when Prism::SuperNode, Prism::ForwardingSuperNode
-          @unsettled << node.location if !state && @verdict.reader?
+          @unsettled << node.location if !state && @verdict.reader? && !(@walked && state == false && writes_through?(node))
           after = node.compact_child_nodes.inject(state) { |at, child| step(child, at) }
           inline_super(node, after)
           after == false && writes_through?(node) ? true : after
@@ -2089,10 +2208,10 @@ module Sigfactory
 
         on_self = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
         return at unless on_self
-        return :gone if node.receiver.nil? && @verdict.ends?(node.name, @halts)
+        return :gone if node.receiver.nil? && @verdict.ends?(node.name, @halts) && !@verdict.kernel_covered?(@klass)
 
         # A helper can call the reader before the first write.
-        @unsettled << node.location if !at && @verdict.reader?
+        @unsettled << node.location if !at && @verdict.reader? && !still?(node)
         inline_call(node) if !at && @inline
         key = @verdict.target(@klass, node.name) or return at
         @verdict.called(key, at == true)
@@ -2120,19 +2239,35 @@ module Sigfactory
         reached = @verdict.reached(@klass, node.name)
         # A method the texts do not define may yield self or return it, as
         # tap, then, and itself do, and the read comes first through it.
-        # Only the methods of Kernel known to do neither keep the variable,
-        # and only while no text gives the name a method of its own.
-        unresolved = reached.empty? && !(NEITHER_YIELD_NOR_RETURN_SELF.include?(node.name) && !@verdict.may_define?(node.name))
+        unresolved = reached.empty? && !still?(node)
         @unsettled << node.location if unresolved && @verdict.read_anywhere?
         @unsettled << node.location if reached.empty? && @verdict.module_read?
         reached.each { |klass, found| inline_def(klass, found.node, inline) }
       end
 
+      # Whether the call runs a method of Kernel known neither to hand self to
+      # a block nor to return it, so nothing reads the object through it. No
+      # text may give the name a method of its own. One that a library adds
+      # to Kernel goes through a method_missing of the class where the library
+      # is not there.
+      #: (Prism::CallNode) -> bool
+      def still?(node)
+        return false if @verdict.kernel_covered?(@klass) || !(NEITHER_YIELD_NOR_RETURN_SELF.include?(node.name) || (ADDED_TO_KERNEL.include?(node.name) && !@verdict.takes_missing?(@klass)))
+
+        @verdict.reached(@klass, node.name).empty? && !@verdict.may_define?(node.name) && !node.block.is_a?(Prism::BlockArgumentNode)
+      end
+
       # Kernel's methods that hand self to no block and do not return it.
+      # select is not here: a class that includes Enumerable has one that runs
+      # its each.
       NEITHER_YIELD_NOR_RETURN_SELF = %i[
-        raise fail puts print warn format sprintf Integer Float String Array Hash Rational Complex
-        require require_relative rand srand sleep lambda proc loop block_given? caller abort exit at_exit
+        raise fail puts print putc printf p warn format sprintf Integer Float String Array Hash Rational Complex
+        require require_relative rand srand sleep lambda proc loop block_given? caller caller_locations abort exit exit! at_exit
+        __method__ __dir__ gets readline readlines system spawn trap catch throw global_variables
       ].to_set.freeze #: Set[Symbol]
+
+      # The methods of the kind that Ruby's own libraries add to Kernel.
+      ADDED_TO_KERNEL = %i[Pathname URI BigDecimal pp].to_set.freeze #: Set[Symbol]
 
       # super in the constructor, or in a def the constructor runs, reaches
       # the def of the same name above the class that holds it.

@@ -24,7 +24,7 @@ Start from a number, not from a guess.
     --jq '.jobs[] | [.name, .started_at, .completed_at] | @tsv'
   ~~~
 
-  `.github/workflows/ci.yml` has the jobs: `changes`, `test` (four shards for each Ruby), `collection`, `types`, `scarp`, `probes` (four shards), and `CI passed`, which waits for all of them. The longest job sets the wait.
+  `.github/workflows/ci.yml` has the jobs: `changes`, `test` (six shards for each Ruby), `collection`, `types`, `scarp`, `probes` (twelve shards), and `CI passed`, which waits for all of them. The longest job sets the wait.
 - The test suite: `bundle exec bin/test` keeps each test's time in `tmp/test-times.json`. Sort it to see the slowest tests.
 
   ~~~sh
@@ -39,7 +39,7 @@ Start from a number, not from a guess.
 
   Most of the time goes to booting the shop fixture and to the type checker. A test that boots a copy of the shop costs seconds; a pure test costs milliseconds.
 - `sigfactory rbs` on an app: the run has stages (the facts boot, the rounds of types from bodies, the checked files). Time each before you choose one. On a large app the rounds take most of the time.
-- The probes job: `bin/probe` keeps each row in a cache keyed by the trees of `lib/`, `exe/`, the lock, and the text of `bin/probe`. A change to `bin/probe` itself makes every row cold. The Reviews workflow saves the rows of each push to main, and a pull request reads them for its base side. Read the log of the cache steps too: a cache that is refused only prints a warning, and once no row was saved for days (`Relative pathing '.' and '..' is not allowed`).
+- The probes job: `bin/probe` keeps each row in a cache keyed by the trees of `lib/`, `exe/`, the lock, and the text of `bin/probe`. A change to `bin/probe` itself makes every row cold. The Reviews workflow saves the rows of each push to main, and a pull request reads them for its base side. CI runs with `--new-holes`: a case that holds on the change cannot fail the job, so its base is read from the kept rows and never run, and only a hole here runs there too. Reviews reads both sides in full, from the rows that the pull request's own CI kept as artifacts under the code's name, and runs only the ones it does not find there. Before, two or three pushes close together held 36 machines for 20 minutes each, and the pull requests waited in the queue: look at the runs that are open before you make a job shorter. Read the log of the cache steps too: a cache that is refused only prints a warning, and once no row was saved for days (`Relative pathing '.' and '..' is not allowed`).
 
 ## 2. Reproduce the slow run here
 
@@ -80,12 +80,25 @@ Shapes that gave real gains before:
 - Work done for every item when only some need it, such as a digest of every method body. Compute it on the first read.
 - The same file parsed or the same path resolved many times in a run. Keep the result for the run.
 - A child process run again with the same inputs, such as the type checker inside one round. Reuse its answer while a digest of all its inputs is the same.
+- A read of the app whose facts another read replaces. With no facts on disk the app is read twice, and the first read (`brief` in `Workspace#reflect`) leaves out what only the second one uses: `sigfactory facts` on the shop went from about 24 s to 17 s.
+- An answer from the texts of all the gems, worked out on each read. `Reflect.library_calls` took 14 to 19 s of a 26 s read as soon as the app had one `public_send(name)`; kept in `LibraryCache`, the next read took 13 s.
 - A writer or builder constructed from the same facts, declarations, outlines, and contracts on every round of `settle` (`Signatures::Writer#files_for` reuses one `Writer` across rounds and reuses round 0's `writer.files` directly, cutting `sigfactory rbs` on the shop fixture from 1.98s to 1.67s).
+- Work dealt out ahead by times that are a day old. One process of a machine had 640 s of tests and another 430 s. The processes now take the next test from one queue, the slow ones first (`test/spread.rb`), and only the split between machines needs the times.
 - Tests that one machine runs in a row. `bin/test --shard=I/N` splits them over N machines, and the times file deals the slow ones out first. On one machine, do not run the shards one after the other: a shard that passes adds its times to `tmp/test-times.json`, so the next one deals other hands and some tests run in none. Run `bin/test` with no shard there, and add up the runs of every summary.
 
 - Many short commands that each load the same code. Load it once and fork a process for each (`Server` in `bin/probe`, `Shop.sigfactory` in the tests): loading was 1.2 s of the 1.5 s of `sigfactory rbs` on a project of one file.
 - Threads that take items which wait on one lock, as the cases of one shop did. Hand such a group to one thread, and deal the long groups first.
 - An answer a checker gave for one file, asked again on every run. Keep it per file under `.sigfactory/cache/` (`KeptRefusals`), with a key of everything the answer reads, and give the checker only the part of the file the question is about (`AskedDefs`). On Lobsters what `check` asks Steep went from 21 s to 13 s, and to none in the next runs. Half of the 13 s is Steep reading the signatures, whatever the question.
+- An answer about the source of the libraries, which an app's own changes leave as it is (`LibraryCache`). On a copy of the shop, one read of the booted app went from 12.8 s to 5.9 s with it. Keep only what the texts alone say, and ask the process again for the rest. `Shop.copy` hands the kept file on, so the tests and the probes gain too.
+
+- A search of every library file for the names of the app's methods, with a pattern that collects each word first. `String#include?` over the raw bytes is many times faster than a pattern: asked first, it cut the search from 7.5 s to 2.5 s, and kept by method in `.sigfactory/cache/libraries.json` it is 0.4 s.
+- A probe or a test that starts from a copy of the shop with a switch of `config/sigfactory.rb` changed reads the app twice. Start from a copy whose facts were read with the switch on (`ready_shop` in `bin/probe`).
+- One `Signatures::Writer` for each question of `check`. `Signatures.reading` hands the same one back while it is given the very same objects, and `DeclaredOverloads` parses a signature file once a call names a class in it: `check` on the shop fixture went from 7.5 s to 6.4 s.
+- A part of a checker's run that nobody reads. The rounds use what scarp says of the Ruby files, and the check of 1,400 signature files (`--validate=skip` leaves it out) was half of each run on Campfire: 6.4 s to 3.2 s, about 20 times. `SCARP_TIMING=1` prints when each worker of scarp is done, and one that ends long after the others names such a part.
+- A question whose inputs did not change, asked after `reread`. `reread` says that the signatures may have changed, and the key of a run says whether they did: the last document answers where it is the same (2 of 11 runs of scarp on the shop).
+- The same signature texts parsed for one question after another (`Declarations.kept`), and the members of the contracts related anew in every round of `contracted` (`Contracts.leaning`). With the two runs of scarp, `rbs` with types from bodies went from 31.4 s to 26.1 s on the shop.
+- The checks after the rounds (interfaces, answers, blocks), about 400 s of 995 s on Campfire. Each step began by asking what a check says of the decisions the step before had just checked, so the last answer is kept (3 of 13 pairs of checks). The two checks of a pair run side by side, since one run of scarp uses about one core. The project that asks Steep about the other overloads stays, and is given only the signature files that changed: 1.3 s in place of 4.5 s a question.
+- The same texts parsed by one rule after another. Before the first round on Campfire `Prism.parse` ran 140,232 times on 9,560 texts, and `Trees.of` keeps the tree by the String object. With the ancestors that a writer looks up (`ancestors_of`) and the sets that `Redefined.read` keeps, the time to the first round went from 225 s to 183 s. On the shop the parsing was 2% of a run, so a large app shows what a small one hides.
 
 Measure each change alone. Drop one that does not move the number, even if it looks faster.
 
@@ -103,7 +116,6 @@ Measure each change alone. Drop one that does not move the number, even if it lo
 
 ## Traps
 
-- In `bin/test`, a local variable at the top level that has the name of a block parameter is captured by every `runnable_methods` closure. Give top-level locals names of their own.
 - `ObjectSpace::WeakMap` has no signature in rbs 4.2, so Steep refuses code that uses it unless you add one under `sig-deps/`.
 - A `Data` instance is frozen. A memo on one needs a holder made outside it.
 - A cache of many small files on a network folder is slow and can hit the folder's file limit. Keep such caches on the local disk, as `bin/probe` does by default (`~/.cache/sigfactory/probe`).
@@ -111,6 +123,12 @@ Measure each change alone. Drop one that does not move the number, even if it lo
 - A slowdown with no known cause: time `check` at the merges between a fast version and a slow one, each in a worktree of its own with a copy of the app, before you profile. The counts of what a run handles (contracted methods, namespaces, files) at both ends name the list that a profile shows being searched.
 - An app where a rule drops nothing proves nothing about the rule. To test that a faster path gives the same answers, compare it with the slow path on a file of small cases that give each answer (`test/other_overloads_test.rb`).
 - When reusing `Signatures::Writer` across rounds (`files_for`), clear `@models`: `Model` memoizes its rendered `@parts`, which include method return types from `@results`, so keeping `@models` across decisions hands back stale model signatures.
+- vernier hangs in a process that forks, as the read of the booted app does. Put `Process.clock_gettime` around the methods of `Reflect` from a file loaded with `RUBYOPT=-r` there, and use vernier for `exe/sigfactory` alone.
+
+- A parsed text kept for several readers: hand out a copy of the lists. A reader that takes rows out of its list (`queue.shift`) empties the kept one, and types were lost without an error. Compare the rows of a few hundred probes before and after a change of `bin/probe`.
+
+- A regular expression that finds declarations by their keyword can take a word of the comment above for the keyword and pass over the real one. Compare the lazy reader with the eager one on every method of the libraries (16,665 on the shop): that showed 491 wrong answers no test had.
+- `actions/download-artifact` with `merge-multiple` writes the artifacts side by side. Files of one name in two of them can end up as a mix of both. Download to a folder each and copy them in turn.
 
 ## Improve this skill
 

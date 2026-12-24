@@ -62,6 +62,17 @@ class ReplacedCallsTest < Minitest::Test
      "Rails.autoloaders.main.on_load(:\"Shop::Shelf\") { ::Shop::Shelf.prepend Loud }"].each { |text| assert_equal Set["Loud"], mixed.(text, known), text }
   end
 
+  # RSpec's matcher of the name is what a spec expects.
+  def test_an_include_of_a_spec_that_expects_nothing_mixes_the_module_in
+    mixed = lambda do |text|
+      texts = { "lib/loud.rb" => "module Loud\n  def go = 1\nend\n", "spec/shelf_spec.rb" => text }
+      Sigfactory::ReplacedCalls.new(texts, {}, Sigfactory::Receivers.hierarchy(parents: {}, modules: %w[Loud].to_set, mixins: {}), ->(_) { false },
+                                    booted: { ran: Set["lib/loud.rb"], held: Set["Shelf"], named: Set["Shelf"], hooks: {}, holds: {} }).mixed
+    end
+    ["RSpec.describe Shelf do\n  it do\n    all.each { |one| expect(one).to include(Loud) }\n    expect(all).not_to be_empty.and(include([Loud]))\n  end\nend", "module Asks\n  def go = is_expected.to(include(Loud))\nend"].each { |text| assert_equal Set[], mixed.(text), text }
+    ["class Shelf\n  include Loud\nend", "Shelf.class_eval { include Loud }", "it { Class.new(Shelf) { include Loud } }", "class Shelf\n  expect(1).to(include(Loud))\nend"].each { |text| assert_equal Set["Loud"], mixed.(text), text }
+  end
+
   # The facts say what a class of a library holds, and nothing of an object.
   def test_a_module_that_the_boot_gave_to_a_class_it_names_is_on_no_other_object
     given = lambda do |text|
@@ -137,6 +148,11 @@ class ReplacedCallsTest < Minitest::Test
 
     assert_equal [["a.rb", 2]], affected("#{BOX}#{texts}Array.include(Loud)\n", call(*COUNT), modules: %w[Loud Loud::ClassMethods Quiet]).first.keys
     assert_empty affected("#{BOX}#{texts}Array.include(Quiet)\n", call(*COUNT), modules: %w[Loud Loud::ClassMethods Quiet]).first
+    # The booted app shows no concern on another concern that includes it.
+    ["include Loud", "included { include Loud }", "include(*those)"].each do |line|
+      wide = "module Wide\n  extend ActiveSupport::Concern\n  #{line}\nend\n"
+      assert_equal [["a.rb", 2]], affected("#{BOX}#{texts}#{wide}Array.include(Wide)\n", call(*COUNT), modules: %w[Loud Loud::ClassMethods Quiet Wide]).first.keys, line
+    end
   end
 
   def test_a_call_that_reaches_the_projects_own_method_holds_nothing
@@ -149,11 +165,14 @@ class ReplacedCallsTest < Minitest::Test
     assert_equal [["a.rb", 2]], reasons.keys
   end
 
-  def test_outside_a_def_the_rest_of_the_file_is_held
-    reasons, lines = affected("#{BOX}class Array\n  def count = 7\nend\n", call("count", 7, ["::Array#count"]))
+  def test_outside_a_def_the_statement_is_held_and_the_file_where_it_has_a_local
+    text = "#{BOX}class Array\n  def count = 7\nend\n"
+    reasons, lines = affected(text, call("count", 7, ["::Array#count"]))
 
     assert_empty reasons
-    assert_equal [1, 7, 8, 9, 11], lines.map(&:last).sort
+    assert_equal [7], lines.map(&:last)
+    _, lines = affected("#{text}total = 1\n", call("count", 7, ["::Array#count"]))
+    assert_equal [1, 7, 8, 9, 11, 12], lines.map(&:last).sort
   end
 
   def test_a_module_mixed_in_while_the_code_runs_answers_for_any_class
@@ -281,6 +300,10 @@ class ReplacedCallsTest < Minitest::Test
       source = "class Box\n  def go(n)\n    #{code}\n  end\nend\nclass Array\n  def #{name}(*) = 7\nend\n"
 
       assert_equal [["a.rb", 2]], affected(source).first.keys, code
+    end
+    ["`ls`", "%x(ls \#{n})"].each do |code|
+      assert_equal [["a.rb", 2]], affected("class Box\n  def go(n)\n    #{code}\n  end\n  def `(text) = 7\nend\n").first.keys, code
+      assert_empty affected("class Box\n  def go(n)\n    #{code}\n  end\nend\n").first, code
     end
   end
 end

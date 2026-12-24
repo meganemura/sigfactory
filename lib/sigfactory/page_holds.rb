@@ -4,11 +4,11 @@
 require "set"
 require_relative "class_tests"
 require_relative "duration_sums"
-require_relative "memo_ends"
+require_relative "ends/memo_ends"
 require_relative "next_values"
-require_relative "reassigned"
+require_relative "doubts/reassigned"
 require_relative "repeated_reads"
-require_relative "rest_keys"
+require_relative "doubts/rest_keys"
 
 module Sigfactory
   # What a template passes to the app's methods, as far as it can be
@@ -26,7 +26,9 @@ module Sigfactory
   # It knows Prism through the rules it asks, and nothing of Steep, Rails, or
   # files.
   class PageHolds
-    UNFOLLOWED = /::(?:Array|Hash|Set|Sigfactory)\b|\bself\b|\[/ #: Regexp
+    # A mark of the rounds alone (Workspace.current_hidden) names no such
+    # class: what a page passes with one is a value of the class beside it.
+    UNFOLLOWED = /::(?:Array|Hash|Set)\b|::Sigfactory\b(?!::_CurrentHeld_)|\bself\b|\[/ #: Regexp
 
     # @rbs @texts: Hash[String, String]
     # @rbs @pure: Set[String]

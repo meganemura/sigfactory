@@ -4,7 +4,7 @@ title: "The road · Chat 13: How far is it today?"
 
 ::: summary In this chat
 This chat shows in numbers how far sigfactory is today.
-Unless it says otherwise, a number was measured on 23 December 2026, at sigfactory's commit [91cb041](https://github.com/meganemura/sigfactory/commit/91cb041e9d0f3c01c6931b9a0ddc07824db2be7d).
+Unless it says otherwise, a number was measured on 24 December 2026 (Japan time), at sigfactory's commit [3a77dd4](https://github.com/meganemura/sigfactory/commit/3a77dd4da542f0a16a6f36ee28d4aa3affde90a3).
 :::
 
 ::: note
@@ -70,20 +70,20 @@ These numbers are with four switches on: types for your own code (`infer_types`)
 ::: pin
 | | CodeTriage | Lobsters | Writebook |
 | --- | ---: | ---: | ---: |
-| Names you can rename | 69% | 61% | 71% |
-| True findings | 30 | 26 | 14 |
-| False findings (outside tests) | 20 | 45 | 18 |
-| False findings (in tests) | 29 | 72 | 27 |
-| Findings with no verdict yet | 34 | 234 | 70 |
+| Names you can rename | 72% | 62% | 75% |
+| True findings | 38 | 44 | 14 |
+| False findings (outside tests) | 12 | 31 | 11 |
+| False findings (in tests) | 0 | 5 | 4 |
+| Findings with no verdict yet | 30 | 49 | 10 |
 :::
 
 **Haru**: The percentage counts only names that you are free to change. Names that Ruby or Rails decides, such as `initialize`, are not in it.
 
 ::: note
-Some of the names you can rename still leave something for a person to look at, such as "the same word is in a string here". On Lobsters, that is 159 of the 394 names.
+Some of the names you can rename still leave something for a person to look at, such as "the same word is in a string here". On Lobsters, that is 159 of the 395 names.
 :::
 
-**Sora**: There are more false findings than true ones!
+**Sora**: That is a lot of false findings. On Writebook there are more of them than true ones.
 
 **Haru**: Yes. We read the code for each finding and sort it, so we see the bad part too.
 
@@ -92,7 +92,7 @@ Some of the names you can rename still leave something for a person to look at, 
 **Haru**: Either we read it and could not decide, or we have not read it yet. If we counted those as true, the numbers would look better than they are.
 
 ::: note
-There are also findings that ask you to write a type somewhere: 34 on CodeTriage, 62 on Lobsters, and 12 on Writebook.
+There are also findings that ask you to write a type somewhere: 26 on CodeTriage, 60 on Lobsters, and 10 on Writebook.
 :::
 
 **Sora**: What do the true ones look like?
@@ -109,22 +109,24 @@ There are also findings that ask you to write a type somewhere: 34 on CodeTriage
 ::: pin
 | | CodeTriage | Lobsters | Writebook |
 | --- | ---: | ---: | ---: |
-| **With a type** | **28%** | **33%** | **26%** |
-| A class or the like | 149 | 368 | 168 |
-| Only an `interface` | 43 | 173 | 59 |
-| All places | 675 | 1,623 | 864 |
+| **With a type** | **59%** | **54%** | **64%** |
+| A class or the like | 282 | 548 | 399 |
+| Only an `interface` | 48 | 195 | 77 |
+| `void` | 66 | 138 | 86 |
+| All places | 670 | 1,621 | 882 |
 :::
 
-**Sora**: So about 3 in 10 have a type.
+**Sora**: So about six in ten have a type.
 
 **Haru**: Yes. The nearer to 100%, the better. The rest is still `untyped`.
 
-**Haru**: The `interface` ones come from the experiment of chat 9. They do not tell us a class, so the table has a line for them.
+**Haru**: The `interface` ones are from chat 9. They do not tell us a class, so the table has a line for them.
+`void` marks a method whose result nobody uses ([extra 2 on RBS](anything.md)). It has a line of its own too.
 
 **Haru**: We aim for 100%, but only with types that are true. Types written only to raise the number would mean nothing.
 
 ::: note
-This table was measured on 23 December 2026, at sigfactory's commit [74c7dff](https://github.com/meganemura/sigfactory/commit/74c7dff2590c0eef37e51995ef9bc477c3650f73), with `infer_types` and the experiment of chat 9 on. Methods that Rails makes, such as the ones for columns, are not in it.
+This table was measured on the same day, at sigfactory's commit [73dae12](https://github.com/meganemura/sigfactory/commit/73dae1239ea3cb97e81527778fc0368e475605c7), with `infer_types` on. "A class or the like" also counts an argument that can be anything (`top`). Methods that Rails makes, such as the ones for columns, are not in it.
 :::
 
 ::: unpin
@@ -134,7 +136,7 @@ This table was measured on 23 December 2026, at sigfactory's commit [74c7dff](ht
 
 **Sora**: So can I put it in my app?
 
-**Haru**: With all four switches off, it prints 71, 182, and 24 lines for the three apps.
+**Haru**: With all four switches off, it prints 75, 161, and 16 lines for the three apps.
 By default, the switches for views and migrations are on, so what you would see is a little different.
 We did not sort those into true and false. But expect false ones among them.
 
@@ -151,7 +153,7 @@ Without `scarp`, or with more files to check, it takes longer.
 
 **Sora**: What about the proofs?
 
-**Haru**: The RBS of the sample shop app has 12,263 methods.
+**Haru**: These numbers alone are from 23 December ([91cb041](https://github.com/meganemura/sigfactory/commit/91cb041e9d0f3c01c6931b9a0ddc07824db2be7d)). The RBS of the sample shop app has 12,263 methods.
 
 **Sora**: For a small sample?
 
@@ -173,10 +175,10 @@ is missing
 
 ::: summary What Sora learned
 - The goals are 0 false findings, 90% of the names safe to rename, and a true type in as many places as possible, toward 100%.
-- Today 6 or 7 names in 10 can be renamed. There are still more false findings than true ones.
+- Today 62% to 75% of the names can be renamed. Some findings are still false.
 - If you want to use it, try it on your own machine first. Most findings about old code go into the baseline.
 :::
 
-**Sora**: What will you do about the other 3 or 4 in 10?
+**Sora**: What will you do about the names that you cannot rename?
 
 **Haru**: [The last chat](the-road.md) shows the road from here.

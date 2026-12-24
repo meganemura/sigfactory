@@ -2,11 +2,11 @@
 # rbs_inline: enabled
 
 require "prism"
-require_relative "asserted"
+require_relative "checker/asserted"
 require_relative "needs"
 require_relative "parameters"
 require_relative "results"
-require_relative "templates"
+require_relative "checker/templates"
 
 module Sigfactory
   # The type of the default of a parameter that is no literal, as in
@@ -20,9 +20,14 @@ module Sigfactory
   # holds nothing else gives the expression the same names. What could tell the
   # two apart is left out: a local (another parameter), a block that the
   # method takes, `super`, an instance variable, which a call from
-  # `initialize` may read before its write, and a def that stands in a block or
-  # in another def. The page is read like a template's (PageHolds), so a value that the
+  # `initialize` may read before its write, and a def that stands in another
+  # def. The page is read like a template's (PageHolds), so a value that the
   # checker may be wrong about, a list, a hash, and `self` have no type.
+  #
+  # A def in a block, as in a concern's `class_methods do`, is a method of an
+  # object that the text does not say. Ruby still finds a constant by the
+  # classes that the text stands in, so such a default has a type where it asks
+  # nothing of self, as `Current.user` does.
   #
   # A parameter still takes the default only where a call leaves it out, and
   # its type is the union with what the other calls pass.
@@ -110,25 +115,30 @@ module Sigfactory
     #: (Prism::Node) -> Array[[Array[Prism::ClassNode | Prism::ModuleNode], bool, Prism::Node]]
     def defaults(tree)
       found = [] #: Array[[Array[Prism::ClassNode | Prism::ModuleNode], bool, Prism::Node]]
-      queue = [[tree, [], false]] #: Array[[Prism::Node, Array[Prism::ClassNode | Prism::ModuleNode], bool]]
-      while (node, around, singleton = queue.shift)
+      queue = [[tree, [], false, false]] #: Array[[Prism::Node, Array[Prism::ClassNode | Prism::ModuleNode], bool, bool]]
+      while (node, around, singleton, blocked = queue.shift)
         case node
         when Prism::ClassNode, Prism::ModuleNode
           around += [node]
           singleton = false
+          blocked = false
         when Prism::SingletonClassNode
           next unless node.expression.is_a?(Prism::SelfNode) && !singleton
 
           singleton = true
-        when Prism::BlockNode, Prism::LambdaNode then next
+        when Prism::BlockNode, Prism::LambdaNode then blocked = true
         when Prism::DefNode
           own = node.receiver
           next if around.empty? || !(own.nil? || (own.is_a?(Prism::SelfNode) && !singleton))
 
-          Parameters.optional(node).each { |_, value| found << [around, singleton || !own.nil?, value] if Parameters.literal(value).nil? && alone?(value) }
+          Parameters.optional(node).each do |_, value|
+            next unless Parameters.literal(value).nil? && alone?(value) && !(blocked && of_self?(value))
+
+            found << [around, !blocked && (singleton || !own.nil?), value]
+          end
           next
         end
-        node.compact_child_nodes.each { queue << [_1, around, singleton] }
+        node.compact_child_nodes.each { queue << [_1, around, singleton, blocked] }
       end
       found
     end
@@ -147,6 +157,19 @@ module Sigfactory
         node.compact_child_nodes.each { nodes << [_1, bound] }
       end
       true
+    end
+
+    # Whether the expression reads self, by its name or by a call on it.
+    # @rbs value: Prism::Node
+    #: (Prism::Node) -> bool
+    def of_self?(value)
+      nodes = [value] #: Array[Prism::Node]
+      nodes.each do |node|
+        return true if node.is_a?(Prism::SelfNode) || (node.is_a?(Prism::CallNode) && node.receiver.nil?)
+
+        nodes.concat(node.compact_child_nodes)
+      end
+      false
     end
 
     # The text of a heredoc stands apart from the expression.

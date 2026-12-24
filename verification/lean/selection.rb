@@ -35,7 +35,10 @@ module VerifiedGeneration
   def keys_definition(name, keys) = list_definition(name, "String", keys.map(&:to_json))
 
   class Observed < Sigfactory::Signatures::Writer
-    attr_reader :members, :answers, :rounds, :result
+    attr_reader :members, :rounds, :result
+
+    # The Writer keeps rows of its own under @answers.
+    def answers = @observed_answers
 
     def initialize(facts, declarations, outlines, contracts, written: {}, calls: nil)
       @writes = written
@@ -70,7 +73,7 @@ module VerifiedGeneration
       @contract_of = standing.flat_map { |stood| stood.contract.typed.map { [_1.object_id, stood.contract] } }.to_h
       @decisions = {}
       @members = standing.flat_map { _1.contract.typed }
-      @answers = answers || []
+      @observed_answers = answers || []
       @rounds = []
       @result = super
       @decisions.freeze
@@ -185,7 +188,7 @@ module VerifiedGeneration
       # row can name a method of Ruby's own (core) and not be closed.
       calls = member.closed || member.answered_by ? member.calls : []
       names = [*(member.name if member.closed), *(calls + member.core).map { _1.split("#", 2).last }, *("new" if member.closed && member.makes.any?)]
-      shape = nil if names.any? { @written.key?("##{_1}") }
+      shape = nil if names.any? { @written.key?(Sigfactory::Signatures.call_key(member, _1)) }
       # And of a method whose value a row gives on, or that loads its content.
       shape = nil if member.kept_names.any? { @written.key?("def #{_1}") || late(member.owner, false, _1) }
       shape = nil if member.calls.include?(Sigfactory::Signatures::CONTENT_READER) && @written.key?(Sigfactory::Signatures::CONTENT_LOADER)
@@ -508,7 +511,9 @@ module VerifiedGeneration
     rows = keys.map do |key, members|
       owner, name = members.first.owner, members.first.name
       deps = members.flat_map do |member|
-        member.by.map do |dep|
+        # A method that the app answered for on the class it is called on
+        # needs no type of its own (Contracts.withdrawn).
+        member.by.reject { Sigfactory::Contracts.asked_there?(member, _1) }.map do |dep|
           keys.key?(dep) ? dep : answered.fetch([member.owner, dep], dep)
         end
       end

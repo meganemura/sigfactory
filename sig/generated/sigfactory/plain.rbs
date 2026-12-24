@@ -33,6 +33,13 @@ module Sigfactory
     # : (String?) -> Hash[String, bool]
     def self.switches: (String?) -> Hash[String, bool]
 
+    # The switches that the config's own statements set to true or false as
+    # written, for a caller that asks the booted app after: one that is set in
+    # another way is left out.
+    # @rbs text: String?
+    # : (String?) -> Hash[Symbol, bool]
+    def self.written: (String?) -> Hash[Symbol, bool]
+
     # The premises config/sigfactory.rb says do not hold in the app, each
     # with its line: the sentences of `Sigfactory.does_not_hold`, which a
     # person copies from `sigfactory assumed`. A sentence must be written
