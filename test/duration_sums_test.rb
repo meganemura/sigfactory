@@ -82,6 +82,20 @@ class DurationSumsTest < Minitest::Test
     assert_equal %w[port host], given.([], "v.port, v.host = *lengths, 1.hour")
     assert_empty given.([], "v.version, v.start = 2, 1.minute.ago")
     assert_empty given.([], "v.port, rest = 1, 2")
+    # The value may stand on another line, or under a name.
+    assert_equal %w[port], given.([], "v.port, rest =\n  1.hour,\n  2")
+    assert_equal %w[port], given.([], "wait = 1.hour\nother = wait\nv.port, rest = other, 2")
+    assert_equal %w[port], given.([], "def wait = 1.hour\nv.port, rest = wait, 2")
+    assert_empty given.([], "1.hour\nself.port, self.host = name.split(\":\")")
+    # An addition, a loop, and a send give the checker no call of the writer.
+    assert_equal %w[port], given.([], "v.port += 1.hour")
+    assert_equal %w[port], given.([], "v.port ||= 1.hour")
+    assert_empty given.([], "1.hour\nv.port += 1")
+    assert_empty given.([], "1.hour\nv.port += other")
+    assert_equal %w[port], given.([], "for v.port in [1.hour] do v.start end")
+    assert_equal %w[port], given.([], "v.public_send(:port=, 1.hour)")
+    assert_empty given.([], "v.public_send(:port=, 1)\n1.hour")
+    assert_equal %w[port], given.([call("bump", "::Line", LENGTH, reached: ["::Line#bump"])], "class Line\n  def bump(by)\n    v.port += by\n  end\nend")
     ["alias limit open_timeout\nalias wait limit", "alias_method :limit, :open_timeout\nalias_method \"wait\", \"limit\""].each { assert_equal %w[open_timeout limit wait], given.([write], _1) }
     assert_equal %w[open_timeout http_open_timeout], given.([write], "delegate :port, :open_timeout, to: :http, prefix: true")
     assert_equal %w[open_timeout net_open_timeout], given.([write], "delegate :open_timeout, to: :http, prefix: :net")

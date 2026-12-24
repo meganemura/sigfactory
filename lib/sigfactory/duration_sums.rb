@@ -62,6 +62,13 @@ module Sigfactory
     COUNTED = (WHOLE | %w[Float Rational nil]).freeze #: Set[String]
     LETTER = /\A[A-Z]\w*\(\d+\)\z/ #: Regexp
 
+    # The calls that write by a name that the text gives.
+    SENDS = %i[public_send send __send__ try try!].to_set.freeze #: Set[Symbol]
+    # A text that makes a length of time.
+    UNITS = /\.(?:second|minute|hour|day|week|fortnight|month|year)s?\b|\bDuration\b/ #: Regexp
+
+    UNIT = /\A(?:second|minute|hour|day|week|fortnight|month|year)s?\z/ #: Regexp
+
     WRITER = /\A([a-z_]\w*)=\z/ #: Regexp
 
     NO_OVERLOAD = /\ACannot find compatible overloading of method `([^`]+)` of type `(.+)`/ #: Regexp
@@ -141,7 +148,8 @@ module Sigfactory
 
     # The readers that give a Duration where the signatures of a library say
     # a number, since code writes one there: `http.open_timeout = 5.seconds`,
-    # or the same in a multiple write. An alias, or a delegate with a prefix,
+    # or the same in a multiple write, an addition, a loop, or a send, for
+    # which the checker gives no call. An alias, or a delegate with a prefix,
     # gives the value under another name.
     # @rbs calls: Array[Parameters::Call]
     # @rbs texts: Hash[String, String]
@@ -149,9 +157,16 @@ module Sigfactory
     #: (Array[Parameters::Call], Hash[String, String], library: ^(String) -> bool) -> Set[String]
     def self.given(calls, texts, library:)
       names = calls.filter_map { |call| call.name[WRITER, 1] if why(call, false, library) }.to_set #: Set[String]
-      several = texts.each_value.select { |text| text.match?(/\.\w+\s*,.*=.*\.(?:second|minute|hour|day|week|fortnight|month|year)s?\b/) }
-      several.each do |text|
-        nodes_of(text).each { |node| names.merge(written(node)) if node.is_a?(Prism::MultiWriteNode) }
+      nodes = texts.each_value.select { _1.match?(UNITS) }.flat_map { nodes_of(_1) }
+      handed = calls.filter_map { |call| call.name if call.arguments.any? { _1.last.to_s.include?(DURATION) } }.to_set #: Set[String]
+      defs = handed.empty? ? [] : texts.each_value.flat_map { nodes_of(_1) }.filter_map { _1 if _1.is_a?(Prism::DefNode) && handed.include?(_1.name.to_s) } #: Array[Prism::DefNode]
+      held = holders(nodes, defs)
+      # A text with neither a length nor a name that holds one writes none.
+      word = /\b(?:#{held.map { Regexp.escape(_1) }.join("|")})\b/ if held.any?
+      texts.each_value do |text|
+        next unless text.match?(UNITS) || (word && text.match?(word))
+
+        nodes_of(text).each { names.merge(written(_1, held)) }
       end
       return names if names.empty?
 
@@ -164,21 +179,92 @@ module Sigfactory
       end
     end
 
-    # The readers whose value a multiple write may make a Duration. A value
-    # written out as a literal is none, and so is a time that a Duration gives.
-    # @rbs node: Prism::MultiWriteNode
-    #: (Prism::MultiWriteNode) -> Array[String]
-    def self.written(node)
-      value = node.value
-      values = value.elements if value.is_a?(Prism::ArrayNode) && value.elements.none?(Prism::SplatNode)
-      node.lefts.each_with_index.filter_map do |target, at|
-        next unless target.is_a?(Prism::CallTargetNode)
+    # The readers whose value a write with no call of the writer may make a
+    # Duration. A value written out as a literal is none, and so is a time
+    # that a Duration gives. Any other counts where a unit, or a name that
+    # holds a length, stands in the value.
+    # @rbs node: Prism::Node
+    # @rbs held: Set[String] -- the names that hold a length (holders)
+    #: (Prism::Node, Set[String]) -> Array[String]
+    def self.written(node, held)
+      case node
+      when Prism::MultiWriteNode
+        value = node.value
+        return [] unless length?(value, held)
 
-        given = values&.fetch(at, nil)
-        target.name.to_s[WRITER, 1] unless given && plain?(given)
+        values = value.elements if value.is_a?(Prism::ArrayNode) && value.elements.none?(Prism::SplatNode)
+        node.lefts.each_with_index.flat_map { |target, at| values && ((given = values[at]).nil? || plain?(given)) ? [] : targets(target) } +
+          [node.rest, *node.rights].compact.flat_map { targets(_1) }
+      when Prism::CallOperatorWriteNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode then length?(node.value, held) ? [node.read_name.to_s] : []
+      when Prism::ForNode then length?(node.collection, held) ? targets(node.index) : []
+      when Prism::CallNode
+        name, given = node.arguments&.arguments
+        return [] unless SENDS.include?(node.name) && (name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode))
+
+        given && length?(given, held) ? [name.unescaped[WRITER, 1]].compact : []
+      else []
       end
     end
     private_class_method :written
+
+    # The readers of what a target writes, in a target inside of it too.
+    # @rbs target: Prism::Node
+    #: (Prism::Node) -> Array[String]
+    def self.targets(target)
+      case target
+      when Prism::CallTargetNode then [target.name.to_s[WRITER, 1]].compact
+      when Prism::MultiTargetNode then [*target.lefts, target.rest, *target.rights].compact.flat_map { targets(_1) }
+      when Prism::SplatNode then target.expression ? targets(target.expression) : []
+      else []
+      end
+    end
+    private_class_method :targets
+
+    # Whether a value may be a length of time, or hold one: it is written
+    # with a unit somewhere, or with a name that holds one.
+    # @rbs node: Prism::Node
+    # @rbs held: Set[String]
+    #: (Prism::Node, Set[String]) -> bool
+    def self.length?(node, held)
+      return false if plain?(node)
+
+      under(node).any? do |part|
+        case part
+        when Prism::CallNode then (part.receiver && part.arguments.nil? && UNIT.match?(part.name.to_s)) || held.include?(part.name.to_s)
+        when Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode, Prism::ClassVariableReadNode, Prism::GlobalVariableReadNode, Prism::ConstantReadNode, Prism::ConstantPathNode
+          %w[Duration].include?(part.name.to_s) || held.include?(part.name.to_s)
+        else false
+        end
+      end
+    end
+    private_class_method :length?
+
+    # The variables, the constants, and the methods that a text gives a
+    # value written with a unit, by name, and the parameters of a method
+    # that a call hands a Duration.
+    # @rbs nodes: Array[Prism::Node]
+    # @rbs handed: Array[Prism::DefNode]
+    #: (Array[Prism::Node], Array[Prism::DefNode]) -> Set[String]
+    def self.holders(nodes, handed)
+      given = nodes.filter_map do |node|
+        case node
+        when Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode, Prism::ClassVariableWriteNode, Prism::GlobalVariableWriteNode, Prism::ConstantWriteNode,
+             Prism::LocalVariableOrWriteNode, Prism::InstanceVariableOrWriteNode, Prism::OptionalParameterNode, Prism::OptionalKeywordParameterNode then [node.name.to_s, node.value]
+        when Prism::DefNode
+          body = node.body
+          [node.name.to_s, body] if body
+        end
+      end #: Array[[String, Prism::Node]]
+      parameters = handed.flat_map { (all = _1.parameters) ? under(all) : [] } #: Array[untyped]
+      held = parameters.filter_map { _1.name&.to_s if _1.respond_to?(:name) }.to_set #: Set[String]
+      loop do
+        more = given.filter_map { |name, value| name if !held.include?(name) && length?(value, held) }
+        return held if more.empty?
+
+        held.merge(more)
+      end
+    end
+    private_class_method :holders
 
     # @rbs node: Prism::Node
     #: (Prism::Node) -> bool
@@ -231,12 +317,17 @@ module Sigfactory
 
     # @rbs text: String
     #: (String) -> Array[Prism::Node]
-    def self.nodes_of(text)
-      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+    def self.nodes_of(text) = under(Prism.parse(text).value)
+    private_class_method :nodes_of
+
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Array[Prism::Node]
+    def self.under(node)
+      nodes = [node] #: Array[Prism::Node]
       nodes.each { nodes.concat(_1.compact_child_nodes) }
       nodes
     end
-    private_class_method :nodes_of
+    private_class_method :under
 
     # Why the value of the call may be of another class than the checker says,
     # or nil.
