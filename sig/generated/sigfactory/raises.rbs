@@ -57,6 +57,18 @@ module Sigfactory
     # : (String) -> Array[Prism::ProgramNode]
     def self.trees: (String) -> Array[Prism::ProgramNode]
 
+    # Whether a parse took the apostrophe of a word, as in `The document's
+    # name must include a letter`, for the start of a string: nothing ends
+    # it, and what a contraction or a possessive ends with stands after it.
+    # : (Prism::Node) -> bool
+    def self.apostrophe?: (Prism::Node) -> bool
+
+    # Whether a string is a sentence and no code, not even a part of some:
+    # two words stand side by side where Ruby takes one, as in `does not
+    # include orders of the shop`.
+    # : (String) -> bool
+    def self.sentence?: (String) -> bool
+
     # The settings of Rails that take :raise as a word of their own, by the
     # reader of `config` and the writer. Rails compares the value and writes
     # no method from it.
@@ -107,6 +119,10 @@ module Sigfactory
     # text need not show.
     # : (Prism::Node) -> bool
     def self.sets_constants?: (Prism::Node) -> bool
+
+    # Whether a text runs such code anywhere.
+    # : (Prism::Node) -> bool
+    def self.runs?: (Prism::Node) -> bool
 
     # Whether a node may run code that no literal gives, as `eval(code)`
     # does, or hands on one of the calls that do.
@@ -161,6 +177,10 @@ module Sigfactory
     # of one: a module of `import_methods` lends the bodies of its methods.
     LENDERS: Array[Symbol]
 
+    # The calls that give a refinement, the one object that answers
+    # import_methods.
+    REFINERS: Array[String]
+
     # Those that hand a method out as an object, which `bind` runs on any.
     HANDS_OUT: Array[Symbol]
 
@@ -195,10 +215,18 @@ module Sigfactory
     # : (Prism::CallNode) -> Array[Prism::Node]
     def self.matchers_in: (Prism::CallNode) -> Array[Prism::Node]
 
+    # Whether a text may hold a refinement. Where none does, a name that
+    # fits import_methods, as `:"import_#{reason}"` does, lends nothing.
+    # @rbs trees: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> bool
+    def self.refines?: (Array[Prism::Node]) -> bool
+
     # Whether a node hands on a method as an object, or spells the name of a
     # call that lends a module's methods, for a send to take.
-    # : (Prism::Node) -> bool
-    def self.hands_out?: (Prism::Node) -> bool
+    # @rbs node: Prism::Node
+    # @rbs lenders: Array[Symbol] -- those of LENDERS that an object of the texts may answer
+    # : (Prism::Node, Array[Symbol]) -> bool
+    def self.hands_out?: (Prism::Node, Array[Symbol]) -> bool
 
     # Values that are no module.
     NO_MODULE: Array[singleton(Prism::Node)]

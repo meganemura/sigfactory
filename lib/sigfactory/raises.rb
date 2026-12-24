@@ -64,12 +64,30 @@ module Sigfactory
         nodes = [tree] #: Array[Prism::Node]
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
-          code = Outline.code(node)
+          code = Outline.code(node) unless apostrophe?(node)
           found << Prism.parse(code).value if code&.match?(/\W/)
         end
       end
     end
     private_class_method :trees
+
+    # Whether a parse took the apostrophe of a word, as in `The document's
+    # name must include a letter`, for the start of a string: nothing ends
+    # it, and what a contraction or a possessive ends with stands after it.
+    #: (Prism::Node) -> bool
+    def self.apostrophe?(node)
+      node.is_a?(Prism::StringNode) && node.opening == "'" && node.closing.to_s.empty? && node.content.match?(/\A(?:s|t|d|m|re|ll|ve)\b/)
+    end
+    private_class_method :apostrophe?
+
+    # Whether a string is a sentence and no code, not even a part of some:
+    # two words stand side by side where Ruby takes one, as in `sorts 2
+    # orders and does include them`.
+    #: (String) -> bool
+    def self.sentence?(text)
+      Prism.parse(text).errors.any? { _1.type == :expect_eol_after_statement && _1.message.start_with?("unexpected local variable or method") }
+    end
+    private_class_method :sentence?
 
     # The settings of Rails that take :raise as a word of their own, by the
     # reader of `config` and the writer. Rails compares the value and writes
@@ -179,6 +197,17 @@ module Sigfactory
     def self.sets_constants?(node) = (node.is_a?(Prism::CallNode) && node.name == :const_set) || names?(node, "const_set")
     private_class_method :sets_constants?
 
+    # Whether a text runs such code anywhere.
+    #: (Prism::Node) -> bool
+    def self.runs?(tree)
+      nodes = [tree] #: Array[Prism::Node]
+      nodes.any? do |node|
+        nodes.concat(node.compact_child_nodes)
+        runs_unread?(node)
+      end
+    end
+    private_class_method :runs?
+
     # Whether a node may run code that no literal gives, as `eval(code)`
     # does, or hands on one of the calls that do.
     #: (Prism::Node) -> bool
@@ -271,6 +300,9 @@ module Sigfactory
     # The calls that give an object the methods of a module, beside the send
     # of one: a module of `import_methods` lends the bodies of its methods.
     LENDERS = (ClosedWorld::MIXERS + %i[import_methods]).freeze #: Array[Symbol]
+    # The calls that give a refinement, the one object that answers
+    # import_methods.
+    REFINERS = %w[refine refinements used_refinements].freeze #: Array[String]
     # Those that hand a method out as an object, which `bind` runs on any.
     HANDS_OUT = %i[instance_method public_instance_method].freeze #: Array[Symbol]
     # The blocks that run on a class that takes a concern in, which the
@@ -295,11 +327,15 @@ module Sigfactory
       later = {} #: Hash[String, Array[Prism::Node]]
       # The code of a string runs in a class its text does not show.
       trees = texts.each_value.flat_map { |text| trees(text).each_with_index.map { |tree, i| [tree, i.zero? ? "" : nil] } } #: Array[[Prism::Node, String?]]
+      # Where the texts run no code but what a literal spells, a string that
+      # Ruby cannot read as code is run by none of them.
+      trees = trees.reject { |tree, top| top.nil? && sentence?(tree.slice) } unless trees.any? { |tree, _| runs?(tree) }
+      lenders = refines?(trees.map(&:first)) ? LENDERS : LENDERS - %i[import_methods]
       trees.each do |tree, top|
         matchers = Set.new.compare_by_identity #: Set[Prism::Node]
         queue = [[tree, top]] #: Array[[Prism::Node, String?]]
         queue.each do |node, body|
-          return nil if hands_out?(node)
+          return nil if hands_out?(node, lenders)
 
           matchers.merge(matchers_in(node)) if node.is_a?(Prism::CallNode)
           if node.is_a?(Prism::CallNode) && body && body != "" && node.receiver.nil? && CONCERNS.include?(node.name) && (block = node.block)
@@ -362,15 +398,30 @@ module Sigfactory
     end
     private_class_method :matchers_in
 
+    # Whether a text may hold a refinement. Where none does, a name that
+    # fits import_methods, as `:"import_#{reason}"` does, lends nothing.
+    # @rbs trees: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> bool
+    def self.refines?(trees)
+      nodes = trees.dup
+      nodes.any? do |node|
+        nodes.concat(node.compact_child_nodes)
+        REFINERS.any? { |name| (node.is_a?(Prism::CallNode) && node.name.to_s == name) || names?(node, name) }
+      end
+    end
+    private_class_method :refines?
+
     # Whether a node hands on a method as an object, or spells the name of a
     # call that lends a module's methods, for a send to take.
-    #: (Prism::Node) -> bool
-    def self.hands_out?(node)
+    # @rbs node: Prism::Node
+    # @rbs lenders: Array[Symbol] -- those of LENDERS that an object of the texts may answer
+    #: (Prism::Node, Array[Symbol]) -> bool
+    def self.hands_out?(node, lenders)
       return HANDS_OUT.include?(node.name) if node.is_a?(Prism::CallNode)
       return false unless node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode) || node.is_a?(Prism::InterpolatedStringNode) || node.is_a?(Prism::InterpolatedSymbolNode)
 
       said = Conversions.pattern(node).gsub(Conversions::COMPUTED, ".*")
-      said.match?(/[a-z]{2}/) && (LENDERS + HANDS_OUT).any? { _1.to_s.match?(/\A#{said}\z/m) }
+      said.match?(/[a-z]{2}/) && (lenders + HANDS_OUT).any? { _1.to_s.match?(/\A#{said}\z/m) }
     end
     private_class_method :hands_out?
 
