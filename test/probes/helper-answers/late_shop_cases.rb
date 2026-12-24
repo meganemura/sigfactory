@@ -6,7 +6,7 @@ OTHER = ->(key) { { "app/helpers/hl_other#{key}_helper.rb" => "module HlOther#{k
 LATE = lambda do |key, body, more = {}|
   { "app/helpers/hl_word#{key}_helper.rb" => "module HlWord#{key}Helper\n  def hl_word#{key} = \"a\"\nend\n",
     "app/helpers/hl_ask#{key}_helper.rb" => "module HlAsk#{key}Helper\n  def hl_ask#{key} = hl_word#{key}\nend\n",
-    "app/mailers/hl_late#{key}_mailer.rb" => "class HlLate#{key}Mailer < ActionMailer::Base\n  helper HlAsk#{key}Helper\n#{body}end\n" }.merge(more)
+    "app/mailers/hl_late#{key}_mailer.rb" => "class HlLate#{key}Mailer < ActionMailer::Base\n  helper :hl_ask#{key}\n#{body}end\n" }.merge(more)
 end
 SHOP = { "write" => [
   LATE.(1, "  def self.open_up = helper_method(:hl_word1)\n  def hl_word1 = 1\n"),
