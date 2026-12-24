@@ -164,9 +164,10 @@ module Sigfactory
       mention = /\b(?:#{Regexp.union("CurrentAttributes", *last.keys)})\b/
       # In a string, the name that code may stand around: a word after it
       # that no code has there makes it prose ("Current password"). The name
-      # alone gives the class at most, and a call on that has no type.
+      # alone, as a page writes it on a line of its own, gives the class at
+      # most, and a call on that has no type.
       hooks = hooks(texts)
-      coded = /(?!\A(?:::)?\w+\z)\b(#{Regexp.union("CurrentAttributes", *last.keys)})\b(?! +(?!(?:if|unless|and|or|then|while|until|do|rescue|in)\b)\w)/
+      coded = /\b(#{Regexp.union("CurrentAttributes", *last.keys)})\b(?! +(?!(?:if|unless|and|or|then|while|until|do|rescue|in)\b)\w)/
       texts.each do |path, text|
         next unless text.match?(mention)
 
@@ -177,7 +178,10 @@ module Sigfactory
           name = node.name.to_s if node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
           at = "line #{node.location.start_line} of #{path}"
           if node.is_a?(Prism::StringNode) || node.is_a?(Prism::XStringNode)
-            node.unescaped.scrub.scan(coded).flatten.uniq.each do |said|
+            code = node.unescaped.scrub
+            next if code.match?(/\A\s*(?:::)?\w+\s*\z/)
+
+            code.scan(coded).flatten.uniq.each do |said|
               last.fetch(said.to_s, known.keys).each { found[_1] ||= "the string at #{at} names #{said}, and may be run as code" }
             end
           end

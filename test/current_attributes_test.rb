@@ -98,13 +98,13 @@ class CurrentAttributesTest < Minitest::Test
   def test_what_may_reach_the_one_instance_opens_the_class
     head = "class Current < ActiveSupport::CurrentAttributes\n  attribute :shopper\n"
     loose = ->(**texts) { C.loose(texts.transform_keys(&:to_s), { "Current" => Set["shopper", "shopper=", "shop"] })["Current"] }
-    ["Current.shopper", "Current.shopper = 1", "Current.set(shopper: 1) { go }", "Current.shop", "Current.reset", "Current::LIMIT", "\"Current\"", "\"Current password\"",
+    ["Current.shopper", "Current.shopper = 1", "Current.set(shopper: 1) { go }", "Current.shop", "Current.reset", "Current::LIMIT", "\"Current\"", "keep(\"\n        Current\n      \")", "\"Current password\"",
      "if late\n  Current.reset\nend", "Current.after_reset { self.shopper = 1 }", "Current.resets { Time.zone = nil }", "def go\n  Current.reset\n  1\nend",
      "ActiveStorage::Current.set(url_options: {}) { go }", "ActiveSupport::CurrentAttributes.reset_all"].each { |line| assert_nil loose.(a: line), line }
     ["Current.shopper ||= 1", "Current.shopper &&= 1", "Current.shopper += 1", "Current.shopper, one = 1, 2", "Current.instance", "Current.attributes", "keep(Current)", "one = Current", "Current.reset[:shopper] = 1", "one = Current.reset", "Current.class_eval { attribute :shopper, default: 1 }", "Current.prepend(Loud)",
      "Current.define_method(\"shop\#{1}\") { 1 }", "class Low < Current\nend", "[Current].each { _1.instance }", "Current.send(:shopper)", "Current.stubs(:shopper)", "Current.set(shopper: 1, &:instance)", "Current.shopper(&Current)",
      "ActiveSupport::CurrentAttributes.descendants.each { go(_1) }", "::Current.instance"].each { |line| assert_includes loose.(a: line).to_s, "line 1 of a", line }
-    ["eval(\"Current.shopper = 1\")", "eval(\"one = Current if late\")", "eval <<~CODE\n  Current.shopper = \#{one}\nCODE", "one = (Current.reset)", "def clean\n  Current.reset\nend", "one = if late\n  Current.reset\nend",
+    ["eval(\"Current.shopper = 1\")", "eval(\"\n  Current\n    .shopper = 1\n\")", "eval(\"one = Current if late\")", "eval <<~CODE\n  Current.shopper = \#{one}\nCODE", "one = (Current.reset)", "def clean\n  Current.reset\nend", "one = if late\n  Current.reset\nend",
      "go { Current.reset }", "one = begin\n  Current.reset\nrescue StandardError\n  1\nend"].each { |text| assert loose.(a: text), text }
     # A write in a page counts where the checker does not show its calls.
     # The value of a hook of the tests, which no code but the framework runs.
