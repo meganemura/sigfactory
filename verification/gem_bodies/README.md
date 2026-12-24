@@ -19,7 +19,7 @@ A name that starts with `control` is the same shape with no trap. A control that
 
 127 forms on sigfactory ebf77faf4, Ruby 3.4.10: the reader's type does not hold the value in 87, holds it in 32, and is untyped in 8. All controls hold. `sigfactory rbs` is wrong in two, `allocate` and `an ended branch wrote, then rescue`. In 30 of the 87 it writes a type that holds.
 
-With `BARE=1`, seven more forms are wrong, all by causes in the list below: a `break` value, a method that `initialize` calls before the write, `self.class.kind`, and class methods that a class below defines again.
+With `BARE=1`, five more forms are wrong, all by causes in the list below: a `break` value, a method that `initialize` calls before the write, `self.class.kind`, and class methods that a class below defines again.
 
 ## Conditions a build has to meet
 
