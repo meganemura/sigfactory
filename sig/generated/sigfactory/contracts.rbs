@@ -820,6 +820,22 @@ module Sigfactory
     # : (Array[Member], Array[Member]) -> Array[[Member, Member]]
     def self.withdrawn: (Array[Member], Array[Member]) -> Array[[ Member, Member ]]
 
+    # Of members that read through others (leaning), each whose own name is
+    # still kept and which reads through one whose name is not, with that one.
+    # @rbs leaning: Array[[Member, Array[Member]]]
+    # @rbs kept: Set[String]
+    # : (Array[[Member, Array[Member]]], Set[String]) -> Array[[Member, Member]]
+    def self.fallen: (Array[[ Member, Array[Member] ]], Set[String]) -> Array[[ Member, Member ]]
+
+    # The members of typed that read through another shipped member, each with
+    # the ones it reads through. It says nothing of which have a type so far,
+    # so a caller that drops members in rounds asks for it once: finding it
+    # took most of the time of a round.
+    # @rbs typed: Array[Member]
+    # @rbs members: Array[Member]
+    # : (Array[Member], Array[Member]) -> Array[[Member, Array[Member]]]
+    def self.leaning: (Array[Member], Array[Member]) -> Array[[ Member, Array[Member] ]]
+
     # Whether the booted app was asked for the method on the one class that
     # the member calls it on.
     # @rbs member: Member

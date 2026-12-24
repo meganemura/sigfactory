@@ -936,14 +936,38 @@ end
 # @rbs typed: Array[Member]
 # @rbs members: Array[Member]
 #: (Array[Member], Array[Member]) -> Array[[Member, Member]]
-def self.withdrawn(typed, members)
-  kept = typed.to_set(&:method_name)
+def self.withdrawn(typed, members) = fallen(leaning(typed, members), typed.to_set(&:method_name))
+
+# Of members that read through others (leaning), each whose own name is
+# still kept and which reads through one whose name is not, with that one.
+# @rbs leaning: Array[[Member, Array[Member]]]
+# @rbs kept: Set[String]
+#: (Array[[Member, Array[Member]]], Set[String]) -> Array[[Member, Member]]
+def self.fallen(leaning, kept)
+  leaning.filter_map do |member, others|
+    next unless kept.include?(member.method_name)
+
+    lost = others.find { !kept.include?(_1.method_name) } or next
+    [member, lost]
+  end
+end
+
+# The members of typed that read through another shipped member, each with
+# the ones it reads through. It says nothing of which have a type so far,
+# so a caller that drops members in rounds asks for it once: finding it
+# took most of the time of a round.
+# @rbs typed: Array[Member]
+# @rbs members: Array[Member]
+#: (Array[Member], Array[Member]) -> Array[[Member, Array[Member]]]
+def self.leaning(typed, members)
   shipped = members.to_h { [_1.method_name, _1] }
   answering = members.filter_map { (ancestor = _1.answered_by) && [[_1.owner, "#{ancestor}##{_1.name}"], _1] }.to_h
   typed.filter_map do |member|
-    lost = member.by.reject { asked_there?(member, _1) }.filter_map { shipped[_1] || answering[[member.owner, _1]] }
-                    .find { _1.method_name != member.method_name && !kept.include?(_1.method_name) } or next
-    [member, lost]
+    next if member.by.empty?
+
+    named = member.method_name
+    others = member.by.reject { asked_there?(member, _1) }.filter_map { shipped[_1] || answering[[member.owner, _1]] }.reject { _1.method_name == named }
+    [member, others] unless others.empty?
   end
 end
 
@@ -953,6 +977,8 @@ end
     # @rbs method: String
     #: (Member, String) -> bool
     def self.asked_there?(member, method)
+      return false if member.core.empty?
+
       name = method[/(?:::<<self)?#[^#]+\z/].to_s
       called = [member.core, member.by].map { |names| names.count { _1[/(?:::<<self)?#[^#]+\z/] == name } } #: Array[Integer]
       called.first.to_i.positive? && called.last == 1
