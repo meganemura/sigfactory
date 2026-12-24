@@ -1063,6 +1063,48 @@ module Sigfactory
       end
     end
 
+    # The last round's variables, where one whose type came a round late
+    # waits again (NO_WRITE_TYPED). `@copy` had no type while the method that
+    # its write calls had no result. Now the write has its type, but what
+    # `@user = @copy` gave was read before that, so it is untyped once more.
+    # Counting it would take the type of @user, and the one of `@copy` along
+    # in the round after, and so on for good. The write that a row's reason
+    # names says that it is such a one: it has a type by now, or it reads
+    # another such variable. A write that is untyped by itself keeps its
+    # variable untyped, and all that read it. In a round that changes nothing
+    # no row is such a one, so the rounds end where they would without this.
+    # @rbs rows: Array[Variable]
+    # @rbs assignments: Array[Assignment]
+    # @rbs reads: Array[[String, Integer, String, String]]
+    # @rbs related: Hash[String, Array[String]]
+    #: (Array[Variable], Array[Assignment], Array[[String, Integer, String, String]], Hash[String, Array[String]]) -> Array[Variable]
+    def self.waiting_rows(rows, assignments, reads, related)
+      reading = reading_of(reads)
+      cycles = cycles_of(assignments, reading)
+      writes = assignments.select { cycles.fetch(_1.name, Set.new).any? }.group_by(&:name)
+      blamed = {} #: Hash[Variable, Assignment]
+      rows.each do |row|
+        next if row.type || (reason = row.reason).nil?
+
+        write = writes.fetch(row.name, []).find { reason.start_with?("the value written at #{_1.path}:#{_1.line} is ") }
+        blamed[row] = write if write
+      end
+      late = blamed.select { |_, write| write_reason(write).nil? }.keys.to_set #: Set[Variable]
+      return rows if late.empty?
+
+      loop do
+        found = rows.map { late.include?(_1) ? _1.with(reason: NO_WRITE_TYPED) : _1 }
+        decisions = found.to_h { [[_1.owner, _1.name], _1] } #: Hash[[String, String], Variable]
+        more = blamed.keys.reject { late.include?(_1) }.select do |row|
+          write = [blamed.fetch(row)]
+          [[row.owner], [row.owner, *related.fetch(row.owner, [])]].all? { |owners| waiting(write, owners, reading, cycles, decisions).any? }
+        end
+        return found if more.empty?
+
+        late.merge(more)
+      end
+    end
+
     # The reason a variable of a cycle keeps while no write gets a type.
     NO_WRITE_TYPED = "no write was typed: each write reads a variable of its cycle that no write from outside the cycle types, so sigfactory leaves it untyped" #: String
 

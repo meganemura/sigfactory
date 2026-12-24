@@ -561,6 +561,68 @@ end
     assert_equal loop, R.variables([write("@x", "untyped", line: 9)], reads: [["app/models/parcel.rb", 9, "@x", "@x"]], before: loop)
   end
 
+  # `@copy = Parcel.find(@user.id)` may get its type a round late, when the
+  # method it calls had none yet. `@user = @copy` is then untyped a round
+  # later still, though @copy has its type by now, and may not take the type
+  # of @user, which would take the one of @copy along next, and so on.
+  def test_a_type_that_comes_a_round_late_does_not_take_the_cycle_along
+    reads = [["app/models/parcel.rb", 6, "@copy", "@user"], ["app/models/parcel.rb", 7, "@user", "@copy"]]
+    round = lambda do |user, copy, back, before|
+      writes = [write("@user", user, line: 5), write("@copy", copy, line: 6), write("@user", back, line: 7)]
+      R.variables(writes, reads: reads, before: R.waiting_rows(before, writes, reads, {}))
+    end
+    types = ->(rows) { rows.map(&:type) }
+    first = round.("::User", "untyped", "untyped", [])
+    late = round.("::User", "untyped", "untyped", first)
+    assert_equal [nil, "::User | nil"], types.(late)
+    assert_includes late.fetch(0).reason, "app/models/parcel.rb:6"
+    typed = round.("::User", "::User", "untyped", late)
+    assert_equal ["::User | nil", "::User | nil"], types.(typed)
+    settled = round.("::User", "::User", "::User | nil", typed)
+    assert_equal ["::User | nil", "::User | nil"], types.(settled)
+
+    # A write that stays untyped by itself takes both types, and they stay
+    # away: @user has a type again in no later round.
+    kept = round.("::User", "untyped", "untyped", late)
+    assert_equal [nil, nil], types.(kept)
+    assert_equal kept, round.("::User", "untyped", "untyped", kept)
+    assert_equal [nil, nil], types.(round.("untyped", "::User", "::User", kept))
+  end
+
+  # The rounds end where they would without waiting_rows: whatever a cycle
+  # of random writes settles at, a round without it changes nothing.
+  def test_waiting_rows_ends_where_the_plain_rounds_do
+    random = Random.new(7)
+    names = %w[@a @b @c]
+    ended = Array.new(400) do
+      writes = Array.new(random.rand(2..6)) { |line| [names.sample(random:), line + 1, names.sample(random:), random.rand(5)] }
+      reads = writes.filter_map { |name, line, read, kind| ["app/models/parcel.rb", line, name, read] if kind != 2 && kind != 3 }
+      # What the checker gives each write after a round: a type from outside,
+      # no type ever, or a type where what it reads has one
+      # (4: not even then).
+      check = lambda do |rows|
+        held = rows.to_h { [_1.name, _1.type] }
+        writes.map { |name, line, read, kind| write(name, { 0 => held[read] || "untyped", 1 => held[read] ? "::Integer" : "untyped", 2 => "::Integer", 3 => "::String", 4 => "untyped" }.fetch(kind), line:) }
+      end
+      rows = [] #: Array[R::Variable]
+      20.times do
+        given = check.(rows)
+        found = R.variables(given, reads:, before: R.waiting_rows(rows, given, reads, {}))
+        break if found.map { [_1.name, _1.type, _1.reason] } == rows.map { [_1.name, _1.type, _1.reason] }
+
+        rows = found
+      end
+      given = check.(rows)
+      next false unless R.variables(given, reads:, before: R.waiting_rows(rows, given, reads, {})) == rows
+
+      assert_equal rows.map(&:type), R.variables(given, reads:, before: rows).map(&:type), writes.inspect
+      # No write that waits for good hides a value that no type holds.
+      given.each { |one| next unless one.type != "untyped" && (type = rows.find { |row| row.name == one.name }.type); assert(one.type.split(" | ").all? { |part| type.split(" | ").include?(part) }, writes.inspect) }
+      true
+    end
+    assert_operator ended.count(true), :>, 390
+  end
+
   def test_a_round_that_changes_nothing_is_settled
     one = R::Decision.new(owner: OWNER, name: "weight", singleton: false, type: "::Integer", reason: nil, pure: false)
     two = R::Decision.new(owner: OWNER, name: "label", singleton: false, type: nil, reason: "why", pure: false)

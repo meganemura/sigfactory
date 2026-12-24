@@ -8098,6 +8098,15 @@ module Sigfactory
     #: (String) -> String
     def self.unmarked(text) = text.gsub(/%a\{pure\}\s+/, "")
 
+    # The text of a signature file with a `find` that takes a nil id. Rails
+    # raises RecordNotFound on it, so what `Story.find(comment.story_id)` gives
+    # is a Story also where the column may be nil. The checker refuses the
+    # call with the signatures as written, and gives a refused call no type,
+    # so only the rounds read it.
+    # @rbs text: String
+    #: (String) -> String
+    def self.finding_nil(text) = text.gsub(/^(\s*def (?:self\.)?find: \(\([^()]*)\) id\) -> /) { "#{$1} | nil) id) -> " }
+
     # The text of a signature file with what every value gives by a name
     # (EveryValue) on each method of the name that has no type. Whichever
     # body answers there was read for the answer, a library's as the app's.

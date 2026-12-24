@@ -676,6 +676,23 @@ module Sigfactory
     # : (Array[Assignment], Array[String], Hash[[String, Integer, String], Array[String]], Hash[String, Set[String]], Hash[[String, String], Variable]) -> Array[Assignment]
     def self.waiting: (Array[Assignment], Array[String], Hash[[ String, Integer, String ], Array[String]], Hash[String, Set[String]], Hash[[ String, String ], Variable]) -> Array[Assignment]
 
+    # The last round's variables, where one whose type came a round late
+    # waits again (NO_WRITE_TYPED). `@copy` had no type while the method that
+    # its write calls had no result. Now the write has its type, but what
+    # `@user = @copy` gave was read before that, so it is untyped once more.
+    # Counting it would take the type of @user, and the one of `@copy` along
+    # in the round after, and so on for good. The write that a row's reason
+    # names says that it is such a one: it has a type by now, or it reads
+    # another such variable. A write that is untyped by itself keeps its
+    # variable untyped, and all that read it. In a round that changes nothing
+    # no row is such a one, so the rounds end where they would without this.
+    # @rbs rows: Array[Variable]
+    # @rbs assignments: Array[Assignment]
+    # @rbs reads: Array[[String, Integer, String, String]]
+    # @rbs related: Hash[String, Array[String]]
+    # : (Array[Variable], Array[Assignment], Array[[String, Integer, String, String]], Hash[String, Array[String]]) -> Array[Variable]
+    def self.waiting_rows: (Array[Variable], Array[Assignment], Array[[ String, Integer, String, String ]], Hash[String, Array[String]]) -> Array[Variable]
+
     # The reason a variable of a cycle keeps while no write gets a type.
     NO_WRITE_TYPED: String
 
