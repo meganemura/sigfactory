@@ -533,6 +533,8 @@ class ContractTypesTest < Minitest::Test
       ::ActiveJob::Enqueuing::ClassMethods#perform_later
       ::ActiveModel::Validations#errors
       ::ActiveRecord::AutosaveAssociation#marked_for_destruction?
+      ::ActiveRecord::ConnectionHandling#connection
+      ::ActiveRecord::ConnectionHandling#lease_connection
       ::ActiveRecord::Core#readonly?
       ::ActiveRecord::Persistence#destroyed?
       ::ActiveRecord::Persistence#new_record?
