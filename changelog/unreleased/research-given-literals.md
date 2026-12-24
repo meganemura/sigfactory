@@ -1,4 +1,3 @@
 - With types from bodies on, more places have a type:
-  - A method that the app writes beside a `prepend` of a module of its own keeps its type where that module has no method of the name (`prepend Audited` next to `attr_writer :label`).
   - A parameter that gets a list or a hash written out in the call (`redirect_to_client(code: code)`) is an `Array` or a `Hash`, also where the elements have no type.
   - A parameter that gets `self` from a helper (`Card.new(message, context: self)`) keeps the helper's type where a `module_function` stands in another file, as in the `bin/bundle` that Bundler writes.
