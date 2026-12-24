@@ -24,7 +24,7 @@ The definition that a stub makes is in the test library, under a name it was han
 
 ## Size
 
-SIZE
+On three applications of the targets the rule takes the types of 66 of 3,086 places: CodeTriage 16, Campfire 50, Writebook none. Findings stay about the same. Few lines hold most of them: `Time.stub(:now, ...)`, `ResponseCache.instance.expects(:write)`, and `other.expects(:request).returns(:sent)`.
 
 ## What would settle it
 
