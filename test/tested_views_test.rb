@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
-require "sigfactory/tested_views"
+require "sigfactory/rails/tested_views"
 
 # Where a spec gives the view of RSpec's `helper` a method that the view's
 # class does not have.

@@ -1,0 +1,73 @@
+# Generated from lib/sigfactory/rails/tested_views.rb with RBS::Inline
+
+module Sigfactory
+  # Says where a spec gives the view that RSpec's `helper` hands it more than
+  # the booted app shows: the helpers of the view class are known, and a spec
+  # may put a method on that one view, as `helper.extend(Badges)` and
+  # `def helper.viewer = user` do, or a module on its group, as `helper Badges`
+  # in the body of a group does. A type that leaves such a method out would
+  # refuse a call that works.
+  #
+  # No type is wrong where such a place is missed: the view is still of the
+  # class, and a call on it is refused that the spec made work. So it reads the
+  # calls written on the view, and not what a method does that is given the
+  # view. A stub of a method that the view has changes no name, so a stub counts
+  # only where the same file calls the stubbed name on the view.
+  #
+  # Pure: texts in, the first such place out. It knows Prism and nothing of
+  # files, Rails, or Steep.
+  module TestedViews
+    # The calls of a spec that give the view, by RSpec's name and Action
+    # View's two.
+    VIEWS: Array[Symbol]
+
+    # The calls on an object that give it methods, or hand out what does.
+    OPENS: Array[Symbol]
+
+    # The calls of Action View's test class that add to the helpers of every
+    # view of the group.
+    ADDS: Array[Symbol]
+
+    # What takes the view to stub a method of it.
+    STUBS: Array[Symbol]
+
+    RECEIVES: Array[Symbol]
+
+    # The first place that may give the view another method, as "path:line",
+    # nil where no text does. Only the specs count: `helper Badges` in a
+    # controller is in what the booted app shows.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> String?
+    def self.opened: (Hash[String, String]) -> String?
+
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Integer?
+    def self.line: (Prism::Node) -> Integer?
+
+    # Whether a node is a bare call that gives the view.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.view?: (Prism::Node?) -> bool
+
+    # `helper Badges` in the body of a group. The word alone is the view.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def self.adds?: (Prism::CallNode) -> bool
+
+    # `allow(helper).to receive(:viewer)`.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def self.stub?: (Prism::CallNode) -> bool
+
+    # The calls of `receive` in what a stub takes, as
+    # `receive(:viewer).and_return(user)`.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Array[Prism::CallNode]
+    def self.receives: (Prism::Node?) -> Array[Prism::CallNode]
+
+    # The names a stub gives, "" for one that the text does not spell.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Array[String]
+    def self.names: (Prism::CallNode) -> Array[String]
+  end
+end

@@ -1999,8 +1999,18 @@ module Sigfactory
       # : (Facts::Method, bool, ?kept: bool) -> String?
       def library_runs: (Facts::Method, bool, ?kept: bool) -> String?
 
+      # What an exception of the app inherits from in Ruby. Its code makes a
+      # new object of the class only by `exception`, which runs `initialize`.
+      THROWN: Array[String]
+
+      # The classes and modules of the app that stand above each one of it, on
+      # either side: its superclasses, and what it, or one of those, mixes in.
+      # : () -> Hash[String, Set[String]]
+      def own_lineages: () -> Hash[String, Set[String]]
+
       # The app's own modules, and its classes that stand on nothing but Ruby's
-      # Object, Struct, and Data, each with every class of the app below it.
+      # Object, Struct, and Data, or on an exception of Ruby's, each with every
+      # class of the app below it.
       # : () -> Array[UnsharedObjects::Family]
       def kept_families: () -> Array[UnsharedObjects::Family]
 

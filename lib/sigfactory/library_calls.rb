@@ -5,7 +5,7 @@ require "prism"
 require_relative "classes_above"
 require_relative "literal"
 require_relative "closed_world"
-require_relative "folds"
+require_relative "names/folds"
 require_relative "library_values"
 
 module Sigfactory

@@ -5,7 +5,7 @@ require "prism"
 require "set"
 require_relative "assigned"
 require_relative "facts"
-require_relative "ruby_calls"
+require_relative "names/ruby_calls"
 
 module Sigfactory
   # Pure: the app's texts and the booted app's controllers in, whether each
