@@ -301,11 +301,23 @@ module Sigfactory
     def self.viewed_in_modules: (Hash[String, Hash[String, Hash[String, untyped]]], Hash[String, untyped], Hash[String, untyped]) -> Set[[ String, String ]]
 
     # Whether a text names the module in another place than its own
-    # definition and an `include` of a class or a module body, so an object
-    # that no route reached may hold its methods. The last name of a path
-    # stands for the whole of it.
-    # : (String, String) -> bool
-    def self.handed_module?: (String, String) -> bool
+    # definition and an `include` that stands straight in the body of a class or
+    # a module which holds the module in the booted app too, so an object
+    # that no route reached may hold its methods. An `include` in a block, as
+    # that of RSpec's anonymous controller, or of a class that only a test
+    # loads may be on any object. The last name of a path stands for the
+    # whole of it.
+    # @rbs text: String
+    # @rbs name: String
+    # : (String, String) { (String) -> bool } -> bool
+    def self.handed_module?: (String, String) { (String) -> bool } -> bool
+
+    # What each `include` straight in the body of a class or a module takes,
+    # with the path of the class or module.
+    # @rbs tree: Prism::Node
+    # @rbs nesting: Array[String]
+    # : (Prism::Node, Array[String]) -> Array[[String, Array[Prism::Node]]]
+    def self.included_in: (Prism::Node, Array[String]) -> Array[[ String, Array[Prism::Node] ]]
 
     # The methods of the controllers that a view may run, each with its
     # class: `GoodsController.render(:show)` and a broadcast render a view
