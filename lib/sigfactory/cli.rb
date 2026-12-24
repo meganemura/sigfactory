@@ -923,7 +923,9 @@ module Sigfactory
     # file and of the text, which keeps every line and column of the file
     # and adds comments, and an `end` to a def with `=` that takes one;
     # calls.json is the checker's calls over those
-    # texts, read with the signatures check reads. A tool that runs the
+    # texts, read with the signatures check reads; and under `apart` the
+    # calls that reach no controller, whatever they stand on
+    # (Workspace#apart_calls). A tool that runs the
     # checker on the plain files reads none of the notes, so without the
     # noted texts it cannot see the calls only they resolve.
     # The templates command writes the compiled templates whatever
@@ -989,8 +991,10 @@ module Sigfactory
         File.write(written, text)
         { "path" => path, "text" => File.join(NOTED, path), "original" => Digest::SHA256.hexdigest(original), "digest" => Digest::SHA256.hexdigest(text) }
       end
-      forwards = Signatures::Writer.new(facts, declared, sources, @workspace.contracts).view_forwards
-      manifest = { "version" => 1, "templates" => entries, "routes" => route_entries, "unsettled_routes" => unseen, "forwards" => forwards, "noted" => noted_entries }
+      writer = Signatures::Writer.new(facts, declared, sources, @workspace.contracts)
+      forwards = writer.view_forwards
+      apart = @workspace.apart_calls(ruby_texts(project), facts, writer, reads)
+      manifest = { "version" => 1, "templates" => entries, "routes" => route_entries, "unsettled_routes" => unseen, "forwards" => forwards, "noted" => noted_entries, "apart" => apart }
       File.write(File.join(folder, Workspace::COMPILED), "#{JSON.pretty_generate(manifest)}\n")
       File.write(File.join(folder, Workspace::CALLS), "#{JSON.generate({ "version" => 1, "files" => files })}\n")
       @out.puts "wrote #{reads.size} compiled templates, #{entries.size - reads.size} unread, and #{count(noted.size, "noted file")} to #{dir}"

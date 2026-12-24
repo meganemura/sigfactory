@@ -178,8 +178,6 @@ module Sigfactory
   # sits on. Steep's type check service is not a public API, so this file is
   # the one place that touches it. ScarpProject answers the same from scarp.
   class Project
-    @file_owners: Hash[String, String]
-
     @raking: bool
 
     @modules_at: Hash[String, Hash[Integer, String]]
@@ -237,6 +235,12 @@ module Sigfactory
     @generic_tails: bool
 
     @plain_inference: bool
+
+    @library_texts: [ untyped, Hash[String, String] ]?
+
+    @overloads: DeclaredOverloads?
+
+    @file_owners: Hash[String, String]
 
     @templates: Hash[String, Templates::Read]
 
@@ -669,6 +673,16 @@ module Sigfactory
     # own included.
     # : () -> Array[String]
     def signature_paths: () -> Array[String]
+
+    # What the signatures say of the overloads of a method, as they stand on
+    # disk now.
+    # : () -> DeclaredOverloads
+    def declared_overloads: () -> DeclaredOverloads
+
+    # The library signatures by their paths. Another Steepfile text may name
+    # other libraries (reading).
+    # : () -> Hash[String, String]
+    def library_texts: () -> Hash[String, String]
 
     # Every Ruby file some target of the Steepfile type checks, by its path
     # from the root, found as Steep finds them: by the check patterns.
@@ -1614,8 +1628,9 @@ module Sigfactory
     # (NilArguments).
     # @rbs node: untyped
     # @rbs call: untyped
-    # : (untyped, untyped) -> bool
-    def nil_refused?: (untyped, untyped) -> bool
+    # @rbs typing: untyped
+    # : (untyped, untyped, untyped) -> bool
+    def nil_refused?: (untyped, untyped, untyped) -> bool
 
     # The type Steep gives the value of a body. Steep types `@x ||= value`
     # on the write it makes, and leaves the whole expression without a type.
@@ -1757,8 +1772,9 @@ module Sigfactory
     # What a call passes, as Overloads reads it.
     # @rbs arguments: Array[untyped]
     # @rbs block: bool
-    # : (Array[untyped], bool) -> Overloads::Call
-    def call_shape: (Array[untyped], bool) -> Overloads::Call
+    # @rbs typing: untyped
+    # : (Array[untyped], bool, untyped) -> Overloads::Call
+    def call_shape: (Array[untyped], bool, untyped) -> Overloads::Call
 
     # Each overload of a method as Overloads reads it. An overload that uses
     # type parameters of its own returns what each call makes of them, so
