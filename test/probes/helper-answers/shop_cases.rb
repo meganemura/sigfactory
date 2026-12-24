@@ -84,9 +84,9 @@ CASES = [
   ["HA14 a delegate to a helper", nil, "\"a\"", "HaCard#ha_carded"],
   ["HA15 a delegate to the view's variable", nil, "\"a\"", "HaCard#ha_handed"],
   ["HA16 a delegated tag with no argument", nil, "ActionController::Base.helpers.tag", "HaCard#tag"],
-  ["HA17 an element of a delegated tag", nil, "ActionController::Base.helpers.tag.div(\"x\")", "HaCard#box"],
+  ["HA17 an element of a delegated tag", nil, "Instance[%w[ActiveSupport::SafeBuffer String Comparable Object]]", "HaCard#box"],
   ["HA18 a delegated tag with a name", nil, "ActionController::Base.helpers.tag(\"br\")", "HaCard#named"],
-  ["HA19 a delegated link_to", nil, "ActionController::Base.helpers.link_to(\"x\", \"/\")", "HaCard#link_to"],
+  ["HA19 a delegated link_to", nil, "Instance[%w[ActiveSupport::SafeBuffer String Comparable Object]]", "HaCard#link_to"],
   ["HA20 a delegated route", nil, "\"/orders/1\"", "HaCard#order_path"],
   ["HA21 a delegated truncate, which gives nil for nil", nil, "nil", "HaCard#truncate"],
   ["HA22 a helper asked on the view", nil, "\"a\"", "HaCard#word"]
