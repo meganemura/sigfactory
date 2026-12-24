@@ -179,18 +179,27 @@ module Sigfactory
 
     self.@kept: Hash[String, Array[RBS::AST::Declarations::t]]?
 
+    self.@latest: Hash[String, String]?
+
     # How many texts `kept` holds: twice what the rounds of a small app ask
     # about, so a run finds each again and a long process does not grow.
     KEPT: Integer
 
+    # The name of a text whose file the caller does not say.
+    UNNAMED: String
+
     # The declarations of a text, parsed once however many readers ask and
     # under whatever name. The rounds ask several questions, one after the
     # other, of the same signatures, and most of these change in no round.
-    # The name is for the error alone: a place in a declaration names the
-    # file that asked first, so a caller that needs places parses the file
-    # itself. The list is the caller's own, which some empty as they read it.
-    # The declarations in it are everyone's, and nothing changes one. The
-    # text that nobody asked about for the longest time goes first.
+    # Where a file has a new text, the one before goes: a model's file is
+    # large, and its declarations are many times as large as the text. The
+    # text that nobody asked about for the longest time goes too, once there
+    # are KEPT.
+    #
+    # A place in a declaration names the file that asked first, so a caller
+    # that needs places parses the file itself. The list is the caller's own,
+    # which some empty as they read it. The declarations in it are
+    # everyone's, and nothing changes one.
     # @rbs name: String
     # @rbs text: String
     # : (String, String) -> Array[RBS::AST::Declarations::t]
