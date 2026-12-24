@@ -11,17 +11,13 @@ module Sigfactory
   # or around may answer. So the rule asks about the last part alone: every
   # write of the name, on any owner, gives one type. Which owner answers,
   # and when, then does not matter. What a library holds under the name
-  # only the booted app can say (Facts#held_constants). A library's constant
-  # that no class of the booted app can find counts where a text names the
-  # module that holds it, or one below that, to mix it in, to inherit from
-  # it, or to open it (Facts#constant_holders).
+  # only the booted app can say (Facts#held_constants).
   #
-  # Beside the literals it reads a few calls whose class the text settles
-  # and the booted app confirms: `Mutex.new`, where `new` is Ruby's own,
-  # `2.megabytes`, `"<b>".html_safe`, a path from
-  # `Rails.root.join`, a read of another such constant, and a call on a
-  # list, a table of keys, or a range whose result is of one class whatever
-  # it holds, as `LIST.to_set` and `LIST.index_by(&:name)` are.
+  # Beside the literals it reads calls whose class the text settles and the
+  # booted app confirms: one on a number, a list, or a table of keys whose
+  # result is of one class whatever it holds, as `5.minutes`, `LIST.to_set`,
+  # and `LIST.index_by(&:name)` are, a path below `Rails.root`, a read of
+  # another such constant, and `Mutex.new`, where `new` is Ruby's own.
   #
   # A text writes a constant without an assignment through a name and a
   # method that takes one. Both are looked for by their spelling, wherever
@@ -35,25 +31,56 @@ module Sigfactory
     # Taken as given, as a def body's type takes ClosedWorld::METHOD_PREMISE.
     PREMISE: String
 
-    # What Active Support gives a number for a size in bytes.
-    SIZES: Array[Symbol]
+    # The methods the types of a compound literal stand on: a text that may
+    # define one, on any owner or in a refinement, takes those types away.
+    FREEZE: Array[String]
 
-    # The classes that answer such a call, for a number and for a text.
+    ARITHMETIC: Array[String]
+
+    DURATION: String
+
+    LIST: String
+
+    TABLE: String
+
+    SET: String
+
+    PATH: String
+
+    # Active Support's names on every number, the ones on Integer alone, and
+    # its sizes in bytes.
+    UNITS: Array[String]
+
+    CALENDAR: Array[String]
+
+    SIZES: Array[String]
+
+    # What a call with no argument gives, by the type of its receiver. The
+    # booted app holds a value of that class under the constant, so each
+    # line says only that the class does not depend on the run.
+    GIVEN: Hash[String, Hash[String, String]]
+
+    # The calls of GIVEN, and freeze, that give the receiver itself, so a
+    # method on one is a method on the other.
+    SAME: Array[Symbol]
+
+    # Every name but an operator that a type here stands on.
+    NAMED_METHODS: Array[String]
+
     NUMBERS: Array[String]
 
+    # The classes that answer a call on a text, a list, a table of keys, or a
+    # range.
     TEXTS: Array[String]
 
-    PATHS: Array[String]
-
-    # The classes that answer a call on a list, a table of keys, or a range.
     LISTS: Array[String]
 
     TABLES: Array[String]
 
     SPANS: Array[String]
 
-    # What a call gives, whatever the values are, first with no block and then
-    # with one.
+    # What a call on one gives, whatever the values are, first with no block
+    # and then with one.
     LISTED: Hash[Symbol, String]
 
     LISTED_BY: Hash[Symbol, String]
@@ -69,12 +96,6 @@ module Sigfactory
     # What the type of an object made by a class starts with, before the class
     # as the text writes it. The booted app says which class that is.
     MADE: String
-
-    # The methods the types of a compound literal stand on: a text that may
-    # define one, on any owner or in a refinement, takes those types away.
-    FREEZE: Array[String]
-
-    ARITHMETIC: Array[String]
 
     EVALS: Array[Symbol]
 
@@ -106,9 +127,6 @@ module Sigfactory
 
     # The calls that only ask what class a value is of.
     KINDS: Array[Symbol]
-
-    # The calls that ask that of each value they go through.
-    SIFTERS: Array[Symbol]
 
     # What stands for a part of a string that the text does not show.
     ROOT: String
@@ -148,10 +166,7 @@ module Sigfactory
     # quotes, as a symbol, assigned, or opened as a class.
     SPELLED: Regexp
 
-    # The module that such a text mixes in, inherits from, or opens.
-    NEARING: Regexp
-
-    # The methods of FREEZE and ARITHMETIC such a text defines.
+    # The methods of NAMED_METHODS and ARITHMETIC such a text defines.
     DEFINED: Regexp
 
     # The encodings whose bytes Prism, Ruby, and a search here read alike. In
@@ -185,24 +200,22 @@ module Sigfactory
     # Prism takes is read as Ruby, whatever its file is called, and a
     # template is searched too, as a comment of Ruby may be code there.
     # skipped are the folders whose files are in none of the three, and
-    # linked says that some of the texts are run through a link.
+    # linked says that some of the texts are run through a link. readable are
+    # the paths whose name the booted app shows in no library, so a value of
+    # another constant may read one. held has the class of the value of each
+    # constant that the booted app holds. answered says whether a definition
+    # of the texts may answer a name on an object of one of the classes, or
+    # on the class itself.
     # @rbs texts: Hash[String, String]
     # @rbs templates: Array[String]
     # @rbs others: Array[String]
     # @rbs skipped: Array[String]
     # @rbs linked: bool
-    # held has the class of the value of each constant that the booted app
-    # holds, and holders the modules of libraries that hold one of the name.
-    # mixed gives the last names of the modules that a text may mix into
-    # anything, nil for any. answered says whether a definition of the texts
-    # may answer a name on an object of one of the classes, or on the class
-    # itself.
-    # @rbs held: Hash[String, String]?
-    # @rbs holders: Hash[String, Array[String]]
-    # @rbs mixed: (^() -> Set[String]?)?
+    # @rbs readable: Array[String]
+    # @rbs held: Hash[String, String]
     # @rbs answered: ^(String, Array[String], bool) -> bool
-    # : (Hash[String, String], ?Array[String], ?Array[String], ?skipped: Array[String], ?linked: bool, ?held: Hash[String, String]?, ?holders: Hash[String, Array[String]], ?mixed: (^() -> Set[String]?)?, ?answered: ^(String, Array[String], bool) -> bool) -> Hash[String, String]
-    def self.types: (Hash[String, String], ?Array[String], ?Array[String], ?skipped: Array[String], ?linked: bool, ?held: Hash[String, String]?, ?holders: Hash[String, Array[String]], ?mixed: (^() -> Set[String]?)?, ?answered: ^(String, Array[String], bool) -> bool) -> Hash[String, String]
+    # : (Hash[String, String], ?Array[String], ?Array[String], ?skipped: Array[String], ?linked: bool, ?readable: Array[String], ?held: Hash[String, String], ?answered: ^(String, Array[String], bool) -> bool) -> Hash[String, String]
+    def self.types: (Hash[String, String], ?Array[String], ?Array[String], ?skipped: Array[String], ?linked: bool, ?readable: Array[String], ?held: Hash[String, String], ?answered: ^(String, Array[String], bool) -> bool) -> Hash[String, String]
 
     # Whether Ruby runs the text, whatever its file is called.
     # : (String) -> bool
@@ -261,27 +274,19 @@ module Sigfactory
 
       @started: bool
 
-      @near: Set[String]
+      @keys: Set[Prism::Node]
 
-      @opened: Set[String]
+      @named: Hash[String, Array[Write]]
 
-      @asked: Set[Prism::Node]
-
-      @within: Set[String]
-
-      @anywhere: bool
+      @readable: Set[String]
 
       @settled: Hash[String, String?]
 
-      @held: Hash[String, String]?
-
-      @holders: Hash[String, Array[String]]
-
-      @mixed: (^() -> Set[String]?)?
+      @held: Hash[String, String]
 
       @answered: ^(String, Array[String], bool) -> bool
 
-      @path_of: String?
+      @around: String?
 
       # unplaced are the trees of the texts whose path says nothing here.
       # handed has the names that a read a send calls by can give
@@ -311,12 +316,11 @@ module Sigfactory
       # : (String) -> void
       def search: (String) -> void
 
-      # @rbs held: Hash[String, String]?
-      # @rbs holders: Hash[String, Array[String]]
-      # @rbs mixed: (^() -> Set[String]?)?
+      # @rbs readable: Array[String]
+      # @rbs held: Hash[String, String]
       # @rbs answered: ^(String, Array[String], bool) -> bool
-      # : (?held: Hash[String, String]?, ?holders: Hash[String, Array[String]], ?mixed: (^() -> Set[String]?)?, ?answered: ^(String, Array[String], bool) -> bool) -> Hash[String, String]
-      def types: (?held: Hash[String, String]?, ?holders: Hash[String, Array[String]], ?mixed: (^() -> Set[String]?)?, ?answered: ^(String, Array[String], bool) -> bool) -> Hash[String, String]
+      # : (Array[String], Hash[String, String], ^(String, Array[String], bool) -> bool) -> Hash[String, String]
+      def types: (Array[String], Hash[String, String], ^(String, Array[String], bool) -> bool) -> Hash[String, String]
 
       # nesting is the names of the classes and modules around the node, nil
       # where a constant written there has no path the text settles.
@@ -326,43 +330,6 @@ module Sigfactory
       def read: (Prism::Node, ?Array[String]?) -> void
 
       private
-
-      # The one type that every write of the name gives, nil for none, and
-      # while the type of the name itself is looked for.
-      # : (String) -> String?
-      def settled: (String) -> String?
-
-      # The type, where the class of each value that the booted app holds
-      # agrees, with the name of the class for an object that one makes.
-      # @rbs type: String
-      # @rbs writes: Array[Write]
-      # : (String, Array[Write]) -> String?
-      def agreed: (String, Array[Write]) -> String?
-
-      # Whether a text may bring a library's constant of the name near: it
-      # opens the module that holds one, or hands on one of its last name, as
-      # a class that inherits from it does.
-      # : (String) -> bool
-      def reached?: (String) -> bool
-
-      # A class or module that the text opens, by its full name where the
-      # classes around it settle one.
-      # @rbs path: String?
-      # @rbs nesting: Array[String]?
-      # : (String?, Array[String]?) -> void
-      def open: (String?, Array[String]?) -> void
-
-      # A superclass that a call gives is one of the class or module it is
-      # called on, as `ActiveRecord::Migration[8.1]` is, or a new one of
-      # Ruby's own, or any.
-      # : (Prism::Node?) -> void
-      def below: (Prism::Node?) -> void
-
-      # The constants that a call or a path only asks something of. Any
-      # other one is handed on, and the text no longer shows what inherits
-      # from it or mixes it in.
-      # : (Array[Prism::Node?]) -> void
-      def asked: (Array[Prism::Node?]) -> void
 
       # @rbs name: String?
       # @rbs value: Prism::Node?
@@ -374,8 +341,10 @@ module Sigfactory
       def define: (String) -> void
 
       # A string or a symbol outside the forms this class knows.
-      # : (String) -> void
-      def spell: (String) -> void
+      # @rbs text: String
+      # @rbs key: bool -- whether it is the key of a hash
+      # : (String, ?key: bool) -> void
+      def spell: (String, ?key: bool) -> void
 
       # A string that names a constant.
       # : (String) -> void
@@ -579,11 +548,35 @@ module Sigfactory
       # : (Prism::Node?) -> String?
       def type: (Prism::Node?) -> String?
 
+      # The one type that every write of the name gives. A value that reads
+      # its own name has none.
+      # : (String) -> String?
+      def settled: (String) -> String?
+
+      # The class that the booted app held an object of under every write, where
+      # the texts make one with a class of that last name and Ruby's own `new`.
+      # @rbs written: String
+      # @rbs writes: Array[Write]
+      # : (String, Array[Write]) -> String?
+      def named_class: (String, Array[Write]) -> String?
+
+      # The name of the constant whose very value a value is.
+      # : (Prism::Node?) -> String?
+      def shared: (Prism::Node?) -> String?
+
       # : (Prism::CallNode) -> String?
       def called: (Prism::CallNode) -> String?
 
-      # What a call on a list, a table of keys, or a range gives, where that
-      # does not turn on the values. A block that breaks gives another.
+      # What a call with no block gives, where no text defines a method of the
+      # name.
+      # @rbs node: Prism::CallNode
+      # @rbs receiver: Prism::Node
+      # : (Prism::CallNode, Prism::Node) -> String?
+      def given: (Prism::CallNode, Prism::Node) -> String?
+
+      # What a call on a text, a list, a table of keys, or a range gives, where
+      # that does not turn on the values and no text defines a method of the name
+      # that may answer it. A block that breaks gives another.
       # @rbs node: Prism::CallNode
       # @rbs receiver: Prism::Node
       # : (Prism::CallNode, Prism::Node) -> String?
@@ -592,14 +585,18 @@ module Sigfactory
       # : (Prism::Node?) -> bool
       def breaks?: (Prism::Node?) -> bool
 
-      # The class that a call of `new` makes an object of, as the text writes
-      # it, or with no receiver the one whose body the call stands in.
+      # The class that a call of `new` makes an object of, as the text writes it,
+      # or with no receiver the one whose body the call stands in.
       # : (Prism::CallNode) -> String?
       def made: (Prism::CallNode) -> String?
 
-      # `Rails.root` and `Rails.public_path`, which are paths.
       # : (Prism::Node) -> bool
-      def rooted?: (Prism::Node) -> bool
+      def hash?: (Prism::Node) -> bool
+
+      # What an operator gives. A number hands a Duration to the Duration, and
+      # a product of two durations is left out.
+      # : (String, String, String?) -> String?
+      def sum: (String, String, String?) -> String?
     end
   end
 end
