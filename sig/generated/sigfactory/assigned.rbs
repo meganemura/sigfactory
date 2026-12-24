@@ -217,6 +217,8 @@ module Sigfactory
 
       attr_reader module_reads: Set[Symbol]
 
+      @hooked: Set[String]
+
       @opened: Set[String]
 
       @asked: Set[Prism::Node]
@@ -245,8 +247,6 @@ module Sigfactory
 
       @written: Hash[String, Set[Symbol]]
 
-      @hooked: Set[String]
-
       @library: Library
 
       @given: GivenNames
@@ -271,6 +271,10 @@ module Sigfactory
 
       @mixes: Hash[String, Array[Prism::Node]]
 
+      @kernel_covered: bool
+
+      @objects_listed: bool
+
       @published: ^(String) -> bool
 
       # @rbs files: Hash[String, String]
@@ -280,6 +284,48 @@ module Sigfactory
       # : (Hash[String, String], ?Array[Facts::Template], ?library: Library, ?replaced: Set[Symbol]?) -> void
       def initialize: (Hash[String, String], ?Array[Facts::Template], ?library: Library, ?replaced: Set[Symbol]?) -> void
 
+      # Ruby's ways to find an object that nothing names.
+      LISTS_OBJECTS: Regexp
+
+      # Whether a text asks Ruby for the objects of a class. Code far from
+      # the constructor then finds one that it has not filled yet.
+      # : () -> bool
+      def objects_listed?: () -> bool
+
+      # The classes and modules that every object of the texts has above it.
+      ROOTS: Array[String]
+
+      # Ruby's modules with none of Kernel's methods.
+      APART_FROM_KERNEL: Array[String]
+
+      # Whether a call on self with no receiver may run something else than
+      # Kernel's method, though no text defines the name: in a class below
+      # BasicObject, where Ruby hands it to method_missing, and where a text
+      # mixes a module of a library into Object, which stands ahead of Kernel
+      # there, as `include Random::Formatter` at the top of a text does with
+      # its `rand`.
+      # : (String) -> bool
+      def kernel_covered?: (String) -> bool
+
+      # around is the constant of the class or module whose body holds the
+      # node, "" for another body with a self of its own, nil at the top.
+      # : (Prism::Node, String?) -> bool
+      def covers_kernel?: (Prism::Node, String?) -> bool
+
+      BODIES_OF_SELF: Array[Symbol]
+
+      # Whether the call mixes a module that no text gives into one of ROOTS,
+      # or into what the text does not name.
+      # : (Prism::CallNode, String?) -> bool
+      def into_roots?: (Prism::CallNode, String?) -> bool
+
+      # Whether a module holds no method of Kernel's name but those that the
+      # texts define: one of the texts, whose own mixins are such, or one of
+      # APART_FROM_KERNEL.
+      # : (Prism::Node, ?Set[String]) -> bool
+      def apart_from_kernel?: (Prism::Node, ?Set[String]) -> bool
+
+      # Whether a call of the name with no receiver ends the path. raise and
       # Whether a call of the name with no receiver ends the path. raise and
       # fail end it, and render and the redirects end a before_action's,
       # only as the library defines them: a definition of the name anywhere in
@@ -919,6 +965,9 @@ module Sigfactory
 
       # : (Symbol) -> bool
       def may_define?: (Symbol) -> bool
+
+      # : (String) -> bool
+      def kernel_covered?: (String) -> bool
 
       # Whether an object of the class may answer a name that nothing defines.
       # : (String) -> bool

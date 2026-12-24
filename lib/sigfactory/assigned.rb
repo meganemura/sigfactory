@@ -294,6 +294,8 @@ module Sigfactory
       # @rbs @foreign: Set[Symbol]
       # @rbs @replaced: Set[Symbol]?
       # @rbs @mixes: Hash[String, Array[Prism::Node]]
+      # @rbs @kernel_covered: bool
+      # @rbs @objects_listed: bool
       # @rbs @published: ^(String) -> bool
 
       # @rbs files: Hash[String, String]
@@ -375,8 +377,102 @@ module Sigfactory
           computed.places(tree).each { @loud = true }
           opens(tree, TOP)
         end
+        all = (trees + apart).map(&:last)
+        @kernel_covered = all.any? { covers_kernel?(_1, nil) }
+        @objects_listed = [*files.values, *Assigned.run(@library.others).values].any? { LISTS_OBJECTS.match?(_1) }
       end
 
+      # Ruby's ways to find an object that nothing names.
+      LISTS_OBJECTS = /\b(?:each_object|_id2ref|reachable_objects\w*)\b/ #: Regexp
+
+      # Whether a text asks Ruby for the objects of a class. Code far from
+      # the constructor then finds one that it has not filled yet.
+      #: () -> bool
+      def objects_listed? = @objects_listed
+
+      # The classes and modules that every object of the texts has above it.
+      ROOTS = %w[Object Kernel BasicObject].freeze #: Array[String]
+
+      # Ruby's modules with none of Kernel's methods.
+      APART_FROM_KERNEL = %w[Comparable Enumerable FileUtils Math].freeze #: Array[String]
+
+      # Whether a call on self with no receiver may run something else than
+      # Kernel's method, though no text defines the name: in a class below
+      # BasicObject, where Ruby hands it to method_missing, and where a text
+      # mixes a module of a library into Object, which stands ahead of Kernel
+      # there, as `include Random::Formatter` at the top of a text does with
+      # its `rand`.
+      #: (String) -> bool
+      def kernel_covered?(owner)
+        return true if @kernel_covered
+
+        top = chain(owner).last.to_s
+        top.delete_prefix("::") == "BasicObject" || !@values.fetch(top.split("::").last.to_s, []).empty?
+      end
+
+      # around is the constant of the class or module whose body holds the
+      # node, "" for another body with a self of its own, nil at the top.
+      #: (Prism::Node, String?) -> bool
+      def covers_kernel?(node, around)
+        inside = around
+        case node
+        when Prism::ClassNode, Prism::ModuleNode then inside = node.constant_path.slice.delete_prefix("::")
+        when Prism::SingletonClassNode then inside = ""
+        when Prism::CallNode
+          return true if into_roots?(node, around)
+
+          block = node.block
+          if block.is_a?(Prism::BlockNode) && (receiver = node.receiver) && (BODIES_OF_SELF.include?(node.name) || node.name == :on_load)
+            return covers_kernel?(receiver, around) || (node.arguments&.arguments || []).any? { covers_kernel?(_1, around) } || block.compact_child_nodes.any? { covers_kernel?(_1, receiver.slice.delete_prefix("::")) }
+          end
+        end
+        node.compact_child_nodes.any? { covers_kernel?(_1, inside) }
+      end
+
+      BODIES_OF_SELF = ClosedWorld::BODIES #: Array[Symbol]
+
+      # Whether the call mixes a module that no text gives into one of ROOTS,
+      # or into what the text does not name.
+      #: (Prism::CallNode, String?) -> bool
+      def into_roots?(node, around)
+        given = node.arguments&.arguments || []
+        name = node.name
+        if ComputedNames::BY_NAME.include?(name)
+          first, *given = given
+          return false unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+
+          name = first.unescaped.to_sym
+        end
+        receiver = node.receiver
+        # `Helper.append_features(Object)` changes its argument.
+        return given.any? { ROOTS.include?(_1.slice.delete_prefix("::")) } if ClosedWorld::MIXES_INTO.include?(name)
+        return false unless %i[include prepend].include?(name) && !given.empty? && !given.all? { apart_from_kernel?(_1) }
+
+        case receiver
+        when nil, Prism::SelfNode then around.nil? || ROOTS.include?(around)
+        else ROOTS.include?(receiver.slice.delete_prefix("::"))
+        end
+      end
+
+      # Whether a module holds no method of Kernel's name but those that the
+      # texts define: one of the texts, whose own mixins are such, or one of
+      # APART_FROM_KERNEL.
+      #: (Prism::Node, ?Set[String]) -> bool
+      def apart_from_kernel?(node, seen = Set.new)
+        return false unless node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
+
+        written = node.slice.delete_prefix("::")
+        return true if APART_FROM_KERNEL.include?(written)
+
+        short = written.split("::").last.to_s
+        return true if seen.include?(short)
+
+        seen << short
+        mixes = @mixes[short]
+        !mixes.nil? && mixes.all? { apart_from_kernel?(_1, seen) }
+      end
+
+      # Whether a call of the name with no receiver ends the path. raise and
       # Whether a call of the name with no receiver ends the path. raise and
       # fail end it, and render and the redirects end a before_action's,
       # only as the library defines them: a definition of the name anywhere in
@@ -1660,6 +1756,7 @@ module Sigfactory
           return verdict(nil, nil, "a class it inherits from may build the object without initialize") if @code.foreign_base?(@owner)
           return verdict(nil, nil, "a loader or reflection in the program can build or fill the object without initialize") unless @code.built_by_new?(@owner)
 
+          return verdict(nil, nil, "a file lists the objects of a class, so it may read one that initialize has not filled") if @code.objects_listed?
           return verdict(nil, nil, "a subclass can skip the write in initialize") unless passed_down?(constructor)
           return verdict(nil, nil, nil) if writes_first?(constructor)
         end
@@ -1789,6 +1886,9 @@ module Sigfactory
 
       #: (Symbol) -> bool
       def may_define?(name) = @code.may_define?(name, in_sight: @in_sight)
+
+      #: (String) -> bool
+      def kernel_covered?(klass) = @code.kernel_covered?(klass)
 
       # Whether an object of the class may answer a name that nothing defines.
       #: (String) -> bool
@@ -2131,7 +2231,7 @@ module Sigfactory
       # is not there.
       #: (Prism::CallNode) -> bool
       def still?(node)
-        return false unless NEITHER_YIELD_NOR_RETURN_SELF.include?(node.name) || (ADDED_TO_KERNEL.include?(node.name) && !@verdict.takes_missing?(@klass))
+        return false if @verdict.kernel_covered?(@klass) || !(NEITHER_YIELD_NOR_RETURN_SELF.include?(node.name) || (ADDED_TO_KERNEL.include?(node.name) && !@verdict.takes_missing?(@klass)))
 
         @verdict.reached(@klass, node.name).empty? && !@verdict.may_define?(node.name) && !node.block.is_a?(Prism::BlockArgumentNode)
       end
