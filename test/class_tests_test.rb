@@ -7,8 +7,8 @@ require "test_helper"
 class ClassTestsTest < Minitest::Test
   Call = Sigfactory::Parameters::Call
 
-  def held?(body, type: nil, given: [], stand_ins: ["ActiveSupport::Duration"], others: {})
-    text = "def ask(v, w)\n  #{body}\nend\n"
+  def held?(body, type: nil, given: [], stand_ins: ["ActiveSupport::Duration"], others: {}, takes: "v, w")
+    text = "def ask(#{takes})\n  #{body}\nend\n"
     tests = Sigfactory::ClassTests.new({ "a.rb" => text, **others }, stand_ins, ->(name) { given.include?(name) })
     names = %w[is_a? kind_of? instance_of? === nil?]
     calls = type ? names.map { |name| Call.new(path: "a.rb", line: 2, name:, kind: "typed", receiver: "v", receiver_type: type, reached: [], arguments: [["v", type]], keywords: {}, spread: nil) } : []
@@ -69,6 +69,8 @@ class ClassTestsTest < Minitest::Test
       "if v.nil? then w end\n  v", "v.nil? ? v.nil? : 1", "nil? ? self : 1",
       "if v.nil?\n  nil\nelsif v == w\n  v\nelse\n  raise w\nend", "if v.nil? then 1 else return v end"
     ].each { refute held?(_1), _1 }
+    refute held?("if v.nil?\n  nil\nelse\n  raise w\nend", takes: "v")
+    assert held?("if v.nil?\n  nil\nelse\n  raise w\nend", takes: "v, w = v")
   end
 
   def test_a_mock_that_is_not_told_its_class

@@ -35,6 +35,9 @@ module Sigfactory
     # The classes whose answers PASSES holds.
     READ: Array[String]
 
+    # The nodes whose text may be just a value's though they read nothing.
+    SAID: Array[singleton(Prism::Node)]
+
     # A mock with nothing behind it. Asked for its class, it raises, but
     # where it is told to expect the question (TOLD).
     MOCK: Regexp
