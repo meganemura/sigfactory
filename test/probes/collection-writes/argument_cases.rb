@@ -389,7 +389,7 @@ CASES = [["CA1 a new object",
   "  def pick = yield(@seen)\n" +
   "  def fill\n" +
   "    @seen.size\n" +
-  "    take((pick { |rows| rows.last)) }\n" +
+  "    take((pick { |rows| rows.last }))\n" +
   "  end\n" +
   "end\n",
   "c = Cart.new; c.add(nil); c.fill; c.title",
@@ -726,7 +726,7 @@ CASES = [["CA1 a new object",
   "  def pick = yield\n" +
   "  def fill\n" +
   "    @seen.size\n" +
-  "    take((pick { newest)) }\n" +
+  "    take((pick { newest }))\n" +
   "  end\n" +
   "  def newest = @seen.last\n" +
   "end\n",
