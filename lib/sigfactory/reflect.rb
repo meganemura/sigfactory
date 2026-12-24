@@ -3914,7 +3914,10 @@ def self.check_scripts = @check_scripts
         dir, gem = gems.select { path.start_with?(_1.first) }.max_by { _1.first.size }
         next if dir.nil? || gem.nil? || RAILS_GEMS.include?(gem)
 
-        RequestWrites.every(File.read(path, encoding: "UTF-8").scrub, "#{gem} #{path.delete_prefix(dir)}").each { |key, place| found[key] ||= place }
+        written = RequestWrites.every(File.read(path, encoding: "UTF-8").scrub, "#{gem} #{path.delete_prefix(dir)}") do |name|
+          Dir.glob("#{dir}{app,lib}/**/*.rb").filter_map { |one| File.read(one, encoding: "UTF-8").scrub.then { _1 if _1.match?(/\bclass\s+(?:\w+::)*#{name}\b/) } }
+        end
+        written.each { |key, place| found[key] ||= place }
       end
       found.sort.to_h
     rescue StandardError, LoadError

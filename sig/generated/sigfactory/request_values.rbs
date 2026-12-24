@@ -138,7 +138,8 @@ module Sigfactory
     # may end with, which another class may answer.
     NAMED: Set[String]
 
-    # The calls that ask whether a word is in a list, and compare it.
+    # The calls that ask whether a word is in a list, compare it, or take it
+    # out of one.
     COMPARED: Set[Symbol]
 
     # The words GET and POST that name the method of a request and no method
@@ -150,6 +151,9 @@ module Sigfactory
 
     # What draws a route, beside a file of config/routes.
     DRAWING: Regexp
+
+    # The calls that take the options of a route.
+    DRAWS: Set[Symbol]
 
     # The keys that a route may give a value of a class that no request holds,
     # as `get "all", to: "crates#show", size: :big` does, each with the place.

@@ -191,13 +191,19 @@ module Sigfactory
     end
 
     # Each key that a file of a library may write, with the place, or ANY
-    # alone where it may write one that it does not spell.
+    # alone where it may write one that it does not spell. The block gives the
+    # files of that library that may define a class of the name. A class that
+    # the file makes from the parameters, and that only reads them, stands as
+    # ANY with its name after it: a text of the app that names it may open it.
+    # Tests are not asked about, since no request runs one of a library.
     # @rbs text: String
     # @rbs path: String
-    #: (String, String) -> Hash[String, String]
-    def self.every(text, path)
-      open = places({ path => text }, Set[NONE])
-      return { ANY => open.fetch(NONE) } if open.key?(NONE)
+    # @rbs &library: (String) -> Array[String]
+    #: (String, String) ?{ (String) -> Array[String] } -> Hash[String, String]
+    def self.every(text, path, &library)
+      one = new({ path => text }, Set[NONE], library:)
+      place = one.written
+      return { ANY => place } if place
 
       words = Set.new #: Set[String]
       nodes = [Prism.parse(text).value] #: Array[Prism::Node]
@@ -205,7 +211,18 @@ module Sigfactory
         nodes.concat(node.compact_child_nodes)
         words << node.unescaped if node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
       end
-      closed(words) { |some| places({ path => text }, some) }
+      found = closed(words) { |some| new({ path => text }, some, library:).written.then { |at| at ? some.to_h { [_1, at] } : {} } }
+      one.makes.to_h { ["#{ANY}#{_1}", path] }.merge(found)
+    end
+
+    # What the files of the libraries may write in an app with these texts.
+    # @rbs found: Hash[String, String]
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String], Hash[String, String]) -> Hash[String, String]
+    def self.beside(found, texts)
+      made, keys = found.partition { |key, _| key.start_with?(ANY) && key != ANY }.map(&:to_h) #: [Hash[String, String], Hash[String, String]]
+      made.each { |key, place| keys[ANY] ||= place if texts.each_value.any? { _1.include?(key.delete_prefix(ANY)) } }
+      keys
     end
 
     # Whether a text that no parser reads, such as a template of another
@@ -227,13 +244,21 @@ module Sigfactory
     # @rbs @parents: Hash[Prism::Node, Prism::Node]
     # @rbs @defs: Hash[Symbol, Array[Method]]?
     # @rbs @asked: Set[[Prism::DefNode, Symbol]]
+    # @rbs @library: ^(String) -> Array[String] | nil
+    # @rbs @makes: Set[String]
+
+    # The classes of the library that take the parameters and only read them.
+    attr_reader :makes #: Set[String]
 
     # @rbs texts: Hash[String, String]
     # @rbs keys: Set[String]
     # @rbs strings: Set[String]
     # @rbs listed: bool
-    #: (Hash[String, String], Set[String], ?Set[String], ?listed: bool) -> void
-    def initialize(texts, keys, strings = Set.new, listed: false)
+    # @rbs library: ^(String) -> Array[String] | nil
+    #: (Hash[String, String], Set[String], ?Set[String], ?listed: bool, ?library: (^(String) -> Array[String])?) -> void
+    def initialize(texts, keys, strings = Set.new, listed: false, library: nil)
+      @library = library
+      @makes = Set.new #: Set[String]
       @texts = texts
       @keys = keys
       @strings = strings
@@ -251,8 +276,6 @@ module Sigfactory
       place ? @keys.to_h { [_1, place] } : tested
     end
 
-    private
-
     # The first place that may write the parameters.
     #: () -> String?
     def written
@@ -268,6 +291,8 @@ module Sigfactory
       end
       nil
     end
+
+    private
 
     # Whether the node names a request, an action, a route, a class, or a
     # template by which a read may find a value that no route gave.
@@ -1098,6 +1123,8 @@ module Sigfactory
       at = arguments.arguments.index { _1.equal?(node) } or return false
       return false if arguments.arguments.take(at).any?(Prism::SplatNode)
 
+      return makes?(call.receiver, at) if call.name == :new && @library && constant?(call.receiver)
+
       own = defs.fetch(call.name) { [] }
       return COPIES.include?(call.name) if own.empty?
       # A name that a text spells may be given a body that is no def here.
@@ -1105,6 +1132,72 @@ module Sigfactory
 
       # A receiver may be an object of a library, whose method is not here.
       (call.receiver.nil? || call.receiver.is_a?(Prism::SelfNode)) && own.all? { kept?(_1.node, at) }
+    end
+
+    # The calls by which a class may hand on a variable that its text does not
+    # name, or take a method from elsewhere.
+    HANDS = %i[include extend prepend attr attr_reader attr_accessor instance_variable_get instance_variables instance_variable_set binding send public_send __send__
+               eval instance_eval class_eval module_eval instance_exec class_exec define_method method].to_set.freeze #: Set[Symbol]
+
+    # Whether a class of the library keeps what `new` takes at the place in a
+    # variable that it only reads. Its one text has to show all of it.
+    # @rbs receiver: Prism::Node?
+    # @rbs at: Integer
+    #: (Prism::Node?, Integer) -> bool
+    def makes?(receiver, at)
+      name = receiver&.slice.to_s.split("::").last.to_s
+      opened = (@library&.call(name) || []).flat_map { |text| nodes(text).filter_map { _1 if _1.is_a?(Prism::ClassNode) && _1.constant_path.slice.split("::").last == name } } #: Array[Prism::ClassNode]
+      body = opened.first
+      return false if body.nil? || !opened.one? || body.superclass
+
+      inside = under(body)
+      starts = inside.filter_map { _1 if _1.is_a?(Prism::DefNode) && _1.name == :initialize } #: Array[Prism::DefNode]
+      return false if inside.any? { _1.is_a?(Prism::CallNode) && HANDS.include?(_1.name) } || inside.any?(Prism::SingletonClassNode) || !starts.one?
+
+      taken = starts.first&.parameters&.requireds&.at(at)
+      return false unless taken.is_a?(Prism::RequiredParameterNode) && under(starts.first || body).none? { super?(_1) || binds?(_1) }
+
+      held = Set.new #: Set[Symbol]
+      kept = under(starts.first || body).all? do |node|
+        next true unless node.is_a?(Prism::LocalVariableReadNode) && node.name == taken.name
+
+        around = @parents[node]
+        next read?(node) unless around.is_a?(Prism::InstanceVariableWriteNode) && dropped_write?(around)
+
+        held << around.name
+      end
+      return false unless kept && inside.all? { reads_held?(_1, held) }
+
+      @makes << name
+      true
+    end
+
+    # @rbs write: Prism::InstanceVariableWriteNode
+    #: (Prism::InstanceVariableWriteNode) -> bool
+    def dropped_write?(write) = @parents[write].is_a?(Prism::StatementsNode)
+
+    # Whether a node of such a class leaves the variables that hold the
+    # parameters as they are, and names no other way to a request.
+    # @rbs node: Prism::Node
+    # @rbs held: Set[Symbol]
+    #: (Prism::Node, Set[Symbol]) -> bool
+    def reads_held?(node, held)
+      case node
+      # No key of the class's own text is asked about, so it writes none.
+      when Prism::InstanceVariableReadNode then !held.include?(node.name) || (read?(node) && !writes_key?(node))
+      when Prism::InstanceVariableWriteNode then !held.include?(node.name) || node.value.is_a?(Prism::LocalVariableReadNode)
+      when Prism::InstanceVariableTargetNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode then !held.include?(node.name)
+      # A message of an exception may name them.
+      when Prism::StringNode, Prism::InterpolatedStringNode then !NAMES.include?(word(node).to_s) && !word(node).to_s.match?(HEADER)
+      else !counts?(node) && !elsewhere?(node, "")
+      end
+    end
+
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def writes_key?(node)
+      around = @parents[node]
+      around.is_a?(Prism::CallNode) ? KEYED.include?(around.name) || (SELVES.include?(around.name) && writes_key?(around)) : !around.is_a?(Prism::ArgumentsNode)
     end
 
     # @rbs name: Symbol

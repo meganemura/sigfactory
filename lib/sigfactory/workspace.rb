@@ -1859,7 +1859,7 @@ module Sigfactory
       columns = facts.models.flat_map { _1.attributes }.group_by(&:name)
       strings = columns.select { |_, same| same.all? { _1.type == "string" || _1.type == "text" } }.keys.to_set
       places = RequestWrites.places(texts, keys.values.flatten.to_set, strings, listed: facts.models.any? { _1.primary_key.is_a?(Array) })
-      library = facts.library_writes || { RequestWrites::ANY => "a library that the booted app does not show" }
+      library = RequestWrites.beside(facts.library_writes || { RequestWrites::ANY => "a library that the booted app does not show" }, texts)
       keys.filter_map { |name, own| (library[RequestWrites::ANY] || own.filter_map { places[_1] || library[_1] }.first)&.then { [name, _1] } }.to_h
     end
 
@@ -7122,7 +7122,10 @@ module Sigfactory
       none = {} #: Hash[String, Hash[[Integer, String], RequestValues::Handed]]
       shut = {} #: Hash[String, String]
       return [none, shut] if plain? || Contracts.unforwarded(@contracts, facts.bodies, RequestValues::METHOD) || facts.other_holders.include?("::#{RequestValues::METHOD}")
-      return [none, shut] if written.key?(RequestValues::METHOD) || facts.odd_defaults.nil? || (library = facts.library_writes).nil? || library.key?(RequestWrites::ANY)
+      return [none, shut] if written.key?(RequestValues::METHOD) || facts.odd_defaults.nil? || facts.library_writes.nil?
+
+      library = RequestWrites.beside(facts.library_writes, every_text)
+      return [none, shut] if library.key?(RequestWrites::ANY)
 
       handed = texts.select { |path, _| Project.ruby?(path) }.transform_values { RequestValues.of(_1) }.reject { |_, rows| rows.empty? }
       return [none, shut] if handed.empty?

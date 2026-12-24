@@ -122,4 +122,33 @@ class RequestValuesTest < Minitest::Test
     assert_equal({ "day" => "parcel lib/parcel.rb:2" }, W.every("module Parcel\n  def day! = params[:day] = Date.current\nend\n", "parcel lib/parcel.rb"))
     assert_empty W.every("module Parcel\n  def page = params[:page].to_i\nend\n", "parcel lib/parcel.rb")
   end
+
+  # What Devise does: it hands the parameters to a class of its own.
+  def test_a_class_of_a_library_may_keep_what_it_only_reads
+    maker = "module Parcel\n  def sorter = @sorter ||= Parcel::Sorter.new(name, params)\nend\n"
+    told = ->(inside) { W.every(maker, "parcel lib/parcel.rb") { |name| name == "Sorter" ? ["module Parcel\n  class Sorter\n#{inside}\n  end\nend\n"] : [] } }
+    start = "    def initialize(name, params)\n      @name = name\n      @params = params\n      sort\n    end\n"
+    reads = "    def sorted = @params.fetch(@name) { @params[@name].respond_to?(:permit) }\n    def told(parameters) = parameters.permit(:a)"
+    assert_equal({ "*Sorter" => "parcel lib/parcel.rb" }, told.call(start + reads))
+    ["    def sort = @params[@name] = :odd", "    def sort = @params[:day] = :odd", "    def sort = @params", "    def sort = Box.new(@params)", "    def sort = @params.each { |pair| pair }.sort!",
+      "    def sort = (@other = @params)", "    attr_reader :params", "    def sort = instance_variable_get(name)[:day] = :odd", "    include Boxed", "    def sort = send(name)", "    def request = @name",
+      "    def sort = @name.params[@name] = :odd", "    class << self\n      attr_reader :one\n    end"].each do |line|
+      assert_equal ["*"], told.call("#{start}#{line}").keys, line
+    end
+    assert_equal ["*"], told.call("    def initialize(name, params)\n      params[name] = :odd\n    end").keys
+    assert_equal ["*"], told.call("    def initialize(*given)\n      @given = given\n    end").keys
+    assert_equal ["*"], W.every(maker, "parcel lib/parcel.rb") { ["class Sorter < Box\n#{start}end\n"] }.keys
+    assert_equal ["*"], W.every(maker, "parcel lib/parcel.rb") { ["class Sorter\n#{start}end\n", "class Sorter\n  def more = 1\nend\n"] }.keys
+  end
+
+  def test_a_class_of_a_library_that_the_app_opens_writes_what_it_likes
+    found = { "*Sorter" => "parcel lib/parcel.rb", "day" => "parcel lib/day.rb:1" }
+    assert_equal({ "day" => "parcel lib/day.rb:1" }, W.beside(found, "app/models/box.rb" => "class Box\nend\n"))
+    assert_equal({ "day" => "parcel lib/day.rb:1", "*" => "parcel lib/parcel.rb" }, W.beside(found, "app/models/box.rb" => "class Box < Parcel::Sorter\nend\n"))
+  end
+
+  # What page caching does: the controller stands in a variable, as in a test.
+  def test_a_library_may_keep_the_controller
+    assert_empty W.every("class Pages\n  def initialize(controller) = @controller = controller\n  def folder = @controller.send(@folder)\nend\n", "pages lib/pages.rb")
+  end
 end
