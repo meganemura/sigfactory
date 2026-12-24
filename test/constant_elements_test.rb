@@ -1,0 +1,74 @@
+# frozen_string_literal: true
+
+# Which lists and tables under a constant keep the elements of their literal.
+# Each form of MOVED runs as written, and leaves a value of another class in
+# the list of the constant, or in a copy that has the constant's type.
+require "test_helper"
+require "sigfactory/literal_constants"
+
+class ConstantElementsTest < Minitest::Test
+  KEPT = "::Array[::String]"
+  PLAIN = "::Array[untyped]"
+
+  def type(*texts, value: '["a", "b"]', templates: [], others: [], answered: ->(*) { false }, readable: %w[Shop::KINDS Shop::MORE])
+    texts = ["class Shop\n  KINDS = #{value}\nend\n", *texts].each_with_index.to_h { |text, index| ["lib/#{index}.rb", text] }
+    Sigfactory::LiteralConstants.types(texts, templates, others, answered:, readable:)["Shop::KINDS"]
+  end
+
+  READS = ["Shop::KINDS[0]", "Shop::KINDS.fetch(9) { :none }", "Shop::KINDS.first", "Shop::KINDS.index(\"a\")", "Shop::KINDS.map(&:upcase)", "Shop::KINDS.find { _1 }",
+           "[*Shop::KINDS]", "Shop::KINDS.size", "class Shop\n  def a = KINDS.sample\nend", "Shop::KINDS + [1]", "Shop::KINDS&.last"].freeze
+
+  def test_a_list_that_code_only_reads_keeps_its_elements
+    READS.each { assert_equal KEPT, type(_1), _1 }
+  end
+
+  MOVED = ["Shop::KINDS << 1", "Shop::KINDS[0] = 1", "Shop::KINDS[0] ||= 1", "Shop::KINDS[0], b = 1, 2", "Shop::KINDS.push(1)", "Shop::KINDS.map!(&:to_sym)",
+           "kinds = Shop::KINDS\nkinds << 1", "[Shop::KINDS].each { _1 << 1 }", "add(Shop::KINDS)", "def kinds = Shop::KINDS\nkinds << 1", "Shop::KINDS.each { _1 }.push(1)",
+           "Shop::KINDS.each_with_index { _1 }.push(1)", "Shop::KINDS.to_a << 1", "Shop::KINDS.dup << 1", "Shop::KINDS.tap { _1 << 1 }", "Shop::KINDS.then { _1 << 1 }", "Shop::KINDS.itself << 1",
+           "Shop::KINDS.select.each_entry.size", "Shop::KINDS.replace([1])", "Shop::KINDS.concat([1])", "Shop::KINDS.freeze.dup << 1", "Shop::KINDS.public_send(:<<, 1)",
+           "Shop::KINDS.method(:<<).call(1)", "case 1\nwhen Shop::KINDS then 1\nend", "Shop::OTHER = Shop::KINDS\nShop::OTHER << 1", "->(kinds = Shop::KINDS) { kinds << 1 }.call",
+           "Shop.const_get(:KINDS) << 1", "Object.const_get(\"Shop::KINDS\") << 1", "Shop.const_get(Shop.constants.first) << 1", "Shop.constants.map { Shop.const_get(_1) }.each { |each| each << 1 }",
+           "\"Shop::KINDS\".constantize << 1", "name.constantize << 1", "[name].map(&:constantize).first << 1", "send(:const_get, name) << 1", "ObjectSpace.each_object(Array) { _1 << 1 }",
+           "class Late\n  KINDS = [1]\nend\nLate::KINDS << nil", "Shop.class_eval { self::KINDS << 1 }", "Shop::KINDS => list\nlist << 1"].freeze
+
+  def test_a_list_that_code_may_change_or_copy_has_no_elements
+    MOVED.each { refute_equal KEPT, type(_1), _1 }
+  end
+
+  # Nobody adds to a frozen list, so a name of it does no harm.
+  def test_a_frozen_list_may_be_reached_by_a_name
+    ["name.constantize", "Shop.const_get(name)"].each { assert_equal KEPT, type(_1, value: '["a"].freeze'), _1 }
+    assert_equal PLAIN, type("Shop::KINDS.dup << 1", value: '["a"].freeze')
+  end
+
+  # The value of such a lookup is a class.
+  def test_a_lookup_whose_value_answers_as_a_class_reaches_no_list
+    ["name.constantize.new", "name.constantize.insert_all!(rows)", "Kernel.const_get(\"Shop\")"].each { assert_equal KEPT, type(_1), _1 }
+  end
+
+  def test_a_template_or_another_file_that_names_the_list
+    assert_equal KEPT, type(templates: ["<p><%= kinds %></p>"])
+    assert_equal PLAIN, type(templates: ["<% Shop::KINDS << 1 %>"])
+    assert_equal PLAIN, type(templates: ["<%= name.constantize %>"])
+    assert_equal PLAIN, type(others: ["Shop::KINDS: 1"])
+  end
+
+  def test_a_reader_that_the_texts_define_may_hand_the_list_on
+    assert_equal PLAIN, type("Shop::KINDS.first", answered: ->(name, *) { name == "first" })
+  end
+
+  # A constant that reads another has its elements only where the other keeps
+  # them.
+  def test_a_table_that_adds_to_another
+    small = "class Shop\n  SMALL = { a: \"x\" }\n  MORE = SMALL.merge({ b: 1 })\nend\n"
+    all = ->(*texts) { Sigfactory::LiteralConstants.types([small, *texts].each_with_index.to_h { |text, index| ["lib/#{index}.rb", text] }, answered: ->(*) { false }, readable: %w[Shop::SMALL Shop::MORE]) }
+    assert_equal({ "Shop::SMALL" => "::Hash[untyped, ::String]", "Shop::MORE" => "::Hash[untyped, (::String | ::Integer)]" }, all.call)
+    assert_equal({ "Shop::SMALL" => "::Hash[untyped, untyped]", "Shop::MORE" => "::Hash[untyped, untyped]" }, all.call("Shop::SMALL[:c] = :d\n"))
+  end
+
+  def test_an_element_the_text_does_not_show
+    ["[\"a\", build]", "[\"a\", *more]", "[\"a\", Thing]", "[\"a\", Thing.new]", "[]", "[nil]"].each { assert_equal PLAIN, type(value: _1), _1 }
+    assert_equal "::Array[::String?]", type(value: "[\"a\", nil]")
+    assert_equal "::Array[::Array[untyped]]", type(value: "[[1], [\"a\"]]")
+  end
+end
