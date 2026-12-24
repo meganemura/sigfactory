@@ -338,7 +338,7 @@ sigfactory は interface なしとありの両方でコードを検査し、新�
 さらに、通常の `steep check` と同じくシグネチャのみによる検査も行い、その検査でだけエラーが出る場合も interface を取り下げます。
 
 `.sigfactory/results.json` の `interfaces` には、引数ごとに必要なメソッド、または付かなかった理由が記録されます。
-具体的なクラスは不明なままなので、`sigfactory untyped` には引き続きこれらの引数が表示されます。
+具体的なクラスは不明なままなので、`sigfactory untyped` は `untyped` の箇所の後に、これらの引数を interface 名とクラスが決まらない理由とともに 1 行ずつ表示します。
 `sigfactory stats` は、これらの引数への呼び出しを型付きの呼び出しには含めず、`interface only` として分けて集計します。
 
 #### Active Record が受け取るクラス

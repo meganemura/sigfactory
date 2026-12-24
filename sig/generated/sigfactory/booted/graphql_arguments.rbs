@@ -1,4 +1,4 @@
-# Generated from lib/sigfactory/graphql_arguments.rb with RBS::Inline
+# Generated from lib/sigfactory/booted/graphql_arguments.rb with RBS::Inline
 
 module Sigfactory
   # Reads what each argument of a GraphQL resolver or input object gives in

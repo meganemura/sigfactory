@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require_relative "argument_answers"
+require_relative "block_answers"
 require_relative "captured_self"
 require_relative "controller_tests"
 require_relative "contracts"
@@ -1387,7 +1388,7 @@ module Sigfactory
     class Writer
       # What a decision holds for a method that gives back its argument, or
       # what a call on it gives.
-      GIVEN = [KeptArguments::TYPE, "#{KeptArguments::TYPE}?", ArgumentAnswers::TYPE].freeze #: Array[String]
+      GIVEN = [KeptArguments::TYPE, "#{KeptArguments::TYPE}?", ArgumentAnswers::TYPE, BlockAnswers::TYPE, "#{BlockAnswers::TYPE}?"].freeze #: Array[String]
 
       # @rbs @handed: Hash[String, Array[[[String, String], String]]]?
       # @rbs @mixing: Hash[String, Array[Facts::Namespace]]?
@@ -1749,7 +1750,8 @@ module Sigfactory
           side = method.singleton ? "." : "#"
           key = "#{method.owner}#{side}#{method.name}"
           open[key] = "another definition may answer in its place (#{method.replaced})" if method.replaced
-          [key, method.family.map { "#{_1}#{side}#{method.name}" }]
+          # One that stands behind the method answers no call that names it.
+          [key, method.ahead.map { "#{_1}#{side}#{method.name}" }]
         end #: Hash[String, Array[String]]
         makers = own_parameters.select { _1.name == "initialize" }
         makers.each do |method|
@@ -1887,6 +1889,14 @@ module Sigfactory
 
           APART.include?(value) && APART.include?(taken) ? value == taken : may_be?(type, taken)
         end
+      end
+
+      # The helpers of named routes that no other method of the booted app
+      # may answer for, as the checker names their methods.
+      #: () -> Array[String]
+      def plain_routes
+        names = @facts.named_route_helpers.reject { @facts.route_overrides.key?(_1) }
+        names.map { |name| "::#{name.end_with?("_path") ? ROUTE_PATHS : ROUTE_URLS}##{name}" }
       end
 
       # Whether the signature of a model shows a method.
@@ -3497,6 +3507,8 @@ module Sigfactory
       #: (String, String, bool, Hash[String, Set[String]]) -> bool
       def behind?(owner, other, singleton, mixing)
         return true if superclasses(owner).include?(other)
+        # The facts name no superclass where it is Object.
+        return true if other == "Object" && namespace_named(owner)&.kind == "class" && !OBJECT_ANCESTORS.include?(owner)
         return false if singleton || !lineage([owner]).include?(other)
 
         carrying = holders.fetch([other, :instance], Set.new).select { _2 == :instance }.to_set(&:first)
@@ -7103,6 +7115,7 @@ module Sigfactory
             @writer.from_body(@name, method)
             next "#{head}[#{KeptArguments::TYPE}] (#{KeptArguments::TYPE}) #{block} -> #{KeptArguments::TYPE}"
           end
+          block = BlockAnswers.block(block) if given&.delete_suffix("?") == BlockAnswers::TYPE
           @writer.from_body(@name, method) if own && !initialize
           @writer.from_calls(@name, method) if own
           result = initialize ? "void" : given || @writer.result_type(@name, method) || "untyped"

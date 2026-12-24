@@ -1,0 +1,87 @@
+# Generated from lib/sigfactory/block_answers.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: a Ruby text in, the defs that may give back what their block gives
+  # out, as `def with_lock = lock { yield }`. The caller decides what such a
+  # method returns, so its type takes that from the caller's block:
+  #
+  #     def with_lock: [Given] () { () -> Given } -> Given
+  #
+  # The rule reads where the value of each `yield` goes: out of the def, by
+  # itself or through one local that nothing else reads, or nowhere. A def
+  # that hands it to other code may change the object, and then the caller's
+  # type of it is wrong. Whether what is around the yield passes the value on,
+  # as `File.open(path) { yield }` does, is the checker's question: the type
+  # it prints for each way out must be the variable, or nil beside it.
+  #
+  # The checkers read neither `next` nor `break` in a block they solve a type
+  # from, so a def that holds one is left out, and so is a name that some
+  # call gives a block with one, or a block that the text does not write
+  # there (refused). It knows Prism and nothing of Steep or files.
+  module BlockAnswers
+    # What a decision holds for the result, the method's own type variable.
+    TYPE: String
+
+    # The defs of the rule, by the line each opens on and its name.
+    # @rbs text: String
+    # : (String) -> Array[[Integer, String]]
+    def self.scan: (String) -> Array[[ Integer, String ]]
+
+    # The names of the methods that a call of the text gives a block whose
+    # type may not say what the block gives.
+    # @rbs text: String
+    # : (String) -> Set[String]
+    def self.refused: (String) -> Set[String]
+
+    # The decision for a def whose ways out the checker printed so, nil for
+    # any other.
+    # @rbs exits: Array[String]
+    # : (Array[String]) -> String?
+    def self.type: (Array[String]) -> String?
+
+    # A block type with the variable for what the block gives. Where none is
+    # handed there is no value, so the method needs one.
+    # @rbs block: String
+    # : (String) -> String
+    def self.block: (String) -> String
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Array[Prism::Node]
+    def self.nodes: (Prism::Node?) -> Array[Prism::Node]
+
+    # The nodes of one kind. The checker keeps the wider type after a grep.
+    # : (Array[Prism::Node], singleton(Prism::Node)) -> Array[untyped]
+    def self.of: (Array[Prism::Node], singleton(Prism::Node)) -> Array[untyped]
+
+    # Whether a `next` or a `break` may end the code early, a loop's own
+    # counted too.
+    # @rbs body: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.early?: (Prism::Node?) -> bool
+
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> bool
+    def self.gives?: (Prism::DefNode) -> bool
+
+    # What leaves a block early, binds a name again unseen, or is a body of
+    # its own.
+    BARRED: Array[singleton(Prism::Node)]
+
+    # The one local that holds what a yield gave, where only that statement
+    # writes it.
+    # @rbs inside: Array[Prism::Node]
+    # @rbs dropped: Array[Prism::Node]
+    # : (Array[Prism::Node], Array[Prism::Node]) -> Symbol?
+    def self.written: (Array[Prism::Node], Array[Prism::Node]) -> Symbol?
+
+    # @rbs node: untyped -- one of the nodes that write a local
+    # : (untyped) -> Symbol
+    def self.local_name: (untyped) -> Symbol
+
+    # The nodes whose value the code may end with. A call with a block may
+    # end with what the block does.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Array[Prism::Node]
+    def self.tails: (Prism::Node?) -> Array[Prism::Node]
+  end
+end

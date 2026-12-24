@@ -1176,6 +1176,11 @@ module Sigfactory
       # : (String, String) -> bool
       def may_fit?: (String, String) -> bool
 
+      # The helpers of named routes that no other method of the booted app
+      # may answer for, as the checker names their methods.
+      # : () -> Array[String]
+      def plain_routes: () -> Array[String]
+
       # Whether the signature of a model shows a method.
       # @rbs name: String
       # @rbs method: String

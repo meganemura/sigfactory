@@ -312,5 +312,10 @@ module Sigfactory
     # comparison that takes any object, or to a parameter of the app's.
     # : (Prism::CallNode node, Array[Prism::node] arguments) -> bool
     def arguments?: (Prism::CallNode node, Array[Prism::node] arguments) -> bool
+
+    # Whether a method of Ruby or a library takes every object there: it
+    # asks for nothing, or for methods that every object answers.
+    # : (String key, Needs::place place, Prism::CallNode node) -> bool
+    def library_takes?: (String key, Needs::place place, Prism::CallNode node) -> bool
   end
 end

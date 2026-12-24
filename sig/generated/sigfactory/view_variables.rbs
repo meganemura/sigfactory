@@ -82,6 +82,12 @@ module Sigfactory
     # `layouts/`, or named by a path this matches (Layouts#_normalize_layout).
     LAYOUT: Regexp
 
+    # The calls on self that render the page of the action that runs.
+    DEFAULTS: Array[Symbol]
+
+    # The calls on self that can render a page.
+    SELF_RENDERS: Array[Symbol]
+
     # Macros whose symbol argument names a callback Rails runs. A
     # `skip_*` does not call the method; it still names it, so a symbol
     # there is not a hidden caller.
@@ -225,37 +231,39 @@ module Sigfactory
     # The decision for one run: what every template, controller, and
     # module the texts hold says, read once.
     class Decision
-      @helper_callers: Hash[Symbol, Array[{ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }]]
-
-      @helper_targets: Hash[Site, Array[Target]?]
-
-      @writes: Hash[String, Array[Results::Assignment]]
-
-      @safe: Hash[[ String, String ], [ Array[String]?, String? ]]
-
-      @by_path: Hash[String, Facts::Template]
-
-      @written: Set[String]
-
-      @read: Hash[String, Set[String]]
-
-      @controllers: Hash[String, Facts::Controller]
-
-      @actions: Hash[String, Set[[ String, Integer ]]]
-
-      @sites: Array[Site]
-
-      @texts: Hash[String, String]
-
-      @ahead: WrittenFirst?
-
-      @code: Assigned::Code
-
-      @rows: Hash[[ String, String ], Results::Variable]
+      @facts: Facts
 
       @templates: Array[Facts::Template]
 
-      @facts: Facts
+      @rows: Hash[[ String, String ], Results::Variable]
+
+      @code: Assigned::Code
+
+      @ahead: WrittenFirst?
+
+      @texts: Hash[String, String]
+
+      @sites: Array[Site]
+
+      @moved: bool
+
+      @actions: Hash[String, Set[[ String, Integer ]]]
+
+      @controllers: Hash[String, Facts::Controller]
+
+      @read: Hash[String, Set[String]]
+
+      @written: Set[String]
+
+      @by_path: Hash[String, Facts::Template]
+
+      @safe: Hash[[ String, String ], [ Array[String]?, String? ]]
+
+      @writes: Hash[String, Array[Results::Assignment]]
+
+      @helper_targets: Hash[Site, Array[Target]?]
+
+      @helper_callers: Hash[Symbol, Array[{ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }]]
 
       # @rbs texts: Hash[String, String]
       # @rbs facts: Facts
@@ -274,6 +282,23 @@ module Sigfactory
       def variables: (Array[Results::Variable], Array[Results::Assignment]) -> Array[Results::Variable]
 
       private
+
+      # The renders that no action and no method on self runs, each in no def,
+      # so that no write comes before it. It counts as a render of every page
+      # it can name, and one that a send runs names none.
+      # : () -> Array[Site]
+      def outside_sites: () -> Array[Site]
+
+      # The one controller that the first constant of a render's receiver
+      # names, as in `HeldController.renderer.render(:show)`.
+      # @rbs call: Prism::CallNode
+      # : (Prism::CallNode) -> String?
+      def rendering: (Prism::CallNode) -> String?
+
+      # What the first call of a chain stands on.
+      # @rbs node: Prism::Node?
+      # : (Prism::Node?) -> Prism::Node?
+      def root: (Prism::Node?) -> Prism::Node?
 
       # The type of the variable in the view, or nil and the reason.
       # @rbs view: String

@@ -79,11 +79,19 @@ module Sigfactory
     # : (Facts::CorePlaces?, String) -> Array[Place]
     def self.standing: (Facts::CorePlaces?, String) -> Array[Place]
 
+    # The one method of Rails that every helper of a named route runs. The
+    # app's routes name the helpers, so a contract can only speak of this
+    # method, and its row holds for each argument of each of them.
+    ROUTE: String
+
     @places: Hash[[ String, Integer | String ], Array[Place]]
 
+    @routes: Set[String]
+
     # @rbs places: Array[Place]
-    # : (?Array[Place]) -> void
-    def initialize: (?Array[Place]) -> void
+    # @rbs routes: Array[String] -- the helpers of named routes, as the checker names their methods
+    # : (?Array[Place], ?routes: Array[String]) -> void
+    def initialize: (?Array[Place], ?routes: Array[String]) -> void
 
     # The row that holds for a call, whatever shape of those given it has.
     # @rbs method: String

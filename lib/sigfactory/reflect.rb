@@ -6,9 +6,9 @@ require "pathname"
 require "ripper"
 require "yaml"
 require_relative "inputs"
-require_relative "recorders"
-require_relative "schema_file"
-require_relative "handed_locals"
+require_relative "booted/recorders"
+require_relative "booted/schema_file"
+require_relative "booted/handed_locals"
 
 # Reads the facts of a booted Rails app: its models, each attribute's Ruby
 # types, its associations, enums, and scopes, the shape of every class and
@@ -380,6 +380,7 @@ def self.check_scripts = @check_scripts
         inputs: inputs.to_h,
         route_helpers: helpers_of_routes,
         route_overrides: route_overrides(helpers_of_routes),
+        named_route_helpers: named_route_helpers(helpers_of_routes),
         route_extensions: reader.route_extensions.sort,
         routes: routes(root),
         namespaces: namespaces,
@@ -463,6 +464,7 @@ def self.check_scripts = @check_scripts
       facts[:library_files] = declared && library_files(asked["library_files"], reader, declared, (_ = facts[:outside]) || [])
       # It loads every class of Rails, which no other fact may see.
       facts[:stand_ins] = stand_ins
+      facts[:other_holders] = other_holders
       facts[:core_places] = asked["core_places"] && { asked: asked["core_places"].fetch("asked"), replaced: replaced_core(asked["core_places"].fetch("methods")) }
       # After all of the library code: a part of it may add a method to nil.
       facts[:nil_answers] = nil_answers
@@ -512,7 +514,7 @@ def self.check_scripts = @check_scripts
     def self.forms(root)
       return nil unless Sigfactory.infer_types
 
-      require_relative "forms"
+      require_relative "booted/forms"
       Forms.read(root)
     end
 
@@ -523,7 +525,7 @@ def self.check_scripts = @check_scripts
     def self.graphql
       return nil unless Sigfactory.infer_types
 
-      require_relative "graphql_arguments"
+      require_relative "booted/graphql_arguments"
       GraphqlArguments.read
     end
 
@@ -548,8 +550,8 @@ def self.check_scripts = @check_scripts
     # @rbs root: String
     #: (String) -> Hash[Symbol, untyped]?
     def self.endpoints(root)
-      require_relative "endpoints"
-      require_relative "entities"
+      require_relative "booted/endpoints"
+      require_relative "booted/entities"
       found = Endpoints.read(root, ->(name, method) { method_fact(name, false, "public", method) })
       return found unless found
 
@@ -3762,6 +3764,47 @@ def self.check_scripts = @check_scripts
       end.uniq.sort
     end
 
+    # The methods of Rails that hand their argument to an object which an
+    # app can put another in the place of, where some class of the app holds
+    # one that is not Rails' own: the sanitizer of a view, and the verifier
+    # of the signed ids of a model. What Rails' object asks of the argument
+    # says nothing of that one. Each class can hold its own.
+    #: () -> Array[String]
+    def self.other_holders
+      found = [] #: Array[String]
+      if defined?(ActionView::Helpers::SanitizeHelper)
+        own = ->(sanitizer) { sanitizer.method(:sanitize).owner.name == "Rails::HTML::Concern::ComposedSanitize" } #: ^(untyped) -> bool
+        views = ObjectSpace.each_object(Class).select { Module.instance_method(:<=).bind_call(_1, ActionView::Helpers::SanitizeHelper) }
+        found << "::ActionView::Helpers::SanitizeHelper#sanitize" unless own_holders?(views) { |view| own.call(view.safe_list_sanitizer) }
+      end
+      if defined?(ActiveRecord::SignedId)
+        models = ObjectSpace.each_object(Class).select { Module.instance_method(:<=).bind_call(_1, ActiveRecord::Base) }
+        blobs = ActiveStorage::Blob.singleton_class if defined?(ActiveStorage::Blob)
+        ours = own_holders?(models) do |model|
+          kept = [model._signed_id_verifier, model.instance_variable_get(:@signed_id_verifier)].compact
+          # Active Storage's blobs read a verifier of their own, by a reader
+          # that may run before it is made.
+          reader = model.method(:signed_id_verifier).owner
+          kept << model.signed_id_verifier if blobs&.equal?(reader)
+          (reader.equal?(ActiveRecord::SignedId::ClassMethods) || blobs&.equal?(reader)) && kept.all? { _1.instance_of?(ActiveSupport::MessageVerifier) }
+        end
+        table = ActiveRecord.message_verifiers if ActiveRecord.respond_to?(:message_verifiers)
+        ours &&= table.nil? || table.instance_of?(ActiveSupport::MessageVerifiers)
+        found << "::ActiveRecord::SignedId::ClassMethods#find_signed!" unless ours
+      end
+      found.sort
+    end
+
+    # Whether each of these classes holds an object of Rails' own. One that
+    # cannot say counts as one that does not.
+    # @rbs classes: Array[untyped]
+    #: (Array[untyped]) { (untyped) -> boolish } -> bool
+    def self.own_holders?(classes, &)
+      classes.all?(&)
+    rescue StandardError
+      false
+    end
+
     # Each of the methods of Ruby's own that something outside Ruby has
     # written again, on the class or on one below it, as SafeBuffer does
     # with String#+, with the names of what answers in its place. What is
@@ -4279,6 +4322,32 @@ def self.check_scripts = @check_scripts
       app.routes.named_routes.helper_names.map(&:to_s).uniq.sort
     end
 
+    # The route helpers whose method Rails makes from a named route. One of
+    # `direct` runs the app's own block on its arguments, so nothing is
+    # known of what it asks of them. Both are blocks of Rails' own file, and
+    # Rails says which is which nowhere in public, so each is told by the
+    # def its block is written in, for the helper Ruby runs now.
+    # @rbs names: Array[String]
+    #: (Array[String]) -> Array[String]
+    def self.named_route_helpers(names)
+      named = Rails.application.routes.named_routes
+      # Rails before the routes are drawn answers with a class below its own.
+      own = named.method(:define_url_helper).owner
+      defs = [*own.instance_methods(false), *own.private_instance_methods(false)].to_h { |name| [name, own.instance_method(name).source_location] }
+      file, = defs[:define_url_helper]
+      return [] if file.nil?
+
+      lines = defs.filter_map { |name, place| [place.fetch(1), name] if place&.first == file }.sort_by(&:first)
+      names.select do |name|
+        [named.path_helpers_module, named.url_helpers_module].select { _1.method_defined?(name) }.then do |holders|
+          !holders.empty? && holders.all? do |holder|
+            path, line = holder.instance_method(name).source_location
+            path == file && lines.reverse_each.find { |first, _| first <= line }&.last == :define_url_helper
+          end
+        end
+      end
+    end
+
     # The names of route helpers that a method of the process has besides
     # the ones a set of routes makes, each with the modules that hold it:
     # "" for one that a controller, a test, or any object has now. A class
@@ -4606,7 +4675,7 @@ def self.check_scripts = @check_scripts
     # @rbs method: untyped
     #: (untyped) -> bool
     def self.first_super?(method)
-      require_relative "first_super"
+      require_relative "booted/first_super"
       file, line = method.source_location
       path = file && real(file)
       !path.nil? && FirstSuper.first?(File.read(path, encoding: "UTF-8"), method.name.to_s, line)
