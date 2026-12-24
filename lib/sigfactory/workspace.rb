@@ -2068,8 +2068,7 @@ module Sigfactory
           asked << [name, owner, Signatures.call_key(member, name), in_sight]
         end
       end
-      questions.each { asked << [_1.name, _1.owner, "#{_1.owner}##{_1.name}"] }
-      resting |= questions.map { "#{_1.owner}##{_1.name}" }
+      questions.each { asked << [_1.name, _1.owner, "#{_1.owner}##{_1.name}", true] }
       # A form's reader stands on the bodies of Active Model between it and
       # the class (Signatures::FORM_READER).
       standing = @contracts.select { !facts.forms.nil? && _1.forwards.include?(Signatures::FORM_READER) }
