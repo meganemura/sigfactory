@@ -76,6 +76,12 @@ module Sigfactory
     # `Rails.application.routes.routes` is the list of what was drawn.
     ROUTE_LOOPS: Set[Symbol]
 
+    # The classes of Rails that a controller with no parent of the app has.
+    FRAMEWORK: Set[String]
+
+    # The calls by which a compiled template writes the text of its page.
+    WRITES_TEXT: Set[Symbol]
+
     RELOADS: Set[Symbol]
 
     DRAWS: Set[Symbol]
@@ -320,6 +326,14 @@ module Sigfactory
     # : (Prism::CallNode) -> bool
     def action?: (Prism::CallNode) -> bool
 
+    # Whether a controller is a script's own: the file defines it below
+    # Rails's class with nothing mixed in, no text of app/, config/, or lib/
+    # holds it, no other text names it, and the file mixes nothing in later. It runs no method of a controller
+    # that has a route, so it finds no parameters for one.
+    # @rbs constant: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def apart?: (Prism::Node?) -> bool
+
     # Whether a call draws routes that the booted app did not: anywhere but
     # in the files of config/ as they load.
     # @rbs call: Prism::CallNode
@@ -519,6 +533,13 @@ module Sigfactory
     # @rbs text: String
     # : (Prism::Node, String) -> bool
     def named?: (Prism::Node, String) -> bool
+
+    # Whether a string is the text of a page, which a compiled template puts
+    # out as it is: `@output_buffer.safe_append='<p>'.freeze`. Nothing runs
+    # what the buffer holds.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def page_text?: (Prism::Node) -> bool
 
     # Whether a pair is one of a stub: `controller.stubs(params: { id: 1 })`.
     # @rbs pair: Prism::Node?

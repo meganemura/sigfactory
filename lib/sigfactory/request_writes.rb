@@ -69,6 +69,10 @@ module Sigfactory
                      draw append prepend].to_set.freeze #: Set[Symbol]
     # `Rails.application.routes.routes` is the list of what was drawn.
     ROUTE_LOOPS = %i[each map flat_map filter_map select filter reject find detect any? all? none? to_a size count first group_by].to_set.freeze #: Set[Symbol]
+    # The classes of Rails that a controller with no parent of the app has.
+    FRAMEWORK = %w[ActionController::Base ::ActionController::Base ActionController::API ::ActionController::API].to_set.freeze #: Set[String]
+    # The calls by which a compiled template writes the text of its page.
+    WRITES_TEXT = %i[safe_append= safe_concat].to_set.freeze #: Set[Symbol]
     RELOADS = %i[execute execute_if_updated reload! updated?].to_set.freeze #: Set[Symbol]
     DRAWS = %i[draw append prepend define eval_block].to_set.freeze #: Set[Symbol]
     # The classes whose readers give the value of a key, and what a text may
@@ -384,9 +388,30 @@ module Sigfactory
       when :process_action then !receiver.nil?
       when :new, :allocate
         around = @parents[call]
-        constant?(receiver) && receiver&.slice.to_s.end_with?("Controller") &&
+        constant?(receiver) && receiver&.slice.to_s.end_with?("Controller") && !apart?(receiver) &&
           !(around.is_a?(Prism::CallNode) && around.receiver.equal?(call) && CONTROLLER_READS.include?(around.name))
       else false
+      end
+    end
+
+    # Whether a controller is a script's own: the file defines it below
+    # Rails's class with nothing mixed in, no text of app/, config/, or lib/
+    # holds it, no other text names it, and the file mixes nothing in later. It runs no method of a controller
+    # that has a route, so it finds no parameters for one.
+    # @rbs constant: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def apart?(constant)
+      return false unless constant.is_a?(Prism::ConstantReadNode)
+
+      naming = @texts.select { |_, text| text.include?(constant.name.to_s) }
+      path, text = naming.first
+      return false unless naming.one? && path && text && !path.start_with?("app/", "config/", "lib/")
+      return false if text.match?(/\b(?:include|extend|prepend|helper)\b|_eval\b|_exec\b/)
+
+      found = nodes(text).filter_map { _1 if _1.is_a?(Prism::ClassNode) } #: Array[Prism::ClassNode]
+      found = found.select { _1.constant_path.slice.end_with?(constant.name.to_s) }
+      found.any? && found.all? do |node|
+        node.constant_path.is_a?(Prism::ConstantReadNode) && FRAMEWORK.include?(node.superclass&.slice.to_s) && node.body.nil?
       end
     end
 
@@ -941,10 +966,27 @@ module Sigfactory
       return !(around.is_a?(Prism::AssocNode) && around.key.equal?(node)) || stubbed?(around) if NAMES.include?(text)
       return false unless text.match?(WORD)
 
+      return false if page_text?(node)
+
       call = @parents[around] if around.is_a?(Prism::ArgumentsNode)
       return text.match?(SIGNS) unless call.is_a?(Prism::CallNode)
 
       RUN.include?(call.name) || (text.match?(SIGNS) && !(TITLED.include?(call.name) && call.receiver.nil? && call.block.is_a?(Prism::BlockNode)))
+    end
+
+    # Whether a string is the text of a page, which a compiled template puts
+    # out as it is: `@output_buffer.safe_append='<p>'.freeze`. Nothing runs
+    # what the buffer holds.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def page_text?(node)
+      around = @parents[node]
+      around = @parents[around] if around.is_a?(Prism::CallNode) && around.name == :freeze && around.receiver.equal?(node)
+      call = around.is_a?(Prism::ArgumentsNode) ? @parents[around] : nil
+      return false unless call.is_a?(Prism::CallNode) && WRITES_TEXT.include?(call.name)
+
+      buffer = call.receiver
+      buffer.is_a?(Prism::InstanceVariableReadNode) && buffer.name == :@output_buffer
     end
 
     # Whether a pair is one of a stub: `controller.stubs(params: { id: 1 })`.
