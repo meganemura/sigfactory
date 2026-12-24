@@ -42,11 +42,11 @@ module Dashboard
     end
   end
 
-  # The runs where the app or the files counted are not those of the run
+  # The runs where the app, its patch, or the files counted are not those of the run
   # before. The share can move there with no change in what is typed.
   def self.recounted(runs, app)
     sampled = runs.select { _1.targets.key?(app) }
-    sampled.each_cons(2).select { |a, b| %w[pin files].any? { a.targets[app][_1] != b.targets[app][_1] } }
+    sampled.each_cons(2).select { |a, b| %w[pin patch files].any? { a.targets[app][_1] != b.targets[app][_1] } }
   end
 
   def self.coverage_figure(runs, app, coverage)
@@ -84,10 +84,18 @@ module Dashboard
 
   def self.recount_note(app, before, after)
     old, new = [before, after].map { _1.targets[app] }
-    what = if old["pin"] == new["pin"] then "the count covers #{new['files']} files of the app, and #{old['files']} before"
-           else "the app is at another revision"
+    what = if old["pin"] != new["pin"] then "the app is at another revision"
+           elsif old["patch"] != new["patch"] then patch_note(old["patch"], new["patch"])
+           else "the count covers #{new['files']} files of the app, and #{old['files']} before"
            end
     "<p class=\"what\">From #{day(after.at)}, at the vertical line, #{what}. Compare shares on one side of it.</p>"
+  end
+
+  # The step at the line is the patch's and no gain of sigfactory.
+  def self.patch_note(old, new)
+    return "the app is measured with one line changed, which gives it types by itself" if new && old.nil?
+
+    "the app is measured with #{new ? 'another patch' : 'no patch'}"
   end
 
   def self.coverage(runs)
