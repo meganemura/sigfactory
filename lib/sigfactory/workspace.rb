@@ -3830,9 +3830,12 @@ module Sigfactory
     end
 
     # The most rounds of writing and checking before sigfactory stops
-    # looking for types that no longer change. Rounds that only give types
-    # to what had none go on.
+    # looking for types that no longer change. Rounds that only add types
+    # go on.
     ROUNDS = 12 #: Integer
+
+    # The most rounds that run while each only adds types.
+    LONGEST = 60 #: Integer
 
     # The calls whose block Ruby runs once, in the module that the call
     # names: ActiveSupport::Concern#class_methods evaluates its block one
@@ -5556,7 +5559,7 @@ module Sigfactory
             next
           end
         end
-        last += 1 if rounds >= last && !circles && Results.grown?(decisions, found)
+        last += 1 if rounds >= last && rounds < LONGEST && !circles && Results.grown?(decisions, found)
         if (rounds >= last || circles) && unhanded && !yielded.empty?
           # What the blocks are handed did not settle, so nothing stands on it.
           decisions = unhanded

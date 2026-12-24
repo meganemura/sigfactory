@@ -349,7 +349,7 @@ module Sigfactory
       # : (Array[Facts::Template], String) -> [Array[String], String?]
       def given_by_helpers: (Array[Facts::Template], String) -> [ Array[String], String? ]
 
-      # Whether one of the views may have the module in it.
+      # Whether self in the class or module may be a view.
       # @rbs one: String
       # : (String) -> bool
       def on_view?: (String) -> bool

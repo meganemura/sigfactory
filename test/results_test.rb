@@ -583,7 +583,7 @@ end
     assert_empty R.stuck(writes.map { _1.with(type: "untyped") }, reads, lost)
   end
 
-  def test_a_round_that_only_gives_types_to_untyped_rows_has_grown
+  def test_a_round_that_only_adds_types_has_grown
     typed = R::Decision.new(owner: "::Order", name: "total", singleton: false, type: "::Integer", reason: nil, pure: false)
     open = typed.with(name: "label", type: nil, reason: "not yet")
     round = ->(*methods) { R::Decisions.new(methods:, variables: [], parameters: []) }
@@ -593,6 +593,9 @@ end
     refute R.grown?(round.(typed, open), round.(typed, open.with(reason: "another"))), "a reason is no type"
     refute R.grown?(round.(typed, open), round.(typed.with(type: "::Float"), open.with(type: "::String", reason: nil))), "a type that changed"
     refute R.grown?(round.(typed, open), round.(open.with(type: "::String", reason: nil))), "a type that went"
+    assert R.grown?(round.(typed), round.(typed.with(type: "::Float | ::Integer"))), "a type that holds more"
+    refute R.grown?(round.(typed.with(type: "::Float | ::Integer")), round.(typed)), "a type that holds less"
+    refute R.grown?(round.(typed.with(type: "::Float | ::Integer")), round.(typed.with(type: "::Integer | ::Float"))), "the same type"
   end
 
   def test_a_round_that_changes_nothing_is_settled

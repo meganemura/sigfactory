@@ -40,13 +40,10 @@ module Sigfactory
     # The methods that give a view as a value.
     VIEWS: Set[Symbol]
 
-    # Where the templates are, whose self is a view.
-    FOLDER: String
-
     # The renders that do not say what they render.
     attr_reader open: Array[Place]
 
-    # the modules, and none for a template or a class, that give a view on
+    # the classes and modules that give self on, and nil for other code that may give a view on
     @handed: Set[String?]
 
     # the views given to one that keeps them nowhere
@@ -58,7 +55,7 @@ module Sigfactory
     @named: Hash[String, Array[Place]]
 
     # @rbs texts: Hash[String, String]
-    # @rbs &on_view: (String) -> bool -- whether a view may have the module in it
+    # @rbs &on_view: (String) -> bool -- whether a view or a controller may have the class or module in it
     # : (Hash[String, String]) { (String) -> bool } -> void
     def initialize: (Hash[String, String]) { (String) -> bool } -> void
 

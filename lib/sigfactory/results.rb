@@ -1203,9 +1203,10 @@ module Sigfactory
         before.parameters.to_set == after.parameters.to_set
     end
 
-    # Whether a round only gave types to rows that had none: a chain of
-    # methods that read each other gains one link a round, so such rounds
-    # end by themselves, since each one leaves fewer rows untyped.
+    # Whether a round only gave types to rows that had none, or more classes
+    # to rows that had one: a chain of methods that read each other gains one
+    # link a round. Such rounds end by themselves, but for a list that is
+    # built in itself (`@rows = [@rows]`), so the caller holds their number.
     # @rbs before: Decisions
     # @rbs after: Decisions
     #: (Decisions, Decisions) -> bool
@@ -1215,8 +1216,8 @@ module Sigfactory
         [before.variables.to_h { [[_1.owner, _1.name], _1.type] }, after.variables.to_h { [[_1.owner, _1.name], _1.type] }],
         [before.parameters.to_h { [[_1.owner, _1.method, _1.parameter], _1.type] }, after.parameters.to_h { [[_1.owner, _1.method, _1.parameter], _1.type] }]
       ] #: Array[[Hash[Array[untyped], String?], Hash[Array[untyped], String?]]]
-      pairs.all? { |old, new| old.all? { |key, type| type.nil? || new.fetch(key, nil) == type } } &&
-        pairs.any? { |old, new| new.any? { |key, type| type && old.fetch(key, nil).nil? } }
+      pairs.all? { |old, new| old.all? { |key, type| type.nil? || type == new[key] || (new[key] && (arms(type) - arms(new[key].to_s)).empty?) } } &&
+        pairs.any? { |old, new| new.any? { |key, type| type && !(arms(type) - arms(old[key].to_s)).empty? } }
     end
 
     # The type, or nil and the reason when RBS cannot read it: the checker

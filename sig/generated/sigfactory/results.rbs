@@ -734,9 +734,10 @@ module Sigfactory
     # : (Decisions, Decisions) -> bool
     def self.settled?: (Decisions, Decisions) -> bool
 
-    # Whether a round only gave types to rows that had none: a chain of
-    # methods that read each other gains one link a round, so such rounds
-    # end by themselves, since each one leaves fewer rows untyped.
+    # Whether a round only gave types to rows that had none, or more classes
+    # to rows that had one: a chain of methods that read each other gains one
+    # link a round. Such rounds end by themselves, but for a list that is
+    # built in itself (`@rows = [@rows]`), so the caller holds their number.
     # @rbs before: Decisions
     # @rbs after: Decisions
     # : (Decisions, Decisions) -> bool
