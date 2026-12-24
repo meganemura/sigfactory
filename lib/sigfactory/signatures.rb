@@ -3167,7 +3167,8 @@ module Sigfactory
 
       # The overloads of a method that one signature does not describe, as
       # its parameters are written and the block each takes. A parameter
-      # that has a class by its callers has it in each.
+      # that has a class by its callers has it in each, and so does a flag
+      # in the one that takes any flag.
       # @rbs owner: String
       # @rbs method: Facts::Method
       # @rbs block: String
@@ -3175,7 +3176,7 @@ module Sigfactory
       def overloads(owner, method, block)
         none = [] #: Array[Interfaces::Overload]
         all = @overloads.fetch(["::#{owner}", method.singleton ? "self.#{method.name}" : method.name], none)
-        asked = all.flat_map { _1.types.keys }.uniq
+        asked = all.flat_map { |each| each.types.reject { |_, type| Interfaces::FLAGS.value?(type) }.keys }.uniq
         all.map do |overload|
           parameters = method.parameters.map { _1.name == overload.passed ? _1.with(kind: { "opt" => "req", "key" => "keyreq" }.fetch(_1.kind, _1.kind)) : _1 }
           "#{Signatures.parameters(parameters, types: parameter_types(owner, method).except(*asked).merge(overload.types))} #{overload.alone ? Interfaces::OPEN : block}"

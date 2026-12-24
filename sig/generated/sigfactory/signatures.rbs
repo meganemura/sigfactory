@@ -1929,7 +1929,8 @@ module Sigfactory
 
       # The overloads of a method that one signature does not describe, as
       # its parameters are written and the block each takes. A parameter
-      # that has a class by its callers has it in each.
+      # that has a class by its callers has it in each, and so does a flag
+      # in the one that takes any flag.
       # @rbs owner: String
       # @rbs method: Facts::Method
       # @rbs block: String
