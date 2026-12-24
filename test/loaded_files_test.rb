@@ -12,6 +12,8 @@ class LoadedFilesTest < Minitest::Test
 
   def test_data_and_prose_are_no_code
     refute Sigfactory::LoadedFiles.code?(%({"name": "shop", "ports": [80, 443], "open": true}\n))
+    refute Sigfactory::LoadedFiles.code?(%({"at": null, "text": "\#{ERB}"}\n{"at": 1}\n))
+    assert Sigfactory::LoadedFiles.code?(%({"at": null}\nreload!\n))
     refute Sigfactory::LoadedFiles.code?(%({"ignored": [{"note": null, "line": 3}]}\n))
     refute Sigfactory::LoadedFiles.code?('{"code": "class_eval(\\"def #{name}\\n\\")", "note": null}')
     assert Sigfactory::LoadedFiles.code?('["#{Box.new}"]')
