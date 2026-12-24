@@ -46,6 +46,17 @@ class SelfArgumentsTest < Minitest::Test
     assert_nil carried.("module Part\n  module_function def note = 1\nend")
   end
 
+  # The copy of an alias is the def that the alias stands for.
+  def test_the_def_that_an_alias_gives_to_module_function
+    carried = ->(*texts) { Sigfactory::SelfArguments.carried(texts.each_with_index.to_h { |text, i| ["#{i}.rb", text] }) }
+    assert_equal Set["far", "note"], carried.("module Part\n  def note = 1\n  alias far note\n  module_function :far\nend")
+    assert_equal Set["far", "near", "note"], carried.("module Part\n  module_function :far\nend", "module Part\n  def note = 1\n  alias_method :near, :note\n  alias_method \"far\", :near\nend")
+    assert_equal Set["note"], carried.("module Part\n  def note = 1\n  alias far tell\n  module_function :note\nend")
+    ["Part.alias_method(name, :note)", "Part.send(:alias_method, :far, :note)", "Part.module_eval(\"alias far note\")", "alias_method(*pair)"].each do |text|
+      assert_nil carried.("module Part\n  module_function :far\nend", text), text
+    end
+  end
+
   # A block of each keeps the self around it. Another method, or a lambda,
   # may run the block on another object.
   def test_a_block_keeps_self_only_where_an_iterator_takes_it
