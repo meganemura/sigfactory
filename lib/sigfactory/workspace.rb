@@ -6402,7 +6402,7 @@ module Sigfactory
     def overloads(files)
       found = {} #: Hash[String, Array[RBS::MethodType]]
       files.each do |path, text|
-        queue = Declarations.parse(RBS::Buffer.new(name: Pathname(path), content: text)).last.map { ["", _1] } #: Array[[String, untyped]]
+        queue = Declarations.kept(path, text).map { ["", _1] } #: Array[[String, untyped]]
         while (entry = queue.pop)
           namespace, member = entry
           case member
@@ -6580,7 +6580,7 @@ module Sigfactory
     def written_blocks
       written_signatures.each_with_object(Declarations.new) do |path, read|
         text = held_text(path).to_s
-        read.add(Declarations.parse(RBS::Buffer.new(name: Pathname(path), content: text)).last) if text.match?(/[^?] \{ /)
+        read.add(Declarations.kept(path, text)) if text.match?(/[^?] \{ /)
       end
     end
 
@@ -6725,7 +6725,7 @@ module Sigfactory
         entry[:members].each { |kind, member| found << "::#{name}#{marks.fetch(kind)}#{member}" if marks.key?(kind) }
       end
       written = Declarations.new
-      writer.files.each { |path, text| written.add(Declarations.parse(RBS::Buffer.new(name: Pathname(path), content: text)).last) if text.match?(/\{ \(/) }
+      writer.files.each { |path, text| written.add(Declarations.kept(path, text)) if text.match?(/\{ \(/) }
       written.entries.each do |name, entry|
         entry[:members].each { |kind, member| found << "::#{name}#{member}" if kind == :typed_block }
       end
