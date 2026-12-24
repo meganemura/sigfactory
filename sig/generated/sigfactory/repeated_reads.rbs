@@ -158,6 +158,14 @@ module Sigfactory
       # : (Prism::DefNode) -> [Prism::Node, Prism::Node]?
       def changed_read: (Prism::DefNode) -> [ Prism::Node, Prism::Node ]?
 
+      # Whether the read is only handed to a writer that takes nil too
+      # (ONE_READER), in a statement whose value nobody takes, as in
+      # `link.scheme = uri.scheme`. No type of the project comes from what the
+      # read gives there.
+      # @rbs read: Prism::Node
+      # : (Prism::Node) -> bool
+      def dropped?: (Prism::Node) -> bool
+
       # Whether the checker may learn something of the value from the way the
       # read stands: in a condition, through what a condition asks. A read
       # that only passes the value on, or calls a method on it that says
@@ -201,6 +209,14 @@ module Sigfactory
       # @rbs read: Prism::Node
       # : (Array[Prism::Node], String, Prism::Node, Prism::Node) -> Prism::Node?
       def change_between: (Array[Prism::Node], String, Prism::Node, Prism::Node) -> Prism::Node?
+
+      # Whether a `retry` runs one of the reads again: it goes back to the
+      # `begin` whose rescue it stands in, and to nothing outside.
+      # @rbs node: Prism::RetryNode
+      # @rbs earlier: Prism::Node
+      # @rbs read: Prism::Node
+      # : (Prism::RetryNode, Prism::Node, Prism::Node) -> bool
+      def again_after?: (Prism::RetryNode, Prism::Node, Prism::Node) -> bool
 
       # Whether a node that holds one of the reads, or both, runs between
       # them. A call runs after its receiver and its arguments and before its
