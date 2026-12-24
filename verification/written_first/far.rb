@@ -50,4 +50,11 @@ FAR = {
   "class_method_new" => [{ "app/controllers/held_controller.rb" => HELD.sub("  def show", "  def self.quick = new.send(:zone_name)\n  def show") }, "HeldController.quick"],
   "class_method_block" => [{ "app/controllers/held_controller.rb" => HELD.sub("  def show", "  def self.quick = new.instance_eval { zone_name }\n  def show") }, "HeldController.quick"],
   "gem_calls" => [{ "app/controllers/held_controller.rb" => HELD.sub("  def show", "  prepend_before_action { ActiveSupport::Notifications.instrument(\"a\") { nil } }\n  def show").sub("zone_name.to_s", "to_param.to_s").sub("\nend\n", "\n  private def to_param = zone_name\n  prepend_before_action { [self].to_param }\nend\n") }, GET]
-}.freeze
+}.merge({
+  "given_tap_send" => [M.("class More\n  def run(one, name) = one.tap { |c| c.send(name) }\nend\n").merge("app/models/give.rb" => "class Give\n  def run = More.new.run(HeldController.new, :zone_name)\nend\n"), "Give.new.run"],
+  "own_tap" => [M.("class More\n  def initialize(one) = @one = one\n  def tap = yield(@one)\n  def run(name) = tap { |c| c.send(name) }\nend\n").merge("app/models/give.rb" => "class Give\n  def run = More.new(HeldController.new).run(:zone_name)\nend\n"), "Give.new.run"],
+  "own_then_elsewhere" => [M.("class More\n  def run(wrap, name) = wrap.then { |c| c.send(name) }\nend\n").merge("app/models/wrap.rb" => "class Wrap\n  def initialize(one) = @one = one\n  define_method(\"th\" + \"en\") { |&b| b.call(@one) }\nend\n", "app/models/give.rb" => "class Give\n  def run = More.new.run(Wrap.new(HeldController.new), :zone_name)\nend\n"), "Give.new.run"],
+  "chain_set" => [M.("class More\n  def run = HeldController._process_action_callbacks = ActionController::Metal.new.class.then { ActiveSupport::Callbacks::CallbackChain.new(:process_action, { scope: [:kind] }) }\nend\n"), "More.new.run; #{GET}"],
+  "chains_set" => [M.("class More\n  def run = HeldController.__callbacks = { process_action: ActiveSupport::Callbacks::CallbackChain.new(:process_action, { scope: [:kind] }) }\nend\n"), "More.new.run; #{GET}"],
+  "ruby_calls" => [{ "app/controllers/held_controller.rb" => HELD.sub("  def show", "  prepend_before_action { [self].flatten }\n  def show").sub("zone_name.to_s", "to_ary.to_s").sub(/end\n\z/, "  private def to_ary = (zone_name; nil)\nend\n") }, GET]
+}).freeze
