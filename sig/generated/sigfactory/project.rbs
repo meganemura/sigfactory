@@ -230,6 +230,8 @@ module Sigfactory
 
     @raise_ends: Set[[ String, Integer, Integer ]]
 
+    @single_finds: Set[Symbol]
+
     @picks: Array[Symbol]
 
     @generic_tails: bool
@@ -543,7 +545,8 @@ module Sigfactory
     # : (String) -> String
     def own_text: (String) -> String
 
-    # The text with an element in place of each pick from a list written out.
+    # The text with an element in place of each pick from a list written out,
+    # and a String as the key of each `find` that gives one record.
     # @rbs text: String
     # : (String) -> String
     def with_picks: (String) -> String
@@ -891,6 +894,17 @@ module Sigfactory
     # @rbs names: Array[Symbol]
     # : (Array[Symbol]) -> void
     def picks: (Array[Symbol]) -> void
+
+    # The calls that show the value of a `find` to be one record.
+    # : () -> Set[Symbol]
+    def finding: () -> Set[Symbol]
+
+    # Has the checker read a `find` as one that gives one record where a call
+    # that an Array does not answer follows on every way (SingleFinds), for
+    # the calls named here.
+    # @rbs names: Set[Symbol]
+    # : (Set[Symbol]) -> void
+    def single_finds: (Set[Symbol]) -> void
 
     # Body inference reads the last statement of a listed def as a write to
     # a local (GenericTails), so a generic call there is solved from its

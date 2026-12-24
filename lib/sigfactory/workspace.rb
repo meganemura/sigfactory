@@ -72,6 +72,7 @@ require_relative "names/tool_files"
 require_relative "literal_constants"
 require_relative "literal_arguments"
 require_relative "picked_values"
+require_relative "single_finds"
 require_relative "placed_arguments"
 require_relative "trees"
 require_relative "unshared_objects"
@@ -529,6 +530,58 @@ module Sigfactory
       texts = other_texts([])
       own = ClosedWorld.defined_names(Redefined.definitions(texts), texts, PickedValues::NAMES.map(&:to_s))
       PickedValues::NAMES.reject { own.key?(_1.to_s) }
+    end
+
+    # The modules among Array's ancestors that the facts have no row for,
+    # each with the methods it gives every object that others may call: Ruby's
+    # own, and Active Support's for `require_dependency`.
+    ARRAY_MODULES = {
+      "ActiveSupport::Dependencies::RequireDependency" => %i[require_dependency], "DEBUGGER__::TrapInterceptor" => %i[trap],
+      "JSON::GeneratorMethods" => %i[to_json], "JSON::Ext::Generator::GeneratorMethods::Array" => %i[to_json], "JSON::Ext::Generator::GeneratorMethods::Object" => %i[to_json],
+      "BasicObject" => %i[__id__], "PP::ObjectMixin" => %i[pretty_print pretty_print_cycle pretty_print_instance_variables pretty_print_inspect]
+    }.freeze #: Hash[String, Array[Symbol]]
+
+    # The calls that show the value of a `find` to be one record (SingleFinds):
+    # the ones an Array does not answer in the booted app, and that no text of
+    # the app gives anything but a class of its own. None where the app has a
+    # `find` of its own, or where a module that Array holds is not known.
+    # @rbs facts: Facts?
+    #: (Facts?) -> Set[Symbol]
+    def single_finds(facts)
+      none = Set.new #: Set[Symbol]
+      answered = facts && answered_by_arrays(facts)
+      return none unless facts && answered
+
+      texts = other_texts([])
+      names = texts.each_value.reduce(none) { |all, text| all | SingleFinds.names(text) } - answered
+      return none if names.empty?
+
+      definitions = Redefined.definitions(texts)
+      return none if ClosedWorld.defined_names(definitions, texts, ["find"]).any?
+
+      classes = (facts.models.map(&:name) + facts.namespaces.select { _1.kind == "class" }.map(&:name)).to_set - facts.patches.map(&:name)
+      others = definitions.reject { |definition| definition.owners&.any? && definition.owners.all? { classes.include?(_1) } }
+      names - ClosedWorld.defined_names(others, texts, names.map(&:to_s)).keys.map(&:to_sym)
+    end
+
+    # The methods that an Array answers in the booted app, nil where they are
+    # not all known.
+    # @rbs facts: Facts
+    #: (Facts) -> Set[Symbol]?
+    def answered_by_arrays(facts)
+      patches = [*facts.patches, *facts.test_patches].group_by(&:name)
+      outside = (facts.outside || []).to_h { [_1.namespace.name, _1] }
+      found = Array.public_instance_methods.to_set #: Set[Symbol]
+      ancestors = patches.fetch("Array") { return nil }.flat_map(&:ancestors).uniq
+      ancestors.each do |name|
+        rows = patches.fetch(name, []).flat_map { _1.library_methods + _1.defined_methods }
+        module_rows = outside[name]&.then { |row| row.app_methods + row.namespace.defined_methods + row.namespace.gem_methods + row.namespace.generated_methods }
+        known = ARRAY_MODULES[name]
+        return nil unless patches.key?(name) || module_rows || known
+
+        found.merge([*rows, *module_rows].reject(&:singleton).map { _1.name.to_sym }).merge(known || [])
+      end
+      found unless found.include?(:method_missing)
     end
 
     # The endings of the files that hold the app's code by their kind.

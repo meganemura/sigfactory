@@ -239,6 +239,25 @@ module Sigfactory
     # : () -> Array[Symbol]
     def picks: () -> Array[Symbol]
 
+    # The modules among Array's ancestors that the facts have no row for,
+    # each with the methods it gives every object that others may call: Ruby's
+    # own, and Active Support's for `require_dependency`.
+    ARRAY_MODULES: Hash[String, Array[Symbol]]
+
+    # The calls that show the value of a `find` to be one record (SingleFinds):
+    # the ones an Array does not answer in the booted app, and that no text of
+    # the app gives anything but a class of its own. None where the app has a
+    # `find` of its own, or where a module that Array holds is not known.
+    # @rbs facts: Facts?
+    # : (Facts?) -> Set[Symbol]
+    def single_finds: (Facts?) -> Set[Symbol]
+
+    # The methods that an Array answers in the booted app, nil where they are
+    # not all known.
+    # @rbs facts: Facts
+    # : (Facts) -> Set[Symbol]?
+    def answered_by_arrays: (Facts) -> Set[Symbol]?
+
     # The endings of the files that hold the app's code by their kind.
     CODE_KINDS: Array[String]
 

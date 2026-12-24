@@ -430,6 +430,7 @@ module Sigfactory
       # Rake extends main with.
       project.raking(!(facts&.rake_files&.extends || []).empty?)
       project.running(facts&.file_owners || {})
+      project.single_finds(@workspace.single_finds(facts))
       project.added_libraries != added || tests || db || scripts
     end
 

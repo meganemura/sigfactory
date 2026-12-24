@@ -1,0 +1,166 @@
+# Generated from lib/sigfactory/single_finds.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: a Ruby text in, the same text with a String in place of the key of
+  # each `find` whose value is one record wherever the program goes on, every
+  # line and column kept, out (`Book.find(params[:id])` as
+  # `Book.find("#{params}")`).
+  #
+  # `find` gives one record for one key and an Array for an Array of keys, and
+  # a request may send `?id[]=1`, so the checker cannot tell which one
+  # `params[:id]` gives. A call that an Array does not answer raises there, so
+  # what runs after it has one record:
+  #
+  #     book = Book.find(params[:id])
+  #     book.publish
+  #     book
+  #
+  # The rule is an allowlist over the ways from the `find` on. Its value is the
+  # receiver of such a call, or stands in a local whose every read, until such
+  # a call ran, is a test of it or the receiver of such a call. Any other read
+  # of the local, in a rescue, in a block, or as the last value of the def,
+  # keeps the text as it is.
+  #
+  # The caller names the calls (`refused`), and gives none where the app has a
+  # `find` of its own, whose parameter must not take the String for its type.
+  # It knows Prism and nothing of Steep, files, or models.
+  class SingleFinds
+    LIKELY: Regexp
+
+    # The calls that ask of the value and hand nothing of it on.
+    TESTS: Array[Symbol]
+
+    # The calls that may read a local by a name.
+    FRAMES: Set[Symbol]
+
+    # The nodes whose children all run, in their order, when the node does.
+    ORDERED: Array[singleton(Prism::Node)]
+
+    # The nodes that end the def or the block they stand in, once their values
+    # are read.
+    ENDS: Array[singleton(Prism::Node)]
+
+    # What may write a variable of the object, or of the frame, out of sight.
+    UNSEEN: Array[singleton(Prism::Node)]
+
+    # @rbs text: String
+    # @rbs refused: Set[Symbol]
+    # : (String, Set[Symbol]) -> String
+    def self.written: (String, Set[Symbol]) -> String
+
+    # The names of the calls that decide a `find` of the text, whatever the
+    # receiver answers: the ones that the caller is asked about.
+    # @rbs text: String
+    # : (String) -> Set[Symbol]
+    def self.names: (String) -> Set[Symbol]
+
+    @name: Symbol?
+
+    @finds: Array[Prism::CallNode]
+
+    @parents: Hash[Prism::Node, Prism::Node]
+
+    @refused: Set[Symbol]
+
+    # @rbs root: Prism::Node
+    # @rbs refused: Set[Symbol]
+    # : (Prism::Node, Set[Symbol]) -> void
+    def initialize: (Prism::Node, Set[Symbol]) -> void
+
+    # @rbs text: String
+    # : (String) -> String
+    def written: (String) -> String
+
+    private
+
+    # The key of a `find` that has one key, read from what holds it by a name
+    # written out, where the String in its place has room: `params[:id]`.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Prism::CallNode?
+    def key: (Prism::CallNode) -> Prism::CallNode?
+
+    # @rbs find: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def single?: (Prism::CallNode) -> bool
+
+    # Whether each way on from the write meets a call that an Array does not
+    # answer before the local is read for its value.
+    # @rbs write: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> bool
+    def kept_single?: (Prism::Node, Symbol) -> bool
+
+    # Whether nothing but the way on from the write reads the local: no block
+    # made before it, no rescue or ensure around it, and no call that reads
+    # the frame by a name. After a rescue the program goes on with the Array,
+    # so one may stand only around the whole body.
+    # @rbs write: Prism::Node
+    # : (Prism::Node) -> bool
+    def apart?: (Prism::Node) -> bool
+
+    # The names that hold a true value where the write runs, by the test that
+    # it alone stands under: `... if @user&.admin?` has a @user.
+    # @rbs write: Prism::Node
+    # : (Prism::Node) -> Set[Symbol]
+    def held_by: (Prism::Node) -> Set[Symbol]
+
+    # The names without the ones that the nodes may write. A variable of the
+    # object is written by any call on the object itself, but `params`.
+    # @rbs true_names: Set[Symbol]
+    # @rbs nodes: Array[Prism::Node]
+    # : (Set[Symbol], Array[Prism::Node]) -> Set[Symbol]
+    def without_written: (Set[Symbol], Array[Prism::Node]) -> Set[Symbol]
+
+    # The variable that the node writes.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Symbol?
+    def written_name: (Prism::Node) -> Symbol?
+
+    # What the statements do with an Array in the local: :raised where each
+    # way through them meets a call that an Array does not answer, or gives
+    # the local another value, or ends the def; :read where one reads it for
+    # its value; :open else.
+    # @rbs statements: Array[Prism::Node]
+    # @rbs true_names: Set[Symbol]
+    # : (Array[Prism::Node], Set[Symbol]) -> Symbol
+    def run: (Array[Prism::Node], Set[Symbol]) -> Symbol
+
+    # @rbs node: Prism::Node
+    # @rbs true_names: Set[Symbol]
+    # : (Prism::Node, Set[Symbol]) -> Symbol
+    def visit: (Prism::Node, Set[Symbol]) -> Symbol
+
+    # @rbs nodes: Array[Prism::Node]
+    # @rbs true_names: Set[Symbol]
+    # : (Array[Prism::Node], Set[Symbol]) -> Symbol
+    def in_order: (Array[Prism::Node], Set[Symbol]) -> Symbol
+
+    # @rbs call: Prism::CallNode
+    # @rbs true_names: Set[Symbol]
+    # : (Prism::CallNode, Set[Symbol]) -> Symbol
+    def call: (Prism::CallNode, Set[Symbol]) -> Symbol
+
+    # @rbs predicate: Prism::Node
+    # @rbs held: Prism::Node?
+    # @rbs other: Prism::Node?
+    # @rbs true_names: Set[Symbol]
+    # : (Prism::Node, Prism::Node?, Prism::Node?, Set[Symbol]) -> Symbol
+    def branch: (Prism::Node, Prism::Node?, Prism::Node?, Set[Symbol]) -> Symbol
+
+    # What a test does with the local, and how it comes out with an Array
+    # there: nil where that is not known.
+    # @rbs node: Prism::Node
+    # @rbs true_names: Set[Symbol]
+    # : (Prism::Node, Set[Symbol]) -> [Symbol, bool?]
+    def test: (Prism::Node, Set[Symbol]) -> [ Symbol, bool? ]
+
+    # Whether the node itself hands the local on.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def reads?: (Prism::Node) -> bool
+
+    # @rbs top: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def under: (Prism::Node) -> Array[Prism::Node]
+  end
+end

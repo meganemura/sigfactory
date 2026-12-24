@@ -8,6 +8,7 @@ require_relative "checker/back_references"
 require_relative "checker/self_notes"
 require_relative "checker/generic_tails"
 require_relative "picked_values"
+require_relative "single_finds"
 require_relative "checker/implements"
 require_relative "interfaces"
 require_relative "parameters"
@@ -307,6 +308,7 @@ module Sigfactory
     # @rbs @plain_inference: bool
     # @rbs @generic_tails: bool
     # @rbs @picks: Array[Symbol]
+    # @rbs @single_finds: Set[Symbol]
     # @rbs @raise_ends: Set[[String, Integer, Integer]]
     # @rbs @exact_joins: bool
     # @rbs @untyped_answers: Hash[String, String]
@@ -428,6 +430,7 @@ module Sigfactory
       @plain_inference = false
       @generic_tails = false
       @picks = []
+      @single_finds = Set.new
       @raise_ends = Set.new
       @exact_joins = false
       @untyped_answers = {}
@@ -824,10 +827,11 @@ module Sigfactory
     #: (String) -> String
     def own_text(path) = @said_anew.fetch(path) { @written_out[path] || File.read(File.join(@root, path), encoding: "UTF-8") }
 
-    # The text with an element in place of each pick from a list written out.
+    # The text with an element in place of each pick from a list written out,
+    # and a String as the key of each `find` that gives one record.
     # @rbs text: String
     #: (String) -> String
-    def with_picks(text) = PickedValues.written(text, @picks, rounds: !@unmarked.nil?)
+    def with_picks(text) = SingleFinds.written(PickedValues.written(text, @picks, rounds: !@unmarked.nil?), @single_finds)
 
     # The text with sigfactory's own notes. The notes about unsaved records
     # go in first: Implements leaves a line that has a note already.
@@ -1462,6 +1466,7 @@ module Sigfactory
       @templates = other.templates
       @written_out = other.texts_written_out
       @picks = other.picked
+      @single_finds = other.finding
       @service = held
       reread
       self
@@ -1509,6 +1514,23 @@ module Sigfactory
       return if @picks == names
 
       @picks = names
+      @service = nil
+      reread
+    end
+
+    # The calls that show the value of a `find` to be one record.
+    #: () -> Set[Symbol]
+    def finding = @single_finds
+
+    # Has the checker read a `find` as one that gives one record where a call
+    # that an Array does not answer follows on every way (SingleFinds), for
+    # the calls named here.
+    # @rbs names: Set[Symbol]
+    #: (Set[Symbol]) -> void
+    def single_finds(names)
+      return if @single_finds == names
+
+      @single_finds = names
       @service = nil
       reread
     end
