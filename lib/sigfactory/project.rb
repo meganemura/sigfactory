@@ -8,6 +8,7 @@ require_relative "checker/back_references"
 require_relative "checker/self_notes"
 require_relative "checker/generic_tails"
 require_relative "picked_values"
+require_relative "request_conversions"
 require_relative "checker/implements"
 require_relative "interfaces"
 require_relative "parameters"
@@ -308,6 +309,7 @@ module Sigfactory
     # @rbs @plain_inference: bool
     # @rbs @generic_tails: bool
     # @rbs @picks: Array[Symbol]
+    # @rbs @conversions: Set[[Symbol, String]]
     # @rbs @raise_ends: Set[[String, Integer, Integer]]
     # @rbs @exact_joins: bool
     # @rbs @untyped_answers: Hash[String, String]
@@ -431,6 +433,7 @@ module Sigfactory
       @plain_inference = false
       @generic_tails = false
       @picks = []
+      @conversions = Set.new
       @raise_ends = Set.new
       @exact_joins = false
       @untyped_answers = {}
@@ -849,10 +852,15 @@ module Sigfactory
     #: (String) -> String
     def own_text(path) = @said_anew.fetch(path) { @written_out[path] || File.read(File.join(@root, path), encoding: "UTF-8") }
 
-    # The text with an element in place of each pick from a list written out.
+    # The text with an element in place of each pick from a list written out,
+    # and, in the rounds, a method with a type in place of each conversion of
+    # a request's value.
     # @rbs text: String
     #: (String) -> String
-    def with_picks(text) = PickedValues.written(text, @picks, rounds: !@unmarked.nil?)
+    def with_picks(text)
+      picked = PickedValues.written(text, @picks, rounds: !@unmarked.nil?)
+      @unmarked ? RequestConversions.written(picked, @conversions) : picked
+    end
 
     # The text with sigfactory's own notes. The notes about unsaved records
     # go in first: Implements leaves a line that has a note already.
@@ -1488,6 +1496,7 @@ module Sigfactory
       @templates = other.templates
       @written_out = other.texts_written_out
       @picks = other.picked
+      @conversions = other.converted
       @service = held
       reread
       self
@@ -1535,6 +1544,22 @@ module Sigfactory
       return if @picks == names
 
       @picks = names
+      @service = nil
+      reread
+    end
+
+    # The conversions of a request's value that the rounds give a type.
+    #: () -> Set[[Symbol, String]]
+    def converted = @conversions
+
+    # Has the checker give a conversion of a request's value its type in the
+    # rounds (RequestConversions), for the ones named here with their key.
+    # @rbs holds: Set[[Symbol, String]]
+    #: (Set[[Symbol, String]]) -> void
+    def conversions(holds)
+      return if @conversions == holds
+
+      @conversions = holds
       @service = nil
       reread
     end
@@ -2259,7 +2284,7 @@ module Sigfactory
           # input that made the block's value untyped is the one to name.
           # Naming the call would blame a library method that has a type.
           block_input = node.type == :send || node.type == :csend ? nil : unknown_input(node.children.last, evidence)
-          block_input || "result of `#{PickedValues::ELEMENTS.key(call.children[1].to_s) || call.children[1]}` on line #{call.location.line}"
+          block_input || "result of `#{PickedValues::ELEMENTS.key(call.children[1].to_s) || RequestConversions.named(call.children[1].to_s) || call.children[1]}` on line #{call.location.line}"
         end
       end
     end
@@ -2323,7 +2348,7 @@ module Sigfactory
     # again at its dots.
     # @rbs node: untyped
     #: (untyped) -> String
-    def one_line(node) = PickedValues.unwritten(node.location.expression.source).gsub(/\s*\n\s*(?=[.&])/, "").gsub(/\s*\n\s*/, " ")
+    def one_line(node) = RequestConversions.unwritten(PickedValues.unwritten(node.location.expression.source)).gsub(/\s*\n\s*(?=[.&])/, "").gsub(/\s*\n\s*/, " ")
 
     #: () -> Hash[Pathname, Array[untyped]]
     def load

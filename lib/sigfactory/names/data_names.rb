@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "../trees"
 require "set"
 require_relative "../closed_world"
 require_relative "../outline"
@@ -256,6 +257,28 @@ module Sigfactory
 
         taken = asked(name).intersect?(lost)
         name.with(how: name.around.first.to_s, around: Array.new(0), passes: taken ? nil : name.passes) if taken || name.passes
+      end
+    end
+
+    # Each Ruby text with spaces in place of its comments and of the literals
+    # that their call takes as data, for a reader that asks a text for a word:
+    # the title of a test, or the name that a stub takes, runs nothing. A
+    # literal that a macro runs with no argument stays. every holds all of the
+    # app's texts, which may define such a call again.
+    # @rbs texts: Hash[String, String]
+    # @rbs every: Hash[String, String]
+    #: (Hash[String, String], Hash[String, String]) -> Hash[String, String]
+    def self.blanked(texts, every)
+      trees = texts.select { |path, _| path.end_with?(".rb", ".rake") }.transform_values { Trees.of(_1) }.select { |_, result| result.success? }
+      taken = trees.transform_values { |result| self.in(result.value).reject { |_, names| names.first == BARE } }
+      names = taken.flat_map { |path, rows| rows.values.uniq.map { |asked| Parameters::Name.new(path:, line: 0, owner: nil, name: nil, how: "data", passes: nil, around: ["symbol", *asked]) } }
+      gone = lost(names, every)
+      texts.to_h do |path, text|
+        result = trees[path] or next [path, text]
+        rows = taken.fetch(path).reject { |_, asked| asked.map { _1.start_with?(ON_SELF) ? "#{_1} " : _1 }.intersect?(gone) }
+        code = text.b
+        (result.comments.map(&:location) + rows.keys.map(&:location)).each { |place| code[place.start_offset, place.length] = " " * place.length }
+        [path, code.force_encoding(text.encoding)]
       end
     end
 

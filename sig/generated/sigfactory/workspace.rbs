@@ -1554,6 +1554,8 @@ module Sigfactory
 
     PICK_SIGNATURE: String
 
+    CONVERSION_SIGNATURE: String
+
     # The file of the rounds alone that declares the mark of the value that
     # each CurrentAttributes reader gives (current_hidden).
     CURRENT_SIGNATURE: String
@@ -1747,11 +1749,13 @@ module Sigfactory
     def put_back: (Hash[String, String]) -> void
 
     # The most rounds of writing and checking before sigfactory stops
-    # looking for types that no longer change. Rounds that only add types
-    # go on.
+    # looking for types that no longer change. A round that only gives types
+    # where there were none counts for nothing here: the end of a long chain
+    # of calls is one round away for each of its links (Results.grew?).
     ROUNDS: Integer
 
-    # The most rounds that run while each only adds types.
+    # The most rounds that run while each only adds classes to the types
+    # there are (Results.grown?).
     LONGEST: Integer
 
     # The calls whose block Ruby runs once, in the module that the call
@@ -2109,7 +2113,8 @@ module Sigfactory
     # bodies of the app's own methods and the values written to their
     # instance variables, and the types every call passes to a private
     # method or to new, writes those, and asks again, until a round
-    # changes nothing or ROUNDS have run. Each type is one the checker
+    # changes nothing or, after ROUNDS of them, one does more than add a
+    # type where there was none. Each type is one the checker
     # accepted the code at over the signatures it read, so the code holds
     # it by construction. settled names the variables that every way into
     # their reads writes first. The decisions of the last run stand in
@@ -2914,15 +2919,16 @@ module Sigfactory
     def call_shapes: (Hash[String, String], Facts, Hash[String, String], Hash[String, String]) -> Hash[[ String, Integer ], CallShapes::Found]
 
     # What each line of the checked files hands on from the parameters of a
-    # request (RequestValues), and why a value there may be of another class;
-    # none where the contract on what a request holds does not stand in the
-    # app, or the booted app reads a request another way.
+    # request (RequestValues), why a value there may be of another class, and
+    # the conversions of such a value that give what Ruby's own give
+    # (RequestConversions); none where the contract on what a request holds
+    # does not stand in the app, or the booted app reads a request another way.
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
     # @rbs every_text: Hash[String, String]
     # @rbs written: Hash[String, String]
-    # : (Hash[String, String], Facts, Hash[String, String], Hash[String, String]) -> [Hash[String, Hash[[Integer, String], RequestValues::Handed]], Hash[String, String]]
-    def request_values: (Hash[String, String], Facts, Hash[String, String], Hash[String, String]) -> [ Hash[String, Hash[[ Integer, String ], RequestValues::Handed]], Hash[String, String] ]
+    # : (Hash[String, String], Facts, Hash[String, String], Hash[String, String]) -> [Hash[String, Hash[[Integer, String], RequestValues::Handed]], Hash[String, String], Set[[Symbol, String]]]
+    def request_values: (Hash[String, String], Facts, Hash[String, String], Hash[String, String]) -> [ Hash[String, Hash[[ Integer, String ], RequestValues::Handed]], Hash[String, String], Set[[ Symbol, String ]] ]
 
     # The calls with the type of what they hand on from the parameters of a
     # request, where the checker read `params` there as Parameters.
@@ -2932,6 +2938,13 @@ module Sigfactory
     # @rbs closed: Hash[String, String]
     # : (Array[Parameters::Call], Array[Parameters::Call], Hash[String, Hash[[Integer, String], RequestValues::Handed]], Hash[String, String]) -> Array[Parameters::Call]
     def requesting: (Array[Parameters::Call], Array[Parameters::Call], Hash[String, Hash[[ Integer, String ], RequestValues::Handed]], Hash[String, String]) -> Array[Parameters::Call]
+
+    # The decisions without the type of a request's value for each of the
+    # parameters named.
+    # @rbs decisions: Results::Decisions
+    # @rbs refused: Set[[String, String, String]]
+    # : (Results::Decisions, Set[[String, String, String]]) -> Results::Decisions
+    def without_requests: (Results::Decisions, Set[[ String, String, String ]]) -> Results::Decisions
 
     # The decisions without the type of a request's value for the parameters
     # of each method whose body the checker then refuses: a body may take it

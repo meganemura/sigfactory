@@ -23,7 +23,8 @@ module Contracts
         "ActionText::Fragment#replace: node.replace(replacement_node.to_s) if node != replacement_node", "ActionText::Fragment#update: self.class.new(source)"
       ],
       "lib/action_text/plain_text_conversion.rb" => [
-        "ActionText::PlainTextConversion#node_to_plain_text: end.then(&method(:remove_trailing_newlines))", "ActionText::PlainTextConversion#remove_trailing_newlines: text.chomp(\"\")"
+        ["ActionText::PlainTextConversion#node_to_plain_text: end.then(&method(:remove_trailing_newlines))",
+         "ActionText::PlainTextConversion#node_to_plain_text: remove_trailing_newlines(plain_text_for_node(node))"], "ActionText::PlainTextConversion#remove_trailing_newlines: text.chomp(\"\")"
       ]
     at_run_time "the rule for each kind of node", guarded: "the booted app defines no plain_text_for_ method beside the ones of Action Text's own file (the library_plain_text gate). " \
       "The last body calls chomp on the text of the whole, which gives a String for a String and raises for a value that has no chomp"

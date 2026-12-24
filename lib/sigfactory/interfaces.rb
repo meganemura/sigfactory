@@ -470,7 +470,7 @@ module Sigfactory
     TAG_BUILDER = "::ActionView::Helpers::TagHelper::TagBuilder" #: String
 
     # The public methods of the builder that are no element.
-    BUILDERS_OWN = %w[attributes content_tag_string tag_options].freeze #: Array[String]
+    BUILDERS_OWN = %w[attributes boolean_tag_option content_tag_string self_closing_tag_string tag_option tag_options tag_string].freeze #: Array[String]
 
     # What runs between such a call and the text of the element. Another one
     # of the app's may ask an attribute for more. The checker says which `tag`
@@ -585,6 +585,101 @@ module Sigfactory
     #: (Array[Redefined::Definition], Hash[String, String], Array[Facts::Namespace]) -> (^(Symbol) -> bool)
     def self.replaced_on_lists(definitions, texts, namespaces) = replaced_on(LISTS, definitions, texts, namespaces)
 
+    # What a hash, a list, their classes, and those above them are called.
+    BUILT_IN = [*LISTS, "Class", "Module", "Kernel", "Enumerable"].to_set.freeze #: Set[String]
+
+    # The methods whose block runs on an object that its text does not show.
+    ELSEWHERE = %i[new class_eval module_eval instance_eval class_exec module_exec instance_exec].to_set.freeze #: Set[Symbol]
+
+    # What a class of BUILT_IN is asked for an object by, or for a class by
+    # its name, and the calls that only compare the one they are handed.
+    MAKES = %i[new [] === == const_get const_defined?].to_set.freeze #: Set[Symbol]
+    COMPARES_CLASS = %i[is_a? kind_of? instance_of? == assert_kind_of assert_instance_of assert_equal].to_set.freeze #: Set[Symbol]
+
+    # The same as replaced, for a call on a hash that Ruby made or on its
+    # class. A macro gives its method to the class whose body it stands in,
+    # or to the constant it is called on, so a name counts only where that
+    # may be a class that a hash is an object of: `Data.define(:name, :fetch)`
+    # and `expect(io).to receive(:fetch)` say nothing of a hash.
+    # @rbs definitions: Array[Redefined::Definition] -- those of all of the app's code
+    # @rbs texts: Hash[String, String] -- all of the app's code
+    # @rbs namespaces: Array[Facts::Namespace] -- the classes and modules of the booted app
+    #: (Array[Redefined::Definition], Hash[String, String], Array[Facts::Namespace]) -> (^(Symbol) -> bool)
+    def self.replaced_on_hashes(definitions, texts, namespaces)
+      # What a module answers itself is no method of what mixes it in.
+      own = namespaces.map { |each| BUILT_IN.include?(each.name) ? each : each.with(defined_methods: each.defined_methods.reject(&:singleton), generated_methods: each.generated_methods.reject(&:singleton)) }
+      return replaced_on(BUILT_IN.to_a, definitions, texts, own) if texts.each_value.any? { hands_built_in?(_1) }
+
+      given = nil #: Set[String]?
+      others = replaced_on(BUILT_IN.to_a, definitions, {}, own)
+      ->(name) { others.call(name) || (given ||= texts.each_value.flat_map { given_elsewhere(_1) }.to_set).include?(name.to_s) }
+    end
+
+    # Whether a text does more with a class of BUILT_IN than ask it for an
+    # object or compare it. One that opens the class does.
+    # @rbs text: String
+    #: (String) -> bool
+    def self.hands_built_in?(text)
+      return false unless text.b.match?(/\b(?:#{BUILT_IN.to_a.join("|")})\b/n)
+
+      queue = [[Trees.of(text).value, nil, nil]] #: Array[[Prism::node, Prism::node?, Prism::node?]]
+      while (entry = queue.pop)
+        node, parent, above = entry
+        named = (node.is_a?(Prism::ConstantReadNode) || (node.is_a?(Prism::ConstantPathNode) && node.parent.nil?)) && BUILT_IN.include?(node.name.to_s)
+        return true if named && !asked_of?(node, parent, above)
+
+        node.compact_child_nodes.each { queue << [_1, node, parent] }
+      end
+      false
+    end
+
+    # @rbs node: Prism::node
+    # @rbs parent: Prism::node?
+    # @rbs above: Prism::node?
+    #: (Prism::node, Prism::node?, Prism::node?) -> bool
+    def self.asked_of?(node, parent, above)
+      case parent
+      when Prism::ClassNode then node.equal?(parent.superclass)
+      when Prism::WhenNode, Prism::InNode, Prism::AlternationPatternNode then true
+      when Prism::CallNode then node.equal?(parent.receiver) && MAKES.include?(parent.name)
+      when Prism::ArgumentsNode then above.is_a?(Prism::CallNode) && (COMPARES_CLASS.include?(above.name) || (above.receiver.nil? && %i[include extend].include?(above.name)))
+      else false
+      end
+    end
+
+    # What RSpec gives a method to is the one object that `allow` or `expect`
+    # is handed, so a hash that a text hands there is one it hands on.
+    # @rbs receiver: Prism::node?
+    #: (Prism::node?) -> bool
+    def self.stubs?(receiver) = receiver.is_a?(Prism::CallNode) && receiver.receiver.nil? && %i[allow expect].include?(receiver.name)
+
+    # The names that a text hands to a call on an object that it does not
+    # show to be none of BUILT_IN.
+    # @rbs text: String
+    #: (String) -> Array[String]
+    def self.given_elsewhere(text)
+      found = [] #: Array[String]
+      queue = [[Trees.of(text).value, false]] #: Array[[Prism::node, bool]]
+      while (entry = queue.pop)
+        node, unseen = entry
+        inside = unseen
+        case node
+        when Prism::CallNode
+          receiver = node.receiver
+          shown = receiver.nil? || receiver.is_a?(Prism::SelfNode) ? !unseen : receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode) || stubs?(receiver)
+          arguments = node.arguments
+          found.concat(names_handed(arguments)) unless shown || arguments.nil? || RUNS.include?(node.name) || node.attribute_write?
+          inside ||= ELSEWHERE.include?(node.name) && node.block.is_a?(Prism::BlockNode)
+        when Prism::ClassNode then inside = false
+        when Prism::ModuleNode then inside = true
+        when Prism::DefNode then inside = !(node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
+        when Prism::SingletonClassNode then inside ||= !node.expression.is_a?(Prism::SelfNode)
+        end
+        node.compact_child_nodes.each { queue << [_1, inside] }
+      end
+      found
+    end
+
     # The same for an object of any of the classes.
     # @rbs classes: Array[String]
     # @rbs definitions: Array[Redefined::Definition] -- those of all of the app's code
@@ -669,9 +764,13 @@ module Sigfactory
     # that makes methods is a definition that Redefined sees.
     # @rbs text: String
     #: (String) -> Array[String]
-    def self.handed_on(text)
+    def self.handed_on(text) = names_handed(Trees.of(text).value)
+
+    # @rbs tree: Prism::node
+    #: (Prism::node) -> Array[String]
+    def self.names_handed(tree)
       found = [] #: Array[String]
-      queue = [[Trees.of(text).value, true]] #: Array[[Prism::node, bool]]
+      queue = [[tree, true]] #: Array[[Prism::node, bool]]
       while (entry = queue.pop)
         node, takes = entry
         spelled = Outline.spelled(node)

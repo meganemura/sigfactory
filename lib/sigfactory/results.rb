@@ -1203,10 +1203,31 @@ module Sigfactory
         before.parameters.to_set == after.parameters.to_set
     end
 
+    # Whether a round kept each type and gave one to a row that had none. As
+    # many such rounds can follow each other as there are rows, so a chain of
+    # them ends by itself, where a type that grows or comes and goes may never.
+    # Rows that come and go with no type say nothing.
+    # @rbs before: Decisions
+    # @rbs after: Decisions
+    #: (Decisions, Decisions) -> bool
+    def self.grew?(before, after)
+      with_types(before).proper_subset?(with_types(after))
+    end
+
+    # The rows with a type, each with it.
+    #: (Decisions) -> Set[Array[String | bool | nil]]
+    def self.with_types(found)
+      methods = found.methods.filter_map { [_1.owner, _1.name, _1.singleton, _1.type] if _1.type } #: Array[Array[String | bool | nil]]
+      variables = found.variables.filter_map { [_1.owner, _1.name, _1.type] if _1.type } #: Array[Array[String | bool | nil]]
+      parameters = found.parameters.filter_map { [_1.owner, _1.method, _1.parameter, _1.type] if _1.type } #: Array[Array[String | bool | nil]]
+      (methods + variables + parameters).to_set
+    end
+    private_class_method :with_types
+
     # Whether a round only gave types to rows that had none, or more classes
-    # to rows that had one: a chain of methods that read each other gains one
-    # link a round. Such rounds end by themselves, but for a list that is
-    # built in itself (`@rows = [@rows]`), so the caller holds their number.
+    # to rows that had one, as where a method that several others read gains
+    # one of theirs a round. A list that is built in itself (`@rows =
+    # [@rows]`) never ends that way, so the caller holds the number.
     # @rbs before: Decisions
     # @rbs after: Decisions
     #: (Decisions, Decisions) -> bool

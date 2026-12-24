@@ -178,69 +178,71 @@ module Sigfactory
   # sits on. Steep's type check service is not a public API, so this file is
   # the one place that touches it. ScarpProject answers the same from scarp.
   class Project
-    @raking: bool
-
-    @modules_at: Hash[String, Hash[Integer, String]]
-
-    @mixed_at: Hash[String, Hash[Integer, String]]
-
-    @written_out: Hash[String, String]
-
-    @said_anew: Hash[String, String]
-
-    @in_place: Hash[String, String]
-
-    @told_at: Hash[String, Array[ReaderTests::Place]]
-
-    @locals_at: Hash[String, Hash[Integer, [ String, String ]]]
-
-    @guarded_at: Hash[String, Hash[Integer, String]]
-
-    @widened_at: Hash[String, Hash[Integer, [ String, String ]]]
-
-    @held_at: Hash[String, Hash[Integer, [ String, String ]]]
-
-    @unsaved_at: Hash[String, Hash[Integer, String]]
-
-    @instance_of: ^(String) -> String?
-
-    @self_of: ^(String) -> String?
-
-    @known: ^(String) -> bool
+    @overloads: DeclaredOverloads?
 
     @beside: Set[String]
 
-    @scripts: bool
+    @known: ^(String) -> bool
 
-    @db: bool
+    @self_of: ^(String) -> String?
 
-    @silent: { tests: bool, scripts: bool }
+    @instance_of: ^(String) -> String?
 
-    @only_read: [ [ String, Array[String] ], Set[String] ]?
+    @unsaved_at: Hash[String, Hash[Integer, String]]
 
-    @apart: bool
+    @held_at: Hash[String, Hash[Integer, [ String, String ]]]
 
-    @tests: bool
+    @widened_at: Hash[String, Hash[Integer, [ String, String ]]]
 
-    @libraries: Array[String]
+    @guarded_at: Hash[String, Hash[Integer, String]]
 
-    @steepfile: String
+    @locals_at: Hash[String, Hash[Integer, [ String, String ]]]
 
-    @untyped_answers: Hash[String, String]
+    @told_at: Hash[String, Array[ReaderTests::Place]]
 
-    @exact_joins: bool
+    @in_place: Hash[String, String]
 
-    @raise_ends: Set[[ String, Integer, Integer ]]
+    @said_anew: Hash[String, String]
 
-    @picks: Array[Symbol]
+    @written_out: Hash[String, String]
 
-    @generic_tails: bool
+    @mixed_at: Hash[String, Hash[Integer, String]]
 
-    @plain_inference: bool
+    @modules_at: Hash[String, Hash[Integer, String]]
+
+    @raking: bool
 
     @library_texts: [ untyped, Hash[String, String] ]?
 
-    @overloads: DeclaredOverloads?
+    @plain_inference: bool
+
+    @generic_tails: bool
+
+    @picks: Array[Symbol]
+
+    @conversions: Set[[ Symbol, String ]]
+
+    @raise_ends: Set[[ String, Integer, Integer ]]
+
+    @exact_joins: bool
+
+    @untyped_answers: Hash[String, String]
+
+    @steepfile: String
+
+    @libraries: Array[String]
+
+    @tests: bool
+
+    @apart: bool
+
+    @only_read: [ [ String, Array[String] ], Set[String] ]?
+
+    @silent: { tests: bool, scripts: bool }
+
+    @db: bool
+
+    @scripts: bool
 
     @file_owners: Hash[String, String]
 
@@ -560,7 +562,9 @@ module Sigfactory
     # : (String) -> String
     def own_text: (String) -> String
 
-    # The text with an element in place of each pick from a list written out.
+    # The text with an element in place of each pick from a list written out,
+    # and, in the rounds, a method with a type in place of each conversion of
+    # a request's value.
     # @rbs text: String
     # : (String) -> String
     def with_picks: (String) -> String
@@ -908,6 +912,16 @@ module Sigfactory
     # @rbs names: Array[Symbol]
     # : (Array[Symbol]) -> void
     def picks: (Array[Symbol]) -> void
+
+    # The conversions of a request's value that the rounds give a type.
+    # : () -> Set[[Symbol, String]]
+    def converted: () -> Set[[ Symbol, String ]]
+
+    # Has the checker give a conversion of a request's value its type in the
+    # rounds (RequestConversions), for the ones named here with their key.
+    # @rbs holds: Set[[Symbol, String]]
+    # : (Set[[Symbol, String]]) -> void
+    def conversions: (Set[[ Symbol, String ]]) -> void
 
     # Body inference reads the last statement of a listed def as a write to
     # a local (GenericTails), so a generic call there is solved from its

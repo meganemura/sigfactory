@@ -28,7 +28,8 @@ module Contracts
       ],
       "lib/active_record/token_for.rb" => [
         "ActiveRecord::TokenFor::ClassMethods#find_by_token_for: all.find_by_token_for(purpose, token)",
-        "ActiveRecord::TokenFor::RelationMethods#find_by_token_for: model.token_definitions.fetch(purpose).resolve_token(token) { |id| find_by(model.primary_key => [id]) }",
+        ["ActiveRecord::TokenFor::RelationMethods#find_by_token_for: model.token_definitions.fetch(purpose).resolve_token(token) { |id| find_by(model.primary_key => [id]) }",
+         "ActiveRecord::TokenFor::RelationMethods#find_by_token_for: model.token_definitions.fetch(purpose).resolve_token(token) { |id| find_by(model.primary_key => id) }"],
         "ActiveRecord::TokenFor#resolve_token: model if model && payload_for(model) == payload"
       ],
       "lib/active_record/relation/finder_methods.rb" => [
@@ -41,8 +42,10 @@ module Contracts
       # and gives what the method gives.
       "lib/active_record/relation.rb" => ["ActiveRecord::Relation#scoping: _scoping(self, registry, all_queries, &block)", "ActiveRecord::Relation#_scoping: yield"],
       "lib/active_record/relation/delegation.rb" => [
-        "ActiveRecord::Delegation::GeneratedRelationMethods#generate_method: scoping { model.\#{method}(...) }",
-        "ActiveRecord::Delegation::ClassSpecificRelation#method_missing: scoping { model.public_send(method, ...) }"
+        ["ActiveRecord::Delegation::GeneratedRelationMethods#generate_method: scoping { model.\#{method}(...) }",
+         "ActiveRecord::Delegation::GeneratedRelationMethods#generate_method: scoping { klass.\#{method}(...) }"],
+        ["ActiveRecord::Delegation::ClassSpecificRelation#method_missing: scoping { model.public_send(method, ...) }",
+         "ActiveRecord::Delegation::ClassSpecificRelation#method_missing: scoping { @klass.public_send(method, ...) }"]
       ]
     stands_on "activemodel", "lib/active_model/secure_password.rb" => [
       "ActiveModel::SecurePassword::ClassMethods#has_secure_password: def self.find_by_\#{attribute}_reset_token(token)",

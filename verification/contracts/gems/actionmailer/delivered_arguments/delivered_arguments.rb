@@ -36,7 +36,7 @@ module Contracts
       ]
     stands_on "globalid", "lib/global_id/locator.rb" => [
       "GlobalID::Locator::<<self#locate: locator = locator_for(gid)",
-      "GlobalID::Locator::<<self#locator_for: @locators.fetch(normalize_app(gid.app)) { default_locator }",
+      ["GlobalID::Locator::<<self#locator_for: @locators.fetch(normalize_app(gid.app)) { default_locator }", "GlobalID::Locator::<<self#locator_for: @locators.fetch(normalize_app(gid.app)) { DEFAULT_LOCATOR }"],
       "GlobalID::Locator::BaseLocator#locate: model_class.find gid.model_id"
     ]
     at_run_time "each mailer's delivery job, the Global ID locators, and the Active Job serializers",
