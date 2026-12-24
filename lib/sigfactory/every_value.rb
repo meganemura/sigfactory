@@ -83,7 +83,7 @@ module Sigfactory
       "PubGrub" => /\bPubGrub\b/,
       "WebMock" => /\bNestedRSpecMatcher\b/,
       "YARD" => /\bYARD\b/,
-      "Parslet" => /\bparslet\b/i
+      "Parslet" => /\bParslet\b/
     }.freeze #: Hash[String, Regexp]
 
     # The local that the compiled templates of each handler keep it in.

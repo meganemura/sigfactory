@@ -27,6 +27,9 @@ module MixedApart
     "Class.new of the project's own" => ["class Low < Base\nend\ndef Class.new(*) = Low\nClass.new.prepend(Enumerable)\n", "Low.new.first", "::Base#first"],
     "a new class below" => ["Class.new(Base).include(Enumerable).new.then { ROW = _1 }\n", "ROW.first", "::Base#first"],
     "a new class whose block mixes in" => ["ROW = Class.new(Base) { include Enumerable }\n", "ROW.new.first", "::Base#first"],
+    "a module with a hook of its own" => ["class Note < Base\n  def initialize = super()\nend\ndef Enumerable.append_features(one) = super(Note)\ninclude Enumerable\n", "Note.new.first", "::Base#first"],
+    "a module with an included hook" => ["class Low < Base\nend\ndef Enumerable.included(one) = Low.prepend(self)\ninclude Enumerable\n", "Low.new.first", "::Base#first"],
+    "a class named Class in a module" => ["class Low < Base\nend\nmodule Shop\n  class Class\n    def self.new = ::Low\n  end\n  Class.new.include(Enumerable)\nend\n", "Low.new.first", "::Base#first"],
     "RSpec of the project's own" => ["class Low < Base\nend\nmodule RSpec\n  def self.configure = yield(Low)\nend\nRSpec.configure { |config| config.include Enumerable }\n", "Low.new.first", "::Base#first"],
     "a configuration of another library" => ["class Low < Base\nend\nmodule Setup\n  def self.configure = yield(Low)\nend\nSetup.configure { |config| config.include Enumerable }\n", "Low.new.first", "::Base#first"]
   }.freeze

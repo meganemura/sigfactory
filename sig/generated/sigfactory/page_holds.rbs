@@ -8,7 +8,7 @@ module Sigfactory
   #
   # The same rules hold an argument in a template and in the app's Ruby
   # files (Reassigned, NextValues, RepeatedReads, FrameWrites, ReplacedCalls,
-  # OverriddenCalls). Two more hold here alone, since no rule follows them
+  # OverriddenCalls, ClassTests, DurationSums). Two more hold here alone, since no rule follows them
   # through a page: a collection, which the page may change after a line
   # that the checker typed it at, and a type that names a class of
   # sigfactory's own, such as the class of the view.
@@ -26,6 +26,10 @@ module Sigfactory
 
     @overridden: OverriddenCalls
 
+    @tests: ClassTests
+
+    @library: ^(String) -> bool
+
     @held: Set[[ String, Integer ]]
 
     # texts holds the Ruby of each template by the path that the checker reads
@@ -36,14 +40,17 @@ module Sigfactory
     # @rbs pure: Set[String]
     # @rbs replaced: ReplacedCalls
     # @rbs overridden: OverriddenCalls
-    # : (Hash[String, String], Hash[String, Set[Integer]], pure: Set[String], replaced: ReplacedCalls, overridden: OverriddenCalls) -> void
-    def initialize: (Hash[String, String], Hash[String, Set[Integer]], pure: Set[String], replaced: ReplacedCalls, overridden: OverriddenCalls) -> void
+    # @rbs tests: ClassTests
+    # @rbs library: ^(String) -> bool
+    # : (Hash[String, String], Hash[String, Set[Integer]], pure: Set[String], replaced: ReplacedCalls, overridden: OverriddenCalls, tests: ClassTests, library: ^(String) -> bool) -> void
+    def initialize: (Hash[String, String], Hash[String, Set[Integer]], pure: Set[String], replaced: ReplacedCalls, overridden: OverriddenCalls, tests: ClassTests, library: ^(String) -> bool) -> void
 
     # The calls with the path of the template itself.
     # @rbs calls: Array[Parameters::Call]
     # @rbs writes: Array[Reassigned::LocalWrite]
-    # : (Array[Parameters::Call], Array[Reassigned::LocalWrite]) -> Array[Parameters::Call]
-    def calls: (Array[Parameters::Call], Array[Reassigned::LocalWrite]) -> Array[Parameters::Call]
+    # @rbs lengths: Set[String] -- the readers that may give a Duration (DurationSums.given)
+    # : (Array[Parameters::Call], Array[Reassigned::LocalWrite], ?Set[String]) -> Array[Parameters::Call]
+    def calls: (Array[Parameters::Call], Array[Reassigned::LocalWrite], ?Set[String]) -> Array[Parameters::Call]
 
     private
 

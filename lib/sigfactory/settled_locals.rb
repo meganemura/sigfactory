@@ -16,16 +16,14 @@ module Sigfactory
   #     end
   #
   # The checker keeps a local at the type of its first write when a block
-  # writes it again, so it says that `tags` is nil in the block. And it knows
-  # no line that sets `$?`:
-  #
-  #     Process.wait(pid)
-  #     raise "it failed" unless $?.success?
-  #
-  # Nor does it follow a writer to its reader:
+  # writes it again, so it says that `tags` is nil in the block. Nor does
+  # it follow a writer to its reader:
   #
   #     note.body = "Your order was changed:\n"
   #     note.body << changes
+  #
+  # A block that runs once, as that of `transaction` does, and a loop that
+  # goes on until the local holds a value settle it too.
   #
   # Such a refusal is no finding where the read comes after a line that
   # settles the value, on every way to it. The lines are read outward from the
@@ -42,7 +40,6 @@ module Sigfactory
   # Steep or files.
   class SettledLocals
     NIL = /\A(?:Type `nil` does not have method|Cannot pass a value of type `nil` as an argument)/ #: Regexp
-    STATUS = /\AType `\(::Process::Status \| nil\)` does not have method/ #: Regexp
 
     READER = /\AType `\((?:::String \| nil|nil \| ::String)\)` does not have method/ #: Regexp
 
@@ -52,12 +49,9 @@ module Sigfactory
     # The statements that nothing comes after.
     LEAVES = [Prism::ReturnNode, Prism::NextNode, Prism::BreakNode].freeze #: Array[Class]
 
-    # What runs a process to its end and sets `$?`, or raises.
-    RUNS = %i[system `].freeze #: Array[Symbol]
-    WAITS = %i[wait wait2 waitpid waitpid2].freeze #: Array[Symbol]
-
-    # A text that may answer one of them in Ruby's place.
-    ANSWERED = /\bdef\s+(?:self\.)?(?:system|`|wait2?|waitpid2?)(?![\w?!=])/ #: Regexp
+    # The methods of Ruby and Rails that run their block once, before they
+    # come back, or raise.
+    ONCE = %i[tap then yield_self transaction with_lock synchronize silence travel_to freeze_time timeout perform_enqueued_jobs with_connection uncached].freeze #: Array[Symbol]
 
     # @rbs @text: ^(String) -> String?
     # @rbs @defines: ^(String, String?) -> bool
@@ -77,7 +71,7 @@ module Sigfactory
     # @rbs diagnostic: Diagnostic
     #: (Diagnostic) -> bool
     def settled?(diagnostic)
-      return false unless [NIL, STATUS, READER].any? { _1.match?(diagnostic.message) }
+      return false unless [NIL, READER].any? { _1.match?(diagnostic.message) }
 
       text = @text.call(diagnostic.path) or return false
       program = @trees[diagnostic.path] ||= Prism.parse(text).value
@@ -87,8 +81,6 @@ module Sigfactory
       case read
       when Prism::LocalVariableReadNode
         NIL.match?(diagnostic.message) && once?(way, read.name) && above?(way) { said(_1, read.name) }
-      when Prism::GlobalVariableReadNode
-        STATUS.match?(diagnostic.message) && read.name == :$? && !ANSWERED.match?(text) && above?(way) { ran(_1) }
       when Prism::CallNode
         local = read.receiver
         return false unless READER.match?(diagnostic.message) && local.is_a?(Prism::LocalVariableReadNode) && read.arguments.nil? && read.block.nil?
@@ -234,10 +226,98 @@ module Sigfactory
       when Prism::CallNode
         given = node.arguments&.arguments&.first
         return true if ASSERTS.include?(node.name) && node.receiver.nil? && given.is_a?(Prism::LocalVariableReadNode) && given.name == name
+        return true if ran_once?(node, name)
+      when Prism::WhileNode, Prism::UntilNode
+        return true if ends?(node, name)
+      when Prism::BeginNode
+        return true if comes_through?(node, name)
       end
       written = false
       each(node) { written = true if writes?(_1, name) }
       false if written
+    end
+
+    # Whether the call runs its block once and the block settles the local:
+    #
+    #     Order.transaction { order = Order.create! }
+    #
+    # An `ActiveRecord::Rollback` ends a transaction without an error, and a
+    # `next` or a `break` ends the block ahead of the write.
+    # @rbs node: Prism::CallNode
+    # @rbs name: Symbol
+    #: (Prism::CallNode, Symbol) -> bool
+    def ran_once?(node, name)
+      block = node.block
+      return false unless ONCE.include?(node.name) && block.is_a?(Prism::BlockNode) && !node.safe_navigation? && !@defines.call(node.name.to_s, nil)
+
+      body = block.body
+      return false unless body.is_a?(Prism::StatementsNode)
+
+      left = false
+      each(body) { left = true if _1.is_a?(Prism::NextNode) || _1.is_a?(Prism::BreakNode) || (_1.is_a?(Prism::ConstantPathNode) && _1.name == :Rollback) }
+      !left && body.body.reverse.lazy.map { |line| word(line) { said(_1, name) } }.find { !_1.nil? } == true
+    end
+
+    # Whether the body settles the local and every `rescue` does or leaves:
+    #
+    #     begin
+    #       Timeout.timeout(5) { answer = ask }
+    #     rescue Timeout::Error
+    #       return
+    #     end
+    #
+    # @rbs node: Prism::BeginNode
+    # @rbs name: Symbol
+    #: (Prism::BeginNode, Symbol) -> bool
+    def comes_through?(node, name)
+      return false if node.else_clause || node.ensure_clause
+
+      bodies = [node.statements] #: Array[Prism::StatementsNode?]
+      # @type var clause: Prism::RescueNode?
+      clause = node.rescue_clause
+      while clause
+        bodies << clause.statements
+        clause = clause.subsequent
+      end
+      bodies.each_with_index.all? do |body, index|
+        lines = body&.body || [] #: Array[Prism::Node]
+        next true if index.positive? && leaves?(lines.last)
+
+        lines.reverse.lazy.map { |line| word(line) { said(_1, name) } }.find { !_1.nil? } == true
+      end
+    end
+
+    # @rbs line: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def leaves?(line) = LEAVES.include?(line.class) || (line.is_a?(Prism::CallNode) && line.name == :raise && line.receiver.nil?)
+
+    # Whether the loop goes on for as long as the local is nil:
+    #
+    #     code = draw until code
+    #
+    # @rbs node: Prism::WhileNode | Prism::UntilNode
+    # @rbs name: Symbol
+    #: (Prism::WhileNode | Prism::UntilNode, Symbol) -> bool
+    def ends?(node, name)
+      return false unless empty?(node.predicate, name) == node.is_a?(Prism::WhileNode)
+
+      each(node) { return false if _1.is_a?(Prism::BreakNode) }
+      true
+    end
+
+    # Whether a test holds just where the local is nil, or false where it
+    # holds just where the local is not; nil for any other test.
+    # @rbs test: Prism::Node
+    # @rbs name: Symbol
+    #: (Prism::Node, Symbol) -> bool?
+    def empty?(test, name)
+      return false if of?(test, name)
+      return unless test.is_a?(Prism::CallNode) && (inner = test.receiver)
+      return true if test.name == :nil? && of?(inner, name)
+      return unless test.name == :!
+
+      asked = empty?(inner, name)
+      asked.nil? ? nil : !asked
     end
 
     # @rbs node: Prism::Node
@@ -327,26 +407,6 @@ module Sigfactory
     # @rbs local: Symbol
     #: (Prism::Node?, Symbol) -> bool
     def of?(node, local) = node.is_a?(Prism::LocalVariableReadNode) && node.name == local
-
-    # Whether a statement ran a process: nil where it did not, since `$?`
-    # keeps its value.
-    # @rbs node: Prism::Node
-    #: (Prism::Node) -> bool?
-    def ran(node)
-      case node
-      when Prism::XStringNode, Prism::InterpolatedXStringNode then true
-      when Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode then ran(node.value)
-      when Prism::IfNode, Prism::UnlessNode then ran(node.predicate)
-      when Prism::AndNode, Prism::OrNode then ran(node.left)
-      when Prism::CallNode
-        receiver = node.receiver
-        return true if !receiver.nil? && ran(receiver)
-
-        waits = receiver.is_a?(Prism::ConstantReadNode) && receiver.name == :Process && WAITS.include?(node.name)
-        # `Process.wait(pid, Process::WNOHANG)` may come back with no process.
-        true if (receiver.nil? && RUNS.include?(node.name)) || (waits && (node.arguments&.arguments || []).size <= 1)
-      end
-    end
 
     # @rbs node: Prism::Node
     # @rbs &block: (Prism::Node) -> void

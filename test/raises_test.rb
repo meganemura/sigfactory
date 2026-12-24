@@ -5,6 +5,15 @@ require "test_helper"
 # Raises reads texts: whose def a call of raise stands in, and whether a
 # text gives the name to anything.
 class RaisesTest < Minitest::Test
+  # A word of a list counts wherever the list goes: what splits a sentence
+  # again, or takes a part of it, gives the word to a method that writes one.
+  def test_a_word_of_a_list_that_goes_into_sentences_may_name_a_method
+    words = "words = %w[tip raise fill]\n"
+    ["", "puts \"a \#{words.join(\" \")}\"\n", "Order.infect_an_assertion(:taken, \" \#{words[1]}\".strip)\n"].each do |more|
+      refute_includes Sigfactory::Raises.free({ "a.rb" => "#{words}#{more}" }), "raise", more
+    end
+  end
+
   # A module that a text gives to an object may end on a Thread, whose raise
   # returns. One in the body of a class the facts hold does not count: they
   # say what its superclasses are.
@@ -28,6 +37,15 @@ class RaisesTest < Minitest::Test
       "Loud.send(:append_features, Thread)" => nil,
       "Loud.append_features(Thread)" => ["Loud"],
       "refine(Thread) { import_methods Loud }" => ["Loud"],
+      "translate(:\"import_\#{reason}\")" => [],
+      "Loud.refinements.each { |made| made.send(:\"import_\#{word}\", Loud) }" => nil,
+      "it(\"sorts 2 orders and does include them\") { 1 }" => [],
+      "it(\"sorts 2 orders and does include them\") { eval(code) }" => nil,
+      "File.write(\"a.rb\", \"sorts 2 orders and does so\\nThread.include(Loud)\".lines.last)" => ["Loud"],
+      "ERB.new(\"sorts 2 orders here <% Thread.include(Loud) %>\").result" => ["Loud"],
+      "it(\"does include order\") { 1 }" => nil,
+      "raise Invalid, \"The order's lines must include sku\"" => [],
+      "job.instance_eval \"eval'include loud\" + \"'\"" => nil,
       "Thread.include(Module.new { include Loud })" => ["Loud"],
       "made = Module.new { include Loud }\nThread.include(made)" => ["Loud"],
       "made = Loud\nThread.include(made)" => nil,
@@ -55,26 +73,6 @@ class RaisesTest < Minitest::Test
       "RSpec.configure { |c| c.include Loud, type: :model }" => ["Loud"],
       "module Marked\n  extend self\nend" => []
     }.each { |text, names| names.nil? ? assert_nil(lent.(text), text) : assert_equal(names, lent.(text)&.to_a, text) }
-  end
-
-  # A sentence is valid Ruby, and mixes nothing in as long as nothing runs it.
-  def test_a_sentence_lends_no_module_unless_a_text_may_run_it
-    lent = ->(*texts) { Sigfactory::Raises.lent(texts.each_with_index.to_h { |text, i| [i.zero? ? "a.rb" : "b#{i}.erb", text] }, Set["Order"]) }
-    said = "raise Closed, \"the types must include authorization_code\""
-    assert_empty lent.(said)
-    assert_empty lent.("#{said}\nclass_eval \"def order = 1\"")
-    assert_empty lent.("#{said}\nclass_eval <<~CODE\n  def \#{name}\n    1\n  end\nCODE")
-    assert_empty lent.("#{said}\njob.class_eval { 1 }")
-    assert_empty lent.(said, "<p title=\"include all the files\">Please <%= order %> include all \"the files\"</p>")
-    assert_empty lent.("tag(:\"import_\#{kind}\")")
-    ["class_eval text", "class_eval(\"\#{text}\")", "class_eval <<~CODE\n  \#{text}\nCODE", "job.send(:instance_eval, text)", "texts.each(&job.method(:eval))",
-     "class_eval \"the types must include authorization_code\"", "class_eval \"class_eval 'include authorization_code'\"", "RubyVM::InstructionSequence.compile(text).eval"].each do |runner|
-      assert_nil lent.("#{said}\n#{runner}"), runner
-    end
-    assert_nil lent.(said, "<% class_eval(text) %>")
-    # A library may run what it is handed, so any other form counts.
-    ["run \"include Loud.itself\"", "run \"job.extend(loud)\"", "run \"include(*loud)\"", "run \"include @loud\"", "run \"append_features(job)\""].each { |text| assert_nil lent.(text), text }
-    assert_nil lent.("tag(:\"import_\#{kind}\")\nrefine(Order) { 1 }")
   end
 
   def test_a_call_is_its_classs_only_in_a_def_of_the_body

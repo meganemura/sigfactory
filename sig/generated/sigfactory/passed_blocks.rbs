@@ -1,0 +1,56 @@
+# Generated from lib/sigfactory/passed_blocks.rb with RBS::Inline
+
+module Sigfactory
+  # The calls that hand on a block which may not be there:
+  #
+  #     def rows(&block) = File.open(path, &block)
+  #
+  # The checker looks for a signature that takes a block or nil, and refuses
+  # the call where one takes a block and another one none. A call without a
+  # block is what Ruby makes of a nil there. `edits` writes both calls out, as
+  # `(block ? File.open(path, &block) : File.open(path))`, and the checker
+  # says what is left of its refusals, so a method that has to have a block,
+  # as `tap` does, stays refused.
+  #
+  # And a value of the class Proc is a block whatever it takes, while the
+  # checker asks for one whose parameters it knows (`procs`):
+  #
+  #     label = :name.to_proc >> :upcase.to_proc
+  #     rows.map(&label)
+  #
+  # It is pure: a call in, the places of its text and what to write there out
+  # (LiteralShapes), and a text with what the checker says of it in. It knows
+  # Prism and nothing of Steep or files.
+  module PassedBlocks
+    CALLED: Regexp
+
+    # What the checker says of a Proc in the place of a block. It says the
+    # same of `&:nmae`, where the name may be a misspelled one.
+    PROC: Regexp
+
+    # What a block without a name is called in the written text.
+    UNNAMED: String
+
+    # The refusals of a Proc, with the text they were said of.
+    # @rbs rows: Array[Diagnostic]
+    # @rbs &text: () -> String
+    # : (Array[Diagnostic]) { () -> String } -> Array[Diagnostic]
+    def self.procs: (Array[Diagnostic]) { () -> String } -> Array[Diagnostic]
+
+    # The places for a call or a def, each as FilteredLists gives it.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[FilteredLists::place]
+    def self.edits: (Prism::Node) -> Array[FilteredLists::place]
+
+    # The call with the block and the one without it.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Array[FilteredLists::place]
+    def self.both: (Prism::CallNode) -> Array[FilteredLists::place]
+
+    # `def rows(&) = File.open(path, &)`, with a name for the block, which a
+    # test needs.
+    # @rbs method: Prism::DefNode
+    # : (Prism::DefNode) -> Array[FilteredLists::place]
+    def self.named: (Prism::DefNode) -> Array[FilteredLists::place]
+  end
+end

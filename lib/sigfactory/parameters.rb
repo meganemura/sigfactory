@@ -187,7 +187,9 @@ module Sigfactory
     # unfollowed gives, by the kind of a rest (`rest`, `keyrest`), why the
     # body may change the list of values or hand it on whole (Rests), nil
     # where it does neither: a type of each value then says nothing of what
-    # the body reads.
+    # the body reads. unasked names what may run the method with no argument
+    # where no call says so, and the method then leaves each value to its
+    # default.
     Method = Data.define(
       :owner, #: String
       :name, #: String
@@ -196,7 +198,8 @@ module Sigfactory
       :open, #: String?
       :forwarders, #: Array[String]
       :above, #: Array[String]
-      :unfollowed #: Hash[String, String]
+      :unfollowed, #: Hash[String, String]
+      :unasked #: String?
     )
 
     class Method
@@ -208,8 +211,9 @@ module Sigfactory
       # @rbs forwarders: Array[String]
       # @rbs above: Array[String]
       # @rbs unfollowed: Hash[String, String]
-      #: (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String], ?above: Array[String], ?unfollowed: Hash[String, String]) -> void
-      def initialize(owner:, name:, parameters:, callers:, open:, forwarders: [], above: [], unfollowed: {}) = super
+      # @rbs unasked: String?
+      #: (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String], ?above: Array[String], ?unfollowed: Hash[String, String], ?unasked: String?) -> void
+      def initialize(owner:, name:, parameters:, callers:, open:, forwarders: [], above: [], unfollowed: {}, unasked: nil) = super
     end
 
     # Where a node is written: the kind of the body around it, and the def
@@ -1085,6 +1089,12 @@ module Sigfactory
       refused = typed.filter_map do |parameter|
         why = method.unfollowed[parameter.kind] and [parameter.name.to_s, "#{why}, #{left}"]
       end.to_h #: Hash[String, String]
+      if (runner = method.unasked)
+        typed.each do |parameter|
+          name = parameter.name.to_s
+          refused[name] ||= "#{runner} may run it with no argument, which leaves it to its default, #{left}" if passed.fetch(name).empty? && %w[opt key].include?(parameter.kind)
+        end
+      end
       sure = calls.to_set(&:object_id)
       known = {} #: Hash[String, Array[String]]
       (calls.sort_by { [_1.path, _1.line] } + loose.sort_by { [_1.path, _1.line] }).each do |call|

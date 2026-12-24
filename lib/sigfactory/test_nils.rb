@@ -26,7 +26,7 @@ module Sigfactory
   #
   # The caller hands other refusals of a nil over in the same way where the
   # lines above the call rule it out (SettledLocals, LibraryGaps,
-  # MatchValues, TestedValues).
+  # TestedValues).
   #
   # It is pure: a text and the diagnostics in. It knows Prism and nothing of
   # Steep, files, or Rails.

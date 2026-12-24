@@ -25,6 +25,9 @@ class UnsaidMethodsTest < Minitest::Test
       module Header
       end
     end
+    module Process
+      def self.wait: () -> Integer
+    end
   RBS
 
   def asked(text, own: "class Order\nend")
@@ -43,6 +46,26 @@ class UnsaidMethodsTest < Minitest::Test
     assert_empty asked("Net::Reply.new(1)", own: "class Net::Reply\n  def initialize: (Integer) -> void\nend")
   end
 
+  def test_the_app_is_asked_about_the_methods_of_kernel_on_process
+    assert_equal ["Process.spawn", "Process.exit!"], asked("Process.spawn(\"ls\")\n::Process.exit!\nProcess.wait\nspawn(\"ls\")\nProcess.warn(1)\nJob::Process.fork\nprocess.fork\n")
+    assert_empty asked("Process.spawn(\"ls\")", own: "module Process\n  def self.spawn: (*untyped) -> Integer\nend")
+    assert_empty asked("module Job\n  Process.spawn(\"ls\")\nend\n", own: "module Job::Process\nend")
+  end
+
+  # Each type is the one Ruby's signatures give the method of Kernel, and
+  # Process lacks it there still.
+  def test_the_types_on_process_are_those_of_kernel
+    builder = RBS::DefinitionBuilder.new(env: RBS::Environment.from_loader(RBS::EnvironmentLoader.new).resolve_type_names)
+    kernel = builder.build_singleton(RBS::TypeName.parse("::Kernel"))
+    process = builder.build_singleton(RBS::TypeName.parse("::Process"))
+    Sigfactory::UnsaidMethods::PROCESS.each do |name, types|
+      written = types.map { RBS::Parser.parse_method_type(_1).to_s }
+      assert_equal kernel.methods.fetch(name.to_sym).method_types.map(&:to_s), written, name
+      assert_predicate process.methods.fetch(name.to_sym), :private?, name
+      assert_equal [[:rest]], Process.method(name).parameters unless name == "fork"
+    end
+  end
+
   # The methods the booted app has go, and each mistake stays.
   def test_the_check_reads_what_the_app_answers
     Dir.mktmpdir do |dir|
@@ -57,6 +80,12 @@ class UnsaidMethodsTest < Minitest::Test
           def lock = Mutex.new(1)
         end
 
+        class Starts
+          def go = Process.spawn("ls") + 1
+          def wrong = Process.spawn("ls").upcase
+          def stop = Process.exit!(1)
+        end
+
         module Net
           class HTTP
             def restart
@@ -68,7 +97,7 @@ class UnsaidMethodsTest < Minitest::Test
       RUBY
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "app/services/replies.rb")
       found = out.lines.grep(/replies\.rb/).map { _1[/rb:(\d+)/, 1].to_i }
-      assert_equal [5, 6, 7, 14], found, out + err
+      assert_equal [5, 6, 7, 12, 20], found, out + err
     end
   end
 end

@@ -180,6 +180,5 @@ module Sigfactory
     # @rbs text: String
     #: (Prism::Location, String) -> place
     def self.over(place, text) = [place.start_line, place.start_character_column, place.end_character_column, place.start_offset, place.end_offset, text]
-    private_class_method :front, :behind, :over
   end
 end

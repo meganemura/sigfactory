@@ -80,6 +80,10 @@ module Sigfactory
     # its attributes, or to hand itself out.
     ON_SELF: Array[String]
 
+    # The methods and the callbacks of a test that a framework runs and
+    # whose value it drops.
+    HOOKS: Array[String]
+
     LEFT: String
 
     # The methods of a Hash that read it and give another value, never
@@ -125,8 +129,16 @@ module Sigfactory
     # known by the last name of its path, as every mention of it ends.
     # @rbs texts: Hash[String, String]
     # @rbs known: Hash[String, Set[String]] -- the names of each class's attributes and own methods
-    # : (Hash[String, String], Hash[String, Set[String]]) -> Hash[String, String]
-    def self.loose: (Hash[String, String], Hash[String, Set[String]]) -> Hash[String, String]
+    # @rbs unread: Set[String] -- the paths of the texts whose calls the checker does not show, where a write is more than a mention too
+    # : (Hash[String, String], Hash[String, Set[String]], ?unread: Set[String]) -> Hash[String, String]
+    def self.loose: (Hash[String, String], Hash[String, Set[String]], ?unread: Set[String]) -> Hash[String, String]
+
+    # The calls of a text whose value nothing takes. The last statement of a
+    # def or a block is its value, but where a test's framework runs it, and
+    # one in brackets or in a branch is the value of what holds it.
+    # @rbs root: Prism::Node
+    # : (Prism::Node) -> Set[Prism::Node]
+    def self.dropped: (Prism::Node) -> Set[Prism::Node]
 
     # Whether a path names another class than the owner at the top, as
     # `ActiveStorage::Current` does: Ruby looks a path up in what stands
@@ -150,17 +162,18 @@ module Sigfactory
     # `Current.user, one = both`, so neither is such a mention.
     # @rbs node: Prism::Node
     # @rbs parent: Prism::Node?
-    # @rbs above: Prism::Node?
+    # @rbs dropped: Set[Prism::Node]
     # @rbs known: Set[String]
-    # : (Prism::Node, Prism::Node?, Prism::Node?, Set[String]) -> bool
-    def self.plain_mention?: (Prism::Node, Prism::Node?, Prism::Node?, Set[String]) -> bool
+    # : (Prism::Node, Prism::Node?, Set[Prism::Node], Set[String]) -> bool
+    def self.plain_mention?: (Prism::Node, Prism::Node?, Set[Prism::Node], Set[String]) -> bool
 
     # The first line of the class's own body that may write an attribute by
     # a key, hand its object out, or define a method by a call, nil when
     # none does.
     # @rbs node: Prism::ClassNode
-    # : (Prism::ClassNode) -> Integer?
-    def self.own_reach: (Prism::ClassNode) -> Integer?
+    # @rbs dropped: Set[Prism::Node]
+    # : (Prism::ClassNode, Set[Prism::Node]) -> Integer?
+    def self.own_reach: (Prism::ClassNode, Set[Prism::Node]) -> Integer?
 
     # Whether a writer starts with a `super` that hands its value on, and
     # has no other.

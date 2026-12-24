@@ -31,6 +31,19 @@ class ParametersTest < Minitest::Test
 
   def names(text) = P.names_in(PATH, text)
 
+  # A test case runs a method by its name with no argument.
+  def test_a_run_with_no_argument_leaves_each_value_to_its_default
+    asked = call("stow", [["a", "::Integer"]], keywords: { "c" => "::Symbol" })
+    found = method("stow", [parameter("opt", "b"), parameter("key", "c")]).with(unasked: "CrateTest")
+    left = "CrateTest may run it with no argument, which leaves it to its default, so sigfactory leaves it untyped"
+
+    assert_equal({ "b" => left, "c" => left }, decide(found, [asked]))
+    known = P.decide([found], [asked], [], defaults: { ["::Crate", "stow", "b"] => "nil" }).to_h { [_1.parameter, _1.type || _1.reason] }
+    assert_equal({ "b" => "::Integer | nil", "c" => left }, known)
+    needed = found.with(parameters: [parameter("req", "b"), parameter("keyreq", "c")])
+    assert_equal({ "b" => "::Integer", "c" => "::Symbol" }, decide(needed, [asked]))
+  end
+
   # Rails calls an object given to a callback, and an attribute's method, by a
   # name that it makes, with a value that no text shows.
   def test_the_names_that_rails_makes_of_a_macro

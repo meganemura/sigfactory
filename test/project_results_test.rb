@@ -921,6 +921,59 @@ end
     refute Sigfactory::ScarpProject.holds_elements?("::Parcel")
   end
 
+  # `form_with(**options)` gives markup whatever the options hold, since
+  # every overload that such a call reaches gives it. Where they give
+  # different types, as `load` does, no value that the call reaches is
+  # known, whichever way it goes.
+  def test_a_keyword_splat_leaves_a_type_that_every_overload_gives
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p([File.join(dir, "app/models"), File.join(dir, "sig")])
+      File.write(File.join(dir, "Steepfile"), "target :app do
+    check %(app)
+    signature %(sig)
+  end
+  ")
+      kept = { "tag" => "crate.tag(1, **options)", "both" => "label = crate.tag(1, **options)
+      label + crate.tag(2, **options)" }
+      held = {
+        "load" => "crate.load(1, **options)", "stored" => "value = crate.load(1, **options)
+      value", "text" => "crate.load(1, **options).to_s",
+        "branch" => "options.empty? ? 1 : crate.load(1, **options)", "early" => "return crate.load(1, **options) if options.any?
+      1",
+        "listed" => "[crate.load(1, **options)]", "in_block" => "[1].map { crate.load(1, **options) }", "packed" => "crate.packed(**options)",
+        "generic" => "crate.generic(**options)", "tag_of_list" => "crate.tag(*list)"
+      }
+      bodies = kept.merge(held)
+      File.write(File.join(dir, PATH), "class ProbeSplat
+  #{bodies.map { |name, code| "  def #{name}(crate, list, **options)
+      #{code}
+    end
+  " }.join}end
+  ")
+      File.write(File.join(dir, "sig/probe_splat.rbs"), <<~SIG)
+        class ProbeSplat
+          #{bodies.keys.map { "def #{_1}: (ProbeCrate, ::Array[untyped], **untyped) -> untyped" }.join("
+    ")}
+        end
+        class ProbeCrate
+          def tag: (::Integer, ?size: ::Integer) -> ::String | (::Integer, **untyped) -> ::String
+          def load: (::Integer, ?size: ::Integer) -> ::Integer | (::Integer, **untyped) -> ::String
+          def packed: () -> ::Integer | (::Hash[::Symbol, untyped]) -> ::String
+          def generic: [T] (**T) -> T
+        end
+      SIG
+      checkers = [Sigfactory::Project]
+      checkers << Sigfactory::ScarpProject if Sigfactory::ScarpProject.results_supported? && Sigfactory::ScarpProject.exact_joins_supported?
+      checkers.each do |checker|
+        project = checker.new(dir)
+        project.reading([])
+        found = project.results([PATH]).to_h { [_1.name, [_1.body, *_1.returns].uniq] }
+        assert_equal kept.keys.to_h { [_1, ["::String"]] }, found.slice(*kept.keys), checker.name
+        assert_equal held.keys.to_h { [_1, ["untyped"]] }, found.slice(*held.keys), checker.name
+      end
+    end
+  end
+
   # A splat counts as known to scarp's document only where its printed
   # type is an Array, a Hash, a record, a tuple, nil, or a union of them,
   # with no untyped anywhere: a member that is untyped fits any overload.

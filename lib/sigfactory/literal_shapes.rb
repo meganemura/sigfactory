@@ -2,10 +2,18 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "asked_nils"
+require_relative "child_status"
 require_relative "diagnosis"
 require_relative "filtered_lists"
+require_relative "filtered_readers"
+require_relative "leading_slices"
 require_relative "match_values"
 require_relative "parameters"
+require_relative "passed_blocks"
+require_relative "rescued_locals"
+require_relative "saved_records"
+require_relative "string_streams"
 
 module Sigfactory
   # The refusals of a call on what a method of Ruby's gives, where the literal
@@ -27,8 +35,17 @@ module Sigfactory
   # missing. And a range that goes on by a whole number gives what its
   # signature's Numeric hides, the class it starts with. `CSV.parse` gives
   # what `CSV.read` and `CSV.foreach` do, whose signatures know the headers.
+  # And `unpack1("H*")` gives a string, an empty one at the least.
   #
-  # The tests of a block that picks elements say more too (FilteredLists).
+  # The tests of a block that picks elements say more too (FilteredLists),
+  # and so does what it asked of their readers (FilteredReaders). A call that
+  # saves a record says that its columns are filled (SavedRecords), and the
+  # first lines of a body what a `rescue` finds (RescuedLocals). So do the
+  # tests that ask for a nil in other words (AskedNils), and a block that is
+  # handed on where there may be none (PassedBlocks), what a match gave behind
+  # that match (MatchValues), what a process left behind (ChildStatus), a slice
+  # from the start (LeadingSlices), and a StringIO in the place of `$stdout`
+  # (StringStreams).
   #
   # `written` gives the text with another chain of Ruby's own methods in
   # place of each such call, one that the checker gives the exact type:
@@ -41,20 +58,26 @@ module Sigfactory
     # What the checker says of a value whose class is another one.
     REFUSALS = %w[Ruby::NoMethod Ruby::ArgumentTypeMismatch Ruby::BlockTypeMismatch Ruby::UnresolvedOverloading].freeze #: Array[String]
 
-    CALLED = /\b(?:scan|each_cons|each_slice|combination|permutation|step|CSV|#{FilteredLists::NAMES.join("|")})\b/ #: Regexp
+    CALLED = /\b(?:scan|each_cons|each_slice|combination|permutation|step|CSV|not|unpack1|rescue|ensure|#{FilteredLists::NAMES.join("|")})\b|#{AskedNils::CALLED}|#{PassedBlocks::CALLED}|#{MatchValues::CALLED}|#{LeadingSlices::CALLED}|#{ChildStatus::CALLED}|#{StringStreams::CALLED}/ #: Regexp
 
     # Ruby's own methods, as the checker names them.
     OWN = {
       scan: ["::String#scan"], each_cons: ["::Enumerable#each_cons"], each_slice: ["::Enumerable#each_slice"],
       combination: ["::Array#combination"], permutation: ["::Array#permutation"], step: ["::Range#step", "::Numeric#step"],
-      parse: ["::CSV.parse"]
+      parse: ["::CSV.parse"], unpack1: ["::String#unpack1"]
     }.freeze #: Hash[Symbol, Array[String]]
+
+    # The methods whose owner a text here is written by.
+    NAMES = [*OWN.keys, *FilteredLists::NAMES, *FilteredReaders::KEEPS, *LeadingSlices::NAMES, :not].to_set.freeze #: Set[Symbol]
 
     # What gives the type of a `scan` by how many groups its pattern has, and
     # what gives the pairs of a list.
     LISTS = ["lines", "lines.map{|_s|[_s]}", "then{{\"\"=>\"\"}}.to_a", "lines.map{|_s|_s.partition(\"\")}"].freeze #: Array[String]
     PAIRS = "to_h{|_s|[_s,_s]}.to_a.each" #: String
     SLICES = "to_h{|_s|[_s,[_s].find{true}]}.to_a.each" #: String
+
+    # What `unpack1` reads a string by, however short the bytes are.
+    TEXTS = /\A[aAZbBhHmMu](?:\d+|\*)?\z/ #: Regexp
 
     # What the checker says of the value of a def as a whole. With a block,
     # `each_cons` gives the list back, and the pairs in its place are another
@@ -76,23 +99,40 @@ module Sigfactory
     # @rbs @text: String
     # @rbs @program: Prism::Node
     # @rbs @edits: Array[Edit]
+    # @rbs @associations: Set[String]
+    # @rbs @saved: Set[String]
 
     # Whether the diagnostic may stand on such a call.
     # @rbs diagnostic: Diagnostic
     #: (Diagnostic) -> bool
     def self.may?(diagnostic) = REFUSALS.include?(diagnostic.id)
 
-    # The text of a file, and the calls the checker found in it.
+    # The text of a file, and the calls the checker found in it, with the
+    # names of the associations and the models that SavedRecords may follow,
+    # and what else is to be written in it. defines says whether a file of the
+    # project defines a method of a name.
     # @rbs text: String
     # @rbs calls: Array[Parameters::Call]
-    #: (String, Array[Parameters::Call]) -> void
-    def initialize(text, calls)
+    # @rbs associations: Set[String]
+    # @rbs saved: Set[String]
+    # @rbs more: Array[FilteredLists::place]
+    # @rbs defines: ^(String) -> bool
+    #: (String, Array[Parameters::Call], ?Set[String], ?Set[String], ?Array[FilteredLists::place], ?defines: ^(String) -> bool) -> void
+    def initialize(text, calls, associations = Set.new, saved = Set.new, more = [], defines: ->(_) { false })
       @text = text
+      @associations = associations
+      @saved = saved
       @program = Prism.parse(text).value
       # A call has no column, so every one of the name in a line must agree.
       reached = {} #: Hash[[Integer, Symbol], Array[String]]
-      calls.each { |call| (reached[[call.line, call.name.to_sym]] ||= []).concat(call.reached) if OWN.key?(call.name.to_sym) || FilteredLists::NAMES.include?(call.name.to_sym) }
-      @edits = edits(reached)
+      calls.each do |call|
+        name = call.name.to_sym
+        (reached[[call.line, name]] ||= []).concat(call.reached) if NAMES.include?(name) || (!saved.empty? && SavedRecords.name?(name))
+      end
+      more += MatchValues.new(defines).edits(@program)
+      more += ChildStatus.edits(@program) if ChildStatus::CALLED.match?(text)
+      more += StringStreams.edits(@program) if StringStreams::CALLED.match?(text)
+      @edits = edits(reached, more)
     end
 
     # The text the checker is to read, or nil where it holds no such call.
@@ -101,26 +141,32 @@ module Sigfactory
       return if @edits.empty?
 
       bytes = @text.b
-      # Where two texts go to one place, that of the inner call stands first.
-      @edits.each_with_index.sort_by { |edit, index| [-edit.bytes.begin, index] }.each { |edit, _| bytes[edit.bytes] = edit.text.b }
-      bytes.force_encoding(@text.encoding)
+      # Where two texts go to one place, that of the inner call stands first,
+      # and in front of a word that another one replaces.
+      @edits.each_with_index.sort_by { |edit, index| [-edit.bytes.begin, edit.from < edit.to ? 0 : 1, index] }.each { |edit, _| bytes[edit.bytes] = edit.text.b }
+      text = bytes.force_encoding(@text.encoding)
+      # The checker refuses nothing in a text that is no Ruby.
+      text if Prism.parse_success?(text)
     end
 
     # The refusals that are gone once the checker reads that text: before is
     # what it said of the file, and after what it says of the written text. A
-    # def where the written text brings a new one keeps all of its own.
+    # line where the written text brings a new one behind an old one, as
+    # `$1[1..].upcase` does, keeps its own, and so does a def where a new one
+    # stands on another line.
     # @rbs before: Array[Diagnostic]
     # @rbs after: Array[Diagnostic]
     #: (Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
     def gone(before, after)
       known = before.to_set { [_1.line, moved(_1.line, _1.column), _1.id] }
       left = after.to_set { [_1.line, _1.column, _1.id] }
-      came = after.reject { WHOLE.include?(_1.id) || known.include?([_1.line, _1.column, _1.id]) }.map { scope_of(@program, _1.line) }
-      before.select do |row|
-        next false if left.include?([row.line, moved(row.line, row.column), row.id]) || !LiteralShapes.may?(row)
-
+      lines = after.reject { WHOLE.include?(_1.id) || known.include?([_1.line, _1.column, _1.id]) }.map(&:line)
+      gone = before.select { |row| !left.include?([row.line, moved(row.line, row.column), row.id]) && LiteralShapes.may?(row) }
+      behind = lines & gone.map(&:line)
+      scopes = (lines - behind).map { scope_of(@program, _1) }
+      gone.reject do |row|
         scope = scope_of(@program, row.line)
-        came.none? { _1.equal?(scope) }
+        behind.include?(row.line) || scopes.any? { _1.equal?(scope) }
       end
     end
 
@@ -146,18 +192,25 @@ module Sigfactory
     end
 
     # @rbs reached: Hash[[Integer, Symbol], Array[String]]
-    #: (Hash[[Integer, Symbol], Array[String]]) -> Array[Edit]
-    def edits(reached)
-      found = [] #: Array[Edit]
+    # @rbs more: Array[FilteredLists::place]
+    #: (Hash[[Integer, Symbol], Array[String]], Array[FilteredLists::place]) -> Array[Edit]
+    def edits(reached, more)
+      found = more.map { placed(_1) } #: Array[Edit]
       waiting = [@program] #: Array[Prism::Node]
       while (node = waiting.shift)
         waiting.concat(node.compact_child_nodes)
+        SavedRecords.edits(node, @saved) { reached_by(_1, reached) }.each { found << placed(_1) } unless @saved.empty?
+        RescuedLocals.edits(node, scope_of(@program, node.location.start_line)).each { found << placed(_1) } if node.is_a?(Prism::BeginNode)
+        AskedNils.edits(node).each { found << placed(_1) } if node.is_a?(Prism::CallNode)
+        LeadingSlices.edits(node) { reached_by(_1, reached) }.each { found << placed(_1) } if node.is_a?(Prism::CallNode)
+        PassedBlocks.edits(node).each { found << placed(_1) }
         next unless node.is_a?(Prism::CallNode) && node.receiver && (selector = node.message_loc)
 
-        names = [node.location.start_line, selector.start_line].uniq.flat_map { reached.fetch([_1, node.name], []) }
-        if FilteredLists::NAMES.include?(node.name)
-          FilteredLists.edits(node, names).each { |line, from, to, first, last, text| found << Edit.new(line:, from:, to:, bytes: first...last, text:) }
-        end
+        names = reached_by(node, reached)
+        places = FilteredLists::NAMES.include?(node.name) ? FilteredLists.edits(node, names) : [] #: Array[FilteredLists::place]
+        # The question stands ahead of what the block then gives.
+        places += FilteredReaders.edits(node, @associations) { reached_by(_1, reached) }
+        places.each { found << placed(_1) }
         next unless OWN.key?(node.name)
 
         text = shape(node) or next
@@ -166,7 +219,23 @@ module Sigfactory
 
         found << Edit.new(line: selector.start_line, from: selector.start_character_column, to: last.end_character_column, bytes: selector.start_offset...last.end_offset, text:)
       end
-      found
+      # A read that comes after two saves is named by both.
+      over, between = found.partition { _1.from < _1.to }
+      between + over.uniq
+    end
+
+    # @rbs place: FilteredLists::place
+    #: (FilteredLists::place) -> Edit
+    def placed(place)
+      line, from, to, first, last, text = place
+      Edit.new(line:, from:, to:, bytes: first...last, text:)
+    end
+
+    # @rbs call: Prism::CallNode
+    # @rbs reached: Hash[[Integer, Symbol], Array[String]]
+    #: (Prism::CallNode, Hash[[Integer, Symbol], Array[String]]) -> Array[String]
+    def reached_by(call, reached)
+      [call.location.start_line, (call.message_loc || call.location).start_line].uniq.flat_map { reached.fetch([_1, call.name], []) }
     end
 
     # What to write in place of the call.
@@ -180,6 +249,7 @@ module Sigfactory
 
       only = given.first
       return unless given.one?
+      return ("to_s" if only.is_a?(Prism::StringNode) && TEXTS.match?(only.unescaped)) if call.name == :unpack1
       return (call.name == :each_slice ? SLICES : PAIRS if only.is_a?(Prism::IntegerNode) && only.value == 2) unless call.name == :scan
 
       text = case only

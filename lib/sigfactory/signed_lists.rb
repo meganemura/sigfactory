@@ -17,6 +17,10 @@ module Sigfactory
   # stays as its author wrote it, so a list that `o.items << "x"` changes
   # would give `o.items.last` a type that does not hold in every other def.
   #
+  # A method of a library whose signature gives a collection is asked the same
+  # where a checked text calls it, unless it is known to make a new one each
+  # time (NEW), since an exception hands out one backtrace to all who ask.
+  #
   # The question is asked of the name, as SharedCollections asks it of a
   # constant: each read of it, in any text, goes only to a listed call, or no
   # def that reads it keeps a type. The names that give the same collection,
@@ -27,7 +31,11 @@ module Sigfactory
   class SignedLists
     # @rbs @nested: Hash[Symbol, bool]
     # @rbs @owners: Set[String]
-    # @rbs @held: HeldLines
+    # @rbs @checked: Hash[String, String]
+    # @rbs @others: Hash[String, String]
+    # @rbs @signed: Hash[Symbol, bool]
+    # @rbs @shared: [Hash[Symbol, bool], Set[String]]
+    # @rbs @held: HeldLines?
     # @rbs @reads: Hash[Symbol, Array[Read]]
     # @rbs @spelled: Hash[Symbol, Array[Read]]
     # @rbs @defs: Hash[Symbol, Array[Read]]
@@ -60,18 +68,36 @@ module Sigfactory
     # The calls that give an element, which may be a collection itself.
     ELEMENTS = %i[[] at dig fetch first last min max find detect values_at].freeze #: Array[Symbol]
 
+    # The methods of Ruby's own that make the collection they give at each
+    # call, or whose own collection CollectionFlow follows. Any other method of
+    # a library may give the one it holds, as Exception#backtrace,
+    # Method#source_location, and Gem.path do.
+    NEW = /\A::(?:
+      (?:Array|Hash|Set|String|Symbol|Integer|Float|Numeric|Rational|Complex|Range|Regexp|MatchData|Struct|Enumerable|Enumerator(?:::\w+)*|Comparable
+        |Dir|File|File::Stat|IO|Pathname|Module|Class|Kernel|Process|Signal|Method|UnboundMethod|Proc|GC|ObjectSpace|Encoding|Thread|RBS::Unnamed::ENVClass)
+        [\#.](?!source_location\z)
+      |(?:CGI|JSON|Shellwords|Open3|URI|YAML|Psych)\.
+      |CSV\.(?:parse|parse_line|read|readlines)\z
+    )/x #: Regexp
+
     # The macros whose symbols name a method and read none.
     NAMING = %i[private public protected module_function private_class_method public_class_method attr attr_reader attr_accessor attr_writer].freeze #: Array[Symbol]
 
     # signed are the methods whose written type gives a collection, by name,
     # each with whether that one may hold another; owners has them in full,
     # as the checker names what a call reached.
+    # shared are the same two for the libraries.
     # @rbs checked: Hash[String, String]
     # @rbs others: Hash[String, String]
     # @rbs signed: Hash[Symbol, bool]
     # @rbs owners: Set[String]
-    #: (Hash[String, String], Hash[String, String], Hash[Symbol, bool], Set[String]) -> void
-    def initialize(checked, others, signed, owners)
+    # @rbs shared: [Hash[Symbol, bool], Set[String]]
+    #: (Hash[String, String], Hash[String, String], Hash[Symbol, bool], Set[String], ?shared: [Hash[Symbol, bool], Set[String]]) -> void
+    def initialize(checked, others, signed, owners, shared: [{}, Set.new])
+      @checked = checked
+      @others = others
+      @signed = signed
+      @shared = shared
       @nested = signed
       @owners = owners
       @reads = {}
@@ -80,12 +106,7 @@ module Sigfactory
       @links = []
       @made = Set.new
       @computed = nil
-      roots = signed.empty? ? {} : checked.transform_values { Prism.parse(_1).value } #: Hash[String, Prism::Node]
-      @held = HeldLines.new(roots)
-      return if signed.empty?
-
-      roots.each { |path, root| scan(path, root, true) }
-      others.except(*checked.keys).each { |path, text| scan(path, Prism.parse(text).value, false) }
+      @held = nil
     end
 
     # The defs that read such a collection, each with the reason, and the
@@ -96,7 +117,14 @@ module Sigfactory
     def affected(calls, stores)
       reasons = {} #: Hash[[String, Integer], String]
       lines = Set.new #: Set[[String, Integer]]
+      names, full = @shared
+      met = calls.flat_map(&:reached).uniq.select { full.include?(_1) && !_1.match?(NEW) } #: Array[String]
+      @owners |= met
+      found = met.map { _1[/[^#.]+\z/].to_s.to_sym }.to_h { [_1, names.fetch(_1)] } #: Hash[Symbol, bool]
+      @nested = found.merge(@signed) { |_, one, other| one || other }
       return [reasons, lines] if @nested.empty?
+
+      held = read_texts
 
       rows = calls.group_by { [_1.path, _1.line, _1.name] } #: Hash[[String, Integer, String], Array[Parameters::Call]]
       @nested.each_key do |name|
@@ -106,13 +134,24 @@ module Sigfactory
         [*@reads.fetch(name, []), *@spelled.fetch(name, [])].each do |read|
           next unless read.checked && ours?(read, rows)
 
-          @held.hold(read.path, read.line, lines).each { reasons[[read.path, _1]] ||= "#{change} may change the collection that `#{name}` gives" }
+          held.hold(read.path, read.line, lines).each { reasons[[read.path, _1]] ||= "#{change} may change the collection that `#{name}` gives" }
         end
       end
       [reasons, lines]
     end
 
     private
+
+    # Reads the texts once, and only where a method is asked about.
+    #: () -> HeldLines
+    def read_texts
+      @held ||= begin
+        roots = @checked.transform_values { Prism.parse(_1).value } #: Hash[String, Prism::Node]
+        roots.each { |path, root| scan(path, root, true) }
+        @others.except(*@checked.keys).each { |path, text| scan(path, Prism.parse(text).value, false) }
+        HeldLines.new(roots)
+      end
+    end
 
     # The place that may change what a method gives, nil where none may.
     #: (Symbol, Hash[[String, Integer, String], Array[Parameters::Call]], Set[[String, Integer, String]]) -> String?

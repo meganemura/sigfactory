@@ -47,7 +47,7 @@ module Sigfactory
     # What says that a compiled file is not made from C or C++ alone. Those
     # end each name with a zero byte, which a call by a name needs; Rust and
     # Go write one name beside the next.
-    UNENDED = /RUST_|\/rustc\/|Go build/n #: Regexp
+    UNENDED = ["RUST_".b, "/rustc/".b, "Go build".b].freeze #: Array[String]
 
     # What an ERB template prints as it stands.
     PRINTED = /(?:\A|%>).*?(?:<%(?!%)|\z)/mn #: Regexp
@@ -71,6 +71,10 @@ module Sigfactory
     #: (String, String, Hash[String, Array[parameters]]) -> Hash[[String, parameters], Integer]
     def self.in(text, kind, asked)
       raw = text.b
+      # Most files hold none of the names, and Ruby finds a piece of a text
+      # many times faster than any pattern does.
+      asked = asked.select { |name, _| raw.include?(name.b) }
+      return {} if asked.empty?
       return every(compiled(raw, asked)) { 0 } if COMPILED.include?(kind)
 
       raw = raw.gsub(PRINTED) { |printed| "#{"\n" * printed.count("\n")} " } if kind == ".erb"
@@ -85,20 +89,16 @@ module Sigfactory
       every(asked) { |name| raw.byteslice(0, (raw =~ word(name)).to_i).to_s.count("\n") + 1 }
     end
 
-    # The methods whose name a compiled file may hold. In one made from C it
-    # may be the end of a longer name, since a linker keeps such two once.
+    # The methods whose name a compiled file may hold, of the ones that its
+    # bytes do. In one made from C it may be the end of a longer name, since
+    # a linker keeps such two once.
     # @rbs raw: String
     # @rbs asked: Hash[String, Array[parameters]]
     #: (String, Hash[String, Array[parameters]]) -> Hash[String, Array[parameters]]
     def self.compiled(raw, asked)
-      return asked.select { |name, _| raw.include?(name.b) } if raw.match?(UNENDED)
+      return asked if UNENDED.any? { raw.include?(_1) }
 
-      # Not bytesize: this runs in the app, which may answer it another way.
-      longest = asked.keys.map { _1.bytes.size }.max.to_i
-      held = Set.new #: Set[String]
-      raw.scan(/[\w\x80-\xff]+[?!]?(?=\x00)/n) { |word| held << (word.to_s.byteslice(-longest, longest) || word.to_s) }
-      ends = held.flat_map { |word| (0...word.bytes.size).map { word.byteslice(_1..).to_s } }.to_set
-      asked.select { |name, _| ends.include?(name.b) }
+      asked.select { |name, _| name.b.match?(/\A[\w\x80-\xff]+[?!]?\z/n) && raw.include?("#{name}\0".b) }
     end
     private_class_method :compiled
 

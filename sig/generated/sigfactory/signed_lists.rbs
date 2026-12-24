@@ -7,6 +7,10 @@ module Sigfactory
   # stays as its author wrote it, so a list that `o.items << "x"` changes
   # would give `o.items.last` a type that does not hold in every other def.
   #
+  # A method of a library whose signature gives a collection is asked the same
+  # where a checked text calls it, unless it is known to make a new one each
+  # time (NEW), since an exception hands out one backtrace to all who ask.
+  #
   # The question is asked of the name, as SharedCollections asks it of a
   # constant: each read of it, in any text, goes only to a listed call, or no
   # def that reads it keeps a type. The names that give the same collection,
@@ -27,7 +31,15 @@ module Sigfactory
 
     @reads: Hash[Symbol, Array[Read]]
 
-    @held: HeldLines
+    @held: HeldLines?
+
+    @shared: [ Hash[Symbol, bool], Set[String] ]
+
+    @signed: Hash[Symbol, bool]
+
+    @others: Hash[String, String]
+
+    @checked: Hash[String, String]
 
     @owners: Set[String]
 
@@ -68,18 +80,26 @@ module Sigfactory
     # The calls that give an element, which may be a collection itself.
     ELEMENTS: Array[Symbol]
 
+    # The methods of Ruby's own that make the collection they give at each
+    # call, or whose own collection CollectionFlow follows. Any other method of
+    # a library may give the one it holds, as Exception#backtrace,
+    # Method#source_location, and Gem.path do.
+    NEW: Regexp
+
     # The macros whose symbols name a method and read none.
     NAMING: Array[Symbol]
 
     # signed are the methods whose written type gives a collection, by name,
     # each with whether that one may hold another; owners has them in full,
     # as the checker names what a call reached.
+    # shared are the same two for the libraries.
     # @rbs checked: Hash[String, String]
     # @rbs others: Hash[String, String]
     # @rbs signed: Hash[Symbol, bool]
     # @rbs owners: Set[String]
-    # : (Hash[String, String], Hash[String, String], Hash[Symbol, bool], Set[String]) -> void
-    def initialize: (Hash[String, String], Hash[String, String], Hash[Symbol, bool], Set[String]) -> void
+    # @rbs shared: [Hash[Symbol, bool], Set[String]]
+    # : (Hash[String, String], Hash[String, String], Hash[Symbol, bool], Set[String], ?shared: [Hash[Symbol, bool], Set[String]]) -> void
+    def initialize: (Hash[String, String], Hash[String, String], Hash[Symbol, bool], Set[String], ?shared: [ Hash[Symbol, bool], Set[String] ]) -> void
 
     # The defs that read such a collection, each with the reason, and the
     # lines around the reads.
@@ -89,6 +109,10 @@ module Sigfactory
     def affected: (Array[Parameters::Call], Set[[ String, Integer, String ]]) -> [ Hash[[ String, Integer ], String], Set[[ String, Integer ]] ]
 
     private
+
+    # Reads the texts once, and only where a method is asked about.
+    # : () -> HeldLines
+    def read_texts: () -> HeldLines
 
     # The place that may change what a method gives, nil where none may.
     # : (Symbol, Hash[[String, Integer, String], Array[Parameters::Call]], Set[[String, Integer, String]]) -> String?

@@ -224,7 +224,14 @@ end" => { "nil?" => nil },
 
   def node(text) = Prism.parse(text).value.statements.body.first
 
-  def answers(modules, columns: {}, files: []) = Sigfactory::EveryAnswer.new(modules.uniq, columns: columns, files: files) { File.basename(_1) }.answers
+  # Asked twice, so each case also shows that what the first boot kept of the
+  # files changes no answer of the next one.
+  def answers(modules, columns: {}, files: [])
+    cache = Sigfactory::LibraryCache.new
+    cold, warm = Array.new(2) { Sigfactory::EveryAnswer.new(modules.uniq, columns: columns, files: files, cache: cache) { File.basename(_1) }.answers }
+    assert_equal cold, warm
+    cold
+  end
 
   # The classes and modules that a text makes, in a namespace of its own.
   def loaded(text)
