@@ -5549,7 +5549,8 @@ module Sigfactory
         views ||= view_variables(texts, facts, ahead)
         if views
           view_lands = ->(reader, by) { Receivers.lands?(reached_hosts, reader.delete_prefix("::"), by.delete_prefix("::")) } #: ^(String, String) -> bool
-          variables += views.variables(variables, assignments, lands: view_lands, settled: ->(row) { foreign_writes(withheld.call([row])).fetch(0) })
+          own_mixed = ->(klass, name) { Receivers.mixed_into?(reached_hosts, klass.delete_prefix("::"), name.delete_prefix("::")) } #: ^(String, String) -> bool
+          variables += views.variables(variables, assignments, lands: view_lands, mixed: own_mixed, settled: ->(row) { foreign_writes(withheld.call([row])).fetch(0) })
         end
         variables = foreign_writes(variables)
         variables = Workspace.set_writes(variables, sets, related, hierarchy: reached_hosts, unread: written_apart)

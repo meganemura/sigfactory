@@ -188,6 +188,29 @@ module Sigfactory
       !family.all? { hierarchy.closed.include?(_1) && clear?(hierarchy, _1, reader) }
     end
 
+    # Whether code of the module may run on an object that is made of the
+    # class itself. One of a class below it may hold what only that class
+    # mixes in, and lands? speaks of both.
+    # @rbs hierarchy: Hierarchy
+    # @rbs klass: String
+    # @rbs name: String -- the module
+    # @rbs seen: Set[String]
+    #: (Hierarchy, String, String, ?Set[String]) -> bool
+    def self.mixed_into?(hierarchy, klass, name, seen = Set.new)
+      above, rooted = lineage(hierarchy, klass)
+      return true if !rooted || !hierarchy.parents.key?(klass) || ROOTS.include?(name) || hierarchy.open.include?(name)
+
+      hosts = hierarchy.hosts.fetch(name, []) - [name]
+      return true if hosts.empty? || !seen.add?(name)
+
+      hosts.any? do |host|
+        next false if host.end_with?(SINGLETON)
+        next mixed_into?(hierarchy, klass, host, seen.dup) if hierarchy.modules.include?(host)
+
+        above.include?(host) || ROOTS.include?(host) || !hierarchy.parents.key?(host)
+      end
+    end
+
     # Whether a write on self by code of the writer can land on an object
     # that the reader names. A module's objects are those of its hosts, and
     # the hierarchy has to hold each host that the booted app shows and to name

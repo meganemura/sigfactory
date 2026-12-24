@@ -436,6 +436,7 @@ module Sigfactory
       # @rbs @places: PartialPlaces?
       # @rbs @rendered: Hash[PartialPlaces::Place, Array[String]?] -- what each open render may render
       # @rbs @lands: (^(String, String) -> bool)?
+      # @rbs @mixed: (^(String, String) -> bool)?
       # @rbs @settled: (^(Results::Variable) -> Results::Variable)?
       # @rbs @safe: Hash[[String, String], [Array[String]?, String?]]
       # @rbs @writes: Hash[String, Array[Results::Assignment]]
@@ -495,6 +496,7 @@ module Sigfactory
         @places = nil
         @rendered = {}
         @lands = nil
+        @mixed = nil
         @settled = nil
         # By identity: a Site compares by its members, nodes among them,
         # and the sites are made once, above.
@@ -514,10 +516,12 @@ module Sigfactory
       # @rbs assignments: Array[Results::Assignment]
       # @rbs lands: ^(String, String) -> bool -- whether a write by code of the second class can land on an object of the first
       # @rbs settled: ^(Results::Variable) -> Results::Variable -- the variable with what a write by its name takes from it
-      #: (Array[Results::Variable], Array[Results::Assignment], ?lands: (^(String, String) -> bool)?, ?settled: (^(Results::Variable) -> Results::Variable)?) -> Array[Results::Variable]
-      def variables(rows, assignments, lands: nil, settled: nil)
+      # @rbs mixed: ^(String, String) -> bool -- whether an object made of the first class itself may have the module in it
+      #: (Array[Results::Variable], Array[Results::Assignment], ?lands: (^(String, String) -> bool)?, ?mixed: (^(String, String) -> bool)?, ?settled: (^(Results::Variable) -> Results::Variable)?) -> Array[Results::Variable]
+      def variables(rows, assignments, lands: nil, mixed: nil, settled: nil)
         @early = {}
         @lands = lands
+        @mixed = mixed
         @settled = settled
         @rows = rows.to_h { [[_1.owner, _1.name], _1] }
         # What a render of a record renders hangs on the types of the round.
@@ -926,10 +930,10 @@ module Sigfactory
       #: (String, String) -> String?
       def written_unseen(owner, name)
         chain = @code.chain(owner)
-        lands = @lands
+        into = @mixed
         write = @writes.fetch(name, []).find do |each|
           writer = each.owner or next true
-          chain.include?(writer) || (@code.modules.key?(writer) && (lands.nil? || lands.call(owner, writer)))
+          chain.include?(writer) || (@code.modules.key?(writer) && (into.nil? || into.call(owner, writer)))
         end
         return "the write at #{write.path}:#{write.line} may land on #{owner.delete_prefix("::")}" if write
 

@@ -364,6 +364,23 @@ end
     assert_equal [nil, "ParcelsController never writes it, #{LEFT}"], decide([show], rows: []).fetch([VIEW, "@parcel"])
   end
 
+  # A page that another controller may run before the write: that one has no
+  # row where only the controllers below it mix the writer in.
+  def test_a_concern_of_the_controllers_below_writes_on_none_of_the_class_above
+    text = PARCELS.sub("  def show\n", "  def show\n    return unless params[:id]\n")
+    kept = "module Kept\n  def keep = @parcel = 1\nend\n"
+    write = Sigfactory::Results::Assignment.new(path: "app/controllers/concerns/kept.rb", line: 2, owner: "::Kept", name: "@parcel", type: "::Integer", within: "keep", singleton: false)
+    crates = "class CratesController < ApplicationController\n  def index = render(\"parcels/show\")\nend\n"
+    decided = lambda do |into|
+      decision = Sigfactory::ViewVariables::Decision.new({ "app/controllers/parcels_controller.rb" => text, "app/controllers/crates_controller.rb" => crates, "app/controllers/concerns/kept.rb" => kept },
+                                                         facts([controller(text, %w[show]), controller(crates, %w[index]).with(name: "CratesController")]), [template("app/views/parcels/show.html.erb", "@parcel.weight\n")])
+      found = decision.variables([row("::Parcel")], [write], mixed: into).find { _1.owner == VIEW && _1.name == "@parcel" }
+      [found.type, found.reason]
+    end
+
+    p decided.(->(_, _) { false }), decided.(->(_, _) { true })
+  end
+
 def write(type, line: 4)
   Sigfactory::Results::Assignment.new(path: "app/controllers/parcels_controller.rb", line:, owner: "::ParcelsController", name: "@parcel", type:,
                                       within: "show", singleton: false)

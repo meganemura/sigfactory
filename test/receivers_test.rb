@@ -92,6 +92,21 @@ class ReceiversTest < Minitest::Test
     assert_equal [true, true, true, true], [lands.("Page"), lands.("Odd"), lands.("TagHelper"), lands.("Views::ShopController")]
   end
 
+  # The controllers below mix the concern in, and an object of the class
+  # above them has none of it.
+  def test_a_module_of_the_classes_below_is_in_no_object_of_the_class_itself
+    parents = { "ShopController" => "ActionController::Base", "RowsController" => "ShopController", "Odd" => "Unknown", "ActionController::Base" => nil }
+    mixins = { "RowsController" => ["Rows"], "Rows" => ["Inner"], "ShopController" => ["Above"], "Odd" => ["Odds"], "ShopController::<<self" => ["OfClass"] }
+    shop = hierarchy(parents:, modules: %w[Rows Inner Above Odds OfClass Loose Nowhere], mixins:, open: %w[Loose])
+    into = ->(klass, name) { Sigfactory::Receivers.mixed_into?(shop, klass, name) }
+
+    assert_equal [false, false, false], %w[Rows Inner OfClass].map { into.("ShopController", _1) }
+    assert_equal [true, true, true], %w[Rows Inner Above].map { into.("RowsController", _1) }
+    assert_equal [true, true, true], %w[Loose Nowhere Object].map { into.("ShopController", _1) }
+    assert into.("Unheard", "Rows"), "a class that nothing is known of"
+    assert Sigfactory::Receivers.lands?(shop, "ShopController", "Rows"), "an object of a class below"
+  end
+
   def test_a_helper_of_the_views_alone_writes_on_no_controller
     views = hierarchy(parents: { "ShopController" => "ActionController::Base", "LabelHelper" => nil }, modules: %w[TagHelper Tagging],
                       mixins: { "Views::ShopController" => ["TagHelper"] }, views: ["Views::ShopController"])
