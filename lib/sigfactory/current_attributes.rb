@@ -153,8 +153,9 @@ module Sigfactory
       last = known.keys.group_by { _1.split("::").last.to_s }
       mention = /\b(?:#{Regexp.union("CurrentAttributes", *last.keys)})\b/
       # In a string, the name that code may stand around: a word after it
-      # that no code has there makes it prose ("Current password").
-      coded = /\b(#{Regexp.union("CurrentAttributes", *last.keys)})\b(?! +(?!(?:if|unless|and|or|then|while|until|do|rescue|in)\b)\w)/
+      # that no code has there makes it prose ("Current password"). The name
+      # alone gives the class at most, and a call on that has no type.
+      coded = /(?!\A(?:::)?\w+\z)\b(#{Regexp.union("CurrentAttributes", *last.keys)})\b(?! +(?!(?:if|unless|and|or|then|while|until|do|rescue|in)\b)\w)/
       texts.each do |path, text|
         next unless text.match?(mention)
 
