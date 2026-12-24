@@ -14,7 +14,7 @@ class ChildStatusTest < Minitest::Test
   def test_a_line_above_ran_a_process
     ["out = `git clone`\nraise unless «$?».success?\n", "system(\"ls\")\n«$?».success?\n", "lines = `ls`.lines.map(&:chomp)\n«$?».success?\n", "raise \"no\" unless system(\"ls\")\n«$?».success?\n",
      "system(\"ls\") || go\n«$?».success?\n", "def a\n  Process.waitpid(pid)\n  out.close\n  if «$?».success?\n    1\n  end\nend\n", "system(\"ls\") or exit(«$?».exitstatus)\n", "`ls`\nstatus = «$?»\n",
-     "`ls`.then { |out| «$?».success? ? out : 1 }\n", "`ls`.tap { «$?».success? }\n", "IO.popen(\"ls\") { |io| io.read }\n«$?».success?\n", "Dir.chdir(\"a\") { system(\"ls\") }\n«$?».success?\n",
+     "`ls`.then { |out| «$?».success? ? out : 1 }\n", "`ls`.tap { «$?».success? }\n", "IO.popen(\"ls\") { |io| io.read }\n«$?».success?\n", "IO.popen(args, &:read)\n«$?».success?\n", "Dir.chdir(\"a\") { system(\"ls\") }\n«$?».success?\n",
      "if go\n  `ls`\nelse\n  system(\"ls\")\nend\n«$?».success?\n", "if go\n  `ls`\nelse\n  return\nend\n«$?».success?\n", "`ls`\nlist.each { «$?».success? }\n", "begin\n  go\nensure\n  `ls`\nend\n«$?».success?\n",
      "def sh(command) = system(command)\ndef a\n  sh(\"ls\")\n  «$?».success?\nend\n", "`ls`\n«Process.last_status».success?\n", "begin\n  `ls`\nrescue Errno::ENOENT\n  abort \"no\"\nend\n«$?».success?\n"].each { assert given?(_1), _1 }
   end
@@ -24,7 +24,7 @@ class ChildStatusTest < Minitest::Test
      "box.system(1)\n«$?».success?\n", "def system(*) = nil\nsystem(1)\n«$?».success?\n", "`ls`\ndef a = «$?».success?\n", "begin\n  `ls`\nrescue\n  «$?».success?\nend\n", "`ls`\nThread.new { «$?».success? }\n",
      "`ls`\npool.post { «$?».success? }\n", "box&.add(`ls`)\n«$?».success?\n", "@a ||= `ls`\n«$?».success?\n", "defined?(`ls`)\n«$?».success?\n", "sh(\"ls\")\n«$?».success?\n", "Open3.capture2e(\"ls\")\n«$?».success?\n",
      "def sh(command)\n  return if command.empty?\n  system(command)\nend\nsh(\"ls\")\n«$?».success?\n", "Dir.chdir(\"a\") { next if go; `ls` }\n«$?».success?\n", "def `(command) = command\n`ls`\n«$?».success?\n",
-     "case go\nwhen 1 then `ls`\nend\n«$?».success?\n", "io = IO.popen(\"ls\")\n«$?».success?\n"].each { refute given?(_1), _1 }
+     "case go\nwhen 1 then `ls`\nend\n«$?».success?\n", "io = IO.popen(\"ls\")\n«$?».success?\n", "IO.popen(\"ls\", &block)\n«$?».success?\n"].each { refute given?(_1), _1 }
     assert_empty Sigfactory::ChildStatus.edits(Prism.parse("`ls`\nputs \"\#$?\"\n").value)
   end
 

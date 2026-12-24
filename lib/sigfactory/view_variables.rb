@@ -8,7 +8,7 @@ require "set"
 require_relative "facts"
 require_relative "assigned"
 require_relative "results"
-require_relative "templates"
+require_relative "checker/templates"
 require_relative "closed_world"
 require_relative "outside_renders"
 

@@ -9,7 +9,7 @@ require_relative "contracts"
 require_relative "declarations"
 require_relative "extended_relations"
 require_relative "facts"
-require_relative "rake_files"
+require_relative "checker/rake_files"
 require_relative "graphql_uses"
 require_relative "grouped_scopes"
 require_relative "guards"
@@ -27,7 +27,7 @@ require_relative "registry"
 require_relative "ruby_calls"
 require_relative "results"
 require_relative "scope_bodies"
-require_relative "templates"
+require_relative "checker/templates"
 
 module Sigfactory
   # Writes the facts as RBS: one file per class or module the app defines,
@@ -1221,6 +1221,8 @@ module Sigfactory
       resolve(reference, ->(name) { name != outline.name && known.call(name) })
     end
 
+    OF_SINGLETON = "Singleton::SingletonClassMethods" #: String
+
     # One outline as a namespace of the facts. A Struct or Data class is a
     # record only when its superclass resolves to Struct or Data itself.
     # A private constant is written as a constant: RBS has no private one,
@@ -1240,10 +1242,13 @@ module Sigfactory
       record = outline.record
       record = nil unless record && superclass == (record.kind == "data" ? "Data" : "Struct")
       includes = outline.includes.map { resolve(_1, known) }.uniq
+      extends = outline.extends.map { resolve(_1, known) }.uniq
+      # Ruby's Singleton extends each class that includes it with `instance`.
+      extends |= [OF_SINGLETON] if outline.kind == "class" && includes.include?("Singleton") && known.call(OF_SINGLETON)
       routes = routed.include?(superclass) || routed.any? { mixes_in?(includes, _1, mixins) }
       Facts::Namespace.new(
         name: outline.name, kind: outline.kind, superclass: superclass,
-        includes: includes, extends: outline.extends.map { resolve(_1, known) }.uniq,
+        includes: includes, extends: extends,
         self_type: nil, constants: (outline.constants | outline.private_constants).sort, defined_methods: outline.defined_methods, record: record,
         url_helpers: routes ? "paths" : nil, generated_methods: [], mailer_prefixes: [], mailer_actions: [], prepends: [], gem_methods: [], delivered_later: nil
       )

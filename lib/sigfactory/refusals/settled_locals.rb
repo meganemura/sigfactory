@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "../diagnosis"
+require_relative "test_nils"
 
 module Sigfactory
   # The refusals that take a value for nil where the lines above say it is
@@ -100,7 +101,7 @@ module Sigfactory
     # @rbs diagnostic: Diagnostic
     #: (Prism::Node, Diagnostic) -> Array[Prism::Node]?
     def way(node, diagnostic)
-      if node.is_a?(Prism::CallNode) && (receiver = node.receiver) && at?(node.message_loc, diagnostic)
+      if node.is_a?(Prism::CallNode) && (receiver = node.receiver) && at?(TestNils.place(node), diagnostic)
         return [node, receiver]
       elsif node.is_a?(Prism::LocalVariableReadNode) && at?(node.location, diagnostic)
         return [node]

@@ -24,6 +24,11 @@ module Sigfactory
   # variable, but for those that match nothing: a few of Ruby's own (STILL),
   # and a method of the project's, whose variables of a match are its own.
   #
+  # A match in a local has its groups as long as the local has the match, so
+  # `found[1]` and `found[:name]` behind `found = line.match(/\A(?<name>\w+)/)`
+  # are read by the pattern alone. `year, month = found.captures` is written as
+  # the list of its groups, where every match gives each.
+  #
   # `edits` writes `($1||::Kernel.raise)` in place of such a read, and the
   # checker says what is left of its refusals (LiteralShapes).
   #
@@ -50,6 +55,9 @@ module Sigfactory
     # What may be asked of the match itself, which matches nothing either.
     ASKED: Array[Symbol]
 
+    # The lists of what the groups hold, with the first one each holds.
+    LISTS: Hash[Symbol, Integer]
+
     CALLED: Regexp
 
     LEAVES: Array[Class]
@@ -73,6 +81,12 @@ module Sigfactory
     # @rbs number: Integer
     # : (String, Integer) -> bool
     def self.always?: (String, Integer) -> bool
+
+    # The pattern with a plain group for each named one, and their names. The
+    # other groups of such a pattern have no number.
+    # @rbs source: String
+    # : (String) -> [String, Array[String]]
+    def self.unnamed: (String) -> [ String, Array[String] ]
 
     # How many groups a pattern has, or nil where the text does not settle
     # it. The source is read without the x flag.
@@ -99,6 +113,47 @@ module Sigfactory
     def edits: (Prism::Node) -> Array[FilteredLists::place]
 
     private
+
+    # @rbs read: Prism::Node
+    # : (Prism::Node) -> Array[FilteredLists::place]
+    def there: (Prism::Node) -> Array[FilteredLists::place]
+
+    # The groups read from a match that a def, or the file, keeps in a local.
+    # @rbs around: Prism::Node
+    # @rbs program: Prism::Node
+    # : (Prism::Node, Prism::Node) -> Array[FilteredLists::place]
+    def held: (Prism::Node, Prism::Node) -> Array[FilteredLists::place]
+
+    # The pattern of a `match` call.
+    # @rbs value: Prism::Node
+    # @rbs program: Prism::Node
+    # : (Prism::Node, Prism::Node) -> (Prism::RegularExpressionNode | Prism::InterpolatedRegularExpressionNode | nil)
+    def asked: (Prism::Node, Prism::Node) -> (Prism::RegularExpressionNode | Prism::InterpolatedRegularExpressionNode | nil)
+
+    # Whether the call lists what the groups of a match in a local hold.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def list?: (Prism::CallNode) -> bool
+
+    # `[(found[1]||::Kernel.raise)]` for `found.captures`, with the method that
+    # a `map(&:to_i)` behind it calls on each, where each match that the local
+    # may hold gives as many groups.
+    # @rbs list: Prism::CallNode
+    # @rbs whole: Prism::CallNode
+    # @rbs matches: Hash[Symbol, Array[Prism::Node?]]
+    # : (Prism::CallNode, Prism::CallNode, Hash[Symbol, Array[Prism::Node?]]) -> Array[FilteredLists::place]
+    def listed: (Prism::CallNode, Prism::CallNode, Hash[Symbol, Array[Prism::Node?]]) -> Array[FilteredLists::place]
+
+    # How many groups the pattern has, where each match gives all of them.
+    # @rbs pattern: Prism::Node?
+    # : (Prism::Node?) -> Integer?
+    def every: (Prism::Node?) -> Integer?
+
+    # Whether each match of the pattern gives the group that the call reads.
+    # @rbs pattern: Prism::RegularExpressionNode | Prism::InterpolatedRegularExpressionNode
+    # @rbs read: Prism::CallNode
+    # : (Prism::RegularExpressionNode | Prism::InterpolatedRegularExpressionNode, Prism::CallNode) -> bool
+    def group?: (Prism::RegularExpressionNode | Prism::InterpolatedRegularExpressionNode, Prism::CallNode) -> bool
 
     # The reads of what a match gave, each with the nodes around it.
     # @rbs node: Prism::Node

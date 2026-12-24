@@ -10,11 +10,11 @@ require "tempfile"
 require "tmpdir"
 require_relative "project"
 require_relative "format_arms"
-require_relative "kept_refusals"
-require_relative "asked_defs"
+require_relative "checker/kept_refusals"
+require_relative "checker/asked_defs"
 require_relative "assigned"
 require_relative "declarations"
-require_relative "declared_overloads"
+require_relative "checker/declared_overloads"
 
 module Sigfactory
   # A project that scarp type checks: a checker that reports what Steep
@@ -394,8 +394,8 @@ module Sigfactory
     # The document of the files as they are is kept for the next question.
     # @rbs places: Hash[String, Array[ReaderTests::Place]]
     # @rbs in_place: Hash[String, String]
-    # @rbs &block: () -> Array[Diagnostic]
-    #: (Hash[String, Array[ReaderTests::Place]], ?in_place: Hash[String, String]) { () -> Array[Diagnostic] } -> Array[Diagnostic]
+    # @rbs &block: () -> T
+    #: [T] (Hash[String, Array[ReaderTests::Place]], ?in_place: Hash[String, String]) { () -> T } -> T
     def telling(places, in_place: {}, &block)
       files = @files
       key = @checked_key
@@ -1579,7 +1579,7 @@ module Sigfactory
 
       root, parents = tree(file.fetch("path"))
       reported.select do |one|
-        node = node_of(one, root, parents)
+        node = one["code"] == OtherOverloads::BODY ? block_at(one, parents) : node_of(one, root, parents)
         # A method the receiver does not answer is refused for the receiver
         # alone: Steep looks at no argument of the call, and a call on self
         # has no receiver that a choice could have made.
@@ -1594,11 +1594,23 @@ module Sigfactory
         next true if one["code"] == UNRESOLVED && node && several_values?(file, node)
         next true if one["code"] == OtherOverloads::UNEXPECTED && node && (parents[node]&.children || []).any? { _1.is_a?(::Parser::AST::Node) && _1.type == :splat }
 
+        next node && made_by_choice?(file, node.children[2], parents, Set.new.compare_by_identity) if one["code"] == OtherOverloads::BODY
+
         # A value that does not fit sits in the call that takes it.
         node = parents[node] while node && !%i[send csend].include?(node.type) && ARGUMENT_PARTS.include?(parents[node]&.type)
         node = parents[node] if node && %i[send csend].include?(parents[node]&.type)
         node && node.children.any? { made_by_choice?(file, _1, parents, Set.new.compare_by_identity) }
       end.map { _1.dig("start", "line") }.uniq
+    end
+
+    # The block whose body a diagnostic refuses, which Steep reports from its
+    # brace or `do` on.
+    # @rbs reported: Hash[String, untyped]
+    # @rbs parents: Hash[untyped, untyped]
+    #: (Hash[String, untyped], Hash[untyped, untyped]) -> untyped
+    def block_at(reported, parents)
+      place = range_in(reported).take(2)
+      parents.keys.find { |node| OtherOverloads::BLOCKS.include?(node.type) && node.location.begin.then { [_1.line, _1.column] } == place }
     end
 
     # The name of a type alias, which starts with a small letter.

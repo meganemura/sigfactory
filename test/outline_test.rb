@@ -555,6 +555,58 @@ class OutlineTest < Minitest::Test
     assert_equal [], methods_of("class Probe\n  delegate :skipped, to: target\nend\n", "Probe")
   end
 
+  # Ruby itself says what the macros of Forwardable define.
+  def test_forwardable_defines_what_ruby_defines
+    text = <<~RUBY
+      class Probe
+        extend Forwardable
+        private
+        def_delegators :@log, :info, "warn", :title=, :[], :__send__, *%i[debug error]
+        def_delegator :@log, :level
+        def_instance_delegator :@log, :level, :log_level
+        delegate [:size, "first"] => :@list, last: :@list
+        instance_delegate %i[min max] => :@list
+        protected def_delegators(:@list, :sum, :tally)
+        private def_delegator :@list, :pop, :take_one
+        class << self
+          extend Forwardable
+          def_delegators :new, :info
+        end
+      end
+      module Settings
+        extend SingleForwardable
+        private
+        def_delegators :store, :get, :put
+        def_delegator :store, :clear, :reset
+        def_single_delegators :store, :keys
+        delegate size: :store
+      end
+      class Both
+        extend SingleForwardable, Forwardable
+        def_delegators :store, :get
+        def_single_delegator :store, :put
+      end
+    RUBY
+    report = <<~'RUBY'
+      require "forwardable"
+      eval($stdin.read)
+      [Probe, Settings, Both].flat_map { [_1, _1.singleton_class] }.each do |owner|
+        %i[public protected private].each do |visibility|
+          owner.send(:"#{visibility}_instance_methods", false).sort.each do |name|
+            puts "#{visibility} #{"self." if owner.singleton_class?}#{name} #{owner.instance_method(name).parameters.map { _1.map(&:to_s) }.inspect}"
+          end
+        end
+      end
+    RUBY
+    output, status = Open3.capture2e(RbConfig.ruby, "-e", report, stdin_data: text)
+    assert status.success?, output
+    # Ruby 3.4's own file names the parameters, and a later one does not.
+    kinds = ->(lines) { lines.map { |line| line.gsub(/\["(\w+)", "[^"]*"\]/, '\1') }.sort }
+    assert_equal kinds.call(output.lines(chomp: true)), kinds.call(%w[Probe Settings Both].flat_map { methods_of(text, _1) })
+    # Active Support's delegate is another one, and a name of no literal is skipped.
+    assert_equal [], methods_of("class Probe\n  delegate size: :@list\n  def_delegators :@list, *NAMES\n  def_delegator :@list, name\n  def_delegators\nend\n", "Probe")
+  end
+
   def test_a_hook_block_defines_its_classes_and_constants_where_it_is_written
     hooked = <<~RUBY
       module Shop

@@ -3,7 +3,7 @@
 require "test_helper"
 require "hegel"
 require "steep"
-require "sigfactory/steepfile"
+require "sigfactory/checker/steepfile"
 
 # A Steepfile drawn from targets that set their own libraries and targets
 # that set none: with more libraries named, Steep reads the ones named for
