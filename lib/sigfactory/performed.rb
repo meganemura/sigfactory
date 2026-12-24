@@ -981,7 +981,9 @@ module Sigfactory
       return false unless tree.statements.body.size == 1 && call.is_a?(Prism::CallNode) && call.name == :define && call.block.is_a?(Prism::BlockNode)
       return false unless call.receiver&.slice.to_s.match?(/\A(?:::)?ActiveRecord::Schema(?:\[[\d.]+\])?\z/)
 
-      left = [call.block, *call.arguments] #: Array[Prism::Node]
+      left = [] #: Array[Prism::Node]
+      left.push(call.block)
+      left.push(call.arguments) if call.arguments
       left.all? do |node|
         left.concat(node.compact_child_nodes)
         case node
