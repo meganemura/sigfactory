@@ -414,6 +414,9 @@ module Sigfactory
     # on, nil when it reads them or every switch is off.
     attr_reader :tests_unread #: String?
 
+    # The text of each file as refused_by_choice last gave it to Steep, by path.
+    # @rbs @sent: Hash[String, String]?
+
     # @rbs root: String
     def initialize(root) #: void
       @plain_inference = false
@@ -1038,7 +1041,18 @@ module Sigfactory
     #: (Hash[String, String]) -> Hash[String, Array[[Integer, Integer, String]]]
     def refused_by_choice(texts)
       read = signature_paths.to_h { [_1, source(_1)] }.merge(texts)
-      service.update(changes: read.to_h { |name, text| [Pathname(name), [Steep::Services::ContentChange.string(text)]] })
+      # Steep takes a changed file into the signatures it holds in a third of
+      # the time it needs to read all of them. A file that is gone stays
+      # there, so then it starts anew.
+      sent = (@sent if @service) || {} #: Hash[String, String]
+      if sent.any? { |name, _| name.end_with?(".rbs") && !read.key?(name) }
+        @service = nil
+        sent = {} #: Hash[String, String]
+      end
+      changed = read.reject { |name, text| sent[name] == text }
+      service.update(changes: changed.to_h { |name, text| [Pathname(name), [Steep::Services::ContentChange.string(text)]] }) unless changed.empty?
+      @sent = sent.merge(read)
+      @checked.clear
       found = {} #: Hash[String, Array[[Integer, Integer, String]]]
       texts.each_key do |name|
         path = Pathname(name)
@@ -1400,11 +1414,14 @@ module Sigfactory
 
     # Reads the files as the other project does: the same Steepfile's text
     # with the libraries it added, the same notes, and the same templates.
+    # What Steep holds of the signatures stays where the Steepfile's text is
+    # the one it was read by, for refused_by_choice, which says what changed.
     # @rbs other: Project
     #: (Project) -> self
     def read_as(other)
+      held = @service if @sent && @steepfile == other.steepfile_text
       @steepfile = other.steepfile_text
-      @steep = steep_of(@steepfile)
+      @steep = steep_of(@steepfile) unless held
       @added_libraries = other.added_libraries
       @known, @self_of, @instance_of = other.implemented
       @unsaved_at = other.unsaved_notes
@@ -1416,7 +1433,7 @@ module Sigfactory
       @templates = other.templates
       @written_out = other.texts_written_out
       @picks = other.picked
-      @service = nil
+      @service = held
       reread
       self
     end

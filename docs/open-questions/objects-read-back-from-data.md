@@ -67,6 +67,11 @@ Each rule that was tried fails on a small program or on a reading of the source:
 - "the task runs in a process of its own": the types speak of the same classes there, and the specs load the Rake file.
 
 The places can move in two ways that are not sigfactory's: the application changes the line, or the goals say that loaded data does not count.
+
+The owner settled the second way on the same day: sigfactory takes no premise about what a loaded file holds, not even one that a setting can withdraw. A type stays true of every value the code can hold, and a load that builds any object can hold any.
+So the first way is the one that is left, and it is the application's to take.
+
+To see what sigfactory does for an application that took it, our measurements of Lobsters run on a copy with that one line changed to a load that builds only the classes it is given. The Targets runs, CI, and local runs all apply the same one-line patch, and the project page says so. The rise that the patch brings (90 variables) is the patch's and is reported apart from what sigfactory gained.
 The trial also found that the guard is not whole: [a loaded record breaks the type of a column too](records-read-back-from-data.md).
 
 ## What would settle it

@@ -5461,12 +5461,23 @@ module Sigfactory
       project.widened_at({})
       # with_blocks writes them again, once a check speaks against none.
       decisions = decisions.with(blocks: []) unless decisions.blocks.empty?
+      # Each step below starts with what a check says of the decisions that
+      # the step before it ended with, so the last answer is kept. Other
+      # signatures may have been written since, and they are put back.
+      heard = nil #: [Results::Decisions, Array[Diagnostic]]?
       hinted = lambda do |tried|
         next [] unless check
 
         project.returning_nil(false)
         write_wanted(current_marked.call(writer.files_for(tried, hypotheses: @hypotheses)))
-        check.call(tried, false, true) + check.call(tried, true, true)
+        if (last_heard = heard) && last_heard.first == tried
+          project.reread
+          next last_heard.last
+        end
+
+        rows = check.call(tried, false, true) + check.call(tried, true, true)
+        heard = [tried, rows]
+        rows
       end #: ^(Results::Decisions) -> Array[Diagnostic]
       decisions = with_bot(decisions, methods, opened, texts, writer, facts, &hinted) if check && ENV["SIGFACTORY_BOT_RESULTS"] == "1"
       decisions = fitting_requests(decisions, texts, &hinted) if check && !requested.empty?
