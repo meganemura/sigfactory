@@ -1880,6 +1880,29 @@ module Sigfactory
       ClosedWorld.hosted(texts, definitions).select { |_, host| host && held.include?(host.first.split("::").last.to_s) }.keys.to_set
     end
 
+    # The place of a call of `helper` or its kind that the boot did not run,
+    # on a mailer as on a controller; nil where every one ran then.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    #: (Hash[String, String], Facts) -> String?
+    def helped_later(texts, facts)
+      definitions = Redefined.definitions(texts)
+      mixed = ClosedWorld.mixed_later(texts, ran: ran(facts), held: booted_names(facts), boot: ClosedWorld.boot(texts, hooks(facts), definitions))
+      # ViewWrites passes over what runs on a mailer alone, which has no part
+      # in a controller's view. Here each class that a hook runs on counts.
+      hooked = facts.load_hooks.group_by(&:name).transform_values { |all| all.map { _1.base && "a class" } } #: Hash[String, Array[String?]]
+      hooked.clear if texts.each_value.any? { _1.include?("run_load_hooks") }
+      booted = ran(facts)
+      # A library in the app's own folders, which config/application.rb
+      # requires, is no file that the facts name.
+      required = booted.flat_map { |path| texts.fetch(path, "").scan(REQUIRED_AT_TOP).flatten.map { "/#{_1}.rb" } }.to_set #: Set[String]
+      booted |= texts.keys.select { required.include?("/#{File.basename(_1)}") }
+      ViewWrites.place(texts, ran: booted, hosted: hosted_at_boot(texts, facts, definitions, mixed), hooks: hooked)
+    end
+
+    # A file that a text requires as it is read, by the last part of its path.
+    REQUIRED_AT_TOP = %r{^require(?:_relative)?\s+["'](?:[^"'\n]*/)?([^"'/\n]+?)(?:\.rb)?["']} #: Regexp
+
     # The last names of the classes and modules the booted app holds.
     # @rbs facts: Facts
     #: (Facts) -> Set[String]
@@ -4642,14 +4665,17 @@ module Sigfactory
       at_boot = plain? ? ->(_) { false } : at_boot(every_text, ClosedWorld.boot(every_text, hooks(facts), Redefined.definitions(every_text)), ran(facts)) #: ^(Redefined::Definition) -> bool
       ahead = writer.answering_first(overrides, at_boot, given: elsewhere.given)
       # What a view answers from the app's helpers, and from a library.
-      answering = writer.views_answering(overrides, at_boot, given: elsewhere.given)
+      # Neither where a text may give a view another helper than the ones the
+      # booted app shows: that one comes ahead of what its views hold.
+      kept_views = plain? || helped_later(every_text, facts).nil?
+      answering = kept_views ? writer.views_answering(overrides, at_boot, given: elsewhere.given) : ->(_, _) {} #: ^(String, String) -> Array[String]?
       # No contract asks the texts about a named route's method, so any other
       # definition of its name takes the type away. A class's own delegate is
       # where the call starts.
       asked_routes = facts.route_helpers.to_a & delegations.map(&:method)
       beside_routes = asked_routes.empty? ? [] : Redefined.definitions(every_text).reject { _1.label == "delegate" && _1.settled } #: Array[Redefined::Definition]
       replaced_routes = ClosedWorld.defined_names(beside_routes, every_text, asked_routes)
-      inheriting = writer.views_inheriting(ahead, routes: asked_routes.reject { replaced_routes.key?(_1) })
+      inheriting = kept_views ? writer.views_inheriting(ahead, routes: asked_routes.reject { replaced_routes.key?(_1) }) : ->(_, _) {} #: ^(String, String) -> [String, String]?
       viewed = lambda do |klass, name, rows; helper, helping, library, one|
         helper = klass.delete_prefix("::")
         if (helping = answering.(helper, name))

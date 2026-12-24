@@ -771,6 +771,16 @@ module Sigfactory
     # : (Hash[String, String], Facts, Array[Redefined::Definition], Set[String]?) -> Set[[String, Integer]]
     def hosted_at_boot: (Hash[String, String], Facts, Array[Redefined::Definition], Set[String]?) -> Set[[ String, Integer ]]
 
+    # The place of a call of `helper` or its kind that the boot did not run,
+    # on a mailer as on a controller; nil where every one ran then.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Facts) -> String?
+    def helped_later: (Hash[String, String], Facts) -> String?
+
+    # A file that a text requires as it is read, by the last part of its path.
+    REQUIRED_AT_TOP: Regexp
+
     # The last names of the classes and modules the booted app holds.
     # @rbs facts: Facts
     # : (Facts) -> Set[String]
