@@ -58,6 +58,7 @@ TEXTS.each do |name, (text, before, called)|
   texts = { "app/controllers/crates_controller.rb" => CONTROLLER, "config/initializers/odd.rb" => "#{text}\n" }
   texts["config/initializers/before.rb"] = "#{before}\n" if before
   space = Sigfactory::Workspace.allocate
-  shut = space.send(:answered?, texts, FACTS, called, Sigfactory::RequestConversions::CLASSES, false)
+  asked = Sigfactory::RequestConversions.respond_to?(:asked) ? Sigfactory::RequestConversions.asked(called.to_sym) : [[called, Sigfactory::RequestConversions::CLASSES]]
+  shut = asked.any? { |one, kinds| space.send(:answered?, texts, FACTS, one, kinds, false) }
   puts "#{ran.end_with?("odd") && !shut ? "WRONG" : "right"}  #{ran.lines.last.to_s[0, 60]}, #{shut ? "shut" : "stands"}  #{name}"
 end

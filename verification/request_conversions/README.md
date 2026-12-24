@@ -22,3 +22,11 @@ Ruby judged each form first.
 5. **A local that holds no block of a class that writes.** `Clearer.new(self)` answers `call`, and a block may hold the object under another name: `desk = self; -> { desk.clear }`, `-> { Clearer.new(self).call }`, or a block that another class made for it. All four hand `self` on as a value. Where a text of the class does that, a call on a local has to end the test, as before.
 
 A class with its own `hash` closes every kept key. The shop has one, so `kept_keys_in_a_shop.rb` takes that line out first.
+
+## The next head
+
+The three causes above are closed there: `kept_keys.rb` has no wrong line, `own_conversions.rb` has the name of another file alone, and `called_locals.rb` names the four failures again.
+Two notes stay:
+
+- `called_locals.rb`, form "an object given from outside": code outside of the class hands the object to a `Clearer`, whose `call` reaches the write through a method of its own (`def call = run`). The base names the failure and the branch does not. Following the names that a `def call` calls on self closes it.
+- `rounds_that_grow.rb`: the rounds go on past their limit while no type is lost and fewer rows have none. A row that goes away counts as growth, so three rounds that each drop one row and bring another would go on for ever. No app showed it. Asking that more rows have a type than before bounds the rounds by the number of rows.

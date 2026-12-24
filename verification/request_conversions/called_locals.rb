@@ -14,6 +14,7 @@ FORMS = {
   "an object" => ["Clearer.new(self)", CLEARER],
   "self in a local" => ["(desk = self; -> { desk.clear })", ""],
   "self handed on in the block" => ["-> { Clearer.new(self).call }", CLEARER],
+  "an object given from outside" => ["(@hook ||= Clearer.new(DESKS.first))", "DESKS = []\n#{CLEARER.sub("def call = @desk.clear", "def call = run\n\n  def run = @desk.clear")}"],
   "a block of another text" => ["Clear.of(self)", CLEAR]
 }.freeze
 
@@ -30,9 +31,9 @@ FORMS.each do |name, (made, beside)|
     File.write("#{dir}/lib/beside.rb", beside)
     File.write("#{dir}/desk.gemspec", "Gem::Specification.new { |s| s.name = \"desk\"; s.version = \"1\"; s.summary = \"d\"; s.authors = [\"d\"]; s.files = [\"lib/desk.rb\"] }\n")
     File.write("#{dir}/config/sigfactory.rb", "Sigfactory.infer_types = true\n")
-    ran = IO.popen(["ruby", "-W0", "-e", "#{beside}#{desk(made)}begin; Desk.new.after; print \"runs\"; rescue NoMethodError; print \"raises\"; end"], &:read)
+    ran = IO.popen(["ruby", "-W0", "-e", "#{beside}#{desk(made)}begin; DESKS << (desk = Desk.new) if defined?(DESKS); (desk || Desk.new).after; print \"runs\"; rescue NoMethodError; print \"raises\"; end"], &:read)
     said = IO.popen(["sh", "-c", "cd #{dir} && ruby -I#{checkout}/lib #{checkout}/exe/sigfactory init >/dev/null 2>&1; rm -f .sigfactory/baseline.json; ruby -I#{checkout}/lib #{checkout}/exe/sigfactory check 2>&1"], &:read)
-    lines = said.lines.grep(/desk\.rb:1[0-9]/)
+    lines = said.lines.grep(/desk\.rb:14:/)
     puts "#{ran == "raises" && lines.empty? ? "MISSED" : "right "}  #{ran}, #{lines.empty? ? "nothing said" : lines.first.strip[0, 130]}  #{name}"
     puts said if ENV["ALL"]
   end
