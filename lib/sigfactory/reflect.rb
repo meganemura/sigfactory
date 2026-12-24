@@ -4326,9 +4326,11 @@ def self.check_scripts = @check_scripts
       # Many files of sigfactory read the texts, so each of them counts.
       key = LibraryCache.key(__FILE__)
       Dir[File.join(__dir__.to_s, "**/*.rb")].sort.each { LibraryCache.add(key, File.binread(_1)) }
-      LibraryCache.add(key, selves.sort.join(" "))
       files.each { LibraryCache.add(key, File.binread(_1)) }
-      texts = files.lazy.map { File.read(_1, encoding: "UTF-8") }
+      of_texts = key.hexdigest
+      LibraryCache.add(key, selves.sort.join(" "))
+      texts = [] #: Array[String]
+      shared = nil #: LibraryCalls::Shared?
       of_either, of_one = asked.partition { _1.include?("*") }
       { "library_calls" => of_one, "library_calls_of_either" => of_either }.reject { |_, methods| methods.empty? }.map do |name, methods|
         digest = key.dup
@@ -4339,24 +4341,40 @@ def self.check_scripts = @check_scripts
           next kept.last if kept.first.all? { |written, held| ClassesAbove.held(loaded, written) == held }
         end
 
+        texts = files.map { File.read(_1, encoding: "UTF-8") } if texts.empty?
         classes = ClassesAbove.new(texts, superclasses)
-        answers = calls_among(methods, texts, selves, classes)
+        answers = calls_among(methods, texts, selves, classes, shared ||= shared_of(texts, of_texts, cache))
         cache.write(name, digest.hexdigest, [classes.looked_up, answers])
         answers
       end.reduce({}, :merge)
     end
 
+    # What the texts say whatever methods are asked about. One run reads the
+    # app up to three times, each time with more methods, and a change of the
+    # app asks about others, while the texts stay the same.
+    # @rbs texts: Array[String]
+    # @rbs key: String
+    # @rbs cache: LibraryCache
+    #: (Array[String], String, LibraryCache) -> LibraryCalls::Shared
+    def self.shared_of(texts, key, cache)
+      kept = cache.read("library_texts", key) #: Hash[String, untyped]?
+      return LibraryCalls::Shared.from(kept) if kept
+
+      shared = LibraryCalls.shared(texts)
+      cache.write("library_texts", key, shared.kept)
+      shared
+    end
+
     # The same for methods whose answers may widen one another, from the
     # texts.
     # @rbs methods: Array[String]
-    # @rbs texts: Enumerable[String]
+    # @rbs texts: Array[String]
     # @rbs selves: Set[String]
     # @rbs classes: ClassesAbove
-    #: (Array[String], Enumerable[String], Set[String], ClassesAbove) -> Hash[String, Array[Array[String?]?]]
-    def self.calls_among(methods, texts, selves, classes)
-      sends = LibraryCalls::SENDS | LibraryCalls.renames(texts)
-      tables = LibraryCalls.tables(texts)
-      injectors = LibraryCalls.injectors(texts)
+    # @rbs shared: LibraryCalls::Shared
+    #: (Array[String], Array[String], Set[String], ClassesAbove, LibraryCalls::Shared) -> Hash[String, Array[Array[String?]?]]
+    def self.calls_among(methods, texts, selves, classes, shared)
+      sends = LibraryCalls::SENDS | shared.renames
       names = {} #: Hash[String, Array[String]]
       lines = {} #: Hash[String, Array[Array[String]]]
       named = methods.to_h do |method|
@@ -4367,11 +4385,22 @@ def self.check_scripts = @check_scripts
       end
       found = names.transform_values { Set.new } #: Hash[String, Set[Array[String?]?]]
       values = LibraryValues.of(texts, names.keys)
-      about = LibraryCalls.about(values)
+      read = values.read
+      spelling = LibraryCalls.spelling(values.names)
+      open = shared.open.to_set
+      about = [read, //] #: Array[Regexp]
       above = {} #: Hash[String, ClassesAbove::Related?]
       above = lines.transform_values { classes.related(_1) } if lines.each_value.any? { |each| each.all? { _1.size > 1 } }
-      texts.each do |text|
-        LibraryCalls.in(text, names, selves, sends, values, about, tables, injectors, above).each { |name, passed| found.fetch(name).merge(passed) }
+      parts = SideBySide.read(texts.each_with_index.to_a) do |part|
+        part = part.select { |text, index| open.include?(index) || (raw = text.b).match?(spelling) || raw.match?(read) }
+        calls = part.map { |text, _| LibraryCalls.in(text, names, selves, sends, values, about, shared.tables, shared.injectors, above) }
+        [calls, classes.looked_up] #: [Array[Hash[String, Array[LibraryCalls::passed]]], Hash[String, Hash[String, Array[String]]]]
+      end
+      parts.each do |read_calls, looked_up|
+        # A class is looked up when a call asks for it, so in a child, while
+        # the caller keeps the answers under all that was looked up.
+        classes.looked_up.merge!(looked_up)
+        read_calls.each { |calls| calls.each { |name, passed| found.fetch(name).merge(passed) } }
       end
       named.transform_values { |name| found.fetch(name).sort_by(&:to_json) }
     end
@@ -4400,6 +4429,7 @@ def self.check_scripts = @check_scripts
     #: (Array[[String, Array[[String, String?]]]], Array[String], LibraryCache) -> Array[Hash[Symbol, untyped]]
     def self.library_runs(methods, files, cache)
       require_relative "library_names"
+      require_relative "booted/side_by_side"
       key = LibraryCache.key(File.join(__dir__.to_s, "library_names.rb"))
       LibraryCache.add(key, File.binread(File.join(__dir__.to_s, "closed_world.rb")))
       files.each do |file|
@@ -4409,14 +4439,20 @@ def self.check_scripts = @check_scripts
       known = (cache.read("library_runs", key.hexdigest) || []).to_h #: Hash[[String, Array[[String, String?]]], [Integer, Integer]?]
       left = methods.reject { known.key?(_1) }.group_by(&:first).transform_values { |rows| rows.map(&:last) }
       unless left.empty?
-        files.each_with_index do |file, index|
-          LibraryNames.in(File.read(file, encoding: "UTF-8"), File.extname(file), left).each do |(name, parameters), line|
-            known[[name, parameters]] = [index, line]
-            left[name] = left.fetch(name) - [parameters]
-            left.delete(name) if left.fetch(name).empty?
+        parts = SideBySide.read(files.each_with_index.to_a) do |part|
+          asked = left.dup
+          first = {} #: Hash[[String, Array[[String, String?]]], [Integer, Integer]]
+          part.each do |file, index|
+            LibraryNames.in(File.read(file, encoding: "UTF-8"), File.extname(file), asked).each do |(name, parameters), line|
+              first[[name, parameters]] = [index, line]
+              asked[name] = asked.fetch(name) - [parameters]
+              asked.delete(name) if asked.fetch(name).empty?
+            end
+            break if asked.empty?
           end
-          break if left.empty?
+          first
         end
+        parts.each { |first| known.merge!(first) { |_, one, other| [one, other].compact.min_by(&:first) } }
         cache.write("library_runs", key.hexdigest, methods.map { [_1, known[_1]] })
       end
       gems = Gem.loaded_specs.values.filter_map { |spec| (dir = real(spec.full_gem_path)) && ["#{dir}/", spec.name] }.sort_by { -_1.first.to_s.size } #: Array[[String, String]]

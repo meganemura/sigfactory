@@ -88,6 +88,7 @@ Shapes that gave real gains before:
 
 - Many short commands that each load the same code. Load it once and fork a process for each (`Server` in `bin/probe`, `Shop.sigfactory` in the tests): loading was 1.2 s of the 1.5 s of `sigfactory rbs` on a project of one file.
 - Threads that take items which wait on one lock, as the cases of one shop did. Hand such a group to one thread, and deal the long groups first.
+- The texts of the libraries, about 13,000 files on a large app, asked one name at a time. `library_runs` took a second for each 30 methods of the app until it cut each text into words once, and what the texts say whatever is asked (`LibraryCalls.shared`) is kept in LibraryCache. What is left has no hot place, so `SideBySide` reads the files on every processor. On the gems of a large app `library_calls` went from about 90 s to 30 s.
 - An answer a checker gave for one file, asked again on every run. Keep it per file under `.sigfactory/cache/` (`KeptRefusals`), with a key of everything the answer reads, and give the checker only the part of the file the question is about (`AskedDefs`). On Lobsters what `check` asks Steep went from 21 s to 13 s, and to none in the next runs. Half of the 13 s is Steep reading the signatures, whatever the question.
 - An answer about the source of the libraries, which an app's own changes leave as it is (`LibraryCache`). On a copy of the shop, one read of the booted app went from 12.8 s to 5.9 s with it. Keep only what the texts alone say, and ask the process again for the rest. `Shop.copy` hands the kept file on, so the tests and the probes gain too.
 
@@ -116,6 +117,8 @@ Measure each change alone. Drop one that does not move the number, even if it lo
 
 ## Traps
 
+- A profile taken by a thread that wakes in the process shows waits and file reads far too large, since the thread gets its turn when Ruby gives the lock away. Reading 77 MB of gems takes 0.2 s, not the third of the run that such a profile gave. Use vernier.
+- To time what sigfactory does with the libraries of an app that you may not run, unpack the gems of its lock as text (`bin/gem-src`) and call the method of `Reflect` on them.
 - `ObjectSpace::WeakMap` has no signature in rbs 4.2, so Steep refuses code that uses it unless you add one under `sig-deps/`.
 - A `Data` instance is frozen. A memo on one needs a holder made outside it.
 - A cache of many small files on a network folder is slow and can hit the folder's file limit. Keep such caches on the local disk, as `bin/probe` does by default (`~/.cache/sigfactory/probe`).
@@ -129,6 +132,7 @@ Measure each change alone. Drop one that does not move the number, even if it lo
 
 - A regular expression that finds declarations by their keyword can take a word of the comment above for the keyword and pass over the real one. Compare the lazy reader with the eager one on every method of the libraries (16,665 on the shop): that showed 491 wrong answers no test had.
 - `actions/download-artifact` with `merge-multiple` writes the artifacts side by side. Files of one name in two of them can end up as a mix of both. Download to a folder each and copy them in turn.
+- What a child of `SideBySide` remembers dies with it. `ClassesAbove` kept what it had looked up in the process, a cache was held to that record, and what the children had looked up was gone: the facts were the same, while the next boot could have taken stale answers. Compare `.sigfactory/cache/` of both runs too, not only the output.
 
 ## Improve this skill
 
