@@ -161,6 +161,15 @@ class GuardedTest < Minitest::Test
     refute_includes notes([block]).map { _1.first(2) }, ["parcels.rb", 4]
   end
 
+  # A block callback that ran before the guard cannot take its value away:
+  # `allow_browser`, in the ApplicationController of a new application, adds
+  # one. One that runs only for the action, after the guard, can.
+  def test_a_block_that_runs_ahead_of_the_guard_leaves_it
+    ahead = Sigfactory::Facts::ActionCallback.new(method: nil, only: nil, except: [], conditional: false)
+    assert_includes notes([PARCELS_CONTROLLER.with(callbacks: [ahead, *PARCELS_CONTROLLER.callbacks])]).map { _1.first(2) }, ["parcels.rb", 4]
+    refute_includes notes([PARCELS_CONTROLLER.with(callbacks: [*PARCELS_CONTROLLER.callbacks, ahead.with(only: %w[show])])]).map { _1.first(2) }, ["parcels.rb", 4]
+  end
+
 # Between a guard and a read, a call that can reach a writer in a way the
 # text does not settle ends the guard: a method object, a string run as
 # Ruby, binding, a block held elsewhere run with self, and self handed on.
@@ -191,8 +200,10 @@ end
   # def, by a block of the class body, by a send, or by a file the check
   # leaves out. The variable can be nil there.
   def test_a_call_on_self_that_runs_an_action_with_no_value_takes_its_note_away
+    # The booted app says that the controller answers undo.
+    undoes = PARCELS_CONTROLLER.with(defined: { **PARCELS_CONTROLLER.defined, "undo" => Sigfactory::Facts::Place.new(path: "undo.rb", line: 2) })
     noted = ->(text, others = {}, more = {}) {
-      Sigfactory::Guarded.notes({ "parcels.rb" => text, **more }, [PARCELS_CONTROLLER], [["::ParcelsController", "@parcel", "::Parcel | nil"]], others:).map(&:line).include?(4)
+      Sigfactory::Guarded.notes({ "parcels.rb" => text, **more }, [undoes], [["::ParcelsController", "@parcel", "::Parcel | nil"]], others:).map(&:line).include?(4)
     }
     last = ->(body) { PARCELS.sub("  private\n", "  def undo\n    #{body}\n  end\n\n  private\n") }
     assert noted.(PARCELS)
@@ -209,6 +220,20 @@ end
     ["class Undo\n  def self.go(on) = on.instance_exec { show }\nend\n", "class Undo\n  def self.go(on) = on.send(:show)\nend\n", "on.instance_exec do\n  def self.go = show\nend\n"].each do |text|
       refute noted.(PARCELS, { "script/undo.rb" => text }), text
     end
+  end
+
+  # A send of a computed name with another method's value may give `private` a
+  # body of the app's own, which leaves every def public, and a public def may
+  # be run with no guard. A test runs in no app, so one there says nothing of
+  # the controllers.
+  def test_a_computed_send_in_a_test_makes_no_method_of_the_app_public
+    text = PARCELS.sub("@parcel.label\n    respond_to", "titled\n    respond_to").sub("  def reset_parcel", "  def titled\n    @title = @parcel.label\n  end\n\n  def reset_parcel")
+    noted = ->(more) { Sigfactory::Guarded.notes({ "parcels.rb" => text, **more }, [PARCELS_CONTROLLER], [["::ParcelsController", "@parcel", "::Parcel | nil"]], replaced: Set.new).map(&:line).include?(text.lines.index("  def titled\n") + 1) }
+    sent = "class Kit\n  def go(name, file) = Paper::Kind.public_send(name, file.path)\nend\n"
+    assert noted.({})
+    assert noted.({ "test/kit_test.rb" => sent })
+    refute noted.({ "app/kit.rb" => sent })
+    refute noted.({ "test/kit_test.rb" => sent, "app/kit.rb" => sent })
   end
 
   # The facts give the app's around callbacks apart from the before ones. One
