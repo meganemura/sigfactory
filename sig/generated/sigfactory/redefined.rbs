@@ -492,13 +492,6 @@ module Sigfactory
     # they change no name the module answers.
     VISIBILITY: Array[Symbol]
 
-    # Whether no library holds a module of the last name, so one that the
-    # texts define is what the constant names, wherever it is read. A library's
-    # class above, or one that holds a module, may give a constant of its own.
-    # @rbs written: String
-    # : (String) -> bool
-    def self.sole?: (String) -> bool
-
     # The names a value may be, where every value it ends with is a literal.
     # @rbs node: Prism::Node?
     # : (Prism::Node?) -> Array[String]?
@@ -1134,7 +1127,9 @@ module Sigfactory
       # The calls that run their block on the class they are called on.
       CLASS_BODIES: Array[Symbol]
 
-      @renamed: bool
+      @busy: Set[String]
+
+      @on_objects: Array[String]?
 
       @handed_makers: Set[String]
 
@@ -1170,6 +1165,8 @@ module Sigfactory
 
       @below: Hash[String, Array[String]]
 
+      @renamed: bool
+
       @held: HeldConstants
 
       @supers: Hash[String, Array[String]]
@@ -1196,13 +1193,16 @@ module Sigfactory
 
       @made: Array[Array[String]?]
 
+      @open_to: Set[String]
+
+      @included: Hash[String, Array[String]]
+
+      # each one that a text names in a class or module, with the nesting
+      @strays_in: Array[[ String, Array[String] ]]
+
       @strays: Array[Array[String]]
 
       @assigned_any: bool
-
-      @busy: Set[String]
-
-      @on_objects: Array[String]?
 
       # The constants that may stand for a class or module of another name.
       attr_reader held: HeldConstants
@@ -1295,6 +1295,22 @@ module Sigfactory
       # @rbs nesting: Array[String]
       # : (String, Array[String]) -> Array[String]
       def candidates: (String, Array[String]) -> Array[String]
+
+      # Whether the texts say which constant a name gives where it is written.
+      # Ruby asks each class and module around it, the inner first, then what
+      # the inner one inherits, then Object. A library's may hold a constant
+      # that no text shows, and so may a class, whose superclass a library may
+      # write.
+      # @rbs written: String
+      # @rbs nesting: Array[String]
+      # : (String, Array[String]) -> bool
+      def settles?: (String, Array[String]) -> bool
+
+      # Whether a name is a module whose own modules the texts all define.
+      # @rbs name: String
+      # @rbs seen: Array[String]
+      # : (String, ?Array[String]) -> bool
+      def inherits_none?: (String, ?Array[String]) -> bool
 
       # The methods of the modules that a text writes in place and mixes into
       # what it does not name, which may be any module.

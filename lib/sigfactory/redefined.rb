@@ -764,16 +764,6 @@ module Sigfactory
     # they change no name the module answers.
     VISIBILITY = %i[private public protected].freeze #: Array[Symbol]
 
-    # Whether no library holds a module of the last name, so one that the
-    # texts define is what the constant names, wherever it is read. A library's
-    # class above, or one that holds a module, may give a constant of its own.
-    # @rbs written: String
-    #: (String) -> bool
-    def self.sole?(written)
-      last = written.split("::").last
-      GivenNames.known.libraries.none? { _1.split("::").last == last }
-    end
-
     # The names a value may be, where every value it ends with is a literal.
     # @rbs node: Prism::Node?
     #: (Prism::Node?) -> Array[String]?
@@ -2367,6 +2357,9 @@ end
       # @rbs @assigned_any: bool
       # The modules a text mixes into a receiver it does not name.
       # @rbs @strays: Array[Array[String]]
+      # @rbs @strays_in: Array[[String, Array[String]]] -- each one that a text names in a class or module, with the nesting
+      # @rbs @included: Hash[String, Array[String]]
+      # @rbs @open_to: Set[String]
       # The same for a receiver that is a class `Class.new` just made, where
       # that `new` is Ruby's own.
       # @rbs @made: Array[Array[String]?]
@@ -2446,6 +2439,7 @@ end
         @held = HeldConstants.new(trees)
         @renamed = false
         @strays = []
+        @strays_in = []
         @made = []
         @plain_new = true
         @given = []
@@ -2507,6 +2501,8 @@ end
             (written = name && Redefined.literal_name(name)) ? @assigned << written.to_s : @assigned_any = true
           end
         end
+        @included = mixing
+        @open_to = answering
         @pending.each { |name, targets, modules| targets.each { (@mixed_into[_1] ||= []) << modules } unless name == :extend }
         @mixes = {} #: Hash[String, Array[String]]
         @pending.each do |name, targets, modules|
@@ -2572,6 +2568,8 @@ end
 
         reached = named(names)
         return nil if reached.empty?
+
+        return nil if !static && !@strays_in.uniq.all? { |written, nesting| settles?(written, nesting) }
 
         strays = static ? nil : @strays + (@plain_new ? [] : @made.compact)
         reached.each do |name|
@@ -2639,6 +2637,38 @@ end
         return [written.delete_prefix("::")] if written.start_with?("::")
 
         ([""] + nesting.reject { Redefined::MARKS.include?(_1) }).map { _1.empty? ? written : "#{_1}::#{written}" }
+      end
+
+      # Whether the texts say which constant a name gives where it is written.
+      # Ruby asks each class and module around it, the inner first, then what
+      # the inner one inherits, then Object. A library's may hold a constant
+      # that no text shows, and so may a class, whose superclass a library may
+      # write.
+      # @rbs written: String
+      # @rbs nesting: Array[String]
+      #: (String, Array[String]) -> bool
+      def settles?(written, nesting)
+        head = written.split("::").first.to_s
+        around = nesting.reject { Redefined::MARKS.include?(_1) }
+        return true if head.empty? || around.empty?
+
+        around.reverse_each do |each|
+          return true if @defined.include?("#{each}::#{head}") || @classes.include?("#{each}::#{head}")
+          return false if GivenNames.library?(each) || !@defined.include?(each) && !@classes.include?(each)
+        end
+        inherits_none?(around.last.to_s)
+      end
+
+      # Whether a name is a module whose own modules the texts all define.
+      # @rbs name: String
+      # @rbs seen: Array[String]
+      #: (String, ?Array[String]) -> bool
+      def inherits_none?(name, seen = [])
+        return true if seen.include?(name)
+        return false if @classes.include?(name) || !@defined.include?(name) || GivenNames.library?(name) || @open_to.include?(name) || @unknown_into.include?(name)
+
+        above = (@included[name] || []).group_by { _1.split("::").last }.values + (@mixed_into[name] || [])
+        above.all? { |names| (found = named(names)).any? && found.all? { inherits_none?(_1, seen + [name]) } }
       end
 
       # The methods of the modules that a text writes in place and mixes into
@@ -2791,7 +2821,7 @@ end
           factory = Outline.written(receiver.receiver) if receiver.is_a?(Prism::CallNode) && receiver.name == :new && receiver.receiver
           made = factory == "::Class" || (factory == "Class" && nesting.empty?)
           rooted = !arguments.empty? && arguments.all? { (each = module_name(_1)) && (nesting.empty? || each.start_with?("::")) }
-          known = rooted || (!arguments.empty? && arguments.all? { (each = module_name(_1)) && Redefined.sole?(each) })
+          known = rooted || (!arguments.empty? && arguments.all? { module_name(_1) })
           # What the call gives a method to on its own side: `M.extend_object(Box)`
           # names it as the argument.
           into, lent = if singleton_of then [[singleton_of.to_s], arguments]
@@ -2810,6 +2840,7 @@ end
             else
               # The receiver may be any module, but what it gains is named.
               @strays.concat(gained)
+              arguments.each { @strays_in << [module_name(_1).to_s, nesting] } unless rooted
             end
           elsif !written && MIXES.include?(name) && !arguments.empty? && (fresh = arguments.map { Redefined.new_module_names(_1) }).all?
             # `box.prepend(Module.new { def url = nil })` gives it those names.
@@ -3842,7 +3873,7 @@ end
                       # the receiver is.
                       open = true
                       [written.delete_prefix("::")]
-                    elsif GivenNames.whole? && !hidden.(written) && @at.nil? && @pathed.zero? && nesting.none? { _1.include?("|") } && Redefined.sole?(written)
+                    elsif GivenNames.whole? && !hidden.(written) && @at.nil? && @pathed.zero? && nesting.none? { _1.include?("|") } && @hierarchy.settles?(written, nesting)
                       # `included { prepend Priced }` in a concern: any class
                       # may run the block, which still reads the constant
                       # where it is written.

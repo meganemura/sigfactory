@@ -176,7 +176,8 @@ class RedefinedTest < Minitest::Test
     "prepend on such a receiver where a library's module goes into any" => "class Box\n  def x = 1\nend\nmodule M\nend\npick.prepend(M)\nother.include(Kit)\n",
     "prepend on such a receiver where a value goes into any" => "class Box\n  def x = 1\nend\nmodule M\nend\npick.prepend(M)\nother.include(kit)\n",
     "prepend on such a receiver beside another value" => "class Box\n  def x = 1\nend\nmodule M\nend\npick.prepend(M, kit)\n",
-    "prepend on such a receiver in a module with a module of the name" => "class Box\n  def x = 1\nend\nmodule M\nend\nmodule Out\n  kind.prepend(M)\nend\n",
+    "prepend on such a receiver in a class whose superclass may hold the name" => "class Box\n  def x = 1\nend\nmodule M\nend\nclass Out < Kit\n  kind.prepend(M)\nend\n",
+    "prepend on such a receiver in a module that a library's may give the name" => "class Box\n  def x = 1\nend\nmodule M\nend\nmodule Out\n  include Kit\n  kind.prepend(M)\nend\n",
     "prepend on such a receiver in a singleton class" => "class Box\n  def x = 1\nend\nmodule M\nend\nclass << Out\n  kind.prepend(M)\nend\n",
     "prepend on such a receiver in a string" => "class Box\n  def x = 1\nend\nmodule M\nend\npick.class_eval(\"prepend M\")\n",
     "prepend on such a receiver of a constant set by a call" => "class Box\n  def x = 1\nend\nmodule M\nend\nObject.const_set(:M, Kit)\npick.prepend(M)\n",
@@ -268,6 +269,26 @@ class RedefinedTest < Minitest::Test
     REPLACED.each do |label, text|
       assert_equal [[PATH, 2]], places(text).keys, label
       assert_equal [[PATH, 2]], whole { places(text) }.keys, label
+    end
+  end
+
+  # The block of a concern runs on any class, but the constant in it is read
+  # where the block is written, so the names in front are in sight.
+  def test_a_module_that_a_block_prepends_counts_by_its_names
+    box = "class Box\n  def x = 1\nend\n"
+    front = "module Out\n  extend ActiveSupport::Concern\n  included { prepend Front }\n  module Front\n    def %s = 2\n  end\nend\n"
+    {
+      "a module of the concern" => front, "a module beside the concern" => "module Front\n  def %s = 2\nend\nmodule Out\n  included { prepend Front }\nend\n",
+      "a send of the mixer" => "module Front\n  def %s = 2\nend\nmodule Out\n  included { send(:prepend, Front) }\nend\n",
+      "beside a spec that mixes a library's modules into its group" => "#{front}RSpec.configure { |config| config.include Kit }\nRSpec.describe Box do\n  include Lid\n  context(\"in\") { include Lid }\n  it { expect(kinds).to include(Lid, Kit) }\nend\n",
+      "beside a module written in place" => "#{front}pick.prepend(Module.new { def y = 2 })\n", "beside a choice of two sends" => "#{front}text.send(first? ? :sub : :gsub, from, to)\n"
+    }.each do |label, text|
+      assert_includes whole { places(box + format(text, "x")) }.keys, [PATH, 2], label
+      refute_includes whole { places(box + format(text, "y")) }.keys, [PATH, 2], label
+    end
+    ["pick.prepend(Module.new { def x = 2 })\n", "pick.include(Kit)\n", "RSpec.configure { |config| config = Front; config.include Kit }\n", "describe { pick.include(Kit) }\n",
+     "text.send(first? ? :include : :gsub, Kit)\n", "pick.send(:include, Kit)\n"].each do |beside|
+      assert_includes whole { places(box + format(front, "y") + beside) }.keys, [PATH, 2], beside
     end
   end
 
