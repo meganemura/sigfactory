@@ -62,6 +62,12 @@ class TestedValuesTest < Minitest::Test
           lines.delete_all
         end
         3.times { lines.first.sku; lines.delete_all } # wrong
+        lines.first.sku if lines.any? && lines.delete_all # wrong
+        if lines.any?
+          lines.map(&:sku)
+          lines.each { |line| line.destroy }
+          lines.first.sku # wrong
+        end
         -> { lines.first.sku } # wrong
       end
 

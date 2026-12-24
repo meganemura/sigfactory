@@ -3,7 +3,7 @@
 require "test_helper"
 
 # A slice of a text or a list behind a test that says how long it is, and what
-# is handed on behind a test of the same value. A line marked wrong can meet a
+# is taken from a list or handed on behind a test of the same value. A line marked wrong can meet a
 # nil, or names a method that nothing answers; each other one cannot.
 class TestedSlicesTest < Minitest::Test
   LABEL = <<~'RUBY'
@@ -338,6 +338,116 @@ class TestedSlicesTest < Minitest::Test
       def said_e(text)
         name = "#{text}"
         name[name.size - 3..].upcase if name.size > 3
+      end
+
+      def left_a(text)
+        words = "#{text}".split(",")
+        words.pop.upcase if words.any?
+        if words.any?
+          words.pop.upcase
+          words.pop.upcase # wrong
+        end
+      end
+
+      def left_b(text)
+        words = "#{text}".split(",")
+        words.pop.upcase while words.any?
+        words.pop.upcase until words.empty?
+        words.pop.upcase while words.empty? # wrong
+      end
+
+      def left_c(text)
+        words = "#{text}".split(",")
+        while words.size > 1
+          words.pop.upcase
+        end
+        begin
+          words.pop.upcase # wrong
+        end while words.any?
+      end
+
+      def left_d(text)
+        words = "#{text}".split(",")
+        until words.empty?
+          word = words.pop
+          word.upcase
+          words.pop.upcase # wrong
+        end
+      end
+
+      def left_e(text)
+        words = "#{text}".split(",")
+        return 0 if words.empty?
+        words.map(&:size).max_by { |n| n }.succ + words.sort_by(&:size).reverse.max_by(&:size).size
+      end
+
+      def left_f(text)
+        words = "#{text}".split(",")
+        return 0 if words.empty?
+        words.select { |w| w.size > 2 }.max_by(&:size).size # wrong
+      end
+
+      def left_g(text)
+        words = "#{text}".split(",")
+        return 0 if words.empty?
+        words.map { |w| break [] if w.size > 2; w }.max_by(&:size).size # wrong
+      end
+
+      def left_h(text)
+        words = "#{text}".split(",")
+        return 0 if words.empty?
+        words.map { |w| w.index("a") }.max_by { |n| n.to_i }.succ # wrong
+      end
+
+      def left_i(text)
+        words = "#{text}".split(",")
+        return 0 if words.empty?
+        words.drop(1).max_by(&:size).size # wrong
+      end
+
+      def left_j(text)
+        words = "#{text}".split(",")
+        while words.any?
+          words.clear if words.size > 3
+          words.max_by(&:size).size # wrong
+        end
+      end
+
+      def left_k(text)
+        words = "#{text}".split(",")
+        while words.any?
+          [1].each { words.max_by(&:size).size } # wrong
+          words = words.drop(1)
+        end
+      end
+
+      def left_l(text)
+        words = "#{text}".split(",")
+        while words.any?
+          words.max_by(&:size).size
+          words = words.drop(1)
+        end
+        words.max_by(&:size).size # wrong
+      end
+
+      def left_m(text)
+        sizes = "#{text}".split(",").to_h { |w| [w, w.size] }
+        sizes.values.max_by { |n| n }.succ if sizes.any?
+        sizes.keys.max_by(&:size).upcase if sizes.any?
+        sizes.max_by { |_, n| n }.first.upcase if sizes.any?
+        sizes.max_by { |_, n| n }.last.succ if sizes.any?
+        sizes.sort_by { |_, n| n }.max_by { |_, n| n }.last.upcase if sizes.any? # wrong
+      end
+
+      def left_n(text)
+        words = "#{text}".split(",")
+        words.max.upcase if words.any?
+        words.group_by(&:size).max_by { |n, _| n }.last.size if words.any?
+        words.tally.max_by { |_, n| n }.first.upcase if words.any?
+        words.each_slice(2).to_a.max_by(&:size).size if words.any?
+        words.zip(words).max_by { |a, _| a.size }.first.upcase if words.any?
+        words.partition { |w| w.size > 2 }.first.size
+        words.uniq.pop.upcase if words.any?
       end
     end
   RUBY

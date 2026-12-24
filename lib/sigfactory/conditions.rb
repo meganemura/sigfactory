@@ -33,6 +33,9 @@ module Sigfactory
         when Prism::OrNode then found.concat(said(node.left, false)) if inner.equal?(node.right)
         when Prism::IfNode then found.concat(said(node.predicate, inner.equal?(node.statements))) unless inner.equal?(node.predicate)
         when Prism::UnlessNode then found.concat(said(node.predicate, !inner.equal?(node.statements))) unless inner.equal?(node.predicate)
+        when Prism::WhileNode, Prism::UntilNode
+          # The body of `begin ... end while` runs ahead of the test.
+          found.concat(said(node.predicate, node.is_a?(Prism::WhileNode))) if inner.equal?(node.statements) && !node.begin_modifier?
         when Prism::StatementsNode
           node.body.take_while { !_1.equal?(inner) }.each { found.concat(after(_1)) }
         end

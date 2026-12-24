@@ -55,6 +55,16 @@ module Sigfactory
     # What gives a record of a relation, and nil only where it has none.
     PICKS = %i[first last take sample].freeze #: Array[Symbol]
 
+    # What gives an element of a list and leaves it one shorter.
+    TAKES = %i[pop shift].freeze #: Array[Symbol]
+
+    # What holds something wherever the list or the hash it is called on does.
+    AS_MANY = %i[collect each_with_index entries group_by keys map reverse shuffle sort sort_by tally to_a uniq values].freeze #: Array[Symbol]
+    AS_MANY_WITH = %i[each_slice zip].freeze #: Array[Symbol]
+
+    # What else a list or a hash is asked, or gone through, and stays as it is.
+    ASKS = %i[compact count detect each each_cons each_key each_pair each_value each_with_object filter filter_map find flat_map inject join partition reduce reject select slice sum].freeze #: Array[Symbol]
+
     # What gives an element of a list or a pair of a hash, and nil only where
     # it is empty. Each may take a block.
     ENDS = %i[max max_by min min_by].freeze #: Array[Symbol]
@@ -161,7 +171,7 @@ module Sigfactory
     # @rbs file: String
     #: (Array[Prism::Node], Prism::CallNode, String) -> bool
     def settled?(path, value, file)
-      Conditions.holding(path).any? { |held| !held.outside && settles?(held, value, file) && !between(path, held.test, value).any? { changes?(_1, value) } } || found?(path, value, file) || chosen?(path, value, file)
+      Conditions.holding(path).any? { |held| !held.outside && settles?(held, value, file) && !between(path, held.test, value).any? { changes?(_1, value, file) } } || found?(path, value, file) || chosen?(path, value, file)
     end
 
     # Whether the value is a slice in the branch of a `case` that asks for
@@ -178,7 +188,7 @@ module Sigfactory
       inside.each_cons(2).any? do |node, branch|
         next false unless node.is_a?(Prism::CaseNode) && branch.is_a?(Prism::WhenNode) && (asked = node.predicate)
 
-        sliced?(value, file) { TestedSlices.chosen?(asked, branch, value, _1) } && between(path, asked, value).none? { changes?(_1, value) }
+        sliced?(value, file) { TestedSlices.chosen?(asked, branch, value, _1) } && between(path, asked, value).none? { changes?(_1, value, file) }
       end
     end
 
@@ -248,7 +258,8 @@ module Sigfactory
       return held.truth && question?(test, value, path) if test.name.to_s == "#{value.name}?"
       return held.truth && key?(test, value, path) if KEYS.include?(test.name)
 
-      picked?(value, path) && steady?(value.receiver, path) && some?(held, value, path)
+      list = source(value.receiver, path)
+      picked?(value, path) && steady?(list, path) && some?(held, list)
     end
 
     # Whether the value is one that a relation, a list, or a hash holds, and
@@ -259,12 +270,33 @@ module Sigfactory
     def picked?(value, path)
       return false unless value.arguments.nil?
       return value.block.nil? && (relation?(value, path) || whole?(value, path, "Array")) if PICKS.include?(value.name)
+      return value.block.nil? && whole?(value, path, "Array") if TAKES.include?(value.name)
       return false unless ENDS.include?(value.name)
 
-      # A `break` gives nil on a list that holds something.
+      !leaves?(value.block) && (whole?(value, path, "Array") || pair?(value, path))
+    end
+
+    # Whether a `break` in the block may give nil on a list that holds
+    # something.
+    # @rbs block: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def leaves?(block)
       left = false
-      value.block&.then { |block| each(block) { left = true if _1.is_a?(Prism::BreakNode) } }
-      !left && (whole?(value, path, "Array") || pair?(value, path))
+      each(block) { left = true if _1.is_a?(Prism::BreakNode) } if block
+      left
+    end
+
+    # The list or the hash that a chain of calls starts from, each of which
+    # gives as many as it is given, or none for none: `words` in
+    # `words.map(&:size).sort`.
+    # @rbs node: Prism::Node?
+    # @rbs path: String
+    #: (Prism::Node?, String) -> Prism::Node?
+    def source(node, path)
+      return node unless node.is_a?(Prism::CallNode) && [AS_MANY, AS_MANY_WITH].any? { _1.include?(node.name) } && node.receiver && (node.arguments.nil? || AS_MANY_WITH.include?(node.name)) && !node.safe_navigation? && !leaves?(node.block)
+
+      names = reached(node, path)
+      names.any? && names.all? { _1.match?(/\A::(?:Array|Hash|Enumerable)#/) } && %w[Array Hash Enumerable].none? { @defines.call(node.name.to_s, _1) } ? source(node.receiver, path) : node
     end
 
     # Whether the value is picked from a hash, which gives a pair.
@@ -317,7 +349,7 @@ module Sigfactory
         test = written(path, test)&.at(-2) if test.is_a?(Prism::LocalVariableReadNode)
         next false unless test.is_a?(Prism::LocalVariableWriteNode) && sliced?(value, file) { TestedSlices.from?(value, test, _1) }
 
-        between(path, test, value).none? { changes?(_1, value) }
+        between(path, test, value).none? { changes?(_1, value, file) }
       end
     end
 
@@ -350,20 +382,19 @@ module Sigfactory
     # Whether the test says that the relation the value is picked from has a
     # record.
     # @rbs held: Conditions::Held
-    # @rbs value: Prism::CallNode
-    # @rbs path: String
-    #: (Conditions::Held, Prism::CallNode, String) -> bool
-    def some?(held, value, path)
+    # @rbs from: Prism::Node?
+    #: (Conditions::Held, Prism::Node?) -> bool
+    def some?(held, from)
       test = held.test
       return false unless test.is_a?(Prism::CallNode) && test.block.nil?
 
       list = test.receiver
-      if same?(list, value.receiver)
+      if same?(list, from)
         return false unless test.arguments.nil?
 
         return (held.truth ? SOME : NONE).include?(test.name)
       end
-      return false unless list.is_a?(Prism::CallNode) && COUNTS.include?(list.name) && list.arguments.nil? && list.block.nil? && same?(list.receiver, value.receiver)
+      return false unless list.is_a?(Prism::CallNode) && COUNTS.include?(list.name) && list.arguments.nil? && list.block.nil? && same?(list.receiver, from)
 
       limit = test.arguments&.arguments&.first
       number = limit.value if limit.is_a?(Prism::IntegerNode)
@@ -464,8 +495,10 @@ module Sigfactory
         # `value if test && more` runs what is behind the test, and then goes
         # on from its own start.
         path.each do |node|
-          condition = node.predicate if node.is_a?(Prism::IfNode) || node.is_a?(Prism::UnlessNode)
-          each(condition) { found << _1 if _1.location.start_offset >= from } if condition
+          case node
+          when Prism::IfNode, Prism::UnlessNode, Prism::WhileNode, Prism::UntilNode
+            each(node.predicate) { found << _1 if _1.location.start_offset >= from }
+          end
         end
         from = path.grep(Prism::StatementsNode).last&.location&.start_offset || upto
       end
@@ -480,8 +513,9 @@ module Sigfactory
     # Whether the node may change what the value is read from.
     # @rbs node: Prism::Node
     # @rbs value: Prism::CallNode
-    #: (Prism::Node, Prism::CallNode) -> bool
-    def changes?(node, value)
+    # @rbs file: String
+    #: (Prism::Node, Prism::CallNode, String) -> bool
+    def changes?(node, value, file)
       root = root_of(value)
       return true if TestedSlices.part?(value, node)
 
@@ -491,7 +525,7 @@ module Sigfactory
       when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableTargetNode
         !root.is_a?(Prism::LocalVariableReadNode)
       when Prism::IndexOperatorWriteNode, Prism::IndexOrWriteNode, Prism::IndexAndWriteNode, Prism::CallOperatorWriteNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode then true
-      when Prism::CallNode then call_changes?(node, value, root)
+      when Prism::CallNode then call_changes?(node, value, root, file)
       when Prism::YieldNode, Prism::SuperNode, Prism::ForwardingSuperNode then !root.is_a?(Prism::LocalVariableReadNode)
       else false
       end
@@ -500,15 +534,20 @@ module Sigfactory
     # @rbs node: Prism::CallNode
     # @rbs value: Prism::CallNode
     # @rbs root: Prism::Node?
-    #: (Prism::CallNode, Prism::CallNode, Prism::Node?) -> bool
-    def call_changes?(node, value, root)
+    # @rbs file: String
+    #: (Prism::CallNode, Prism::CallNode, Prism::Node?, String) -> bool
+    def call_changes?(node, value, root, file)
       handed = node.arguments
       return true if handed && !root.is_a?(Prism::ConstantReadNode) && hands?(handed, value)
 
       receiver = node.receiver
       return root.nil? || root.is_a?(Prism::SelfNode) || root.is_a?(Prism::InstanceVariableReadNode) if receiver.nil? || receiver.is_a?(Prism::SelfNode)
       return false unless parts(value).any? { same?(_1, receiver) }
+      return true if TAKES.include?(node.name)
       return node.name.end_with?("!", "=") || %i[delete destroy].include?(node.name) if same?(receiver, value)
+
+      # A block that goes through a relation may delete each record of it.
+      return false if [ENDS, AS_MANY, AS_MANY_WITH, ASKS].any? { _1.include?(node.name) } && !relation?(value, file)
 
       !(node.name.end_with?("?") || STEADY.include?(node.name) || PICKS.include?(node.name) || COUNTS.include?(node.name) || parts(value).any? { _1.is_a?(Prism::CallNode) && _1.name == node.name })
     end

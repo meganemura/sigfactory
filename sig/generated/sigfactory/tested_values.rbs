@@ -42,6 +42,17 @@ module Sigfactory
     # What gives a record of a relation, and nil only where it has none.
     PICKS: Array[Symbol]
 
+    # What gives an element of a list and leaves it one shorter.
+    TAKES: Array[Symbol]
+
+    # What holds something wherever the list or the hash it is called on does.
+    AS_MANY: Array[Symbol]
+
+    AS_MANY_WITH: Array[Symbol]
+
+    # What else a list or a hash is asked, or gone through, and stays as it is.
+    ASKS: Array[Symbol]
+
     # What gives an element of a list or a pair of a hash, and nil only where
     # it is empty. Each may take a block.
     ENDS: Array[Symbol]
@@ -166,6 +177,20 @@ module Sigfactory
     # : (Prism::CallNode, String) -> bool
     def picked?: (Prism::CallNode, String) -> bool
 
+    # Whether a `break` in the block may give nil on a list that holds
+    # something.
+    # @rbs block: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def leaves?: (Prism::Node?) -> bool
+
+    # The list or the hash that a chain of calls starts from, each of which
+    # gives as many as it is given, or none for none: `words` in
+    # `words.map(&:size).sort`.
+    # @rbs node: Prism::Node?
+    # @rbs path: String
+    # : (Prism::Node?, String) -> Prism::Node?
+    def source: (Prism::Node?, String) -> Prism::Node?
+
     # Whether the value is picked from a hash, which gives a pair.
     # @rbs value: Prism::CallNode
     # @rbs path: String
@@ -211,10 +236,9 @@ module Sigfactory
     # Whether the test says that the relation the value is picked from has a
     # record.
     # @rbs held: Conditions::Held
-    # @rbs value: Prism::CallNode
-    # @rbs path: String
-    # : (Conditions::Held, Prism::CallNode, String) -> bool
-    def some?: (Conditions::Held, Prism::CallNode, String) -> bool
+    # @rbs from: Prism::Node?
+    # : (Conditions::Held, Prism::Node?) -> bool
+    def some?: (Conditions::Held, Prism::Node?) -> bool
 
     # @rbs value: Prism::CallNode
     # @rbs path: String
@@ -264,14 +288,16 @@ module Sigfactory
     # Whether the node may change what the value is read from.
     # @rbs node: Prism::Node
     # @rbs value: Prism::CallNode
-    # : (Prism::Node, Prism::CallNode) -> bool
-    def changes?: (Prism::Node, Prism::CallNode) -> bool
+    # @rbs file: String
+    # : (Prism::Node, Prism::CallNode, String) -> bool
+    def changes?: (Prism::Node, Prism::CallNode, String) -> bool
 
     # @rbs node: Prism::CallNode
     # @rbs value: Prism::CallNode
     # @rbs root: Prism::Node?
-    # : (Prism::CallNode, Prism::CallNode, Prism::Node?) -> bool
-    def call_changes?: (Prism::CallNode, Prism::CallNode, Prism::Node?) -> bool
+    # @rbs file: String
+    # : (Prism::CallNode, Prism::CallNode, Prism::Node?, String) -> bool
+    def call_changes?: (Prism::CallNode, Prism::CallNode, Prism::Node?, String) -> bool
 
     # The value and each value on the way to it.
     # @rbs node: Prism::Node?

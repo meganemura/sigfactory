@@ -2,3 +2,4 @@
 - The same holds for an argument: `File.basename(ENV["LOG"]) if ENV["LOG"]`, and `File.basename(name[1..]) if name.start_with?("/")`.
 - `name[0..size]` and `name.byteslice(0, 9)` are never nil, whatever the size is.
 - `order.line_items.first.sku if order.line_items.any? && order.line_items.delete_all` is reported: what a condition runs behind the test may change the value too.
+- `words.pop.upcase` behind `if words.any?` or in `until words.empty?`, and what is picked from a list that another one gives, as in `words.map(&:size).max_by { |size| size }` behind `return if words.empty?`, are no longer reported as nil either.
