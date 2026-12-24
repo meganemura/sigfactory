@@ -26,7 +26,7 @@ A list that may be nil reaches none of them, and the block's parameter has no ty
 ## What takes the types away
 
 - Another body of one of these methods in the booted app, or a method in front of one.
-- A def of `set!`, `array!`, `_set`, or `_array` anywhere in the app's texts.
+- A def of `set!`, `array!`, `_set`, `_array`, or `map` anywhere in the app's texts.
 - For one key, a def of its name on Jbuilder.
 
 ## What it assumes

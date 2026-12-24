@@ -55,7 +55,7 @@
           "gem": "jbuilder",
           "path": "lib/jbuilder.rb",
           "shape": "(?untyped collection, *untyped attributes)",
-          "type": "(::Enumerable[bot], *untyped) { (untyped) -> untyped } -> untyped | [A, B] (::Enumerable[[A, B]], *untyped) { ([A, B]) -> untyped } -> untyped | (::Enumerable[::Array[untyped]], *untyped) { (untyped) -> untyped } -> untyped | [T] (::Enumerable[T], *untyped) { (T) -> untyped } -> untyped | (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped",
+          "type": "(::Enumerable[untyped] & ::_Each[bot], *untyped) { (untyped) -> untyped } -> untyped | [A, B] (::Enumerable[untyped] & ::_Each[[A, B]], *untyped) { ([A, B]) -> untyped } -> untyped | (::Enumerable[untyped] & ::_Each[::Array[untyped]], *untyped) { (untyped) -> untyped } -> untyped | [T] (::Enumerable[untyped] & ::_Each[T], *untyped) { (T) -> untyped } -> untyped | (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped",
           "defined_by": null,
           "statement": null,
           "reads": null,
@@ -80,6 +80,7 @@
           "kept_names": [
             "_set",
             "_array",
+            "map",
             "set!",
             "array!"
           ]
@@ -176,7 +177,7 @@
           "gem": "jbuilder",
           "path": "lib/jbuilder.rb",
           "shape": "(untyped object, *untyped attributes)",
-          "type": "(::Enumerable[bot], *untyped) { (untyped) -> untyped } -> untyped | [A, B] (::Enumerable[[A, B]], *untyped) { ([A, B]) -> untyped } -> untyped | (::Enumerable[::Array[untyped]], *untyped) { (untyped) -> untyped } -> untyped | [T] (::Enumerable[T], *untyped) { (T) -> untyped } -> untyped | (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped",
+          "type": "(::Enumerable[untyped] & ::_Each[bot], *untyped) { (untyped) -> untyped } -> untyped | [A, B] (::Enumerable[untyped] & ::_Each[[A, B]], *untyped) { ([A, B]) -> untyped } -> untyped | (::Enumerable[untyped] & ::_Each[::Array[untyped]], *untyped) { (untyped) -> untyped } -> untyped | [T] (::Enumerable[untyped] & ::_Each[T], *untyped) { (T) -> untyped } -> untyped | (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped",
           "defined_by": null,
           "statement": null,
           "reads": null,
@@ -203,6 +204,7 @@
           "kept_names": [
             "_set",
             "_array",
+            "map",
             "set!",
             "array!"
           ]
@@ -319,7 +321,7 @@
           "gem": "jbuilder",
           "path": "lib/jbuilder.rb",
           "shape": "(untyped key, ?untyped value, *untyped args)",
-          "type": "(untyped key) { (self) -> untyped } -> untyped | (untyped key, ::Enumerable[bot], *untyped) { (untyped) -> untyped } -> untyped | [A, B] (untyped key, ::Enumerable[[A, B]], *untyped) { ([A, B]) -> untyped } -> untyped | (untyped key, ::Enumerable[::Array[untyped]], *untyped) { (untyped) -> untyped } -> untyped | [T] (untyped key, ::Enumerable[T], *untyped) { (T) -> untyped } -> untyped | (untyped key, *untyped, **untyped) ?{ (untyped) -> untyped } -> untyped",
+          "type": "(untyped key) { (self) -> untyped } -> untyped | (untyped key, ::Enumerable[untyped] & ::_Each[bot], *untyped) { (untyped) -> untyped } -> untyped | [A, B] (untyped key, ::Enumerable[untyped] & ::_Each[[A, B]], *untyped) { ([A, B]) -> untyped } -> untyped | (untyped key, ::Enumerable[untyped] & ::_Each[::Array[untyped]], *untyped) { (untyped) -> untyped } -> untyped | [T] (untyped key, ::Enumerable[untyped] & ::_Each[T], *untyped) { (T) -> untyped } -> untyped | (untyped key, *untyped, **untyped) ?{ (untyped) -> untyped } -> untyped",
           "defined_by": null,
           "statement": null,
           "reads": null,
@@ -349,6 +351,7 @@
           "kept_names": [
             "_set",
             "_array",
+            "map",
             "set!",
             "array!"
           ]
@@ -434,7 +437,7 @@
           "gem": "jbuilder",
           "path": "lib/jbuilder/jbuilder_template.rb",
           "shape": "(?untyped collection, *untyped args)",
-          "type": "(::Enumerable[bot], *untyped) { (untyped) -> untyped } -> untyped | [A, B] (::Enumerable[[A, B]], *untyped) { ([A, B]) -> untyped } -> untyped | (::Enumerable[::Array[untyped]], *untyped) { (untyped) -> untyped } -> untyped | [T] (::Enumerable[T], *untyped) { (T) -> untyped } -> untyped | (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped",
+          "type": "(::Enumerable[untyped] & ::_Each[bot], *untyped) { (untyped) -> untyped } -> untyped | [A, B] (::Enumerable[untyped] & ::_Each[[A, B]], *untyped) { ([A, B]) -> untyped } -> untyped | (::Enumerable[untyped] & ::_Each[::Array[untyped]], *untyped) { (untyped) -> untyped } -> untyped | [T] (::Enumerable[untyped] & ::_Each[T], *untyped) { (T) -> untyped } -> untyped | (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped",
           "defined_by": null,
           "statement": null,
           "reads": null,
@@ -460,6 +463,7 @@
           "kept_names": [
             "_set",
             "_array",
+            "map",
             "set!",
             "array!"
           ]
@@ -587,7 +591,7 @@
           "gem": "jbuilder",
           "path": "lib/jbuilder/jbuilder_template.rb",
           "shape": "(untyped name, ?untyped object, *untyped args)",
-          "type": "(untyped key) { (self) -> untyped } -> untyped | (untyped key, ::Enumerable[bot], *untyped) { (untyped) -> untyped } -> untyped | [A, B] (untyped key, ::Enumerable[[A, B]], *untyped) { ([A, B]) -> untyped } -> untyped | (untyped key, ::Enumerable[::Array[untyped]], *untyped) { (untyped) -> untyped } -> untyped | [T] (untyped key, ::Enumerable[T], *untyped) { (T) -> untyped } -> untyped | (untyped key, *untyped, **untyped) ?{ (untyped) -> untyped } -> untyped",
+          "type": "(untyped key) { (self) -> untyped } -> untyped | (untyped key, ::Enumerable[untyped] & ::_Each[bot], *untyped) { (untyped) -> untyped } -> untyped | [A, B] (untyped key, ::Enumerable[untyped] & ::_Each[[A, B]], *untyped) { ([A, B]) -> untyped } -> untyped | (untyped key, ::Enumerable[untyped] & ::_Each[::Array[untyped]], *untyped) { (untyped) -> untyped } -> untyped | [T] (untyped key, ::Enumerable[untyped] & ::_Each[T], *untyped) { (T) -> untyped } -> untyped | (untyped key, *untyped, **untyped) ?{ (untyped) -> untyped } -> untyped",
           "defined_by": null,
           "statement": null,
           "reads": null,
@@ -618,6 +622,7 @@
           "kept_names": [
             "_set",
             "_array",
+            "map",
             "set!",
             "array!"
           ]
@@ -754,7 +759,7 @@
         {
           "owner": "Jbuilder",
           "name": "%{accessor}",
-          "type": "() { (self) -> untyped } -> untyped | (::Enumerable[bot], *untyped) { (untyped) -> untyped } -> untyped | [A, B] (::Enumerable[[A, B]], *untyped) { ([A, B]) -> untyped } -> untyped | (::Enumerable[::Array[untyped]], *untyped) { (untyped) -> untyped } -> untyped | [T] (::Enumerable[T], *untyped) { (T) -> untyped } -> untyped | (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped",
+          "type": "() { (self) -> untyped } -> untyped | (::Enumerable[untyped] & ::_Each[bot], *untyped) { (untyped) -> untyped } -> untyped | [A, B] (::Enumerable[untyped] & ::_Each[[A, B]], *untyped) { ([A, B]) -> untyped } -> untyped | (::Enumerable[untyped] & ::_Each[::Array[untyped]], *untyped) { (untyped) -> untyped } -> untyped | [T] (::Enumerable[untyped] & ::_Each[T], *untyped) { (T) -> untyped } -> untyped | (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped",
           "answered_by": "Jbuilder#method_missing",
           "enabled_by": null,
           "reads": null,

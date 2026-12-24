@@ -58,10 +58,11 @@ module Contracts
     # pair apart for `|name, price|` only where the form itself writes the
     # pair, so a Hash has a form of its own, and a list of other Arrays says
     # nothing of what it holds. A list that may be nil reaches the last form
-    # of a call, which says nothing either.
-    ELEMENTS = {
-      "" => ["::Enumerable[bot]", "untyped"], "[A, B] " => ["::Enumerable[[A, B]]", "[A, B]"], " " => ["::Enumerable[::Array[untyped]]", "untyped"], "[T] " => ["::Enumerable[T]", "T"]
-    }.freeze
+    # of a call, which says nothing either. The elements are read from `each`:
+    # a model's relation is an Enumerable of its model, and by its superclass
+    # one of untyped too, which would fit the first form.
+    ELEMENTS = { "" => ["bot", "untyped"], "[A, B] " => ["[A, B]", "[A, B]"], " " => ["::Array[untyped]", "untyped"], "[T] " => ["T", "T"] }
+      .transform_values { |of, element| ["::Enumerable[untyped] & ::_Each[#{of}]", element] }.freeze
     each_of = ->(first) { ELEMENTS.map { |names, (list, element)| "#{names.lstrip}(#{first}#{list}, *untyped) { (#{element}) -> untyped } -> untyped" }.join(" | ") }
     KEY = "() { (self) -> untyped } -> untyped | #{each_of.("")} | #{REST}"
     LIST = "#{each_of.("")} | #{REST}"
@@ -74,8 +75,9 @@ module Contracts
     WHOLE = ["#{TEMPLATE}#array!", *ARRAY].freeze
     PAIR = ["#{BASE}#set!", "#{BASE}#_set", "#{BASE}#_merge_block", *WHOLE].freeze
     # A name that a version lacks, or that both classes define, cannot be
-    # asked of one of them alone: no text of the app may define it.
-    KEPT = %w[_set _array set! array!].freeze
+    # asked of one of them alone: no text of the app may define it. Nor may
+    # one define `map`, which a list of any class may answer with its own.
+    KEPT = %w[_set _array map set! array!].freeze
 
     gives "#{BASE}#array!", LIST, by: ARRAY, calls: STEPS, kept_names: KEPT
     gives "#{BASE}#call", LIST, by: ["#{BASE}#call", *WHOLE], calls: STEPS, kept_names: KEPT
@@ -113,7 +115,11 @@ module Contracts
     end
 
     def self.examples(probe, _report)
-      probe.with(ruby: "", rbs: "class JsonPage\n  def lines: #{KEY}\n  def array!: #{LIST}\n  def set!: #{SET}\nend\n")
+      # A model's relation, as the signatures write one.
+      relation = "class AnyRows\n  include ::Enumerable[untyped]\n  def each: (*untyped, **untyped) ?{ (?) -> untyped } -> untyped\nend\nclass NameRows < AnyRows\n  include ::Enumerable[::String]\n  def each: () { (::String) -> void } -> untyped | () -> ::Enumerator[::String, untyped]\nend\n"
+      probe.with(ruby: "", rbs: "class JsonPage\n  def lines: #{KEY}\n  def array!: #{LIST}\n  def set!: #{SET}\nend\n#{relation}")
+      probe.refuses "json.array!(names) { |name| name.any_name }", json: "::JsonPage", names: "::NameRows", because: "Ruby::NoMethod"
+      probe.refuses "json.array!(rows) { |row| row.upcase }", json: "::JsonPage", rows: "::AnyRows", because: "Sigfactory::UntypedCall"
       probe.accepts "json.lines { |page| page.set!(:tea, 1) }", json: "::JsonPage", as: "untyped"
       probe.accepts "json.lines(names) { |name| name.upcase }", json: "::JsonPage", names: "::Array[::String]", as: "untyped"
       probe.accepts "json.array!(prices) { |name, price| name.upcase + price.to_s }", json: "::JsonPage", prices: "::Hash[::String, ::Integer]", as: "untyped"
