@@ -2149,9 +2149,11 @@ module Sigfactory
       # is given as a helper module that views alone mix in: a contract's, or a
       # named route's, after the module of the library that has it. nil where
       # another method may answer first, which ahead says (answering_first).
+      # routes holds the named routes whose names no text defines.
       # @rbs ahead: ^(String, bool, String, Set[[String, bool]]?, ?bool) -> String?
-      # : (^(String, bool, String, Set[[String, bool]]?, ?bool) -> String?) -> ^(String, String) -> [String, String]?
-      def views_inheriting: (^(String, bool, String, Set[[ String, bool ]]?, ?bool) -> String?) -> ^(String, String) -> [ String, String ]?
+      # @rbs routes: Array[String]
+      # : (^(String, bool, String, Set[[String, bool]]?, ?bool) -> String?, ?routes: Array[String]) -> ^(String, String) -> [String, String]?
+      def views_inheriting: (^(String, bool, String, Set[[ String, bool ]]?, ?bool) -> String?, ?routes: Array[String]) -> ^(String, String) -> [ String, String ]?
 
       # The shapes of a method that hands its arguments to a library's method
       # whose result depends on them, as `tag` gives a builder with none and an
