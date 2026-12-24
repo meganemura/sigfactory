@@ -274,7 +274,8 @@ module Sigfactory
     # interfaces those of Interfaces, made after the last round for the
     # parameters that have none, and blocks what the blocks of the methods
     # take (BlockTypes), and answers the methods whose result their argument
-    # decides (ArgumentAnswers), made last.
+    # decides (ArgumentAnswers), made last. library holds the methods of
+    # libraries that no signature types and whose own bodies do (Reading).
     class Decisions < Data
       attr_reader methods(): Array[Decision]
 
@@ -288,12 +289,14 @@ module Sigfactory
 
       attr_reader answers(): Array[ArgumentAnswers::Row]
 
-      def self.new: (Array[Decision] methods, Array[Variable] variables, Array[Parameters::Decision] parameters, Array[Interfaces::Decision] interfaces, Array[Block] blocks, Array[ArgumentAnswers::Row] answers) -> instance
-                  | (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], interfaces: Array[Interfaces::Decision], blocks: Array[Block], answers: Array[ArgumentAnswers::Row]) -> instance
+      attr_reader library(): Array[Decision]
 
-      def self.members: () -> [ :methods, :variables, :parameters, :interfaces, :blocks, :answers ]
+      def self.new: (Array[Decision] methods, Array[Variable] variables, Array[Parameters::Decision] parameters, Array[Interfaces::Decision] interfaces, Array[Block] blocks, Array[ArgumentAnswers::Row] answers, Array[Decision] library) -> instance
+                  | (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], interfaces: Array[Interfaces::Decision], blocks: Array[Block], answers: Array[ArgumentAnswers::Row], library: Array[Decision]) -> instance
 
-      def members: () -> [ :methods, :variables, :parameters, :interfaces, :blocks, :answers ]
+      def self.members: () -> [ :methods, :variables, :parameters, :interfaces, :blocks, :answers, :library ]
+
+      def members: () -> [ :methods, :variables, :parameters, :interfaces, :blocks, :answers, :library ]
     end
 
     class Decisions
@@ -303,8 +306,9 @@ module Sigfactory
       # @rbs interfaces: Array[Interfaces::Decision]
       # @rbs blocks: Array[Block]
       # @rbs answers: Array[ArgumentAnswers::Row]
-      # : (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision], ?blocks: Array[Block], ?answers: Array[ArgumentAnswers::Row]) -> void
-      def initialize: (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision], ?blocks: Array[Block], ?answers: Array[ArgumentAnswers::Row]) -> void
+      # @rbs library: Array[Decision]
+      # : (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision], ?blocks: Array[Block], ?answers: Array[ArgumentAnswers::Row], ?library: Array[Decision]) -> void
+      def initialize: (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision], ?blocks: Array[Block], ?answers: Array[ArgumentAnswers::Row], ?library: Array[Decision]) -> void
     end
 
     NONE: Decisions

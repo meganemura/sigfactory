@@ -1681,6 +1681,12 @@ module Sigfactory
       # : (String, Facts::Method) -> String?
       def block_type: (String, Facts::Method) -> String?
 
+      # The public methods of the libraries that the texts name and that no
+      # signature and no contract types.
+      # @rbs words: Set[String]
+      # : (Set[String]) -> Array[[String, Facts::Method]]
+      def untyped_of_libraries: (Set[String]) -> Array[[ String, Facts::Method ]]
+
       # The result type the checker's answers give the method of the class
       # or module named, or nil where it stays untyped.
       # @rbs owner: String

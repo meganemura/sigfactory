@@ -1,0 +1,148 @@
+# Generated from lib/sigfactory/reading/values.rb with RBS::Inline
+
+module Sigfactory
+  module Reading
+    # A value that the reading does not know, with the first reason. It takes
+    # in every value that meets it.
+    class Unknown < Data
+      attr_reader why(): String
+
+      def self.new: (String why) -> instance
+                  | (why: String) -> instance
+
+      def self.members: () -> [ :why ]
+
+      def members: () -> [ :why ]
+    end
+
+    # One class that a value may be of. Where `itself` holds, the value is
+    # that class or module and no object of it; where `exact` holds, it is of
+    # no class below.
+    class Atom < Data
+      attr_reader itself(): bool
+
+      attr_reader name(): String
+
+      attr_reader exact(): bool
+
+      def self.new: (bool itself, String name, bool exact) -> instance
+                  | (itself: bool, name: String, exact: bool) -> instance
+
+      def self.members: () -> [ :itself, :name, :exact ]
+
+      def members: () -> [ :itself, :name, :exact ]
+    end
+
+    # Where Ruby finds a method: the class or module that defines it, on
+    # which side, and the place of its text (0 for one with no text).
+    class Entry < Data
+      attr_reader owner(): String
+
+      attr_reader itself(): bool
+
+      attr_reader name(): Symbol
+
+      attr_reader place(): [ String, Integer, Symbol ] | Integer
+
+      def self.new: (String owner, bool itself, Symbol name, [ String, Integer, Symbol ] | Integer place) -> instance
+                  | (owner: String, itself: bool, name: Symbol, place: [ String, Integer, Symbol ] | Integer) -> instance
+
+      def self.members: () -> [ :owner, :itself, :name, :place ]
+
+      def members: () -> [ :owner, :itself, :name, :place ]
+    end
+
+    # A block that a call gives, with what it returns. A call that gives none
+    # has nil in its place, and one that may give one has :any.
+    class Block < Data
+      attr_reader value(): Unknown | Set[Atom]
+
+      def self.new: (Unknown | Set[Atom] value) -> instance
+                  | (value: Unknown | Set[Atom]) -> instance
+
+      def self.members: () -> [ :value ]
+
+      def members: () -> [ :value ]
+    end
+
+    # What a call passes: the positional values, and the keywords by name,
+    # nil where some keyword is not known. A call of which nothing is known
+    # has nil in its place.
+    class Given < Data
+      attr_reader positional(): Array[Unknown | Set[Atom]]
+
+      attr_reader keywords(): Hash[Symbol, Unknown | Set[Atom]]?
+
+      def self.new: (Array[Unknown | Set[Atom]] positional, Hash[Symbol, Unknown | Set[Atom]]? keywords) -> instance
+                  | (positional: Array[Unknown | Set[Atom]], keywords: Hash[Symbol, Unknown | Set[Atom]]?) -> instance
+
+      def self.members: () -> [ :positional, :keywords ]
+
+      def members: () -> [ :positional, :keywords ]
+    end
+
+    # Pure: the values a reading works with, each a set of the classes it may
+    # be of, or unknown. The empty set is the value of code that gives none.
+    # It knows no Prism, no RBS, and no files.
+    module Values
+      NONE: Set[Atom]
+
+      # Every object is one of these, so they say nothing of a class.
+      ROOTS: Array[String]
+
+      FALSY: Array[String]
+
+      # @rbs name: String
+      # @rbs exact: bool
+      # : (String, ?exact: bool) -> Set[Atom]
+      def self.one: (String, ?exact: bool) -> Set[Atom]
+
+      NIL: Set[Atom]
+
+      TRUE: Set[Atom]
+
+      FALSE: Set[Atom]
+
+      BOOL: Set[Atom]
+
+      # What an unknown value is where a test says that it does not hold.
+      NOT: Set[Atom]
+
+      # @rbs why: String
+      # : (String) -> Unknown
+      def self.unknown: (String) -> Unknown
+
+      # @rbs one: Unknown | Set[Atom]
+      # @rbs other: Unknown | Set[Atom]
+      # : (Unknown | Set[Atom], Unknown | Set[Atom]) -> (Unknown | Set[Atom])
+      def self.join: (Unknown | Set[Atom], Unknown | Set[Atom]) -> (Unknown | Set[Atom])
+
+      # Whether the value is more than it was, where a reason counts for none.
+      # @rbs now: Unknown | Set[Atom]
+      # @rbs before: Unknown | Set[Atom]
+      # : (Unknown | Set[Atom], Unknown | Set[Atom]) -> bool
+      def self.moved?: (Unknown | Set[Atom], Unknown | Set[Atom]) -> bool
+
+      # @rbs atom: Atom
+      # @rbs names: Array[String]
+      # : (Atom, Array[String]) -> bool
+      def self.object_of?: (Atom, Array[String]) -> bool
+
+      # @rbs value: Unknown | Set[Atom]
+      # : (Unknown | Set[Atom]) -> (Unknown | Set[Atom])
+      def self.truthy: (Unknown | Set[Atom]) -> (Unknown | Set[Atom])
+
+      # @rbs value: Unknown | Set[Atom]
+      # : (Unknown | Set[Atom]) -> Set[Atom]
+      def self.falsy: (Unknown | Set[Atom]) -> Set[Atom]
+
+      # @rbs value: Set[Atom]
+      # : (Set[Atom]) -> bool
+      def self.nilable?: (Set[Atom]) -> bool
+
+      # @rbs value: Set[Atom]
+      # : (Set[Atom]) -> Set[Atom]
+      def self.some: (Set[Atom]) -> Set[Atom]
+    end
+  end
+end

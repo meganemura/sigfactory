@@ -6,6 +6,7 @@ require "pathname"
 require "ripper"
 require "yaml"
 require_relative "inputs"
+require "fileutils"
 require_relative "booted/recorders"
 require_relative "booted/schema_file"
 require_relative "booted/handed_locals"
@@ -431,6 +432,11 @@ def self.check_scripts = @check_scripts
       # load the owner, and the rest describes the app as it was booted.
       facts[:bodies] = bodies(asked["bodies"], root)
       facts[:typed_methods] = typed_methods(filled(asked["typed_methods"], expansions), root)
+      if asked["lookup"]
+        require_relative "booted/lookup"
+        FileUtils.mkdir_p(File.dirname(asked["lookup"]))
+        Lookup.write(asked["lookup"])
+      end
       # Last: it loads library code the boot did not, which may add to
       # Ruby's own classes, as rspec-expectations adds `should`.
       # A name the checked code writes can answer by now, as a library

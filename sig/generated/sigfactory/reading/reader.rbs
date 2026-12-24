@@ -1,0 +1,212 @@
+# Generated from lib/sigfactory/reading/reader.rb with RBS::Inline
+
+module Sigfactory
+  module Reading
+    # What a method gives and what an instance variable holds, read from the
+    # texts that the booted app runs, its libraries' included.
+    #
+    # A call goes to every method that a class of its receiver, or one below
+    # it, answers with; the answer is all that their bodies give. The bodies
+    # are read again until no value grows, so a method that calls itself needs
+    # no rule. Whatever the texts do not show is unknown, and so is all that
+    # it reaches: nothing is dropped as code that no run comes to.
+    class Reader
+      # More bodies than these at one call, or in one answer, are not read.
+      BODIES: Integer
+
+      READINGS: Integer
+
+      ROUNDS: Integer
+
+      SENDS: Array[Symbol]
+
+      # Calls whose block may run on another object, or later.
+      REBINDS: Array[Symbol]
+
+      # The bodies of the last answer.
+      attr_reader used: Set[Entry]
+
+      attr_reader classes: Classes
+
+      attr_reader signed: Signed
+
+      @classes: Classes
+
+      @signed: Signed
+
+      @sources: Sources
+
+      @writes: Writes
+
+      @held: Set[[ String, bool, Symbol ]]
+
+      @held_variables: Set[[ String, Symbol ]]
+
+      @replaced: ^(Entry) -> bool
+
+      @standard: String
+
+      @bodies: Hash[untyped, Body]
+
+      @seen: Set[untyped]
+
+      # the bodies that are being read
+      @open: Set[untyped]
+
+      @used: Set[Entry]
+
+      @written: Hash[Prism::Node, Unknown | Set[Atom]]
+
+      @moved: bool
+
+      # @rbs classes: Classes
+      # @rbs signed: Signed
+      # @rbs sources: Sources
+      # @rbs writes: Writes
+      # @rbs held: Set[[String, bool, Symbol]] -- the methods whose body another rule does not trust
+      # @rbs held_variables: Set[[String, Symbol]]
+      # @rbs standard: String -- the folder of Ruby's own library
+      # @rbs &replaced: (Entry) -> bool -- whether code of the app may put another method in its place
+      # : (Classes, Signed, Sources, Writes, ?held: Set[[String, bool, Symbol]], ?held_variables: Set[[String, Symbol]], ?standard: String) { (Entry) -> bool } -> void
+      def initialize: (Classes, Signed, Sources, Writes, ?held: Set[[ String, bool, Symbol ]], ?held_variables: Set[[ String, Symbol ]], ?standard: String) { (Entry) -> bool } -> void
+
+      # What the method gives on an object of the class, or on the class
+      # itself, whatever it is called with.
+      # @rbs owner: String
+      # @rbs itself: bool
+      # @rbs name: Symbol
+      # @rbs given: Given?
+      # : (String, bool, Symbol, ?given: Given?) -> (Unknown | Set[Atom])
+      def result: (String, bool, Symbol, ?given: Given?) -> (Unknown | Set[Atom])
+
+      # What a variable of the class's objects holds.
+      # @rbs owner: String
+      # @rbs name: Symbol
+      # : (String, Symbol) -> (Unknown | Set[Atom])
+      def variable: (String, Symbol) -> (Unknown | Set[Atom])
+
+      # @rbs &: () -> (Unknown | Set[Atom])
+      # : () { () -> (Unknown | Set[Atom]) } -> (Unknown | Set[Atom])
+      def settle: () { () -> (Unknown | Set[Atom]) } -> (Unknown | Set[Atom])
+
+      # : () -> void
+      def forget: () -> void
+
+      # Says that a value grew, so that the bodies are read once more.
+      # : () -> void
+      def move: () -> void
+
+      # The value of a call on a receiver.
+      # @rbs on: Unknown | Set[Atom]
+      # @rbs name: Symbol
+      # @rbs given: Given?
+      # @rbs block: Block | :any | nil
+      # @rbs after: String?
+      # : (Unknown | Set[Atom], Symbol, Given?, (Block | :any)?, ?after: String?) -> (Unknown | Set[Atom])
+      def call: (Unknown | Set[Atom], Symbol, Given?, (Block | :any)?, ?after: String?) -> (Unknown | Set[Atom])
+
+      # The methods that a call may reach, each with the receivers it runs on.
+      # @rbs on: Set[Atom]
+      # @rbs name: Symbol
+      # @rbs after: String?
+      # : (Set[Atom], Symbol, String?) -> (Unknown | Hash[Entry, Set[Atom]])
+      def reached: (Set[Atom], Symbol, String?) -> (Unknown | Hash[Entry, Set[Atom]])
+
+      # @rbs entry: Entry
+      # @rbs on: Set[Atom]
+      # @rbs given: Given?
+      # @rbs block: Block | :any | nil
+      # : (Entry, Set[Atom], Given?, (Block | :any)?) -> (Unknown | Set[Atom])
+      def run: (Entry, Set[Atom], Given?, (Block | :any)?) -> (Unknown | Set[Atom])
+
+      # Whether the method has a text that shows what it does.
+      # @rbs entry: Entry
+      # : (Entry) -> bool
+      def textual?: (Entry) -> bool
+
+      # @rbs entry: Entry
+      # : (Entry) -> bool
+      def standard?: (Entry) -> bool
+
+      # The objects that `new` makes: of each class below too.
+      # @rbs on: Set[Atom]
+      # : (Set[Atom]) -> (Unknown | Set[Atom])
+      def made: (Set[Atom]) -> (Unknown | Set[Atom])
+
+      # @rbs on: Set[Atom]
+      # : (Set[Atom]) -> Set[Atom]
+      def classes_of: (Set[Atom]) -> Set[Atom]
+
+      # The value that the text of a method gives.
+      # @rbs entry: Entry
+      # @rbs on: Set[Atom]
+      # @rbs given: Given?
+      # @rbs block: Block | :any | nil
+      # : (Entry, Set[Atom], Given?, (Block | :any)?) -> (Unknown | Set[Atom])
+      def read: (Entry, Set[Atom], Given?, (Block | :any)?) -> (Unknown | Set[Atom])
+
+      # @rbs found: Sources::Forwards
+      # @rbs on: Set[Atom]
+      # @rbs name: Symbol
+      # @rbs given: Given?
+      # @rbs block: Block | :any | nil
+      # : (Sources::Forwards, Set[Atom], Symbol, Given?, (Block | :any)?) -> (Unknown | Set[Atom])
+      def forwarded: (Sources::Forwards, Set[Atom], Symbol, Given?, (Block | :any)?) -> (Unknown | Set[Atom])
+
+      # What a variable of the objects holds: every write of the name that
+      # may land on them, and nil where one may be read before.
+      # @rbs name: Symbol
+      # @rbs on: Set[Atom]
+      # : (Symbol, Set[Atom]) -> (Unknown | Set[Atom])
+      def held: (Symbol, Set[Atom]) -> (Unknown | Set[Atom])
+
+      # The value that one site writes.
+      # @rbs name: Symbol
+      # @rbs site: Writes::Site
+      # : (Symbol, Writes::Site) -> (Unknown | Set[Atom])
+      def written: (Symbol, Writes::Site) -> (Unknown | Set[Atom])
+
+      # Keeps what a write of a variable gave.
+      # @rbs node: Prism::Node
+      # @rbs value: Unknown | Set[Atom]
+      # : (Prism::Node, Unknown | Set[Atom]) -> void
+      def write: (Prism::Node, Unknown | Set[Atom]) -> void
+
+      # Whether every initialize of the class surely writes the variable
+      # before any code can see the object.
+      # @rbs owner: String
+      # @rbs name: Symbol
+      # : (String, Symbol) -> bool
+      def born?: (String, Symbol) -> bool
+
+      # Whether the code may run something that sees the object.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> bool
+      def shows_self?: (Prism::Node) -> bool
+
+      # Whether every method that the call may reach runs its block with the
+      # self it was written with: Ruby's own by its signature, and one whose
+      # body only runs it.
+      # @rbs on: Unknown | Set[Atom]
+      # @rbs name: Symbol
+      # @rbs depth: Integer
+      # : (Unknown | Set[Atom], Symbol, ?Integer) -> bool
+      def keeps_self?: (Unknown | Set[Atom], Symbol, ?Integer) -> bool
+
+      # Whether the def does nothing with its block but run it: by yield, by
+      # call, or by handing it to such a method of its own.
+      # @rbs node: Prism::DefNode
+      # @rbs on: Set[Atom]
+      # @rbs depth: Integer
+      # : (Prism::DefNode, Set[Atom], Integer) -> bool
+      def only_yields?: (Prism::DefNode, Set[Atom], Integer) -> bool
+
+      # What a constant holds: a class or a module, or what the app's
+      # signatures say of it.
+      # @rbs written: String
+      # @rbs nesting: Array[String]
+      # : (String, Array[String]) -> (Unknown | Set[Atom])
+      def constant: (String, Array[String]) -> (Unknown | Set[Atom])
+    end
+  end
+end

@@ -1701,7 +1701,7 @@ module Sigfactory
         @guard_types = {} #: Hash[String, String]
         guarded(standing, merged.typed_methods)
         unfilled(contracts, expansions)
-        @results = decisions.methods.to_h { [[_1.owner, _1.singleton, _1.name], _1] } #: Hash[[String, bool, String], Results::Decision]
+        @results = (decisions.library + decisions.methods).to_h { [[_1.owner, _1.singleton, _1.name], _1] } #: Hash[[String, bool, String], Results::Decision]
         @variables = decisions.variables.group_by(&:owner) #: Hash[String, Array[Results::Variable]]
         @parameters = {} #: Hash[[String, String], Hash[String, String]]
         needs = decisions.interfaces.to_h { [[_1.owner, _1.method, _1.parameter], _1] } #: Hash[[String, String, String], Interfaces::Decision]
@@ -1752,7 +1752,7 @@ module Sigfactory
       #: (Results::Decisions, ?hypotheses: Array[String]) -> Hash[String, String]
       def files_for(decisions, hypotheses: [])
         @hypotheses = hypotheses
-        @results = decisions.methods.to_h { [[_1.owner, _1.singleton, _1.name], _1] }
+        @results = (decisions.library + decisions.methods).to_h { [[_1.owner, _1.singleton, _1.name], _1] }
         @variables = decisions.variables.group_by(&:owner)
         @parameters = {}
         decisions.parameters.each do |decision|
@@ -2676,6 +2676,22 @@ module Sigfactory
       def block_type(owner, method)
         types = @blocks.fetch(["::#{owner.delete_prefix("::")}", method.singleton, method.name], nil)
         types && BlockTypes.block(types)
+      end
+
+      # The public methods of the libraries that the texts name and that no
+      # signature and no contract types.
+      # @rbs words: Set[String]
+      #: (Set[String]) -> Array[[String, Facts::Method]]
+      def untyped_of_libraries(words)
+        @library.each_value.flat_map do |held|
+          owner = held.namespace.name
+          held.namespace.defined_methods.filter_map do |method|
+            next if method.visibility != "public" || !words.include?(method.name) || method.name == "initialize" || method.name.match?(/\A\w+=\z/)
+            next if held.app_method?(method.singleton, method.name) || @declared.answers?(owner, method.singleton ? :singleton : :instance, method.name) || contract_type(owner, method)
+
+            [owner, method] #: [String, Facts::Method]
+          end
+        end
       end
 
       # The result type the checker's answers give the method of the class
