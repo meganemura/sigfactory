@@ -18,3 +18,9 @@ Forms run against the head `5f9fc4cca` (rules 1 to 11 of its branch) and, where 
 2. **A macro held to the classes that have it, where a class gets it unseen.** `MacroCrate.class_eval("include MacroPriced; ...")` includes the concern in a string, and `MacroBox.method(:priced).unbind.bind_call(MacroCrate, name)` runs the macro on a class without it. A text with either (code in a string that mixes in, `bind` or `bind_call`) should let the macro count for every class.
 3. **The path of a template may change after its one write.** `path = "config/tpl.yml"; path << ".erb"`, `sub!`, and `replace` change the string in place, and `config/../tmp/tpl.yml` leads to a folder whose files are not read. The path should be read only where the local goes to nothing but the read, and be made plain before its first folder is asked.
 4. Notes: `OwnLoads` asks the class above by its last name alone, so `Import < ActiveRecord::Base` takes the `load` of the app's own `Shop::Base` for its own. A `load` that a `send(:remove_method, :load)` takes away still counts.
+
+## The next heads
+
+At 9658967b8, `settled_name_cases.rb`, `late_bound`, `late_class_eval_text`, `yml_added`, `yml_dots`, and `yml_replaced` give no wrong type: the three causes are closed.
+
+At 18ed7767f, `sent_mixer_cases.rb` is untyped as a whole, the right form too, since a plain project never takes a module mixed into an unnamed value by its names. `sent_mixer_shop_cases.rb` asks the same in the booted Shop. Its values were checked in Ruby. Only `sm_right`, `sm_right_place`, and `sm_right_concern` were run; the rest, from `sm_hook` on, is left to run.
