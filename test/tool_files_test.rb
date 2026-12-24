@@ -13,8 +13,8 @@ class ToolFilesTest < Minitest::Test
 
   def test_a_file_of_settings_is_no_code
     assert_equal [".npmrc"], apart(".npmrc" => "# wait a week\nmin-release-age=3\n\n[scope]\nregistry=https://npm.example/\n")
-    assert_empty apart("setup" => "name=send(which)\n")
-    assert_empty apart("setup" => "name=other\nreset!\n")
+    assert_empty apart("bin/setup" => "name=send(which)\n")
+    assert_empty apart("bin/setup" => "name=other\nreset!\n")
     assert_empty apart("lib/setup.rb" => "limit=3\n")
   end
 
@@ -52,6 +52,24 @@ class ToolFilesTest < Minitest::Test
     assert_equal example.keys, apart(example)
     assert_empty apart(example.merge("lib/tasks/backup.rake" => "load 'doc/examples/backup.rb'\n"))
     assert_empty apart(example.merge("lib/tasks/backup.rake" => "Dir['doc/examples/*'].each { load _1 }\n"))
+  end
+
+  def test_a_file_at_the_root_that_another_tool_reads_counts_once_a_text_names_it
+    files = { "Aptfile" => "graphviz\nlibvips\n", "Steepfile" => "target(:app) { check 'app' }\n" }
+    assert_equal files.keys, apart(files)
+    assert_equal files.keys, apart(files.merge("bin/setup" => "# reads the Aptfile\nputs 1\n"))
+    assert_equal %w[Steepfile], apart(files.merge("bin/setup" => "load 'Aptfile'\n"))
+    assert_equal %w[Aptfile], apart(files.merge("lib/check.rb" => "Object.class_eval(Rails.root.join('Steepfile').read)\n"))
+    assert_empty apart(files.merge("lib/check.rb" => "Dir['*'].each { load _1 }\n"))
+    assert_empty apart("Rakefile" => "task(:go) { send(name) }\n", ".irbrc" => "send(name)\n", "perf.rb" => "send(name)\n", "config.ru" => "run Shop\n", "tidy" => "#!/usr/bin/env ruby\nsend(name)\n")
+    assert_empty apart("Guardfile" => "require './config/environment'\n")
+  end
+
+  def test_a_gem_of_the_lock_under_vendor_is_no_text_of_the_app
+    files = { "vendor/gems/pack-1.0/lib/pack.rb" => "send(name)\n", "vendor/late.rb" => "send(name)\n", "engines/pay/lib/pay.rb" => "send(name)\n" }
+    lock = "PATH\n  remote: vendor/gems/pack-1.0\n  specs:\n    pack (1.0)\n\nPATH\n  remote: engines/pay\n  specs:\n    pay (1.0)\n"
+    assert_equal files.keys.first(1), Sigfactory::ToolFiles.of(files, lock:).to_a
+    assert_empty Sigfactory::ToolFiles.of(files, lock: "GEM\n  remote: vendor/gems/pack-1.0\n")
   end
 
   private

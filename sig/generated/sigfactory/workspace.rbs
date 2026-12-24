@@ -77,6 +77,8 @@ module Sigfactory
 
     @other_texts: Hash[String, String]?
 
+    @code_texts: [ Hash[String, String], Set[String] ]?
+
     @evaluations: Hash[String, Array[String]]
 
     @renamed: Renamed?
@@ -248,6 +250,19 @@ module Sigfactory
     # @rbs read: Array[String]
     # : (Array[String]) -> Hash[String, String]
     def other_texts: (Array[String]) -> Hash[String, String]
+
+    # The app's files that never run beside its code (ToolFiles).
+    # : () -> Set[String]
+    def tool_files: () -> Set[String]
+
+    # Every file of other_texts with its text as written, and the ones of
+    # them that never run beside the app.
+    # : () -> [Hash[String, String], Set[String]]
+    def code_texts: () -> [ Hash[String, String], Set[String] ]
+
+    # The text of the lock that Bundler reads in the app's folder.
+    # : () -> String?
+    def bundled: () -> String?
 
     # The files of other_texts whose code runs with the checked files. The
     # tests, scripts, and examples of a plain project run apart from what a

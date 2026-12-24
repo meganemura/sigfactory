@@ -14,6 +14,10 @@ module Sigfactory
   #   would read as code;
   # - a Gemfile, which Bundler has run before a file of the app is loaded. It
   #   counts all the same where it opens a class or holds code for later;
+  # - a file at the root with no ending of Ruby's, as an Aptfile or a
+  #   Steepfile, which another tool reads. It counts where a text names it;
+  # - a gem that the lock says lies under vendor/, which sigfactory reads as
+  #   it reads the other gems of the bundle;
   # - the files of a deploy tool, and the ones kept as documentation. The tool
   #   runs them in a process of its own, with none of the app. They count
   #   where a text outside of them names one, or where one starts the app.
@@ -33,14 +37,20 @@ module Sigfactory
     # Where a deploy tool and a reader of documentation look.
     PLACES = %r{\A(?:Capfile|config/deploy\.rb|config/deploy/.+|lib/capistrano/.+|docs?/.+)\z} #: Regexp
 
+    # The files at the root that no Ruby of the app has to name: an ending of
+    # Ruby's own, and the ones that Rake, a console, and SimpleCov look for.
+    LOOKED_FOR = /\A(?:[^\/]+\.(?:rb|rake|ru|erb|gemspec)|[Rr]akefile|\.irbrc|\.pryrc|\.byebugrc|\.simplecov)\z/ #: Regexp
+
     # What starts the app in the process of a tool.
     STARTS = %r{config/(?:environment|application|boot)\b|\bRails\.|\brails/all\b|\bBundler\.require\b} #: Regexp
 
     # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> Set[String]
-    def self.of(texts)
-      found = texts.keys.select { |path| settings?(path, texts.fetch(path)) || (path.match?(GEMFILE) && !leaves?(texts.fetch(path))) }.to_set
-      placed = texts.keys.grep(PLACES)
+    # @rbs lock: String? -- the text of the lock beside the Gemfile
+    #: (Hash[String, String], ?lock: String?) -> Set[String]
+    def self.of(texts, lock: nil)
+      gems = lock.to_s.scan(%r{^PATH\n  remote: (?:\./)?vendor/\S+$}).map { "#{_1.to_s.split(" ").last.to_s.delete_prefix("./")}/" }
+      found = texts.keys.select { |path| gems.any? { path.start_with?(_1) } || settings?(path, texts.fetch(path)) || (path.match?(GEMFILE) && !leaves?(texts.fetch(path))) }.to_set
+      placed = texts.keys.select { |path| !found.include?(path) && (path.match?(PLACES) || (!path.include?("/") && !path.match?(GEMFILE) && !path.match?(LOOKED_FOR) && !texts.fetch(path).start_with?("#!"))) }
       return found if placed.empty?
 
       others = texts.except(*placed, *found.to_a).values
@@ -109,7 +119,12 @@ module Sigfactory
     # @rbs path: String
     # @rbs text: String
     #: (String, String) -> bool
-    def self.named?(path, text) = text.include?(path.delete_suffix(".rb").delete_prefix("lib/").b)
+    def self.named?(path, text)
+      # The name of a file at the root is a word that prose holds too.
+      return text.match?(/["'\/]#{Regexp.escape(path.b)}\b/n) unless path.include?("/")
+
+      text.include?(path.delete_suffix(".rb").delete_prefix("lib/").b)
+    end
     private_class_method :named?
   end
 end

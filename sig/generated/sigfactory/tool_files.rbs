@@ -9,6 +9,10 @@ module Sigfactory
   #   would read as code;
   # - a Gemfile, which Bundler has run before a file of the app is loaded. It
   #   counts all the same where it opens a class or holds code for later;
+  # - a file at the root with no ending of Ruby's, as an Aptfile or a
+  #   Steepfile, which another tool reads. It counts where a text names it;
+  # - a gem that the lock says lies under vendor/, which sigfactory reads as
+  #   it reads the other gems of the bundle;
   # - the files of a deploy tool, and the ones kept as documentation. The tool
   #   runs them in a process of its own, with none of the app. They count
   #   where a text outside of them names one, or where one starts the app.
@@ -28,12 +32,17 @@ module Sigfactory
     # Where a deploy tool and a reader of documentation look.
     PLACES: Regexp
 
+    # The files at the root that no Ruby of the app has to name: an ending of
+    # Ruby's own, and the ones that Rake, a console, and SimpleCov look for.
+    LOOKED_FOR: Regexp
+
     # What starts the app in the process of a tool.
     STARTS: Regexp
 
     # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> Set[String]
-    def self.of: (Hash[String, String]) -> Set[String]
+    # @rbs lock: String? -- the text of the lock beside the Gemfile
+    # : (Hash[String, String], ?lock: String?) -> Set[String]
+    def self.of: (Hash[String, String], ?lock: String?) -> Set[String]
 
     # @rbs path: String
     # @rbs text: String

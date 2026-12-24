@@ -178,13 +178,15 @@ module Sigfactory
   # sits on. Steep's type check service is not a public API, so this file is
   # the one place that touches it. ScarpProject answers the same from scarp.
   class Project
-    @unsaved_at: Hash[String, Hash[Integer, String]]
+    @alias_builder: untyped
 
     @instance_of: ^(String) -> String?
 
     @self_of: ^(String) -> String?
 
     @known: ^(String) -> bool
+
+    @beside: Set[String]
 
     @scripts: bool
 
@@ -213,8 +215,6 @@ module Sigfactory
     @generic_tails: bool
 
     @plain_inference: bool
-
-    @alias_builder: untyped
 
     @unmarked: String?
 
@@ -249,6 +249,8 @@ module Sigfactory
     @widened_at: Hash[String, Hash[Integer, [ String, String ]]]
 
     @held_at: Hash[String, Hash[Integer, [ String, String ]]]
+
+    @unsaved_at: Hash[String, Hash[Integer, String]]
 
     # The diagnostics about a call's arguments. Any other diagnostic is about
     # something else, even when it sits inside the arguments.
@@ -358,10 +360,13 @@ module Sigfactory
 
     # Reads the app's other Ruby too (Project#scripts), in the same target
     # as the tests, as config/sigfactory.rb's check_scripts says. Whether it
-    # changed what the checker reads.
+    # changed what the checker reads. The files that never run beside the
+    # app (ToolFiles) are left out: a deploy script calls the names of its
+    # tool, and what it defines answers nothing in the app.
     # @rbs on: bool
-    # : (bool) -> bool
-    def checking_scripts: (bool) -> bool
+    # @rbs beside: Set[String]
+    # : (bool, ?beside: Set[String]) -> bool
+    def checking_scripts: (bool, ?beside: Set[String]) -> bool
 
     # Says which of the files that checking_tests and checking_scripts added
     # are read for the types of the app's own code alone: what they call and
@@ -575,8 +580,9 @@ module Sigfactory
     # @rbs tests: bool
     # @rbs db: bool
     # @rbs scripts: bool
-    # : (String, tests: bool, db: bool, scripts: bool) -> [String, String?]
-    def widen: (String, tests: bool, db: bool, scripts: bool) -> [ String, String? ]
+    # @rbs beside: Set[String] -- the scripts to leave out
+    # : (String, tests: bool, db: bool, scripts: bool, ?beside: Set[String]) -> [String, String?]
+    def widen: (String, tests: bool, db: bool, scripts: bool, ?beside: Set[String]) -> [ String, String? ]
 
     # Folders at the top that hold no Ruby of the app's own, or Ruby another
     # switch reads: the tests (check_tests), db/ (check_db), the signatures,

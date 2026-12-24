@@ -200,6 +200,7 @@ module Sigfactory
     # @rbs @hypotheses: Array[String]
     # @rbs @closed_world_unread: Hash[String, String]?
     # @rbs @other_texts: Hash[String, String]?
+    # @rbs @code_texts: [Hash[String, String], Set[String]]?
     # @rbs @evaluations: Hash[String, Array[String]]
     # @rbs @renamed: Renamed?
     # @rbs @kernels_raises: [[Array[String], Integer, Integer], [Array[String], Set[[String, Symbol]], Hash[String, String], bool]]?
@@ -535,6 +536,28 @@ module Sigfactory
     #: (Array[String]) -> Hash[String, String]
     def other_texts(read)
       texts = @other_texts ||= begin
+        texts, apart = code_texts
+        found = texts.except(*apart.to_a)
+        found = found.merge(InlineTemplates.texts(found))
+        renamed = Renamed.new(found, @evaluations)
+        @renamed = renamed
+        found = renamed.plain(found)
+        @loaded_blocks = LoadedBlocks.plain?(found)
+        @loaded_blocks ? LoadedBlocks.named(found) : found
+      end
+      taken = read.to_set
+      texts.reject { |path, _| taken.include?(path) }
+    end
+
+    # The app's files that never run beside its code (ToolFiles).
+    #: () -> Set[String]
+    def tool_files = code_texts.last
+
+    # Every file of other_texts with its text as written, and the ones of
+    # them that never run beside the app.
+    #: () -> [Hash[String, String], Set[String]]
+    def code_texts
+      @code_texts ||= begin
         files = Dir.glob("**/*", File::FNM_DOTMATCH, base: @root).sort.reject { %w[.git .sigfactory].include?(_1.split("/").first) || _1.match?(INSTALLED_GEMS) }
         written = files.select { File.basename(_1) == CALLS }.flat_map { copies(File.dirname(_1)) }.to_set
         gone = @replaced
@@ -552,16 +575,15 @@ module Sigfactory
           added = paths.filter_map { |path| (text = code_of(path)) && [path, text] }.to_h
           found.merge!(added)
         end
-        found = found.except(*ToolFiles.of(found).to_a)
-        found = found.merge(InlineTemplates.texts(found))
-        renamed = Renamed.new(found, @evaluations)
-        @renamed = renamed
-        found = renamed.plain(found)
-        @loaded_blocks = LoadedBlocks.plain?(found)
-        @loaded_blocks ? LoadedBlocks.named(found) : found
+        [found, ToolFiles.of(found, lock: bundled)] #: [Hash[String, String], Set[String]]
       end
-      taken = read.to_set
-      texts.reject { |path, _| taken.include?(path) }
+    end
+
+    # The text of the lock that Bundler reads in the app's folder.
+    #: () -> String?
+    def bundled
+      path = %w[Gemfile.lock gems.locked].map { File.join(@root, _1) }.find { File.file?(_1) }
+      File.read(path, encoding: "UTF-8").scrub if path
     end
 
     # The files of other_texts whose code runs with the checked files. The
@@ -602,7 +624,7 @@ module Sigfactory
     #: (String) -> void
     def replacing(folder)
       @replaced = "#{folder.delete_prefix("#{File.expand_path(@root)}/")}/"
-      @other_texts = nil
+      @other_texts = @code_texts = nil
       @renamed = nil
     end
 
@@ -4583,7 +4605,7 @@ module Sigfactory
     # Reads the app's code again when it is asked next.
     #: () -> void
     def forget_texts
-      @kernels_raises = @other_texts = @renamed = @closed_world_unread = @known_names = @all_definitions = @code_files = nil
+      @kernels_raises = @other_texts = @code_texts = @renamed = @closed_world_unread = @known_names = @all_definitions = @code_files = nil
     end
 
     # A file's text as the rounds read it.

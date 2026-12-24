@@ -411,7 +411,7 @@ module Sigfactory
       apart = facts&.test_patches&.any? || false
       tests = project.checking_tests(facts&.reads_tests? || false, apart: apart)
       db = project.checking_db(facts&.check_db || false)
-      scripts = project.checking_scripts(facts&.reads_scripts? || false)
+      scripts = project.checking_scripts(facts&.reads_scripts? || false, beside: facts&.reads_scripts? ? @workspace.tool_files : Set.new)
       project.only_reading(tests: facts&.reads_tests? && !facts.check_tests, scripts: facts&.reads_scripts? && !facts.check_scripts)
       # The signatures declare RakeFiles::MAIN only where Reflect saw what
       # Rake extends main with.
