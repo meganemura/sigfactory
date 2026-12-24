@@ -143,12 +143,12 @@ only read
 
 **Sora**: Does sigfactory write tuples and records for me?
 
-**Haru**: Not yet, for the arrays and hashes that your own code makes.
-If you turn on `infer_types`, the switch from chat 8, it writes the wide `Array[String | Integer]` for `best`, and `untyped` for `spec`.
+**Haru**: Records, yes, if you turn on `infer_types`, the switch from chat 8. For `spec` it writes the same record as we did.
+For `best` it still writes the wide `Array[String | Integer]`.
 
-**Sora**: I would like a tuple better.
+**Sora**: Does it write a record for every hash like that?
 
-**Haru**: For that, it must also make sure that nobody changes the array later. That is the trap we just saw.
+**Haru**: No. Only when it can make sure that nobody changes the hash later. That is the trap we just saw. Tuples are still on trial.
 
 **Sora**: And if it can't be sure, it writes a wide type or `untyped`. Better than a lie.
 

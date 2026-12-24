@@ -165,11 +165,10 @@ example :
 
 ## 5. The real thing
 
-**Haru**: Let's run the real sigfactory. `infer_types` is on, and we set two switches. All of them are off by default.
+**Haru**: Let's run the real sigfactory. `infer_types` is on, and so is the switch of chat 9. Both are off by default.
 
 ```
 $ SIGFACTORY_INTERFACES=1 \
-  SIGFACTORY_HANDED_ON=1 \
     bundle exec sigfactory rbs
 ```
 
@@ -180,7 +179,7 @@ def polite: (_Needs_to_s name) -> …
 
 **Sora**: `start` takes a `String`. `polite` takes "something that has `to_s`".
 
-**Haru**: Now write `start(7)` and `polite(7)`, and run `check` with the same switches.
+**Haru**: Now write `start(7)` and `polite(7)`, and run `check` in the same way.
 
 ```
 app/services/desk.rb:4:21: [error]
