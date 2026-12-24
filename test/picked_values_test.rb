@@ -42,6 +42,7 @@ class PickedValuesTest < Minitest::Test
     read = Sigfactory::PickedValues.written("[a, b].min + [a, b].sample", NAMES, rounds: true)
     assert_equal "[a, b].mi_ + [a, b].sa_   ", read
     assert_equal "[a, b].min + [a, b].sample", Sigfactory::PickedValues.unwritten(read)
+    assert_equal "[a, b].last", Sigfactory::PickedValues.unwritten("[a, b].la_")
     NAMES.each { assert_operator Sigfactory::PickedValues::ELEMENTS.fetch(_1).length, :<=, _1.length }
   end
 

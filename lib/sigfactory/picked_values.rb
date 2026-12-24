@@ -33,7 +33,7 @@ module Sigfactory
     # so a reason can say the pick as the app wrote it.
     ELEMENTS = { min: "mi_", max: "ma_", first: "fi_", last: "la_", sample: "sa_" }.freeze #: Hash[Symbol, String]
     SIGNATURE = "class Array[unchecked out Elem]\n#{ELEMENTS.each_value.map { "  def #{_1}: () -> Elem\n" }.join}end\n" #: String
-    ELEMENT = /\]\.(#{ELEMENTS.values.join("|")}) */ #: Regexp
+    STAND_IN = /\]\.(?:#{ELEMENTS.map { |name, method| "#{method} {0,#{name.length - method.length}}" }.join("|")})/ #: Regexp
 
     # @rbs text: String
     # @rbs names: Array[Symbol]
@@ -61,7 +61,7 @@ module Sigfactory
     # A quote from the text of the rounds, as the app wrote it.
     # @rbs quote: String
     #: (String) -> String
-    def self.unwritten(quote) = quote.include?("_") ? quote.gsub(ELEMENT) { "].#{ELEMENTS.key(Regexp.last_match(1).to_s)}" } : quote
+    def self.unwritten(quote) = quote.include?("_") ? quote.gsub(STAND_IN) { |found| "].#{ELEMENTS.key(found[2, 3].to_s)}" } : quote
 
     # @rbs call: Prism::CallNode
     #: (Prism::CallNode) -> bool

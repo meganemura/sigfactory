@@ -32,7 +32,7 @@ module Sigfactory
 
     SIGNATURE: String
 
-    ELEMENT: Regexp
+    STAND_IN: Regexp
 
     # @rbs text: String
     # @rbs names: Array[Symbol]
