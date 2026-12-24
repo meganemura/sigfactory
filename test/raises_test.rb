@@ -5,6 +5,20 @@ require "test_helper"
 # Raises reads texts: whose def a call of raise stands in, and whether a
 # text gives the name to anything.
 class RaisesTest < Minitest::Test
+  # A list of words that ends up in sentences names no method. Any other way
+  # to the list, or to a word of it, may.
+  def test_a_word_of_a_list_that_goes_into_sentences_names_no_method
+    words = "words = %w[tip raise fill]\ns = words.sample(3).join(\" \")\nputs \"%04d \#{s}\" % n\nputs 1\n"
+    free = ->(text) { Sigfactory::Raises.free({ "a.rb" => text }).include?("raise") }
+
+    assert free.(words)
+    ["words = [\"raise\"]", "attr_reader(*words)", "s = words.first\nattr_reader s", "words = other", "list.each { |words| go(words) }", "send(s)", "go(\"\#{s}\")", "go(\"%s\#{s}\" % \"\")",
+     "go(\"% d\#{s}\" % 1)", "go(\"%{a b}\#{s}\" % row)", "go(\"%<a b>s\#{s}\" % row)", "go(\"a\#{s}\")", "words << name", "words.each { attr_reader _1 }", "words.sort { |a, b| go(a) }", "words", "go(binding)", "eval(code)", "go(:binding)"].each do |more|
+      refute free.("#{words}#{more}\n"), more
+    end
+    refute free.("words = %w[tip raise]\n")
+  end
+
   # A module that a text gives to an object may end on a Thread, whose raise
   # returns. One in the body of a class the facts hold does not count: they
   # say what its superclasses are.

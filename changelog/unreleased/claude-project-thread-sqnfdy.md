@@ -8,3 +8,4 @@
 - With types from bodies on, a `include` at the top of a script, as `include SSHKit::DSL` in `bin/release`, holds no method of a class back, since a class answers ahead of `Object`.
 - `Process.spawn`, `fork`, `exec`, `exit`, `exit!`, and `abort` have the types of the methods of the same names on `Kernel`. Ruby's signatures leave them out of `Process`, so the check refused each call of them.
 - With types from bodies on, a method of a module that raises on some way through it has the type of its other ways in more apps: a sentence in a string, as the name of a test that holds the word `include`, was taken for code that mixes a module into any class, and a private module of Active Record, which no signature declares, held each model of an app with Action Text.
+- With types from bodies on, the word `raise` in a list of words that a script only builds sentences from, as sample text for a chat, holds no `raise` of the app back.

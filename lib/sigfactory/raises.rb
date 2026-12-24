@@ -99,8 +99,9 @@ module Sigfactory
 
     # Whether a text spells the name as a symbol, a string, or a key,
     # whatever takes it: a list of the calls that write a method from a name
-    # is never whole, and a writer can be one of them. The one exception is
-    # a setting of Rails (settings).
+    # is never whole, and a writer can be one of them. The exceptions are a
+    # setting of Rails (settings) and a list of words that only ends up in
+    # sentences (worded).
     # @rbs tree: Prism::ProgramNode
     # @rbs name: String
     # @rbs inert: Array[[Symbol, Symbol]] -- the settings that are Rails's own in the app
@@ -109,12 +110,80 @@ module Sigfactory
       set = [] #: Array[Integer]
       settings(tree, false, false, inert, set) unless inert.empty?
       nodes = [tree] #: Array[Prism::Node]
-      nodes.any? do |node|
-        nodes.concat(node.compact_child_nodes)
-        names?(node, name) && !set.include?(node.location.start_offset)
-      end
+      nodes.each { |node| nodes.concat(node.compact_child_nodes) }
+      found = nodes.select { names?(_1, name) && !set.include?(_1.location.start_offset) }
+      return false if found.empty?
+
+      words = worded(nodes)
+      !found.all? { words.include?(_1) }
     end
     private_class_method :spelled?
+
+    # What gives some of a list, or a text of all of it, and leaves the list
+    # as it is.
+    PICKS = %i[sample shuffle first last take drop reverse rotate uniq sort join].freeze #: Array[Symbol]
+    # What reaches a local with no read of it in the text.
+    FRAMES = %i[binding eval instance_eval class_eval module_eval local_variables].freeze #: Array[Symbol]
+
+    # The strings of each list that goes nowhere but into a longer text:
+    #
+    #     words = %w[tip raise fill]
+    #     sentence = words.sample(3).join(" ")
+    #     puts "%04d #{sentence}" % n
+    #
+    # Each local on the way is written once, and each read of one either picks
+    # from it on the way to the next local, or stands in a literal that says a
+    # space besides. No method takes its name from such a text.
+    # @rbs nodes: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> Set[Prism::Node]
+    def self.worded(nodes)
+      found = Set.new.compare_by_identity #: Set[Prism::Node]
+      lists = nodes.grep(Prism::LocalVariableWriteNode) #: Array[Prism::LocalVariableWriteNode]
+      lists = lists.select { _1.value.is_a?(Prism::ArrayNode) }
+      return found if lists.empty? || nodes.any? { |node| FRAMES.any? { (node.is_a?(Prism::CallNode) && node.name == _1) || names?(node, _1.to_s) } }
+
+      around = {} #: Hash[Prism::Node, Prism::Node]
+      around.compare_by_identity
+      nodes.each { |node| node.compact_child_nodes.each { around[_1] = node } }
+      lists.each do |list|
+        words = list.value.compact_child_nodes
+        found.merge(words) if words.all?(Prism::StringNode) && in_text?(list, nodes, around)
+      end
+      found
+    end
+    private_class_method :worded
+
+    # Whether what a write gives a local ends up in longer texts alone.
+    # @rbs write: Prism::LocalVariableWriteNode
+    # @rbs nodes: Array[Prism::Node]
+    # @rbs around: Hash[Prism::Node, Prism::Node]
+    #: (Prism::LocalVariableWriteNode, Array[Prism::Node], Hash[Prism::Node, Prism::Node]) -> bool
+    def self.in_text?(write, nodes, around)
+      body = around[write]
+      return false unless body.is_a?(Prism::StatementsNode)
+
+      same = nodes.select { |node| !node.equal?(write) && !node.is_a?(Prism::CallNode) && node.respond_to?(:name) && node.public_send(:name) == write.name }
+      # Another write of the name, a parameter, or a local of a block.
+      return false unless same.all?(Prism::LocalVariableReadNode)
+      # The value of the last statement goes to whoever runs the code.
+      return false if body.body.last.equal?(write)
+
+      same.all? do |read|
+        value = read #: Prism::Node
+        while (call = around[value]).is_a?(Prism::CallNode) && call.receiver.equal?(value) && PICKS.include?(call.name) && call.block.nil?
+          value = call
+        end
+        above = around[value]
+        case above
+        when Prism::LocalVariableWriteNode then above.name != write.name && in_text?(above, nodes, around)
+        when Prism::StatementsNode
+          text = around[around[above]] if above.body.one? && around[above].is_a?(Prism::EmbeddedStatementsNode)
+          text.is_a?(Prism::InterpolatedStringNode) && text.parts.any? { |part| part.is_a?(Prism::StringNode) && part.unescaped.scrub.gsub(/%(?:[^a-zA-Z%{<]*(?:\{[^}]*\}|<[^>]*>))?[^a-zA-Z%]*[a-zA-Z%]?/, "").include?(" ") }
+        else false
+        end
+      end
+    end
+    private_class_method :in_text?
 
     # Whether a literal, texts put together (`"ra" + "ise"`), or a def gives
     # the name. Where code computes a part of it, what the text says of the
