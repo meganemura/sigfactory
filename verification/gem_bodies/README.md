@@ -1,0 +1,41 @@
+# Forms against types read from gem bodies
+
+A trial reader follows a method's text with the types its caller hands it, on into the bodies of gems, and gives a type where the rounds leave a place untyped. The reader is not in this repository. The forms here ask it, and `sigfactory rbs`, for the type of one method each, beside the class of what the method gives when it runs.
+
+## Run it
+
+```
+READER=<folder of ev.rb> CHECKOUT=<a checkout of sigfactory> bundle exec ruby run.rb forms/*.rb
+```
+
+- `--only WORD` picks forms by name, `--no-main` leaves sigfactory out, and `D=5` prints the reader's way.
+- `BARE=1` writes the signatures with no types from bodies. The reader then stands alone, as it does where the rounds gave nothing.
+- `snapshot.rb` writes the lookup of names for one file with no Rails.
+- `rails_forms.rb` goes into a copy of the shop as `app/services/gb.rb`. `bin/rails runner 'puts Gb.real'` gives the real classes, and the reader's own snapshot script gives its lookup.
+
+A name that starts with `control` is the same shape with no trap. A control that is not `ok` means that the run tests nothing.
+
+## Result
+
+127 forms on sigfactory ebf77faf4, Ruby 3.4.10: the reader's type does not hold the value in 87, holds it in 32, and is untyped in 8. All controls hold. `sigfactory rbs` is wrong in two, `allocate` and `an ended branch wrote, then rescue`. In 30 of the 87 it writes a type that holds.
+
+With `BARE=1`, seven more forms are wrong, all by causes in the list below: a `break` value, a method that `initialize` calls before the write, `self.class.kind`, and class methods that a class below defines again.
+
+## Conditions a build has to meet
+
+1. A statement whose value nobody reads still runs: a called lambda, a method on self that writes a variable, a method that fills a list.
+2. The locals of a branch that ends by `next`, `break`, `raise`, or `throw` reach the end of the loop, the rescue, or the block.
+3. A block is read until its locals settle, and its parameters take what it gave before (`inject`). A loop is read until it settles, its test included.
+4. A rescue starts from every value a local held in the body, and `retry` starts the body again from the rescue.
+5. A block or lambda that a method keeps, or that lies in a list, may run at any later point: what it writes stays open, and what it reads is every value of the local.
+6. A list, a hash, a set, or a keyword hash is known only while no other name, argument, block parameter, or variable holds it. `tap` and `each_with_object` change what they are given.
+7. An empty list gives no value only while it is surely empty. A method that gives no value never ends the way that calls it on that ground alone.
+8. A variable that `initialize` writes is surely written only with no exit before it, in each class below that has its own `initialize`, and with no read before it.
+9. Writers are followed by every spelling: a multiple write, `::`, an operator (the result, not the operand), a rescue target, an alias, a send.
+10. An attribute of `ActiveSupport::CurrentAttributes` has its `default:`, and is written on any receiver, by `set` with a hash, and by a module that the class includes.
+11. The method that is asked may get a block, though no caller is read.
+12. A name that the reader answers itself (`dup`, `nil?`, `!`, `send`, `tap`, `raise`, `fail`, `loop`, `exit`) and a name that RBS answers are looked up first.
+13. A test of a module or of `instance_of?` keeps the objects of the classes below. `===` of the app's own decides nothing. `&.nil?` and `&.blank?` are not true for nil.
+14. A splat calls `to_a`, a multiple write calls `to_ary`, and `for` calls `each`.
+15. `while` gives the value of `break`, `loop` gives the result of StopIteration, a `return` in `define_method` gives the call its value, `&&=` gives the old value where it is nil, and `_1` beside `_2` is the first of the pair.
+16. A class's own variable takes the writes of the class body and of every later method, whatever the boot shows.
