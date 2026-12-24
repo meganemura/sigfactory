@@ -44,6 +44,12 @@ module Sigfactory
     # : (Diagnostic) -> bool
     def self.nil?: (Diagnostic) -> bool
 
+    # Where the checker reports a call: at its name, and at the `=` of
+    # `prices[id] = 1`.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Prism::Location?
+    def self.place: (Prism::CallNode) -> Prism::Location?
+
     # Whether a test may answer for the nil of the diagnostic.
     # @rbs diagnostic: Diagnostic
     # : (Diagnostic) -> bool

@@ -6,6 +6,7 @@ require_relative "conditions"
 require_relative "diagnosis"
 require_relative "parameters"
 require_relative "results"
+require_relative "test_nils"
 
 module Sigfactory
   # The refusals of a nil on a value that the code tested right before:
@@ -117,7 +118,7 @@ module Sigfactory
         path = path_to(child, diagnostic)
         return [node, *path] if path
       end
-      place = node.message_loc if node.is_a?(Prism::CallNode)
+      place = TestNils.place(node) if node.is_a?(Prism::CallNode)
       [node] if place && place.start_line == diagnostic.line && place.start_character_column == diagnostic.column
     end
 

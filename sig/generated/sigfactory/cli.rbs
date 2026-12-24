@@ -676,6 +676,26 @@ module Sigfactory
     # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def without_literal_shapes: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
 
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs files: Hash[String, String]
+    # @rbs reads: Hash[String, Array[FilteredLists::place]]
+    # @rbs calls: Array[Parameters::Call]
+    # : (Project, Facts, Hash[String, String], ?Hash[String, Array[FilteredLists::place]], ?calls: Array[Parameters::Call]) -> Hash[String, LiteralShapes]
+    def literal_shapes: (Project, Facts, Hash[String, String], ?Hash[String, Array[FilteredLists::place]], ?calls: Array[Parameters::Call]) -> Hash[String, LiteralShapes]
+
+    # What is left of the refusals that a text with a nil ruled out has once
+    # its literals are read for what they say too. The checker says nothing of
+    # them ahead of the nil: `@text.scan(/\d+/).map(&:to_i)`, or
+    # `@rows.each_value(&)`, on a variable that may be nil.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs texts: Hash[String, String]
+    # @rbs after: Array[Diagnostic]
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # : (Project, Facts, Hash[String, String], Array[Diagnostic], Array[[Diagnostic, (Call | Read)?]]) -> Array[Diagnostic]
+    def behind_nils: (Project, Facts, Hash[String, String], Array[Diagnostic], Array[[ Diagnostic, (Call | Read)? ]]) -> Array[Diagnostic]
+
     # The models whose `save` is that of Active Record, where one that raises
     # nothing has written the row, with every column that holds no nil read
     # back (SavedRecords), and whose `first!` has the type of its record.

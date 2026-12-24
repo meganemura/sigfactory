@@ -96,7 +96,7 @@ module Sigfactory
         found = refused(child, diagnostic, nesting)
         return found if found
       end
-      place = node.message_loc if node.is_a?(Prism::CallNode)
+      place = TestNils.place(node) if node.is_a?(Prism::CallNode)
       [node, "::#{nesting.join("::")}"] if node.is_a?(Prism::CallNode) && place && place.start_line == diagnostic.line && place.start_character_column == diagnostic.column
     end
   end

@@ -63,6 +63,31 @@ class BuiltValuesTest < Minitest::Test
         def misread = Summary.new("a").errors.sizee # wrong
       end
     RUBY
+    # What the checker says only once the nil is out of the way: a block that
+    # may not be there, and what a pattern gives. A def of one line has no
+    # room for a note.
+    "app/services/shelf.rb" => <<~'RUBY',
+      class Shelf
+        def initialize(text)
+          @items = {}
+          @text = "#{text}"
+        end
+
+        def add(name) = @items[name] = 1
+        def each(&) = @items.each_value(&)
+        def numbers = @text.scan(/\d+/).map(&:to_i)
+        def pairs = @text.scan(/(\w)=(\w)/).map { |key, value| key.upcase + value.strip }
+        def misspelled = @items.each_vlaue # wrong
+        def misread = @text.scan(/\d+/).map(&:to_ii) # wrong
+        def halves = @text.scan(/(\w)=(\w)?/).map { |key, value| key.upcase + value.strip } # wrong
+        def cut(name) = @text[name, 2, 3] = "a" # wrong
+        def late(name) = @late[name] = 1 # wrong
+
+        def fill
+          @late = {}
+        end
+      end
+    RUBY
     "app/services/half.rb" => <<~RUBY
       class Half
         def initialize(name)

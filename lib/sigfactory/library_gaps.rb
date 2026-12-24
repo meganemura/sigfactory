@@ -3,6 +3,7 @@
 
 require "prism"
 require_relative "diagnosis"
+require_relative "test_nils"
 
 module Sigfactory
   # What Ruby's own library does and its signatures in RBS leave out, where
@@ -116,7 +117,7 @@ module Sigfactory
         call = way&.last
         call.is_a?(Prism::CallNode) && call.receiver.nil? && !@defines.call(call.name.to_s, nil)
       else
-        way = down(program) { |node| node.is_a?(Prism::CallNode) && at?(node.message_loc, diagnostic) }
+        way = down(program) { |node| node.is_a?(Prism::CallNode) && at?(TestNils.place(node), diagnostic) }
         !way.nil? && (picked?(way, program) || counted?(way) || (PART.match?(diagnostic.message) && part?(way)))
       end
     end

@@ -1728,12 +1728,7 @@ module Sigfactory
       files = all.slice(*refused.keys).select { |path, text| LiteralShapes::CALLED.match?(text) || SavedRecords::CALLED.match?(text) || reads.key?(path) }
       return checked if files.empty?
 
-      saved = files.any? { |_, text| SavedRecords::CALLED.match?(text) } ? saved_models(all, facts) : Set.new #: Set[String]
-      calls = project.calls(files.keys).group_by(&:path)
-      associations = facts.models.flat_map { |model| model.associations.map(&:name) }.to_set
-      writers = writers(facts)
-      defines = ->(name) { writers.call(name, nil) } #: ^(String) -> bool
-      read = files.to_h { |path, text| [path, LiteralShapes.new(text, calls.fetch(path, []), associations, saved, reads.fetch(path, []), defines:)] }
+      read = literal_shapes(project, facts, files, reads)
       texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
       return checked if texts.empty?
 
@@ -1744,6 +1739,48 @@ module Sigfactory
       project.held_at(as_written) if as_written
       gone = texts.keys.flat_map { |path| read.fetch(path).gone(checked.map(&:first).select { _1.path == path }, after.select { _1.path == path }) }.to_set
       checked.reject { |row, _| gone.include?(row) }
+    end
+
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs files: Hash[String, String]
+    # @rbs reads: Hash[String, Array[FilteredLists::place]]
+    # @rbs calls: Array[Parameters::Call]
+    #: (Project, Facts, Hash[String, String], ?Hash[String, Array[FilteredLists::place]], ?calls: Array[Parameters::Call]) -> Hash[String, LiteralShapes]
+    def literal_shapes(project, facts, files, reads = {}, calls: project.calls(files.keys))
+      saved = files.any? { |_, text| SavedRecords::CALLED.match?(text) } ? saved_models(ruby_texts(project), facts) : Set.new #: Set[String]
+      found = calls.group_by(&:path)
+      associations = facts.models.flat_map { |model| model.associations.map(&:name) }.to_set
+      writers = writers(facts)
+      defines = ->(name) { writers.call(name, nil) } #: ^(String) -> bool
+      files.to_h { |path, text| [path, LiteralShapes.new(text, found.fetch(path, []), associations, saved, reads.fetch(path, []), defines:)] }
+    end
+
+    # What is left of the refusals that a text with a nil ruled out has once
+    # its literals are read for what they say too. The checker says nothing of
+    # them ahead of the nil: `@text.scan(/\d+/).map(&:to_i)`, or
+    # `@rows.each_value(&)`, on a variable that may be nil.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs texts: Hash[String, String]
+    # @rbs after: Array[Diagnostic]
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    #: (Project, Facts, Hash[String, String], Array[Diagnostic], Array[[Diagnostic, (Call | Read)?]]) -> Array[Diagnostic]
+    def behind_nils(project, facts, texts, after, checked)
+      said = checked.to_set { |row,| told_as(row) }
+      came = after.select { LiteralShapes.may?(_1) && !TestNils.nil?(_1) && !said.include?(told_as(_1)) }.group_by(&:path)
+      files = texts.slice(*came.keys).select { |_, text| LiteralShapes::CALLED.match?(text) }
+      return after if files.empty?
+
+      # A call behind the nil is found in these texts alone.
+      calls = project.telling({}, in_place: files) { project.calls(files.keys) }
+      read = literal_shapes(project, facts, files, calls:)
+      written = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
+      return after if written.empty?
+
+      written, left = read_again(project, written, checked)
+      rows = after.group_by(&:path)
+      after - written.keys.flat_map { |path| read.fetch(path).gone(rows.fetch(path), left.select { _1.path == path }) }
     end
 
     # The models whose `save` is that of Active Record, where one that raises
@@ -1966,6 +2003,7 @@ module Sigfactory
       until texts.empty? || rounds.zero?
         rounds -= 1
         texts, again = read_again(project, texts, checked)
+        again = behind_nils(project, facts, texts, again, checked)
         texts.each_key { |path| after[path] = again.select { _1.path == path } }
         texts = texts.filter_map { |path, text| (more = TestNils.new(text, after.fetch(path).select { TestNils.may?(_1) }).written) && [path, more] }.to_h
       end

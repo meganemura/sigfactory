@@ -47,6 +47,12 @@ module Sigfactory
     #: (Diagnostic) -> bool
     def self.nil?(diagnostic) = REFUSED.match?(diagnostic.message)
 
+    # Where the checker reports a call: at its name, and at the `=` of
+    # `prices[id] = 1`.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> Prism::Location?
+    def self.place(call) = call.name == :[]= ? call.equal_loc || call.message_loc : call.message_loc
+
     # Whether a test may answer for the nil of the diagnostic.
     # @rbs diagnostic: Diagnostic
     #: (Diagnostic) -> bool
@@ -60,7 +66,7 @@ module Sigfactory
       rows = refused.to_h { |row| [[row.line, row.column, name(row)], row] }
       @calls = []
       find(Prism.parse(text).value, nil, nil) do |call, receiver, scope|
-        place = call.message_loc or next
+        place = TestNils.place(call) or next
         row = rows[[place.start_line, place.start_character_column, call.name.to_s]] or next
         @calls << [row, receiver, scope]
       end

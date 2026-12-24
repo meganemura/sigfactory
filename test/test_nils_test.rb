@@ -19,6 +19,7 @@ class TestNilsTest < Minitest::Test
     assert_equal "((orders.first||raise).customer||raise).name", written("orders.first.customer.name", [1, 13, "customer"], [1, 22, "name"])
     assert_equal "(a||raise).x((b||raise).y)", written("a.x(b.y)", [1, 2, "x"], [1, 6, "y"])
     assert_nil written("orders.first.total", [1, 13, "size"])
+    assert_equal "(orders.first||raise)[1] = 2", written("orders.first[1] = 2", [1, 16, "[]="])
   end
 
   # The checker's second reading brings a refusal on the line `now`. The first
