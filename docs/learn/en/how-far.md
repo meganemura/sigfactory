@@ -109,16 +109,19 @@ There are also findings that ask you to write a type somewhere: 34 on CodeTriage
 ::: pin
 | | CodeTriage | Lobsters | Writebook |
 | --- | ---: | ---: | ---: |
+| **With a type** | **28%** | **33%** | **26%** |
 | A class or the like | 149 | 368 | 168 |
 | Only an `interface` | 43 | 173 | 59 |
-| Still `untyped` | 483 | 1,082 | 637 |
+| All places | 675 | 1,623 | 864 |
 :::
 
-**Sora**: About 7 in 10 are still `untyped`.
+**Sora**: So about 3 in 10 have a type.
 
-**Haru**: Yes. The `interface` ones come from the experiment of chat 9. They do not tell us a class, so we count them apart.
+**Haru**: Yes. The nearer to 100%, the better. The rest is still `untyped`.
 
-**Haru**: This goal has no number to reach yet. Types written only to raise the count would mean nothing.
+**Haru**: The `interface` ones come from the experiment of chat 9. They do not tell us a class, so the table has a line for them.
+
+**Haru**: We aim for 100%, but only with types that are true. Types written only to raise the number would mean nothing.
 
 ::: note
 This table was measured on 23 December 2026, at sigfactory's commit [74c7dff](https://github.com/meganemura/sigfactory/commit/74c7dff2590c0eef37e51995ef9bc477c3650f73), with `infer_types` and the experiment of chat 9 on. Methods that Rails makes, such as the ones for columns, are not in it.
@@ -169,7 +172,7 @@ is missing
 **Haru**: The newest numbers are always on [the project's page](../). A number that we could not measure is never written as 0.
 
 ::: summary What Sora learned
-- The goals are 0 false findings, 90% of the names safe to rename, and as little `untyped` as possible.
+- The goals are 0 false findings, 90% of the names safe to rename, and a true type in as many places as possible, toward 100%.
 - Today 6 or 7 names in 10 can be renamed. There are still more false findings than true ones.
 - If you want to use it, try it on your own machine first. Most findings about old code go into the baseline.
 :::

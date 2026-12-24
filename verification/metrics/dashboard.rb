@@ -175,9 +175,7 @@ module Dashboard
     ]],
     ["Types", "What sigfactory types in the app's own code, with types from bodies on.", [
       chart("types-methods", "Methods with a type", "The app's own methods whose type sigfactory writes, as a share of all of them.",
-            format: :share, value: ratio("types", "methods_typed", "methods"), stands_on: true),
-      chart("types-untyped-calls", "Calls on an untyped receiver", "Calls in the checked code that the checker cannot check, because the receiver has no type. Lower is better.",
-            value: at("types", "untyped_calls"))
+            format: :share, value: ratio("types", "methods_typed", "methods"), stands_on: true)
     ]],
     ["Truth of the check", "What `sigfactory check` prints on the app and its tests, with templates and tests read. Each place gets a verdict by hand.", [
       chart("check-false", "False findings", "Places where the check reports a fault that the code does not have. The goal is 0.",
@@ -668,7 +666,7 @@ module Dashboard
   SLOT_NAMES = { "results" => "Method results", "parameters" => "Parameters", "ivars" => "Instance variables" }.freeze
 
   # Under the slots chart: each kind's count, and a bar per target of what
-  # the typed slots stand on, with the untyped rest after it.
+  # the typed slots stand on, on the full width of every slot.
   def self.slot_split(runs, targets, chart)
     return "" unless chart.slots
 
@@ -711,7 +709,7 @@ module Dashboard
       "<details class=\"parts\" open><summary>What the typed slots stand on</summary>" \
       "<p class=\"what\"><span class=\"key sure\"></span>the booted app's facts and the core and standard library signatures alone (a theorem) " \
       "<span class=\"key assumed\"></span>also a hypothesis about a library that a shipped contract assumes (a conditional theorem). " \
-      "The bar's full width is every slot, so the space after it is what stays untyped.</p>" \
+      "The bar's full width is every slot, which is the goal of 100%.</p>" \
       "#{footing}</details>#{causes(found, targets)}"
   end
 
@@ -736,7 +734,7 @@ module Dashboard
       "<tr><th scope=\"row\" class=\"cause\">#{h(cause)}</th>#{cells.join}<td class=\"num dim\">#{held[cause]}</td></tr>"
     end
     "<details class=\"parts\" open><summary>What would raise it</summary>" \
-      "<p class=\"what\">Each cause that keeps slots untyped. A number is the slots that cause alone keeps untyped in that app, " \
+      "<p class=\"what\">What stands between these shares and 100%: each cause that keeps slots untyped. A number is the slots that cause alone keeps untyped in that app, " \
       "which get a type once it goes away. A slot that two causes hold counts for neither, so the numbers do not add up to the untyped slots. " \
       "The last column is every slot the cause holds, in all the apps.</p>" \
       "<div class=\"wide\"><table><thead><tr><th>Cause</th>#{head}<th class=\"num\">holds</th></tr></thead>" \
