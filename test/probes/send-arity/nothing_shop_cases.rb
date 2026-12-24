@@ -18,7 +18,7 @@ FORMS = {
 NAMES = ("a".."z").first(FORMS.size)
 SHOP = {
   "write" => {
-    "app/models/desk.rb" => "class Desk\n  def self.pick = :picked\n  def serve(box, way) = box.public_send(way)\nend\n"
+    "app/models/desk.rb" => "class Desk\n  def self.pick = :picked\n  def serve(box, way) = box.public_send(way)\n  def all(way) = [#{NAMES.map { |name| "serve(Crate#{name}.new, way)" }.join(", ")}]\nend\n"
   }.merge(NAMES.zip(FORMS.values).to_h do |name, (takes, body, call, _)|
     ["app/models/crate#{name}.rb", "class Crate#{name}\n  def go = held_#{name}#{call}\n  def held_#{name}(#{takes}) = #{body}\nend\n"]
   end)
