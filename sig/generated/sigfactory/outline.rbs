@@ -728,6 +728,10 @@ module Sigfactory
 
     HOOKED: Array[Symbol]
 
+    # What makes a module of the methods of another one, which a class may then
+    # mix in by the name of the copy.
+    COPIES: Array[Symbol]
+
     # Every name that a send may take to put a module's methods on an object.
     MIXING: Array[Symbol]
 
@@ -737,7 +741,8 @@ module Sigfactory
     # receiver, in a def or a block, by send, or in a string an eval runs
     # (a statement of a class or module body is the static one Outline
     # reads), and a method taken out of a module (instance_method, then
-    # bind, bind_call, or define_method with it; unbind of any method).
+    # bind, bind_call, or define_method with it; unbind of any method), and a
+    # module that the text copies.
     # known holds the offsets of the mixers the caller has from the booted
     # app (boot_mixers), which are left out.
     # @rbs text: String

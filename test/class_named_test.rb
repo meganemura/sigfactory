@@ -97,4 +97,8 @@ class ClassNamedTest < Minitest::Test
     ["#{rule.chomp} if Rails.env.test?", "if ENV[\"A\"]\n#{rule}end", "def learn\n#{rule}end", rule.sub("\"leaves\"", "ENV[\"A\"]"), rule.sub("\"leaves\"", "\"leaves\" if late?"),
      "ActiveSupport::Inflector::Inflections.instance_or_fallback(:en).plural(/a/, \"b\")", "ActiveSupport::Inflector.send(:inflections)"].each { |text| assert inflects.(text), text }
   end
+
+  def test_a_copy_of_a_module_is_a_mixin_that_no_static_one_names
+    assert_equal [["Marks", 1], ["Marks", 2], ["Marks", 3]], Sigfactory::Outline.dynamic_mixins("Twin = Marks.clone\nTwin = Marks.dup\nTwin = Marks.send(:clone)\nrow.dup\n")
+  end
 end
