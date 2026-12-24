@@ -503,10 +503,11 @@ module Sigfactory
     private_class_method :run_with
 
     # The parameters of a method whose object, or whose class for a method of
-    # its own, no library holds (UnsharedObjects). Only the calls on a value that
-    # the texts show to be one run it, so a name that some text spells, a send
-    # by a computed name, or a call of the name on an unknown value counts
-    # only where it is one of those.
+    # its own, no library holds (UnsharedObjects). So a name that some text
+    # spells, and a send by a computed name, count only where the texts show
+    # that they run on one. A call of the name on a value that nobody knows
+    # counts as it does for any public method: the texts are followed by a list
+    # of ways, and such a call may be the end of one that is not on it.
     # @rbs method: Method
     # @rbs typed: Array[Facts::Parameter]
     # @rbs held: UnsharedObjects::Kept
@@ -518,26 +519,46 @@ module Sigfactory
     def self.settle(method, typed, held, by_name, names, defaults, public:)
       bare = called_as(method)
       left = "so sigfactory leaves its parameters untyped"
-      sites = held.calls.select { _3 == bare }
+      sites = (held.calls | held.maybe).select { _3 == bare }
       there = by_name.fetch(bare, [])
       sure = reaching(method, { bare => there })
       read = there.to_set { [_1.path, _1.line, _1.name] }
-      loose = there.select { |call| held.calls.include?([call.path, call.line, call.name]) && !sure.include?(call) && (call.kind != "typed" || call.reached.empty?) && takes?(method, call) }
+      open = unsettled(method, held, by_name, names, public:) - sure
       reason = if method.open then method.open.to_s.end_with?(left) ? method.open : "#{method.open}, #{left}"
                elsif held.named.include?(bare) then "a text calls #{bare} on it by its name, #{left}"
                elsif (place = sites.find { !read.include?(_1) }) then "the check does not read the call at #{place[0]}:#{place[1]}, #{left}"
                elsif (why = through_super(method, names) || in_a_string(method, names)) then "#{why}, #{left}"
-               elsif sure.empty? && loose.empty? then "no call the checker read reaches it, #{left}"
+               elsif sure.empty? && open.empty? then "no call the checker read reaches it, #{left}"
                end
       return typed.map { Decision.new(owner: method.owner, method: method.name, parameter: _1.name.to_s, type: nil, reason: reason) } if reason
 
-      types(method, sure, loose:, defaults:, public:).map do |parameter, (type, why)|
+      types(method, sure, loose: open, defaults:, public:).map do |parameter, (type, why)|
         Decision.new(owner: method.owner, method: method.name, parameter: parameter, type: type, reason: why)
       end
     end
 
-    # How many positional arguments a call of the send family hands the
-    # method it names, when that count is plain: no splat, no keyword, and
+    # The calls of the name that may reach a method of a kept object, though the
+    # checker does not say what they reach. A private method runs on self alone.
+    # A `new` says which other class it builds. A call on self runs on a kept
+    # object only where the texts say that it may.
+    # @rbs method: Method
+    # @rbs held: UnsharedObjects::Kept
+    # @rbs by_name: Hash[String, Array[Call]]
+    # @rbs names: Names
+    # @rbs public: bool
+    #: (Method, UnsharedObjects::Kept, Hash[String, Array[Call]], Names, public: bool) -> Array[Call]
+    def self.unsettled(method, held, by_name, names, public:)
+      known = held.calls | held.maybe
+      loose(method, by_name, names).reject do |call|
+        alone = call.receiver.nil? || call.receiver == "self"
+        if method.name == "initialize" then builds_another?(call, method.callers.to_set, method.above)
+        elsif !public then !alone
+        else alone && !known.include?([call.path, call.line, call.name])
+        end
+      end
+    end
+
+    # How many positional arguments a call of the send family hands the    # method it names, when that count is plain: no splat, no keyword, and
     # a call that consumes its selector at once (IMMEDIATE). nil otherwise,
     # as for a method object, which takes its arguments later.
     # @rbs call: Call

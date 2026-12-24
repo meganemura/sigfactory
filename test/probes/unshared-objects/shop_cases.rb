@@ -4,9 +4,9 @@
 # the texts of the app keep to themselves (UnsharedObjects). Each class gives its
 # `call` an Integer, and one more way brings its object, or the class, to code
 # that calls it with a Symbol. KO1 to KO3 are the controls, which keep their
-# type with SIGFACTORY_UNSHARED_OBJECTS=1. A form that asks for every constant would open each class of the copy and hide the
-# rest: computed_shop_cases.rb and
-# test/unshared_objects_test.rb have those.
+# type. A form that asks for every constant would open each class of the copy
+# and hide the rest: the other files here and test/unshared_objects_test.rb
+# have those.
 keeper = ->(name, code = "", more = "") { "class #{name}\n  def self.one = new.call(1)\n  def call(item) = @kept = item\n  #{code}\nend\n#{more}" }
 FORMS = {
   "kept" => keeper.("Kept"),
