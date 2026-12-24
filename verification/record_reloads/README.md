@@ -16,4 +16,4 @@ Way out: where a contract keeps a name on a record, ask what the booted app says
 - `reload` of an association, a relation, and a delegator does not get the record's type.
 - `writers_by:`: `new_record?` and `changes` are untyped in each of the eight forms where a `reload` writes their variable, by name or by `instance_variable_set`, on the model, in a concern, or in Active Record's own module. A `reload` with no `super` that writes nothing leaves `new_record?` a bool, and it is one.
 
-Not tested: `Object#tap` replaced in an initializer (the shop does not boot with it), `has_one_attached :tap`, `has_one :reload`.
+Not tested, since the run raised: `Object#tap` replaced in an initializer (three forms; the shop does not boot with it), `has_one_attached :tap`, `has_one :reload`, `alias_attribute :reload`, `attribute :reload`.
