@@ -645,7 +645,7 @@ end
       P.decide_public([method(callers: nil, **options)], calls, names, { "stow" => "bin/run" }, kept: kept).to_h { [_1.parameter, _1.type || _1.reason] }
     end
     spelled = P.names_in(PATH, "Registry.on(:stow)\nx.send(name, 1)")
-    unknown = call("stow", [["str", "::String"]], line: 9, kind: "untyped", reached: [])
+    unknown = call("stow", [["str", "::String"]], line: 9, kind: "untyped", reached: [], receiver: "lvar")
 
     assert_equal({ "item" => "::Integer" }, decide.([call], held.([PATH, 3, "stow"]), spelled))
     refute_equal({ "item" => "::Integer" }, decide.([call], {}, spelled))
