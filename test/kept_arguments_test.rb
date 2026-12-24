@@ -53,6 +53,15 @@ class KeptArgumentsTest < Minitest::Test
     end
   end
 
+  # Whenever the macro runs, the writer it leaves returns its argument, so
+  # a class that a load hook opens counts as one at the top of a file. A def
+  # beside it may be the one Ruby keeps.
+  def test_a_macro_that_runs_later
+    hooked = "ActiveSupport.on_load(:record) do\n class Box\n  attr_accessor :label\n end\nend\n"
+    assert_equal [["::Box", "label=", false]], decide({ "box.rb" => hooked })
+    assert_empty decide({ "box.rb" => "class Box\n def label=(value) = nil\nend\n#{hooked}" })
+  end
+
   def test_what_may_take_the_writers_place
     REPLACED.each { assert_empty decide(beside(_1)), _1 }
     KEPT.each { assert_equal [["::Box", "label=", false]], decide(beside(_1)), _1 }

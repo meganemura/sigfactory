@@ -2044,11 +2044,22 @@ module Sigfactory
       end.to_h
     end
 
-    # The classes and modules of the facts that a library defines.
+    # The classes and modules of the facts that a library defines. A module
+    # that an initializer writes stands outside the app's namespaces, and the
+    # booted app shows that nothing but the app's files gave it a method or a
+    # module.
     # @rbs facts: Facts
     #: (Facts) -> Set[String]
     def library_names(facts)
-      facts.namespaces.select { |namespace| namespace.defined_methods.any? { namespace.gem_method?(_1) } }.to_set(&:name) | (facts.outside || []).map { _1.namespace.name }
+      facts.namespaces.select { |namespace| namespace.defined_methods.any? { namespace.gem_method?(_1) } }.to_set(&:name) | (facts.outside || []).reject { own_outside?(_1) }.map { _1.namespace.name }
+    end
+
+    # @rbs row: Facts::Outside
+    #: (Facts::Outside) -> bool
+    def own_outside?(row)
+      space = row.namespace
+      methods = space.defined_methods.map { [_1.name, _1.singleton] } #: Array[[String, bool]]
+      row.library.nil? && !methods.empty? && (methods - row.app_methods.map { [_1.name, _1.singleton] }).empty? && [space.includes, space.extends, space.prepends].all?(&:empty?)
     end
 
     # Runs the block with the names that the sends of the app's code call by

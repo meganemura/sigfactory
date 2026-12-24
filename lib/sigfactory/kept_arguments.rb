@@ -60,7 +60,7 @@ module Sigfactory
     #: (Array[Results::Method], Array[Redefined::Definition], open: Set[String], ?ancestors: Hash[String, Array[String]], ?booted: Hash[[String, String], bool]) -> Set[[String, String, bool]]
     def self.decide(methods, among, open:, ancestors: {}, booted: {})
       writers = methods.select { _1.name.end_with?("=") && !open.include?(_1.name) }
-      made = among.select { MACROS.include?(_1.label) && _1.settled && _1.names&.all?(String) }
+      made = among.select { MACROS.include?(_1.label) && _1.names&.all?(String) }
       return Set.new if writers.empty? || made.empty?
 
       classes = ancestors.keys.to_set { _1.delete_prefix("::") }

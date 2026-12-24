@@ -827,10 +827,17 @@ module Sigfactory
     # : (Facts) -> Hash[String, String]
     def defining_templates: (Facts) -> Hash[String, String]
 
-    # The classes and modules of the facts that a library defines.
+    # The classes and modules of the facts that a library defines. A module
+    # that an initializer writes stands outside the app's namespaces, and the
+    # booted app shows that nothing but the app's files gave it a method or a
+    # module.
     # @rbs facts: Facts
     # : (Facts) -> Set[String]
     def library_names: (Facts) -> Set[String]
+
+    # @rbs row: Facts::Outside
+    # : (Facts::Outside) -> bool
+    def own_outside?: (Facts::Outside) -> bool
 
     # Runs the block with the names that the sends of the app's code call by
     # (GivenNames#sent), which take every caller in the app to see, and with
