@@ -42,6 +42,31 @@ module Sigfactory
       changed.empty? ? texts : texts.merge(changed.to_h)
     end
 
+    # The paths of the constants whose blocks a text gives to a loader.
+    # @rbs text: String
+    #: (String) -> Array[String]
+    def self.paths(text)
+      return [] unless text.valid_encoding? && text.include?("autoloaders")
+
+      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes.filter_map do |node|
+        nodes.concat(node.compact_child_nodes)
+        path(node)
+      end
+    end
+
+    # The path that a call gives a loader's on_load, nil for any other node.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> String?
+    def self.path(node)
+      return unless node.is_a?(Prism::CallNode) && node.name == :on_load && LOADERS.include?(node.receiver&.slice.to_s.delete_prefix("::"))
+
+      given = node.arguments&.arguments || [] #: Array[Prism::Node]
+      first = given.first
+      first.unescaped if given.one? && first.is_a?(Prism::StringNode) && first.unescaped.match?(PATH)
+    end
+    private_class_method :path
+
     # The text with its blocks changed, nil where it has none.
     # @rbs text: String
     #: (String) -> String?
@@ -69,16 +94,15 @@ module Sigfactory
     def self.edits_of(node)
       none = [] #: Array[[Prism::Location, String]]
       block = node.block
-      given = node.arguments&.arguments || [] #: Array[Prism::Node]
-      return none unless node.name == :on_load && block.is_a?(Prism::BlockNode) && LOADERS.include?(node.receiver&.slice.to_s.delete_prefix("::"))
-      return none unless given.one? && (path = given.first).is_a?(Prism::StringNode) && path.unescaped.match?(PATH)
+      path = path(node)
+      return none unless path && block.is_a?(Prism::BlockNode)
 
       name = parameter(block) or return none
       inside = [block.body].compact #: Array[Prism::Node]
       inside.each { inside.concat(_1.compact_child_nodes) }
       return none if inside.any? { |each| HIDING.any? { each.is_a?(_1) } || writes?(each, name) || hidden?(each) }
 
-      inside.select { read?(_1, name) }.map { [_1.location, "::#{path.unescaped}"] }
+      inside.select { read?(_1, name) }.map { [_1.location, "::#{path}"] }
     end
     private_class_method :edits_of
 

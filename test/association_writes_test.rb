@@ -18,6 +18,17 @@ class AssociationWritesTest < Minitest::Test
     writes.of(Prism.parse(call).value.statements.body.fetch(0), Array(reached))
   end
 
+  def test_a_method_that_a_text_gives_one_object
+    names = ->(text) { Sigfactory::AssociationWrites.on_objects(text) }
+    ["after_find { def self.tag = 1 }", "OPEN = -> { def self.tag = 1 }", "def open\n  def self.tag = 1\nend", "def open\n  class << self\n    def tag = 1\n  end\nend", "def order.tag = 1", "class << order\n  def tag = 1\nend"].each do |body|
+      assert_equal ["tag"], names.("class Order\n#{body}\nend\n"), body
+    end
+    ["after_find { define_singleton_method(:tag) { 1 } }", "def open = define_singleton_method(\"tag\") { 1 }", "order.define_singleton_method(:tag) { 1 }", "after_find { send(:define_singleton_method, :tag) { 1 } }"].each { |body| assert_equal ["tag"], names.("class Order\n#{body}\nend\n"), body }
+    ["after_find { define_singleton_method(name) { 1 } }", "MAKE = method(:define_singleton_method)"].each { |body| assert_equal [nil], names.("class Order\n#{body}\nend\n"), body }
+    ["define_singleton_method(:tag) { 1 }", "Order.define_singleton_method(:tag) { 1 }"].each { |body| assert_equal [], names.("class Order\n#{body}\nend\n"), body }
+    ["def tag = 1", "def self.tag = 1", "class << self\n  def tag = 1\nend", "def Order.tag = 1", "after_find { def tag = 1 }"].each { |body| assert_equal [], names.("class Order\n#{body}\nend\n"), body }
+  end
+
   CUSTOMER = { "customer" => ["::Customer", true] }.freeze
 
   def test_each_call_that_hands_a_keyword_to_the_writer

@@ -38,6 +38,22 @@ module Sigfactory
     #: (String, String) -> String
     def self.ending(line, note) = "#{line.chomp.sub(DIRECTIVE, "")} # #{note}#{"\n" if line.end_with?("\n")}"
 
+    # The type without the parentheses that the checker prints around a whole
+    # union or proc type. In a note they are a syntax error to the checker,
+    # which then reads nothing of the file.
+    # @rbs type: String
+    #: (String) -> String
+    def self.bare(type)
+      inner = type.strip[/\A\((.*)\)\z/m, 1] or return type
+      depth = 0
+      inner.each_char do |char|
+        depth += 1 if "([{".include?(char)
+        depth -= 1 if ")]}".include?(char)
+        return type if depth.negative?
+      end
+      bare(inner)
+    end
+
     # The text with a note at the end of each named line that says what
     # self is in the def or block that opens there: the line, and the type.
     # The caller names lines that end where a note can go, so no line and
@@ -51,7 +67,7 @@ module Sigfactory
       lines = text.lines
       notes.each do |line, type|
         at = lines[line - 1] or next
-        lines[line - 1] = ending(at, "@type self: #{type}")
+        lines[line - 1] = ending(at, "@type self: #{bare(type)}")
       end
       lines.join
     end
@@ -65,7 +81,7 @@ module Sigfactory
       lines = text.lines
       notes.each do |line, type|
         at = lines[line - 1] or next
-        lines[line - 1] = ending(at, "@type instance: #{type}")
+        lines[line - 1] = ending(at, "@type instance: #{bare(type)}")
       end
       lines.join
     end
@@ -84,7 +100,7 @@ module Sigfactory
       lines = text.lines
       notes.each do |line, (name, type)|
         at = lines[line - 1] or next
-        lines[line - 1] = ending(at, "@type ivar #{name}: #{type}")
+        lines[line - 1] = ending(at, "@type ivar #{name}: #{bare(type)}")
       end
       lines.join
     end
@@ -107,7 +123,7 @@ module Sigfactory
     # The note on a local, with its name and type.
     # @rbs note: [String, String]
     #: ([String, String]) -> String
-    def self.local(note) = " # @type var #{note[0]}: #{note[1]}"
+    def self.local(note) = " # @type var #{note[0]}: #{bare(note[1])}"
 
     # The text with the annotations added, or the same text when no block
     # needs one.

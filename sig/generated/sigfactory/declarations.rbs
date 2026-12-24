@@ -135,6 +135,20 @@ module Sigfactory
     # : (Array[String]) -> Set[Symbol]
     def self.mixed_blocks: (Array[String]) -> Set[Symbol]
 
+    # A type that is a list, a hash, a set, a tuple, or a record whose
+    # elements have a type, and one that holds another.
+    LISTED: Regexp
+
+    LISTS: Regexp
+
+    # The methods whose type in some text gives a collection, by name, each
+    # with whether that one may hold another, and by their full names, as the
+    # checker writes what a call reached. A name that says nothing of its
+    # elements, as an alias and a class below Array do, counts as one of both.
+    # @rbs texts: Array[String]
+    # : (Array[String]) -> [Hash[Symbol, bool], Set[String]]
+    def self.listing: (Array[String]) -> [ Hash[Symbol, bool], Set[String] ]
+
     # Whether a type, or one in it, has a self of its own.
     # @rbs type: untyped -- a method type, or a type
     # : (untyped) -> bool

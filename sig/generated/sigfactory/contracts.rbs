@@ -859,8 +859,8 @@ module Sigfactory
     # : (untyped, String) -> String
     def self.string: (untyped, String) -> String
 
-    # A row that says neither what the method asks nor that it asks nothing
-    # says nothing, and one that says both contradicts itself.
+    # A row that says neither what the method asks nor that it takes any value
+    # says nothing, and one that takes any value takes nil and false too.
     # @rbs found: untyped
     # @rbs at: String
     # : (untyped, String) -> LibraryPlaces::Place

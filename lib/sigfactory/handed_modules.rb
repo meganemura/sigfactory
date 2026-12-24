@@ -35,6 +35,13 @@ module Sigfactory
     # argument or as self.
     KEEPING = %i[itself then yield_self tap freeze dup clone presence class_eval module_eval class_exec module_exec instance_eval instance_exec].freeze #: Array[Symbol]
 
+    # The nodes whose code runs on another self, or later.
+    APART = [Prism::BlockNode, Prism::LambdaNode, Prism::DefNode, Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode].freeze #: Array[singleton(Prism::Node)]
+
+    # Where a text may give the words of an expectation to every object, a
+    # class too.
+    EXPECTS_ANYWHERE = /\b(?:include|extend|prepend|send|include_context)\b[^\n]*\bMatchers\b/ #: Regexp
+
     # A text that is the name of a constant.
     NAME = /\A(?:::)?(?:[A-Z]\w*::)*([A-Z]\w*)\z/ #: Regexp
 
@@ -55,6 +62,7 @@ module Sigfactory
     # @rbs @held: Hash[String, Set[String?]]
     # @rbs @mirrors: Set[String]
     # @rbs @locals: Hash[Symbol, Array[Prism::Node?]]
+    # @rbs @matchers: Set[Prism::Node]
 
     # spaces are the classes and modules that the texts open, library says
     # of a name whether the signatures of a library declare it, and boot is
@@ -77,7 +85,10 @@ module Sigfactory
       @held = {}
       @mirrors = trees.each_value.flat_map { mirrors(_1, nil) }.to_set
       @locals = {}
+      @matchers = Set.new.compare_by_identity
+      plain = ClosedWorld::EXPECTING.none? { @boot.own.include?(_1.name) } && texts.none? { |_, text| text.scrub.match?(EXPECTS_ANYWHERE) }
       trees.each do |path, tree|
+        @matchers.merge(matchers(tree)) if plain && ClosedWorld.spec?(path)
         @locals = ClosedWorld.locals(texts.fetch(path))
         walk(tree, :any, [])
       end
@@ -168,7 +179,8 @@ module Sigfactory
     #: (Prism::CallNode, home, Array[String]) -> void
     def call(node, home, around)
       block = node.block if node.block.is_a?(Prism::BlockNode)
-      mixed = ClosedWorld.handed_modules(node)
+      matcher = @matchers.include?(node)
+      mixed = ClosedWorld.handed_modules(node) unless matcher
       if mixed then mix(node, mixed, home, around)
       else hand_on(node, around)
       end
@@ -179,8 +191,40 @@ module Sigfactory
       walk(receiver, home, around) if receiver && (KEEPING.include?(node.name) || !plain?(receiver))
       arguments = node.arguments&.arguments || [] #: Array[Prism::Node]
       arguments += [node.block].compact unless block
-      arguments.each { walk(_1, home, around) unless (mixed || ASKING.include?(node.name)) && (plain?(_1) || word?(_1)) }
+      arguments.each { walk(_1, home, around) unless (mixed || matcher || ASKING.include?(node.name)) && (plain?(_1) || word?(_1)) }
       walk(block, block_home(node, home), around) if block
+    end
+
+    # The calls of `include` that are RSpec's matcher: those in what an
+    # expectation is given, as `expect(page).to include(card.title)`. Ruby
+    # runs `expect` first, and on a class, where `include` would mix a module
+    # in, that raises.
+    # @rbs tree: Prism::Node
+    #: (Prism::Node) -> Array[Prism::Node]
+    def matchers(tree)
+      found = [] #: Array[Prism::Node]
+      nodes = [tree] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        next unless node.is_a?(Prism::CallNode) && expects?(node.receiver)
+
+        given = [node.arguments].compact #: Array[Prism::Node]
+        given.each do |each|
+          given.concat(each.compact_child_nodes.reject { |part| APART.any? { part.is_a?(_1) } })
+          found << each if each.is_a?(Prism::CallNode) && each.name == :include && each.receiver.nil?
+        end
+      end
+      found
+    end
+
+    # Whether a call on the node runs an expectation's first word before all
+    # else.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def expects?(node)
+      return false unless node.is_a?(Prism::CallNode)
+
+      node.receiver.nil? ? ClosedWorld::EXPECTING.include?(node.name) : expects?(node.receiver)
     end
 
     # The block of a concern runs on the classes that the concern lands on.

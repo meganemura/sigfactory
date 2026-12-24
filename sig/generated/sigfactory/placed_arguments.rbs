@@ -1,0 +1,37 @@
+# Generated from lib/sigfactory/placed_arguments.rb with RBS::Inline
+
+module Sigfactory
+  # The arguments of a call with a splat whose place no splat can change:
+  # `size` in `pack(size, *rest)`, and `label:` in `pack(**options, label: name)`,
+  # which Ruby takes over a `label:` that the options hold.
+  #
+  # It is pure: a text in, and for each line and method name what every call
+  # of the name on that line keeps in its place, out.
+  module PlacedArguments
+    # How many plain arguments stand in front of the first splat, the
+    # keywords that stand behind the last keyword splat, and whether a splat
+    # adds plain arguments.
+    class Placed < Data
+      attr_reader count(): Integer
+
+      attr_reader keywords(): Array[String]
+
+      attr_reader moving(): bool
+
+      def self.new: (Integer count, Array[String] keywords, bool moving) -> instance
+                  | (count: Integer, keywords: Array[String], moving: bool) -> instance
+
+      def self.members: () -> [ :count, :keywords, :moving ]
+
+      def members: () -> [ :count, :keywords, :moving ]
+    end
+
+    # @rbs text: String
+    # : (String) -> Hash[[Integer, String], Placed]
+    def self.of: (String) -> Hash[[ Integer, String ], Placed]
+
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Placed
+    def self.read: (Prism::CallNode) -> Placed
+  end
+end

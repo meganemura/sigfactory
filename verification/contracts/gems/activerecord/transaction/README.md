@@ -5,6 +5,7 @@ Active Record transactions: `Parcel.transaction { ... }`, `parcel.transaction(re
 ## What it writes
 
 - `transaction` on a model class and on a record takes `requires_new:` and `joinable:`, needs a block, and gives the block's value or `nil`.
+- `with_lock` on a record gives the same: it locks the record and runs its block in the record's `transaction`. A `transaction` of the application's own on a model or a record takes the type away.
 - The handle's `open?` gives a `bool`.
 - The handle's `closed?` gives `nil` while it is open, `true` for the null transaction, or a state symbol: the values the locked bodies can return.
 
