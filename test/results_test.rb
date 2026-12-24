@@ -589,6 +589,20 @@ end
     assert_equal [nil, nil], types.(round.("untyped", "::User", "::User", kept))
   end
 
+  # The reason of a row names a line. Another write of the name there, or a
+  # write that has a type and lost its keys, is no type that came late.
+  def test_a_row_waits_only_where_each_write_of_its_line_does
+    reads = [["app/models/parcel.rb", 6, "@copy", "@user"], ["app/models/parcel.rb", 7, "@user", "@copy"]]
+    writes = [write("@copy", "::Customer", line: 5), write("@copy", "::Customer", line: 6), write("@user", "::Customer", line: 7), write("@user", "untyped", line: 7)]
+    rows = [] #: Array[R::Variable]
+    6.times { rows = R.variables(writes, reads:, before: R.waiting_rows(rows, writes, reads, {})) }
+    assert_equal [["@copy", "::Customer | nil"], ["@user", nil]], rows.map { [_1.name, _1.type] }
+
+    lost = R::Variable.new(owner: OWNER, name: "@user", type: nil, reason: "the value written at app/models/parcel.rb:7 is `::Hash[::Symbol, untyped]`: #{R::KEYS_LOST}, so sigfactory leaves it untyped")
+    typed = [write("@copy", "::Customer", line: 6), write("@user", "::Hash[::Symbol, untyped]", line: 7, built: true)]
+    assert_equal [lost], R.waiting_rows([lost], typed, reads, {})
+  end
+
   # The rounds end where they would without waiting_rows: whatever a cycle
   # of random writes settles at, a round without it changes nothing.
   def test_waiting_rows_ends_where_the_plain_rounds_do
