@@ -418,8 +418,8 @@ class InterfacesShopTest < Minitest::Test
       assert_match(/^gave \d+ parameters an interface of what the body needs, 1 one of what the object needs, 4 the type of the place it is handed on to; \d+ more take any value$/, out)
       # A value that has no name surely ends heading and closing, nil goes
       # through opening, and guess takes nil since a caller may pass it, though
-      # its body does not. Nothing is said of some, which asks only on one way,
-      # of strict, where a class outside the check answers fail, of saved, which
+      # its body does not. some and strict ask only where short is no true, so what
+      # true comes with is any value. Nothing is said of saved, which
       # takes the exception. The calls of kept and titled say the class, so titled
       # is refused where an order has no such method. note hands its value to an initialize, and
       # card to a new that never runs one, so card takes any value, as plain
@@ -427,7 +427,7 @@ class InterfacesShopTest < Minitest::Test
       # once. guess's body may meet nil, so an overload that no
       # caller fits lets it.
       assert_equal({ "card" => "top person", "closing" => "::Sigfactory::_Needs_name person", "guess" => "::Sigfactory::_Needs_name? person", "heading" => "::Sigfactory::_Needs_name person", "kept" => "::Customer person",
-                     "note" => "::Sigfactory::_Needs_name person", "opening" => "(::Sigfactory::_Needs_name & ::Object)? person", "plain" => "::Sigfactory::_Needs_nil_p_and_to_s person", "saved" => "untyped person", "shown" => "::Sigfactory::_Needs_name person, ?full: (false | nil)", "signed" => "::Sigfactory::_Needs_name person", "some" => "top person, true short", "strict" => "untyped person, true short", "titled" => "::Order & ::Order::_Unsaved person",
+                     "note" => "::Sigfactory::_Needs_name person", "opening" => "(::Sigfactory::_Needs_name & ::Object)? person", "plain" => "::Sigfactory::_Needs_nil_p_and_to_s person", "saved" => "untyped person", "shown" => "::Sigfactory::_Needs_name person, ?full: (false | nil)", "signed" => "::Sigfactory::_Needs_name person", "some" => "top person, true short", "strict" => "top person, true short", "titled" => "::Order & ::Order::_Unsaved person",
                      "words" => "::Sigfactory::_Needs_strip_and_upcase text" }, greeting(dir))
       needs = File.read(File.join(dir, "sig/sigfactory/_needs.rbs"))
       assert_includes File.read(File.join(dir, "sig/sigfactory/greeting.rbs")), <<~RBS.gsub(/^/, "  ")
