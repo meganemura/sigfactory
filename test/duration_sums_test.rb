@@ -10,8 +10,8 @@ class DurationSumsTest < Minitest::Test
 
   def call(name, on, type, reached: [], line: 2) = Sigfactory::Parameters::Call.new(path: "a.rb", line:, name:, kind: "typed", receiver: "v", receiver_type: on, reached:, arguments: type ? [["w", type]] : [], keywords: {}, spread: nil)
 
-  def held?(calls, body: "v + w", dated: Set.new, timed: true, read: nil)
-    found = Sums.scan("def ask(v, w)\n  #{body}\nend\n\ndef other = 1\n", calls, dated, timed:, library: ->(name) { %w[Integer Date Range Array Net::HTTP].include?(name) }, read:)
+  def held?(calls, body: "v + w", dated: Set.new, timed: true)
+    found = Sums.scan("def ask(v, w)\n  #{body}\nend\n\ndef other = 1\n", calls, dated, timed:, library: ->(name) { %w[Integer Date Range Array Net::HTTP].include?(name) })
     refute found.defs.key?(5)
     found.defs.key?(1)
   end
@@ -61,8 +61,6 @@ class DurationSumsTest < Minitest::Test
   # A reader of the name would give the Duration where the signature says a number.
   def test_a_write_and_a_call_with_no_type
     write = call("open_timeout=", "::Net::HTTP", LENGTH, reached: ["::Net::HTTP#open_timeout="])
-    refute held?([write], body: "v.open_timeout = w", read: Set["open_timeout="])
-    assert held?([write], body: "v.open_timeout = w", read: Set["open_timeout"])
     assert held?([write], body: "v.open_timeout = w")
     refute held?([call("write", "untyped", LENGTH)], body: "v.write(w)")
   end

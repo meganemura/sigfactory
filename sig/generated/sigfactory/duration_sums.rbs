@@ -65,9 +65,8 @@ module Sigfactory
     # @rbs dated: Set[Integer] -- the lines where a variable is given a Date
     # @rbs timed: bool -- whether Active Support may be loaded
     # @rbs library: ^(String) -> bool -- whether a signature of Ruby's or of a library declares the class, by its name
-    # @rbs read: Set[String]? -- the names of every call of the app, nil where they are not known
-    # : (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool, ?read: Set[String]?) -> NextValues::Found
-    def self.scan: (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool, ?read: Set[String]?) -> NextValues::Found
+    # : (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool) -> NextValues::Found
+    def self.scan: (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool) -> NextValues::Found
 
     # Whether the node adds to a variable or a reader that may hold a Date
     # what may be a Duration.
@@ -80,14 +79,6 @@ module Sigfactory
     # @rbs rows: Array[Reassigned::LocalWrite | Results::Assignment]
     # : (Array[Reassigned::LocalWrite | Results::Assignment]) -> Hash[String, Set[Integer]]
     def self.dated: (Array[Reassigned::LocalWrite | Results::Assignment]) -> Hash[String, Set[Integer]]
-
-    # Whether the call shows no value of another class: one on a value with
-    # no type has none itself, and a write such as `http.open_timeout = 5.seconds`
-    # is the Duration, as the checker says, and is read by its name alone.
-    # @rbs call: Parameters::Call
-    # @rbs read: Set[String]?
-    # : (Parameters::Call, Set[String]?) -> bool
-    def self.kept?: (Parameters::Call, Set[String]?) -> bool
 
     # Why the value of the call may be of another class than the checker says,
     # or nil.

@@ -69,11 +69,10 @@ module Sigfactory
     # @rbs dated: Set[Integer] -- the lines where a variable is given a Date
     # @rbs timed: bool -- whether Active Support may be loaded
     # @rbs library: ^(String) -> bool -- whether a signature of Ruby's or of a library declares the class, by its name
-    # @rbs read: Set[String]? -- the names of every call of the app, nil where they are not known
-    #: (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool, ?read: Set[String]?) -> NextValues::Found
-    def self.scan(text, calls, dated, timed:, library:, read: nil)
+    #: (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool) -> NextValues::Found
+    def self.scan(text, calls, dated, timed:, library:)
       found = calls.filter_map do |call|
-        next if kept?(call, read)
+        next if call.receiver_type == "untyped" # it has no type to be wrong itself
 
         why = why(call, timed, library) and [call.line, why]
       end.to_h #: Hash[Integer, String]
@@ -125,19 +124,6 @@ module Sigfactory
       found = {} #: Hash[String, Set[Integer]]
       rows.each { |row| (found[row.path] ||= Set.new) << row.line if row.type.include?("::Date") }
       found
-    end
-
-    # Whether the call shows no value of another class: one on a value with
-    # no type has none itself, and a write such as `http.open_timeout = 5.seconds`
-    # is the Duration, as the checker says, and is read by its name alone.
-    # @rbs call: Parameters::Call
-    # @rbs read: Set[String]?
-    #: (Parameters::Call, Set[String]?) -> bool
-    def self.kept?(call, read)
-      return true if call.receiver_type == "untyped"
-
-      name = call.name[/\A([a-z_]\w*)=\z/, 1]
-      !(name.nil? || read.nil? || read.include?(name))
     end
 
     # Why the value of the call may be of another class than the checker says,
