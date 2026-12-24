@@ -3831,7 +3831,9 @@ module Sigfactory
     end
 
     # The most rounds of writing and checking before sigfactory stops
-    # looking for types that no longer change.
+    # looking for types that no longer change. A round that only gives types
+    # where there were none counts for nothing here: the end of a long chain
+    # of calls is one round away for each of its links (Results.grew?).
     ROUNDS = 12 #: Integer
 
     # The calls whose block Ruby runs once, in the module that the call
@@ -4542,7 +4544,8 @@ module Sigfactory
     # bodies of the app's own methods and the values written to their
     # instance variables, and the types every call passes to a private
     # method or to new, writes those, and asks again, until a round
-    # changes nothing or ROUNDS have run. Each type is one the checker
+    # changes nothing or, after ROUNDS of them, one does more than add a
+    # type where there was none. Each type is one the checker
     # accepted the code at over the signatures it read, so the code holds
     # it by construction. settled names the variables that every way into
     # their reads writes first. The decisions of the last run stand in
@@ -5515,7 +5518,8 @@ module Sigfactory
         # last one's again: a type that takes its own reason away comes and
         # goes, and more rounds settle nothing.
         circles = named_same && !again && !earlier.nil? && Results.settled?(earlier, found)
-        if (rounds >= last || circles) && unhanded && !yielded.empty?
+        ends = circles || (rounds >= last && !Results.grew?(decisions, found))
+        if ends && unhanded && !yielded.empty?
           # What the blocks are handed did not settle, so nothing stands on it.
           decisions = unhanded
           yielded = {}
@@ -5523,7 +5527,7 @@ module Sigfactory
           last = rounds + ROUNDS
           next
         end
-        if rounds >= last || circles
+        if ends
           # The types that still moved are not ones the checker accepted
           # the code at, so only the ones two rounds agree on stand.
           decisions = unsettled(decisions, found)
