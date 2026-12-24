@@ -2137,10 +2137,12 @@ module Sigfactory
       end
 
       # Kernel's methods that hand self to no block and do not return it.
+      # select is not here: a class that includes Enumerable has one that runs
+      # its each.
       NEITHER_YIELD_NOR_RETURN_SELF = %i[
         raise fail puts print putc printf p warn format sprintf Integer Float String Array Hash Rational Complex
         require require_relative rand srand sleep lambda proc loop block_given? caller caller_locations abort exit exit! at_exit
-        __method__ __dir__ gets readline readlines select system spawn trap catch throw global_variables
+        __method__ __dir__ gets readline readlines system spawn trap catch throw global_variables
       ].to_set.freeze #: Set[Symbol]
 
       # The methods of the kind that Ruby's own libraries add to Kernel.

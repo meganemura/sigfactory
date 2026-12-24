@@ -1063,6 +1063,8 @@ module Sigfactory
       def still?: (Prism::CallNode) -> bool
 
       # Kernel's methods that hand self to no block and do not return it.
+      # select is not here: a class that includes Enumerable has one that runs
+      # its each.
       NEITHER_YIELD_NOR_RETURN_SELF: Set[Symbol]
 
       # The methods of the kind that Ruby's own libraries add to Kernel.

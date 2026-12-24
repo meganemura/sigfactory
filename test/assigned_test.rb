@@ -468,7 +468,7 @@ end
     ["2", "puts 1", "raise ArgumentError if $stop", "format(\"%d\", 1)", "Pathname(\"a\")", "URI(\"http://shop.test\")", "p(1)", "catch(:done) { 1 }", "__dir__"].each { assert x.(format(box, _1)).settled?, _1 }
     # Self handed to one goes on, and what a library adds to Kernel is looked
     # up in method_missing where the library is not there.
-    ["p(self).peek", "pp(self).peek", "catch(self) { _1.peek }", "Pathname(self)"].each { refute x.(format(box, _1)).settled?, _1 }
+    ["p(self).peek", "pp(self).peek", "catch(self) { _1.peek }", "Pathname(self)", "select { 1 }"].each { refute x.(format(box, _1)).settled?, _1 }
     # A generated reader reads through none of them either.
     made = "class Box\n  attr_reader :x\n  def initialize(size)\n    @x = %s\n  end\n  def peek = x\nend\n"
     ["Integer(size)", "Pathname(size)", "rand(size)", "Integer(size) || raise(\"no\")"].each { assert x.(format(made, _1)).settled?, _1 }
