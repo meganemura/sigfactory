@@ -10,6 +10,7 @@ require_relative "literal"
 require_relative "outline"
 require_relative "redefined"
 require_relative "registry"
+require_relative "trees"
 
 module Sigfactory
   # The calls that may give a column or an association of a model another
@@ -158,7 +159,7 @@ module Sigfactory
       @names = names
       @columns = columns
       @models = models
-      @trees = texts.filter_map { |path, text| (result = Prism.parse(text)).success? ? [path, result.value] : nil }.to_h
+      @trees = texts.filter_map { |path, text| (result = Trees.of(text)).success? ? [path, result.value] : nil }.to_h
       @associations = names.to_a - columns
       @reached_target = @trees.any? { |path, tree| every([tree]).any? { association?(_1, factory: texts.fetch(path).include?("FactoryBot")) } }
       @merging = texts.each_value.any? { _1.include?("merge!") }

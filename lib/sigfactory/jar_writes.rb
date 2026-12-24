@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "trees"
 
 module Sigfactory
   # Which text of the app may put another object in place of a request's
@@ -27,7 +28,7 @@ module Sigfactory
         return path if text.match?(SPELLED)
         next unless text.match?(HINT)
 
-        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes = [Trees.of(text).value] #: Array[Prism::Node]
         nodes.each do |node|
           return "#{path}:#{node.location.start_line}" if written?(node)
 

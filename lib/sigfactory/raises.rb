@@ -9,6 +9,7 @@ require_relative "conversions"
 require_relative "literal"
 require_relative "outline"
 require_relative "redefined"
+require_relative "trees"
 
 
 module Sigfactory
@@ -61,7 +62,7 @@ module Sigfactory
     # @rbs text: String
     #: (String) -> Array[Prism::ProgramNode]
     def self.trees(text)
-      found = [Prism.parse(text).value]
+      found = [Trees.of(text).value]
       found.each do |tree|
         nodes = [tree] #: Array[Prism::Node]
         nodes.each do |node|
@@ -91,7 +92,7 @@ module Sigfactory
     def self.sentence?(text)
       return false if text.match?(/[\n%]/)
 
-      parsed = Prism.parse(text)
+      parsed = Trees.of(text)
       parsed.errors.any? { _1.type == :expect_eol_after_statement && _1.message.start_with?("unexpected local variable or method") } && !lends?(parsed.value)
     end
     private_class_method :sentence?
@@ -542,7 +543,7 @@ module Sigfactory
       return [] unless NAMES.any? { text.include?(_1) }
 
       found = [] #: Array[Call]
-      gather(Prism.parse(text).value, nil, false, found, concerns)
+      gather(Trees.of(text).value, nil, false, found, concerns)
       found
     end
 

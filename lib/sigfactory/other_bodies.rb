@@ -5,6 +5,7 @@ require "prism"
 require "set"
 require_relative "outline"
 require_relative "redefined"
+require_relative "trees"
 
 module Sigfactory
   # Pure: the texts of a project and the definitions in them (Redefined) in,
@@ -41,7 +42,7 @@ module Sigfactory
     # @rbs mixed: Set[String]? -- the last names of the modules mixed in late, nil for any
     #: (Hash[String, String], Array[Redefined::Definition], Set[String]?) -> Hash[[String, Integer], String]
     def self.reasons(texts, definitions, mixed)
-      trees = texts.transform_values { Prism.parse(_1).value }
+      trees = texts.transform_values { Trees.of(_1).value }
       modules = trees.each_value.with_object(Set.new) { |tree, all| all.merge(Redefined.modules_in(tree).first) } #: Set[String]
       mixed = held(trees, mixed) if mixed
       given, any = given(texts)
@@ -98,7 +99,7 @@ module Sigfactory
     def self.behind(texts, alone: false)
       return Set.new if texts.each_value.any? { Redefined.runs_text?(_1) }
 
-      trees = texts.transform_values { Prism.parse(_1).value }
+      trees = texts.transform_values { Trees.of(_1).value }
       given, any = given(texts)
       placed(trees, given.keys + trees.each_value.flat_map { Redefined.modules_in(_1).first.map { |name| last(name) } }, any, root: true, stand: !alone)
     end
@@ -255,7 +256,7 @@ module Sigfactory
       texts.each_value do |text|
         next unless text.match?(/[A-Z]\w*\s*(?:\|\|)?=|const_set|[A-Z]\w*\s*,/)
 
-        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes = [Trees.of(text).value] #: Array[Prism::Node]
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
           case node

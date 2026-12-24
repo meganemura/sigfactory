@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "trees"
 
 module Sigfactory
   # The names of the calls that may replace a method or write an instance
@@ -123,7 +124,7 @@ module Sigfactory
     #: (Array[Redefined::Definition], Hash[String, String], Array[String]) -> Hash[String, String]
     def self.defined_names(definitions, texts, names)
       spelled = Hash.new do |found, path|
-        found[path] = Outline.words(Prism.parse(texts.fetch(path)).value, names).to_set
+        found[path] = Outline.words(Trees.of(texts.fetch(path)).value, names).to_set
       end #: Hash[String, Set[String]]
       found = {} #: Hash[String, String]
       names.each do |name|
@@ -159,7 +160,7 @@ module Sigfactory
       end
       return if places.empty?
 
-      plain = Redefined.plain_classes(texts.values.map { Prism.parse(_1) }.select(&:success?).map(&:value))
+      plain = Redefined.plain_classes(texts.values.map { Trees.of(_1) }.select(&:success?).map(&:value))
       place = places.find { |each| each.singleton != false || each.owners.nil? || each.owners.empty? || each.owners.any? { !plain.include?(_1.delete_prefix("::")) } }
       place && "#{place.path}:#{place.line}"
     end
@@ -200,7 +201,7 @@ module Sigfactory
       used = [] #: Array[String?]
       modules = Set.new #: Set[String]
       texts.each_value do |text|
-        result = Prism.parse(text)
+        result = Trees.of(text)
         next unless result.success?
 
         nodes = [result.value] #: Array[Prism::Node]
@@ -273,7 +274,7 @@ module Sigfactory
         found = late_calls(path, text).select { |node, own| !own && late_mixin?(node, given) }.map(&:first)
         # A name that every caller writes is no hidden one.
         hidden = found.select { computed_name?(_1) && !given.key?(_1.arguments&.arguments&.first&.location&.start_offset || -1) }
-        hidden.clear unless hidden.empty? || (in_sight && Outline.spelled_names(Prism.parse(text).value, MIXERS.map(&:to_s)).empty?)
+        hidden.clear unless hidden.empty? || (in_sight && Outline.spelled_names(Trees.of(text).value, MIXERS.map(&:to_s)).empty?)
         (found - hidden).map { "#{path}:#{_1.location.start_line}" }
       end
     end
@@ -378,7 +379,7 @@ module Sigfactory
       texts.each do |path, text|
         next unless text.match?(/\bincluded\b|\bclass_methods\b|Rails\.application\b/)
 
-        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes = [Trees.of(text).value] #: Array[Prism::Node]
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
           case node
@@ -415,7 +416,7 @@ module Sigfactory
     #: (Hash[String, String], Array[Redefined::Definition]) -> Set[String]
     def self.made(texts, definitions)
       making = texts.select { |_, text| text.include?("Module.new") }.flat_map do |path, text|
-        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes = [Trees.of(text).value] #: Array[Prism::Node]
         nodes.each { |node| nodes.concat(node.compact_child_nodes) }
         nodes.filter_map { |node| [path, node.location.start_line] if node.is_a?(Prism::DefNode) && makes_module?(node) }
       end.to_set
@@ -479,7 +480,7 @@ module Sigfactory
     #: (String) -> Hash[Symbol, Array[Prism::Node?]]
     def self.locals(text)
       found = {} #: Hash[Symbol, Array[Prism::Node?]]
-      pending = [Prism.parse(text).value] #: Array[Prism::Node]
+      pending = [Trees.of(text).value] #: Array[Prism::Node]
       while (node = pending.pop)
         pending.concat(node.compact_child_nodes)
         case node
@@ -522,7 +523,7 @@ module Sigfactory
     def self.constant_values(text, boot)
       found = [] #: Array[[String, Prism::Node?]]
       left = skipped(text, boot)
-      pending = [Prism.parse(text).value] #: Array[Prism::Node]
+      pending = [Trees.of(text).value] #: Array[Prism::Node]
       while (node = pending.pop)
         pending.concat(node.compact_child_nodes)
         case node
@@ -584,7 +585,7 @@ module Sigfactory
     def self.calls(path, text, held: nil, boot: nil)
       spec = spec?(path)
       late = [] #: Array[[Prism::CallNode, bool, bool]]
-      root = Prism.parse(text).value
+      root = Trees.of(text).value
       values = matchers(path, root)
       pending = [[root, !held.nil?, false]] #: Array[[Prism::Node, bool, bool]]
       until pending.empty?
@@ -624,7 +625,7 @@ module Sigfactory
     #: (String, Boot) -> Array[Range[Integer]]
     def self.skipped(text, boot)
       found = [] #: Array[Range[Integer]]
-      pending = [Prism.parse(text).value] #: Array[Prism::Node]
+      pending = [Trees.of(text).value] #: Array[Prism::Node]
       while (node = pending.pop)
         found << (node.location.start_offset...node.location.end_offset) if node.is_a?(Prism::CallNode) && unsure?(node)
         parts(node, boot).each do |part, left|
@@ -803,7 +804,7 @@ module Sigfactory
       texts.sort.each do |path, text|
         next unless last && text.include?(last)
 
-        root = Prism.parse(text).value
+        root = Trees.of(text).value
         given = delegated(root.statements, held)
         nodes = [[root, nil]] #: Array[[Prism::Node, String?]]
         nodes.each do |node, around|
@@ -839,7 +840,7 @@ module Sigfactory
       texts.each do |text|
         next unless text.match?(word)
 
-        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes = [Trees.of(text).value] #: Array[Prism::Node]
         nodes.each do |node|
           case node
           when Prism::SymbolNode, Prism::StringNode
@@ -873,7 +874,7 @@ module Sigfactory
       texts.any? do |path, text|
         next false unless text.include?("delegate")
 
-        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes = [Trees.of(text).value] #: Array[Prism::Node]
         nodes.any? do |node|
           next true if (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && node.unescaped.scrub == "delegate"
 
@@ -927,7 +928,7 @@ module Sigfactory
     def self.names_spelled(texts)
       found = Set.new #: Set[String]
       texts.each_value do |text|
-        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes = [Trees.of(text).value] #: Array[Prism::Node]
         nodes.each do |node|
           found << node.unescaped.scrub.split("::").last.to_s if node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
           nodes.concat(node.is_a?(Prism::KeywordHashNode) ? options(node) : node.compact_child_nodes)

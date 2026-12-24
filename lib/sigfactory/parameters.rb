@@ -17,6 +17,7 @@ require_relative "placed_arguments"
 require_relative "ruby_calls"
 require_relative "settled_sends"
 require_relative "specs"
+require_relative "trees"
 
 module Sigfactory
   # The parameter types of the app's own private methods and of each
@@ -1401,7 +1402,7 @@ module Sigfactory
     #: (String, String, ?data: bool) -> Array[Name]
     def self.names_in(path, text, data: false)
       found = [] #: Array[Name]
-      tree = Prism.parse(text).value
+      tree = Trees.of(text).value
       walk(tree, [], path, found, false, nil, Frame.new(kind: "loose", name: nil, data: data ? DataNames.in(tree) : NO_DATA))
       found.concat(DataNames.taking(tree).map { Name.new(path: path, line: _1.location.start_line, owner: nil, name: nil, how: "loose", passes: nil, around: []) }) if data
       # The macro that takes the name may stand in any class, since a hash or
@@ -1875,7 +1876,7 @@ module Sigfactory
       when Prism::InterpolatedStringNode then [nil, *spelled_words(code.parts).reject { _1.include?("\0") }]
       when Prism::StringNode
         text = code.unescaped
-        code_names(text.include?("<%") && !Prism.parse(text).success? ? Elsewhere.ruby_of(text) : text)
+        code_names(text.include?("<%") && !Trees.of(text).success? ? Elsewhere.ruby_of(text) : text)
       when Prism::TrueNode, Prism::FalseNode, Prism::NilNode then []
       else [nil]
       end

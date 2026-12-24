@@ -5,6 +5,7 @@ require "prism"
 require "rbs"
 require "set"
 require_relative "../results"
+require_relative "../trees"
 require_relative "tuple_ends"
 
 module Sigfactory
@@ -77,7 +78,7 @@ module Sigfactory
     def self.scan(text)
       return [] unless text.include?("def ") && text.include?("{")
 
-      parsed = Prism.parse(text)
+      parsed = Trees.of(text)
       return [] unless parsed.success?
 
       defs = [] #: Array[Prism::DefNode]
@@ -184,7 +185,7 @@ module Sigfactory
     def self.repeated(text)
       counts = Hash.new(0) #: Hash[[Integer, String], Integer]
       asked = Set.new #: Set[[Integer, String]]
-      queue = [[Prism.parse(text).value, 0]] #: Array[[Prism::Node, Integer]]
+      queue = [[Trees.of(text).value, 0]] #: Array[[Prism::Node, Integer]]
       while (node, scope = queue.shift)
         inner = node.is_a?(Prism::DefNode) ? node.location.start_offset + 1 : scope
         if node.is_a?(Prism::CallNode)
@@ -204,7 +205,7 @@ module Sigfactory
     #: (String) -> Set[String]
     def self.named(text)
       found = Set.new #: Set[String]
-      queue = [Prism.parse(text).value] #: Array[Prism::Node]
+      queue = [Trees.of(text).value] #: Array[Prism::Node]
       while (node = queue.shift)
         queue.concat(node.compact_child_nodes)
         case node
@@ -225,7 +226,7 @@ module Sigfactory
     #: (String) -> Set[String]
     def self.called(text)
       found = Set.new #: Set[String]
-      queue = [Prism.parse(text).value] #: Array[Prism::Node]
+      queue = [Trees.of(text).value] #: Array[Prism::Node]
       while (node = queue.shift)
         queue.concat(node.compact_child_nodes)
         found << node.name.to_s if node.is_a?(Prism::CallNode)
@@ -238,7 +239,7 @@ module Sigfactory
     #: (String) -> Set[String]
     def self.defined(text)
       found = Set.new #: Set[String]
-      queue = [Prism.parse(text).value] #: Array[Prism::Node]
+      queue = [Trees.of(text).value] #: Array[Prism::Node]
       while (node = queue.shift)
         queue.concat(node.compact_child_nodes)
         found << node.name.to_s if node.is_a?(Prism::DefNode) && node.parameters
@@ -256,7 +257,7 @@ module Sigfactory
       written = Set.new #: Set[[Integer, String]]
       other = Set.new #: Set[[Integer, String]]
       direct = ->(node) { node.is_a?(Prism::CallNode) && names.include?(node.name.to_s) }
-      queue = names.empty? ? [] : [Prism.parse(text).value] #: Array[Prism::Node]
+      queue = names.empty? ? [] : [Trees.of(text).value] #: Array[Prism::Node]
       while (node = queue.shift)
         queue.concat(node.compact_child_nodes)
         case node

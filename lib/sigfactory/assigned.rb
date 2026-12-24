@@ -13,6 +13,7 @@ require_relative "folds"
 require_relative "given_names"
 require_relative "loaders"
 require_relative "outline"
+require_relative "trees"
 
 module Sigfactory
   # Decides, for each instance variable that a class of the app writes in
@@ -147,7 +148,7 @@ module Sigfactory
       code = Code.new(files, templates, library:)
       records = models.to_set
       loose = Hash.new { |hash, name| hash[name] = [] } #: Hash[Symbol, Array[[String, Integer]]]
-      files.each { |path, text| outside_classes(Prism.parse(text).value) { |name, line| loose[name] << [path, line] } }
+      files.each { |path, text| outside_classes(Trees.of(text).value) { |name, line| loose[name] << [path, line] } }
       found = {} #: Hash[[String, String], Array[[String, Integer]]]
       code.classes.each_key do |owner|
         code.written(owner).each do |name|
@@ -343,7 +344,7 @@ module Sigfactory
         @published = published(files, Assigned.run(library.others))
         trees = [] #: Array[[String, Prism::Node]]
         files.sort.each do |path, text|
-          result = Prism.parse(text)
+          result = Trees.of(text)
           tree = result.value
           trees << [path, tree]
           @loud = true unless result.success?
@@ -353,7 +354,7 @@ module Sigfactory
           allocations(tree, nil)
         end
         @written = {} #: Hash[String, Set[Symbol]]
-        @defined = files.values.flat_map { Code.defined_names(Prism.parse(_1).value) }.to_set
+        @defined = files.values.flat_map { Code.defined_names(Trees.of(_1).value) }.to_set
         @files = files
         # The modules whose own body defines a hook that runs when they are
         # mixed in, read before any mixin of them is judged.
@@ -361,7 +362,7 @@ module Sigfactory
         trees.each { |_, tree| surveyed(tree) }
         views = templates.filter_map { |template| (source = template.code) && [template.path, Prism.parse(source).value] } #: Array[[String, Prism::Node]]
         rendered = views.map(&:last)
-        others = @library.others.transform_values { Prism.parse(_1) }.partition { |path, result| result.success? && !path.end_with?(".erb", ".haml", ".slim") }.map(&:to_h)
+        others = @library.others.transform_values { Trees.of(_1) }.partition { |path, result| result.success? && !path.end_with?(".erb", ".haml", ".slim") }.map(&:to_h)
         read = others.fetch(0).values.map(&:value) #: Array[Prism::Node]
         unread = @library.unread + others.fetch(1).keys.map { @library.others.fetch(_1) }
         @loud = true if unread.any? { _1.match?(UNREAD_BUILDS) } || Assigned.run(@library.others).any? { |path, text| path.end_with?(".yml", ".yaml") && text.match?(Loaders::TAG) }
