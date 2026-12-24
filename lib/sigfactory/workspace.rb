@@ -5556,7 +5556,7 @@ module Sigfactory
         read_now += bodied.select { still_open.include?([_1.owner, _1.name, _1.singleton]) }
         around = pages.merge(texts).transform_values { NewLines.scopes(_1) }
         decisions = without_new_lines(decisions, read_now, around, libraries: true, &hinted)
-        decisions = without_followers(decisions, unbodied, bodied, around, &hinted) if unbodied && !bodied.empty?
+        decisions = without_followers(decisions, unbodied, ruled, bodied, around, &hinted) if unbodied && !bodied.empty?
       end
       decisions = with_lost_keys(decisions, methods, opened, texts, &hinted) if check
       decisions = with_blocks(decisions, ruled, methods, opened.reject { in_blocks.include?("#{_1.path}:#{_1.line}") }, texts, writer, project, doubted | held_back, called, local_notes.notes, yielding_texts, &hinted) if check
@@ -6651,21 +6651,23 @@ module Sigfactory
     # those of the bodies, where one brings a new line of a check. Such a line
     # is outside the def that a body's type was held to: a parameter takes
     # what a call passes, and the check then reads the method with it, though
-    # the type that the call passed was withdrawn.
+    # the type that the call passed was withdrawn. What a rule gave after the
+    # rounds, as void, follows from no body and stays.
     # @rbs decisions: Results::Decisions
     # @rbs before: Results::Decisions -- as the rounds first settled, with none of those types
+    # @rbs ruled: Results::Decisions -- as they settled at last, before any other rule
     # @rbs bodied: Array[NewLines::Written]
     # @rbs scopes: Hash[String, Array[NewLines::Scope]]
     # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
-    #: (Results::Decisions, Results::Decisions, Array[NewLines::Written], Hash[String, Array[NewLines::Scope]]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
-    def without_followers(decisions, before, bodied, scopes, &check)
+    #: (Results::Decisions, Results::Decisions, Results::Decisions, Array[NewLines::Written], Hash[String, Array[NewLines::Scope]]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+    def without_followers(decisions, before, ruled, bodied, scopes, &check)
       read = bodied.to_set { [_1.owner, _1.name, _1.singleton] }
       methods = before.methods.reject(&:type).to_h { [[_1.owner, _1.name, _1.singleton], _1] }
       variables = before.variables.reject(&:type).to_h { [[_1.owner, _1.name], _1] }
       parameters = before.parameters.reject(&:type).to_h { [[_1.owner, _1.method, _1.parameter], _1] }
-      left = decisions.methods.select { _1.type && methods.key?([_1.owner, _1.name, _1.singleton]) && !read.include?([_1.owner, _1.name, _1.singleton]) }.map { [_1.owner, _1.name, _1.singleton] } +
-        decisions.variables.select { _1.type && variables.key?([_1.owner, _1.name]) && !read.include?([_1.owner, _1.name, false]) }.map { [_1.owner, _1.name] } +
-        decisions.parameters.select { _1.type && parameters.key?([_1.owner, _1.method, _1.parameter]) }.map { [_1.owner, _1.method, _1.parameter] } #: Array[Array[String | bool]]
+      left = ruled.methods.select { _1.type && methods.key?([_1.owner, _1.name, _1.singleton]) && !read.include?([_1.owner, _1.name, _1.singleton]) }.map { [_1.owner, _1.name, _1.singleton] } +
+        ruled.variables.select { _1.type && variables.key?([_1.owner, _1.name]) && !read.include?([_1.owner, _1.name, false]) }.map { [_1.owner, _1.name] } +
+        ruled.parameters.select { _1.type && parameters.key?([_1.owner, _1.method, _1.parameter]) }.map { [_1.owner, _1.method, _1.parameter] } #: Array[Array[String | bool]]
       return decisions if left.empty?
 
       # The three kinds of place never have the same name in full.
