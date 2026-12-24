@@ -16,8 +16,9 @@ module Sigfactory
   # whose code sigfactory reads and never runs, where the parts that only a
   # booted Rails app answers are empty.
   # held_constants are the constants of the app's classes that hold a plain
-  # value, each with the value's class, where no library holds a constant of
-  # the name. The class is no type yet: Workspace#with_checked puts the type
+  # value, each with the value's class, where no read that finds it can find
+  # a library's constant of the name. beside_constants names, for each, the
+  # modules that would bring one with a later mixin. The class is no type yet: Workspace#with_checked puts the type
   # the texts settle in its place for a run (LiteralConstants), and drops
   # the rest.
   Facts = Data.define(
@@ -32,9 +33,11 @@ module Sigfactory
     :namespaces, #: Array[Facts::Namespace]
     :constants, #: Array[String]
     :held_constants, #: Hash[String, String]
+    :beside_constants, #: Hash[String, Array[String]]
     :models, #: Array[Facts::Model]
     :tableless, #: Array[Facts::Tableless]
     :unloaded, #: Array[String]
+    :required, #: Array[String]
     :outside, #: Array[Facts::Outside]?
     :referenced, #: Array[Facts::Reference]?
     :indexed, #: Hash[String, String]
@@ -477,7 +480,7 @@ module Sigfactory
       "reader" => /\A[a-z_]\w*\z/, "text" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
       "application" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "accessor" => /\A[a-z_]\w*\z/,
       "names" => /\A(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*\z/,
-      "statement" => /\A[a-z_]\w*[?!]?\z/, "element" => /\A[a-z]\w*\z/, "void" => /\A[a-z]\w*\z/, "strategy" => /\A[a-z_]\w*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
+      "statement" => %r{\A(?:[a-z_]\w*[?!]?|\*\*|[<>]=?|<<|>>|\[\]|[&|^~+\-*/%])\z}, "element" => /\A[a-z]\w*\z/, "void" => /\A[a-z]\w*\z/, "strategy" => /\A[a-z_]\w*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
       "templates" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
       "traits" => /\A(?:untyped|\((?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*\))\z/,
       "partials" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
@@ -1199,6 +1202,7 @@ end
         namespaces: namespaces.map { Facts.namespace_value(_1) },
         constants: constants,
         held_constants: held_constants,
+        beside_constants: beside_constants,
         models: models.map do |model|
           model.to_h.merge(
             attributes: model.attributes.map { _1.to_h.compact.merge(reads: _1.reads, writes: _1.writes) },
@@ -1216,6 +1220,7 @@ end
         end,
         tableless: tableless.map(&:to_h),
         unloaded: unloaded,
+        required: required,
         outside: outside&.map { { library: _1.library, namespace: Facts.namespace_value(_1.namespace), app_methods: _1.app_methods.map(&:to_json_value) } },
         referenced: referenced&.map(&:to_h),
         indexed: indexed,
@@ -1346,9 +1351,11 @@ end
           namespaces: each("namespaces") { _1.namespace },
           constants: names("constants"),
           held_constants: fetch("held_constants", Hash).to_h { |path, name| [path, Reader.new(name, "facts.held_constants[#{path.inspect}]").as(String)] },
+          beside_constants: fetch("beside_constants", Hash).to_h { |path, names| [path, Reader.new(names, "facts.beside_constants[#{path.inspect}]").as(Array).map { |name| Reader.new(name, "facts.beside_constants[#{path.inspect}]").as(String) }] },
           models: each("models") { _1.model },
           tableless: each("tableless") { Tableless.new(name: _1.fetch("name", String), table: _1.fetch("table", String)) },
           unloaded: each("unloaded") { _1.as(String) },
+          required: each("required") { _1.as(String) },
           outside: self["outside"].value.nil? ? nil : each("outside") { Outside.new(library: _1.optional("library", String), namespace: _1["namespace"].namespace, app_methods: _1.each("app_methods") { |method| method.defined_method }) },
           referenced: self["referenced"].value.nil? ? nil : each("referenced") { Reference.new(path: _1.fetch("path", String), nesting: _1.each("nesting") { |name| name.as(String) }) },
           indexed: fetch("indexed", Hash).to_h { |text, name| [text, Reader.new(name, "facts.indexed[#{text.inspect}]").as(String)] },

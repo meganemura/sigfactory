@@ -248,7 +248,7 @@ class ParametersTest < Minitest::Test
     assert_equal({ "item" => "::Integer" }, decide(method("initialize"), built, front.("build")))
     ["self.pack", "pack"].each do |name|
       target = name == "pack" ? "::Crate#pack" : "::Crate.pack"
-      opened = ->(names) { P.public_opening(method(name), { "pack" => [call("pack", reached: [target])] }, [], names) }
+      opened = ->(names) { P.public_opening(method(name), { "pack" => [call("pack", reached: [target])] }, [], P::Names.new(names)) }
       assert_equal why, opened.(front.("pack")), name
       assert_nil opened.(front.("stow")), name
     end
@@ -291,12 +291,23 @@ class ParametersTest < Minitest::Test
   end
 
   # The name of a writer is no word of the code that calls it.
+  # A string is code by whichever way it reaches the call that runs it.
+  def test_code_in_a_string_that_another_call_runs
+    ran = ->(code) { P.names_in(PATH, code).select { _1.how == "run" }.map(&:name).then { |names| names.include?(nil) ? nil : names } }
+    ['send(:class_eval, "stow(5)")', 'crate.public_send(:instance_eval, "self.stow = 5")', 'try(:instance_eval, "stow(5)")', 'ERB.new("<%= stow(5) %>").result(binding)'].each { |code| assert_includes ran.(code), "stow", code }
+    assert_includes ran.('eval("class Box < Crate; def stow=(item); super(:odd); end; end")'), "stow="
+    ['method(:instance_eval).call("stow(5)")', "alias_method :run, :instance_eval", "alias run instance_eval", '[self, "stow(5)"].reduce(:instance_eval)', "codes.each(&:eval)", "send(:eval, code)", "ERB.new(text)"].each { |code| assert_nil ran.(code), code }
+    ["respond_to?(:instance_eval)", "private :eval", "name == :eval", 'ERB.new(File.read("a.erb"))'].each { |code| assert_empty ran.(code), code }
+    # A call of `method` or `try` that is given no name takes none.
+    assert_equal %w[request method], ran.('eval("request.method")')
+  end
+
   def test_a_string_run_as_code_that_writes_opens_the_writer
     writer = method("item=")
     names = ->(code) { P.names_in(PATH, "Crate.class_eval(#{code.dump})").select { _1.how == "run" }.map(&:name) }
     ["self.item = 5", "self.item ||= 5", "self.item &&= 5", "self.item += 5", "self.item, size = 5, 1", "for self.item in [5] do end", "begin; go; rescue => self.item; end"].each do |code|
       assert_includes names.(code), "item=", code
-      assert_equal "the string run as code at app/models/crate.rb:1 may call it", P.in_a_string(writer, P.names_in(PATH, "Crate.class_eval(#{code.dump})")), code
+      assert_equal "the string run as code at app/models/crate.rb:1 may call it", P.in_a_string(writer, P::Names.new(P.names_in(PATH, "Crate.class_eval(#{code.dump})"))), code
     end
     refute_includes names.("self.item"), "item="
     assert_includes names.("self[1] ||= 5"), "[]="
@@ -306,8 +317,8 @@ class ParametersTest < Minitest::Test
   def test_a_string_run_as_code_that_calls_super_opens_initialize
     built = method("initialize")
     found = P.names_in(PATH, "eval(#{"class Box < Crate\n  def initialize(item) = super(5)\nend".dump})")
-    assert_equal "the string run as code at app/models/crate.rb:1 may call it", P.in_a_string(built, found)
-    assert_nil P.in_a_string(built, P.names_in(PATH, "eval(\"class Box < Crate; end\")"))
+    assert_equal "the string run as code at app/models/crate.rb:1 may call it", P.in_a_string(built, P::Names.new(found))
+    assert_nil P.in_a_string(built, P::Names.new(P.names_in(PATH, "eval(\"class Box < Crate; end\")")))
   end
 
   # A file whose calls the checker did not answer spells a writer without
@@ -402,6 +413,13 @@ class ParametersTest < Minitest::Test
     end
   end
 
+  def test_a_call_with_no_argument_in_a_block_opens_only_a_method_that_takes_none
+    names = P.names_in(PATH, "class Shelf\n  included { before { stow } }\nend")
+    assert_equal({ "item" => "::Integer" }, decide(method, [call], names))
+    assert_match(/may run on another object/, decide(method("stow", [parameter("opt", "item")]), [call], names).fetch("item"))
+    assert_match(/may run on another object/, decide(method, [call], P.names_in(PATH, "class Shelf\n  included { before { stow(*all) } }\nend")).fetch("item"))
+  end
+
   def test_a_call_in_a_block_of_another_class_opens_it
     names = ->(owner, body) { P.names_in(PATH, "class #{owner}\n  def go(c) = #{body}\nend") }
     reason = { "item" => "the block around the call of stow at app/models/crate.rb:2 may run on another object, so sigfactory leaves its parameters untyped" }
@@ -484,6 +502,14 @@ end
     assert_match(/names the method it calls at run time/, decide(method("initialize"), calls, names("def_delegator :crate, :public_send, :render"))["item"])
     ["Crate.method(:new)", "delegate :new, to: :crate", "values.map(&:new)", "pick([:new])", "render pick(:new)", "crate.render(:new)"].each do |text|
       assert_match(/names it, and something may call it by that name/, decide(method("initialize"), calls, names(text))["item"], text)
+    end
+    # The checker reports no call by these, so any of them may take the name
+    # that a table gives an action.
+    ["Crate.enum_for(OPTIONS[:only], 1)", "Crate.to_enum(name)", "def_delegator :crate, OPTIONS[:only], :make", "delegate(*NAMES, to: :crate)"].each do |text|
+      assert_match(/names it, and something may call it by that name/, decide(method("initialize"), calls, names("OPTIONS = { only: :new }\n#{text}"))["item"], text)
+    end
+    ["Crate.enum_for(:each)", "def each = to_enum(__method__)", "delegate :size, to: :crate"].each do |text|
+      assert_equal({ "item" => "::Integer" }, decide(method("initialize"), calls, names("OPTIONS = { only: :new }\n#{text}")), text)
     end
   end
 
@@ -865,7 +891,7 @@ end
 
   # Rails calls these on any receiver, so a private one keeps its type.
   def test_a_name_that_a_library_joins_for_a_public_method_opens_it
-    typed = ->(name, names = []) { P.public_opening(method(name), { name => [call(name, reached: ["::Crate##{name}"])] }, [], names) }
+    typed = ->(name, names = []) { P.public_opening(method(name), { name => [call(name, reached: ["::Crate##{name}"])] }, [], P::Names.new(names)) }
     assert_match(/\ARails may run crate_path for a link to a record/, typed.("crate_path"))
     nested = P.names_in("app/models/nest.rb", "class Nest\n  accepts_nested_attributes_for :keeper\nend\n")
     assert_match(%r{\Aaccepts_nested_attributes_for at app/models/nest.rb:2 may run build_keeper}, typed.("build_keeper", nested))
@@ -879,7 +905,7 @@ end
   def test_a_matcher_of_rspec_opens_the_predicate_it_calls
     why = lambda do |name, text, required: true|
       method = method(name, [parameter(required ? "req" : "opt", "item")])
-      P.public_opening(method, { name => [call(name, reached: ["::Crate##{name}"])] }, [], P.names_in("spec/crate_spec.rb", text))
+      P.public_opening(method, { name => [call(name, reached: ["::Crate##{name}"])] }, [], P::Names.new(P.names_in("spec/crate_spec.rb", text)))
     end
     ["be_heavy(\"x\")", "be_heavy \"x\"", "be_a_heavy(1)", "be_an_heavy(1)", "to(be_heavy(\n1))", "be_heavy(*all)", "define_negated_matcher(:be_light, :be_heavy)", "send(\"be_heavy\", 1)"].each do |text|
       assert_match(%r{\Aa matcher at spec/crate_spec.rb:1 may run heavy\?}, why.("heavy?", text).to_s, text)

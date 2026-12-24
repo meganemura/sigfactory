@@ -60,9 +60,6 @@ class VoidResultsShopTest < Minitest::Test
     "app/models/parcel_text.rb" => "module ParcelText\n  def log(text) = Rails.logger.then { |one| one.info(text) }\nend\n",    # An action of the parent's that one below reads. Its own action has the
     # same name, so it stays too.
     "app/controllers/pallets_controller.rb" => "class PalletsController < CratesController\n  def index\n    given = super\n    logger.info(given)\n  end\nend\n",
-    # Below, a body that gives a type. The one above it is void beside it,
-    # unless the one below reads what it gives.
-    "app/controllers/boxes_controller.rb" => "class BoxesController < CratesController\n  def destroy = 1\n\n  private\n\n  def packed = 1\n  def weighed = super.nil?\nend\n",
     # What Rails runs and drops in other places than a symbol: a lambda, a
     # block, and a format of respond_to.
     "app/controllers/barrels_controller.rb" => <<~SRC,
@@ -94,6 +91,9 @@ class VoidResultsShopTest < Minitest::Test
         def stopped = nil || params[:a]
       end
     SRC
+    # Below, a body that gives a type. The one above it is void beside it,
+    # unless the one below reads what it gives.
+    "app/controllers/boxes_controller.rb" => "class BoxesController < CratesController\n  def destroy = 1\n\n  private\n\n  def packed = 1\n  def weighed = super.nil?\nend\n",
     "app/models/crate.rb" => <<~SRC
       class Crate < ApplicationRecord
         self.table_name = "orders"
@@ -114,7 +114,7 @@ class VoidResultsShopTest < Minitest::Test
     SRC
   }.freeze
   VOID = {
-    "crates_controller" => %w[create destroy kept load_crate packed refuse show timed], "boxes_controller" => [], "barrels_controller" => %w[create destroy note_it refused slow_down stopped], "crate" => %w[right tell], "pallets_controller" => [], "keyed" => %w[aside], "parcel_text" => []
+    "crates_controller" => %w[create destroy kept load_crate packed refuse show timed], "barrels_controller" => %w[create destroy note_it refused slow_down stopped], "crate" => %w[right tell], "pallets_controller" => [], "boxes_controller" => [], "keyed" => %w[aside], "parcel_text" => []
   }.freeze
 
   def test_the_methods_whose_value_nobody_reads_are_void

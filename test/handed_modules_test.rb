@@ -41,6 +41,20 @@ class HandedModulesTest < Minitest::Test
   end
 
   # The defs of such a module count for the bodies that they stand in.
+  # RSpec's `include` asks what a value holds.
+  def test_an_expectation_mixes_nothing_in
+    names = ->(code, path = "spec/box_spec.rb", other = "") { read(nil, { "lib/loud.rb" => LOUD, path => code, "lib/other.rb" => other }).names }
+    held = "expect(page).to include(card.title)"
+    [held, "expect(page).not_to include card.title, Loud", "is_expected.to include(card.title)", "expect(page).to have_attributes(body: include(card.title))", "expect { go }.to change { page }.to(include(card.title))",
+     "expect(page).to include(\"a\").and include(card.title)"].each { |code| assert_equal Set.new, names.("it(\"has\") { #{code} }"), code }
+    # What runs apart from the expectation, or where another code answers.
+    ["include(card.title)", "let(:it_has) { include(card.title) }", "expect(page).to satisfy { include(card.title) }", "wait(page).to include(card.title)",
+     "expect(page).to Array.include(card.title)", "page.expect.to include(card.title)"].each { |code| assert_nil names.("it(\"has\") { #{code} }"), code }
+    assert_nil names.("it(\"has\") { #{held} }", "lib/box.rb")
+    assert_nil names.("it(\"has\") { #{held} }", "spec/box_spec.rb", "def expect(page) = page")
+    assert_nil names.("it(\"has\") { #{held} }", "spec/box_spec.rb", "Object.include RSpec::Matchers")
+  end
+
   def test_a_module_with_no_name_hands_on_the_bodies_around_it
     assert_equal Set["Shop"], read("module Shop\n  Array.prepend(Module.new { def count = 7 })\nend\n").names
     assert_equal Set["Shop"], read("module Shop\n  odd = Module.new { def count = 7 }\n  Array.prepend(odd)\nend\n").names

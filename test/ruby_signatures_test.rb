@@ -10,10 +10,10 @@ class RubySignaturesTest < Minitest::Test
   LAZY = "::Enumerator::Lazy[::Integer, void]"
   EACH = "::Enumerator[::Integer, ::Array[::Integer]]"
 
-  def reason(name, reached, type: nil, arguments: [], kind: "typed", parents: {})
+  def reason(name, reached, type: nil, arguments: [], kind: "typed", parents: {}, coerces: false)
     call = Sigfactory::Parameters::Call.new(path: "box.rb", line: 2, name:, kind:, receiver: nil, receiver_type: type, reached: [reached], arguments:, keywords: {}, spread: nil)
     hierarchy = Sigfactory::Receivers.hierarchy(parents:, modules: Set.new, mixins: {})
-    Sigfactory::RubySignatures.wrong([call], hierarchy).first&.last
+    Sigfactory::RubySignatures.wrong([call], hierarchy, coerces:).first&.last
   end
 
   def test_a_fold_with_no_start_may_give_nil
@@ -26,6 +26,20 @@ class RubySignaturesTest < Minitest::Test
   def test_a_comparison_that_ruby_answers_with_nil
     assert_equal "`<` on line 2 gives nil for a class of another line, which Ruby's signature does not say", reason("<", "::Module#<", type: "singleton(::Box)")
     assert_nil reason("<", "::Integer#<", type: "::Integer")
+  end
+
+  # Ruby asks the other object's `coerce` for a pair, and gives what the
+  # operator gives on the two.
+  def test_an_operator_of_a_number_with_an_object_that_coerces
+    told = "`<=>` on line 2 gives what the `coerce` of the other object leads to, which Ruby's signature does not say"
+    ["::Id", "untyped", "::Integer | ::Id"].each { |type| assert_equal told, reason("<=>", "::Integer#<=>", arguments: [["value", type]], coerces: true), type }
+    ["::Integer", "2", "::Float | ::Integer"].each { |type| assert_nil reason("<=>", "::Integer#<=>", arguments: [["value", type]], coerces: true), type }
+    assert_nil reason("<=>", "::Integer#<=>", arguments: [["value", "untyped"]])
+    assert_nil reason("<=>", "::String#<=>", arguments: [["value", "untyped"]], coerces: true)
+  end
+
+  def test_the_size_of_an_enumerator_is_what_its_block_says
+    assert_equal "`size` on line 2 gives what a block says, which Ruby's signature does not say", reason("size", "::Enumerator#size")
   end
 
   def test_a_lazy_gives_another_lazy_and_an_enumerator_an_array

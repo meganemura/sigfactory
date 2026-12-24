@@ -12,6 +12,15 @@ class SignaturesTest < Minitest::Test
   def collected = @collected ||= Sigfactory::Signatures.of(Shop::Collection.facts, Shop::Collection.declarations, Shop.outlines)
   def order = written.fetch("order.rbs")
 
+  # Whether a name that a text opens is no controller's, as the rule on what a
+  # controller's action gives asks it.
+  def test_what_kind_a_name_is_of
+    writer = Sigfactory::Signatures::Writer.new(Shop.facts, Shop.declarations, [], [], files: false)
+    { "Order" => "class", "ReceiptMailer" => "controller", "ReceiptMailer::HelperMethods" => "module", "String" => "class", "Comparable" => "space", "Object" => nil, "ActionMailer::Base" => nil, "ActionController::Base" => nil, "Nobody" => nil }.each do |name, kind|
+      assert_equal [name, kind], [name, writer.own_kind(name)]
+    end
+  end
+
   def test_controller_render_requires_a_namespace_to_emit_on
     rows = %w[LocalController EngineController].map do |name|
       { "controller" => name, "templates" => "bot", "partials" => "bot" }
@@ -131,7 +140,7 @@ class SignaturesTest < Minitest::Test
         def customer: () -> (_CustomerEntity | ::Hash[untyped, untyped] | ::OpenStruct | nil | _Many[(_CustomerEntity | ::Hash[untyped, untyped] | ::OpenStruct | nil | _Many[(_CustomerEntity | ::Hash[untyped, untyped] | ::OpenStruct | nil)])])
         def lines: () -> untyped
         def paid: () -> (bool | nil)
-        def total: () -> (::Integer | nil)
+        def total: () -> (::Integer | ::ActiveSupport::Duration | nil)
       end
     RBS
     present = text[/^class ::Grape::Endpoint\n.*?^end\n/m].to_s
@@ -181,34 +190,28 @@ class SignaturesTest < Minitest::Test
     assert_includes order, "| ::String | ::Arel::Nodes::t column) -> untyped\n"
   end
 
-  # Research (SIGFACTORY_GROUPED_RELATIONS=1): group gives the model's
-  # grouped relation, whose query methods keep it, whose count gives a
-  # Hash, and which declares every other name a relation answers untyped,
-  # with no superclass a type could come from, with or without a
-  # collection. Without the switch, group stays untyped.
-  def test_a_grouped_relation_keeps_its_group_and_counts_by_it
-    refute_includes order, "ActiveRecord_GroupedRelation"
-    ENV["SIGFACTORY_GROUPED_RELATIONS"] = "1"
-    plain = Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines)
-    [plain, Sigfactory::Signatures.of(Shop::Collection.facts, Shop::Collection.declarations, Shop.outlines)].each do |rbs|
-      grouped = rbs.fetch("order.rbs")
-      RBS::Parser.parse_signature(grouped)
-      body = grouped[/^class ::Order::ActiveRecord_Grouped[^\n]*\n.*?^end$/m] || flunk("no grouped class")
-      assert_includes body, "class ::Order::ActiveRecord_GroupedRelation\n  include ::Enumerable[::Order]\n"
-      assert_match(/^  def count: \(\) -> ::Hash\[untyped, ::Integer\]\n +\| \(::Symbol \| ::String column_name\) -> ::Hash\[untyped, ::Integer\]\n +\| \(\) \{ \(::Order\) -> boolish \} -> ::Integer$/, body)
-      assert_match(/^  def where: \(\) -> untyped\n/, body)
-      assert_match(/^  def order: .*-> ::Order::ActiveRecord_GroupedRelation$/, body)
-      assert_match(/^  def first: \(\) -> ::Order\?/, body)
-      # The shop names limit through the booted app; the stand-in for a
-      # collection declares few of a relation's methods.
-      [*%w[size sum minimum maximum or each], *(rbs.equal?(plain) ? %w[limit distinct] : [])].each do |name|
-        assert_match(/^  def #{name}: \(\*untyped, \*\*untyped\) [^\n]*-> untyped$/, body)
-      end
-      # Only column names surely group: a blank String is dropped.
-      assert_match(/^  def (self\.)?group: \(:id \| [^\n]* column, \*\(:id \| [^\n]*\) columns\) -> ::Order::ActiveRecord_GroupedRelation\n +\| \(\*\(:id \| [^\n]*::String[^\n]*\)\) -> untyped$/, grouped)
-    end
-  ensure
-    ENV.delete("SIGFACTORY_GROUPED_RELATIONS")
+  # A select whose first column is the key gives the relation its receiver's
+  # queries give; any other form is untyped, since a record with no id is
+  # not what the relation's type says.
+  def test_a_select_with_the_key_first_gives_the_relation
+    either = "(::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)"
+    selects = order.scan(/^  def (?:self\.)?select: \(:id key, \*\((:id \| [^)]*)\) columns\) -> (.*)\n +\| \(\*\(.*\)\) -> untyped$/)
+    assert_equal [either, "::Order::ActiveRecord_Relation", "::Order::ActiveRecord_AssociationRelation", "::Order::ActiveRecord_AssociationRelation"], selects.map(&:last)
+    selects.each { |columns, _| refute_includes columns, "::String" }
+  end
+
+  # One text that reads a value from before a change takes the type of the
+  # model's select away, and leaves the other models alone.
+  def test_a_value_from_before_a_change_keeps_the_select_untyped
+    rbs = Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines, written: { "earlier values Order" => "app/models/order.rb:3" })
+    refute_match(/def (self\.)?select: \(:id key/, rbs.fetch("order.rbs"))
+    assert_match(/def self\.select: \(:id key/, rbs.fetch("customer.rbs"))
+  end
+
+  def test_a_list_of_many_models_keeps_the_select_of_each_untyped
+    rbs = Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines, written: { "listed Order" => "db/migrate/1_a.rb:3" })
+    refute_match(/def (self\.)?select: \(:id key/, rbs.fetch("order.rbs"))
+    assert_match(/def self\.select: \(:id key/, rbs.fetch("customer.rbs"))
   end
 
   # merge brings the other relation's extending modules into the copy, so

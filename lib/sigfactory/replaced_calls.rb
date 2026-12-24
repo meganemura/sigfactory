@@ -44,6 +44,7 @@ module Sigfactory
     # @rbs @around: Set[String]?
     # @rbs @modules: Hash[String, Array[[Integer, Integer]]]
     # @rbs @hierarchy: Receivers::Hierarchy
+    # @rbs @passed: Array[[String, Integer, String]]
     # @rbs @bare: bool
     # @rbs @confined: Hash[String, ConfinedCalls]
     # @rbs @stops: Set[Symbol]
@@ -71,8 +72,9 @@ module Sigfactory
     # checker answers. library says of the name of a class or module
     # whether the signatures of a library declare it. booted is what the
     # booted app says, nil for a project that nothing boots: the files it
-    # ran, the last names of its classes, the load hooks it ran, and what
-    # each class and module there mixes in, on itself or not. stops
+    # ran, the names of its classes, the last ones and the full ones, the load
+    # hooks it ran, and what each class and module there mixes in, on itself
+    # or not. stops
     # holds the names that some signature says never return, and readers the
     # methods that one says change nothing, as the checkers name them: a call
     # of either tells the checker more than its value.
@@ -80,10 +82,10 @@ module Sigfactory
     # @rbs checked: Hash[String, String]
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs library: ^(String) -> bool
-    # @rbs booted: { ran: Set[String], held: Set[String], hooks: Hash[String, String?], holds: Hash[String, Hash[bool, Array[String]]] }?
+    # @rbs booted: { ran: Set[String], held: Set[String], named: Set[String], hooks: Hash[String, String?], holds: Hash[String, Hash[bool, Array[String]]] }?
     # @rbs stops: Set[Symbol]
     # @rbs readers: Set[String]
-    #: (Hash[String, String], Hash[String, String], Receivers::Hierarchy, ^(String) -> bool, ?booted: { ran: Set[String], held: Set[String], hooks: Hash[String, String?], holds: Hash[String, Hash[bool, Array[String]]] }?, ?stops: Set[Symbol], ?readers: Set[String]) -> void
+    #: (Hash[String, String], Hash[String, String], Receivers::Hierarchy, ^(String) -> bool, ?booted: { ran: Set[String], held: Set[String], named: Set[String], hooks: Hash[String, String?], holds: Hash[String, Hash[bool, Array[String]]] }?, ?stops: Set[Symbol], ?readers: Set[String]) -> void
     def initialize(texts, checked, hierarchy, library, booted: nil, stops: Set.new, readers: Set.new)
       @confined = {} #: Hash[String, ConfinedCalls]
       @stops = stops
@@ -92,6 +94,7 @@ module Sigfactory
       @hierarchy = hierarchy
       @places = {} #: Hash[[Symbol, String], Array[Redefined::Definition]]
       @unwritten = [] #: Array[[String, Integer, String]]
+      @passed = [] #: Array[[String, Integer, String]]
       apart = made_classes(texts)
       @modules = {} #: Hash[String, Array[[Integer, Integer]]]
       @made, @definitions = Redefined.definitions(texts).partition { apart.include?([_1.path, _1.offset]) }
@@ -106,7 +109,7 @@ module Sigfactory
       @mixed = @definitions.select { |each| !each.names.nil? && (each.owners || []).any? { |owner| mixed?(each, owner, @later, hierarchy.modules) } }
       # A module that code gives to the texts' own class counts here too.
       later = booted ? @later : handed(texts, hierarchy, Set.new, opened.to_set { last(_1) }, {})
-      handing = later && (later | on_objects(texts, spaces.to_set { last(_1.name) }))
+      handing = later && (later | on_objects(texts, spaces.to_set { last(_1.name) }, booted ? booted[:named] : Set.new))
       made = on_made_classes(texts)
       @given = handing && holding(handing | made, hierarchy)
       # The booted app shows a module that a text hands to a class it names
@@ -156,12 +159,14 @@ module Sigfactory
     # Where the value goes nowhere (ConfinedCalls), the statement alone is.
     # below gives the calls that a class below their receiver's answers, each
     # with the place (OverriddenCalls), and wrong the calls whose signature is
-    # not what Ruby gives, each with the reason (RubySignatures).
+    # not what Ruby gives, each with the reason (RubySignatures). kept gives the
+    # names passed to a call that gives its receiver back (OverriddenCalls).
     # @rbs calls: Array[Parameters::Call]
     # @rbs below: Array[[String, Integer, String, String]]
     # @rbs wrong: Array[[String, Integer, String]]
-    #: (Array[Parameters::Call], ?below: Array[[String, Integer, String, String]], ?wrong: Array[[String, Integer, String]]) -> [Hash[[String, Integer], String], Set[[String, Integer]]]
-    def affected(calls, below: [], wrong: [])
+    # @rbs kept: Set[[String, Integer, String]]
+    #: (Array[Parameters::Call], ?below: Array[[String, Integer, String, String]], ?wrong: Array[[String, Integer, String]], ?kept: Set[[String, Integer, String]]) -> [Hash[[String, Integer], String], Set[[String, Integer]]]
+    def affected(calls, below: [], wrong: [], kept: Set.new)
       reasons = {} #: Hash[[String, Integer], String]
       lines = Set.new #: Set[[String, Integer]]
       return [reasons, lines] if !@checked && below.empty? && wrong.empty?
@@ -171,7 +176,7 @@ module Sigfactory
       written = calls.filter_map { [_1.path, _1.line, _1.name, _1.reached] if _1.kind == "typed" || (@by_name && BY_NAME.include?(_1.name)) } #: Array[[String, Integer, String, Array[String]]]
 
       written.concat(written.uniq.flat_map { |path, line, name, reached| asked(name, reached).map { [path, line, _1, reached] } })
-      unwritten = @unwritten.map { |path, line, name| [path, line, name, UNNAMED] } #: Array[[String, Integer, String, Array[String]]]
+      unwritten = (@unwritten + (@passed - kept.to_a)).map { |path, line, name| [path, line, name, UNNAMED] } #: Array[[String, Integer, String, Array[String]]]
       found = below.dup
       (written.uniq + unwritten).each { |path, line, name, reached| (why = place(name, reached)) && found << [path, line, name, why] } unless @giving.empty? && @mixed.empty? && !@by_name
       @made.empty? || written.uniq.each { |path, line, name, _| (made = held(path, line, name)) && found << [path, line, name, made] }
@@ -282,11 +287,14 @@ module Sigfactory
     # The last names of the modules that a text gives to an object by their
     # names, as `card.extend(MoneyHelper)` does. The boot may have run that
     # code, but the facts hold what a class or a module mixes in, and not
-    # what one object does.
+    # what one object does. A class that the facts name is no such object:
+    # what the boot mixed into it stands there, and what later code does is
+    # in mixed_later.
     # @rbs texts: Hash[String, String]
     # @rbs spaces: Set[String]
-    #: (Hash[String, String], Set[String]) -> Set[String]
-    def on_objects(texts, spaces)
+    # @rbs named: Set[String]
+    #: (Hash[String, String], Set[String], Set[String]) -> Set[String]
+    def on_objects(texts, spaces, named)
       found = Set.new #: Set[String]
       texts.each_value do |text|
         next unless text.match?(/\b(?:extend|include|prepend)\b/)
@@ -295,7 +303,7 @@ module Sigfactory
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
           next unless node.is_a?(Prism::CallNode) && Outline::MIXERS.include?(node.name) && (receiver = node.receiver) && !receiver.is_a?(Prism::SelfNode)
-          next if (receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)) && spaces.include?(last(receiver.slice))
+          next if (receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)) && (spaces.include?(last(receiver.slice)) || named.include?(receiver.slice.delete_prefix("::")))
 
           (node.arguments&.arguments || []).each { |each| found << last(each.slice) if each.is_a?(Prism::ConstantReadNode) || each.is_a?(Prism::ConstantPathNode) }
         end
@@ -544,7 +552,7 @@ module Sigfactory
           @unwritten << [path, line, "==="]
         when Prism::BlockArgumentNode
           symbol = node.expression
-          @unwritten << [path, line, symbol.is_a?(Prism::SymbolNode) ? Literal.symbol(symbol.unescaped).to_s : "to_proc"]
+          @passed << [path, symbol&.location&.start_line || line, symbol.is_a?(Prism::SymbolNode) ? Literal.symbol(symbol.unescaped).to_s : "to_proc"]
         when Prism::LocalVariableOperatorWriteNode, Prism::InstanceVariableOperatorWriteNode, Prism::ClassVariableOperatorWriteNode,
              Prism::GlobalVariableOperatorWriteNode, Prism::ConstantOperatorWriteNode, Prism::ConstantPathOperatorWriteNode,
              Prism::IndexOperatorWriteNode, Prism::CallOperatorWriteNode

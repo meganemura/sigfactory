@@ -16,6 +16,13 @@ module Sigfactory
     # By what the checkers name as reached.
     LEFT_OUT: Hash[String, String]
 
+    # What a number does with another object that has a `coerce`: Ruby gives
+    # what the operator gives on the two objects of the pair.
+    COERCING: Regexp
+
+    # A number of Ruby's own, by the class or as a literal.
+    NUMBER: Regexp
+
     # A fold with a block and no start gives nil on what holds nothing. One
     # with arguments has a start, or names a method and is untyped.
     FOLDS: Array[String]
@@ -56,17 +63,19 @@ module Sigfactory
     # one of the two answers these names as it does, and the checkers print
     # its name, or `self`, as the receiver, so every such name is held where
     # the project has one. lists says that the project gives some object a
-    # to_a or a to_ary.
+    # to_a or a to_ary, and coerces that it gives some object a coerce.
     # @rbs calls: Array[Parameters::Call]
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs lists: bool
-    # : (Array[Parameters::Call], Receivers::Hierarchy, ?lists: bool) -> Array[[String, Integer, String]]
-    def self.wrong: (Array[Parameters::Call], Receivers::Hierarchy, ?lists: bool) -> Array[[ String, Integer, String ]]
+    # @rbs coerces: bool
+    # : (Array[Parameters::Call], Receivers::Hierarchy, ?lists: bool, ?coerces: bool) -> Array[[String, Integer, String]]
+    def self.wrong: (Array[Parameters::Call], Receivers::Hierarchy, ?lists: bool, ?coerces: bool) -> Array[[ String, Integer, String ]]
 
     # @rbs call: Parameters::Call
     # @rbs own: Array[String]
     # @rbs lists: bool
-    # : (Parameters::Call, Array[String], bool) -> String?
-    def self.why: (Parameters::Call, Array[String], bool) -> String?
+    # @rbs coerces: bool
+    # : (Parameters::Call, Array[String], bool, bool) -> String?
+    def self.why: (Parameters::Call, Array[String], bool, bool) -> String?
   end
 end

@@ -111,6 +111,8 @@ class FactsTest < Minitest::Test
                     Tracking Tracking::Route TypedId TypedId::Type UpcaseString],
                  Shop.facts.namespaces.map(&:name)
     assert_equal ["app/services/overrides/blank_errors_override.rb", "app/services/overrides/error_summary_override.rb", "app/services/overrides/list_sentence_override.rb", "app/services/overrides/receipt_footer_override.rb", "app/services/overrides/support_note_override.rb"], Shop.facts.unloaded
+    # It loads each of them again on a reload, and requires none.
+    assert_equal [], Shop.facts.required
     # A class of Rails that the shop's files change is a class outside
     # the app where no signature declares it, and a patch where the
     # collection's signatures do.

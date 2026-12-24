@@ -199,8 +199,9 @@ module Sigfactory
     # A marker written as "Owner#name: line" is looked up in that method
     # alone, so the same line in another method of the file is not taken for
     # it. Owner is the whole nesting, as in a method's key; "@1" after the
-    # name picks the second def of that name.
-    SCOPED = /\A((?:<<\w+|[A-Z]\w*)(?:::(?:<<\w+|[A-Z]\w*))*[#.][^\s@:]+)(@\d+)?: (.+)\z/m #: Regexp
+    # name picks the second def of that name, and a sign with no operand ends
+    # in an "@" of its own.
+    SCOPED = /\A((?:<<\w+|[A-Z]\w*)(?:::(?:<<\w+|[A-Z]\w*))*[#.](?:[-+!~]@|[^\s@:]+))(@\d+)?: (.+)\z/m #: Regexp
 
     # The 0-based line a marker is on, or nil. A plain marker is the first
     # line that is the text, anywhere in the file. With part, a line that

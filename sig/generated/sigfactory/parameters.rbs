@@ -119,7 +119,9 @@ module Sigfactory
     #
     # passes is, for a call of the send family, how many positional
     # arguments it hands the method it names, nil when that is not plain
-    # (a splat, a keyword, or for any other name).
+    # (a splat, a keyword, or for any other name), and 0 for a name by which
+    # a library runs a method with no argument (DataNames::BARE), and for a
+    # "block" or an "iterated" one of a call written with none.
     class Name < Data
       attr_reader path(): String
 
@@ -141,6 +143,33 @@ module Sigfactory
       def self.members: () -> [ :path, :line, :owner, :name, :how, :passes, :around ]
 
       def members: () -> [ :path, :line, :owner, :name, :how, :passes, :around ]
+    end
+
+    # The names of the texts, found by how they stand there and by the word.
+    # Each method asks for a few of them in every round, and a large app has
+    # tens of thousands: a walk over all of them for each method took a
+    # minute of a run.
+    class Names
+      @names: Array[Name]
+
+      @said: Hash[Array[String], Array[Name]]
+
+      @words: Hash[Array[String], Hash[String?, Array[[ Name, Integer ]]]]
+
+      # @rbs names: Array[Name]
+      # : (Array[Name]) -> void
+      def initialize: (Array[Name]) -> void
+
+      # The names that stand in one of the ways, in the order of the texts.
+      # @rbs hows: Array[String]
+      # : (Array[String]) -> Array[Name]
+      def said: (Array[String]) -> Array[Name]
+
+      # Those of them that are one of the words, in the same order.
+      # @rbs hows: Array[String]
+      # @rbs words: Array[String?]
+      # : (Array[String], Array[String?]) -> Array[Name]
+      def spelled: (Array[String], Array[String?]) -> Array[Name]
     end
 
     # A method whose parameters may be typed here: a private instance
@@ -267,6 +296,9 @@ module Sigfactory
     # Calls whose symbols name a method only to change how it is called:
     # `private :price` does not call price.
     VISIBILITY: Array[String]
+
+    # Calls that ask whether a method is there and hand it to nobody.
+    ASKING: Array[String]
 
     # The ones among them that open a private method to a receiver.
     PUBLISHING: Array[String]
@@ -400,12 +432,12 @@ module Sigfactory
     # @rbs method: Method
     # @rbs typed: Array[Facts::Parameter]
     # @rbs held: UnsharedObjects::Kept
-    # @rbs calls: Array[Call]
-    # @rbs names: Array[Name]
+    # @rbs by_name: Hash[String, Array[Call]]
+    # @rbs names: Names
     # @rbs defaults: Hash[[String, String, String], String]
     # @rbs public: bool
-    # : (Method, Array[Facts::Parameter], UnsharedObjects::Kept, Array[Call], Array[Name], Hash[[String, String, String], String], public: bool) -> Array[Decision]
-    def self.settle: (Method, Array[Facts::Parameter], UnsharedObjects::Kept, Array[Call], Array[Name], Hash[[ String, String, String ], String], public: bool) -> Array[Decision]
+    # : (Method, Array[Facts::Parameter], UnsharedObjects::Kept, Hash[String, Array[Call]], Names, Hash[[String, String, String], String], public: bool) -> Array[Decision]
+    def self.settle: (Method, Array[Facts::Parameter], UnsharedObjects::Kept, Hash[String, Array[Call]], Names, Hash[[ String, String, String ], String], public: bool) -> Array[Decision]
 
     # How many positional arguments a call of the send family hands the
     # method it names, when that count is plain: no splat, no keyword, and
@@ -451,27 +483,27 @@ module Sigfactory
     # reaches it.
     # @rbs method: Method
     # @rbs by_name: Hash[String, Array[Call]]
-    # @rbs calls: Array[Call]
-    # @rbs names: Array[Name]
-    # : (Method, Hash[String, Array[Call]], Array[Call], Array[Name]) -> String?
-    def self.public_opening: (Method, Hash[String, Array[Call]], Array[Call], Array[Name]) -> String?
+    # @rbs sends: Array[Call] -- as by_value gives them
+    # @rbs names: Names
+    # : (Method, Hash[String, Array[Call]], Array[Call], Names) -> String?
+    def self.public_opening: (Method, Hash[String, Array[Call]], Array[Call], Names) -> String?
 
     # Why a library may run the method by a name that it joins, so that no
     # text holds the name (Elsewhere.joined). open says that the method is
     # public: the calls of a route's name, of NESTED, and of SECRET reach no
     # other.
     # @rbs method: Method
-    # @rbs names: Array[Name]
+    # @rbs names: Names
     # @rbs open: bool
-    # : (Method, Array[Name], ?open: bool) -> String?
-    def self.joined: (Method, Array[Name], ?open: bool) -> String?
+    # : (Method, Names, ?open: bool) -> String?
+    def self.joined: (Method, Names, ?open: bool) -> String?
 
     # Why a call by a name that the text gives in part may run the method.
     # Such a name is never `send`, so the method takes just what is passed.
     # @rbs method: Method
-    # @rbs names: Array[Name]
-    # : (Method, Array[Name]) -> String?
-    def self.in_part: (Method, Array[Name]) -> String?
+    # @rbs names: Names
+    # : (Method, Names) -> String?
+    def self.in_part: (Method, Names) -> String?
 
     # The calls of the name that may reach the method, though the checker
     # does not say what they reach: the receiver has no type, or one that
@@ -554,29 +586,30 @@ module Sigfactory
     # checker resolved.
     # @rbs method: Method
     # @rbs by_name: Hash[String, Array[Call]]
-    # @rbs calls: Array[Call]
-    # @rbs names: Array[Name]
+    # @rbs sends: Array[Call] -- as by_value gives them
+    # @rbs names: Names
     # @rbs any_receiver: bool
     # @rbs weighed: Array[Call]? -- the unresolved calls that may reach it, where the caller of this method weighs what they pass
-    # : (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?weighed: Array[Call]?) -> String?
-    def self.opening: (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?weighed: Array[Call]?) -> String?
+    # : (Method, Hash[String, Array[Call]], Array[Call], Names, ?any_receiver: bool, ?weighed: Array[Call]?) -> String?
+    def self.opening: (Method, Hash[String, Array[Call]], Array[Call], Names, ?any_receiver: bool, ?weighed: Array[Call]?) -> String?
 
     # Why a call on any receiver may reach a private method: some class, a
     # subclass of the owner for one, makes the name public again. The
     # receiver of an unresolved call is unknown, so only the name counts.
     # @rbs method: Method
-    # @rbs names: Array[Name]
-    # : (Method, Array[Name]) -> String?
-    def self.published: (Method, Array[Name]) -> String?
+    # @rbs names: Names
+    # : (Method, Names) -> String?
+    def self.published: (Method, Names) -> String?
 
     # Why a call the checker resolved to another method may reach this one:
     # it has no receiver and sits in a block of a class that is no caller,
-    # and the block may run on an instance of one.
+    # and the block may run on an instance of one. A call written with no
+    # argument runs no method that needs one.
     # @rbs method: Method
     # @rbs callers: Set[String]
-    # @rbs names: Array[Name]
-    # : (Method, Set[String], Array[Name]) -> String?
-    def self.in_a_block: (Method, Set[String], Array[Name]) -> String?
+    # @rbs names: Names
+    # : (Method, Set[String], Names) -> String?
+    def self.in_a_block: (Method, Set[String], Names) -> String?
 
     # Why a super may hand the method arguments no call of it shows: a def
     # of the name in a prepended module, a class made at run time, or a
@@ -585,15 +618,25 @@ module Sigfactory
     # own hands initialize its arguments, and a class method is written there
     # by its bare name.
     # @rbs method: Method
-    # @rbs names: Array[Name]
-    # : (Method, Array[Name]) -> String?
-    def self.through_super: (Method, Array[Name]) -> String?
+    # @rbs names: Names
+    # : (Method, Names) -> String?
+    def self.through_super: (Method, Names) -> String?
 
     # Why code in a string may call the method: the checker reads no string.
     # @rbs method: Method
-    # @rbs names: Array[Name]
-    # : (Method, Array[Name]) -> String?
-    def self.in_a_string: (Method, Array[Name]) -> String?
+    # @rbs names: Names
+    # : (Method, Names) -> String?
+    def self.in_a_string: (Method, Names) -> String?
+
+    # The calls that may run a method of another name than their own: the ones
+    # by_name_on_any? and builds? ask about. Every method asks them, so they
+    # are taken from the calls once.
+    # @rbs calls: Array[Call]
+    # : (Array[Call]) -> Array[Call]
+    def self.by_value: (Array[Call]) -> Array[Call]
+
+    # The calls that builds? may answer for.
+    BUILDERS: Array[String]
 
     # Whether an unresolved call of new is written on a constant whose type
     # the checker still knows as one class that is none of the callers. Such
@@ -741,6 +784,8 @@ module Sigfactory
 
     COMPARING: Array[String]
 
+    COMPUTED: ComputedNames
+
     # The calls that make a method of a name they are given out of another.
     GIVERS: Array[Symbol]
 
@@ -771,8 +816,9 @@ module Sigfactory
     # @rbs owner: String?
     # @rbs name: String
     # @rbs blocked: Array[String]
-    # : (String, Integer, String?, String, Array[String]) -> Name
-    def self.in_blocks: (String, Integer, String?, String, Array[String]) -> Name
+    # @rbs passes: Integer? -- 0 for a call written with no argument
+    # : (String, Integer, String?, String, Array[String], ?Integer?) -> Name
+    def self.in_blocks: (String, Integer, String?, String, Array[String], ?Integer?) -> Name
 
     # The name a statement gives a method that it does not write as a def.
     # @rbs node: Prism::Node
@@ -853,6 +899,11 @@ module Sigfactory
     # : (Prism::CallNode) -> Array[String?]
     def self.run_words: (Prism::CallNode) -> Array[String?]
 
+    # Whether the node names one of the calls that run a string as code.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.evaluates?: (Prism::Node?) -> bool
+
     # The names that Rails makes of what a class macro takes and calls with
     # a value of its own: `before_ship STAMP` calls STAMP.before_ship(record)
     # (ActiveModel::Callbacks), `set_callback :ship, :before, STAMP` does too, and `attribute_method_suffix "_was"` has a
@@ -876,7 +927,8 @@ module Sigfactory
     # : (String) -> Array[String?]
     def self.code_names: (String) -> Array[String?]
 
-    # Whether each name of a method that the call is given is a literal.
+    # Whether each name of a method that the call is given is a literal. One
+    # that is given none, as `request.method`, takes no name.
     # @rbs node: Prism::CallNode
     # : (Prism::CallNode) -> bool
     def self.named_plainly?: (Prism::CallNode) -> bool

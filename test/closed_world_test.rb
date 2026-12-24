@@ -99,6 +99,9 @@ def test_rspec_blocks_and_literal_arguments_mix_into_no_class_of_the_app
   assert_empty late.("spec/models/story_spec.rb", spec)
   refute_empty late.("app/models/story.rb", spec)
   refute_empty late.("spec/models/story_spec.rb", "RSpec.describe Story do\n  it { Story.include(Extra) }\nend\n")
+  # A matcher is a value. As a statement of a block it is Ruby's own.
+  assert_empty late.("spec/a_spec.rb", "def has(all) = expect(names).to(include(all).and(include(\"b\")))\n")
+  ["Class.new(Story) { include Loud }", "Story.class_eval { include Loud }"].each { |code| refute_empty late.("spec/a_spec.rb", "RSpec.describe Story do\n  it { #{code} }\nend\n"), code }
   assert_empty late.("app/a.rb", "class A\n  def hook = include(\"text\", :sym, [1])\nend\n")
   refute_empty late.("app/a.rb", "class A\n  def hook(m) = include(\"text\", m)\nend\n")
 end

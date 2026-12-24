@@ -256,14 +256,17 @@ module Sigfactory
       # @rbs texts: Hash[String, String]
       # @rbs facts: Facts
       # @rbs templates: Array[Facts::Template]
-      # @rbs variables: Array[Results::Variable]
-      # @rbs assignments: Array[Results::Assignment]
       # @rbs replaced: Set[Symbol]?
-      # : (Hash[String, String], Facts, Array[Facts::Template], Array[Results::Variable], Array[Results::Assignment], ?replaced: Set[Symbol]?) -> void
-      def initialize: (Hash[String, String], Facts, Array[Facts::Template], Array[Results::Variable], Array[Results::Assignment], ?replaced: Set[Symbol]?) -> void
+      # : (Hash[String, String], Facts, Array[Facts::Template], ?replaced: Set[Symbol]?) -> void
+      def initialize: (Hash[String, String], Facts, Array[Facts::Template], ?replaced: Set[Symbol]?) -> void
 
-      # : () -> Array[Results::Variable]
-      def variables: () -> Array[Results::Variable]
+      # The rounds ask again with the rows and the writes of each round.
+      # What the texts say of the renders does not change with them, and to
+      # read it took seconds a round on a large app.
+      # @rbs rows: Array[Results::Variable]
+      # @rbs assignments: Array[Results::Assignment]
+      # : (Array[Results::Variable], Array[Results::Assignment]) -> Array[Results::Variable]
+      def variables: (Array[Results::Variable], Array[Results::Assignment]) -> Array[Results::Variable]
 
       private
 
