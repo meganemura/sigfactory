@@ -338,5 +338,5 @@ The whole suite takes about 40 minutes on 4 cores, and a full round of CI about 
 - `bin/gem-src Gemfile.lock --into DIR` unpacks the source of every gem a lock pins (or of each `NAME-VERSION` given) into DIR, one folder with a gemspec per gem, so `bin/typediff` and `sigfactory rbs` read each as a plain project; a gem already there is not fetched again.
 - `bin/lean-run verification/lean/FILE.lean ARGS` compiles the files of `verification/lean/` that FILE imports, in order, into a cache keyed by their texts and the Lean version, and runs FILE with ARGS; `--check` only elaborates it.
 - `bundle exec rbs-inline --output=sig/generated lib` writes `sig/generated/` from the comments in `lib/`.
-- `bundle exec steep check` checks `lib/` against `sig/` and `sig-deps/`.
+- `bundle exec steep check` checks `lib/` against `sig/` and `sig-deps/`. `bundle exec scarp check --severity-level=hint` is the check of another CI job: it takes 3 s where Steep takes 40, and it also refuses an instance variable that no type names, so run it first.
 - `bundle exec ruby -I<checkout>/lib <checkout>/exe/sigfactory <command>`, from an app's root and in its bundle, runs the command from the checkout.
