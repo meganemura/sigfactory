@@ -390,6 +390,46 @@ end
     assert_empty fetcher
   end
 
+  TRACKER = <<~RUBY
+    class Tracker
+      def track
+        @ribbon = Ribbon.new
+        yield
+        @ribbon.bump
+      end
+
+      def twice
+        @ribbon = Ribbon.new
+        prepare
+        @ribbon.bump
+      end
+
+      def prepare
+        @ribbon = Ribbon.new
+      end
+    end
+  RUBY
+
+  # Lines whose reads have a guard, with every write but the ones in nils
+  # typed without nil.
+  def tracker(text = TRACKER, others: {}, nils: [])
+    files = { "tracker.rb" => text }
+    lines = text.lines.each_with_index.filter_map { |line, at| at + 1 if line.include?("@ribbon =") }
+    writes = lines.map { Sigfactory::Results::Assignment.new(owner: "::Tracker", name: "@ribbon", path: "tracker.rb", line: _1, type: nils.include?(_1) ? "nil" : "::Ribbon", input: nil, within: "x", singleton: false, built: false) }
+    Sigfactory::Guarded.notes(files, [], [["::Tracker", "@ribbon", "::Ribbon | nil"]], others:, writes:, written: (lines - nils).to_set { ["tracker.rb", _1, "@ribbon"] }).map(&:line)
+  end
+
+  # A block or another method may write the variable, and with a nil in one of
+  # those writes, or one that no text shows, the guard ends there.
+  def test_a_variable_that_no_write_makes_nil_keeps_its_guard_past_a_yield
+    assert_equal [2, 8], tracker
+    assert_empty tracker(nils: [15])
+    [{ "a.rb" => "tracker.instance_eval { @ribbon = nil }\n" }, { "a.rb" => "tracker.remove_instance_variable(name)\n" }].each { |others| assert_empty tracker(others:), others.inspect }
+    ["  attr_accessor :size, :ribbon\n", "  def drop = remove_instance_variable(:@ribbon)\n", "  def fill = (@ribbon, @size = nil, 1)\n", "  def fill = (@ribbon ||= nil)\n"].each do |line|
+      assert_empty tracker(TRACKER.sub(/\nend\n\z/, "\n#{line}end\n")), line
+    end
+  end
+
   def test_a_public_method_whose_every_call_is_seen_starts_guarded_like_a_private_one
     seen = Set[["::Fetcher", :fill]]
     assert_equal [["fetcher.rb", 2, "@page"]], fetcher(written: Set[["fetcher.rb", 5, "@page"]], seen:)

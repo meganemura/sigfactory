@@ -10,6 +10,7 @@ require_relative "away_modules"
 require_relative "closed_world"
 require_relative "results"
 require_relative "names/ruby_calls"
+require_relative "trees"
 
 module Sigfactory
   # Finds where every read in a def sees the same write or excludes nil.
@@ -37,7 +38,9 @@ module Sigfactory
   # or public with every call the caller can see (seen), no symbol names
   # it, and the class calls it only where the variable is guarded. A
   # write starts a guard only where the checker typed its value without
-  # nil (written): another value can be nil. A read that
+  # nil (written): another value can be nil. Where every write of the
+  # variable has such a value (lasting), a guard ends at no call: once the
+  # variable holds a value it holds one for good. A read that
   # only tests the variable (`nil?`, `!`, `&.`, a condition) is fine
   # either way and needs no guard.
   #
@@ -113,8 +116,10 @@ module Sigfactory
         next [] unless code.classes.key?(owner)
 
         ways = code.family(owner).all? { named.include?(_1) } ? running : unwalked
-        walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:, truths:, unwalked: ways, callbacks:)
-        choices = walk.narrower(type, groups.fetch([owner, name], [])).to_h
+        rows = groups.fetch([owner, name], [])
+        lasting = rows.any? && rows.all? { written.include?([_1.path, _1.line, _1.name]) } && lasting?(name, code, files, others, written)
+        walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:, truths:, unwalked: ways, callbacks:, lasting:)
+        choices = walk.narrower(type, rows).to_h
         walk.guarded.each { |found| choices[found] ||= held } if held
         walk.reading.each { |found| choices[found] ||= held } if held && built.include?([owner, name])
         choices.filter_map do |found, chosen|
@@ -122,6 +127,36 @@ module Sigfactory
           Note.new(path: found.path, line: place, owner: owner, name: name, type: chosen)
         end
       end
+    end
+
+    # What can write a variable by another way than a node with its name.
+    UNSEEN_WRITES = /\b(?:remove_instance_variable|instance_variable_set|instance_variables_set|init_with|marshal_load)\b/n #: Regexp
+
+    # Whether no text writes a variable of the name but in the defs of a
+    # class, each time with a value that the checker typed without nil. It
+    # asks for the name alone, whichever class the write is in.
+    # @rbs name: String
+    # @rbs code: Assigned::Code
+    # @rbs files: Hash[String, String]
+    # @rbs others: Hash[String, String]
+    # @rbs written: Set[[String, Integer, String]]
+    #: (String, Assigned::Code, Hash[String, String], Hash[String, String], Set[[String, Integer, String]]) -> bool
+    def self.lasting?(name, code, files, others, written)
+      word = Regexp.escape(name.delete_prefix("@"))
+      given = /\battr_(?:writer|accessor)\b[^\n]*:#{word}\b/n
+      writer = /@#{word}\b|#{given.source}/n
+      return false if others.each_value.any? { _1.b.match?(writer) } || files.each_value.any? { _1.b.match?(given) }
+      return false if [files, others].any? { |texts| texts.each_value.any? { |text| text.b.match?(UNSEEN_WRITES) } }
+
+      seen = files.sum do |path, text|
+        next 0 unless text.include?(name)
+
+        nodes = Assigned::Code.write_nodes(Trees.of(text).value).select { Assigned::Code.written_names([_1]) == [name.to_sym] }
+        return false unless nodes.all? { _1.is_a?(Prism::InstanceVariableWriteNode) && written.include?([path, _1.location.start_line, name]) }
+
+        nodes.size
+      end
+      seen == code.classes.each_value.sum { |each| each.defs.each_value.sum { Assigned::Code.writes(_1.node).count(name.to_sym) } }
     end
 
     # The errors of Active Record that only a store of a record raises, so
@@ -514,9 +549,13 @@ module Sigfactory
       # @rbs @unwalked: Set[Symbol?]
       # @rbs @sent: Set[Symbol?]
       # @rbs @callbacks: Set[Symbol]
+      # @rbs @lasting: bool
+      # @rbs @keeps: bool
 
-      #: (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol]) -> void
-      def initialize(code, modules, controllers, owner, name, seen: Set.new, written: Set.new, truths: Set.new, unwalked: Set.new, callbacks: Set.new)
+      #: (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?lasting: bool) -> void
+      def initialize(code, modules, controllers, owner, name, seen: Set.new, written: Set.new, truths: Set.new, unwalked: Set.new, callbacks: Set.new, lasting: false)
+        @lasting = lasting
+        @keeps = false
         @callbacks = callbacks
         @unwalked = unwalked
         @truths = truths
@@ -536,6 +575,9 @@ module Sigfactory
       # guarded.
       #: () -> Array[Assigned::Def]
       def guarded
+        # narrower asks whether the value may be another one, not only nil.
+        @keeps = @lasting
+        @writers = {}
         defs = @code.family(@owner).flat_map { |klass| @code.classes.fetch(klass).defs.map { |name, found| [klass, name, found] } } #: Array[[String, Symbol, Assigned::Def]]
         entries = settle(defs)
         defs.filter_map do |klass, name, found|
@@ -676,6 +718,7 @@ module Sigfactory
       # out.
       #: (String, Prism::Node, ?yields: bool) -> bool
       def clears?(klass, node, yields: true)
+        return false if @keeps
         return true if Assigned::Code.writes(node).include?(@name)
 
         pending = [node] #: Array[Prism::Node]
@@ -700,6 +743,8 @@ module Sigfactory
       # receiver that is not handed self cannot.
       #: (String, Prism::CallNode) -> bool
       def clearing?(klass, node)
+        return false if @keeps
+
         receiver = node.receiver
         return true if node.name == :call && receiver.is_a?(Prism::LocalVariableReadNode)
         return true if node.arguments&.arguments&.any?(Prism::SelfNode)
@@ -715,6 +760,10 @@ module Sigfactory
         else true
         end
       end
+
+      # Whether the variable never goes back to nil.
+      #: () -> bool
+      def keeps? = @keeps
 
       #: (Symbol, bool) -> bool
       def ends?(name, halts) = @code.ends?(name, halts)
@@ -1075,7 +1124,7 @@ module Sigfactory
           within = @within unless node.is_a?(Prism::YieldNode)
           above = @walk.above(@klass, within) if within
           @walk.called(above, after == true) if above
-          false
+          @walk.keeps? && after
         when Prism::CallNode then call(node, state)
         else node.compact_child_nodes.inject(state) { |at, child| step(child, at) }
         end

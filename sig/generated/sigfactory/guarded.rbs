@@ -26,7 +26,9 @@ module Sigfactory
   # or public with every call the caller can see (seen), no symbol names
   # it, and the class calls it only where the variable is guarded. A
   # write starts a guard only where the checker typed its value without
-  # nil (written): another value can be nil. A read that
+  # nil (written): another value can be nil. Where every write of the
+  # variable has such a value (lasting), a guard ends at no call: once the
+  # variable holds a value it holds one for good. A read that
   # only tests the variable (`nil?`, `!`, `&.`, a condition) is fine
   # either way and needs no guard.
   #
@@ -97,6 +99,20 @@ module Sigfactory
     # @rbs built: Set[[String, String]]
     # : (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[String, String]]) -> Array[Note]
     def self.notes: (Hash[String, String], Array[Facts::Controller], Array[[ String, String, String ]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?writes: Array[Results::Assignment], ?truths: Set[[ String, Integer, Integer, String ]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[ String, String ]]) -> Array[Note]
+
+    # What can write a variable by another way than a node with its name.
+    UNSEEN_WRITES: Regexp
+
+    # Whether no text writes a variable of the name but in the defs of a
+    # class, each time with a value that the checker typed without nil. It
+    # asks for the name alone, whichever class the write is in.
+    # @rbs name: String
+    # @rbs code: Assigned::Code
+    # @rbs files: Hash[String, String]
+    # @rbs others: Hash[String, String]
+    # @rbs written: Set[[String, Integer, String]]
+    # : (String, Assigned::Code, Hash[String, String], Hash[String, String], Set[[String, Integer, String]]) -> bool
+    def self.lasting?: (String, Assigned::Code, Hash[String, String], Hash[String, String], Set[[ String, Integer, String ]]) -> bool
 
     # The errors of Active Record that only a store of a record raises, so
     # the call that builds one never does.
@@ -250,6 +266,10 @@ module Sigfactory
     # The defs of one variable of one class and its subclasses, and which
     # of them read it only where it is guarded.
     class Walk
+      @keeps: bool
+
+      @lasting: bool
+
       @callbacks: Set[Symbol]
 
       @sent: Set[Symbol?]
@@ -278,8 +298,8 @@ module Sigfactory
 
       @code: Assigned::Code
 
-      # : (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol]) -> void
-      def initialize: (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Array[Facts::Controller], String, Symbol, ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?truths: Set[[ String, Integer, Integer, String ]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol]) -> void
+      # : (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?lasting: bool) -> void
+      def initialize: (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Array[Facts::Controller], String, Symbol, ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?truths: Set[[ String, Integer, Integer, String ]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?lasting: bool) -> void
 
       # The defs that read the variable where it needs a value, each read
       # guarded.
@@ -342,6 +362,10 @@ module Sigfactory
       # receiver that is not handed self cannot.
       # : (String, Prism::CallNode) -> bool
       def clearing?: (String, Prism::CallNode) -> bool
+
+      # Whether the variable never goes back to nil.
+      # : () -> bool
+      def keeps?: () -> bool
 
       # : (Symbol, bool) -> bool
       def ends?: (Symbol, bool) -> bool

@@ -6,3 +6,4 @@
 - With types from bodies on, `prepend` on a local outside of `RSpec.configure` no longer takes the types of every `let` away, while no text hands the configuration of RSpec on.
 - `sigfactory init` reads an app with a controller right below `ActionController::Metal`.
 - With types from bodies on, `sigfactory check` keeps a test of a method that makes a URI of a text: after `link &&` or `if link.nil?`, `link.port` is not refused where `link` is `URI.parse(text) if text.present?`, with a `rescue` that gives nil too.
+- With types from bodies on, `sigfactory check` keeps a guard of an instance variable past a `yield` or a call where every write of the variable gives it a value: `@visit.touch` after `@visit = Visit.new` and `yield` is no longer refused.
