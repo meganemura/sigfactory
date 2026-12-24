@@ -557,12 +557,12 @@ module Sigfactory
       pages = facts.templates.flat_map { [_1.code, (code_text(_1.path) if File.file?(File.join(@root, _1.path)))] }.compact
       held = ViewAnswers.held(writer.view_modules, texts.values + pages)
       names = delegations.map(&:method).uniq
-      # No contract asks the texts about a named route's method, so any other
-      # definition of its name takes the answer away. A class's own delegate
-      # is where the call starts.
-      routes = names & facts.route_helpers
-      others = routes.empty? ? [] : Redefined.definitions(texts).reject { _1.label == "delegate" && _1.settled } #: Array[Redefined::Definition]
-      replaced = ClosedWorld.defined_names(others, texts, routes)
+      # Any other definition of a name takes its answer away, wherever it
+      # stands: Rails mixes a helper into a test by the name of the test's
+      # class, so no text says that the class holds the helper. A class's own
+      # delegate is where the call starts.
+      others = Redefined.definitions(texts).reject { _1.label == "delegate" && _1.settled } #: Array[Redefined::Definition]
+      replaced = ClosedWorld.defined_names(others, texts, names)
       names.reject { replaced.key?(_1) }.flat_map { writer.view_answers(_1, held).to_a }.to_h
     end
 
