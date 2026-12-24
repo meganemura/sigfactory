@@ -4535,6 +4535,7 @@ module Sigfactory
       # early with a value stays untyped, and so does a value written or
       # passed in it.
       early = {} #: Hash[[String, Integer], String]
+      wrapped = {} #: Hash[[String, Integer], String]
       early_lines = Set.new #: Set[[String, Integer]]
       texts.each do |path, text|
         found = NextValues.scan(text)
@@ -4552,12 +4553,18 @@ module Sigfactory
         other = MisreadForms.scan(text)
         other.defs.each { |line, why| early[[path, line]] ||= why }
         other.lines.each { early_lines << [path, _1] }
+        # A booted app says which method the call left, and a text does not.
+        next unless facts.read_from == "text"
+
+        Outline.wrapped(text).each { |line, call| wrapped[[path, line]] = "`#{call}` gets the def as its argument and may put another method in its place" }
       end
+      early.merge!(wrapped) { |_, why, _| why }
       # What a def gives where its text alone says it, whatever the checkers
-      # take its other lines for (TextEnds).
+      # take its other lines for (TextEnds). Not a def that a call takes: what
+      # the call puts in its place gives its own.
       operators = TextEnds::KEPT.flat_map { |type, names| names.select { answered?(texts, facts, _1.to_s, type.include?("Array") ? LiteralConstants::LISTS : LiteralConstants::TEXTS, false) } }.to_set #: Set[Symbol]
       told = {} #: Hash[[String, Integer], String]
-      texts.each { |path, text| TextEnds.of(text, operators).each { |line, type| told[[path, line]] = type } }
+      texts.each { |path, text| TextEnds.of(text, operators).each { |line, type| told[[path, line]] = type unless wrapped.key?([path, line]) } }
       # Where the checkers read `self` as another object than it was said of.
       declaring = signature_texts(project, writer)
       changers = CapturedSelf::CHANGES | Declarations.other_selves(declaring)
@@ -5211,7 +5218,7 @@ module Sigfactory
       end #: ^(Results::Decisions) -> Array[Diagnostic]
       decisions = with_bot(decisions, methods, opened, texts, writer, facts, &hinted) if check && ENV["SIGFACTORY_BOT_RESULTS"] == "1"
       if check && seen
-        open = redefined.merge(named)
+        open = redefined.merge(named, wrapped)
         # The interfaces are held to what a check says, and a check joins
         # types as the checker does.
         project.exact_joins(false)

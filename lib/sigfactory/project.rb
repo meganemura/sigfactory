@@ -710,8 +710,8 @@ module Sigfactory
     # which reads them again when it is asked next.
     # @rbs places: Hash[String, Array[ReaderTests::Place]]
     # @rbs in_place: Hash[String, String]
-    # @rbs &block: () -> Array[Diagnostic]
-    #: (Hash[String, Array[ReaderTests::Place]], ?in_place: Hash[String, String]) { () -> Array[Diagnostic] } -> Array[Diagnostic]
+    # @rbs &block: () -> T
+    #: [T] (Hash[String, Array[ReaderTests::Place]], ?in_place: Hash[String, String]) { () -> T } -> T
     def telling(places, in_place: {}, &block)
       @told_at = places
       @in_place = in_place

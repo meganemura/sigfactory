@@ -11,6 +11,7 @@ require_relative "data_names"
 require_relative "elsewhere"
 require_relative "facts"
 require_relative "captured_self"
+require_relative "outline"
 require_relative "results"
 require_relative "placed_arguments"
 require_relative "ruby_calls"
@@ -1452,6 +1453,8 @@ module Sigfactory
         # The checker reports no call here, so the `new` of an action
         # (unlike_new) may be the name that this one calls.
         note.("new", "symbol") if COMPUTED.makes_unnamed?(node)
+        # `memoize def total(rate) = 1` hands the call the def's name.
+        Outline.taken_defs(node).each { note.(_1.name.to_s, "symbol") }
         # A super in an initialize is no such call: the class above gets
         # its values from it, and `through_super` reads it.
         note.("initialize", "again") if node.name == :initialize

@@ -218,6 +218,8 @@ module Sigfactory
 
       attr_reader module_reads: Set[Symbol]
 
+      @library: Library
+
       @hooked: Set[String]
 
       @opened: Set[String]
@@ -248,8 +250,6 @@ module Sigfactory
 
       @written: Hash[String, Set[Symbol]]
 
-      @library: Library
-
       @given: GivenNames
 
       @at: String
@@ -276,6 +276,10 @@ module Sigfactory
 
       @mixes: Hash[String, Array[Prism::Node]]
 
+      @kernel_covered: bool
+
+      @objects_listed: bool
+
       @published: ^(String) -> bool
 
       # @rbs files: Hash[String, String]
@@ -285,6 +289,47 @@ module Sigfactory
       # @rbs sends: Hash[String, Hash[Integer, Array[String]]]
       # : (Hash[String, String], ?Array[Facts::Template], ?library: Library, ?replaced: Set[Symbol]?, ?sends: Hash[String, Hash[Integer, Array[String]]]) -> void
       def initialize: (Hash[String, String], ?Array[Facts::Template], ?library: Library, ?replaced: Set[Symbol]?, ?sends: Hash[String, Hash[Integer, Array[String]]]) -> void
+
+      # Ruby's ways to find an object that nothing names.
+      LISTS_OBJECTS: Regexp
+
+      # Whether a text asks Ruby for the objects of a class. Code far from
+      # the constructor then finds one that it has not filled yet.
+      # : () -> bool
+      def objects_listed?: () -> bool
+
+      # The classes and modules that every object of the texts has above it.
+      ROOTS: Array[String]
+
+      # Ruby's modules with none of Kernel's methods.
+      APART_FROM_KERNEL: Array[String]
+
+      # Whether a call on self with no receiver may run something else than
+      # Kernel's method, though no text defines the name: in a class below
+      # BasicObject, where Ruby hands it to method_missing, and where a text
+      # mixes a module of a library into Object, which stands ahead of Kernel
+      # there, as `include Random::Formatter` at the top of a text does with
+      # its `rand`.
+      # : (String) -> bool
+      def kernel_covered?: (String) -> bool
+
+      # around is the constant of the class or module whose body holds the
+      # node, "" for another body with a self of its own, nil at the top.
+      # : (Prism::Node, String?) -> bool
+      def covers_kernel?: (Prism::Node, String?) -> bool
+
+      BODIES_OF_SELF: Array[Symbol]
+
+      # Whether the call mixes a module that no text gives into one of ROOTS,
+      # or into what the text does not name.
+      # : (Prism::CallNode, String?) -> bool
+      def into_roots?: (Prism::CallNode, String?) -> bool
+
+      # Whether a module holds no method of Kernel's name but those that the
+      # texts define: one of the texts, whose own mixins are such, or one of
+      # APART_FROM_KERNEL.
+      # : (Prism::Node, ?Set[String]) -> bool
+      def apart_from_kernel?: (Prism::Node, ?Set[String]) -> bool
 
       # Whether a call of the name with no receiver ends the path. raise and
       # fail end it, and render and the redirects end a before_action's,
@@ -303,9 +348,11 @@ module Sigfactory
 
       # Whether any definition of the texts, on any owner, by any way
       # ClosedWorld reads (a def, an alias, a definer, a send of one, a
-      # string of code), may give a method the name.
-      # : (Symbol) -> bool
-      def may_define?: (Symbol) -> bool
+      # string of code), may give a method the name. With in_sight, one whose
+      # name the text does not say counts for none, such as the code of a
+      # template that ERB runs.
+      # : (Symbol, ?in_sight: bool) -> bool
+      def may_define?: (Symbol, ?in_sight: bool) -> bool
 
       # What defined_names gives for a method defined under a name the text
       # does not spell, which may be any name.
@@ -842,6 +889,8 @@ module Sigfactory
     # The reads of one variable of one class and its subclasses, and
     # whether each is settled.
     class Verdict
+      @in_sight: bool
+
       @calls: Hash[[ String, Symbol ], Array[bool]]
 
       @memo: Hash[[ String, Symbol, bool ], bool]
@@ -854,8 +903,11 @@ module Sigfactory
 
       @code: Code
 
-      # : (Code, Array[Facts::Controller], String, Symbol) -> void
-      def initialize: (Code, Array[Facts::Controller], String, Symbol) -> void
+      # With in_sight, only a text that spells the name gives a method of
+      # Kernel's another body. The check asks so, since a finding has to be
+      # true, while a type may not be wrong.
+      # : (Code, Array[Facts::Controller], String, Symbol, ?in_sight: bool) -> void
+      def initialize: (Code, Array[Facts::Controller], String, Symbol, ?in_sight: bool) -> void
 
       # A plain gem can have callers outside the checked files. Only its
       # constructor can establish a value for all those callers.
@@ -873,9 +925,11 @@ module Sigfactory
       # write the variable, yet every method of the class reads it on that
       # object, a generated reader or not. Its initialize stands only where
       # it calls this one through super on every path before anything can
-      # read the variable.
-      # : (Def) -> bool
-      def passed_down?: (Def) -> bool
+      # read the variable. walked asks of what this one runs only what a read
+      # finds there, as writes_first? does, and not whether a generated
+      # reader might be called.
+      # : (Def, ?walked: bool) -> bool
+      def passed_down?: (Def, ?walked: bool) -> bool
 
       # Whether initialize writes the variable on every path, ahead of each
       # read that it can reach.
@@ -906,8 +960,8 @@ module Sigfactory
       # the one that writes it: its super must reach that def directly, and
       # the flow, which counts that super as the write, must see no read
       # first and the variable written at every end.
-      # : (String, Def, Def) -> bool
-      def through_super?: (String, Def, Def) -> bool
+      # : (String, Def, Def, ?walked: bool) -> bool
+      def through_super?: (String, Def, Def, ?walked: bool) -> bool
 
       # Whether a def of the class's family or ancestors, a module, a
       # generated reader, or a fetch by name may read the variable.
@@ -919,6 +973,13 @@ module Sigfactory
 
       # : (Symbol) -> bool
       def may_define?: (Symbol) -> bool
+
+      # : (String) -> bool
+      def kernel_covered?: (String) -> bool
+
+      # Whether an object of the class may answer a name that nothing defines.
+      # : (String) -> bool
+      def takes_missing?: (String) -> bool
 
       # Each def a call on self of the name may reach from an object of the
       # class or of a class the texts derive from it.
@@ -996,6 +1057,8 @@ module Sigfactory
 
       attr_reader probed: Hash[Integer, state]
 
+      @walked: bool
+
       @super_writes: Prism::DefNode?
 
       @at: String
@@ -1019,8 +1082,10 @@ module Sigfactory
       # class whose body holds the def the flow reads, where super starts.
       # super_writes is the def that writes the variable on every path; a
       # super that reaches it from the def the flow reads counts as the write.
-      # : (Verdict, String, Symbol, halts: bool, ?probes: Set[Integer], ?inline: Set[Prism::DefNode]?, ?at: String?, ?super_writes: Prism::DefNode?) -> void
-      def initialize: (Verdict, String, Symbol, halts: bool, ?probes: Set[Integer], ?inline: Set[Prism::DefNode]?, ?at: String?, ?super_writes: Prism::DefNode?) -> void
+      # With walked, that super reads nothing first where the flow through that
+      # def finds no read.
+      # : (Verdict, String, Symbol, halts: bool, ?probes: Set[Integer], ?inline: Set[Prism::DefNode]?, ?at: String?, ?super_writes: Prism::DefNode?, ?walked: bool) -> void
+      def initialize: (Verdict, String, Symbol, halts: bool, ?probes: Set[Integer], ?inline: Set[Prism::DefNode]?, ?at: String?, ?super_writes: Prism::DefNode?, ?walked: bool) -> void
 
       # : (Prism::Node?, bool) -> state
       def run: (Prism::Node?, bool) -> state
@@ -1050,8 +1115,21 @@ module Sigfactory
       # : (Prism::CallNode) -> void
       def inline_call: (Prism::CallNode) -> void
 
+      # Whether the call runs a method of Kernel known neither to hand self to
+      # a block nor to return it, so nothing reads the object through it. No
+      # text may give the name a method of its own. One that a library adds
+      # to Kernel goes through a method_missing of the class where the library
+      # is not there.
+      # : (Prism::CallNode) -> bool
+      def still?: (Prism::CallNode) -> bool
+
       # Kernel's methods that hand self to no block and do not return it.
+      # select is not here: a class that includes Enumerable has one that runs
+      # its each.
       NEITHER_YIELD_NOR_RETURN_SELF: Set[Symbol]
+
+      # The methods of the kind that Ruby's own libraries add to Kernel.
+      ADDED_TO_KERNEL: Set[Symbol]
 
       # super in the constructor, or in a def the constructor runs, reaches
       # the def of the same name above the class that holds it.

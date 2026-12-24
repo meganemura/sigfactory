@@ -58,6 +58,17 @@ class MatchValuesTest < Minitest::Test
   end
 
   # Each of these can read a nil, or the text does not say.
+  def test_the_groups_of_a_match_in_a_local
+    ["found = line.match(/(a)/)\nputs «found[1]»\n", "found = /(a)/.match(line)\n«found[1]».size if found\n", "if (found = line.match(/(a)/))\n  «found[0]»\nend\n",
+     "def a(line)\n  found = line.match(/\\A(?<name>\\w+)(b)(?<rest>c)/)\n  «found[:rest]»\nend\n", "found = line.match(/(?<name>a)/)\n«found[\"name\"]»\n", "found = line.match(/(?<name>a)/)\n«found[1]»\n",
+     "WORD = /(a)/\nfound = line.match(WORD)\nlist.each { «found[1]» }\n", "found = line.match(/(a)/)\nfound = line.match(/(b)(c)/) if found.nil?\n«found[1]»\n"].each { assert given?(_1), _1 }
+    ["found = line.match(/(a)?/)\n«found[1]»\n", "found = line.match(/(a)/)\n«found[2]»\n", "found = line.match(/(?<name>a)?/)\n«found[:name]»\n", "found = line.match(/(?<name>a)(b)/)\n«found[2]»\n",
+     "found = line.match(/(?<name>a)/)\n«found[:nmae]»\n", "found = line.match(/(?<name>a)|(?<name>b)/)\n«found[:name]»\n", "found = line.match(pattern)\n«found[1]»\n", "found = line.match(/ (a) /x)\n«found[1]»\n",
+     "found = line.match(/(a)/)\nfound = line.split\n«found[1]»\n", "found = line.match(/(a)/)\nfound, b = 1\n«found[1]»\n", "found = line.match(/(a)/)\ndef a(found) = «found[1]»\n",
+     "found = line.match(/(a)/)\nlist.each { |found| «found[1]» }\n", "found = line.match(/(a)/) { 1 }\n«found[1]»\n", "found = line.match(/(a)/)\n«found[-1]»\n", "found = line.match(/(a)/)\n«found[1, 2]»\n"].each { refute given?(_1), _1 }
+    refute given?("found = line.match(/(a)/)\n«found[1]»\n", defines: ["match"])
+  end
+
   def test_a_way_to_a_nil_is_a_finding
     ["«$1».upcase\n", "line =~ /(a)/\n«$1».upcase\n", "return if line =~ /(a)/\n«$1».upcase\n", "log unless line =~ /(a)/\n«$1».upcase\n",
      "return unless line =~ /(a)?/\n«$1».upcase\n", "return unless line =~ /(a)/\n«$2».upcase\n", "return unless line =~ PATTERN\n«$1».upcase\n",
