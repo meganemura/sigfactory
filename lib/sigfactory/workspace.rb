@@ -7150,13 +7150,20 @@ module Sigfactory
       why ||= "#{prepending} may prepend a module to every group" if prepending
       # A file of the tests that adds lets where the text does not settle
       # which group they reach may reach any group.
-      why ||= texts.keys.sort.lazy.select { _1.start_with?("spec/", "test/") }
-                   .filter_map { Outline.adds_lets(texts.fetch(_1), path: _1) }.first
+      added = {} #: Hash[String, Outline::Added]
+      texts.keys.sort.each do |path|
+        next if why || !path.start_with?("spec/", "test/")
+
+        added[path] = Outline.adds_lets(texts.fetch(path), path: path)
+        why = added.fetch(path).every
+      end
+      # Where one names the helper it adds, only that name is open.
+      named = added.values.reverse.map(&:names).reduce({}, :merge) #: Hash[String, String]
       lines = found.map { [_1[0], _1[3]] }.tally
       found.map do |path, owner, name, line, refused|
         # Two calls on one line share the place a reason is keyed by.
         refused ||= "another memoized helper is called on line #{line} too" if lines.fetch([path, line]) > 1
-        [path, owner, name, line, why || refused] #: [String, String, String, Integer, String?]
+        [path, owner, name, line, why || named[name] || added[path]&.own || refused] #: [String, String, String, Integer, String?]
       end
     end
 

@@ -2464,6 +2464,7 @@ module Sigfactory
     #: (Prism::Node, Array[Prism::CallNode]) -> String?
     def self.dynamic_lets(tree, read)
       parts = [tree] #: Array[Prism::Node]
+      here = standings(tree)
       until parts.empty?
         part = parts.pop || raise
         at = part.location.start_line
@@ -2476,7 +2477,11 @@ module Sigfactory
           return "the file reads or writes #{part.name} at line #{at}, which may hold a memoized value" if part.name.start_with?("@__")
         when Prism::CallNode
           name = part.name.to_s
-          found = if DYNAMIC.include?(name)
+          # In a class that is no group, these change that class.
+          apart = here.fetch(part) == :class && (part.receiver.nil? || part.receiver.is_a?(Prism::SelfNode))
+          found = if apart && (DYNAMIC.include?(name) || name == "include")
+                    nil
+                  elsif DYNAMIC.include?(name)
                     "`#{name}`"
                   elsif name == "include"
                     arguments = part.arguments&.arguments || []
@@ -2484,7 +2489,7 @@ module Sigfactory
                   elsif %w[send public_send __send__ method public_method].include?(name)
                     first = part.arguments&.arguments&.first
                     sent = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped : nil
-                    "`#{name}`" if sent.nil? || DYNAMIC.include?(sent) || Specs::LETS.include?(sent) || sent == "include"
+                    "`#{name}`" if !harmless_send?(part) && (sent.nil? || DYNAMIC.include?(sent) || Specs::LETS.include?(sent) || sent == "include")
                   # `subject` with no block and no argument reads the subject.
                   elsif Specs::LETS.include?(name) && (part.block || part.arguments) &&
                         (!part.receiver.nil? || read.none? { _1.equal?(part) })
@@ -2497,7 +2502,7 @@ module Sigfactory
           return "the file calls `#{name}` at line #{at}, which reaches the memoized values" if Outline.reaches_memo?(part)
           return "the file calls `#{name}` at line #{at}, which gives the example or its class as a value" if name.match?(EXAMPLE_READER)
           return "the file hands the class of the example to `#{name}` at line #{at}" if Outline.hands_class?(part)
-          if (part.arguments&.arguments || []).any? { Outline.holds_self?(_1) } || (part.receiver && name != "class" && Outline.holds_self?(part.receiver) && !part.receiver.is_a?(Prism::SelfNode))
+          if here.fetch(part) != :class && ((part.arguments&.arguments || []).any? { Outline.holds_self?(_1) } || (part.receiver && name != "class" && Outline.holds_self?(part.receiver) && !part.receiver.is_a?(Prism::SelfNode)))
             return "the file hands the example to `#{name}` at line #{at}, which may change what it answers"
           end
         when Prism::SymbolNode, Prism::StringNode
@@ -2760,22 +2765,115 @@ module Sigfactory
     # value that answers it (Method#receiver, Binding#receiver).
     SELF_GIVERS = %i[itself then yield_self tap method public_method singleton_method public_send send __send__ binding instance_eval instance_exec].freeze #: Array[Symbol]
 
+    # Where self stands for the place of a node (Outline.standing).
+    # @rbs tree: Prism::Node
+    #: (Prism::Node) -> Hash[Prism::Node, Symbol]
+    def self.standings(tree)
+      found = {} #: Hash[Prism::Node, Symbol]
+      found.compare_by_identity
+      pending = [[tree, :any]] #: Array[[Prism::Node, Symbol]]
+      until pending.empty?
+        node, here = pending.pop || raise
+        found[node] = here
+        case node
+        when Prism::ClassNode
+          body = node.body
+          node.compact_child_nodes.each { pending << [_1, _1.equal?(body) ? (plain_class?(node) ? :class : :any) : here] }
+        when Prism::ModuleNode, Prism::SingletonClassNode
+          node.compact_child_nodes.each { pending << [_1, here == :class ? :class : :any] }
+        when Prism::CallNode
+          block = node.block
+          node.compact_child_nodes.each { pending << [_1, _1.equal?(block) && block.is_a?(Prism::BlockNode) ? standing(node, here) : here] }
+        else node.compact_child_nodes.each { pending << [_1, here] }
+        end
+      end
+      found
+    end
+
+    # The methods that run their block where it stands, whatever their
+    # receiver is.
+    ITERATORS = %i[
+      each each_with_index each_with_object each_slice each_pair each_key each_value map flat_map filter_map collect select filter reject find detect
+      times upto step any? all? none? sum sort_by group_by to_h tap then to not_to to_not
+    ].freeze #: Array[Symbol]
+
+    # What self is in the block of a call: `:own` where it is an example or a
+    # group of this file, since the block stands in a group written here and
+    # runs where it stands; `:class` in a class that is no group; else
+    # `:any`, which may be an example of any file: a hook of the
+    # configuration, a shared group, a method made with a block.
+    # @rbs call: Prism::CallNode
+    # @rbs here: Symbol
+    #: (Prism::CallNode, Symbol) -> Symbol
+    def self.standing(call, here)
+      return :own if Specs.group?(call) && here != :class
+      return :class if made_class?(call)
+      return ITERATORS.include?(call.name) ? here : :any if call.receiver && !call.receiver.is_a?(Prism::SelfNode)
+
+      name = call.name.to_s
+      BODIES.include?(name) || DYNAMIC.include?(name) && !name.start_with?("it_", "include_") ? :any : here
+    end
+
+    # A name of what a group may descend from: one of Ruby's roots, or one of
+    # RSpec's. A file that names ExampleGroup, by which the tests could give
+    # the class of a group another name, leaves every helper unread.
+    GROUPISH = /\A(?:::)?(?:Basic)?Object\z|RSpec|Example|Memoized/ #: Regexp
+
+    # Whether a class written in the tests is no group and nothing that a
+    # group descends from.
+    # @rbs node: Prism::ClassNode
+    #: (Prism::ClassNode) -> bool
+    def self.plain_class?(node)
+      above = node.superclass
+      !node.constant_path.slice.match?(GROUPISH) && (above.nil? || made_class?(above) || no_group?(above))
+    end
+
+    # Whether an expression is a constant that names no group.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.no_group?(node)
+      (node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)) && !node.slice.match?(GROUPISH)
+    end
+
+    # Whether a call makes a class that is no group, with its block as the
+    # body: `Class.new(Order) do`, `Struct.new(:id) do`, `Data.define(:id) do`.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.made_class?(node)
+      return false unless node.is_a?(Prism::CallNode)
+
+      arguments = node.arguments&.arguments || []
+      case [node.receiver&.slice.to_s.delete_prefix("::"), node.name]
+      when ["Class", :new] then arguments.empty? || (arguments.one? && no_group?(arguments.fetch(0)))
+      when ["Struct", :new], ["Data", :define] then true
+      else false
+      end
+    end
+
     # The first line where a text takes self as a value: self anywhere
     # but as the receiver of a call written on it, or a call on self of
     # SELF_GIVERS, whose result or block parameter is self. Nil where it
     # holds none. ObjectSpace reaches any object, the example among them.
+    # own is asked for the ones that hold an example of this file alone, and
+    # else they do not count (standings).
     # @rbs tree: Prism::Node
-    #: (Prism::Node) -> Integer?
-    def self.example_escapes(tree)
+    # @rbs standings: Hash[Prism::Node, Symbol]
+    # @rbs own: bool
+    #: (Prism::Node, ?Hash[Prism::Node, Symbol], ?own: bool) -> Integer?
+    def self.example_escapes(tree, standings = standings(tree), own: false)
       pending = [[tree, nil]] #: Array[[Prism::Node, Prism::Node?]]
       until pending.empty?
         node, parent = pending.pop || raise
         line = node.location.start_line
+        here = standings.fetch(node)
+        counts = own ? here == :own : here == :any
         case node
         when Prism::SelfNode
-          return line unless parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node) && !SELF_GIVERS.include?(parent.name)
+          next if parent.is_a?(Prism::DefNode)
+
+          return line unless !counts || parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node) && !SELF_GIVERS.include?(parent.name)
         when Prism::CallNode
-          if node.receiver.nil? && SELF_GIVERS.include?(node.name)
+          if counts && node.receiver.nil? && SELF_GIVERS.include?(node.name)
             sends = %i[send public_send __send__].include?(node.name)
             first = node.arguments&.arguments&.first
             sent = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped : nil
@@ -2783,7 +2881,9 @@ module Sigfactory
             return line unless sends && sent && !SELF_GIVERS.map(&:to_s).include?(sent)
           end
         when Prism::ConstantReadNode
-          return line if node.name == :ObjectSpace
+          return line if node.name == :ObjectSpace && !own
+        when Prism::ConstantPathNode
+          return line if node.name == :ExampleGroup && !own
         end
         node.compact_child_nodes.each { pending << [_1, node] }
       end
@@ -2803,28 +2903,43 @@ module Sigfactory
       parts.any? { holds_self?(_1) }
     end
 
+    # What a file of the tests may do to the memoized helpers: why none of
+    # any file is read (every), why none of its own is (own), and the names
+    # that it may define again in any file, each with the reason (names).
+    Added = Data.define(
+      :every, #: String?
+      :own, #: String?
+      :names #: Hash[String, String]
+    )
+
     # Where a file of the tests may add a let to groups of other files: a
     # memoized helper that is not a statement of a group's body (in a
-    # module's included block, a method, or a loop), one called on a
-    # receiver, or a send whose name is not a literal or is a memoized
-    # helper's. Nil where it holds none.
+    # module's included block, a method, a loop, or a shared group), one
+    # called on a receiver, or a send whose name is not a literal or is a
+    # memoized helper's. A helper with its name written out takes that name
+    # alone: what calls it then reads a value with no type.
     # @rbs text: String
     # @rbs path: String
-    #: (String, path: String) -> String?
+    #: (String, path: String) -> Added
     def self.adds_lets(text, path:)
-
+      names = {} #: Hash[String, String]
+      all = ->(why) { Added.new(every: "#{path} #{why}", own: nil, names: names) } #: ^(String) -> Added
       result = Prism.parse(text)
-      return nil unless result.success?
+      return Added.new(every: nil, own: nil, names: names) unless result.success?
 
       # Once the example is held in a value, any code may stub it or
       # change its memo through that value, as `me = self; allow(me)` and
-      # `allow(itself)` do, so the place is not one the checks below see.
-      if (line = Outline.example_escapes(result.value))
-        return "#{path} holds the example as a value at line #{line}, which any code may then change"
+      # `allow(itself)` do, so the place is not one the checks below see. In
+      # a group written here, it is an example of this file.
+      here = standings(result.value)
+      if (line = Outline.example_escapes(result.value, here))
+        return all.("holds the example as a value at line #{line}, which any code may then change")
       end
       if (change = Outline.changes_example(result.value))
-        return "#{path} #{change.last} at line #{change.first}, which may change what an example answers"
+        return all.("#{change.last} at line #{change.first}, which may change what an example answers")
       end
+      line = Outline.example_escapes(result.value, here, own: true)
+      own = "the file holds the example as a value at line #{line}, which any code may then change" if line
       reader = Reader.new([], path)
       reader.read(result.value)
       read = reader.let_calls
@@ -2833,33 +2948,59 @@ module Sigfactory
         part = parts.pop || raise
         if part.is_a?(Prism::CallNode)
           name = part.name.to_s
+          at = part.location.start_line
+          first = part.arguments&.arguments&.first
+          written = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped : nil
           if Specs::LETS.include?(name) && (part.block || part.arguments) && (!part.receiver.nil? || read.none? { _1.equal?(part) })
-            return "#{path} calls #{name} at line #{part.location.start_line} outside a group's body"
+            why = "calls #{name} at line #{at} outside a group's body"
+            # A `subject` gives its own name too, and the name of a call with
+            # none.
+            given = [written, *("subject" if name.start_with?("subject"))].compact
+            return all.(why) if given.empty? || (first && written.nil?)
+
+            # In a group of this file, no other file runs it (dynamic_lets).
+            given.each { names[_1] ||= "#{path} #{why}" } unless part.receiver.nil? && here.fetch(part) == :own
           end
-          if %w[send public_send __send__ method public_method].include?(name)
-            first = part.arguments&.arguments&.first
-            sent = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped : nil
-            return "#{path} sends a name that may be let at line #{part.location.start_line}" if sent.nil? || Specs::LETS.include?(sent)
+          if %w[send public_send __send__ method public_method].include?(name) && !harmless_send?(part) && (written.nil? || Specs::LETS.include?(written))
+            return all.("sends a name that may be let at line #{at}")
           end
           # A hook of the configuration runs in every example, so what
           # reaches the memo or hands out the example there reaches every
           # let.
-          if Outline.reaches_memo?(part)
-            return "#{path} calls #{name} at line #{part.location.start_line}, which reaches the memoized values"
-          end
-          if (part.arguments&.arguments || []).any? { Outline.holds_self?(_1) }
-            return "#{path} hands self to #{name} at line #{part.location.start_line}, which may change what an example answers"
+          return all.("calls #{name} at line #{at}, which reaches the memoized values") if Outline.reaches_memo?(part)
+          if here.fetch(part) == :any && (part.arguments&.arguments || []).any? { Outline.holds_self?(_1) }
+            return all.("hands self to #{name} at line #{at}, which may change what an example answers")
           end
         end
         if (part.is_a?(Prism::InstanceVariableReadNode) || part.is_a?(Prism::InstanceVariableWriteNode) ||
             part.is_a?(Prism::InstanceVariableOperatorWriteNode) || part.is_a?(Prism::InstanceVariableOrWriteNode) ||
             part.is_a?(Prism::InstanceVariableAndWriteNode) || part.is_a?(Prism::InstanceVariableTargetNode)) && part.name.start_with?("@__")
-          return "#{path} reads or writes #{part.name} at line #{part.location.start_line}, which may hold a memoized value"
+          return all.("reads or writes #{part.name} at line #{part.location.start_line}, which may hold a memoized value")
         end
         parts.concat(part.compact_child_nodes)
       end
-      nil
+      Added.new(every: nil, own: own, names: names)
     end
+
+    # Whether a send on another object can add no let, whatever it names:
+    # rspec-core raises for a memoized helper with no block, and what mixes
+    # a module in or runs a string takes an argument. A name that ends in `=`
+    # is a writer, and a hash is no name. A `method` with no argument is a
+    # reader of the object's own.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def self.harmless_send?(call)
+      return false if call.receiver.nil? || on_self?(call.receiver) || call.block
+
+      arguments = call.arguments&.arguments || []
+      first = arguments.first
+      return true if first.nil? || first.is_a?(Prism::HashNode) || first.is_a?(Prism::KeywordHashNode)
+      return false if call.name.to_s.end_with?("method") || first.is_a?(Prism::SplatNode) || first.is_a?(Prism::ForwardingArgumentsNode)
+
+      last = first.parts.last if first.is_a?(Prism::InterpolatedStringNode) || first.is_a?(Prism::InterpolatedSymbolNode)
+      arguments.one? || (last.is_a?(Prism::StringNode) && last.unescaped.end_with?("="))
+    end
+    private_class_method :harmless_send?
 
     # Whether a text may prepend a module to every group, as
     # `config.prepend` in `RSpec.configure` does, ahead of each group's

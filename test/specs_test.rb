@@ -262,6 +262,41 @@ class SpecsTest < Minitest::Test
     assert_empty Sigfactory::Outline.matchers("expect(order).to eq(1)\n")
   end
 
+  # A group's block runs on the examples of its own file, so what it does
+  # with one opens the helpers of that file alone, and a class written in a
+  # spec holds no example. A helper that a shared group defines answers for
+  # its name wherever the group runs.
+  def test_what_a_file_may_do_to_the_helpers_of_other_files
+    added = ->(source) { Sigfactory::Outline.adds_lets(source, path: "spec/a_spec.rb") }
+    nothing = Sigfactory::Outline::Added.new(every: nil, own: nil, names: {})
+    [
+      "describe Item do\n  class Desk\n    include Sorted\n    def self.open = new\n    def me = tap { calls << self }\n  end\nend\n",
+      "describe Item do\n  let(:desk) { Class.new(Order) do\n    def me = self\n  end }\nend\n",
+      "describe Item do\n  it { %w[a b].each { |name| item.send(name) } }\nend\n",
+      "describe Item do\n  it { item.public_send(\"#{name}=\", 1); socket.send({ event: 1 }); request.method }\nend\n",
+      "describe Item do\n  it_behaves_like \"desk\" do\n    let(:x) { 1 }\n  end\nend\n"
+    ].each { assert_equal nothing, added.(_1), _1 }
+
+    own = "the file holds the example as a value at line 2, which any code may then change"
+    ["let(:me) { self }", "it { allow(self).to receive(:x) }", "before { [1].each { calls << self } }"].each do |line|
+      assert_equal nothing.with(own: own), added.("describe Item do\n  #{line}\nend\n"), line
+    end
+
+    shared = "RSpec.shared_examples \"desk\" do\n  let(:x) { 1 }\n  subject(:desk) { 2 }\nend\n"
+    why = ->(name, line) { "spec/a_spec.rb calls #{name} at line #{line} outside a group's body" }
+    assert_equal nothing.with(names: { "x" => why.("let", 2), "desk" => why.("subject", 3), "subject" => why.("subject", 3) }), added.(shared)
+    assert_equal nothing.with(names: { "x" => why.("let", 2) }), added.("describe Item do\n  it { Item.let(:x) { 1 } }\nend\n")
+
+    # A name that the text does not give may be any.
+    {
+      "RSpec.shared_examples \"desk\" do\n  %w[a b].each { |name| let(name) { 1 } }\nend\n" => "calls let at line 2 outside a group's body",
+      "describe Item do\n  it { desk.send(name, :x) { 1 } }\nend\n" => "sends a name that may be let at line 2",
+      "describe Item do\n  it { desk.send(name, Loud) }\nend\n" => "sends a name that may be let at line 2",
+      "describe Item do\n  it { desk.send(*names) }\nend\n" => "sends a name that may be let at line 2",
+      "describe Item do\n  it { desk.method(name).call(:x) { 1 } }\nend\n" => "sends a name that may be let at line 2"
+    }.each { |source, reason| assert_equal "spec/a_spec.rb #{reason}", added.(source).every, source }
+  end
+
   # A name is kept where no method holds it and some method holds the
   # predicate it calls: <x>? or <x>s? for be_, has_<x>? for have_.
   def test_a_matcher_is_kept_where_its_predicate_is_known
@@ -416,19 +451,29 @@ class SpecsTest < Minitest::Test
         "#{helper} holds the example as a value at line 2, which any code may then change",
       "RSpec.configure do |config|\n  config.before { method(:x).receiver.then { allow(_1).to receive(:x) } }\nend\n" =>
         "#{helper} holds the example as a value at line 2, which any code may then change",
-      "describe Item do\n  let(:me) { self }\nend\n" =>
+      "RSpec.shared_context \"desk\" do\n  let(:me) { self }\nend\n" =>
+        "#{helper} holds the example as a value at line 2, which any code may then change",
+      "describe Item do\n  RSpec.configuration.before(:each) { allow(self).to receive(:x) }\nend\n" =>
+        "#{helper} holds the example as a value at line 2, which any code may then change",
+      "describe Item do\n  Kernel.module_eval { define_method(:probe) { calls << self } }\nend\n" =>
+        "#{helper} holds the example as a value at line 2, which any code may then change",
+      "class Base < RSpec::Core::ExampleGroup\n  def me = self\nend\n" =>
+        "#{helper} holds the example as a value at line 2, which any code may then change",
+      "Base = RSpec::Core::ExampleGroup\n" =>
+        "#{helper} holds the example as a value at line 1, which any code may then change",
+      "class Object\n  def me = self\nend\n" =>
         "#{helper} holds the example as a value at line 2, which any code may then change",
       "RSpec.configure do |config|\n  config.before { instance_variable_set(name, nil) }\nend\n" =>
         "#{helper} calls instance_variable_set at line 2, which reaches the memoized values"
     }.each do |source, reason|
-      assert_equal reason, Sigfactory::Outline.adds_lets(source, path: helper), source
+      assert_equal reason, Sigfactory::Outline.adds_lets(source, path: helper).every, source
     end
-    assert_nil Sigfactory::Outline.adds_lets("RSpec.configure do |config|\n  config.after { Cache.instance_variable_set(:@value, nil) }\nend\n", path: helper)
+    assert_nil Sigfactory::Outline.adds_lets("RSpec.configure do |config|\n  config.after { Cache.instance_variable_set(:@value, nil) }\nend\n", path: helper).every
     # self as the receiver of a call reads the example and hands it nowhere.
-    assert_nil Sigfactory::Outline.adds_lets("RSpec.configure do |config|\n  config.before { self.class.name; send(:reset) }\nend\n", path: helper)
+    assert_nil Sigfactory::Outline.adds_lets("RSpec.configure do |config|\n  config.before { self.class.name; send(:reset) }\nend\n", path: helper).every
     # What changes the example's own methods, in a hook of the
     # configuration or in a method of a module the groups include.
-    changes = ->(source) { Sigfactory::Outline.adds_lets(source, path: helper)&.delete_prefix("#{helper} ") }
+    changes = ->(source) { Sigfactory::Outline.adds_lets(source, path: helper).every&.delete_prefix("#{helper} ") }
     hook = ->(body) { changes.("RSpec.configure do |config|\n  config.before(:each, :x) { |ex| #{body} }\nend\n") }
     may = "at line 2, which may change what an example answers"
     {

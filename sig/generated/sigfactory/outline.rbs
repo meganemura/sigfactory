@@ -1154,13 +1154,58 @@ module Sigfactory
     # value that answers it (Method#receiver, Binding#receiver).
     SELF_GIVERS: Array[Symbol]
 
+    # Where self stands for the place of a node (Outline.standing).
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Hash[Prism::Node, Symbol]
+    def self.standings: (Prism::Node) -> Hash[Prism::Node, Symbol]
+
+    # The methods that run their block where it stands, whatever their
+    # receiver is.
+    ITERATORS: Array[Symbol]
+
+    # What self is in the block of a call: `:own` where it is an example or a
+    # group of this file, since the block stands in a group written here and
+    # runs where it stands; `:class` in a class that is no group; else
+    # `:any`, which may be an example of any file: a hook of the
+    # configuration, a shared group, a method made with a block.
+    # @rbs call: Prism::CallNode
+    # @rbs here: Symbol
+    # : (Prism::CallNode, Symbol) -> Symbol
+    def self.standing: (Prism::CallNode, Symbol) -> Symbol
+
+    # A name of what a group may descend from: one of Ruby's roots, or one of
+    # RSpec's. A file that names ExampleGroup, by which the tests could give
+    # the class of a group another name, leaves every helper unread.
+    GROUPISH: Regexp
+
+    # Whether a class written in the tests is no group and nothing that a
+    # group descends from.
+    # @rbs node: Prism::ClassNode
+    # : (Prism::ClassNode) -> bool
+    def self.plain_class?: (Prism::ClassNode) -> bool
+
+    # Whether an expression is a constant that names no group.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.no_group?: (Prism::Node) -> bool
+
+    # Whether a call makes a class that is no group, with its block as the
+    # body: `Class.new(Order) do`, `Struct.new(:id) do`, `Data.define(:id) do`.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.made_class?: (Prism::Node) -> bool
+
     # The first line where a text takes self as a value: self anywhere
     # but as the receiver of a call written on it, or a call on self of
     # SELF_GIVERS, whose result or block parameter is self. Nil where it
     # holds none. ObjectSpace reaches any object, the example among them.
+    # own is asked for the ones that hold an example of this file alone, and
+    # else they do not count (standings).
     # @rbs tree: Prism::Node
-    # : (Prism::Node) -> Integer?
-    def self.example_escapes: (Prism::Node) -> Integer?
+    # @rbs standings: Hash[Prism::Node, Symbol]
+    # @rbs own: bool
+    # : (Prism::Node, ?Hash[Prism::Node, Symbol], ?own: bool) -> Integer?
+    def self.example_escapes: (Prism::Node, ?Hash[Prism::Node, Symbol], ?own: bool) -> Integer?
 
     # Whether an expression holds self, other than as the receiver of a
     # call written on it (`self.x`), which reads the example and hands it
@@ -1169,15 +1214,43 @@ module Sigfactory
     # : (Prism::Node) -> bool
     def self.holds_self?: (Prism::Node) -> bool
 
+    # What a file of the tests may do to the memoized helpers: why none of
+    # any file is read (every), why none of its own is (own), and the names
+    # that it may define again in any file, each with the reason (names).
+    class Added < Data
+      attr_reader every(): String?
+
+      attr_reader own(): String?
+
+      attr_reader names(): Hash[String, String]
+
+      def self.new: (String? every, String? own, Hash[String, String] names) -> instance
+                  | (every: String?, own: String?, names: Hash[String, String]) -> instance
+
+      def self.members: () -> [ :every, :own, :names ]
+
+      def members: () -> [ :every, :own, :names ]
+    end
+
     # Where a file of the tests may add a let to groups of other files: a
     # memoized helper that is not a statement of a group's body (in a
-    # module's included block, a method, or a loop), one called on a
-    # receiver, or a send whose name is not a literal or is a memoized
-    # helper's. Nil where it holds none.
+    # module's included block, a method, a loop, or a shared group), one
+    # called on a receiver, or a send whose name is not a literal or is a
+    # memoized helper's. A helper with its name written out takes that name
+    # alone: what calls it then reads a value with no type.
     # @rbs text: String
     # @rbs path: String
-    # : (String, path: String) -> String?
-    def self.adds_lets: (String, path: String) -> String?
+    # : (String, path: String) -> Added
+    def self.adds_lets: (String, path: String) -> Added
+
+    # Whether a send on another object can add no let, whatever it names:
+    # rspec-core raises for a memoized helper with no block, and what mixes
+    # a module in or runs a string takes an argument. A name that ends in `=`
+    # is a writer, and a hash is no name. A `method` with no argument is a
+    # reader of the object's own.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def self.harmless_send?: (Prism::CallNode) -> bool
 
     # Whether a text may prepend a module to every group, as
     # `config.prepend` in `RSpec.configure` does, ahead of each group's

@@ -1,0 +1,1 @@
+- With types from bodies on, one spec file no longer takes the types of every `let` away: a shared group that defines `let(:order)` leaves only the helpers named `order` untyped, and `allow(self).to receive(:total)` or `order.send(name)` in a group counts for its own file alone.
