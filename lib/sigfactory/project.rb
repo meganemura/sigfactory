@@ -3535,7 +3535,7 @@ module Sigfactory
       shape = call_shape(send.children.drop(2), block)
       call.method_decls.all? do |decl|
         member = decl.method_def.member
-        NilArguments.rubys?(member.location&.buffer&.name.to_s) && NilArguments.settled?(overloads_of(member, decl.method_name), [shape])
+        NilArguments.rubys?(member.location&.buffer&.name.to_s) && NilArguments.settled?(member.name.to_s, overloads_of(member, decl.method_name), [shape])
       end
     end
 

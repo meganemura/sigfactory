@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "rbs"
+require "set"
 
 module Sigfactory
   # Whether a call that the checker refused still gives what its method
@@ -45,15 +46,32 @@ module Sigfactory
     #: (String) -> bool
     def self.rubys?(path) = ROOTS.any? { File.expand_path(path).start_with?(_1) }
 
+    # The methods that answer a nil with a value outside their signature:
+    # some hand back what they were given, and some have nothing to say for a
+    # nil. They come from a run of every public method of Ruby's core and
+    # standard library with a nil for each argument (Ruby 3.4.10, rbs 4.3.0),
+    # so the names count on any class.
+    ANSWER_NIL = %w[escapeElement escape_element unescapeElement unescape_element yaml_tag set_banner set_program_name set_summary_indent set_summary_width
+                    summarize set_range range= register_scheme allocation_sourcefile allocation_sourceline allocation_class_path allocation_method_id
+                    allocation_generation max min div dump].to_set.freeze #: Set[String]
+
     # Whether every overload that the call can reach returns one type that no
-    # argument makes. A question is left out: `date === nil` gives nil, where
-    # its signature says bool.
+    # argument makes. Many a method takes a nil for an argument that was not
+    # given, as `[1, 2].max(nil)` gives an element, so the overloads that take
+    # fewer arguments count too. A question is left out: `date === nil` gives
+    # nil, where its signature says bool.
+    # @rbs name: String
     # @rbs overloads: Array[Overloads::Overload]
     # @rbs shapes: Array[Overloads::Call]
-    #: (Array[Overloads::Overload], Array[Overloads::Call]) -> bool
-    def self.settled?(overloads, shapes)
-      reached = overloads.select { |overload| shapes.any? { Overloads.reachable?(overload, _1) } }
-      !reached.empty? && reached.none? { _1.any || _1.returns == "bool" || _1.returns.start_with?(Overloads::GENERIC) } && shapes.all? { Overloads.agree?(overloads, _1) }
+    #: (String, Array[Overloads::Overload], Array[Overloads::Call]) -> bool
+    def self.settled?(name, overloads, shapes)
+      return false if ANSWER_NIL.include?(name) || name.end_with?("=")
+
+      fewer = shapes.flat_map { |shape| (0..shape.positionals).flat_map { |count| [shape.keywords, *shape.keywords.map { [_1] }, shape.keywords.take(0)].uniq.map { shape.with(positionals: count, keywords: _1) } } }
+      reached = overloads.select { |overload| fewer.any? { Overloads.reachable?(overload, _1) } }
+      return false if reached.empty? || reached.uniq(&:returns).size > 1
+
+      reached.none? { _1.any || _1.returns == "bool" || _1.returns.start_with?(Overloads::GENERIC) } && shapes.all? { Overloads.agree?(overloads, _1) }
     end
   end
 end

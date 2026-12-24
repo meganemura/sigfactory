@@ -948,7 +948,7 @@ module Sigfactory
         names = entry["method_decls"] || [] #: Array[String]
         entry["nil_refused"] = !names.empty? && names.all? do |name|
           overloads = declared_overloads.of(name)
-          overloads && NilArguments.settled?(overloads, shapes_of(entry)) && declared_overloads.files_of(name).all? { NilArguments.rubys?(_1) }
+          overloads && NilArguments.settled?(name[/[^#.]+\z/].to_s, overloads, shapes_of(entry)) && declared_overloads.files_of(name).all? { NilArguments.rubys?(_1) }
         end
       end
     end

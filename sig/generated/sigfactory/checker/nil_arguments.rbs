@@ -38,12 +38,22 @@ module Sigfactory
     # : (String) -> bool
     def self.rubys?: (String) -> bool
 
+    # The methods that answer a nil with a value outside their signature:
+    # some hand back what they were given, and some have nothing to say for a
+    # nil. They come from a run of every public method of Ruby's core and
+    # standard library with a nil for each argument (Ruby 3.4.10, rbs 4.3.0),
+    # so the names count on any class.
+    ANSWER_NIL: Set[String]
+
     # Whether every overload that the call can reach returns one type that no
-    # argument makes. A question is left out: `date === nil` gives nil, where
-    # its signature says bool.
+    # argument makes. Many a method takes a nil for an argument that was not
+    # given, as `[1, 2].max(nil)` gives an element, so the overloads that take
+    # fewer arguments count too. A question is left out: `date === nil` gives
+    # nil, where its signature says bool.
+    # @rbs name: String
     # @rbs overloads: Array[Overloads::Overload]
     # @rbs shapes: Array[Overloads::Call]
-    # : (Array[Overloads::Overload], Array[Overloads::Call]) -> bool
-    def self.settled?: (Array[Overloads::Overload], Array[Overloads::Call]) -> bool
+    # : (String, Array[Overloads::Overload], Array[Overloads::Call]) -> bool
+    def self.settled?: (String, Array[Overloads::Overload], Array[Overloads::Call]) -> bool
   end
 end
