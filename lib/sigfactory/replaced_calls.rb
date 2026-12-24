@@ -45,6 +45,7 @@ module Sigfactory
     # @rbs @around: Set[String]?
     # @rbs @modules: Hash[String, Array[[Integer, Integer]]]
     # @rbs @hierarchy: Receivers::Hierarchy
+    # @rbs @spread: Array[[String, Integer]]
     # @rbs @passed: Array[[String, Integer, String]]
     # @rbs @bare: bool
     # @rbs @confined: Hash[String, ConfinedCalls]
@@ -64,6 +65,9 @@ module Sigfactory
     # of its own is on. A class below BasicObject has none of them, so its
     # method_missing gives the answer.
     BY_NAME = %w[is_a? kind_of? instance_of? nil? ! ===].freeze #: Array[String]
+
+    # The methods of Ruby's own collections that give an Array.
+    LISTING = %i[to_a map collect flat_map select filter reject sort sort_by uniq compact flatten split keys values chars bytes lines take drop reverse zip pluck ids].freeze #: Array[Symbol]
 
     # What a text in backticks calls on self. The checkers type the text
     # itself and name no method, so a definition on any class counts.
@@ -103,6 +107,7 @@ module Sigfactory
       @places = {} #: Hash[[Symbol, String], Array[Redefined::Definition]]
       @unwritten = [] #: Array[[String, Integer, String]]
       @passed = [] #: Array[[String, Integer, String]]
+      @spread = [] #: Array[[String, Integer]]
       @inside = OtherBodies.inside(texts.transform_values { Prism.parse(_1).value })
       apart = made_classes(texts)
       @modules = {} #: Hash[String, Array[[Integer, Integer]]]
@@ -190,6 +195,7 @@ module Sigfactory
       unwritten = (@unwritten + (@passed - kept.to_a)).map { |path, line, name| [path, line, name, UNNAMED] } #: Array[[String, Integer, String, Array[String]]]
       found = below.dup
       (written.uniq + unwritten).each { |path, line, name, reached| (why = place(name, reached)) && found << [path, line, name, why] } unless @giving.empty? && @mixed.empty? && !@by_name && named(:any, COMMAND, @definitions).empty?
+      @spread.empty? || (why = taken) && @spread.each { |path, line| found << [path, line, "to_a", why] }
       @made.empty? || written.uniq.each { |path, line, name, _| (made = held(path, line, name)) && found << [path, line, name, made] }
       listed = calls.group_by { |call| [call.path, call.line, call.name] } #: Hash[[String, Integer, String], Array[Parameters::Call]]
       confined, told = found.uniq.partition { |path, line, name, _| alone(path, line, name, listed) }
@@ -564,6 +570,8 @@ module Sigfactory
         when Prism::ProgramNode
           # Ruby makes a def at the top of a file a method of Object.
           node.statements.body.each { |each| (@modules[path] ||= []) << [each.location.start_line, each.location.end_line] if each.is_a?(Prism::DefNode) }
+        when Prism::ArrayNode
+          node.elements.each { |each| @spread << [path, each.location.start_line] if each.is_a?(Prism::SplatNode) && !listed?(each.expression) }
         when Prism::SplatNode then @unwritten << [path, line, "to_a"]
         when Prism::MultiWriteNode then @unwritten << [path, line, "to_ary"]
         when Prism::ForNode then @unwritten << [path, line, "each"]
@@ -598,6 +606,31 @@ module Sigfactory
       found ||= named(:mixed, name, @mixed).find do |each|
         owners.any? { |owner| (each.owners || []).none? { _1.delete_prefix("::") == owner } } && !(below && (each.owners || []).all? { @behind.include?(last(_1)) })
       end
+      found && "#{found.label} at #{found.path}:#{found.line}"
+    end
+
+    # Whether what a `*` in a list stands before is a list by its own text.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def listed?(node)
+      case node
+      when Prism::ArrayNode, Prism::HashNode, Prism::RangeNode, Prism::StringNode, Prism::SymbolNode, Prism::NilNode then true
+      when Prism::ParenthesesNode
+        body = node.body
+        body.is_a?(Prism::StatementsNode) && body.body.one? && listed?(body.body.first)
+      when Prism::CallNode then !node.receiver.nil? && LISTING.include?(node.name)
+      else false
+      end
+    end
+
+    # The place that gives some object a to_a which no signature of its class
+    # says, or nil. `[*box]` asks the object for it, and the checkers take the
+    # object itself for the element where its class has none. They see a def, an
+    # alias, and a module of the texts, and not what a definer, a delegator, or
+    # a method_missing answers.
+    #: () -> String?
+    def taken
+      found = @definitions.find { |each| !each.def && each.label != "alias" && (each.names.nil? || ClosedWorld.gives?(each, "to_a")) } || named(:any, "method_missing", @definitions).first
       found && "#{found.label} at #{found.path}:#{found.line}"
     end
 

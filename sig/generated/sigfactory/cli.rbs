@@ -908,7 +908,9 @@ module Sigfactory
     # the rest, unless all asks for each: an app with no RBS collection has
     # hundreds, and they would hide what the app can do something about.
     # A reason that holds many entries is printed once, at the first, for
-    # the same cause: one line of code can hold every method of a gem.
+    # the same cause: one line of code can hold every method of a gem. A
+    # parameter with an interface alone is not untyped, so those stand apart,
+    # after the rest of the app's own.
     # @rbs json: bool
     # @rbs all: bool
     # : (json: bool, ?all: bool) -> Integer

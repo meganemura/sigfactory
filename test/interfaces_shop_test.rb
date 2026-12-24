@@ -241,6 +241,9 @@ class InterfacesShopTest < Minitest::Test
     shop do |dir|
       Probe.write(dir, "app/models/signup.rb", SIGNUP)
       Probe.write(dir, "app/models/signup_start.rb", SIGNUP_START)
+      # A def above answers no call that finds the one below, and one below may answer for the one above.
+      Probe.write(dir, "app/models/signup_root.rb", "class SignupRoot\n  def stamp(row) = 1\nend\n")
+      Probe.write(dir, "app/models/signup_low.rb", "class SignupLow < SignupRoot\n  def stamp(row) = row.name\nend\n")
       status, out, err = Shop.sigfactory(dir, "rbs")
       assert_equal 0, status, err
       assert_match(/^gave \d+ parameters an interface of what the body needs, 1 one of what the object needs, 1 the class that a library takes, 11 the type of the place it is handed on to; \d+ more take any value$/, out)
@@ -258,6 +261,7 @@ class InterfacesShopTest < Minitest::Test
                      "listed" => "#{LISTED} names",
                      "tidied" => "(::String | ::Array[untyped] | ::Set[untyped] | ::Range[(::String | nil)] | ::ActiveRecord::Relation)? names", "tidy!" => "untyped names", "counted!" => "::String name" },
                    File.read(File.join(dir, "sig/sigfactory/signup.rbs")).scan(/def ([\w!]+): \((.*?)\) \?\{/).to_h)
+      assert_equal ["untyped row", "::Sigfactory::_Needs_name row"], %w[root low].map { File.read(File.join(dir, "sig/sigfactory/signup_#{_1}.rbs"))[/def stamp: \((.*?)\)/, 1] }
       # No part of a Symbol or a number is a String, and create! refuses
       # them there too.
       Probe.write(dir, "app/models/signup_plain.rb", "class SignupPlain\n  def self.symbol = Customer.create!(name: :aki)\n\n  def self.number = Customer.create!(name: 7)\nend\n")
@@ -474,6 +478,19 @@ class InterfacesShopTest < Minitest::Test
       assert_equal [true, "::Sigfactory::_Needs_nil_p_and_to_s", nil], rows.fetch("plain").values_at("any", "takes", "reason")
       assert_equal [true, "top", nil], rows.fetch("card").values_at("any", "takes", "reason")
       refute rows.fetch("saved").key?("any")
+
+      # A parameter with an interface alone is listed apart from the untyped
+      # ones. One that takes any value, or has a class, is in neither list.
+      status, out, err = Shop.sigfactory(dir, "untyped", "--all")
+      assert_equal 0, status, err
+      known, left = out.lines(chomp: true).select { _1.match?(/\AGreeting parameter person of method (?:heading|opening|saved|plain|titled|shown)\b/) }.partition { _1.include?(" has an interface alone, ") }
+      assert_equal ["heading has an interface alone, ::Sigfactory::_Needs_name", "opening has an interface alone, (::Sigfactory::_Needs_name & ::Object)?",
+                    "shown has an interface alone, ::Sigfactory::_Needs_name or ::Sigfactory::_Needs_name_and_shoe_size"], known.map { _1[/(?<=method ).*(?=, since its class is not known: )/] }
+      assert_equal "the value passed at app/models/greeting.rb:10 is untyped", known.first[/(?<=known: ).*/]
+      assert_equal ["Greeting parameter person of method saved:"], left.map { _1[/.*?:/] }
+      _, out, = Shop.sigfactory(dir, "untyped", "--json")
+      heading = out.lines.map { JSON.parse(_1) }.select { _1["owner"] == "Greeting" && _1["subject"] == "parameter person of method heading" }
+      assert_equal [{ "owner" => "Greeting", "subject" => "parameter person of method heading", "interface" => "::Sigfactory::_Needs_name", "reason" => "the value passed at app/models/greeting.rb:10 is untyped" }], heading
 
       # The setting is part of the key of what is kept, so turning it off
       # takes the interfaces away again.

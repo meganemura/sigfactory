@@ -48,6 +48,8 @@ module Sigfactory
 
     @hierarchy: Receivers::Hierarchy
 
+    @spread: Array[[ String, Integer ]]
+
     @passed: Array[[ String, Integer, String ]]
 
     @bare: bool
@@ -74,6 +76,9 @@ module Sigfactory
     # of its own is on. A class below BasicObject has none of them, so its
     # method_missing gives the answer.
     BY_NAME: Array[String]
+
+    # The methods of Ruby's own collections that give an Array.
+    LISTING: Array[Symbol]
 
     # What a text in backticks calls on self. The checkers type the text
     # itself and name no method, so a definition on any class counts.
@@ -309,6 +314,19 @@ module Sigfactory
     # @rbs reached: Array[String]
     # : (String, Array[String]) -> String?
     def place: (String, Array[String]) -> String?
+
+    # Whether what a `*` in a list stands before is a list by its own text.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def listed?: (Prism::Node?) -> bool
+
+    # The place that gives some object a to_a which no signature of its class
+    # says, or nil. `[*box]` asks the object for it, and the checkers take the
+    # object itself for the element where its class has none. They see a def, an
+    # alias, and a module of the texts, and not what a definer, a delegator, or
+    # a method_missing answers.
+    # : () -> String?
+    def taken: () -> String?
 
     # The place in a class made from nothing that may answer the call, where
     # the class may hold the module that the call stands in, or stands below

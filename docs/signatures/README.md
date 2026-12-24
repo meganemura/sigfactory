@@ -211,7 +211,7 @@ A caller that may pass `nil` to a body that does not take it, as `heading(Custom
 
 Where another of these is missing, the interface goes and the parameter is `untyped` again. So `sigfactory check` reports such calls, and no other line comes from an interface. The signatures are also checked by themselves, as plain `steep check` reads them, and a line that only this check gives takes the interface away.
 
-`.sigfactory/results.json` lists each parameter under `interfaces`, with the methods it needs or the reason it has none. `sigfactory untyped` still lists these parameters, since no class is known, and `sigfactory stats` counts the calls on them on a line of their own (`interface only`), not as typed.
+`.sigfactory/results.json` lists each parameter under `interfaces`, with the methods it needs or the reason it has none. `sigfactory untyped` lists these parameters after the untyped ones, each on a line of its own with its interface and the reason no class is known, and `sigfactory stats` counts the calls on them on a line of their own (`interface only`), not as typed.
 
 #### The class that Active Record takes
 

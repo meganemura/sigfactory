@@ -18,7 +18,7 @@ require "time"
 gem "graphql", *ARGV.first(1)
 require "graphql"
 require "sigfactory"
-require "sigfactory/graphql_arguments"
+require "sigfactory/booted/graphql_arguments"
 require "sigfactory/graphql_uses"
 
 GOT = [] #: Array[untyped]

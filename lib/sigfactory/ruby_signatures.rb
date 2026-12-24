@@ -28,7 +28,9 @@ module Sigfactory
       "::Module#<" => "nil for a class of another line",
       "::Module#<=" => "nil for a class of another line",
       "::Module#>" => "nil for a class of another line",
-      "::Module#>=" => "nil for a class of another line"
+      "::Module#>=" => "nil for a class of another line",
+      "::PStore#transaction" => "nil where its block aborts or commits",
+      "::Ractor.store_if_absent" => "what the first block to run gave"
     }.freeze #: Hash[String, String]
 
     # What a number does with another object that has a `coerce`: Ruby gives

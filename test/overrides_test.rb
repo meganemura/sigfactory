@@ -113,6 +113,10 @@ class OverridesTest < Minitest::Test
     ["def Class.new(*) = Late", "module Shop\n  Class = Struct.new(:new).new(Late)\nend"].each { assert_equal [[], ["Loud"]], [overrides("Class.new.include(Loud)\n#{_1}").fresh.keys, overrides("Class.new.include(Loud)\n#{_1}").spread.keys & ["Loud"]], _1 }
     ["include Loud\nKernel.load(path, Late)", "include Loud\nLate.class_eval(\"\#{name}\")", "include Loud\nLate.class_eval(\"x = 1\n\#{name}\")"].each { assert_equal [[], ["Loud"]], [overrides(_1).fresh.keys, overrides(_1).spread.keys], _1 }
     ["go { include Loud }", "def go = extend(Loud)", "class << late\n  include Loud\nend", "include(Loud)\nlate.class_eval(File.read(path))", "include Loud\nload(path, Late)"].each { assert_equal [[], ["Loud"]], [overrides(_1).fresh.keys, overrides(_1).spread.keys], _1 }
+    # Ruby runs these on main, and a library or a view runs the others on an object of its own.
+    found = ->(path) { Sigfactory::Overrides.new({ path => "extend Loud" }, [], Set.new).then { [_1.fresh.keys, _1.spread.keys] } }
+    ["lib/a.rb", "lib/tasks/a.rake", "Rakefile", "bin/release", "script/admin/fill"].each { assert_equal [["Loud"], []], found.(_1), _1 }
+    ["app/a.jbuilder", "app/show.html.erb", "config/puma.rb", "engine/config/a.rb", "Thorfile"].each { assert_equal [[], ["Loud"]], found.(_1), _1 }
   end
 
   # The example groups of RSpec, as FactoryBot::Syntax::Methods goes into.
