@@ -295,12 +295,11 @@ module Sigfactory
       list = node.parameters or return true
       return true unless list.posts.empty?
 
-      one = [*list.requireds, *list.optionals][index]
-      case one
-      when Prism::RequiredParameterNode, Prism::OptionalParameterNode then one.name
-      when nil then nameless?(node, list.rest) ? false : true
-      else true
-      end
+      named = [*list.requireds, *list.optionals]
+      return !nameless?(node, list.rest) if index >= named.size
+
+      one = named.fetch(index)
+      one.is_a?(Prism::MultiTargetNode) || one.name
     end
 
     # @rbs node: Prism::DefNode
@@ -310,7 +309,7 @@ module Sigfactory
       list = node.parameters or return true
       return word if list.keywords.any? { _1.name == word }
 
-      nameless?(node, list.keyword_rest || (list.rest if list.keywords.empty?)) ? false : true
+      !nameless?(node, list.keyword_rest || (list.rest if list.keywords.empty?))
     end
 
     # Whether the rest is a `*` or a `**` with no name, in a def that hands
