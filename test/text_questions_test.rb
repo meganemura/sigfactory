@@ -14,7 +14,7 @@ class TextQuestionsTest < Minitest::Test
   INQUIRER = "ActiveSupport::StringInquirer"
   EXPANSIONS = { "text_inquirer" => [{}], "text_questions" => [{ "accessor" => "paid?" }] }.freeze
   MEMBER = C.expand(SHIPPED, EXPANSIONS).flat_map(&:typed).fetch(0)
-  KEYS = [MEMBER.method_name, "##{MEMBER.name}", *MEMBER.core.map { "##{_1.split("#", 2).last}" }, *MEMBER.makes.map { "#{C.factory(_1)}#new" }].freeze
+  KEYS = [MEMBER.method_name, *[MEMBER.name, *MEMBER.core.map { _1.split("#", 2).last }, "new"].map { Sigfactory::Signatures.call_key(MEMBER, _1) }].freeze
   QUESTION = "#{INQUIRER}#paid?".freeze
 
   def facts(expansions = EXPANSIONS) = Shop.facts.with(expansions: Shop.facts.expansions.merge(expansions))
