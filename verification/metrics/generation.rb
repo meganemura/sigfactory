@@ -43,6 +43,7 @@ module Dashboard
       status = if !sample then "Not measured"
                elsif !data then "Measurement failed"
                elsif data["partial"] then "Partial check"
+               elsif sample["kept"] then "Measured in an earlier build"
                else "Measured"
                end
       unless data
@@ -62,6 +63,19 @@ module Dashboard
     HTML
   end
 
+  # A build whose measurement of an app was cut off shows the app's last
+  # whole sample from generation.jsonl. Without it one slow app would take
+  # the sum of the four off the page. Each such row names its commit.
+  def self.with_kept(samples, coverage)
+    kept = coverage.each_line.reject { _1.strip.empty? }.map { JSON.parse(_1) }.select { _1.key?("forms") }
+    APPS.each_with_object({}) do |app, found|
+      if samples.key?(app) then found[app] = samples[app]
+      elsif (row = kept.reverse.find { _1["target"] == app })
+        found[app] = row.except("off", "on").merge("default" => row["off"], "body" => row["on"], "kept" => true)
+      end
+    end
+  end
+
   # The share of places with a type, which comes first: the goal is 100%.
   # A card per setting, so the two stand beside each other and neither reads
   # as more rows of the other.
@@ -78,7 +92,15 @@ module Dashboard
       rows = counts.map { |app, found| "<li>#{typed_row(NAMES.fetch(app), found)}</li>" }
       %(<article><h4>#{title}</h4><p class="note">#{note}</p>#{typed_whole(whole)}<ul>#{rows.join}</ul></article>)
     end
-    %(<div class="shares">#{cards.join}</div>)
+    %(<div class="shares">#{cards.join}</div>#{kept_note(samples)})
+  end
+
+  def self.kept_note(samples)
+    kept = samples.select { |_, sample| sample["kept"] }
+    return "" if kept.empty?
+
+    said = kept.map { |app, sample| "#{NAMES.fetch(app)} (#{revision(sample['sha'])})" }
+    %(<p class="note">This build did not measure every app. The numbers of #{said.join(", ")} are from an earlier build.</p>)
   end
 
   # One app that did not count `void` apart leaves the sum without it too.
