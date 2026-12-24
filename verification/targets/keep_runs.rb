@@ -79,7 +79,9 @@ def self.kept(folder, run) = Dir[File.join(folder, "runs", run, "*.json")].sort.
 def self.line(run, documents)
   targets = documents.sort_by { _1.fetch("target") }.to_h do |document|
     kpi = document["kpi"] || Kpi.of(document, renamable: nil, target_dir: nil, trust: nil, finished: ran_at(run))
-    [document.fetch("target"), { "status" => document["status"], "kpi" => short(kpi) }]
+    # The page marks where a target's patch came or changed.
+    patch = document["target_patch"]
+    [document.fetch("target"), { "status" => document["status"], **(patch ? { "patch" => patch } : {}), "kpi" => short(kpi) }]
   end
   { "run" => run, "sigfactory" => documents.first&.fetch("sigfactory", nil), "targets" => targets }
 end
@@ -137,15 +139,15 @@ def self.ran_at(run) = Time.strptime(run[0, 16], "%Y-%m-%dT%H%M%z")
 
   # One target's cell of the index, which wait_numbers.rb prints too.
   def self.row(document)
-    row = document.slice("target_commit", "status", "stage", "errors", "untyped_calls")
+    row = document.slice("target_commit", "target_patch", "status", "stage", "errors", "untyped_calls")
     gem = document["gem"]
     row["gem"] = gem.slice("status", "check_lines", "untyped_calls", "own_results") if gem
-    row["renamable"] = document["renamable"].slice("status", "asked", "renamable", "renamable_with_other_assumptions", "fixed_names", "free_renamable", "template_lines") if document["renamable"]
+    row["renamable"] = document["renamable"].slice("status", "asked", "renamable", "renamable_with_other_assumptions", "renamable_on_gems", "fixed_names", "free_renamable", "template_lines") if document["renamable"]
     if (tests = document["renamable_tests"])
-      row["renamable_tests"] = tests.slice("status", "asked", "fixed_names", "free_renamable")
+      row["renamable_tests"] = tests.slice("status", "asked", "renamable_on_gems", "fixed_names", "free_renamable")
     end
     if (views = document.dig("comparison", "templates"))
-      row["templates"] = views.slice("asked", "renamable", "renamable_with_other_assumptions", "template_lines", "checked_templates", "compiled_templates")
+      row["templates"] = views.slice("asked", "renamable", "renamable_with_other_assumptions", "renamable_on_gems", "template_lines", "checked_templates", "compiled_templates")
     end
     row["kpi"] = document["kpi"] if document["kpi"]
     row
@@ -182,6 +184,8 @@ def self.ran_at(run) = Time.strptime(run[0, 16], "%Y-%m-%dT%H%M%z")
     total = renamable.fetch("renamable") + renamable.fetch("renamable_with_other_assumptions")
     asked = renamable.fetch("asked")
     cell = "#{cell}; renamable #{total}/#{asked}"
+    # Beside the share and never in it (renamable.rb, ON_GEMS).
+    cell += " and #{renamable["renamable_on_gems"]} if no gem hands a controller on" if renamable.fetch("renamable_on_gems", 0).positive?
     return cell unless renamable.key?("fixed_names")
 
     cell = "#{cell}; free names #{renamable.fetch('free_renamable')}/#{asked - renamable.fetch('fixed_names')}; template refusals #{renamable.fetch('template_lines')}"

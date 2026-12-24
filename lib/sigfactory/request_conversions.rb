@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "trees"
 require_relative "request_values"
 
 module Sigfactory
@@ -54,7 +55,7 @@ module Sigfactory
     def self.of(text)
       return [] if !text.valid_encoding? || !text.match?(LIKELY) || text.match?(OWN)
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       found = [] #: Array[Found]

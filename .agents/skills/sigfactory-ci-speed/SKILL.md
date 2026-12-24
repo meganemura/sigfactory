@@ -98,6 +98,7 @@ Shapes that gave real gains before:
 - A question whose inputs did not change, asked after `reread`. `reread` says that the signatures may have changed, and the key of a run says whether they did: the last document answers where it is the same (2 of 11 runs of scarp on the shop).
 - The same signature texts parsed for one question after another (`Declarations.kept`), and the members of the contracts related anew in every round of `contracted` (`Contracts.leaning`). With the two runs of scarp, `rbs` with types from bodies went from 31.4 s to 26.1 s on the shop.
 - The checks after the rounds (interfaces, answers, blocks), about 400 s of 995 s on Campfire. Each step began by asking what a check says of the decisions the step before had just checked, so the last answer is kept (3 of 13 pairs of checks). The two checks of a pair run side by side, since one run of scarp uses about one core. The project that asks Steep about the other overloads stays, and is given only the signature files that changed: 1.3 s in place of 4.5 s a question.
+- The same texts parsed by one rule after another. Before the first round on Campfire `Prism.parse` ran 140,232 times on 9,560 texts, and `Trees.of` keeps the tree by the String object. With the ancestors that a writer looks up (`ancestors_of`) and the sets that `Redefined.read` keeps, the time to the first round went from 225 s to 183 s. On the shop the parsing was 2% of a run, so a large app shows what a small one hides.
 
 Measure each change alone. Drop one that does not move the number, even if it looks faster.
 

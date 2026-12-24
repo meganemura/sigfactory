@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "trees"
 require "set"
 require_relative "closed_world"
 require_relative "literal"
@@ -46,7 +47,7 @@ module Sigfactory
       texts = @texts
       @texts = []
       texts.each do |text|
-        result = Prism.parse(text)
+        result = Trees.of(text)
         # What does not parse is no Ruby, such as a shell script.
         next unless result.success?
 

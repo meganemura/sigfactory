@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "../trees"
 require "set"
 
 module Sigfactory
@@ -50,7 +51,7 @@ module Sigfactory
     def self.scan(text)
       return [] unless text.include?("around_perform")
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       found = [] #: Array[Swap]
@@ -86,7 +87,7 @@ module Sigfactory
       texts.each do |path, text|
         next unless text.include?(".perform")
 
-        result = Prism.parse(text)
+        result = Trees.of(text)
         next unless result.success?
 
         made = Hash.new { |hash, line| hash[line] = [] } #: Hash[Integer, Array[bool]]
@@ -121,7 +122,7 @@ module Sigfactory
     def self.again?(text)
       return false unless text.scrub.match?(AGAIN)
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return true unless result.success?
 
       code = text.b

@@ -10,6 +10,7 @@ require_relative "given_names"
 require_relative "../literal"
 require_relative "loaded_files"
 require_relative "../redefined"
+require_relative "../trees"
 
 module Sigfactory
   # Which of the app's private methods and initializes a file that the
@@ -325,7 +326,7 @@ module Sigfactory
 
       read = [text] #: Array[String]
       read << ruby_of(text) if text.include?("<%")
-      read.map { Prism.parse(_1) }.select(&:success?).map(&:value)
+      read.map { Trees.of(_1) }.select(&:success?).map(&:value)
     end
 
     # The files whose name or first line says that they hold Ruby. A template

@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "../trees"
 require_relative "../assigned"
 require_relative "../filtered_lists"
 
@@ -110,7 +111,7 @@ module Sigfactory
     #: (String, Hash[String, Array[Given]]) -> void
     def self.gather(text, found)
       nothing = [] #: Array[String]
-      waiting = [[Prism.parse(text).value, nothing, nothing]] #: Array[[Prism::Node, Array[String], Array[String]]]
+      waiting = [[Trees.of(text).value, nothing, nothing]] #: Array[[Prism::Node, Array[String], Array[String]]]
       while (node, around, classes = waiting.pop)
         case node
         when Prism::ClassNode, Prism::ModuleNode

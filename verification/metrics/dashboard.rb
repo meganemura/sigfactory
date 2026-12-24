@@ -354,7 +354,7 @@ module Dashboard
     body = if last.nil?
              "<p>No run has written KPIs yet.</p>"
            else
-             [summary(last, targets), legend(targets), hero(runs, targets),
+             [summary(last, targets), repatched_note(runs, targets), legend(targets), hero(runs, targets),
               SECTIONS.map { section(runs, targets, *_1) }.join, kept(runs, targets), health(runs, targets)].join
            end
     <<~HTML
@@ -483,11 +483,29 @@ module Dashboard
       "<div class=\"charts\">#{charts.map { figure(runs, targets, _1) }.join}</div></details>"
   end
 
+  # The runs from which a target is measured with another patch, each with
+  # its target. The numbers step there with no change of sigfactory.
+  def self.repatched(runs, targets)
+    targets.flat_map do |target|
+      runs.select { _1.targets[target] }.each_cons(2).filter_map { |a, b| [target, b] if patch(a, target) != patch(b, target) }
+    end
+  end
+
+  def self.patch(run, target) = run.targets.dig(target, "patch")
+
+  def self.repatched_note(runs, targets)
+    repatched(runs, targets).map do |target, run|
+      what = patch(run, target) ? "with one line changed" : "with no line changed"
+      "<p class=\"note\">From #{h(day(run.at))}, at the vertical line, #{h(NAMES.fetch(target, target))} is measured #{what}, which moves its numbers by itself. " \
+        "Compare them on one side of the line.</p>"
+    end.join
+  end
+
   def self.figure(runs, targets, chart)
     lines = lines(runs, targets, chart)
     "<figure id=\"#{chart.id}\"><figcaption><strong>#{h(chart.title)}</strong>" \
       "<span class=\"what\">#{h(chart.note)}</span></figcaption>" \
-      "#{svg(runs, targets, chart, lines)}#{latest(targets, chart, lines)}#{parts(runs, targets, chart)}#{stands_on(runs, targets, chart)}#{slot_split(runs, targets, chart)}</figure>"
+      "#{svg(runs, targets, chart, lines, marks: repatched(runs, targets).map(&:last))}#{latest(targets, chart, lines)}#{parts(runs, targets, chart)}#{stands_on(runs, targets, chart)}#{slot_split(runs, targets, chart)}</figure>"
   end
 
   WIDTH = 480
@@ -609,6 +627,8 @@ module Dashboard
                "<td colspan=\"#{counted ? 3 : 2}\" class=\"why\">not measured: #{h(point.reason)}</td>"
              else
                day = points.reverse.find { !_1.failed && _1.run.at <= point.run.at - DAY && _1.value }
+               # A change of the target's patch is no change of sigfactory.
+               day = nil if day && patch(day.run, target) != patch(point.run, target)
                old = point.run.at == newest ? "" : " <span class=\"dim\">(#{h(day(point.run.at))})</span>"
                count = counted ? "<td class=\"num\">#{h(point.counts&.join(' of '))}</td>" : ""
                "<td class=\"num\">#{link(point, target, say(point.value, chart.format))}#{old}#{early(points, target, chart)}</td>#{count}" \

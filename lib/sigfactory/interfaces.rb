@@ -9,6 +9,7 @@ require_relative "interface_flags"
 require_relative "needs"
 require_relative "parameters"
 require_relative "results"
+require_relative "trees"
 
 module Sigfactory
   # The parameters whose class nothing settles, each with an interface of
@@ -621,7 +622,7 @@ module Sigfactory
     def self.hands_built_in?(text)
       return false unless text.b.match?(/\b(?:#{BUILT_IN.to_a.join("|")})\b/n)
 
-      queue = [[Prism.parse(text).value, nil, nil]] #: Array[[Prism::node, Prism::node?, Prism::node?]]
+      queue = [[Trees.of(text).value, nil, nil]] #: Array[[Prism::node, Prism::node?, Prism::node?]]
       while (entry = queue.pop)
         node, parent, above = entry
         named = (node.is_a?(Prism::ConstantReadNode) || (node.is_a?(Prism::ConstantPathNode) && node.parent.nil?)) && BUILT_IN.include?(node.name.to_s)
@@ -658,7 +659,7 @@ module Sigfactory
     #: (String) -> Array[String]
     def self.given_elsewhere(text)
       found = [] #: Array[String]
-      queue = [[Prism.parse(text).value, false]] #: Array[[Prism::node, bool]]
+      queue = [[Trees.of(text).value, false]] #: Array[[Prism::node, bool]]
       while (entry = queue.pop)
         node, unseen = entry
         inside = unseen
@@ -763,7 +764,7 @@ module Sigfactory
     # that makes methods is a definition that Redefined sees.
     # @rbs text: String
     #: (String) -> Array[String]
-    def self.handed_on(text) = names_handed(Prism.parse(text).value)
+    def self.handed_on(text) = names_handed(Trees.of(text).value)
 
     # @rbs tree: Prism::node
     #: (Prism::node) -> Array[String]
@@ -802,7 +803,7 @@ module Sigfactory
     # @rbs text: String
     #: (String) -> bool
     def self.rollbacks_in_sight?(text)
-      queue = [[Prism.parse(text).value, false, false]] #: Array[[Prism::node, bool, bool]]
+      queue = [[Trees.of(text).value, false, false]] #: Array[[Prism::node, bool, bool]]
       while (entry = queue.pop)
         node, within, raised = entry
         case node
@@ -1031,7 +1032,7 @@ module Sigfactory
     def self.mixed_names(texts)
       found = Set.new #: Set[String]
       texts.each_value do |text|
-        queue = [[Prism.parse(text).value, false]] #: Array[[Prism::node, bool]]
+        queue = [[Trees.of(text).value, false]] #: Array[[Prism::node, bool]]
         while (entry = queue.pop)
           node, loose = entry
           case node

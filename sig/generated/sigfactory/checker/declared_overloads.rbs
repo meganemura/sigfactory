@@ -22,6 +22,9 @@ module Sigfactory
     # since a comment above a declaration may end with one of the words.
     DECLARED: Regexp
 
+    # The members that give a method with one type.
+    ATTRIBUTES: Array[untyped]
+
     @overloads: Hash[String, Array[Overloads::Overload]?]
 
     @read: Hash[String, [ String, Hash[String, Array[untyped]] ]]
@@ -48,6 +51,15 @@ module Sigfactory
     # @rbs shapes: Array[Overloads::Call]
     # : (Array[String], Array[Overloads::Call]) -> bool
     def agree?: (Array[String], Array[Overloads::Call]) -> bool
+
+    # What the methods that a call reached give, one type a method, as the
+    # texts write it, and "instance" for a `new` that RBS makes of initialize.
+    # nil where two overloads that the call can reach give two types, where one
+    # has type variables of its own, or where no text settles a method.
+    # @rbs names: Array[String]
+    # @rbs shapes: Array[Overloads::Call]
+    # : (Array[String], Array[Overloads::Call]) -> Array[String]?
+    def returns: (Array[String], Array[Overloads::Call]) -> Array[String]?
 
     # The texts that write the class or module of a method as a call names
     # it: the ones whose declarations can hold the method.

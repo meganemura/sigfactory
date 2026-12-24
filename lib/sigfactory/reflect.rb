@@ -410,6 +410,7 @@ def self.check_scripts = @check_scripts
         load_hooks: load_hooks,
         binding_writer: binding_writer(root),
         other_raises: other_raises(namespaces),
+        class_named: class_named(root),
         association_targets: association_targets(models),
         views: view_classes,
         controllers: controllers(root),
@@ -4223,6 +4224,59 @@ def self.check_scripts = @check_scripts
         end
         [key, answers.uniq.sort]
       end.reject { |_, answers| answers.empty? }
+    end
+
+    # What each method that computes the name of an instance variable from
+    # the name of its object's class writes, by the class (ClassNamed). A row
+    # stands only where the app holds the very defs of the text and Ruby's
+    # and Active Support's own methods for the calls, on every class there is;
+    # a class with no name writes nothing, since its `#<Class:0x...>` makes
+    # no name of a variable.
+    # @rbs root: String
+    #: (String) -> Array[Hash[Symbol, untyped]]
+    def self.class_named(root)
+      require_relative "class_named"
+      real = File.realpath(root)
+      found = Dir.glob("{app,lib}/**/*.rb", base: root).sort.flat_map do |path|
+        ClassNamed.writes(File.read(File.join(root, path), encoding: "UTF-8").scrub).map { [path, _1] }
+      end #: Array[[String, ClassNamed::Write]]
+      return [] if found.empty?
+
+      support = Gem.loaded_specs["activesupport"]&.full_gem_path
+      every = modules.grep(Class)
+      found.group_by { |path, write| [path, write.owner, write.wording, write.through] }.each_value.filter_map do |group|
+        path, write = group.first || next
+        owner = write.owner
+        mod = Object.const_get(owner)
+        next unless write.calls.all? { |call| call == "name" || strings_own?(call, support) }
+
+        file = File.realpath(File.join(real, path))
+        hosts = every.select { ask(_1, :<=, mod) }
+        held = hosts.all? do |host|
+          defs = write.through.merge(group.to_h { |_, each| [each.method, each.defined] })
+          defs.all? { |name, line| (body = ask(host, :instance_method, name)).owner.equal?(mod) && body.source_location == [file, line] } &&
+            ask(host, :instance_method, :class).owner.equal?(Kernel) && (on = ask(host, :method, write.calls.first)).owner.equal?(Module) && on.source_location.nil?
+        end
+        next unless held
+
+        names = hosts.filter_map { |host| Namespaces::MODULE_NAME.bind_call(host) }.sort.to_h { [_1, ClassNamed.variable(write, _1)] }
+        { owner:, wording: write.wording, names: names.compact }
+      rescue NameError, ArgumentError, TypeError
+        nil
+      end
+    end
+
+    # Whether a string answers the call with Ruby's own method or with
+    # Active Support's.
+    # @rbs call: String
+    # @rbs support: String?
+    #: (String, String?) -> bool
+    def self.strings_own?(call, support)
+      method = ask(String, :instance_method, call)
+      at = method.source_location&.first
+      method.owner.equal?(String) && (at.nil? || (!support.nil? && at.start_with?("#{support}/")))
+    rescue NameError
+      false
     end
 
     # The first place in the library files the app has loaded that takes the

@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "../trees"
 require "set"
 require_relative "../closed_world"
 require_relative "../outline"
@@ -268,7 +269,7 @@ module Sigfactory
     # @rbs every: Hash[String, String]
     #: (Hash[String, String], Hash[String, String]) -> Hash[String, String]
     def self.blanked(texts, every)
-      trees = texts.select { |path, _| path.end_with?(".rb", ".rake") }.transform_values { Prism.parse(_1) }.select { |_, result| result.success? }
+      trees = texts.select { |path, _| path.end_with?(".rb", ".rake") }.transform_values { Trees.of(_1) }.select { |_, result| result.success? }
       taken = trees.transform_values { |result| self.in(result.value).reject { |_, names| names.first == BARE } }
       names = taken.flat_map { |path, rows| rows.values.uniq.map { |asked| Parameters::Name.new(path:, line: 0, owner: nil, name: nil, how: "data", passes: nil, around: ["symbol", *asked]) } }
       gone = lost(names, every)
