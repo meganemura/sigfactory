@@ -5,7 +5,7 @@ Ruby judged each form first.
 
 | File | What it asks | Result on the branch |
 |---|---|---|
-| `own_conversions.rb` | 32 ways to give `to_i` or `to_s` another method | 8 wrong, three causes |
+| `own_conversions.rb` | 32 ways, beside a control, to give `to_i` or `to_s` another method | 8 wrong, three causes |
 | `shop_cases.rb` | 12 of them, and a `params` that is no request's, in the booted shop | `missing`, `hash_text`, `far_name` give a type that nil breaks |
 | `kept_keys.rb` | 56 lines beside a write that keeps a key | 9 give the key back and are not seen |
 | `kept_keys_in_a_shop.rb` | the type written for five of them | the key of `attr_reader`, `instance_variable_get`, and `instance_values` gets `_Needs_to_s` while a page calls `code` on it |
