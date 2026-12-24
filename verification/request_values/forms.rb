@@ -1,0 +1,37 @@
+# frozen_string_literal: true
+
+# What a callback of a controller writes before `params[:order][...]` is read.
+FORMS = {
+  "0 nothing" => "",
+  "nested write" => "params[:order][:placed_on] = Date.current",
+  "nested ||=" => "params[:order][:placed_on] ||= Date.current",
+  "nested by require" => "params.require(:order)[:placed_on] = Date.current",
+  "nested by fetch" => "params.fetch(:order, {})[:placed_on] = Date.current",
+  "nested by dig" => "params.dig(:order)[:placed_on] = Date.current",
+  "nested merge!" => "params[:order].merge!(placed_on: Date.current)",
+  "nested reverse_merge!" => "params[:order].reverse_merge!(placed_on: Date.current)",
+  "nested store" => "params[:order].store(:placed_on, Date.current)",
+  "nested transform" => "params[:order].transform_values! { |v| v.to_sym }\nnil",
+  "nested local" => "order = params[:order]\norder[:placed_on] = Date.current",
+  "nested tap" => "params[:order].tap { |o| o[:placed_on] = Date.current }",
+  "nested helper" => "fill(params[:order])",
+  "nested values" => "params.values.grep(ActionController::Parameters).each { |o| o[:placed_on] = Date.current }\nnil",
+  "nested through slice" => "params.slice(:order)[:order][:placed_on] = Date.current",
+  "nested through permit" => "params.permit(order: [:a])[:order][:placed_on] = Date.current",
+  "nested through dup" => "params.dup[:order][:placed_on] = Date.current",
+  "nested through except" => "params.except(:x)[:order][:placed_on] = Date.current",
+  "nested through unsafe" => "params.to_unsafe_h[:order][:placed_on] = Date.current",
+  "nested multiple" => "params[:order][:placed_on], x = Date.current, 1",
+  "query_parameters write" => "request.query_parameters[:order] = { placed_on: Date.current }",
+  "GET write" => "request.GET[\"order\"] = { \"placed_on\" => Date.current }",
+  "POST write" => "request.POST[\"order\"] = { \"placed_on\" => Date.current }",
+  "request.params write" => "request.params[\"order\"] = Date.current",
+  "rack hash" => "request.env[\"rack.request.form_hash\"][\"order\"] = Date.current",
+  "rack set_header" => "request.set_header(\"action_dispatch.request.request_parameters\", { order: Date.current })",
+  "in place string" => "params[:order][:note] << \"x\"",
+  "read, then fetch" => "params[:order][:note]\nparams.fetch(:order, {})[:placed_on] = Date.current",
+  "read, then slice" => "params[:order][:note]\nparams.slice(:order)[:order][:placed_on] = Date.current",
+  "read, then dup" => "params[:order][:note]\nparams.dup[:order][:placed_on] = Date.current",
+  "read, then except" => "params[:order][:note]\nparams.except(:x)[:order][:placed_on] = Date.current",
+  "read, then merge" => "params[:order][:note]\nparams.merge(a: 1)[:order][:placed_on] = Date.current"
+}.freeze
