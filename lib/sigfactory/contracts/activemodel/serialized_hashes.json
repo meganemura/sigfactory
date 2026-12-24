@@ -1,0 +1,286 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "activemodel/serialized_hashes: ActiveModel::Serialization#serializable_hash",
+      "premises": [
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/serialization.rb",
+          "key": "ActiveModel::Serialization#serializable_hash@0",
+          "bodies": [
+            "a10c69a09a83cabc27fd5b5ac917e9b1cafea8950280eebdaaf232bb611f288f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/serialization.rb",
+          "key": "ActiveModel::Serialization#serializable_attributes@0",
+          "bodies": [
+            "d06aa1c81568b22d88890752704f9aee407da778adfadb4eef1f7511e2258e07"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/enumerable.rb",
+          "key": "Enumerable#index_with@0",
+          "bodies": [
+            "6f2ebe5339ed245dacf49c88a7310110bfcda45c86e3ffa165ebd2e294c753c1"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveModel::Serialization",
+          "name": "serializable_hash",
+          "gem": "activemodel",
+          "path": "lib/active_model/serialization.rb",
+          "shape": "(?untyped options)",
+          "type": "(?untyped) -> ::Hash[untyped, untyped]",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveModel::Serialization#serializable_hash",
+            "ActiveModel::Serialization#serializable_attributes",
+            "Enumerable#index_with"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveModel::Serialization#serializable_attributes",
+            "Enumerable#index_with"
+          ],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activemodel/serialized_hashes: ActiveModel::Serializers::JSON#as_json",
+      "premises": [
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/serializers/json.rb",
+          "key": "ActiveModel::Serializers::JSON#as_json@0",
+          "bodies": [
+            "c23443e9ed108fcace51abc45712d9c63e49d6520333373b0df8cbaf66104ff9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/serialization.rb",
+          "key": "ActiveRecord::Serialization#serializable_hash@0",
+          "bodies": [
+            "3016005d4fc9533191b66d4a6ac1b0ecf9c35d596a616e1bc5ccd027c12a7eeb",
+            "f1e145c9b17f2433f0276600abe15991055e05d05095ef0ca3f1bc03127b42f3"
+          ],
+          "where_loaded": true,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/serialization.rb",
+          "key": "ActiveModel::Serialization#serializable_hash@0",
+          "bodies": [
+            "a10c69a09a83cabc27fd5b5ac917e9b1cafea8950280eebdaaf232bb611f288f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/serialization.rb",
+          "key": "ActiveModel::Serialization#serializable_attributes@0",
+          "bodies": [
+            "d06aa1c81568b22d88890752704f9aee407da778adfadb4eef1f7511e2258e07"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/enumerable.rb",
+          "key": "Enumerable#index_with@0",
+          "bodies": [
+            "6f2ebe5339ed245dacf49c88a7310110bfcda45c86e3ffa165ebd2e294c753c1"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/object/json.rb",
+          "key": "Hash#as_json@0",
+          "bodies": [
+            "6b98d65267010e128d126464dfbc34c82603494510f33fb4cbf2693702d6bd73"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveModel::Serializers::JSON",
+          "name": "as_json",
+          "gem": "activemodel",
+          "path": "lib/active_model/serializers/json.rb",
+          "shape": "(?untyped options)",
+          "type": "(?untyped) -> ::Hash[untyped, untyped]",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveModel::Serializers::JSON#as_json",
+            "ActiveRecord::Serialization#serializable_hash",
+            "ActiveModel::Serialization#serializable_hash",
+            "ActiveModel::Serialization#serializable_attributes",
+            "Enumerable#index_with",
+            "Hash#as_json"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveRecord::Serialization#serializable_hash",
+            "ActiveModel::Serialization#serializable_hash",
+            "ActiveModel::Serialization#serializable_attributes",
+            "Enumerable#index_with",
+            "Hash#as_json"
+          ],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activemodel/serialized_hashes: ActiveRecord::Serialization#serializable_hash",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/serialization.rb",
+          "key": "ActiveRecord::Serialization#serializable_hash@0",
+          "bodies": [
+            "3016005d4fc9533191b66d4a6ac1b0ecf9c35d596a616e1bc5ccd027c12a7eeb",
+            "f1e145c9b17f2433f0276600abe15991055e05d05095ef0ca3f1bc03127b42f3"
+          ],
+          "where_loaded": true,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/serialization.rb",
+          "key": "ActiveModel::Serialization#serializable_hash@0",
+          "bodies": [
+            "a10c69a09a83cabc27fd5b5ac917e9b1cafea8950280eebdaaf232bb611f288f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/serialization.rb",
+          "key": "ActiveModel::Serialization#serializable_attributes@0",
+          "bodies": [
+            "d06aa1c81568b22d88890752704f9aee407da778adfadb4eef1f7511e2258e07"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/enumerable.rb",
+          "key": "Enumerable#index_with@0",
+          "bodies": [
+            "6f2ebe5339ed245dacf49c88a7310110bfcda45c86e3ffa165ebd2e294c753c1"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveRecord::Serialization",
+          "name": "serializable_hash",
+          "gem": "activerecord",
+          "path": "lib/active_record/serialization.rb",
+          "shape": "(?untyped options)",
+          "type": "(?untyped) -> ::Hash[untyped, untyped]",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveRecord::Serialization#serializable_hash",
+            "ActiveModel::Serialization#serializable_hash",
+            "ActiveModel::Serialization#serializable_attributes",
+            "Enumerable#index_with"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveModel::Serialization#serializable_attributes",
+            "Enumerable#index_with"
+          ],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}
