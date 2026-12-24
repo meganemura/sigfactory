@@ -5,3 +5,4 @@
   - A private method's parameter in a gem has the class of its literal default where a call leaves it out.
   - A parameter that gets the `self` of a helper or another module (`Card.new(context: self)`) has the module as its type.
   - A def in a `class_methods` block no longer takes the types of methods of the same name on other classes away, and neither does a method that a test puts on one `Object.new` or `OpenStruct.new`.
+- A variable that a file of the tests writes in a class of a library that it opens again (`class ActiveSupport::TestCase`), or in a module that the project puts there, counts for each class of the project below it. The type of the variable takes such a write in or is gone.

@@ -60,6 +60,9 @@ module Sigfactory
       def members: () -> [ :line, :call, :name ]
     end
 
+    # The calls that run a block as the body of the class they are on.
+    EVALUATES: Regexp
+
     # The writes of a text in the blocks of ON_TESTS written straight in the
     # body of a class. A def, a class, or a module in the block has another
     # self. The checker gives a write by its line, so a call is left out
@@ -67,6 +70,23 @@ module Sigfactory
     # @rbs text: String
     # : (String) -> Array[TestWrite]
     def self.test_writes: (String) -> Array[TestWrite]
+
+    # The variables that the texts write in the body of a library's class or
+    # module, each with the class and the first place: test_helper.rb may open
+    # ActiveSupport::TestCase again, whose `setup` runs on every test. A body
+    # is the block of `class_eval` on the name too.
+    # @rbs texts: Hash[String, String]
+    # @rbs library: ^(String) -> bool
+    # : (Hash[String, String], ^(String) -> bool) -> Hash[[String, String], String]
+    def self.library_writes: (Hash[String, String], ^(String) -> bool) -> Hash[[ String, String ], String]
+
+    # The library's class or module that a constant written there names, from
+    # the nearest name around it out, or nil.
+    # @rbs written: String
+    # @rbs around: String?
+    # @rbs library: ^(String) -> bool
+    # : (String, String?, ^(String) -> bool) -> String?
+    def self.named: (String, String?, ^(String) -> bool) -> String?
 
     # Whether each call that the checker found at such a place reached the
     # method of Rails' test class.
