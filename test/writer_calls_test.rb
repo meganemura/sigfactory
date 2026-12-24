@@ -27,6 +27,10 @@ class WriterCallsTest < Minitest::Test
   end
 
   def test_with_and_a_factory_write_to_an_object_of_any_class
+    # What the libraries mix into every object writes no attribute, and another module may.
+    every = %w[Object PP::ObjectMixin ActiveSupport::Tryable ActiveSupport::ToJsonWithActiveSupportEncoder JSON::GeneratorMethods Kernel BasicObject]
+    assert_nil why("Box.new({ size: 1 })", above: every)
+    assert_equal "a hash may hand it to size= by the name at a.rb:1", why("Box.new({ size: 1 })", above: [*every, "Virtus"])
     assert_equal "a hash may hand it to size= by the name at a.rb:1", why("box.with(size: 1) { go }", above: ["Object"])
     assert_equal "a hash may hand it to size= by the name at a.rb:1", why("FactoryBot.define { factory(:box) { size { 1 } } }", above: ["Object"])
   end

@@ -60,8 +60,11 @@ module Sigfactory
     PERMITS_ANY = /\b(?:permit!|permit_all_parameters)/ #: Regexp
 
     # What a library class above brings that writes no attribute from a hash.
+    # Ruby, Active Support, pp, json, and debug mix the ones of the second
+    # and third line into every object.
     QUIET = Set["BasicObject", "Object", "Kernel", "ActiveModel::Validations", "ActiveModel::Validations::HelperMethods", "ActiveSupport::Callbacks",
-                "ActiveModel::Conversion", "ActiveModel::Naming"].freeze #: Set[String]
+                "ActiveModel::Conversion", "ActiveModel::Naming", "ActiveSupport::Tryable", "ActiveSupport::ToJsonWithActiveSupportEncoder",
+                "ActiveSupport::Dependencies::RequireDependency", "PP::ObjectMixin", "JSON::GeneratorMethods", "DEBUGGER__::TrapInterceptor"].freeze #: Set[String]
 
 
     # Stands for every constant, where a text assigns one by a value.
