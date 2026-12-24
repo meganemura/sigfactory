@@ -455,7 +455,7 @@ class ParametersTest < Minitest::Test
   def test_a_call_with_no_argument_in_a_block_opens_only_a_method_that_takes_none
     names = P.names_in(PATH, "class Shelf\n  included { before { stow } }\nend")
     assert_equal({ "item" => "::Integer" }, decide(method, [call], names))
-    assert_match(/may run on another object/, decide(method("stow", [parameter("opt", "item")]), [call], names).fetch("item"))
+    assert_equal("a call at app/models/crate.rb:2 may run it with no argument, which leaves it to its default, so sigfactory leaves it untyped", decide(method("stow", [parameter("opt", "item")]), [call], names).fetch("item"))
     assert_match(/may run on another object/, decide(method, [call], P.names_in(PATH, "class Shelf\n  included { before { stow(*all) } }\nend")).fetch("item"))
   end
 
@@ -789,7 +789,7 @@ end
     sent = call("public_send", [["lvar", "::String"]], line: 6, reached: ["::Kernel#public_send"], receiver: "lvar", receiver_type: "untyped")
     assert_equal({ "item" => "::Integer" }, public_decide(method, [call, sent]), "a call with no argument cannot run a method that requires one")
     optional = method("stow", [parameter("opt", "item")])
-    assert_match(/public_send at app\/models\/crate.rb:6/, public_decide(optional, [call, sent]).fetch("item"))
+    assert_match(/a call at app\/models\/crate.rb:6 may run it with no argument/, public_decide(optional, [call, sent]).fetch("item"))
     dynamic = P::Name.new(path: PATH, line: 8, owner: "::Crate", name: nil, how: "dynamic", passes: 1, around: [])
     assert_match(/a call at app\/models\/crate.rb:8/, public_decide(method, [call], [dynamic]).fetch("item"))
     assert_equal "::Integer", public_decide(method, [call], [dynamic.with(passes: 0)]).fetch("item")
@@ -893,7 +893,8 @@ end
     assert_equal({ "item" => reason }, decide(method, [call, sent.with(arguments: [["lvar", "::Symbol"], ["int", "::Integer"]])]))
     assert_equal({ "item" => reason }, decide(method, [call, sent.with(arguments: [["lvar", "::Symbol"], ["lvar", "::Symbol"], ["int", "::Integer"]])]), "send(:send, :stow, 1)")
     optional = method("stow", [parameter("opt", "item")])
-    assert_equal({ "item" => reason }, decide(optional, [call, sent]), "an optional one may take its default")
+    assert_equal({ "item" => "a call at app/models/crate.rb:6 may run it with no argument, which leaves it to its default, so sigfactory leaves it untyped" }, decide(optional, [call, sent]))
+    assert_equal({ "item" => reason }, decide(optional, [call, sent.with(arguments: [["lvar", "::Symbol"], ["int", "::Integer"]])]))
     assert_equal({ "item" => reason }, decide(method, [call, sent.with(spread: "splat")]))
     assert_equal({ "item" => reason }, decide(method, [call, sent.with(keywords: { "x" => "::Integer" })]))
     unbound = call("method", [["lvar", "::Symbol"]], line: 6, reached: ["::Object#method"], receiver: "lvar", receiver_type: "untyped")
@@ -940,6 +941,27 @@ end
     ["crate_path", "build_keeper"].each { assert_equal({ "item" => "::Integer" }, decide(method(_1), [call(_1, reached: ["::Crate##{_1}"])], nested)) }
   end
 
+  # What runs a method with no argument passes it no value: an optional
+  # parameter takes its default, and a rest holds nothing.
+  def test_a_run_with_no_argument_adds_the_default_alone
+    sent = call("public_send", [["lvar", "::String"]], line: 6, reached: ["::Kernel#public_send"], receiver: "lvar", receiver_type: "untyped")
+    optional = method("stow", [parameter("opt", "item")])
+    type = ->(method, calls, names = [], defaults = {}) { P.decide_public([method], calls, names, {}, defaults:).first&.type }
+    known = { ["::Crate", "stow", "item"] => "nil" }
+    assert_equal "::Integer | nil", type.(optional, [call, sent], [], known)
+    assert_nil type.(optional, [call, sent])
+    assert_nil type.(optional, [call, sent.with(arguments: [["lvar", "::String"], ["str", "::String"]])], [], known)
+    rest = method("stow", [parameter("rest", "items")])
+    assert_equal "::Integer", type.(rest, [call, sent])
+    assert_nil type.(rest, [call, sent.with(spread: "splat")])
+    partly = ->(passes) { [P::Name.new(path: PATH, line: 8, owner: nil, name: "st\0", how: "partly", passes: passes, around: [])] }
+    assert_equal "::Integer", type.(rest, [call], partly.(0))
+    [1, nil].each { |passes| assert_nil type.(rest, [call], partly.(passes)) }
+    ["Shelf.new.public_send(:stow, 1)", "Shelf.new.method(:stow)"].each { |line| assert_nil type.(rest, [call], P.names_in(PATH, line)), line }
+    # A rule that asks whether it sees every run still sees none of these.
+    assert_empty P.seen([rest], [call(receiver: nil), sent], [], {})
+  end
+
   # RSpec joins `heavy?` from be_heavy, so no text holds the name.
   def test_a_matcher_of_rspec_opens_the_predicate_it_calls
     why = lambda do |name, text, required: true|
@@ -953,7 +975,7 @@ end
     assert_match(/may run has_lid\?/, why.("has_lid?", "have_lid(1)").to_s)
     ["to be_heavy", "to(be_heavy)", "be_heavy.and(be_light)"].each do |text|
       assert_nil why.("heavy?", text), text
-      assert_match(/may run heavy\?/, why.("heavy?", text, required: false).to_s, text)
+      assert_nil why.("heavy?", text, required: false), text
     end
     assert_nil why.("lid?", "have_lid(1)")
   end
