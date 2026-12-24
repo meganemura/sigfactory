@@ -21,7 +21,10 @@ module Sigfactory
   #   it to such a method;
   # - a method whose signature a person wrote or a contract gives (typed);
   # - a method by one of the names of Parameters::ITERATORS that no text
-  #   defines, on any receiver, as for the names a block calls.
+  #   defines, on any receiver, as for the names a block calls;
+  # - a helper of a test by one of the names of Parameters::YIELDERS, called
+  #   on self, that no text defines, or a method of STUBS: each yields to the
+  #   block or calls it.
   #
   # The value may leave the block by `return` or `break`, by a local from
   # outside it, by an instance variable, or as an argument of a call.
@@ -49,6 +52,10 @@ module Sigfactory
     # The calls on a block parameter that run the block as it is, or ask
     # something of it.
     ASKS = %i[call yield () [] nil? arity parameters lambda? !].to_set.freeze #: Set[Symbol]
+
+    # The methods that a gem for stand-ins gives every object: `Time.stub(:now,
+    # noon) { ... }` calls the block as it was written.
+    STUBS = %w[::Object#stub].freeze #: Array[String]
 
     # texts are the texts whose calls the checker answers, others the rest
     # of the code that may run. typed says of a method as the checker names
@@ -119,7 +126,9 @@ module Sigfactory
       written = @defs.key?(name)
       return false if written && !kept?(name)
 
-      Parameters::ITERATORS.include?(name) || reached.all? { |method| method && (@typed.(method) || written && texts_own?(method, name)) }
+      return true if Parameters::ITERATORS.include?(name) || (Parameters::YIELDERS.include?(name) && !found.empty? && found.all? { _1.receiver.nil? || _1.receiver == "self" })
+
+      reached.all? { |method| method && (@typed.(method) || STUBS.include?(method) || written && texts_own?(method, name)) }
     end
 
     # Whether the texts define the method that the checker named. A def

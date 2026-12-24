@@ -31,6 +31,7 @@
           "path": "lib/active_record/core.rb",
           "key": "ActiveRecord::Core#init_internals@0",
           "bodies": [
+            "17df199b5794394aabf9d9a93184d52f3dda776a9a1de3d0d7d440c35375b465",
             "691e29227b2e049ed9679b06134abb9e41430a0def0e1c3a64b366c36f9a9c91"
           ],
           "where_loaded": false,
@@ -42,7 +43,9 @@
           "key": "ActiveRecord::Persistence#becomes@0",
           "bodies": [
             "12c460e86e6fb033357fa2fa58cbe7e239430df3baa728a9f667b4ab5f3d51c3",
-            "4002d06fb9be368f0cb5a2f0ae8ae00dd012068641572bf132778015b6257c0c"
+            "147353c585bfb9464ad76fad41de23302c3b296327570f126b63b1a5c265712b",
+            "4002d06fb9be368f0cb5a2f0ae8ae00dd012068641572bf132778015b6257c0c",
+            "4c951411e2a144e7051fc7db0df0315f4639367228cb16c1a0eca849ce15d2f7"
           ],
           "where_loaded": false,
           "where_written": false
@@ -155,6 +158,7 @@
           "path": "lib/active_record/core.rb",
           "key": "ActiveRecord::Core#init_internals@0",
           "bodies": [
+            "17df199b5794394aabf9d9a93184d52f3dda776a9a1de3d0d7d440c35375b465",
             "691e29227b2e049ed9679b06134abb9e41430a0def0e1c3a64b366c36f9a9c91"
           ],
           "where_loaded": false,
@@ -256,6 +260,7 @@
           "path": "lib/active_record/core.rb",
           "key": "ActiveRecord::Core#init_internals@0",
           "bodies": [
+            "17df199b5794394aabf9d9a93184d52f3dda776a9a1de3d0d7d440c35375b465",
             "691e29227b2e049ed9679b06134abb9e41430a0def0e1c3a64b366c36f9a9c91"
           ],
           "where_loaded": false,
@@ -266,7 +271,8 @@
           "path": "lib/active_record/core.rb",
           "key": "ActiveRecord::Core#initialize_dup@0",
           "bodies": [
-            "bfc664eaa5b1541875f29870643e04287249104a613878c2e8064127a88328cc"
+            "bfc664eaa5b1541875f29870643e04287249104a613878c2e8064127a88328cc",
+            "cfacbe9ff9009bd22120eccc76fbb19a4fc86e07445a51c883073af05829e54c"
           ],
           "where_loaded": false,
           "where_written": false
@@ -297,7 +303,9 @@
           "key": "ActiveRecord::Persistence#becomes@0",
           "bodies": [
             "12c460e86e6fb033357fa2fa58cbe7e239430df3baa728a9f667b4ab5f3d51c3",
-            "4002d06fb9be368f0cb5a2f0ae8ae00dd012068641572bf132778015b6257c0c"
+            "147353c585bfb9464ad76fad41de23302c3b296327570f126b63b1a5c265712b",
+            "4002d06fb9be368f0cb5a2f0ae8ae00dd012068641572bf132778015b6257c0c",
+            "4c951411e2a144e7051fc7db0df0315f4639367228cb16c1a0eca849ce15d2f7"
           ],
           "where_loaded": false,
           "where_written": false
@@ -436,7 +444,8 @@
           "path": "lib/active_record/core.rb",
           "key": "ActiveRecord::Core#initialize_dup@0",
           "bodies": [
-            "bfc664eaa5b1541875f29870643e04287249104a613878c2e8064127a88328cc"
+            "bfc664eaa5b1541875f29870643e04287249104a613878c2e8064127a88328cc",
+            "cfacbe9ff9009bd22120eccc76fbb19a4fc86e07445a51c883073af05829e54c"
           ],
           "where_loaded": false,
           "where_written": false
@@ -447,7 +456,9 @@
           "key": "ActiveRecord::Persistence#becomes@0",
           "bodies": [
             "12c460e86e6fb033357fa2fa58cbe7e239430df3baa728a9f667b4ab5f3d51c3",
-            "4002d06fb9be368f0cb5a2f0ae8ae00dd012068641572bf132778015b6257c0c"
+            "147353c585bfb9464ad76fad41de23302c3b296327570f126b63b1a5c265712b",
+            "4002d06fb9be368f0cb5a2f0ae8ae00dd012068641572bf132778015b6257c0c",
+            "4c951411e2a144e7051fc7db0df0315f4639367228cb16c1a0eca849ce15d2f7"
           ],
           "where_loaded": false,
           "where_written": false
@@ -457,6 +468,7 @@
           "path": "lib/active_record/persistence.rb",
           "key": "ActiveRecord::Persistence#_create_record@0",
           "bodies": [
+            "2f177cfd397d05a0ca96fe2959c62f59ed9af54b0cc95a7cd1e7fe3e1f664344",
             "735a25cc2b701c2c3f96d9f624ed6416a68419073faa976a7b959c2c84af824d"
           ],
           "where_loaded": false,
@@ -645,6 +657,7 @@
           "path": "lib/active_record/core.rb",
           "key": "ActiveRecord::Core#init_internals@0",
           "bodies": [
+            "17df199b5794394aabf9d9a93184d52f3dda776a9a1de3d0d7d440c35375b465",
             "691e29227b2e049ed9679b06134abb9e41430a0def0e1c3a64b366c36f9a9c91"
           ],
           "where_loaded": false,
@@ -655,7 +668,8 @@
           "path": "lib/active_record/core.rb",
           "key": "ActiveRecord::Core#initialize_dup@0",
           "bodies": [
-            "bfc664eaa5b1541875f29870643e04287249104a613878c2e8064127a88328cc"
+            "bfc664eaa5b1541875f29870643e04287249104a613878c2e8064127a88328cc",
+            "cfacbe9ff9009bd22120eccc76fbb19a4fc86e07445a51c883073af05829e54c"
           ],
           "where_loaded": false,
           "where_written": false
@@ -696,7 +710,9 @@
           "key": "ActiveRecord::Persistence#becomes@0",
           "bodies": [
             "12c460e86e6fb033357fa2fa58cbe7e239430df3baa728a9f667b4ab5f3d51c3",
-            "4002d06fb9be368f0cb5a2f0ae8ae00dd012068641572bf132778015b6257c0c"
+            "147353c585bfb9464ad76fad41de23302c3b296327570f126b63b1a5c265712b",
+            "4002d06fb9be368f0cb5a2f0ae8ae00dd012068641572bf132778015b6257c0c",
+            "4c951411e2a144e7051fc7db0df0315f4639367228cb16c1a0eca849ce15d2f7"
           ],
           "where_loaded": false,
           "where_written": false
@@ -716,6 +732,7 @@
           "path": "lib/active_record/persistence.rb",
           "key": "ActiveRecord::Persistence#_create_record@0",
           "bodies": [
+            "2f177cfd397d05a0ca96fe2959c62f59ed9af54b0cc95a7cd1e7fe3e1f664344",
             "735a25cc2b701c2c3f96d9f624ed6416a68419073faa976a7b959c2c84af824d"
           ],
           "where_loaded": false,
@@ -868,6 +885,7 @@
           "path": "lib/active_record/core.rb",
           "key": "ActiveRecord::Core#init_internals@0",
           "bodies": [
+            "17df199b5794394aabf9d9a93184d52f3dda776a9a1de3d0d7d440c35375b465",
             "691e29227b2e049ed9679b06134abb9e41430a0def0e1c3a64b366c36f9a9c91"
           ],
           "where_loaded": false,
@@ -878,7 +896,8 @@
           "path": "lib/active_record/core.rb",
           "key": "ActiveRecord::Core#initialize_dup@0",
           "bodies": [
-            "bfc664eaa5b1541875f29870643e04287249104a613878c2e8064127a88328cc"
+            "bfc664eaa5b1541875f29870643e04287249104a613878c2e8064127a88328cc",
+            "cfacbe9ff9009bd22120eccc76fbb19a4fc86e07445a51c883073af05829e54c"
           ],
           "where_loaded": false,
           "where_written": false
@@ -909,7 +928,9 @@
           "key": "ActiveRecord::Persistence#becomes@0",
           "bodies": [
             "12c460e86e6fb033357fa2fa58cbe7e239430df3baa728a9f667b4ab5f3d51c3",
-            "4002d06fb9be368f0cb5a2f0ae8ae00dd012068641572bf132778015b6257c0c"
+            "147353c585bfb9464ad76fad41de23302c3b296327570f126b63b1a5c265712b",
+            "4002d06fb9be368f0cb5a2f0ae8ae00dd012068641572bf132778015b6257c0c",
+            "4c951411e2a144e7051fc7db0df0315f4639367228cb16c1a0eca849ce15d2f7"
           ],
           "where_loaded": false,
           "where_written": false

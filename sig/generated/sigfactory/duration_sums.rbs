@@ -64,6 +64,14 @@ module Sigfactory
     # The nodes that give a local a value.
     LOCAL: Regexp
 
+    # The calls that write by a name that the text gives.
+    SENDS: Set[Symbol]
+
+    # A text that makes a length of time.
+    UNITS: Regexp
+
+    UNIT: Regexp
+
     WRITER: Regexp
 
     NO_OVERLOAD: Regexp
@@ -130,7 +138,8 @@ module Sigfactory
 
     # The readers that give a Duration where the signatures of a library say
     # a number, since code writes one there: `http.open_timeout = 5.seconds`,
-    # or the same in a multiple write. An alias, or a delegate with a prefix,
+    # or the same in a multiple write, an addition, a loop, or a send, for
+    # which the checker gives no call. An alias, or a delegate with a prefix,
     # gives the value under another name.
     # @rbs calls: Array[Parameters::Call]
     # @rbs texts: Hash[String, String]
@@ -138,11 +147,34 @@ module Sigfactory
     # : (Array[Parameters::Call], Hash[String, String], library: ^(String) -> bool) -> Set[String]
     def self.given: (Array[Parameters::Call], Hash[String, String], library: ^(String) -> bool) -> Set[String]
 
-    # The readers whose value a multiple write may make a Duration. A value
-    # written out as a literal is none, and so is a time that a Duration gives.
-    # @rbs node: Prism::MultiWriteNode
-    # : (Prism::MultiWriteNode) -> Array[String]
-    def self.written: (Prism::MultiWriteNode) -> Array[String]
+    # The readers whose value a write with no call of the writer may make a
+    # Duration. A value written out as a literal is none, and so is a time
+    # that a Duration gives. Any other counts where a unit, or a name that
+    # holds a length, stands in the value.
+    # @rbs node: Prism::Node
+    # @rbs held: Set[String] -- the names that hold a length (holders)
+    # : (Prism::Node, Set[String]) -> Array[String]
+    def self.written: (Prism::Node, Set[String]) -> Array[String]
+
+    # The readers of what a target writes, in a target inside of it too.
+    # @rbs target: Prism::Node
+    # : (Prism::Node) -> Array[String]
+    def self.targets: (Prism::Node) -> Array[String]
+
+    # Whether a value may be a length of time, or hold one: it is written
+    # with a unit somewhere, or with a name that holds one.
+    # @rbs node: Prism::Node
+    # @rbs held: Set[String]
+    # : (Prism::Node, Set[String]) -> bool
+    def self.length?: (Prism::Node, Set[String]) -> bool
+
+    # The variables, the constants, and the methods that a text gives a
+    # value written with a unit, by name, and the parameters of a method
+    # that a call hands a Duration.
+    # @rbs nodes: Array[Prism::Node]
+    # @rbs handed: Array[Prism::DefNode]
+    # : (Array[Prism::Node], Array[Prism::DefNode]) -> Set[String]
+    def self.holders: (Array[Prism::Node], Array[Prism::DefNode]) -> Set[String]
 
     # @rbs node: Prism::Node
     # : (Prism::Node) -> bool
@@ -164,6 +196,10 @@ module Sigfactory
     # @rbs text: String
     # : (String) -> Array[Prism::Node]
     def self.nodes_of: (String) -> Array[Prism::Node]
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def self.under: (Prism::Node) -> Array[Prism::Node]
 
     # Why the value of the call may be of another class than the checker says,
     # or nil.

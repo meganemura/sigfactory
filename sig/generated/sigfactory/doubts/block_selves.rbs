@@ -15,7 +15,10 @@ module Sigfactory
   #   it to such a method;
   # - a method whose signature a person wrote or a contract gives (typed);
   # - a method by one of the names of Parameters::ITERATORS that no text
-  #   defines, on any receiver, as for the names a block calls.
+  #   defines, on any receiver, as for the names a block calls;
+  # - a helper of a test by one of the names of Parameters::YIELDERS, called
+  #   on self, that no text defines, or a method of STUBS: each yields to the
+  #   block or calls it.
   #
   # The value may leave the block by `return` or `break`, by a local from
   # outside it, by an instance variable, or as an argument of a call.
@@ -59,6 +62,10 @@ module Sigfactory
     # The calls on a block parameter that run the block as it is, or ask
     # something of it.
     ASKS: Set[Symbol]
+
+    # The methods that a gem for stand-ins gives every object: `Time.stub(:now,
+    # noon) { ... }` calls the block as it was written.
+    STUBS: Array[String]
 
     # texts are the texts whose calls the checker answers, others the rest
     # of the code that may run. typed says of a method as the checker names

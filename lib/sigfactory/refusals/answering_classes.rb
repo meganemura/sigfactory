@@ -33,8 +33,9 @@ module Sigfactory
     # Support's Hashes that read every name as a key.
     DELEGATORS = %w[Delegator SimpleDelegator ActiveSupport::OrderedOptions ActiveSupport::InheritableOptions].freeze #: Array[String]
 
-    # Action View's tag builder makes an element of any name.
-    ELEMENTS = "ActionView::Helpers::TagHelper::TagBuilder" #: String
+    # Action View's tag builder makes an element of any name, and Jbuilder a
+    # key.
+    BUILDERS = %w[ActionView::Helpers::TagHelper::TagBuilder Jbuilder JbuilderTemplate].freeze #: Array[String]
 
     # Active Support's texts that answer a question about any other text, as
     # `Rails.env.staging?`.
@@ -205,7 +206,7 @@ module Sigfactory
     #: (String, bool, ?Array[[String, bool]]) -> bool
     def takes?(name, singleton, seen = [])
       return false if seen.include?([name, singleton])
-      return true if !singleton && (DELEGATORS.include?(name) || name == ELEMENTS)
+      return true if !singleton && (DELEGATORS.include?(name) || BUILDERS.include?(name))
 
       side = side(name) or return false
       return true if seen.empty? && !singleton && @facts.model(name).nil? && hashed?(name) && has?(name, "attributes", false)

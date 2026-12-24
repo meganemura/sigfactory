@@ -1,0 +1,144 @@
+# Generated from lib/sigfactory/rails/job_records.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: the text of a job's class in, the blocks of `around_perform` that
+  # put a record in the place of the id a job was handed out. Performed asks
+  # it, and then gives such an argument the type that `perform` gets, and not
+  # the one of the call.
+  #
+  #     around_perform do |job, block|
+  #       repo_or_id = job.arguments[0]
+  #       repo = repo_or_id.is_a?(Integer) ? Repo.find(repo_or_id) : repo_or_id
+  #       job.arguments[0] = repo
+  #       block.call
+  #     end
+  #
+  # It lists the one shape it reads, with an if or a ternary, and leaves
+  # every other block out: Performed then takes a write of an argument as a
+  # change it cannot follow, as before. The write has to run before anything
+  # names the block that goes on to `perform`, and each local has one value.
+  #
+  # A job that code makes with no argument and only sends `perform` to runs
+  # no such block, as a test does. performed_alone names the lines of those.
+  #
+  # Whether the app runs the block around the job, and what `find` gives, is
+  # the caller's to know. It knows Prism and nothing of files or Rails.
+  module JobRecords
+    # A block that replaces the argument at a place: an object of the class
+    # by the record that the model finds by it, and anything else by itself.
+    # line is where the block opens, as Ruby says where a block is written.
+    class Swap < Data
+      attr_reader line(): Integer
+
+      attr_reader written(): Integer
+
+      attr_reader at(): Integer
+
+      attr_reader id(): String
+
+      attr_reader model(): String
+
+      def self.new: (Integer line, Integer written, Integer at, String id, String model) -> instance
+                  | (line: Integer, written: Integer, at: Integer, id: String, model: String) -> instance
+
+      def self.members: () -> [ :line, :written, :at, :id, :model ]
+
+      def members: () -> [ :line, :written, :at, :id, :model ]
+    end
+
+    # The classes of an id that no other value here is an object of.
+    IDS: Hash[String, String]
+
+    # What may write a local by its name.
+    FRAMES: Regexp
+
+    # @rbs text: String
+    # : (String) -> Array[Swap]
+    def self.scan: (String) -> Array[Swap]
+
+    # A job that puts itself in the queue again, or runs itself, whatever
+    # made it.
+    AGAIN: Regexp
+
+    # What reads a variable by its name.
+    BY_NAME: Regexp
+
+    # The places, as path and line, where a `new` with no argument makes an
+    # object that only gets `perform`: `PackJob.new.perform(order)`, or an
+    # instance variable of a test that is written so and only sent perform.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Set[[String, Integer]]
+    def self.performed_alone: (Hash[String, String]) -> Set[[ String, Integer ]]
+
+    # Whether a job may run itself in the text. Prose of a comment runs none.
+    # @rbs text: String
+    # : (String) -> bool
+    def self.again?: (String) -> bool
+
+    # @rbs call: Prism::Node?
+    # @rbs receiver: Prism::Node
+    # : (Prism::Node?, Prism::Node) -> bool
+    def self.performs?: (Prism::Node?, Prism::Node) -> bool
+
+    # @rbs call: Prism::Node
+    # : (Prism::Node) -> Swap?
+    def self.swap: (Prism::Node) -> Swap?
+
+    # The names of a block's two parameters, the job and what goes on.
+    # @rbs parameters: Prism::Node?
+    # : (Prism::Node?) -> Array[Symbol]
+    def self.names: (Prism::Node?) -> Array[Symbol]
+
+    # The one statement that writes an argument of the job from a local, with
+    # its line, the place, and the local.
+    # @rbs statements: Array[Prism::Node]
+    # @rbs job: Symbol
+    # : (Array[Prism::Node], Symbol) -> [Integer, Integer, Symbol]?
+    def self.written: (Array[Prism::Node], Symbol) -> [ Integer, Integer, Symbol ]?
+
+    # The place that `job.arguments[0]` names, by the call given.
+    # @rbs call: Prism::CallNode
+    # @rbs job: Symbol
+    # @rbs name: Symbol
+    # : (Prism::CallNode, Symbol, Symbol) -> Integer?
+    def self.place: (Prism::CallNode, Symbol, Symbol) -> Integer?
+
+    # The class of an id, the model that finds the record, and the local that
+    # both ways read, of `id.is_a?(Integer) ? Repo.find(id) : id`.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> [String, String, Symbol]?
+    def self.chosen: (Prism::Node) -> [ String, String, Symbol ]?
+
+    # @rbs statements: Prism::StatementsNode?
+    # : (Prism::StatementsNode?) -> Prism::Node?
+    def self.only: (Prism::StatementsNode?) -> Prism::Node?
+
+    # @rbs statements: Array[Prism::Node]
+    # @rbs name: Symbol
+    # : (Array[Prism::Node], Symbol) -> Prism::LocalVariableWriteNode?
+    def self.local_write: (Array[Prism::Node], Symbol) -> Prism::LocalVariableWriteNode?
+
+    # Whether each of the locals is written once in all of the block, and no
+    # parameter ever. A block's own parameter of the name counts as a write.
+    # @rbs body: Prism::Node
+    # @rbs locals: Array[Symbol]
+    # @rbs parameters: Array[Symbol]
+    # : (Prism::Node, Array[Symbol], Array[Symbol]) -> bool
+    def self.once?: (Prism::Node, Array[Symbol], Array[Symbol]) -> bool
+
+    # @rbs body: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> Integer
+    def self.count: (Prism::Node, Symbol) -> Integer
+
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> bool
+    def self.reads?: (Prism::Node, Symbol) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs &block: (Prism::Node) -> void
+    # : (Prism::Node) { (Prism::Node) -> void } -> void
+    def self.each: (Prism::Node) { (Prism::Node) -> void } -> void
+  end
+end

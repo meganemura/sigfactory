@@ -293,7 +293,82 @@ class PerformedLateTest < Minitest::Test
     assert_equal TYPED, types(sender.merge("lib/widen.rb" => format(text, "Parcel.run")), [bare("new", "lib/widen.rb")])
   end
 
+  # A block that Rails runs around the job puts the record in the place of
+  # its id, so perform gets the record from a call that passes the id.
+  WRAP = <<~RUBY
+    class PackJob < ApplicationJob
+      around_perform do |job, block|
+        size_or_id = job.arguments[0]
+        size = size_or_id.is_a?(Integer) ? Crate.find(size_or_id) : size_or_id
+        job.arguments[0] = size
+        block.call
+      end
+    end
+  RUBY
+
+  def test_a_block_that_puts_the_record_in_the_place_of_its_id
+    assert_equal "::Crate", wrapped.fetch("PackJob")
+    assert_equal "::Crate | ::String", wrapped(more: [call("PackJob", "::String")]).fetch("PackJob")
+    assert_equal "::Crate | nil", wrapped(more: [call("PackJob", "::Crate | nil")]).fetch("PackJob")
+    assert_equal "::Crate | ::Crate & ::Crate::_Unsaved", wrapped(more: [call("PackJob", "::Crate & ::Crate::_Unsaved", "perform_now")]).fetch("PackJob")
+    # A call of perform itself runs no block.
+    direct = P::Call.new(path: "app/models/sender.rb", line: 6, name: "perform", kind: "typed", receiver: "lvar", receiver_type: "::PackJob", reached: ["::PackJob#perform"], arguments: [["x", "::Integer"]], keywords: {}, spread: nil)
+    assert_equal "::Crate | ::Integer", wrapped(more: [direct]).fetch("PackJob")
+  end
+
+  def test_what_the_block_gives_is_not_known
+    assert_nil wrapped(more: [call("PackJob", "untyped")]).fetch("PackJob")
+    assert_nil wrapped(more: [call("PackJob", "::Numeric", "perform_now")]).fetch("PackJob")
+    # The block writes the argument that the call left out.
+    assert_nil wrapped(more: [call("PackJob", nil)]).fetch("PackJob")
+    # So may a bare call where the text does not say what self is.
+    bare = call("PackJob", nil).with(kind: "untyped", receiver: nil, receiver_type: nil, reached: [])
+    assert_nil wrapped(more: [bare]).fetch("PackJob")
+    assert_equal "::Crate", wrapped(more: [bare.with(name: "perform_now", receiver: "lvar", receiver_type: "untyped")]).fetch("PackJob")
+    # The booted app runs no such block, or runs it on a condition.
+    assert_nil wrapped(places: []).fetch("PackJob")
+    assert_nil wrapped(places: ["app/jobs/pack_job.rb:3"]).fetch("PackJob")
+  end
+
+  # A class that nobody knows may be the job, and its id is found there too.
+  def test_an_id_that_a_call_on_any_class_passes
+    loose = call("PackJob", "::Integer").with(kind: "untyped", receiver: "lvar", receiver_type: "untyped", reached: [])
+    assert_nil wrapped(line: "name.constantize.perform_later(1)", more: [loose], passes: "::String").fetch("PackJob")
+  end
+
+  # A test makes the job with nothing, and hands perform the record itself.
+  def test_a_job_that_a_test_makes_and_performs
+    made = call("PackJob", nil, "new")
+    assert_equal "::Crate", wrapped(line: "PackJob.new.perform(Crate.first!)", more: [made]).fetch("PackJob")
+    assert_nil wrapped(line: "PackJob.new.enqueue", more: [made]).fetch("PackJob")
+  end
+
+  def test_code_that_changes_what_the_block_does
+    ["Crate.define_singleton_method(:find) { |*| any }", "PackJob.skip_callback(:perform, :around, any)", "PackJob.reset_callbacks(:perform)", "PackJob.__callbacks = any", "def any.is_a?(*) = true",
+     "any.arguments[0] = 1", "any.arguments.clear", "Object.const_set(:Crate, any)"].each do |line|
+      assert_nil wrapped(line: line).fetch("PackJob"), line
+    end
+    [WRAP.sub("Crate.find", "Parcel.find"), WRAP.sub("class PackJob < ApplicationJob\n", "class PackJob < ApplicationJob\n  Crate = Parcel\n"), WRAP.sub("job.arguments[0] = size\n", "job.arguments[0] = size; job.arguments.clear\n"),
+     WRAP.sub("    block.call\n", "    block.call\n  end\n  before_perform do |job|\n    job.arguments[0] = 1\n")].each do |text|
+      assert_nil wrapped(text: text).fetch("PackJob"), text
+    end
+  end
+
+  def test_a_class_of_the_job_that_has_the_name
+    assert_nil wrapped(selves: ["PackJob::Crate"]).fetch("PackJob")
+    assert_nil wrapped(selves: ["PackJob::Integer"]).fetch("PackJob")
+    assert_equal "::Crate", wrapped(selves: ["Shop::Crate"]).fetch("PackJob")
+  end
+
   private
+
+  def wrapped(text: WRAP, line: "", places: ["app/jobs/pack_job.rb:2"], more: [], selves: [], passes: "::Integer")
+    types({ "app/models/sender.rb" => format(SENDER, line), "app/jobs/pack_job.rb" => text }, more, wrapped: { "::PackJob" => places }, selves:, passes:)
+  end
+
+  def call(klass, type, way = "perform_later")
+    named(6, way, klass, type, "::#{klass}.#{way}")
+  end
 
   def bare(name, path)
     P::Call.new(path: path, line: 2, name: name, kind: "untyped", receiver: nil, receiver_type: nil, reached: [], arguments: [["str", "::String"]], keywords: {}, spread: nil)
@@ -301,22 +376,22 @@ class PerformedLateTest < Minitest::Test
 
   def named(line, name, klass, type, reached)
     P::Call.new(path: "app/models/sender.rb", line: line, name: name, kind: "typed", receiver: "const", receiver_type: "singleton(::#{klass})",
-                reached: [reached], arguments: [["x", type]], keywords: {}, spread: nil)
+                reached: [reached], arguments: type ? [["x", type]] : [], keywords: {}, spread: nil)
   end
 
   # The type of the parameter of each job and mailer, nil where it has none.
-  def types(texts, more = [])
+  def types(texts, more = [], wrapped: {}, selves: [], passes: "::Integer")
     size = [Sigfactory::Facts::Parameter.new(kind: "req", name: "size")]
     runs = ->(name) { P::Method.new(owner: "::#{name}", name: "perform", parameters: size, callers: ["::#{name}"], open: nil) }
     mailer = P::Method.new(owner: "::PackMailer", name: "packed", parameters: size, callers: ["::PackMailer"], open: nil, forwarders: ["::PackMailer.packed"])
     family = lambda do |names|
       Sigfactory::Performed::Family.new(below: names.to_h { ["::#{_1}", ["::#{_1}"]] }, homes: names.to_h { ["::#{_1}", Set["::#{_1}"]] })
     end
-    names = %w[PackJob CrateJob PackMailer Sender Parcel Widens Widens::ClassMethods Other Other::ClassMethods ClassMethods Low Wide Between Outer Class Kernel]
+    names = %w[PackJob CrateJob PackMailer Sender Parcel Widens Widens::ClassMethods Other Other::ClassMethods ClassMethods Low Wide Between Outer Class Kernel] + selves
     wide = "module Wide\n  def weigh = 1\nend\nmodule Between\n  def arguments = []\nend\nmodule Outer\n  include Between\nend\n"
     performed = Sigfactory::Performed.new(jobs: [runs.("PackJob"), runs.("CrateJob")], mailers: [mailer], jobs_of: family.(%w[PackJob CrateJob]), mailers_of: family.(%w[PackMailer]),
-      lent: {}, selves: names.to_h { ["::#{_1}", "::#{_1}"] }, records: { "::Crate" => Set["Crate", "ApplicationRecord"] }, texts: texts.merge("app/models/wide.rb" => wide), unread: {}, spoken: {})
-    calls = [named(3, "perform_later", "PackJob", "::Integer", "::PackJob.perform_later"), named(4, "packed", "PackMailer", "::Integer", "::PackMailer.packed"),
+      lent: {}, selves: names.to_h { ["::#{_1}", "::#{_1}"] }, records: { "::Crate" => Set["Crate", "ApplicationRecord"] }, texts: texts.merge("app/models/wide.rb" => wide), unread: {}, spoken: {}, wrapped:)
+    calls = [named(3, "perform_later", "PackJob", passes, "::PackJob.perform_later"), named(4, "packed", "PackMailer", "::Integer", "::PackMailer.packed"),
              named(5, "perform_later", "CrateJob", "::Crate", "::CrateJob.perform_later"), *more]
     performed.decide(calls, [], {}, {}, {}).to_h { [_1.owner.delete_prefix("::"), _1.type] }
   end

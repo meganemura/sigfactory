@@ -42,10 +42,12 @@ class TreeDigestTest < Minitest::Test
     refute_equal digest(body), digest("# encoding: us-ascii\n#{body}")
   end
 
-  # __LINE__ is a value the place carries: moving the def moves it.
-  def test_a_def_that_holds_line_differs_when_it_moves
+  # __LINE__ is a value the place carries. A release that adds a line above
+  # the def leaves it the same body, as moving any other def does.
+  def test_the_line_of_a_def_that_holds_line_does_not_count
     body = "def f\n  __LINE__\nend\n"
-    refute_equal digest(body), digest("\n#{body}")
+    assert_equal digest(body), digest("\n#{body}")
+    refute_equal digest(body), digest("def f\n\n  __LINE__\nend\n")
     assert_equal digest("def g\n  1\nend\n"), digest("\ndef g\n  1\nend\n")
   end
 
