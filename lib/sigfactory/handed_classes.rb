@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require "set"
 
 module Sigfactory
   # Which classes of the app a text gives away as a value, so that code which
@@ -17,9 +18,12 @@ module Sigfactory
   # the body of a class and in its class methods is the class, and so is
   # `self.class` in its other methods.
   #
-  # What it leaves out: `box.class` handed on, where the text does not say of
-  # which class box is, and a name of one word in a string, which a library may
-  # look a class up by.
+  # `box.class` handed on may be any class, so it opens each one. One made
+  # into a String (`"\#{error.class}"`) gives no class away.
+  #
+  # What it leaves out: the class of what a library's own constant gives, as
+  # `ActionText::ContentHelper.sanitizer.class`, which is the library's, and a
+  # name of one word in a string, which a library may look a class up by.
   #
   # Pure: texts in, the last name of each such class with the first place out.
   # It knows Prism, and nothing of the checker, files, or Rails.
@@ -35,8 +39,12 @@ module Sigfactory
     # The checks of Minitest and Active Support, by the start of the name.
     CHECKS = /\A(?:assert|refute)(?:_|\z)/ #: Regexp
 
-    # The calls on a class that give it back or something that holds it.
-    GIVES = %i[itself tap then yield_self freeze dup clone method public_method to_proc presence with_options in? to_enum enum_for singleton_class allocate].to_set.freeze #: Set[Symbol]
+    # The calls on a class that give it back or something that holds it, and
+    # `extend`, whose module may build one by `new`.
+    GIVES = %i[itself tap then yield_self freeze dup clone extend method public_method to_proc presence with_options in? to_enum enum_for singleton_class allocate].to_set.freeze #: Set[Symbol]
+
+    # The calls that give the class of an object.
+    CLASSES = %i[class singleton_class superclass].to_set.freeze #: Set[Symbol]
 
     # What runs a block over a list and gives only what the block gives.
     RUNS = %i[map flat_map filter_map any? all? none? sum].to_set.freeze #: Set[Symbol]
@@ -61,6 +69,8 @@ module Sigfactory
     )
 
     # @rbs @found: Hash[String, String]
+    # @rbs @written: Set[String]
+    # @rbs @unnamed: Array[[String, String?]]
 
     # The place each class is handed on at first, by its last name.
     attr_reader :found #: Hash[String, String]
@@ -69,7 +79,9 @@ module Sigfactory
     #: (Hash[String, String]) -> void
     def initialize(texts)
       @found = {}
-      texts.each { |path, text| read(path, Prism.parse(text).value, Place.new(around: [], host: nil, itself: false)) if text.scrub.match?(/[A-Z]|\bself\b/) }
+      @written = Set.new
+      @unnamed = []
+      texts.each { |path, text| read(path, Prism.parse(text).value, Place.new(around: [], host: nil, itself: false)) if text.scrub.match?(/[A-Z]|\bself\b|class\b/) }
     end
 
     # The method, open where one of the classes whose `new` runs it is handed
@@ -81,10 +93,15 @@ module Sigfactory
 
       builders = method.callers.map { _1.delete_prefix("singleton(").delete_suffix(")").delete_prefix("::") }
       given = builders.find { @found.key?(_1.split("::").last.to_s) }
-      return method if given.nil?
+      return method.with(open: "#{@found.fetch(given.split("::").last.to_s)} hands #{given} on, and what takes it may build one") if given
 
-      method.with(open: "#{@found.fetch(given.split("::").last.to_s)} hands #{given} on, and what takes it may build one")
+      place = unnamed
+      place.nil? ? method : method.with(open: "#{place} hands on the class of an object that the text does not name, and what takes it may build one")
     end
+
+    # The first place that hands on a class which the text does not name.
+    #: () -> String?
+    def unnamed = @unnamed.find { |_, constant| constant.nil? || @written.include?(constant) }&.first
 
     private
 
@@ -94,11 +111,18 @@ module Sigfactory
     #: (String, Prism::Node, Place) -> void
     def read(path, node, place)
       name = named(node, place)
-      @found[name] ||= "#{path}:#{node.location.start_line}" if name && !kept?(node, place.around)
+      if name
+        @found[name] ||= "#{path}:#{node.location.start_line}" unless kept?(node, place.around)
+      elsif node.is_a?(Prism::CallNode) && CLASSES.include?(node.name) && !spelled?(place.around) && !kept?(node, place.around)
+        @unnamed << ["#{path}:#{node.location.start_line}", root(node)]
+      end
       inside = place.with(around: place.around + [node])
       case node
       when Prism::ClassNode, Prism::ModuleNode
         inside = inside.with(host: node.name.to_s, itself: true)
+        @written << node.name.to_s
+      when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode then @written << node.name.to_s
+      when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode then @written << node.target.name.to_s
       when Prism::SingletonClassNode then inside = inside.with(itself: false)
       when Prism::DefNode
         # A def in `class << self` is one of the class too.
@@ -119,6 +143,25 @@ module Sigfactory
       when Prism::SelfNode then place.host if place.itself
       when Prism::CallNode then place.host if node.name == :class && !place.itself && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
       end
+    end
+
+    # The last name of the constant that a chain of calls starts at, nil
+    # where it starts at another value.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> String?
+    def root(node)
+      case node
+      when Prism::CallNode then node.receiver&.then { root(_1) }
+      when Prism::ConstantReadNode, Prism::ConstantPathNode then node.name.to_s
+      end
+    end
+
+    # Whether the value goes into a String.
+    # @rbs around: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> bool
+    def spelled?(around)
+      list = around.last
+      around[-2].is_a?(Prism::EmbeddedStatementsNode) && list.is_a?(Prism::StatementsNode) && list.body.size == 1
     end
 
     # Whether the place leaves the class with the code around it.

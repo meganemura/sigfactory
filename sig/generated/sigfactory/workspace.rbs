@@ -238,15 +238,6 @@ module Sigfactory
     # : (Array[String]) -> Hash[String, String]
     def other_texts: (Array[String]) -> Hash[String, String]
 
-    # What each helper module of the app gives for the names that delegates
-    # ask of it (ViewAnswers).
-    # @rbs facts: Facts
-    # @rbs writer: Signatures::Writer
-    # @rbs delegations: Array[Results::Delegation]
-    # @rbs texts: Hash[String, String]
-    # : (Facts, Signatures::Writer, Array[Results::Delegation], Hash[String, String]) -> Hash[[String, String], ViewAnswers::Answer]
-    def view_answers: (Facts, Signatures::Writer, Array[Results::Delegation], Hash[String, String]) -> Hash[[ String, String ], ViewAnswers::Answer]
-
     # The files of other_texts whose code runs with the checked files. The
     # tests, scripts, and examples of a plain project run apart from what a
     # user of the gem loads, and a user's own code can do the same things
@@ -814,6 +805,16 @@ module Sigfactory
     # : (Hash[String, String], Facts, Array[Redefined::Definition], Set[String]?) -> Set[[String, Integer]]
     def hosted_at_boot: (Hash[String, String], Facts, Array[Redefined::Definition], Set[String]?) -> Set[[ String, Integer ]]
 
+    # The place of a call of `helper` or its kind that the boot did not run,
+    # on a mailer as on a controller; nil where every one ran then.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Facts) -> String?
+    def helped_later: (Hash[String, String], Facts) -> String?
+
+    # A file that a text requires as it is read, by the last part of its path.
+    REQUIRED_AT_TOP: Regexp
+
     # The last names of the classes and modules the booted app holds.
     # @rbs facts: Facts
     # : (Facts) -> Set[String]
@@ -922,6 +923,11 @@ module Sigfactory
     # @rbs facts: Facts
     # : (Facts) -> Hash[String, String]
     def defining_templates: (Facts) -> Hash[String, String]
+
+    # The Ruby of each template, by its path.
+    # @rbs facts: Facts
+    # : (Facts) -> Hash[String, String]
+    def page_codes: (Facts) -> Hash[String, String]
 
     # The classes and modules of the facts that a library defines. A module
     # that an initializer writes stands outside the app's namespaces, and the
@@ -1524,6 +1530,15 @@ module Sigfactory
     # @rbs type: String
     # : (String) -> String
     def self.current_plain: (String) -> String
+
+    # The decisions with a row for each method that a helper module asks its
+    # view for and that the app's own helpers answer, under the name of the
+    # module's interface: the call gives what one of them gives. The rows of
+    # an earlier round are taken out first.
+    # @rbs decisions: Results::Decisions
+    # @rbs asked: Array[[String, String, Array[String]]] -- each module, the name, and the modules that answer
+    # : (Results::Decisions, Array[[String, String, Array[String]]]) -> Results::Decisions
+    def self.answering_views: (Results::Decisions, Array[[ String, String, Array[String] ]]) -> Results::Decisions
 
     # The decisions with every method, variable, and parameter whose type
     # still names a mark of the rounds written untyped: a reader of such

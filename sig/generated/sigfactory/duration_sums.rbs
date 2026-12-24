@@ -58,6 +58,12 @@ module Sigfactory
 
     LETTER: Regexp
 
+    # The operators that change neither side.
+    KEEPS_NONE: Set[Symbol]
+
+    # The nodes that give a local a value.
+    LOCAL: Regexp
+
     WRITER: Regexp
 
     NO_OVERLOAD: Regexp
@@ -70,6 +76,38 @@ module Sigfactory
     # @rbs given: Set[String] -- the readers that may give a Duration (given)
     # : (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool, ?given: Set[String]) -> NextValues::Found
     def self.scan: (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool, ?given: Set[String]) -> NextValues::Found
+
+    # Adds the lines of a class body or of a file that may carry the value of
+    # the node. A statement there with no local of its own, as most tests are,
+    # hands a value on only through what stands around the node: the calls it
+    # is given to, and the write that keeps the last of them. Any other body
+    # is held whole.
+    # @rbs scope: Prism::Node
+    # @rbs node: Prism::Node
+    # @rbs lines: Set[Integer]
+    # : (Prism::Node, Prism::Node, Set[Integer]) -> void
+    def self.carried: (Prism::Node, Prism::Node, Set[Integer]) -> void
+
+    # Whether the call hands what stands in it to an object that stays after
+    # the statement: `@days << Date.today + 1.hour`, where a later statement
+    # reads the list. Such an object is a variable of the class's, a constant
+    # that holds no class, or what a reader gives. A method of the project's
+    # own needs no such care, since its parameter gets no type from the line.
+    # @rbs call: Prism::Node
+    # @rbs part: Prism::Node -- the part of the call that holds the value
+    # : (Prism::Node, Prism::Node) -> bool
+    def self.kept_by?: (Prism::Node, Prism::Node) -> bool
+
+    # What a chain of calls starts from: `@days` of `@days.first.hours`.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Prism::Node
+    def self.root: (Prism::Node) -> Prism::Node
+
+    # Whether the statement writes a local, or holds a block that takes a
+    # value.
+    # @rbs statement: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.locals?: (Prism::Node) -> bool
 
     # Whether the node adds to a variable or a reader that may hold a Date
     # what may be a Duration.

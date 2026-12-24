@@ -1318,6 +1318,9 @@ module Sigfactory
 
     # One walk of one text.
     class Walk
+      # The calls whose block runs on a class or a module.
+      CLASS_BLOCKS: Array[Symbol]
+
       @path: String
 
       @tables: Hash[Symbol, Prism::ArrayNode]
@@ -1353,6 +1356,10 @@ module Sigfactory
       @scopes: Integer
 
       @body: bool
+
+      @class_blocks: Hash[Prism::Node, bool]
+
+      @runs_on_class: bool
 
       @keys: Set[Integer]
 
