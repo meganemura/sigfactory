@@ -46,7 +46,7 @@ module Sigfactory
       # StrongJSON's README asks for.
       #: (Prism::Node) -> Prism::BlockNode?
       def schema(value)
-        value = value.value while value.is_a?(Prism::LocalVariableWriteNode)
+        return schema(value.value) if value.is_a?(Prism::LocalVariableWriteNode)
         return unless value.is_a?(Prism::CallNode) && value.name == :new && value.receiver&.slice&.delete_prefix("::") == "StrongJSON"
 
         block = value.block
@@ -95,8 +95,9 @@ module Sigfactory
         when :enum then Shape::OneOf.new(shapes: arguments.grep_v(Prism::KeywordHashNode).map { read(_1, known) })
         when :literal then literal(first)
         else
-          names = PLAIN[word]
-          names ? Shape::OneOf.new(shapes: names.map { Shape::Plain.new(name: _1) }) : Shape::Any.new
+          return Shape::Any.new unless PLAIN.key?(word)
+
+          Shape::OneOf.new(shapes: PLAIN.fetch(word).map { Shape::Plain.new(name: _1) })
         end
       end
 
