@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "../results"
+require_relative "../trees"
 
 module Sigfactory
   # Pure: a Ruby text in, the defs whose every exit is a new list of one
@@ -64,7 +65,7 @@ module Sigfactory
     def self.scan(text)
       return [] unless text.include?("def ")
 
-      parsed = Prism.parse(text)
+      parsed = Trees.of(text)
       return [] unless parsed.success?
 
       found = [] #: Array[Found]
@@ -223,7 +224,7 @@ module Sigfactory
       return [] unless text.include?("&")
 
       found = [] #: Array[[Integer, String]]
-      queue = [Prism.parse(text).value] #: Array[Prism::Node]
+      queue = [Trees.of(text).value] #: Array[Prism::Node]
       while (node = queue.shift)
         queue.concat(node.compact_child_nodes)
         next unless node.is_a?(Prism::CallNode)
@@ -246,7 +247,7 @@ module Sigfactory
       return [] unless text.include?("*")
 
       found = [] #: Array[String]
-      queue = [[Prism.parse(text).value, false]] #: Array[[Prism::Node, bool]]
+      queue = [[Trees.of(text).value, false]] #: Array[[Prism::Node, bool]]
       while (node, within = queue.shift)
         within ||= node.is_a?(Prism::SplatNode)
         found << node.name.to_s if within && node.is_a?(Prism::CallNode)
@@ -271,7 +272,7 @@ module Sigfactory
     # @rbs reads: Array[Symbol]
     #: (String, ?Array[Symbol]) -> Array[Scope]
     def self.scopes(text, reads = READS)
-      root = Prism.parse(text).value
+      root = Trees.of(text).value
       found = [] #: Array[Scope]
       queue = [root] #: Array[Prism::Node]
       while (node = queue.shift)
@@ -432,7 +433,7 @@ module Sigfactory
     #: (String) -> Set[String]
     def self.stored(text)
       found = Set.new #: Set[String]
-      queue = [[Prism.parse(text).value, false]] #: Array[[Prism::Node, bool]]
+      queue = [[Trees.of(text).value, false]] #: Array[[Prism::Node, bool]]
       while (node, within = queue.shift)
         within ||= STORES.include?(node.class) && !(node.is_a?(Prism::MultiWriteNode) && node.lefts.all?(Prism::LocalVariableTargetNode))
         found << node.name.to_s if within && node.is_a?(Prism::CallNode)

@@ -334,7 +334,9 @@ module Sigfactory
     # file and of the text, which keeps every line and column of the file
     # and adds comments, and an `end` to a def with `=` that takes one;
     # calls.json is the checker's calls over those
-    # texts, read with the signatures check reads. A tool that runs the
+    # texts, read with the signatures check reads; and under `apart` the
+    # calls that reach no controller, whatever they stand on
+    # (Workspace#apart_calls). A tool that runs the
     # checker on the plain files reads none of the notes, so without the
     # noted texts it cannot see the calls only they resolve.
     # The templates command writes the compiled templates whatever

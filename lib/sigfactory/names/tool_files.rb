@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "run_patterns"
+require_relative "../trees"
 
 module Sigfactory
   # Pure: the app's texts by path in, the paths of the ones that never run
@@ -21,6 +22,10 @@ module Sigfactory
   # - the files of a deploy tool, and the ones kept as documentation. The tool
   #   runs them in a process of its own, with none of the app. They count
   #   where a text outside of them names one, or where one starts the app.
+  #
+  # One of the last three that names a constant of the app counts, whoever runs
+  # it: a shell line, a recipe, and a container have more ways to run a file
+  # than a reader can list, and what is run to use the app names a part of it.
   #
   # It knows Prism and nothing of files, Rails, or Steep.
   module ToolFiles
@@ -59,12 +64,14 @@ module Sigfactory
       return found if placed.empty?
 
       others = texts.except(*placed, *found.to_a)
+      naming = naming(placed, texts, others)
+      others = others.merge(texts.slice(*naming))
       patterns = others.transform_values { RunPatterns.of(_1) }
       runs = patterns.values.flatten.uniq
       # An autoloader reads a file of lib/ for the constant of its name.
       apart = placed.none? { _1.start_with?("lib/") && writes?(texts.fetch(_1), :Capistrano) }
       # A Gemfile names folders too, and Bundler runs it in the app's process.
-      asked = texts.except(*placed)
+      asked = texts.except(*(placed - naming))
       # A text that starts the app, or that another one names, may hand the
       # rest of its folder on, and a list of the folder's files gives all.
       placed.group_by { folder(_1) }.each do |folder, paths|
@@ -72,10 +79,85 @@ module Sigfactory
         next if handed?(folder, paths, asked, commands)
         next if starts?(paths.map { texts.fetch(_1) }, others, patterns)
 
-        found.merge(paths)
+        found.merge(paths - naming)
       end
       found
     end
+
+    # A constant's name, in code or in a string.
+    CONSTANT = /(?<![A-Za-z0-9_])[A-Z]\w*/n #: Regexp
+
+    # The first word of a string with a plain word behind it, as in "Link the
+    # settings": as Ruby it is a call of a method, and as a line of a shell a
+    # command, so it is no constant in either.
+    SENTENCE = /\A([A-Z]\w*) +(?!(?:if|unless|while|until|rescue|and|or|then|do|in|end)\b)[a-z]\w*(?: |\z)/n #: Regexp
+
+    # The files whose code or strings hold the name of a constant that the
+    # app's other texts define at the top level: one in a module is reached
+    # by the module's name.
+    # @rbs paths: Array[String]
+    # @rbs texts: Hash[String, String]
+    # @rbs others: Hash[String, String]
+    #: (Array[String], Hash[String, String], Hash[String, String]) -> Array[String]
+    def self.naming(paths, texts, others)
+      held = paths.to_h { |path| [path, constants(texts.fetch(path))] }
+      asked = held.each_value.reduce(Set.new) { _1 | _2 } #: Set[String]
+      return [] if asked.empty?
+
+      asking = /\b(?:#{asked.map { Regexp.escape(_1) }.join("|")})\b/n
+      defined = others.each_value.select { _1.b.match?(asking) }.reduce(Set.new) { |found, text| found | defined_in(text) } #: Set[String]
+      paths.select { held.fetch(_1).intersect?(defined) }
+    end
+    private_class_method :naming
+
+    # The names of constants that a text holds outside its comments.
+    # @rbs text: String
+    #: (String) -> Set[String]
+    def self.constants(text)
+      result = Trees.of(text)
+      bytes = text.b
+      # Prose and a template have comments of another kind, or none.
+      result.comments.each { |each| bytes[each.location.start_offset...each.location.end_offset] = " " * each.location.length } if result.success?
+      nodes = result.success? ? [result.value] : [] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        next unless node.is_a?(Prism::StringNode) && (first = node.content_loc.slice.b[SENTENCE, 1])
+
+        bytes[node.content_loc.start_offset, first.length] = " " * first.length
+      end
+      bytes.scan(CONSTANT).flatten.compact.to_set
+    end
+    private_class_method :constants
+
+    # The constants that a text defines at the top level, in a block too, and
+    # the ones it may set by a name.
+    # @rbs text: String
+    #: (String) -> Set[String]
+    def self.defined_in(text)
+      found = Set.new #: Set[String]
+      pending = [[Trees.of(text).value, true]] #: Array[[Prism::Node, bool]]
+      pending.each do |node, top|
+        inside = top
+        case node
+        when Prism::ClassNode, Prism::ModuleNode
+          name = node.constant_path.slice
+          found << name.delete_prefix("::")[/\A\w+/].to_s if top || name.start_with?("::")
+          inside = false
+        when Prism::ConstantWriteNode, Prism::ConstantTargetNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantOperatorWriteNode
+          found << node.name.to_s if top
+        when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode, Prism::ConstantPathOperatorWriteNode
+          found << node.target.slice.delete_prefix("::")[/\A\w+/].to_s
+        when Prism::ConstantPathTargetNode
+          found << node.slice.delete_prefix("::")[/\A\w+/].to_s
+        when Prism::CallNode
+          given = node.arguments&.arguments || [] #: Array[Prism::Node]
+          found.merge(given.first(2).filter_map { _1.unescaped if _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) }) if [node.name.to_s, given.first&.slice.to_s.delete("\"':")].include?("const_set")
+        end
+        node.compact_child_nodes.each { pending << [_1, inside] }
+      end
+      found
+    end
+    private_class_method :defined_in
 
     # Whether a text may hand the folder to something that runs its files. A
     # file at the root has a name of its own (named?).
@@ -117,7 +199,7 @@ module Sigfactory
     # @rbs name: Symbol
     #: (String, Symbol) -> bool
     def self.writes?(text, name)
-      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes = [Trees.of(text).value] #: Array[Prism::Node]
       nodes.any? do |node|
         nodes.concat(node.compact_child_nodes)
         case node
@@ -145,7 +227,7 @@ module Sigfactory
       return false if path.end_with?(".yml", ".yaml") || !text.b.match?(/\b(?:#{parts.join("|")})\b/n)
 
       asked = Set.new.compare_by_identity #: Set[Prism::Node]
-      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes = [Trees.of(text).value] #: Array[Prism::Node]
       nodes.any? do |node|
         # RSpec prints as "doc" by the setting that it writes for each app.
         next false if node.is_a?(Prism::CallNode) && node.name == :default_formatter=
@@ -196,7 +278,7 @@ module Sigfactory
     # @rbs text: String
     #: (String) -> bool
     def self.leaves?(text)
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return true unless result.success?
 
       nodes = [result.value] #: Array[Prism::Node]
