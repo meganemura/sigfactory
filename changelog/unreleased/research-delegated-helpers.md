@@ -1,1 +1,0 @@
-- A delegate to a view, as `delegate :link_to, :tag, :order_url, to: :context` in a class that a helper hands itself to, takes the type of what the view answers: a method of Rails that a contract types, or a named route. `tag` with no argument gives the tag builder.
