@@ -37,6 +37,9 @@ module Sigfactory
     # The file that process loads before bin/rails.
     BOOT: String
 
+    # The file that process runs where the app's bin/rails is no Ruby.
+    RAILS_COMMAND: String
+
     # The app did not boot, or Reflect failed inside it.
     class BootFailed < StandardError
       attr_reader output: String
@@ -73,6 +76,8 @@ module Sigfactory
     @closed_world_unread: Hash[String, String]?
 
     @other_texts: Hash[String, String]?
+
+    @evaluations: Hash[String, Array[String]]
 
     @renamed: Renamed?
 
@@ -186,6 +191,12 @@ module Sigfactory
     # @rbs brief: bool
     # : (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[String, String]], ?rake: bool, ?requires: Array[String], ?brief: bool) -> Facts
     def reflect: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[ String, String ]], ?rake: bool, ?requires: Array[String], ?brief: bool) -> Facts
+
+    # Whether Ruby takes the file as its own: a first line that starts another
+    # program, as `#!/bin/sh`, makes it look for a later line that names ruby.
+    # @rbs path: String
+    # : (String) -> bool
+    def ruby_file?: (String) -> bool
 
     # The environment bin/rails runner boots the app in, as Rails picks it.
     # : () -> String

@@ -63,6 +63,7 @@ require_relative "duration_sums"
 require_relative "closed_world"
 require_relative "controller_tests"
 require_relative "redefined"
+require_relative "inline_templates"
 require_relative "renamed"
 require_relative "literal_constants"
 require_relative "literal_arguments"
@@ -164,6 +165,9 @@ module Sigfactory
     # The file that process loads before bin/rails.
     BOOT = File.expand_path("boot.rb", File.dirname(__FILE__)) #: String
 
+    # The file that process runs where the app's bin/rails is no Ruby.
+    RAILS_COMMAND = File.expand_path("rails_command.rb", File.dirname(__FILE__)) #: String
+
     # The app did not boot, or Reflect failed inside it.
     class BootFailed < StandardError
       attr_reader :output #: String
@@ -195,6 +199,7 @@ module Sigfactory
     # @rbs @hypotheses: Array[String]
     # @rbs @closed_world_unread: Hash[String, String]?
     # @rbs @other_texts: Hash[String, String]?
+    # @rbs @evaluations: Hash[String, Array[String]]
     # @rbs @renamed: Renamed?
     # @rbs @kernels_raises: [[Array[String], Integer, Integer], [Array[String], Set[[String, Symbol]], Hash[String, String], bool]]?
     # @rbs @loaded_blocks: bool?
@@ -221,6 +226,7 @@ module Sigfactory
       # The files that the rounds read with the methods of the app's macros
       # written out.
       @written_out = {} #: Hash[String, String]
+      @evaluations = {} #: Hash[String, Array[String]]
       # Whether a link leads to some of the files that code_files read.
       @linked = false
       # The hypotheses the types of a run stand on, recorded with them.
@@ -367,7 +373,7 @@ module Sigfactory
       raise BootFailed.new(reason, "") if reason
       return read_text(declared, referenced, read, checked) if plain?
 
-      rails = File.join(@root, "bin/rails")
+      rails = ruby_file?(File.join(@root, "bin/rails")) ? File.join(@root, "bin/rails") : RAILS_COMMAND
       FileUtils.mkdir_p(File.join(@root, ".sigfactory"))
       scratch = File.join(@root, ".sigfactory", "facts.#{Process.pid}.json")
       request = File.join(@root, ".sigfactory", "request.#{Process.pid}.json")
@@ -414,6 +420,8 @@ module Sigfactory
           raise BootFailed.new("bin/rails runner failed while sigfactory read the app's models (exit #{status.exitstatus})", output)
         end
 
+        # What Reflect could not load, which the app's owner may want to know.
+        output.scrub.lines(chomp: true).grep(/\Asigfactory: /).uniq.each { warn _1 }
         facts = Facts.given(scratch)
         # A missing SQLite file is created empty, and the boot still
         # succeeds. Every model then fails table_exists?, so the facts
@@ -445,6 +453,15 @@ module Sigfactory
       ensure
         FileUtils.rm_f([scratch, request])
       end
+    end
+
+    # Whether Ruby takes the file as its own: a first line that starts another
+    # program, as `#!/bin/sh`, makes it look for a later line that names ruby.
+    # @rbs path: String
+    #: (String) -> bool
+    def ruby_file?(path)
+      first = File.open(path, "rb", &:gets).to_s
+      !first.start_with?("#!") || first.include?("ruby")
     end
 
     # The environment bin/rails runner boots the app in, as Rails picks it.
@@ -534,7 +551,8 @@ module Sigfactory
           added = paths.filter_map { |path| (text = code_of(path)) && [path, text] }.to_h
           found.merge!(added)
         end
-        renamed = Renamed.new(found)
+        found = found.merge(InlineTemplates.texts(found))
+        renamed = Renamed.new(found, @evaluations)
         @renamed = renamed
         found = renamed.plain(found)
         @loaded_blocks = LoadedBlocks.plain?(found)
@@ -711,7 +729,7 @@ module Sigfactory
       facts = Facts.new(
         read_from: "text", ruby: Inputs::RUBY, rails: "", inputs: Inputs.read(@root, [*Inputs::PLAIN, *Inputs::SIGNATURES]),
         routes: empty, route_extensions: empty, route_helpers: empty, route_overrides: {}, named_route_helpers: empty, namespaces: empty, models: empty, tableless: empty, unloaded: empty, required: empty,
-        outside: (empty if declared), referenced: referenced, indexed: {}, lineages: {}, installations: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
+        outside: (empty if declared), referenced: referenced, indexed: {}, lineages: {}, installations: {}, evaluations: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
         patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, other_raises: empty, association_targets: {}, stand_ins: empty, other_holders: empty, core_places: nil, nil_answers: nil, class_answers: nil, every_answers: nil, name_definers: empty, answers: empty,
         infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_scripts: switches.fetch("check_scripts"),
         untyped_constants: empty, constants: empty, held_constants: {}, beside_constants: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}, library_runs: nil
@@ -4514,6 +4532,10 @@ module Sigfactory
     def writing_out(project, facts, &)
       return yield if plain?
 
+      unless @evaluations == facts.evaluations
+        @evaluations = facts.evaluations
+        forget_texts
+      end
       checked = project.checked_files.select { _1.end_with?(".rb") && File.file?(File.join(@root, _1)) }
       placed = ->(owner, name) { facts.model(owner)&.unsaved&.defined&.fetch(name, nil) } #: ^(String, String) -> Facts::Place?
       others, compiled, uncompiled = other_code(checked, facts)
@@ -6302,15 +6324,17 @@ module Sigfactory
     #: (Hash[String, String], Signatures::Writer) -> ^(String) -> bool
     def handed_whole(texts, writer)
       definitions = Redefined.definitions(texts)
+      answering = %w[to_ary method_missing respond_to_missing? respond_to?]
+      spelled = Hash.new { |all, path| all[path] = Outline.spelled_names(Prism.parse(texts.fetch(path)).value, answering).to_set } #: Hash[String, Set[String]]
       gives = lambda do |name|
-        definitions.select { |one| ClosedWorld.gives_in_sight?(one, name) { Outline.spelled_names(Prism.parse(texts.fetch(one.path)).value, [name]).to_set } }
+        definitions.select { |one| ClosedWorld.gives_in_sight?(one, name) { spelled[one.path] } }
       end #: ^(String) -> Array[Redefined::Definition]
       # A Struct, a reader, and a forwarder define it by its name, so any
       # text that spells the name counts.
       open = texts.merge(other_texts(texts.keys)).each_value.any? { _1.include?("to_ary") }
       # An object that answers names it does not define may answer this one,
       # and so may one whose class takes a module that the text does not show.
-      missing = %w[to_ary method_missing respond_to_missing? respond_to?].flat_map { gives.call(_1) }
+      missing = answering.flat_map { gives.call(_1) }
       open ||= missing.any? { _1.owners.nil? } || texts.each_value.any? { _1.include?("delegate_missing_to") }
       apart = missing.flat_map { _1.owners || [] }.map { _1.delete_prefix("::") }.uniq
       ->(arm) { %w[nil bool].include?(arm) || (!open && (BlockTypes.whole?(arm) || (arm.match?(/\A(?:::[A-Z]\w*)+\z/) && writer.handed_whole?(arm.delete_prefix("::"), apart)))) }

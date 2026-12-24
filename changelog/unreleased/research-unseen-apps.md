@@ -1,0 +1,3 @@
+- `sigfactory init` and `sigfactory rbs` read more apps: one with globalid before 1.3, one with `has_and_belongs_to_many`, one whose `bin/rails` is a shell script, one whose `lib` is an autoload path with files that raise when they are loaded (each is named in a line of the output), and one with a gem whose strings are no valid UTF-8.
+- With types from bodies on, these no longer take the types of the whole app away: `erb_template <<~ERB`, the word ERB in a text such as `step "Style: ERB"` of `config/ci.rb`, `request.method`, `list.prepend(item)`, `turbo_stream.prepend(target, partial: "orders/order")`, and a `class_eval` of a string with `def #{name}` in a class body.
+- `sigfactory rbs` no longer reads a file again for each definition in it.

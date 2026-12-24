@@ -300,7 +300,7 @@ module Sigfactory
         when Prism::SymbolNode, Prism::StringNode, Prism::InterpolatedSymbolNode, Prism::InterpolatedStringNode
           written.merge(named(node, names.keys)) unless settled.include?(node)
           handed.merge(spells(node, sends)) unless settled.include?(node)
-          codes.merge(names.keys.select { whole.fetch(_1).match?(node.unescaped.b) }.map { [_1, node.unescaped.strip == _1 ? [] : nil] }) if node.is_a?(Prism::StringNode)
+          codes.merge(names.keys.select { whole.fetch(_1).match?(node.unescaped.b) }.map { [_1, node.unescaped.b.strip == _1 ? [] : nil] }) if node.is_a?(Prism::StringNode)
 
         when Prism::CallNode
           folds << node if (_ = node.receiver) && constant?(node.receiver) && injectors.include?([node.receiver&.slice.to_s.delete_prefix("::"), node.name])

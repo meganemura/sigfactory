@@ -290,6 +290,19 @@ class ParametersTest < Minitest::Test
     end
   end
 
+  # `request.method` asks a request for its verb. Object#method takes a name,
+  # and raises where nothing is handed to it.
+  def test_a_call_that_hands_no_name_on_names_no_method
+    %w[method public_method send].each do |name|
+      asked = call(name, [], line: 6, reached: [], receiver: "call", receiver_type: "untyped", kind: "untyped")
+      assert_equal({ "item" => "::Integer" }, decide(method, [call, asked]), name)
+      refute_empty P.seen([method], [call, asked], [], {}), name
+      handed = call(name, [["lvar", "untyped"], ["int", "::Integer"]], line: 6, reached: [], receiver: "call", receiver_type: "untyped", kind: "untyped")
+      assert_empty P.seen([method], [call, handed], [], {}), name
+      assert_empty P.seen([method], [call, asked.with(spread: "a splat")], [], {}), name
+    end
+  end
+
   # The checker reads no code in a string, so a string that holds the name,
   # and one the text does not give, may call it.
   def test_a_string_run_as_code_that_may_name_it_opens_it

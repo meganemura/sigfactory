@@ -21,7 +21,9 @@ module Sigfactory
   #
   # One of Ruby's names that a literal gives in parts or by an escape, as
   # `:"ex\x74end"` does, is written out first, since each reader looks for
-  # the word before it parses a text.
+  # the word before it parses a text. And a `prepend` that adds to a list or
+  # a string goes by another word (ListPrepends), and a string that a class
+  # body ran as code is the block that does the same (StringBodies).
   class Renamed
     # The methods of Ruby that the readers look for by name. GivenNames gives
     # its own list, since a name missing here hides a caller from it.
@@ -62,15 +64,21 @@ module Sigfactory
 
     ANY_MIXIN: String
 
+    @bodies: StringBodies
+
+    @lists: ListPrepends
+
     @shown: Hash[String, String]
 
     @open: Set[String]
 
     @names: Hash[Symbol, Symbol]
 
+    # evaluations is what the booted app says of the strings (Facts).
     # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> void
-    def initialize: (Hash[String, String]) -> void
+    # @rbs evaluations: Hash[String, Array[String]]
+    # : (Hash[String, String], ?Hash[String, Array[String]]) -> void
+    def initialize: (Hash[String, String], ?Hash[String, Array[String]]) -> void
 
     # The texts with Ruby's names in place of the app's. The same object
     # where the app gives none and hides none.

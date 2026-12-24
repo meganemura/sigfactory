@@ -944,8 +944,10 @@ module Sigfactory
     # call or the value of a local that is read only as the receiver of
     # calls, where the write is a statement whose value nothing takes. Any
     # other mention, as a subclass, a constant held in a value,
-    # or the class's name in a string or a comment, may hand a template to
-    # any receiver.
+    # or the class's name in a string, may hand a template to
+    # any receiver. The word that opens and closes a heredoc (`<<~ERB`) is no
+    # part of its string and names nothing, and neither does a word in a text
+    # for people or a shell (`step "Style: ERB"`).
     # @rbs trees: Array[[String, Prism::Node]]
     #: (Array[[String, Prism::Node]]) -> Hash[String, Array[Symbol]]?
     def self.templates(trees)
@@ -957,6 +959,8 @@ module Sigfactory
 
         # A comment runs nothing, so a name in one is no use of the class.
         total -= Prism.parse_comments(text).sum { _1.slice.scan(TEMPLATES).size }
+        total -= heredoc_words(tree).sum { _1.scan(TEMPLATES).size } if total.positive? && text.include?("<<")
+        total -= prose(tree).sum { _1.scan(TEMPLATES).size } if total.positive?
         next if total.zero?
 
         seen = 0
@@ -996,6 +1000,50 @@ module Sigfactory
       end
       found
     end
+
+    # The words that open and close the heredocs of a text.
+    # @rbs tree: Prism::Node
+    #: (Prism::Node) -> Array[String]
+    def self.heredoc_words(tree)
+      words = [] #: Array[String]
+      nodes = [tree] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        case node
+        when Prism::StringNode, Prism::InterpolatedStringNode, Prism::XStringNode, Prism::InterpolatedXStringNode
+          opening = node.opening_loc&.slice
+          words.push(opening, node.closing_loc&.slice.to_s) if opening&.start_with?("<<")
+        end
+      end
+      words
+    end
+    private_class_method :heredoc_words
+
+    # The strings of a text that name no class: nothing of it runs them as
+    # Ruby, and a constant's name holds no space (`const_get`, `constantize`).
+    # A computed string that something runs counts there, whatever it holds.
+    # @rbs tree: Prism::Node
+    #: (Prism::Node) -> Array[String]
+    def self.prose(tree)
+      found = [] #: Array[String]
+      nodes = [tree] #: Array[Prism::Node]
+      nodes.each do |node|
+        next if node.is_a?(Prism::CallNode) && (EVALS.include?(node.name) || SENDS.include?(node.name)) && node.arguments
+
+        case node
+        when Prism::StringNode, Prism::XStringNode then parts = [node.content_loc.slice]
+        when Prism::InterpolatedStringNode, Prism::InterpolatedXStringNode then parts = node.parts.filter_map { |part| part.content_loc.slice if part.is_a?(Prism::StringNode) }
+        else
+          nodes.concat(node.compact_child_nodes)
+          next
+        end
+        # The code between the parts is read as any other.
+        nodes.concat(node.compact_child_nodes.grep_v(Prism::StringNode))
+        found.concat(parts) if parts.any? { _1.b.strip.match?(/[^\w:]/n) }
+      end
+      found
+    end
+    private_class_method :prose
 
     # The local writes of a text whose own value nothing takes: a statement
     # that is not the last of its body, or any statement at the top of the

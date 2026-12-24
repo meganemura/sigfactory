@@ -1053,6 +1053,9 @@ module Sigfactory
     #: (Call, Set[String], ?builds: bool) -> bool
     def self.by_name_on_any?(call, callers, builds: false)
       return false unless BY_NAME.include?(call.name) && call.receiver && call.receiver != "self"
+      # Each takes a name, so `request.method` with nothing handed to it is
+      # another method of the name.
+      return false if call.arguments.empty? && call.spread.nil?
 
       first = call.arguments.first
       return false if first && %w[sym str].include?(first[0])
