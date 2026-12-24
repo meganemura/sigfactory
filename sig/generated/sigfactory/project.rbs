@@ -89,7 +89,9 @@ module Sigfactory
       private
 
       # Two types of which one holds the other, as one type that leaves no
-      # untyped part of either out: untyped where neither can stand for both.
+      # untyped part of either out. nil where neither can stand for both, as
+      # with `{ a: untyped, b: String }` and `{ a: Integer, b: untyped }`:
+      # the union then keeps the two.
       # @rbs one: untyped
       # @rbs other: untyped
       # : (untyped, untyped) -> untyped
