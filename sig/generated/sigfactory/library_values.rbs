@@ -44,10 +44,13 @@ module Sigfactory
     # : (Array[String]) -> LibraryValues
     def self.none: (Array[String]) -> LibraryValues
 
-    # @rbs texts: Enumerable[String]
+    # Each pass reads the texts with what the passes before it found, so the
+    # answer hangs neither on their order nor on how many are read at once,
+    # and the next pass reads the ones that name something new.
+    # @rbs texts: Array[String]
     # @rbs names: Array[String]
-    # : (Enumerable[String], Array[String]) -> LibraryValues
-    def self.of: (Enumerable[String], Array[String]) -> LibraryValues
+    # : (Array[String], Array[String]) -> LibraryValues
+    def self.of: (Array[String], Array[String]) -> LibraryValues
 
     # A text that reads one of these, as a pattern.
     # @rbs held: Enumerable[Symbol]
@@ -58,10 +61,16 @@ module Sigfactory
     # : () -> Regexp
     def read: () -> Regexp
 
-    # Takes what one text gives, and says what holds a name now and did not.
+    # What one text gives to the constants and the variables that others
+    # read, with "" for one whose name it computes.
     # @rbs text: String
-    # : (String) -> Set[Symbol]
-    def take: (String) -> Set[Symbol]
+    # : (String) -> Hash[Symbol, Set[String]]
+    def given: (String) -> Hash[Symbol, Set[String]]
+
+    # Takes what a text gives, and says what holds a name now and did not.
+    # @rbs given: Hash[Symbol, Set[String]]
+    # : (Hash[Symbol, Set[String]]) -> Set[Symbol]
+    def take: (Hash[Symbol, Set[String]]) -> Set[Symbol]
 
     # Where the names go in one text: from a literal, or from what holds one
     # already, up to each node whose value may be it or a part of it, and
