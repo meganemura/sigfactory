@@ -442,10 +442,13 @@ module Sigfactory
     def self.run_with: (Method, Array[String]) -> Method
 
     # The parameters of a method whose object, or whose class for a method of
-    # its own, no library holds (UnsharedObjects). Only the calls on a value that
-    # the texts show to be one run it, so a name that some text spells, a send
-    # by a computed name, or a call of the name on an unknown value counts
-    # only where it is one of those.
+    # its own, no library holds (UnsharedObjects). So a name that some text
+    # spells, and a send by a computed name, count only where the texts show
+    # that they run on one. A call of the name on a value that nobody knows
+    # counts as it does for any public method: the texts are followed by a list
+    # of ways, and such a call may be the end of one that is not on it. A matcher
+    # of RSpec counts too: a group makes its subject from the class it is told,
+    # so no text shows the object that the matcher runs the predicate on.
     # @rbs method: Method
     # @rbs typed: Array[Facts::Parameter]
     # @rbs held: UnsharedObjects::Kept
@@ -455,6 +458,18 @@ module Sigfactory
     # @rbs public: bool
     # : (Method, Array[Facts::Parameter], UnsharedObjects::Kept, Hash[String, Array[Call]], Names, Hash[[String, String, String], String], public: bool) -> Array[Decision]
     def self.settle: (Method, Array[Facts::Parameter], UnsharedObjects::Kept, Hash[String, Array[Call]], Names, Hash[[ String, String, String ], String], public: bool) -> Array[Decision]
+
+    # The calls of the name that may reach a method of a kept object, though the
+    # checker does not say what they reach. A private method runs on self alone.
+    # A `new` says which other class it builds. A call on self runs on a kept
+    # object only where the texts say that it may.
+    # @rbs method: Method
+    # @rbs held: UnsharedObjects::Kept
+    # @rbs by_name: Hash[String, Array[Call]]
+    # @rbs names: Names
+    # @rbs public: bool
+    # : (Method, UnsharedObjects::Kept, Hash[String, Array[Call]], Names, public: bool) -> Array[Call]
+    def self.unsettled: (Method, UnsharedObjects::Kept, Hash[String, Array[Call]], Names, public: bool) -> Array[Call]
 
     # How many positional arguments a call of the send family hands the
     # method it names, when that count is plain: no splat, no keyword, and

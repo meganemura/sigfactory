@@ -2,7 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
-require_relative "elsewhere"
+require_relative "names/elsewhere"
 require_relative "results"
 
 module Sigfactory

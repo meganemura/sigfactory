@@ -1153,6 +1153,18 @@ end
     assert_equal [7], Sigfactory::Outline.module_supers(text)
   end
 
+  # The booted app says what a mixer on a constant did, and so on the
+  # parameter of a block that runs over constants written out.
+  def test_which_mixers_the_booted_app_can_say_the_hosts_of
+    known = ->(text) { Sigfactory::Outline.boot_mixers(text, Set["One", "Two"]).size }
+    ["One.include(Kept)", "[One, Shop::Two].each { |host| host.include(Kept) }", "[One].each do |host|\n  host.include Kept\n  host.before_action :go\nend",
+     "[One].each { |host| host.include(Kept) if ENV['x'] }"].each { |text| assert_equal 1, known.(text), text }
+    ["host.include(Kept)", "[One, Three].each { |host| host.include(Kept) }", "[One, other].each { |host| host.include(Kept) }", "[].each { |host| host.include(Kept) }", "list.each { |host| host.include(Kept) }",
+     "[One].each { |host| host = other\nhost.include(Kept) }", "[One].each { |host| host, two = both\nhost.include(Kept) }", "[One].each { |host| go { |host| host.include(Kept) } }", "[One].each { |host| binding.local_variable_set(:host, 1)\nhost.include(Kept) }",
+     "[One].each { |host| eval(line)\nhost.include(Kept) }", "[One].each { |host| host.new.extend(Kept) }", "[One].each { |(host, two)| host.include(Kept) }", "[One].each { |host = other| host.include(Kept) }", "[One].each { |*host| host.include(Kept) }",
+     "[One].each { |two, host| host.include(Kept) }", "[One].map { |host| host.include(Kept) }", "[*One].each { |host| host.include(Kept) }"].each { |text| assert_equal 0, known.(text), text }
+  end
+
   # allocate runs no initialize, so a variable the library sets there is nil.
   def test_a_text_that_allocates_names_the_class_where_it_shows_one
     of = ->(text) { Sigfactory::Outline.allocated(text) }
