@@ -2229,12 +2229,17 @@ module Sigfactory
     # The others hold nothing that a reader of definitions asks for.
     # @rbs facts: Facts
     #: (Facts) -> Hash[String, String]
-    def defining_templates(facts)
+    def defining_templates(facts) = page_codes(facts).reject { |path, code| Redefined.definitions({ path => code }).empty? }
+
+    # The Ruby of each template, by its path.
+    # @rbs facts: Facts
+    #: (Facts) -> Hash[String, String]
+    def page_codes(facts)
       facts.templates.filter_map do |template|
         path = File.join(@root, template.path)
         code = template.code
         code ||= RouteReach.erb_code(File.read(path, encoding: "UTF-8").scrub) if path.end_with?(".erb") && File.file?(path)
-        [template.path, code] if code && !Redefined.definitions({ template.path => code }).empty?
+        [template.path, code] if code
       end.to_h
     end
 
@@ -4736,8 +4741,8 @@ module Sigfactory
       # Neither where a text may give a view another helper than the ones the
       # booted app shows: that one comes ahead of what its views hold.
       # A page can do so to its own view.
-      mixing = facts.templates.map(&:path).any? { every_text.fetch(_1, "").match?(/\b(?:extend|include|prepend)\b(?!\?)/) }
-      kept_views = plain? || (!mixing && helped_later(every_text, facts).nil?)
+      page_mixes = page_codes(facts).each_value.any? { _1.match?(/\b(?:extend|include|prepend)\b(?!\?)/) }
+      kept_views = plain? || (!page_mixes && helped_later(every_text, facts).nil?)
       answering = kept_views ? writer.views_answering(overrides, at_boot, given: elsewhere.given) : ->(_, _) {} #: ^(String, String) -> Array[String]?
       # No contract asks the texts about a named route's method, so any other
       # definition of its name takes the type away. A class's own delegate is

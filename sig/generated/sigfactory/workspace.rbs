@@ -901,6 +901,11 @@ module Sigfactory
     # : (Facts) -> Hash[String, String]
     def defining_templates: (Facts) -> Hash[String, String]
 
+    # The Ruby of each template, by its path.
+    # @rbs facts: Facts
+    # : (Facts) -> Hash[String, String]
+    def page_codes: (Facts) -> Hash[String, String]
+
     # The classes and modules of the facts that a library defines. A module
     # that an initializer writes stands outside the app's namespaces, and the
     # booted app shows that nothing but the app's files gave it a method or a
