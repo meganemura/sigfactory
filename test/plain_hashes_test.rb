@@ -29,6 +29,22 @@ class PlainHashesTest < Minitest::Test
     assert reads?("RATES[key]", "#{HELD}class Other\n  RATES = {}\nend\nRATES == 1\n")
   end
 
+  # `replace` gives a hash the block of another one, so one that is not frozen
+  # has to stay with the lines that the texts show.
+  def test_a_constant_that_a_text_hands_on
+    open = "RATES = { \"a\" => 1 }\n"
+    ["RATES.replace(more)", "fill(RATES)", "all = RATES", "def rates = RATES", "def rates = RATES.clear", "[RATES]", "RATES.tap { _1 }", "RATES.any?(&check)", "RATES.send(:replace, more)", "Cart::RATES.replace(more)", "go { RATES }"].each do |text|
+      refute reads?("RATES[key]", "#{open}#{text}\n"), text
+      assert reads?("RATES[key]", "#{open.chomp}.freeze\n#{text}\n"), text
+    end
+    ["RATES[:b] = 2", "RATES[:b] ||= 2", "def drop\n  RATES.clear\n  1\nend", "RATES.keys.each { go(_1) }", "RATES.each_key { go(_1) }\n1", "if RATES.any?\n  1\nend"].each { |text| assert reads?("RATES[key]", "#{open}#{text}\n"), text }
+  end
+
+  def test_an_instance_variable_that_a_text_hands_on
+    ["@rates.replace(all)", "keep(@rates)", "@rates", "@rates.clear", "@rates = {}", "return @rates", "all = @rates", "@rates.merge!(all)", "@rates.instance_eval { all }"].each { |line| refute reads_in?(KEPT.sub("\nend\n", "\n  def fill(all) = (#{line})\nend\n")), line }
+    ["@rates[:a] = all", "@rates.size", "@rates.delete(:a)", "@rates.each_value { all }; 1", "@rates = {}; 1"].each { |line| assert reads_in?(KEPT.sub("\nend\n", "\n  def fill(all) = (#{line})\nend\n")), line }
+  end
+
   # Whether the read is one inside a class, which `KEY` stands for, with the other texts beside it.
   def reads_in?(text, others = "", replaced: [], held: Set.new)
     tree = Prism.parse(text).value

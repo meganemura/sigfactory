@@ -5,7 +5,8 @@ module Sigfactory
   # every object answers. A hash of Ruby's own does more only where it was
   # made with a block, which gets the key. So the hash has to be one that the
   # texts show: a literal, or a constant or an instance variable that every text
-  # writes as one. It is pure: the app's texts in, whether a call is such a read
+  # writes as one. One that is not frozen counts only where no text hands it to
+  # other code, since `replace` gives it the block of another hash. It is pure: the app's texts in, whether a call is such a read
   # out. It knows Prism and nothing of the checker or files.
   class PlainHashes
     # The methods of a hash that look for a key. What `fetch` gives in place
@@ -18,6 +19,12 @@ module Sigfactory
 
     # What gives a hash a block after it was made.
     CHANGED: Regexp
+
+    # What gives back the hash itself, and to no other code.
+    SELVES: Set[Symbol]
+
+    # What a text may call on such a hash and still be the only one to have it.
+    USES: Set[Symbol]
 
     # What gives a class the methods of a module.
     MIXERS: Set[Symbol]
@@ -52,6 +59,18 @@ module Sigfactory
     # : (Prism::node? node) -> bool
     def hash?: (Prism::node? node) -> bool
 
+    # Those of the constants that some text does more with than USES.
+    # : (Hash[String, String] texts, Set[String] names) -> Set[String]
+    def handed_constants: (Hash[String, String] texts, Set[String] names) -> Set[String]
+
+    # Whether the hash at the end of the path may reach other code there.
+    # : (Array[Prism::node] path) -> bool
+    def handed?: (Array[Prism::node] path) -> bool
+
+    # Whether the value at the end of the path goes on to anything.
+    # : (Array[Prism::node] path) -> bool
+    def given?: (Array[Prism::node] path) -> bool
+
     # The reads of an instance variable that holds such a hash, each by its name
     # and where it starts, which has to be so in every text that reads the name
     # there. The variable is one of a class that takes nothing from another
@@ -68,7 +87,7 @@ module Sigfactory
 
     # Adds what each line does with an instance variable, by the class it
     # stands in, and to loose what it writes on an object of a class that it
-    # does not show. False where a writer hides its name there.
+    # does not show, and each one that it hands on. False where a writer hides its name there.
     # : (Prism::node tree, Set[String] classes, Hash[[String, Symbol], Array[bool]] writes, Hash[[Symbol, Integer], Array[String?]] reads, Set[Symbol] loose, Set[String] shared) -> bool
     def stored: (Prism::node tree, Set[String] classes, Hash[[ String, Symbol ], Array[bool]] writes, Hash[[ Symbol, Integer ], Array[String?]] reads, Set[Symbol] loose, Set[String] shared) -> bool
 

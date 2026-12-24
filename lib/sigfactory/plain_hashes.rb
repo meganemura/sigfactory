@@ -10,7 +10,8 @@ module Sigfactory
   # every object answers. A hash of Ruby's own does more only where it was
   # made with a block, which gets the key. So the hash has to be one that the
   # texts show: a literal, or a constant or an instance variable that every text
-  # writes as one. It is pure: the app's texts in, whether a call is such a read
+  # writes as one. One that is not frozen counts only where no text hands it to
+  # other code, since `replace` gives it the block of another hash. It is pure: the app's texts in, whether a call is such a read
   # out. It knows Prism and nothing of the checker or files.
   class PlainHashes
     # The methods of a hash that look for a key. What `fetch` gives in place
@@ -23,6 +24,12 @@ module Sigfactory
 
     # What gives a hash a block after it was made.
     CHANGED = /\bdefault_proc\s*=/ #: Regexp
+
+    # What gives back the hash itself, and to no other code.
+    SELVES = %i[clear each each_pair each_key each_value].to_set.freeze #: Set[Symbol]
+
+    # What a text may call on such a hash and still be the only one to have it.
+    USES = (READS | SELVES | %i[[]= store delete size length count empty? any? keys values shift]).freeze #: Set[Symbol]
 
     # What gives a class the methods of a module.
     MIXERS = %i[include prepend extend].to_set.freeze #: Set[Symbol]
@@ -62,9 +69,10 @@ module Sigfactory
 
         writes(parsed.value).each { |name, value| (written[name] ||= []) << value }
       end
+      handed = handed_constants(texts, written.select { |_, all| all.none? { _1.is_a?(Prism::CallNode) && frozen?(_1) } }.keys.to_set)
       written = written.except(*spelled.to_a)
       @lists = written.select { |_, all| all.all? { list?(_1) } }.keys.to_set
-      @names = written.select { |_, all| all.all? { plain?(_1) } }.keys.to_set
+      @names = written.select { |name, all| !handed.include?(name) && all.all? { plain?(_1) } }.keys.to_set
       @reads = reads(texts, held)
     end
 
@@ -92,6 +100,59 @@ module Sigfactory
       when Prism::HashNode then true
       when Prism::ParenthesesNode then (body = node.body).is_a?(Prism::StatementsNode) && body.body.one? && hash?(body.body.first)
       else false
+      end
+    end
+
+    # Those of the constants that some text does more with than USES.
+    #: (Hash[String, String] texts, Set[String] names) -> Set[String]
+    def handed_constants(texts, names)
+      found = Set.new #: Set[String]
+      return found if names.empty?
+
+      spelled = /\b(?:#{names.to_a.join("|")})\b/
+      texts.each_value do |text|
+        next unless text.dup.force_encoding(Encoding::UTF_8).scrub.match?(spelled)
+
+        queue = [[Prism.parse(text).value]] #: Array[Array[Prism::node]]
+        while (path = queue.pop)
+          node = path.fetch(-1)
+          if node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
+            name = node.name.to_s
+            found << name if names.include?(name) && !(path[-2].is_a?(Prism::ConstantPathNode)) && handed?(path)
+          end
+          node.compact_child_nodes.each { queue << [*path, _1] }
+        end
+      end
+      found
+    end
+
+    # Whether the hash at the end of the path may reach other code there.
+    #: (Array[Prism::node] path) -> bool
+    def handed?(path)
+      node = path.fetch(-1)
+      parent = path[-2]
+      case parent
+      when Prism::IndexOrWriteNode, Prism::IndexAndWriteNode, Prism::IndexOperatorWriteNode then !node.equal?(parent.receiver)
+      when Prism::CallNode
+        return true unless node.equal?(parent.receiver) && USES.include?(parent.name) && !parent.block.is_a?(Prism::BlockArgumentNode)
+
+        SELVES.include?(parent.name) && given?(path[0...-1] || [])
+      else given?(path)
+      end
+    end
+
+    # Whether the value at the end of the path goes on to anything.
+    #: (Array[Prism::node] path) -> bool
+    def given?(path)
+      node = path.fetch(-1)
+      above = path[0...-1] || []
+      case (parent = above.last)
+      when Prism::StatementsNode then node.equal?(parent.body.last) && given?(above)
+      when Prism::IfNode, Prism::UnlessNode then !node.equal?(parent.predicate) && given?(above)
+      when Prism::ElseNode, Prism::BeginNode, Prism::RescueNode then given?(above)
+      when Prism::DefNode then parent.name != :initialize
+      when Prism::ClassNode, Prism::ModuleNode, Prism::ProgramNode, Prism::WhileNode, Prism::UntilNode, Prism::EnsureNode then false
+      else true
       end
     end
 
@@ -149,15 +210,18 @@ module Sigfactory
 
     # Adds what each line does with an instance variable, by the class it
     # stands in, and to loose what it writes on an object of a class that it
-    # does not show. False where a writer hides its name there.
+    # does not show, and each one that it hands on. False where a writer hides its name there.
     #: (Prism::node tree, Set[String] classes, Hash[[String, Symbol], Array[bool]] writes, Hash[[Symbol, Integer], Array[String?]] reads, Set[Symbol] loose, Set[String] shared) -> bool
     def stored(tree, classes, writes, reads, loose, shared)
-      queue = [[tree, nil]] #: Array[[Prism::node, String?]]
-      while (node, owner = queue.pop)
+      queue = [[[tree], nil]] #: Array[[Array[Prism::node], String?]]
+      while (path, owner = queue.pop)
+        node = path.fetch(-1)
         case node
-        when Prism::InstanceVariableReadNode then (reads[[node.name, node.location.start_offset]] ||= []) << owner
+        when Prism::InstanceVariableReadNode
+          (reads[[node.name, node.location.start_offset]] ||= []) << owner
+          (owner ? (writes[[owner, node.name]] ||= []) << false : loose << node.name) if handed?(path)
         when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableTargetNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode
-          plain = (node.is_a?(Prism::InstanceVariableWriteNode) || node.is_a?(Prism::InstanceVariableOrWriteNode)) && made?(node.value)
+          plain = (node.is_a?(Prism::InstanceVariableWriteNode) || node.is_a?(Prism::InstanceVariableOrWriteNode)) && made?(node.value) && !given?(path)
           owner ? (writes[[owner, node.name]] ||= []) << plain : loose << node.name
         when Prism::ClassNode
           above = node.superclass
@@ -168,7 +232,7 @@ module Sigfactory
           owner = nil if node.block.is_a?(Prism::BlockNode) && ELSEWHERE.include?(node.name)
           return false unless !WRITERS.include?(node.name) || written_by(node, owner, writes, loose, shared)
         end
-        node.compact_child_nodes.each { queue << [_1, owner] }
+        node.compact_child_nodes.each { queue << [[*path, _1], owner] }
       end
       true
     end
