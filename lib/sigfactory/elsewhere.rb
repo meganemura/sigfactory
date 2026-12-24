@@ -34,7 +34,7 @@ module Sigfactory
   # neither its name alone nor Ruby.
   class Elsewhere
     # A word that may name a method, a class, or a module.
-    WORD = /[a-zA-Z_][a-zA-Z0-9_]*[?!]?/ #: Regexp
+    WORD = /#{Literal::WORD}[?!]?/ #: Regexp
 
     # The calls that take the name of a method from a value, and the ones
     # among them that reach a public method alone, as `new` is.
@@ -148,18 +148,25 @@ module Sigfactory
     # the name of the method that answers for each attribute.
     AFFIXES = %w[attribute_method_prefix attribute_method_suffix attribute_method_affix].freeze #: Array[String]
 
-    # How a library may join a name, so that no text holds it: a writer
-    # (`send("#{name}=", value)`, as Rails does for the parts of a date and for
-    # a token), a method of a callback object, or, where a text calls one of
-    # AFFIXES, one that a prefix or a suffix makes of `attribute`. The first
-    # two pass one value.
-    # @rbs name: String
-    #: (String) -> Symbol?
-    def self.joined(name)
-      return :writer if name.match?(/\A\w+=\z/)
-      return :callback if name.match?(CALLBACK)
+    # The macro whose writer hands `build_keeper` the attributes of a keeper,
+    # and the finder that hands `authenticate_pin` what a pin is checked with.
+    NESTED = "accepts_nested_attributes_for" #: String
+    SECRET = "authenticate_by" #: String
 
-      :affix if name.include?("attribute")
+    # The words that a text must hold for a library to join some names.
+    JOINERS = [*AFFIXES, NESTED, SECRET].freeze #: Array[String]
+
+    # The ways a library may join a name, so that no text holds it: a writer
+    # (`send("#{name}=", value)`, as Rails does for the parts of a date and for
+    # a token), a method of a callback object, a method of a route's name,
+    # which `link_to order` calls with the order, Devise's
+    # `authenticate_admin!`, and, where a text holds the word, one that NESTED
+    # or SECRET runs or that a prefix or a suffix makes of `attribute`. The
+    # first three pass one value.
+    # @rbs name: String
+    #: (String) -> Array[Symbol]
+    def self.joined(name)
+      { writer: /\A\w+=\z/, callback: CALLBACK, route: /_(?:path|url)\z/, guard: /\Aauthenticate_\w+!\z/, nested: /\Abuild_\w+\z/, secret: /\Aauthenticate_\w+\z/, affix: /attribute/ }.filter_map { |how, form| how if name.match?(form) }
     end
 
     # The keys under which a macro of Rails takes the name of a method that it

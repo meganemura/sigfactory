@@ -1,0 +1,158 @@
+# Generated from lib/sigfactory/signed_lists.rb with RBS::Inline
+
+module Sigfactory
+  # Holds the defs that read a collection by a method whose type a person
+  # wrote (`def items: () -> Array[Integer]`) where other code may change what
+  # it holds. The checker takes the written type at each read, and a signature
+  # stays as its author wrote it, so a list that `o.items << "x"` changes
+  # would give `o.items.last` a type that does not hold in every other def.
+  #
+  # A method of a library whose signature gives a collection is asked the same
+  # where a checked text calls it, unless it is known to make a new one each
+  # time (NEW), since an exception hands out one backtrace to all who ask.
+  #
+  # The question is asked of the name, as SharedCollections asks it of a
+  # constant: each read of it, in any text, goes only to a listed call, or no
+  # def that reads it keeps a type. The names that give the same collection,
+  # as the variable that the method returns, are asked with it.
+  #
+  # It is pure: texts and what the checker said in, the defs and lines out.
+  # It knows Prism, and nothing of files or Rails.
+  class SignedLists
+    @computed: String?
+
+    @made: Set[Symbol]
+
+    @links: Array[[ Symbol, Symbol ]]
+
+    @defs: Hash[Symbol, Array[Read]]
+
+    @spelled: Hash[Symbol, Array[Read]]
+
+    @reads: Hash[Symbol, Array[Read]]
+
+    @held: HeldLines?
+
+    @shared: [ Hash[Symbol, bool], Set[String] ]
+
+    @signed: Hash[Symbol, bool]
+
+    @others: Hash[String, String]
+
+    @checked: Hash[String, String]
+
+    @owners: Set[String]
+
+    @nested: Hash[Symbol, bool]
+
+    # One place that names a method or an instance variable, with the nodes
+    # from it outward and whether the check reads its text.
+    class Read < Data
+      attr_reader path(): String
+
+      attr_reader checked(): bool
+
+      attr_reader node(): Prism::Node
+
+      attr_reader above(): Hash[Prism::Node, Prism::Node]
+
+      def self.new: (String path, bool checked, Prism::Node node, Hash[Prism::Node, Prism::Node] above) -> instance
+                  | (path: String, checked: bool, node: Prism::Node, above: Hash[Prism::Node, Prism::Node]) -> instance
+
+      def self.members: () -> [ :path, :checked, :node, :above ]
+
+      def members: () -> [ :path, :checked, :node, :above ]
+    end
+
+    class Read
+      # : () -> Integer
+      def line: () -> Integer
+    end
+
+    # The calls that make a collection of their own, whoever holds the one
+    # they are made on.
+    FRESH: Array[Symbol]
+
+    # The calls that read the elements of what they are given into a
+    # collection of their own, or only compare it.
+    JOINS: Array[Symbol]
+
+    # The calls that give an element, which may be a collection itself.
+    ELEMENTS: Array[Symbol]
+
+    # The methods of Ruby's own that make the collection they give at each
+    # call, or whose own collection CollectionFlow follows. Any other method of
+    # a library may give the one it holds, as Exception#backtrace,
+    # Method#source_location, and Gem.path do.
+    NEW: Regexp
+
+    # The macros whose symbols name a method and read none.
+    NAMING: Array[Symbol]
+
+    # signed are the methods whose written type gives a collection, by name,
+    # each with whether that one may hold another; owners has them in full,
+    # as the checker names what a call reached.
+    # shared are the same two for the libraries.
+    # @rbs checked: Hash[String, String]
+    # @rbs others: Hash[String, String]
+    # @rbs signed: Hash[Symbol, bool]
+    # @rbs owners: Set[String]
+    # @rbs shared: [Hash[Symbol, bool], Set[String]]
+    # : (Hash[String, String], Hash[String, String], Hash[Symbol, bool], Set[String], ?shared: [Hash[Symbol, bool], Set[String]]) -> void
+    def initialize: (Hash[String, String], Hash[String, String], Hash[Symbol, bool], Set[String], ?shared: [ Hash[Symbol, bool], Set[String] ]) -> void
+
+    # The defs that read such a collection, each with the reason, and the
+    # lines around the reads.
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs stores: Set[[String, Integer, String]] -- the calls whose every store the checker accepted
+    # : (Array[Parameters::Call], Set[[String, Integer, String]]) -> [Hash[[String, Integer], String], Set[[String, Integer]]]
+    def affected: (Array[Parameters::Call], Set[[ String, Integer, String ]]) -> [ Hash[[ String, Integer ], String], Set[[ String, Integer ]] ]
+
+    private
+
+    # Reads the texts once, and only where a method is asked about.
+    # : () -> HeldLines
+    def read_texts: () -> HeldLines
+
+    # The place that may change what a method gives, nil where none may.
+    # : (Symbol, Hash[[String, Integer, String], Array[Parameters::Call]], Set[[String, Integer, String]]) -> String?
+    def change: (Symbol, Hash[[ String, Integer, String ], Array[Parameters::Call]], Set[[ String, Integer, String ]]) -> String?
+
+    # The name a node's collection has: an instance variable, a method of any
+    # object, or the one that an element is taken from.
+    # : (Prism::Node?) -> Symbol?
+    def source: (Prism::Node?) -> Symbol?
+
+    # Whether a read may be one of a method whose type a person wrote, or of
+    # one of a name that gives the same: any but a call that the checker saw
+    # reach other methods alone.
+    # : (Read, Hash[[String, Integer, String], Array[Parameters::Call]]) -> bool
+    def ours?: (Read, Hash[[ String, Integer, String ], Array[Parameters::Call]]) -> bool
+
+    # Whether every def of a name makes the collection it gives.
+    # : (Symbol) -> bool
+    def fresh?: (Symbol) -> bool
+
+    # The other names that a value gets, nil where it goes to something that
+    # may change it.
+    # @rbs read: Read
+    # @rbs node: Prism::Node
+    # @rbs stores: Set[[String, Integer, String]]
+    # @rbs nested: bool
+    # @rbs seen: Set[Prism::Node]
+    # : (Read, Prism::Node, Set[[String, Integer, String]], bool, Set[Prism::Node]) -> Array[Symbol]?
+    def goes: (Read, Prism::Node, Set[[ String, Integer, String ]], bool, Set[Prism::Node]) -> Array[Symbol]?
+
+    # @rbs path: String
+    # @rbs root: Prism::Node
+    # @rbs checked: bool
+    # : (String, Prism::Node, bool) -> void
+    def scan: (String, Prism::Node, bool) -> void
+
+    # Whether a symbol or a string may be the name of a method to call: a
+    # symbol anywhere but after `private` and its like or as the key of what a
+    # call is given, and a string that a send or its like is given.
+    # : (Prism::SymbolNode | Prism::StringNode, Hash[Prism::Node, Prism::Node]) -> bool
+    def calls?: (Prism::SymbolNode | Prism::StringNode, Hash[Prism::Node, Prism::Node]) -> bool
+  end
+end

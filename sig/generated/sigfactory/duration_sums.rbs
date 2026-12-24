@@ -45,6 +45,19 @@ module Sigfactory
 
     PASSED: Regexp
 
+    # A method of Ruby's own that asks for a whole number gets one from a
+    # Duration, which hands to_int on to its value: `[1, 2].first(1.second)`.
+    # One that takes a Float alone, as Math.sqrt, raises. The signature of
+    # Timeout.timeout names its number by a letter, and its body only adds
+    # to it.
+    ASKED: Regexp
+
+    WHOLE: Set[String]
+
+    COUNTED: Set[String]
+
+    LETTER: Regexp
+
     NO_OVERLOAD: Regexp
 
     # @rbs text: String
@@ -75,13 +88,29 @@ module Sigfactory
     # : (Parameters::Call, bool, ^(String) -> bool) -> String?
     def self.why: (Parameters::Call, bool, ^(String) -> bool) -> String?
 
+    # Whether the call is Ruby's Timeout.timeout, which waits that long and
+    # gives what its block gives.
+    # @rbs call: Parameters::Call
+    # : (Parameters::Call) -> bool
+    def self.bounds?: (Parameters::Call) -> bool
+
     # Whether the checker refuses a sum with a Duration that runs. A call has
     # no column, so every call of the name on the line must agree.
     # @rbs diagnostic: Diagnostic
     # @rbs calls: Array[Parameters::Call] -- the calls on the diagnostic's line
     # @rbs text: String -- the text of its file
-    # : (Diagnostic, Array[Parameters::Call], String) -> bool
-    def self.runs?: (Diagnostic, Array[Parameters::Call], String) -> bool
+    # @rbs library: ^(String) -> bool -- as scan takes it
+    # : (Diagnostic, Array[Parameters::Call], String, library: ^(String) -> bool) -> bool
+    def self.runs?: (Diagnostic, Array[Parameters::Call], String, library: ^(String) -> bool) -> bool
+
+    # Whether the message refuses a Duration where a method of a library asks
+    # for a whole number. A number's own methods are SIGNS's to answer: they
+    # look at the class of what they get.
+    # @rbs message: String
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs library: ^(String) -> bool
+    # : (String, Array[Parameters::Call], ^(String) -> bool) -> bool
+    def self.counts?: (String, Array[Parameters::Call], ^(String) -> bool) -> bool
 
     # The write such as `at += 1.hour` where the diagnostic stands: on its
     # value, as both checkers say it, or on the whole.

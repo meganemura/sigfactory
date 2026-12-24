@@ -11,7 +11,7 @@ class DurationSumsTest < Minitest::Test
   def call(name, on, type, reached: [], line: 2) = Sigfactory::Parameters::Call.new(path: "a.rb", line:, name:, kind: "typed", receiver: "v", receiver_type: on, reached:, arguments: type ? [["w", type]] : [], keywords: {}, spread: nil)
 
   def held?(calls, body: "v + w", dated: Set.new, timed: true)
-    found = Sums.scan("def ask(v, w)\n  #{body}\nend\n\ndef other = 1\n", calls, dated, timed:, library: ->(name) { %w[Integer Date Range Array].include?(name) })
+    found = Sums.scan("def ask(v, w)\n  #{body}\nend\n\ndef other = 1\n", calls, dated, timed:, library: ->(name) { %w[Integer Date Range Array Net::HTTP].include?(name) })
     refute found.defs.key?(5)
     found.defs.key?(1)
   end
@@ -47,11 +47,36 @@ class DurationSumsTest < Minitest::Test
 
   def runs?(message, calls, text: "\nv + w\n", column: 4)
     diagnostic = Sigfactory::Diagnostic.new(path: "a.rb", line: 2, column:, severity: "error", id: "Ruby::X", message:, model: nil, kind: nil, name: nil, nil_read: nil, suggestion: nil)
-    Sums.speaks?(diagnostic) && Sums.runs?(diagnostic, calls, text)
+    Sums.speaks?(diagnostic) && Sums.runs?(diagnostic, calls, text, library: ->(name) { %w[Net::HTTP Array Timeout Math].include?(name) })
   end
 
   def passed(type, as = "::Numeric") = "Cannot pass a value of type `#{type}` as an argument of type `#{as}`"
   def refused(name, on) = "Cannot find compatible overloading of method `#{name}` of type `#{on}`"
+
+  def test_a_block_that_a_length_bounds
+    refute held?([call("timeout", "singleton(::Timeout)", LENGTH, reached: ["::Timeout.timeout"])], body: "Timeout.timeout(w) { v }")
+    assert held?([call("timeout", "::Net::HTTP", LENGTH, reached: ["::Net::HTTP#timeout"])], body: "v.timeout(w)")
+  end
+
+  # A reader of the name would give the Duration where the signature says a number.
+  def test_a_write_and_a_call_with_no_type
+    write = call("open_timeout=", "::Net::HTTP", LENGTH, reached: ["::Net::HTTP#open_timeout="])
+    assert held?([write], body: "v.open_timeout = w")
+    refute held?([call("write", "untyped", LENGTH)], body: "v.write(w)")
+  end
+
+  def test_a_refused_number_that_a_length_gives
+    number = "(::Float | ::Integer)"
+    assert runs?(passed(LENGTH, number), [call("open_timeout=", "::Net::HTTP", LENGTH)])
+    assert runs?(passed(LENGTH, "::int"), [call("first", "::Array[::Integer]", LENGTH)])
+    assert runs?(passed(LENGTH, "S(76)"), [call("timeout", "singleton(::Timeout)", LENGTH)])
+    refute runs?(passed(LENGTH, "S(76)"), [call("other", "singleton(::Timeout)", LENGTH)])
+    refute runs?(passed(LENGTH, "::Float"), [call("sqrt", "singleton(::Math)", LENGTH)])
+    refute runs?(passed(LENGTH, "(::Integer | ::String)"), [call("first", "::Array[::Integer]", LENGTH)])
+    refute runs?(passed(LENGTH, "::Integer"), [call("gcd", "::Integer", LENGTH)])
+    refute runs?(passed(LENGTH, "::Integer"), [call("wait", "::Crate", LENGTH)])
+    refute runs?(passed(LENGTH, number), [])
+  end
 
   def test_a_refused_sum_that_runs
     assert runs?(passed(LENGTH), [call("+", "::Time", LENGTH)])

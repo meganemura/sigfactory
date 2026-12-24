@@ -1235,7 +1235,7 @@ module Sigfactory
             # `class_eval("mk(:x)")`), whose calls of the macro no tree
             # shows: a name a string holds as a word counts as named.
             named << node.unescaped
-            node.unescaped.scrub.scan(/[A-Za-z_]\w*[?!=]?/).each { named << _1 if _1.is_a?(String) }
+            node.unescaped.scrub.scan(/#{Literal::WORD}[?!=]?/o).each { named << _1 if _1.is_a?(String) }
           when Prism::CallNode
             arguments = node.arguments&.arguments || []
             called, given = sent(node)
@@ -1900,6 +1900,49 @@ end
       found
     end
 
+    ATTRIBUTES = %i[attr_accessor attr_reader attr_writer attr].freeze #: Array[Symbol]
+    PLAIN = [Prism::SymbolNode, Prism::StringNode, Prism::IntegerNode, Prism::FloatNode, Prism::TrueNode, Prism::FalseNode, Prism::NilNode].freeze #: Array[singleton(Prism::Node)]
+
+    # The list behind each splat that Ruby's attribute macros take from a
+    # constant of the same body, as in `NAMES = %i[id name]` and
+    # `attr_accessor *NAMES`. The list need not be frozen: between the two
+    # stand such statements alone, so no code can have changed it.
+    # @rbs tree: Prism::Node
+    #: (Prism::Node) -> Hash[Prism::SplatNode, Prism::ArrayNode]
+    def self.attribute_lists(tree)
+      found = {} #: Hash[Prism::SplatNode, Prism::ArrayNode]
+      found.compare_by_identity
+      nodes = [tree] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        next unless node.is_a?(Prism::StatementsNode)
+
+        held = {} #: Hash[Symbol, Prism::ArrayNode]
+        node.body.each do |statement|
+          case statement
+          when Prism::ConstantWriteNode
+            value = statement.value
+            value = value.receiver if value.is_a?(Prism::CallNode) && value.name == :freeze && value.arguments.nil? && value.block.nil?
+            if value.is_a?(Prism::ArrayNode) && value.elements.all? { |each| PLAIN.any? { each.is_a?(_1) } } then held[statement.name] = value
+            elsif PLAIN.none? { value.is_a?(_1) } then held.clear
+            end
+          when Prism::CallNode
+            given = statement.arguments&.arguments || []
+            next held.clear unless ATTRIBUTES.include?(statement.name) && (statement.receiver.nil? || statement.receiver.is_a?(Prism::SelfNode)) && statement.block.nil?
+
+            given.each do |argument|
+              list = argument.expression if argument.is_a?(Prism::SplatNode)
+              table = held[list.name] if list.is_a?(Prism::ConstantReadNode)
+              found[argument] = table if argument.is_a?(Prism::SplatNode) && table
+            end
+            held.clear unless given.all? { |each| PLAIN.any? { |kind| each.is_a?(kind) } || (each.is_a?(Prism::SplatNode) && found.key?(each)) }
+          else held.clear
+          end
+        end
+      end
+      found
+    end
+
     # @rbs mine: Definition
     # @rbs other: Definition
     #: (Definition, Definition) -> bool
@@ -2142,14 +2185,14 @@ end
       # @rbs modules: Array[String]?
       #: (Array[String]?) -> Array[String]?
       def extenders(modules)
-        return nil if @lent || modules.nil?
+        return nil if @lent || modules.nil? || modules.any? { EVERYWHERE.include?(_1) }
 
         reached = modules.dup
         found = [] #: Array[String]
         reached.each do |name|
           found |= @extended[name] || []
           (@mixes[name] || []).each do |includer|
-            return nil if @modules.include?(includer)
+            return nil if modules?([includer])
 
             reached << includer unless reached.include?(includer)
           end
@@ -2300,11 +2343,16 @@ end
         found
       end
 
+      # The classes and modules whose instance methods every module answers,
+      # as a class is an Object too: a macro written there defines on
+      # whatever class or module calls it.
+      EVERYWHERE = Set["Object", "Kernel", "BasicObject"].freeze #: Set[String]
+
       # Whether an instance of one of the owners may be a module.
       # @rbs owners: Array[String]?
       #: (Array[String]?) -> bool
       def modules?(owners)
-        owners.nil? || owners.any? { @modules.include?(_1) }
+        owners.nil? || owners.any? { @modules.include?(_1) || EVERYWHERE.include?(_1) }
       end
 
       private
@@ -2638,6 +2686,9 @@ end
       # @rbs @scopes: Integer
       # @rbs @body: bool
       # @rbs @keys: Set[Integer]
+      # The tree of the walk, and the lists its splats hand on (attribute_lists).
+      # @rbs @root: Prism::Node?
+      # @rbs @lists: Hash[Prism::SplatNode, Prism::ArrayNode]?
       # @rbs @assigned: Set[Symbol]
       # @rbs @new_modules: Hash[Symbol, Array[String]]
       # @rbs @code: Array[Symbol]
@@ -2686,6 +2737,8 @@ end
         @path = path
         @tables = tables
         @found = found
+        @root = nil
+        @lists = nil
         @hierarchy = hierarchy
         @at = at
         @macros = macros
@@ -2706,6 +2759,7 @@ end
       # @rbs scope: Scope
       #: (Prism::Node, Scope) -> void
       def visit(node, scope)
+        @root ||= node
         return visit_node(node, scope) unless BODIES_OF_SCOPES.any? { node.is_a?(_1) }
 
         mode = @module_function
@@ -3107,7 +3161,7 @@ end
         end
         given = %i[alias_method define_method define_singleton_method].include?(name) ? arguments.first(1) : arguments
         given.each do |argument|
-          written = names(argument, scope)
+          written = argument.is_a?(Prism::SplatNode) ? listed(argument, scope) : names(argument, scope)
           if written && name == :attr_accessor
             written = written.flat_map { |each| each.is_a?(String) ? [each, "#{each}="] : [each, /#{each.source}=/] }
           elsif written && name == :attr_writer
@@ -3244,6 +3298,18 @@ end
           # Anchored at both ends, unlike the =~ of a bare pattern.
           [Regexp.new("\\A#{pieces.join}\\z")]
         end
+      end
+
+      # The names that a splat hands on, nil for any: those of a literal
+      # list, or of a constant that holds one.
+      # @rbs node: Prism::SplatNode
+      # @rbs scope: Scope
+      #: (Prism::SplatNode, Scope) -> Array[String | Regexp]?
+      def listed(node, scope)
+        root = @root or return
+        table = (@lists ||= Redefined.attribute_lists(root))[node] || table_of(node.expression) or return
+        found = table.elements.map { names(_1, scope) }
+        found.flatten.compact if found.all?
       end
 
       # A prepend puts the module's methods ahead of every def of the

@@ -37,6 +37,13 @@ FORMS = {
   "Integer === (right)" => ["Integer === 5.minutes ? 1 : 5.minutes", LENGTH],
   "when Integer (right)" => ["case 5.minutes\n    when Integer then 1\n    else 5.minutes\n    end", LENGTH],
   "grep Integer (right)" => ["[5.minutes].grep(Integer)", "[]"],
+  "a number of a library that is given one" => ["http = Net::HTTP.new(\"a\")\n    http.open_timeout = 1.hour\n    http.open_timeout", LENGTH],
+  "a library's object that is given one (right)" => ["http = Net::HTTP.new(\"a\")\n    http.read_timeout = 1.hour\n    http", "(require \"net/http\"; Net::HTTP.new(\"a\"))"],
+  "the largest of a list" => ["[5, 1.hour].max", LENGTH],
+  "a number held between two" => ["5.clamp(1.second, 3.seconds)", LENGTH],
+  "a number divided with the rest" => ["90.seconds.divmod(60)", "[1, 30]"],
+  "in Integer" => ["d = 5.minutes\n    case d\n    in Integer then d\n    else \"a\"\n    end", "\"a\""],
+  "a block that one bounds" => ["Timeout.timeout(5.seconds) { \"a\" }", "\"a\""],
   "a sum of two (right)" => ["5.minutes + 1.day", LENGTH],
   "its number (right)" => ["5.minutes.to_i", "300"],
   "ago (right)" => ["1.day.ago", ZONED],
@@ -44,6 +51,6 @@ FORMS = {
 }.freeze
 GAP = "\n  def gap = 1.hour\n"
 SHOP = {
-  "write" => FORMS.values.each_with_index.to_h { |(body, _), at| ["app/models/span#{at}.rb", "class Span#{at}\n  def ask\n    #{body}\n  end\n#{GAP}end\n"] }
+  "write" => FORMS.values.each_with_index.to_h { |(body, _), at| ["app/models/span#{at}.rb", "require \"net/http\"\n\nclass Span#{at}\n  def ask\n    #{body}\n  end\n#{GAP}end\n"] }
 }.freeze
 CASES = FORMS.each_with_index.map { |(name, (_, value)), at| [name, nil, value, "Span#{at}#ask"] }.freeze

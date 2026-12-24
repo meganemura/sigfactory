@@ -103,4 +103,53 @@ class DataNamesTest < Minitest::Test
     names = Sigfactory::Parameters.names_in("a.rb", "params[:period]")
     assert_equal [["symbol", "period"]], names.map { [_1.how, _1.name] }
   end
+
+  # The names of a text that a library runs with no argument at most.
+  def bare(text, others = {}, related = {})
+    text = "class Page\n#{text}\nend" unless text.start_with?("class")
+    texts = { "a.rb" => text, **others }
+    names = Sigfactory::Parameters.names_in("a.rb", text, data: true)
+    found = Sigfactory::DataNames.settled(names, Sigfactory::DataNames.lost(names, texts, related))
+    found.select { %w[symbol string].include?(_1.how) }.map { [_1.name.to_s, _1.passes] }
+  end
+
+  def test_a_macro_that_makes_or_runs_the_method_hands_it_no_argument
+    assert_equal [["user", 0], ["request", 0]], bare("class Current\n  attribute :user, :request\nend")
+    assert_equal [["shop", 0], ["title", 0], ["status", 0]], bare("belongs_to :shop\nvalidates :title, on: :create\nenum :status, { open: 0 }")
+    assert_equal [["close", 0], ["late?", 0]], bare("before_action :close, if: :late?, only: :index")
+    # The host gets what its callers pass, the request nothing.
+    assert_equal [["host", nil], ["request", 0]], bare("delegate :host, to: :request, prefix: true")
+    assert_equal [["host", nil], ["request", nil]], bare("delegate :host, to: 'request'")
+    # A scope hands on what its callers pass, and Active Admin hands a method
+    # of `before_save` the record.
+    assert_equal [["recent", nil]], bare("scope :recent, -> { order(:x) }").first(1)
+    assert_equal [["close", nil]], bare("before_save :close")
+    # The block of a library's macro may run on an object with the same words.
+    assert_equal [["close", 0]], bare("included do\n  after_commit :close\nend")
+    assert_equal [["close", nil]], bare("aasm do\n  event(1) { after_commit :close }\nend")
+    assert_equal [["close", nil]], bare("def self.add = before_action(:close)")
+    assert_empty bare("with_options(1) { before_action only: :close }")
+    # Every other key may name a method that gets a value.
+    assert_equal [["lines", 0], ["count", nil]], bare("has_many :lines, before_add: :count")
+    assert_equal [["user", nil]], bare("Report.attribute :user")
+    assert_equal [["state", 0], ["close", nil]], bare("attribute :state, default: :close")
+    assert_equal [["user", nil]], bare("attribute :user", "b.rb" => "module Fields\n  def attribute(name) = send(name, 1)\nend\n")
+  end
+
+  # `render` of a class that is no controller answers no controller.
+  def test_a_method_of_a_class_apart_leaves_the_claim
+    page = "class Pages\n  def show = render(:edit)\nend"
+    writer = { "b.rb" => "class Writer\n  def render(name) = send(name)\nend\n" }
+    apart = { "::Pages" => [], "::Writer" => [] }
+
+    assert_empty bare(page, writer, apart)
+    assert_equal [["edit", nil]], bare(page, writer)
+    assert_equal [["edit", nil]], bare(page, writer, { "::Pages" => ["::Writer"], "::Writer" => ["::Pages"] })
+    assert_equal [["edit", nil]], bare(page, { "b.rb" => "module Writer\n  def render(name) = send(name)\nend\n" }, { "::Pages" => [] })
+    assert_equal [["edit", nil]], bare(page, { "b.rb" => "Pages.define_method(:render) { |name| send(name) }\n" }, apart)
+    # A block may run on a writer, and so may a def that a block holds.
+    assert_equal [["edit", nil]], bare("class Pages\n  def show = writer.instance_eval { render(:edit) }\nend", writer, apart)
+    assert_equal [["edit", nil]], bare("class Pages\n  Made = Class.new(Writer) do\n    def show = render(:edit)\n  end\nend", writer, apart)
+    assert_equal [["edit", nil]], bare("class Pages\n  def self.show = render(:edit)\nend", writer, apart)
+  end
 end

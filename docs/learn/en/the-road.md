@@ -189,7 +189,7 @@ It is not at 1.0 yet, so it can be wrong.
 - Nobody knows yet when it will reach the goal.
 :::
 
-**Haru**: Thank you for reading to the end. If you want more of RBS, go on to the [extra chats](bot-and-top.md).
+**Haru**: Thank you for reading to the end. If you want more of RBS, go on to the [extra chats on RBS](bot-and-top.md). To look inside the proofs, there are the [extra chats on Lean](prove-a-contract.md).
 
 **Haru**: :thanks:
 

@@ -83,7 +83,7 @@ module Sigfactory
       return [[], []] if guards.empty?
 
       code = Assigned::Code.new(files, replaced:)
-      Walk.new(code, files, controllers, guards, Guarded.unwalked(files, others)).notes(taken.transform_values(&:dup), reads)
+      Walk.new(code, files, controllers, guards, Guarded.unwalked(files, others, controllers:)).notes(taken.transform_values(&:dup), reads)
     end
 
     # Why the body of a callback the app defines does not guard the

@@ -78,4 +78,11 @@ module DelegationTemplate
   end
 end
 
-DelegationTemplate.run(File.binread(ARGV.fetch(0))) if $PROGRAM_NAME == __FILE__
+if $PROGRAM_NAME == __FILE__
+  # The file is Active Support's delegation.rb of the one reviewed version.
+  if ARGV.empty?
+    puts "skipped: name the delegation.rb whose SHA-256 is #{DelegationTemplate::SHA256}"
+  else
+    DelegationTemplate.run(File.binread(ARGV.fetch(0)))
+  end
+end

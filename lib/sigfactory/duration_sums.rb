@@ -52,6 +52,16 @@ module Sigfactory
     NUMBERS = %w[Integer Float Rational BigDecimal].to_set.freeze #: Set[String]
 
     PASSED = /\ACannot pass a value of type `(.+)` as an argument of type `(?:::Numeric|\(::Numeric & ::_ToR\))`/ #: Regexp
+    # A method of Ruby's own that asks for a whole number gets one from a
+    # Duration, which hands to_int on to its value: `[1, 2].first(1.second)`.
+    # One that takes a Float alone, as Math.sqrt, raises. The signature of
+    # Timeout.timeout names its number by a letter, and its body only adds
+    # to it.
+    ASKED = /\ACannot pass a value of type `(.+)` as an argument of type `(.+)`/ #: Regexp
+    WHOLE = %w[Integer Numeric int].to_set.freeze #: Set[String]
+    COUNTED = (WHOLE | %w[Float Rational nil]).freeze #: Set[String]
+    LETTER = /\A[A-Z]\w*\(\d+\)\z/ #: Regexp
+
     NO_OVERLOAD = /\ACannot find compatible overloading of method `([^`]+)` of type `(.+)`/ #: Regexp
 
     # @rbs text: String
@@ -62,6 +72,8 @@ module Sigfactory
     #: (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool) -> NextValues::Found
     def self.scan(text, calls, dated, timed:, library:)
       found = calls.filter_map do |call|
+        next if call.receiver_type == "untyped" # it has no type to be wrong itself
+
         why = why(call, timed, library) and [call.line, why]
       end.to_h #: Hash[Integer, String]
       # `day += 1.hour`, and with a reader or an index, whose class no row
@@ -121,7 +133,7 @@ module Sigfactory
     # @rbs library: ^(String) -> bool
     #: (Parameters::Call, bool, ^(String) -> bool) -> String?
     def self.why(call, timed, library)
-      return if PLAIN.include?(call.name)
+      return if PLAIN.include?(call.name) || bounds?(call)
 
       given = [*call.arguments.map(&:last), *call.keywords.values, call.spread].compact
       if given.any? { _1.include?(DURATION) }
@@ -133,13 +145,20 @@ module Sigfactory
       end
     end
 
+    # Whether the call is Ruby's Timeout.timeout, which waits that long and
+    # gives what its block gives.
+    # @rbs call: Parameters::Call
+    #: (Parameters::Call) -> bool
+    def self.bounds?(call) = call.name == "timeout" && call.receiver_type == "singleton(::Timeout)"
+
     # Whether the checker refuses a sum with a Duration that runs. A call has
     # no column, so every call of the name on the line must agree.
     # @rbs diagnostic: Diagnostic
     # @rbs calls: Array[Parameters::Call] -- the calls on the diagnostic's line
     # @rbs text: String -- the text of its file
-    #: (Diagnostic, Array[Parameters::Call], String) -> bool
-    def self.runs?(diagnostic, calls, text)
+    # @rbs library: ^(String) -> bool -- as scan takes it
+    #: (Diagnostic, Array[Parameters::Call], String, library: ^(String) -> bool) -> bool
+    def self.runs?(diagnostic, calls, text, library:)
       message = diagnostic.message
       write = write_at(diagnostic, text)
       return write_runs?(write, message, calls) if write
@@ -149,10 +168,35 @@ module Sigfactory
         sums = calls.select { |call| call.arguments.any? { _1.last == type } }
         return lengths?(type) && sums.any? && sums.all? { takes?(_1.receiver_type, _1.name) }
       end
+      return true if counts?(message, calls, library)
+
       refused = NO_OVERLOAD.match(message) or return false
       name = refused[1].to_s
       sums = calls.select { _1.name == name && takes?(_1.receiver_type, name) }
       takes?(refused[2], name) && sums.any? && sums.all? { |call| call.arguments.one? && call.spread.nil? && lengths?(call.arguments.fetch(0).last) }
+    end
+
+    # Whether the message refuses a Duration where a method of a library asks
+    # for a whole number. A number's own methods are SIGNS's to answer: they
+    # look at the class of what they get.
+    # @rbs message: String
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs library: ^(String) -> bool
+    #: (String, Array[Parameters::Call], ^(String) -> bool) -> bool
+    def self.counts?(message, calls, library)
+      asked = ASKED.match(message) or return false
+      type = asked[1].to_s
+      return false unless lengths?(type)
+
+      arms = Results.arms(asked[2].to_s).map { plain(_1) }
+      letter = arms.one? && arms.first.to_s.match?(LETTER)
+      return false unless letter || (arms.any? { WHOLE.include?(_1) } && arms.all? { COUNTED.include?(_1) })
+
+      given = calls.select { |call| [*call.arguments.map(&:last), *call.keywords.values].include?(type) }
+      given.any? && given.all? do |call|
+        on = Results.arms(call.receiver_type.to_s).map { _1[/\A(?:singleton\()?::([A-Z][\w:]*)/, 1] }
+        letter ? bounds?(call) : on.none? { _1.nil? || NUMBERS.include?(_1) || !library.call(_1) }
+      end
     end
 
     # The write such as `at += 1.hour` where the diagnostic stands: on its
@@ -197,7 +241,7 @@ module Sigfactory
     # @rbs diagnostic: Diagnostic
     #: (Diagnostic) -> bool
     def self.speaks?(diagnostic)
-      return true if PASSED.match(diagnostic.message)&.[](1)&.include?(DURATION)
+      return true if ASKED.match(diagnostic.message)&.[](1)&.include?(DURATION)
 
       refused = NO_OVERLOAD.match(diagnostic.message) or return false
       takes?(refused[2], refused[1].to_s)

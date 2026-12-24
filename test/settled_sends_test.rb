@@ -125,7 +125,7 @@ class SettledSendsTest < Minitest::Test
     page += "PNG = \"\\x89PNG\"\n"
     names = Sigfactory::Parameters.settled(Sigfactory::Parameters.names_in("page.rb", page), found)
     held = [Sigfactory::Facts::Parameter.new(kind: "req", name: :item)]
-    why = ->(name) { Sigfactory::Parameters.in_part(Sigfactory::Parameters::Method.new(owner: "::Page", name: name, parameters: held, callers: ["::Page"], above: [], open: nil), names) }
+    why = ->(name) { Sigfactory::Parameters.in_part(Sigfactory::Parameters::Method.new(owner: "::Page", name: name, parameters: held, callers: ["::Page"], above: [], open: nil), Sigfactory::Parameters::Names.new(names)) }
     assert_nil why.("held")
     assert_equal "a call at page.rb:2 names the method it calls at run time", why.("held?")
     held *= 2

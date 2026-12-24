@@ -72,15 +72,15 @@ end
 必要なものだけ書く
 :::
 
-**ハル**: 自分の手で `interface` を書く話は、[発展編 3](interfaces.md) にあるよ。
+**ハル**: 自分の手で `interface` を書く話は、[RBS 発展編 3](interfaces.md) にあるよ。
 
 ## 3. これで見つかるもの
 
-**ソラ**: 注文から手紙を作るところで、うっかり注文を渡しちゃった。
+**ソラ**: `Order` から手紙を作るところで、うっかり `Order` を渡しちゃった。
 
 ```ruby
 # app/services/note_desk.rb
-# の 3 行めと 4 行め
+# の 3 行目と 4 行目
 order = Order.find(1)
 ThankYouNote.new.greeting(order)
 ```
@@ -94,9 +94,9 @@ Cannot pass `Order` as `person`:
 a value that answers `name`
 ```
 
-**ソラ**: 「`greeting` には、`name` に答えられるものがいる」。でも、`Order` は `name` を持っていない。渡すのは `order.customer` だった!
+**ソラ**: 「`greeting` には、`name` メソッドを持つ値が必要」。でも、`Order` は `name` を持っていない。渡すのは `order.customer` だった!
 
-**ハル**: `person` が `untyped` のときは、注文を渡しているところでは、何も言われなかったよね。
+**ハル**: `person` が `untyped` のときは、`Order` を渡しているところでは、何も言われなかったよね。
 
 **ソラ**: じゃあ、`person` は `Customer` だって、もうわかったの?
 
@@ -110,17 +110,17 @@ a value that answers `name`
 
 ## 4. nil かもしれないとき
 
-**ソラ**: お客さんを渡す行を、前に足したよ。注文の行は、試しに残してある。
+**ソラ**: `Customer` を渡す行を、前に足したよ。`Order` の行は、試しに残してある。
 
 ```ruby
 # app/services/note_desk.rb
-# の 3 行めから 5 行め
+# の 3 行目から 5 行目
 order = Order.find(1)
 ThankYouNote.new.greeting(order.customer)
 ThankYouNote.new.greeting(order)
 ```
 
-**ソラ**: 間違いと言われたのは、5 行めの注文だけ。でも、RBS に `?` がついた。
+**ソラ**: 間違いと言われたのは、5 行目の `Order` だけ。でも、RBS に `?` がついた。
 
 ```rbs
 def greeting:
@@ -136,7 +136,7 @@ def greeting:
 
 **ソラ**: 「`nil` を渡しても大丈夫」という意味ではないんだね。
 
-**ハル**: そう。お客さんが消えた注文だと、4 行めは落ちる。それでも `check` は何も言わない。そこは弱いところ。
+**ハル**: そう。`Customer` が消えた `Order` だと、4 行目は落ちる。それでも `check` は何も言わない。そこは弱いところ。
 
 **ソラ**: 第5話では、`nil` かもしれないだけで、間違いと言われたよ。
 
@@ -153,7 +153,7 @@ class ThankYouNote
 end
 ```
 
-**ハル**: うん。今度は、4 行めも見つかる。
+**ハル**: うん。今度は、4 行目も見つかる。
 
 ```
 app/services/note_desk.rb:4:30: [error]
@@ -220,11 +220,11 @@ def greeting:
 `?` がついた RBS にも、じつは `|` の行がもう 1 つある。メソッドの中身を調べるためだけの行で、ブロックなしの呼び出しには合わない。
 :::
 
-**ハル**: 注文を渡してみよう。
+**ハル**: `Order` を渡してみよう。
 
 ```ruby
 # app/services/note_desk.rb
-# の 4 行めと 5 行め
+# の 4 行目と 5 行目
 ThankYouNote.new.greeting(order, false)
 ThankYouNote.new.greeting(order, true)
 ```
@@ -299,4 +299,4 @@ $ SIGFACTORY_INTERFACES=1 \
 
 **ハル**: 今は、テストで試している。でも、例はいくつ集めても「試したもの」だけ。「もう穴はない」とは言えない。
 
-**ハル**: 「全部」について言うには、別の道具がいる。[次の話](test-and-proof.md) で、証明をゼロから話すよ。
+**ハル**: 「全部」について言うには、別のツールがいる。[次の話](test-and-proof.md) で、証明をゼロから話すよ。

@@ -292,6 +292,8 @@ def self.check_scripts = @check_scripts
       config = File.join(root, "config/sigfactory.rb")
       load config if File.file?(config)
       eager_load(root, roots)
+      # Before a question below can load one more.
+      ran = required(root, [])
 
       asked = JSON.parse(File.read(request, encoding: "UTF-8"))
       # Before anything below looks a constant up: a lookup can load a
@@ -361,7 +363,7 @@ def self.check_scripts = @check_scripts
       forms = forms(root)
       graphql = graphql()
       facts = {
-        sigfactory: 123,
+        sigfactory: 124,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -376,7 +378,8 @@ def self.check_scripts = @check_scripts
         beside_constants: reader.beside_constants,
         models: read.map(&:last),
         tableless: tableless.map { { name: _1.name, table: _1.table_name } },
-        unloaded: unloaded(root, inputs),
+        unloaded: (ignored = unloaded(root, inputs)),
+        required: ignored & ran,
         outside: declared && reader.outside(namespaces, declared, (referenced || []).filter_map { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) } - untyped_constants +
                                                                     patches.flat_map { [*_1[:includes], *_1[:extends]] } +
                                                                     view_classes.flat_map { _1[:helpers] } + value_classes(read.map(&:last)) +

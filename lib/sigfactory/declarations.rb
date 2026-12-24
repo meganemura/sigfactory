@@ -239,6 +239,112 @@ module Sigfactory
       end
     end
 
+    # A type that is a list, a hash, a set, a tuple, or a record whose
+    # elements have a type, and one that holds another.
+    LISTED = /(?<!\w)(?:Array|Hash|Set)\[(?!untyped(?:, untyped)*\])|(?<!\w)(?:\[(?!\])|\{ )/ #: Regexp
+    LISTS = /[\[{].*(?:#{LISTED})/ #: Regexp
+
+    # The methods whose type in some text gives a collection, by name, each
+    # with whether that one may hold another, and by their full names, as the
+    # checker writes what a call reached. A name that says nothing of its
+    # elements, as an alias and a class below Array do, counts as one of both.
+    # @rbs texts: Array[String]
+    #: (Array[String]) -> [Hash[Symbol, bool], Set[String]]
+    def self.listing(texts)
+      names = {} #: Hash[Symbol, bool]
+      full = Set.new #: Set[String]
+      queue = texts.flat_map { |text| parse(RBS::Buffer.new(name: Pathname("signatures"), content: text)).last.map { ["", _1] } } #: Array[[String, untyped]]
+      members = [] #: Array[[String, untyped]]
+      below = Set.new(%w[Array Hash Set]) #: Set[String]
+      aliases = Set.new #: Set[String]
+      above = [] #: Array[[String, String]]
+      queue.each do |owner, row|
+        case row
+        when RBS::AST::Declarations::Class, RBS::AST::Declarations::Module, RBS::AST::Declarations::Interface
+          name = row.name.absolute? ? row.name.to_s : "#{owner}::#{row.name}"
+          row.members.each { queue << [name, _1] }
+          above << [row.name.name.to_s, row.super_class.name.name.to_s] if row.is_a?(RBS::AST::Declarations::Class) && row.super_class
+        when RBS::AST::Declarations::TypeAlias then aliases << row.name.name.to_s
+        when RBS::AST::Members::MethodDefinition, RBS::AST::Members::AttrReader, RBS::AST::Members::AttrAccessor then members << [owner, row]
+        end
+      end
+      nil while above.reject! { |name, over| below.include?(over) && below.add(name) }
+      unsaid = /(?<!\w)(?:#{Regexp.union([*(below - %w[Array Hash Set]), *aliases].sort)})(?!\w)/
+      members.each do |owner, row|
+        given = row.is_a?(RBS::AST::Members::MethodDefinition) ? row.overloads.map { _1.method_type.type.return_type.to_s } : [row.type.to_s]
+        hidden = given.any? { _1.match?(unsaid) }
+        next unless hidden || given.any? { _1.match?(LISTED) }
+
+        names[row.name] = names.fetch(row.name, false) || hidden || given.any? { _1.match?(LISTS) }
+        full << "#{owner}##{row.name}" unless row.kind == :singleton
+        full << "#{owner}.#{row.name}" unless row.kind == :instance
+      end
+      [names, full]
+    end
+
+    # The methods that some text declares with type parameters of their own,
+    # or with a result that may be nil though its type does not say so: by
+    # name, the classes and modules that do, written `singleton(::IO)` for a
+    # method of the class itself. What a call of one gives does not stand in
+    # its type alone. An alias of a name that its own class does not declare
+    # may be of any other's.
+    # @rbs texts: Array[String]
+    #: (Array[String]) -> Hash[String, Set[String]]
+    def self.unsaid(texts)
+      found = {} #: Hash[String, Set[String]]
+      declared = Set.new #: Set[[String, String]]
+      aliases = [] #: Array[[String, String, String]]
+      texts.each do |text|
+        next unless text.match?(/\[[^\]]*\]\s*[({]|implicitly-returns-nil|\balias\b/)
+
+        queue = parse(RBS::Buffer.new(name: Pathname("signatures"), content: text)).last.map { [_1, ""] } #: Array[[untyped, String]]
+        while (pair = queue.shift)
+          row, space = pair
+          if row.respond_to?(:members)
+            inner = row.name.absolute? ? row.name.to_s : "#{space}::#{row.name}"
+            queue.concat(row.members.map { [_1, inner] })
+          elsif row.is_a?(RBS::AST::Members::MethodDefinition)
+            sides = row.kind == :singleton_instance ? %i[instance singleton] : [row.kind] #: Array[Symbol]
+            owners = sides.map { _1 == :singleton ? "singleton(#{space})" : space }
+            owners.each { declared << [_1, row.name.to_s] }
+            next unless row.overloads.any? { !_1.method_type.type_params.empty? } || [row, *row.overloads].any? { |each| each.annotations.any? { _1.string == "implicitly-returns-nil" } }
+
+            (found[row.name.to_s] ||= Set.new).merge(owners)
+          elsif row.is_a?(RBS::AST::Members::Alias)
+            aliases << [row.kind == :singleton ? "singleton(#{space})" : space, row.new_name.to_s, row.old_name.to_s]
+          end
+        end
+      end
+      aliases.each { |owner, name, _| declared << [owner, name] }
+      nil while aliases.reject! do |owner, name, old|
+        from = found.fetch(old, Set.new) #: Set[String]
+        next false unless declared.include?([owner, old]) ? from.include?(owner) : from.any?
+
+        (found[name] ||= Set.new) << owner
+      end
+      found
+    end
+
+    # Whether each method of the name that a text declares gives a String.
+    # @rbs texts: Array[String]
+    # @rbs name: Symbol
+    #: (Array[String], Symbol) -> bool
+    def self.text?(texts, name)
+      texts.select { _1.match?(/\b#{name}\b/) }.all? do |text|
+        queue = parse(RBS::Buffer.new(name: Pathname("signatures"), content: text)).last #: Array[untyped]
+        queue.each do |row|
+          queue.concat(row.members) if row.respond_to?(:members)
+        end
+        queue.none? do |row|
+          case row
+          when RBS::AST::Members::MethodDefinition then row.name == name && row.overloads.any? { !_1.method_type.type.return_type.to_s.match?(/\A(?:(?:::)?String|"[^"]*"|untyped)\z/) }
+          when RBS::AST::Members::AttrReader, RBS::AST::Members::AttrAccessor then row.name == name
+          end
+        end
+      end
+    end
+
+
     # Whether a type, or one in it, has a self of its own.
     # @rbs type: untyped -- a method type, or a type
     #: (untyped) -> bool
@@ -819,6 +925,21 @@ module Sigfactory
     def names_receiver?(type) = receiver?(type) || type.each_type.any? { names_receiver?(_1) }
 
     public
+
+    # The modules that the declarations of a class or module include or
+    # prepend, and those of these.
+    # @rbs name: String
+    # @rbs seen: Set[String]
+    #: (String, ?Set[String]) -> Set[String]
+    def mixed_into(name, seen = Set.new)
+      (@entries.dig(real_name(name), :members) || Set.new).each do |kind, written|
+        next unless %i[include prepend].include?(kind)
+
+        mixin = mixin_name(name, written)
+        mixed_into(mixin, seen) if mixin && seen.add?(mixin)
+      end
+      seen
+    end
 
     # The instance methods the class or module declares, then those of the
     # modules its declarations include, latest first as Ruby looks there,

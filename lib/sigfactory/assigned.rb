@@ -124,6 +124,62 @@ module Sigfactory
       end
     end
 
+    # The variables that initialize writes before any read, for every object
+    # that `new` makes, by owner and name, each with the places that write
+    # one of its name in the class, its subclasses, or a module: whether one
+    # of them writes a nil is the caller's to say. An object that a loader
+    # or `allocate` makes is left out of the question here, and settled?
+    # never leaves it out: a type has to hold for that object too, but a
+    # finding that speaks of it alone tells a person nothing. A class that
+    # the texts allocate by name is not here, nor a variable whose name a
+    # call may write or remove. writers holds the variables that a writer
+    # such as `attr_writer` makes sets, by owner and name.
+    # @rbs files: Hash[String, String]
+    # @rbs writers: Array[[String, String]]
+    # @rbs models: Array[String]
+    # @rbs templates: Array[Facts::Template]
+    # @rbs library: Library
+    #: (Hash[String, String], ?writers: Array[[String, String]], ?models: Array[String], ?templates: Array[Facts::Template], ?library: Library) -> Hash[[String, String], Array[[String, Integer]]]
+    def self.built(files, writers: [], models: [], templates: [], library: UNREAD)
+      texts = files.values + run(library.others).values
+      return {} if texts.any? { _1.include?("remove_instance_variable") }
+
+      code = Code.new(files, templates, library:)
+      records = models.to_set
+      loose = Hash.new { |hash, name| hash[name] = [] } #: Hash[Symbol, Array[[String, Integer]]]
+      files.each { |path, text| outside_classes(Prism.parse(text).value) { |name, line| loose[name] << [path, line] } }
+      found = {} #: Hash[[String, String], Array[[String, Integer]]]
+      code.classes.each_key do |owner|
+        code.written(owner).each do |name|
+          next unless Verdict.new(code, [], owner, name).built?(records)
+
+          by_name = /instance_variable_set\b[^\n]*#{name}\b/
+          next if texts.any? { by_name.match?(_1) } || run(library.others).each_value.any? { _1.match?(/#{name}\s*(?:[-+*\/|&]*=(?![=~])|,)/) }
+
+          near = code.family(owner) + code.chain(owner)
+          next if writers.any? { |host, set| set == name.to_s && (near.include?(host) || !code.classes.key?(host)) }
+
+          own = code.family(owner).flat_map do |klass|
+            code.classes.fetch(klass).defs.each_value.flat_map { |definition| Code.write_nodes(definition.node).select { Code.written_names([_1]) == [name] }.map { [definition.path, _1.location.start_line] } } #: Array[[String, Integer]]
+          end
+          found[[owner, name.to_s]] = (own + loose.fetch(name, [])).uniq
+        end
+      end
+      found
+    end
+
+    # Each write of an instance variable that stands in no class, such as one
+    # in a def of a module, which any class may mix in.
+    # @rbs node: Prism::Node
+    # @rbs in_class: bool
+    # @rbs &block: (Symbol, Integer) -> void
+    #: (Prism::Node, ?bool) { (Symbol, Integer) -> void } -> void
+    def self.outside_classes(node, in_class = false, &block)
+      in_class = node.is_a?(Prism::ClassNode) || (in_class && !node.is_a?(Prism::ModuleNode))
+      Code.written_names([node]).each { block.call(_1, node.location.start_line) } unless in_class
+      node.compact_child_nodes.each { outside_classes(_1, in_class, &block) }
+    end
+
     # A module alone has no one receiver. The booted controller gives
     # both the effective callback chain and the def reached by a symbol.
     # Keep the source of the write so a missing checker answer cannot
@@ -241,7 +297,7 @@ module Sigfactory
       # @rbs @foreign: Set[Symbol]
       # @rbs @replaced: Set[Symbol]?
       # @rbs @mixes: Hash[String, Array[Prism::Node]]
-      # @rbs @published: bool
+      # @rbs @published: ^(String) -> bool
 
       # @rbs files: Hash[String, String]
       # @rbs templates: Array[Facts::Template]
@@ -282,7 +338,7 @@ module Sigfactory
         timed = {} #: Hash[Prism::Node, Symbol]
         @timed = timed.compare_by_identity
         @mixes = {}
-        @published = !ClosedWorld.directive(files.merge(Assigned.run(library.others))).nil?
+        @published = published(files, Assigned.run(library.others))
         trees = [] #: Array[[String, Prism::Node]]
         files.sort.each do |path, text|
           result = Prism.parse(text)
@@ -1392,19 +1448,30 @@ module Sigfactory
       end
 
       #: (Prism::Node) -> Array[Symbol]
-      def self.writes(node)
-        names = [] #: Array[Symbol]
+      def self.writes(node) = written_names(write_nodes(node))
+
+      # The nodes in the node that write an instance variable.
+      #: (Prism::Node) -> Array[Prism::Node]
+      def self.write_nodes(node)
+        found = [] #: Array[Prism::Node]
         pending = [node] #: Array[Prism::Node]
         until pending.empty?
           child = pending.pop or break
-          case child
-          when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode,
-               Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableTargetNode
-            names << child.name
-          end
+          found << child unless written_names([child]).empty?
           pending.concat(child.compact_child_nodes)
         end
-        names
+        found
+      end
+
+      # The instance variable that each of the nodes itself writes.
+      #: (Array[Prism::Node]) -> Array[Symbol]
+      def self.written_names(nodes)
+        nodes.filter_map do |node|
+          case node
+          when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode,
+               Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableTargetNode then node.name
+          end
+        end
       end
 
       #: (Prism::Node) -> void
@@ -1488,6 +1555,18 @@ module Sigfactory
         end
       end
 
+      # Whether a def of a file may be public in spite of a `private` above
+      # it. A test runs in no app, so one that sends a computed name counts
+      # for the classes of the tests alone.
+      #: (Hash[String, String], Hash[String, String]) -> ^(String) -> bool
+      def published(files, others)
+        return ->(_path) { false } if ClosedWorld.directive(files.merge(others)).nil?
+
+        own = Assigned.run(files)
+        all = own.size == files.size || !ClosedWorld.directive(own.merge(others)).nil?
+        ->(path) { all || !own.key?(path) }
+      end
+
       # The statements of a class body: its defs with their visibility
       # (public where the app may answer the call that says otherwise),
       # the symbols it names, and the reads outside a def, which run with
@@ -1504,7 +1583,7 @@ module Sigfactory
           readers(child, owner)
           if child.is_a?(Prism::CallNode) && child.receiver.nil? && %i[private protected public].include?(child.name)
             arguments = child.arguments&.arguments || []
-            made = @published ? :public : child.name #: Symbol
+            made = @published.call(path) ? :public : child.name #: Symbol
             visibility = made if arguments.empty?
             arguments.each do |argument|
               case argument
@@ -1587,19 +1666,8 @@ module Sigfactory
           return verdict(nil, nil, "a class it inherits from may build the object without initialize") if @code.foreign_base?(@owner)
           return verdict(nil, nil, "a loader or reflection in the program can build or fill the object without initialize") unless @code.built_by_new?(@owner)
 
-          flow = Flow.new(self, @owner, @name, halts: false, inline: Set[constructor.node], at: @code.find(@owner, :initialize)&.first)
-          # A descendant whose own initialize runs instead of this one may
-          # never write the variable, yet every method of the class reads
-          # it on that object, a generated reader or not. Its initialize
-          # stands only where it calls this one through super on every
-          # path before anything can read the variable.
-          others = @code.family(@owner).filter_map { @code.find(_1, :initialize) }.uniq { _1.last }
-          unless others.all? { |at, found| found == constructor || through_super?(at, found, constructor) }
-            return verdict(nil, nil, "a subclass can skip the write in initialize")
-          end
-          flow.run(constructor.node.parameters, false)
-          after = flow.run(constructor.node.body, false)
-          return verdict(nil, nil, nil) if flow.unsettled.empty? && !flow.early_return && after == true
+          return verdict(nil, nil, "a subclass can skip the write in initialize") unless passed_down?(constructor)
+          return verdict(nil, nil, nil) if writes_first?(constructor)
         end
         return verdict(nil, nil, "a generated reader can run before a write") if @code.reader?(@owner, @name)
         return verdict(nil, nil, "initialize does not settle every read") if plain && !only_replaced?
@@ -1624,6 +1692,37 @@ module Sigfactory
         return verdict(nil, nil, nil) unless first
 
         verdict(first[0], first[1], first[2])
+      end
+
+      # Whether an object that `new` made holds the variable before anything
+      # reads it.
+      #: (Set[String]) -> bool
+      def built?(models)
+        return false if @code.record?(@owner, models)
+
+        constructor = @code.find(@owner, :initialize)&.last or return false
+        Code.writes(constructor.node).include?(@name) && !@code.bypass?(@owner) && passed_down?(constructor) && writes_first?(constructor)
+      end
+
+      # A descendant whose own initialize runs instead of this one may never
+      # write the variable, yet every method of the class reads it on that
+      # object, a generated reader or not. Its initialize stands only where
+      # it calls this one through super on every path before anything can
+      # read the variable.
+      #: (Def) -> bool
+      def passed_down?(constructor)
+        others = @code.family(@owner).filter_map { @code.find(_1, :initialize) }.uniq { _1.last }
+        others.all? { |at, found| found == constructor || through_super?(at, found, constructor) }
+      end
+
+      # Whether initialize writes the variable on every path, ahead of each
+      # read that it can reach.
+      #: (Def) -> bool
+      def writes_first?(constructor)
+        flow = Flow.new(self, @owner, @name, halts: false, inline: Set[constructor.node], at: @code.find(@owner, :initialize)&.first)
+        flow.run(constructor.node.parameters, false)
+        after = flow.run(constructor.node.body, false)
+        flow.unsettled.empty? && !flow.early_return && after == true
       end
 
       # Whether the def that a call on self reaches from the class writes

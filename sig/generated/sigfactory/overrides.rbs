@@ -146,6 +146,12 @@ module Sigfactory
     # constant does that is written with a value.
     attr_reader loose: Set[String]
 
+    # The ones among them whose superclass no text settles.
+    attr_reader rootless: Set[String]
+
+    # The ones that mix in what no text names, which may give any method.
+    attr_reader carrying: Set[String]
+
     @definitions: Array[Redefined::Definition]
 
     @unspelled: Hash[String, String]
@@ -161,6 +167,8 @@ module Sigfactory
     @unnamed: String?
 
     @spec_words: Set[String]
+
+    @matchers: Set[Prism::Node]
 
     @taken: Hash[String, String]
 
@@ -251,13 +259,15 @@ module Sigfactory
     # owner, and below whether an owner may stand in one ancestry with it. own
     # is the module of the method where the text settles which one a prepend of
     # its name takes: what such a prepend puts ahead is the method itself.
+    # values says that a class or module below mixes in what no text names.
     # @rbs name: String
     # @rbs singleton: bool
     # @rbs listed: ^(String) -> bool
     # @rbs below: ^(String) -> bool
     # @rbs own: String?
-    # : (String, bool, ^(String) -> bool, ^(String) -> bool, ?own: String?) -> String?
-    def place: (String, bool, ^(String) -> bool, ^(String) -> bool, ?own: String?) -> String?
+    # @rbs values: bool
+    # : (String, bool, ^(String) -> bool, ^(String) -> bool, ?own: String?, ?values: bool) -> String?
+    def place: (String, bool, ^(String) -> bool, ^(String) -> bool, ?own: String?, ?values: bool) -> String?
 
     # The struct whose member the class inherits under the name, where the
     # superclass spells it, as `class Tag < Struct.new(:title)` does.
@@ -391,6 +401,13 @@ module Sigfactory
     # : (Prism::CallNode) -> bool
     def unnamed?: (Prism::CallNode) -> bool
 
+    # Whether a class or module mixes in a constant that a text writes a value
+    # to: `Fields = Labels` may make `include Fields` mix in any module.
+    # @rbs outline: Outline::Namespace
+    # @rbs written: Set[String]
+    # : (Outline::Namespace, Set[String]) -> bool
+    def mixes_value?: (Outline::Namespace, Set[String]) -> bool
+
     # Whether no text settles the superclass of a class. held is what the
     # texts define, numbered those names and the ones that they write any
     # value to, as `ROWS[0]` may be a class that a list holds, and any says
@@ -402,7 +419,7 @@ module Sigfactory
     # @rbs numbered: Set[String]
     # @rbs any: bool
     # : (Outline::Namespace, Set[String], Set[String], Set[String], bool) -> bool
-    def loose?: (Outline::Namespace, Set[String], Set[String], Set[String], bool) -> bool
+    def rootless?: (Outline::Namespace, Set[String], Set[String], Set[String], bool) -> bool
 
     # Whether a value is a new class that stands below none of the project's.
     # A call on that class may give any other (`Struct.new(:a).then { Base }`).

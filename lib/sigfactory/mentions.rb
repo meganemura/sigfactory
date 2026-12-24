@@ -4,6 +4,8 @@
 require "prism"
 require "set"
 
+require_relative "literal"
+
 module Sigfactory
   # Where the texts of the app spell a name: each call, symbol, alias, word of
   # a string of code, and read of an instance variable, with the def and the
@@ -198,7 +200,7 @@ module Sigfactory
       code = plain.match?(/\bdef\b/)
       return unless code || plain.match?(/@[a-z_]/)
 
-      (code && node.is_a?(Prism::InterpolatedStringNode) ? "#{plain} #{node.parts.map(&:slice).join.scrub}" : plain).scan(/@?[[:alpha:]_]\w*[?!]?/) do |word|
+      (code && node.is_a?(Prism::InterpolatedStringNode) ? "#{plain} #{node.parts.map(&:slice).join.scrub}" : plain).scan(/@?#{Literal::WORD}[?!]?/o) do |word|
         word = word.to_s
         @variables << word.to_sym if word.start_with?("@")
         @coded << word.to_sym if code

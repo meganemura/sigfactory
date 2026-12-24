@@ -534,16 +534,26 @@ module Sigfactory
     # overloads the call reached could disagree, so every typed call
     # counts, and a splat counts as known only where Project.known_splat?
     # would say so of its printed type: no untyped anywhere in it.
+    #
+    # A keyword splat of a plain call does not count: since `--with-fixes`
+    # scarp weighs every such call against the overloads itself, whatever
+    # the splat's type, and marks the result where they disagree. It weighs
+    # no `super` before 0.4.2, so one there still counts.
     # @rbs file: Hash[String, untyped]
     # @rbs rows: Array[Results::Result]
     # @rbs root: untyped
     # @rbs parents: Hash[untyped, untyped]
     #: (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped]) -> Array[Results::Result]
     def without_loose_splats(file, rows, root, parents)
+      weighed = Set.new #: Set[[Integer, Integer, String]]
+      if self.class.exact_joins_supported? # the first flag after scarp began to weigh them
+        [root, *parents.keys].each { weighed << [_1.location.line, _1.location.column, _1.children[1].to_s] if %i[send csend].include?(_1.type) }
+      end
       loose = (file["calls"] || []).filter_map do |entry|
         next unless entry["kind"] == "typed" && entry["return_type"] != "untyped"
 
-        splats = (entry["arguments"] || []).select { _1["node"] == "splat" }.map { _1["type"] } + (entry["keyword_splats"] || [])
+        splats = (entry["arguments"] || []).select { _1["node"] == "splat" }.map { _1["type"] }
+        splats += entry["keyword_splats"] || [] unless weighed.include?([entry.dig("start", "line"), entry.dig("start", "column"), entry.fetch("method_name")])
         # An untyped splat scarp weighs itself, against the overloads.
         next unless splats.any? { |type| type != "untyped" && !self.class.known_splat_text?(type) }
 
@@ -637,7 +647,8 @@ module Sigfactory
         next row if pending.any? { |node| %i[block numblock itblock rescue ensure retry redo break next return yield super zsuper def defs class module sclass].include?(node.type) }
 
         types = terminal_values(body).map { _1 && LITERALS[_1.type] }.uniq
-        next row unless types.one? && types.first && entry["body_type"] == types.first
+        # Not one?, which passes over the nil of a branch that is no literal.
+        next row unless types.size == 1 && types.first && entry["body_type"] == types.first
 
         row.with(body: types.first)
       end
@@ -1301,7 +1312,7 @@ module Sigfactory
         found << [row, call_under(file, reported, root, parents) || read_under(file, reported, root, parents)]
       end
       found.concat(untyped_calls(file, root, parents).map { [_1, nil] }) if untyped
-      found
+      Project.by_place(found)
     end
 
     # A file with no typing: it did not parse, or the check stopped on it.

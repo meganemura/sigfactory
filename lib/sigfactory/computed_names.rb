@@ -129,6 +129,19 @@ module Sigfactory
       found
     end
 
+    # Whether a call makes an enumerator or a delegator of a name that the text
+    # does not spell there. `to_enum(__method__)` names the def around it.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def makes_unnamed?(node)
+      return false unless ENUMERATORS.include?(node.name) || DELEGATORS.include?(node.name)
+
+      given = node.arguments&.arguments || [] #: Array[Prism::Node]
+      first = given.first
+      own = first.is_a?(Prism::CallNode) && first.name == :__method__ && first.receiver.nil?
+      !own && given.none? { hands_on?(_1) } && !called(node, node).nil?
+    end
+
     # Whether a value a call takes as its block is a callable, or no block,
     # as the text shows. Within is the def that holds the call, or the text.
     #: (Prism::Node?, Prism::Node) -> bool

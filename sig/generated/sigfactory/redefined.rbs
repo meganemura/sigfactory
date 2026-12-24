@@ -942,6 +942,18 @@ module Sigfactory
     # : (Array[Prism::Node]) -> Hash[Symbol, Prism::ArrayNode]
     def self.tables: (Array[Prism::Node]) -> Hash[Symbol, Prism::ArrayNode]
 
+    ATTRIBUTES: Array[Symbol]
+
+    PLAIN: Array[singleton(Prism::Node)]
+
+    # The list behind each splat that Ruby's attribute macros take from a
+    # constant of the same body, as in `NAMES = %i[id name]` and
+    # `attr_accessor *NAMES`. The list need not be frozen: between the two
+    # stand such statements alone, so no code can have changed it.
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Hash[Prism::SplatNode, Prism::ArrayNode]
+    def self.attribute_lists: (Prism::Node) -> Hash[Prism::SplatNode, Prism::ArrayNode]
+
     # @rbs mine: Definition
     # @rbs other: Definition
     # : (Definition, Definition) -> bool
@@ -1146,6 +1158,11 @@ module Sigfactory
       # : (Array[String]) -> Array[String]
       def descendants: (Array[String]) -> Array[String]
 
+      # The classes and modules whose instance methods every module answers,
+      # as a class is an Object too: a macro written there defines on
+      # whatever class or module calls it.
+      EVERYWHERE: Set[String]
+
       # Whether an instance of one of the owners may be a module.
       # @rbs owners: Array[String]?
       # : (Array[String]?) -> bool
@@ -1270,6 +1287,10 @@ module Sigfactory
 
       @keys: Set[Integer]
 
+      @root: Prism::Node?
+
+      @lists: Hash[Prism::SplatNode, Prism::ArrayNode]?
+
       @assigned: Set[Symbol]
 
       @new_modules: Hash[Symbol, Array[String]]
@@ -1283,6 +1304,8 @@ module Sigfactory
       @def: Prism::DefNode?
 
       @stubs: Set[Integer]
+
+      @receives: bool
 
       # at is the call whose string this walk reads, where each definition
       # is placed, none of them a def of the file's.
@@ -1298,8 +1321,9 @@ module Sigfactory
       # @rbs code: Array[Symbol]
       # @rbs macros: Hash[Symbol, Array[Array[Prism::Node]]]?
       # @rbs handed: Hash[Prism::Node, Array[String]]
-      # : (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]], ?Array[[Definition, Array[String]?]], ?Set[Symbol], ?Array[Symbol], ?Hash[Symbol, Array[Array[Prism::Node]]]?, ?Hash[Prism::Node, Array[String]]) -> void
-      def initialize: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[ Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String ]], ?Array[[ Definition, Array[String]? ]], ?Set[Symbol], ?Array[Symbol], ?Hash[Symbol, Array[Array[Prism::Node]]]?, ?Hash[Prism::Node, Array[String]]) -> void
+      # @rbs receives: bool -- whether a def of the app's has the name of RSpec's `receive`
+      # : (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]], ?Array[[Definition, Array[String]?]], ?Set[Symbol], ?Array[Symbol], ?Hash[Symbol, Array[Array[Prism::Node]]]?, ?Hash[Prism::Node, Array[String]], ?receives: bool) -> void
+      def initialize: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[ Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String ]], ?Array[[ Definition, Array[String]? ]], ?Set[Symbol], ?Array[Symbol], ?Hash[Symbol, Array[Array[Prism::Node]]]?, ?Hash[Prism::Node, Array[String]], ?receives: bool) -> void
 
       # The bodies that `module_function` with no arguments changes the
       # defs of, from the call to the body's end.
@@ -1360,6 +1384,13 @@ module Sigfactory
       # @rbs scope: Scope
       # : (Prism::Node?, Scope) -> Array[String | Regexp]?
       def names: (Prism::Node?, Scope) -> Array[String | Regexp]?
+
+      # The names that a splat hands on, nil for any: those of a literal
+      # list, or of a constant that holds one.
+      # @rbs node: Prism::SplatNode
+      # @rbs scope: Scope
+      # : (Prism::SplatNode, Scope) -> Array[String | Regexp]?
+      def listed: (Prism::SplatNode, Scope) -> Array[String | Regexp]?
 
       # A prepend puts the module's methods ahead of every def of the
       # class, wherever the call stands, so it is a definition that is never

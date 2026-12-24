@@ -337,9 +337,19 @@ jobs:
           bundle exec ruby verification/lean/selection_test.rb -n /^test_shop/ | tee "$RUNNER_TEMP/shop-lean.log"
           grep -Eq '^3 runs, [1-9][0-9]* assertions?, 0 failures, 0 errors, 0 skips' "$RUNNER_TEMP/shop-lean.log"
       - run: bundle exec ruby verification/metrics/verified_methods_test.rb
+      # The same comparison as the Targets workflow measures it: with the
+      # files the shop's Steepfile and switches check, so with what those
+      # files write and replace, which the tests above leave out.
+      - name: Shop Verified RBS with what the checked files write
+        run: bundle exec ruby verification/metrics/verified_rbs.rb
+      # Seconds: whether verification/ is laid out as its README says, and
+      # whether the contracts the gem ships are what their folders give.
+      # The rest of check.sh runs once a day (verification.yml).
+      - run: bash verification/check.sh --fast
       # The Lean code that the learning chats show, which a reader also opens
       # in a browser. It takes a second, and Lean is installed here.
       - run: lean docs/learn/examples/chats.lean
+      - run: lean docs/learn/examples/proofs.lean
 
   # The one check that main requires. It reports on every pull request, also
   # when the tests do not run. GitHub takes a skipped check as passed, so
