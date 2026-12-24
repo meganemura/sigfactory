@@ -125,6 +125,7 @@ require_relative "ends/memo_ends"
 require_relative "yielded_values"
 require_relative "doubts/misread_forms"
 require_relative "doubts/spread_blocks"
+require_relative "doubts/view_assigns"
 require_relative "class_state"
 require_relative "placed"
 
@@ -4880,11 +4881,13 @@ module Sigfactory
       # The blocks that run with the self around them change what a write
       # reaches, and the checker's word on a call may change with a round.
       # @type var sets_of: ^(Hash[String, Set[Integer]]) -> [Hash[String, String], String?, Hash[[String, String?], String]]
+      on_views = ViewAssigns.written(apart.merge(texts))
       sets_of = lambda do |kept|
         sets = Workspace.variable_sets(apart.merge(texts), responders: responding, kept:, shown:, held:, ran: booted)
         sets[0].merge!(overrides.written_anywhere) { |_, first, _| first }
         overrides.written_on.each { |(owner, name), place| sets[2][["::#{owner}", name]] ||= place }
         patched_writes.each { |key, place| sets[2][key] ||= place }
+        on_views.each { |name, place| sets[2][["::#{Receivers::VIEW}", name]] ||= place }
         Workspace.with_every(sets, everywhere)
       end
       written_apart = overrides.written_on.keys.to_set { |owner, name| ["::#{owner}", name] } #: Set[[String, String]]
