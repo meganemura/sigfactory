@@ -31,9 +31,8 @@
           "path": "lib/active_record/associations/builder/association.rb",
           "key": "ActiveRecord::Associations::Builder::Association.define_writers@0",
           "bodies": [
-            "3219827caedcc835dd04deec86567f16c93f55e130ded96bb051a53193c0cadc",
-            "91bebc6145c97e73c6e6e8bdcf1100dac2270befb0023b047aed1aeb8593e2b5",
-            "e112265b9fdbdd383a054fdfb36b09434feae0c68e139bdb65809db344fb9b22"
+            "0b9f5c5b17741538945670f05017b9180283fae920e977aab64efae8d8c6bb87",
+            "4babacdb3a88269c20f0519fe5966f6bf2e83ffd79fb59f9640ca69143330b13"
           ],
           "where_loaded": false,
           "where_written": true

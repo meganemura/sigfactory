@@ -10,7 +10,7 @@
           "path": "lib/devise/controllers/helpers.rb",
           "key": "Devise::Controllers::Helpers.define_helpers@0",
           "bodies": [
-            "fd776016b595df6232a4e615cffd24a5640b2a872ceb4d5297b0c68d6d86e519"
+            "109deb37c410636ce398b01c07a92e0bca40d7c5563965e348d8820a4e96f81b"
           ],
           "where_loaded": false,
           "where_written": false
@@ -70,7 +70,7 @@
           "path": "lib/devise/controllers/helpers.rb",
           "key": "Devise::Controllers::Helpers.define_helpers@0",
           "bodies": [
-            "fd776016b595df6232a4e615cffd24a5640b2a872ceb4d5297b0c68d6d86e519"
+            "109deb37c410636ce398b01c07a92e0bca40d7c5563965e348d8820a4e96f81b"
           ],
           "where_loaded": false,
           "where_written": false
@@ -153,7 +153,7 @@
           "path": "lib/devise/controllers/helpers.rb",
           "key": "Devise::Controllers::Helpers.define_helpers@0",
           "bodies": [
-            "fd776016b595df6232a4e615cffd24a5640b2a872ceb4d5297b0c68d6d86e519"
+            "109deb37c410636ce398b01c07a92e0bca40d7c5563965e348d8820a4e96f81b"
           ],
           "where_loaded": false,
           "where_written": false

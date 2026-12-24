@@ -1415,6 +1415,38 @@ module Sigfactory
       member.is_a?(RBS::AST::Members::MethodDefinition) ? member.overloads.map(&:method_type) : []
     end
 
+    # An optional keyword of a method's shape that has no type.
+    OPTIONAL_KEYWORD = /\A\?(\w+[?!]?): untyped\z/ #: Regexp
+
+    # The member with the shape of the method the app holds, where a version
+    # of the library leaves out some optional keywords of the one a contract
+    # read, as find_each has no cursor: before Rails 8. The type then loses
+    # those keywords, so it says less of the calls it takes and the same of
+    # each result. Any other difference leaves the member as it is.
+    # @rbs member: Contracts::Member
+    # @rbs parameters: Array[Facts::Parameter]
+    #: (Contracts::Member, Array[Facts::Parameter]) -> Contracts::Member
+    def self.fitted(member, parameters)
+      shape = Signatures.parameters(parameters)
+      return member if shape == member.shape
+
+      whole = member.shape.delete_prefix("(").delete_suffix(")").split(", ")
+      here = shape.delete_prefix("(").delete_suffix(")").split(", ")
+      left_out = whole - here
+      return member unless whole - left_out == here && left_out.all?(OPTIONAL_KEYWORD)
+
+      names = left_out.map { _1[OPTIONAL_KEYWORD, 1].to_s.to_sym }
+      overloads = overloads_of(member.type).filter_map do |overload|
+        function = overload.type
+        # `(?)` leaves the parameters to the registry, which names them.
+        next overload unless function.is_a?(RBS::Types::Function)
+        next if names.intersect?(function.required_keywords.keys)
+
+        overload.update(type: function.update(optional_keywords: function.optional_keywords.except(*names)))
+      end
+      overloads.empty? ? member : member.with(shape:, type: overloads.map(&:to_s).uniq.join(" | "))
+    end
+
     # The result of a method's type, where every overload gives the same one
     # and it speaks of no type parameter.
     # @rbs type: String
@@ -5276,6 +5308,7 @@ module Sigfactory
             else
               method = contracted_method(member.owner, member.name) or next
             end
+            member = Signatures.fitted(member, method.parameters)
             reason, fix = withheld(stood, member, method, answer, answers)
             # A partial member that does not hold leaves the method untyped
             # only where no other value's overload holds.

@@ -168,6 +168,24 @@ class ContractTypesTest < Minitest::Test
     assert_equal frame.("the app has not answered for #{helper}, which it calls on self"), reasons(unanswered, [calling])
   end
 
+  # A version of the library with fewer optional keywords gets the type
+  # without them. Every other difference of shape leaves it untyped.
+  def test_a_method_with_fewer_optional_keywords_gets_the_type_without_them
+    member = MEMBER.with(shape: "(untyped name, ?touch: untyped, ?order: untyped)",
+                         type: "(::Symbol name, ?touch: ::Symbol) -> ::String | (::Symbol name, order: ::Symbol, ?touch: bool) -> nil | [T] (T name, ?order: T) { (T) -> void } -> (T | nil)")
+    takes = ->(*rows) { rows.map { |kind, name| F::Parameter.new(kind:, name:) } }
+    fitted = ->(*rows) { Sigfactory::Signatures.fitted(member, takes.(*rows)).then { [_1.shape, _1.type] } }
+    assert_equal ["(untyped name, ?order: untyped)", "(::Symbol name) -> ::String | (::Symbol name, order: ::Symbol) -> nil | [T] (T name, ?order: T) { (T) -> void } -> (T | nil)"], fitted.(%w[req name], %w[key order])
+    assert_equal ["(untyped name)", "(::Symbol name) -> ::String | [T] (T name) { (T) -> void } -> (T | nil)"], fitted.(%w[req name])
+    written = Sigfactory::Signatures.fitted(member.with(type: "(?) -> bool"), takes.(%w[req name]))
+    assert_equal ["(untyped name)", "(?) -> bool"], [written.shape, written.type]
+    same = [member.shape, member.type]
+    assert_equal same, fitted.(%w[req name], %w[key touch], %w[key order])
+    [[%w[key order]], [%w[opt name]], [%w[req name], %w[keyreq touch]], [%w[req name], %w[key other]], [%w[req name], %w[key touch], %w[key order], %w[key other]], [%w[req title]]].each do |rows|
+      assert_equal same, fitted.(*rows), rows.inspect
+    end
+  end
+
   def test_another_method_under_the_name_leaves_it_untyped_and_says_why
     frame = ->(here) { ["sigfactory has a type for it, and here #{here}, so it stays untyped"] }
     {

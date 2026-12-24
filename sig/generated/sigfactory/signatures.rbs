@@ -919,6 +919,19 @@ module Sigfactory
     # : (String) -> Array[RBS::MethodType]
     def self.overloads_of: (String) -> Array[RBS::MethodType]
 
+    # An optional keyword of a method's shape that has no type.
+    OPTIONAL_KEYWORD: Regexp
+
+    # The member with the shape of the method the app holds, where a version
+    # of the library leaves out some optional keywords of the one a contract
+    # read, as find_each has no cursor: before Rails 8. The type then loses
+    # those keywords, so it says less of the calls it takes and the same of
+    # each result. Any other difference leaves the member as it is.
+    # @rbs member: Contracts::Member
+    # @rbs parameters: Array[Facts::Parameter]
+    # : (Contracts::Member, Array[Facts::Parameter]) -> Contracts::Member
+    def self.fitted: (Contracts::Member, Array[Facts::Parameter]) -> Contracts::Member
+
     # The result of a method's type, where every overload gives the same one
     # and it speaks of no type parameter.
     # @rbs type: String

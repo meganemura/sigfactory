@@ -4704,7 +4704,7 @@ def self.check_scripts = @check_scripts
       # locations off outside development. Redraw only in that case.
       mapper = ActionDispatch::Routing::Mapper
       if mapper.route_source_locations
-        app.reload_routes_unless_loaded
+        app.reload_routes_unless_loaded if app.respond_to?(:reload_routes_unless_loaded)
       else
         mapper.route_source_locations = true
         app.reload_routes!

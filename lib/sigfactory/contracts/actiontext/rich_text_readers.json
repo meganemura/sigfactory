@@ -10,9 +10,8 @@
           "path": "lib/action_text/attribute.rb",
           "key": "ActionText::Attribute#has_rich_text@0",
           "bodies": [
-            "07461b0e279e7b945bb2e872a6dc99be154261bf603c725259fa42d3592dd1bb",
-            "805194b6a0584eb52556dee614882fbb58b5593e508e888b608170d4e6079648",
-            "84418d2f23b891c666930167763f0a12ba7828b75093b53665c1cec98fb7e0e2"
+            "42bdb793c6ff74e026a851da2d30692477b02d8555e4da5fac563745a2d35df6",
+            "b38c6dbd540636cf879369e45d7e9b047f4f5d8010050231659e2373d34248f3"
           ],
           "where_loaded": false,
           "where_written": false
@@ -93,9 +92,8 @@
           "path": "lib/action_text/attribute.rb",
           "key": "ActionText::Attribute#has_rich_text@0",
           "bodies": [
-            "07461b0e279e7b945bb2e872a6dc99be154261bf603c725259fa42d3592dd1bb",
-            "805194b6a0584eb52556dee614882fbb58b5593e508e888b608170d4e6079648",
-            "84418d2f23b891c666930167763f0a12ba7828b75093b53665c1cec98fb7e0e2"
+            "42bdb793c6ff74e026a851da2d30692477b02d8555e4da5fac563745a2d35df6",
+            "b38c6dbd540636cf879369e45d7e9b047f4f5d8010050231659e2373d34248f3"
           ],
           "where_loaded": false,
           "where_written": false
