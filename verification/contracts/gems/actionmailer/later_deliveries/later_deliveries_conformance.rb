@@ -14,6 +14,9 @@ end
 Contracts::Conformance.run("later_deliveries", plan: :required) do |check|
   require "action_mailer"
   require "active_job"
+  # The answer is what the process prints, and Active Job of Rails 8.2 logs
+  # there too.
+  ActiveJob::Base.logger = Logger.new(nil)
 
   # What an adapter gives is dropped, so these give a value that is
   # neither a job nor false.
