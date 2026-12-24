@@ -26,7 +26,7 @@ BODIES = {
 CONTROLS = {
   "Plain" => "def perform(customer) = customer.email",
   "Behind" => "def perform(customer)\n    return if !@late && held?(customer)\n\n    mail = customer.email\n    Rails.logger.info([customer, mail])\n  end\n\n  private\n\n  def held?(customer) = customer.email.nil?",
-  "Elsewhere" => "def perform(customer) = skip?(customer)\n\n  def skip?(customer) = customer.email.nil?"
+  "Elsewhere" => "def perform(customer) = closed_for?(customer)\n\n  def closed_for?(customer) = customer.email.nil?"
 }.freeze
 JOBS = BODIES.merge(CONTROLS).freeze
 SHOP = {
@@ -35,7 +35,7 @@ SHOP = {
     "app/jobs/base_job.rb" => "class BaseJob < ActiveJob::Base\n  def perform(customer) = Rails.logger.info(customer)\nend\n",
     "app/jobs/lower_job.rb" => "class LowerJob < AboveJob\n  def skip?(customer) = customer.nil?\nend\n",
     "app/jobs/concerns/skips_none.rb" => "module SkipsNone\n  def skip?(customer) = customer.nil?\nend\n",
-    "app/models/shelf.rb" => "class Shelf\n  def skip?(book) = book.nil?\nend\n",
+    "app/models/shelf.rb" => "class Shelf\n  def closed_for?(book) = book.nil?\nend\n",
     "config/initializers/zmail.rb" => "class NilClass\n  def zmail = \"none\"\nend\n",
     "test/jobs/nil_jobs_test.rb" => <<~RUBY
       require "test_helper"
