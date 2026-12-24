@@ -13,8 +13,8 @@
 #   bin/lean-run --check verification/lean/Hypotheses.lean    elaborate only
 #
 # The cache is $SIGFACTORY_LEAN_CACHE, else ~/.cache/sigfactory/lean. An
-# import that names a file of the same folder means that file; any other is
-# Lean's own, as in verification/check.sh.
+# import that names a file of the same folder means that file; any other counts
+# as Lean's own. verification/check.sh also finds one in another folder.
 
 require "digest"
 require "fileutils"
