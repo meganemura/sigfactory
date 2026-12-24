@@ -73,7 +73,7 @@ module Sigfactory
                instance_variable_get instance_variable_set instance_variable_defined?].to_set.freeze #: Set[Symbol]
     # What a class or a module answers beside them.
     CLASS_ASKED = (ASKED | %i[name === < <= > >= method_defined? instance_methods public_instance_methods private_method_defined? public_method_defined?
-                              broughtparent_name model_name]).freeze #: Set[Symbol]
+                              module_parent_name model_name]).freeze #: Set[Symbol]
 
     # What a text does with the class of an exception, beside making one:
     # each takes the class to raise it or to compare what was raised with it.
@@ -81,7 +81,7 @@ module Sigfactory
 
     # The macros of a class body that make a method of the class, or change who
     # may call one, and hold the class no longer.
-    MACROS = %i[attr_reader attr_writer attr_accessor attr private public protected broughtfunction private_class_method public_class_method private_constant
+    MACROS = %i[attr_reader attr_writer attr_accessor attr private public protected module_function private_class_method public_class_method private_constant
                 delegate mattr_accessor mattr_reader mattr_writer cattr_accessor cattr_reader cattr_writer class_attribute thread_mattr_accessor
                 alias_method undef_method remove_method autoload].to_set.freeze #: Set[Symbol]
     # The modules of Ruby that a class may mix in, which hand self to no one.
@@ -143,7 +143,7 @@ module Sigfactory
     STRUCTS = %w[members [] keyword_init?].freeze #: Array[String]
     # The calls that hand out constants, objects, or what an object holds, all
     # at once.
-    ALL_AT_ONCE = %i[constants each_object broughtparent attached_object instance_values const_source_location].freeze #: Array[Symbol]
+    ALL_AT_ONCE = %i[constants each_object module_parent attached_object instance_values const_source_location].freeze #: Array[Symbol]
 
     # The macros that give a method of the app another name, another object to
     # run on, or a body that no def shows.

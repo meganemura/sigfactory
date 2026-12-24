@@ -511,16 +511,16 @@ module Sigfactory
       there = by_name.fetch(bare, [])
       sure = reaching(method, { bare => there })
       read = there.to_set { [_1.path, _1.line, _1.name] }
-      loose = there.select { |call| held.calls.include?([call.path, call.line, call.name]) && !sure.include?(call) && (call.kind != "typed" || call.reached.empty?) && takes?(method, call) }
+      open = loose(method, by_name, names) - sure
       reason = if method.open then method.open.to_s.end_with?(left) ? method.open : "#{method.open}, #{left}"
                elsif held.named.include?(bare) then "a text calls #{bare} on it by its name, #{left}"
                elsif (place = sites.find { !read.include?(_1) }) then "the check does not read the call at #{place[0]}:#{place[1]}, #{left}"
                elsif (why = through_super(method, names) || in_a_string(method, names)) then "#{why}, #{left}"
-               elsif sure.empty? && loose.empty? then "no call the checker read reaches it, #{left}"
+               elsif sure.empty? && open.empty? then "no call the checker read reaches it, #{left}"
                end
       return typed.map { Decision.new(owner: method.owner, method: method.name, parameter: _1.name.to_s, type: nil, reason: reason) } if reason
 
-      types(method, sure, loose:, defaults:, public:).map do |parameter, (type, why)|
+      types(method, sure, loose: open, defaults:, public:).map do |parameter, (type, why)|
         Decision.new(owner: method.owner, method: method.name, parameter: parameter, type: type, reason: why)
       end
     end
