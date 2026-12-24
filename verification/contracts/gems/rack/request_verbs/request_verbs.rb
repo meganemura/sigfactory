@@ -58,7 +58,9 @@ module Contracts
 
     def self.write(page)
       page.observed(**SEEN)
-      page.add("module ::#{OWNER}\n#{QUESTIONS.map { "  def #{_1}: #{TYPE}\n" }.join}end\n")
+      # The names around it come first: where no other contract declares them,
+      # the signature would name a class that it does not hold.
+      page.add("module ::Rack\nend\nclass ::Rack::Request\nend\nmodule ::#{OWNER}\n#{QUESTIONS.map { "  def #{_1}: #{TYPE}\n" }.join}end\n")
     end
 
     # RequestVerbs.lean holds the questions that gave true for each verb to
