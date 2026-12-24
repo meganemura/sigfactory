@@ -76,7 +76,7 @@ module Sigfactory
 
     @renamed: Renamed?
 
-    @kernels_raises: [ [ Array[String], Integer, Integer ], [ Array[String], Set[[ String, Symbol ]], Hash[String, String] ] ]?
+    @kernels_raises: [ [ Array[String], Integer, Integer ], [ Array[String], Set[[ String, Symbol ]], Hash[String, String], bool ] ]?
 
     @loaded_blocks: bool?
 
@@ -1336,19 +1336,19 @@ module Sigfactory
     def raising_defs: (Array[String], Facts, Signatures::Writer) -> Array[String]
 
     # The names of raise and fail that nothing in the app gives to a method,
-    # whose methods run only on objects that take them from Kernel, and the
-    # checked texts.
+    # whose methods run only on objects that take them from Kernel, the
+    # checked texts, and whether `class_methods` is Rails's in each.
     # @rbs checked: Array[String]
     # @rbs facts: Facts
     # @rbs writer: Signatures::Writer
-    # : (Array[String], Facts, Signatures::Writer) -> [Array[String], Set[[String, Symbol]], Hash[String, String]]
-    def kernels_raises: (Array[String], Facts, Signatures::Writer) -> [ Array[String], Set[[ String, Symbol ]], Hash[String, String] ]
+    # : (Array[String], Facts, Signatures::Writer) -> [Array[String], Set[[String, Symbol]], Hash[String, String], bool]
+    def kernels_raises: (Array[String], Facts, Signatures::Writer) -> [ Array[String], Set[[ String, Symbol ]], Hash[String, String], bool ]
 
     # @rbs checked: Array[String]
     # @rbs facts: Facts
     # @rbs writer: Signatures::Writer
-    # : (Array[String], Facts, Signatures::Writer) -> [Array[String], Set[[String, Symbol]], Hash[String, String]]
-    def read_kernels_raises: (Array[String], Facts, Signatures::Writer) -> [ Array[String], Set[[ String, Symbol ]], Hash[String, String] ]
+    # : (Array[String], Facts, Signatures::Writer) -> [Array[String], Set[[String, Symbol]], Hash[String, String], bool]
+    def read_kernels_raises: (Array[String], Facts, Signatures::Writer) -> [ Array[String], Set[[ String, Symbol ]], Hash[String, String], bool ]
 
     # What each module of the checked files can call on its self
     # (Outline.module_calls), over every file that opens it: nil for a
@@ -1413,12 +1413,24 @@ module Sigfactory
     # Each method that Rails' helper_method writes into a controller's or
     # a mailer's HelperMethods module, with the method it calls: the
     # module's def is `controller.send(:name, ...)`, so it returns what the
-    # controller's method of the name returns. That holds where a shipped
+    # controller's method of the name returns, its own or the one of a
+    # concern that it includes. That holds where a shipped
     # contract that forwards helper_method stands; elsewhere each such
     # method is in the second hash, with why it is not followed.
     # @rbs facts: Facts
     # : (Facts) -> [Hash[[String, String], [String, String]], Hash[[String, String], String]]
     def helper_forwards: (Facts) -> [ Hash[[ String, String ], [ String, String ]], Hash[[ String, String ], String] ]
+
+    # The app's class or module whose def an object of the class runs for the
+    # name: the class itself, then what it includes, the last included first,
+    # then the class above it. nil where a module or a class outside the app
+    # stands ahead, since the facts do not hold all of its methods, and where a
+    # prepended one does.
+    # @rbs facts: Facts
+    # @rbs owner: String
+    # @rbs name: String
+    # : (Facts, String, String) -> String?
+    def definer: (Facts, String, String) -> String?
 
     # The library method that writes the class methods of current_forwards.
     CURRENT_METHOD_ADDED: String
@@ -1913,31 +1925,30 @@ module Sigfactory
     # : (Hash[String, String], ?responders: Set[String], ?kept: Hash[String, Set[Integer]], ?shown: Hash[String, Set[Integer]], ?held: Set[[String, String]], ?ran: Set[String]) -> [Hash[String, String], String?, Hash[[String, String?], String]]
     def self.variable_sets: (Hash[String, String], ?responders: Set[String], ?kept: Hash[String, Set[Integer]], ?shown: Hash[String, Set[Integer]], ?held: Set[[ String, String ]], ?ran: Set[String]) -> [ Hash[String, String], String?, Hash[[ String, String? ], String] ]
 
-    # A name no writer has: some call may reach any writer.
-    ANY_WRITER: String
+    # The name of the value that a writer made by attr_writer takes, which
+    # Ruby leaves unnamed.
+    STORED: String
 
-    # Research (SIGFACTORY_WRITER_CALLS, under the closed-world premise):
-    # the attribute writers that store nothing, since no code calls them.
-    # The premise takes code outside the checked files as absent, as it
-    # does for public parameters. A writer counts only on a plain class,
-    # which inherits from nothing outside the app and mixes nothing in, so
-    # no library calls it by name, as Active Model's mass assignment does.
-    # It stores nothing where no checked file calls its name (with a
-    # receiver or not, in a multiple write or an operator write), no symbol
-    # or string names it, no send by a computed name may hand one value to
-    # it, and no file the check does not read writes it.
-    # @rbs attributes: Array[[String, String]]
-    # @rbs checked: Array[String]
-    # @rbs names: Array[Parameters::Name]
-    # @rbs facts: Facts
-    # : (Array[[String, String]], Array[String], Array[Parameters::Name], Facts) -> Array[[String, String]]
-    def uncalled_writers: (Array[[ String, String ]], Array[String], Array[Parameters::Name], Facts) -> Array[[ String, String ]]
+    # Why each writer that stays open does, by its class and the variable.
+    # @rbs decisions: Array[Parameters::Decision]
+    # : (Array[Parameters::Decision]) -> Hash[[String, String], String]
+    def self.open_writers: (Array[Parameters::Decision]) -> Hash[[ String, String ], String]
 
-    # The names of the attribute writers that a file the check does not
-    # read may call: `x =` after a dot, or `x=` as a symbol or a string.
-    # @rbs checked: Array[String]
-    # : (Array[String]) -> Set[String]
-    def unread_writes: (Array[String]) -> Set[String]
+    # The reason of a variable or of a reader that a writer keeps untyped, with
+    # why the writer is open.
+    # @rbs reason: String?
+    # @rbs owner: String
+    # @rbs why: Hash[[String, String], String]
+    # : (String?, String, Hash[[String, String], String]) -> String?
+    def self.with_writer: (String?, String, Hash[[ String, String ], String]) -> String?
+
+    # The attribute writers that stay open, and what the others store, from
+    # the types that the calls of each pass to it: one write of the variable,
+    # at the place of the attribute, or none where no call reaches the writer.
+    # @rbs decisions: Array[Parameters::Decision]
+    # @rbs attributes: Hash[[String, String], [String, Integer]]
+    # : (Array[Parameters::Decision], Hash[[String, String], [String, Integer]]) -> [Array[[String, String]], Array[Results::Assignment]]
+    def self.stored: (Array[Parameters::Decision], Hash[[ String, String ], [ String, Integer ]]) -> [ Array[[ String, String ]], Array[Results::Assignment] ]
 
     # The app's files with code that the checker does not read: the ones the
     # check leaves out, and each template, less the ones whose Ruby the

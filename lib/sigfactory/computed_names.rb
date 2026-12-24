@@ -45,8 +45,10 @@ module Sigfactory
     # The calls and the reads of a tree that may run any method by a name, or
     # code, that the text does not give, private ones included, and that are no
     # send of Ruby's own: each with how many arguments it hands the method, nil
-    # where the text does not say. A name that is written may still be a send,
-    # which takes the next one.
+    # where the text does not say, and for an enumerator, whose `each(item)`
+    # hands on more than the text gives here. `to_enum(__method__)` names the def
+    # around it, which only the caller knows. A name that is written may still be
+    # a send, which takes the next one.
     # @rbs tree: Prism::Node
     #: (Prism::Node) -> Array[[Prism::Node, Integer?]]
     def self.runs(tree)
@@ -71,10 +73,11 @@ module Sigfactory
           at = ENUMERATORS.include?(node.name) ? 0 : SENDERS.fetch(node.name, nil)
           if at
             rest = given.drop(at)
+            next if ENUMERATORS.include?(node.name) && ComputedNames.own_name?(rest.first)
             next if rest.empty? && given.none? { _1.is_a?(Prism::SplatNode) } || reader.named?(rest.first)
 
             plain = given.none? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::KeywordHashNode) || _1.is_a?(Prism::ForwardingArgumentsNode) || _1.is_a?(Prism::BlockArgumentNode) }
-            found << [node, plain ? rest.size - 1 : nil]
+            found << [node, plain && !ENUMERATORS.include?(node.name) ? rest.size - 1 : nil]
           elsif LISTED.include?(node.name)
             list = given.first
             found << [node, nil] unless given.empty? || list.is_a?(Prism::ArrayNode) && reader.named?(list.elements[1])
@@ -84,6 +87,11 @@ module Sigfactory
       end
       found
     end
+
+    # Whether the node is `__method__`, the name of the def around it.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def self.own_name?(node) = node.is_a?(Prism::CallNode) && node.name == :__method__ && node.receiver.nil?
 
     # The calls that take the name of a library.
     LOADERS = %i[require library].freeze #: Array[Symbol]
@@ -137,9 +145,7 @@ module Sigfactory
       return false unless ENUMERATORS.include?(node.name) || DELEGATORS.include?(node.name)
 
       given = node.arguments&.arguments || [] #: Array[Prism::Node]
-      first = given.first
-      own = first.is_a?(Prism::CallNode) && first.name == :__method__ && first.receiver.nil?
-      !own && given.none? { hands_on?(_1) } && !called(node, node).nil?
+      !ComputedNames.own_name?(given.first) && given.none? { hands_on?(_1) } && !called(node, node).nil?
     end
 
     # Whether a value a call takes as its block is a callable, or no block,

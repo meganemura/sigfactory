@@ -45,7 +45,8 @@ module Sigfactory
     def self.type: (Prism::Node) -> String?
 
     # The call with nothing left of what the checker said of its arguments
-    # but the literals.
+    # but the literals, and self, whose class the text gives
+    # (SelfArguments) and no local changes.
     # @rbs call: Parameters::Call
     # @rbs literals: [Hash[Integer, String], Hash[String, String]]
     # : (Parameters::Call, [Hash[Integer, String], Hash[String, String]]) -> Parameters::Call
