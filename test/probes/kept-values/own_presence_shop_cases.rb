@@ -14,4 +14,4 @@ SHOP = {
 
   ]
 }.freeze
-CASES = [["a def of its own", nil, "\"odd\"", "Desk#asked"]].freeze
+CASES = [["a def of its own", nil, "7", "Desk#asked"]].freeze
