@@ -24,6 +24,5 @@
 - With `Sigfactory.infer_types = true`, a default that is no literal counts in a method that a block defines too, as `def visible(user: Current.user)` in a concern's `class_methods do`, where it asks nothing of `self`.
 - With `Sigfactory.infer_types = true`, a parameter takes any value also where the body can end by a `raise` that does not depend on it, as `raise ReadOnlyError if closed?`, and where the value is only a key looked for in a hash that the code writes out, as in `RATES[name]`.
 - With `Sigfactory.infer_types = true`, an interface also holds what a body asks first under a `rescue` that names only classes a missing method raises none of, as `rescue ActiveRecord::RecordNotFound`.
-- A parameter kept in an instance variable stays untyped where another method reads the variable and refuses a class of value, as `raise ArgumentError unless @name.is_a?(String)`. It was `top` before.
 - With `Sigfactory.infer_types = true`, `new` on a class of a library counts as a call of that class alone, and no longer holds back the `initialize` of the app's classes.
 - An instance variable that a test writes, as `@book` in a test of a controller, no longer holds back the variable of the same name in the app's classes.
