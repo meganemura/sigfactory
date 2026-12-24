@@ -21,6 +21,7 @@ require_relative "association_writes"
 require_relative "block_answers"
 require_relative "block_types"
 require_relative "interfaces"
+require_relative "rails/apart_calls"
 require_relative "rails/late_changes"
 require_relative "ledger"
 require_relative "names/loaded_blocks"
@@ -5716,6 +5717,55 @@ module Sigfactory
       related = meeting(writer)
       dropped = reader.dropped(asked, related).to_set { [_1.owner, _1.name, _1.singleton] } & untyped
       decisions.with(methods: decisions.methods.map { |row| dropped.include?([row.owner, row.name, row.singleton]) ? row.with(type: "void", reason: nil) : row })
+    end
+
+    # The calls that reach no instance method of the app's controllers,
+    # though their receiver may have no type (ApartCalls), as a rename tool
+    # reads them: every text they were read from with a digest, and the calls
+    # by method name and by the path that calls.json gives the text. A
+    # template is read at its compiled path, whose line 1 starts with what
+    # Templates writes in front.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs writer: Signatures::Writer
+    # @rbs pages: Array[Templates::Read]
+    #: (Hash[String, String], Facts, Signatures::Writer, Array[Templates::Read]) -> Hash[String, untyped]
+    def apart_calls(texts, facts, writer, pages)
+      others = other_texts(texts.keys)
+      # The checker alone runs the Steepfile, and a tool may put the one of the
+      # folder in its place.
+      files = ([*texts.keys, *others.keys].uniq - ["Steepfile"]).sort.select { File.file?(File.join(@root, _1)) }
+      read = files.to_h { [_1, Digest::SHA256.file(File.join(@root, _1)).hexdigest] }
+      controller = ->(name) { writer.held_with?(name.delete_prefix("::"), "ActionController::Metal") }
+      # A view may hold a module of its controller's too.
+      viewed = facts.views.flat_map { |view| view.helpers.map { |name| "::#{name.delete_prefix("::")}" } }
+      owners = facts.namespaces.select { |space| space.defined_methods.any? { !_1.singleton } }.map { "::#{_1.name.delete_prefix("::")}" }.select(&controller) - viewed
+      return { "read" => read, "rows" => [] } if owners.empty?
+
+      code, words = others.except(*facts.templates.map(&:path)).partition { |path, text| !path.end_with?(".erb", ".haml", ".slim", ".yml", ".yaml") && Prism.parse(text).success? }.map(&:to_h) #: [Hash[String, String], Hash[String, String]]
+      ruby = texts.merge(code)
+      compiled = facts.templates.filter_map { |page| (text = page.code) && [page.path, text] }.to_h
+      unread = others.slice(*facts.templates.map(&:path)).except(*compiled.keys)
+      return { "read" => read, "rows" => [] } if ApartCalls.loading(ruby.merge(compiled), words.merge(unread))
+
+      reach = void_reader(texts, writer, facts, {}).reach
+      held = ApartCalls.held(owners, reach.leaks, meeting(writer))
+      names = facts.namespaces.select { held.include?("::#{_1.name.delete_prefix("::")}") }.flat_map { |space| space.defined_methods.reject(&:singleton).map(&:name) }.to_set
+      calls = Hash.new { |hash, key| hash[key] = {} } #: Hash[String, Hash[String, Array[[Integer, Integer]]]]
+      ruby.each do |path, text|
+        # A text with other names in it (by_own_names) has other columns.
+        next unless File.read(File.join(@root, path), encoding: "UTF-8") == text
+
+        ApartCalls.in_text(text, names) { reach.apart?(path, _1) }.each { |name, places| calls[name][path] = places }
+      end
+      pages.each do |page|
+        text = compiled[page.path] or next
+        front = page.text.index(text) or next
+        ApartCalls.in_text(text, names) { reach.apart?(page.path, _1) }.each do |name, places|
+          calls[name][page.checked] = places.map { |line, column| [line, line == 1 ? column + front : column] }
+        end
+      end
+      { "read" => read, "rows" => held.empty? || calls.empty? ? [] : [{ "owners" => held.sort, "assumes" => ControllerReach::PREMISE, "calls" => calls.sort.to_h }] }
     end
 
     # The reader of the places that name the app's methods.
