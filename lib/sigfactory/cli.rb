@@ -2157,10 +2157,13 @@ module Sigfactory
       lambda do |name|
         # Read once, and only where some test calls a method of the app.
         # What may replace a def is read as for a type from its body
-        # (Workspace#settle).
+        # (Workspace#settle): a test that sends a computed name runs in no
+        # app, so it opens the defs of the tests alone.
         defs, replaced, texts = known ||= begin
           texts = Assigned.run(@workspace.other_texts(files.keys)).merge(files)
-          [ReaderTests.single_defs(texts), ClosedWorld.replaceable_defs(files), texts] #: [Hash[String, [String, Prism::DefNode]], Hash[[String, Integer], String], Hash[String, String]]
+          run = Assigned.run(files)
+          open = run.size == files.size ? {} : ClosedWorld.replaceable_defs(files).reject { |(path, _), _| run.key?(path) } #: Hash[[String, Integer], String]
+          [ReaderTests.single_defs(texts), ClosedWorld.replaceable_defs(run).merge(open), texts] #: [Hash[String, [String, Prism::DefNode]], Hash[[String, Integer], String], Hash[String, String]]
         end
         path, node = defs[name]
         next if path.nil? || node.nil? || replaced.key?([path, node.location.start_line])

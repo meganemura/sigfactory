@@ -70,4 +70,33 @@ class ColumnQueriesShopTest < Minitest::Test
       assert_equal REFUSED.lines(chomp: true), found, out
     end
   end
+
+  # A macro that defines a method by the name it is given is open to every
+  # name once some code sends a name that it computes. A test's send does not
+  # run in the app, and the app's own does.
+  def test_a_send_of_a_test_replaces_no_method_of_the_app
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      { "app/models/concerns/stamped.rb" => <<~'RUBY',
+          module Stamped
+            extend ActiveSupport::Concern
+            class_methods do
+              def stamped(name) = class_eval("def #{name}_label = 1.to_s")
+            end
+          end
+        RUBY
+        "test/models/loader_test.rb" => "class LoaderTest < ActiveSupport::TestCase\n  test(\"loads\") { check(:first) }\n  def check(name) = assert(Order.public_send(name, nil))\nend\n" }.each { |path, text| File.write(File.join(dir, path), text) }
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_tests = true\n", mode: "a")
+      path = File.join(dir, "app/models/order.rb")
+      text = File.read(path).sub(/^end\s*\z/, "  include Stamped\n  stamped :note\n  def sent? = placed_at?\n  def year = sent? && placed_at.year\nend\n")
+      File.write(path, text)
+      refused = -> { Shop.sigfactory(dir, "check", "--no-baseline", "app/models/order.rb").then { |_, out, err| [out.lines.grep(/order\.rb:\d+:\d+: \[error\].*TimeWithZone/).size, out + err] } }
+      count, out = refused.call
+      assert_equal 0, count, out
+      File.write(File.join(dir, "app/models/loader.rb"), "class Loader\n  def check(name) = Order.public_send(name, nil)\nend\n")
+      count, out = refused.call
+      assert_equal 1, count, out
+    end
+  end
 end
