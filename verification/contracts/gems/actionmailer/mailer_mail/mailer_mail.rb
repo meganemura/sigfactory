@@ -73,7 +73,9 @@ module Contracts
 
 # Lean holds what the conformance saw to the model: mail, message
 # inside an action, and Mail.new each gave the class of the message
-# initialize made. The rows are the keys of CLASSES, so a row the
+# initialize made. headers with an argument gives what the argument's
+# each_pair gives, which the model says nothing of, so its row is left
+# out. The rows are the other keys of CLASSES, so a row the
 # conformance did not hand over stops here, and a class other than
 # the two the model names is written as another one, so Lean refuses
 # it rather than Ruby.
@@ -81,7 +83,7 @@ TAGS = { "Mail::Message" => "mail_message", "ActionMailer::Base::NullMail" => "n
 
 def self.certify(lean, report, _signatures)
   seen = report.fetch("observations").fetch("classes")
-  lean.decide "agrees", lean.list(CLASSES.keys.map { lean.tag(TAGS.fetch(seen.fetch(_1), "other")) }),
+  lean.decide "agrees", lean.list((CLASSES.keys - ["ActionMailer::Base#headers"]).map { lean.tag(TAGS.fetch(seen.fetch(_1), "other")) }),
     about: "mail, message inside an action, and Mail.new gave the class of the message initialize made."
 end
 

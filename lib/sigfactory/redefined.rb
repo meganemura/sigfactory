@@ -242,6 +242,53 @@ module Sigfactory
       written.start_with?("::") ? written.delete_prefix("::") : [nesting, written].compact.join("::")
     end
 
+    # A text without one of these words runs no other as code.
+    RUNS = /\b(?:#{EVALS.join("|")}|load)\b/ #: Regexp
+
+    # Whether a text may run another one, such as a file that it reads, with a
+    # class or a module as self: an eval of code that the text does not hold,
+    # or a load into a module. The top of a text is then no proof that self is
+    # Ruby's main. A method of the app's own with the name `load` has a
+    # constant in front of it, where Ruby's has Kernel or nothing.
+    # @rbs text: String
+    #: (String) -> bool
+    def self.runs_text?(text)
+      return false unless text.match?(RUNS)
+
+      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes.any? do |node|
+        nodes.concat(node.compact_child_nodes)
+        next false unless node.is_a?(Prism::CallNode)
+
+        name, given = sent(node)
+        next given.size > 1 && !own_constant?(node.receiver) if name == :load
+
+        EVALS.include?(name) && !given.empty? && !written_code?(given.first)
+      end
+    end
+
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def self.own_constant?(node)
+      (node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)) && node.name != :Kernel
+    end
+
+    # Whether the text holds the whole of the code that it runs, but for names
+    # that it fills in: a text of another file cannot stand behind a `def`, or
+    # in the middle of a word.
+    # @rbs code: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def self.written_code?(code)
+      return code.is_a?(Prism::StringNode) unless code.is_a?(Prism::InterpolatedStringNode)
+
+      code.parts.each_with_index.all? do |part, index|
+        next true if part.is_a?(Prism::StringNode)
+
+        before = code.parts[index - 1] if index.positive?
+        before.is_a?(Prism::StringNode) && before.unescaped.match?(/(?:\bdef |[\w@:.])\z/)
+      end
+    end
+
     # The full names of the modules a text defines, and the last names of the
     # constants it writes: a constant may hold a module of a library under a
     # name of the app's.

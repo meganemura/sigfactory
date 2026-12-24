@@ -111,6 +111,27 @@ class ReflectTest < Minitest::Test
     assert_empty reader.send(:library_methods, Comparable)
   end
 
+  # What module_function makes: a private method for code that mixes the
+  # module in, and its copy on the module itself.
+  module Escape
+    def json(text) = text
+    module_function :json
+
+    def self.version = 1
+    def self.inside = 2
+    def itself_only = 3
+
+    private
+
+    def inside = 4
+    def hidden = 5
+  end
+
+  def test_a_private_method_counts_only_where_the_module_answers_it_by_the_same_def
+    assert_equal [["itself_only", false, "public"], ["inside", true, "public"], ["json", true, "public"], ["version", true, "public"], ["json", false, "private"]],
+                 reader.send(:library_methods, Escape).map { _1.values_at(:name, :singleton, :visibility) }
+  end
+
   # A class of Ruby's own has no file, a file Ruby ships, or line 0 of
   # the command that started Ruby. A class of a gem or of this test has a
   # file of its own, and so has every class under it, whatever defines

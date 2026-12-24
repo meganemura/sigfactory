@@ -12,7 +12,7 @@ module ShapeBinding
     nodes.each { nodes.concat(_1.compact_child_nodes) }
     defs = nodes.grep(Prism::DefNode).group_by { _1.location.start_line }
     calls = nodes.grep(Prism::CallNode).group_by { [_1.location.start_line, _1.name.to_s] }
-    Sigfactory::CallShapes.scan(text, direct: true, bare: false).map do |shape|
+    Sigfactory::CallShapes.scan(text).map do |shape|
       ds = defs.fetch(shape.line)
       cs = calls.fetch([shape.call, shape.name])
       [shape.name, ds, cs]

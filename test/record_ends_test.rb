@@ -169,8 +169,8 @@ class RecordEndsTest < Minitest::Test
     assert_equal Set["row", "fill", "desk"], Sigfactory::TupleEnds.stored("$a = desk.row\nLIST[0] ||= fill\n@b = kept\nx = held")
   end
 
-  # The record is written, and a method whose hash a caller changes stays
-  # untyped.
+  # The record is written, and a method whose hash a caller changes is a
+  # hash with no word of its keys.
   def test_a_project_with_records
     Dir.mktmpdir do |root|
       File.write(File.join(root, "desk.gemspec"), "Gem::Specification.new { |s| s.name = \"desk\"; s.version = \"1\" }\n")
@@ -191,7 +191,7 @@ class RecordEndsTest < Minitest::Test
       assert_equal 0, status, err
       types = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods").to_h { [_1["name"], _1["type"]] }.slice("row", "label", "spoiled", "named")
       row = "{ :\"data-id\" => ::Integer, id: ::Integer, name: ::String, tags: untyped }"
-      assert_equal({ "row" => row, "label" => "::String", "spoiled" => nil, "named" => nil }, types)
+      assert_equal({ "row" => row, "label" => "::String", "spoiled" => "::Hash[untyped, untyped]", "named" => "::Hash[untyped, untyped]" }, types)
       assert_includes File.read(File.join(root, "sig/sigfactory/desk.rbs")), "-> #{row}\n"
     end
   end

@@ -35,7 +35,10 @@ module VerifiedGeneration
   def keys_definition(name, keys) = list_definition(name, "String", keys.map(&:to_json))
 
   class Observed < Sigfactory::Signatures::Writer
-    attr_reader :members, :answers, :rounds, :result
+    attr_reader :members, :rounds, :result
+
+    # The Writer keeps rows of its own under @answers.
+    def answers = @observed_answers
 
     def initialize(facts, declarations, outlines, contracts, written: {}, calls: nil)
       @writes = written
@@ -70,7 +73,7 @@ module VerifiedGeneration
       @contract_of = standing.flat_map { |stood| stood.contract.typed.map { [_1.object_id, stood.contract] } }.to_h
       @decisions = {}
       @members = standing.flat_map { _1.contract.typed }
-      @answers = answers || []
+      @observed_answers = answers || []
       @rounds = []
       @result = super
       @decisions.freeze

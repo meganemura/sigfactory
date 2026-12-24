@@ -354,6 +354,38 @@
     end
   end
 
+  # What a raise under a modifier leaves of a value stays with it on the lines
+  # after, so a result that ends with the value is not wider than the test.
+  def test_a_raise_under_a_modifier_narrows_the_value_it_tests
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p(File.join(dir, "app/models"))
+      FileUtils.mkdir_p(File.join(dir, "sig"))
+      File.write(File.join(dir, "Steepfile"), "target :app do\n  check %(app)\n  signature %(sig)\nend\n")
+      File.write(File.join(dir, "sig/probe_kept.rbs"), "class ProbeKept\n  def kept: (untyped) -> untyped\n  def held: (::String | nil) -> untyped\nend\n")
+      File.write(File.join(dir, PATH), <<~CODE)
+        class ProbeKept
+          def kept(x)
+            raise unless x.is_a?(String)
+            x
+          end
+          def held(x)
+            raise "no" if x.nil?
+            x
+          end
+        end
+      CODE
+      checkers = [Sigfactory::Project]
+      checkers << Sigfactory::ScarpProject if Sigfactory::ScarpProject.results_supported?
+      checkers.product([Set.new, Set[[PATH, 3, 4], [PATH, 7, 4]]]).each do |checker, raising|
+        project = checker.new(dir)
+        project.reading([])
+        project.raise_ends(raising)
+        bodies = project.results([PATH]).to_h { [_1.name, _1.body] }
+        assert_equal %w[::String ::String], bodies.values_at("kept", "held"), "#{checker.name} #{raising.size}"
+      end
+    end
+  end
+
   def test_a_literal_of_only_untyped_calls_leaves_nothing_out
     Dir.mktmpdir do |dir|
       FileUtils.mkdir_p(File.join(dir, "app/models"))
@@ -919,6 +951,59 @@ end
     assert Sigfactory::ScarpProject.holds_elements?("::Hash[::String, ::Integer]")
     assert Sigfactory::ScarpProject.holds_elements?("[::Integer, ::String]")
     refute Sigfactory::ScarpProject.holds_elements?("::Parcel")
+  end
+
+  # `form_with(**options)` gives markup whatever the options hold, since
+  # every overload that such a call reaches gives it. Where they give
+  # different types, as `load` does, no value that the call reaches is
+  # known, whichever way it goes.
+  def test_a_keyword_splat_leaves_a_type_that_every_overload_gives
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p([File.join(dir, "app/models"), File.join(dir, "sig")])
+      File.write(File.join(dir, "Steepfile"), "target :app do
+    check %(app)
+    signature %(sig)
+  end
+  ")
+      kept = { "tag" => "crate.tag(1, **options)", "both" => "label = crate.tag(1, **options)
+      label + crate.tag(2, **options)" }
+      held = {
+        "load" => "crate.load(1, **options)", "stored" => "value = crate.load(1, **options)
+      value", "text" => "crate.load(1, **options).to_s",
+        "branch" => "options.empty? ? 1 : crate.load(1, **options)", "early" => "return crate.load(1, **options) if options.any?
+      1",
+        "listed" => "[crate.load(1, **options)]", "in_block" => "[1].map { crate.load(1, **options) }", "packed" => "crate.packed(**options)",
+        "generic" => "crate.generic(**options)", "tag_of_list" => "crate.tag(*list)"
+      }
+      bodies = kept.merge(held)
+      File.write(File.join(dir, PATH), "class ProbeSplat
+  #{bodies.map { |name, code| "  def #{name}(crate, list, **options)
+      #{code}
+    end
+  " }.join}end
+  ")
+      File.write(File.join(dir, "sig/probe_splat.rbs"), <<~SIG)
+        class ProbeSplat
+          #{bodies.keys.map { "def #{_1}: (ProbeCrate, ::Array[untyped], **untyped) -> untyped" }.join("
+    ")}
+        end
+        class ProbeCrate
+          def tag: (::Integer, ?size: ::Integer) -> ::String | (::Integer, **untyped) -> ::String
+          def load: (::Integer, ?size: ::Integer) -> ::Integer | (::Integer, **untyped) -> ::String
+          def packed: () -> ::Integer | (::Hash[::Symbol, untyped]) -> ::String
+          def generic: [T] (**T) -> T
+        end
+      SIG
+      checkers = [Sigfactory::Project]
+      checkers << Sigfactory::ScarpProject if Sigfactory::ScarpProject.results_supported? && Sigfactory::ScarpProject.exact_joins_supported?
+      checkers.each do |checker|
+        project = checker.new(dir)
+        project.reading([])
+        found = project.results([PATH]).to_h { [_1.name, [_1.body, *_1.returns].uniq] }
+        assert_equal kept.keys.to_h { [_1, ["::String"]] }, found.slice(*kept.keys), checker.name
+        assert_equal held.keys.to_h { [_1, ["untyped"]] }, found.slice(*held.keys), checker.name
+      end
+    end
   end
 
   # A splat counts as known to scarp's document only where its printed

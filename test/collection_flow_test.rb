@@ -217,7 +217,7 @@ class CollectionFlowTest < Minitest::Test
       assert_match(/def fixed: .* -> ::Array\[::Integer\]$/, text)
       assert_match(/def scopes: .* -> ::Array\[untyped\]$/, text)
       assert_match(/def current_scope: .* -> untyped$/, text)
-      assert_match(/def annotate: \(untyped request, untyped data\)/, text)
+      assert_match(/def annotate: \(::Sigfactory::_Needs_env request, untyped data\)/, text)
     end
   end
 
@@ -306,7 +306,7 @@ class CollectionFlowTest < Minitest::Test
       refute_match(/@scopes: (?!::Array\[untyped\]$)/, text)
       assert_match(/def fresh: .* -> ::Array\[untyped\]$/, text)
       assert_match(/def append: \(list: ::Array\[untyped\], item: untyped\)/, text)
-      assert_match(/def mutate: \(untyped list, untyped item\)/, text)
+      assert_match(/def mutate: \(::Sigfactory::_Needs_push list, untyped item\)/, text)
       assert_match(/def current_scope: .* -> untyped$/, text)
       assert_match(/def keyword: \[Value\] \(data: Value\)/, text)
       assert_match(/def record: .* -> untyped$/, text)

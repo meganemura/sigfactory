@@ -103,14 +103,17 @@ class OverridesTest < Minitest::Test
     ["class Late\n  include Loud\nend", "class Late\n  include Loud if big\nend", "Late.include(Loud)"].each { assert_empty spread.(_1), _1 }
   end
 
-  # At the top of a file, self is Ruby's main, whose include is Object's own.
-  def test_a_module_that_main_includes_stands_behind_every_class
-    found = ->(text, path = "bin/release") { Sigfactory::Overrides.new({ path => text }, [], Set.new).then { [_1.spread.keys, _1.fresh.keys] } }
-    ["include Loud", "include Loud if big", "include Loud, Deep"].each { assert_equal [[], ["Loud"]], found.(_1).map { |names| names - ["Deep"] }, _1 }
-    ["lib/a.rb", "lib/tasks/a.rake", "Rakefile", "script/admin/fill"].each { assert_equal [[], ["Loud"]], found.("include Loud", _1), _1 }
-    # A library runs such a file on an object of its own.
-    ["app/a.jbuilder", "app/show.html.erb", "config/puma.rb", "engine/config/a.rb", "Thorfile"].each { assert_equal [["Loud"], []], found.("include Loud", _1), _1 }
-    ["extend Loud", "low.include Loud", "def go = include(Loud)", "[1].each { include Loud }", "singleton_class.include Loud", "send(:include, Loud)"].each { assert_equal [["Loud"], []], found.(_1), _1 }
+  # A script's own include goes into Object, behind each other class.
+  def test_the_modules_that_the_top_of_a_text_mixes_in
+    ["include Loud", "extend Loud", "include Loud if big", "self.extend(Loud)"].each { assert_equal [["Loud"], []], [overrides(_1).fresh.keys, overrides(_1).spread.keys], _1 }
+    # Code that the text holds, but for the names it fills in, and a method of the app's own.
+    ["include Loud\nPage.load(rows, :up, 1)", "include Loud\nLate.class_eval(\"def \#{name} = @\#{name}\")"].each { assert_equal [["Loud"], []], [overrides(_1).fresh.keys, overrides(_1).spread.keys], _1 }
+    ["include Loud\nKernel.load(path, Late)", "include Loud\nLate.class_eval(\"\#{name}\")", "include Loud\nLate.class_eval(\"x = 1\n\#{name}\")"].each { assert_equal [[], ["Loud"]], [overrides(_1).fresh.keys, overrides(_1).spread.keys], _1 }
+    ["go { include Loud }", "def go = extend(Loud)", "class << late\n  include Loud\nend", "include(Loud)\nlate.class_eval(File.read(path))", "include Loud\nload(path, Late)"].each { assert_equal [[], ["Loud"]], [overrides(_1).fresh.keys, overrides(_1).spread.keys], _1 }
+    # Ruby runs these on main, and a library or a view runs the others on an object of its own.
+    found = ->(path) { Sigfactory::Overrides.new({ path => "extend Loud" }, [], Set.new).then { [_1.fresh.keys, _1.spread.keys] } }
+    ["lib/a.rb", "lib/tasks/a.rake", "Rakefile", "bin/release", "script/admin/fill"].each { assert_equal [["Loud"], []], found.(_1), _1 }
+    ["app/a.jbuilder", "app/show.html.erb", "config/puma.rb", "engine/config/a.rb", "Thorfile"].each { assert_equal [[], ["Loud"]], found.(_1), _1 }
   end
 
   # Ruby's own methods behind include and extend, and code in a string.

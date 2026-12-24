@@ -16,7 +16,7 @@ class VoidResultsTest < Minitest::Test
   def dropped(text, *names, owner: "::Shop", action: false, arounds: [], related: nil, hidden: false, through: V::RUNS_ACTION, **others)
     line = 0
     asked = names.map { |name| V::Asked.new(owner: owner, name: name, singleton: false, places: [["a.rb", text.lines.index { _1.match?(/def #{Regexp.escape(name)}(?!\w)/) }.to_i + 1]], hidden: hidden, action: action, through: through, arounds: arounds) }
-    reader = V.new({ "a.rb" => text }.merge(others.fetch(:texts, {})), others.fetch(:pages, {}), others.fetch(:words, []), ->(name, above) { HOLDS.fetch(name, []).include?(above) }, others.fetch(:types, {}))
+    reader = V.new({ "a.rb" => text }.merge(others.fetch(:texts, {})), others.fetch(:pages, {}), others.fetch(:words, []), ->(name, above) { HOLDS.fetch(name, []).include?(above) }, others.fetch(:types, {}), **others.slice(:owned, :mixed))
     reader.dropped(asked, related || ->(one, other) { one == other && HOLDS.key?(one) }).map(&:name)
   end
 
@@ -201,11 +201,15 @@ class VoidResultsTest < Minitest::Test
     assert controller("before_action :go, only: :show\n rate_limit to: 1, only: %i[show]\n after_action(only: [:show]) { 1 }\ndef go = tick")
     assert controller("def go\n render :show\n 1\nend\ndef gone\n redirect_to action: :show\nend")
     other = "def go\n other.show.to_s\n 1\nend"
-    refute controller(other), "the checker was not asked, and the object may be a page"
+    assert controller(other), "no code hands a controller on, so the object is none"
+    %w[itself dup self.itself].each { refute controller(other.sub("other", _1)), _1 }
     refute controller("def go\n show.to_s\n 1\nend")
     assert controller(other.sub("other.show", "Order.show")), "a class, and an action is no method of one"
     assert controller(other.sub("show", "show(1)")), "an action takes no argument"
     refute controller("", texts: { "b.rake" => "task(:go) { a = ShopsController.new.show }\n" })
+    ["class Home < ShopsController\nend", "class Base < ShopsController\nend\nclass Home < Base\nend", "Home = ShopsController", "Home = Class.new(ShopsController)"].each do |text|
+      refute controller("", texts: { "b.rb" => "#{text}\ntask(:go) { a = Home.new.show }\n" }), text
+    end
     { ["::Order"] => true, ["(::Order | nil)", "singleton(::ShopsController)"] => true, ["::Array[untyped]"] => true, ["untyped"] => true, ["untyped", "::ShopsController"] => false, ["::ShopsController"] => false,
       ["::Object"] => false, ["::_Shown"] => false, ["(::Order & ::Shown)"] => false }.each do |types, kept|
       assert_equal kept, controller(other, types: { ["a.rb", 4, "show"] => types }), types.inspect
@@ -219,6 +223,176 @@ class VoidResultsTest < Minitest::Test
     refute controller("", texts: { "b.rb" => "class Below < ShopsController\n  def show\n    a = super\n  end\nend\n" })
     assert controller("", texts: { "b.rb" => "class Below < ShopsController\n  def show\n    super\n    1\n  end\nend\n" })
     assert controller("", texts: { "b.rb" => "class Other\n  def go\n    a = show\n  end\nend\n" })
+  end
+
+  # `@stories.show(story)` in a file that the checker does not read.
+  def test_a_receiver_that_names_no_controller_reads_no_action
+    ["a = @shops.show", "a = shops(:one).show", "shops.each { |shop| a = shop.show }", "a = Shop.first.show", "a = Shop.new.show", "a = [1].show", "shop = Shop.first\na = shop.show", "link(controller: controller_name)\na = @shops.show # ShopsController"].each do |text|
+      assert controller("", texts: { "test/b.rb" => text }), text
+      assert controller("", pages: { "b.erb" => text }), text
+    end
+    ["a = @controller.show", "a = subject.show", "a = described_class.new.show", "a = kind.new.show", "open { |c| a = c.show }", "open { a = _1.show }", "open { a = it.show }", "a = shop.controller.show", "a = shop.send(:controller).show", "a = env[\"action_controller.instance\"].show"].each do |text|
+      refute controller("", texts: { "test/b.rb" => text }), text
+    end
+  end
+
+  def test_a_controller_that_code_hands_on_may_stand_under_any_name
+    use = { "b.rake" => "a = @shops.show\n" }
+    ["def go = Shop.new(self)", "def go\n @a = self\n 1\nend", "def go = self", "def go\n tap { |c| Shop.keep(c) }\n 1\nend", "def go = Shop.new(binding)", "before_action { |c| Shop.keep(c) }", "before_action { Shop.keep(_1) }",
+     "before_action Shop.new", "before_action :go, if: ->(c) { Shop.keep(c) }", "layout proc { |c| Shop.keep(c) }", "before_action { Shop.keep(self) }", "def go\n yield self\n 1\nend"].each do |body|
+      refute controller(body, texts: use), body
+    end
+    ["def go\n self.class.name\n 1\nend", "def self.go = Shop.new(self)", "before_action { |controller| controller.go }\n def go = tick", "before_action { Shop.keep(params) }", "def go\n [1].each { |c| Shop.keep(c) }\n 1\nend"].each do |body|
+      assert controller(body, texts: use), body
+    end
+    ["Shop.new(ShopsController.new)", "Shop.new(controller)", "keep = controller", "ShopsController.class_eval { def go = Shop.new(self) }", "a.binding.receiver", "a.instance_variable_get(:@_controller)", "ObjectSpace.each_object { Shop.keep(_1) }",
+     "@a = env[\"action_controller.instance\"]", "describe(ShopsController) { let(:a) { described_class.new } }", "describe(ShopsController) { keep(subject) }",
+     "class Other\n def go = Shop.new(self)\nend"].each do |text|
+      assert_equal text.start_with?("class Other"), controller("", texts: use.merge("c.rb" => text)), text
+    end
+    route = "routes.each do |route|\n  controller = route.defaults[:controller]\n  keep(controller) if controller && \"\#{controller}\" != \"\"\nend\n"
+    assert controller("", texts: use.merge("c.rb" => route)), "it is the name that a route gives"
+    refute controller("", texts: use.merge("c.rb" => "#{route}controller = Shop.current"))
+    refute controller("", texts: use.merge("c.rb" => "#{route}def go(controller) = keep(controller)"))
+    refute controller("", texts: use, words: ["= render Shop.new(controller)"])
+    assert controller("", texts: use, words: ["= controller.name"])
+  end
+
+  # Rails gives a controller's class a `new` with no argument alone, so the
+  # class may go anywhere, and only such a `new` makes a controller.
+  def test_a_new_object_of_a_class_that_is_not_known_may_be_a_controller
+    use = { "b.rake" => "a = @shops.show\n" }
+    ["k = ShopsController\na = k.new", "a = name.constantize.new", "a = [ShopsController].map(&:new)", "a = ShopsController.public_send(:new)", "a = ShopsController.method(:new).call", "a = Class.new(ShopsController).new",
+     "a = kind.new(*list)", "a = kind.new(**options)", "K = kind\na = K.new", "class Home < ActionController::Base\nend\na = Home.new", "describe(ShopsController) { let(:a) { described_class.new } }",
+     "class Shop\n  def make(kind) = keep(kind.new)\n  def go = make(ShopsController)\nend", "class Shop\n  def make(kind) = keep(kind.new)\n  def go = send(:make, Order)\nend"].each do |text|
+      refute controller("", texts: use.merge("c.rb" => text)), text
+    end
+    ["a = kind.new(1)", "a = kind.new(name: 1)", "a = Order.new", "a = kinds.include?(ShopsController)", "describe(Order) { let(:a) { described_class.new } }",
+     "class Shop\n  def make(kind) = keep(kind.new)\n  def go = make(Order)\nend", "module Plan\n  def self.make = kind.new\n  def self.kind = Kernel.const_get(\"Plan::\#{name}\")\nend"].each do |text|
+      assert controller("", texts: use.merge("c.rb" => text)), text
+    end
+    refute controller("def self.build = new", texts: use)
+    refute controller("def go = Shop.new(self.class.new)", texts: use)
+    refute controller("def initialize(name) = super()", texts: use.merge("c.rb" => "a = kind.new(1)"))
+  end
+
+  def test_what_rails_hands_a_controller_to
+    use = { "b.rake" => "a = @shops.show\n" }
+    ["set_callback(:process_action, :before) { |c| Shop.keep(c) }", "before_action :go, if: Shop.new", "before_action :go, if: [Shop.new]", "before_action(&Shop.method(:keep))", "send(:before_action, Shop.new)",
+     "with_options(only: :a) { |o| o.before_action Shop.new }", "protect_from_forgery with: Shop", "def self.check(it) = before_action(it)\n check Shop.new", "def go = Shop.new(presence)", "def go = Shop.new(try(:itself))",
+     "def go\n with(a: 1) { |c| Shop.keep(c) }\n 1\nend", "def go\n eval(\"Shop.new(self)\")\n 1\nend"].each do |body|
+      refute controller(body, texts: use), body
+    end
+    ["before_action :go, only: :show", "before_action :go, if: -> { ready? }", "protect_from_forgery with: :exception", "def self.check(**options) = before_action(:go, **options)\n check only: :show", "def go = try(:name)", "rate_limit to: 1, within: 1.minute"].each do |body|
+      assert controller(body, texts: use), body
+    end
+    ["a = request.controller_instance", "a = view.instance_values", "a = controller.presence", "ShopsController.before_action Shop.new", "ActiveSupport.on_load(:action_controller) { |base| base.before_action { |c| Shop.keep(c) } }",
+     "policy.script_src -> { Shop.keep(self) }", "Login.configure { owner { Shop.keep(self) } }", "class Shop\n  delegate_missing_to :controller\nend", "Shop.class_eval(\"\#{body}\")"].each do |text|
+      refute controller("", texts: use.merge("c.rb" => text)), text
+    end
+    ["Shop.validate { errors }", "class Shop\n  after_create -> { Log.keep(self) }\nend", "class Shop\n  def self.name_it(name) = class_eval(\"def \#{name}; self.\#{name} = 1; end\")\nend"].each do |text|
+      assert controller("", texts: use.merge("c.rb" => text)), text
+    end
+    ["= keep controller", "= render 'x', page: controller", "= render 'x', :page => controller", "= keep(controller.itself)"].each { refute controller("", texts: use, words: [_1]), _1 }
+    ["# the controller, as in keep(controller)\na: 1", "data: { controller: 'form' }", "<div data-controller=\"form\">", "= controller.controller_name"].each { assert controller("", texts: use, words: [_1]), _1 }
+  end
+
+  def test_a_block_outside_every_class_may_run_on_a_controller
+    ["policy.script_src -> { show }", "Login.configure { owner { self.show } }"].each { refute controller("", texts: { "c.rb" => _1 }), _1 }
+    assert controller("", pages: { "c.erb" => "shops.each { show }" }), "a template's runs on its view"
+  end
+
+  # Rails runs these two hooks on Active Record's and Active Job's own base
+  # class, and any other on an object that may be a controller.
+  def test_a_load_hook_of_models_or_jobs_runs_on_no_controller
+    use = { "b.rake" => "a = @shops.show\n" }
+    ["(:active_record) { extend Lookup }", "(:active_job) { Shop.keep(self) }", "(:active_record) { require_relative 'records' }"].each do |hook|
+      assert controller("", texts: use.merge("c.rb" => "ActiveSupport.on_load#{hook}")), hook
+    end
+    ["(:action_controller) { before_action { |c| Shop.keep(c) } }", "(:shops) { extend Lookup }", "(name) { extend Lookup }", "(:active_record, yield: true) { extend Lookup }",
+     "(:active_record) { ShopsController.class_eval { def go = Shop.keep(self) } }", "(:active_record) { Shop.keep(ShopsController.new) }"].each do |hook|
+      refute controller("", texts: use.merge("c.rb" => "ActiveSupport.on_load#{hook}")), hook
+    end
+  end
+
+  # Self is an object of the class around it only where the name written
+  # there is that class's own, and no code runs the text on another.
+  def test_the_class_written_around_self_may_be_another
+    use = { "b.rake" => "a = @shops.show\n" }
+    hand = "def go = Shop.keep(self)"
+    make = "def build = Shop.keep(new)"
+    late = "module Watched\n #{hand}\nend\n"
+    [
+      "ActiveSupport.on_load(:active_record) do\n class ShopsController\n  #{hand}\n end\nend", "ActiveSupport.on_load(:active_record) do\n Watched = Module.new { #{hand} }\nend", "ActiveSupport.on_load(:active_record) do\n class << ShopsController\n  #{make}\n end\nend",
+      "module Setup\n class << ShopsController\n  #{make}\n end\nend", "module Setup\n def ShopsController.build = Shop.keep(new)\nend", "module Setup\n def self.go(k)\n  class << k\n   #{make}\n  end\n end\nend", "module Setup\n ShopsController.define_method(:go) { Shop.keep(self) }\nend",
+      "module Setup\n refine ShopsController do\n  #{hand}\n end\nend", "Desk = ShopsController\nclass Desk\n #{hand}\nend", "module Setup\n eval(\"class ShopsController; #{hand}; end\", TOPLEVEL_BINDING)\nend",
+      "#{late}ShopsController.include(Watched)", "#{late}k = ShopsController\nk.include(Watched)", "#{late}k.send(:include, Watched)", "#{late}k.include(name)", "module Watched\n #{make}\nend",
+      "class Object\n alias me itself\nend", "alias_method :hand, :tap", "alias_method :hand, name", "define_method(:hand, instance_method(:tap))", "class ShopsController\n class << self\n  alias make new\n end\nend", "alias first_do before_action", "alias page controller",
+      "ActiveSupport.run_load_hooks(:active_record, page)\nActiveSupport.on_load(:active_record) { def go = Shop.keep(self) }"
+    ].each { |text| refute controller("", texts: use.merge("c.rb" => text)), text }
+    [
+      "class Shop\n #{hand}\nend", "class Shop\n def self.build = Shop.keep(new)\nend", "#{late}Shop.include(Watched)\nclass Shop\nend", "class Shop\n class << self\n  #{make}\n end\nend", "list.include?(name)\nlist.include(name)", "alias one two", "module Setup\n class Row < Struct.new(:a)\n  #{hand}\n end\nend"
+    ].each { |text| assert controller("", texts: use.merge("c.rb" => text)), text }
+  end
+
+  # A block or a method that another class wrote runs on the controller too.
+  def test_a_block_kept_elsewhere_may_run_on_the_controller
+    use = { "b.rake" => "a = @shops.show\n" }
+    kept = { "c.rb" => "class Setup\n def self.keep(&block) = @block = block\n keep { Shop.go(self) }\nend\n" }
+    ["define_method(:go, &Setup.block)", "def self.hook(&b) = define_method(:go, &b)\n hook(&Setup.block)", "rescue_from Oops, with: handler", "rescue_from Oops, **OPTS", "self.rescue_handlers += [[\"Oops\", Setup.block]]", "include Module.new(&Setup.block)"].each { |line| refute controller(line, texts: use.merge(kept)), line }
+    ["class Setup\n def keep(&) = page.instance_exec(&)\n def go = keep { Shop.go(self) }\nend", "class Setup\n def keep(&block) = hold(&block)\n def hold(&block) = @b = block\n def go = keep { Shop.go(self) }\nend", "class Setup\n def self.keep(&b) = define_method(:go, &b)\n keep { Shop.go(self) }\nend", "class Setup\n keep { Shop.go(self) }\nend", "class Setup\n def self.keep = super\n keep { Shop.go(self) }\nend", "class Setup\n def self.keep(...) = hold(...)\n keep { Shop.go(self) }\nend", "class Setup\n define_method(:keep) { |&b| @b = b }\n def go = keep { Shop.go(self) }\nend",
+     "class Setup\n def go = super { Shop.go(self) }\nend", "class Setup\n def each(&block) = @block = block\n def go = each { Shop.go(self) }\nend", "class Setup\n GO = -> { Shop.go(self) }\nend"].each { |text| refute controller("", texts: use.merge("c.rb" => text)), text }
+    ["class Setup\n def keep(&) = lock.with_lock(&)\n def go = keep { Shop.go(self) }\nend", "class Setup\n def keep(&block) = hold(&block)\n def hold(&block) = block.call\n def go = keep { Shop.go(self) }\nend", "class Setup\n def self.keep = yield\n keep { Shop.go(self) }\nend", "class Setup\n def go = rows.each { Shop.go(self) }\nend", "class Setup < ApplicationRecord\n after_save { Shop.go(self) }\nend"].each { |text| assert controller("", texts: use.merge("c.rb" => text)), text }
+    ["define_method(:me, &:itself)", "define_method(:go, Setup::GO)", "define_method(:go, other)", "send(:define_method, :go, other)", "send(:alias_method, :hand, :tap)", "class_eval(\"alias me itself\")", "class_eval(\"def me = self\")",
+     "delegate :tap, to: :itself, prefix: :my", "delegate :itself, to: :shop, prefix: true", "delegate :tap, **OPTS", "delegate :name, to: :shop, **OPTS", "def_delegator :itself, :show, :me"].each { |line| refute controller(line, texts: use), line }
+    ["define_method(:go) { 1 }", "define_method(:go, &:name)", "delegate :name, to: :shop", "send(:alias_method, :hand, :head)", "class_eval(\"def me = 1\")", "rescue_from Oops, with: :lost", "rate_limit to: 1, by: -> { request.ip }"].each { |line| assert controller(line, texts: use), line }
+  end
+
+  # A name that an alias, delegate, define_method, or a string gives another
+  # body runs no block in place, however it is spelled.
+  def test_a_block_method_with_another_body_may_keep_the_block
+    use = { "b.rake" => "a = @shops.show\n" }
+    kept = ->(store, call) { "class Setup\n class << self\n def keep(&b) = @block = b\n #{store}\n end\n #{call} { Shop.go(self) }\nend\n" }
+    {
+      "alias capture keep" => "capture", "alias_method :render, :keep" => "render", "alias each keep" => "Setup.each", "send(:alias_method, :map, :keep)" => "Setup.map", "def run = yield\n alias run keep" => "run",
+      "send(:define_method, :capture) { |&b| @block = b }" => "capture", "%i[capture tag].each { |n| define_method(n) { |&b| @block = b } }" => "capture", "NAMES.each { |n| alias_method n, :keep }" => "capture",
+      "'capture tag'.split.each { |n| alias_method n, :keep }" => "capture", "def capture = yield\n FOUND.names.each { |n| alias_method n, :keep }" => "capture", "Enumerable.instance_methods.each { |n| define_method(n) { |&b| @block = b } }" => "Setup.map",
+      "%w[capture].each { |n| class_eval(\"def \#{n}(&b) = @block = b\") }" => "capture", "delegate :map, to: :store" => "Setup.map", "delegate :by, to: :store, prefix: :index" => "Setup.index_by"
+    }.each { |store, call| refute controller("", texts: use.merge("c.rb" => kept[store, call], "d.rb" => "NAMES = %w[capture].freeze\n")), store }
+    ["NAMES.each { |n| alias_method n, :keep }", "alias other keep", "delegate :name, to: :store", "attr_accessor :block", "FOUND.names.each { |n| alias_method n, :keep }"].each { |store| assert controller("", texts: use.merge("c.rb" => kept[store, "capture"], "d.rb" => "NAMES = %w[tag].freeze\n")), store }
+  end
+
+  # A def hands its block to nothing else only where each use of it is one
+  # that is known to run it.
+  def test_a_def_that_uses_its_block_in_another_way_may_keep_it
+    use = { "b.rake" => "a = @shops.show\n" }
+    text = ->(body) { "class Setup\n def self.keep(&b)\n #{body}\n end\n keep { Shop.go(self) }\nend\n" }
+    ["eval(\"@block = b\")", "@block = (b ||= 1)", "@block = (b &&= b)", "@block = (b >>= to_proc)", "b = b\n b.call", "@block = b.itself", "c = b\n @block = c", "b.call(b)", "if b then @block = b end"].each { |body| refute controller("", texts: use.merge("c.rb" => text[body])), body }
+    ["b.call", "b.call if b", "yield if block_given?", "return unless b\n b.call(1)", "[1].each(&b)"].each { |body| assert controller("", texts: use.merge("c.rb" => text[body])), body }
+    refute controller("", texts: use.merge("c.rb" => "class Setup\n KEPT = Hash.new { Shop.go(self) }\nend\n"))
+  end
+
+  # A module that no text names, given to what is no controller, takes nothing
+  # away, though a module of the app's hands self on.
+  def test_a_module_given_to_what_is_no_controller
+    hand = "module Watched\n def go = keep(self)\nend\n"
+    use = { "b.rake" => "a = @shops.show\n" }
+    ["class Shop\n include made(1)\nend", "class Shop\n class << self\n  include made(1)\n end\nend", "made = Module.new { extend ActiveSupport::Concern }", "ActiveSupport.on_load(:active_record_sqlite3adapter) { prepend made }", "describe { it { expect(page).to include(shop) } }", "RSpec.configure { |config| config.include Other, type: :request }", "ActiveSupport.run_load_hooks(:shop, 1)\nActiveSupport.on_load(:active_record) { include made }",
+     "it { expect(page).not_to match(1).and(include(shop)) }"].each { |text| assert controller("", texts: use.merge("c.rb" => hand + text)), text }
+    ["include made(1)", "it { include(shop) }", "it { page.to include(shop) }", "def expect(a) = self\nit { expect(page).to include(shop) }", "it { expect(page).to satisfy { include(shop) } }", "ActiveSupport.on_load(:action_controller) { prepend made }", "class ShopsController\n include made(1)\nend",
+     "module Other\n include made(1)\nend", "ActiveSupport.run_load_hooks(name, 1)\nActiveSupport.on_load(:active_record) { include made }"].each { |text| refute controller("", texts: use.merge("c.rb" => hand + text)), text }
+  end
+
+  # The booted app settles which names are its own, and which module is on
+  # which class.
+  def test_a_class_that_the_booted_app_does_not_hold_may_be_another
+    use = { "b.rake" => "a = @shops.show\n" }
+    owned = ->(name) { { "::ShopsController" => "class", "::Shop" => "class", "::Watched" => "module" }[name] }
+    { "class Shop" => true, "class Desk" => false, "class Desk < Shop" => true, "class Desk < ActionController::Base" => false, "module Other" => false, "module Watched" => true, "class Object" => false }.each do |head, void|
+      assert_equal void, controller("", texts: use.merge("c.rb" => "#{head}\n def go = keep(self)\nend"), owned: owned), head
+    end
+    late = use.merge("c.rb" => "module Watched\n def go = keep(self)\nend\nclass ShopsController\n include Watched\nend")
+    [true, false].each { |shown| assert_equal shown, controller("", texts: late, owned: owned, mixed: ->(_, _) { shown }) }
   end
 
   def test_a_symbol_of_an_action_reads_it_only_where_a_call_takes_it_for_a_method

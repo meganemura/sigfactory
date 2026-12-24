@@ -533,6 +533,18 @@ class ContractTypesTest < Minitest::Test
       ::ActiveRecord::TokenFor#generate_token_for
       ::ActiveSupport::CachingKeyGenerator#generate_key
       ::ActiveSupport::Digest.hexdigest
+      ::ActiveSupport::Duration#%
+      ::ActiveSupport::Duration#*
+      ::ActiveSupport::Duration#+
+      ::ActiveSupport::Duration#-
+      ::ActiveSupport::Duration#-@
+      ::ActiveSupport::Duration#after
+      ::ActiveSupport::Duration#ago
+      ::ActiveSupport::Duration#before
+      ::ActiveSupport::Duration#from_now
+      ::ActiveSupport::Duration#since
+      ::ActiveSupport::Duration#to_i
+      ::ActiveSupport::Duration#until
       ::ActiveSupport::EnvironmentInquirer#development?
       ::ActiveSupport::EnvironmentInquirer#local?
       ::ActiveSupport::EnvironmentInquirer#production?
@@ -582,6 +594,22 @@ class ContractTypesTest < Minitest::Test
       ::Array#compact_blank
       ::Array#to_sentence
       ::Hash#compact_blank
+      ::Integer#month
+      ::Integer#months
+      ::Integer#year
+      ::Integer#years
+      ::Numeric#day
+      ::Numeric#days
+      ::Numeric#fortnight
+      ::Numeric#fortnights
+      ::Numeric#hour
+      ::Numeric#hours
+      ::Numeric#minute
+      ::Numeric#minutes
+      ::Numeric#second
+      ::Numeric#seconds
+      ::Numeric#week
+      ::Numeric#weeks
       ::Rails.application
       ::Rails.configuration
       ::Rails.env

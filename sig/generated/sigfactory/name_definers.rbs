@@ -143,39 +143,67 @@ module Sigfactory
       def members: () -> [ :node, :owner, :singleton, :library ]
     end
 
-    @extended: Set[String]
+    # A definer as the texts alone show it, before the process says which
+    # modules it mixes in: mixed says that a text extends something with it.
+    class Shown < Data
+      attr_reader owner(): String
 
-    @functions: Set[[ String, String ]]
+      attr_reader name(): String
 
-    @held: Set[[ String, String ]]
+      attr_reader kind(): String
 
-    @hidden: Set[[ String, String ]]
+      attr_reader hidden(): bool
 
-    @classes: Set[String]
+      attr_reader keywords(): bool
 
-    @inside: Hash[[ String, String ], Array[Method]]
+      attr_reader mixed(): bool
 
-    @lasts: Hash[[ String, String, String ], Array[Method]]
+      attr_reader places(): Array[String]
 
-    @owned: Hash[[ String, String ], Array[Method]]
+      def self.new: (String owner, String name, String kind, bool hidden, bool keywords, bool mixed, Array[String] places) -> instance
+                  | (owner: String, name: String, kind: String, hidden: bool, keywords: bool, mixed: bool, places: Array[String]) -> instance
 
-    @above: Hash[[ String, String ], String]
+      def self.members: () -> [ :owner, :name, :kind, :hidden, :keywords, :mixed, :places ]
 
-    @waiting: Hash[String, Array[Waiting]]
+      def members: () -> [ :owner, :name, :kind, :hidden, :keywords, :mixed, :places ]
+    end
 
-    @methods: Array[Method]
-
-    @library: ^(String) -> String
-
-    @asked: Array[String]
+    @cache: LibraryCache
 
     @files: Array[String]
 
+    @asked: Array[String]
+
+    @library: ^(String) -> String
+
+    @methods: Array[Method]
+
+    @waiting: Hash[String, Array[Waiting]]
+
+    @above: Hash[[ String, String ], String]
+
+    @owned: Hash[[ String, String ], Array[Method]]
+
+    @lasts: Hash[[ String, String, String ], Array[Method]]
+
+    @inside: Hash[[ String, String ], Array[Method]]
+
+    @classes: Set[String]
+
+    @hidden: Set[[ String, String ]]
+
+    @held: Set[[ String, String ]]
+
+    @functions: Set[[ String, String ]]
+
+    @extended: Set[String]
+
     # @rbs files: Array[String]
     # @rbs asked: Array[String]
+    # @rbs cache: LibraryCache
     # @rbs &library: (String) -> String
-    # : (Array[String], Array[String]) { (String) -> String } -> void
-    def initialize: (Array[String], Array[String]) { (String) -> String } -> void
+    # : (Array[String], Array[String], ?cache: LibraryCache) { (String) -> String } -> void
+    def initialize: (Array[String], Array[String], ?cache: LibraryCache) { (String) -> String } -> void
 
     # Each such method with the places of a name in its calls: `0` for the
     # first argument, `1+` for each from the second on, `key:` for a keyword,
@@ -202,6 +230,17 @@ module Sigfactory
     def self.fits?: (Array[String?], Array[String]) -> bool
 
     private
+
+    # The definers of the texts, by the library of each: read again only
+    # where a text, its library, or an asked name is another one than the last
+    # boot's. No path is part of the answer.
+    # @rbs texts: Hash[String, Hash[String, String]]
+    # : (Hash[String, Hash[String, String]]) -> Array[Shown]
+    def shown: (Hash[String, Hash[String, String]]) -> Array[Shown]
+
+    # @rbs texts: Hash[String, Hash[String, String]]
+    # : (Hash[String, Hash[String, String]]) -> Array[Shown]
+    def read: (Hash[String, Hash[String, String]]) -> Array[Shown]
 
     # The last part of a constant's name.
     # @rbs owner: String

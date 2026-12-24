@@ -550,7 +550,6 @@ class ::ActiveRecord::Relation
   def strict_loading_mode=: (untyped value) ?{ (untyped) -> untyped } -> untyped
   def strict_loading_mode?: () ?{ (untyped) -> untyped } -> untyped
   def strict_loading_violation!: (owner: untyped, reflection: untyped) ?{ (untyped) -> untyped } -> untyped
-  def suppress: () ?{ (untyped) -> untyped } -> untyped
   def symbol_column_to_string: (untyped name_symbol) ?{ (untyped) -> untyped } -> untyped
   def table_exists?: () ?{ (untyped) -> untyped } -> untyped
   def table_name=: (untyped value) ?{ (untyped) -> untyped } -> untyped

@@ -386,15 +386,22 @@ module Sigfactory
     #: (String) -> String
     def self.spell(name) = name.match?(/\A[A-Za-z_]\w*[?!=]?\z/) && !%w[self self? self!].include?(name) ? name : "`#{name}`"
 
+    # The class of a literal, by the name that the checkers give its node.
+    LITERALS = { "int" => "::Integer", "float" => "::Float", "str" => "::String", "dstr" => "::String", "sym" => "::Symbol", "dsym" => "::Symbol" }.freeze #: Hash[String, String]
+
     # The calls as they are with no interface: one on a value known only by
     # what is asked of it names no method of the app, and a value of such a
-    # type is untyped to whoever takes it.
+    # type is untyped to whoever takes it. A literal keeps its own class: the
+    # checker gives it the type of the parameter that it stands for.
     # @rbs calls: Array[Parameters::Call]
     #: (Array[Parameters::Call]) -> Array[Parameters::Call]
     def self.unsettled(calls)
       mark = "::#{NAMESPACE}::#{PREFIX}"
       plain = ->(type) { type.include?(mark) ? "untyped" : type } #: ^(String) -> String
       calls.map do |call|
+        if call.arguments.any? { |node, type| LITERALS.key?(node) && (type == "top" || type.include?(mark)) }
+          call = call.with(arguments: call.arguments.map { |node, type| [node, type == "top" || type.include?(mark) ? LITERALS.fetch(node, type) : type] })
+        end
         next call unless [call.receiver_type, *call.reached, *call.arguments.map(&:last), *call.keywords.values].any? { _1.to_s.include?(mark) }
 
         call = call.with(kind: "untyped", receiver_type: "untyped", reached: []) if call.receiver_type.to_s.include?(mark)

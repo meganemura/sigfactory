@@ -176,9 +176,34 @@ class ChangedReadsTest < Minitest::Test
     assert_empty reads_with_helpers("return unless crate.box\ncrate.stamp\ncrate.box.open\n")
     assert_equal ["Crate#box can be nil here. It was checked on line 24, but the call swap on line 25 can change it."],
                  reads_with_helpers("return unless box\nswap\nbox.open\n")
-    # seal reached nothing the app or the signatures say, so it can change anything.
+    # seal reached nothing the app or the signatures say: a finding needs a
+    # reason, and only a caller that asks whether a refusal may go hears of it.
+    assert_empty reads_with_helpers("return unless box\nloop_back\nbox.open\n")
     assert_equal ["Crate#box can be nil here. It was checked on line 24, but the call loop_back on line 25 can change it."],
-                 reads_with_helpers("return unless box\nloop_back\nbox.open\n")
+                 reads_with_helpers("return unless box\nloop_back\nbox.open\n", guessed: true)
+  end
+
+  # A row that is saved runs the callbacks, which may write any attribute, and
+  # a method that hands the record on may change none.
+  def saved(callbacks, body)
+    text = "class Crate\n  #{callbacks}\n  def pack(attributes)\n#{body.gsub(/^/, "    ")}  end\n\n  def clear = self.box = nil\n  def mark = self.note = nil\n  " \
+           "def cache = Mailer.with(crate: self).deliver_later\n  def stamp = update!(note: nil)\n  def swap = update!(box: nil)\n  def renew = reload\n  def empty = item.update!(box: nil)\nend\n"
+    Sigfactory::ChangedReads.of({ PATH => text }, calls(text), PURE, READ_ONLY, WRITES).map { _1.message[/but (.*) on line \d+ can change it/, 1] }
+  end
+
+  def test_a_save_changes_what_it_names_and_what_the_callbacks_write
+    between = ->(callbacks, line) { saved(callbacks, "return unless box\n#{line}\nbox.open\n") }
+    ["save!", "update!(note: 1)", "update!(note: nil, box: 1)", "touch", "update_columns(note: nil)", "cache", "stamp", "empty"].each do |line|
+      assert_empty between.("before_save :mark, if: :ready?", line), line
+    end
+    ["save!", "update!(note: 1)", "touch"].each do |line|
+      ["before_save :clear", "validate :clear", "after_commit { clear }", "before_save -> { self.box = nil }", "before_validation { |crate| crate.box_id = nil; crate.box = nil }", "normalizes :box, with: ->(text) { text }"].each do |callbacks|
+        assert_equal ["the call #{line[/\A\w+!?/]}"], between.(callbacks, line), "#{callbacks} #{line}"
+      end
+    end
+    ["update!(box: nil)", "update!(attributes)", "assign_attributes(\"box\" => nil)", "update!(note: 1, **attributes)", "reload", "swap", "renew", "clear", "scramble"].each do |line|
+      assert_equal ["the call #{line[/\A\w+!?/]}"], between.("before_save :mark", line), line
+    end
   end
 
   # The change a line of the def makes, in the words of the message.

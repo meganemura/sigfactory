@@ -12,8 +12,8 @@ class DelegateParametersTest < Minitest::Test
   # A callback gives one customer a `badge` of its own, and an order below has a
   # payer of another class.
   LINES = {
-    "email" => "()", "contact_name" => "()", "buyer_email" => "(*untyped, **untyped)", "bills" => "(untyped count)", "quantity" => "(*untyped, **untyped)", "sku" => "(*untyped, **untyped)",
-    "payer_name" => "(*untyped, **untyped)", "badge" => "(*untyped, **untyped)", "settings" => "(?untyped more)", "preferences" => "()"
+    "email" => "()", "contact_name" => "()", "buyer_email" => "(*untyped, **untyped)", "bills" => "(::Sigfactory::_Needs_to_s count)", "quantity" => "(*untyped, **untyped)", "sku" => "(*untyped, **untyped)",
+    "payer_name" => "(*untyped, **untyped)", "badge" => "(*untyped, **untyped)", "settings" => "(?top more)", "preferences" => "()"
   }.freeze
 
   # The same for what helper_method writes for a mailer's views. A mailer below
@@ -21,7 +21,7 @@ class DelegateParametersTest < Minitest::Test
   # another file writes `plain` again, and `action_name` is Rails' own. A
   # template reads them on the class of its view.
   HELPERS = {
-    "open?" => "()", "badge_for" => "(untyped size, ?name: untyped)", "till" => "(*untyped numbers)", "tone" => "(*untyped, **untyped)",
+    "open?" => "()", "badge_for" => "(::Sigfactory::_Needs_to_s size, ?name: ::Sigfactory::_Needs_to_s)", "till" => "(*top numbers)", "tone" => "(*untyped, **untyped)",
     "mark" => "(*untyped, **untyped)", "plain" => "(*untyped, **untyped)", "action_name" => "(*untyped, **untyped)"
   }.freeze
 

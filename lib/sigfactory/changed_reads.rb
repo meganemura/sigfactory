@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require_relative "literal"
+require_relative "named_writes"
 require "prism"
 require "set"
 require_relative "diagnosis"
@@ -27,7 +28,9 @@ module Sigfactory
   # caller says changes only some readers, as a column writer of Rails
   # changes its column and the belongs_to keyed by it, is a change of
   # those alone, and a method of the app is a change of what its body can
-  # change (Effects). When the read is inside a loop or a block that the
+  # change (Effects), or, where that body cannot be followed to its end, of
+  # what the texts show it to write (NamedWrites), as a save is of what the
+  # callbacks write. When the read is inside a loop or a block that the
   # test is not in, a change anywhere in that loop or block counts, since
   # it can run before the next read. Where the read is the
   # receiver of a call, it is named only when the checker gave that call a
@@ -130,10 +133,11 @@ module Sigfactory
     # @rbs writes: Hash[String, Set[String]]
     # @rbs keys: Hash[String, Set[String]]
     # @rbs guessed: bool
-    #: (Hash[String, String], Array[Parameters::Call], Set[String], Set[String], ?Hash[String, Set[String]], ?keys: Hash[String, Set[String]], ?guessed: bool) -> Array[Read]
-    def self.of(files, calls, pure, read_only, writes = {}, keys: {}, guessed: false)
+    # @rbs named: NamedWrites? -- what the methods of the whole app write, where files is a part of it
+    #: (Hash[String, String], Array[Parameters::Call], Set[String], Set[String], ?Hash[String, Set[String]], ?keys: Hash[String, Set[String]], ?guessed: bool, ?named: NamedWrites?) -> Array[Read]
+    def self.of(files, calls, pure, read_only, writes = {}, keys: {}, guessed: false, named: nil)
       by_place = places(calls)
-      effects = Effects.new(files, by_place, pure, read_only, writes, keys)
+      effects = Effects.new(files, by_place, pure, read_only, writes, keys, named || NamedWrites.new(files, by_place))
       files.sort.flat_map do |path, text|
         next [] unless calls.any? { _1.path == path && _1.reached.any? { |reached| pure.include?(reached) } }
 
@@ -207,6 +211,7 @@ module Sigfactory
       # @rbs @defs: Hash[String, Array[[String, Prism::DefNode, Set[Symbol]]]]
       # @rbs @memo: Hash[[String, Integer], Set[String]?]
       # @rbs @own_raise: bool?
+      # @rbs @named: NamedWrites?
 
       # @rbs files: Hash[String, String]
       # @rbs calls: Hash[[String, Integer, String], Array[Parameters::Call]]
@@ -214,8 +219,10 @@ module Sigfactory
       # @rbs read_only: Set[String]
       # @rbs writes: Hash[String, Set[String]]
       # @rbs keys: Hash[String, Set[String]]
-      #: (Hash[String, String], Hash[[String, Integer, String], Array[Parameters::Call]], Set[String], Set[String], Hash[String, Set[String]], ?Hash[String, Set[String]]) -> void
-      def initialize(files, calls, pure, read_only, writes, keys = {})
+      # @rbs named: NamedWrites?
+      #: (Hash[String, String], Hash[[String, Integer, String], Array[Parameters::Call]], Set[String], Set[String], Hash[String, Set[String]], ?Hash[String, Set[String]], ?NamedWrites?) -> void
+      def initialize(files, calls, pure, read_only, writes, keys = {}, named = nil)
+        @named = named
         @files = files
         @calls = calls
         @pure = pure
@@ -228,6 +235,15 @@ module Sigfactory
         @memo = {}
         @own_raise = nil
       end
+
+      # What each method of the app writes, by its name, where the caller
+      # gave it.
+      #: () -> NamedWrites?
+      def named = @named
+
+      # The columns that key the association of the name.
+      #: (String) -> Set[String]
+      def keyed(name) = @keys.fetch(name, Set.new)
 
       # Whether a text gives a method the name raise: with a def, or in a
       # symbol or a string that a call may define it by.
@@ -1179,11 +1195,32 @@ module Sigfactory
               path == "#{on}.#{change}" || path.start_with?("#{on}.#{change}.")
             end
           end
+          # A finding needs a reason: what the texts show the call to write.
+          if !@guessed && (named = @effects.named) && (named.saves?(node) || calls_at(node).flat_map(&:reached).any? { named.own?(_1) })
+            return false unless key == on || key.start_with?("#{on}.")
+
+            return writes_name?(named.written(node, @path), path, on)
+          end
           # A method of self can write any instance variable of self.
           return true if on == "self" && root.start_with?("ivar:")
 
           key == on || key.start_with?("#{on}.")
         else false
+        end
+      end
+
+      # Whether one of the variables or attributes written is a part of the
+      # path to the read, or keys an association on it.
+      # @rbs written: Set[String]
+      # @rbs path: String
+      # @rbs on: String
+      #: (Set[String], String, String) -> bool
+      def writes_name?(written, path, on)
+        named = @effects.named or return true
+        return true if written.include?(NamedWrites::ANYTHING)
+
+        path.delete_prefix("#{on}.").split(".").any? do |name|
+          written.intersect?([name, *@effects.keyed(name)].to_set { ".#{_1}" }) || (named.defines?(name.to_sym) && written.intersect?(named.reads(name.to_sym)))
         end
       end
 

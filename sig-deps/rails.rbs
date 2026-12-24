@@ -211,9 +211,26 @@ module ActionMailer
 
   class MailDeliveryJob
   end
+
+  class MessageDelivery
+  end
+
+  module Parameterized
+    class Mailer
+    end
+
+    class MessageDelivery
+    end
+  end
 end
 
 module ActiveJob
+  class Base
+  end
+
+  module Arguments
+  end
+
   module Serializers
     def self.serializers: () -> untyped
   end
@@ -221,6 +238,13 @@ end
 
 module GlobalID
   module Locator
+    def self.default_locator: () -> untyped
+
+    class BaseLocator
+    end
+
+    class UnscopedLocator < BaseLocator
+    end
   end
 end
 
