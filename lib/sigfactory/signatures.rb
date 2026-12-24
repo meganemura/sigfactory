@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require_relative "argument_answers"
 require_relative "captured_self"
 require_relative "controller_tests"
 require_relative "contracts"
@@ -655,6 +656,9 @@ module Sigfactory
     GUARDS_PATH = "_guards.rbs" #: String
     # The interfaces of what a body asks of its parameters (Interfaces).
     NEEDS_PATH = "_needs.rbs" #: String
+    # The interfaces of the methods whose result their argument decides
+    # (ArgumentAnswers).
+    ANSWERS_PATH = "_answers.rbs" #: String
     # What a test helper's require mixes into a class that was there before
     # it, which holds in the test process only. Only the target that checks
     # the tests reads this folder (Project#with_tests). No class name maps
@@ -1381,8 +1385,9 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
-      # What a decision holds for a method that gives back its argument.
-      GIVEN = [KeptArguments::TYPE, "#{KeptArguments::TYPE}?"].freeze #: Array[String]
+      # What a decision holds for a method that gives back its argument, or
+      # what a call on it gives.
+      GIVEN = [KeptArguments::TYPE, "#{KeptArguments::TYPE}?", ArgumentAnswers::TYPE].freeze #: Array[String]
 
       # @rbs @handed: Hash[String, Array[[[String, String], String]]]?
       # @rbs @mixing: Hash[String, Array[Facts::Namespace]]?
@@ -1434,6 +1439,7 @@ module Sigfactory
       # @rbs @holders: Hash[[String, Symbol], Set[[String, Symbol]]]?
       # @rbs @prepended: Set[String]?
       # @rbs @from_calls: Hash[[String, String], Facts::Method]?
+      # @rbs @answers: Array[ArgumentAnswers::Row]
       # @rbs @blocks: Hash[[String, bool, String], Array[String]]
       # @rbs @parameters: Hash[[String, String], Hash[String, String]]
       # @rbs @writer_chains: Array[[Array[String], Array[String]]]?
@@ -1658,6 +1664,7 @@ module Sigfactory
           leave(decision.owner.delete_prefix("::"), "parameter #{decision.parameter} of method #{decision.method}", asked && Interfaces.any?(asked) ? Interfaces::ANY : reason)
         end
         needing(decisions.interfaces)
+        @answers = decisions.answers
         @blocks = decisions.blocks.to_h { [[_1.owner, _1.singleton, _1.name], _1.types] }
         decisions.methods.each do |decision|
           reason = decision.reason or next
@@ -1702,6 +1709,7 @@ module Sigfactory
           (@parameters[[decision.owner, decision.method]] ||= {})[decision.parameter] = type if type
         end
         needing(decisions.interfaces)
+        @answers = decisions.answers
         @blocks = decisions.blocks.to_h { [[_1.owner, _1.singleton, _1.name], _1.types] }
         @models = {}
         @shared = {}
@@ -3696,6 +3704,22 @@ module Sigfactory
         above.uniq.any? { |name, kind| outside?(name) && answers?(name, kind, method) }
       end
 
+      # The class named with what else its objects answer from.
+      # @rbs name: String
+      #: (String) -> Array[String]
+      def above(name)
+        found = [name, *ancestors_of(name, false).map(&:first)]
+        found.flat_map { [_1, *@declared.mixed_into(_1)] }.uniq
+      end
+
+      # Whether a library's signatures give the method to a class or module
+      # above the app's, Object among them.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs method: String
+      #: (String, bool, String) -> bool
+      def replaces?(owner, singleton, method) = ancestors_of(owner, singleton).any? { |above, kind| @declared.library?(above) && answers?(above, kind, method) }
+
       # The classes and modules outside the app's code that mix the module
       # in, each with the side it answers on, and the class of the views
       # where it is a helper.
@@ -3764,6 +3788,53 @@ module Sigfactory
 
         classes = holders.fetch([owner, :instance], Set.new).filter_map { |name, side| name if side == :instance && namespace_named(name)&.kind == "class" }
         classes.any? && classes.all? { holds?(_1, above) }
+      end
+
+      # "class", "module", or "controller" for one of the app's own that the
+      # booted app holds, "class" for a class of a library's signatures that no
+      # controller of the app's inherits from, "space" for a module of theirs,
+      # which only holds other names here, and nil for any other name: each
+      # object is one of Object's, and Rails' own bases have controllers below.
+      # @rbs name: String
+      #: (String) -> String?
+      def own_kind(name)
+        unless @declared.library?(name)
+          return nil if outside?(name)
+
+          kind = namespace_named(name)&.kind
+          return kind == "class" && routed?(name) ? "controller" : kind
+        end
+        return nil if @declared.alias?(name)
+        return "space" if @declared.module?(name)
+        return nil if %w[Object BasicObject Module Class].include?(name) || name.match?(/(?:\A|::)(?:Base|Metal|API)\z/)
+
+        "class" if @facts.lineages.none? { |base, above| [base, *above].include?(name) && [base, *above].include?("AbstractController::Base") }
+      end
+
+      # Whether the class named has a class of Rails or a gem above it that
+      # answers a request or writes a mail.
+      # @rbs name: String
+      #: (String) -> bool
+      def routed?(name)
+        seen = Set.new #: Set[String]
+        current = name #: String
+        while seen.add?(current)
+          above = namespace_named(current)&.superclass or break
+          current = above
+        end
+        [current, *@facts.lineages.fetch(current, [])].any? { |each| CONTROLLERS.include?(each) || each == "AbstractController::Base" }
+      end
+
+      # Whether the booted app shows a module, written as above in the text of
+      # owner, on owner or on each class that holds it. A name that no module
+      # of the app's own has is a library's, whose text is not the app's.
+      # @rbs owner: String
+      # @rbs above: String
+      #: (String, String) -> bool
+      def written_on?(owner, above)
+        parts = owner.split("::")
+        near = parts.size.downto(0).map { [*parts.first(_1), above].join("::") }.find { !@declared.library?(_1) && own_kind(_1) }
+        near ? held_with?(owner, near) : @facts.namespaces.none? { _1.name.end_with?("::#{above}") }
       end
 
       # The modules of the app's own, as the pure step names owners.
@@ -5799,6 +5870,7 @@ module Sigfactory
         (views = view_classes) && texts[VIEWS_PATH] = [views]
         (interfaces = guard_interfaces) && texts[GUARDS_PATH] = [interfaces]
         (needs = Interfaces.declarations(@needs || {}, opened: @overloads.any? { |_, each| each.any?(&:alone) })) && texts[NEEDS_PATH] = [needs]
+        (answers = ArgumentAnswers.declarations(@answers)) && texts[ANSWERS_PATH] = [answers]
         (object = application_object) && texts[APPLICATION_OBJECT_PATH] = [object]
         (endpoints = endpoint_classes) && texts[ENDPOINTS_PATH] = [endpoints]
         (definition = graphql_definition) && texts[GRAPHQL_PATH] = [definition]
@@ -6840,7 +6912,7 @@ module Sigfactory
           @writer.from_body(@name, method) if own && !initialize
           @writer.from_calls(@name, method) if own
           result = initialize ? "void" : given || @writer.result_type(@name, method) || "untyped"
-          head = "#{head}[#{KeptArguments::TYPE}] " if given
+          head = "#{head}[#{given.delete_suffix("?")}] " if given
           from, taking = @writer.taken(@name, method)
           shapes = @writer.overloads(from, taking, block)
           shapes = ["#{Signatures.parameters(taking.parameters, types: @writer.parameter_types(from, taking))} #{block}"] if shapes.empty?
