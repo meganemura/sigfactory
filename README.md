@@ -8,7 +8,7 @@ The first share includes every method asked about. The second excludes names fix
 
 | Run | sigfactory | codetriage | lobsters | writebook |
 | --- | --- | --- | --- | --- |
-| 2026-12-24T1456Z-113683d | 113683d | 111 errors, 1257 untyped; gem 75 lines, 778 untyped, methods 150/318, ivars 45/123; renamable 112/318; free names 112/249; template refusals 0; free with tests 179/246 |  |  |
+| 2026-12-24T1456Z-113683d | 113683d | 111 errors, 1257 untyped; gem 75 lines, 778 untyped, methods 150/318, ivars 45/123; renamable 112/318; free names 112/249; template refusals 0; free with tests 179/246 |  | failed (exit 1) |
 | 2026-12-24T1406Z-d48ee3a | d48ee3a | failed (exit 1) |  | failed (exit 1) |
 | 2026-12-24T0930Z-a6892fd | a6892fd | 111 errors, 1257 untyped; gem 75 lines, 780 untyped, methods 144/318, ivars 45/123; renamable 112/318; free names 112/249; template refusals 0; free with tests 179/246 | 211 errors, 3631 untyped; gem 160 lines, 3403 untyped, methods 478/778, ivars 126/225; renamable 319/776; free names 319/641; template refusals 0; free with tests 395/637 | 276 errors, 2666 untyped; gem 16 lines, 885 untyped, methods 292/540, ivars 13/60; renamable 290/542; free names 290/470; template refusals 0; free with tests 353/469 |
 | 2026-12-24T0741Z-8a5599d | 8a5599d | failed (exit 1) | failed (exit 1) | failed (exit 1) |
