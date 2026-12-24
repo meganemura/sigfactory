@@ -3,10 +3,10 @@ title: "How it works · Chat 9: What an argument needs"
 ---
 
 ::: summary In this chat
-An argument has no type while nobody knows what every call passes. So sigfactory can write what the value must have, and not what it is. This part is still an experiment.
+The type of an argument comes from what the calls pass. When sigfactory cannot find every call, it can write what the value must have, and not what it is. That second part is still an experiment.
 :::
 
-## 1. Only the argument is left
+## 1. Collect the calls
 
 **Sora**: I wrote a class for thank-you notes, and I turned on `infer_types`, the switch from chat 8.
 
@@ -20,25 +20,57 @@ end
 ```
 :::
 
-**Sora**: sigfactory wrote that it returns a `String`. But `person` is still `untyped`. I mean to pass a `Customer`.
+**Sora**: There is only one call, and it passes a `Customer`.
 
-**Haru**: Does the code say that anywhere?
+```ruby
+# app/services/note_desk.rb
+ThankYouNote.new
+  .greeting(Customer.find(1))
+```
 
-**Sora**: ... No.
+**Sora**: sigfactory wrote that it returns a `String`. But `person` is still `untyped`.
 
-**Haru**: Any code can call `greeting`. Code that you write tomorrow may pass something else.
+**Haru**: For an argument, sigfactory first collects the calls of the method.
+If it can find every call in the app, it writes the type of what they pass.
 
-**Sora**: But it is named `person`!
+**Sora**: Every call? There is one!
 
-**Haru**: A type from a name is a guess. sigfactory does not guess.
+**Haru**: `sigfactory untyped` says why.
+
+```
+ThankYouNote parameter person of
+method greeting: net-imap
+lib/net/imap.rb:1005 may call
+greeting, so sigfactory leaves its
+parameters untyped
+```
+
+**Sora**: net-imap? That is a gem for mail. It does not know my class.
+
+**Haru**: Probably not. But the name `greeting` is in the code of that gem too.
+sigfactory writes no type on a "probably".
+
+**Sora**: And with a name that nobody else uses?
+
+**Haru**: Rename the method to `for_customer`, and you get this.
+
+```rbs
+def for_customer:
+    (::Customer person) -> ::String
+```
+
+**Sora**: Now it is a `Customer`!
 
 ::: note
-A `private` method is different. When sigfactory can find every call of it, it writes the types of what the calls pass.
+This is for a Rails app. If you write a gem, sigfactory cannot see the code of the people who use it, so the arguments of a `public` method stay `untyped`.
+In an app there is one premise too: no gem puts the name of a method together from pieces and then calls it. `sigfactory assumed` prints it.
 :::
 
 ## 2. We know what it needs
 
-**Haru**: Let's ask another question. What does `greeting` do with `person`?
+**Haru**: Back to `greeting`. We cannot be sure who calls it. So let's ask another question.
+
+**Haru**: What does `greeting` do with `person`?
 
 **Sora**: It calls `name`.
 
@@ -77,7 +109,7 @@ what it needs
 
 ## 3. What it finds
 
-**Sora**: Oops. I wanted a note for an order, and I passed the order itself.
+**Sora**: Oops. I changed it to write a note for an order, and I passed the order itself.
 
 ```ruby
 # app/services/note_desk.rb,
@@ -108,6 +140,10 @@ a value that answers `name`
 **Sora**: A class tells us much more.
 
 **Haru**: +👍
+
+::: note
+When the class is known, the error is in another place. Pass an `Order` to `for_customer`, and the error is on the line of `person.name`: an `::Order` has no `name`. It does not say yet which call passed the `Order`.
+:::
 
 ## 4. When it may be nil
 
@@ -203,10 +239,10 @@ So sigfactory writes one line for each way to call.
 
 ```rbs
 def greeting:
-    (untyped person,
+    (top person,
      (false | nil) long) -> ::String
   | (_Needs_name person,
-     untyped long) -> ::String
+     top long) -> ::String
 ```
 
 **Sora**: There are two, with a `|` between them.
@@ -214,11 +250,15 @@ def greeting:
 **Haru**: One for each way to call. They are called **overloads**.
 A call takes the first one that fits, from the top.
 
-**Sora**: The first says: "if `long` is `false` or `nil`, `person` can be anything."
+**Sora**: What is `top`?
+
+**Haru**: The type for "you may pass any value" ([extra 1 on RBS](bot-and-top.md)).
+
+**Sora**: Then the first says: "if `long` is `false` or `nil`, `person` can be anything."
 The second says: "if not, it must have `name`."
 
 ::: note
-The RBS with the `?` has one more line with a `|` too. It is there only to check the inside of the method, and a call without a block never fits it.
+Here, and in the RBS with the `?`, there is one more line with a `|`. It is there only to check the inside of the method, and a call without a block never fits it.
 :::
 
 **Haru**: Let us pass an order.
@@ -248,11 +288,56 @@ always run
 **Haru**: This works only when an argument such as `long` decides it.
 If the method skips `name` before six in the morning, the caller cannot see that. Then `person` stays `untyped`.
 
-## 6. Counted apart
+## 6. Known from where it goes
 
-**Sora**: Then more of my app has a type now.
+**Sora**: Some methods only pass the value on. This one does not even call `name`.
 
-**Haru**: Not in the count. `sigfactory stats` puts these on a line of their own. This is the line for the whole Shop app.
+::: pin
+```ruby
+class Basket
+  def place(customer)
+    Order.create!(customer: customer)
+  end
+end
+```
+:::
+
+**Haru**: It goes to the `customer` of an `Order`, and the model says `belongs_to :customer`.
+What if you put something else there, such as a `Coupon`?
+
+**Sora**: Rails raises an error.
+
+**Haru**: So sigfactory can write the class, even if nobody calls `place` yet.
+
+```rbs
+def place:
+    (::Customer? customer) -> …
+```
+
+**Sora**: Not an `interface` this time. A `Customer`!
+
+```
+app/services/till.rb:3:21: [error]
+Cannot pass `Coupon` as `customer`:
+`Basket#place` needs a value
+of class `Customer`
+```
+
+**Haru**: There is one more rule that looks at where the value goes.
+If a method only passes `name` on to `Customer.create!(name: name)`, its `name` is a `String`, the same type that `create!` takes.
+
+::: unpin
+:::
+
+::: note
+Why may sigfactory say so? [Extra 1 on Lean](prove-a-contract.md) and [extra 4 on Lean](pass-it-on.md) prove it.
+:::
+
+## 7. Counted apart
+
+**Sora**: Then many more arguments have a type now.
+
+**Haru**: The ones with an `interface` are counted apart. `sigfactory stats` puts them on a line of their own. This is the line for the whole Shop app.
 
 ```
 interface only: 8 calls on a value
@@ -266,20 +351,34 @@ not counted as typed
 
 **Sora**: What if I do not call `name`, and write `"Dear #{person},"`?
 
-**Haru**: To make a string, `to_s` is enough, and any normal object has it. So `person` stays `untyped`.
+**Haru**: To make a string, `to_s` is enough. So sigfactory writes this.
 
-**Haru**: But that is not "we do not know". It is "we know that anything will do". `sigfactory rbs` counts these apart too.
+```rbs
+def greeting:
+    (_Needs_to_s person) -> ::String
+```
+
+**Sora**: Any normal object has `to_s`. Is that not the same as `untyped`?
+
+**Haru**: You can pass almost the same things. But `untyped` means "we do not know". This means "we know that anything will do".
+If the method only tests the argument in an `if`, sigfactory writes `top`.
+
+**Haru**: "Anything will do" is not a type that we found, either. So `sigfactory rbs` counts these apart too. (I left out a part in the middle.)
 
 ```
 gave 5 parameters an interface
-of what the body needs;
-3 more take any value
+of what the body needs, …
+4 the type of the place it is
+handed on to; 3 more take
+any value
 ```
 
-**Sora**: Five have an `interface`, and three more can be anything.
+**Sora**: Five have an `interface`, four have the type of the place they go to, and three more can be anything.
 
-**Haru**: This part is still an experiment. We sometimes find code where it asks for too much, and fix that.
-It is off by default. It runs only with `infer_types` on, and with this in front of the command.
+**Haru**: The types from the calls need only `infer_types`.
+The `interface`, and the rules that look at where the value goes, are still an experiment. We sometimes find code where it asks for too much, and fix that.
+
+**Haru**: They are off by default. They run only with `infer_types` on, and with this in front of the command.
 
 ```
 $ SIGFACTORY_INTERFACES=1 \
@@ -289,11 +388,12 @@ $ SIGFACTORY_INTERFACES=1 \
 **Haru**: Put it in front of `rbs` and `stats` too. A run without it takes every `interface` away again.
 
 ::: summary What Sora learned
-- When any code can call a method, nobody can say which class its argument is.
-- So sigfactory can write what the value must have, as an RBS `interface`. It lists only the methods that are always called.
+- When sigfactory finds every call in the app, an argument gets the type of what the calls pass.
+- When it does not, it can write what the value must have, as an RBS `interface`. It lists only the methods that are always called.
+- When a method only passes a value on, the place it goes to can tell the type.
 - When a `true` or `false` argument changes what is needed, it writes one line for each way to call.
 - It stops only calls that surely fail. A value that may be `nil` gets through. To find those too, write the type yourself.
-- It counts these apart from the types that name a class. This is still an experiment, and off by default.
+- An `interface` is counted apart from the types that name a class. It is still an experiment, and off by default.
 :::
 
 **Sora**: How do you know that the rule for "always" has no hole?

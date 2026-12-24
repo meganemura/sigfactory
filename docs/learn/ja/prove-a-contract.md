@@ -94,7 +94,7 @@ def replace : Value → Option Value
 
 ## 3. 場合分けで証明する
 
-**ハル**: RBS に書く型は `(Customer | false)?`。この型に入る値かどうかも、模型に書いておく。
+**ハル**: 今の 1 文を型で書くと、`(Customer | false)?`。この型に入る値かどうかも、模型に書いておく。
 
 ::: pin
 ```lean
@@ -207,7 +207,7 @@ theorem assigned_is_taken
 **ソラ**: `false` がない。
 
 **ハル**: よく気づいた。`false` は試していない。今の Rails では通るけれど、もっと新しい Rails では別の例外になるから。
-型は `false` を受け取るほうに書いてある。だから、どちらの Rails でも、定理の言うことは変わらない。
+定理では、`false` は受け取るほうに入れてある。だから、どちらの Rails でも、定理の言うことは変わらない。
 
 **ハル**: 見た結果は、Lean のファイルになる。これを **証明書(certificate)** と呼んでいる。短くすると、こう。
 
@@ -246,10 +246,13 @@ is false
 **ハル**: 最後に、アプリで使うところ。第9話の実験中のスイッチ(`SIGFACTORY_INTERFACES=1`)と `infer_types` をオンにすると、`place` の引数はこうなる。
 
 ```rbs
-def place: (
-    (::Customer | false)? customer
-  ) -> …
+def place:
+    (::Customer? customer) -> …
 ```
+
+**ソラ**: `false` がいなくなったよ。
+
+**ハル**: 定理からは `(Customer | false)?` まで言える。でも、sigfactory の `create!` の RBS は、`false` を受け取らない。`place` は渡すだけだから、それに合わせてあるんだ。
 
 ```
 app/services/till.rb:4:21: [error]
