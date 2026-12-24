@@ -65,6 +65,7 @@ require_relative "controller_tests"
 require_relative "redefined"
 require_relative "inline_templates"
 require_relative "renamed"
+require_relative "tool_files"
 require_relative "literal_constants"
 require_relative "literal_arguments"
 require_relative "picked_values"
@@ -551,6 +552,7 @@ module Sigfactory
           added = paths.filter_map { |path| (text = code_of(path)) && [path, text] }.to_h
           found.merge!(added)
         end
+        found = found.except(*ToolFiles.of(found).to_a)
         found = found.merge(InlineTemplates.texts(found))
         renamed = Renamed.new(found, @evaluations)
         @renamed = renamed
