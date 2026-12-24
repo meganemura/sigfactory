@@ -32,6 +32,8 @@ module Sigfactory
 
     @left_to_tests: Array[Diagnostic]
 
+    @said: Array[[ Diagnostic, (Call | Read)? ]]
+
     @said_anew: Hash[String, String]
 
     @held: Hash[String, Hash[Integer, [ String, String ]]]?
@@ -545,6 +547,29 @@ module Sigfactory
     # @rbs untyped: bool
     # : (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def checked: (Project, Facts, Array[String], untyped: bool) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # What the checker says of the files once the texts stand in their place,
+    # without what an earlier pass settled: the texts do not hold that pass's
+    # edits, so the checker says it again, and the pass that reads them would
+    # take it for a new refusal and give up what it settles in the same def.
+    # Gives the texts that the checker could read too: a file it fails on has
+    # no refusal left, and shows none gone.
+    # @rbs project: Project
+    # @rbs texts: Hash[String, String]
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # : (Project, Hash[String, String], Array[[Diagnostic, (Call | Read)?]]) -> [Hash[String, String], Array[Diagnostic]]
+    def read_again: (Project, Hash[String, String], Array[[ Diagnostic, (Call | Read)? ]]) -> [ Hash[String, String], Array[Diagnostic] ]
+
+    # What the passes so far took out of the checker's own refusals. One that
+    # stands beside a kept one with the same words on its line is left out,
+    # since nothing tells the two apart in another text.
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # : (Array[[Diagnostic, (Call | Read)?]]) -> Set[[String, Integer, String?, String]]
+    def settled_before: (Array[[ Diagnostic, (Call | Read)? ]]) -> Set[[ String, Integer, String?, String ]]
+
+    # @rbs row: Diagnostic
+    # : (Diagnostic) -> [String, Integer, String?, String]
+    def told_as: (Diagnostic) -> [ String, Integer, String?, String ]
 
     # The diagnostics of the files, where one that holds a form the checker
     # does not follow is read as a text that says the same in another form:

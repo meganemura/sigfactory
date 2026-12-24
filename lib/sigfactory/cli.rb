@@ -85,6 +85,7 @@ module Sigfactory
     # @rbs @built: Set[[String, String]]?
     # @rbs @unanswered: Hash[String, String]
     # @rbs @left_to_tests: Array[Diagnostic]
+    # @rbs @said: Array[[Diagnostic, (Call | Read)?]]
     # @rbs @said_anew: Hash[String, String]
     # @rbs @held: Hash[String, Hash[Integer, [String, String]]]?
     # @rbs @held_with_reads: Hash[String, Hash[Integer, [String, String]]]?
@@ -104,6 +105,7 @@ module Sigfactory
       # The files a project that answered for another one raised on.
       @unanswered = {}
       @left_to_tests = []
+      @said = []
       @said_anew = {}
       @project = nil
     end
@@ -1338,7 +1340,8 @@ module Sigfactory
       signed = ->(owner, kind, name) { (declared ||= declarations(project)).member?(owner, kind, name) } #: ^(String, Symbol, String) -> bool
       splats = OpenSplats.new(signed) { text_of(_1) }
       asked = AskedFirst.new { text_of(_1) }
-      found = in_other_forms(project, untyped, paths).reject { |diagnostic,| splats.unknown?(diagnostic) }
+      @said = in_other_forms(project, untyped, paths)
+      found = @said.reject { |diagnostic,| splats.unknown?(diagnostic) }
       asks = ruby_texts(project).each_value.none? { AskedFirst.replaced?(_1) }
       found = found.reject { |diagnostic,| asked.answered?(diagnostic) } if asks
       found = without_ranged_rand(project, found, paths)
@@ -1370,6 +1373,7 @@ module Sigfactory
       before = ChangedReads.of(files, calls, pure, read_only, writes, keys:).map { [_1.path, _1.line, _1.owner, _1.name] }
       gone = Set.new #: Set[Diagnostic]
       behind = [] #: Array[[Diagnostic, (Call | Read)?]]
+      settled = settled_before(found)
       NILS_BEHIND.times do
         seen = [] #: Array[Parameters::Call]
         gone = Set.new
@@ -1379,7 +1383,7 @@ module Sigfactory
           changed = [] #: Array[ChangedReads::Read]
           said = [] #: Array[[Diagnostic, (Call | Read)?]]
           project.telling(turn) do
-            said = project.diagnostics(turn.keys)
+            said = project.diagnostics(turn.keys).reject { |row,| settled.include?(told_as(row)) }
             here = calls_named(project, facts, turn.keys)
             seen.concat(here)
             changed = ChangedReads.of(told, here, pure, read_only, writes, keys:, guessed: true)
@@ -1410,6 +1414,37 @@ module Sigfactory
       kept = found.reject { |row, _| gone.include?(row) }
       behind.empty? ? kept : (kept + behind.uniq(&:first)).each_with_index.sort_by { |(row, _), at| [row.path, row.line, row.column, at] }.map(&:first)
     end
+
+    # What the checker says of the files once the texts stand in their place,
+    # without what an earlier pass settled: the texts do not hold that pass's
+    # edits, so the checker says it again, and the pass that reads them would
+    # take it for a new refusal and give up what it settles in the same def.
+    # Gives the texts that the checker could read too: a file it fails on has
+    # no refusal left, and shows none gone.
+    # @rbs project: Project
+    # @rbs texts: Hash[String, String]
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    #: (Project, Hash[String, String], Array[[Diagnostic, (Call | Read)?]]) -> [Hash[String, String], Array[Diagnostic]]
+    def read_again(project, texts, checked)
+      settled = settled_before(checked)
+      after = project.telling({}, in_place: texts) do
+        again = project.diagnostics(texts.keys).map(&:first)
+        texts = texts.except(*project.failed.keys)
+        again
+      end
+      [texts, after.reject { settled.include?(told_as(_1)) }]
+    end
+
+    # What the passes so far took out of the checker's own refusals. One that
+    # stands beside a kept one with the same words on its line is left out,
+    # since nothing tells the two apart in another text.
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    #: (Array[[Diagnostic, (Call | Read)?]]) -> Set[[String, Integer, String?, String]]
+    def settled_before(checked) = @said.to_set { |row,| told_as(row) } - checked.map { |row,| told_as(row) }
+
+    # @rbs row: Diagnostic
+    #: (Diagnostic) -> [String, Integer, String?, String]
+    def told_as(row) = [row.path, row.line, row.id, row.message]
 
     # The diagnostics of the files, where one that holds a form the checker
     # does not follow is read as a text that says the same in another form:
@@ -1484,12 +1519,7 @@ module Sigfactory
       texts = drawn.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
       return checked if texts.empty?
 
-      after = project.telling({}, in_place: texts) do
-        again = project.diagnostics(texts.keys).map(&:first)
-        # A file the checker fails on has no refusal left, and shows none gone.
-        texts = texts.except(*project.failed.keys)
-        again
-      end
+      texts, after = read_again(project, texts, checked)
       gone = texts.keys.flat_map { |path| drawn.fetch(path).gone(checked.map(&:first).select { _1.path == path }, after.select { _1.path == path }) }.to_set
       checked.reject { |row, _| gone.include?(row) }
     end
@@ -1510,12 +1540,7 @@ module Sigfactory
       texts = lists.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
       return checked if texts.empty?
 
-      after = project.telling({}, in_place: texts) do
-        again = project.diagnostics(texts.keys).map(&:first)
-        # A file the checker fails on has no refusal left, and shows none gone.
-        texts = texts.except(*project.failed.keys)
-        again
-      end
+      texts, after = read_again(project, texts, checked)
       gone = texts.keys.flat_map { |path| lists.fetch(path).gone(refused.fetch(path), after.select { _1.path == path }) }.to_set
       checked.reject { |row, _| gone.include?(row) }
     end
@@ -1570,12 +1595,7 @@ module Sigfactory
 
       with_reads = @held_with_reads
       project.held_at(with_reads) if with_reads
-      after = project.telling({}, in_place: texts) do
-        again = project.diagnostics(texts.keys).map(&:first)
-        # A file the checker fails on has no refusal left, and shows none gone.
-        texts = texts.except(*project.failed.keys)
-        again
-      end
+      texts, after = read_again(project, texts, checked)
       as_written = @held
       project.held_at(as_written) if as_written
       gone = texts.keys.flat_map { |path| read.fetch(path).gone(checked.map(&:first).select { _1.path == path }, after.select { _1.path == path }) }.to_set
@@ -1611,12 +1631,7 @@ module Sigfactory
       texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
       return checked if texts.empty?
 
-      after = project.telling({}, in_place: texts) do
-        again = project.diagnostics(texts.keys).map(&:first)
-        # A file the checker fails on has no refusal left, and shows none gone.
-        texts = texts.except(*project.failed.keys)
-        again
-      end
+      texts, after = read_again(project, texts, checked)
       gone = texts.keys.flat_map { |path| read.fetch(path).gone(checked.map(&:first).select { _1.path == path }, after.select { _1.path == path }) }.to_set
       checked.reject { |row, _| gone.include?(row) }
     end
@@ -1649,12 +1664,7 @@ module Sigfactory
       texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
       return checked if texts.empty?
 
-      after = project.telling({}, in_place: texts) do
-        again = project.diagnostics(texts.keys).map(&:first)
-        # A file the checker fails on has no refusal left, and shows none gone.
-        texts = texts.except(*project.failed.keys)
-        again
-      end
+      texts, after = read_again(project, texts, checked)
       gone = texts.keys.flat_map { |path| read.fetch(path).gone(refused.fetch(path), after.select { _1.path == path }) }.to_set
       checked.reject { |row, _| gone.include?(row) }
     end
@@ -1686,12 +1696,7 @@ module Sigfactory
       texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
       return checked if texts.empty?
 
-      after = project.telling({}, in_place: texts) do
-        again = project.diagnostics(texts.keys).map(&:first)
-        # A file the checker fails on has no refusal left, and shows none gone.
-        texts = texts.except(*project.failed.keys)
-        again
-      end
+      texts, after = read_again(project, texts, checked)
       gone = texts.keys.flat_map { |path| read.fetch(path).gone(checked.map(&:first).select { _1.path == path }, after.select { _1.path == path }) }.to_set
       checked.reject { |row, _| gone.include?(row) }
     end
@@ -1712,12 +1717,7 @@ module Sigfactory
       texts = ruby_texts(project).slice(*refused.keys).filter_map { |path, text| (wrapped = RakeFiles.wrap(text).first) && [path, wrapped] }.to_h
       return checked if texts.empty?
 
-      after = project.telling({}, in_place: texts) do
-        again = project.diagnostics(texts.keys).map(&:first)
-        # A file the checker fails on has no refusal left, and shows none gone.
-        texts = texts.except(*project.failed.keys)
-        again
-      end
+      texts, after = read_again(project, texts, checked)
       gone = texts.keys.flat_map { |path| RakeFiles.gone(refused.fetch(path), after.select { _1.path == path }) }.to_set
       checked.reject { |row, _| gone.include?(row) }
     end
@@ -1738,12 +1738,7 @@ module Sigfactory
       texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
       return checked if texts.empty?
 
-      after = project.telling({}, in_place: texts) do
-        again = project.diagnostics(texts.keys).map(&:first)
-        # A file the checker fails on has no refusal left, and shows none gone.
-        texts = texts.except(*project.failed.keys)
-        again
-      end
+      texts, after = read_again(project, texts, checked)
       gone = texts.keys.flat_map { |path| read.fetch(path).gone(after.select { _1.path == path }) }.to_set
       checked.reject { |row, _| gone.include?(row) }
     end
@@ -1789,12 +1784,7 @@ module Sigfactory
       end.to_h
       return checked if texts.empty?
 
-      after = project.telling({}, in_place: texts) do
-        again = project.diagnostics(texts.keys).map(&:first)
-        # A file the checker fails on has no refusal left, and shows none gone.
-        texts = texts.except(*project.failed.keys)
-        again
-      end
+      texts, after = read_again(project, texts, checked)
       gone = texts.keys.flat_map { |path| ModuleSelf.gone(refused.fetch(path), after.select { _1.path == path }) }.to_set
       checked.reject { |row, _| gone.include?(row) }
     end
@@ -1831,13 +1821,7 @@ module Sigfactory
       rounds = NILS_BEHIND
       until texts.empty? || rounds.zero?
         rounds -= 1
-        again = project.telling({}, in_place: texts) do
-          found = project.diagnostics(texts.keys).map(&:first)
-          # A file the checker fails on has no refusal left, and shows none
-          # gone.
-          texts = texts.except(*project.failed.keys)
-          found
-        end
+        texts, again = read_again(project, texts, checked)
         texts.each_key { |path| after[path] = again.select { _1.path == path } }
         texts = texts.filter_map { |path, text| (more = TestNils.new(text, after.fetch(path).select { TestNils.may?(_1) }).written) && [path, more] }.to_h
       end
