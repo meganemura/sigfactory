@@ -312,6 +312,9 @@ end
     # class: such a call leaves the name untyped. With no enabled_by,
     # every instance of owner answers, as FactoryBot's definition proxy
     # answers each name it does not define.
+    # where_typed names a typed method, as `Owner#name`, without whose type
+    # the answer has none either: what replaces a method that both reach
+    # takes that method's type away.
     # For a forwarded name, reads names the live attribute reader it needs.
     # forwards_to needs a public method with the given parameters, even when inherited.
     # on_include installs a delegate on the including group, never on the module itself.
@@ -328,8 +331,32 @@ end
       :expands, #: String?
       :by, #: Array[String]
       :untyped, #: String?
-      :overridden_by #: Array[String]
+      :overridden_by, #: Array[String]
+      :where_typed #: String?
     )
+
+    class Answered
+      # @rbs owner: String
+      # @rbs name: String
+      # @rbs type: String
+      # @rbs answered_by: String
+      # @rbs enabled_by: String?
+      # @rbs reads: String?
+      # @rbs forwards_to: String?
+      # @rbs on_include: String?
+      # @rbs required: String?
+      # @rbs expands: String?
+      # @rbs by: Array[String]
+      # @rbs untyped: String?
+      # @rbs overridden_by: Array[String]
+      # @rbs where_typed: String?
+      #: (owner: String, name: String, type: String, answered_by: String, enabled_by: String?, reads: String?, forwards_to: String?, on_include: String?, required: String?, expands: String?, by: Array[String], untyped: String?, overridden_by: Array[String], ?where_typed: String?) -> void
+      def initialize(owner:, name:, type:, answered_by:, enabled_by:, reads:, forwards_to:, on_include:, required:, expands:, by:, untyped:, overridden_by:, where_typed: nil) = super
+
+      # The row dump writes, with where_typed only where there is one.
+      #: () -> Hash[Symbol, untyped]
+      def to_row = where_typed ? to_h : to_h.except(:where_typed)
+    end
 
     # assumed holds what the type takes for granted and cannot show, each
     # as one sentence that `sigfactory assumed` prints for an app where a
@@ -657,7 +684,7 @@ end
     # Each with the keys of its values, as Reflect::EXPANSION_FILLS gives
     # them for the values the app fills.
     CHECKED_EXPANSIONS = { "predicate_matchers" => %w[accessor], "custom_matchers" => %w[accessor], "negated_matchers" => %w[accessor],
-                            "environment_questions" => %w[accessor] }.freeze #: Hash[String, Array[String]]
+                            "environment_questions" => %w[accessor], "text_questions" => %w[accessor] }.freeze #: Hash[String, Array[String]]
 
     # The names of the values the booted app fills the contracts'
     # templates with.
@@ -909,14 +936,38 @@ end
 # @rbs typed: Array[Member]
 # @rbs members: Array[Member]
 #: (Array[Member], Array[Member]) -> Array[[Member, Member]]
-def self.withdrawn(typed, members)
-  kept = typed.to_set(&:method_name)
+def self.withdrawn(typed, members) = fallen(leaning(typed, members), typed.to_set(&:method_name))
+
+# Of members that read through others (leaning), each whose own name is
+# still kept and which reads through one whose name is not, with that one.
+# @rbs leaning: Array[[Member, Array[Member]]]
+# @rbs kept: Set[String]
+#: (Array[[Member, Array[Member]]], Set[String]) -> Array[[Member, Member]]
+def self.fallen(leaning, kept)
+  leaning.filter_map do |member, others|
+    next unless kept.include?(member.method_name)
+
+    lost = others.find { !kept.include?(_1.method_name) } or next
+    [member, lost]
+  end
+end
+
+# The members of typed that read through another shipped member, each with
+# the ones it reads through. It says nothing of which have a type so far,
+# so a caller that drops members in rounds asks for it once: finding it
+# took most of the time of a round.
+# @rbs typed: Array[Member]
+# @rbs members: Array[Member]
+#: (Array[Member], Array[Member]) -> Array[[Member, Array[Member]]]
+def self.leaning(typed, members)
   shipped = members.to_h { [_1.method_name, _1] }
   answering = members.filter_map { (ancestor = _1.answered_by) && [[_1.owner, "#{ancestor}##{_1.name}"], _1] }.to_h
   typed.filter_map do |member|
-    lost = member.by.reject { asked_there?(member, _1) }.filter_map { shipped[_1] || answering[[member.owner, _1]] }
-                    .find { _1.method_name != member.method_name && !kept.include?(_1.method_name) } or next
-    [member, lost]
+    next if member.by.empty?
+
+    named = member.method_name
+    others = member.by.reject { asked_there?(member, _1) }.filter_map { shipped[_1] || answering[[member.owner, _1]] }.reject { _1.method_name == named }
+    [member, others] unless others.empty?
   end
 end
 
@@ -926,6 +977,8 @@ end
     # @rbs method: String
     #: (Member, String) -> bool
     def self.asked_there?(member, method)
+      return false if member.core.empty?
+
       name = method[/(?:::<<self)?#[^#]+\z/].to_s
       called = [member.core, member.by].map { |names| names.count { _1[/(?:::<<self)?#[^#]+\z/] == name } } #: Array[Integer]
       called.first.to_i.positive? && called.last == 1
@@ -960,7 +1013,7 @@ end
     def self.dump(contracts)
       rows = contracts.sort_by(&:name).map do |contract|
         { name: contract.name, premises: contract.premises.map(&:to_h), typed: contract.typed.map(&:to_row), guards: contract.guards.map(&:to_h),
-          answered: contract.answered.map(&:to_h), assumed: contract.assumed, string_ids: contract.string_ids, forwards: contract.forwards, renders: contract.renders,
+          answered: contract.answered.map(&:to_row), assumed: contract.assumed, string_ids: contract.string_ids, forwards: contract.forwards, renders: contract.renders,
           writes: contract.writes, spec_shared: contract.spec_shared, spec_groups: contract.spec_groups, spec_folders: contract.spec_folders, helper_tests: contract.helper_tests, routed_tests: contract.routed_tests }.merge(contract.keeps_self.empty? ? {} : { keeps_self: contract.keeps_self }).merge(contract.raises.empty? ? {} : { raises: contract.raises }).merge(contract.places.empty? ? {} : { places: contract.places.map(&:to_h) })
       end
       "#{JSON.pretty_generate({ sigfactory_contracts: FORMAT, digests: TreeDigest.form_name, contracts: rows })}\n"
@@ -1098,7 +1151,8 @@ end
                            answered_by: string(row["answered_by"], "#{at}.answered_by"), enabled_by: optional(row, "enabled_by", at), reads: optional(row, "reads", at),
                            forwards_to: optional(row, "forwards_to", at), on_include: optional(row, "on_include", at), required: optional(row, "required", at), expands: optional(row, "expands", at),
                            by: list(row["by"], "#{at}.by").map { string(_1, "#{at}.by") }, untyped: optional(row, "untyped", at),
-                           overridden_by: list(row["overridden_by"], "#{at}.overridden_by").map { string(_1, "#{at}.overridden_by") })
+                           overridden_by: list(row["overridden_by"], "#{at}.overridden_by").map { string(_1, "#{at}.overridden_by") },
+                           where_typed: row.key?("where_typed") ? optional(row, "where_typed", at) : nil)
       if (source = entry.on_include)
         unless source.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*#\w+[!?]?\z/) && source.end_with?("##{entry.name}") &&
                !entry.forwards_to && !entry.reads && !entry.enabled_by && !entry.required && !entry.expands && entry.type.end_with?(" -> untyped") && entry.untyped

@@ -184,4 +184,30 @@ class TestedValuesTest < Minitest::Test
     refute price.call("::Hash[::Symbol, (::String | nil)]", "puts list[:a].size if list.key?(:a)\n")
     refute price.call("::Hash[::Symbol, ::String]", "list.delete(:a) && list[:a].size if list.key?(:a)\n")
   end
+
+  # The first part of a split is there where a later one is, and a reader of
+  # a URI gives the same value twice.
+  def test_parts_of_a_split_and_of_an_address
+    good = ["name, value = line.split(\"=\", 2)\n  name.upcase + value if value", "name, _, last = line.split(\"=\")\n  return unless last\n  name.upcase", "uri = URI.parse(line)\n  uri.user ? \"a\" + uri.user : \"\"", "uri = URI(line)\n  uri.query.size if uri.query && uri.host"]
+    bad = ["name, value = line.split(\"=\", 2)\n  name.upcase", "name, value = line.split(\"=\", 2)\n  value.upcase if name", "name, value = line.split(\"=\", 2)\n  name.upcaes if value", "name, value = line.split(\"=\", 2)\n  name = nil if value == \"a\"\n  name.upcase if value",
+           "name, value = line.split(\"=\", 2)\n  value = line\n  name.upcase if value", "uri = URI.parse(line)\n  uri.user ? \"a\" + uri.password : \"\"", "uri = URI.parse(line)\n  if uri.query\n    uri.query = nil\n    uri.query.size\n  end", "uri = URI.parse(line)\n  uri.query.szie if uri.query"]
+    assert_equal (good.size...(good.size + bad.size)).to_a, refused(good + bad)
+  end
+
+  private
+
+  # The places of the bodies that a check refuses, each with a String in line.
+  def refused(bodies)
+    Dir.mktmpdir do |dir|
+      root = File.realpath(dir)
+      defs = bodies.each_with_index.map { |body, at| "def m#{at}(given)\n  line = \"\#{given}\"\n  #{body}\nend\n" }
+      starts = defs.each_with_object([3]) { |text, lines| lines << (lines.last + text.lines.size) }
+      { "labels.gemspec" => "Gem::Specification.new { |s| s.name = %(labels) }", "Steepfile" => "target :lib do\n  signature \"sig\"\n  check \"lib\"\nend\n",
+        "lib/labels.rb" => "require \"uri\"\nclass Labels\n#{defs.join}end\n" }.each { |path, text| Probe.write(root, path, text) }
+      status, out, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, out + err
+      _, out, = Shop.sigfactory(root, "check", "--no-baseline")
+      out.lines.grep(%r{\Alib/labels\.rb.*\[error\]}).map { |row| starts.rindex { _1 <= row[/:(\d+):/, 1].to_i } }.uniq
+    end
+  end
 end

@@ -96,6 +96,12 @@ module Sigfactory
       found.compact.uniq if found.none?(&:nil?)
     end
 
+    # The texts that write the class or module of a method as a call names
+    # it: the ones whose declarations can hold the method.
+    # @rbs name: String
+    #: (String) -> Array[String]
+    def files_of(name) = @files.fetch(name[/\A(.+?)[#.]/, 1].to_s.split("::").last.to_s, []).select { parsed(_1).key?(name) }
+
     # The overloads of a method as a call names it ("::Shop#price",
     # "::Shop.new"), nil where the texts do not settle them.
     # @rbs name: String

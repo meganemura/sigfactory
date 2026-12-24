@@ -374,6 +374,8 @@ module Sigfactory
     # so Rails defines no build_ or create_ method for it. disable_joins
     # says a collection reads its records with a query per step of its
     # through chain, so its queries do not give the association relation.
+    # extended says that a module its proxy extends may do more than add
+    # names that no relation and no model answers.
     class Association < Data
       attr_reader name(): String
 
@@ -403,12 +405,14 @@ module Sigfactory
 
       attr_reader extensions(): Array[String]
 
-      def self.new: (String name, String macro, String? model, String | Array[String] foreign_key, bool optional, bool scoped, bool defaulted, bool held, bool collection, bool inverse_of, bool polymorphic, bool disable_joins, String? ids, Array[String] extensions) -> instance
-                  | (name: String, macro: String, model: String?, foreign_key: String | Array[String], optional: bool, scoped: bool, defaulted: bool, held: bool, collection: bool, inverse_of: bool, polymorphic: bool, disable_joins: bool, ids: String?, extensions: Array[String]) -> instance
+      attr_reader extended(): bool
 
-      def self.members: () -> [ :name, :macro, :model, :foreign_key, :optional, :scoped, :defaulted, :held, :collection, :inverse_of, :polymorphic, :disable_joins, :ids, :extensions ]
+      def self.new: (String name, String macro, String? model, String | Array[String] foreign_key, bool optional, bool scoped, bool defaulted, bool held, bool collection, bool inverse_of, bool polymorphic, bool disable_joins, String? ids, Array[String] extensions, bool extended) -> instance
+                  | (name: String, macro: String, model: String?, foreign_key: String | Array[String], optional: bool, scoped: bool, defaulted: bool, held: bool, collection: bool, inverse_of: bool, polymorphic: bool, disable_joins: bool, ids: String?, extensions: Array[String], extended: bool) -> instance
 
-      def members: () -> [ :name, :macro, :model, :foreign_key, :optional, :scoped, :defaulted, :held, :collection, :inverse_of, :polymorphic, :disable_joins, :ids, :extensions ]
+      def self.members: () -> [ :name, :macro, :model, :foreign_key, :optional, :scoped, :defaulted, :held, :collection, :inverse_of, :polymorphic, :disable_joins, :ids, :extensions, :extended ]
+
+      def members: () -> [ :name, :macro, :model, :foreign_key, :optional, :scoped, :defaulted, :held, :collection, :inverse_of, :polymorphic, :disable_joins, :ids, :extensions, :extended ]
     end
 
     # plural is the class method that returns the mapping.

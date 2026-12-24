@@ -462,6 +462,23 @@ module Sigfactory
       found.uniq.sort
     end
 
+    # The questions a text asks of any value but self, as
+    # `authenticated_by.session?`: a text that inquiry made answers each name
+    # that ends so, whoever asks.
+    # @rbs text: String
+    #: (String) -> Array[String]
+    def self.questions(text)
+      return [] unless text.include?("?")
+
+      found = [] #: Array[String]
+      queue = [Prism.parse(text).value] #: Array[Prism::Node]
+      while (node = queue.pop)
+        found << node.name.to_s if node.is_a?(Prism::CallNode) && node.receiver && node.name.match?(/\A[a-z_]\w*\?\z/)
+        queue.concat(node.compact_child_nodes)
+      end
+      found.uniq.sort
+    end
+
     # @rbs node: Prism::Node?
     #: (Prism::Node?) -> bool
     def self.environment?(node)
@@ -2043,11 +2060,13 @@ module Sigfactory
     # the file that defines the module, so the class's own file never
     # says it. Only the top of the text counts, where a written name is
     # looked up from the top and settles which class it is; a statement
-    # in a body or a block may not run, or may name another class.
+    # in a body or a block may not run, or may name another class. A
+    # `prepend` counts where the caller asks for it.
     # @rbs text: String
-    #: (String) -> Array[[String, String, Reference]]
-    def self.mixed_at_top(text)
-      return [] unless text.include?("include") || text.include?("extend")
+    # @rbs ways: Array[String]
+    #: (String, ?Array[String]) -> Array[[String, String, Reference]]
+    def self.mixed_at_top(text, ways = %w[include extend])
+      return [] unless ways.any? { text.include?(_1) }
 
       result = Prism.parse(text)
       return [] unless result.success?
@@ -2055,10 +2074,10 @@ module Sigfactory
       result.value.statements.body.flat_map do |node| #$ [String, String, Reference]
         next [] unless node.is_a?(Prism::CallNode) && (target = node.receiver && written(node.receiver))
 
-        how, arguments = if %i[include extend].include?(node.name)
+        how, arguments = if ways.include?(node.name.to_s)
                            [node.name.to_s, node.arguments&.arguments || []]
                          elsif %i[send __send__].include?(node.name) && (first = node.arguments&.arguments&.first).is_a?(Prism::SymbolNode) &&
-                               %w[include extend].include?(first.unescaped)
+                               ways.include?(first.unescaped)
                            [first.unescaped, node.arguments&.arguments&.drop(1) || []]
                          end
         next [] unless how && arguments

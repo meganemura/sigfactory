@@ -27,8 +27,9 @@ class OverloadsPropertyTest < Minitest::Test
   end
 
   def call(tc)
+    positionals = tc.draw(integers(min_value: 0, max_value: 3))
     O::Call.new(
-      positionals: tc.draw(integers(min_value: 0, max_value: 3)), splat: tc.draw(booleans),
+      positionals:, loose: tc.draw(integers(min_value: 0, max_value: positionals)), splat: tc.draw(booleans),
       keywords: tc.draw(arrays(sampled_from(NAMES), max_size: 2)).uniq, keyword_splat: tc.draw(booleans), block: tc.draw(booleans)
     )
   end

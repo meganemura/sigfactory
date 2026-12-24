@@ -1213,7 +1213,7 @@ def self.check_scripts = @check_scripts
     # go into a method's name, and a model and a listed class are class
     # names, as is an application.
     EXPANSION_FORMS = {
-      "scope" => /\A[a-z_]\w*\z/, "model" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
+      "attribute" => /\A[a-z_]\w*\z/, "scope" => /\A[a-z_]\w*\z/, "model" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
       "listed" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "singular" => /\A[a-z_]\w*\z/,
       "reader" => /\A[a-z_]\w*\z/, "text" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
       "application" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "accessor" => /\A[a-z_]\w*\z/,
@@ -1221,7 +1221,7 @@ def self.check_scripts = @check_scripts
       "traits" => /\A(?:untyped|\((?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*\))\z/,
       "templates" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
       "partials" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
-      "statement" => %r{\A(?:[a-z_]\w*[?!]?|\*\*|[<>]=?|<<|>>|\[\]|[&|^~+\-*/%])\z}, "element" => /\A[a-z]\w*\z/, "void" => /\A[a-z]\w*\z/, "controller" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "parameters" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "strategy" => /\A[a-z_]\w*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
+      "statement" => %r{\A(?:[a-z_]\w*[?!]?|\*\*|[<>]=?|<<|>>|\[\]|[&|^~+\-*/%])\z}, "element" => /\A[a-z]\w*\z/, "void" => /\A[a-z]\w*\z/, "controller" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "parameters" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "strategy" => /\A[a-z_]\w*\z/, "connection" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
       "routes" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/
     }.freeze #: Hash[String, Regexp]
 
@@ -1239,6 +1239,8 @@ def self.check_scripts = @check_scripts
       "application_routes" => %w[application routes],
       "rails_root" => [], #: Array[String]
       "rails_environment" => [], #: Array[String]
+      "text_inquirer" => [], #: Array[String]
+      "mail_delivery_jobs" => [], #: Array[String]
       "content_sanitizer" => [], #: Array[String]
       "fixture_sets" => %w[accessor model names],
       "unsettled_fixture_sets" => %w[accessor],
@@ -1264,6 +1266,8 @@ def self.check_scripts = @check_scripts
       "whole_responses" => [], #: Array[String]
       "plain_verifiers" => [], #: Array[String]
       "token_models" => %w[model],
+      "password_models" => %w[model],
+      "password_tokens" => %w[attribute model],
       "tag_elements" => %w[element],
       "void_tag_elements" => %w[void],
       "plain_strings" => [], #: Array[String]
@@ -1439,6 +1443,32 @@ def self.check_scripts = @check_scripts
 
         own = Module.instance_method(:instance_methods).bind_call(singleton, false) + Module.instance_method(:private_instance_methods).bind_call(singleton, false)
         own.empty? ? [{}] : [] #: Array[Hash[String, String]]
+      rescue NameError, TypeError
+        [] #: Array[Hash[String, String]]
+      end,
+      # Whether String#inquiry gives an object that has String's own methods
+      # alone, beside the questions that Active Support's class answers: no
+      # module stands between the two, and the class has no public method.
+      "text_inquirer" => lambda do
+        inquirer = ActiveSupport::StringInquirer
+        next [] unless Module.instance_method(:ancestors).bind_call(inquirer).first(2) == [inquirer, String]
+
+        Module.instance_method(:instance_methods).bind_call(inquirer, false).empty? ? [{}] : [] #: Array[Hash[String, String]]
+      rescue NameError
+        [] #: Array[Hash[String, String]]
+      end,
+      # Whether each mailer hands its deliveries to a class of Active Job.
+      # A mailer's delivery_job is a class attribute that any code may set,
+      # and the settings of an environment that did not boot may too, so no
+      # file of the app names it but in a comment.
+      "mail_delivery_jobs" => lambda do
+        next [] unless Object.const_defined?(:ActionMailer) && Object.const_defined?(:ActiveJob)
+
+        base = Object.const_get("ActionMailer::Base")
+        job = Object.const_get("ActiveJob::Base")
+        next [] unless [base, *base.descendants].all? { |mailer| Class === (held = mailer.delivery_job) && held <= job }
+
+        Subclasses.unspelled?(/\b_?delivery_job\b/, comments: false) ? [{}] : [] #: Array[Hash[String, String]]
       rescue NameError, TypeError
         [] #: Array[Hash[String, String]]
       end,
@@ -1633,6 +1663,11 @@ def self.check_scripts = @check_scripts
         none = [] #: Array[Hash[String, String]]
         Signing.definitions? ? EXPANSIONS.fetch("models").call : none
       end,
+      # The models that a password can be asked of (Passwords.models).
+      "password_models" => -> { Passwords.models },
+      # The passwords whose reset a model's token allows, for each model
+      # that has_secure_password gave the finder of one.
+      "password_tokens" => -> { Passwords.tokens },
       # Where some template does not end with the buffer, a render still
       # gives the String body in each controller whose renders reach none
       # of them, with a template named by a literal that holds no `/`
@@ -2658,6 +2693,61 @@ def self.check_scripts = @check_scripts
       end
     end
 
+    # The models with a password, as the booted app answers the finders that
+    # Active Record and has_secure_password give them.
+    module Passwords
+      FINDER = /\Afind_by_(\w+)_reset_token\z/ #: Regexp
+
+      # The models that Active Record's own authenticate_by can find a record
+      # of: each has an attribute that ends in _digest, and none of its
+      # relation classes answers the name itself, so a relation runs the
+      # model's.
+      #: () -> Array[Hash[String, String]]
+      def self.models
+        finders = Object.const_get("ActiveRecord::SecurePassword::ClassMethods") #: untyped
+        held = each_model.select do |model|
+          [*model.attribute_types.keys, *model.attribute_aliases.keys].any? { _1.end_with?("_digest") } &&
+            Object.instance_method(:method).bind_call(model, :authenticate_by).owner.equal?(finders) && forwarded?(model, :authenticate_by)
+        end
+        held.map { { "model" => _1.name } }
+      rescue StandardError
+        [] #: Array[Hash[String, String]]
+      end
+
+      # The names that has_secure_password made a finder by token for, on
+      # each model's own object, where Active Record's own definitions make
+      # and read the tokens.
+      #: () -> Array[Hash[String, String]]
+      def self.tokens
+        none = [] #: Array[Hash[String, String]]
+        return none unless Signing.definitions?
+
+        each_model.flat_map do |model|
+          made = Object.instance_method(:singleton_class).bind_call(model).instance_methods(false).grep(FINDER).sort
+          made.select { forwarded?(model, _1) }.map { { "model" => model.name, "attribute" => _1.to_s[FINDER, 1].to_s } }
+        end
+      rescue StandardError
+        [] #: Array[Hash[String, String]]
+      end
+
+      # Whether each relation class of the model hands the name to the
+      # model. A call may have made the method that does, in a module of
+      # Active Record's.
+      # @rbs model: untyped
+      # @rbs name: Symbol
+      #: (untyped, Symbol) -> bool
+      def self.forwarded?(model, name)
+        generated = Object.const_get("ActiveRecord::Delegation::GeneratedRelationMethods") #: untyped
+        %w[ActiveRecord::Relation ActiveRecord::AssociationRelation ActiveRecord::Associations::CollectionProxy].all? do |base|
+          relation = model.relation_delegate_class(Object.const_get(base))
+          !Reflect.ask(relation, :method_defined?, name) && !Reflect.ask(relation, :private_method_defined?, name) || generated === Reflect.ask(relation, :instance_method, name).owner
+        end
+      end
+
+      #: () -> Array[untyped]
+      def self.each_model = EXPANSIONS.fetch("models").call.map { Object.const_get(_1.fetch("model")) }
+    end
+
     # What the booted app holds of the values that methods of Active Support
     # and Action Text read before they give a String or a list. Each question
     # lists the library's own answer, so whatever a gem or the app puts there
@@ -2826,6 +2916,8 @@ def self.check_scripts = @check_scripts
     # the booted app holds none, and no text of the app or its tests may
     # make one later.
     module Subclasses
+      # @rbs self.@texts: Hash[String, Array[String]]?
+
       # @rbs name: String
       # @rbs but: Array[String]
       # @rbs values: bool
@@ -2850,21 +2942,74 @@ def self.check_scripts = @check_scripts
       end
 
       # Whether no text of the app holds what the pattern matches.
+      # With comments false, a comment may hold it.
       # @rbs pattern: Regexp
-      #: (Regexp) -> bool
-      def self.unspelled?(pattern)
+      # @rbs comments: bool
+      #: (Regexp, ?comments: bool) -> bool
+      def self.unspelled?(pattern, comments: true)
         return false unless defined?(Rails.root)
 
-        texts.none? { _1.b.match?(pattern) }
+        texts.none? { |text| text.b.match?(pattern) && (comments || code(text).b.match?(pattern)) }
       rescue StandardError
         false
       end
 
-      # The app's Ruby texts.
+      # The text with its comments left out, or as it is where it does not
+      # parse.
+      # @rbs text: String
+      #: (String) -> String
+      def self.code(text)
+        require "prism"
+        parsed = Prism.parse(text)
+        return text unless parsed.success?
+
+        kept = text.b
+        parsed.comments.reverse_each { kept[_1.location.start_offset...(_1.location.end_offset)] = "" }
+        kept
+      end
+
+      # The folders at the top of an app that hold no code of its own: what
+      # tools write, and the gems it carries.
+      NOT_OWN = %w[tmp log storage public coverage vendor sig].freeze #: Array[String]
+
+      # The app's Ruby texts: every Ruby file under its root, in packs/ and
+      # script/ as in app/, since any of them may be autoloaded or loaded.
       #: () -> Array[String]
       def self.texts
         root = Rails.root.to_s #: String
-        Dir.glob("{app,lib,config,db,test,spec}/**/*.{rb,rake}", base: root).map { File.read(File.join(root, _1), encoding: "UTF-8") }
+        read = (@texts ||= {}) #: Hash[String, Array[String]]
+        read[root] ||= ruby_files(root).map { File.read(_1, encoding: "UTF-8") }
+      end
+
+      # @rbs root: String
+      #: (String) -> Array[String]
+      def self.ruby_files(root)
+        found = [] #: Array[String]
+        seen = Set.new #: Set[String]
+        folders = [root] #: Array[String]
+        while (folder = folders.shift)
+          next unless seen.add?(File.realpath(folder))
+
+          Dir.children(folder).sort.each do |name|
+            next if name.start_with?(".") || name == "node_modules" || (folder == root && NOT_OWN.include?(name))
+
+            path = File.join(folder, name)
+            if File.directory?(path) then folders << path
+            elsif File.file?(path) && ruby_file?(path) then found << path
+            end
+          end
+        end
+        found
+      end
+
+      # Whether Ruby reads the file: by its ending, by the name a tool
+      # reads it under, or by its first line.
+      # @rbs path: String
+      #: (String) -> bool
+      def self.ruby_file?(path)
+        return true if %w[.rb .rake .ru].include?(File.extname(path)) || File.basename(path) == "Rakefile"
+
+        File.extname(path).empty? && File.binread(path, 100).to_s.match?(/\A#!.*ruby/n)
       end
 
       # Whether a text may make a subclass of one of the classes: one is
@@ -3041,6 +3186,46 @@ def self.check_scripts = @check_scripts
       end
     end
 
+    # Whether every connection of the app is of one adapter class.
+    module Connections
+      # The adapter classes of Active Record's own, by the gem whose
+      # version each one's file asks Bundler for before it defines the
+      # class.
+      DRIVERS = {
+        "sqlite3" => "ActiveRecord::ConnectionAdapters::SQLite3Adapter", "pg" => "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter",
+        "mysql2" => "ActiveRecord::ConnectionAdapters::Mysql2Adapter", "trilogy" => "ActiveRecord::ConnectionAdapters::TrilogyAdapter"
+      }.freeze #: Hash[String, String]
+
+      # Whether no configuration at all can give a connection of another
+      # class. Active Record finds the class by a name in its table of
+      # adapters (ConnectionAdapters.resolve), and the file of each of its
+      # own first asks Bundler for the driver's gem, which refuses one the
+      # lock does not hold. So the lock holds the one driver, the table
+      # names no class but Active Record's own and this one, and neither
+      # the app nor a gem built on Active Record adds to it later. A gem
+      # built on it that this process did not load is not there to be read.
+      # @rbs adapter: String
+      # @rbs texts: Array[String]
+      #: (String, Array[String]) -> bool
+      def self.only_driver?(adapter, texts)
+        return false unless Object.const_defined?(:Bundler)
+        return false if texts.any? { _1.include?("ConnectionAdapters") && _1.match?(/register|@adapters|\\[xu0-7]/) }
+
+        locked = Object.const_get(:Bundler).locked_gems&.specs.to_a.to_h { |spec| [spec.name.to_s, spec.dependencies.map(&:name)] } #: Hash[String, Array[String]]
+        return false unless DRIVERS.slice(*locked.keys).values == [adapter]
+
+        table = Object.const_get("ActiveRecord::ConnectionAdapters").instance_variable_get(:@adapters) #: untyped
+        return false unless table.is_a?(Hash) && table.values.all? { |given| [adapter, *DRIVERS.values].include?(Array(given).first) }
+
+        locked.all? do |gem, needs|
+          next true if %w[activerecord rails].include?(gem) || !needs.intersect?(%w[activerecord rails])
+
+          spec = Gem.loaded_specs[gem] or next false
+          Dir.glob("**/*.rb", base: spec.full_gem_path).none? { File.binread(File.join(spec.full_gem_path, _1)).match?(/ConnectionAdapters(?:\.|::)register|connection_adapters\/\w+_adapter\b/) }
+        end
+      end
+    end
+
     # What a migration's connection is, where the booted app settles it.
     # A migration answers a name it does not define through method_missing,
     # which sends it to the execution strategy, and Rails's own strategy
@@ -3109,7 +3294,7 @@ def self.check_scripts = @check_scripts
         held = adapter #: untyped
         own = held.respond_to?(:migration_strategy) ? held.migration_strategy : nil
         return nil unless (own || active_record.migration_strategy).equal?(Object.const_get("ActiveRecord::Migration::DefaultStrategy"))
-        return nil unless plain_behavior?(adapter)
+        return nil unless plain_behavior?(adapter) && Connections.only_driver?(Module.instance_method(:name).bind_call(adapter), Subclasses.texts)
 
         adapter
       rescue StandardError, ScriptError
@@ -3489,7 +3674,7 @@ def self.check_scripts = @check_scripts
     # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
     #: (Hash[String, Array[Hash[String, String]]]?) -> Array[String]
     def self.expanded_classes(expansions)
-      (expansions || {}).values.flatten.flat_map { _1.values_at("application", "definition", "table", "routes").compact }.uniq - [APPLICATION_OBJECT]
+      (expansions || {}).values.flatten.flat_map { _1.values_at("application", "definition", "table", "routes", "connection").compact }.uniq - [APPLICATION_OBJECT]
     end
 
     # The class each `Path[number]` the checked code writes gives, as an
@@ -6032,6 +6217,11 @@ def self.check_scripts = @check_scripts
       default = default_scope_reason(klass, root, shown, texts)
       alone = default && default_scope_reason(klass, root, shown, texts, grouping: true).nil?
       entries << { subject: "grouped relation", reason: "its default scope is not shown to give a relation of whole records that nothing groups (#{default}), so it may be grouped or select columns, and minimum, maximum, count, and size on the model, its relation, and its associations stay untyped#{ScopeBodies::GROUPS_ALONE if alone}", fix: nil } if default
+      # A relation that a file changes in place with extending! may answer
+      # with any module's methods, whichever model it is of.
+      if entries.empty? && !Subclasses.unspelled?(/\bextending(?:!|_values\b)/)
+        entries << { subject: "grouped relation", reason: "a file of the app names extending!, which gives a relation the methods of a module in place, so any relation may answer with another method", fix: nil }
+      end
       extending = false
       found = models.flat_map do |model|
         model.reflect_on_all_associations.filter_map do |reflection|
@@ -6484,7 +6674,8 @@ def self.check_scripts = @check_scripts
         # DisableJoinsAssociationRelation, never the association relation.
         disable_joins: collection && reflection.options[:disable_joins] ? true : false,
         ids: collection ? "#{name.singularize}_ids" : nil,
-        extensions: extensions(reflection, untyped)
+        extensions: extensions(reflection, untyped),
+        extended: reflection.extensions.any? { !adds_names?(_1, models) }
       }
     end
 
@@ -6514,6 +6705,25 @@ def self.check_scripts = @check_scripts
 
         untyped << { subject: "association #{reflection.name}", reason: "it extends a module with no name, so its proxy answers none of that module's methods", fix: "name the module with a constant" }
         nil
+      end
+    end
+
+    # Whether the module that a proxy extends does nothing but add names:
+    # no relation and no model answers one of them, no module stands behind
+    # it, and nothing on the module itself runs as it extends an object. A
+    # merge copies the module to the other relation, which then answers
+    # each of its own names as before.
+    # @rbs mod: untyped
+    # @rbs models: Array[untyped]
+    #: (untyped, Array[untyped]) -> bool
+    def self.adds_names?(mod, models)
+      own = Object.instance_method(:singleton_class).bind_call(mod) #: untyped
+      return false unless ancestors_of(mod) == [mod] && %i[extended extend_object].all? { ask(own, :instance_method, _1).owner == Module }
+
+      relations = %w[ActiveRecord::Relation ActiveRecord::AssociationRelation ActiveRecord::Associations::CollectionProxy].map { Object.const_get(_1) }
+      answering = relations + models.map { Object.instance_method(:singleton_class).bind_call(_1) }
+      (ask(mod, :instance_methods) + ask(mod, :private_instance_methods)).none? do |name|
+        answering.any? { ask(_1, :method_defined?, name) || ask(_1, :private_method_defined?, name) }
       end
     end
 

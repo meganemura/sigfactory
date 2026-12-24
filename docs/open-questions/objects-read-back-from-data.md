@@ -37,6 +37,12 @@ None of the four target applications calls `Marshal.load`. The size of such a li
 - with that line: 0 have a type.
 - without it: 73 have a type (49 before the rule of [which objects a write can land on](../research/2026-12/23-variable-writes.md)).
 
+Measured again on 2026-12-24 (main d3a343b3, every finished form on), by two full runs that differ in that line only, over all 229 variables of the application:
+
+- the line alone holds 90 variables. The other 139 stay untyped without it, 122 of them because the value written has no type.
+- in all, 100 places gain a type and 3 lose one: 911 to 1,008 of 1,621 places, which is 2.1 points of the 4,702 places of the four applications.
+- the check prints 15 more lines and 3 fewer. Read by hand and not run, 4 of the 15 look right and 11 false.
+
 Campfire, Writebook, and CodeTriage have no such line.
 
 ## What was tried
@@ -49,8 +55,22 @@ A load may build an object of a library's class too, and some of those call a me
 Active Support's deprecation proxy does `@instance.__send__(@method)`, and the loader fills both variables from the file.
 No such file has been seen, and nothing in the code excludes one.
 
+## Decision of 2026-12-24
+
+No sound rule was found for the line as it stands, so the variables stay `untyped` and nothing was built.
+Each rule that was tried fails on a small program or on a reading of the source:
+
+- "only `[]` is called on the value": a loaded object of a class of the application answers `[]` with a method that reads its variable. Lobsters has two such classes.
+- "nothing is called on it": Psych calls `hash` on a loaded object that is a key.
+- "it only goes into a text or a query": `to_s` of the loaded object runs.
+- "only some classes can be built": `load_stream` builds with no list of classes.
+- "the task runs in a process of its own": the types speak of the same classes there, and the specs load the Rake file.
+
+The places can move in two ways that are not sigfactory's: the application changes the line, or the goals say that loaded data does not count.
+The trial also found that the guard is not whole: [a loaded record breaks the type of a column too](records-read-back-from-data.md).
+
 ## What would settle it
 
-- Which classes a load can build. The file behind that line, `dump.yml`, is written by another task of the same Rake file, from plain hashes of columns. A rule that follows a file from the code that writes it to the code that loads it would show that no object is in it, as long as nothing else writes the file.
+- Which classes a load can build. The file behind that line, `dump.yml`, is written by another task of the same Rake file. It does not hold plain hashes of columns alone, as this page said before: run with one user in the database, the task writes `ActiveSupport::TimeWithZone`, `ActiveSupport::TimeZone`, and `User::SettingsHash`. So `YAML.safe_load_stream(file)` with no list of classes raises on the application's own file, and the load needs `permitted_classes:` with those classes and `aliases: true`. A rule that follows a file from the code that writes it to the code that loads it would have to show which classes are in it, as long as nothing else writes the file.
 - Two counterexamples show that a premise on the variables alone is not enough. A loaded object may be of any class, so a value read from it can answer `to_s` or `[]` with a method of the app's that expects another state. A type of a method's result that stands on such a variable falls with it.
 - Or a decision on the goals: whether a type speaks of data that comes from outside the code.

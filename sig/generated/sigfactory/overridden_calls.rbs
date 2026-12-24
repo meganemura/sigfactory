@@ -23,8 +23,9 @@ module Sigfactory
     INTERFACE_TYPE: Regexp
 
     # An interface of what the view of a helper answers, as
-    # `::RoomsHelper::_View#drop_actions`. sigfactory writes each of its
-    # methods with an untyped result, so no type stands on such a call.
+    # `::RoomsHelper::_View#drop_actions`. The type of each of its methods
+    # holds what every body gives that may answer (Writer#views_answering), so
+    # another one behind the call takes no type away.
     VIEW: Regexp
 
     # A text without one of these words opens no example group.

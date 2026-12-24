@@ -50,8 +50,16 @@ module Sigfactory
     HASHED = %w[ActiveModel::AttributeMethods ActiveModel::Dirty].freeze #: Array[String]
     DECLARED = "ActiveModel::Attributes" #: String
 
+    # An integration test hands the public methods of its session on, as in
+    # `host! "shop.example"`.
+    INTEGRATION = "ActionDispatch::IntegrationTest" #: String
+    SESSION = %w[
+      accept accept= body controller cookies headers host host! host= https! https? path process redirect? remote_addr remote_addr= request request_count
+      request_count= response status status_message url_options
+    ].freeze #: Array[String]
+
     # The classes and modules of libraries that say something here.
-    LIBRARY = [*DELEGATORS, *HASHED, DECLARED].freeze #: Array[String]
+    LIBRARY = [*DELEGATORS, *HASHED, DECLARED, INTEGRATION].freeze #: Array[String]
 
     # What a class or a module says of itself: its superclass and mixins by
     # every name each may stand for, and whether it takes any name, on its
@@ -144,8 +152,16 @@ module Sigfactory
     #: (String, String) -> bool
     def any?(member, name)
       sides(member).any? do |owner, singleton|
-        takes?(owner, singleton) || (!singleton && ((name.end_with?("=") && SETTINGS.include?(owner)) || (name.end_with?("?") && INQUIRERS.include?(owner))))
+        takes?(owner, singleton) || (!singleton && ((name.end_with?("=") && SETTINGS.include?(owner)) || (name.end_with?("?") && INQUIRERS.include?(owner)) || (SESSION.include?(name) && integration?(owner))))
       end
+    end
+
+    # Whether the class is an integration test, or descends from one.
+    # @rbs name: String
+    # @rbs seen: Array[String]
+    #: (String, ?Array[String]) -> bool
+    def integration?(name, seen = [])
+      name == INTEGRATION || (!seen.include?(name) && !!side(name)&.supers&.any? { integration?(_1, seen + [name]) })
     end
 
     # The classes a member of a type names, each with whether the value is

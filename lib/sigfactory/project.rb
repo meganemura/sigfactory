@@ -19,6 +19,7 @@ require_relative "nil_reads"
 require_relative "filled_parameters"
 require_relative "other_overloads"
 require_relative "checker/overloads"
+require_relative "checker/nil_arguments"
 require_relative "signatures"
 require_relative "checker/steepfile"
 require_relative "default_values"
@@ -2512,6 +2513,9 @@ module Sigfactory
         nil
       end
       kind = CALL_KINDS.fetch(call.class.name.to_s, "unknown")
+      # Such a call reached its method, so what may stand in the method's
+      # place counts for it as for a call the checker took.
+      kind = "typed" if kind == "error" && nil_refused?(holder, call, typing)
       reached = kind == "typed" ? Parameters.answered(call.method_decls.map { _1.method_name.to_s }.uniq.sort, node.children[1].to_s, call.receiver_type.to_s) : [] #: Array[String]
       receiver = node.children[0]
       arguments = [] #: Array[[String, String]]
@@ -3530,9 +3534,32 @@ module Sigfactory
       # Whoever answers the name, the value has the type (untyped_answers).
       return false if kind == "untyped" && @untyped_answers.key?(call.method_name.to_s)
 
+      return false if kind == "error" && nil_refused?(node, call, typing)
+
       %w[error no_method untyped].include?(kind)
     rescue Steep::Typing::UnknownNodeError
       true
+    end
+
+    # Whether a refused call still gives what its method declares
+    # (NilArguments).
+    # @rbs node: untyped
+    # @rbs call: untyped
+    # @rbs typing: untyped
+    #: (untyped, untyped, untyped) -> bool
+    def nil_refused?(node, call, typing)
+      return false if call.errors.empty? || call.method_decls.empty?
+      return false unless call.errors.all? { _1.class.name == "Steep::Diagnostic::Ruby::ArgumentTypeMismatch" && NilArguments.plain?(_1.actual.to_s) }
+
+      block = %i[block numblock itblock].include?(node.type)
+      send = block ? node.children[0] : node
+      return false unless %i[send csend].include?(send.type)
+
+      shape = call_shape(send.children.drop(2), block, typing)
+      call.method_decls.all? do |decl|
+        member = decl.method_def.member
+        NilArguments.rubys?(member.location&.buffer&.name.to_s) && NilArguments.settled?(member.name.to_s, overloads_of(member, decl.method_name), [shape])
+      end
     end
 
     # The type Steep gives the value of a body. Steep types `@x ||= value`

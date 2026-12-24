@@ -60,6 +60,18 @@ class DeclarationsTest < Minitest::Test
     declarations
   end
 
+  # Some readers empty the list they get as they read it.
+  def test_the_kept_declarations_of_a_text_are_each_callers_own_list
+    text = "class Crate\nend\nclass Lid\nend\n"
+    first = Sigfactory::Declarations.kept("sig/crate.rbs", text)
+    names = first.map { _1.name.to_s }
+    first.clear
+    again = Sigfactory::Declarations.kept("sig/crate.rbs", text)
+    assert_equal %w[Crate Lid], names
+    assert_equal names, again.map { _1.name.to_s }
+    assert_equal ["Lid"], Sigfactory::Declarations.kept("sig/crate.rbs", "class Lid\nend\n").map { _1.name.to_s }
+  end
+
   def test_the_cache_holds_what_the_loaders_read
     Shop.require!(self)
     Dir.mktmpdir do |dir|

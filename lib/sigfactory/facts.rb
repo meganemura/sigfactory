@@ -250,6 +250,8 @@ module Sigfactory
     # so Rails defines no build_ or create_ method for it. disable_joins
     # says a collection reads its records with a query per step of its
     # through chain, so its queries do not give the association relation.
+    # extended says that a module its proxy extends may do more than add
+    # names that no relation and no model answers.
     Association = Data.define(
       :name, #: String
       :macro, #: String
@@ -264,7 +266,8 @@ module Sigfactory
       :polymorphic, #: bool
       :disable_joins, #: bool
       :ids, #: String?
-      :extensions #: Array[String]
+      :extensions, #: Array[String]
+      :extended #: bool
     )
 
     # plural is the class method that returns the mapping.
@@ -491,7 +494,7 @@ module Sigfactory
     # class are class names, as is an application. A value holds the keys
     # of its expansion.
     EXPANSION_KEYS = {
-      "scope" => /\A[a-z_]\w*\z/, "model" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
+      "attribute" => /\A[a-z_]\w*\z/, "scope" => /\A[a-z_]\w*\z/, "model" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
       "listed" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "singular" => /\A[a-z_]\w*\z/,
       "reader" => /\A[a-z_]\w*\z/, "text" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
       "application" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "accessor" => /\A[a-z_]\w*\z/,
@@ -1779,7 +1782,8 @@ end
           polymorphic: boolean("polymorphic"),
           disable_joins: boolean("disable_joins"),
           ids: optional("ids", String),
-          extensions: each("extensions") { _1.as(String) }
+          extensions: each("extensions") { _1.as(String) },
+          extended: boolean("extended")
         )
       end
 
