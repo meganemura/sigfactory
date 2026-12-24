@@ -84,6 +84,27 @@ class ViewVariablesTest < Minitest::Test
     assert_equal ["::Parcel", nil], found.fetch([VIEW, "@parcel"])
   end
 
+  # A render that may come early gives nil, and the types of the controllers
+  # that may run the page, not of every controller of the app.
+  def test_an_early_render_takes_the_types_of_the_controllers_that_may_run_the_page
+    text = PARCELS.sub("  def show\n", "  def show\n    return unless params[:id]\n")
+    crates = "class CratesController < ApplicationController\n  def index = @parcel = 1\nend\n"
+    other = Sigfactory::Facts::Controller.new(name: "::CratesController", actions: %w[index], callbacks: [], defined: {})
+    typed = lambda do |crate, *pages|
+      decision = Sigfactory::ViewVariables::Decision.new({ "app/controllers/parcels_controller.rb" => text, "app/controllers/crates_controller.rb" => crate },
+                                                         facts([controller(text, %w[show index edit update]), other]), pages)
+      decision.variables([row("::Parcel"), row("::Integer", owner: "::CratesController")], []).to_h { [_1.owner, _1.type] }.fetch(VIEW)
+    end
+    page = template("app/views/parcels/show.html.erb", "@parcel.weight\n")
+
+    assert_equal "::Parcel | nil", typed.(crates, page)
+    assert_equal "::Integer | ::Parcel | nil", typed.(crates.sub("= @parcel = 1", "= render(\"parcels/show\")"), page)
+    assert_equal "::Integer | ::Parcel | nil", typed.(crates.sub("= @parcel = 1", "= render(params[:page])"), page)
+    row = template("app/views/parcels/_row.html.erb", "@parcel.weight\n", rendered_by: ["::ParcelsController"])
+    assert_equal "::Parcel | nil", typed.(crates, row)
+    assert_equal "::Integer | ::Parcel | nil", typed.(crates, row.with(rendered_by: nil))
+  end
+
   def test_a_before_action_and_a_render_after_a_write_both_count
     found = decide([template("app/views/parcels/edit.html.erb", "@parcel.weight\n")])
 

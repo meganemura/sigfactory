@@ -363,6 +363,18 @@ module Sigfactory
       # : (Facts::Template, Set[String]) -> Array[String]
       def read_may_run: (Facts::Template, Set[String]) -> Array[String]
 
+      # A template renders another in its own view.
+      # @rbs path: String
+      # @rbs seen: Set[String]
+      # : (String, Set[String]) -> Array[String]
+      def views_of: (String, Set[String]) -> Array[String]
+
+      # The controllers whose objects run code of a class, all of them where
+      # it is none of theirs.
+      # @rbs owner: String?
+      # : (String?) -> Array[String]
+      def running_views: (String?) -> Array[String]
+
       # What may write the variable on a controller that has no row for it,
       # or nil where nothing does, so that a read gives nil: a write of the
       # texts that lands on it, a signature's declaration, or a library's

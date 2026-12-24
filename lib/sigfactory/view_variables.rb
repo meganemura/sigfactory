@@ -681,23 +681,44 @@ module Sigfactory
 
         if partial?(template)
           renderers = template.rendered_by || []
-          pages = renderers.map { @by_path[_1] }
-          return @controllers.keys if pages.empty? || pages.include?(nil)
+          return @controllers.keys if renderers.empty?
 
-          return pages.compact.flat_map { read_may_run(_1, seen) }.uniq
+          return renderers.flat_map { |one| one.start_with?("::") ? running_views(one) : views_of(one, seen) }.uniq
         end
         owner = template.owners.first
         return @controllers.keys unless owner && template.owners.size == 1 && @controllers.key?(owner) && template.path.start_with?(VIEWS)
 
         full = template.path.delete_prefix(VIEWS).sub(/\.[^\/]*\z/, "")
-        return @controllers.keys if full.match?(LAYOUT)
+        return @controllers.keys.select { mailer?(_1) == mailer?(owner) } if full.match?(LAYOUT)
 
         family = family(owner)
         action = File.basename(full)
-        owners = [owner, *@sites.select { renders?(_1, full, action, family) || _1.target.kind == :unknown }.map(&:owner)]
-        return @controllers.keys unless owners.all? { @controllers.key?(_1.to_s) }
+        others = @sites.select do |site|
+          next true if renders?(site, full, action, family)
 
-        owners.uniq.flat_map { family(_1.to_s).to_a }.uniq.select { @controllers.key?(_1) }
+          # One far away may name the page in full.
+          site.target.kind == :unknown && (helper_targets(site)&.any? { |one| page_target?(one, full, action) } != false)
+        end
+        (running_views(owner) + others.flat_map { |site| @by_path.key?(site.path) ? views_of(site.path, seen) : running_views(site.owner) }).uniq
+      end
+
+      # A template renders another in its own view.
+      # @rbs path: String
+      # @rbs seen: Set[String]
+      #: (String, Set[String]) -> Array[String]
+      def views_of(path, seen)
+        template = @by_path[path] or return @controllers.keys
+        read_may_run(template, seen)
+      end
+
+      # The controllers whose objects run code of a class, all of them where
+      # it is none of theirs.
+      # @rbs owner: String?
+      #: (String?) -> Array[String]
+      def running_views(owner)
+        return @controllers.keys unless owner && @controllers.key?(owner)
+
+        family(owner).select { @controllers.key?(_1) }.to_a
       end
 
       # What may write the variable on a controller that has no row for it,
