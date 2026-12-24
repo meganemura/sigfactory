@@ -42,11 +42,7 @@ class ModulePathsTest < Minitest::Test
     patched = hierarchy(parents: { "Parcel" => nil }, mixins: { "Parcel" => ["Signed"] })
     patched = patched.with(hosts: patched.hosts.merge("Signed" => [*patched.hosts.fetch("Signed"), "Library::Controller"]))
     refute R.one_path?(patched, "Signed")
-  end
-
-  # No signature says so, and Placed.settle takes in what may write there.
-  def test_a_mixin_that_only_a_text_says_is_no_path
-    assert R.one_path?(hierarchy(parents: { "Parcel" => nil }, mixins: { "Parcel" => ["Signed"] }, open: Set["Signed"]), "Signed")
+    refute R.one_path?(hierarchy(parents: { "Parcel" => nil }, mixins: { "Parcel" => ["Signed"] }, open: Set["Signed"]), "Signed")
   end
 
   def test_a_module_a_view_mixes_in_keeps_one_host
