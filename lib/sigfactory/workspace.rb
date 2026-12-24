@@ -5406,12 +5406,18 @@ module Sigfactory
       bare = mixed.to_set { _1&.delete_prefix("::") }
       # The reader takes a second or two, so it waits until a def is asked for.
       reader = nil #: VoidResults?
-      related = meeting(writer)
+      meeting = meeting(writer)
+      handing = texts.values.flat_map { WrittenFirst.handing(_1) }.uniq
+      # A bare call in a class that hands its calls on may reach a controller.
+      related = lambda do |one, other|
+        meeting.call(one, other) || (!one.nil? && !facts.controllers.any? { _1.name == one } && handing.any? { |name| name.nil? || name == one || writer.holds?(one.delete_prefix("::"), name.delete_prefix("::")) })
+      end #: ^(String?, String) -> bool
       WrittenFirst.new(code, Assigned.run(texts).merge(others), facts.controllers, hierarchy,
         runs: ->(owner, other) { bare.include?(nil) || bare.include?(other.delete_prefix("::")) || writer.holds?(owner.delete_prefix("::"), other.delete_prefix("::")) },
         hidden: ->(owner, name) { hidden.include?([owner, name]) },
         library: ->(owner, name) { writer.library_above?(owner.delete_prefix("::"), false, name) },
         replaced:,
+        loaded: ->(path) { facts.inputs.autoloaded?(path) && !facts.unloaded.include?(path) },
         callers: lambda do |controller, row, private|
           asks = (reader ||= void_reader(texts, writer, facts, {})) #: VoidResults
           asked = VoidResults::Asked.new(owner: controller.name, name: row.name.to_s, singleton: false, places: [[row.path, row.line]], hidden: private, action: true, through: VoidResults::RUNS_ACTION, arounds: [])

@@ -115,6 +115,24 @@ class WrittenFirstTest < Minitest::Test
     assert_nil reason("app/controllers/concerns/order_scoped.rb" => SCOPED.sub("@order = Order.find(params[:order_id])", "params[:all] ? redirect_to(\"/\") : (@order = Order.first)")), "one that ends the request instead"
   end
 
+  # The booted app says what a macro did in a body that it loaded, and
+  # nothing of a class made later or of a file loaded later.
+  def test_a_macro_that_the_boot_did_not_run
+    skip = "skip_before_action :set_order"
+    { "app/models/more.rb" => ["class More\n  def self.small = Class.new(ParcelsController) { #{skip} }\nend\n", "class More\n  SMALL = -> { Class.new(ParcelsController) { #{skip} } }\nend\n",
+                               "class More\n  def run = ParcelsController._process_action_callbacks = nil\nend\n", "class More\n  def run = ParcelsController.__callbacks = {}\nend\n", "class More\n  def run = ParcelsController.__callbacks ||= {}\nend\n"],
+      "lib/late.rb" => ["class ParcelsController\n  #{skip}\nend\n", "ParcelsController.class_eval { #{skip} }\n"] }.each do |path, texts|
+      texts.each { refute_nil reason(path => _1), _1 }
+    end
+    ["class OtherController < ApplicationController\n  #{skip}\nend\n", "class OtherController < ApplicationController\n  with_options(only: :a) { #{skip} }\nend\n", "module Other\n  included { #{skip} }\nend\n"].each { assert_nil reason("app/controllers/other_controller.rb" => _1), _1 }
+    assert_nil reason("test/more_test.rb" => "class MoreTest\n  one = Class.new(ParcelsController) { #{skip} }\nend\n")
+  end
+
+  def test_the_classes_that_hand_a_call_on
+    { "class A < SimpleDelegator\nend" => ["::A"], "module B\n  class A < DelegateClass(C)\n  end\nend" => ["::B::A"], "class A\n  delegate_missing_to :b\nend" => ["::A"], "A = DelegateClass(B)" => [nil], "D = SimpleDelegator" => [nil], "class A < B\nend" => [] }
+      .each { |text, names| assert_equal names, Sigfactory::WrittenFirst.handing(text), text }
+  end
+
   def test_a_def_that_other_code_may_replace_writes_nothing
     line = SCOPED.lines.index { _1.include?("def set_order") } + 1
     refute_nil reason(replaced: Set[["app/controllers/concerns/order_scoped.rb", line]])
@@ -132,7 +150,7 @@ class WrittenFirstTest < Minitest::Test
     reader = Sigfactory::VoidResults.new(texts, {}, [], ->(owner, above) { owner.end_with?("Controller", "Scoped") && above == Sigfactory::VoidResults::ACTION })
     related = ->(one, other) { one.nil? || held.values.any? { _1.include?(one) && _1.include?(other) } }
     Sigfactory::WrittenFirst.new(code, texts, [controller], hierarchy,
-      runs: ->(owner, other) { held.fetch(owner).include?(other) }, hidden: ->(_, name) { PRIVATE.include?(name) }, library: ->(_, _) { false }, replaced:,
+      runs: ->(owner, other) { held.fetch(owner).include?(other) }, hidden: ->(_, name) { PRIVATE.include?(name) }, library: ->(_, _) { false }, replaced:, loaded: ->(path) { path.start_with?("app/") },
       callers: lambda do |on, row, hidden|
         asked = Sigfactory::VoidResults::Asked.new(owner: on.name, name: row.name.to_s, singleton: false, places: [[row.path, row.line]], hidden:, action: true, through: Sigfactory::VoidResults::RUNS_ACTION, arounds: [])
         reader.callers(asked, related)&.map { [_1.path, _1.line] }

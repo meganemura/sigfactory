@@ -49,9 +49,15 @@ module Sigfactory
     DISPATCH = %i[method_for_action _find_action_name send_action run_callbacks action_name].freeze #: Array[Symbol]
     # The names that change the callbacks of a controller, or run an action
     # without them, wherever a text calls or spells one.
-    CHANGES = %w[send_action action_name= remove_instance_variable reset_callbacks __callbacks _process_action_callbacks _run_process_action_callbacks].to_set.freeze #: Set[String]
+    CHANGES = %w[send_action action_name= remove_instance_variable reset_callbacks __callbacks _process_action_callbacks _run_process_action_callbacks
+                 __callbacks= _process_action_callbacks= set_callbacks __update_callbacks].to_set.freeze #: Set[String]
     # The calls whose block a file under config/ runs while the app boots.
     BOOT = %i[to_prepare on_load after_initialize configure class_eval each].freeze #: Array[Symbol]
+    # The calls in the body of a class or a module whose block runs there and
+    # then, or when a class takes the module, on that same class.
+    THERE = %i[included prepended class_methods concerning with_options].freeze #: Array[Symbol]
+    # The tests, whose own classes no text of the app holds.
+    TESTS = %r{\A(?:test|spec)/} #: Regexp
     # The files whose top level runs on a mapper of routes, a schema, or an
     # inflector, so that a name there is one of a path, a table, or a word.
     APART = %r{\A(?:config/routes(?:\.rb\z|/)|config/initializers/inflections\.rb\z|db/)} #: Regexp
@@ -83,10 +89,42 @@ module Sigfactory
       :line #: Integer
     )
 
+    # The classes and modules whose objects hand a call that they do not
+    # define on to another object, by the names that Ruby and Active Support
+    # give such a class, nil for one that the text does not name. A
+    # `method_missing` of the app's sends a name that it computes, which the
+    # callers count wherever it stands.
+    # @rbs text: String
+    #: (String) -> Array[String?]
+    def self.handing(text)
+      return [] unless text.match?(/\b(?:DelegateClass|(?:Simple)?Delegator|delegate_missing_to)\b/)
+
+      found = [] #: Array[String?]
+      queue = [[Prism.parse(text).value, nil]] #: Array[[Prism::Node, String?]]
+      while (pair = queue.shift)
+        node, owner = pair
+        if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
+          written = node.constant_path.slice
+          owner = written.start_with?("::") ? written : "#{owner}::#{written}"
+          if node.is_a?(Prism::ClassNode) && node.superclass&.slice.to_s.match?(/\b(?:DelegateClass|(?:Simple)?Delegator)\b/)
+            found << owner
+            queue << [node.body, owner] if node.body
+            next
+          end
+        end
+        found << owner if node.is_a?(Prism::CallNode) && node.name == :delegate_missing_to
+        found << nil if (node.is_a?(Prism::CallNode) && node.name == :DelegateClass) || (node.is_a?(Prism::ConstantReadNode) && %i[Delegator SimpleDelegator].include?(node.name))
+        node.compact_child_nodes.each { queue << [_1, owner] }
+      end
+      found
+    end
+
     # What the texts hold.
     class Texts
       # @rbs @macros: Set[String] -- the class methods that call a macro of a before_action
       # @rbs @later: Integer -- how many defs, and blocks that may run after the boot, are around the node
+      # @rbs @apart: Integer -- how many blocks and lambdas are around it that may run on another class, or later
+      # @rbs @loaded: ^(String) -> bool
 
       attr_reader :rows #: Array[Row]
       attr_reader :reads #: Array[Loose]
@@ -96,8 +134,11 @@ module Sigfactory
       attr_reader :odd #: String? -- a place that may change how Rails runs an action
 
       # @rbs texts: Hash[String, String]
-      #: (Hash[String, String]) -> void
-      def initialize(texts)
+      # @rbs loaded: ^(String) -> bool -- whether the boot loads the file, as the autoloaders do
+      #: (Hash[String, String], ^(String) -> bool) -> void
+      def initialize(texts, loaded)
+        @loaded = loaded
+        @apart = 0
         @rows = []
         @reads = []
         @calls = []
@@ -132,6 +173,15 @@ module Sigfactory
       # @rbs path: String
       #: (String) -> bool
       def at_boot?(path) = path.start_with?("config/") && @later.zero?
+
+      # Whether the booted app's callbacks hold what a macro with no receiver
+      # does there: in the body of a class or a module that the boot loads.
+      # A block may run on a class that the boot never saw, as that of
+      # `Class.new(OrdersController) { skip_before_action :set_order }`.
+      # @rbs path: String
+      # @rbs owner: String?
+      #: (String, String?) -> bool
+      def told?(path, owner) = path.match?(TESTS) || at_boot?(path) || (!owner.nil? && @apart.zero? && @loaded.call(path))
 
       # Finds the class methods that call a macro of a before_action, as a
       # concern's `allow_everyone` does.
@@ -182,15 +232,19 @@ module Sigfactory
           if BEFORE.include?(node.name) || @macros.include?(node.name.to_s)
             # On another class, or while an action runs, it changes what the
             # booted app said.
-            @odd ||= "#{path}:#{line} changes the callbacks of a controller" if inside || !(own || at_boot?(path))
+            @odd ||= "#{path}:#{line} changes the callbacks of a controller" if inside || !(own ? told?(path, owner) : at_boot?(path))
             return registered(node, path, owner) if BEFORE.include?(node.name)
           end
+        when Prism::CallOperatorWriteNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode then dispatches(node.write_name, path, line) if CHANGES.include?(node.write_name.to_s)
         end
         single ||= of_class?(node)
         later = node.is_a?(Prism::DefNode) || (node.is_a?(Prism::CallNode) && !node.block.nil? && !BOOT.include?(node.name)) #: bool
+        apart = node.is_a?(Prism::LambdaNode) || (node.is_a?(Prism::CallNode) && node.block.is_a?(Prism::BlockNode) && !(THERE.include?(node.name) && node.receiver.nil?)) #: bool
         @later += 1 if later
+        @apart += 1 if apart
         node.compact_child_nodes.each { visit(_1, path, owner, inside, false, single) }
         @later -= 1 if later
+        @apart -= 1 if apart
       end
 
       # @rbs node: Prism::CallNode
@@ -303,11 +357,12 @@ module Sigfactory
     # @rbs hidden: ^(String, String) -> bool -- whether the booted app holds the method of a class or module as private
     # @rbs library: ^(String, String) -> bool -- whether a library may call the method on the class
     # @rbs replaced: Set[[String, Integer]] -- the defs that other code may give another body
+    # @rbs loaded: ^(String) -> bool -- whether the boot loads the file
     # @rbs callers: ^(Facts::Controller, Row, bool) -> Array[[String, Integer?]]? -- where the app may call a def on the controller, nil where no text shows it
-    #: (Assigned::Code, Hash[String, String], Array[Facts::Controller], Receivers::Hierarchy, runs: ^(String, String) -> bool, hidden: ^(String, String) -> bool, library: ^(String, String) -> bool, replaced: Set[[String, Integer]], callers: ^(Facts::Controller, Row, bool) -> Array[[String, Integer?]]?) -> void
-    def initialize(code, texts, controllers, hierarchy, runs:, hidden:, library:, replaced:, callers:)
+    #: (Assigned::Code, Hash[String, String], Array[Facts::Controller], Receivers::Hierarchy, runs: ^(String, String) -> bool, hidden: ^(String, String) -> bool, library: ^(String, String) -> bool, replaced: Set[[String, Integer]], loaded: ^(String) -> bool, callers: ^(Facts::Controller, Row, bool) -> Array[[String, Integer?]]?) -> void
+    def initialize(code, texts, controllers, hierarchy, runs:, hidden:, library:, replaced:, loaded:, callers:)
       @code = code
-      @texts = Texts.new(texts)
+      @texts = Texts.new(texts, loaded)
       @controllers = controllers.to_h { [_1.name, _1] }
       @hierarchy = hierarchy
       @runs = runs
