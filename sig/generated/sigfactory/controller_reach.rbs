@@ -31,6 +31,12 @@ module Sigfactory
     # The key under which Rails keeps the controller of a request.
     KEPT: String
 
+    # The name of a request's whole Rack env, which holds the controller under
+    # that key, and the calls on it that take one value out by a key.
+    ENVS: Array[Symbol]
+
+    KEYED: Array[String]
+
     # In a text that is not read as code, the name where nothing shows that
     # it is a key, a word of another name, or asked for one of its own names.
     PASSED: Regexp
@@ -74,6 +80,9 @@ module Sigfactory
 
     # Where nothing says which class or module is written around a text.
     UNKNOWN: String
+
+    # The parameter of a block that names none.
+    NUMBERED: Regexp
 
     # What `ActiveSupport.on_load(:active_record) { ... }` runs its block on:
     # the class itself, which is no controller.
@@ -140,6 +149,10 @@ module Sigfactory
     @macros: Set[String]
 
     @built: bool
+
+    @handed: Set[Prism::Node]
+
+    @strange: Set[[ String, Integer ]]
 
     @nodes: Array[Prism::Node]
 
@@ -495,5 +508,30 @@ module Sigfactory
     # @rbs block: Prism::BlockNode
     # : (Prism::BlockNode) -> void
     def foreign: (Prism::BlockNode) -> void
+
+    # Notes the blocks and lambdas of a text that name no parameter, where
+    # another call than one of Ruby's own iterators hands them the value.
+    # @rbs path: String
+    # @rbs nodes: Array[Prism::Node]
+    # : (String, Array[Prism::Node]) -> void
+    def implicit: (String, Array[Prism::Node]) -> void
+
+    # The reads of the `it` that a block or a lambda gives, and not one inside it.
+    # @rbs block: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def its: (Prism::Node) -> Array[Prism::Node]
+
+    # Whether a node reads the whole Rack env of a request. `Rails.env` is
+    # the name of an environment.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def rack?: (Prism::Node?) -> bool
+
+    # Whether a def of the app may take what the call is given, under a name
+    # that does not say it is a Rack env. Each Rack app has a `call`, and takes
+    # one as `env` by custom.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def renamed?: (Prism::CallNode) -> bool
   end
 end

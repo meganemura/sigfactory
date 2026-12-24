@@ -9,6 +9,7 @@ require_relative "interface_flags"
 require_relative "needs"
 require_relative "parameters"
 require_relative "results"
+require_relative "trees"
 
 module Sigfactory
   # The parameters whose class nothing settles, each with an interface of
@@ -670,7 +671,7 @@ module Sigfactory
     #: (String) -> Array[String]
     def self.handed_on(text)
       found = [] #: Array[String]
-      queue = [[Prism.parse(text).value, true]] #: Array[[Prism::node, bool]]
+      queue = [[Trees.of(text).value, true]] #: Array[[Prism::node, bool]]
       while (entry = queue.pop)
         node, takes = entry
         spelled = Outline.spelled(node)
@@ -703,7 +704,7 @@ module Sigfactory
     # @rbs text: String
     #: (String) -> bool
     def self.rollbacks_in_sight?(text)
-      queue = [[Prism.parse(text).value, false, false]] #: Array[[Prism::node, bool, bool]]
+      queue = [[Trees.of(text).value, false, false]] #: Array[[Prism::node, bool, bool]]
       while (entry = queue.pop)
         node, within, raised = entry
         case node
@@ -932,7 +933,7 @@ module Sigfactory
     def self.mixed_names(texts)
       found = Set.new #: Set[String]
       texts.each_value do |text|
-        queue = [[Prism.parse(text).value, false]] #: Array[[Prism::node, bool]]
+        queue = [[Trees.of(text).value, false]] #: Array[[Prism::node, bool]]
         while (entry = queue.pop)
           node, loose = entry
           case node

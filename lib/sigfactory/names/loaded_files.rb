@@ -17,6 +17,7 @@
 require "json"
 require "prism"
 require "set"
+require_relative "../trees"
 
 module Sigfactory
   module LoadedFiles
@@ -40,7 +41,7 @@ module Sigfactory
     # @rbs text: String
     #: (String) -> bool
     def self.code?(text)
-      parsed = Prism.parse(text)
+      parsed = Trees.of(text)
       return false unless parsed.success?
 
       left = [parsed.value] #: Array[Prism::Node]
@@ -190,7 +191,7 @@ module Sigfactory
     def self.unspelled?(text)
       return false unless text.match?(WORDS)
 
-      parsed = Prism.parse(text)
+      parsed = Trees.of(text)
       return true unless parsed.success?
 
       nodes = [parsed.value] #: Array[Prism::Node]

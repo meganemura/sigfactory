@@ -389,6 +389,25 @@ module Sigfactory
       nil
     end
 
+    # The same for a module, whose defs run on the classes that take it: nil
+    # where each of them is a controller and none reads the variable before
+    # a write. A module that some unknown class may take, or that a class or
+    # a module extends, has other objects too.
+    # @rbs source: String
+    # @rbs name: String
+    # @rbs hosted: Receivers::Hierarchy
+    #: (String, String, Receivers::Hierarchy) -> String?
+    def module_reason(source, name, hosted)
+      takers = Receivers.takers(hosted, source.delete_prefix("::")) or return "code outside the app may take the module, or nothing does"
+      takers.each do |taker|
+        return "#{taker} takes the module and is no controller" unless controller?("::#{taker}")
+
+        why = reason("::#{taker}", name)
+        return why if why
+      end
+      nil
+    end
+
     # Whether a before_action with no condition writes the variable on the
     # controller before the action starts, or, with none named, before any
     # action does, one that only a template makes included.
