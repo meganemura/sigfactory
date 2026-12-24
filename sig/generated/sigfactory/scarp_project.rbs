@@ -602,6 +602,13 @@ module Sigfactory
     # : (Hash[String, untyped]) -> Array[Integer]
     def lines_of_choice: (Hash[String, untyped]) -> Array[Integer]
 
+    # The block whose body a diagnostic refuses, which Steep reports from its
+    # brace or `do` on.
+    # @rbs reported: Hash[String, untyped]
+    # @rbs parents: Hash[untyped, untyped]
+    # : (Hash[String, untyped], Hash[untyped, untyped]) -> untyped
+    def block_at: (Hash[String, untyped], Hash[untyped, untyped]) -> untyped
+
     # The name of a type alias, which starts with a small letter.
     TYPE_ALIAS: Regexp
 

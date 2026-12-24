@@ -48,6 +48,8 @@ module Sigfactory
     # method the receiver does not answer.
     IDS: Array[String]
 
+    BODY: String
+
     UNEXPECTED: String
 
     SCOPES: Array[Symbol]

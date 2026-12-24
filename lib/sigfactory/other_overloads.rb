@@ -41,8 +41,9 @@ module Sigfactory
 
     # The diagnostics that name a value the callee does not take, or a
     # method the receiver does not answer.
-    IDS = %w[Ruby::NoMethod Ruby::ArgumentTypeMismatch Ruby::UnresolvedOverloading Ruby::BlockTypeMismatch Ruby::UnexpectedPositionalArgument].freeze #: Array[String]
+    IDS = %w[Ruby::NoMethod Ruby::ArgumentTypeMismatch Ruby::UnresolvedOverloading Ruby::BlockTypeMismatch Ruby::BlockBodyTypeMismatch Ruby::UnexpectedPositionalArgument].freeze #: Array[String]
 
+    BODY = "Ruby::BlockBodyTypeMismatch" #: String
     UNEXPECTED = "Ruby::UnexpectedPositionalArgument" #: String
 
     SCOPES = %i[def defs class module sclass].freeze #: Array[Symbol]
@@ -199,6 +200,11 @@ module Sigfactory
         # The node is the `&value` of the call.
         call = @parents[node]
         reading(call) { block_taken?(call) }
+      when BODY
+        # `sum + yield(row)` in the block of `inject(0)`.
+        value = diagnostic.node.children[2]
+        value = value.children.last while value.is_a?(::Parser::AST::Node) && value.type == :begin
+        value.is_a?(::Parser::AST::Node) && reading(value) { others(value).any? { subtype?(_1.type, diagnostic.expected) } }
       when "Ruby::UnexpectedPositionalArgument" then list_fits?(node, diagnostic.params)
       else reading(node) { CALLS.include?(node.type) && refused_call?(node) }
       end
