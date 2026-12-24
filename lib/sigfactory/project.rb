@@ -113,9 +113,7 @@ module Sigfactory
           next kept << arm unless at
 
           joined = exact_join(kept.fetch(at), arm)
-          return joined if joined.is_a?(ANY)
-
-          kept[at] = joined
+          joined ? kept[at] = joined : kept << arm
         end
         union_type(*kept)
       end
@@ -168,7 +166,9 @@ module Sigfactory
       private
 
       # Two types of which one holds the other, as one type that leaves no
-      # untyped part of either out: untyped where neither can stand for both.
+      # untyped part of either out. nil where neither can stand for both, as
+      # with `{ a: untyped, b: String }` and `{ a: Integer, b: untyped }`:
+      # the union then keeps the two.
       # @rbs one: untyped
       # @rbs other: untyped
       #: (untyped, untyped) -> untyped
@@ -176,9 +176,7 @@ module Sigfactory
         wider = no_subtyping?(sub_type: one, super_type: other) ? one : other
         dropped = wider.equal?(one) ? other : one
         return wider unless SteepJoins.open?(dropped)
-        return dropped unless SteepJoins.open?(wider) || no_subtyping?(sub_type: wider, super_type: dropped)
-
-        ANY.instance
+        dropped unless SteepJoins.open?(wider) || no_subtyping?(sub_type: wider, super_type: dropped)
       end
 
       # @rbs node: untyped
