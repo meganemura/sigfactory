@@ -198,6 +198,14 @@ module Sigfactory
     MARKS = [ANY, NONE, MADE].freeze #: Array[String]
     # Calls that yield each element of a literal table to their block.
     EACH = %i[each each_with_index].freeze #: Array[Symbol]
+    # Those of a literal hash, whose rows are a key and a value.
+    PAIRS = %i[each each_pair each_with_index].freeze #: Array[Symbol]
+    KEYS = %i[each_key].freeze #: Array[Symbol]
+    # The calls on a constant that leave the keys of its hash as they are.
+    KEEPS = %i[keys values key? has_key? include? member? value? key [] fetch dig fetch_values values_at slice except map flat_map filter_map select filter reject find detect any? all? none? sum count size length empty?
+               to_a invert merge transform_values transform_keys sort_by min_by max_by group_by partition frozen? blank? present?].freeze #: Array[Symbol]
+    # Those that give the hash itself, which the code around them may change.
+    SELVES = %i[each each_pair each_key each_value each_with_index].freeze #: Array[Symbol]
 
     # Whether every name the definition may give stands in a definition of
     # its own: a prepend puts a module of the texts ahead, whose methods the
@@ -1278,7 +1286,7 @@ module Sigfactory
       when Prism::BlockNode
         late = true unless parent.is_a?(Prism::CallNode) && AT_LOAD.include?(parent.name) && !late
         nesting = nil if parent.is_a?(Prism::CallNode) && REBINDS.include?(parent.name)
-      when Prism::SymbolNode, Prism::StringNode
+          when Prism::SymbolNode, Prism::StringNode then
         return true if ATTACHMENT_WRITERS.include?(node.unescaped) || node.unescaped == "attachment_reflections"
       when Prism::InstanceVariableReadNode, Prism::InstanceVariableWriteNode, Prism::InstanceVariableOperatorWriteNode,
            Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableTargetNode
@@ -2083,17 +2091,28 @@ def self.assigned_constants(trees)
 end
 
     # The constants written once in all the texts, each to a frozen
-    # literal array, by name. A constant written twice, anywhere,
-    # settles nothing.
+    # literal array, or to a literal hash whose keys no text may change, by
+    # name. A constant written twice, anywhere, settles nothing.
     # @rbs trees: Array[Prism::Node]
-    #: (Array[Prism::Node]) -> Hash[Symbol, Prism::ArrayNode]
+    #: (Array[Prism::Node]) -> Hash[Symbol, Prism::ArrayNode | Prism::HashNode]
     def self.tables(trees)
       writes = {} #: Hash[Symbol, Array[Prism::Node]]
+      kept = Set.new.compare_by_identity #: Set[Prism::Node]
+      handed = Set.new #: Set[Symbol]
+      stated = Set.new.compare_by_identity #: Set[Prism::Node]
       trees.each do |tree|
         nodes = [tree] #: Array[Prism::Node]
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
           case node
+          when Prism::ClassNode, Prism::ModuleNode then stated.merge(node.body.body) if node.body.is_a?(Prism::StatementsNode)
+          when Prism::StatementsNode then stated.merge(node.body.take(node.body.size - 1))
+          when Prism::CallNode then kept << node.receiver if node.receiver && (KEEPS.include?(node.name) || (SELVES.include?(node.name) && stated.include?(node)))
+          when Prism::ConstantReadNode, Prism::ConstantPathNode
+            (name = node.name) && !kept.include?(node) && handed << name
+            # `Period::DAYS.keys` reads DAYS alone.
+            kept << node.parent if node.is_a?(Prism::ConstantPathNode) && node.parent
+          when Prism::SymbolNode, Prism::StringNode then (named = node.unescaped.b[/(?:\A|::)([A-Z]\w*)\z/n, 1]) && handed << named.to_sym
           when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantOperatorWriteNode
             (writes[node.name] ||= []) << node.value
           when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathOperatorWriteNode
@@ -2104,16 +2123,17 @@ end
           end
         end
       end
-      found = {} #: Hash[Symbol, Prism::ArrayNode]
+      found = {} #: Hash[Symbol, Prism::ArrayNode | Prism::HashNode]
       writes.each do |name, values|
         next unless values.one?
 
-        # Only a frozen table: code anywhere may add a row to another.
         value = values.first
+        found[name] = value if value.is_a?(Prism::HashNode) && !handed.include?(name)
+        # Only a frozen list: code anywhere may add a row to another.
         next unless value.is_a?(Prism::CallNode) && value.name == :freeze && !value.arguments && !value.block
 
         table = value.receiver
-        found[name] = table if table.is_a?(Prism::ArrayNode)
+        found[name] = table if table.is_a?(Prism::ArrayNode) || table.is_a?(Prism::HashNode)
       end
       found
     end
@@ -2944,7 +2964,7 @@ end
       CLASS_BLOCKS = [*HOOKS, *AT_LOAD, :module_eval, :class_exec, :module_exec].freeze #: Array[Symbol]
 
       # @rbs @path: String
-      # @rbs @tables: Hash[Symbol, Prism::ArrayNode]
+      # @rbs @tables: Hash[Symbol, Prism::ArrayNode | Prism::HashNode]
       # @rbs @found: Array[Definition]
       # @rbs @at: Prism::Node?
       # @rbs @objects: Hash[Symbol, Array[Prism::Location]]
@@ -2980,7 +3000,7 @@ end
       # at is the call whose string this walk reads, where each definition
       # is placed, none of them a def of the file's.
       # @rbs path: String
-      # @rbs tables: Hash[Symbol, Prism::ArrayNode]
+      # @rbs tables: Hash[Symbol, Prism::ArrayNode | Prism::HashNode]
       # @rbs found: Array[Definition]
       # @rbs hierarchy: Hierarchy
       # @rbs at: Prism::Node?
@@ -2991,7 +3011,7 @@ end
       # @rbs code: Array[Symbol]
       # @rbs macros: Hash[Symbol, Array[Array[Prism::Node]]]?
       # @rbs handed: Hash[Prism::Node, Array[String]]
-      #: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]], ?Array[[Definition, Array[String]?]], ?Set[Symbol], ?Array[Symbol], ?Hash[Symbol, Array[Array[Prism::Node]]]?, ?Hash[Prism::Node, Array[String]]) -> void
+      #: (String, Hash[Symbol, Prism::ArrayNode | Prism::HashNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]], ?Array[[Definition, Array[String]?]], ?Set[Symbol], ?Array[Symbol], ?Hash[Symbol, Array[Array[Prism::Node]]]?, ?Hash[Prism::Node, Array[String]]) -> void
       def initialize(path, tables, found, hierarchy, at = nil, aliases = {}, pairs = [], prepends = [], assigned = Set.new, code = [], macros = nil, handed = {})
         @handed = handed
         @code = code
@@ -3248,11 +3268,11 @@ end
             visit(block, scope.with(nesting: nesting + [made], singleton: false, settled: false, instance: false, own: nil, space: "module"))
             return
           end
-          table = table_of(receiver) if Redefined::EACH.include?(node.name)
+          table = rows_of(receiver, node.name)
           if table && block.is_a?(Prism::BlockNode)
             visit(receiver, scope) if receiver
             visit(arguments, scope) if arguments
-            bound = bind(block, table)
+            bound = bind(block, table, with_index: node.name == :each_with_index)
             # A block parameter is the block's own local: only code the
             # block runs before the read may set it.
             guards = @guards
@@ -3599,7 +3619,11 @@ end
       #: (Prism::SplatNode, Scope) -> Array[String | Regexp]?
       def listed(node, scope)
         root = @root or return
-        table = (@lists ||= Redefined.attribute_lists(root))[node] || table_of(node.expression) or return
+        table = (@lists ||= Redefined.attribute_lists(root))[node]
+        # `*DAYS` of a hash gives its pairs.
+        table ||= table_of(node.expression).then { |held| held if held.is_a?(Prism::ArrayNode) }
+        return if table.nil?
+
         found = table.elements.map { names(_1, scope) }
         found.flatten.compact if found.all?
       end
@@ -3996,13 +4020,44 @@ end
         statements.index { |first, last| offset >= first && offset < last }
       end
 
-      # The literal table a receiver holds: a literal array, or a constant
-      # written once to one.
+      # What a call yields to its block, element by element, where its
+      # receiver is a literal table: a node, or the nodes of a row. Nil for
+      # any other call.
       # @rbs receiver: Prism::Node?
-      #: (Prism::Node?) -> Prism::ArrayNode?
+      # @rbs name: Symbol
+      #: (Prism::Node?, Symbol) -> Array[Prism::Node | Array[Prism::Node]]?
+      def rows_of(receiver, name)
+        # `DAYS.keys.each` gives what `DAYS.each_key` does.
+        if receiver.is_a?(Prism::CallNode) && receiver.name == :keys && receiver.arguments.nil? && receiver.block.nil?
+          keys = table_of(receiver.receiver) if Redefined::EACH.include?(name)
+          return keys.is_a?(Prism::HashNode) ? keyed(keys)&.map(&:first) : nil
+        end
+
+        table = table_of(receiver)
+        case table
+        when Prism::ArrayNode then table.elements.map { |each| each.is_a?(Prism::ArrayNode) ? each.elements : each } if Redefined::EACH.include?(name)
+        when Prism::HashNode
+          rows = keyed(table)
+          Redefined::KEYS.include?(name) ? rows&.map(&:first) : (rows if Redefined::PAIRS.include?(name))
+        end
+      end
+
+      # The keys and values that a literal hash writes, nil where it takes
+      # some from another.
+      # @rbs table: Prism::HashNode
+      #: (Prism::HashNode) -> Array[[Prism::Node, Prism::Node]]?
+      def keyed(table)
+        pairs = table.elements.map { |each| [each.key, each.value] if each.is_a?(Prism::AssocNode) } #: Array[[Prism::Node, Prism::Node]?]
+        pairs.compact if pairs.all?
+      end
+
+      # The literal table a receiver holds: a literal array or hash, or a
+      # constant written once to one.
+      # @rbs receiver: Prism::Node?
+      #: (Prism::Node?) -> (Prism::ArrayNode | Prism::HashNode)?
       def table_of(receiver)
         case receiver
-        when Prism::ArrayNode then receiver
+        when Prism::ArrayNode, Prism::HashNode then receiver
         when Prism::ConstantReadNode then @tables[receiver.name]
         when Prism::CallNode
           receiver.name == :freeze && !receiver.arguments ? table_of(receiver.receiver) : nil
@@ -4013,9 +4068,10 @@ end
       # table that is a literal or an array of literals. A parameter whose
       # column holds anything else holds any name.
       # @rbs block: Prism::BlockNode
-      # @rbs table: Prism::ArrayNode
-      #: (Prism::BlockNode, Prism::ArrayNode) -> Hash[Symbol, Array[String]]
-      def bind(block, table)
+      # @rbs rows: Array[Prism::Node | Array[Prism::Node]]
+      # @rbs with_index: bool -- whether a number comes behind each row
+      #: (Prism::BlockNode, Array[Prism::Node | Array[Prism::Node]], ?with_index: bool) -> Hash[Symbol, Array[String]]
+      def bind(block, rows, with_index: false)
         params = block.parameters
         params = params.parameters if params.is_a?(Prism::BlockParametersNode)
         return {} unless params.is_a?(Prism::ParametersNode) && params.optionals.empty? && !params.rest && params.posts.empty?
@@ -4023,21 +4079,26 @@ end
         first = params.requireds.first
         literal = ->(node) { node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode) ? node.unescaped : nil } #: ^(Prism::Node?) -> String?
         bound = {} #: Hash[Symbol, Array[String]]
+        targets = [] #: Array[Prism::Node]
         case first
         when Prism::RequiredParameterNode
-          strings = table.elements.map { literal.(_1) }
+          # Several parameters take a row apart, as `|key, value|` does.
+          targets = params.requireds if params.requireds.size > 1 && !with_index
+          strings = rows.map { |row| row.is_a?(Array) ? nil : literal.(row) }
           bound[first.name] = strings.compact if strings.all?
         when Prism::MultiTargetNode
-          rows = table.elements
-          return bound unless first.rest.nil? && first.rights.empty? && rows.all? { _1.is_a?(Prism::ArrayNode) }
+          return bound unless first.rest.nil? && first.rights.empty?
 
-          first.lefts.each_with_index do |target, index|
+          targets = first.lefts
+        end
+        if !targets.empty? && rows.all?(Array)
+          targets.each_with_index do |target, index|
             next unless target.is_a?(Prism::RequiredParameterNode)
 
-            cells = rows.map { |row| row.is_a?(Prism::ArrayNode) ? row.elements[index] : nil }
+            cells = rows.map { |row| row.is_a?(Array) ? row[index] : nil } #: Array[Prism::Node?]
             # A short row gives nil, which names no method.
-            strings = cells.compact.map { literal.(_1) }
-            bound[target.name] = strings.compact if strings.all?
+            written = cells.compact.map { literal.(_1) }
+            bound[target.name] = written.compact if written.all?
           end
         end
         # A parameter the block writes again holds whatever it is given.

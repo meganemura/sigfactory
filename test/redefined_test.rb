@@ -402,6 +402,31 @@ class RedefinedTest < Minitest::Test
     end
   end
 
+  # A loop over a literal hash defines methods by its keys, where no text may
+  # give the hash another key first.
+  def test_a_loop_over_a_literal_hash_gives_the_names_of_its_keys
+    names = lambda do |hash, loop, more = ""|
+      text = "class Box\n  DAYS = #{hash}\n  #{more}\n  #{loop}\nend\n"
+      Sigfactory::Redefined.definitions({ PATH => text }).select { _1.label == "define_method" }.map(&:names)
+    end
+    days = %w[last_day last_week]
+    hash = "{ \"last_day\" => { size: 1 }, \"last_week\" => { size: 7 } }"
+    ["DAYS.each { |key, day| define_method(key) { day } }", "DAYS.each_pair do |key, day|\n    define_method(key) { day }\n  end", "DAYS.each_key { |key| define_method(key) { key } }", "DAYS.keys.each { |key| define_method(key) { key } }",
+     "DAYS.each_with_index { |(key, day), at| define_method(key) { at } }", "DAYS.each { |(key, _)| define_method(key) { key } }", "#{hash}.each { |key, _| define_method(key) { key } }"].each do |loop|
+      assert_equal days, Class.new { class_eval(loop.gsub("DAYS", hash), __FILE__, __LINE__) }.public_instance_methods(false).map(&:to_s), loop
+      assert_equal [days], names.(hash, loop), loop
+      assert_equal [days], names.("#{hash}.freeze", loop, "Kit.show(DAYS)"), loop
+    end
+    by_key = "DAYS.each { |key, day| define_method(key) { day } }"
+    ["def self.at(key) = DAYS[key]", "validates :day, inclusion: { in: DAYS.keys }", "def self.go\n    DAYS.each { |_| one }\n    nil\n  end"].each { |more| assert_equal [days], names.(hash, by_key, more), more }
+    ["DAYS[\"last_year\"] = 1", "DAYS.store(\"last_year\", 1)", "Kit.grow(DAYS)", "days = DAYS", "Box::DAYS.delete(\"last_day\")", "DAYS.each { |_| one }.store(\"last_year\", 1)", "def self.days = DAYS.each { |_| one }", "const_get(:DAYS).store(\"a\", 1)",
+     "\"Box::DAYS\".constantize.store(\"a\", 1)", "DAYS = {}", "DAYS.tap { |days| days[\"a\"] = 1 }", "DAYS.to_h.store(\"a\", 1)", "DAYS[\"a\"] ||= 1", "DAYS[\"a\"], b = 1, 2"].each { |more| assert_equal [nil], names.(hash, by_key, more), more }
+    ["DAYS.each { |pair| define_method(pair) { 1 } }", "DAYS.each_with_index { |pair, at| define_method(pair) { at } }", "DAYS.map { |key, _| define_method(key) { 1 } }", "DAYS.each { |key, day| define_method(day) { 1 } }",
+     "DAYS.each { |key, _| key = other; define_method(key) { 1 } }"].each { |loop| assert_equal [nil], names.(hash, loop), loop }
+    assert_equal [nil], names.("{ \"last_day\" => 1, **more }", by_key)
+    assert_equal [nil], names.("{ key => 1 }", by_key)
+  end
+
   # The name of prepend as a value may be run anywhere. Where it is only
   # compared, or is an option of a method that no text defines, it is a word.
   def test_the_name_of_prepend_as_a_word_is_no_prepend

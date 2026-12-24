@@ -127,6 +127,17 @@ module Sigfactory
     # Calls that yield each element of a literal table to their block.
     EACH: Array[Symbol]
 
+    # Those of a literal hash, whose rows are a key and a value.
+    PAIRS: Array[Symbol]
+
+    KEYS: Array[Symbol]
+
+    # The calls on a constant that leave the keys of its hash as they are.
+    KEEPS: Array[Symbol]
+
+    # Those that give the hash itself, which the code around them may change.
+    SELVES: Array[Symbol]
+
     # Whether every name the definition may give stands in a definition of
     # its own: a prepend puts a module of the texts ahead, whose methods the
     # texts define, and a load runs a file of the app, which the caller has
@@ -1035,11 +1046,11 @@ module Sigfactory
     def self.assigned_constants: (Array[Prism::Node]) -> Set[Symbol]
 
     # The constants written once in all the texts, each to a frozen
-    # literal array, by name. A constant written twice, anywhere,
-    # settles nothing.
+    # literal array, or to a literal hash whose keys no text may change, by
+    # name. A constant written twice, anywhere, settles nothing.
     # @rbs trees: Array[Prism::Node]
-    # : (Array[Prism::Node]) -> Hash[Symbol, Prism::ArrayNode]
-    def self.tables: (Array[Prism::Node]) -> Hash[Symbol, Prism::ArrayNode]
+    # : (Array[Prism::Node]) -> Hash[Symbol, Prism::ArrayNode | Prism::HashNode]
+    def self.tables: (Array[Prism::Node]) -> Hash[Symbol, Prism::ArrayNode | Prism::HashNode]
 
     ATTRIBUTES: Array[Symbol]
 
@@ -1418,7 +1429,7 @@ module Sigfactory
 
       @found: Array[Definition]
 
-      @tables: Hash[Symbol, Prism::ArrayNode]
+      @tables: Hash[Symbol, Prism::ArrayNode | Prism::HashNode]
 
       @path: String
 
@@ -1455,7 +1466,7 @@ module Sigfactory
       # at is the call whose string this walk reads, where each definition
       # is placed, none of them a def of the file's.
       # @rbs path: String
-      # @rbs tables: Hash[Symbol, Prism::ArrayNode]
+      # @rbs tables: Hash[Symbol, Prism::ArrayNode | Prism::HashNode]
       # @rbs found: Array[Definition]
       # @rbs hierarchy: Hierarchy
       # @rbs at: Prism::Node?
@@ -1466,8 +1477,8 @@ module Sigfactory
       # @rbs code: Array[Symbol]
       # @rbs macros: Hash[Symbol, Array[Array[Prism::Node]]]?
       # @rbs handed: Hash[Prism::Node, Array[String]]
-      # : (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]], ?Array[[Definition, Array[String]?]], ?Set[Symbol], ?Array[Symbol], ?Hash[Symbol, Array[Array[Prism::Node]]]?, ?Hash[Prism::Node, Array[String]]) -> void
-      def initialize: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[ Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String ]], ?Array[[ Definition, Array[String]? ]], ?Set[Symbol], ?Array[Symbol], ?Hash[Symbol, Array[Array[Prism::Node]]]?, ?Hash[Prism::Node, Array[String]]) -> void
+      # : (String, Hash[Symbol, Prism::ArrayNode | Prism::HashNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]], ?Array[[Definition, Array[String]?]], ?Set[Symbol], ?Array[Symbol], ?Hash[Symbol, Array[Array[Prism::Node]]]?, ?Hash[Prism::Node, Array[String]]) -> void
+      def initialize: (String, Hash[Symbol, Prism::ArrayNode | Prism::HashNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[ Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String ]], ?Array[[ Definition, Array[String]? ]], ?Set[Symbol], ?Array[Symbol], ?Hash[Symbol, Array[Array[Prism::Node]]]?, ?Hash[Prism::Node, Array[String]]) -> void
 
       # The bodies that `module_function` with no arguments changes the
       # defs of, from the call to the body's end.
@@ -1687,19 +1698,34 @@ module Sigfactory
       # : (Prism::Node, Array[[Integer, Integer]]) -> Integer?
       def statement: (Prism::Node, Array[[ Integer, Integer ]]) -> Integer?
 
-      # The literal table a receiver holds: a literal array, or a constant
-      # written once to one.
+      # What a call yields to its block, element by element, where its
+      # receiver is a literal table: a node, or the nodes of a row. Nil for
+      # any other call.
       # @rbs receiver: Prism::Node?
-      # : (Prism::Node?) -> Prism::ArrayNode?
-      def table_of: (Prism::Node?) -> Prism::ArrayNode?
+      # @rbs name: Symbol
+      # : (Prism::Node?, Symbol) -> Array[Prism::Node | Array[Prism::Node]]?
+      def rows_of: (Prism::Node?, Symbol) -> Array[Prism::Node | Array[Prism::Node]]?
+
+      # The keys and values that a literal hash writes, nil where it takes
+      # some from another.
+      # @rbs table: Prism::HashNode
+      # : (Prism::HashNode) -> Array[[Prism::Node, Prism::Node]]?
+      def keyed: (Prism::HashNode) -> Array[[ Prism::Node, Prism::Node ]]?
+
+      # The literal table a receiver holds: a literal array or hash, or a
+      # constant written once to one.
+      # @rbs receiver: Prism::Node?
+      # : (Prism::Node?) -> (Prism::ArrayNode | Prism::HashNode)?
+      def table_of: (Prism::Node?) -> (Prism::ArrayNode | Prism::HashNode)?
 
       # What the block's parameters can hold, for each element of the
       # table that is a literal or an array of literals. A parameter whose
       # column holds anything else holds any name.
       # @rbs block: Prism::BlockNode
-      # @rbs table: Prism::ArrayNode
-      # : (Prism::BlockNode, Prism::ArrayNode) -> Hash[Symbol, Array[String]]
-      def bind: (Prism::BlockNode, Prism::ArrayNode) -> Hash[Symbol, Array[String]]
+      # @rbs rows: Array[Prism::Node | Array[Prism::Node]]
+      # @rbs with_index: bool -- whether a number comes behind each row
+      # : (Prism::BlockNode, Array[Prism::Node | Array[Prism::Node]], ?with_index: bool) -> Hash[Symbol, Array[String]]
+      def bind: (Prism::BlockNode, Array[Prism::Node | Array[Prism::Node]], ?with_index: bool) -> Hash[Symbol, Array[String]]
 
       # The nesting entry of the class that a call makes with a block, or nil
       # where it makes none.
