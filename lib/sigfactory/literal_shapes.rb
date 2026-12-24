@@ -143,19 +143,22 @@ module Sigfactory
 
     # The refusals that are gone once the checker reads that text: before is
     # what it said of the file, and after what it says of the written text. A
-    # def where the written text brings a new one keeps all of its own.
+    # line where the written text brings a new one behind an old one, as
+    # `$1[1..].upcase` does, keeps its own, and so does a def where a new one
+    # stands on another line.
     # @rbs before: Array[Diagnostic]
     # @rbs after: Array[Diagnostic]
     #: (Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
     def gone(before, after)
       known = before.to_set { [_1.line, moved(_1.line, _1.column), _1.id] }
       left = after.to_set { [_1.line, _1.column, _1.id] }
-      came = after.reject { WHOLE.include?(_1.id) || known.include?([_1.line, _1.column, _1.id]) }.map { scope_of(@program, _1.line) }
-      before.select do |row|
-        next false if left.include?([row.line, moved(row.line, row.column), row.id]) || !LiteralShapes.may?(row)
-
+      lines = after.reject { WHOLE.include?(_1.id) || known.include?([_1.line, _1.column, _1.id]) }.map(&:line)
+      gone = before.select { |row| !left.include?([row.line, moved(row.line, row.column), row.id]) && LiteralShapes.may?(row) }
+      behind = lines & gone.map(&:line)
+      scopes = (lines - behind).map { scope_of(@program, _1) }
+      gone.reject do |row|
         scope = scope_of(@program, row.line)
-        came.none? { _1.equal?(scope) }
+        behind.include?(row.line) || scopes.any? { _1.equal?(scope) }
       end
     end
 

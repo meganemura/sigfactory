@@ -86,7 +86,7 @@ class MatchValuesTest < Minitest::Test
 
   def test_check_takes_a_group_as_an_argument_behind_its_match
     bodies = ["return unless line =~ /(\\w+)/\n  File.exist?($1)", "return if line !~ /(\\w+)=(\\w+)/\n  key, value = $1, $2\n  \"\#{key}:\" + value",
-              "return unless line =~ /(\\w+)?/\n  \"x\" + $1", "return unless line =~ /(\\w+)/\n  \"x\" + $1.upcaes", "line =~ /(\\w+)/\n  \"x\" + $1"]
+              "return unless line =~ /(\\w+)/\n  word, rest = $1, $'\n  puts word[1..].upcase\n  rest.size", "return unless line =~ /(\\w+)?/\n  \"x\" + $1", "return unless line =~ /(\\w+)/\n  \"x\" + $1.upcaes", "line =~ /(\\w+)/\n  \"x\" + $1"]
     Dir.mktmpdir do |dir|
       root = File.realpath(dir)
       defs = bodies.each_with_index.map { |body, at| "def m#{at}(line)\n  #{body}\nend\n" }
@@ -97,7 +97,9 @@ class MatchValuesTest < Minitest::Test
       status, out, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, status, out + err
       out = Shop.sigfactory(root, "check", "--no-baseline")[1]
-      assert_equal [2, 3, 4], out.lines.grep(%r{\Alib/labels\.rb.*\[error\]}).map { |row| starts.rindex { _1 <= row[/:(\d+):/, 1].to_i } }.uniq, out
+      # The slice may be nil, and the line behind it is right.
+      assert_equal ["lib/labels.rb:14"], out.lines.grep(/labels\.rb:1[0-6]:/).map { _1[/\A[^:]+:\d+/] }.uniq, out
+      assert_equal [2, 3, 4, 5], out.lines.grep(%r{\Alib/labels\.rb.*\[error\]}).map { |row| starts.rindex { _1 <= row[/:(\d+):/, 1].to_i } }.uniq, out
     end
   end
 

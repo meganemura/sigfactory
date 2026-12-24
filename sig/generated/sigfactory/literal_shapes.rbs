@@ -122,7 +122,9 @@ module Sigfactory
 
     # The refusals that are gone once the checker reads that text: before is
     # what it said of the file, and after what it says of the written text. A
-    # def where the written text brings a new one keeps all of its own.
+    # line where the written text brings a new one behind an old one, as
+    # `$1[1..].upcase` does, keeps its own, and so does a def where a new one
+    # stands on another line.
     # @rbs before: Array[Diagnostic]
     # @rbs after: Array[Diagnostic]
     # : (Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
