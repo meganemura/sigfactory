@@ -805,6 +805,12 @@ module Sigfactory
     # : (Project, Facts, Array[Parameters::Call]) { (String) -> String? } -> TestedValues
     def tested_values: (Project, Facts, Array[Parameters::Call]) { (String) -> String? } -> TestedValues
 
+    # The declarations of the `placed_at?` that Rails gives each column, where
+    # the app defines none of its own.
+    # @rbs facts: Facts
+    # : (Facts) -> Set[String]
+    def column_queries: (Facts) -> Set[String]
+
     # Whether each definition the app has of the writer is a def that takes a
     # nil as Rails' own writer does.
     # @rbs code: Hash[String, String]

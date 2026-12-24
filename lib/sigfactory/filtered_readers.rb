@@ -59,14 +59,16 @@ module Sigfactory
     # What the facts and the texts say of the models: the names of their
     # associations, the methods of each class that are Active Record's own
     # (`::Order.where`, where no class or module of the app has its own), and
-    # the query of each scope (`scopes`).
+    # the query of each scope (`scopes`), and the names of the columns whose
+    # `placed_at?` is Rails' own.
     Queries = Data.define(
       :associations, #: Set[String]
       :starts, #: Set[String]
-      :scopes #: Hash[Symbol, Prism::CallNode]
+      :scopes, #: Hash[Symbol, Prism::CallNode]
+      :columns #: Set[String]
     )
 
-    NO_QUERIES = Queries.new(associations: Set.new, starts: Set.new, scopes: {}) #: Queries
+    NO_QUERIES = Queries.new(associations: Set.new, starts: Set.new, scopes: {}, columns: Set.new) #: Queries
 
     # The class methods of the models that start a query, by the names of the
     # models and of the methods that some class or module of the app defines.
@@ -193,7 +195,7 @@ module Sigfactory
 
           found.concat(columns(node, queries.associations)) if node.name == :not
           found.concat(joined(node, queries.associations)) if JOINS.include?(node.name)
-          found.concat(picked(node)) if PICKS.include?(node.name)
+          found.concat(filled(picked(node), queries.columns)) if PICKS.include?(node.name)
         end
         node = node.receiver
       end
@@ -249,6 +251,14 @@ module Sigfactory
     end
     private_class_method :columns
 
+    # The questions with the column in place of `order.placed_at?`, which
+    # finds it filled.
+    # @rbs asked: Array[String]
+    # @rbs columns: Set[String]
+    #: (Array[String], Set[String]) -> Array[String]
+    def self.filled(asked, columns) = asked.map { |question| (column = question[/\A\0[&.\w]*\.(\w+)\?\z/, 1]) && columns.include?(column) ? question.delete_suffix("?") : question }
+    private_class_method :filled
+
     # @rbs node: Prism::CallNode
     #: (Prism::CallNode) -> Array[String]
     def self.picked(node)
@@ -258,7 +268,7 @@ module Sigfactory
       case block = node.block
       when Prism::BlockArgumentNode
         symbol = block.expression
-        return [] unless symbol.is_a?(Prism::SymbolNode) && symbol.unescaped.match?(/\A[a-z_]\w*\z/)
+        return [] unless symbol.is_a?(Prism::SymbolNode) && symbol.unescaped.match?(/\A[a-z_]\w*\??\z/)
 
         [kept ? "\0.#{symbol.unescaped}" : "!\0.#{symbol.unescaped}"]
       when Prism::BlockNode

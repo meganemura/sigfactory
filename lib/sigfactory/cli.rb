@@ -1431,7 +1431,8 @@ module Sigfactory
         changed.all? { |change| names.all? { columns[_1.split("#").first.to_s]&.include?(change) } }
       end #: ^(Array[String]) -> bool
       bodies = single_defs(files, facts)
-      places = ReaderTests.of(files, ReaderTests.filled(calls), pure, rows, changes_nothing, bodies)
+      queries = column_queries(facts)
+      places = ReaderTests.of(files, ReaderTests.filled(calls), pure, rows, changes_nothing, bodies, queries)
       return found if places.empty?
 
       before = ChangedReads.of(files, calls, pure, read_only, writes, keys:).map { [_1.path, _1.line, _1.owner, _1.name] }
@@ -1470,7 +1471,7 @@ module Sigfactory
 
         # A call on the nil had no type, so only now does a test of
         # `order.coupon&.code` show which reader it asks.
-        more = ReaderTests.of(files, ReaderTests.filled(calls, seen), pure, rows + behind.map(&:first), changes_nothing, bodies)
+        more = ReaderTests.of(files, ReaderTests.filled(calls, seen), pure, rows + behind.map(&:first), changes_nothing, bodies, queries)
         break if more == places
 
         places = more
@@ -1785,6 +1786,7 @@ module Sigfactory
     def queries(texts, facts, defines)
       own = facts.namespaces.flat_map { |one| one.defined_methods.select { _1.singleton || one.kind == "module" }.map(&:name) }.to_set
       FilteredReaders::Queries.new(
+        columns: facts.models.flat_map { |model| model.attributes.map(&:name) }.uniq.reject { defines.call("#{_1}?") }.to_set,
         associations: facts.models.flat_map { |model| model.associations.map(&:name) }.to_set, starts: FilteredReaders.starts(facts.models.map(&:name), own), scopes: FilteredReaders.scopes(texts, &defines)
       )
     end
@@ -2079,6 +2081,17 @@ module Sigfactory
         owner ? definitions.any? { _1.label != "def" || (_1.owners || []).empty? || (_1.owners || []).intersect?([owner, "Object", "Kernel", "BasicObject"]) } : definitions.any?
       end #: ^(String, String?) -> bool
       TestedValues.new(calls, ->(name) { columns.include?(name) }, ->(name) { pure.include?(name) }, defines, &text)
+    end
+
+    # The declarations of the `placed_at?` that Rails gives each column, where
+    # the app defines none of its own.
+    # @rbs facts: Facts
+    #: (Facts) -> Set[String]
+    def column_queries(facts)
+      defines = writers(facts)
+      facts.models.flat_map do |model|
+        [*model.attributes.map(&:name), *model.virtual_attributes.map(&:name), *model.aliases.keys].uniq.reject { defines.call("#{_1}?", model.name) }.flat_map { |name| ["::#{model.name}##{name}?", "::#{model.name}::_Record##{name}?"] }
+      end.to_set
     end
 
     # Whether each definition the app has of the writer is a def that takes a

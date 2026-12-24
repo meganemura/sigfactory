@@ -50,7 +50,8 @@ module Sigfactory
     # What the facts and the texts say of the models: the names of their
     # associations, the methods of each class that are Active Record's own
     # (`::Order.where`, where no class or module of the app has its own), and
-    # the query of each scope (`scopes`).
+    # the query of each scope (`scopes`), and the names of the columns whose
+    # `placed_at?` is Rails' own.
     class Queries < Data
       attr_reader associations(): Set[String]
 
@@ -58,12 +59,14 @@ module Sigfactory
 
       attr_reader scopes(): Hash[Symbol, Prism::CallNode]
 
-      def self.new: (Set[String] associations, Set[String] starts, Hash[Symbol, Prism::CallNode] scopes) -> instance
-                  | (associations: Set[String], starts: Set[String], scopes: Hash[Symbol, Prism::CallNode]) -> instance
+      attr_reader columns(): Set[String]
 
-      def self.members: () -> [ :associations, :starts, :scopes ]
+      def self.new: (Set[String] associations, Set[String] starts, Hash[Symbol, Prism::CallNode] scopes, Set[String] columns) -> instance
+                  | (associations: Set[String], starts: Set[String], scopes: Hash[Symbol, Prism::CallNode], columns: Set[String]) -> instance
 
-      def members: () -> [ :associations, :starts, :scopes ]
+      def self.members: () -> [ :associations, :starts, :scopes, :columns ]
+
+      def members: () -> [ :associations, :starts, :scopes, :columns ]
     end
 
     NO_QUERIES: Queries
@@ -151,6 +154,13 @@ module Sigfactory
     # @rbs associations: Set[String]
     # : (Prism::CallNode, Set[String]) -> Array[String]
     def self.columns: (Prism::CallNode, Set[String]) -> Array[String]
+
+    # The questions with the column in place of `order.placed_at?`, which
+    # finds it filled.
+    # @rbs asked: Array[String]
+    # @rbs columns: Set[String]
+    # : (Array[String], Set[String]) -> Array[String]
+    def self.filled: (Array[String], Set[String]) -> Array[String]
 
     # @rbs node: Prism::CallNode
     # : (Prism::CallNode) -> Array[String]

@@ -38,9 +38,9 @@ module Sigfactory
     def initialize: (Array[String]) -> void
 
     # Whether the condition holds where a `&.` in it stands on a nil, with
-    # the receivers of each `&.` whose nil alone settles that, the outer ones
-    # last. With false they are not nil wherever the condition is true, with
-    # true wherever it is false. nil where no `&.` settles it, or where they
+    # the receiver of each `&.` and the call itself, whose nil alone settles
+    # that, the outer ones last. With false they are not nil wherever the
+    # condition is true, with true wherever it is false. nil where no `&.` settles it, or where they
     # do not agree.
     # @rbs condition: Prism::Node
     # : (Prism::Node) -> [bool, Array[Prism::Node]]?
