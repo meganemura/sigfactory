@@ -42,6 +42,10 @@ Contracts::Conformance.run("strong_parameters") do |check|
     one.permitted? && one.to_h == { "note" => "gift" } && two.map(&:to_h) == [one.to_h, { "sku" => "hat" }]
   end
 
+  check.holds("to_s gives a String whatever the values") do
+    [{}, { note: "gift", order: { count: 2 }, list: [nil, 7] }].all? { |given| check.observing { ActionController::Parameters.new(given).to_s }.instance_of?(String) }
+  end
+
   check.holds("permit gives Parameters whatever the values, and so does require with one key before it") do
     params = ActionController::Parameters.new(note: "gift", order: { note: "gift", count: 2 }, list: [{ note: "a" }], text: "plain")
     permitted = check.observing { params.permit(:note, :missing) }

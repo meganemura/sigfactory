@@ -86,6 +86,20 @@ module Contracts
       gives "ActionController::Parameters##{name}", type,
         by: [name, "new_instance_with_inherited_permitted_status"].map { "ActionController::Parameters##{_1}" }
     end
+    # to_s is the hash's own, which Ruby writes. Parameters hands the call on.
+    stands_on "actionpack", "lib/action_controller/metal/strong_parameters.rb" => [
+      "ActionController::Parameters#initialize: @parameters = parameters.with_indifferent_access",
+      "ActionController::Parameters#initialize_copy: @parameters = @parameters.dup",
+      "ActionController::Parameters#deep_transform_keys!: @parameters = _deep_transform_keys_in_object(@parameters, &block).to_unsafe_h",
+      "ActionController::Parameters#init_with: @parameters, @permitted = coder.map[\"parameters\"], coder.map[\"permitted\"]"
+    ]
+    PARAMETERS_WRITERS = %w[initialize initialize_copy deep_transform_keys! init_with].map { "ActionController::Parameters##{_1}" }.freeze
+    stands_on "activesupport",
+      "lib/active_support/core_ext/module/delegation.rb" => ["Module#delegate: def delegate(*methods, to: nil, prefix: nil, allow_nil: nil, private: nil)"],
+      "lib/active_support/delegation.rb" => ["ActiveSupport::Delegation::<<self#generate: owner.module_eval(method_def.join(\";\"), file, line)"]
+    gives "ActionController::Parameters#to_s", "() -> ::String",
+      defined_by: "delegate :keys, :empty?, :exclude?, :include?,\n      :as_json, :to_s, to: :@parameters", shape: "(*untyped, **untyped)", core: ["Hash#to_s"], variables: ["@parameters"],
+      by: [*PARAMETERS_WRITERS, "Module#delegate", "ActiveSupport::Delegation::<<self#generate"]
     PERMIT = "(*untyped) -> ::ActionController::Parameters"
     # The type itself reads permit, permit_filters, and permit!. The call
     # shapes stand on this member, so it also names the methods they read:
@@ -120,6 +134,7 @@ module Contracts
       probe.refuses "p[:value]", p: PARAMETERS, as: "::ActionController::scalar_parameter"
       probe.refuses "v.presence", v: "::String", as: "::String"
       probe.refuses "p.permit(:note)", p: PARAMETERS, as: "::String"
+      probe.accepts "p.to_s", p: PARAMETERS, as: "::String"
     end
 
     def self.write(page)

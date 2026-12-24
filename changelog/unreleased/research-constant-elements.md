@@ -3,3 +3,4 @@
 - `capture` and `sanitize` of a view give `ActiveSupport::SafeBuffer | nil`. They stay untyped where the app defines `html_escape`, `html_safe`, or a sanitizer of its own.
 - `ActiveSupport::SecurityUtils.secure_compare` gives `bool`.
 - In an app with turbo-rails, `turbo_frame_tag`, `turbo_stream_action_tag`, `turbo_stream_refresh_tag`, and `turbo_stream_from` have a type: an `ActiveSupport::SafeBuffer`. A def of the element's name, such as `turbo_frame`, takes the type away.
+- `params.to_s`, and `to_s` of a part of `params` that is an `ActionController::Parameters`, gives a `String`.
