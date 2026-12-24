@@ -1,0 +1,140 @@
+# Generated from lib/sigfactory/names/block_symbols.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: the trees of a project's texts in, the places that make a proc of a
+  # value that may be the name of a method which defines others, out:
+  # `Box.hand(Box, :size, code, &name)` runs `Box.define_method(:size, code)`
+  # where `name` holds :define_method. A literal symbol there is Redefined's
+  # own, which asks this for every other value.
+  #
+  # A value counts unless the texts show what it is: a proc, a method object,
+  # nil, or a symbol of another method, followed through locals, instance
+  # variables, constants, and the parameters of a def by its calls. So no list
+  # of the ways to compute a symbol is needed. A caller that no text holds is
+  # taken to pass no such name, as everywhere in a reading of the texts. It
+  # knows Prism and nothing of Rails or files.
+  class BlockSymbols
+    # The calls that run a block once, on one value or on none. The proc of a
+    # symbol then calls its method with no argument, which defines nothing.
+    ONE_VALUE: Array[Symbol]
+
+    # The calls that take the name of a method and call none by it.
+    NAMING: Array[Symbol]
+
+    # The calls that write a variable or a constant by its name, or make a
+    # method that does. A send of one is read as the call; a text that spells
+    # one elsewhere may run it on any name.
+    WRITERS: Array[String]
+
+    # Stands for a variable whose name the text does not give.
+    ANY: Symbol
+
+    # What stands for `alias` among the calls.
+    ALIAS: Symbol
+
+    # The calls that run a proc.
+    RUNS: Array[Symbol]
+
+    CALLABLES: Array[Symbol]
+
+    # The calls that give a method object, a proc, or nil for any name.
+    OBJECTS: Array[Symbol]
+
+    @trees: Array[[ String, Prism::Node ]]
+
+    @runs: ^(String) -> bool
+
+    @defs: Hash[Symbol, Array[Prism::DefNode]]
+
+    @calls: Hash[Symbol, Array[[ Prism::CallNode, Prism::Node ]]]
+
+    @writes: Hash[Symbol, Array[[ Prism::Node?, Prism::Node ]]]
+
+    @readers: Set[Symbol]
+
+    # the variables that a macro made a writer for
+    @writers: Set[Symbol]
+
+    # how each name that is not written whole starts and ends, where a send of it passes a value
+    @sent: Array[[ String, String ]]
+
+    @spelled: Set[String]
+
+    @supers: Set[Symbol]
+
+    @open: Set[Symbol]
+
+    @found: Array[[ String, Prism::Node, Prism::Node, Prism::Node? ]]
+
+    # Runs says of a name whether the method of it defines methods or runs
+    # another by name.
+    # : (Array[[String, Prism::Node]]) { (String) -> bool } -> void
+    def initialize: (Array[[ String, Prism::Node ]]) { (String) -> bool } -> void
+
+    # Each place, with its path.
+    # : () -> Array[[String, Prism::Node]]
+    def places: () -> Array[[ String, Prism::Node ]]
+
+    private
+
+    # Every def, call, and write of the texts by its name, and each value
+    # that is made a proc. A nil value is a proc made in a way that shows none.
+    # : (String, Prism::Node) -> void
+    def index: (String, Prism::Node) -> void
+
+    # : (String, Prism::CallNode, Prism::Node) -> void
+    def called: (String, Prism::CallNode, Prism::Node) -> void
+
+    # The text that a name put together starts with, and the one it ends with.
+    # : (Prism::Node?) -> [String, String]
+    def ends: (Prism::Node?) -> [ String, String ]
+
+    # Whether an instance_exec passes more than one value.
+    # : (Prism::CallNode) -> bool
+    def many?: (Prism::CallNode) -> bool
+
+    # Whether the texts show that a value is no name of a method that defines
+    # others. Seen holds the slots on the way here: one that only holds itself
+    # holds nothing.
+    # : (Prism::Node?, Prism::Node, Set[untyped]) -> bool
+    def settled?: (Prism::Node?, Prism::Node, Set[untyped]) -> bool
+
+    # Whether every write of an instance variable or a constant, by its name
+    # on any object, is settled.
+    # : (Symbol, Set[untyped], unwritten: bool) -> bool
+    def held?: (Symbol, Set[untyped], unwritten: bool) -> bool
+
+    # Whether each call of the writer that a macro made for a variable passes
+    # a settled value.
+    # : (Symbol, Set[untyped]) -> bool
+    def set?: (Symbol, Set[untyped]) -> bool
+
+    # Whether each binding of a local in its def, or in its text, is settled.
+    # : (Symbol, Prism::Node, Set[untyped]) -> bool
+    def local?: (Symbol, Prism::Node, Set[untyped]) -> bool
+
+    # Whether every call of a def by its name passes a settled value for a
+    # parameter. A def that a text names, calls with super, or defines as an
+    # operator may be called in a way not followed here.
+    # : (Prism::DefNode, Prism::Node, Set[untyped]) -> bool
+    def passed?: (Prism::DefNode, Prism::Node, Set[untyped]) -> bool
+
+    # The value that a call passes under a keyword, itself where it is not
+    # written out.
+    # : (Prism::Node?, Prism::Node) -> Prism::Node?
+    def option: (Prism::Node?, Prism::Node) -> Prism::Node?
+
+    # Whether a call gives a settled value: a proc or a method object made in
+    # place, or a reader of the object's own that `attr_reader` made.
+    # : (Prism::CallNode, Prism::Node, Set[untyped]) -> bool
+    def given?: (Prism::CallNode, Prism::Node, Set[untyped]) -> bool
+
+    # The lambdas that a local may hold, where each binding of it is one that
+    # no `next` or `return` leaves early with another value, or nil.
+    # : (Prism::Node?, Prism::Node) -> Array[Prism::LambdaNode]?
+    def lambdas: (Prism::Node?, Prism::Node) -> Array[Prism::LambdaNode]?
+
+    # : (Prism::Node?) -> bool
+    def left?: (Prism::Node?) -> bool
+  end
+end

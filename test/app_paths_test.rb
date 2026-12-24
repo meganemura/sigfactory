@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
-require "sigfactory/app_paths"
+require "sigfactory/names/app_paths"
 require "sigfactory/redefined"
 
 class AppPathsTest < Minitest::Test

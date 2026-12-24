@@ -1,0 +1,210 @@
+# Generated from lib/sigfactory/names/handed_names.rb with RBS::Inline
+
+module Sigfactory
+  # Finds a text that hands a name in hand to a method of a library that
+  # defines one by it, as `Data.define(*header)` and `klass.scope(name, body)`
+  # do, where the name may be one of those asked about.
+  #
+  # Pure: the tree of each text and the methods that NameDefiners found in the
+  # libraries in, a place out. A call counts by its name unless something
+  # shows that it reaches no such method: a def of its own class that answers
+  # first, or a receiver that cannot be what the method is called on. It knows
+  # Prism and nothing of files.
+  class HandedNames
+    # What gives the same name again.
+    SAME: Array[Symbol]
+
+    # The methods of Ruby's own that run a block as it was written, with the
+    # self around it.
+    RUNS: Set[Symbol]
+
+    # What gives a new class or module.
+    MAKES: Array[String]
+
+    # Where a node stands: its text, the full name of the class or the module
+    # around it, nil where the text does not settle it, what self is there
+    # (`:body` for the class itself, `:object` for one of its objects,
+    # `:routes` in the block that draws them, `:view` in a template, `:any`
+    # in a block that a call may run on another object), the name of the def,
+    # whether the node runs after the boot, and the locals of the text that
+    # hold a new object.
+    class Place < Data
+      attr_reader path(): String
+
+      attr_reader owner(): String?
+
+      attr_reader module(): bool
+
+      attr_reader side(): Symbol
+
+      attr_reader method(): Symbol?
+
+      attr_reader later(): bool
+
+      attr_reader objects(): Set[Symbol]
+
+      def self.new: (String path, String? owner, bool module, Symbol side, Symbol? method, bool later, Set[Symbol] objects) -> instance
+                  | (path: String, owner: String?, module: bool, side: Symbol, method: Symbol?, later: bool, objects: Set[Symbol]) -> instance
+
+      def self.members: () -> [ :path, :owner, :module, :side, :method, :later, :objects ]
+
+      def members: () -> [ :path, :owner, :module, :side, :method, :later, :objects ]
+    end
+
+    @trees: Hash[String, Prism::Node]
+
+    @ran: Set[String]
+
+    @views: Set[String]
+
+    @definers: Hash[String, Array[NameDefiners::Definer]]
+
+    @asked: Array[String]
+
+    @defs: Set[[ String, Symbol, String, String? ]]
+
+    @gone: Set[String]
+
+    @written: Set[Symbol]
+
+    @below: Set[String]
+
+    @named: Set[String]
+
+    @above: Set[String]
+
+    @held: Set[String]
+
+    @passed: Set[String]
+
+    # ran are the paths that the boot loaded, and views the ones of templates.
+    # @rbs trees: Hash[String, Prism::Node]
+    # @rbs ran: Set[String]
+    # @rbs views: Set[String]
+    # @rbs definers: Array[NameDefiners::Definer]
+    # : (Hash[String, Prism::Node], Set[String], Set[String], Array[NameDefiners::Definer]) -> void
+    def initialize: (Hash[String, Prism::Node], Set[String], Set[String], Array[NameDefiners::Definer]) -> void
+
+    # Each such place, as `path:line`.
+    # @rbs asked: Array[String]
+    # : (Array[String]) -> Array[String]
+    def places: (Array[String]) -> Array[String]
+
+    private
+
+    # Notes the constants that hold a value, the methods that a text takes
+    # away or writes, and the names that stand above a class or go to a mixer.
+    # @rbs node: Prism::Node
+    # @rbs owner: Array[String]
+    # : (Prism::Node, Array[String]) -> void
+    def note: (Prism::Node, Array[String]) -> void
+
+    # Notes the defs that stand in the body of a class itself, by the full name
+    # of the class: one in a block or behind a condition may be another's, or
+    # none. path is that of a text that the boot did not load.
+    # @rbs node: Prism::Node?
+    # @rbs owner: String
+    # @rbs path: String?
+    # @rbs singleton: bool
+    # : (Prism::Node?, String, String?, ?singleton: bool) -> void
+    def own: (Prism::Node?, String, String?, ?singleton: bool) -> void
+
+    # The full name of a class that a text opens, nil where the first part of a
+    # path may be found somewhere else than right here.
+    # @rbs owner: String?
+    # @rbs path: Prism::Node
+    # : (String?, Prism::Node) -> String?
+    def full: (String?, Prism::Node) -> String?
+
+    # Whether the class around a place answers the name itself on that side,
+    # ahead of every library, for its own objects and for those of any class
+    # below it.
+    # @rbs place: Place
+    # @rbs side: Symbol
+    # @rbs name: String
+    # : (Place, Symbol, String) -> bool
+    def answers?: (Place, Symbol, String) -> bool
+
+    # The locals of a text that nothing but `SomeClass.new` gives a value.
+    # @rbs root: Prism::Node
+    # : (Prism::Node) -> Set[Symbol]
+    def objects: (Prism::Node) -> Set[Symbol]
+
+    # Whether a value is a new class or module.
+    # @rbs value: Prism::Node
+    # : (Prism::Node) -> bool
+    def made?: (Prism::Node) -> bool
+
+    # Whether a node uses a constant below it other than as a value.
+    # @rbs node: Prism::Node
+    # @rbs each: Prism::Node
+    # : (Prism::Node, Prism::Node) -> bool
+    def plain?: (Prism::Node, Prism::Node) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs place: Place
+    # @rbs found: Array[Integer]
+    # : (Prism::Node, Place, Array[Integer]) -> void
+    def walk: (Prism::Node, Place, Array[Integer]) -> void
+
+    # @rbs call: Prism::CallNode
+    # @rbs place: Place
+    # : (Prism::CallNode, Place) -> bool
+    def hands?: (Prism::CallNode, Place) -> bool
+
+    # Whether a def of the texts hands on to the library's method that it
+    # stands in front of.
+    # @rbs node: Prism::SuperNode | Prism::ForwardingSuperNode
+    # @rbs place: Place
+    # : (Prism::SuperNode | Prism::ForwardingSuperNode, Place) -> bool
+    def above?: (Prism::SuperNode | Prism::ForwardingSuperNode, Place) -> bool
+
+    # Whether a call on the receiver may reach the method.
+    # @rbs receiver: Prism::Node?
+    # @rbs definer: NameDefiners::Definer
+    # @rbs place: Place
+    # @rbs sent: bool
+    # : (Prism::Node?, NameDefiners::Definer, Place, bool) -> bool
+    def reaches?: (Prism::Node?, NameDefiners::Definer, Place, bool) -> bool
+
+    # Whether self may answer with the method.
+    # @rbs definer: NameDefiners::Definer
+    # @rbs place: Place
+    # : (NameDefiners::Definer, Place) -> bool
+    def own?: (NameDefiners::Definer, Place) -> bool
+
+    # Whether the texts open the method's owner or a class below it.
+    # @rbs definer: NameDefiners::Definer
+    # : (NameDefiners::Definer) -> bool
+    def opened?: (NameDefiners::Definer) -> bool
+
+    # @rbs definer: NameDefiners::Definer
+    # : (NameDefiners::Definer) -> bool
+    def spelled?: (NameDefiners::Definer) -> bool
+
+    # @rbs given: Array[Prism::Node]
+    # @rbs definer: NameDefiners::Definer
+    # @rbs place: Place
+    # : (Array[Prism::Node], NameDefiners::Definer, Place) -> bool
+    def takes?: (Array[Prism::Node], NameDefiners::Definer, Place) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs index: Integer
+    # @rbs definer: NameDefiners::Definer
+    # @rbs place: Place
+    # : (Prism::Node, Integer, NameDefiners::Definer, Place) -> bool
+    def handed?: (Prism::Node, Integer, NameDefiners::Definer, Place) -> bool
+
+    # Whether a value may be, or hold, one of the names, with no text that
+    # spells it.
+    # @rbs node: Prism::Node?
+    # @rbs place: Place
+    # : (Prism::Node?, Place) -> bool
+    def open?: (Prism::Node?, Place) -> bool
+
+    # The last part of a constant's name.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> String?
+    def last: (Prism::Node?) -> String?
+  end
+end

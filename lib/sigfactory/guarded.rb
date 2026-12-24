@@ -9,7 +9,7 @@ require_relative "assigned"
 require_relative "away_modules"
 require_relative "closed_world"
 require_relative "results"
-require_relative "ruby_calls"
+require_relative "names/ruby_calls"
 
 module Sigfactory
   # Finds where every read in a def sees the same write or excludes nil.

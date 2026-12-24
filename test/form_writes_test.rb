@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/form_writes"
+require "sigfactory/rails/form_writes"
 
 # What code run after the boot may change of an attribute of
 # ActiveModel::Attributes, by the name of the attribute, nil for any.

@@ -53,5 +53,5 @@ CASES = [
   ["a private method no template names", nil, "\"a\"", "ShownHelper#kept"],
   ["an initialize", nil, "1", "Badge#label"],
   ["a private method behind a send", nil, "1", "Badge#scaled"],
-  ["a private method of a class no template names", nil, "1", "Badge#plain"]
+  ["a private method of a class no template names", nil, "\"a\"", "Badge#plain"]
 ].freeze

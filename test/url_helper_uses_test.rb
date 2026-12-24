@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/url_helper_uses"
+require "sigfactory/rails/url_helper_uses"
 
 # UrlHelperUses says where a text may change what the module of the
 # application's route helpers answers. It lists the uses that only read.

@@ -1703,7 +1703,9 @@ module Sigfactory
     # the booted app can say once it ran them: one with no receiver, or on a
     # constant that `held` says names a class or a module, by its last name.
     # Left out is one that mixes in on an object, or in a class that a block
-    # makes, which may have no name.
+    # makes, which may have no name. The parameter of a block that runs over a
+    # list of such constants, written out (`[One, Two].each do |host|`), stands
+    # for each of them.
     # @rbs text: String
     # @rbs held: Set[String]
     #: (String, Set[String]) -> Set[Integer]
@@ -1712,13 +1714,16 @@ module Sigfactory
       result = Prism.parse(text)
       return found unless result.success?
 
+      stands = ->(node) { (node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)) && held.include?(node.name.to_s) } #: ^(Prism::Node?) -> bool
       nodes = [result.value] #: Array[Prism::Node]
+      each = Set.new.compare_by_identity #: Set[Prism::Node]
       while (node = nodes.pop)
         next if node.is_a?(Prism::SingletonClassNode) && !node.expression.is_a?(Prism::SelfNode)
 
         if node.is_a?(Prism::CallNode)
+          each.merge(listed(node, stands))
           receiver = node.receiver
-          named = receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode) ? held.include?(receiver.name.to_s) : false
+          named = stands.call(receiver) || each.include?(receiver)
           found << node.location.start_offset if MIXERS.include?(node.name) && (receiver.nil? || receiver.is_a?(Prism::SelfNode) || named)
           nodes.concat([node.receiver, node.arguments].compact)
           # A body that makes a class, or runs on another object.
@@ -1728,6 +1733,38 @@ module Sigfactory
         end
       end
       found
+    end
+
+    # The reads of the parameter of a block that a call runs over a list of
+    # what `stands` takes, written out, where nothing in the block writes the
+    # name again.
+    # @rbs call: Prism::CallNode
+    # @rbs stands: ^(Prism::Node?) -> bool
+    #: (Prism::CallNode, ^(Prism::Node?) -> bool) -> Array[Prism::Node]
+    def self.listed(call, stands)
+      list = call.receiver
+      block = call.block
+      return [] unless call.name == :each && call.arguments.nil? && list.is_a?(Prism::ArrayNode) && list.elements.any? && list.elements.all?(&stands) && block.is_a?(Prism::BlockNode)
+
+      taken = block.parameters
+      taken = taken.parameters if taken.is_a?(Prism::BlockParametersNode)
+      return [] unless taken.is_a?(Prism::ParametersNode) && taken.compact_child_nodes.one? && (one = taken.requireds.first).is_a?(Prism::RequiredParameterNode)
+
+      reads = [] #: Array[Prism::Node]
+      nodes = block.compact_child_nodes - [block.parameters]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        case node
+        when Prism::LocalVariableReadNode then reads << node if node.name == one.name
+        when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableTargetNode,
+             Prism::RequiredParameterNode, Prism::OptionalParameterNode, Prism::RequiredKeywordParameterNode, Prism::OptionalKeywordParameterNode, Prism::RestParameterNode,
+             Prism::KeywordRestParameterNode, Prism::BlockParameterNode, Prism::BlockLocalVariableNode
+          return [] if node.name == one.name
+        when Prism::CallNode
+          return [] if %i[binding eval].include?(node.name)
+        end
+      end
+      reads
     end
 
     # The last names of the constants that a text gives a value other than

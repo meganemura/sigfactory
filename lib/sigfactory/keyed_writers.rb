@@ -4,7 +4,7 @@
 require "prism"
 require "set"
 require_relative "closed_world"
-require_relative "computed_names"
+require_relative "names/computed_names"
 require_relative "parameters"
 require_relative "results"
 

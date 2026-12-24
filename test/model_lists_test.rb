@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/model_lists"
+require "sigfactory/rails/model_lists"
 
 # Which models a text lists together, more than a checker can join.
 class ModelListsTest < Minitest::Test

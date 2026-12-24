@@ -4,8 +4,8 @@
 require "prism"
 require "set"
 require_relative "class_named"
-require_relative "elsewhere"
-require_relative "ruby_calls"
+require_relative "names/elsewhere"
+require_relative "names/ruby_calls"
 
 module Sigfactory
   # The copies in the app's texts (`leafable.dup`) that copy no class: of what

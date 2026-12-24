@@ -29,6 +29,14 @@ Of the four target applications, Lobsters has one such line (`YAML.load_stream` 
 On Lobsters the line holds 90 instance variables. The types that would fall with a strict answer are those of every reader that Rails makes for its models; that number is not measured.
 The case was run on a small program on 2026-12-24: the reader of a loaded `User` gave an Integer where the signature says `String?`.
 
+## Where it stands since 2026-12-24
+
+For instance variables the owner decided that sigfactory takes no premise about loaded data: they stay `untyped` behind such a load.
+That decision was about variables. For columns the question is open, and nothing is built for it: taking the types of every model's readers away because of one such line is a large loss for a rare case.
+The types of columns stay, and `sigfactory assumed` should state what they take: that no record is read back from data.
+
+Our measurements of Lobsters run on a copy in which the one line that loads is changed to a load that builds only the classes it is given, so the gap does not show in them.
+
 ## What would settle it
 
 - A decision on the goals: whether a type speaks of an object that a loader built from data behind the class's own methods. The answer is one for variables and columns.

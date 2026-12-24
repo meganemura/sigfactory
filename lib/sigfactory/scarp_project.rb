@@ -34,6 +34,9 @@ module Sigfactory
     #   self.@untyped_answers_supported: bool
 
     # @rbs @trees: Hash[String, [untyped, Hash[untyped, untyped]]]
+    # The project of Steep that says what other overloads give. It keeps the
+    # signatures it read, since most of them stay the same between two checks.
+    # @rbs @asked: Project?
     # @rbs @parsed: Hash[String, [String, [untyped, Hash[untyped, untyped]]]]
     # @rbs @files: Hash[String, Hash[String, untyped]]?
     # @rbs @with_results: bool
@@ -1622,7 +1625,7 @@ module Sigfactory
     # @rbs checked: Array[String]
     #: (Hash[String, String], Array[String]) -> Hash[String, Array[[Integer, Integer, String]]]
     def refusals_by_choice(texts, checked)
-      ask = ->(left) { Project.new(@root).read_as(self).refused_by_choice(left) } #: ^(Hash[String, String]) -> Hash[String, Array[[Integer, Integer, String]]]
+      ask = ->(left) { (@asked ||= Project.new(@root)).read_as(self).refused_by_choice(left) } #: ^(Hash[String, String]) -> Hash[String, Array[[Integer, Integer, String]]]
       return ask.(texts) unless @refusals.on?
 
       around = around_the_texts
