@@ -373,7 +373,7 @@ def self.check_scripts = @check_scripts
       graphql = graphql()
       held = reader.held_constants
       facts = {
-        sigfactory: 130,
+        sigfactory: 132,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
