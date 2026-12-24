@@ -226,13 +226,15 @@ module Sigfactory
     # it is in. In a "class" body with a plain superclass, a def overrides
     # only what the classes say. A "module" may be prepended anywhere, and a
     # "loose" body (a block, a singleton) belongs to an object or a class
-    # that the text does not name.
+    # that the text does not name. An "own" body defines on the class itself.
     #
     # data has the literals of the text that a call takes as plain data
-    # (DataNames), each with what would take that away.
+    # (DataNames), each with what would take that away. sure says that the
+    # nesting spells the name of the class around it.
     Frame = Data.define(
       :kind, #: String
       :name, #: String?
+      :sure, #: bool
       :data #: Hash[Prism::Node, Array[String]]
     )
 
@@ -993,12 +995,16 @@ module Sigfactory
     # singleton stands in front of it. What the classes' own defs do is
     # read from the hierarchy, before the calls. A `new` in front of a class's
     # own hands initialize its arguments, and a class method is written there
-    # by its bare name.
+    # by its bare name. Of a "new" name, the text shows whose own it is.
     # @rbs method: Method
     # @rbs names: Names
     #: (Method, Names) -> String?
     def self.through_super(method, names)
-      name = names.spelled(%w[super], [nil, called_as(method), method.name]).first or return
+      name = names.spelled(%w[super], [nil, called_as(method), method.name]).first
+      # A `new` of a class's own builds that class or one below it.
+      name ||= names.said(%w[new]).find { (method.callers + method.above).include?(_1.owner.to_s) } if method.name == "initialize"
+      return unless name
+
       "the super at #{name.path}:#{name.line} may hand it other values"
     end
 
@@ -1380,7 +1386,7 @@ module Sigfactory
     def self.names_in(path, text, data: false)
       found = [] #: Array[Name]
       tree = Prism.parse(text).value
-      walk(tree, [], path, found, false, nil, Frame.new(kind: "loose", name: nil, data: data ? DataNames.in(tree) : NO_DATA))
+      walk(tree, [], path, found, false, nil, Frame.new(kind: "loose", name: nil, sure: false, data: data ? DataNames.in(tree) : NO_DATA))
       found.concat(DataNames.taking(tree).map { Name.new(path: path, line: _1.location.start_line, owner: nil, name: nil, how: "loose", passes: nil, around: []) }) if data
       # The macro that takes the name may stand in any class, since a hash or
       # a call can hand it on.
@@ -1462,10 +1468,14 @@ module Sigfactory
         above = node.is_a?(Prism::ClassNode) ? node.superclass : nil
         plain = above.nil? || above.is_a?(Prism::ConstantReadNode) || above.is_a?(Prism::ConstantPathNode) || record?(above)
         kind = node.is_a?(Prism::ModuleNode) ? (concern?(node) ? "concern" : "module") : (plain ? "class" : "loose")
-        node.compact_child_nodes.each { walk(_1, inner, path, found, false, nil, frame.with(kind: kind, name: nil)) }
+        # `class ::Order` in a module, or `class Shop::Order` in one, may be
+        # another class than the nesting says.
+        sure = nesting.empty? || (frame.sure && node.constant_path.is_a?(Prism::ConstantReadNode))
+        node.compact_child_nodes.each { walk(_1, inner, path, found, false, nil, frame.with(kind: kind, name: nil, sure:)) }
         return
       when Prism::SingletonClassNode
-        node.compact_child_nodes.each { walk(_1, nesting, path, found, false, blocked, frame.with(kind: "loose", name: nil)) }
+        own = node.expression.is_a?(Prism::SelfNode) && frame.kind == "class" && frame.name.nil? && frame.sure && !blocked
+        node.compact_child_nodes.each { walk(_1, nesting, path, found, false, blocked, frame.with(kind: own ? "own" : "loose", name: nil)) }
         return
       when Prism::ConstantWriteNode
         # `Line = Data.define(:sku) do` runs its block on the class it
@@ -1587,7 +1597,8 @@ module Sigfactory
       # So may a method that gets an iterator's name by an alias.
       (given_names(node) & KEEPERS).each { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: _1, how: "defines", passes: nil, around: []) }
       if (node.is_a?(Prism::SuperNode) || node.is_a?(Prism::ForwardingSuperNode)) && frame.kind != "class"
-        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: frame.name, how: "super", passes: nil, around: [])
+        how = frame.kind == "own" && frame.name == "new" && !blocked ? "new" : "super"
+        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: frame.name, how: how, passes: nil, around: [])
       end
       # A `private` of the app's own may leave a method public.
       if node.is_a?(Prism::DefNode) && VISIBILITY.include?(node.name.to_s)
@@ -1596,7 +1607,8 @@ module Sigfactory
         found << Name.new(path: path, line: node.location.start_line, owner: owner, name: node.name.to_s, how: "hides", passes: nil, around: [])
       end
       if node.is_a?(Prism::DefNode)
-        frame = frame.with(kind: node.receiver || frame.name ? "loose" : frame.kind, name: node.name.to_s)
+        kind = node.receiver.is_a?(Prism::SelfNode) && frame.kind == "class" && frame.sure && !blocked ? "own" : "loose"
+        frame = frame.with(kind: node.receiver || frame.name ? (frame.name ? "loose" : kind) : frame.kind, name: node.name.to_s)
       end
       # super hands its block to a method the text does not name.
       blocked = [ANY_CALL] if node.is_a?(Prism::LambdaNode) || node.is_a?(Prism::SuperNode) || node.is_a?(Prism::ForwardingSuperNode)

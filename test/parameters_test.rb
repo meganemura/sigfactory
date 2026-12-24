@@ -261,6 +261,22 @@ class ParametersTest < Minitest::Test
     end
   end
 
+  # The super of a class's own `new` builds that class or one below it.
+  def test_a_super_in_a_new_of_a_class_opens_the_initialize_of_that_class
+    built = [call("new", [["int", "::Integer"]], reached: ["::Crate.new"], receiver: "const")]
+    typed = ->(text, above = []) { decide(method("initialize").with(above:), built, P.names_in(PATH, text)) == { "item" => "::Integer" } }
+    own = ["class Shelf\n  class << self\n    def new(x) = KEPT[x] ||= super(x.to_s)\n  end\nend", "class Shelf\n  def self.new(x) = super(x.to_s)\nend", "module Store\n  class Shelf\n    def self.new(...) = super\n  end\nend"]
+    own.each do |text|
+      assert typed.(text), text
+      refute typed.(text.gsub("Shelf", "Crate").delete_prefix("module Store\n")), text unless text.start_with?("module")
+      refute typed.(text, [text.start_with?("module") ? "::Store::Shelf" : "::Shelf"]), text
+    end
+    ["module Shelf\n  def self.new(x) = super(5)\nend", "module Shelf\n  def new(x) = super(5)\nend", "module Shelf\n  class << self\n    def new(x) = super(5)\n  end\nend",
+     "class Shelf\n  class << Crate\n    def new(x) = super(5)\n  end\nend", "class Shelf\n  def Crate.new(x) = super(5)\nend", "class Shelf\n  def self.new(x) = [1].each { super(5) }\nend",
+     "class Shelf\n  def self.make\n    def self.new(x) = super(5)\n  end\nend", "class Shelf\n  Crate.class_eval do\n    def self.new(x) = super(5)\n  end\nend", "module Store\n  class ::Crate\n    def self.new(x) = super(5)\n  end\nend",
+     "module Store\n  class Shelf::Crate\n    def self.new(x) = super(5)\n  end\nend", "class Shelf\n  class << self\n    define_method(:new) { |x| super(5) }\n  end\nend"].each { |text| refute typed.(text), text }
+  end
+
   # Ruby runs a def in front of `new` before initialize, and names the def
   # of a class method without its self. So does a public method's.
   def test_a_super_in_front_of_new_a_class_method_or_a_public_method_opens_it

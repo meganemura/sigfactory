@@ -245,23 +245,26 @@ module Sigfactory
     # it is in. In a "class" body with a plain superclass, a def overrides
     # only what the classes say. A "module" may be prepended anywhere, and a
     # "loose" body (a block, a singleton) belongs to an object or a class
-    # that the text does not name.
+    # that the text does not name. An "own" body defines on the class itself.
     #
     # data has the literals of the text that a call takes as plain data
-    # (DataNames), each with what would take that away.
+    # (DataNames), each with what would take that away. sure says that the
+    # nesting spells the name of the class around it.
     class Frame < Data
       attr_reader kind(): String
 
       attr_reader name(): String?
 
+      attr_reader sure(): bool
+
       attr_reader data(): Hash[Prism::Node, Array[String]]
 
-      def self.new: (String kind, String? name, Hash[Prism::Node, Array[String]] data) -> instance
-                  | (kind: String, name: String?, data: Hash[Prism::Node, Array[String]]) -> instance
+      def self.new: (String kind, String? name, bool sure, Hash[Prism::Node, Array[String]] data) -> instance
+                  | (kind: String, name: String?, sure: bool, data: Hash[Prism::Node, Array[String]]) -> instance
 
-      def self.members: () -> [ :kind, :name, :data ]
+      def self.members: () -> [ :kind, :name, :sure, :data ]
 
-      def members: () -> [ :kind, :name, :data ]
+      def members: () -> [ :kind, :name, :sure, :data ]
     end
 
     # What was decided for one parameter: its type, or nil with the reason.
@@ -667,7 +670,7 @@ module Sigfactory
     # singleton stands in front of it. What the classes' own defs do is
     # read from the hierarchy, before the calls. A `new` in front of a class's
     # own hands initialize its arguments, and a class method is written there
-    # by its bare name.
+    # by its bare name. Of a "new" name, the text shows whose own it is.
     # @rbs method: Method
     # @rbs names: Names
     # : (Method, Names) -> String?
