@@ -1,4 +1,4 @@
-# Generated from lib/sigfactory/entities.rb with RBS::Inline
+# Generated from lib/sigfactory/booted/entities.rb with RBS::Inline
 
 module Sigfactory
   # Reads which names each Grape entity of the booted app surely sends to

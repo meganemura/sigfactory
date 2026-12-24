@@ -1,4 +1,4 @@
-# Generated from lib/sigfactory/schema_file.rb with RBS::Inline
+# Generated from lib/sigfactory/booted/schema_file.rb with RBS::Inline
 
 module Sigfactory
   class SchemaFile

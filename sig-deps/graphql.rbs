@@ -1,4 +1,4 @@
-# The parts of graphql-ruby that lib/sigfactory/graphql_arguments.rb asks
+# The parts of graphql-ruby that lib/sigfactory/booted/graphql_arguments.rb asks
 # inside the app. sigfactory does not depend on the gem.
 module GraphQL
   class Error < StandardError

@@ -110,7 +110,7 @@ module Sigfactory
     def self.inputs(root)
       return [] unless defined?(::Grape::Endpoint) && defined?(::Grape::API)
 
-      require_relative "endpoint_params"
+      require_relative "../endpoint_params"
       found = {} #: Hash[[String, Integer], Array[Hash[Symbol, untyped]]]
       ObjectSpace.each_object(Object.const_get("Grape::Endpoint")) do |endpoint|
         next unless endpoint.inheritable_setting

@@ -1,4 +1,4 @@
-# Generated from lib/sigfactory/connection_setup.rb with RBS::Inline
+# Generated from lib/sigfactory/booted/connection_setup.rb with RBS::Inline
 
 module Sigfactory
   # Whether the text of an app's configure_connection shows that it gives

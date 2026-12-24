@@ -6,9 +6,9 @@ require "pathname"
 require "ripper"
 require "yaml"
 require_relative "inputs"
-require_relative "recorders"
-require_relative "schema_file"
-require_relative "handed_locals"
+require_relative "booted/recorders"
+require_relative "booted/schema_file"
+require_relative "booted/handed_locals"
 
 # Reads the facts of a booted Rails app: its models, each attribute's Ruby
 # types, its associations, enums, and scopes, the shape of every class and
@@ -511,7 +511,7 @@ def self.check_scripts = @check_scripts
     def self.forms(root)
       return nil unless Sigfactory.infer_types
 
-      require_relative "forms"
+      require_relative "booted/forms"
       Forms.read(root)
     end
 
@@ -522,7 +522,7 @@ def self.check_scripts = @check_scripts
     def self.graphql
       return nil unless Sigfactory.infer_types
 
-      require_relative "graphql_arguments"
+      require_relative "booted/graphql_arguments"
       GraphqlArguments.read
     end
 
@@ -547,8 +547,8 @@ def self.check_scripts = @check_scripts
     # @rbs root: String
     #: (String) -> Hash[Symbol, untyped]?
     def self.endpoints(root)
-      require_relative "endpoints"
-      require_relative "entities"
+      require_relative "booted/endpoints"
+      require_relative "booted/entities"
       found = Endpoints.read(root, ->(name, method) { method_fact(name, false, "public", method) })
       return found unless found
 
@@ -4603,7 +4603,7 @@ def self.check_scripts = @check_scripts
     # @rbs method: untyped
     #: (untyped) -> bool
     def self.first_super?(method)
-      require_relative "first_super"
+      require_relative "booted/first_super"
       file, line = method.source_location
       path = file && real(file)
       !path.nil? && FirstSuper.first?(File.read(path, encoding: "UTF-8"), method.name.to_s, line)

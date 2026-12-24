@@ -23,7 +23,7 @@ The contract writes no signature. It ships as `forwards "ActiveModel::Attributes
 ## What it stands on
 
 - The marker lines of `stands_on` in the locked activemodel: every body between the reader and the class. They are how an object starts, copies, and freezes its set of values, how the set reads and writes one, how an attribute casts, and the cast and the serialization of each type.
-- What the booted app holds, which the gem asks (`lib/sigfactory/forms.rb`): the reader reads its own attribute, and the type object is of exactly one of the classes above with no method of its own.
+- What the booted app holds, which the gem asks (`lib/sigfactory/booted/forms.rb`): the reader reads its own attribute, and the type object is of exactly one of the classes above with no method of its own.
 - `form_attributes_conformance.rb` runs on the locked archives of Active Model. It writes 28 values to an attribute of each type, reads each one, a copy, and a frozen object, applies the changes as Dirty does, reads again, and hands over the classes it saw.
 
 ## What it assumes
