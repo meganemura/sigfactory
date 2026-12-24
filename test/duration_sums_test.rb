@@ -77,6 +77,10 @@ class DurationSumsTest < Minitest::Test
     assert_empty given.([call("open_timeout=", "::Net::HTTP", "::Integer", reached: ["::Net::HTTP#open_timeout="])])
     assert_empty given.([call("open_timeout=", "::Crate", LENGTH, reached: ["::Crate#open_timeout="])])
     assert_equal %w[port], given.([], "v.port, rest = 1.hour, 2")
+    assert_equal %w[port], given.([], "v.port, v.host = 1.hour, 2")
+    assert_equal %w[port host], given.([], "v.port, v.host = 1.hour, name")
+    assert_equal %w[port host], given.([], "v.port, v.host = *lengths, 1.hour")
+    assert_empty given.([], "v.version, v.start = 2, 1.minute.ago")
     assert_empty given.([], "v.port, rest = 1, 2")
     ["alias limit open_timeout\nalias wait limit", "alias_method :limit, :open_timeout\nalias_method \"wait\", \"limit\""].each { assert_equal %w[open_timeout limit wait], given.([write], _1) }
     assert_equal %w[open_timeout http_open_timeout], given.([write], "delegate :port, :open_timeout, to: :http, prefix: true")

@@ -151,7 +151,7 @@ module Sigfactory
       names = calls.filter_map { |call| call.name[WRITER, 1] if why(call, false, library) }.to_set #: Set[String]
       several = texts.each_value.select { |text| text.match?(/\.\w+\s*,.*=.*\.(?:second|minute|hour|day|week|fortnight|month|year)s?\b/) }
       several.each do |text|
-        nodes_of(text).each { |node| names.merge(node.lefts.filter_map { _1.name.to_s[WRITER, 1] if _1.is_a?(Prism::CallTargetNode) }) if node.is_a?(Prism::MultiWriteNode) }
+        nodes_of(text).each { |node| names.merge(written(node)) if node.is_a?(Prism::MultiWriteNode) }
       end
       return names if names.empty?
 
@@ -163,6 +163,33 @@ module Sigfactory
         names.merge(more)
       end
     end
+
+    # The readers whose value a multiple write may make a Duration. A value
+    # written out as a literal is none, and so is a time that a Duration gives.
+    # @rbs node: Prism::MultiWriteNode
+    #: (Prism::MultiWriteNode) -> Array[String]
+    def self.written(node)
+      value = node.value
+      values = value.elements if value.is_a?(Prism::ArrayNode) && value.elements.none?(Prism::SplatNode)
+      node.lefts.each_with_index.filter_map do |target, at|
+        next unless target.is_a?(Prism::CallTargetNode)
+
+        given = values&.fetch(at, nil)
+        target.name.to_s[WRITER, 1] unless given && plain?(given)
+      end
+    end
+    private_class_method :written
+
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.plain?(node)
+      case node
+      when Prism::IntegerNode, Prism::FloatNode, Prism::StringNode, Prism::InterpolatedStringNode, Prism::SymbolNode, Prism::NilNode, Prism::TrueNode, Prism::FalseNode then true
+      when Prism::CallNode then %i[ago from_now].include?(node.name) && node.arguments.nil?
+      else false
+      end
+    end
+    private_class_method :plain?
 
     # Each name of a method that the node gives another one, with that one.
     # @rbs node: Prism::Node

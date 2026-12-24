@@ -100,6 +100,16 @@ module Sigfactory
     # : (Array[Parameters::Call], Hash[String, String], library: ^(String) -> bool) -> Set[String]
     def self.given: (Array[Parameters::Call], Hash[String, String], library: ^(String) -> bool) -> Set[String]
 
+    # The readers whose value a multiple write may make a Duration. A value
+    # written out as a literal is none, and so is a time that a Duration gives.
+    # @rbs node: Prism::MultiWriteNode
+    # : (Prism::MultiWriteNode) -> Array[String]
+    def self.written: (Prism::MultiWriteNode) -> Array[String]
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.plain?: (Prism::Node) -> bool
+
     # Each name of a method that the node gives another one, with that one.
     # @rbs node: Prism::Node
     # : (Prism::Node) -> Array[[String, String]]
