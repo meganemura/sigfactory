@@ -71,7 +71,9 @@ class PlainHashesTest < Minitest::Test
     [
       "class Cart\n  def fill(all) = @rates = all\nend", "class Cart < Library\nend", "class Cart\n  include Library\nend", "class Cart\n  attr_accessor :rates\nend", "class Cart\n  attr_writer(*names)\nend", "Cart.include(Library)",
       "class Box < Cart\nend", "module Own\n  def fill(all) = @rates = all\nend", "class Box < Other::Base\n  def fill(all) = @rates = all\nend", "Cart.class_eval { def fill(all) = @rates = all }",
-      "module Own\n  attr_writer(*names)\nend", "module Own\n  attr_writer :rates\nend", "cart.instance_variable_get(:@rates).default_proc = proc { _2.size }"
+      "module Own\n  attr_writer(*names)\nend", "module Own\n  attr_writer :rates\nend", "cart.instance_variable_get(:@rates).default_proc = proc { _2.size }",
+      "class Box\n  def cart.fill(all) = @rates = all\nend", "class Box\n  def Cart.fill(all) = @rates = all\nend", "class Box\n  class << cart\n    def fill(all) = @rates = all\n  end\nend",
+      "Low = Class.new(Cart)\nclass Low\n  def fill(all) = @rates = all\nend"
     ].each { |text| refute reads_in?(KEPT, text), text }
     ["class Box\n  def fill(all) = @rates = all\nend", "class Box < Library\n  attr_accessor(*names)\nend\nclass Library\nend"].each { |text| assert reads_in?(KEPT, text), text }
     # A read in a module is one of the objects that take the module.

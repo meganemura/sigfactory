@@ -203,6 +203,8 @@ module Sigfactory
         when Prism::CallNode
           receiver = node.receiver
           shared << receiver.name.to_s if MIXERS.include?(node.name) && (receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode))
+          # `Class.new(Cart)` makes a class below, which another name opens.
+          (node.arguments&.arguments || []).each { shared << _1.name.to_s if _1.is_a?(Prism::ConstantReadNode) || _1.is_a?(Prism::ConstantPathNode) } if node.name == :new
         end
         queue.concat(node.compact_child_nodes)
       end
@@ -228,6 +230,9 @@ module Sigfactory
           known = above.nil? || ((above.is_a?(Prism::ConstantReadNode) || above.is_a?(Prism::ConstantPathNode)) && classes.include?(above.name.to_s))
           owner = known ? node.name.to_s : nil
         when Prism::ModuleNode then owner = nil
+        # Its lines run on an object that may be of any class.
+        when Prism::DefNode then owner = nil unless node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
+        when Prism::SingletonClassNode then owner = nil unless node.expression.is_a?(Prism::SelfNode)
         when Prism::CallNode
           owner = nil if node.block.is_a?(Prism::BlockNode) && ELSEWHERE.include?(node.name)
           return false unless !WRITERS.include?(node.name) || written_by(node, owner, writes, loose, shared)
