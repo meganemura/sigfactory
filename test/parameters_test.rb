@@ -932,7 +932,7 @@ end
     held = call("stow", [["ivar", "::Integer | nil"]], line: 8, reached: ["::Crate.stow"], receiver: "const", receiver_type: "singleton(::Crate)")
     assert_match(/instance variable that may be nil there/, public_decide(found, [on_class, held]).fetch("item"))
     texts = { PATH => "class Crate\n  def self.stow(item) = item.succ\nend\n" }
-    stops = Sigfactory::NilStops.new(texts, Sigfactory::Redefined.definitions(texts), { "::Crate" => [] }, ->(_) { false }) { _1 == "succ" }
+    stops = Sigfactory::NilStops.new(texts, Sigfactory::Redefined.definitions(texts), { "::Crate" => [] }, above: ->(_) { false }, hides: -> { _1 == "succ" }) { _1 == "succ" }
     assert_equal "::Integer", public_decide(found.with(stops:), [on_class, held]).fetch("item")
     assert_match(/:stow at/, public_decide(found, [on_class], [P::Name.new(path: PATH, line: 7, owner: nil, name: "stow", how: "symbol", passes: nil, around: [])]).fetch("item"))
   end

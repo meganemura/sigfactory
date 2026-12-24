@@ -17,10 +17,11 @@ module Sigfactory
   #
   # Each read of the parameter has to be one of these:
   #
-  # - the receiver of a call that raises on nil,
+  # - the receiver of a call that raises on nil, or that a test answers with
+  #   a def of its own on that very object (`def user.items = []`),
   # - an argument of a call on self, where the same holds of the parameter
   #   that takes it, in every def of the texts that may answer the call,
-  # - behind a statement that surely makes a call of the first kind.
+  # - behind a statement that surely makes a call that raises.
   #
   # Any other read may see the nil: a test of it, a variable that keeps it, a
   # method of a library. Code that reads the parameter through a Binding is
@@ -39,6 +40,8 @@ module Sigfactory
     @named: Hash[String, Array[Redefined::Definition]]
 
     @above: ^(String) -> bool
+
+    @hides: ^(String) -> bool
 
     @raises: ^(String) -> bool
 
@@ -71,9 +74,10 @@ module Sigfactory
     # @rbs definitions: Array[Redefined::Definition]
     # @rbs related: Hash[String, Array[String]]
     # @rbs above: ^(String) -> bool -- whether the name is one of a library's class
+    # @rbs hides: ^(String) -> bool -- whether a call of the name on nil raises, or runs a def written on that object alone
     # @rbs &raises: (String) -> bool -- whether a call of the name on nil raises, whatever runs
-    # : (Hash[String, String], Array[Redefined::Definition], Hash[String, Array[String]], ^(String) -> bool) { (String) -> bool } -> void
-    def initialize: (Hash[String, String], Array[Redefined::Definition], Hash[String, Array[String]], ^(String) -> bool) { (String) -> bool } -> void
+    # : (Hash[String, String], Array[Redefined::Definition], Hash[String, Array[String]], above: ^(String) -> bool, hides: ^(String) -> bool) { (String) -> bool } -> void
+    def initialize: (Hash[String, String], Array[Redefined::Definition], Hash[String, Array[String]], above: ^(String) -> bool, hides: ^(String) -> bool) { (String) -> bool } -> void
 
     # Whether no code sees a nil that a call passes for the parameter. A
     # class method is named `self.name`, as Parameters names it.
@@ -141,15 +145,16 @@ module Sigfactory
     # : (Place, String, bool) -> Array[Place]?
     def hidden: (Place, String, bool) -> Array[Place]?
 
-    # Whether the node is what a call that raises on nil is made on. A call
-    # that `defined?` holds does not run.
+    # Whether the node is what a call is made on whose name is one of the
+    # asked. A call that `defined?` holds does not run.
     # @rbs node: Prism::Node
     # @rbs around: Array[Prism::Node]
-    # : (Prism::Node, Array[Prism::Node]) -> bool
-    def raised?: (Prism::Node, Array[Prism::Node]) -> bool
+    # @rbs asked: ^(String) -> bool
+    # : (Prism::Node, Array[Prism::Node], ^(String) -> bool) -> bool
+    def on?: (Prism::Node, Array[Prism::Node], ^(String) -> bool) -> bool
 
     # Whether a statement in front of the node, in its own list or in one
-    # around it, surely makes such a call.
+    # around it, surely makes a call that raises on nil.
     # @rbs node: Prism::Node
     # @rbs around: Array[Prism::Node]
     # @rbs parameter: Symbol

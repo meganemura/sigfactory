@@ -24,10 +24,11 @@ module Sigfactory
   #
   # Each read of the parameter has to be one of these:
   #
-  # - the receiver of a call that raises on nil,
+  # - the receiver of a call that raises on nil, or that a test answers with
+  #   a def of its own on that very object (`def user.items = []`),
   # - an argument of a call on self, where the same holds of the parameter
   #   that takes it, in every def of the texts that may answer the call,
-  # - behind a statement that surely makes a call of the first kind.
+  # - behind a statement that surely makes a call that raises.
   #
   # Any other read may see the nil: a test of it, a variable that keeps it, a
   # method of a library. Code that reads the parameter through a Binding is
@@ -40,6 +41,7 @@ module Sigfactory
     # @rbs @texts: Hash[String, String]
     # @rbs @related: Hash[String, Array[String]]
     # @rbs @raises: ^(String) -> bool
+    # @rbs @hides: ^(String) -> bool
     # @rbs @above: ^(String) -> bool
     # @rbs @named: Hash[String, Array[Redefined::Definition]]
     # @rbs @open: Array[Redefined::Definition]
@@ -62,10 +64,12 @@ module Sigfactory
     # @rbs definitions: Array[Redefined::Definition]
     # @rbs related: Hash[String, Array[String]]
     # @rbs above: ^(String) -> bool -- whether the name is one of a library's class
+    # @rbs hides: ^(String) -> bool -- whether a call of the name on nil raises, or runs a def written on that object alone
     # @rbs &raises: (String) -> bool -- whether a call of the name on nil raises, whatever runs
-    #: (Hash[String, String], Array[Redefined::Definition], Hash[String, Array[String]], ^(String) -> bool) { (String) -> bool } -> void
-    def initialize(texts, definitions, related, above, &raises)
+    #: (Hash[String, String], Array[Redefined::Definition], Hash[String, Array[String]], above: ^(String) -> bool, hides: ^(String) -> bool) { (String) -> bool } -> void
+    def initialize(texts, definitions, related, above:, hides:, &raises)
       @above = above
+      @hides = hides
       @texts = texts
       @related = related
       @raises = raises
@@ -207,7 +211,7 @@ module Sigfactory
           # A bare super passes the value on, and a write may put a nil back.
           return if node.is_a?(Prism::ForwardingSuperNode) || node.name == place.parameter
         when Prism::LocalVariableReadNode
-          if node.name == place.parameter && !raised?(node, around) && !behind?(node, around, place.parameter)
+          if node.name == place.parameter && !on?(node, around, @hides) && !behind?(node, around, place.parameter)
             more = handed(node, around, owner, singleton, place.home) or return
             found.concat(more)
           end
@@ -217,18 +221,19 @@ module Sigfactory
       found
     end
 
-    # Whether the node is what a call that raises on nil is made on. A call
-    # that `defined?` holds does not run.
+    # Whether the node is what a call is made on whose name is one of the
+    # asked. A call that `defined?` holds does not run.
     # @rbs node: Prism::Node
     # @rbs around: Array[Prism::Node]
-    #: (Prism::Node, Array[Prism::Node]) -> bool
-    def raised?(node, around)
+    # @rbs asked: ^(String) -> bool
+    #: (Prism::Node, Array[Prism::Node], ^(String) -> bool) -> bool
+    def on?(node, around, asked)
       call = around.last
-      call.is_a?(Prism::CallNode) && call.receiver.equal?(node) && !call.safe_navigation? && @raises.call(call.name.to_s) && around.none?(Prism::DefinedNode)
+      call.is_a?(Prism::CallNode) && call.receiver.equal?(node) && !call.safe_navigation? && asked.call(call.name.to_s) && around.none?(Prism::DefinedNode)
     end
 
     # Whether a statement in front of the node, in its own list or in one
-    # around it, surely makes such a call.
+    # around it, surely makes a call that raises on nil.
     # @rbs node: Prism::Node
     # @rbs around: Array[Prism::Node]
     # @rbs parameter: Symbol
@@ -248,7 +253,7 @@ module Sigfactory
       case node
       when Prism::CallNode
         receiver = node.receiver
-        return true if receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name == parameter && raised?(receiver, [node])
+        return true if receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name == parameter && on?(receiver, [node], @raises)
 
         surely?(receiver, parameter) || (!node.safe_navigation? && (node.arguments&.arguments || []).any? { surely?(_1, parameter) })
       when Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode then surely?(node.value, parameter)

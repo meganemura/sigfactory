@@ -10,7 +10,7 @@ class NilStopsTest < Minitest::Test
 
   def stops?(body, others = {}, name: "perform", related: { "::PackJob" => [], "::Shop" => [] })
     texts = { "job.rb" => "class PackJob\n#{body}\nend\n" }.merge(others)
-    Sigfactory::NilStops.new(texts, Sigfactory::Redefined.definitions(texts), related, ->(name) { name == "ActiveModel::Errors" }) { !NIL.include?(_1) }.stops?("::PackJob", name, "order")
+    Sigfactory::NilStops.new(texts, Sigfactory::Redefined.definitions(texts), related, above: ->(name) { name == "ActiveModel::Errors" }, hides: -> { !NIL.include?(_1) }) { !(NIL + ["items"]).include?(_1) }.stops?("::PackJob", name, "order")
   end
 
   def test_a_call_that_raises
@@ -23,6 +23,13 @@ class NilStopsTest < Minitest::Test
     refute stops?("def perform(order) = defined?(order.pack)")
     refute stops?("def perform(order) = \"\#{order}\"")
     refute stops?("def perform(order) = order ? order.pack : 0")
+  end
+
+  # `items` is a name that a test gives one object with a def of its own.
+  def test_a_call_that_a_test_answers
+    assert stops?("def perform(order) = order.items")
+    assert stops?("def perform(order)\nitems = order.items\norder.pack\nShop.log(order, items)\nend")
+    refute stops?("def perform(order)\nitems = order.items\nShop.log(order, items)\nend")
   end
 
   def test_what_comes_behind_such_a_call

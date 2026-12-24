@@ -5146,7 +5146,7 @@ module Sigfactory
         kind = outside_kinds.fetch(name, nil)
         kind ? kind == "class" : declared.library?(name) && !declared.alias?(name) && !declared.module?(name)
       end #: ^(String) -> bool
-      stops = NilStops.new(every_text, Redefined.definitions(every_text), related, library_class) { nil_calls&.raises?(_1) || false }
+      stops = NilStops.new(every_text, Redefined.definitions(every_text), related, above: library_class, hides: ->(name) { nil_calls&.raises_or_stands_in?(name) || false }) { nil_calls&.raises?(_1) || false }
       publics = Workspace.following(bodies, publics).map { _1.with(stops:) }
       # What runs a job or a mailer's action is written on its class
       # (Performed), in a page as in a file.
