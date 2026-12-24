@@ -760,6 +760,27 @@ module Sigfactory
       Writer.new(facts, declared, outlines, contracts, written:, files: false).guards
     end
 
+    # @rbs!
+    #   self.@reading: [[Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]], Writer]?
+
+    # A writer that writes no file, for the questions that `check` asks one
+    # after the other of the same facts. Making one takes most of the time of
+    # such a question, so the last one answers again while it is given the
+    # very same objects, which nothing changes once they are read.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs contracts: Array[Contracts::Contract]
+    #: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]) -> Writer
+    def self.reading(facts, declared, outlines, contracts)
+      from = [facts, declared, outlines, contracts] #: [Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]]
+      held = @reading
+      return held.last if held && held.first.zip(from).all? { |one, other| one.equal?(other) }
+
+      Writer.new(facts, declared, outlines, contracts, files: false).tap { @reading = [from, _1] }
+    end
+    private_class_method :reading
+
     # The view helpers of the app that a class includes too, each with who
     # holds it, for HelperSelf to say what self is in their defs.
     # @rbs facts: Facts
@@ -768,7 +789,7 @@ module Sigfactory
     # @rbs contracts: Array[Contracts::Contract]
     #: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]) -> [Array[HelperSelf::Mixed], ^(String) -> bool]
     def self.mixed_helpers(facts, declared, outlines, contracts)
-      writer = Writer.new(facts, declared, outlines, contracts, files: false)
+      writer = reading(facts, declared, outlines, contracts)
       [writer.mixed_helpers, ->(name) { writer.known?(name) }]
     end
 
@@ -783,7 +804,7 @@ module Sigfactory
     # @rbs typed: bool
     #: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract], ?typed: bool) -> Hash[String, String]
     def self.module_selves(facts, declared, outlines, contracts, typed: false)
-      Writer.new(facts, declared, outlines, contracts, files: false).module_selves(typed)
+      reading(facts, declared, outlines, contracts).module_selves(typed)
     end
 
     # What TestHelperSelf asks of the classes that hold a module of the
@@ -793,7 +814,15 @@ module Sigfactory
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs contracts: Array[Contracts::Contract]
     #: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]) -> TestHelperSelf::Known
-    def self.test_helpers(facts, declared, outlines, contracts) = Writer.new(facts, declared, outlines, contracts, files: false).test_helpers
+    def self.test_helpers(facts, declared, outlines, contracts) = reading(facts, declared, outlines, contracts).test_helpers
+
+    # The public methods of the app's own (Writer#own_publics).
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs contracts: Array[Contracts::Contract]
+    #: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]) -> Array[Parameters::Method]
+    def self.own_publics(facts, declared, outlines, contracts) = reading(facts, declared, outlines, contracts).own_publics
 
     # The names of INSTANCE_MACROS, each with whether it runs a lambda that
     # it is handed by place, and its block, on an object of the class.
@@ -887,7 +916,7 @@ module Sigfactory
     # @rbs checking: bool
     #: (Facts, Declarations, Array[Outline::Namespace], ?Array[Contracts::Contract], ?checking: bool) -> [^(String) -> bool, ^(String) -> String?, ^(String) -> String?]
     def self.known(facts, declared, outlines, contracts = [], checking: false)
-      writer = Writer.new(facts, declared, outlines, contracts, files: false)
+      writer = reading(facts, declared, outlines, contracts)
       known = ->(name) { writer.known?(name) || (!facts.model(name).nil? && name.match?(CONSTANT_PATH)) } #: ^(String) -> bool
       several = lambda do |name|
         types = checking && facts.read_from == "text" && known.call(name) ? writer.runners(name) : [] #: Array[String]

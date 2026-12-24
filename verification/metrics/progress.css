@@ -2,6 +2,9 @@
 .intro nav {align-items:center; font-size:.9rem; border-bottom:1px solid var(--grid); padding-bottom:14px}
 .intro nav strong {display:flex;align-items:center;gap:9px;margin-right:auto; font-size:1.3rem; letter-spacing:-.05em}
 .intro nav a {text-decoration:none}
+.language {display:flex;align-items:center;gap:6px;padding-left:20px;border-left:1px solid var(--grid);font:600 .8rem/1 ui-monospace,monospace;color:var(--text-secondary)}
+.intro .language a {padding:7px 5px;margin:-7px 0;color:var(--text-secondary)}
+.intro .language a[aria-current] {color:var(--ink);box-shadow:inset 0 -2px var(--mint);pointer-events:none}
 .intro nav a:hover {text-decoration:underline}
 .intro {padding-bottom:32px}
 .intro h1 {line-height:1.04; letter-spacing:-.065em; color:var(--ink)}
@@ -32,7 +35,9 @@
 #roadmap,#kpis {margin-top:48px;border-top:1px solid var(--grid);padding-top:28px}
 @media(max-width:700px){
  .intro nav {gap:12px}
- .intro nav strong {width:100%}
+ .intro nav strong {flex:1 0 calc(100% - 100px)}
+ .intro nav .language {order:1;padding-left:0;border:0}
+ .intro nav>a {order:2}
  .aims,.scores {gap:14px}
  .steps {display:block}
 }

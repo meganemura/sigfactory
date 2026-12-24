@@ -3,8 +3,8 @@
 # The dashboard of the KPIs that docs/metrics.md defines: kpi.jsonl from
 # the targets branch in, one static page and the README's badges out.
 #   ruby verification/metrics/dashboard.rb <kpi.jsonl> <folder>
-# The pages workflow also names the open reviews, the samples of its own
-# build, and generation.jsonl, the samples of the builds before.
+# The pages workflow also names the open reviews, and generation.jsonl, the
+# samples that the samples workflow keeps.
 # It reads nothing else and runs nothing, so the page is the same for the
 # same file. The page draws a few charts that say what sigfactory gives an
 # app, one line per target, each with the last value a run gave and its
@@ -20,8 +20,10 @@ require "fileutils"
 
 module Dashboard
   REPOSITORY = "https://github.com/meganemura/sigfactory"
+  SITE = "https://meganemura.github.io/sigfactory/"
   require_relative "progress"
   require_relative "coverage_history"
+  require_relative "japanese"
   PROGRESS_STYLE = File.read(File.join(__dir__, "progress.css"))
   # The roadmap is prose the owner edits, kept as HTML beside the docs, so
   # one page shows where the project is going and what it measures now.
@@ -325,8 +327,25 @@ module Dashboard
     runs, history = [runs, history].map { standing(_1, pending, ancestor:) } if pending
     FileUtils.mkdir_p(folder)
     FileUtils.cp(File.expand_path("../../docs/sigfactory.svg", __dir__), folder)
-    File.write(File.join(folder, "index.html"), page(runs, samples:, history:, preliminary: !Array(pending).empty?))
+    english = page(runs, samples:, history:, preliminary: !Array(pending).empty?)
+    File.write(File.join(folder, "index.html"), english)
+    japanese, missing = Japanese.page(english)
+    warn "no Japanese yet: #{missing.join(' | ')}" unless missing.empty?
+    FileUtils.mkdir_p(File.join(folder, "ja"))
+    File.write(File.join(folder, "ja", "index.html"), japanese)
     badges(runs).each { |name, badge| File.write(File.join(folder, name), "#{JSON.generate(badge)}\n") }
+  end
+
+  # On an element whose text is data and no sentence, such as a gem's name.
+  # The Japanese page keeps it, and so does a browser that translates.
+  AS_IS = ' translate="no"'
+
+  # The two languages of the page, the one the reader is in first said as
+  # such. The Japanese page is in ja/, as the learning pages are.
+  def self.switch(language)
+    english = %(<a href="#{language == 'en' ? './' : '../'}" lang="en" hreflang="en" title="English"#{' aria-current="true"' if language == 'en'}>EN</a>)
+    japanese = %(<a href="#{language == 'ja' ? './' : './ja/'}" lang="ja" hreflang="ja" title="日本語"#{' aria-current="true"' if language == 'ja'}>JA</a>)
+    %(<span class="language">#{english}<span>/</span>#{japanese}</span>)
   end
 
   def self.page(runs, samples: {}, history: [], preliminary: false)
@@ -346,6 +365,8 @@ module Dashboard
       <meta name="viewport" content="width=device-width, initial-scale=1">
       <link rel="icon" type="image/svg+xml" href="./sigfactory.svg">
       <title>sigfactory · Verified Ruby Development</title>
+      <link rel="alternate" hreflang="en" href="#{SITE}">
+      <link rel="alternate" hreflang="ja" href="#{SITE}ja/">
       <style>#{STYLE}#{PROGRESS_STYLE}</style>
       </head>
       <body>
@@ -480,7 +501,7 @@ module Dashboard
   # after do not compare.
   def self.svg(runs, targets, chart, lines, marks: [])
     values = lines.values.flatten.filter_map(&:value)
-    return "<p class=\"empty\">#{h(reason_of(lines) || 'No value yet.')}</p>" if values.empty?
+    return "<p class=\"empty\"#{AS_IS if reason_of(lines)}>#{h(reason_of(lines) || 'No value yet.')}</p>" if values.empty?
 
     top = chart.format == :share ? 1.0 : nice([values.max, *goals(chart).map(&:first)].max)
     drawn = lines.values.flatten.reject(&:failed).map(&:run).uniq.sort_by(&:at)
@@ -616,7 +637,8 @@ module Dashboard
     bodies = kinds.sort_by { |kind, _| KINDS.index(kind) || KINDS.size }.map do |kind, members|
       rows = members.sort_by { |part, count| [-count, part] }.map do |part, count|
         name = chart.parts.name.call(part)
-        "<tr title=\"#{h("#{name}: #{count}")}\"><th scope=\"row\">#{named(name, chart.parts.about&.[](part), part)}</th>" \
+        fixed = kind == "Gems" || kind.nil? ? AS_IS : ""
+        "<tr title=\"#{h("#{name}: #{count}")}\"#{fixed}><th scope=\"row\"#{fixed}>#{named(name, chart.parts.about&.[](part), part)}</th>" \
           "<td class=\"bar\"><span style=\"width: #{(count / top * 100).round(1)}%\"></span></td><td class=\"num\">#{count}</td></tr>"
       end
       head = kind ? "<tr class=\"kind\"><th scope=\"rowgroup\" colspan=\"2\">#{h(kind)} <span class=\"dim\">(#{members.size})</span></th>" \
@@ -731,7 +753,7 @@ module Dashboard
     head = shown.map { "<th class=\"num\">#{swatch(targets, _1)}#{h(NAMES.fetch(_1, _1))}</th>" }.join
     rows = alone.sort_by { |cause, by| [-by.values.sum, -held[cause], cause] }.map do |cause, by|
       cells = shown.map { |target| by[target] ? "<td class=\"num\">+#{by[target]}</td>" : "<td class=\"num dim\">–</td>" }
-      "<tr><th scope=\"row\" class=\"cause\">#{h(cause)}</th>#{cells.join}<td class=\"num dim\">#{held[cause]}</td></tr>"
+      "<tr><th scope=\"row\" class=\"cause\"#{AS_IS}>#{h(cause)}</th>#{cells.join}<td class=\"num dim\">#{held[cause]}</td></tr>"
     end
     "<details class=\"parts\" open><summary>What would raise it</summary>" \
       "<p class=\"what\">What stands between these shares and 100%: each cause that keeps slots untyped. A number is the slots that cause alone keeps untyped in that app, " \
@@ -777,7 +799,7 @@ module Dashboard
 
         row["status"].to_i.zero? ? "<td>ok</td>" : "<td class=\"bad\">failed #{h(row["status"])}</td>"
       end
-      "<tr><th scope=\"row\" title=\"#{h(run.name)}\">#{h(run.at.utc.strftime("%m-%d %H:%M"))} #{h(run.name[-7, 7])}</th>#{cells.join}</tr>"
+      "<tr><th scope=\"row\" title=\"#{h(run.name)}\"#{AS_IS}>#{h(run.at.utc.strftime("%m-%d %H:%M"))} #{h(run.name[-7, 7])}</th>#{cells.join}</tr>"
     end
     "<details class=\"fold\"><summary><h2>Health</h2></summary><p class=\"note\">Each run, newest first. Times are UTC, and a failed run shows its exit status.</p>" \
       "<div class=\"wide\"><table><thead><tr><th>run</th>#{head}</tr></thead><tbody>#{rows.join}</tbody></table></div></details>"
@@ -951,22 +973,12 @@ module Dashboard
 end
 
 if $PROGRAM_NAME == __FILE__
-  history, folder, reviews, directory, coverage = ARGV
-  abort "usage: dashboard.rb <kpi.jsonl> <folder> [<bin/review-pending --json --all> [<samples> [<generation.jsonl>]]]" unless history && folder
+  history, folder, reviews, coverage = ARGV
+  abort "usage: dashboard.rb <kpi.jsonl> <folder> [<bin/review-pending --json --all> [<generation.jsonl>]]" unless history && folder
   # The pages workflow always names the list, and a list it names but
   # cannot read stops the build, so no run awaiting review shows as
   # official. Run by hand without it, every run is official.
   pending = reviews && JSON.parse(File.read(reviews)).fetch("pending")
-  samples = {}
-  if directory
-    Dashboard::APPS.each do |app|
-      file = File.join(directory, "#{app}.json")
-      # A missing artifact is unmeasured. An empty hash would read as a
-      # failed measurement, which is a different claim.
-      samples[app] = JSON.parse(File.read(file)) if File.file?(file)
-    end
-  end
   coverage = coverage && File.file?(coverage) ? File.read(coverage) : ""
-  samples = Dashboard.with_kept(samples, coverage)
-  Dashboard.build(File.read(history, encoding: "UTF-8"), folder, pending:, samples:, coverage:)
+  Dashboard.build(File.read(history, encoding: "UTF-8"), folder, pending:, samples: Dashboard.samples(coverage), coverage:)
 end

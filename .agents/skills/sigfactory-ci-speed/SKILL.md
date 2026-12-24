@@ -91,6 +91,7 @@ Shapes that gave real gains before:
 
 - A search of every library file for the names of the app's methods, with a pattern that collects each word first. `String#include?` over the raw bytes is many times faster than a pattern: asked first, it cut the search from 7.5 s to 2.5 s, and kept by method in `.sigfactory/cache/libraries.json` it is 0.4 s.
 - A probe or a test that starts from a copy of the shop with a switch of `config/sigfactory.rb` changed reads the app twice. Start from a copy whose facts were read with the switch on (`ready_shop` in `bin/probe`).
+- One `Signatures::Writer` for each question of `check`. `Signatures.reading` hands the same one back while it is given the very same objects, and `DeclaredOverloads` parses a signature file once a call names a class in it: `check` on the shop fixture went from 7.5 s to 6.4 s.
 
 Measure each change alone. Drop one that does not move the number, even if it looks faster.
 
@@ -118,6 +119,9 @@ Measure each change alone. Drop one that does not move the number, even if it lo
 - vernier hangs in a process that forks, as the read of the booted app does. Put `Process.clock_gettime` around the methods of `Reflect` from a file loaded with `RUBYOPT=-r` there, and use vernier for `exe/sigfactory` alone.
 
 - A parsed text kept for several readers: hand out a copy of the lists. A reader that takes rows out of its list (`queue.shift`) empties the kept one, and types were lost without an error. Compare the rows of a few hundred probes before and after a change of `bin/probe`.
+
+- A regular expression that finds declarations by their keyword can take a word of the comment above for the keyword and pass over the real one. Compare the lazy reader with the eager one on every method of the libraries (16,665 on the shop): that showed 491 wrong answers no test had.
+- `actions/download-artifact` with `merge-multiple` writes the artifacts side by side. Files of one name in two of them can end up as a mix of both. Download to a folder each and copy them in turn.
 
 ## Improve this skill
 
