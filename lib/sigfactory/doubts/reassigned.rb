@@ -36,6 +36,9 @@ module Sigfactory
     # The writes that also read the local.
     READ_WRITES = [Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode].freeze #: Array[singleton(Prism::Node)]
 
+    # The writes that leave some values of the local where they are.
+    KEEPS = { Prism::LocalVariableOrWriteNode => :truthy, Prism::LocalVariableAndWriteNode => :falsy }.freeze #: Hash[singleton(Prism::Node), Symbol]
+
     # The nodes that may run a part of what they hold, and the ones by which
     # that part may not come to its end.
     BRANCHES = [Prism::IfNode, Prism::UnlessNode, Prism::CaseNode, Prism::CaseMatchNode, Prism::AndNode, Prism::OrNode, Prism::RescueModifierNode, Prism::BeginNode].freeze #: Array[singleton(Prism::Node)]
@@ -116,7 +119,7 @@ module Sigfactory
       #: () -> Array[Local]
       def unfollowed
         @writes.filter_map do |local, writes|
-          local if (writes.any? { !_1.cuts.empty? } || past?(local)) && @reads.key?(local)
+          local if (writes.any? { !_1.cuts.empty? || !_1.keeps.nil? && kept?(local, _1) } || past?(local)) && @reads.key?(local)
         end
       end
 
@@ -127,6 +130,10 @@ module Sigfactory
         writes = @writes.fetch(local)
         ((writes.size > 1 || @parameters.include?(local)) && writes.any?(&:again)) || @spread.include?(local) || outrun?(local)
       end
+
+      # Whether a `||=` or a `&&=` may leave a value of another write there.
+      #: (Local, Write) -> bool
+      def kept?(local, write) = @parameters.include?(local) || @writes.fetch(local).any? { _1.offset < write.offset }
 
       # Notes the writes of a body that a rescue may cut short: after it, a
       # local may hold what any write of the body gave it, and the checker
@@ -167,7 +174,7 @@ module Sigfactory
 
         (list.parameters&.optionals || []).each do |node|
           start = node.location
-          @writes[Local.new(name: node.name, frame: frame)] << Write.new(again: true, line: start.start_line, column: start.start_character_column, offset: start.start_offset, target: true, cuts: [])
+          @writes[Local.new(name: node.name, frame: frame)] << Write.new(again: true, line: start.start_line, column: start.start_character_column, offset: start.start_offset, target: true, cuts: [], keeps: nil)
         end
       end
 
@@ -194,14 +201,17 @@ module Sigfactory
     # it, where it starts (the line, and the column in characters, as the
     # checker counts it), whether it is a target, as of a multiple
     # assignment, whose value is no one node, and the last write of each body
-    # around it that a rescue may cut short between the two.
+    # around it that a rescue may cut short between the two. keeps says which
+    # values of the local the write leaves there: `:truthy` for `||=`, `:falsy`
+    # for `&&=`, nil for a write that replaces every value.
     Write = Data.define(
       :again, #: bool
       :line, #: Integer
       :column, #: Integer
       :offset, #: Integer
       :target, #: bool
-      :cuts #: Array[Place]
+      :cuts, #: Array[Place]
+      :keeps #: Symbol?
     )
 
     # Where a write starts.
@@ -218,7 +228,10 @@ module Sigfactory
     # does not follow it. Without one, the local is wrong only by the type the
     # checker gives a write it follows. cuts holds each write that a rescue may
     # leave as the last one, with the write whose type the checker takes in its
-    # place, and short says that the local is wrong by nothing else.
+    # place, and short says that the local is wrong by nothing else. kept holds
+    # each write before a `||=` or a `&&=`, nil for the value of a parameter,
+    # with that write and the values it leaves there: after `a = x`, the
+    # checker reads `a ||= y` as `a = y`.
     Check = Data.define(
       :line, #: Integer
       :last, #: Integer
@@ -229,6 +242,7 @@ module Sigfactory
       :lines, #: Set[Integer]
       :late, #: bool
       :cuts, #: Array[[Place, Place]]
+      :kept, #: Array[[Place?, Place, Symbol]]
       :short #: bool
     )
 
@@ -320,7 +334,7 @@ module Sigfactory
           affected = (first..last).to_set
           defs << first
           lines.merge(affected)
-          checks << Check.new(line: first, last: last, name: ANY.to_s, first: nil, again: [], same: [], lines: affected, late: true, cuts: [], short: false)
+          checks << Check.new(line: first, last: last, name: ANY.to_s, first: nil, again: [], same: [], lines: affected, late: true, cuts: [], kept: [], short: false)
           next
         end
         next unless body
@@ -375,7 +389,7 @@ def self.loose(text, places)
     defs << node.location.start_line
     around = reads.reduce(Set.new) { |all, each| all.merge(each) } #: Set[Integer]
     lines.merge(around)
-    checks.concat(held.map { Check.new(line: node.location.start_line, last: node.location.end_line, name: _1.to_s, first: nil, again: [], same: [], lines: around, late: false, cuts: [], short: false) })
+    checks.concat(held.map { Check.new(line: node.location.start_line, last: node.location.end_line, name: _1.to_s, first: nil, again: [], same: [], lines: around, late: false, cuts: [], kept: [], short: false) })
   end
   Found.new(defs: defs.sort, lines: lines, checks: checks)
 end
@@ -444,9 +458,15 @@ end
       head, *rest = writes
       first = head if head && !given && !head.again && !head.target && rest.none?(&:target) && !tested.include?(name) && !tested.include?(ANY)
       place = ->(write) { Place.new(line: write.line, column: write.column) } #: ^(Write) -> Place
+      kept = writes.flat_map do |write|
+        keeps = write.keeps or next []
+        earlier = writes.select { _1.offset < write.offset }.map(&place) #: Array[Place?]
+        earlier << nil if given
+        earlier.map { [_1, place.(write), keeps] }
+      end #: Array[[Place?, Place, Symbol]]
       Check.new(line: node.location.start_line, last: node.location.end_line, name: name.to_s,
                 first: first && place.(first), again: rest.select(&:again).map(&place), same: rest.reject(&:again).map(&place), lines: lines,
-                late: short || outrun || writes.any?(&:again), cuts: writes.flat_map { |write| write.cuts.map { [place.(write), _1] } }, short: short)
+                late: short || outrun || writes.any?(&:again), cuts: writes.flat_map { |write| write.cuts.map { [place.(write), _1] } }, kept: kept, short: short)
     end
 
     # A call that can write any local of the def where the walk sees no
@@ -513,6 +533,7 @@ end
       checks.select do |check|
         typed = ->(place) { (write = writes[[place.line, place.column]]) && write.name == check.name && write.type != "untyped" ? write : nil } #: ^(Place) -> LocalWrite?
         next false unless check.cuts.all? { |early, last| (one = typed.(early)) && (other = typed.(last)) && (one.type == other.type || members(other.type).include?(one.type)) }
+        next false unless check.kept.all? { |early, last, keeps| early && (one = typed.(early)) && (other = typed.(last)) && left(one.type, keeps).all? { |type| members(other.type).include?(type) } }
         next true if check.short
 
         first = check.first && writes[[check.first.line, check.first.column]]
@@ -523,6 +544,16 @@ end
         check.same.all? { (write = typed.(_1)) && write.type == first.type } &&
           check.again.all? { (write = typed.(_1)) && (write.type == first.type || members.include?(write.type)) }
       end
+    end
+
+    # The members of a type that a `||=` or a `&&=` may leave in a local.
+    # @rbs type: String
+    # @rbs keeps: Symbol
+    #: (String, Symbol) -> Array[String]
+    def self.left(type, keeps)
+      return members(type) - %w[nil false] if keeps == :truthy
+
+      members(type).select { %w[nil false bool].include?(_1) }
     end
 
     # All that a local can hold, as the union of the types of its writes, nil
@@ -680,7 +711,7 @@ end
           start = write.location
           local = Local.new(name: write.name, frame: frame.id)
           locals.writes[local] << Write.new(again: frame.again, line: start.start_line, column: start.start_character_column, offset: start.start_offset,
-                                            target: node.is_a?(Prism::LocalVariableTargetNode), cuts: [])
+                                            target: node.is_a?(Prism::LocalVariableTargetNode), cuts: [], keeps: KEEPS.find { |type, _| node.is_a?(type) }&.last)
           locals.reads[local] << around if READ_WRITES.any? { node.is_a?(_1) }
         end
       end
