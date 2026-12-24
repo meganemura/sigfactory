@@ -3,7 +3,7 @@
 
 require "prism"
 require_relative "../diagnosis"
-require_relative "../implements"
+require_relative "../checker/implements"
 require_relative "../local_notes"
 
 module Sigfactory

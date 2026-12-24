@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
-require "sigfactory/declared_overloads"
+require "sigfactory/checker/declared_overloads"
 
 class DeclaredOverloadsTest < Minitest::Test
   SIG = <<~RBS

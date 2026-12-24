@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
-require_relative "cache_file"
+require_relative "../cache_file"
 
 module Sigfactory
   # What Steep said of a file's refused calls (Project#refused_by_choice),

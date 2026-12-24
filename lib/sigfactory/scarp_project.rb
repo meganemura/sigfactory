@@ -10,11 +10,11 @@ require "tempfile"
 require "tmpdir"
 require_relative "project"
 require_relative "format_arms"
-require_relative "kept_refusals"
-require_relative "asked_defs"
+require_relative "checker/kept_refusals"
+require_relative "checker/asked_defs"
 require_relative "assigned"
 require_relative "declarations"
-require_relative "declared_overloads"
+require_relative "checker/declared_overloads"
 
 module Sigfactory
   # A project that scarp type checks: a checker that reports what Steep
