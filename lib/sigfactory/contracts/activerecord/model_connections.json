@@ -49,6 +49,16 @@
         {
           "gem": "activerecord",
           "path": "lib/active_record/connection_adapters/abstract/connection_pool.rb",
+          "key": "ActiveRecord::ConnectionAdapters::ConnectionPool#checkout_lease@0",
+          "bodies": [
+            "62bf22179bda00681abf461cdce508f28fd9d33b6562f7f796ab1ce1fb189a93"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/connection_adapters/abstract/connection_pool.rb",
           "key": "ActiveRecord::ConnectionAdapters::ConnectionPool#checkout@0",
           "bodies": [
             "006270fa8f055fd041add1cb9ac6713644b9312beb133f08b75f3a15cb0dd808",
@@ -191,6 +201,7 @@
             "ActiveRecord::ConnectionHandling#connection_pool",
             "ActiveRecord::ConnectionAdapters::ConnectionHandler#retrieve_connection_pool",
             "ActiveRecord::ConnectionAdapters::ConnectionPool#lease_connection",
+            "ActiveRecord::ConnectionAdapters::ConnectionPool#checkout_lease",
             "ActiveRecord::ConnectionAdapters::ConnectionPool#checkout",
             "ActiveRecord::ConnectionAdapters::QueryCache::ConnectionPoolConfiguration#checkout_and_verify",
             "ActiveRecord::ConnectionAdapters::ConnectionPool#acquire_connection",
@@ -226,6 +237,9 @@
           "closed": true,
           "makes": [
             "ActiveRecord::ConnectionAdapters::AbstractAdapter"
+          ],
+          "kept_names": [
+            "checkout_lease"
           ]
         }
       ],
@@ -288,6 +302,16 @@
           ],
           "where_loaded": false,
           "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/connection_adapters/abstract/connection_pool.rb",
+          "key": "ActiveRecord::ConnectionAdapters::ConnectionPool#checkout_lease@0",
+          "bodies": [
+            "62bf22179bda00681abf461cdce508f28fd9d33b6562f7f796ab1ce1fb189a93"
+          ],
+          "where_loaded": false,
+          "where_written": true
         },
         {
           "gem": "activerecord",
@@ -383,6 +407,7 @@
             "ActiveRecord::ConnectionHandling#connection_pool",
             "ActiveRecord::ConnectionAdapters::ConnectionHandler#retrieve_connection_pool",
             "ActiveRecord::ConnectionAdapters::ConnectionPool#lease_connection",
+            "ActiveRecord::ConnectionAdapters::ConnectionPool#checkout_lease",
             "ActiveRecord::ConnectionAdapters::ConnectionPool#checkout",
             "ActiveRecord::ConnectionAdapters::QueryCache::ConnectionPoolConfiguration#checkout_and_verify",
             "ActiveRecord::ConnectionAdapters::ConnectionPool#acquire_connection",
@@ -408,6 +433,9 @@
           "closed": true,
           "makes": [
             "ActiveRecord::ConnectionAdapters::AbstractAdapter"
+          ],
+          "kept_names": [
+            "checkout_lease"
           ]
         }
       ],

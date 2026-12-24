@@ -74,9 +74,12 @@ module Contracts
     # The app's code can define any of them on the one object of a pool, or
     # put a new of its own on the adapter class, so the type is closed over
     # them.
-    CLOSED = { closed: true, makes: ["ActiveRecord::ConnectionAdapters::AbstractAdapter"], library_value: true, expands: "connection_adapter" }.freeze
-    gives "ActiveRecord::ConnectionHandling#connection", CONNECTION, by: ["ActiveRecord::ConnectionHandling#connection", *LEASED, *HELD], calls: [*LEASED, *HELD], **CLOSED
-    gives "ActiveRecord::ConnectionHandling#lease_connection", CONNECTION, by: ["ActiveRecord::ConnectionHandling#lease_connection", *LEASED], calls: LEASED, **CLOSED
+    # Only Rails 8.2 has checkout_lease, so no app before it answers for
+    # the name: a def of it anywhere counts.
+    IN_82 = ["ActiveRecord::ConnectionAdapters::ConnectionPool#checkout_lease"].freeze
+    CLOSED = { closed: true, kept_names: %w[checkout_lease], makes: ["ActiveRecord::ConnectionAdapters::AbstractAdapter"], library_value: true, expands: "connection_adapter" }.freeze
+    gives "ActiveRecord::ConnectionHandling#connection", CONNECTION, by: ["ActiveRecord::ConnectionHandling#connection", *LEASED, *HELD], calls: [*LEASED, *HELD] - IN_82, **CLOSED
+    gives "ActiveRecord::ConnectionHandling#lease_connection", CONNECTION, by: ["ActiveRecord::ConnectionHandling#lease_connection", *LEASED], calls: LEASED - IN_82, **CLOSED
 
     # The class of the connection each way of asking gave, on SQLite3, and
     # whether each asked twice gave one object.
