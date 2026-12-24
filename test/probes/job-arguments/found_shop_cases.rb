@@ -13,8 +13,8 @@ WRAP = <<~RUBY
     block.call
   end
 RUBY
-SEEN = "\n  def self.seen = (@seen ||= [])\n\n  def perform(coupon = :none, more = nil)\n    self.class.seen << coupon\n    coupon\n  end\n"
-job = ->(name, wrap, above = "ActiveJob::Base") { "class #{name} < #{above}\n#{wrap}#{SEEN}end\n" }
+TAKES = "\n  def perform(coupon = nil)\n    coupon\n  end\n"
+job = ->(name, wrap, above = "ActiveJob::Base") { "class #{name} < #{above}\n#{wrap}#{TAKES}end\n" }
 SHOP = {
   "write" => {
     "app/jobs/coupon_based_job.rb" => "class CouponBasedJob < ActiveJob::Base\n#{format(WRAP, "")}end\n",
@@ -43,14 +43,13 @@ SHOP = {
     RUBY
   }
 }.freeze
-now = ->(name, call) { "(coupon = Coupon.create!(code: \"z\", percent: 1); #{name}.#{call}; #{name}.seen.last)" }
+# The value that perform gets: verification/contracts/gems/activejob/job_arguments runs such jobs.
+COUPON = "Instance[%w[Coupon ApplicationRecord ActiveRecord::Base Object Kernel BasicObject]]"
 CASES = [
-  ["found by its id", nil, now.call("FoundJob", "perform_now(coupon.id)"), "FoundJob#perform(coupon)"],
-  ["found after a queue", nil, "(coupon = Coupon.create!(code: \"z\", percent: 1); ActiveJob::Base.execute(FoundJob.new(coupon.id).serialize); FoundJob.seen.last)", "FoundJob#perform(coupon)"],
-  ["found as the record", nil, now.call("FoundJob", "perform_now(coupon)"), "FoundJob#perform(coupon)"],
-  ["written again by a later callback", nil, now.call("LateJob", "perform_now(coupon.id)"), "LateJob#perform(coupon)"],
-  ["found on a condition", nil, now.call("MaybeJob", "perform_now(coupon.id)"), "MaybeJob#perform(coupon)"],
-  ["left out by the call", nil, now.call("ShortJob", "perform_now"), "ShortJob#perform(coupon)"],
-  ["run with no callback", nil, now.call("DirectJob", "new.perform(coupon.id)"), "DirectJob#perform(coupon)"],
-  ["an id that is a String", nil, now.call("WordJob", "perform_now(coupon.id.to_s)"), "WordJob#perform(coupon)"]
+  ["found by its id", nil, COUPON, "FoundJob#perform(coupon)"],
+  ["written again by a later callback", nil, "\"late\"", "LateJob#perform(coupon)"],
+  ["found on a condition", nil, "1", "MaybeJob#perform(coupon)"],
+  ["left out by the call", nil, "nil", "ShortJob#perform(coupon)"],
+  ["run with no callback", nil, "1", "DirectJob#perform(coupon)"],
+  ["an id that is a String", nil, "\"1\"", "WordJob#perform(coupon)"]
 ].freeze

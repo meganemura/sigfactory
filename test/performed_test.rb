@@ -147,8 +147,7 @@ class PerformedTest < Minitest::Test
       # A class by a name that comes from outside may be any of them, so each
       # call on it counts for every job, and for every mailer.
       Probe.write(dir, "app/models/crate_lookup.rb", "class CrateLookup\n  def self.run(name) = name.constantize.perform_later(\"large\")\nend\n")
-      assert_equal({ "Found.perform" => "::Crate | ::String",
-                     "SetLater.perform" => "::Integer | ::String",
+      assert_equal({ "SetLater.perform" => "::Integer | ::String",
                      "Task.perform" => "::Integer | ::String",
                      "TextLater.perform" => "::String",
                      "mailer.labeled" => "::Integer | ::String" },

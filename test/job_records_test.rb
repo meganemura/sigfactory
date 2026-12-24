@@ -78,6 +78,7 @@ class JobRecordsTest < Minitest::Test
     ["def perform(a) = retry_job(wait: 1)", "def perform(a) = enqueue(wait: 1)", "def perform(a) = self.perform_now"].each do |line|
       assert_empty Sigfactory::JobRecords.performed_alone({ "test/a.rb" => TEST, "app/jobs/pack_job.rb" => "class PackJob\n  #{line}\nend\n" }), line
     end
+    refute_empty Sigfactory::JobRecords.performed_alone({ "test/a.rb" => TEST, "lib/a.rake" => "# é before we enqueue a ton\ntask(:a) { 1 }\n" })
     refute_empty Sigfactory::JobRecords.performed_alone({ "test/a.rb" => TEST, "app/models/a.rb" => "PackJob.new(1).enqueue\nPackJob.perform_now(1)\n" })
   end
 

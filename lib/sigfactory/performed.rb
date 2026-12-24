@@ -444,7 +444,10 @@ module Sigfactory
         # One that only gets perform itself runs no block.
         alone = call.name == "new" && @alone.include?([call.path, call.line])
         short = (loose && (call.receiver.nil? || call.receiver == "self") ? @jobs : named).select { |job| !alone && !call.spread && @swaps.key?(job.owner) && call.arguments.size <= @swaps.fetch(job.owner).swap.at }
-        methods = named.select { Parameters.takes?(_1, call) } - short
+        # The id that a call on an unknown class passes comes as the record
+        # to each job that finds one by it.
+        found = loose ? @jobs.select { |job| @swaps.key?(job.owner) && finds?(job, call) } : [] #: Array[Parameters::Method]
+        methods = (named | found).select { Parameters.takes?(_1, call) } - short
         next [] if methods.empty? && short.empty? && !loose
 
         call = own_self(call)
@@ -546,6 +549,17 @@ module Sigfactory
         [known && !arms.include?(swap.id) ? node : "call", known ? Results.union(arms.map { _1 == swap.id ? swapped.model : _1 }.uniq) : "untyped"] #: [String, String]
       end
       call.with(arguments:)
+    end
+
+    # Whether the call passes the id in whose place the job's block puts the
+    # record.
+    # @rbs job: Parameters::Method
+    # @rbs call: Parameters::Call
+    #: (Parameters::Method, Parameters::Call) -> bool
+    def finds?(job, call)
+      swap = @swaps.fetch(job.owner).swap
+      type = call.arguments[swap.at]&.last
+      type ? Results.arms(type).include?(swap.id) : false
     end
 
     # The jobs whose class the call names, and whether it may name any.

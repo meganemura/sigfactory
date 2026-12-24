@@ -452,6 +452,13 @@ module Sigfactory
     # : (Parameters::Method, Parameters::Call) -> Parameters::Call
     def with_record: (Parameters::Method, Parameters::Call) -> Parameters::Call
 
+    # Whether the call passes the id in whose place the job's block puts the
+    # record.
+    # @rbs job: Parameters::Method
+    # @rbs call: Parameters::Call
+    # : (Parameters::Method, Parameters::Call) -> bool
+    def finds?: (Parameters::Method, Parameters::Call) -> bool
+
     # The jobs whose class the call names, and whether it may name any.
     # @rbs call: Parameters::Call
     # : (Parameters::Call) -> [Array[String], bool]

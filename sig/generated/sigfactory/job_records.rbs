@@ -70,6 +70,11 @@ module Sigfactory
     # : (Hash[String, String]) -> Set[[String, Integer]]
     def self.performed_alone: (Hash[String, String]) -> Set[[ String, Integer ]]
 
+    # Whether a job may run itself in the text. Prose of a comment runs none.
+    # @rbs text: String
+    # : (String) -> bool
+    def self.again?: (String) -> bool
+
     # @rbs call: Prism::Node?
     # @rbs receiver: Prism::Node
     # : (Prism::Node?, Prism::Node) -> bool

@@ -330,6 +330,12 @@ class PerformedLateTest < Minitest::Test
     assert_nil wrapped(places: ["app/jobs/pack_job.rb:3"]).fetch("PackJob")
   end
 
+  # A class that nobody knows may be the job, and its id is found there too.
+  def test_an_id_that_a_call_on_any_class_passes
+    loose = call("PackJob", "::Integer").with(kind: "untyped", receiver: "lvar", receiver_type: "untyped", reached: [])
+    assert_nil wrapped(line: "name.constantize.perform_later(1)", more: [loose], passes: "::String").fetch("PackJob")
+  end
+
   # A test makes the job with nothing, and hands perform the record itself.
   def test_a_job_that_a_test_makes_and_performs
     made = call("PackJob", nil, "new")
@@ -356,8 +362,8 @@ class PerformedLateTest < Minitest::Test
 
   private
 
-  def wrapped(text: WRAP, line: "", places: ["app/jobs/pack_job.rb:2"], more: [], selves: [])
-    types({ "app/models/sender.rb" => format(SENDER, line), "app/jobs/pack_job.rb" => text }, more, wrapped: { "::PackJob" => places }, selves: selves)
+  def wrapped(text: WRAP, line: "", places: ["app/jobs/pack_job.rb:2"], more: [], selves: [], passes: "::Integer")
+    types({ "app/models/sender.rb" => format(SENDER, line), "app/jobs/pack_job.rb" => text }, more, wrapped: { "::PackJob" => places }, selves:, passes:)
   end
 
   def call(klass, type, way = "perform_later")
@@ -374,7 +380,7 @@ class PerformedLateTest < Minitest::Test
   end
 
   # The type of the parameter of each job and mailer, nil where it has none.
-  def types(texts, more = [], wrapped: {}, selves: [])
+  def types(texts, more = [], wrapped: {}, selves: [], passes: "::Integer")
     size = [Sigfactory::Facts::Parameter.new(kind: "req", name: "size")]
     runs = ->(name) { P::Method.new(owner: "::#{name}", name: "perform", parameters: size, callers: ["::#{name}"], open: nil) }
     mailer = P::Method.new(owner: "::PackMailer", name: "packed", parameters: size, callers: ["::PackMailer"], open: nil, forwarders: ["::PackMailer.packed"])
@@ -385,7 +391,7 @@ class PerformedLateTest < Minitest::Test
     wide = "module Wide\n  def weigh = 1\nend\nmodule Between\n  def arguments = []\nend\nmodule Outer\n  include Between\nend\n"
     performed = Sigfactory::Performed.new(jobs: [runs.("PackJob"), runs.("CrateJob")], mailers: [mailer], jobs_of: family.(%w[PackJob CrateJob]), mailers_of: family.(%w[PackMailer]),
       lent: {}, selves: names.to_h { ["::#{_1}", "::#{_1}"] }, records: { "::Crate" => Set["Crate", "ApplicationRecord"] }, texts: texts.merge("app/models/wide.rb" => wide), unread: {}, spoken: {}, wrapped:)
-    calls = [named(3, "perform_later", "PackJob", "::Integer", "::PackJob.perform_later"), named(4, "packed", "PackMailer", "::Integer", "::PackMailer.packed"),
+    calls = [named(3, "perform_later", "PackJob", passes, "::PackJob.perform_later"), named(4, "packed", "PackMailer", "::Integer", "::PackMailer.packed"),
              named(5, "perform_later", "CrateJob", "::Crate", "::CrateJob.perform_later"), *more]
     performed.decide(calls, [], {}, {}, {}).to_h { [_1.owner.delete_prefix("::"), _1.type] }
   end

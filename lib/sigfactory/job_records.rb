@@ -81,7 +81,7 @@ module Sigfactory
     #: (Hash[String, String]) -> Set[[String, Integer]]
     def self.performed_alone(texts)
       found = Set.new #: Set[[String, Integer]]
-      return found if texts.each_value.any? { _1.scrub.match?(AGAIN) }
+      return found if texts.each_value.any? { again?(_1) }
 
       texts.each do |path, text|
         next unless text.include?(".perform")
@@ -113,6 +113,20 @@ module Sigfactory
         lines.each { found << [path, _1] }
       end
       found
+    end
+
+    # Whether a job may run itself in the text. Prose of a comment runs none.
+    # @rbs text: String
+    #: (String) -> bool
+    def self.again?(text)
+      return false unless text.scrub.match?(AGAIN)
+
+      result = Prism.parse(text)
+      return true unless result.success?
+
+      code = text.b
+      result.comments.each { |comment| code[comment.location.start_offset, comment.location.length] = " " * comment.location.length }
+      code.match?(AGAIN)
     end
 
     # @rbs call: Prism::Node?
@@ -267,6 +281,6 @@ module Sigfactory
         queue.concat(one.compact_child_nodes)
       end
     end
-    private_class_method :performs?, :swap, :names, :written, :place, :chosen, :only, :local_write, :once?, :count, :reads?, :each
+    private_class_method :again?, :performs?, :swap, :names, :written, :place, :chosen, :only, :local_write, :once?, :count, :reads?, :each
   end
 end
