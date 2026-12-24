@@ -9,6 +9,7 @@ require_relative "closed_world"
 require_relative "confined_calls"
 require_relative "held_lines"
 require_relative "handed_modules"
+require_relative "other_bodies"
 require_relative "parameters"
 
 module Sigfactory
@@ -48,6 +49,8 @@ module Sigfactory
     # @rbs @bare: bool
     # @rbs @confined: Hash[String, ConfinedCalls]
     # @rbs @stops: Set[Symbol]
+    # @rbs @behind: Set[String]
+    # @rbs @classes: Set[String]
     # @rbs @readers: Set[String]
 
     # What a call that the checker does not list reaches: a method of an
@@ -120,6 +123,8 @@ module Sigfactory
       given = @given
       @around = given | inside if given && inside
       @bare = texts.each_value.any? { _1.match?(/\bBasicObject\b/) }
+      @behind = @mixed.empty? ? Set.new : OtherBodies.behind(texts)
+      @classes = @behind.empty? ? Set.new : OtherBodies.classes(texts.transform_values { Prism.parse(_1).value })
       @by_name = BY_NAME.any? { |name| place(name, []) || named(:made, name, @made).any? }
 
       roots = checked.transform_values { Prism.parse(_1).value } #: Hash[String, Prism::Node]
@@ -572,8 +577,12 @@ module Sigfactory
       # An interface has no object of its own, and the ones the checker
       # names are mostly sigfactory's, so it is no library's.
       found ||= named(:library, name, @giving).first if owners.any? { |owner| owner.nil? || @library.(owner) }
-      # A module's own method that the checker names is the one that answers.
-      found ||= named(:mixed, name, @mixed).find { |each| owners.any? { |owner| (each.owners || []).none? { _1.delete_prefix("::") == owner } } }
+      # A module's own method that the checker names is the one that answers,
+      # and one of a class stands ahead of what a script mixes into Object.
+      below = owners.all? { |owner| @classes.include?(owner) }
+      found ||= named(:mixed, name, @mixed).find do |each|
+        owners.any? { |owner| (each.owners || []).none? { _1.delete_prefix("::") == owner } } && !(below && (each.owners || []).all? { @behind.include?(last(_1)) })
+      end
       found && "#{found.label} at #{found.path}:#{found.line}"
     end
 

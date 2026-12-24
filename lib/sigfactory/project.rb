@@ -202,6 +202,41 @@ module Sigfactory
     end
 
     Steep::TypeConstruction.prepend(Construction)
+
+    # What Tests calls on the class of Steep's that it is put on.
+    # @rbs!
+    #   interface _Interpreter
+    #     def typing: () -> untyped
+    #     def guess_type_from_method: (untyped) -> untyped
+    #     def evaluate_node: (env: untyped, node: untyped, ?type: untyped) -> untyped
+    #   end
+
+    # What a test says of the value it asks. Steep reads `x.is_a?(String)`
+    # on an untyped x from the name, and only while the call has no type.
+    # @rbs module-self _Interpreter
+    module Tests
+      # @rbs env: untyped
+      # @rbs node: untyped
+      # @rbs type: untyped
+      #: (env: untyped, node: untyped, ?type: untyped) -> untyped
+      def evaluate_node(env:, node:, type: typing.type_of(node: node))
+        type = Steep::AST::Types::Any.instance if type.is_a?(Steep::AST::Types::Boolean) && told?(node)
+        super
+      end
+
+      private
+
+      # Whether the call has its type from the answers alone.
+      # @rbs node: untyped
+      #: (untyped) -> bool
+      def told?(node)
+        return false unless %i[send csend].include?(node.type) && (receiver = node.children[0])
+
+        (Thread.current[SteepJoins::ANSWERS] || {}).key?(node.children[1].to_s) && typing.type_of(node: receiver).is_a?(Steep::AST::Types::Any)
+      end
+    end
+
+    Steep::TypeInference::LogicTypeInterpreter.prepend(Tests)
   end
 
   # Takes the errors Steep logs while it checks a file, while a caller

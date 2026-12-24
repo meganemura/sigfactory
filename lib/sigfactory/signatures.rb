@@ -3042,7 +3042,7 @@ module Sigfactory
           end
           Parameters::Method.new(owner: "::#{owner}", name: name, parameters: found.fetch(key).parameters,
                                  callers: callers.sort.map { "::#{_1}" }, open: reason && "#{reason}, so sigfactory leaves its parameters untyped",
-                                 forwarders: [], above: (callers.flat_map { reach.fetch(_1) }.uniq - callers).sort.map { "::#{_1}" }, unfollowed: {})
+                                 forwarders: [], above: (callers.flat_map { reach.fetch(_1) }.uniq - callers).sort.map { "::#{_1}" }, unfollowed: {}, unasked: nil)
         end
       end
 
@@ -3074,13 +3074,14 @@ module Sigfactory
             name = method.name
             callers = own.select { reach.fetch(_1).include?(owner) }
             reason = library_runs(method, every, kept: kept.include?([owner, false])) ||
-                     if (runner = callers.find { ran.include?(_1) && !(every && raises_unasked?(method, _1)) }) then "Rails runs the public methods of #{runner} by name"
+                     if (runner = callers.find { ran.include?(_1) && !(every && unasked?(_1)) }) then "Rails runs the public methods of #{runner} by name"
                      elsif helpers.include?(owner) && !(every && templates) then "a view mixes in #{owner}"
-                     elsif every && (runner = callers.find { runs_by_name(_1) && !raises_unasked?(method, _1) }) then "#{runs_by_name(runner)}, which #{runner} inherits from, may run a public method by a name that the app's text does not hold"
+                     elsif every && (runner = callers.find { runs_by_name(_1) && !unasked?(_1) }) then "#{runs_by_name(runner)}, which #{runner} inherits from, may run a public method by a name that the app's text does not hold"
                      else overridden(owner, name, callers)
                      end
             Parameters::Method.new(owner: "::#{owner}", name: name, parameters: method.parameters,
-                                   callers: callers.sort.map { "::#{_1}" }, open: reason, forwarders: [], above: [], unfollowed: {})
+                                   callers: callers.sort.map { "::#{_1}" }, open: reason, forwarders: [], above: [], unfollowed: {},
+                                   unasked: (callers.find { unasked?(_1) } if every))
           end
         end + (every ? own_class_publics(own, kept) : [])
       end
@@ -3150,17 +3151,17 @@ module Sigfactory
       # The library's classes that take a name from a request, or from the
       # list of an object's own methods, and run the method with no argument:
       # a controller an action, a test case a test.
-      UNASKED = %w[ActionController::Base ActionController::API ActionController::Metal ActionController::TestCase ActionDispatch::IntegrationTest ActionDispatch::SystemTestCase
+      UNASKED = %w[ActionCable::Channel::TestCase ActionCable::Connection::TestCase ActionController::Base ActionController::API ActionController::Metal ActionController::TestCase ActionDispatch::IntegrationTest ActionDispatch::SystemTestCase
                    ActionMailer::TestCase ActionView::TestCase ActiveJob::TestCase ActiveSupport::TestCase Minitest::Test RSpec::Core::ExampleGroup].freeze #: Array[String]
 
-      # Whether Ruby refuses such a run of the method before its body, since
-      # the method needs an argument. An optional one would take its default.
-      # @rbs method: Facts::Method
+      # Whether an own class inherits from such a class. Ruby refuses such a
+      # run of a method that needs an argument before its body, and an
+      # optional one takes its default (Parameters::Method#unasked).
       # @rbs owner: String
-      #: (Facts::Method, String) -> bool
-      def raises_unasked?(method, owner)
+      #: (String) -> bool
+      def unasked?(owner)
         above = superclasses(owner).find { |name| outside?(name) || @facts.namespaces.none? { |space| space.name == name } }
-        UNASKED.include?(above) && method.parameters.any? { %w[req keyreq].include?(_1.kind) }
+        UNASKED.include?(above)
       end
 
       # The library's class that an own class inherits from first, where it
@@ -3210,7 +3211,7 @@ module Sigfactory
             callers = [owner, *heirs].flat_map { ["::#{_1}", "singleton(::#{_1})"] } +
                       forwarders.map { _1.split("#").fetch(0) } + %w[::Class ::Module]
             Parameters::Method.new(owner: "::#{owner}", name: "self.#{name}", parameters: method.parameters,
-                                   callers: callers.sort, open: reason, forwarders: forwarders.sort, above: [], unfollowed: {})
+                                   callers: callers.sort, open: reason, forwarders: forwarders.sort, above: [], unfollowed: {}, unasked: nil)
           end
         end
       end
@@ -3689,14 +3690,16 @@ module Sigfactory
       # A method of the name in a module that a text mixes into a value: the
       # value may be a class below the owner, or an object of it. A class that
       # the text has just made is below no other class than Object, and a module
-      # that the owner holds already moves ahead of it only by a prepend.
+      # that the owner holds already moves ahead of it only by a prepend. behind
+      # asks for the ones that stand on Object alone too, where a super looks.
       # @rbs owner: String
       # @rbs name: String
       # @rbs overrides: Overrides
-      #: (String, String, Overrides) -> String?
-      def spread_ahead(owner, name, overrides)
+      # @rbs behind: bool
+      #: (String, String, Overrides, ?behind: bool) -> String?
+      def spread_ahead(owner, name, overrides, behind: false)
         spread = overrides.spread
-        spread = overrides.fresh.merge(spread) if OBJECT_ANCESTORS.include?(owner) || namespace_named(owner)&.kind != "class"
+        spread = overrides.fresh.merge(spread) if behind || OBJECT_ANCESTORS.include?(owner) || namespace_named(owner)&.kind != "class"
         return if spread.empty?
 
         own = [owner, *ancestors_of(owner, false).map(&:first)].to_set { last_name(_1) }
@@ -3739,7 +3742,7 @@ module Sigfactory
         open = line.find { |held, _| loose.include?(held) }
         return "what #{open[0]} mixes in or inherits" if open
 
-        handed = spread_ahead(owner, name, overrides)
+        handed = spread_ahead(owner, name, overrides, behind: true)
         return handed.delete_suffix(",") if handed
 
         late = line.find { |held, kind| late_mixins(held).any? { (_1.how == :extend) == (kind == :singleton) } }
@@ -3984,12 +3987,15 @@ module Sigfactory
         plain = {} #: Hash[[String, Symbol], bool]
         kernels = Set.new #: Set[[String, Symbol]]
         others = @facts.other_raises.to_set
+        # The app was asked about its own classes, not about a library's that
+        # a text opens.
+        asked = booted - (@facts.outside || []).map { _1.namespace.name }
         @facts.namespaces.each do |space|
           next unless settled_line?(space.name, booted, lines)
 
-          kernels << [space.name, :singleton] if kernel?(space.name, :singleton)
+          kernels << [space.name, :singleton] if kernel?(space.name, :singleton, asked.include?(space.name))
           alone = space.kind == "class" || (!lent.nil? && booted.include?(space.name) && !lent.include?(last_name(space.name)) && !patched.include?(space.name) && holders.fetch([space.name, :instance], Set.new).all? { |name, side| plain.fetch([name, side]) { plain[[name, side]] = keeps_kernels?(name, side) } })
-          kernels << [space.name, :instance] if alone && kernel?(space.name, :instance)
+          kernels << [space.name, :instance] if alone && kernel?(space.name, :instance, space.kind == "class" && asked.include?(space.name))
         end
         kernels.reject! { |name, side| others.include?("#{name}#{side == :singleton ? "." : "#"}raise") }
         kernels.select { holders.fetch(_1, Set.new).subset?(kernels) }.to_set
@@ -4057,15 +4063,18 @@ module Sigfactory
 
       # Whether an object of the class or module, or the class or module
       # itself, has no raise but Kernel's, as far as its superclasses and
-      # its mixins say (raising_owners).
+      # its mixins say (raising_owners). A module among them that nothing
+      # declares, as a private one of Active Record is, may give another,
+      # unless the booted app was asked whose raise the object answers.
       # @rbs name: String
       # @rbs side: Symbol
-      #: (String, Symbol) -> bool
-      def kernel?(name, side)
+      # @rbs asked: bool
+      #: (String, Symbol, bool) -> bool
+      def kernel?(name, side, asked)
         chain = [name, *superclasses(name)]
         return false if chain.any? { Raises::ROOTS.include?(_1) || _1 == "OpenStruct" }
 
-        (chain + chain.flat_map { mixins_of(_1, side == :singleton) }).all? { !namespace_named(_1).nil? || @declared.declared?(_1) }
+        asked || (chain + chain.flat_map { mixins_of(_1, side == :singleton) }).all? { !namespace_named(_1).nil? || @declared.declared?(_1) }
       end
 
       # Whether an object of the class or module has no raise that a
@@ -5912,7 +5921,7 @@ module Sigfactory
           text = patched(patch)
           (texts[Signatures.path_of(patch.name)] ||= []) << text if text
         end
-        unsaid_methods.each { |name, text| (texts[Signatures.path_of(name)] ||= []) << text }
+        (unsaid_methods + process_methods).each { |name, text| (texts[Signatures.path_of(name)] ||= []) << text }
         if @facts.reads_tests?
           # What a contract types on the class stands beside the app's code
           # already, and the tests read that file too.
@@ -6261,6 +6270,21 @@ module Sigfactory
                 "add the missing methods to the library's signature")
           [name, "class ::#{name}\n#{Signatures.indent(found)}\nend\n"]
         end
+      end
+
+      # The methods of Kernel that the checked code calls on Process, where
+      # the booted app holds Ruby's own there, which take any arguments and
+      # name none, and no signature declares them (UnsaidMethods::PROCESS).
+      #: () -> Array[[String, String]]
+      def process_methods
+        answer = @facts.answers.find { _1.name == "Process" }
+        found = (answer&.singleton_methods || {}).filter_map do |name, reply|
+          types = UnsaidMethods::PROCESS[name] or next
+          next unless reply.is_a?(Facts::Method) && reply.visibility == "public" && reply.parameters.all? { _1.kind == "rest" && _1.name.nil? }
+
+          "def self.#{Signatures.method_name(name)}: #{types.join(" | ")}" unless @declared.member?("Process", :singleton, name)
+        end
+        found.empty? ? [] : [["Process", "module ::Process\n#{Signatures.indent(found)}\nend\n"]]
       end
 
       # @rbs name: String
@@ -7505,6 +7529,20 @@ module Sigfactory
     # @rbs text: String
     #: (String) -> String
     def self.unmarked(text) = text.gsub(/%a\{pure\}\s+/, "")
+
+    # The text of a signature file with what every value gives by a name
+    # (EveryValue) on each method of the name that has no type. Whichever
+    # body answers there was read for the answer, a library's as the app's.
+    # Only the rounds read it, as they do for a value with no type.
+    # @rbs text: String
+    # @rbs answers: Hash[String, String]
+    #: (String, Hash[String, String]) -> String
+    def self.answering(text, answers)
+      return text if answers.empty?
+
+      names = Regexp.union(answers.keys).source
+      text.gsub(/^(\s*(?:%a\{[^}]*\}\s+)*def (?:self\??\.)?`?(#{names})`?: .*[)}] -> )untyped$/) { "#{$1}#{answers.fetch($2.to_s)}" }
+    end
 
     # The model and the name of each reader that has_rich_text made.
     # @rbs facts: Facts

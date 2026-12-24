@@ -55,6 +55,10 @@ module Sigfactory
 
     KNOWN: Array[String]
 
+    # The calls that a body of REVIEWED ends with only where what it handed the
+    # name on to gave an object: a matcher, a template, or a list of them.
+    ENDS_OF_OBJECTS: Hash[String, Array[String]]
+
     # The bodies whose last `==` is asked of a class for sure, since what
     # stands before it raises for any other object.
     OF_A_CLASS: Array[String]
@@ -223,6 +227,14 @@ module Sigfactory
     # @rbs name: String
     # : (Later, String) -> Read?
     def later_body: (Later, String) -> Read?
+
+    # What a body of REVIEWED gives.
+    # @rbs key: String
+    # @rbs node: Prism::DefNode
+    # @rbs name: String
+    # @rbs missing: bool
+    # : (String, Prism::DefNode, String, bool) -> Read
+    def by_hand: (String, Prism::DefNode, String, bool) -> Read
 
     # Whether a def takes a call with so many arguments and no block.
     # @rbs node: Prism::DefNode

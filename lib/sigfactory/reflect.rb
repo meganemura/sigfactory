@@ -3576,7 +3576,8 @@ def self.check_scripts = @check_scripts
         asked["#"] = mod if Class === mod
         asked.reject { |_, on| %i[raise fail].all? { kernels?(on, _1) } }.keys.map { "#{space[:name]}#{_1}raise" }
       rescue NameError
-        []
+        # Nobody could ask it, so its raise may be any.
+        %w[. #].map { "#{space[:name]}#{_1}raise" }
       end.sort
     end
 

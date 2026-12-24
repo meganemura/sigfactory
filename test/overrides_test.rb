@@ -103,6 +103,15 @@ class OverridesTest < Minitest::Test
     ["class Late\n  include Loud\nend", "class Late\n  include Loud if big\nend", "Late.include(Loud)"].each { assert_empty spread.(_1), _1 }
   end
 
+  # A script's own include goes into Object, behind each other class.
+  def test_the_modules_that_the_top_of_a_text_mixes_in
+    ["include Loud", "extend Loud", "include Loud if big", "self.extend(Loud)"].each { assert_equal [["Loud"], []], [overrides(_1).fresh.keys, overrides(_1).spread.keys], _1 }
+    # Code that the text holds, but for the names it fills in, and a method of the app's own.
+    ["include Loud\nPage.load(rows, :up, 1)", "include Loud\nLate.class_eval(\"def \#{name} = @\#{name}\")"].each { assert_equal [["Loud"], []], [overrides(_1).fresh.keys, overrides(_1).spread.keys], _1 }
+    ["include Loud\nKernel.load(path, Late)", "include Loud\nLate.class_eval(\"\#{name}\")", "include Loud\nLate.class_eval(\"x = 1\n\#{name}\")"].each { assert_equal [[], ["Loud"]], [overrides(_1).fresh.keys, overrides(_1).spread.keys], _1 }
+    ["go { include Loud }", "def go = extend(Loud)", "class << late\n  include Loud\nend", "include(Loud)\nlate.class_eval(File.read(path))", "include Loud\nload(path, Late)"].each { assert_equal [[], ["Loud"]], [overrides(_1).fresh.keys, overrides(_1).spread.keys], _1 }
+  end
+
   # Ruby's own methods behind include and extend, and code in a string.
   def test_other_ways_to_mix_a_module_into_a_value
     ["def go(late) = Loud.extend_object(late)", "module Loud\n  def self.on(late) = append_features(late)\nend", "Late.class_eval(\"include Loud\")", "def go(late) = Loud.send(:prepend_features, late)"].each { assert_includes overrides(_1).spread.keys, "Loud", _1 }
