@@ -73,3 +73,11 @@ At sigfactory 4373577fe, one of the 226 forms above is wrong, `allocate` called 
 12. `initialize` reads a variable above its write (`@late = @early; @early = ...`), and only the reader knows the type of the variable: nil is left out. With `BARE=1` two forms show it, and `shop_forms.rb` has it over the whole path. Read by a method that `initialize` calls, it holds.
 
 Way to find 8 to 11: put the names of all methods the booted app holds in one file of the app as words, so that each typed library method gets a row, then run the app with a TracePoint on `:return` and compare each value with its row.
+
+## Second round
+
+At 973e31c34 every form of `forms/*.rb` holds or is untyped, with the types of the rounds and with `BARE=1`, but for `allocate` called outside the texts, which is wrong without the reader too. `run.rb` prints WRONG for `2 ** -1` and `(-8) ** 0.5`, whose type `Numeric` holds the value. All 13 forms of `shop_forms.rb` hold or are untyped.
+
+`forms/targets.rb` holds 42 forms of a statement with several targets (`@a, @b = x, y`). None is wrong.
+
+Of 634 library methods typed in the shop, 463 ran, and none of their 164,398 returns falls outside the type. 171 did not run.
