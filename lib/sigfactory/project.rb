@@ -2491,6 +2491,9 @@ module Sigfactory
         nil
       end
       kind = CALL_KINDS.fetch(call.class.name.to_s, "unknown")
+      # Such a call reached its method, so what may stand in the method's
+      # place counts for it as for a call the checker took.
+      kind = "typed" if kind == "error" && nil_refused?(holder, call)
       reached = kind == "typed" ? Parameters.answered(call.method_decls.map { _1.method_name.to_s }.uniq.sort, node.children[1].to_s, call.receiver_type.to_s) : [] #: Array[String]
       receiver = node.children[0]
       arguments = [] #: Array[[String, String]]

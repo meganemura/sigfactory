@@ -330,7 +330,9 @@ module Sigfactory
     def self.calls_from(file)
       path = file.fetch("path")
       (file["calls"] || []).reject { _1["built"] }.sort_by { [_1.dig("start", "line"), _1.dig("start", "column"), _1.dig("end", "line"), _1.dig("end", "column")] }.map do |entry|
-        kind = entry["kind"] || "unknown"
+        # Such a call reached its method, so what may stand in the method's
+        # place counts for it as for a call the checker took.
+        kind = entry["nil_refused"] ? "typed" : entry["kind"] || "unknown"
         arguments = [] #: Array[[String, String]]
         spread = nil #: String?
         (entry["arguments"] || []).each do |argument|
@@ -756,6 +758,7 @@ module Sigfactory
     def local_writes_in(path, file)
       entries = file["locals"] || []
       containers = entries.select { self.class.holds_elements?(_1.fetch("type")) }.map { [_1.dig("start", "line"), _1.dig("start", "column")] }
+      mark_nil_refused(file)
       handed = containers.empty? ? Set.new : self.class.handed_writes(@templates[path]&.text || own_text(path), self.class.calls_from(file), containers.to_set)
       entries.map do |entry|
         place = [entry.dig("start", "line"), entry.dig("start", "column")]
@@ -794,6 +797,7 @@ module Sigfactory
     #: (String, Hash[String, untyped]) -> Array[Parameters::Call]
     def calls_in(path, file)
       root, parents = tree(path)
+      mark_nil_refused(file)
       calls = self.class.unread_hashes(@templates[path]&.text || own_text(path), self.class.calls_from(file))
       return calls unless root
 

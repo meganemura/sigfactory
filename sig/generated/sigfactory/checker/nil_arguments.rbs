@@ -39,7 +39,8 @@ module Sigfactory
     def self.rubys?: (String) -> bool
 
     # Whether every overload that the call can reach returns one type that no
-    # argument makes.
+    # argument makes. A question is left out: `date === nil` gives nil, where
+    # its signature says bool.
     # @rbs overloads: Array[Overloads::Overload]
     # @rbs shapes: Array[Overloads::Call]
     # : (Array[Overloads::Overload], Array[Overloads::Call]) -> bool

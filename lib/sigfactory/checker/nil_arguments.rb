@@ -46,13 +46,14 @@ module Sigfactory
     def self.rubys?(path) = ROOTS.any? { File.expand_path(path).start_with?(_1) }
 
     # Whether every overload that the call can reach returns one type that no
-    # argument makes.
+    # argument makes. A question is left out: `date === nil` gives nil, where
+    # its signature says bool.
     # @rbs overloads: Array[Overloads::Overload]
     # @rbs shapes: Array[Overloads::Call]
     #: (Array[Overloads::Overload], Array[Overloads::Call]) -> bool
     def self.settled?(overloads, shapes)
       reached = overloads.select { |overload| shapes.any? { Overloads.reachable?(overload, _1) } }
-      !reached.empty? && reached.none? { _1.any || _1.returns.start_with?(Overloads::GENERIC) } && shapes.all? { Overloads.agree?(overloads, _1) }
+      !reached.empty? && reached.none? { _1.any || _1.returns == "bool" || _1.returns.start_with?(Overloads::GENERIC) } && shapes.all? { Overloads.agree?(overloads, _1) }
     end
   end
 end

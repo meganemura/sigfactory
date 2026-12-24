@@ -28,6 +28,7 @@ class NilArgumentsTest < Minitest::Test
       def spot = [Object.new, nil].first
       def odd = File.join(spot, "a")
       def cleaned = Cleaner.clean(name)
+      def same = Date.new(2020) === name
       def timed = File.open(name) { |file| file.size }
     end
     class Cleaner
@@ -49,6 +50,7 @@ class NilArgumentsTest < Minitest::Test
       def spot: () -> untyped
       def odd: () -> untyped
       def cleaned: () -> untyped
+      def same: () -> untyped
       def timed: () -> untyped
     end
     class Cleaner
@@ -64,7 +66,7 @@ class NilArgumentsTest < Minitest::Test
       sig = DECIDED.reduce(SIG) { |text, (name, type)| text.sub("def #{name}: () -> untyped", "def #{name}: () -> #{type}") }
       File.write(File.join(dir, "shop.rb"), CODE)
       File.write(File.join(dir, "shop.rbs"), sig)
-      File.write(File.join(dir, "Steepfile"), "target :app do\n  check 'shop.rb'\n  signature 'shop.rbs'\nend\n")
+      File.write(File.join(dir, "Steepfile"), "target :app do\n  library 'date'\n  check 'shop.rb'\n  signature 'shop.rbs'\nend\n")
       [Sigfactory::Project, Sigfactory::ScarpProject].each do |project|
         opened = project.new(dir)
         opened.reading([])
@@ -73,7 +75,7 @@ class NilArgumentsTest < Minitest::Test
                      found.slice("path", "pattern", "waited", "stars"), project.name)
         # Two overloads, a value of another class, a method that is no
         # method of Ruby's, and a result that the block makes.
-        assert_equal(%w[untyped], found.slice("drawn", "sum", "odd", "cleaned", "timed").values.uniq, project.name)
+        assert_equal(%w[untyped], found.slice("drawn", "sum", "odd", "cleaned", "same", "timed").values.uniq, project.name)
         assert_equal(%w[::Integer], opened.assignments.map(&:type), project.name)
       end
     end
