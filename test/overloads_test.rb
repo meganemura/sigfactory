@@ -64,6 +64,17 @@ class OverloadsTest < Minitest::Test
     assert O.agree?([overload("A", required: 1)], call(keyword_splat: true))
   end
 
+  # `max(nil)` runs as `max` does, and `first(nil)` raises.
+  def test_an_argument_that_may_be_nil_may_be_none
+    both = [overload("A"), overload("B", required: 1)]
+    given = call(1).with(loose: 1)
+    assert O.agree?(both, call(1))
+    refute O.agree?(both, given)
+    refute O.agree?(both, O.taken("::Array#max", given))
+    assert O.agree?(both, O.taken("::Array#first", given))
+    refute O.agree?(both, O.taken("::Shop#first", given))
+  end
+
   def test_required_keywords_and_blocks_take_part
     assert O.reachable?(overload("A", keywords: %w[id]), call(keywords: %w[id]))
     refute O.reachable?(overload("A", keywords: %w[id]), call(1))

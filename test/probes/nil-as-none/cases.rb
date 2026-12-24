@@ -7,6 +7,7 @@ DATA = "require \"json\"\nclass Q\n  def none = JSON.parse(\"[null]\").first\n"
 CASES = [
   ["NN right, a count in the text", "#{DATA}  def get = [3, 1].max(1)\nend\n", "Q.new.get"],
   ["NN right, one result either way", "#{DATA}  def get = \"a b\".split(none).size\nend\n", "Q.new.get"],
+  ["NN right, a method that raises on a nil", "#{DATA}  def one = JSON.parse(\"[1]\").first\n  def get = [3, 1].first(one)\nend\n", "Q.new.get"],
   ["NN max", "#{DATA}  def get = [3, 1].max(none)\nend\n", "Q.new.get"],
   ["NN min through a local", "#{DATA}  def get\n    many = none\n    [3, 1].min(many)\n  end\nend\n", "Q.new.get"],
   ["NN max with a block", "#{DATA}  def get = [3, 1].max(none) { |one, other| one <=> other }\nend\n", "Q.new.get"],

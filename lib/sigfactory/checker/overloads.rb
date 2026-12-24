@@ -53,6 +53,17 @@ module Sigfactory
     # reads a `**hash` as one with symbol keys, which Ruby does not ask for.
     GENERIC = "<generic" #: String
 
+    # The methods of Ruby that take a count or none and raise on a nil, so an
+    # argument that may be nil still counts as one: where `[1].first(count)`
+    # gives a value, it is a list. `max` and `min` run a nil as no argument.
+    COUNTED = %w[Array#first Array#last Array#pop Array#shift Array#sample Enumerable#first Range#first Range#last].map { "::#{_1}" }.freeze #: Array[String]
+
+    # A call as one method takes it.
+    # @rbs name: String -- the method as a call names it ("::Array#first")
+    # @rbs call: Call
+    #: (String, Call) -> Call
+    def self.taken(name, call) = COUNTED.include?(name) ? call.with(loose: 0) : call
+
     # What an overload hands its block and the callables it takes, as text, nil
     # where it takes none. Two names of one type count as two, which only
     # keeps a doubt.

@@ -69,7 +69,7 @@ module Sigfactory
     def agree?(names, shapes)
       !names.empty? && names.all? do |name|
         overloads = of(name)
-        !overloads.nil? && shapes.all? { Overloads.agree?(overloads, _1) }
+        !overloads.nil? && shapes.all? { Overloads.agree?(overloads, Overloads.taken(name, _1)) }
       end
     end
 
@@ -90,7 +90,7 @@ module Sigfactory
         member = own&.first
         next member.type.to_s if own&.size == 1 && ATTRIBUTES.any? { member.is_a?(_1) }
 
-        reached = (of(name) || []).select { |overload| shapes.any? { Overloads.reachable?(overload, _1) } }.map(&:returns).uniq
+        reached = (of(name) || []).select { |overload| shapes.any? { Overloads.reachable?(overload, Overloads.taken(name, _1)) } }.map(&:returns).uniq
         reached.first if reached.size == 1 && !reached.fetch(0).start_with?(Overloads::GENERIC)
       end
       found.compact.uniq if found.none?(&:nil?)
