@@ -1198,7 +1198,8 @@ module Sigfactory
     #: (Set[String]) -> Hash[String, String]
     def unread_names(checked)
       found = {} #: Hash[String, String]
-      @workspace.other_texts(checked.to_a).each { |path, text| text.scan(/[a-z_][a-zA-Z0-9_]*[?!]?/) { |word| found[word.to_s] ||= path } }
+      others = @workspace.other_texts(checked.to_a)
+      DataNames.blanked(others, @workspace.other_texts([])).each { |path, text| text.scan(/[a-z_][a-zA-Z0-9_]*[?!]?/) { |word| found[word.to_s] ||= path } }
       found
     end
 
