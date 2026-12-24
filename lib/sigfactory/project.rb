@@ -94,6 +94,7 @@ module Sigfactory
       BOT = Steep::AST::Types::Bot #: untyped
       UNION = Steep::AST::Types::Union #: untyped
       HASH = Steep::AST::Builtin::Hash #: untyped
+      FOLDS = %i[inject reduce].freeze #: Array[Symbol]
 
       # The arms of an `if` and a `case`. Steep keeps the larger of two
       # types where one holds the other. `::Array[untyped]` and
@@ -114,9 +115,7 @@ module Sigfactory
           next kept << arm unless at
 
           joined = exact_join(kept.fetch(at), arm)
-          return joined if joined.is_a?(ANY)
-
-          kept[at] = joined
+          joined ? kept[at] = joined : kept << arm
         end
         union_type(*kept)
       end
@@ -140,6 +139,7 @@ module Sigfactory
       def type_send(node, **options)
         pair = super
         send_node = options.fetch(:send_node)
+        return pair.constr.add_typing(node, type: ANY.instance) if folds_open?(pair, send_node, options[:block_body])
         return pair unless pair.type.is_a?(ANY) && %i[send csend].include?(send_node.type) && (receiver = send_node.children[0])
 
         type = (Thread.current[SteepJoins::ANSWERS] || {})[send_node.children[1].to_s]
@@ -168,8 +168,26 @@ module Sigfactory
 
       private
 
+      # Whether a fold hands on a value that its type leaves out. Steep solves
+      # the type from the first value alone, and takes any untyped part of what
+      # the block gives to fit it.
+      # @rbs pair: untyped
+      # @rbs send_node: untyped
+      # @rbs body: untyped
+      #: (untyped, untyped, untyped) -> bool
+      def folds_open?(pair, send_node, body)
+        return false unless Thread.current[KEY] && body && FOLDS.include?(send_node.children[1]) && !pair.type.is_a?(ANY)
+
+        given = pair.constr.typing.type_of(node: body)
+        SteepJoins.open?(given) && given != pair.type
+      rescue Steep::Typing::UnknownNodeError
+        true
+      end
+
       # Two types of which one holds the other, as one type that leaves no
-      # untyped part of either out: untyped where neither can stand for both.
+      # untyped part of either out. nil where neither can stand for both, as
+      # with `{ a: untyped, b: String }` and `{ a: Integer, b: untyped }`:
+      # the union then keeps the two.
       # @rbs one: untyped
       # @rbs other: untyped
       #: (untyped, untyped) -> untyped
@@ -177,9 +195,7 @@ module Sigfactory
         wider = no_subtyping?(sub_type: one, super_type: other) ? one : other
         dropped = wider.equal?(one) ? other : one
         return wider unless SteepJoins.open?(dropped)
-        return dropped unless SteepJoins.open?(wider) || no_subtyping?(sub_type: wider, super_type: dropped)
-
-        ANY.instance
+        dropped unless SteepJoins.open?(wider) || no_subtyping?(sub_type: wider, super_type: dropped)
       end
 
       # @rbs node: untyped

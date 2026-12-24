@@ -45,6 +45,28 @@ class RepeatedReadsTest < Minitest::Test
      ["(clear; uri.host) if uri.host"]].each { assert_equal 1, reasons(_1).size, _1.inspect }
   end
 
+  def test_a_retry_runs_its_own_begin_again_and_nothing_else
+    apart = ["begin", "clear", "rescue", "retry", "end", "return unless uri.host", "uri.host"]
+    assert_empty reasons(apart)
+    assert_equal 1, reasons(["begin", "return unless uri.host", "uri.host", "clear", "rescue", "retry", "end"]).size
+    assert_equal 1, reasons(["return unless uri.host", "begin", "uri.host", "clear", "rescue", "retry", "end"]).size
+    assert_equal 1, reasons(["return unless uri.host", "uri.host", "clear", "rescue", "retry"]).size
+    assert_empty reasons(["begin", "clear", "rescue", "begin", "clear", "rescue", "retry", "end", "end", "return unless uri.host", "uri.host"])
+  end
+
+  # The value goes to a writer that takes nil too, and nobody takes the value
+  # of the statement.
+  def test_a_read_that_only_a_writer_of_a_uri_gets_has_no_type_to_be_wrong_about
+    found = lambda do |line, reached = "::URI::Generic#scheme="|
+      text = "def go(uri, other)\nreturn unless uri.host\nclear\n#{line}\nnil\nend\n"
+      rows = calls(text).map { _1.name == "scheme=" ? _1.with(reached: [reached]) : _1 }
+      Sigfactory::RepeatedReads.of({ PATH => text }, rows, PURE).size
+    end
+    assert_equal 0, found.call("other.scheme = uri.host")
+    [["other.scheme = uri.host", "::Box#scheme="], ["kept = (other.scheme = uri.host)"], ["return(other.scheme = uri.host)"], ["other.scheme = [uri.host]"],
+     ["uri.host.scheme = other"]].each { assert_equal 1, found.call(*_1), _1.inspect }
+  end
+
   # The checker refuses `uri.path.downcase` where the path may be nil, and says
   # of the call what its receiver is and no method.
   def test_a_call_refused_on_a_value_or_nil_changes_nothing

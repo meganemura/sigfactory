@@ -667,6 +667,15 @@ end
     assert_equal({ "item" => "Kernel is open, #{left}" }, decide.([call], held.([PATH, 3, "stow"]), open: "Kernel is open"))
   end
 
+  # Those calls run a public method of any object as well.
+  def test_an_enumerator_of_a_computed_name_opens_a_public_method
+    typed = ->(line) { public_decide(method, [call], P.names_in(PATH, "class Other\n  def go(held, name, memo) = #{line}\nend\n")).fetch("item") }
+    ["held.to_enum(name).each(memo) {}", "held.enum_for(name, memo)", "assert_operator(held, name, memo)", "def_delegator(:@held, name, :other)"].each do |line|
+      assert_equal "a call at #{PATH}:2 names the method it calls at run time, so sigfactory leaves its parameters untyped", typed.(line), line
+    end
+    ["held.to_enum(:each, memo)", "assert_operator(held, :<, memo)"].each { assert_equal "::Integer", typed.(_1), _1 }
+  end
+
   def public_decide(method, calls, names = [], unread = {}) = P.decide_public([method], calls, names, unread).to_h { [_1.parameter, _1.type || _1.reason] }
 
   def test_a_leading_expansion_can_supply_both_selectors

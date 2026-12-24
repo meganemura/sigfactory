@@ -137,14 +137,20 @@ module Sigfactory
     #: (String) -> bool
     def self.foreign?(text) = text.start_with?("#!") && !text.lines.first.to_s.match?(/ruby|rails|rake/)
 
+    # Whether a text is JSON, or a log with one value of JSON on each line.
     # @rbs text: String
     #: (String) -> bool
-    def self.json?(text)
+    def self.json?(text) = value?(text) || text.lines.all? { value?(_1) }
+
+    # @rbs text: String
+    #: (String) -> bool
+    def self.value?(text)
       JSON.parse(text)
       true
     rescue JSON::ParserError
       false
     end
+    private_class_method :value?
 
     # The paths whose base name one of the texts spells, or a Ruby file's name
     # as `require` takes it. It is for a folder where tools write, whose files

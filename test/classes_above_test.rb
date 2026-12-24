@@ -76,4 +76,51 @@ class ClassesAboveTest < Minitest::Test
       assert_equal({ asked => [[nil, nil]] }, Sigfactory::Reflect.library_calls([asked], [kit, visitor]))
     end
   end
+
+  # The answers of the last read stand while the texts, the asked methods, and
+  # the classes of the process that they were made from are the same.
+  def test_what_reflect_keeps_of_the_libraries
+    Dir.mktmpdir do |dir|
+      kit, visitor = [["kit.rb", KIT], ["visitor.rb", VISITOR]].map { |name, text| File.join(dir, name).tap { |path| File.write(path, text) } }
+      line, one, either = %w[Kit::TestCase?<ShelfTest#refused ShelfTest#refused ShelfTest*refused]
+      path = File.join(dir, "cache/libraries.json")
+      reads = 0
+      calls = lambda do |*asked, loaded: {}|
+        reads = 0
+        holding(loaded, -> { reads += 1 }) { Sigfactory::Reflect.library_calls(asked, [kit, visitor], Sigfactory::LibraryCache.new(path)) }
+      end
+      asked = [line, either]
+      first = { line => [], either => [[nil, nil]] }
+      assert_equal [first, 2], [calls.(*asked), reads]
+      assert_equal [first, 0], [calls.(*asked), reads]
+      # A class that no asked one may be changes nothing, and one that puts
+      # the caller's class above the asked one does.
+      assert_equal [first, 0], [calls.(*asked, loaded: { "Other" => %w[Object] }), reads]
+      above = { "Kit::TestCase" => %w[Visitor Object BasicObject] }
+      assert_equal [{ line => [[nil, nil]], either => [[nil, nil]] }, 1], [calls.(*asked, loaded: above), reads]
+      assert_equal [first, 1], [calls.(*asked), reads]
+      assert_equal [{ one => [[nil, nil]] }, 1], [calls.(one), reads]
+      calls.(*asked)
+      File.write(visitor, "")
+      assert_equal [{ line => [], either => [] }, 2], [calls.(*asked), reads]
+    end
+  end
+
+  private
+
+  # Runs the block with these classes in the process, and says when the texts
+  # are read.
+  def holding(loaded, read)
+    reflect = Sigfactory::Reflect
+    held, among = %i[superclasses calls_among].map { reflect.method(_1) }
+    reflect.define_singleton_method(:superclasses) { loaded }
+    reflect.define_singleton_method(:calls_among) do |*given|
+      read.call
+      among.call(*given)
+    end
+    yield
+  ensure
+    reflect.define_singleton_method(:superclasses, held) if held
+    reflect.define_singleton_method(:calls_among, among) if among
+  end
 end

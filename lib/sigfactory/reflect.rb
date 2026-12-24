@@ -458,7 +458,7 @@ def self.check_scripts = @check_scripts
         required = asked["outside"] || [] #: Array[String]
         outside = outside(root, required, bundled)
         texts = bundled.select { |_, runs| runs }.keys | outside
-        facts[:library_calls] = (_ = library_calls(sent, texts)) unless sent.empty?
+        facts[:library_calls] = (_ = library_calls(sent, texts, LibraryCache.new(cache))) unless sent.empty?
         facts[:library_runs] = library_runs(taking(namespaces) | checked, texts | other_library_files(root), LibraryCache.new(cache)) if checked
         facts[:inputs] = inputs.and(root, unpinned(root, required, outside)).to_h
       end
@@ -4020,38 +4020,71 @@ def self.check_scripts = @check_scripts
     # either (LibraryCalls, GivenNames.asked). The answers for one name hold
     # the calls of every method asked by it, so the last kind is read apart,
     # and widens no answer of the others.
+    #
+    # Reading the texts took 19 s on the shop, so the answers are kept under
+    # all the texts, the asked methods, and sigfactory's own code. What they
+    # take from the classes of the process stands beside them and is looked up
+    # again: an app gains a class more often than one above an asked class.
     # @rbs asked: Array[String]
     # @rbs files: Array[String]
-    #: (Array[String], Array[String]) -> Hash[String, Array[Array[String?]?]]
-    def self.library_calls(asked, files)
+    # @rbs cache: LibraryCache
+    #: (Array[String], Array[String], ?LibraryCache) -> Hash[String, Array[Array[String?]?]]
+    def self.library_calls(asked, files, cache = LibraryCache.new)
       require_relative "library_calls"
+      return {} if asked.empty?
+
       selves = Class.ancestors.filter_map { Namespaces::MODULE_NAME.bind_call(_1)&.split("::")&.last }.to_set
+      # Many files of sigfactory read the texts, so each of them counts.
+      key = LibraryCache.key(__FILE__)
+      Dir[File.join(__dir__.to_s, "**/*.rb")].sort.each { LibraryCache.add(key, File.binread(_1)) }
+      LibraryCache.add(key, selves.sort.join(" "))
+      files.each { LibraryCache.add(key, File.binread(_1)) }
       texts = files.lazy.map { File.read(_1, encoding: "UTF-8") }
+      of_either, of_one = asked.partition { _1.include?("*") }
+      { "library_calls" => of_one, "library_calls_of_either" => of_either }.reject { |_, methods| methods.empty? }.map do |name, methods|
+        digest = key.dup
+        methods.each { LibraryCache.add(digest, _1) }
+        kept = cache.read(name, digest.hexdigest) #: [Hash[String, Hash[String, Array[String]]], Hash[String, Array[Array[String?]?]]]?
+        if kept
+          loaded = kept.first.empty? ? {} : superclasses #: Hash[String, Array[String]]
+          next kept.last if kept.first.all? { |written, held| ClassesAbove.held(loaded, written) == held }
+        end
+
+        classes = ClassesAbove.new(texts, superclasses)
+        answers = calls_among(methods, texts, selves, classes)
+        cache.write(name, digest.hexdigest, [classes.looked_up, answers])
+        answers
+      end.reduce({}, :merge)
+    end
+
+    # The same for methods whose answers may widen one another, from the
+    # texts.
+    # @rbs methods: Array[String]
+    # @rbs texts: Enumerable[String]
+    # @rbs selves: Set[String]
+    # @rbs classes: ClassesAbove
+    #: (Array[String], Enumerable[String], Set[String], ClassesAbove) -> Hash[String, Array[Array[String?]?]]
+    def self.calls_among(methods, texts, selves, classes)
       sends = LibraryCalls::SENDS | LibraryCalls.renames(texts)
       tables = LibraryCalls.tables(texts)
       injectors = LibraryCalls.injectors(texts)
-      asked.partition { !_1.include?("*") }.reject(&:empty?).map do |methods|
-        names = {} #: Hash[String, Array[String]]
-        lines = {} #: Hash[String, Array[Array[String]]]
-        named = methods.to_h do |method|
-          owner, kind, name = method.partition(/[.#*]/)
-          names[name] = (names[name] || []) | { "." => [owner], "#" => [LibraryCalls::OBJECTS] }.fetch(kind, [owner, LibraryCalls::OBJECTS])
-          (lines[name] ||= []) << owner.split("<") if kind == "#"
-          [method, name]
-        end
-        found = names.transform_values { Set.new } #: Hash[String, Set[Array[String?]?]]
-        values = LibraryValues.of(texts, names.keys)
-        about = LibraryCalls.about(values)
-        above = {} #: Hash[String, ClassesAbove::Related?]
-        if lines.each_value.any? { |each| each.all? { _1.size > 1 } }
-          classes = ClassesAbove.new(texts, superclasses)
-          above = lines.transform_values { classes.related(_1) }
-        end
-        texts.each do |text|
-          LibraryCalls.in(text, names, selves, sends, values, about, tables, injectors, above).each { |name, passed| found.fetch(name).merge(passed) }
-        end
-        named.transform_values { |name| found.fetch(name).sort_by(&:to_json) }
-      end.reduce({}, :merge)
+      names = {} #: Hash[String, Array[String]]
+      lines = {} #: Hash[String, Array[Array[String]]]
+      named = methods.to_h do |method|
+        owner, kind, name = method.partition(/[.#*]/)
+        names[name] = (names[name] || []) | { "." => [owner], "#" => [LibraryCalls::OBJECTS] }.fetch(kind, [owner, LibraryCalls::OBJECTS])
+        (lines[name] ||= []) << owner.split("<") if kind == "#"
+        [method, name]
+      end
+      found = names.transform_values { Set.new } #: Hash[String, Set[Array[String?]?]]
+      values = LibraryValues.of(texts, names.keys)
+      about = LibraryCalls.about(values)
+      above = {} #: Hash[String, ClassesAbove::Related?]
+      above = lines.transform_values { classes.related(_1) } if lines.each_value.any? { |each| each.all? { _1.size > 1 } }
+      texts.each do |text|
+        LibraryCalls.in(text, names, selves, sends, values, about, tables, injectors, above).each { |name, passed| found.fetch(name).merge(passed) }
+      end
+      named.transform_values { |name| found.fetch(name).sort_by(&:to_json) }
     end
 
     # The methods of the app's own that take an argument and that code outside
