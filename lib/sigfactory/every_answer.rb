@@ -164,6 +164,7 @@ module Sigfactory
     }.freeze #: Hash[String, Array[String]]
     KNOWN = %w[
       ActiveModel::Validations::AcceptanceValidator::LazilyDefineAttributes#== ActiveSupport::ArrayInquirer#any? Concurrent::Agent#send FactoryBot::Decorator#send Minitest::Mock#__send__ Minitest::Mock#public_send Minitest::Mock#send
+      Gem::Resolv::DNS::Requester::ConnectedUDP::Sender#send Gem::Resolv::DNS::Requester::TCP::Sender#send Gem::Resolv::DNS::Requester::UnconnectedUDP::Sender#send
       REXML::Functions.send Resolv::DNS::Requester::ConnectedUDP::Sender#send Resolv::DNS::Requester::TCP::Sender#send Resolv::DNS::Requester::UnconnectedUDP::Sender#send
     ].freeze #: Array[String]
     # The bodies whose last `==` is asked of a class for sure, since what
