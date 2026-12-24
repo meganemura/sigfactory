@@ -1,0 +1,99 @@
+# Generated from lib/sigfactory/filtered_readers.rb with RBS::Inline
+
+module Sigfactory
+  # What a reader gives for the elements that a list has kept for it:
+  #
+  #     orders.select(&:note).map { |order| order.note.upcase }
+  #     orders.reject { |order| order.placed_at.nil? }.sort_by(&:placed_at)
+  #     Order.where.not(note: nil).find_each { |order| puts order.note.upcase }
+  #
+  # The first block has asked each element, or the query has, and the checker
+  # forgets it with the end of the block. `edits` writes the same question at
+  # the head of the next block, as `raise unless(order.note);`, where the
+  # checker follows it for a reader that gives one value.
+  #
+  # Only a question whose answer the text shows counts: a reader, or a chain
+  # of them, alone or with `nil?`, `present?`, or `blank?`. Between the two
+  # blocks only calls stand that hand on some of the same elements (KEEPS).
+  # A query for a column that is no nil says nothing of an association of the
+  # name, whose row may be gone.
+  #
+  # It is pure: a call, the names of the associations, and what the calls of
+  # the text reach in, the places of its text and what to write there out
+  # (LiteralShapes). It knows Prism and nothing of Steep or files.
+  module FilteredReaders
+    PICKS: Array[Symbol]
+
+    # Ruby's methods and those of a query that hand on some of the elements
+    # in some order, each as it is.
+    KEEPS: Array[Symbol]
+
+    # The methods whose block takes an element first.
+    TAKES: Array[Symbol]
+
+    # Who answers these calls: Ruby's lists, and the queries of Active Record
+    # and of a model.
+    OWNERS: Regexp
+
+    ELEMENT: String
+
+    # Each place is as FilteredLists gives it.
+    # @rbs call: Prism::CallNode
+    # @rbs associations: Set[String]
+    # @rbs &reached: (Prism::CallNode) -> Array[String]
+    # : (Prism::CallNode, Set[String]) { (Prism::CallNode) -> Array[String] } -> Array[FilteredLists::place]
+    def self.edits: (Prism::CallNode, Set[String]) { (Prism::CallNode) -> Array[String] } -> Array[FilteredLists::place]
+
+    # @rbs asked: Array[String]
+    # @rbs name: String
+    # : (Array[String], String) -> String
+    def self.head: (Array[String], String) -> String
+
+    # What the calls in front have asked of each element, each question with
+    # "\0" for the element.
+    # @rbs node: Prism::Node?
+    # @rbs associations: Set[String]
+    # @rbs reached: ^(Prism::CallNode) -> Array[String]
+    # : (Prism::Node?, Set[String], ^(Prism::CallNode) -> Array[String]) -> Array[String]
+    def self.questions: (Prism::Node?, Set[String], ^(Prism::CallNode) -> Array[String]) -> Array[String]
+
+    # @rbs node: Prism::CallNode
+    # @rbs reached: ^(Prism::CallNode) -> Array[String]
+    # : (Prism::CallNode, ^(Prism::CallNode) -> Array[String]) -> bool
+    def self.known?: (Prism::CallNode, ^(Prism::CallNode) -> Array[String]) -> bool
+
+    # The column that `where.not(note: nil)` asks for. With two of them, a row
+    # may still lack one.
+    # @rbs node: Prism::CallNode
+    # @rbs associations: Set[String]
+    # : (Prism::CallNode, Set[String]) -> Array[String]
+    def self.columns: (Prism::CallNode, Set[String]) -> Array[String]
+
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Array[String]
+    def self.picked: (Prism::CallNode) -> Array[String]
+
+    # The questions that a test has answered with yes, or with no.
+    # @rbs test: Prism::Node
+    # @rbs name: String
+    # @rbs yes: bool
+    # : (Prism::Node, String, bool) -> Array[String]
+    def self.asked: (Prism::Node, String, bool) -> Array[String]
+
+    # The text of a chain of readers on the element.
+    # @rbs node: Prism::Node?
+    # @rbs name: String
+    # : (Prism::Node?, String) -> String?
+    def self.reader: (Prism::Node?, String) -> String?
+
+    # @rbs node: Prism::Node
+    # @rbs name: String
+    # : (Prism::Node, String) -> bool
+    def self.element?: (Prism::Node, String) -> bool
+
+    # The name of a block's first parameter, where it is a plain one.
+    # @rbs block: Prism::BlockNode
+    # : (Prism::BlockNode) -> String?
+    def self.first_name: (Prism::BlockNode) -> String?
+  end
+end

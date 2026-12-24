@@ -51,7 +51,7 @@ module Sigfactory
     # What says that a compiled file is not made from C or C++ alone. Those
     # end each name with a zero byte, which a call by a name needs; Rust and
     # Go write one name beside the next.
-    UNENDED: Regexp
+    UNENDED: Array[String]
 
     # What an ERB template prints as it stands.
     PRINTED: Regexp
@@ -71,8 +71,9 @@ module Sigfactory
     # : (String, String, Hash[String, Array[parameters]]) -> Hash[[String, parameters], Integer]
     def self.in: (String, String, Hash[String, Array[parameters]]) -> Hash[[ String, parameters ], Integer]
 
-    # The methods whose name a compiled file may hold. In one made from C it
-    # may be the end of a longer name, since a linker keeps such two once.
+    # The methods whose name a compiled file may hold, of the ones that its
+    # bytes do. In one made from C it may be the end of a longer name, since
+    # a linker keeps such two once.
     # @rbs raw: String
     # @rbs asked: Hash[String, Array[parameters]]
     # : (String, Hash[String, Array[parameters]]) -> Hash[String, Array[parameters]]

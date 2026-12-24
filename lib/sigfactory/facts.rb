@@ -83,7 +83,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 124 #: Integer
+    FORMAT = 125 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -161,7 +161,10 @@ module Sigfactory
     # main_app, as an engine's controller does.
     # generated_methods are what Rails gives a class that is not a model and
     # no library signature can know, and mailer_actions are a mailer's
-    # actions, which the class answers too.
+    # actions, which the class answers too. delivered_later is, for a
+    # mailer, "exact" where deliver_later gives its action the arguments
+    # of the class call as Active Job gives them back, and for a job where
+    # its perform gets those of the call that names it, else why not.
     Namespace = Data.define(
       :name, #: String
       :kind, #: String
@@ -177,7 +180,8 @@ module Sigfactory
       :mailer_actions, #: Array[Method]
       :mailer_prefixes, #: Array[String]
       :prepends, #: Array[String]
-      :gem_methods #: Array[String]
+      :gem_methods, #: Array[String]
+      :delivered_later #: String?
     )
 
     class Namespace
@@ -196,9 +200,10 @@ module Sigfactory
       # @rbs mailer_prefixes: Array[String]
       # @rbs prepends: Array[String]
       # @rbs gem_methods: Array[String]
-      #: (name: String, kind: String, superclass: String?, includes: Array[String], extends: Array[String], self_type: String?, constants: Array[String], defined_methods: Array[Method], record: Record?, url_helpers: String?, generated_methods: Array[Method], mailer_actions: Array[Method], mailer_prefixes: Array[String], prepends: Array[String], gem_methods: Array[String]) -> void
+      # @rbs delivered_later: String?
+      #: (name: String, kind: String, superclass: String?, includes: Array[String], extends: Array[String], self_type: String?, constants: Array[String], defined_methods: Array[Method], record: Record?, url_helpers: String?, generated_methods: Array[Method], mailer_actions: Array[Method], mailer_prefixes: Array[String], prepends: Array[String], gem_methods: Array[String], ?delivered_later: String?) -> void
       def initialize(name:, kind:, superclass:, includes:, extends:, self_type:, constants:, defined_methods:, record:, url_helpers:, generated_methods:, mailer_actions:, mailer_prefixes:,
-                     prepends:, gem_methods:)
+                     prepends:, gem_methods:, delivered_later: nil)
         super
       end
 
@@ -1489,7 +1494,8 @@ end
           mailer_actions: each("mailer_actions") { _1.defined_method },
           mailer_prefixes: each("mailer_prefixes") { _1.as(String) },
           prepends: each("prepends") { _1.as(String) },
-          gem_methods: each("gem_methods") { _1.as(String) }
+          gem_methods: each("gem_methods") { _1.as(String) },
+          delivered_later: optional("delivered_later", String)
         )
       end
 

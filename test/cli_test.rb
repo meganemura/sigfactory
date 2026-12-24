@@ -60,10 +60,13 @@ class CLITest < Minitest::Test
     Shop.require!(self)
     Dir.mktmpdir do |tmp|
       dir = Shop.copy(tmp, database: true)
-      File.write(File.join(dir, "config/sigfactory.rb"), "\nSigfactory.infer_types = true\n", mode: "a")
+      # The app is asked with the switch in mind, so it is read once.
+      File.write(File.join(dir, "config/sigfactory.rb"), "\nSigfactory.infer_types = true\nFile.write(Rails.root.join(\"tmp/reads\"), \"x\", mode: \"a\")\n", mode: "a")
+      FileUtils.mkdir_p(File.join(dir, "tmp"))
       before = signatures(dir)
       status, out, err = Shop.sigfactory(dir, "check", "--frozen")
       assert_equal [2, ""], [status, out], err
+      assert_equal "x", File.read(File.join(dir, "tmp/reads"))
       assert_match(/\Asigfactory: sig\/sigfactory\/\S+\.rbs is not what sigfactory rbs writes here /, err)
       assert_equal before, signatures(dir)
 

@@ -166,9 +166,9 @@ module Sigfactory
 
     @unnamed: String?
 
-    @spec_words: Set[String]
-
     @matchers: Set[Prism::Node]
+
+    @spec_words: Set[String]
 
     @taken: Hash[String, String]
 
@@ -179,6 +179,8 @@ module Sigfactory
     @fresh: Hash[String, String]
 
     @class_known: bool
+
+    @main: bool
 
     @spread_first: Set[String?]
 
@@ -197,7 +199,9 @@ module Sigfactory
 
     # The one module that a text mixes into a class it has just made with
     # nothing above it, as `Class.new.include(Loud)` does, by the last name,
-    # each with the place. No other class stands above that one but Object.
+    # each with the place. No other class stands above that one but Object. What
+    # the top of a text mixes in, as `include Loud` in a script does, is one too:
+    # it goes into Object, behind the methods of every other class.
     attr_reader fresh: Hash[String, String]
 
     # The ones among them that a text prepends. Such a module stands ahead of a

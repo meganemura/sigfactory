@@ -97,9 +97,11 @@ module Shop
 
   # A copy of the fixture to change. With a database, the copy can boot.
   # With collection, the copy is the shop that keeps an RBS collection.
+  # Of the caches it holds only what the shop's boot read in the texts of the
+  # gems, which every boot of a copy would read again in seconds.
   def self.copy(dir, database: false, collection: false)
     Dir.children(self.dir).each { |entry| FileUtils.cp_r(File.join(self.dir, entry), dir) unless ShopFacts::LEFT_OUT.include?(entry) }
-    FileUtils.rm_rf(File.join(dir, ".sigfactory/cache"))
+    Dir[File.join(dir, ".sigfactory/cache/*.json")].each { FileUtils.rm_f(_1) unless File.basename(_1) == "libraries.json" }
     FileUtils.rm_f(Dir[File.join(dir, "db/*.sqlite3*")])
     Collection.lay(dir) if collection
     FileUtils.cp(@database ||= load_schema, File.join(dir, "db/development.sqlite3")) if database

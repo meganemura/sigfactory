@@ -57,6 +57,27 @@ module Sigfactory
       found
     end
 
+    # The switches that the config's own statements set to true or false as
+    # written, for a caller that asks the booted app after: one that is set in
+    # another way is left out.
+    # @rbs text: String?
+    #: (String?) -> Hash[Symbol, bool]
+    def self.written(text)
+      found = {} #: Hash[Symbol, bool]
+      Prism.parse(text || "").value.statements.body.each do |node|
+        next unless node.is_a?(Prism::CallNode) && node.name.end_with?("=") && Outline.written(node.receiver) == "Sigfactory"
+
+        name = node.name.to_s.delete_suffix("=")
+        name = RENAMED.fetch(name, name)
+        value = node.arguments&.arguments&.first
+        next unless SWITCHES.include?(name)
+
+        found.delete(name.to_sym)
+        found[name.to_sym] = value.is_a?(Prism::TrueNode) if value.is_a?(Prism::TrueNode) || value.is_a?(Prism::FalseNode)
+      end
+      found
+    end
+
     # The premises config/sigfactory.rb says do not hold in the app, each
     # with its line: the sentences of `Sigfactory.does_not_hold`, which a
     # person copies from `sigfactory assumed`. A sentence must be written
