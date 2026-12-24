@@ -1450,6 +1450,11 @@ module Sigfactory
       # : (Facts::View) -> Set[String]
       def view_helpers: (Facts::View) -> Set[String]
 
+      # Whether the module is a helper that views mix in.
+      # @rbs name: String
+      # : (String) -> bool
+      def viewed?: (String) -> bool
+
       # Whether views mix the module in and a class of the app includes it
       # too, so that neither is its self type.
       # @rbs name: String

@@ -2317,6 +2317,11 @@ module Sigfactory
         @view_helpers[view.helpers] ||= view.helpers.to_set | lineage(view.helpers).reject { outside?(_1) }
       end
 
+      # Whether the module is a helper that views mix in.
+      # @rbs name: String
+      #: (String) -> bool
+      def viewed?(name) = mixed_helper?(name) || namespace_named(name)&.self_type == VIEW
+
       # Whether views mix the module in and a class of the app includes it
       # too, so that neither is its self type.
       # @rbs name: String

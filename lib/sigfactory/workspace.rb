@@ -4721,7 +4721,13 @@ module Sigfactory
       # from the type above it (OverriddenCalls).
       every_text = apart.merge(texts)
       at_boot = plain? ? ->(_) { false } : at_boot(every_text, ClosedWorld.boot(every_text, hooks(facts), Redefined.definitions(every_text)), ran(facts)) #: ^(Redefined::Definition) -> bool
-      ahead = writer.answering_first(overrides, at_boot, given: elsewhere.given)
+      # Rails mixes a helper into a test by the test's name, and a script or a
+      # Rake file may hold it in a class that no fact lists, so a method that
+      # such a text defines may stand ahead of what a helper calls on self.
+      unlisted = Redefined.definitions(every_text).reject { at_boot.(_1) || (_1.label == "delegate" && _1.settled) }
+      beside_views = Hash.new { |held, name| held[name] = ClosedWorld.defined_names(unlisted, every_text, [name.to_s])[name.to_s] } #: Hash[String, String?]
+      firsts = writer.answering_first(overrides, at_boot, given: elsewhere.given)
+      ahead = ->(owner, singleton, name, from, any = false) { firsts.(owner, singleton, name, from, any) || (beside_views[name] if !singleton && writer.viewed?(owner)) } #: ^(String, bool, String, Set[[String, bool]]?, ?bool) -> String?
       # What a view answers from the app's helpers, and from a library.
       # Neither where a text may give a view another helper than the ones the
       # booted app shows: that one comes ahead of what its views hold.
@@ -4736,6 +4742,8 @@ module Sigfactory
       inheriting = kept_views ? writer.views_inheriting(ahead, routes: asked_routes.reject { replaced_routes.key?(_1) }) : ->(_, _) {} #: ^(String, String) -> [String, String]?
       viewed = lambda do |klass, name, rows; helper, helping, library, one|
         helper = klass.delete_prefix("::")
+        next if beside_views[name]
+
         if (helping = answering.(helper, name))
           Results::ViewAnswer.new(type: Results.answered_by(helping, name, rows), takes: nil)
         elsif (library = inheriting.(helper, name))
@@ -4743,7 +4751,7 @@ module Sigfactory
           Results::ViewAnswer.new(type: one, takes: one ? nil : "::#{library.first}##{name}") unless one == "untyped"
         end
       end #: ^(String, String, Hash[[String, String, bool], Results::Decision]) -> Results::ViewAnswer?
-      asked_of_views = writer.view_calls.flat_map { |helper, names| names.filter_map { |name| answering.(helper, name)&.then { [helper, name, _1] } } } #: Array[[String, String, Array[String]]]
+      asked_of_views = writer.view_calls.flat_map { |helper, names| names.filter_map { |name| (answering.(helper, name) unless beside_views[name])&.then { [helper, name, _1] } } } #: Array[[String, String, Array[String]]]
       overridden = OverriddenCalls.new(texts, methods.to_set { "#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}" }, ahead,
                                        groups: facts.namespaces.map(&:name).select { _1.start_with?("#{Specs::NAMESPACE}::") }.to_set, hosted: writer.answering_classes(ahead), written: writer.written_for(overrides, at_boot))
       # A def whose name the texts define again on its owner is not
