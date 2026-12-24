@@ -4441,13 +4441,14 @@ module Sigfactory
       read_there = read_pages + default_values.pages
       project.templating(read_there) unless read_there.empty?
       takers = writer.own_parameters(templates: project.reads_templates?)
-      # Rails takes what `tag.div(...)` passes, so it is no method to decide for.
-      publics = @closed_world ? writer.own_publics(every: true, templates: project.reads_templates?).reject { _1.parameters.equal?(TAG_PARAMETERS) } : [] #: Array[Parameters::Method]
       deliveries = writer.own_deliveries if @closed_world
-      if deliveries
-        delivered = (deliveries[:jobs] + deliveries[:mailers]).to_set { [_1.owner, _1.name] }
-        publics.reject! { delivered.include?([_1.owner, _1.name]) }
-      end
+      # What delivers a job or a mail decides for its parameters.
+      delivered = deliveries ? (deliveries[:jobs] + deliveries[:mailers]).to_set { [_1.owner, _1.name] } : Set.new #: Set[[String, String]]
+      # Rails takes what `tag.div(...)` passes, so it is no method to decide for.
+      open_to_all = lambda do |kept|
+        writer.own_publics(every: true, templates: project.reads_templates?, kept:).reject { _1.parameters.equal?(TAG_PARAMETERS) || delivered.include?([_1.owner, _1.name]) }
+      end #: ^(Set[[String, bool]]) -> Array[Parameters::Method]
+      publics = @closed_world ? open_to_all.call(Set.new) : [] #: Array[Parameters::Method]
       written_defs = Needs.new(sources, ->(_, _) { [] }).methods
       literals = Parameters.defaults(written_defs) #: Hash[[String, String, String], String]
       # Research: the premise on a private method's callers (Parameters::SPELLED_CALLERS).
@@ -4464,7 +4465,7 @@ module Sigfactory
         page_names = DataNames.settled(page_names, lost)
       end
       unshared = @closed_world && ENV["SIGFACTORY_UNSHARED_OBJECTS"] == "1" ? unshared_objects(writer, facts, names + page_names, unseen) : {} #: Hash[[String, bool], UnsharedObjects::Kept]
-      publics = writer.own_publics(every: true, templates: project.reads_templates?, kept: unshared.reject { |_, held| held.thrown }.keys.to_set { |owner, own| [owner.delete_prefix("::"), own] }).reject { _1.parameters.equal?(TAG_PARAMETERS) } unless unshared.empty?
+      publics = open_to_all.call(unshared.reject { |_, held| held.thrown }.keys.to_set { |owner, own| [owner.delete_prefix("::"), own] }) unless unshared.empty?
       modules = writer.own_modules
       related = writer.related_classes(overrides.loose, overrides.unread)
       ancestors = writer.ancestor_classes
