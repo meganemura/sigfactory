@@ -5564,7 +5564,11 @@ module Sigfactory
 
         own.call(name) || (kinds.call(name) && !writer.declared.module?(name) && outer[name] != "module")
       end #: ^(String) -> bool
-      hashes = PlainHashes.new(whole, ->(name) { on_lists.call(name) || replaced.call(name) })
+      # A loader and instance_variable_set write a variable with no line that names it so.
+      hashes = PlainHashes.new(whole, ->(name) { on_lists.call(name) || replaced.call(name) }, held: lambda do
+        named, any, inside = Workspace.variable_sets(whole)
+        Set.new([*named.keys, *inside.keys.filter_map(&:last)]) unless any || inside.any? { |(_, name), _| name.nil? }
+      end)
       looks = ->(call) { hashes.reads?(call) } #: ^(Prism::CallNode) -> bool
       needs = Needs.new(texts, targets, once:, replaced:, listed: on_lists, others: apart.values, takes:, library:, told:, stored:, apart: apart_from, looks:, wants: ->(path, call, spots) { !plain? ? handed.types(path, call, spots) : [] })
       any = AnyValue.new(needs.methods, targets, everyone: known.everyone, equals: Interfaces.equals(calls, facts.models.map { "::#{_1.name}" }, replaced),

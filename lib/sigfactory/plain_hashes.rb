@@ -9,9 +9,9 @@ module Sigfactory
   # The reads of a hash that ask the key for `hash` and `eql?` alone, which
   # every object answers. A hash of Ruby's own does more only where it was
   # made with a block, which gets the key. So the hash has to be one that the
-  # texts show: a literal, or a constant that every text writes as one. It is
-  # pure: the app's texts in, whether a call is such a read out. It knows
-  # Prism and nothing of the checker or files.
+  # texts show: a literal, or a constant or an instance variable that every text
+  # writes as one. It is pure: the app's texts in, whether a call is such a read
+  # out. It knows Prism and nothing of the checker or files.
   class PlainHashes
     # The methods of a hash that look for a key. What `fetch` gives in place
     # of a missing one is another place of the call. With nothing there, it
@@ -24,19 +24,30 @@ module Sigfactory
     # What gives a hash a block after it was made.
     CHANGED = /\bdefault_proc\s*=/ #: Regexp
 
+    # What gives a class the methods of a module.
+    MIXERS = %i[include prepend extend].to_set.freeze #: Set[Symbol]
+
+    WRITERS = %i[attr_writer attr_accessor attr].to_set.freeze #: Set[Symbol]
+
+    # What may run its block on an object of another class.
+    ELSEWHERE = %i[new class_eval module_eval instance_eval class_exec module_exec instance_exec].to_set.freeze #: Set[Symbol]
+
     # @rbs @names: Set[String]
     # @rbs @lists: Set[String]
+    # @rbs @reads: Set[[Symbol, Integer]]
     # @rbs @owners: Set[String]
     # @rbs @replaced: ^(Symbol) -> bool
 
     # @rbs texts: Hash[String, String] -- every text of the app
     # @rbs replaced: ^(Symbol) -> bool -- whether the app may give a name of Ruby's own a method of its own
-    #: (Hash[String, String] texts, ^(Symbol) -> bool replaced) -> void
-    def initialize(texts, replaced)
+    # @rbs held: ^() -> Set[String]? -- the instance variables that code writes with no such line, nil where it may be any
+    #: (Hash[String, String] texts, ^(Symbol) -> bool replaced, ?held: ^() -> Set[String]?) -> void
+    def initialize(texts, replaced, held: -> { Set.new })
       @replaced = replaced
       @names = Set.new
       @lists = Set.new
       @owners = Set.new
+      @reads = Set.new
       spelled = LibraryObjects.computed(texts)
       return if spelled.nil? || texts.each_value.any? { _1.b.match?(CHANGED) }
 
@@ -54,6 +65,7 @@ module Sigfactory
       written = written.except(*spelled.to_a)
       @lists = written.select { |_, all| all.all? { list?(_1) } }.keys.to_set
       @names = written.select { |_, all| all.all? { plain?(_1) } }.keys.to_set
+      @reads = reads(texts, held)
     end
 
     # Whether a call only looks for its first argument in such a hash.
@@ -76,10 +88,116 @@ module Sigfactory
         # A library may hold a constant of the same name.
         parent = node.parent
         @names.include?(node.name.to_s) && (parent.is_a?(Prism::ConstantReadNode) || parent.is_a?(Prism::ConstantPathNode)) && @owners.include?(parent.name.to_s)
+      when Prism::InstanceVariableReadNode then @reads.include?([node.name, node.location.start_offset])
       when Prism::HashNode then true
       when Prism::ParenthesesNode then (body = node.body).is_a?(Prism::StatementsNode) && body.body.one? && hash?(body.body.first)
       else false
       end
+    end
+
+    # The reads of an instance variable that holds such a hash, each by its name
+    # and where it starts, which has to be so in every text that reads the name
+    # there. The variable is one of a class that takes nothing from another
+    # and gives nothing to one, so its objects run the lines of its own
+    # statements alone. A line that may run on an object of any class, as one of
+    # a module does, counts on each of them.
+    #: (Hash[String, String] texts, ^() -> Set[String]? held) -> Set[[Symbol, Integer]]
+    def reads(texts, held)
+      trees = [] #: Array[Prism::node]
+      loose = Set.new #: Set[Symbol]
+      texts.each_value do |text|
+        next unless text.b.match?(/@|\b(?:class|include|prepend|extend|attr\w*)\b/n)
+
+        parsed = Prism.parse(text)
+        next trees << parsed.value if parsed.success?
+
+        # A text that Prism does not read may write each name it holds.
+        text.b.scan(/(?<!@)@[a-z_]\w*/in) { loose << $~.to_s.to_sym }
+      end
+      classes = Set.new #: Set[String]
+      shared = Set.new #: Set[String]
+      trees.each { shared(_1, classes, shared) }
+      writes = Hash.new { |hash, key| hash[key] = [] } #: Hash[[String, Symbol], Array[bool]]
+      reads = Hash.new { |hash, key| hash[key] = [] } #: Hash[[Symbol, Integer], Array[String?]]
+      return Set.new unless trees.all? { stored(_1, classes, writes, reads, loose, shared) }
+
+      held_so = writes.select { |(owner, name), all| all.all? && !shared.include?(owner) && !loose.include?(name) }.keys.to_set
+      return Set.new if held_so.empty? || (others = held.call).nil?
+
+      reads.select { |(name, _), owners| !others.include?(name.to_s) && owners.all? { |owner| owner && held_so.include?([owner, name]) } }.keys.to_set
+    end
+
+    # Adds the last part of the name of each class, and of each one that takes
+    # something from another or gives something to one.
+    #: (Prism::node tree, Set[String] classes, Set[String] shared) -> void
+    def shared(tree, classes, shared)
+      queue = [tree]
+      while (node = queue.pop)
+        case node
+        when Prism::ClassNode
+          classes << node.name.to_s
+          above = node.superclass
+          shared << node.name.to_s unless above.nil? && alone?(node.body)
+          shared << above.name.to_s if above.is_a?(Prism::ConstantReadNode) || above.is_a?(Prism::ConstantPathNode)
+        when Prism::CallNode
+          receiver = node.receiver
+          shared << receiver.name.to_s if MIXERS.include?(node.name) && (receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode))
+        end
+        queue.concat(node.compact_child_nodes)
+      end
+    end
+
+    # Adds what each line does with an instance variable, by the class it
+    # stands in, and to loose what it writes on an object of a class that it
+    # does not show. False where a writer hides its name there.
+    #: (Prism::node tree, Set[String] classes, Hash[[String, Symbol], Array[bool]] writes, Hash[[Symbol, Integer], Array[String?]] reads, Set[Symbol] loose, Set[String] shared) -> bool
+    def stored(tree, classes, writes, reads, loose, shared)
+      queue = [[tree, nil]] #: Array[[Prism::node, String?]]
+      while (node, owner = queue.pop)
+        case node
+        when Prism::InstanceVariableReadNode then (reads[[node.name, node.location.start_offset]] ||= []) << owner
+        when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableTargetNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode
+          plain = (node.is_a?(Prism::InstanceVariableWriteNode) || node.is_a?(Prism::InstanceVariableOrWriteNode)) && made?(node.value)
+          owner ? (writes[[owner, node.name]] ||= []) << plain : loose << node.name
+        when Prism::ClassNode
+          above = node.superclass
+          known = above.nil? || ((above.is_a?(Prism::ConstantReadNode) || above.is_a?(Prism::ConstantPathNode)) && classes.include?(above.name.to_s))
+          owner = known ? node.name.to_s : nil
+        when Prism::ModuleNode then owner = nil
+        when Prism::CallNode
+          owner = nil if node.block.is_a?(Prism::BlockNode) && ELSEWHERE.include?(node.name)
+          return false unless !WRITERS.include?(node.name) || written_by(node, owner, writes, loose, shared)
+        end
+        node.compact_child_nodes.each { queue << [_1, owner] }
+      end
+      true
+    end
+
+    # Adds the variables of a line such as `attr_accessor :name`, whose value
+    # is what the writer is called with. False where no text shows the class,
+    # and the line does not name them.
+    #: (Prism::CallNode call, String? owner, Hash[[String, Symbol], Array[bool]] writes, Set[Symbol] loose, Set[String] shared) -> bool
+    def written_by(call, owner, writes, loose, shared)
+      names = (call.arguments&.arguments || []).map { _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) ? :"@#{_1.unescaped}" : nil }
+      return false if names.include?(nil) && owner.nil?
+
+      shared << owner if owner && names.include?(nil)
+      names.compact.each { |name| owner ? (writes[[owner, name]] ||= []) << false : loose << name }
+      true
+    end
+
+    # Whether the body of a class mixes nothing in.
+    #: (Prism::node? body) -> bool
+    def alone?(body) = !body.is_a?(Prism::StatementsNode) || body.body.none? { _1.is_a?(Prism::CallNode) && MIXERS.include?(_1.name) && !_1.arguments&.arguments&.all?(Prism::SelfNode) }
+
+    # A hash written out, `Hash.new` with no block, or one that a list is made to.
+    #: (Prism::node node) -> bool
+    def made?(node)
+      return plain?(node) unless node.is_a?(Prism::CallNode) && !frozen?(node)
+      return MADE.include?(node.name) && !node.receiver.nil? && !@replaced.call(node.name) unless node.name == :new
+
+      receiver = node.receiver
+      receiver.is_a?(Prism::ConstantReadNode) && receiver.name == :Hash && !@owners.include?("Hash") && !@replaced.call(:new) && node.block.nil?
     end
 
     # Each constant that a text writes, with its value where that is one node.

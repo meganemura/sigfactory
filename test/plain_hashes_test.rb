@@ -29,6 +29,39 @@ class PlainHashesTest < Minitest::Test
     assert reads?("RATES[key]", "#{HELD}class Other\n  RATES = {}\nend\nRATES == 1\n")
   end
 
+  # Whether the read is one inside a class, which `KEY` stands for, with the other texts beside it.
+  def reads_in?(text, others = "", replaced: [], held: Set.new)
+    tree = Prism.parse(text).value
+    queue = [tree]
+    call = nil
+    while (node = queue.pop)
+      call = node if node.is_a?(Prism::CallNode) && node.arguments&.arguments&.first&.slice == "key" && node.receiver
+      queue.concat(node.compact_child_nodes)
+    end
+    Sigfactory::PlainHashes.new({ "a.rb" => text, "b.rb" => others }, ->(name) { replaced.include?(name) }, held: -> { held }).reads?(call)
+  end
+
+  KEPT = "class Cart\n  def initialize = @rates = {}\n  def rate(key) = @rates[key]\nend\n"
+
+  def test_an_instance_variable_that_every_line_of_its_class_writes_as_one
+    assert reads_in?(KEPT)
+    ["@rates ||= {}", "@rates = Hash.new(0)", "@rates = books.index_by(&:id)"].each { |line| assert reads_in?(KEPT.sub("@rates = {}", line)), line }
+    ["@rates = books", "@rates = Hash.new { |hash, it| hash[it] = it.size }", "@rates, @b = {}, 1", "@rates &&= {}", "@other = {}"].each { |line| refute reads_in?(KEPT.sub("= @rates = {}", "= (#{line})")), line }
+    refute reads_in?(KEPT.sub("{}", "books.index_by(&:id)"), replaced: [:index_by])
+    [nil, Set["@rates"]].each { |held| refute reads_in?(KEPT, held:) }
+  end
+
+  def test_an_instance_variable_that_other_code_may_write
+    [
+      "class Cart\n  def fill(all) = @rates = all\nend", "class Cart < Library\nend", "class Cart\n  include Library\nend", "class Cart\n  attr_accessor :rates\nend", "class Cart\n  attr_writer(*names)\nend", "Cart.include(Library)",
+      "class Box < Cart\nend", "module Own\n  def fill(all) = @rates = all\nend", "class Box < Other::Base\n  def fill(all) = @rates = all\nend", "Cart.class_eval { def fill(all) = @rates = all }",
+      "module Own\n  attr_writer(*names)\nend", "module Own\n  attr_writer :rates\nend", "cart.instance_variable_get(:@rates).default_proc = proc { _2.size }"
+    ].each { |text| refute reads_in?(KEPT, text), text }
+    ["class Box\n  def fill(all) = @rates = all\nend", "class Box < Library\n  attr_accessor(*names)\nend\nclass Library\nend"].each { |text| assert reads_in?(KEPT, text), text }
+    # A read in a module is one of the objects that take the module.
+    refute reads_in?("module Own\n  def initialize = @rates = {}\n  def rate(key) = @rates[key]\nend\n")
+  end
+
   # A BasicObject has no hash, so the parameter is written as one that has.
   def test_what_a_key_is_asked_for
     needs = Sigfactory::Needs.new({ "q.rb" => "class Q\n  def rate(key, other) = RATES[key] + OTHERS[other]\nend\n" }, ->(_, _) { [] }, looks: ->(call) { call.receiver&.slice == "RATES" })
