@@ -1,0 +1,1 @@
+- A private class method (`class << self; private; def build(entries)`, or `private_class_method`) takes the types of its parameters from its calls, as a public one does.

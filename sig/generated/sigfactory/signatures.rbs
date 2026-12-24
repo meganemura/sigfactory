@@ -1862,6 +1862,16 @@ module Sigfactory
       # : (Facts::Method, bool, ?kept: bool) -> String?
       def library_runs: (Facts::Method, bool, ?kept: bool) -> String?
 
+      # Why the name's form alone lets something else call the method.
+      # @rbs method: Facts::Method
+      # : (Facts::Method) -> String?
+      def formed: (Facts::Method) -> String?
+
+      # Why Ruby itself may call the method: its form, or a name of its own.
+      # @rbs method: Facts::Method
+      # : (Facts::Method) -> String?
+      def ruby_runs: (Facts::Method) -> String?
+
       # The app's own modules, and its classes that stand on nothing but Ruby's
       # Object, Struct, and Data, each with every class of the app below it.
       # : () -> Array[UnsharedObjects::Family]
@@ -1899,7 +1909,8 @@ module Sigfactory
       # : (String) -> String?
       def runs_by_name: (String) -> String?
 
-      # The public class methods of the app's own classes and modules, as
+      # The class methods of the app's own classes and modules, private
+      # ones too, as
       # Parameters takes them, named `self.name`. A call reaches one on the
       # class, on a class that inherits it, or on a relation or collection
       # proxy of a model whose class answers the name with it: Active

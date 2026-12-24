@@ -261,7 +261,7 @@ module Sigfactory
 
     # Calls whose symbols name a method only to change how it is called:
     # `private :price` does not call price.
-    VISIBILITY = %w[private public protected private_constant].freeze #: Array[String]
+    VISIBILITY = %w[private public protected private_constant private_class_method].freeze #: Array[String]
 
     # Calls that ask whether a method is there and hand it to nobody.
     ASKING = %w[respond_to? method_defined? public_method_defined? private_method_defined? protected_method_defined?].freeze #: Array[String]

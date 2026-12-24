@@ -3098,15 +3098,30 @@ module Sigfactory
         name = method.name
         return if kept && !name.match?(UnsharedObjects::WALKED)
 
-        if !name.match?(/\A[a-z_][a-zA-Z0-9_]*[?!]?\z/) then "Ruby or a library calls #{name} by its form"
-        elsif !every then ("a signature declares a method #{name}, which a library may call" if @declared.method_named?(name))
-        elsif RubyCalls.may_run?(name, method.parameters.map(&:kind)) then "Ruby itself may call a method named #{name}"
-        else
+        formed = formed(method)
+        return formed if formed
+        return ("a signature declares a method #{name}, which a library may call" if @declared.method_named?(name)) unless every
+
+        ruby_runs(method) || begin
           run = (@library_runs ||= (@facts.library_runs || []).group_by(&:name)).fetch(name, []).find { _1.parameters == method.parameters }
           if run.nil? then "the facts do not say whether a library calls #{name}"
           elsif (place = run.place) then "#{place} may call #{name}"
           end
         end
+      end
+
+      # Why the name's form alone lets something else call the method.
+      # @rbs method: Facts::Method
+      #: (Facts::Method) -> String?
+      def formed(method)
+        "Ruby or a library calls #{method.name} by its form" unless method.name.match?(/\A[a-z_][a-zA-Z0-9_]*[?!]?\z/)
+      end
+
+      # Why Ruby itself may call the method: its form, or a name of its own.
+      # @rbs method: Facts::Method
+      #: (Facts::Method) -> String?
+      def ruby_runs(method)
+        formed(method) || ("Ruby itself may call a method named #{method.name}" if RubyCalls.may_run?(method.name, method.parameters.map(&:kind)))
       end
 
       # The app's own modules, and its classes that stand on nothing but Ruby's
@@ -3173,7 +3188,8 @@ module Sigfactory
         above unless above.nil? || GIVEN_NAMES.include?(above)
       end
 
-      # The public class methods of the app's own classes and modules, as
+      # The class methods of the app's own classes and modules, private
+      # ones too, as
       # Parameters takes them, named `self.name`. A call reaches one on the
       # class, on a class that inherits it, or on a relation or collection
       # proxy of a model whose class answers the name with it: Active
@@ -3189,11 +3205,16 @@ module Sigfactory
         below = own.to_h { |name| [name, own.select { superclasses(_1).include?(name) }] }
         own.sort.flat_map do |owner|
           namespace_of(owner).defined_methods.filter_map do |method|
-            next unless method.singleton && method.visibility == "public"
+            next unless method.singleton && %w[public private].include?(method.visibility)
 
             name = method.name
             heirs = below.fetch(owner)
-            reason = library_runs(method, true, kept: kept.include?([owner, true])) ||
+            # Ruby refuses a call of a private one with a receiver, so a
+            # library reaches it only on self, from a class or a module of
+            # its own that stands in the line.
+            line = [owner, *heirs].flat_map { ancestors_of(_1, true) }.map(&:first).uniq - CLASS_ANCESTORS
+            hidden = method.visibility == "private" && line.none? { outside?(_1) || namespace_named(_1).nil? }
+            reason = (hidden ? ruby_runs(method) : library_runs(method, true, kept: kept.include?([owner, true]))) ||
                      if (above = ancestors_of(owner, true).find { |ancestor, kind| answers?(ancestor, kind, name) }&.first)
                        "it overrides #{above}.#{name}"
                      elsif (other = heirs.find { |heir| namespace_of(heir).defined_methods.any? { _1.singleton && _1.name == name } })
