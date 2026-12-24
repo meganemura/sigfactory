@@ -34,6 +34,9 @@ One file with one such loop, scarp 0.4.0, the signatures of Lobsters at 6e1ff9ba
 
 Lobsters has the last one in a migration, and `sigfactory rbs` ended there at 13 GB before the guard. No loop with `where` over 5 or more models was looked for in the target applications.
 
+scarp joins only the overloads a call can take since 0.4.1. With 0.4.4 and every form of `sigfactory rbs` on, the same file with `where(id: 1)` over 16 models takes 1.4 s and 0.6 GB, as an empty one does.
+Steep 2.2.0 takes 22 s for one model and for five, and did not end in 45 s for six. sigfactory checks with Steep where scarp has no binary, so the guard stays for it.
+
 ## What would settle it
 
-A checker that joins only the overloads a call can take, with the same answers as now. Then the guard goes.
+A Steep that joins only the overloads a call can take, with the same answers as now, or no use of Steep for whole projects. Then the guard goes.
