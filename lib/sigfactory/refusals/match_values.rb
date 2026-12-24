@@ -28,6 +28,11 @@ module Sigfactory
   # variable, but for those that match nothing: a few of Ruby's own (STILL),
   # and a method of the project's, whose variables of a match are its own.
   #
+  # A match in a local has its groups as long as the local has the match, so
+  # `found[1]` and `found[:name]` behind `found = line.match(/\A(?<name>\w+)/)`
+  # are read by the pattern alone. `year, month = found.captures` is written as
+  # the list of its groups, where every match gives each.
+  #
   # `edits` writes `($1||::Kernel.raise)` in place of such a read, and the
   # checker says what is left of its refusals (LiteralShapes).
   #
@@ -56,7 +61,10 @@ module Sigfactory
     # What may be asked of the match itself, which matches nothing either.
     ASKED = %i[[] pre_match post_match begin end offset captures named_captures names to_a values_at].freeze #: Array[Symbol]
 
-    CALLED = /\$(?:[1-9~&'`])|\blast_match\b/ #: Regexp
+    # The lists of what the groups hold, with the first one each holds.
+    LISTS = { captures: 1, to_a: 0 }.freeze #: Hash[Symbol, Integer]
+
+    CALLED = /\$(?:[1-9~&'`])|\blast_match\b|\.match\b/ #: Regexp
 
     LEAVES = [Prism::ReturnNode, Prism::NextNode, Prism::BreakNode].freeze #: Array[Class]
 
@@ -122,6 +130,22 @@ module Sigfactory
       !inside.nil? && open.one? && !open.fetch(0)[2]
     end
 
+    # The pattern with a plain group for each named one, and their names. The
+    # other groups of such a pattern have no number.
+    # @rbs source: String
+    #: (String) -> [String, Array[String]]
+    def self.unnamed(source)
+      names = [] #: Array[String]
+      return [source, names] unless source.match?(/\(\?<[a-z_]/i)
+
+      written = source.gsub(/\\.|\[(?:\\.|[^\]\\])*\]|\(\?<([a-z_]\w*)>|\((?!\?)/im) do |part|
+        name = part[/\A\(\?<(\w+)>\z/, 1]
+        names << name if name
+        name ? "(" : part.sub(/\A\(\z/, "(?:")
+      end
+      [written, names]
+    end
+
     # How many groups a pattern has, or nil where the text does not settle
     # it. The source is read without the x flag.
     # @rbs source: String
@@ -179,12 +203,120 @@ module Sigfactory
       reads(program, []).each do |way|
         read = way.last or next
         @closures = closures?(way)
-        found.push(FilteredLists.front(read.location, "("), FilteredLists.behind(read.location, "||::Kernel.raise)")) if behind?(way, read, program)
+        found.push(*there(read)) if behind?(way, read, program)
       end
-      found
+      found + (@defines.call("match") ? [] : held(program, program))
     end
 
     private
+
+    # @rbs read: Prism::Node
+    #: (Prism::Node) -> Array[FilteredLists::place]
+    def there(read) = [FilteredLists.front(read.location, "("), FilteredLists.behind(read.location, "||::Kernel.raise)")]
+
+    # The groups read from a match that a def, or the file, keeps in a local.
+    # @rbs around: Prism::Node
+    # @rbs program: Prism::Node
+    #: (Prism::Node, Prism::Node) -> Array[FilteredLists::place]
+    def held(around, program)
+      matches = {} #: Hash[Symbol, Array[Prism::Node?]]
+      reads = [] #: Array[Prism::CallNode]
+      lists = {} #: Hash[Prism::CallNode, Prism::CallNode]
+      lists.compare_by_identity
+      inner = [] #: Array[Prism::Node]
+      waiting = around.compact_child_nodes
+      while (node = waiting.shift)
+        if node.is_a?(Prism::DefNode)
+          inner << node
+          next
+        end
+        waiting.concat(node.compact_child_nodes)
+        case node
+        when Prism::LocalVariableWriteNode then (matches[node.name] ||= []) << asked(node.value, program)
+        when Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableTargetNode,
+             Prism::RequiredParameterNode, Prism::OptionalParameterNode, Prism::RestParameterNode, Prism::BlockParameterNode, Prism::RequiredKeywordParameterNode,
+             Prism::OptionalKeywordParameterNode, Prism::KeywordRestParameterNode, Prism::BlockLocalVariableNode
+          (matches[node.name] ||= []) << nil if node.name
+        when Prism::CallNode then 
+          if list?(node)
+            lists[node] ||= node
+          elsif (list = node.receiver).is_a?(Prism::CallNode) && list?(list) && node.name == :map && node.arguments.nil? && node.block.is_a?(Prism::BlockArgumentNode) && node.block.expression.is_a?(Prism::SymbolNode) && !node.safe_navigation?
+            lists[list] = node
+          end
+          reads << node if node.name == :[] && node.receiver.is_a?(Prism::LocalVariableReadNode) && !node.safe_navigation?
+        end
+      end
+      found = reads.select do |read|
+        local = read.receiver
+        given = matches.fetch(local.name, []) if local.is_a?(Prism::LocalVariableReadNode)
+        given && given.any? && given.all? { |pattern| pattern && group?(pattern, read) }
+      end
+      found.flat_map { there(_1) } + lists.flat_map { |list, whole| listed(list, whole, matches) } + inner.flat_map { held(_1, program) }
+    end
+
+    # The pattern of a `match` call.
+    # @rbs value: Prism::Node
+    # @rbs program: Prism::Node
+    #: (Prism::Node, Prism::Node) -> (Prism::RegularExpressionNode | Prism::InterpolatedRegularExpressionNode | nil)
+    def asked(value, program)
+      return unless value.is_a?(Prism::CallNode) && value.name == :match && value.block.nil?
+
+      pattern_of(value.receiver, program) || pattern_of(value.arguments&.arguments&.first, program)
+    end
+
+    # Whether the call lists what the groups of a match in a local hold.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def list?(node) = LISTS.key?(node.name) && node.receiver.is_a?(Prism::LocalVariableReadNode) && node.arguments.nil? && node.block.nil? && !node.safe_navigation?
+
+    # `[(found[1]||::Kernel.raise)]` for `found.captures`, with the method that
+    # a `map(&:to_i)` behind it calls on each, where each match that the local
+    # may hold gives as many groups.
+    # @rbs list: Prism::CallNode
+    # @rbs whole: Prism::CallNode
+    # @rbs matches: Hash[Symbol, Array[Prism::Node?]]
+    #: (Prism::CallNode, Prism::CallNode, Hash[Symbol, Array[Prism::Node?]]) -> Array[FilteredLists::place]
+    def listed(list, whole, matches)
+      local = list.receiver
+      return [] unless local.is_a?(Prism::LocalVariableReadNode) && whole.location.start_line == whole.location.end_line
+
+      count, *others = matches.fetch(local.name, []).map { every(_1) }.uniq
+      return [] if count.nil? || others.any?
+
+      block = whole.block
+      each = block.expression if block.is_a?(Prism::BlockArgumentNode)
+      behind = ".#{each.unescaped}" if each.is_a?(Prism::SymbolNode)
+      [FilteredLists.over(whole.location, "[#{(LISTS.fetch(list.name)..count).map { "(#{local.name}[#{_1}]||::Kernel.raise)#{behind}" }.join(",")}]")]
+    end
+
+    # How many groups the pattern has, where each match gives all of them.
+    # @rbs pattern: Prism::Node?
+    #: (Prism::Node?) -> Integer?
+    def every(pattern)
+      return unless pattern.is_a?(Prism::RegularExpressionNode) && !pattern.extended?
+
+      source, = self.class.unnamed(source_of(pattern))
+      count = self.class.groups(source) or return
+      count if count.positive? && (1..count).all? { self.class.always?(source, _1) }
+    end
+
+    # Whether each match of the pattern gives the group that the call reads.
+    # @rbs pattern: Prism::RegularExpressionNode | Prism::InterpolatedRegularExpressionNode
+    # @rbs read: Prism::CallNode
+    #: (Prism::RegularExpressionNode | Prism::InterpolatedRegularExpressionNode, Prism::CallNode) -> bool
+    def group?(pattern, read)
+      given = read.arguments&.arguments || [] #: Array[Prism::Node]
+      return false if pattern.extended? || !given.one?
+
+      source, names = self.class.unnamed(source_of(pattern))
+      number = case (key = given.first)
+               when Prism::IntegerNode then key.value
+               when Prism::SymbolNode, Prism::StringNode then names.index(key.unescaped)&.succ
+               end
+      return false if number.nil? || number.negative? || names.uniq.size < names.size
+
+      number.zero? || self.class.always?(source, number)
+    end
 
     # The reads of what a match gave, each with the nodes around it.
     # @rbs node: Prism::Node

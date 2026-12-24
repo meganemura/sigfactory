@@ -196,9 +196,9 @@ end
 
 `true` か `false` の引数で必要なメソッドが変わるときは、オーバーロードに分けて書きます。
 これも、コードから型を推論する機能の一部です([第9話](what-it-needs.md))。初期設定ではオフです。
-4 つの公開アプリで試すと、引数 1,430 個のうち 454 個に `interface` が付きました。
-クラスなどの型が付いた引数は 306 個で、残りは `untyped` です。
-この 306 個には、どんな値でもよいとわかった引数(`top`)も入っています。
+4 つの公開アプリで試すと、引数 1,430 個のうち 451 個に `interface` が付きました。
+クラスなどの型が付いた引数は 356 個で、残りは `untyped` です。
+この 356 個には、どんな値でもよいとわかった引数(`top`)も入っています。
 
 人に書いてもらう型は、そのアプリを知っている人なら迷わず書けるものだけにしたいと考えています。
 外から来る値のクラスが、その例です。
@@ -243,5 +243,5 @@ sigfactory が RBS を出力する場所は、`sig/sigfactory/` の中だけで�
 
 sigfactory の数字は、次のコミットでの計測です。
 `Order` のファイルの大きさは[コミット 5267e3a](https://github.com/meganemura/sigfactory/blob/5267e3a5f7f96bc716a69c25c6d7a6a9099c58cc/test/fixture/shop/sig/sigfactory/order.rbs) のものです。
-リネームと指摘は[コミット ae938c0](https://github.com/meganemura/sigfactory/commit/ae938c034504386a4ea21ea0b55dc65823feaaad)、`interface` は[コミット bdd2cb8](https://github.com/meganemura/sigfactory/commit/bdd2cb8041c666bdfcfacd61af28f6ce195792a9) のものです。
-`interface` の内訳は、CodeTriage が 191 個中 47 個、Writebook が 271 個中 76 個、Lobsters が 482 個中 192 個、Campfire が 486 個中 139 個です。
+リネームと指摘は[コミット 3a77dd4](https://github.com/meganemura/sigfactory/commit/3a77dd4da542f0a16a6f36ee28d4aa3affde90a3)、`interface` は[コミット 73dae12](https://github.com/meganemura/sigfactory/commit/73dae1239ea3cb97e81527778fc0368e475605c7) のものです。
+`interface` の内訳は、CodeTriage が 191 個中 48 個、Writebook が 271 個中 77 個、Lobsters が 482 個中 195 個、Campfire が 486 個中 131 個です。

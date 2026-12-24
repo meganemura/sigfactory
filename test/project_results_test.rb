@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
   require "test_helper"
-  require "sigfactory/reassigned"
+  require "sigfactory/doubts/reassigned"
 
   # Project#results and Project#assignments answer with the types the checker
   # gave each checked def body, each return value, and each write to an
@@ -1077,6 +1077,14 @@ end
     assert_equal [["int", "::Integer"], ["hash", "untyped"]], found[0].arguments
     assert_equal({ "data" => "untyped", "other" => "::String" }, found[1].keywords)
     assert_equal calls[2], found[2]
+  end
+
+  # The document shows `k.new(**)` as a call with no argument, and what the
+  # rest holds may be any keyword.
+  def test_scarp_passes_a_keyword_rest_with_no_name_on
+    text = "class Shelf\n  def run(k, **)\n    k.new(**)\n    k.new\n  end\nend\n"
+    calls = [3, 4].map { |line| Sigfactory::Parameters::Call.new(path: "a.rb", line: line, name: "new", kind: "untyped", receiver: "lvar", receiver_type: "untyped", reached: [], arguments: [], keywords: {}, spread: nil) }
+    assert_equal ["forwarded arguments", nil], Sigfactory::ScarpProject.unread_hashes(text, calls).map(&:spread)
   end
 
   def test_a_local_cannot_hide_an_untyped_branch

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/overloads"
+require "sigfactory/checker/overloads"
 
 # Which overloads a call with an untyped argument can reach, by its shape
 # alone, and whether they agree on the type they return.

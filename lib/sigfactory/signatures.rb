@@ -3,13 +3,13 @@
 
 require_relative "argument_answers"
 require_relative "block_answers"
-require_relative "captured_self"
+require_relative "doubts/captured_self"
 require_relative "controller_tests"
 require_relative "contracts"
 require_relative "declarations"
 require_relative "extended_relations"
 require_relative "facts"
-require_relative "rake_files"
+require_relative "checker/rake_files"
 require_relative "graphql_uses"
 require_relative "grouped_scopes"
 require_relative "guards"
@@ -27,7 +27,7 @@ require_relative "registry"
 require_relative "ruby_calls"
 require_relative "results"
 require_relative "scope_bodies"
-require_relative "templates"
+require_relative "checker/templates"
 
 module Sigfactory
   # Writes the facts as RBS: one file per class or module the app defines,
@@ -304,6 +304,15 @@ module Sigfactory
     # @rbs name: String | Regexp
     #: (String, String | Regexp) -> String
     def self.late_key(owner, name) = "#{LATE}#{owner}##{name.is_a?(Regexp) ? name.source : "\\A#{Regexp.escape(name)}\\z"}"
+
+    # The key, among what the app's files write, of a method that a member's
+    # own body calls, or of its own name, where another body may answer it.
+    # The member is part of it: what counts as another body depends on the
+    # premises of the member, so one member's answer holds for no other.
+    # @rbs member: Contracts::Member
+    # @rbs name: String
+    #: (Contracts::Member, String) -> String
+    def self.call_key(member, name) = "#{member.method_name} calls #{name}"
 
     # The key, among what the app's files write, of an instance method that
     # one of them defines and that a test may answer ahead of the route
@@ -760,6 +769,27 @@ module Sigfactory
       Writer.new(facts, declared, outlines, contracts, written:, files: false).guards
     end
 
+    # @rbs!
+    #   self.@reading: [[Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]], Writer]?
+
+    # A writer that writes no file, for the questions that `check` asks one
+    # after the other of the same facts. Making one takes most of the time of
+    # such a question, so the last one answers again while it is given the
+    # very same objects, which nothing changes once they are read.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs contracts: Array[Contracts::Contract]
+    #: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]) -> Writer
+    def self.reading(facts, declared, outlines, contracts)
+      from = [facts, declared, outlines, contracts] #: [Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]]
+      held = @reading
+      return held.last if held && held.first.zip(from).all? { |one, other| one.equal?(other) }
+
+      Writer.new(facts, declared, outlines, contracts, files: false).tap { @reading = [from, _1] }
+    end
+    private_class_method :reading
+
     # The view helpers of the app that a class includes too, each with who
     # holds it, for HelperSelf to say what self is in their defs.
     # @rbs facts: Facts
@@ -768,7 +798,7 @@ module Sigfactory
     # @rbs contracts: Array[Contracts::Contract]
     #: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]) -> [Array[HelperSelf::Mixed], ^(String) -> bool]
     def self.mixed_helpers(facts, declared, outlines, contracts)
-      writer = Writer.new(facts, declared, outlines, contracts, files: false)
+      writer = reading(facts, declared, outlines, contracts)
       [writer.mixed_helpers, ->(name) { writer.known?(name) }]
     end
 
@@ -783,7 +813,7 @@ module Sigfactory
     # @rbs typed: bool
     #: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract], ?typed: bool) -> Hash[String, String]
     def self.module_selves(facts, declared, outlines, contracts, typed: false)
-      Writer.new(facts, declared, outlines, contracts, files: false).module_selves(typed)
+      reading(facts, declared, outlines, contracts).module_selves(typed)
     end
 
     # What TestHelperSelf asks of the classes that hold a module of the
@@ -793,7 +823,15 @@ module Sigfactory
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs contracts: Array[Contracts::Contract]
     #: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]) -> TestHelperSelf::Known
-    def self.test_helpers(facts, declared, outlines, contracts) = Writer.new(facts, declared, outlines, contracts, files: false).test_helpers
+    def self.test_helpers(facts, declared, outlines, contracts) = reading(facts, declared, outlines, contracts).test_helpers
+
+    # The public methods of the app's own (Writer#own_publics).
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs contracts: Array[Contracts::Contract]
+    #: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]) -> Array[Parameters::Method]
+    def self.own_publics(facts, declared, outlines, contracts) = reading(facts, declared, outlines, contracts).own_publics
 
     # The names of INSTANCE_MACROS, each with whether it runs a lambda that
     # it is handed by place, and its block, on an object of the class.
@@ -887,7 +925,7 @@ module Sigfactory
     # @rbs checking: bool
     #: (Facts, Declarations, Array[Outline::Namespace], ?Array[Contracts::Contract], ?checking: bool) -> [^(String) -> bool, ^(String) -> String?, ^(String) -> String?]
     def self.known(facts, declared, outlines, contracts = [], checking: false)
-      writer = Writer.new(facts, declared, outlines, contracts, files: false)
+      writer = reading(facts, declared, outlines, contracts)
       known = ->(name) { writer.known?(name) || (!facts.model(name).nil? && name.match?(CONSTANT_PATH)) } #: ^(String) -> bool
       several = lambda do |name|
         types = checking && facts.read_from == "text" && known.call(name) ? writer.runners(name) : [] #: Array[String]
@@ -1177,6 +1215,8 @@ module Sigfactory
       resolve(reference, ->(name) { name != outline.name && known.call(name) })
     end
 
+    OF_SINGLETON = "Singleton::SingletonClassMethods" #: String
+
     # One outline as a namespace of the facts. A Struct or Data class is a
     # record only when its superclass resolves to Struct or Data itself.
     # A private constant is written as a constant: RBS has no private one,
@@ -1196,10 +1236,13 @@ module Sigfactory
       record = outline.record
       record = nil unless record && superclass == (record.kind == "data" ? "Data" : "Struct")
       includes = outline.includes.map { resolve(_1, known) }.uniq
+      extends = outline.extends.map { resolve(_1, known) }.uniq
+      # Ruby's Singleton extends each class that includes it with `instance`.
+      extends |= [OF_SINGLETON] if outline.kind == "class" && includes.include?("Singleton") && known.call(OF_SINGLETON)
       routes = routed.include?(superclass) || routed.any? { mixes_in?(includes, _1, mixins) }
       Facts::Namespace.new(
         name: outline.name, kind: outline.kind, superclass: superclass,
-        includes: includes, extends: outline.extends.map { resolve(_1, known) }.uniq,
+        includes: includes, extends: extends,
         self_type: nil, constants: (outline.constants | outline.private_constants).sort, defined_methods: outline.defined_methods, record: record,
         url_helpers: routes ? "paths" : nil, generated_methods: [], mailer_prefixes: [], mailer_actions: [], prepends: [], gem_methods: [], delivered_later: nil
       )
@@ -5727,10 +5770,10 @@ module Sigfactory
         if member.closed || member.answered_by || member.core.any?
           # A model's own def of the member's name is in its signature already.
           calls = member.closed || member.answered_by ? member.calls : [] #: Array[String]
-          ahead = [*(member.name if member.closed), *(calls + member.core).map { _1.split("#", 2).last }, *("new" if member.closed && member.makes.any?)].find { @written.key?("##{_1}") }
+          ahead = [*(member.name if member.closed), *(calls + member.core).map { _1.split("#", 2).last }, *("new" if member.closed && member.makes.any?)].compact.find { @written.key?(Signatures.call_key(member, _1)) }
           if ahead
             return ["#{member.gem}'s #{member.name} has a type only where nothing answers #{ahead} ahead of the method it read after the app booted, " \
-                    "and #{@written.fetch("##{ahead}")} may (a module mixed in where the boot does not run it, or a definition of #{ahead}), so it stays untyped",
+                    "and #{@written.fetch(Signatures.call_key(member, ahead))} may (a module mixed in where the boot does not run it, or a definition of #{ahead}), so it stays untyped",
                     "mix modules in where a class body or a boot block runs, or declare #{member.name} on the app's class in the app's own signature files if you know its type there"]
           end
         end
@@ -7558,6 +7601,15 @@ module Sigfactory
       values
     end
 
+    # Whether the column is Rails' own Integer, which a query casts a String
+    # to. A typed id or a custom attribute takes what its own type says.
+    # @rbs attribute: Facts::Attribute
+    #: (Facts::Attribute) -> bool
+    def self.casts_text?(attribute)
+      attribute.reads == "::Integer" && attribute.writes == "::Integer" &&
+        %w[ActiveModel::Type::Integer ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer ActiveRecord::Type::UnsignedInteger].include?(attribute.type)
+    end
+
     # Each keyword a query condition takes, with its type: a column or an
     # alias of one, a belongs_to by its record, and an association or a
     # table for nested conditions.
@@ -7983,6 +8035,7 @@ module Sigfactory
       # @rbs @extended: ExtendedRelations
       # @rbs @key_reads: String
       # @rbs @string_id: bool
+      # @rbs @string_keys: Array[String]
       # @rbs @scanned: bool
       # @rbs @key_writes: String
       # @rbs @written: Set[[String, bool, String]]
@@ -8021,8 +8074,11 @@ module Sigfactory
         key = model.key_attribute
         # The database casts an id used in a lookup. An assignment and
         # a custom attribute still take only what their own type says.
-        @string_id = skeleton.string_ids? && !key.nil? && key.name == "id" && key.reads == "::Integer" && key.writes == "::Integer" &&
-                     %w[ActiveModel::Type::Integer ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer ActiveRecord::Type::UnsignedInteger].include?(key.type)
+        @string_id = skeleton.string_ids? && !key.nil? && key.name == "id" && Signatures.casts_text?(key) #: bool
+        # A foreign key comes from a request as text too, and the database
+        # casts it as it casts the id.
+        foreign = model.associations.select { _1.macro == "belongs_to" }.map(&:foreign_key) #: Array[String | Array[String]]
+        @string_keys = model.attributes.select { foreign.include?(_1.name) && Signatures.casts_text?(_1) }.map(&:name) #: Array[String]
         @key_reads = key&.reads || "untyped" #: String
         @key_writes = key&.writes || "untyped" #: String
         # The proxy class is the model's, whichever association holds it, so
@@ -9031,7 +9087,7 @@ module Sigfactory
         when :conditions
           conditions = Signatures.conditions(@model, @facts)
           if string_id && %w[where find_by find_by!].include?(entry.name)
-            conditions["id"] = "#{conditions.fetch("id")} | ::String"
+            ["id", *@string_keys].each { |name| conditions[name] = "#{conditions.fetch(name)} | ::String" }
           end
           creates = entry.name.match?(/create|initialize/)
           open = taken_otherwise(entry, returns) if creates

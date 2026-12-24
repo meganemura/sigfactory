@@ -2,7 +2,7 @@
 
 require "json"
 require "open3"
-require_relative "../../lib/sigfactory/call_shapes"
+require_relative "../../lib/sigfactory/ends/call_shapes"
 
 module ShapeBinding
   def self.scan(text)

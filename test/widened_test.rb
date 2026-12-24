@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/widened"
-require "sigfactory/collection_flow"
+require "sigfactory/doubts/widened"
+require "sigfactory/doubts/collection_flow"
 
 # What the checker is told of the collections of a def whose elements are in
 # doubt, and which of those defs keep their types.

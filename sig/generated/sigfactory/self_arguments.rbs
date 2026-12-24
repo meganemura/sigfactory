@@ -83,6 +83,14 @@ module Sigfactory
     # : (String) -> Set[String]?
     def self.functions: (String) -> Set[String]?
 
+    # The names with those of the defs that they are aliases of, in any text,
+    # since `module_function :far` copies the def that `alias far handed` names.
+    # nil where an alias names its def by a value.
+    # @rbs names: Set[String]
+    # @rbs texts: Hash[String, String]
+    # : (Set[String], Hash[String, String]) -> Set[String]?
+    def self.renamed: (Set[String], Hash[String, String]) -> Set[String]?
+
     # The names that the calls of a text make method objects of, nil where one
     # may be of any name: a call with anything but one literal, a name of such a
     # call handed to a send, or a method object of the call itself.

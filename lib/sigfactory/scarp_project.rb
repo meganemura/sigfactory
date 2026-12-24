@@ -9,12 +9,12 @@ require "set"
 require "tempfile"
 require "tmpdir"
 require_relative "project"
-require_relative "format_arms"
-require_relative "kept_refusals"
-require_relative "asked_defs"
+require_relative "ends/format_arms"
+require_relative "checker/kept_refusals"
+require_relative "checker/asked_defs"
 require_relative "assigned"
 require_relative "declarations"
-require_relative "declared_overloads"
+require_relative "checker/declared_overloads"
 
 module Sigfactory
   # A project that scarp type checks: a checker that reports what Steep
@@ -210,12 +210,13 @@ module Sigfactory
     # type of such a literal leaves out an untyped element (Project#lossy_hash?
     # reads the elements in Steep's typing), and scarp's document gives the
     # literal's type alone, so only a literal of literals is sure to hold
-    # nothing the checker did not type.
+    # nothing the checker did not type. A call that hands on a keyword rest
+    # with no name says so too, since the document leaves that out.
     # @rbs text: String
     # @rbs calls: Array[Parameters::Call]
     #: (String, Array[Parameters::Call]) -> Array[Parameters::Call]
     def self.unread_hashes(text, calls)
-      return calls unless text.include?("{") || text.include?("=>") || text.include?(":")
+      return calls unless text.include?("{") || text.include?("=>") || text.include?(":") || text.include?("**")
 
       result = Prism.parse(text)
       return calls unless result.success?
@@ -223,6 +224,9 @@ module Sigfactory
       # Per line and name, the positions of the positional arguments and the
       # keywords that such a literal gives.
       lossy = {} #: Hash[[Integer, String], [Set[Integer], Set[String]]]
+      # The calls that hand on a `**` with no name, which the document leaves
+      # out: it shows `k.new(**)` as a call with no argument.
+      handing = Set.new #: Set[[Integer, String]]
       queue = [result.value] #: Array[Prism::Node]
       while (node = queue.pop)
         queue.concat(node.compact_child_nodes)
@@ -233,6 +237,7 @@ module Sigfactory
         positional.each_with_index do |argument, index|
           if argument.is_a?(Prism::KeywordHashNode)
             argument.elements.each do |element|
+              handing << [node.location.start_line, node.name.to_s] if element.is_a?(Prism::AssocSplatNode) && element.value.nil?
               next unless element.is_a?(Prism::AssocNode) && element.key.is_a?(Prism::SymbolNode)
 
               names << element.key.unescaped if element.value.is_a?(Prism::HashNode) && !literal?(element.value)
@@ -243,6 +248,7 @@ module Sigfactory
         end
       end
       calls.map do |call|
+        call = call.with(spread: call.spread || "forwarded arguments") if handing.include?([call.line, call.name])
         found = lossy.fetch([call.line, call.name], nil) or next call
         at, named = found
         next call if at.empty? && named.empty?
@@ -388,8 +394,8 @@ module Sigfactory
     # The document of the files as they are is kept for the next question.
     # @rbs places: Hash[String, Array[ReaderTests::Place]]
     # @rbs in_place: Hash[String, String]
-    # @rbs &block: () -> Array[Diagnostic]
-    #: (Hash[String, Array[ReaderTests::Place]], ?in_place: Hash[String, String]) { () -> Array[Diagnostic] } -> Array[Diagnostic]
+    # @rbs &block: () -> T
+    #: [T] (Hash[String, Array[ReaderTests::Place]], ?in_place: Hash[String, String]) { () -> T } -> T
     def telling(places, in_place: {}, &block)
       files = @files
       key = @checked_key
@@ -1573,7 +1579,7 @@ module Sigfactory
 
       root, parents = tree(file.fetch("path"))
       reported.select do |one|
-        node = node_of(one, root, parents)
+        node = one["code"] == OtherOverloads::BODY ? block_at(one, parents) : node_of(one, root, parents)
         # A method the receiver does not answer is refused for the receiver
         # alone: Steep looks at no argument of the call, and a call on self
         # has no receiver that a choice could have made.
@@ -1588,11 +1594,23 @@ module Sigfactory
         next true if one["code"] == UNRESOLVED && node && several_values?(file, node)
         next true if one["code"] == OtherOverloads::UNEXPECTED && node && (parents[node]&.children || []).any? { _1.is_a?(::Parser::AST::Node) && _1.type == :splat }
 
+        next node && made_by_choice?(file, node.children[2], parents, Set.new.compare_by_identity) if one["code"] == OtherOverloads::BODY
+
         # A value that does not fit sits in the call that takes it.
         node = parents[node] while node && !%i[send csend].include?(node.type) && ARGUMENT_PARTS.include?(parents[node]&.type)
         node = parents[node] if node && %i[send csend].include?(parents[node]&.type)
         node && node.children.any? { made_by_choice?(file, _1, parents, Set.new.compare_by_identity) }
       end.map { _1.dig("start", "line") }.uniq
+    end
+
+    # The block whose body a diagnostic refuses, which Steep reports from its
+    # brace or `do` on.
+    # @rbs reported: Hash[String, untyped]
+    # @rbs parents: Hash[untyped, untyped]
+    #: (Hash[String, untyped], Hash[untyped, untyped]) -> untyped
+    def block_at(reported, parents)
+      place = range_in(reported).take(2)
+      parents.keys.find { |node| OtherOverloads::BLOCKS.include?(node.type) && node.location.begin.then { [_1.line, _1.column] } == place }
     end
 
     # The name of a type alias, which starts with a small letter.

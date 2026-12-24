@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
-require "sigfactory/implements"
+require "sigfactory/checker/implements"
 
 # The example groups of an RSpec file. RSpec makes a class for each
 # `describe` or `context` block, a subclass of the group around it, and

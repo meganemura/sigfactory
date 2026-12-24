@@ -2,7 +2,7 @@
 
 require "test_helper"
 require "sigfactory/parameters"
-require "sigfactory/record_ends"
+require "sigfactory/ends/record_ends"
 require "hegel"
 require "tmpdir"
 

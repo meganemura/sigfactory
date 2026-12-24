@@ -10,7 +10,8 @@ require_relative "computed_names"
 require_relative "data_names"
 require_relative "elsewhere"
 require_relative "facts"
-require_relative "captured_self"
+require_relative "doubts/captured_self"
+require_relative "outline"
 require_relative "results"
 require_relative "placed_arguments"
 require_relative "ruby_calls"
@@ -1509,6 +1510,10 @@ module Sigfactory
         # what the text does not say.
         found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: "dynamic", passes: nil, around: []) if own && names_later?(node)
         note = ->(name, how) { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: name, how: how, passes: nil, around: []) }
+        # What the enumerator's own `each` is given goes to the def around it, or
+        # to the one that define_method makes of the block around it.
+        inside = frame.name unless blocked&.include?(ANY_CALL)
+        note.(inside, inside ? "symbol" : "loose") if ComputedNames::ENUMERATORS.include?(node.name) && ComputedNames.own_name?(node.arguments&.arguments&.first)
         found << in_blocks(path, node.location.start_line, owner, node.name.to_s, blocked, (0 if node.arguments.nil?)) if blocked && own
         if node.receiver.nil? && ACTION_TAKERS.include?(node.name.to_s) && (node.arguments&.arguments || []).any? { unlike_new(_1) != [_1] }
           note.(node.name.to_s, "taker")
@@ -1517,6 +1522,8 @@ module Sigfactory
         # The checker reports no call here, so the `new` of an action
         # (unlike_new) may be the name that this one calls.
         note.("new", "symbol") if COMPUTED.makes_unnamed?(node)
+        # `memoize def total(rate) = 1` hands the call the def's name.
+        Outline.taken_defs(node).each { note.(_1.name.to_s, "symbol") }
         # A super in an initialize is no such call: the class above gets
         # its values from it, and `through_super` reads it.
         note.("initialize", "again") if node.name == :initialize
