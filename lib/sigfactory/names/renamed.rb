@@ -11,6 +11,7 @@ require_relative "../literal"
 require_relative "../outline"
 require_relative "file_templates"
 require_relative "list_prepends"
+require_relative "request_keys"
 require_relative "string_bodies"
 
 module Sigfactory
@@ -85,6 +86,7 @@ module Sigfactory
     # @rbs @lists: ListPrepends
     # @rbs @files: FileTemplates
     # @rbs @asked: AskedMethods
+    # @rbs @keys: RequestKeys
     # @rbs @bodies: StringBodies
 
     # evaluations is what the booted app says of the strings (Facts).
@@ -100,6 +102,7 @@ module Sigfactory
       @lists = ListPrepends.new(texts)
       @files = FileTemplates.new(texts)
       @asked = AskedMethods.new(texts)
+      @keys = RequestKeys.new(texts)
       trees = texts.filter_map { |path, text| [path, Prism.parse(text).value] if text.valid_encoding? && text.match?(HINT) && text.match?(WORDS) } #: Array[[String, Prism::Node]]
       trees.each { |path, tree| read(path, tree) }
       # A name may be given to a name of the app's own.
@@ -334,11 +337,12 @@ module Sigfactory
     #: (String, Prism::Node) -> void
     def handed(path, tree)
       callables = ComputedNames.new(Set.new, Set.new)
+      keys = @keys.reads(tree)
       read = Set.new.compare_by_identity #: Set[Prism::Node]
       nodes = [[tree, tree]] #: Array[[Prism::Node, Prism::Node]]
       nodes.each do |node, within|
         within = node if node.is_a?(Prism::DefNode)
-        return @open << path if node.is_a?(Prism::CallNode) && hands?(node, within, callables)
+        return @open << path if node.is_a?(Prism::CallNode) && !keys.include?(node) && hands?(node, within, callables)
         return @open << path if (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && !read.include?(node) && RUNS.include?(literal(node))
 
         # hands? reads a send of one of these names by its arguments.

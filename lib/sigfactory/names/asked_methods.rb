@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "elsewhere"
 
 module Sigfactory
   # Tells the method object that a text only asks, or calls at once, from one
@@ -20,6 +21,9 @@ module Sigfactory
   # `redis.eval(SCRIPT, keys: [key])` hand a list or options where Ruby's own
   # takes a binding or the name of a file, and raises before it runs a word.
   #
+  # So is the block of `lambda`, which Ruby gives as `->` does: under a key that
+  # names a handler (`rate_limit to: 4, with: lambda { ... }`) it is no name.
+  #
   # It is pure: texts in, texts out, each line where it was. It knows Prism
   # and nothing of Steep or files.
   class AskedMethods
@@ -30,7 +34,7 @@ module Sigfactory
     # What a method object says of itself.
     ASKS = %i[owner arity name original_name parameters source_location nil? frozen? inspect to_s hash].freeze #: Array[Symbol]
 
-    HINT = /\b(?:public_)?(?:instance_)?method\b[ (]|\beval\b[ (]/ #: Regexp
+    HINT = /\b(?:public_)?(?:instance_)?method\b[ (]|\beval\b[ (]|\blambda\b/ #: Regexp
 
     # What no `eval` of Ruby's takes in the second place.
     NO_BINDING = [Prism::ArrayNode, Prism::HashNode, Prism::KeywordHashNode].freeze #: Array[singleton(Prism::Node)]
@@ -39,7 +43,7 @@ module Sigfactory
     NAMES = "(?:(?:public_)?(?:instance_)?method|eval)" #: String
 
     # A text that gives one of the names a body which takes arguments.
-    OWN = /\bdef\s+(?:[\w:]+\s*\.\s*)?#{NAMES}\s*[( ]\s*[\w*&]|\balias\s+:?#{NAMES}\b|\b(?:define_method|define_singleton_method|alias_method|delegate|def_delegators?|def_instance_delegators?|instance_delegate|attribute_method\w*)\b[^\n]*["':]#{NAMES}\b(?!:)/ #: Regexp
+    OWN = /\bdef\s+(?:[\w:]+\s*\.\s*)?#{NAMES}\s*[( ]\s*[\w*&]|\balias\s+:?#{NAMES}\b|\b(?:define_method|define_singleton_method|alias_method|delegate|def_delegators?|def_instance_delegators?|instance_delegate|attribute_method\w*)\b[^\n]*["':]#{NAMES}\b(?!:)|\bdef\s+(?:[\w:]+\s*\.\s*)?lambda\b|\balias\s+:?lambda\b|["':]lambda\b(?!:)/ #: Regexp
 
     # @rbs @own: bool
 
@@ -73,6 +77,7 @@ module Sigfactory
       nodes = [Prism.parse(text).value] #: Array[Prism::Node]
       nodes.each do |node|
         nodes.concat(node.compact_child_nodes)
+        edits.concat(arrow(node)) if node.is_a?(Prism::AssocNode)
         next unless node.is_a?(Prism::CallNode)
 
         name = node.message_loc
@@ -89,6 +94,26 @@ module Sigfactory
       bytes = text.b
       edits.sort_by { -_1.first }.each { |from, to, words| bytes[from...to] = words }
       bytes.force_encoding(text.encoding)
+    end
+
+    # `with: lambda { |error| 1 }` as `with: ->(error) { 1 }`, whose lines
+    # stay.
+    # @rbs pair: Prism::AssocNode
+    #: (Prism::AssocNode) -> Array[[Integer, Integer, String]]
+    def arrow(pair)
+      key, value = pair.key, pair.value
+      return [] unless (key.is_a?(Prism::SymbolNode) || key.is_a?(Prism::StringNode)) && Elsewhere::HANDLERS.include?(key.unescaped)
+      return [] unless value.is_a?(Prism::CallNode) && value.name == :lambda && value.receiver.nil? && value.arguments.nil? && (block = value.block).is_a?(Prism::BlockNode)
+
+      list = block.parameters
+      opening = block.opening_loc
+      from = value.location.start_offset
+      return [[from, opening.start_offset, "-> "]] if list.nil? && opening.start_line == value.location.start_line
+      # `_1` and `it` stand in a `->` as they do in a block.
+      return [[from, opening.start_offset, "-> "]] if (list.is_a?(Prism::NumberedParametersNode) || list.is_a?(Prism::ItParametersNode)) && opening.start_line == value.location.start_line
+      return [] unless list.is_a?(Prism::BlockParametersNode) && list.location.end_line == value.location.start_line
+
+      [[from, list.location.end_offset, "->(#{list.slice.delete_prefix("|").delete_suffix("|")}) #{opening.slice}"]]
     end
 
     # @rbs call: Prism::CallNode

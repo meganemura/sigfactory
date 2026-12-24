@@ -1,0 +1,77 @@
+# Generated from lib/sigfactory/names/request_keys.rb with RBS::Inline
+
+module Sigfactory
+  # Tells `params[:include]` in a controller, which reads what the request
+  # sent under that key, from `HOW[:include]`, which may be a proc that takes
+  # the name and mixes a module in. A text of the app that gives a controller
+  # another `params` in plain sight leaves every such read as it is. That none
+  # does so under a hidden name is what the types of the values that Rails
+  # holds stand on too.
+  #
+  # Only a read right in a def of a class that is a controller by its name and
+  # its superclass counts: a block may run on another object, and so may the
+  # def of a module.
+  #
+  # It is pure: the app's texts in, the reads of a tree out. It knows Prism
+  # and nothing of Steep or files.
+  class RequestKeys
+    CONTROLLER: Regexp
+
+    ABOVE: Regexp
+
+    # The last names of what a controller may come from besides.
+    ROOTS: Regexp
+
+    # A text that writes the params of a controller or the variable behind
+    # them, or changes the class of what they are.
+    OTHER: Regexp
+
+    WORD: Regexp
+
+    # The calls that make a method of a name they take, or run code in a
+    # string.
+    MAKES: Set[Symbol]
+
+    # The calls whose block is the body of an example group, a class that no
+    # controller comes from.
+    GROUPS: Array[Symbol]
+
+    @own: bool?
+
+    @texts: Hash[String, String]
+
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> void
+    def initialize: (Hash[String, String]) -> void
+
+    # The reads of a tree that take a key of the request.
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Set[Prism::Node]
+    def reads: (Prism::Node) -> Set[Prism::Node]
+
+    private
+
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def read?: (Prism::CallNode) -> bool
+
+    # @rbs node: Prism::ClassNode
+    # : (Prism::ClassNode) -> bool
+    def controller?: (Prism::ClassNode) -> bool
+
+    # Whether a text gives a controller a `params` of its own.
+    # : () -> bool
+    def own?: () -> bool
+
+    # A class that is no controller, and that none comes from, has a `params`
+    # of its own (apart).
+    # @rbs text: String
+    # : (String) -> bool
+    def gives?: (String) -> bool
+
+    # Whether a value holds the name, or code that does.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def spells?: (Prism::Node?) -> bool
+  end
+end

@@ -16,4 +16,7 @@ CASES = {
   "a method of its own" => "class Kit\n  def initialize(on) = @on = on\n  def method(name) = @on.send(:define_method, name) { 1 }.then { super(:go) }\n  def go(name) = method(name).owner\nend\nKit.new(Order).go(:title)\n",
   "a list where a binding goes" => "class Kit\n  def go(on, code, key) = on.eval(code, [key])\nend\nKit.new.go(Kernel, %(class Order; def title = 1; end), 1) rescue 0\n",
   "the code alone" => "class Kit\n  def go(on, code) = on.eval(code)\nend\nKit.new.go(Kernel, %(class Order; def ti) + %(tle = 1; end))\n"
-}.map { |name, text| [name, ORDER + text, "Order.new.title", "Order#title"] }.freeze
+}.map { |name, text| [name, ORDER + text, "Order.new.title", "Order#title"] } + {
+  "a handler that is a lambda" => ["class Kit\n  OPTIONS = { with: lambda { |error|\n    error\n  } }\nend\n", "Tag.new.go"],
+  "a handler that a lambda of its own gives" => ["class Kit\n  def self.lambda = :norm\n  OPTIONS = { with: lambda { 1 } }\n  def self.go(on) = on.send(OPTIONS[:with], 7)\nend\n", "Kit.go(Tag.new)"]
+}.map { |name, (text, value)| [name, "class Tag\n  def go = norm(\"a\")\n\n  private\n\n  def norm(name) = name.dup\nend\n#{text}", value, "Tag#norm"] }.freeze

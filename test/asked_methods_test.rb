@@ -48,6 +48,22 @@ class AskedMethodsTest < Minitest::Test
     ["def method = 1", "params.permit(:method)", "def methods(name) = name", "{ method: 1 }"].each { |own| refute_equal text, plain(text, own), own }
   end
 
+  # Ruby gives the same callable for both, so the two texts run alike.
+  def test_the_block_of_lambda_under_the_key_of_a_handler
+    { "f(with: lambda { 1 })" => "f(with: -> { 1 })", "f(with: lambda do 1 end)" => "f(with: -> do 1 end)", "f with: lambda { |a, b = 2| [a, b] }" => "f with: ->(a, b = 2) { [a, b] }",
+      "f(with: lambda {\n  1\n})" => "f(with: -> {\n  1\n})", "f(:before_add => lambda { |a; b| a })" => "f(:before_add => ->(a; b) { a })", "f(with: lambda { it })" => "f(with: -> { it })", "f(with: lambda { _1 })" => "f(with: -> { _1 })" }.each do |text, out|
+      assert_equal out, plain(text)
+      made = [text, out].map { |each| eval("def f(options) = options.values.first\n#{each}") }
+      assert_equal [true, true], made.map(&:lambda?), text
+      assert_equal(*made.map(&:arity), text)
+      given = made.first.arity.zero? ? [] : [7]
+      assert_equal(*made.map { _1.call(*given) }, text)
+    end
+    ["f(with: lambda(&name))", "f(with: kit.lambda { 1 })", "f(size: lambda { 1 })", "f(with: proc { 1 })", "f(with: lambda { |a,\n b| 1 })", "f(with: lambda { 1 }.call)"].each { |text| assert_equal text, plain(text) }
+    text = "f(with: lambda { 1 })"
+    ["def lambda = :title", "def self.lambda(&by) = by", "alias lambda title", "alias_method :lambda, :title", "define_method(\"lambda\") { :title }", "let(:lambda) { 1 }"].each { |own| assert_equal text, plain(text, own), own }
+  end
+
   private
 
   def plain(text, other = "")

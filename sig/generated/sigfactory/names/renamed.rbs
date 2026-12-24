@@ -68,6 +68,8 @@ module Sigfactory
 
     @bodies: StringBodies
 
+    @keys: RequestKeys
+
     @asked: AskedMethods
 
     @files: FileTemplates
