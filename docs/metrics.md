@@ -252,16 +252,17 @@ two on `app`, `revision`, and `key`.
 The page draws at most ten charts, chosen to say what sigfactory gives an app, with one line per target:
 
 - Type slots: the share of the slots with a type, with the roadmap's gates at 70% (phase 2) and 100% (phase 3), and under it the counts by kind, what the typed slots stand on, and each cause with the slots it alone keeps untyped in each target (`slots`).
-- Types: the share of the app's own methods with a type and the calls on an untyped receiver (`types`), with what the gem's types stand on under the first (`gamma`).
+- Types: the share of the app's own methods with a type (`types`), with what the gem's types stand on under the first (`gamma`).
 - Truth of the check: the false findings and the share of places with a verdict, on the app and its tests together (`everything_on`).
 - Reach: the share of Ruby files the checker reads (`read`).
 - Evidence: the shipped contracts and the Lean theorems (`trust`), which are the same for every target, each with the latest count split by gem or by part.
 - Rename (goal 2): the two renamable shares of free names, folded under the charts.
 
-Above them, "How much of my app gets typed?" shows the samples the pages workflow takes itself, for each app with `infer_types` off and on: a table each for the newest, and two charts per app over time, for the declarations with a type and for the typed calls.
+Above them, "How much of my app gets typed?" shows the samples the pages workflow takes itself, for each app with `infer_types` off and on: a table each for the newest, and two charts per app over time, for the places with a type and for the typed calls.
 `verification/metrics/keep_samples.rb` keeps each sample of main in `generation.jsonl` on the `targets` branch, one line for an app at a sigfactory commit, and a new sample of the same commit takes the place of the old one.
 The lines are named by the setting and not "default", so a change of the default moves no line. A commit where the app was not measured is a gap, and a vertical line marks where the app's revision or the files counted changed. These counts cover more than the `slots` of `kpi.jsonl`, so the two are not joined.
-Each count of a sample has `interface` beside `typed`: a result, a parameter, or an instance variable whose type holds an interface of the methods it needs, and a call on such a value. The page shows it apart and never adds it to the share.
+Each count of a sample has `interface` beside `typed`: a result, a parameter, or an instance variable whose type holds an interface of the methods it needs, and a call on such a value. A sample counts `void` results among `typed` and also under `void`.
+The page has one share, the places that are not `untyped`, so every number of that section rises toward the goal of 100%. A class, an interface, and `void` say different things, so the page names each count beside the share.
 
 The detailed charts open with type slots and false findings. The page opens with the project goals and the two verification coverage measures above.
 A run whose commit holds a merged change whose soundness or run-time review issue is still open is preliminary. The pages workflow asks `bin/review-pending --json --all` when it builds the page, since a review that ends later makes the run official, and stops when it cannot read the list, so the published page stays. The page leads with the newest official value and shows a preliminary one beside it, with the number of changes it awaits, dashed and hollow in the charts.

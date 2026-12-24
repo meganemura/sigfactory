@@ -73,7 +73,7 @@ Say only
 what it needs
 :::
 
-**Haru**: To write an `interface` by hand, see [extra 3](interfaces.md).
+**Haru**: To write an `interface` by hand, see [extra 3 on RBS](interfaces.md).
 
 ## 3. What it finds
 
