@@ -44,10 +44,6 @@ module Sigfactory
 
     @own_reads: Hash[String, Array[FilteredLists::place]]?
 
-    @own_reads_in: (^(Hash[String, String]) -> Hash[String, Array[FilteredLists::place]])?
-
-    @own_texts: Hash[String, String]?
-
     @publics: [ [ Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract] ], Array[Parameters::Method] ]?
 
     # A signature file sigfactory writes: what reads? and libraries ask about.
@@ -703,13 +699,6 @@ module Sigfactory
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
     # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def without_literal_shapes: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
-
-    # The reads of a kept variable (held_code) in the texts of now. A pass can
-    # hold a file in another text, as HandedNils does at each caller.
-    # @rbs all: Hash[String, String]
-    # @rbs paths: Array[String]
-    # : (Hash[String, String], Array[String]) -> Hash[String, Array[FilteredLists::place]]
-    def own_reads: (Hash[String, String], Array[String]) -> Hash[String, Array[FilteredLists::place]]
 
     # @rbs project: Project
     # @rbs facts: Facts
