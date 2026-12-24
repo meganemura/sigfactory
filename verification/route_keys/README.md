@@ -12,7 +12,7 @@ At commit 1485ecb9f all 40 texts are let through. In the shop, 20 forms are writ
 
 ## At commit a01e31231
 
-`pure.rb` lets two texts through, and both read nothing wrong in the shop. `more_ways.rb` has 47 more texts, and `more_shops.rb` writes the shops of 19 of them. Nine are written `::String` and give another value:
+`pure.rb` lets two texts through, both a render outside a request; the one that was run in the shop is untyped there. `more_ways.rb` has 47 more texts, and `more_shops.rb` writes the shops of 17 of them and two controls. Nine are written `::String` and give another value:
 
 - `GoodsController.public_send(:action, :show)`, and `%i[show].map(&GoodsController.method(:action))`: an Array, by an env of no route.
 - `request.instance_variable_set(:@env, other)`: nil.

@@ -1,3 +1,4 @@
+$:.unshift File.join(ENV.fetch("CHECKOUT"), "lib")
 require "sigfactory/request_writes"
 names = Sigfactory::RequestWrites::READS.to_a
 args = { :[] => [:good], fetch: [:good], dig: [:good], require: [:good], permit: [{ good: [:x] }], expect: [{ good: [:x] }], expect!: [{ good: [:x] }], key?: [:id], has_key?: [:id], include?: [:id], member?: [:id], value?: ["1"], has_value?: ["1"], values_at: [:id, :good], slice: [:id, :good], except: [:page], without: [:page], merge: [{ z: 1 }], reverse_merge: [{ z: 1 }], with_defaults: [{ z: 1 }], each_with_object: [[]], :== => [1], :!= => [1], eql?: [1], is_a?: [Hash], kind_of?: [Hash] }
