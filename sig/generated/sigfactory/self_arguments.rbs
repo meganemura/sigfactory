@@ -73,6 +73,13 @@ module Sigfactory
     # : (Hash[String, String]) -> Set[String]?
     def self.carried: (Hash[String, String]) -> Set[String]?
 
+    # The names that the calls of a text make method objects of, nil where one
+    # may be of any name: a call with anything but one literal, or a name of
+    # such a call handed to a send.
+    # @rbs text: String
+    # : (String) -> Array[String]?
+    def self.objects: (String) -> Array[String]?
+
     # A text without its comments, where "the method of a line" is no call,
     # and a template's Ruby without what it prints.
     # @rbs text: String
