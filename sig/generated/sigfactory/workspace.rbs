@@ -2097,7 +2097,9 @@ module Sigfactory
     # The decisions with the type of its own argument for each method that
     # gives one back (SameEnds) and that nothing else leaves untyped. The
     # type is written on the parameter too, where no call and no interface
-    # gave it one. It comes after the rounds, so no other type stands on it.
+    # gave it one. It says more than that the parameter takes any value, so
+    # it takes the place of such a type. It comes after the rounds, so no
+    # other type stands on it.
     # @rbs decisions: Results::Decisions
     # @rbs methods: Array[Results::Method]
     # @rbs results: Array[Results::Result]
@@ -2126,6 +2128,20 @@ module Sigfactory
     # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
     # : (Results::Decisions, Array[Results::Method], Array[Results::Result], Array[Parameters::Call], Hash[String, String], Hash[String, String], Signatures::Writer, Array[String], ^(Results::Decisions) -> Array[Parameters::Call]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
     def with_answers: (Results::Decisions, Array[Results::Method], Array[Results::Result], Array[Parameters::Call], Hash[String, String], Hash[String, String], Signatures::Writer, Array[String], ^(Results::Decisions) -> Array[Parameters::Call]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+
+    # The decisions with those of the parameters in the place of what was
+    # decided for each before.
+    # @rbs decisions: Results::Decisions
+    # @rbs given: Array[Parameters::Decision]
+    # : (Results::Decisions, Array[Parameters::Decision]) -> Results::Decisions
+    def self.given_parameters: (Results::Decisions, Array[Parameters::Decision]) -> Results::Decisions
+
+    # Whether an interface of a method says more than the chain of calls on
+    # one of its parameters does.
+    # @rbs decision: Interfaces::Decision
+    # @rbs chain: ArgumentAnswers::Found
+    # : (Interfaces::Decision, ArgumentAnswers::Found) -> bool
+    def asks_beside?: (Interfaces::Decision, ArgumentAnswers::Found) -> bool
 
     # The methods that a call hands a value of more than one class, or one
     # that the text does not spell.
