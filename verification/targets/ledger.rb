@@ -31,6 +31,7 @@ require "digest"
 require "json"
 require "time"
 require_relative "../../lib/sigfactory/message_shape"
+require_relative "target_patch"
 
 module Ledger
   VERDICTS = %w[real false unsure asks].freeze
@@ -59,14 +60,15 @@ module Ledger
 
   def self.digest(parts) = Digest::SHA256.hexdigest(JSON.generate(parts)).slice(0, 16)
 
-  # The lines of a file of the checkout, cached by path.
+  # The lines of a file of the checkout, with the target's patch in it as a
+  # run reads it, cached by path.
   class Checkout
     def initialize(root) = (@root = root; @files = {})
 
     def lines(path)
       @files.fetch(path) do
         file = File.join(@root, path)
-        @files[path] = File.file?(file) ? File.readlines(file, chomp: true, encoding: "UTF-8") : nil
+        @files[path] = File.file?(file) ? TargetPatch.read(@root, path).lines(chomp: true) : nil
       end
     end
 
