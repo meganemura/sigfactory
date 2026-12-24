@@ -3821,12 +3821,15 @@ module Sigfactory
         plain = {} #: Hash[[String, Symbol], bool]
         kernels = Set.new #: Set[[String, Symbol]]
         others = @facts.other_raises.to_set
+        # The app was asked about its own classes, not about a library's that
+        # a text opens.
+        asked = booted - (@facts.outside || []).map { _1.namespace.name }
         @facts.namespaces.each do |space|
           next unless settled_line?(space.name, booted, lines)
 
-          kernels << [space.name, :singleton] if kernel?(space.name, :singleton)
+          kernels << [space.name, :singleton] if kernel?(space.name, :singleton, asked.include?(space.name))
           alone = space.kind == "class" || (!lent.nil? && booted.include?(space.name) && !lent.include?(last_name(space.name)) && !patched.include?(space.name) && holders.fetch([space.name, :instance], Set.new).all? { |name, side| plain.fetch([name, side]) { plain[[name, side]] = keeps_kernels?(name, side) } })
-          kernels << [space.name, :instance] if alone && kernel?(space.name, :instance)
+          kernels << [space.name, :instance] if alone && kernel?(space.name, :instance, space.kind == "class" && asked.include?(space.name))
         end
         kernels.reject! { |name, side| others.include?("#{name}#{side == :singleton ? "." : "#"}raise") }
         kernels.select { holders.fetch(_1, Set.new).subset?(kernels) }.to_set
@@ -3894,15 +3897,18 @@ module Sigfactory
 
       # Whether an object of the class or module, or the class or module
       # itself, has no raise but Kernel's, as far as its superclasses and
-      # its mixins say (raising_owners).
+      # its mixins say (raising_owners). A module among them that nothing
+      # declares, as a private one of Active Record is, may give another,
+      # unless the booted app was asked whose raise the object answers.
       # @rbs name: String
       # @rbs side: Symbol
-      #: (String, Symbol) -> bool
-      def kernel?(name, side)
+      # @rbs asked: bool
+      #: (String, Symbol, bool) -> bool
+      def kernel?(name, side, asked)
         chain = [name, *superclasses(name)]
         return false if chain.any? { Raises::ROOTS.include?(_1) || _1 == "OpenStruct" }
 
-        (chain + chain.flat_map { mixins_of(_1, side == :singleton) }).all? { !namespace_named(_1).nil? || @declared.declared?(_1) }
+        asked || (chain + chain.flat_map { mixins_of(_1, side == :singleton) }).all? { !namespace_named(_1).nil? || @declared.declared?(_1) }
       end
 
       # Whether an object of the class or module has no raise that a

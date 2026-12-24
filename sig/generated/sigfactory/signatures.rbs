@@ -2228,11 +2228,14 @@ module Sigfactory
 
       # Whether an object of the class or module, or the class or module
       # itself, has no raise but Kernel's, as far as its superclasses and
-      # its mixins say (raising_owners).
+      # its mixins say (raising_owners). A module among them that nothing
+      # declares, as a private one of Active Record is, may give another,
+      # unless the booted app was asked whose raise the object answers.
       # @rbs name: String
       # @rbs side: Symbol
-      # : (String, Symbol) -> bool
-      def kernel?: (String, Symbol) -> bool
+      # @rbs asked: bool
+      # : (String, Symbol, bool) -> bool
+      def kernel?: (String, Symbol, bool) -> bool
 
       # Whether an object of the class or module has no raise that a
       # signature declares, as Thread's is, and keeps Kernel's, which a
