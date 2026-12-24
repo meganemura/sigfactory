@@ -82,6 +82,21 @@ class CurrentAttributesTest < Minitest::Test
     assert_equal ["::Customer | nil"], decided.map(&:type).uniq
   end
 
+  # A record that `create!` gives is written with the interface of a record
+  # before its save, and the mark goes beside that too.
+  def test_a_new_record_and_a_found_one_are_both_values_a_reader_holds
+    type = "::Session | ::Session & ::Session::_Unsaved | nil"
+    row = Sigfactory::Results::Decision.new(owner: "::Current", name: "session", singleton: true, type:, reason: nil, pure: false, steady: false, takes: nil)
+    rows, marks = Sigfactory::Workspace.current_hidden([row])
+    held = "::Sigfactory::_CurrentHeld_Current_session"
+    assert_equal ["((::Session & #{held}) | (::Session & ::Session::_Unsaved & #{held}) | nil)"], rows.map(&:type)
+    assert_match(/interface _CurrentHeld_Current_session/, marks)
+    assert_equal "(::Session | ::Session & ::Session::_Unsaved | nil)", Sigfactory::Workspace.current_plain(rows.first.type)
+    # An interface that is not the record's own is no value of a class.
+    other = row.with(type: "::Session & ::Shopper::_Unsaved | nil")
+    assert_equal [[], ""], Sigfactory::Workspace.current_hidden([other])
+  end
+
   def test_what_the_texts_say_of_a_class
     said = lambda do |body|
       C.stated(["class Current < ActiveSupport::CurrentAttributes\n#{body}\nend\n"]).fetch("Current") { return [[], []] }.then { [_1.names.to_a, _1.handing.to_a] }
@@ -98,12 +113,12 @@ class CurrentAttributesTest < Minitest::Test
   def test_what_may_reach_the_one_instance_opens_the_class
     head = "class Current < ActiveSupport::CurrentAttributes\n  attribute :shopper\n"
     loose = ->(**texts) { C.loose(texts.transform_keys(&:to_s), { "Current" => Set["shopper", "shopper=", "shop"] })["Current"] }
-    ["Current.shopper", "Current.shopper = 1", "Current.set(shopper: 1) { go }", "Current.shop", "Current.reset", "Current::LIMIT", "\"Current\"", "\"Current password\"",
+    ["Current.shopper", "Current.shopper = 1", "Current.set(shopper: 1) { go }", "Current.shop", "Current.reset", "Current::LIMIT", "\"Current\"", "@output_buffer.safe_append='<h2>Current</h2> (Current: '.freeze", "\"Current password\"",
      "if late\n  Current.reset\nend", "Current.after_reset { self.shopper = 1 }", "Current.resets { Time.zone = nil }", "def go\n  Current.reset\n  1\nend",
      "ActiveStorage::Current.set(url_options: {}) { go }", "ActiveSupport::CurrentAttributes.reset_all"].each { |line| assert_nil loose.(a: line), line }
     ["Current.shopper ||= 1", "Current.shopper &&= 1", "Current.shopper += 1", "Current.shopper, one = 1, 2", "Current.instance", "Current.attributes", "keep(Current)", "one = Current", "Current.reset[:shopper] = 1", "one = Current.reset", "Current.class_eval { attribute :shopper, default: 1 }", "Current.prepend(Loud)",
      "Current.define_method(\"shop\#{1}\") { 1 }", "class Low < Current\nend", "[Current].each { _1.instance }", "Current.send(:shopper)", "Current.stubs(:shopper)", "Current.set(shopper: 1, &:instance)", "Current.shopper(&Current)",
-     "ActiveSupport::CurrentAttributes.descendants.each { go(_1) }", "::Current.instance"].each { |line| assert_includes loose.(a: line).to_s, "line 1 of a", line }
+     "ActiveSupport::CurrentAttributes.descendants.each { go(_1) }", "@output_buffer.safe_append='- Current.shopper = 1'.freeze", "page.safe_append='<h2>Current</h2>'", "::Current.instance"].each { |line| assert_includes loose.(a: line).to_s, "line 1 of a", line }
     ["eval(\"Current.shopper = 1\")", "eval(\"one = Current if late\")", "eval <<~CODE\n  Current.shopper = \#{one}\nCODE", "one = (Current.reset)", "def clean\n  Current.reset\nend", "one = if late\n  Current.reset\nend",
      "go { Current.reset }", "one = begin\n  Current.reset\nrescue StandardError\n  1\nend"].each { |text| assert loose.(a: text), text }
     # A write in a page counts where the checker does not show its calls.

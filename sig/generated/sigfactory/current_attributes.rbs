@@ -142,6 +142,12 @@ module Sigfactory
     # : (Hash[String, String], Hash[String, Set[String]], ?unread: Set[String]) -> Hash[String, String]
     def self.loose: (Hash[String, String], Hash[String, Set[String]], ?unread: Set[String]) -> Hash[String, String]
 
+    # The string that a compiled template appends to its page, as
+    # `@output_buffer.safe_append='<p>'.freeze` does, or the call itself.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Prism::Node
+    def self.written_out: (Prism::CallNode) -> Prism::Node
+
     # The calls of a text whose value nothing takes. The last statement of a
     # def or a block is its value, but where a test's framework runs it, and
     # one in brackets or in a branch is the value of what holds it.

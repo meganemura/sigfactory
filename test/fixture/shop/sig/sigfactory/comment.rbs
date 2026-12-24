@@ -797,7 +797,7 @@ class ::Comment::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Ass
                 | (::String sql) -> ::Comment::ActiveRecord_AssociationRelation
   def left_outer_joins: (*(:commentable | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Comment::ActiveRecord_AssociationRelation
                       | (::String sql) -> ::Comment::ActiveRecord_AssociationRelation
-  def find: (::Integer id) -> ::Comment
+  def find: ((::Integer | ::String) id) -> ::Comment
           | (::Array[::Integer] ids) -> ::Array[::Comment]
           | (::Integer, ::Integer, *::Integer) -> ::Array[::Comment]
           | () { (::Comment) -> boolish } -> ::Comment?

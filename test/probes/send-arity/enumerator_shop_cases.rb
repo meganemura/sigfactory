@@ -10,9 +10,12 @@ FORMS = {
   "to_enum, each_entry" => "to_enum(way).each_entry(odd) {}",
   "to_enum on another object" => "itself.to_enum(way).each(odd) {}"
 }.freeze
+# Beside each class with a private method stands one with a public method.
 SHOP = {
-  "write" => FORMS.values.zip("a"..).to_h do |body, name|
-    ["app/models/row_#{name}.rb", "class Row#{name.upcase}\n  def go = kept_row(1)\n  def poke(way, odd) = #{body}\n  private def kept_row(item = 2) = @item = item\nend\n"]
-  end
+  "write" => FORMS.values.zip("a"..).flat_map do |body, name|
+    { "row" => "private ", "open" => "" }.map do |kind, how|
+      ["app/models/#{kind}_#{name}.rb", "class #{kind.capitalize}#{name.upcase}\n  def go = kept_#{kind}(1)\n  def poke(way, odd) = #{body}\n  #{how}def kept_#{kind}(item = 2) = @item = item\nend\n"]
+    end
+  end.to_h
 }.freeze
-CASES = FORMS.keys.zip("A"..).map { |name, one| [name, nil, "\"x\"", "Row#{one}#kept_row(item)"] }.freeze
+CASES = FORMS.keys.zip("A"..).flat_map { |name, one| [[name, nil, "\"x\"", "Row#{one}#kept_row(item)"], ["#{name}, public", nil, "\"x\"", "Open#{one}#kept_open(item)"]] }.freeze
