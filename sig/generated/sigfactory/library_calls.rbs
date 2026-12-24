@@ -171,11 +171,11 @@ module Sigfactory
     # @rbs sends: Array[Symbol]
     # @rbs values: LibraryValues
     # @rbs about: Array[Regexp] -- the texts to read, which many calls share
-    # @rbs tables: Set[Symbol] -- the constants that hold a list or a hash (tables)
+    # @rbs tables: Tables -- the constants that hold a list or a hash (tables)
     # @rbs injectors: Set[[String, Symbol]] -- the modules with a fold's name of their own (injectors)
     # @rbs above: Hash[String, ClassesAbove::Related?] -- the classes whose objects may have the private method of the name, nil for any
-    # : (String, Hash[String, Array[String]], Set[String], ?Array[Symbol], ?LibraryValues, ?Array[Regexp], ?Set[Symbol], ?Set[[String, Symbol]], ?Hash[String, ClassesAbove::Related?]) -> Hash[String, Array[passed]]
-    def self.in: (String, Hash[String, Array[String]], Set[String], ?Array[Symbol], ?LibraryValues, ?Array[Regexp], ?Set[Symbol], ?Set[[ String, Symbol ]], ?Hash[String, ClassesAbove::Related?]) -> Hash[String, Array[passed]]
+    # : (String, Hash[String, Array[String]], Set[String], ?Array[Symbol], ?LibraryValues, ?Array[Regexp], ?Tables, ?Set[[String, Symbol]], ?Hash[String, ClassesAbove::Related?]) -> Hash[String, Array[passed]]
+    def self.in: (String, Hash[String, Array[String]], Set[String], ?Array[Symbol], ?LibraryValues, ?Array[Regexp], ?Tables, ?Set[[ String, Symbol ]], ?Hash[String, ClassesAbove::Related?]) -> Hash[String, Array[passed]]
 
     # The names that the texts give to a send, or to one that has such a
     # name. Any text may call by one.
@@ -273,7 +273,7 @@ module Sigfactory
     # and `x.send(VIA[:rows].call)`. Each text of the libraries may write what
     # it holds, so no text shows which name that is. An element of a list or a
     # hash is what some text puts there, which LibraryValues follows as it
-    # does the constant itself.
+    # does the constant itself, where each text shows what it puts there.
     # @rbs by: Prism::Node
     # @rbs tables: Set[Symbol]
     # @rbs near: Set[Prism::Node?] -- the reads of the lists and hashes of the class around them
@@ -325,15 +325,53 @@ module Sigfactory
     # A send of an element of a constant.
     TAKEN: Regexp
 
-    # The constants, by their last names, of which some text sends an element
-    # and that each text that writes one gives a list or a hash. A name that
-    # is a class or a module somewhere is left out, since a class can answer
-    # `[]` with anything.
-    # @rbs texts: Enumerable[String]
-    # : (Enumerable[String]) -> Set[Symbol]
-    def self.tables: (Enumerable[String]) -> Set[Symbol]
+    # The constants, by their last names, of which some text sends an element.
+    # names are those that each text that writes one gives a list or a hash,
+    # and changed those that a text puts an element into that it does not
+    # show. A name that is a class or a module somewhere is in neither, since
+    # a class can answer `[]` with anything.
+    class Tables < Data
+      attr_reader names(): Set[Symbol]
 
-    # Whether a value is a list or a hash whatever the code in it gives.
+      attr_reader changed(): Set[Symbol]
+
+      def self.new: (Set[Symbol] names, Set[Symbol] changed) -> instance
+                  | (names: Set[Symbol], changed: Set[Symbol]) -> instance
+
+      def self.members: () -> [ :names, :changed ]
+
+      def members: () -> [ :names, :changed ]
+    end
+
+    NO_TABLES: Tables
+
+    # @rbs texts: Enumerable[String]
+    # : (Enumerable[String]) -> Tables
+    def self.tables: (Enumerable[String]) -> Tables
+
+    # Whether the text shows what a call puts into a list or a hash: a value
+    # that it writes out, or the name of a method of the class itself, as
+    # `instance_methods(false).each { |name| CACHE[name[1..]] = name }` does,
+    # which a send on self finds in that class.
+    # @rbs node: Prism::CallNode
+    # @rbs text: String
+    # : (Prism::CallNode, String) -> bool
+    def self.puts_shown?: (Prism::CallNode, String) -> bool
+
+    # Whether each block of the text that takes the local alone takes it from
+    # the methods that the class itself defines, and nothing else writes it.
+    # @rbs name: Symbol
+    # @rbs text: String
+    # : (Symbol, String) -> bool
+    def self.own_name?: (Symbol, String) -> bool
+
+    # Whether the text writes a value out, or the values in a list or a hash.
+    # A name with a value in it says what stands around the value.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.shown?: (Prism::Node) -> bool
+
+    # Whether a value is a list or a hash whose elements the text shows.
     # @rbs node: Prism::Node
     # : (Prism::Node) -> bool
     def self.table?: (Prism::Node) -> bool

@@ -75,7 +75,7 @@ class LibraryCallsTest < Minitest::Test
   def test_a_module_with_an_inject_of_its_own
     kit = "module Kit\n  module Logger\n    class << self\n      def inject(items) = items\n    end\n  end\nend\n"
     call = "def go = Kit::Logger.inject(Kit.pick)\n"
-    read = ->(*texts) { Sigfactory::LibraryCalls.in(call, { "load" => ["Page"] }, Set["Object"], *[Sigfactory::LibraryCalls::SENDS, Sigfactory::LibraryValues.none(["load"])], [//], Set.new, Sigfactory::LibraryCalls.injectors([call, *texts])).fetch("load", []) }
+    read = ->(*texts) { Sigfactory::LibraryCalls.in(call, { "load" => ["Page"] }, Set["Object"], *[Sigfactory::LibraryCalls::SENDS, Sigfactory::LibraryValues.none(["load"])], [//], Sigfactory::LibraryCalls::NO_TABLES, Sigfactory::LibraryCalls.injectors([call, *texts])).fetch("load", []) }
     assert_empty read.(kit)
     assert_empty read.("class Kit::Logger\n  def self.inject(items) = items\nend\n")
     assert_equal [[], [nil]], read.(), "no module of the name"
@@ -218,5 +218,29 @@ class LibraryCallsTest < Minitest::Test
       assert_equal ["./engines/box/lib/box.rb"], read.files.keys
       refute read.autoloaded?("./engines/box/lib/box.rb")
     end
+  end
+
+  # A name that a text puts into a list or a hash of a constant is shown where
+  # it is written out. One that code computes may be any.
+  def test_a_send_of_an_element_that_code_computes
+    read = lambda do |*texts|
+      calls = Sigfactory::LibraryCalls
+      calls.in("def go(rows) = x.send(TABLE[:pack], rows, :last)", { "load" => ["Page"] }, Set["Object"], calls::SENDS, Sigfactory::LibraryValues.none(["load"]), [//], calls.tables(["x.send(TABLE[:pack], rows, :last)", *texts])).fetch("load", [])
+    end
+    own = "TABLE = {}\n%sinstance_methods(false).each do |pim|\n  TABLE[pim[1..].to_sym] = pim\nend"
+    ["TABLE = { pack: :size }.freeze", "TABLE = { pack: [:size, 1, -> { pick }], add: \"on_\#{x}\" }", "TABLE = {}\nTABLE[pick] = :size", "TABLE = []\nTABLE << :size", format(own, ""), format(own, "private_")].each { assert_empty read.(_1), _1 }
+    any = [[nil, "last"]]
+    ["TABLE = { pack: [\"lo\", \"ad\"].join.to_sym }", "TABLE = { pack: [pick] }", "TABLE = { **ROWS }", "TABLE = { pack: NAME }", "TABLE = { pack: \"\#{x}\" }", "TABLE = [pick]", "TABLE = { pack: :size }\nOwner::TABLE[:add] = pick", "TABLE = {}\nTABLE.store(:pack, pick)", "TABLE = {}\nTABLE.merge!(rows)",
+     "TABLE = {}\nrows.each do |pim|\n  TABLE[:pack] = pim\nend", "#{format(own, "")}\nrows.each { |pim| TABLE[:pack] = pim }", format(own, "").sub("  TABLE", "  pim = pick\n  TABLE"), "TABLE = names.each_with_object({}) { |each, all| all[each] = each }"].each { assert_equal any, read.(_1), _1 }
+  end
+
+  # The class around a send has the constant, which another file adds to.
+  def test_a_table_of_the_class_that_another_text_adds_to
+    calls = Sigfactory::LibraryCalls
+    own = "class Owner\n  TABLE = { pack: :size }\n  def go(rows) = x.send(TABLE[:pack], rows)\nend"
+    read = ->(*texts) { calls.in(own, { "load" => ["Page"] }, Set["Object"], calls::SENDS, Sigfactory::LibraryValues.none(["load"]), [//], calls.tables([own, *texts])).fetch("load", []) }
+    assert_empty read.()
+    assert_empty read.("class Other\n  TABLE = pick\nend")
+    assert_equal [[nil]], read.("Owner::TABLE[:pack] = pick")
   end
 end
