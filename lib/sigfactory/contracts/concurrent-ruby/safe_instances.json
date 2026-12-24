@@ -1,0 +1,60 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "concurrent-ruby/safe_instances: Concurrent::Synchronization::SafeInitialization#new",
+      "premises": [
+        {
+          "gem": "concurrent-ruby",
+          "path": "lib/concurrent-ruby/concurrent/synchronization/safe_initialization.rb",
+          "key": "Concurrent::Synchronization::SafeInitialization#new@0",
+          "bodies": [
+            "d33d08b6f66140c4095dc95ea84c781d4267fddaab1b46c3f042a6d66a8ff464"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Concurrent::Synchronization::SafeInitialization",
+          "name": "new",
+          "gem": "concurrent-ruby",
+          "path": "lib/concurrent-ruby/concurrent/synchronization/safe_initialization.rb",
+          "shape": "(*untyped args)",
+          "type": "(*untyped args) ?{ (untyped) -> untyped } -> instance",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Concurrent::Synchronization::SafeInitialization#new"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no class that extends Concurrent::Synchronization::SafeInitialization inherits a new, other than Ruby's own, that gives an object of another class"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}
