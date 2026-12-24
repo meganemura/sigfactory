@@ -7,6 +7,7 @@ require_relative "../facts"
 require_relative "../registry"
 require_relative "shown_values"
 require_relative "../signatures"
+require_relative "../trees"
 
 module Sigfactory
   # The arguments whose type is only wider than what a call takes, so the
@@ -407,7 +408,7 @@ module Sigfactory
 
     # @rbs path: String
     #: (String) -> Prism::Node
-    def program(path) = @programs[path] ||= Prism.parse(@text.call(path) || "").value
+    def program(path) = @programs[path] ||= Trees.parse(@text.call(path) || "").value
 
     # @rbs node: Prism::Node
     #: (Prism::Node) -> [Integer, Integer]

@@ -180,7 +180,7 @@ module Sigfactory
           pending.each do |node|
             names << node.name if node.is_a?(Prism::DefNode)
             code = Outline.code(node)
-            pending << Prism.parse(code).value if code&.match?(/\bdef\b|\balias|define_/)
+            pending << Trees.parse(code).value if code&.match?(/\bdef\b|\balias|define_/)
             names << node.unescaped.to_sym if computed.include?(path) && (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && node.unescaped.valid_encoding?
             pending.concat(node.compact_child_nodes)
           end

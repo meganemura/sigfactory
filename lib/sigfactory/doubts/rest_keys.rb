@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "../next_values"
+require_relative "../trees"
 
 module Sigfactory
   # Pure: a Ruby text in, the defs that may give out a key of a `**rest`
@@ -36,7 +37,7 @@ module Sigfactory
     def self.scan(text)
       return NextValues::NONE unless text.include?("**")
 
-      result = Prism.parse(text)
+      result = Trees.parse(text)
       return NextValues::NONE unless result.success?
 
       found = {} #: Hash[Integer, [Prism::Node, Symbol, Integer]]

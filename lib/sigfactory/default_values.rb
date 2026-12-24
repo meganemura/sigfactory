@@ -7,6 +7,7 @@ require_relative "needs"
 require_relative "parameters"
 require_relative "results"
 require_relative "checker/templates"
+require_relative "trees"
 
 module Sigfactory
   # The type of the default of a parameter that is no literal, as in
@@ -88,7 +89,7 @@ module Sigfactory
     # @rbs text: String
     #: (String, String) -> Templates::Read?
     def page(path, text)
-      parsed = Prism.parse(text)
+      parsed = Trees.parse(text)
       return unless parsed.success?
 
       checked = "#{path.delete_suffix(".rb")}#{SUFFIX}"

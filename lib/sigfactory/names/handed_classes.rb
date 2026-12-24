@@ -3,6 +3,7 @@
 
 require "prism"
 require "set"
+require_relative "../trees"
 
 module Sigfactory
   # Which classes of the app a text gives away as a value, so that code which
@@ -81,7 +82,7 @@ module Sigfactory
       @found = {}
       @written = Set.new
       @unnamed = []
-      texts.each { |path, text| read(path, Prism.parse(text).value, Place.new(around: [], host: nil, itself: false)) if text.scrub.match?(/[A-Z]|\bself\b|class\b/) }
+      texts.each { |path, text| read(path, Trees.parse(text).value, Place.new(around: [], host: nil, itself: false)) if text.scrub.match?(/[A-Z]|\bself\b|class\b/) }
     end
 
     # The method, open where one of the classes whose `new` runs it is handed

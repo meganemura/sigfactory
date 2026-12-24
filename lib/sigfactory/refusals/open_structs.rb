@@ -4,6 +4,7 @@
 require "prism"
 require_relative "../closed_world"
 require_relative "../diagnosis"
+require_relative "../trees"
 
 module Sigfactory
   # Finds the refusals of the keywords of `OpenStruct.new(id: 1)`. Where the
@@ -53,7 +54,7 @@ module Sigfactory
       return false unless diagnostic.id == REFUSED
 
       text = @text.call(diagnostic.path) || ""
-      text.include?(NAME) && given?(Prism.parse(text).value, [diagnostic.line, diagnostic.column]) && !own?
+      text.include?(NAME) && given?(Trees.parse(text).value, [diagnostic.line, diagnostic.column]) && !own?
     end
 
     # Whether the diagnostic refuses to read or write what an OpenStruct
@@ -63,7 +64,7 @@ module Sigfactory
     def answered?(diagnostic)
       return false unless diagnostic.id == "Ruby::NoMethod" && diagnostic.message.match?(MISSING)
 
-      held?(Prism.parse(@text.call(diagnostic.path) || "").value, [diagnostic.line, diagnostic.column]) && !own?
+      held?(Trees.parse(@text.call(diagnostic.path) || "").value, [diagnostic.line, diagnostic.column]) && !own?
     end
 
     private
@@ -87,7 +88,7 @@ module Sigfactory
     def names
       @names ||= begin
         found = Set.new #: Set[String?]
-        waiting = @texts.call.values.select { _1.include?(NAME) || _1.include?(" = ") }.map { Prism.parse(_1).value } #: Array[Prism::Node]
+        waiting = @texts.call.values.select { _1.include?(NAME) || _1.include?(" = ") }.map { Trees.parse(_1).value } #: Array[Prism::Node]
         while (node = waiting.shift)
           waiting.concat(node.compact_child_nodes)
           next unless node.is_a?(Prism::CallNode)
@@ -141,7 +142,7 @@ module Sigfactory
 
       texts = @texts.call
       definitions = Redefined.definitions(texts)
-      @own = texts.any? { |_, text| text.include?(NAME) && writes?(Prism.parse(text).value) } || definitions.any? do |one|
+      @own = texts.any? { |_, text| text.include?(NAME) && writes?(Trees.parse(text).value) } || definitions.any? do |one|
         next !one.label.start_with?("prepend", "load of a computed path") if one.names.nil?
 
         (one.owners.nil? || one.owners.any? { _1.split("::").last == NAME }) && %w[new initialize].any? { |name| ClosedWorld.gives?(one, name) }

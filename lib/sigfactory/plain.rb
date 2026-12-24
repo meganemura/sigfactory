@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "trees"
 
 module Sigfactory
   # What a project with no Rails app says in its text, where sigfactory
@@ -37,7 +38,7 @@ module Sigfactory
       found = SWITCHES.to_h { [_1, false] }
       return found unless text
 
-      result = Prism.parse(text)
+      result = Trees.parse(text)
       raise Unreadable, "config/sigfactory.rb does not parse: #{result.errors.first&.message}" unless result.success?
 
       result.value.statements.body.each do |node|
@@ -64,7 +65,7 @@ module Sigfactory
     #: (String?) -> Hash[Symbol, bool]
     def self.written(text)
       found = {} #: Hash[Symbol, bool]
-      Prism.parse(text || "").value.statements.body.each do |node|
+      Trees.parse(text || "").value.statements.body.each do |node|
         next unless node.is_a?(Prism::CallNode) && node.name.end_with?("=") && Outline.written(node.receiver) == "Sigfactory"
 
         name = node.name.to_s.delete_suffix("=")
@@ -88,7 +89,7 @@ module Sigfactory
     def self.withdrawn(text)
       return [] unless text&.include?("does_not_hold")
 
-      result = Prism.parse(text)
+      result = Trees.parse(text)
       raise Unreadable, "config/sigfactory.rb does not parse: #{result.errors.first&.message}" unless result.success?
 
       result.value.statements.body.flat_map do |node| #$ [Integer, String]
@@ -118,7 +119,7 @@ module Sigfactory
       texts.each do |text|
         next unless text.include?("require")
 
-        result = Prism.parse(text)
+        result = Trees.parse(text)
         next unless result.success?
 
         required(result.value).each do |feature|

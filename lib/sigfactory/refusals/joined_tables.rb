@@ -5,6 +5,7 @@ require "prism"
 require_relative "../diagnosis"
 require_relative "../facts"
 require_relative "../signatures"
+require_relative "../trees"
 
 module Sigfactory
   # The columns of another table that a query names under the table:
@@ -71,7 +72,7 @@ module Sigfactory
       key = call.arguments.find(&:keyword) || call.arguments.lazy.flat_map(&:inside).find(&:keyword)
       return false unless model && key
 
-      program = @programs[diagnostic.path] ||= Prism.parse(@text.call(diagnostic.path) || "").value
+      program = @programs[diagnostic.path] ||= Trees.parse(@text.call(diagnostic.path) || "").value
       node = call_at(program, call.method, key.at) or return false
       (node.arguments&.arguments || []).all? { argument?(node, _1, model) }
     end

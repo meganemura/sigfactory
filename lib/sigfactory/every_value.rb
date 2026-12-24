@@ -537,7 +537,7 @@ module Sigfactory
     # @rbs local: Symbol
     #: (String, Symbol) -> bool
     def self.only_called?(code, local)
-      result = Prism.parse(code)
+      result = Trees.parse(code)
       result.success? && nodes(result.value).none? { bound?(_1) } && !kept?(result.value, Set[local], local, nil)
     end
 

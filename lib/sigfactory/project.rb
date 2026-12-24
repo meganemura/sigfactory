@@ -808,7 +808,7 @@ module Sigfactory
       return {} unless @raking
 
       checked_files.select { RakeFiles.file?(_1) }.filter_map do |path|
-        _, reason = RakeFiles.wrap(File.read(File.join(@root, path), encoding: "UTF-8"))
+        _, reason = RakeFiles.wrap(Inputs.text(File.join(@root, path)))
         [path, reason] if reason
       end.to_h
     end
@@ -818,7 +818,7 @@ module Sigfactory
     #: () -> Hash[String, String]
     def library_files_unwrapped
       @file_owners.filter_map do |path, owner|
-        _, reason = LibraryFiles.wrap(File.read(File.join(@root, path), encoding: "UTF-8"), owner)
+        _, reason = LibraryFiles.wrap(Inputs.text(File.join(@root, path)), owner)
         [path, reason] if reason
       end.to_h
     end
@@ -826,7 +826,7 @@ module Sigfactory
     # A file's text, or the one said in its place (saying_anew).
     # @rbs path: String
     #: (String) -> String
-    def own_text(path) = @said_anew.fetch(path) { @written_out[path] || File.read(File.join(@root, path), encoding: "UTF-8") }
+    def own_text(path) = @said_anew.fetch(path) { @written_out[path] || Inputs.text(File.join(@root, path)) }
 
     # The text with an element in place of each pick from a list written out,
     # and, in the rounds, a method with a type in place of each conversion of
@@ -1099,7 +1099,7 @@ module Sigfactory
     # disk now.
     #: () -> DeclaredOverloads
     def declared_overloads
-      (@overloads ||= DeclaredOverloads.new).read(library_texts.merge(signature_paths.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }))
+      (@overloads ||= DeclaredOverloads.new).read(library_texts.merge(signature_paths.to_h { [_1, Inputs.text(File.join(@root, _1))] }))
     end
 
     # The library signatures by their paths. Another Steepfile text may name
@@ -1215,7 +1215,7 @@ module Sigfactory
         # so a controller with no type is said once, at its name.
         next if diagnostic.id == UNTYPED_CALL && template.checked.start_with?(Templates::ROUTES)
 
-        source = File.read(File.join(@root, template.path), encoding: "UTF-8")
+        source = Inputs.text(File.join(@root, template.path))
         placed = in_template(diagnostic)
         case Templates.written(template, source, diagnostic.line, diagnostic.column, argument: ARGUMENT_DIAGNOSTICS.include?(diagnostic.id))
         when :handler then next
@@ -1637,14 +1637,14 @@ module Sigfactory
     # goes back to an older rbs would stop at a line sigfactory wrote.
     #: () -> String
     def written_steepfile
-      Steepfile.without_libraries(File.read(File.join(@root, "Steepfile"), encoding: "UTF-8"), @unshipped_libraries)
+      Steepfile.without_libraries(Inputs.text(File.join(@root, "Steepfile")), @unshipped_libraries)
     end
 
     # The libraries the targets name that neither rbs, a gem of the bundle,
     # a collection, nor a folder the Steepfile names has signatures for.
     #: () -> Array[String]
     def undeclared_libraries
-      targets = steep_of(File.read(File.join(@root, "Steepfile"), encoding: "UTF-8")).targets
+      targets = steep_of(Inputs.text(File.join(@root, "Steepfile"))).targets
       targets.flat_map { |target| undeclared_in(target.options) }.uniq.sort
     end
 

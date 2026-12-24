@@ -7,6 +7,7 @@ require_relative "collection_flow"
 require_relative "../ends/memo_ends"
 require_relative "../next_values"
 require_relative "../repeated_reads"
+require_relative "../trees"
 
 module Sigfactory
   # Pure: the app's Ruby texts and the calls the checker found in them in,
@@ -47,7 +48,7 @@ module Sigfactory
         next unless text.include?("=")
 
         places = [] #: Array[[Prism::Node, Array[Prism::DefNode]]]
-        tree = Prism.parse(text).value
+        tree = Trees.parse(text).value
         nodes = [tree] #: Array[Prism::Node]
         nodes.each { nodes.concat(_1.compact_child_nodes) }
         plain = own ? [] : nodes.filter_map { default(_1) } #: Array[Prism::Node]

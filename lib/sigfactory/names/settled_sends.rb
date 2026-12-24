@@ -10,6 +10,7 @@ require_relative "given_names"
 require_relative "../literal"
 require_relative "loaded_files"
 require_relative "../redefined"
+require_relative "../trees"
 
 module Sigfactory
   # The names that a call by a computed name can take, and the code that a
@@ -79,7 +80,7 @@ module Sigfactory
       texts.flat_map do |text|
         next [] unless text.match?(MAY)
 
-        uses(["", Prism.parse(text).value]).reject { _1.owner.empty? }.map(&:key)
+        uses(["", Trees.parse(text).value]).reject { _1.owner.empty? }.map(&:key)
       end.uniq.sort
     end
 
@@ -162,7 +163,7 @@ module Sigfactory
           code = filled[call] || literal(call) or return
           code.map do |text|
             codes << [path, text]
-            parsed = Prism.parse(text)
+            parsed = Trees.parse(text)
             return unless parsed.success? && !Redefined.binds?(parsed.value) && !handed_on?(parsed.value) && evals(parsed.value).empty?
 
             within(parsed.value) { |node| (changed[call] ||= Set.new) << (_ = node).name if WRITES.any? { node.is_a?(_1) } }

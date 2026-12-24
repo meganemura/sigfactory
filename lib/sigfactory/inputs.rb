@@ -67,6 +67,30 @@ module Sigfactory
     # sigfactory's own output is never an input.
     OUTPUT = "sig/sigfactory/" #: String
 
+    # The comment, on one of the first two lines, that names the encoding of
+    # a Ruby file.
+    ENCODING = /\A(?:#!.*\n)?[ \t]*#.*?coding[ \t]*[:=][ \t]*\K[\w.-]+/n #: Regexp
+
+    # The text of a file, in UTF-8. Ruby runs a file with other bytes in a
+    # comment, or behind __END__, and one that names another encoding, while
+    # a match against such a text raises, so one byte would end the whole
+    # run. A byte that stands for no character is written as U+FFFD, and
+    # each line stays where it is. A text in an encoding it names is
+    # written in UTF-8, name and all: there the second byte of a character
+    # can be a backslash, which would hide the end of a string.
+    # @rbs path: String
+    #: (String) -> String
+    def self.text(path)
+      text = File.read(path, encoding: "UTF-8")
+      return text if text.valid_encoding?
+
+      named = text.b[ENCODING]
+      found = Encoding.find(named) if named && Encoding.name_list.any? { _1.casecmp?(named) }
+      return text.scrub if found.nil? || found == Encoding::UTF_8 || !found.ascii_compatible? || !text.dup.force_encoding(found).valid_encoding?
+
+      text.b.sub(ENCODING, "utf-8").force_encoding(found).encode(Encoding::UTF_8, invalid: :replace, undef: :replace)
+    end
+
     # @rbs root: String
     # @rbs patterns: Array[String]
     # @rbs rendering: bool

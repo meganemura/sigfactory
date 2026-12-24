@@ -3,6 +3,7 @@
 
 require "prism"
 require "set"
+require_relative "../trees"
 
 module Sigfactory
   # Pure: a Ruby text in, the lines of the defs whose result may read a
@@ -287,7 +288,7 @@ module Sigfactory
       none = Found.new(defs: [], lines: Set.new, checks: [])
       return none unless text.include?("def")
 
-      result = Prism.parse(text)
+      result = Trees.parse(text)
       return none unless result.success?
 
       defs = [] #: Array[Integer]
@@ -354,7 +355,7 @@ def self.loose(text, places)
   none = Found.new(defs: [], lines: Set.new, checks: [])
   return none if places.empty?
 
-  result = Prism.parse(text)
+  result = Trees.parse(text)
   return none unless result.success?
 
   defs = [] #: Array[Integer]

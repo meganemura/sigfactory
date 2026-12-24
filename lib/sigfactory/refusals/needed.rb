@@ -4,6 +4,7 @@
 require "prism"
 require_relative "../diagnosis"
 require_relative "../interfaces"
+require_relative "../trees"
 
 module Sigfactory
   # Says what a method needs of the value it is given, where the checker
@@ -140,7 +141,7 @@ module Sigfactory
       return [] if text.nil?
 
       place = [diagnostic.line, diagnostic.column]
-      queue = [Prism.parse(text).value] #: Array[Prism::node]
+      queue = [Trees.parse(text).value] #: Array[Prism::node]
       found = [] #: Array[String]
       while (node = queue.pop)
         if node.is_a?(Prism::CallNode)

@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "../trees"
 
 module Sigfactory
   # Pure: a Ruby text in, the same text with the last statement of each
@@ -45,7 +46,7 @@ module Sigfactory
       unchanged = Rewritten.new(text: text, defs: [])
       return unchanged unless text.include?("def ")
 
-      result = Prism.parse(text)
+      result = Trees.parse(text)
       return unchanged unless result.success?
 
       bytes = text.b

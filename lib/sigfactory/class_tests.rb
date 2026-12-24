@@ -6,6 +6,7 @@ require "set"
 require_relative "association_writes"
 require_relative "next_values"
 require_relative "parameters"
+require_relative "trees"
 
 module Sigfactory
   # Pure: a Ruby text and the calls the checker found in it in, the defs that
@@ -96,7 +97,7 @@ module Sigfactory
     def scan(text, calls)
       return NextValues::NONE unless may?(text)
 
-      result = Prism.parse(text)
+      result = Trees.parse(text)
       return NextValues::NONE unless result.success?
 
       rows = {} #: Hash[[Integer, String], Array[Parameters::Call]]
@@ -126,7 +127,7 @@ module Sigfactory
     # Notes each constant a text writes with another constant.
     #: (String) -> void
     def constants(text)
-      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes = [Trees.parse(text).value] #: Array[Prism::Node]
       nodes.each do |node|
         nodes.concat(node.compact_child_nodes)
         next unless node.is_a?(Prism::ConstantWriteNode) || node.is_a?(Prism::ConstantOrWriteNode) || node.is_a?(Prism::ConstantPathWriteNode)

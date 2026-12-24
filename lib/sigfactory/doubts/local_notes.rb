@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "reassigned"
+require_relative "../trees"
 
 module Sigfactory
   # Pure: a Ruby text and the locals whose type the checker gets wrong in,
@@ -49,7 +50,7 @@ module Sigfactory
       found = {} #: Hash[Integer, Hash[Integer, [String, String]]]
       return found if wanted.empty?
 
-      result = Prism.parse(text)
+      result = Trees.parse(text)
       return found unless result.success?
 
       defs = Hash.new { |hash, key| hash[key] = [] } #: Hash[Integer, Array[Prism::DefNode]]

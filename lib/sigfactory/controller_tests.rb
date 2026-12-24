@@ -5,6 +5,7 @@ require "prism"
 require_relative "facts"
 require_relative "outline"
 require_relative "raises"
+require_relative "trees"
 
 module Sigfactory
   # Which tests below ActionController::TestCase answer the app's route
@@ -59,7 +60,7 @@ module Sigfactory
       texts.sort.each do |path, text|
         next unless path.start_with?(*FOLDERS) && text.match?(WORDS)
 
-        nodes = [[Prism.parse(text).value, false]] #: Array[[Prism::Node, bool]]
+        nodes = [[Trees.parse(text).value, false]] #: Array[[Prism::Node, bool]]
         nodes.each do |node, in_class|
           return "#{path}:#{node.location.start_line}" if moves?(node, in_class)
 
@@ -124,7 +125,7 @@ module Sigfactory
         named.each { |helper, modules| found[helper] ||= path if modules.any? { _1.empty? || text.match?(/\b#{Regexp.escape(_1)}\b/) } }
         next unless text.match?(/_path|_url|\#\{/)
 
-        Outline.spelled_names(Prism.parse(text).value, helpers).each { found[_1] ||= path }
+        Outline.spelled_names(Trees.parse(text).value, helpers).each { found[_1] ||= path }
       end
       found
     end
@@ -140,7 +141,7 @@ module Sigfactory
       texts.sort.each do |path, text|
         next unless text.match?(/_path|_url/)
 
-        nodes = [[Prism.parse(text).value, true]] #: Array[[Prism::Node, bool]]
+        nodes = [[Trees.parse(text).value, true]] #: Array[[Prism::Node, bool]]
         nodes.each do |node, plain|
           found[node.name.to_s] ||= path if node.is_a?(Prism::DefNode) && !plain && helpers.include?(node.name.to_s)
           body = plain && (BODIES.include?(node.class) || (node.is_a?(Prism::SingletonClassNode) && node.expression.is_a?(Prism::SelfNode)))

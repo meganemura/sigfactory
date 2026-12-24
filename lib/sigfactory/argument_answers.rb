@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "results"
+require_relative "trees"
 
 module Sigfactory
   # Pure: a Ruby text in, the defs whose whole body is a chain of calls on
@@ -80,7 +81,7 @@ module Sigfactory
       # A refinement may answer any name in the file that uses it.
       return [] if !text.include?("def ") || text.match?(/\busing\b/)
 
-      parsed = Prism.parse(text)
+      parsed = Trees.parse(text)
       return [] unless parsed.success?
 
       found = [] #: Array[Found]

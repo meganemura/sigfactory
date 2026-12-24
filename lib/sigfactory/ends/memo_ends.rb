@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "../next_values"
+require_relative "../trees"
 
 module Sigfactory
   # Pure: a Ruby text in, the defs whose body ends with a memo of an
@@ -40,7 +41,7 @@ module Sigfactory
     def self.scan(text)
       found = [] #: Array[Found]
       defs = [] #: Array[[Integer, String]]
-      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes = [Trees.parse(text).value] #: Array[Prism::Node]
       nodes.each do |node|
         nodes.concat(node.compact_child_nodes)
         next unless node.is_a?(Prism::DefNode)
@@ -64,7 +65,7 @@ module Sigfactory
     def self.used(text)
       return NextValues::NONE unless text.match?(/\|\|=|&&=/)
 
-      tree = Prism.parse(text).value
+      tree = Trees.parse(text).value
       places = [] #: Array[[Prism::Node, Array[Prism::DefNode]]]
       read(tree, false, [], places) { |node| WRITES.any? { node.is_a?(_1) } }
       return NextValues::NONE if places.empty?

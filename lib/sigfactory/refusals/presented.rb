@@ -4,6 +4,7 @@
 require "prism"
 require_relative "../diagnosis"
 require_relative "../query_names"
+require_relative "../trees"
 
 module Sigfactory
   # What a refused `present x, with: Entity` in a Grape API means. The
@@ -83,7 +84,7 @@ module Sigfactory
     # @rbs text: String
     #: (String) -> Hash[[Integer, Integer], Present]
     def self.calls(text)
-      parsed = Prism.parse(text)
+      parsed = Trees.parse(text)
       found = {} #: Hash[[Integer, Integer], Present]
       nesting = [] #: Array[String]
       within = [] #: Array[[Prism::Node, Array[String]]]

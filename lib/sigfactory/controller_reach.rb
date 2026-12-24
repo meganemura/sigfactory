@@ -3,6 +3,7 @@
 
 require "prism"
 require "set"
+require_relative "trees"
 
 module Sigfactory
   # Pure: the app's texts in; whether what a call stands on may be a
@@ -164,7 +165,7 @@ module Sigfactory
       @strange = Set.new
       @path = ""
       @tested = false
-      trees = texts.transform_values { Prism.parse(_1).value }
+      trees = texts.transform_values { Trees.parse(_1).value }
       nodes = trees.transform_values { all(_1) }
       @nodes = nodes.values.flatten
       @defs = defs_of(@nodes).group_by { _1.name.to_s }
@@ -835,7 +836,7 @@ module Sigfactory
       text = code.is_a?(Prism::StringNode) ? code.unescaped : filled(code)
       return @leaks << ANY if text.nil?
 
-      code = Prism.parse(text).value
+      code = Trees.parse(text).value
       @leaks << ANY if all(code).any? { renames?(_1) }
       read(code, own ? scope : scope.with(owner: ANY, object: true), true)
     end

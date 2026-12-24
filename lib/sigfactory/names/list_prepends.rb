@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "../closed_world"
+require_relative "../trees"
 
 module Sigfactory
   # Tells Array#prepend and String#prepend from Module#prepend, which has the
@@ -103,7 +104,7 @@ module Sigfactory
     # @rbs text: String
     #: (String, String) -> String
     def plain_text(path, text)
-      program = Prism.parse(text).value
+      program = Trees.parse(text).value
       found = [] #: Array[Prism::CallNode]
       stay = Set.new #: Set[Integer]
       nodes = [[program, program]] #: Array[[Prism::Node, Prism::Node]]

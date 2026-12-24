@@ -58,7 +58,7 @@ module Sigfactory
       method = owner.instance_method(CONFIGURE) #: untyped
       until method.nil? || written_by_rails?(method)
         file, line = method.source_location
-        reason = file && File.file?(file) ? ConnectionSetup.reason(File.read(file, encoding: "UTF-8"), line, CONFIGURE) : "its text is in no file"
+        reason = file && File.file?(file) ? ConnectionSetup.reason(Inputs.text(file), line, CONFIGURE) : "its text is in no file"
         return "#{CONFIGURE}#{" at #{File.basename(file)}:#{line}" if file}, and #{reason}" if reason
 
         name = ConnectionSetup::BLOCK.find { !ruby?(owner, _1) }

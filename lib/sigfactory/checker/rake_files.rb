@@ -3,6 +3,7 @@
 
 require "prism"
 require_relative "../diagnosis"
+require_relative "../trees"
 
 module Sigfactory
   # The app's Rake files, as the checker reads them. Rake loads a Rakefile
@@ -76,7 +77,7 @@ module Sigfactory
     # @rbs main: String
     #: (String, ?String) -> [String?, String?]
     def self.wrap(text, main = MAIN)
-      result = Prism.parse(text)
+      result = Trees.parse(text)
       return [nil, "it does not parse"] unless result.success?
       return [nil, "it has data after __END__"] if result.data_loc
 

@@ -5,6 +5,7 @@ require "prism"
 require "set"
 require_relative "../diagnosis"
 require_relative "../specs"
+require_relative "../trees"
 
 module Sigfactory
   # The names that a block of a test reads and that only the object it runs on
@@ -101,7 +102,7 @@ module Sigfactory
     # @rbs name: String
     #: (Diagnostic, String) -> Array[Prism::Node]?
     def way(diagnostic, name)
-      program = @trees[diagnostic.path] ||= Prism.parse(@text.call(diagnostic.path) || "").value
+      program = @trees[diagnostic.path] ||= Trees.parse(@text.call(diagnostic.path) || "").value
       down(program) do |node|
         place = node.location
         node.is_a?(Prism::CallNode) && node.receiver.nil? && node.name.to_s == name && place.start_line == diagnostic.line && place.start_character_column == diagnostic.column

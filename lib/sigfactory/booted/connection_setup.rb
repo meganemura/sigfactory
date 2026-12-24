@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "../trees"
 
 module Sigfactory
   # Whether the text of an app's configure_connection shows that it gives
@@ -65,7 +66,7 @@ module Sigfactory
     # where it is.
     #: (String, Integer, Symbol) -> String?
     def self.reason(text, line, name)
-      parsed = Prism.parse(text)
+      parsed = Trees.parse(text)
       return "its file does not parse" unless parsed.success?
 
       defs = [] #: Array[Prism::DefNode]

@@ -10,6 +10,7 @@ require_relative "rails/job_records"
 require_relative "parameters"
 require_relative "redefined"
 require_relative "results"
+require_relative "trees"
 
 module Sigfactory
   # The parameters of a job's `perform` and of a mailer's action, from every
@@ -1095,7 +1096,7 @@ module Sigfactory
     #: (String, String) -> Text
     def scan(path, text)
       found = Text.new(sites: {}, handed: [], uses: [], quiet: [], helped: [], stubbed: [], strings: [], codes: [], performs: [], opened: [], held: [], mixed: [], added: [], module_defs: [], loose: [], aimed: [], lent: [], built: Set.new, kept: [], passed: Set.new, valued: [], made: [], defines: Set.new, reruns: [])
-      tree = Prism.parse(text).value
+      tree = Trees.parse(text).value
       return found if schema?(tree)
 
       walk(tree, nil, Frame.new(nesting: [], kind: "top", me: false, body: true, block: false, own: false, late: false, fresh: false, setup: nil, jobs: [], call: nil, to: nil, scopes: []), path, text.include?("and_wrap_original"), found)
@@ -1481,7 +1482,7 @@ module Sigfactory
         text = texts.fetch(path)
         next unless text.include?("require")
 
-        required(Prism.parse(text).value).each do |how, name|
+        required(Trees.parse(text).value).each do |how, name|
           file = how == :require ? "lib/#{name}" : File.join(File.dirname(path), name)
           file = Pathname.new(file).cleanpath.to_s.delete_suffix(".rb") + ".rb"
           left << file if texts.key?(file) && found.add?(file)

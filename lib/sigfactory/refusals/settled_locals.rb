@@ -5,6 +5,7 @@ require "prism"
 require "set"
 require_relative "../diagnosis"
 require_relative "test_nils"
+require_relative "../trees"
 
 module Sigfactory
   # The refusals that take a value for nil where the lines above say it is
@@ -75,7 +76,7 @@ module Sigfactory
       return false unless [NIL, READER].any? { _1.match?(diagnostic.message) }
 
       text = @text.call(diagnostic.path) or return false
-      program = @trees[diagnostic.path] ||= Prism.parse(text).value
+      program = @trees[diagnostic.path] ||= Trees.parse(text).value
       way = way(program, diagnostic) or return false
 
       read = way.last

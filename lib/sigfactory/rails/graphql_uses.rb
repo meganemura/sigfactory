@@ -6,6 +6,7 @@ require_relative "../closed_world"
 require_relative "../binding_uses"
 require_relative "form_writes"
 require_relative "../outline"
+require_relative "../trees"
 
 module Sigfactory
   # Finds where the app's code may hand a GraphQL resolver or an input
@@ -158,7 +159,7 @@ module Sigfactory
     #: (String, String, Known) -> void
     def initialize(path, text, known)
       @path = path
-      @tree = Prism.parse(text).value
+      @tree = Trees.parse(text).value
       @known = known
       @late = known.writes.ran.include?(path) ? ClosedWorld.skipped(text, known.writes.boot) : [0..text.bytesize]
       @found = {}

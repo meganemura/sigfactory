@@ -4,6 +4,7 @@
 require "prism"
 require_relative "../diagnosis"
 require_relative "../checker/implements"
+require_relative "../trees"
 
 module Sigfactory
   # The refusals in the block of a class that gets no name, and on a value
@@ -80,7 +81,7 @@ module Sigfactory
       @refused = refused
       @gone = []
       @noted = []
-      program = Prism.parse(text).value
+      program = Trees.parse(text).value
       ways = {} #: Hash[[Integer, Integer], Array[Prism::Node]]
       ways_to(program, [], refused.to_set { [_1.line, _1.column] }, ways)
       refused.each { |row| (way = ways[[row.line, row.column]]) && judge(row, way) }
@@ -95,7 +96,7 @@ module Sigfactory
       # `with_ends` moves no line and no column of a block.
       text = Implements.ended(@text, made.values.flat_map { Implements.own_defs(_1.block.body) }.select(&:equal_loc))
       notes = {} #: Hash[Integer, String]
-      each(Prism.parse(text).value) do |node|
+      each(Trees.parse(text).value) do |node|
         next unless node.is_a?(Prism::BlockNode)
 
         one = made.values.find { _1.block.opening_loc.start_line == node.opening_loc.start_line && _1.block.opening_loc.start_column == node.opening_loc.start_column } or next

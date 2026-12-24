@@ -5,6 +5,7 @@ require "prism"
 require "set"
 require_relative "../diagnosis"
 require_relative "../parameters"
+require_relative "../trees"
 
 module Sigfactory
   # Finds the refusals of a nil that `rand(1..6)` cannot give. The signature
@@ -43,7 +44,7 @@ module Sigfactory
     def self.replaced?(text)
       return false unless text.match?(/\brand\b/)
 
-      waiting = [Prism.parse(text).value] #: Array[Prism::Node]
+      waiting = [Trees.parse(text).value] #: Array[Prism::Node]
       while (node = waiting.shift)
         case node
         when Prism::DefNode then return true if node.name == :rand
@@ -74,7 +75,7 @@ module Sigfactory
     #: (String, Array[Parameters::Call]) -> void
     def initialize(text, calls)
       @text = text
-      @program = Prism.parse(text).value
+      @program = Trees.parse(text).value
       # A call has no column, so every `rand` of a line must agree.
       @reached = calls.select { _1.name == "rand" }.group_by(&:line).transform_values { |rows| rows.flat_map(&:reached).uniq }
     end

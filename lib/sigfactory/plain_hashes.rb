@@ -5,6 +5,7 @@ require "prism"
 require "set"
 require_relative "library_objects"
 require_relative "closed_world"
+require_relative "trees"
 
 module Sigfactory
   # The reads of a hash that ask the key for `hash` and `eql?` alone, which
@@ -85,7 +86,7 @@ module Sigfactory
         text.b.scan(/\b(?:class|module)\s+(?:::)?(?:[A-Z]\w*::)*([A-Z]\w*)/n) { |name,| @owners << name.to_s }
         next unless text.b.match?(/\b[A-Z]\w*\s*(?:\|\||&&)?=|,\s*(?:\w+::)*[A-Z]\w*\s*(?:,|=)/n)
 
-        parsed = Prism.parse(text)
+        parsed = Trees.parse(text)
         next unless parsed.success?
 
         writes(parsed.value).each { |name, value| (written[name] ||= []) << value }
@@ -153,7 +154,7 @@ module Sigfactory
       texts.each_value do |text|
         next unless text.dup.force_encoding(Encoding::UTF_8).scrub.match?(spelled)
 
-        queue = [[Prism.parse(text).value]] #: Array[Array[Prism::node]]
+        queue = [[Trees.parse(text).value]] #: Array[Array[Prism::node]]
         while (path = queue.pop)
           node = path.fetch(-1)
           if node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
@@ -220,7 +221,7 @@ module Sigfactory
       texts.each_value do |text|
         next unless text.b.match?(/@|\b(?:class|include|prepend|extend|attr\w*|binding|\w*eval|instance_va\w+)\b/n)
 
-        parsed = Prism.parse(text)
+        parsed = Trees.parse(text)
         next trees << parsed.value if parsed.success?
 
         # A text that Prism does not read may write each name it holds.

@@ -3,6 +3,7 @@
 
 require "prism"
 require "set"
+require_relative "trees"
 
 module Sigfactory
   # The writes of an instance variable whose name a method computes from the
@@ -69,7 +70,7 @@ module Sigfactory
     def self.writes(text)
       return [] unless text.include?("instance_variable_set") && text.include?("class")
 
-      result = Prism.parse(text)
+      result = Trees.parse(text)
       result.success? ? below(result.value, []) : []
     end
 
@@ -110,7 +111,7 @@ module Sigfactory
       found = Set.new #: Set[String]
       return found unless text.match?(/\b[A-Z]\w*\s*(?:,|\)|(?:\|\||&&)?=(?![=~]))|const_set|stub_const/)
 
-      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes = [Trees.parse(text).value] #: Array[Prism::Node]
       nodes.each do |node|
         nodes.concat(node.compact_child_nodes)
         case node
@@ -164,7 +165,7 @@ module Sigfactory
       # A class that a text opens, or a constant that it names, by what may be
       # one of the hosts.
       host = ->(node) { hosts.include?(node.name.to_s) || aliases.include?(node.name.to_s) || aliases.include?(ANY) } #: ^(untyped) -> bool
-      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes = [Trees.parse(text).value] #: Array[Prism::Node]
       nodes.any? do |node|
         nodes.concat(node.compact_child_nodes)
         case node
@@ -214,7 +215,7 @@ module Sigfactory
     def self.inflects?(text, booted:)
       return false unless RULES.any? { text.include?(_1) }
 
-      tree = Prism.parse(text).value
+      tree = Trees.parse(text).value
       return named_rules?([tree]) unless booted && tree.is_a?(Prism::ProgramNode)
 
       tree.statements.body.any? do |statement|

@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "../trees"
 
 module Sigfactory
   # Pure: a Ruby text in, the defs whose every way through the body ends in
@@ -41,7 +42,7 @@ module Sigfactory
     #: (String) -> Hash[Integer, Array[Array[String]]]
     def self.of(text)
       defs = [] #: Array[Prism::DefNode]
-      queue = [Prism.parse(text).value] #: Array[Prism::Node]
+      queue = [Trees.parse(text).value] #: Array[Prism::Node]
       while (node = queue.shift)
         queue.concat(node.compact_child_nodes)
         defs << node if node.is_a?(Prism::DefNode)
@@ -64,7 +65,7 @@ module Sigfactory
       return [] unless RAISES.any? { text.include?(_1) }
 
       found = [] #: Array[[Integer, Integer]]
-      queue = [Prism.parse(text).value] #: Array[Prism::Node]
+      queue = [Trees.parse(text).value] #: Array[Prism::Node]
       while (node = queue.shift)
         queue.concat(node.compact_child_nodes)
         next unless node.is_a?(Prism::DefNode) && !held?(node) && ends(node.body).include?([])

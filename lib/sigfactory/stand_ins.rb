@@ -5,6 +5,7 @@ require "prism"
 require "set"
 require_relative "closed_world"
 require_relative "names/given_names"
+require_relative "trees"
 
 module Sigfactory
   # Pure: the texts of an app and the classes whose objects answer `is_a?`
@@ -49,7 +50,7 @@ module Sigfactory
     # @rbs quiet: Set[String]
     #: (String, Set[String]) -> Set[String]
     def self.names(text, quiet)
-      parsed = Prism.parse(text)
+      parsed = Trees.parse(text)
       return text.scrub.scan(CONSTANT).to_set(&:to_s) unless parsed.success?
 
       found = Set.new #: Set[String]
@@ -108,7 +109,7 @@ module Sigfactory
       texts.each_value do |text|
         next unless text.match?(/\bmodule\b|\b[A-Z]\w*\s*(?:\|\|)?=/)
 
-        nodes = [[Prism.parse(text).value, true]] #: Array[[Prism::Node, bool]]
+        nodes = [[Trees.parse(text).value, true]] #: Array[[Prism::Node, bool]]
         nodes.each do |node, top|
           case node
           when Prism::ModuleNode then (top && node.constant_path.is_a?(Prism::ConstantReadNode) && keeps_self?(node.body) ? quiet : loud) << node.name.to_s
