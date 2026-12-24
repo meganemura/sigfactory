@@ -1,0 +1,41 @@
+# Generated from lib/sigfactory/names/builder_keys.rb with RBS::Inline
+
+module Sigfactory
+  # The keys that a text writes with Jbuilder, as `title` and `users` in
+  # `json.title book.title` and `json.users(users) { |user| ... }`. Jbuilder
+  # has no method of such a name: its method_missing takes every one for a
+  # key, so no signature can list them in advance.
+  #
+  # It follows the builder by its name: `json`, and the parameter of a block
+  # that a call on the builder, or on Jbuilder itself, gives it. A builder
+  # under another name is missed, which leaves its keys undeclared and
+  # changes no type.
+  #
+  # It is pure: a Ruby text in, the names out. It knows Prism and nothing of
+  # Rails, Steep, or files.
+  module BuilderKeys
+    # What Jbuilder's handler, and every example of its own, names a builder.
+    BUILDER: Symbol
+
+    CLASSES: Regexp
+
+    # `call` is Jbuilder's own. A name that BasicObject has, or that starts as the methods
+    # Jbuilder keeps to itself do, is no key.
+    KEY: Regexp
+
+    # @rbs text: String
+    # : (String) -> Array[String]
+    def self.of: (String) -> Array[String]
+
+    # @rbs node: Prism::Node
+    # @rbs builders: Array[Symbol]
+    # @rbs found: Array[String]
+    # : (Prism::Node, Array[Symbol], Array[String]) -> void
+    def self.read: (Prism::Node, Array[Symbol], Array[String]) -> void
+
+    # @rbs node: Prism::Node
+    # @rbs builders: Array[Symbol]
+    # : (Prism::Node, Array[Symbol]) -> bool
+    def self.builder?: (Prism::Node, Array[Symbol]) -> bool
+  end
+end

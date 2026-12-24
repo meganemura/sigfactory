@@ -19,6 +19,7 @@ require_relative "false_signatures"
 require_relative "init"
 require_relative "association_writes"
 require_relative "block_answers"
+require_relative "names/builder_keys"
 require_relative "block_types"
 require_relative "interfaces"
 require_relative "rails/late_changes"
@@ -803,6 +804,7 @@ module Sigfactory
       local = SpecConstants.new if facts.reads_tests?
       names = [] #: Array[String]
       tags = [] #: Array[String]
+      keys = facts.templates.filter_map(&:code).flat_map { BuilderKeys.of(_1) }
       rows = {} #: Hash[String, Array[Hash[String, String]]]
       checked.sort.each do |path|
         next unless local || Project.ruby?(path)
@@ -812,6 +814,7 @@ module Sigfactory
 
         names.concat(Outline.matchers(text))
         tags.concat(Outline.tags(text))
+        keys.concat(BuilderKeys.of(text))
         Outline.environment_questions(text).each { (rows["environment_questions"] ||= []) << { "accessor" => _1 } }
         Outline.custom_matchers(text).each do |source, name, line|
           entry = name ? { "accessor" => name } : { "place" => "#{path}:#{line}" }
@@ -822,6 +825,7 @@ module Sigfactory
       rows["text_questions"] = questions.map { { "accessor" => _1 } } unless questions.empty?
       tags = tags.uniq.sort.reject { before.read_from == "text" || any_object_answers?(before, _1) }
       rows["custom_tags"] = tags.map { { "accessor" => _1 } } unless tags.empty?
+      rows["builder_keys"] = keys.uniq.sort.map { { "accessor" => _1 } } unless keys.empty?
       rows["predicate_matchers"] = names.uniq.sort.map { { "accessor" => _1 } } unless names.empty?
       if local
         names_to_add = local.names.reject { declared.declared?(_1) || facts.namespace(_1) || facts.untyped_constants.include?(_1) }

@@ -359,7 +359,7 @@ def self.check_scripts = @check_scripts
       # of it would refuse every call that works. Its namespaces still get
       # skeletons, so RBS can spell the constant's name.
       resolved = declared ? named_in_templates.filter_map { reader.resolve(_1, []) }.uniq : [] #: Array[String]
-      answering, typed = resolved.partition { answers_any?(_1) }
+      answering, typed = resolved.partition { !NAMED_CALLS.include?(_1) && answers_any?(_1) }
       # That holds where a Ruby file names the class too, as an initializer
       # does to mix a module into JbuilderTemplate.
       # So is a name that means another constant until a library drops it.
@@ -5739,8 +5739,9 @@ def self.check_scripts = @check_scripts
     # registered format, and its method_missing raises for any other name.
     # The tag builder has a method for each HTML element, and any other name
     # the app calls on `tag` is declared from its text (Outline.tags); a
-    # refusal of one more is left out (AnsweringClasses).
-    NAMED_CALLS = %w[ActionController::MimeResponds::Collector ActionView::Helpers::TagHelper::TagBuilder].freeze #: Array[String]
+    # refusal of one more is left out (AnsweringClasses). The keys a text
+    # writes with Jbuilder are declared the same way (BuilderKeys).
+    NAMED_CALLS = %w[ActionController::MimeResponds::Collector ActionView::Helpers::TagHelper::TagBuilder JbuilderTemplate].freeze #: Array[String]
 
     # Whether the class or module of the name answers a call it does not
     # define, through a method_missing of its own on either side. A
