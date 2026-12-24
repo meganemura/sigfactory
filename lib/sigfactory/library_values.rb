@@ -200,7 +200,7 @@ module Sigfactory
         # A pattern binds parts of the value: `NAMES => [name]`.
         when Prism::MatchRequiredNode, Prism::MatchPredicateNode then bound(node.pattern).map { [_1, [node.value]] }
         when Prism::CaseMatchNode then node.conditions.flat_map { bound(_1) }.map { [_1, [node.predicate].compact] }
-        when Prism::AliasGlobalVariableNode then [[(_ = node.new_name).name, [node.old_name]]]
+        when Prism::AliasGlobalVariableNode then [[(_ = node.new_name).name, [node.old_name]], [(_ = node.old_name).name, [node.new_name]]]
         when Prism::MultiWriteNode then [*node.lefts, *node.rest, *node.rights].flat_map { targets(_1) }.map { [_1, [node.value]] }
         else
           return [] unless node.respond_to?(:value) && (value = (_ = node).value).is_a?(Prism::Node)

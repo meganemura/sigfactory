@@ -1,0 +1,6 @@
+- `with_lock` on a record has the type of its block's value or nil, as `transaction` has.
+- `compact`, `slice`, and `except` of a controller's parameters give `ActionController::Parameters`, and so does a method that ends with one of them after `permit`. `merge` has its type on Rails 8.2 too.
+- A method of a controller that ends with `params.fetch(:key, {}).permit(...)` gives `ActionController::Parameters`, as one with `require` does. Neither has a type where the app defines a `permit` of its own.
+- `ActionText::ContentHelper.sanitizer` has the classes that Action Text can put there: the safe list sanitizers of HTML 4 and HTML 5.
+- A class made in place with `Class.new.include(M)` no longer takes the types away from the methods of classes that it does not stand below.
+- A module mixed into an object whose class the code does not show no longer takes the types away from the own methods (`def self.name`) of a module.

@@ -78,7 +78,8 @@ module Sigfactory
     # their block gives.
     TESTS: Array[Symbol]
 
-    # Whose method such a call reached.
+    # Whose method such a call reached. The classes of a model's queries bear
+    # its name, and declare what Active Record's own answer.
     TESTED: Regexp
 
     # : () -> void
@@ -121,6 +122,15 @@ module Sigfactory
     # @rbs changing: ^(Parameters::Call) -> bool -- whether a call may put another element in its receiver, or in what it is given
     # : (Hash[[String, Integer], Held], Hash[String, String], Array[Reassigned::LocalWrite], Array[Parameters::Call], Hash[[String, String], Array[String]], ^(Parameters::Call) -> bool) -> bool
     def read: (Hash[[ String, Integer ], Held], Hash[String, String], Array[Reassigned::LocalWrite], Array[Parameters::Call], Hash[[ String, String ], Array[String]], ^(Parameters::Call) -> bool) -> bool
+
+    # The notes without the ones on a line that another note of the same round
+    # takes (LocalNotes): the checker reads one annotation to a line, and two
+    # leave the whole file unread. read finds the other note in the text then,
+    # and lets no def with one stand.
+    # @rbs lines: Hash[String, Hash[Integer, [String, String]]]
+    # @rbs others: Hash[String, Hash[Integer, [String, String]]]
+    # : (Hash[String, Hash[Integer, [String, String]]], Hash[String, Hash[Integer, [String, String]]]) -> Hash[String, Hash[Integer, [String, String]]]
+    def self.beside: (Hash[String, Hash[Integer, [ String, String ]]], Hash[String, Hash[Integer, [ String, String ]]]) -> Hash[String, Hash[Integer, [ String, String ]]]
 
     # Where a note of a local can go in a def: at the end of a statement of
     # its own body, or of the line that opens it, with no comment there.

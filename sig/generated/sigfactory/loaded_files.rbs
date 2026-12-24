@@ -17,6 +17,39 @@ module Sigfactory
     # : (String) -> bool
     def self.code?: (String) -> bool
 
+    # The files that tell people what to run and run nothing themselves.
+    PAGES: Array[String]
+
+    # A program that runs Ruby it is given on its command line.
+    GIVEN: Regexp
+
+    # The code of a job that a scheduler runs from a list of them, as Solid
+    # Queue does with config/recurring.yml.
+    COMMAND: Regexp
+
+    SCHEDULE: Regexp
+
+    # The Ruby that a file which is none hands to a program on a command
+    # line, as a Procfile, a Makefile, and a workflow do, or to a scheduler:
+    # each piece on its own line, without the quotes around it, and nothing
+    # else of the text but its lines. nil where it hands on none.
+    # @rbs path: String
+    # @rbs text: String
+    # : (String, String) -> String?
+    def self.commands: (String, String) -> String?
+
+    # What stands after a program's name: a quoted word, over lines, a
+    # heredoc, or else the rest of the line, and how much of the text that
+    # is. What follows the quoted word on its line may hold names the code
+    # is given, so it stays as a comment.
+    # : (String) -> [String, Integer]
+    def self.argument: (String) -> [ String, Integer ]
+
+    # The value of a key in YAML, and how much of the text it is: its line,
+    # and those below that stand deeper than the key.
+    # : (String, Integer) -> [String, Integer]
+    def self.value: (String, Integer) -> [ String, Integer ]
+
     # Whether a text is a script of another language, as its first line says.
     # It says what it runs in its own words alone.
     # @rbs text: String

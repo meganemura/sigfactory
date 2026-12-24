@@ -239,6 +239,49 @@ module Sigfactory
       end
     end
 
+    # A type that is a list, a hash, a set, a tuple, or a record whose
+    # elements have a type, and one that holds another.
+    LISTED = /(?<!\w)(?:Array|Hash|Set)\[(?!untyped(?:, untyped)*\])|(?<!\w)(?:\[(?!\])|\{ )/ #: Regexp
+    LISTS = /[\[{].*(?:#{LISTED})/ #: Regexp
+
+    # The methods whose type in some text gives a collection, by name, each
+    # with whether that one may hold another, and by their full names, as the
+    # checker writes what a call reached. A name that says nothing of its
+    # elements, as an alias and a class below Array do, counts as one of both.
+    # @rbs texts: Array[String]
+    #: (Array[String]) -> [Hash[Symbol, bool], Set[String]]
+    def self.listing(texts)
+      names = {} #: Hash[Symbol, bool]
+      full = Set.new #: Set[String]
+      queue = texts.flat_map { |text| parse(RBS::Buffer.new(name: Pathname("signatures"), content: text)).last.map { ["", _1] } } #: Array[[String, untyped]]
+      members = [] #: Array[[String, untyped]]
+      below = Set.new(%w[Array Hash Set]) #: Set[String]
+      aliases = Set.new #: Set[String]
+      above = [] #: Array[[String, String]]
+      queue.each do |owner, row|
+        case row
+        when RBS::AST::Declarations::Class, RBS::AST::Declarations::Module, RBS::AST::Declarations::Interface
+          name = row.name.absolute? ? row.name.to_s : "#{owner}::#{row.name}"
+          row.members.each { queue << [name, _1] }
+          above << [row.name.name.to_s, row.super_class.name.name.to_s] if row.is_a?(RBS::AST::Declarations::Class) && row.super_class
+        when RBS::AST::Declarations::TypeAlias then aliases << row.name.name.to_s
+        when RBS::AST::Members::MethodDefinition, RBS::AST::Members::AttrReader, RBS::AST::Members::AttrAccessor then members << [owner, row]
+        end
+      end
+      nil while above.reject! { |name, over| below.include?(over) && below.add(name) }
+      unsaid = /(?<!\w)(?:#{Regexp.union([*(below - %w[Array Hash Set]), *aliases].sort)})(?!\w)/
+      members.each do |owner, row|
+        given = row.is_a?(RBS::AST::Members::MethodDefinition) ? row.overloads.map { _1.method_type.type.return_type.to_s } : [row.type.to_s]
+        hidden = given.any? { _1.match?(unsaid) }
+        next unless hidden || given.any? { _1.match?(LISTED) }
+
+        names[row.name] = names.fetch(row.name, false) || hidden || given.any? { _1.match?(LISTS) }
+        full << "#{owner}##{row.name}" unless row.kind == :singleton
+        full << "#{owner}.#{row.name}" unless row.kind == :instance
+      end
+      [names, full]
+    end
+
     # Whether a type, or one in it, has a self of its own.
     # @rbs type: untyped -- a method type, or a type
     #: (untyped) -> bool

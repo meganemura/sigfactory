@@ -98,10 +98,25 @@ module Sigfactory
       writable? writable_real? write year yield yield_value zero? zone
     ].to_set.freeze #: Set[String]
 
+    # The names that Ruby's sources may hand a keyword, by a call that says
+    # so (rb_funcallv_kw and its kin, a call of super, a send of the
+    # standard library). Every other call from C hands places alone. A
+    # method object, an enumerator, and a symbol made a block pass on what
+    # they get, under a name that some text spells. Pathname#write hands
+    # its keywords to File, which is no object of an app.
+    KEYWORDED = %w[binwrite call detailed_message dig each fiber foreach full_message gets glob initialize_clone new open read readlines set_encoding to_open warn].to_set.freeze #: Set[String]
+
     # Whether Ruby may call a method of the name with no text that says so.
     # It calls an operator through the C function of its form.
     # @rbs name: String | Symbol
     #: (String | Symbol) -> bool
     def self.may_call?(name) = NAMES.include?(name.to_s) || !name.to_s.match?(/\A[[:alpha:]_]/)
+
+    # Whether such a call may get past the parameters of the method. Ruby
+    # refuses one that misses a required keyword before the body runs.
+    # @rbs name: String | Symbol
+    # @rbs kinds: Array[String] -- the kinds of the method's parameters, as Method#parameters gives them
+    #: (String | Symbol, Array[String]) -> bool
+    def self.may_run?(name, kinds) = may_call?(name) && (!kinds.include?("keyreq") || KEYWORDED.include?(name.to_s))
   end
 end

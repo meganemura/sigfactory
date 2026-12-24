@@ -31,13 +31,10 @@ module Sigfactory
     # that a boot need not load.
     BARE: Regexp
 
-    # A constant's name, or one part of it.
-    CONSTANT: Regexp
-
     # What runs between such a call and the writer, on the record.
     BETWEEN: Array[String]
 
-    @given: Hash[[ String, String, bool ], bool]
+    @given: Hash[[ String, String, bool ], Integer]
 
     @modules: Set[String]
 
@@ -51,13 +48,28 @@ module Sigfactory
 
     # Whether the app's code may make an object that passes for one of
     # another class: a text writes such a class, or names one that the
-    # booted app holds, by the first and the last part of its name, since a
-    # text may write less of it. An object that a gem makes by itself is out
-    # of sight.
+    # booted app holds (StandIns).
     # @rbs texts: Hash[String, String]
     # @rbs stand_ins: Array[String] -- the classes of the booted app whose objects do not have Ruby's own is_a?
     # : (Hash[String, String], Array[String]) -> bool
     def self.stood_in?: (Hash[String, String], Array[String]) -> bool
+
+    # The names that a text gives a method on one object: a `def self.tag` or a
+    # `class << self` in a block or in another def, where self is the object
+    # that the code runs on, a `def order.tag` anywhere, and what
+    # define_singleton_method makes, called or named. nil among them is a
+    # name that the text does not write.
+    # @rbs text: String
+    # : (String) -> Array[String?]
+    def self.on_objects: (String) -> Array[String?]
+
+    # The method of Ruby's that gives one object a method.
+    ONE_OBJECT: Symbol
+
+    # The name that a symbol or a string writes, or nil.
+    # @rbs node: Prism::node?
+    # : (Prism::node?) -> String?
+    def self.written: (Prism::node?) -> String?
 
     # models gives each model's belongs_to associations with the class each
     # takes, and columns the names whose writers Active Record makes for it,
@@ -80,6 +92,16 @@ module Sigfactory
     # : (Prism::CallNode, Array[String]) -> Hash[Needs::place, [String, bool]]
     def of: (Prism::CallNode, Array[String]) -> Hash[Needs::place, [ String, bool ]]
 
+    # How many places of the app's texts may give the model a method of the
+    # name in place of Active Record's: on the model, on a class or a module
+    # above or below it, on a module that code may mix into it later, or on
+    # an owner that the text does not show.
+    # @rbs owner: String
+    # @rbs name: String
+    # @rbs singleton: bool
+    # : (String, String, bool) -> Integer
+    def givers: (String, String, bool) -> Integer
+
     private
 
     # @rbs call: Prism::CallNode
@@ -96,10 +118,6 @@ module Sigfactory
     # : (Prism::CallNode, String, Hash[String, String]) -> Hash[Needs::place, [String, bool]]
     def keywords: (Prism::CallNode, String, Hash[String, String]) -> Hash[Needs::place, [ String, bool ]]
 
-    # Whether a text of the app may give the model a method of the name in
-    # place of Active Record's: on the model, on a class or a module above
-    # or below it, on a module that code may mix into it later, or on an
-    # owner that the text does not show.
     # @rbs owner: String
     # @rbs name: String
     # @rbs singleton: bool

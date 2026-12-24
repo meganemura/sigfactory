@@ -151,6 +151,14 @@ class NeedsTest < Minitest::Test
     end
   RUBY
 
+  # `each_part(x) { break }` ends the method where it runs the block.
+  def test_the_block_of_the_caller_may_end_the_run
+    ["yield\nx.name", "block.call\nx.name", "rows.each(&block)\nx.name", "return x.name unless block\nyield\nx.name", "super\nx.name", "super(1)\nx.name", "run(&block)\nx.name"].each { |body| assert_empty needs(body, head: "x, &block"), body }
+    assert_empty needs("rows.each(&)\nx.name", head: "x, &")
+    assert_empty needs("run(...)\nx.name", head: "x, ...")
+    { "x.name\nyield" => %w[name], "yield(x.name)\nx.title" => %w[name], "rows.each { |row| row.go }\nx.name" => %w[name] }.each { |body, names| assert_equal names, needs(body, head: "x, &block").keys, body }
+  end
+
   def test_a_need_goes_from_a_method_to_the_methods_that_hand_the_value_on
     needs = Needs.new({ "q.rb" => CHAIN }, ->(_, call) { call.receiver ? [] : ["::Q##{call.name}"] })
     asked = %w[m one spread twice again blocked soon middle].to_h { [_1, needs.of("::Q##{_1}", 0).fetch(:value)] }
@@ -241,7 +249,8 @@ class NeedsTest < Minitest::Test
       Needs.new({ "q.rb" => text }, reached, wants:).of("::Q#m", 0).fetch(:value)["=::Array[::String]"]
     end
     ["where(x)", "R.where(x)", "@rows.where(x)", "where(x, 1)", "named(x)", "@seen = 1\nwhere(x)"].each { |body| assert_equal true, first.call(body, "x"), body }
-    ["go\nwhere(x)", "tidy!(x)\nwhere(x)", "rows.where(x)", "where(go, x)", "where(x, go)", "where(x, k: go)", "go\nnamed(x)", "named(x.itself && x)\nwhere(x)", "[go, where(x)]", "yield\nwhere(x)"].each { |body| assert_equal false, first.call(body, "x"), body }
+    ["go\nwhere(x)", "tidy!(x)\nwhere(x)", "rows.where(x)", "where(go, x)", "where(x, go)", "where(x, k: go)", "go\nnamed(x)", "named(x.itself && x)\nwhere(x)", "[go, where(x)]"].each { |body| assert_equal false, first.call(body, "x"), body }
+    assert_nil first.call("yield\nwhere(x)", "x"), "a break in the block ends the run"
     assert_equal false, first.call("where(x)", "x, log = tidy!(x)")
     # A block may leave the call before the place takes anything.
     assert_nil first.call("where(x) { go }", "x")
