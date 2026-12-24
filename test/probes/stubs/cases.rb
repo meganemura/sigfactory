@@ -3,7 +3,7 @@
 # A test puts another body in place of a method for a while. The value it
 # gives reaches every method that calls it. The library that does so is
 # loaded by the expression, as no text of the app holds it.
-MOCK = "require \"minitest/mock\""
+MOCK = "Object.class_eval { def stub(name, value) = (old = method(name); define_singleton_method(name) { value }; begin; yield; ensure; define_singleton_method(name, old); end) }"
 EXPECTS = "Object.class_eval { def expects(name) = define_singleton_method(name) { nil } }"
 CASES = [
   ["an object's own method", "x = Crate.new\n    x.stub(:own, 3) { x.held }", "Crate#held", MOCK],

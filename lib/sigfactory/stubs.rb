@@ -87,14 +87,16 @@ module Sigfactory
     #: (Prism::CallNode) -> [Array[Prism::CallNode], Prism::CallNode?]
     def self.chain(node)
       behind = [] #: Array[Prism::CallNode]
-      call = node #: Prism::Node?
-      while call.is_a?(Prism::CallNode)
+      call = node
+      loop do
         return [behind, call] if call.receiver.nil? ? RECEIVES.include?(call.name) && call.arguments : ON_OBJECT.include?(call.name) && call.arguments
 
         behind << call
-        call = call.receiver
+        receiver = call.receiver
+        return [[], nil] unless receiver.is_a?(Prism::CallNode)
+
+        call = receiver
       end
-      [[], nil]
     end
     private_class_method :chain
 
@@ -147,7 +149,6 @@ module Sigfactory
     #: (Prism::CallNode, Prism::Node?, bool) -> Array[Stub]
     def self.received(stub, receiver, instances)
       first, *rest = stub.arguments&.arguments || [] #: Array[Prism::Node]
-      rest = [] unless stub.name == :receive_message_chain
       spelled = names(first)
       if stub.name == :receive_message_chain && spelled&.one?
         head, *others = spelled.first.to_s.split(".")
