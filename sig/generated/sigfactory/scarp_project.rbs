@@ -463,7 +463,8 @@ module Sigfactory
     WRITES: Array[Symbol]
 
     # Marks each value of the document that holds a call whose last arguments
-    # may be nil and count as none, as `[3, 1].max(x)`: scarp weighs the
+    # may be nil and count as none, as `[3, 1].max(x)`, or come back as
+    # `yaml_tag(x)`: scarp weighs the
     # overloads that take the arguments as they stand, and not the ones that
     # take fewer. The mark is scarp's own, of a value whose type one overload
     # of several gave.
@@ -471,6 +472,12 @@ module Sigfactory
     # @rbs file: Hash[String, untyped]
     # : (String, Hash[String, untyped]) -> void
     def mark_none_passed: (String, Hash[String, untyped]) -> void
+
+    # Whether one of the methods a call reached may give back the nil that an
+    # untyped argument holds (NilArguments).
+    # @rbs names: Array[String]
+    # : (Array[String]) -> bool
+    def handed_back?: (Array[String]) -> bool
 
     # How many of a call's positional arguments at the end have no known type,
     # so that each may be nil.

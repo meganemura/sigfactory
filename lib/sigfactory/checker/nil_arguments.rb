@@ -51,9 +51,20 @@ module Sigfactory
     # nil. They come from a run of every public method of Ruby's core and
     # standard library with a nil for each argument (Ruby 3.4.10, rbs 4.3.0),
     # so the names count on any class.
-    ANSWER_NIL = %w[escapeElement escape_element unescapeElement unescape_element yaml_tag set_banner set_program_name set_summary_indent set_summary_width
-                    summarize set_range range= register_scheme allocation_sourcefile allocation_sourceline allocation_class_path allocation_method_id
-                    allocation_generation max min div dump].to_set.freeze #: Set[String]
+    HANDED_BACK = %w[escapeElement escape_element unescapeElement unescape_element yaml_tag set_banner set_program_name set_summary_indent set_summary_width
+                     summarize set_range range= register_scheme allocation_sourcefile allocation_sourceline allocation_class_path allocation_method_id
+                     allocation_generation].to_set.freeze #: Set[String]
+
+    # With them, the ones whose overload with fewer arguments a nil reaches.
+    ANSWER_NIL = (HANDED_BACK | %w[max min div dump]).freeze #: Set[String]
+
+    # Whether a method that a call hands an untyped value, which may be nil,
+    # is one of them, as `yaml_tag(got)` is. A method of the app's own of the
+    # name says itself what it gives.
+    # @rbs name: String -- the method as a call names it ("::Object.yaml_tag")
+    # @rbs file: String -- the signature file that declares it
+    #: (String, String) -> bool
+    def self.handed_back?(name, file) = HANDED_BACK.include?(name[/[^#.]+\z/].to_s) && rubys?(file)
 
     # Whether every overload that the call can reach returns one type that no
     # argument makes. Many a method takes a nil for an argument that was not

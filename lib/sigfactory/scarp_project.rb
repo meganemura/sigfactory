@@ -827,7 +827,8 @@ module Sigfactory
         given = (entry["arguments"] || []).map { _1["node"] == "hash" ? "untyped" : _1["type"] || "untyped" }
         given.concat((entry["keywords"] || {}).values.map { _1.nil? || _1.start_with?("{", "::Hash[") ? "untyped" : _1 })
         next unless given.any? { _1.include?("untyped") }
-        next if declared_overloads.agree?(entry["method_decls"] || [], shapes_of(entry))
+        reached = entry["method_decls"] || []
+        next if declared_overloads.agree?(reached, shapes_of(entry)) && !handed_back?(reached)
 
         choices << [entry.dig("start", "line"), entry.fetch("method_name")]
       end
@@ -1231,7 +1232,8 @@ module Sigfactory
     WRITES = %i[ivasgn lvasgn optarg kwoptarg op_asgn or_asgn and_asgn masgn].freeze #: Array[Symbol]
 
     # Marks each value of the document that holds a call whose last arguments
-    # may be nil and count as none, as `[3, 1].max(x)`: scarp weighs the
+    # may be nil and count as none, as `[3, 1].max(x)`, or come back as
+    # `yaml_tag(x)`: scarp weighs the
     # overloads that take the arguments as they stand, and not the ones that
     # take fewer. The mark is scarp's own, of a value whose type one overload
     # of several gave.
@@ -1243,7 +1245,8 @@ module Sigfactory
 
       places = (file["calls"] || []).filter_map do |entry| #$ [Integer, Integer]
         next unless entry["kind"] == "typed" && entry["return_type"] != "untyped" && loose_arguments(entry).positive?
-        next if declared_overloads.agree?(entry["method_decls"] || [], shapes_of(entry))
+        reached = entry["method_decls"] || []
+        next if declared_overloads.agree?(reached, shapes_of(entry)) && !handed_back?(reached)
 
         [entry.dig("start", "line").to_i, entry.dig("start", "column").to_i]
       end
@@ -1261,6 +1264,12 @@ module Sigfactory
         end
       end
     end
+
+    # Whether one of the methods a call reached may give back the nil that an
+    # untyped argument holds (NilArguments).
+    # @rbs names: Array[String]
+    #: (Array[String]) -> bool
+    def handed_back?(names) = names.any? { |name| declared_overloads.files_of(name).any? { NilArguments.handed_back?(name, _1) } }
 
     # How many of a call's positional arguments at the end have no known type,
     # so that each may be nil.

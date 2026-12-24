@@ -3853,6 +3853,7 @@ module Sigfactory
         end
         decls = call.respond_to?(:method_decls) ? call.method_decls.to_a : [] #: Array[untyped]
         shape = call_shape(arguments, block, typing)
+        return true if decls.any? { NilArguments.handed_back?(_1.method_name.to_s, _1.method_def.member.location&.buffer&.name.to_s) }
         return true if decls.any? { |decl| !Overloads.agree?(overloads_of(decl.method_def.member, decl.method_name), Overloads.taken(decl.method_name.to_s, shape)) }
         # `new` is written as an `initialize` that returns void: only the
         # method the checker makes of it names what the class is made of.

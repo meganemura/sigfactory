@@ -83,4 +83,19 @@ class NilArgumentsTest < Minitest::Test
       end
     end
   end
+  # A nil that no type shows comes back too, and only a method of Ruby's is
+  # taken for one: what the app's own `summarize` gives, its body says.
+  def test_a_method_that_gives_an_untyped_argument_back
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "shop.rb"), "class Shop\n  def given = [].first\n  def tag = Shop.yaml_tag(given)\n  def told = Shop.summarize(given)\n  def self.summarize(text) = text.to_s\nend\n")
+      File.write(File.join(dir, "shop.rbs"), "class Shop\n  def given: () -> untyped\n  def tag: () -> untyped\n  def told: () -> untyped\n  def self.summarize: (untyped) -> String\nend\n")
+      File.write(File.join(dir, "Steepfile"), "target :app do\n  library 'psych'\n  check 'shop.rb'\n  signature 'shop.rbs'\nend\n")
+      [Sigfactory::Project, Sigfactory::ScarpProject].each do |project|
+        opened = project.new(dir)
+        opened.reading([])
+        found = opened.results.to_h { [_1.name, _1.body] }
+        assert_equal({ "tag" => "untyped", "told" => "::String" }, found.slice("tag", "told"), project.name)
+      end
+    end
+  end
 end
