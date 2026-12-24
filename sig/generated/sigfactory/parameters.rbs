@@ -106,7 +106,8 @@ module Sigfactory
     # A "super" name is the method a super hands its arguments up from, where
     # the classes do not say what stands above it (Frame), nil where the text
     # does not give the name; around has the class it is on, where the text
-    # says which. A "loose" name is a computed send in a block,
+    # says which, or LET in a block of RSpec's `let`, and a "lets" name is a
+    # def of the checked code by the name of one. A "loose" name is a computed send in a block,
     # whose self may be any object. A "made" name is one that Rails makes of
     # what a class macro takes. A "run" name is a word of a string that
     # is run as code, or of one given to ERB, nil where the text does not
@@ -349,6 +350,13 @@ module Sigfactory
 
     # The calls whose block becomes the body of a method.
     BODIES: Array[Symbol]
+
+    # RSpec's calls that make their block the method of a name: `let(:order) { }`.
+    # A super in it runs the method of that name of the group around.
+    LETS: Array[String]
+
+    # What stands for the class of a super in such a block.
+    LET: String
 
     # The calls that run their block as the body of the class they are on.
     ON_SELF: Array[Symbol]
@@ -693,7 +701,8 @@ module Sigfactory
     #
     # A super in what `define_method` makes in a class body goes to a class or
     # a module above that class, so it reaches only a method that the class's
-    # own objects answer.
+    # own objects answer. One in a block of RSpec's `let(:order)` reaches a
+    # method of the name `order`.
     # @rbs method: Method
     # @rbs names: Names
     # : (Method, Names) -> String?

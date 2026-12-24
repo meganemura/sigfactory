@@ -283,6 +283,20 @@ class ParametersTest < Minitest::Test
      "def go = self.class.define_method(way) { |x| super(5) }"].each { |line| refute typed.("class Other\n  #{line}\nend"), line }
   end
 
+  # RSpec makes a method of the name out of the block of a `let`, so a super
+  # in it runs one of that name.
+  def test_a_super_in_a_let_opens_the_methods_of_its_name
+    typed = ->(text) { P.decide([method], [call], P.names_in(PATH, text)).first.type == "::Integer" }
+    lines = ["let(:order) { super().merge(size: 1) }", "let :order do\n    one = super()\n    one\n  end", "let!(\"order\") { super() }", "subject(:order) { super() }", "subject { super() }", "let(:order) { [1].map { super() } }"]
+    lines.each do |line|
+      assert typed.("describe Crate do\n  #{line}\nend"), line
+      refute typed.("def self.let(name, &block) = define_method(:stow, &block)\ndescribe Crate do\n  #{line}\nend"), line
+      refute typed.("alias let hold\ndescribe Crate do\n  #{line}\nend"), line
+    end
+    ["let(:stow) { super(5) }", "let(name) { super(5) }", "let(\"st\#{name}\") { super(5) }", "let(*names) { super(5) }", "box.let(:order) { super(5) }", "hold(:order) { super(5) }",
+     "subject(:stow) { super(5) }"].each { |line| refute typed.("describe Crate do\n  #{line}\nend"), line }
+  end
+
   # The super of a class's own `new` builds that class or one below it.
   def test_a_super_in_a_new_of_a_class_opens_the_initialize_of_that_class
     built = [call("new", [["int", "::Integer"]], reached: ["::Crate.new"], receiver: "const")]

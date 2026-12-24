@@ -110,7 +110,8 @@ module Sigfactory
     # A "super" name is the method a super hands its arguments up from, where
     # the classes do not say what stands above it (Frame), nil where the text
     # does not give the name; around has the class it is on, where the text
-    # says which. A "loose" name is a computed send in a block,
+    # says which, or LET in a block of RSpec's `let`, and a "lets" name is a
+    # def of the checked code by the name of one. A "loose" name is a computed send in a block,
     # whose self may be any object. A "made" name is one that Rails makes of
     # what a class macro takes. A "run" name is a word of a string that
     # is run as code, or of one given to ERB, nil where the text does not
@@ -316,6 +317,12 @@ module Sigfactory
 
     # The calls whose block becomes the body of a method.
     BODIES = %i[define_method define_singleton_method].freeze #: Array[Symbol]
+
+    # RSpec's calls that make their block the method of a name: `let(:order) { }`.
+    # A super in it runs the method of that name of the group around.
+    LETS = %w[let let! subject subject!].freeze #: Array[String]
+    # What stands for the class of a super in such a block.
+    LET = "let" #: String
 
     # The calls that run their block as the body of the class they are on.
     ON_SELF = %i[class_eval class_exec].freeze #: Array[Symbol]
@@ -1022,16 +1029,19 @@ module Sigfactory
     #
     # A super in what `define_method` makes in a class body goes to a class or
     # a module above that class, so it reaches only a method that the class's
-    # own objects answer.
+    # own objects answer. One in a block of RSpec's `let(:order)` reaches a
+    # method of the name `order`.
     # @rbs method: Method
     # @rbs names: Names
     #: (Method, Names) -> String?
     def self.through_super(method, names)
       moved = names.said(%w[defines]).any?
+      lets = names.said(%w[lets]).any?
       name = names.spelled(%w[super], [nil, called_as(method), method.name]).find do |each|
         on = each.around.first
         on.nil? || moved || !names.classes.include?(on) || method.callers.include?(on)
       end
+      name ||= names.said(%w[super]).find { _1.around == [LET] } if lets
       # A `new` of a class's own builds that class or one below it.
       name ||= names.said(%w[new]).find { (method.callers + method.above).include?(_1.owner.to_s) } if method.name == "initialize"
       return unless name
@@ -1632,6 +1642,10 @@ module Sigfactory
       if node.is_a?(Prism::DefNode) && KEEPERS.include?(node.name.to_s) && !keeps_self?(node)
         found << Name.new(path: path, line: node.location.start_line, owner: owner, name: node.name.to_s, how: "defines", passes: nil, around: [])
       end
+      # A `let` of the app's own may give the block another name.
+      if (node.is_a?(Prism::DefNode) && LETS.include?(node.name.to_s)) || (given_names(node) & LETS).any?
+        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: "lets", passes: nil, around: [])
+      end
       # So may a method that gets an iterator's name by an alias.
       (given_names(node) & KEEPERS).each { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: _1, how: "defines", passes: nil, around: []) }
       if (node.is_a?(Prism::SuperNode) || node.is_a?(Prism::ForwardingSuperNode)) && frame.kind != "class"
@@ -1821,6 +1835,13 @@ module Sigfactory
         return frame.with(kind: "loose", name: literal, on: (frame.on if own), unnamed: literal.nil?)
       end
       return frame if frame.name || frame.unnamed
+
+      if LETS.include?(call.name.to_s) && call.receiver.nil?
+        given = call.arguments&.arguments || []
+        name = given.first
+        literal = name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode) ? name.unescaped : ("subject" if given.empty?)
+        return frame.with(kind: "loose", name: literal, on: LET, unnamed: literal.nil?)
+      end
 
       keeps = ITERATORS.include?(call.name.to_s) || (ON_SELF.include?(call.name) && (call.receiver.nil? || call.receiver.is_a?(Prism::SelfNode)))
       frame.with(kind: record?(call) ? "class" : "loose", name: nil, on: (frame.on if keeps))
