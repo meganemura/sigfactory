@@ -666,6 +666,15 @@ module Sigfactory
     # : (Hash[String, String], Facts, ?Declarations?) -> Hash[String, String]
     def variables_written: (Hash[String, String], Facts, ?Declarations?) -> Hash[String, String]
 
+    # The method that builds a record from data (contract record_states).
+    RECORD_BUILDER: String
+
+    # The first place of the texts that may fill an object's variables with no
+    # text to name them (Loaders.unnamed).
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> String?
+    def filled_unnamed: (Hash[String, String]) -> String?
+
     # The variables of a view that code may write through the values a view
     # is given, each with the place. Action View writes one for each of its
     # assigns, by the name without the @: `view.assign("tag_builder" => x)`,
@@ -813,8 +822,8 @@ module Sigfactory
     # member's value (makes) is such a method too, which Ruby's Class
     # answers. A method that a typed one calls by name
     # (Contracts::Member#calls) is asked for the same way, for the typed one
-    # and keyed by "#" and its name, as answered_ahead keys it, and so is one
-    # of Ruby's own that it calls (#core), by that key. resting names the methods whose
+    # and keyed by both (Signatures.call_key), and so is one of Ruby's own
+    # that it calls (#core). resting names the methods whose
     # type takes it for granted that no code hides what it replaces: a
     # definition of a computed name that its text does not spell counts for
     # every other. alone names the classes of the texts with nothing between
@@ -1129,9 +1138,8 @@ module Sigfactory
     def answers_itself?: (Facts::Namespace, String, Hash[String, Facts::Namespace]) -> bool
 
     # The methods whose type rests on the premise of a library's values, and
-    # those that every such type alone calls on self, as replaced_readers
-    # and answered_ahead key them. A method that a type off the premise
-    # needs too is not among them.
+    # the makers of what such types alone make. A method that a type off the
+    # premise needs too is not among them.
     # @rbs contracts: Array[Contracts::Contract]
     # : (Array[Contracts::Contract]) -> Set[String]
     def resting_members: (Array[Contracts::Contract]) -> Set[String]
@@ -1141,8 +1149,7 @@ module Sigfactory
 
     # For each name a closed member stands on (Contracts::Member#closed)
     # that the checked code may answer ahead of the library after the boot
-    # (ClosedWorld.may_answer_ahead?), keyed by "#" and the name, so no
-    # variable or writer meets it, the place that may: the first mixin
+    # (ClosedWorld.may_answer_ahead?), the place that may: the first mixin
     # that may run late, or the first definition that may give the name a
     # body. The closed members are a controller's, so a definition whose
     # every owner is a class aside from them (Workspace#aside) answers no

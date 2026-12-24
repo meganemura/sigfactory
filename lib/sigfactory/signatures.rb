@@ -305,6 +305,15 @@ module Sigfactory
     #: (String, String | Regexp) -> String
     def self.late_key(owner, name) = "#{LATE}#{owner}##{name.is_a?(Regexp) ? name.source : "\\A#{Regexp.escape(name)}\\z"}"
 
+    # The key, among what the app's files write, of a method that a member's
+    # own body calls, or of its own name, where another body may answer it.
+    # The member is part of it: what counts as another body depends on the
+    # premises of the member, so one member's answer holds for no other.
+    # @rbs member: Contracts::Member
+    # @rbs name: String
+    #: (Contracts::Member, String) -> String
+    def self.call_key(member, name) = "#{member.method_name} calls #{name}"
+
     # The key, among what the app's files write, of an instance method that
     # one of them defines and that a test may answer ahead of the route
     # helpers: its owner, "*" where the text does not say one, and the name
@@ -5734,10 +5743,10 @@ module Sigfactory
         if member.closed || member.answered_by || member.core.any?
           # A model's own def of the member's name is in its signature already.
           calls = member.closed || member.answered_by ? member.calls : [] #: Array[String]
-          ahead = [*(member.name if member.closed), *(calls + member.core).map { _1.split("#", 2).last }, *("new" if member.closed && member.makes.any?)].find { @written.key?("##{_1}") }
+          ahead = [*(member.name if member.closed), *(calls + member.core).map { _1.split("#", 2).last }, *("new" if member.closed && member.makes.any?)].compact.find { @written.key?(Signatures.call_key(member, _1)) }
           if ahead
             return ["#{member.gem}'s #{member.name} has a type only where nothing answers #{ahead} ahead of the method it read after the app booted, " \
-                    "and #{@written.fetch("##{ahead}")} may (a module mixed in where the boot does not run it, or a definition of #{ahead}), so it stays untyped",
+                    "and #{@written.fetch(Signatures.call_key(member, ahead))} may (a module mixed in where the boot does not run it, or a definition of #{ahead}), so it stays untyped",
                     "mix modules in where a class body or a boot block runs, or declare #{member.name} on the app's class in the app's own signature files if you know its type there"]
           end
         end
