@@ -20,7 +20,9 @@ class LeadingSlicesTest < Minitest::Test
   end
 
   def test_a_place_that_the_text_does_not_give_stays
-    ["v[0, max]", "v[0..max]", "v[from..3]", "v[/a/, 0]", "v[\"a\"]", "v&.slice(0, 2)", "v[0, 2, 3]", "v.first(0)"].each { refute given?(_1, "::String#[]"), _1 }
+    ["v[0, max]", "v[from..max]", "v[from..3]", "v[/a/, 0]", "v[\"a\"]", "v&.slice(0, 2)", "v[0, 2, 3]", "v.first(0)"].each { refute given?(_1, "::String#[]"), _1 }
+    assert given?("v[0..max]", "::String#[]")
+    [nil, *-9..9].product(["", "abc", [], [1, 2]]).each { |max, value| refute_nil value[0..max] }
   end
 
   def test_the_slice_is_a_method_of_a_string_or_a_list

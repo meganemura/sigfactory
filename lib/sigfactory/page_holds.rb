@@ -4,11 +4,11 @@
 require "set"
 require_relative "class_tests"
 require_relative "duration_sums"
-require_relative "memo_ends"
+require_relative "ends/memo_ends"
 require_relative "next_values"
-require_relative "reassigned"
+require_relative "doubts/reassigned"
 require_relative "repeated_reads"
-require_relative "rest_keys"
+require_relative "doubts/rest_keys"
 
 module Sigfactory
   # What a template passes to the app's methods, as far as it can be

@@ -4,7 +4,7 @@
 require "prism"
 require "set"
 require_relative "changed_reads"
-require_relative "collection_flow"
+require_relative "doubts/collection_flow"
 require_relative "repeated_reads"
 require_relative "results"
 

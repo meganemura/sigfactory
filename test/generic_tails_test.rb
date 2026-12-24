@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/generic_tails"
+require "sigfactory/checker/generic_tails"
 
 # Which defs the generic tail rule reads as a write and a read of a local,
 # and that it moves no line and no column.

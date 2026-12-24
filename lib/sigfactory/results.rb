@@ -3,7 +3,7 @@
 
 require "rbs"
 require_relative "argument_answers"
-require_relative "captured_self"
+require_relative "doubts/captured_self"
 require_relative "kept_arguments"
 
 module Sigfactory

@@ -5,7 +5,7 @@
 # check` says of such modules in the booted shop.
 
 require "test_helper"
-require "sigfactory/implements"
+require "sigfactory/checker/implements"
 require "sigfactory/refusals/module_self"
 
 class ModuleSelfTest < Minitest::Test

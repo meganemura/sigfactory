@@ -22,13 +22,13 @@ module Sigfactory
   # of its text and what to write there out. It knows Prism and nothing of
   # Steep or files.
   module LeadingSlices
-    CALLED = /\[\s*(?:0\s*[,.]|\.\.)|\bslice\(/ #: Regexp
+    CALLED = /\[\s*(?:0\s*[,.]|\.\.)|\b(?:byte)?slice\(/ #: Regexp
 
-    NAMES = %i[[] slice].freeze #: Array[Symbol]
+    NAMES = %i[[] byteslice slice].freeze #: Array[Symbol]
 
     # Whose method the slice has to be. A line may hold others of the name,
     # and the checker's calls have no column: these two take no two places.
-    OWN = %w[::String#[] ::String#slice ::Array#[] ::Array#slice].freeze #: Array[String]
+    OWN = %w[::String#[] ::String#byteslice ::String#slice ::Array#[] ::Array#slice].freeze #: Array[String]
     BESIDE = %w[::Hash#[] ::MatchData#[]].freeze #: Array[String]
 
     # The places, each as FilteredLists gives it.
@@ -52,7 +52,7 @@ module Sigfactory
 
       from, size, *more = call.arguments&.arguments || [] #: Array[Prism::Node]
       if from.is_a?(Prism::RangeNode)
-        size.nil? && (from.left.nil? || zero?(from.left)) && (from.right.nil? || from.right.is_a?(Prism::IntegerNode))
+        size.nil? && (from.left.nil? || zero?(from.left))
       else
         more.empty? && zero?(from) && size.is_a?(Prism::IntegerNode) && !size.value.negative?
       end

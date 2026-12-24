@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/clear_exits"
+require "sigfactory/doubts/clear_exits"
 
 # Which defs return only values that stand apart from a local the checker
 # may keep at a wrong type. What each checker makes of the shapes is in

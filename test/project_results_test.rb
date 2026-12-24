@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
   require "test_helper"
-  require "sigfactory/reassigned"
+  require "sigfactory/doubts/reassigned"
 
   # Project#results and Project#assignments answer with the types the checker
   # gave each checked def body, each return value, and each write to an

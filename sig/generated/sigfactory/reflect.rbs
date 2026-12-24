@@ -216,6 +216,16 @@ module Sigfactory
     # : (String, String) -> void
     def self.write: (String, String) -> void
 
+    # The facts that take most of the time of a read, from what every class of
+    # the process answers. Nothing else of the read stands on them.
+    # @rbs facts: Hash[Symbol, untyped]
+    # @rbs asked: Hash[String, untyped]
+    # @rbs root: String
+    # @rbs models: Array[untyped]
+    # @rbs cache: String
+    # : (Hash[Symbol, untyped], Hash[String, untyped], String, Array[untyped], String) -> void
+    def self.facts_of_every_class: (Hash[Symbol, untyped], Hash[String, untyped], String, Array[untyped], String) -> void
+
     # The gems that make up Rails. A file of one is never required for a
     # test helper: what Rails' test parts give comes from contracts, and
     # `rails/test_help` keeps the test database's schema on require.
@@ -1581,6 +1591,13 @@ module Sigfactory
     # says nothing of that one. Each class can hold its own.
     # : () -> Array[String]
     def self.other_holders: () -> Array[String]
+
+    # Active Storage's class of blobs. Asking whether it is defined loads it,
+    # and its body raises where the app has no config/storage.yml. Such an
+    # app gets no name for it, so a class that is half loaded counts as one
+    # that is not Rails' own.
+    # : () -> untyped
+    def self.blob_class: () -> untyped
 
     # Whether each of these classes holds an object of Rails' own. One that
     # cannot say counts as one that does not.

@@ -1,0 +1,2 @@
+- With types from bodies on, a variable that `initialize` writes keeps its type without nil where a method of Kernel's that hands the object to nobody runs before the write: `@count = Integer(count)` with `attr_reader :count`, `@root = Pathname(root)`, `@uri = URI(url)`, or `puts "start"` in front. `Integer` had counted as a method that may read `count` first.
+- `sigfactory check` no longer reports a nil on such a variable where it is an argument, as in `File.exist?(path)` or `File.join(@root, "log")`, when only an object that no `new` made could hold it.

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/rake_files"
+require "sigfactory/checker/rake_files"
 require "hegel"
 
 # The text the checker reads for a Rake file is the file as it stands and

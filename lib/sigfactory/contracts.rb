@@ -894,7 +894,11 @@ end
 
 # The members of typed that lose their type because a method their
 # `by` names is one another of the shipped members types and that one
-# has none in the app, each with the member it read through. A member
+# has none in the app, each with the member it read through. Where its
+# `core` names the class whose object it calls the method on, as String#in?
+# for Object#in?, the booted app said that the reviewed body runs there
+# (Signatures' replaced_core), so what another class answers takes nothing
+# from it. A member
 # of a class made for each value names the module's def it stands on,
 # as update stands on ActiveRecord::Suppressor#save, and so falls with
 # the member of the same class that def answers (`answered_by`), as
@@ -910,11 +914,22 @@ def self.withdrawn(typed, members)
   shipped = members.to_h { [_1.method_name, _1] }
   answering = members.filter_map { (ancestor = _1.answered_by) && [[_1.owner, "#{ancestor}##{_1.name}"], _1] }.to_h
   typed.filter_map do |member|
-    lost = member.by.filter_map { shipped[_1] || answering[[member.owner, _1]] }
+    lost = member.by.reject { asked_there?(member, _1) }.filter_map { shipped[_1] || answering[[member.owner, _1]] }
                     .find { _1.method_name != member.method_name && !kept.include?(_1.method_name) } or next
     [member, lost]
   end
 end
+
+    # Whether the booted app was asked for the method on the one class that
+    # the member calls it on.
+    # @rbs member: Member
+    # @rbs method: String
+    #: (Member, String) -> bool
+    def self.asked_there?(member, method)
+      name = method[/(?:::<<self)?#[^#]+\z/].to_s
+      called = [member.core, member.by].map { |names| names.count { _1[/(?:::<<self)?#[^#]+\z/] == name } } #: Array[Integer]
+      called.first.to_i.positive? && called.last == 1
+    end
 
     # The classes and modules the types of the members name, which the
     # signatures an app reads have to know before a type can be written.

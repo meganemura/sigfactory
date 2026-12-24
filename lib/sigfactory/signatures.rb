@@ -3,13 +3,13 @@
 
 require_relative "argument_answers"
 require_relative "block_answers"
-require_relative "captured_self"
+require_relative "doubts/captured_self"
 require_relative "controller_tests"
 require_relative "contracts"
 require_relative "declarations"
 require_relative "extended_relations"
 require_relative "facts"
-require_relative "rake_files"
+require_relative "checker/rake_files"
 require_relative "graphql_uses"
 require_relative "grouped_scopes"
 require_relative "guards"
@@ -27,7 +27,7 @@ require_relative "registry"
 require_relative "ruby_calls"
 require_relative "results"
 require_relative "scope_bodies"
-require_relative "templates"
+require_relative "checker/templates"
 
 module Sigfactory
   # Writes the facts as RBS: one file per class or module the app defines,
@@ -304,6 +304,15 @@ module Sigfactory
     # @rbs name: String | Regexp
     #: (String, String | Regexp) -> String
     def self.late_key(owner, name) = "#{LATE}#{owner}##{name.is_a?(Regexp) ? name.source : "\\A#{Regexp.escape(name)}\\z"}"
+
+    # The key, among what the app's files write, of a method that a member's
+    # own body calls, or of its own name, where another body may answer it.
+    # The member is part of it: what counts as another body depends on the
+    # premises of the member, so one member's answer holds for no other.
+    # @rbs member: Contracts::Member
+    # @rbs name: String
+    #: (Contracts::Member, String) -> String
+    def self.call_key(member, name) = "#{member.method_name} calls #{name}"
 
     # The key, among what the app's files write, of an instance method that
     # one of them defines and that a test may answer ahead of the route
@@ -1206,6 +1215,8 @@ module Sigfactory
       resolve(reference, ->(name) { name != outline.name && known.call(name) })
     end
 
+    OF_SINGLETON = "Singleton::SingletonClassMethods" #: String
+
     # One outline as a namespace of the facts. A Struct or Data class is a
     # record only when its superclass resolves to Struct or Data itself.
     # A private constant is written as a constant: RBS has no private one,
@@ -1225,10 +1236,13 @@ module Sigfactory
       record = outline.record
       record = nil unless record && superclass == (record.kind == "data" ? "Data" : "Struct")
       includes = outline.includes.map { resolve(_1, known) }.uniq
+      extends = outline.extends.map { resolve(_1, known) }.uniq
+      # Ruby's Singleton extends each class that includes it with `instance`.
+      extends |= [OF_SINGLETON] if outline.kind == "class" && includes.include?("Singleton") && known.call(OF_SINGLETON)
       routes = routed.include?(superclass) || routed.any? { mixes_in?(includes, _1, mixins) }
       Facts::Namespace.new(
         name: outline.name, kind: outline.kind, superclass: superclass,
-        includes: includes, extends: outline.extends.map { resolve(_1, known) }.uniq,
+        includes: includes, extends: extends,
         self_type: nil, constants: (outline.constants | outline.private_constants).sort, defined_methods: outline.defined_methods, record: record,
         url_helpers: routes ? "paths" : nil, generated_methods: [], mailer_prefixes: [], mailer_actions: [], prepends: [], gem_methods: [], delivered_later: nil
       )
@@ -3145,6 +3159,26 @@ module Sigfactory
         end + (every ? own_class_publics(own, kept) : [])
       end
 
+      # Whether Ruby itself wrote the writer, which stores what it is given.
+      # @rbs method: Parameters::Method
+      #: (Parameters::Method) -> bool
+      def stores?(method) = namespace_of(method.owner.delete_prefix("::")).defined_methods.any? { !_1.singleton && _1.name == method.name && _1.attribute_writer }
+
+      # What stands above the classes and modules: the ones outside the app's
+      # code, and the app's own with the ones asked about and the modules that
+      # give those their class methods.
+      # @rbs names: Array[String]
+      #: (Array[String]) -> [Array[String], Array[String]]
+      def around(names)
+        outside, own = lineage(names).uniq.partition { outside?(_1) || namespace_named(_1).nil? }
+        [outside, own | lineage(own.flat_map { namespace_named(_1)&.extends || [] })]
+      end
+
+      # Each module that the booted app mixes into a class or a module, or into
+      # the class itself.
+      #: () -> Set[String]
+      def mixed = [*@facts.namespaces, *@facts.patches].flat_map { [*_1.includes, *_1.prepends, *_1.extends] }.to_set
+
       # Why something outside the app's text may call the method on any
       # object: Ruby does, a signature of a library declares one of the
       # name, or, which only every asks and which answers for the
@@ -3157,7 +3191,7 @@ module Sigfactory
         name = method.name
         return if kept && !name.match?(UnsharedObjects::WALKED)
 
-        if !name.match?(/\A[a-z_][a-zA-Z0-9_]*[?!]?\z/) then "Ruby or a library calls #{name} by its form"
+        if !name.match?(every ? /\A[a-z_][a-zA-Z0-9_]*[?!=]?\z/ : /\A[a-z_][a-zA-Z0-9_]*[?!]?\z/) then "Ruby or a library calls #{name} by its form"
         elsif !every then ("a signature declares a method #{name}, which a library may call" if @declared.method_named?(name))
         elsif RubyCalls.may_run?(name, method.parameters.map(&:kind)) then "Ruby itself may call a method named #{name}"
         else
@@ -3216,8 +3250,7 @@ module Sigfactory
       # The classes of Minitest's tests. Of the methods that no text names,
       # it runs those alone whose name starts with `test_`, and hands them
       # nothing.
-      TESTS = %w[ActionCable::Channel::TestCase ActionCable::Connection::TestCase ActionController::TestCase ActionDispatch::IntegrationTest ActionDispatch::SystemTestCase
-                 ActionMailer::TestCase ActionView::TestCase ActiveJob::TestCase ActiveSupport::TestCase Minitest::Test].freeze #: Array[String]
+      TESTS = (UNASKED - %w[ActionController::Base ActionController::API ActionController::Metal RSpec::Core::ExampleGroup]).freeze #: Array[String]
 
       # Whether an own class inherits from such a class. Ruby refuses such a
       # run of a method that needs an argument before its body, and an
@@ -3408,13 +3441,15 @@ module Sigfactory
 
       # Why a private method's calls cannot decide its parameters because
       # another method of the name stands above or below it, nil when none
-      # does: an override shares its callers.
+      # does: an override shares its callers. A def at the top of a file is
+      # one of Object, which stands among its own ancestors, and is no
+      # override of itself; a method that a signature gives Object is one.
       # @rbs owner: String
       # @rbs name: String
       # @rbs callers: Array[String]
       #: (String, String, Array[String]) -> String?
       def overridden(owner, name, callers)
-        above = ancestors_of(owner, false).find { |ancestor, _| ancestor != owner && answers?(ancestor, :instance, name) }&.first
+        above = ancestors_of(owner, false).find { |ancestor, _| ancestor == owner ? @declared.answers?(ancestor, :instance, name) : answers?(ancestor, :instance, name) }&.first
         return "it overrides #{above}##{name}" if above
         overridden_below(owner, name, callers)
       end
@@ -4057,12 +4092,13 @@ module Sigfactory
       # other, only where the texts settle its line of them (settled_line?).
       # Of a class that the booted app holds, the app says whose raise it
       # answers (Facts#other_raises), as of one whose Struct makes a member of
-      # the name.
+      # the name. asked are those that it was asked about.
+      # @rbs asked: Set[String]
       # @rbs booted: Set[String]
       # @rbs lines: Raises::Lines
       # @rbs lent: Set[String]?
-      #: (Set[String], Raises::Lines, Set[String]?) -> Set[[String, Symbol]]
-      def raising_owners(booted, lines, lent)
+      #: (Set[String], Raises::Lines, Set[String]?, ?asked: Set[String]) -> Set[[String, Symbol]]
+      def raising_owners(booted, lines, lent, asked: Set.new)
         patched = @facts.patches.flat_map { _1.includes + _1.prepends + _1.extends }
         plain = {} #: Hash[[String, Symbol], bool]
         kernels = Set.new #: Set[[String, Symbol]]
@@ -5734,10 +5770,10 @@ module Sigfactory
         if member.closed || member.answered_by || member.core.any?
           # A model's own def of the member's name is in its signature already.
           calls = member.closed || member.answered_by ? member.calls : [] #: Array[String]
-          ahead = [*(member.name if member.closed), *(calls + member.core).map { _1.split("#", 2).last }, *("new" if member.closed && member.makes.any?)].find { @written.key?("##{_1}") }
+          ahead = [*(member.name if member.closed), *(calls + member.core).map { _1.split("#", 2).last }, *("new" if member.closed && member.makes.any?)].compact.find { @written.key?(Signatures.call_key(member, _1)) }
           if ahead
             return ["#{member.gem}'s #{member.name} has a type only where nothing answers #{ahead} ahead of the method it read after the app booted, " \
-                    "and #{@written.fetch("##{ahead}")} may (a module mixed in where the boot does not run it, or a definition of #{ahead}), so it stays untyped",
+                    "and #{@written.fetch(Signatures.call_key(member, ahead))} may (a module mixed in where the boot does not run it, or a definition of #{ahead}), so it stays untyped",
                     "mix modules in where a class body or a boot block runs, or declare #{member.name} on the app's class in the app's own signature files if you know its type there"]
           end
         end
