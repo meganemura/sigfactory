@@ -30,6 +30,11 @@ module Sigfactory
   module Raises
     NAMES = %w[raise fail].freeze #: Array[String]
 
+    # The methods of a library whose every run ends in Kernel's raise. A
+    # shipped contract holds the body of each and types it bot, and where the
+    # contract does not stand the call is untyped and nothing here counts.
+    LIBRARY = %w[ActionCable::Connection::Authorization#reject_unauthorized_connection].freeze #: Array[String]
+
     # What every object inherits from, so its methods run on any object.
     ROOTS = %w[Object Kernel BasicObject].freeze #: Array[String]
 
@@ -44,14 +49,15 @@ module Sigfactory
       :own #: bool
     )
 
-    # The names that no text of the app gives to a method.
+    # The names of them that no text of the app gives to a method.
     # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> Array[String]
-    def self.free(texts)
+    # @rbs names: Array[String]
+    #: (Hash[String, String], ?Array[String]) -> Array[String]
+    def self.free(texts, names = NAMES)
       definitions = Redefined.definitions(texts)
       trees = texts.each_value.flat_map { trees(_1) }
       inert = SETTINGS.select { |reader, writer| inert?(trees, definitions, reader.to_s, writer.to_s) }
-      NAMES.reject { |name| definitions.any? { ClosedWorld.gives?(_1, name) } || trees.any? { spelled?(_1, name, inert) } }
+      names.reject { |name| definitions.any? { ClosedWorld.gives?(_1, name) } || trees.any? { spelled?(_1, name, inert) } }
     end
 
     # The tree of a text, and one for each string in it that may be code,
@@ -529,6 +535,28 @@ module Sigfactory
     #: (Prism::Node?) -> bool
     def self.constant?(node) = node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
     private_class_method :constant?
+
+    # The places, as the line and the column of the name, of the calls of
+    # the given names with no receiver, wherever they stand: the caller asks
+    # that nothing else in the app has such a name, so the checker's word on
+    # which method a call reached is the whole answer.
+    # @rbs text: String
+    # @rbs names: Array[String]
+    #: (String, Array[String]) -> Array[[Integer, Integer]]
+    def self.bare(text, names)
+      return [] unless names.any? { text.include?(_1) }
+
+      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      found = [] #: Array[[Integer, Integer]]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        next unless node.is_a?(Prism::CallNode) && node.receiver.nil? && names.include?(node.name.to_s)
+
+        place = node.message_loc
+        found << [place.start_line, place.start_character_column] if place
+      end
+      found
+    end
 
     # The calls of raise and fail on self in the defs of the text's classes
     # and modules. A def in a block, in a def, in `class << other`, or on

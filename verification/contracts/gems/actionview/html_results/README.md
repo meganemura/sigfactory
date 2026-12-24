@@ -20,10 +20,12 @@ It holds since each body ends in one of three ways, and in no other:
 | `TagHelper#tag` with a name | 1 | `SafeBuffer` |
 | `TagHelper#tag` with no argument | `@tag_builder \|\|= TagBuilder.new(self)` | `TagBuilder` |
 | `TagBuilder#div`, `#br`, and each other element | `tag_string(...)` or `self_closing_tag_string(...)`, which are 2 and 1 | `SafeBuffer` |
+| `TagBuilder#price_list`, and each other name that the checked files call on `tag` | `method_missing`: `tag_string(...)`, which is 2 | `SafeBuffer` |
 | `TagHelper#content_tag` | `tag_builder.content_tag_string(...)`, which is 1 | `SafeBuffer` |
 | `UrlHelper#link_to`, `NavigationHelper#link_to` | `content_tag("a", ...)` | `SafeBuffer` |
 | `UrlHelper#button_to` | `prevent_content_exfiltration(content_tag("form", ...))` | `SafeBuffer` |
 | `NavigationHelper#button_to` | `form_tag(...) { ... }`, whose `form_tag_with_body` is 3 | `SafeBuffer` |
+| `FormTagHelper#button_tag` | `content_tag(:button, ...)` | `SafeBuffer` |
 | `AssetTagHelper#image_tag` | `tag("img", options)` | `SafeBuffer` |
 | `OutputSafetyHelper#raw` of a String, Symbol, number, boolean, or nil | `stringish.to_s.html_safe` | `SafeBuffer` |
 | `OutputSafetyHelper#safe_join` of an Array | `array.flatten.map! { ... }.join(sep).html_safe` | `SafeBuffer` |
@@ -38,6 +40,8 @@ Left out, since each can give nil or another value: `capture`, `sanitize`, `link
 ### The elements of `tag`
 
 Action View makes the method of each element from text, all of them in one `class_eval`, so no def in its file shows one. The booted app reads the compiled code of each method instead. An element has a type where its code returns what `tag_string` or `self_closing_tag_string` of the builder gives, on every way out, and calls nothing else. On Rails 8.1 and on its main branch, that is each of the 128 elements.
+
+The builder has no method for a name that HTML does not have, and its `method_missing` writes the element. The gem declares each such name that a checked file calls on `tag`, read from the text on each run, but for one that the builder or every object has a method of. Such a name has a type only where `tag` itself has one.
 
 An element takes any arguments. Ruby lets `tag.div("Paid", "data-id" => 1)`, `tag.div(*parts)`, and `tag.div(...)` run, and a checker refuses some of them where the parameters have names.
 

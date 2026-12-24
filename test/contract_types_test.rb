@@ -413,12 +413,15 @@ class ContractTypesTest < Minitest::Test
       ::ActionMailer::MessageDelivery#deliver_later!
       ::ActionMailer::MessageDelivery#deliver_now
       ::ActionView::Helpers::AssetTagHelper#image_tag
+      ::ActionView::Helpers::CaptureHelper#capture
       ::ActionView::Helpers::ControllerHelper#cookies
       ::ActionView::Helpers::ControllerHelper#flash
       ::ActionView::Helpers::ControllerHelper#session
       ::ActionView::Helpers::FormHelper#form_with
+      ::ActionView::Helpers::FormTagHelper#button_tag
       ::ActionView::Helpers::OutputSafetyHelper#raw
       ::ActionView::Helpers::OutputSafetyHelper#safe_join
+      ::ActionView::Helpers::SanitizeHelper#sanitize
       ::ActionView::Helpers::TagHelper#content_tag
       ::ActionView::Helpers::TagHelper#tag
       ::ActionView::Helpers::TagHelper::TagBuilder#a

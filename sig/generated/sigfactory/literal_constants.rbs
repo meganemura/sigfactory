@@ -43,6 +43,9 @@ module Sigfactory
 
     TABLE: String
 
+    # A list or a table whose elements have a type (holding).
+    HOLDING: Regexp
+
     SET: String
 
     PATH: String
@@ -294,6 +297,10 @@ module Sigfactory
 
       @around: String?
 
+      @kept: Set[String]
+
+      @asked: Set[String]
+
       # unplaced are the trees of the texts whose path says nothing here.
       # handed has the names that a read a send calls by can give
       # (GivenNames.reads), macros the arguments of each method whose calls
@@ -325,8 +332,9 @@ module Sigfactory
       # @rbs readable: Array[String]
       # @rbs held: Hash[String, String]
       # @rbs answered: ^(String, Array[String], bool) -> bool
-      # : (Array[String], Hash[String, String], ^(String, Array[String], bool) -> bool) -> Hash[String, String]
-      def types: (Array[String], Hash[String, String], ^(String, Array[String], bool) -> bool) -> Hash[String, String]
+      # @rbs unparsed: Array[String]
+      # : (Array[String], Hash[String, String], ^(String, Array[String], bool) -> bool, Array[String]) -> Hash[String, String]
+      def types: (Array[String], Hash[String, String], ^(String, Array[String], bool) -> bool, Array[String]) -> Hash[String, String]
 
       # nesting is the names of the classes and modules around the node, nil
       # where a constant written there has no path the text settles.
@@ -559,6 +567,31 @@ module Sigfactory
       # its own name has none.
       # : (String) -> String?
       def settled: (String) -> String?
+
+      # The type of a list or a table with that of its elements, where the texts
+      # show every element and leave the constant's value where it is
+      # (ConstantElements). The keys stay untyped: a read by a key of another
+      # class is no mistake, and gives nil.
+      # @rbs name: String
+      # @rbs type: String
+      # : (String, String) -> String
+      def holding: (String, String) -> String
+
+      # The types of the elements under a name, over every write of it, nil
+      # where one is not known. A constant that reads its own name has none.
+      # : (String) -> Array[String]?
+      def elements_under: (String) -> Array[String]?
+
+      # : (Prism::Node?) -> Array[String]?
+      def elements: (Prism::Node?) -> Array[String]?
+
+      # The type of one element. The class of an object that `new` makes is
+      # known for a constant alone, by what the booted app holds.
+      # : (Prism::Node) -> String?
+      def element: (Prism::Node) -> String?
+
+      # : (Prism::Node?) -> bool
+      def frozen?: (Prism::Node?) -> bool
 
       # The class that the booted app held an object of under every write, where
       # the texts make one with a class of that last name and Ruby's own `new`.
