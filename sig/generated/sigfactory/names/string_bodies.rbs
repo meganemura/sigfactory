@@ -67,12 +67,25 @@ module Sigfactory
     # : (Hash[String, String]) -> Hash[String, String]
     def plain: (Hash[String, String]) -> Hash[String, String]
 
+    # The code of the strings alone, by a name for them, each line where it
+    # was, in the class that runs it. The checker reads no string, so of a
+    # file that it checks, what this code calls is known as little as in a
+    # file that the check leaves out.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, String]
+    def apart: (Hash[String, String]) -> Hash[String, String]
+
     private
+
+    # Each text that changes, as it reads then and as the code of its strings.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, [String, String]]
+    def rewritten: (Hash[String, String]) -> Hash[String, [ String, String ]]
 
     # @rbs path: String
     # @rbs text: String
-    # : (String, String) -> String
-    def plain_text: (String, String) -> String
+    # : (String, String) -> [String, String]?
+    def written: (String, String) -> [ String, String ]?
 
     # The calls that run a string in a class body as the class is read, each
     # with the class and the locals that the string could see.

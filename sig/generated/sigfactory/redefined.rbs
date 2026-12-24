@@ -579,12 +579,15 @@ module Sigfactory
     # : (Prism::Node) -> Array[String]
     def self.heredoc_words: (Prism::Node) -> Array[String]
 
-    # The strings of a text that name no class: nothing of it runs them as
-    # Ruby, and a constant's name holds no space (`const_get`, `constantize`).
-    # A computed string that something runs counts there, whatever it holds.
+    # The strings of a text that name no class: a command for a shell, and a
+    # text for people. A constant's name holds no space, but code can cut one
+    # out of a longer string (`"ERB,Haml".split(",")`), so a text for people
+    # is only what stands as an argument of a call with no receiver whose
+    # method the app does not write (`step "Style: ERB"`, `raise "No ERB"`).
     # @rbs tree: Prism::Node
-    # : (Prism::Node) -> Array[String]
-    def self.prose: (Prism::Node) -> Array[String]
+    # @rbs trees: Array[[String, Prism::Node]]
+    # : (Prism::Node, Array[[String, Prism::Node]]) -> Array[String]
+    def self.prose: (Prism::Node, Array[[ String, Prism::Node ]]) -> Array[String]
 
     # The local writes of a text whose own value nothing takes: a statement
     # that is not the last of its body, or any statement at the top of the

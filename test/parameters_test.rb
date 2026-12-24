@@ -494,6 +494,10 @@ class ParametersTest < Minitest::Test
       assert_match(/may make it public/, decided.(text), text)
     end
     assert_match(/may make it public/, decided.("class Shelf\n  public(*NAMES)\nend", method(owner: "::Object", callers: ["::Object"])))
+    { "Shelf = Crate.clone" => /may make it public/, "Shelf = Shop::Crate.dup" => /may make it public/, "class Crate\n  def self.copy = clone\nend" => /may make it public/, "Shelf = self.dup" => /may make it public/, "Shelf = API.dup" => /may make it public/,
+      "ITEMS.dup" => /\A::Integer\z/, "Crate::EMPTY_ROW.dup" => /\A::Integer\z/, "class Crate\n  def copy = dup\nend" => /\A::Integer\z/ }.each do |text, expected|
+      assert_match expected, decided.("#{text}\nclass Shelf\n  public(*NAMES)\nend"), text
+    end
   end
 
   def test_a_call_with_no_argument_in_a_block_opens_only_a_method_that_takes_none

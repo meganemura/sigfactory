@@ -3712,7 +3712,9 @@ module Sigfactory
       # A page of another language than plain ERB is read as what its handler makes
       # of it.
       compiled = (facts.templates || []).filter_map { |page| [page.path, page.code] if page.code && page.handler != "erb" }.to_h #: Hash[String, String]
-      kept, = UnsharedObjects.new(ruby.merge(templates).merge(rest).merge(compiled), spelled, writer.hidden_methods, writer.stood_on, answered: facts.class_answers&.to_set, mixed: writer.own_lineages, settled:).of(writer.kept_families)
+      # The strings that a class ran as code are in no file (StringBodies).
+      every = unseen.merge(ruby, templates, rest, compiled)
+      kept, = UnsharedObjects.new(every, spelled, writer.hidden_methods, writer.stood_on, answered: facts.class_answers&.to_set, mixed: writer.own_lineages, settled:).of(writer.kept_families)
       kept.flat_map do |family, found|
         family.names.flat_map { |name| (found.objects ? [true, false] : [true]).map { |own| [["::#{name}", own], found] } }
       end.to_h
@@ -4476,14 +4478,16 @@ module Sigfactory
     # The app's files with code that the checker does not read: the ones the
     # check leaves out, and each template, less the ones whose Ruby the
     # checker is given. A template is given as its Ruby where the facts
-    # hold it, which tells a call from the text of the page.
+    # hold it, which tells a call from the text of the page. The strings
+    # that a checked class ran as code count too (StringBodies).
     # @rbs project: Project
     # @rbs checked: Array[String]
     # @rbs facts: Facts
     #: (Project, Array[String], Facts) -> Hash[String, String]
     def unread_code(project, checked, facts)
       ruby = facts.templates.filter_map { |template| (code = template.code) && [template.path, code] }.to_h
-      others = left_out(checked + ruby.keys)
+      strings = @evaluations.empty? ? {} : StringBodies.new(@evaluations).apart(checked.to_h { |path| [path, code_text(path)] }) #: Hash[String, String]
+      others = left_out(checked + ruby.keys).merge(by_own_names(strings))
       project.reads_templates? ? others : others.merge(ruby)
     end
 

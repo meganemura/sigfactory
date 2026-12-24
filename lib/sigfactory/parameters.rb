@@ -983,21 +983,26 @@ module Sigfactory
       nil
     end
 
+    # The calls that copy an object, or a class with its methods.
+    COPIES = %w[clone dup].freeze #: Array[String]
+
     # The owners whose methods every class and module answers.
     EVERYONES = %w[::Object ::Kernel ::BasicObject].freeze #: Array[String]
 
     # Why a call on any receiver may reach a private method: some class, a
     # subclass of the owner for one, makes the name public again. The
     # receiver of an unresolved call is unknown, so the name counts wherever
-    # the class that makes it public runs the method.
+    # the class that makes it public runs the method, and in any class where
+    # some text copies one (`Shelf = Crate.clone`).
     # @rbs method: Method
     # @rbs names: Names
     #: (Method, Names) -> String?
     def self.published(method, names)
       return if method.name == "initialize"
 
+      anywhere = EVERYONES.include?(method.owner) || names.said(%w[copied]).any?
       name = names.spelled(["published", "published here"], [nil, method.name]).find do |each|
-        each.how == "published" || EVERYONES.include?(method.owner) || method.callers.include?(each.owner.to_s)
+        anywhere || each.how == "published" || method.callers.include?(each.owner.to_s)
       end
       return unless name
 
@@ -1591,6 +1596,9 @@ module Sigfactory
         # the objects of that one and of the ones below it.
         here = own && !blocked && frame.sure && frame.name.nil? && %w[class module].include?(frame.kind)
         publishes(node).each { note.(_1, here ? "published here" : "published") }
+        # A copy of a class is another class with the same methods.
+        copied = COPIES.include?(node.name.to_s) && (own ? frame.name.nil? || frame.kind != "class" : node.receiver.is_a?(Prism::ConstantReadNode) || node.receiver.is_a?(Prism::ConstantPathNode))
+        note.(nil, "copied") if copied && !node.receiver&.slice&.match?(/(?:\A|::)[A-Z][A-Z\d_]{4,}\z/)
         note.("new", "builds") if (node.receiver.nil? ? !ACTION_TAKERS.include?(node.name.to_s) : HANDS_ON.include?(node.name.to_s)) && node.arguments&.arguments&.any? { _1.is_a?(Prism::StringNode) && _1.unescaped == "new" && !frame.data.key?(_1) }
         run_words(node).each { note.(_1, "run") }
         page_words(node).each { note.(_1, "run") }

@@ -2029,7 +2029,8 @@ module Sigfactory
     # The app's files with code that the checker does not read: the ones the
     # check leaves out, and each template, less the ones whose Ruby the
     # checker is given. A template is given as its Ruby where the facts
-    # hold it, which tells a call from the text of the page.
+    # hold it, which tells a call from the text of the page. The strings
+    # that a checked class ran as code count too (StringBodies).
     # @rbs project: Project
     # @rbs checked: Array[String]
     # @rbs facts: Facts

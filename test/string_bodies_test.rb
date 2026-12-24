@@ -46,6 +46,23 @@ class StringBodiesTest < Minitest::Test
     end
   end
 
+  # The checker reads no string, so the calls in one count as in a file that
+  # the check leaves out.
+  def test_the_code_of_the_strings_stands_alone
+    apart = Sigfactory::StringBodies.new({ "a.rb:3" => ["PlainForm"] })
+    assert_equal({ "the string in a.rb" => <<~'RUBY' }, apart.apart({ "a.rb" => FORM, "b.rb" => FORM }))
+
+
+      PlainForm.class_eval {
+            define_method("#{field}_field") do |name, options = {}|
+              super(name, plain(options))
+            end
+      }
+    RUBY
+    assert_empty Sigfactory::StringBodies.new({}).apart({ "a.rb" => FORM })
+    assert_empty Sigfactory::StringBodies.new({ "a.rb:3" => ["Order"] }).apart({ "a.rb" => FORM })
+  end
+
   # Each code of the string, with what it is in the block.
   SLOTS = {
     "def self.\#{field} = 1" => nil,

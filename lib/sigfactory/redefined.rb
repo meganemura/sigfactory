@@ -960,7 +960,7 @@ module Sigfactory
         # A comment runs nothing, so a name in one is no use of the class.
         total -= Prism.parse_comments(text).sum { _1.slice.scan(TEMPLATES).size }
         total -= heredoc_words(tree).sum { _1.scan(TEMPLATES).size } if total.positive? && text.include?("<<")
-        total -= prose(tree).sum { _1.scan(TEMPLATES).size } if total.positive?
+        total -= prose(tree, trees).sum { _1.scan(TEMPLATES).size } if total.positive?
         next if total.zero?
 
         seen = 0
@@ -1019,27 +1019,38 @@ module Sigfactory
     end
     private_class_method :heredoc_words
 
-    # The strings of a text that name no class: nothing of it runs them as
-    # Ruby, and a constant's name holds no space (`const_get`, `constantize`).
-    # A computed string that something runs counts there, whatever it holds.
+    # The strings of a text that name no class: a command for a shell, and a
+    # text for people. A constant's name holds no space, but code can cut one
+    # out of a longer string (`"ERB,Haml".split(",")`), so a text for people
+    # is only what stands as an argument of a call with no receiver whose
+    # method the app does not write (`step "Style: ERB"`, `raise "No ERB"`).
     # @rbs tree: Prism::Node
-    #: (Prism::Node) -> Array[String]
-    def self.prose(tree)
+    # @rbs trees: Array[[String, Prism::Node]]
+    #: (Prism::Node, Array[[String, Prism::Node]]) -> Array[String]
+    def self.prose(tree, trees)
       found = [] #: Array[String]
       nodes = [tree] #: Array[Prism::Node]
       nodes.each do |node|
-        next if node.is_a?(Prism::CallNode) && (EVALS.include?(node.name) || SENDS.include?(node.name)) && node.arguments
+        nodes.concat(node.compact_child_nodes)
+        strings = case node
+                  when Prism::XStringNode, Prism::InterpolatedXStringNode then [node]
+                  when Prism::CallNode
+                    next unless node.receiver.nil? && !EVALS.include?(node.name) && !SENDS.include?(node.name)
 
-        case node
-        when Prism::StringNode, Prism::XStringNode then parts = [node.content_loc.slice]
-        when Prism::InterpolatedStringNode, Prism::InterpolatedXStringNode then parts = node.parts.filter_map { |part| part.content_loc.slice if part.is_a?(Prism::StringNode) }
-        else
-          nodes.concat(node.compact_child_nodes)
-          next
+                    node.arguments&.arguments || next
+                  else next
+                  end
+        parts = strings.flat_map do |string|
+          case string
+          when Prism::StringNode, Prism::XStringNode then [string.content_loc.slice]
+          when Prism::InterpolatedStringNode, Prism::InterpolatedXStringNode then string.parts.filter_map { _1.content_loc.slice if _1.is_a?(Prism::StringNode) }
+          else []
+          end
         end
-        # The code between the parts is read as any other.
-        nodes.concat(node.compact_child_nodes.grep_v(Prism::StringNode))
-        found.concat(parts) if parts.any? { _1.b.strip.match?(/[^\w:]/n) }
+        parts = parts.select { _1.match?(TEMPLATES) }
+        next if parts.empty? || parts.none? { _1.b.strip.match?(/[^\w:]/n) }
+
+        found.concat(parts) unless node.is_a?(Prism::CallNode) && trees.any? { |_, each| each.slice.match?(/(?:\b(?:def|alias)\s+(?:self\.)?|:["']?)#{Regexp.escape(node.name.name)}(?![\w?!])/) }
       end
       found
     end

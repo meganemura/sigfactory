@@ -67,32 +67,54 @@ module Sigfactory
     def plain(texts)
       return texts if @made.empty?
 
-      changed = @made.keys.map { _1.rpartition(":").first }.uniq.filter_map do |path|
-        text = texts[path]
-        [path, plain_text(path, text)] if text&.valid_encoding? && text.match?(HINT)
-      end
-      changed.empty? ? texts : texts.merge(changed.to_h)
+      changed = rewritten(texts).transform_values(&:first)
+      changed.empty? ? texts : texts.merge(changed)
     end
+
+    # The code of the strings alone, by a name for them, each line where it
+    # was, in the class that runs it. The checker reads no string, so of a
+    # file that it checks, what this code calls is known as little as in a
+    # file that the check leaves out.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Hash[String, String]
+    def apart(texts) = @made.empty? ? {} : rewritten(texts).to_h { |path, (_, alone)| ["the string in #{path}", alone] }
 
     private
 
+    # Each text that changes, as it reads then and as the code of its strings.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Hash[String, [String, String]]
+    def rewritten(texts)
+      @made.keys.map { _1.rpartition(":").first }.uniq.filter_map do |path|
+        text = texts[path]
+        found = written(path, text) if text&.valid_encoding? && text.match?(HINT)
+        [path, found] if found
+      end.to_h
+    end
+
     # @rbs path: String
     # @rbs text: String
-    #: (String, String) -> String
-    def plain_text(path, text)
+    #: (String, String) -> [String, String]?
+    def written(path, text)
       result = Prism.parse(text)
-      return text unless result.success?
+      return unless result.success?
 
+      alone = +""
       edits = strings(result.value, [], result.value.locals).filter_map do |call, owner, locals|
         made = @made["#{path}:#{call.location.start_line}"]
-        block(call, text, locals) if made && !made.empty? && made.all? { [owner, "#{owner}."].include?(_1) }
+        next unless made && !made.empty? && made.all? { [owner, "#{owner}."].include?(_1) }
+
+        edited = block(call, text, locals) or next
+        code = edited.last or next
+        alone << ("\n" * (text.byteslice(0...code.start).to_s.count("\n") - alone.count("\n") - 1)) << "#{owner}.class_eval {\n" << code.text
+        edited
       end.flatten
-      return text if edits.empty?
+      return if edits.empty?
 
       bytes = text.b
       edits.sort_by { -_1.start }.each { bytes[_1.start...(_1.stop)] = _1.text.b }
       out = bytes.force_encoding(text.encoding)
-      Prism.parse(out).success? ? out : text
+      [out, alone] if Prism.parse(out).success?
     end
 
     # The calls that run a string in a class body as the class is read, each
