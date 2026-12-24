@@ -164,7 +164,7 @@ module Sigfactory
     # installer loads.
     LEANED = {
       "empty?" => %w[String Array], "match?" => %w[Regexp], "all?" => %w[Array Set], "any?" => %w[Array Set], "include?" => %w[Array], "reduce" => %w[Array], "zero?" => %w[Integer], "exist?" => %w[File.],
-      "==" => %w[Module], "send" => %w[BasicObject], "public_send" => %w[BasicObject], "__send__" => %w[BasicObject]
+      "first" => %w[Array], "==" => %w[Module], "send" => %w[BasicObject], "public_send" => %w[BasicObject], "__send__" => %w[BasicObject]
     }.freeze #: Hash[String, Array[String]]
     KNOWN = %w[
       ActiveModel::Validations::AcceptanceValidator::LazilyDefineAttributes#== ActiveSupport::ArrayInquirer#any? Concurrent::Agent#send FactoryBot::Decorator#send Minitest::Mock#__send__ Minitest::Mock#public_send Minitest::Mock#send
