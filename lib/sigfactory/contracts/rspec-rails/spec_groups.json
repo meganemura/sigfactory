@@ -271,6 +271,7 @@
           "path": "lib/action_view/test_case.rb",
           "key": "ActionView::TestCase::Behavior#setup_with_controller@0",
           "bodies": [
+            "87aa5c2975f13d9a41701a50c72890bf5946b3d815cfadf2d233e847cd36be97",
             "bae6de8e07daadf0449a79efd0d2aafe142503bc5df8227647f94da6c15bc8b2"
           ],
           "where_loaded": false,

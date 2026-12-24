@@ -10,6 +10,7 @@
           "path": "lib/active_model/type/integer.rb",
           "key": "ActiveModel::Type::Integer#serialize@0",
           "bodies": [
+            "31837a0e9e34cc46247ae293e3899cd6db9cd603ac217422296f83f29b1e61a0",
             "fe8cd3fb89c07f6face485a8602aa38b0f4b0bc878823aa9ebad6bfb7a1d2729"
           ],
           "where_loaded": false,
@@ -30,6 +31,7 @@
           "path": "lib/active_record/core.rb",
           "key": "ActiveRecord::Core::ClassMethods#find@0",
           "bodies": [
+            "42d23bec2d5a6f03cb0269ab09d155b342669d3565beae6593cb15ac8d8101da",
             "50ae141f523ca63db47ddfbbcc73e339fe813efa563ca0840ecf3ea415391b9a"
           ],
           "where_loaded": false,
@@ -134,7 +136,9 @@
           "key": "ActiveRecord::FinderMethods#find_with_ids@0",
           "bodies": [
             "00cef1707df47fe4305762344f78da4e12bd892bc3c5da57be4b54448f0f19b6",
-            "9ed8bf1d63b82be1b98ad6b81c2c83a96f3b5f0537e09382ee63401b9596cdb8"
+            "4f99d55a185a5ad927646e07f1a2024f1f76ad55f246f59956b6af48285b9b4c",
+            "9ed8bf1d63b82be1b98ad6b81c2c83a96f3b5f0537e09382ee63401b9596cdb8",
+            "af5670de03c77710873b27e592882a30f821c0298545e58250b2480625434de6"
           ],
           "where_loaded": false,
           "where_written": false
@@ -145,7 +149,8 @@
           "key": "ActiveRecord::FinderMethods#find_one@0",
           "bodies": [
             "686503f79b1b32394355c562f3c2508ec6868065015d4b1d5363f091bab17d53",
-            "9a9404fccd27ec07b2180d973d06fc47ee19a9979ebfd8137b9613a469ce36d5"
+            "9a9404fccd27ec07b2180d973d06fc47ee19a9979ebfd8137b9613a469ce36d5",
+            "e282884166c8494a323f125d956a13d8091fe5761acdacaf53e40dda323609e2"
           ],
           "where_loaded": false,
           "where_written": false
@@ -156,7 +161,8 @@
           "key": "ActiveRecord::FinderMethods#find_some@0",
           "bodies": [
             "15805119c2b9074b5a66b06cc8e06e45a33cd4ecbf0ba130a9ba05214bf2581b",
-            "78a664d4cd357b7341940fb377c95491a7f7774ba27f20e44eeaa7e86fc82571"
+            "78a664d4cd357b7341940fb377c95491a7f7774ba27f20e44eeaa7e86fc82571",
+            "afd405017148802a5eb39a747e66031dd5fcb43af72e5810c6d84ed873245449"
           ],
           "where_loaded": false,
           "where_written": false
@@ -167,7 +173,9 @@
           "key": "ActiveRecord::FinderMethods#find_some_ordered@0",
           "bodies": [
             "111cc8d6c270d9e035a13c747ff12ad6c85a2a22bfbe246e0d3b0fe2f5754a54",
-            "5f719b9a8205b550e145717b7295e9713220beafb1f00233f4ac8b8e2ffafa7d"
+            "3fb1d87f470460778b7f0fc6d125491b0c31696f194677afd44c7b95eb82f6bc",
+            "5f719b9a8205b550e145717b7295e9713220beafb1f00233f4ac8b8e2ffafa7d",
+            "f374b543842a8a375ffb0137b9917eb6754a14f483ca454b3dbeaa89caae8029"
           ],
           "where_loaded": false,
           "where_written": false
@@ -198,7 +206,8 @@
           "path": "lib/active_record/associations/collection_association.rb",
           "key": "ActiveRecord::Associations::CollectionAssociation#find@0",
           "bodies": [
-            "6684bb55582d1160727c7cf1ee4c1dc1dd7266af90209f32bed44748c3d61b7b"
+            "6684bb55582d1160727c7cf1ee4c1dc1dd7266af90209f32bed44748c3d61b7b",
+            "b8ef369979881a1ced0d37c187a478e8d9d285c9498fd541141c4ffd4f936a8f"
           ],
           "where_loaded": false,
           "where_written": false

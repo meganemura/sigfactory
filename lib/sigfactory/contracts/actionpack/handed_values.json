@@ -10,7 +10,8 @@
           "path": "lib/action_controller/metal/instrumentation.rb",
           "key": "ActionController::Instrumentation#render@0",
           "bodies": [
-            "00fe0e52530b0a02e57d09e93f226aaea830deddf17e86e4bdd510a0d7611604"
+            "00fe0e52530b0a02e57d09e93f226aaea830deddf17e86e4bdd510a0d7611604",
+            "edf0d4cf1a436856c23d9b6d654590dacba98723beef38ab36e07b8ca4526869"
           ],
           "where_loaded": false,
           "where_written": false
@@ -261,6 +262,8 @@
           "key": "ActionDispatch::Journey::Formatter#generate@0",
           "bodies": [
             "181cab0d2357d976a47686a8ca5767d005f5b2d2c5aef945b110532fce31f806",
+            "61e21e003cd4eba0c937a5573faa3e60926441d1267fb9440b4a34d8ad4430ec",
+            "61f3aea8be5d427ca2ec3b2ce6a4130d6fd5ea94f15640bccb86470498fbaa84",
             "8c61c9dbc40c76c572dae886954483e6b868f5f0b8d16b40eb9369a33d2c4b83"
           ],
           "where_loaded": false,
@@ -413,6 +416,8 @@
           "key": "ActionDispatch::Journey::Formatter#generate@0",
           "bodies": [
             "181cab0d2357d976a47686a8ca5767d005f5b2d2c5aef945b110532fce31f806",
+            "61e21e003cd4eba0c937a5573faa3e60926441d1267fb9440b4a34d8ad4430ec",
+            "61f3aea8be5d427ca2ec3b2ce6a4130d6fd5ea94f15640bccb86470498fbaa84",
             "8c61c9dbc40c76c572dae886954483e6b868f5f0b8d16b40eb9369a33d2c4b83"
           ],
           "where_loaded": false,
@@ -567,7 +572,8 @@
           "key": "ActionView::Helpers::TagHelper::TagBuilder#tag_options@0",
           "bodies": [
             "46f803688e7a08c06bf34219a32a75e557075d0aec368bf0126ab1ec00df3e17",
-            "cd0edc5f251ddfc25ad047714af5fe1f93f3b273b85c2507ecf3caf618a0c560"
+            "cd0edc5f251ddfc25ad047714af5fe1f93f3b273b85c2507ecf3caf618a0c560",
+            "d4d8b47a308562d464207f0c56809afe596ebca22c90f6c56dcbfb8661d0b71e"
           ],
           "where_loaded": false,
           "where_written": false
@@ -578,7 +584,8 @@
           "key": "ActionView::Helpers::TagHelper::TagBuilder#tag_option@0",
           "bodies": [
             "127a6f6c0263b9a1a94abb7b9d2fc408d318b1876683696e29d853571277b5b8",
-            "9dbd5109c85568b59cac57a09bd426712c370c4b03ad30aac374f41f38bad985"
+            "9dbd5109c85568b59cac57a09bd426712c370c4b03ad30aac374f41f38bad985",
+            "ad70ddaeaf37fdcee4eecc572c8e5ffa8db6d6e4cc4fbcec951e2499f7e24a54"
           ],
           "where_loaded": false,
           "where_written": false

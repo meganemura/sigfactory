@@ -21,7 +21,8 @@
           "key": "ActiveRecord::Scoping::Named::ClassMethods#all@0",
           "bodies": [
             "6a53598f1668be4a27d7960ea13c76ac7a37616cf972d2a7bcef51b485d5eadf",
-            "9865cb78abf6addedc5e63df7681e53873f025854974506297b8de75e36edfea"
+            "9865cb78abf6addedc5e63df7681e53873f025854974506297b8de75e36edfea",
+            "f448b41604bf060a11794948ae60d1517c1d090475501e42c9a57206645cc388"
           ],
           "where_loaded": false,
           "where_written": false

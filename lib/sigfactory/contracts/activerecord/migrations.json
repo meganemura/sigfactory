@@ -123,6 +123,7 @@
           "path": "lib/active_record/migration/compatibility.rb",
           "key": "ActiveRecord::Migration::Compatibility::V7_0#compatible_table_definition@0",
           "bodies": [
+            "0aaec49a1a04801a9b69278422ac4df6a7ef4b88c784e43dc2962c578b1dc10c",
             "34e0d7e7f28b648999544affdc494b3cd4f80ae70ff00892c9f4d02f6bcd33b8"
           ],
           "where_loaded": false,
@@ -133,6 +134,7 @@
           "path": "lib/active_record/migration/compatibility.rb",
           "key": "ActiveRecord::Migration::Compatibility::V6_1#compatible_table_definition@0",
           "bodies": [
+            "0aaec49a1a04801a9b69278422ac4df6a7ef4b88c784e43dc2962c578b1dc10c",
             "34e0d7e7f28b648999544affdc494b3cd4f80ae70ff00892c9f4d02f6bcd33b8"
           ],
           "where_loaded": false,
@@ -143,6 +145,7 @@
           "path": "lib/active_record/migration/compatibility.rb",
           "key": "ActiveRecord::Migration::Compatibility::V6_0#compatible_table_definition@0",
           "bodies": [
+            "0aaec49a1a04801a9b69278422ac4df6a7ef4b88c784e43dc2962c578b1dc10c",
             "34e0d7e7f28b648999544affdc494b3cd4f80ae70ff00892c9f4d02f6bcd33b8"
           ],
           "where_loaded": false,
@@ -153,6 +156,7 @@
           "path": "lib/active_record/migration/compatibility.rb",
           "key": "ActiveRecord::Migration::Compatibility::V5_2#compatible_table_definition@0",
           "bodies": [
+            "0aaec49a1a04801a9b69278422ac4df6a7ef4b88c784e43dc2962c578b1dc10c",
             "34e0d7e7f28b648999544affdc494b3cd4f80ae70ff00892c9f4d02f6bcd33b8"
           ],
           "where_loaded": false,
@@ -163,6 +167,7 @@
           "path": "lib/active_record/migration/compatibility.rb",
           "key": "ActiveRecord::Migration::Compatibility::V5_0#compatible_table_definition@0",
           "bodies": [
+            "0aaec49a1a04801a9b69278422ac4df6a7ef4b88c784e43dc2962c578b1dc10c",
             "34e0d7e7f28b648999544affdc494b3cd4f80ae70ff00892c9f4d02f6bcd33b8"
           ],
           "where_loaded": false,
@@ -173,6 +178,7 @@
           "path": "lib/active_record/migration/compatibility.rb",
           "key": "ActiveRecord::Migration::Compatibility::V4_2#compatible_table_definition@0",
           "bodies": [
+            "0aaec49a1a04801a9b69278422ac4df6a7ef4b88c784e43dc2962c578b1dc10c",
             "34e0d7e7f28b648999544affdc494b3cd4f80ae70ff00892c9f4d02f6bcd33b8"
           ],
           "where_loaded": false,
@@ -469,6 +475,7 @@
           "path": "lib/active_record/migration/compatibility.rb",
           "key": "ActiveRecord::Migration::Compatibility::V7_0#compatible_table_definition@0",
           "bodies": [
+            "0aaec49a1a04801a9b69278422ac4df6a7ef4b88c784e43dc2962c578b1dc10c",
             "34e0d7e7f28b648999544affdc494b3cd4f80ae70ff00892c9f4d02f6bcd33b8"
           ],
           "where_loaded": false,
@@ -479,6 +486,7 @@
           "path": "lib/active_record/migration/compatibility.rb",
           "key": "ActiveRecord::Migration::Compatibility::V6_1#compatible_table_definition@0",
           "bodies": [
+            "0aaec49a1a04801a9b69278422ac4df6a7ef4b88c784e43dc2962c578b1dc10c",
             "34e0d7e7f28b648999544affdc494b3cd4f80ae70ff00892c9f4d02f6bcd33b8"
           ],
           "where_loaded": false,
@@ -489,6 +497,7 @@
           "path": "lib/active_record/migration/compatibility.rb",
           "key": "ActiveRecord::Migration::Compatibility::V6_0#compatible_table_definition@0",
           "bodies": [
+            "0aaec49a1a04801a9b69278422ac4df6a7ef4b88c784e43dc2962c578b1dc10c",
             "34e0d7e7f28b648999544affdc494b3cd4f80ae70ff00892c9f4d02f6bcd33b8"
           ],
           "where_loaded": false,
@@ -499,6 +508,7 @@
           "path": "lib/active_record/migration/compatibility.rb",
           "key": "ActiveRecord::Migration::Compatibility::V5_2#compatible_table_definition@0",
           "bodies": [
+            "0aaec49a1a04801a9b69278422ac4df6a7ef4b88c784e43dc2962c578b1dc10c",
             "34e0d7e7f28b648999544affdc494b3cd4f80ae70ff00892c9f4d02f6bcd33b8"
           ],
           "where_loaded": false,
@@ -509,6 +519,7 @@
           "path": "lib/active_record/migration/compatibility.rb",
           "key": "ActiveRecord::Migration::Compatibility::V5_0#compatible_table_definition@0",
           "bodies": [
+            "0aaec49a1a04801a9b69278422ac4df6a7ef4b88c784e43dc2962c578b1dc10c",
             "34e0d7e7f28b648999544affdc494b3cd4f80ae70ff00892c9f4d02f6bcd33b8"
           ],
           "where_loaded": false,
@@ -519,6 +530,7 @@
           "path": "lib/active_record/migration/compatibility.rb",
           "key": "ActiveRecord::Migration::Compatibility::V4_2#compatible_table_definition@0",
           "bodies": [
+            "0aaec49a1a04801a9b69278422ac4df6a7ef4b88c784e43dc2962c578b1dc10c",
             "34e0d7e7f28b648999544affdc494b3cd4f80ae70ff00892c9f4d02f6bcd33b8"
           ],
           "where_loaded": false,
@@ -815,6 +827,7 @@
           "path": "lib/active_record/migration/compatibility.rb",
           "key": "ActiveRecord::Migration::Compatibility::V7_0#compatible_table_definition@0",
           "bodies": [
+            "0aaec49a1a04801a9b69278422ac4df6a7ef4b88c784e43dc2962c578b1dc10c",
             "34e0d7e7f28b648999544affdc494b3cd4f80ae70ff00892c9f4d02f6bcd33b8"
           ],
           "where_loaded": false,
@@ -825,6 +838,7 @@
           "path": "lib/active_record/migration/compatibility.rb",
           "key": "ActiveRecord::Migration::Compatibility::V6_1#compatible_table_definition@0",
           "bodies": [
+            "0aaec49a1a04801a9b69278422ac4df6a7ef4b88c784e43dc2962c578b1dc10c",
             "34e0d7e7f28b648999544affdc494b3cd4f80ae70ff00892c9f4d02f6bcd33b8"
           ],
           "where_loaded": false,
@@ -835,6 +849,7 @@
           "path": "lib/active_record/migration/compatibility.rb",
           "key": "ActiveRecord::Migration::Compatibility::V6_0#compatible_table_definition@0",
           "bodies": [
+            "0aaec49a1a04801a9b69278422ac4df6a7ef4b88c784e43dc2962c578b1dc10c",
             "34e0d7e7f28b648999544affdc494b3cd4f80ae70ff00892c9f4d02f6bcd33b8"
           ],
           "where_loaded": false,
@@ -845,6 +860,7 @@
           "path": "lib/active_record/migration/compatibility.rb",
           "key": "ActiveRecord::Migration::Compatibility::V5_2#compatible_table_definition@0",
           "bodies": [
+            "0aaec49a1a04801a9b69278422ac4df6a7ef4b88c784e43dc2962c578b1dc10c",
             "34e0d7e7f28b648999544affdc494b3cd4f80ae70ff00892c9f4d02f6bcd33b8"
           ],
           "where_loaded": false,
@@ -855,6 +871,7 @@
           "path": "lib/active_record/migration/compatibility.rb",
           "key": "ActiveRecord::Migration::Compatibility::V5_0#compatible_table_definition@0",
           "bodies": [
+            "0aaec49a1a04801a9b69278422ac4df6a7ef4b88c784e43dc2962c578b1dc10c",
             "34e0d7e7f28b648999544affdc494b3cd4f80ae70ff00892c9f4d02f6bcd33b8"
           ],
           "where_loaded": false,
@@ -865,6 +882,7 @@
           "path": "lib/active_record/migration/compatibility.rb",
           "key": "ActiveRecord::Migration::Compatibility::V4_2#compatible_table_definition@0",
           "bodies": [
+            "0aaec49a1a04801a9b69278422ac4df6a7ef4b88c784e43dc2962c578b1dc10c",
             "34e0d7e7f28b648999544affdc494b3cd4f80ae70ff00892c9f4d02f6bcd33b8"
           ],
           "where_loaded": false,
@@ -1161,6 +1179,7 @@
           "path": "lib/active_record/migration/compatibility.rb",
           "key": "ActiveRecord::Migration::Compatibility::V7_0#compatible_table_definition@0",
           "bodies": [
+            "0aaec49a1a04801a9b69278422ac4df6a7ef4b88c784e43dc2962c578b1dc10c",
             "34e0d7e7f28b648999544affdc494b3cd4f80ae70ff00892c9f4d02f6bcd33b8"
           ],
           "where_loaded": false,
@@ -1171,6 +1190,7 @@
           "path": "lib/active_record/migration/compatibility.rb",
           "key": "ActiveRecord::Migration::Compatibility::V6_1#compatible_table_definition@0",
           "bodies": [
+            "0aaec49a1a04801a9b69278422ac4df6a7ef4b88c784e43dc2962c578b1dc10c",
             "34e0d7e7f28b648999544affdc494b3cd4f80ae70ff00892c9f4d02f6bcd33b8"
           ],
           "where_loaded": false,
@@ -1181,6 +1201,7 @@
           "path": "lib/active_record/migration/compatibility.rb",
           "key": "ActiveRecord::Migration::Compatibility::V6_0#compatible_table_definition@0",
           "bodies": [
+            "0aaec49a1a04801a9b69278422ac4df6a7ef4b88c784e43dc2962c578b1dc10c",
             "34e0d7e7f28b648999544affdc494b3cd4f80ae70ff00892c9f4d02f6bcd33b8"
           ],
           "where_loaded": false,
@@ -1191,6 +1212,7 @@
           "path": "lib/active_record/migration/compatibility.rb",
           "key": "ActiveRecord::Migration::Compatibility::V5_2#compatible_table_definition@0",
           "bodies": [
+            "0aaec49a1a04801a9b69278422ac4df6a7ef4b88c784e43dc2962c578b1dc10c",
             "34e0d7e7f28b648999544affdc494b3cd4f80ae70ff00892c9f4d02f6bcd33b8"
           ],
           "where_loaded": false,
@@ -1201,6 +1223,7 @@
           "path": "lib/active_record/migration/compatibility.rb",
           "key": "ActiveRecord::Migration::Compatibility::V5_0#compatible_table_definition@0",
           "bodies": [
+            "0aaec49a1a04801a9b69278422ac4df6a7ef4b88c784e43dc2962c578b1dc10c",
             "34e0d7e7f28b648999544affdc494b3cd4f80ae70ff00892c9f4d02f6bcd33b8"
           ],
           "where_loaded": false,
@@ -1211,6 +1234,7 @@
           "path": "lib/active_record/migration/compatibility.rb",
           "key": "ActiveRecord::Migration::Compatibility::V4_2#compatible_table_definition@0",
           "bodies": [
+            "0aaec49a1a04801a9b69278422ac4df6a7ef4b88c784e43dc2962c578b1dc10c",
             "34e0d7e7f28b648999544affdc494b3cd4f80ae70ff00892c9f4d02f6bcd33b8"
           ],
           "where_loaded": false,
@@ -1222,7 +1246,8 @@
           "key": "ActiveRecord::Migration::CommandRecorder#change_table@0",
           "bodies": [
             "1ecdcc63a98f36d05621b9a21309e30fb13d55621afbf841ae1ff5b5f263e9d6",
-            "8bcc3488e5b32f1dddf9cc5d15f0d7feed5d0cc5b40d10558be16e191f83e324"
+            "8bcc3488e5b32f1dddf9cc5d15f0d7feed5d0cc5b40d10558be16e191f83e324",
+            "8f261a8713dc3e2d0ba9b518d92a4bb73776e441e47a69fe12282a6ae2d5625b"
           ],
           "where_loaded": false,
           "where_written": false
@@ -1451,6 +1476,7 @@
           "path": "lib/active_record/migration/compatibility.rb",
           "key": "ActiveRecord::Migration::Compatibility::V7_0#compatible_table_definition@0",
           "bodies": [
+            "0aaec49a1a04801a9b69278422ac4df6a7ef4b88c784e43dc2962c578b1dc10c",
             "34e0d7e7f28b648999544affdc494b3cd4f80ae70ff00892c9f4d02f6bcd33b8"
           ],
           "where_loaded": false,
@@ -1461,6 +1487,7 @@
           "path": "lib/active_record/migration/compatibility.rb",
           "key": "ActiveRecord::Migration::Compatibility::V6_1#compatible_table_definition@0",
           "bodies": [
+            "0aaec49a1a04801a9b69278422ac4df6a7ef4b88c784e43dc2962c578b1dc10c",
             "34e0d7e7f28b648999544affdc494b3cd4f80ae70ff00892c9f4d02f6bcd33b8"
           ],
           "where_loaded": false,
@@ -1471,6 +1498,7 @@
           "path": "lib/active_record/migration/compatibility.rb",
           "key": "ActiveRecord::Migration::Compatibility::V6_0#compatible_table_definition@0",
           "bodies": [
+            "0aaec49a1a04801a9b69278422ac4df6a7ef4b88c784e43dc2962c578b1dc10c",
             "34e0d7e7f28b648999544affdc494b3cd4f80ae70ff00892c9f4d02f6bcd33b8"
           ],
           "where_loaded": false,
@@ -1481,6 +1509,7 @@
           "path": "lib/active_record/migration/compatibility.rb",
           "key": "ActiveRecord::Migration::Compatibility::V5_2#compatible_table_definition@0",
           "bodies": [
+            "0aaec49a1a04801a9b69278422ac4df6a7ef4b88c784e43dc2962c578b1dc10c",
             "34e0d7e7f28b648999544affdc494b3cd4f80ae70ff00892c9f4d02f6bcd33b8"
           ],
           "where_loaded": false,
@@ -1491,6 +1520,7 @@
           "path": "lib/active_record/migration/compatibility.rb",
           "key": "ActiveRecord::Migration::Compatibility::V5_0#compatible_table_definition@0",
           "bodies": [
+            "0aaec49a1a04801a9b69278422ac4df6a7ef4b88c784e43dc2962c578b1dc10c",
             "34e0d7e7f28b648999544affdc494b3cd4f80ae70ff00892c9f4d02f6bcd33b8"
           ],
           "where_loaded": false,
@@ -1501,6 +1531,7 @@
           "path": "lib/active_record/migration/compatibility.rb",
           "key": "ActiveRecord::Migration::Compatibility::V4_2#compatible_table_definition@0",
           "bodies": [
+            "0aaec49a1a04801a9b69278422ac4df6a7ef4b88c784e43dc2962c578b1dc10c",
             "34e0d7e7f28b648999544affdc494b3cd4f80ae70ff00892c9f4d02f6bcd33b8"
           ],
           "where_loaded": false,

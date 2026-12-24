@@ -31,7 +31,8 @@
           "path": "lib/active_job/arguments.rb",
           "key": "ActiveJob::Arguments#serialize_argument@0",
           "bodies": [
-            "4d2e9fb4a31778f8137596cb2fac4ee4a703aca6c49151751635c0cc4816c219"
+            "4d2e9fb4a31778f8137596cb2fac4ee4a703aca6c49151751635c0cc4816c219",
+            "7a40aa82ec5f5c1a153ca2faa4ba6de28e83c5c295a39de205a92c421624898b"
           ],
           "where_loaded": false,
           "where_written": false

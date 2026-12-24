@@ -112,6 +112,8 @@
           "key": "ActiveRecord::Transactions#with_transaction_returning_status@0",
           "bodies": [
             "09c8b93cb09c11f8d5f0af60e2db47ce19dbbb0b9fad0e3beecdef98c7ad0919",
+            "0db026a6ccd8c9cd19eed1fc271142caefa09df186b24db8a28ed5757f84e536",
+            "ecd8973cb3af954d4a7ea77c1e8634d203852c578160993d9fa028180522d271",
             "f4482a3e1a42de97aa05d0f5dd1ebfd942da670630382825288fbc8cac75c81f"
           ],
           "where_loaded": false,
@@ -164,7 +166,8 @@
           "path": "lib/active_model/attribute_assignment.rb",
           "key": "ActiveModel::AttributeAssignment#_assign_attribute@0",
           "bodies": [
-            "6d7a30a6dafcc129b4e6a6f367930de0f33abc278f1c76a09b7eb1ef7a2c428a"
+            "6d7a30a6dafcc129b4e6a6f367930de0f33abc278f1c76a09b7eb1ef7a2c428a",
+            "f36dea08f9518180c98c9c69579618a004332ae1d649d7cb8471dea03eafb736"
           ],
           "where_loaded": false,
           "where_written": false
