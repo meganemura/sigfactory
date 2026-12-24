@@ -63,7 +63,7 @@ module Sigfactory
 
     # A type that a signature file gives a name of its own (`type rows =
     # Enumerator::Lazy[Row]`): the text does not show what it is.
-    NAMED = /(?:\A|::)[a-z]\w*(?:\[|\z)/ #: Regexp
+    NAMED = /(?:\A|::)(?!(?:nil|bool|true|false)\z)[a-z]\w*(?:\[|\z)/ #: Regexp
 
     # `Array(order)` gives what the value's to_a gives, and [] for nil. The
     # signature says a list of one where the type of the value does not show

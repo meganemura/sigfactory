@@ -1236,7 +1236,9 @@ module Sigfactory
 
     # The methods whose bot says the call never returns: Kernel#raise and
     # its alias fail raise in every case, so nothing after one runs and it
-    # gives no value. Other bot calls, such as loop, can end and give one.
+    # gives no value. So does a method of a library whose body, which a
+    # shipped contract holds, ends in raise (Raises::LIBRARY). Other bot
+    # calls, such as loop, can end and give one.
     RAISING: Array[String]
 
     # The kinds of call Steep's typing records, as Parameters names them.

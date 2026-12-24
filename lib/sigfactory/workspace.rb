@@ -3101,14 +3101,18 @@ module Sigfactory
     # runs the def around the call has to take the method from Kernel
     # (Signatures::Writer#raising_owners). A definition whose name no text
     # gives is outside what a library's type stands on
-    # (Contracts::LIBRARY_VALUES).
+    # (Contracts::LIBRARY_VALUES). A method of a library that ends in raise
+    # (Raises::LIBRARY) is held to the same question of its name, and the
+    # checker says which calls reach it.
     # @rbs checked: Array[String]
     # @rbs facts: Facts
     # @rbs writer: Signatures::Writer
     #: (Array[String], Facts, Signatures::Writer) -> Set[[String, Integer, Integer]]
     def raise_ends(checked, facts, writer)
       names, owners, texts, concerns = kernels_raises(checked, facts, writer)
-      texts.flat_map do |path, text|
+      library = library_raises(checked, facts)
+      refusals = library.empty? ? [] : texts.flat_map { |path, text| Raises.bare(text, library).map { |line, column| [path, line, column] } } #: Array[[String, Integer, Integer]]
+      refusals.to_set | texts.flat_map do |path, text|
         Raises.calls(text, concerns: concerns).select { names.include?(_1.name) && owners.include?([_1.owner, _1.own ? :singleton : :instance]) }.map { [path, _1.line, _1.column] } #: Array[[String, Integer, Integer]]
       end.to_set
     end
@@ -3128,6 +3132,21 @@ module Sigfactory
         calls = lines.empty? ? [] : Raises.calls(text, concerns: concerns) #: Array[Raises::Call]
         lines.select { |first, last| (inside = calls.select { _1.line.between?(first, last) }).any? && inside.all? { owners.include?([_1.owner, _1.own ? :singleton : :instance]) } }.map { |first, _| "#{path}:#{first}" }
       end
+    end
+
+    # The names of the methods of Raises::LIBRARY that nothing in the app, and
+    # no gem on a class it did not make, gives to another method.
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    #: (Array[String], Facts) -> Array[String]
+    def library_raises(checked, facts)
+      return [] if facts.read_from == "text"
+
+      own = checked.to_h { |path| [path, code_text(path)] }
+      names = Raises::LIBRARY.map { _1.split("#").last.to_s }.select { |name| own.each_value.any? { _1.include?(name) } }
+      return [] if names.empty?
+
+      Raises.free(other_texts(checked).merge(own), names) - facts.patches.flat_map { _1.defined_methods + _1.library_methods }.map(&:name) - facts.namespaces.flat_map(&:defined_methods).map(&:name)
     end
 
     # The names of raise and fail that nothing in the app gives to a method,

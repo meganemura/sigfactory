@@ -101,13 +101,16 @@ module Contracts
       defined_by: "delegate :keys, :empty?, :exclude?, :include?,\n      :as_json, :to_s, to: :@parameters", shape: "(*untyped, **untyped)", core: ["Hash#to_s"], variables: ["@parameters"],
       by: [*PARAMETERS_WRITERS, "Module#delegate", "ActiveSupport::Delegation::<<self#generate"]
     # include? hands the call to the same hash, whose own method Ruby writes,
-    # and key?, has_key?, and member? are second names of it. to_h builds a
+    # and key?, has_key?, and member? are second names of it. The hash
+    # answers include? with an alias of its key?, so a class below it that
+    # writes either name takes the types away. to_h builds a
     # hash of its own from that hash, or raises where nothing was permitted.
     stands_on "activesupport", "lib/active_support/hash_with_indifferent_access.rb" => ["ActiveSupport::HashWithIndifferentAccess#key?: super(convert_key(key))"],
       "lib/active_support/core_ext/hash/indifferent_access.rb" => ["Hash#with_indifferent_access: ActiveSupport::HashWithIndifferentAccess.new(self)"]
     %w[include? key? has_key? member?].each do |name|
       gives "ActionController::Parameters##{name}", "(untyped) -> bool", alias_of: (name == "include?" ? nil : "include?"),
-        defined_by: "delegate :keys, :empty?, :exclude?, :include?,\n      :as_json, :to_s, to: :@parameters", shape: "(*untyped, **untyped)", core: ["Hash#key?"], variables: ["@parameters"],
+        defined_by: "delegate :keys, :empty?, :exclude?, :include?,\n      :as_json, :to_s, to: :@parameters", shape: "(*untyped, **untyped)", core: ["Hash#key?", "Hash#include?"], variables: ["@parameters"],
+        core_as: { "Hash#include?" => "ActiveSupport::HashWithIndifferentAccess#key?" },
         by: [*PARAMETERS_WRITERS, "Module#delegate", "ActiveSupport::Delegation::<<self#generate", "ActiveSupport::HashWithIndifferentAccess#key?"]
     end
     stands_on "actionpack", "lib/action_controller/metal/strong_parameters.rb" => [
@@ -196,6 +199,7 @@ module Contracts
           def compact: #{PARTS.fetch("compact")}
           def slice: #{PARTS.fetch("slice")}
           def except: #{PARTS.fetch("except")}
+          def key?: (untyped) -> bool
         end
         class ::ActionController::Base
           def params: #{PARAMS}
