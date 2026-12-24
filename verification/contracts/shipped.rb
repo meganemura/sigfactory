@@ -333,7 +333,7 @@ module Contracts
     # A name of each kind for each value an app fills a type with, so that
     # the type parses.
     STAND_INS = { scope: "scope", model: "Model", listed: "Listed", singular: "singular", reader: "reader", text: "Text", application: "Application", accessor: "accessor", attribute: "attribute", names: ":name",
-                  statement: "statement", definition: "Definition", table: "Table", strategy: "strategy",
+                  statement: "statement", connection: "Connection", definition: "Definition", table: "Table", strategy: "strategy",
                   controller: "Controller", parameters: "Parameters", routes: "Routes", templates: ":name", partials: ":name", traits: "(:name)" }.freeze
 
     # The member of the methods that one def of the library makes for each
@@ -774,6 +774,10 @@ module Contracts
       end
     end
 
+    # The two classes of Ruby's own that a library's errors stand on, with
+    # the superclass of each: no file of a gem says it.
+    RUBY_ERRORS = { "StandardError" => "Exception", "Exception" => nil }.freeze
+
     # A class can be reopened in a file that never names the variable.
     # A parent can come from a dependency of the gem that defines the
     # writer. Read the locked declarations, without loading the gems.
@@ -796,7 +800,7 @@ module Contracts
           Sigfactory::Signatures.resolve(reference, known)
         end.uniq
         [name, parents.first] if parents.size <= 1
-      end.to_h
+      end.to_h.merge(RUBY_ERRORS)
       resolved = mixins.to_h do |host, references|
         [host, references.map { Sigfactory::Signatures.resolve(_1, known) }]
       end

@@ -1203,7 +1203,7 @@ def self.check_scripts = @check_scripts
       "traits" => /\A(?:untyped|\((?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*\))\z/,
       "templates" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
       "partials" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
-      "statement" => %r{\A(?:[a-z_]\w*[?!]?|\*\*|[<>]=?|<<|>>|\[\]|[&|^~+\-*/%])\z}, "element" => /\A[a-z]\w*\z/, "void" => /\A[a-z]\w*\z/, "controller" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "parameters" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "strategy" => /\A[a-z_]\w*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
+      "statement" => %r{\A(?:[a-z_]\w*[?!]?|\*\*|[<>]=?|<<|>>|\[\]|[&|^~+\-*/%])\z}, "element" => /\A[a-z]\w*\z/, "void" => /\A[a-z]\w*\z/, "controller" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "parameters" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "strategy" => /\A[a-z_]\w*\z/, "connection" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
       "routes" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/
     }.freeze #: Hash[String, Regexp]
 
@@ -1235,6 +1235,7 @@ def self.check_scripts = @check_scripts
       "factory_called_back_traited" => %w[model names strategy traits],
       "migration_statements" => %w[statement],
       "migration_tables" => %w[definition table],
+      "connection_adapter" => %w[connection],
       "forwarded_time_methods" => %w[statement],
       "forwarded_number_methods" => %w[statement],
       "route_parameters" => %w[controller names parameters],
@@ -1520,6 +1521,12 @@ def self.check_scripts = @check_scripts
       # connection makes (Migrations).
       "migration_statements" => -> { Migrations.statements },
       "migration_tables" => -> { Migrations.tables },
+      # Active Record hands a class the connection of its own database, an
+      # object of the adapter class its configuration names.
+      "connection_adapter" => lambda do
+        adapter = Connections.adapter or next []
+        [{ "connection" => adapter }]
+      end,
       # A TimeWithZone sends each name that it has no public method of to
       # the Time of its zone's clock, in method_missing. So it answers
       # every public method of Time, with those that Active Support,
@@ -3062,6 +3069,73 @@ def self.check_scripts = @check_scripts
       end
     end
 
+    # The class of the connection a class of Active Record holds, where the
+    # booted app settles it: every database configuration of every
+    # environment, and the one of each class that names its own, names one
+    # adapter class, and its `new` is Ruby's own. The configurations are
+    # read as the app gives them; none is connected to. The app's code may
+    # connect a class to another database once it runs, so a connection
+    # that it opens to anything but a configuration by its name settles
+    # none.
+    module Connections
+      # What a text writes that may give the app other configurations or
+      # another handler, or a class no connection at all: in a block that
+      # prevents a permanent checkout, one that was given back is nil.
+      ANOTHER_LEASE = /prevent_permanent_checkout|connection_lease|@pinned_connection|\bconfigurations\s*=(?![=~])|\bconnection_handler\s*=(?![=~])|default_connection_handler/ #: Regexp
+
+      #: () -> String?
+      def self.adapter
+        return nil unless defined?(ActiveRecord::Base) && defined?(Rails.root)
+        return nil if Subclasses.texts.any? { opens_another?(_1) || _1.b.match?(ANOTHER_LEASE) }
+
+        base = Object.const_get("ActiveRecord::Base") #: untyped
+        configured = base.configurations.configurations.map(&:adapter_class)
+        pooled = base.connection_handler.connection_pool_list(:all).map { _1.db_config.adapter_class }
+        adapters = (configured + pooled).uniq
+        adapter = adapters.first #: untyped
+        return nil unless adapters.one? && adapter.is_a?(Class) && adapter.method(:new).owner == Class
+
+        Module.instance_method(:name).bind_call(adapter)
+      rescue StandardError, ScriptError
+        nil
+      end
+
+      # Whether a text opens a connection to what is no configuration by
+      # its name: `establish_connection(ENV["LEGACY_URL"])`, one with a
+      # hash of its own, or `connects_to` with a value that is no symbol.
+      # The name of either as a symbol or a string may be such a call too.
+      #: (String) -> bool
+      def self.opens_another?(text)
+        return false unless text.match?(/establish_connection|connects_to|\\/)
+
+        require "prism"
+        stack = [Prism.parse(text).value] #: Array[Prism::Node]
+        while (node = stack.pop)
+          case node
+          when Prism::CallNode
+            given = node.arguments&.arguments || []
+            return true if node.name == :establish_connection && !given.all?(Prism::SymbolNode)
+            return true if node.name == :connects_to && !given.all? { names_only?(_1) }
+          when Prism::SymbolNode, Prism::StringNode
+            return true if %w[establish_connection connects_to].include?(node.unescaped)
+          end
+          stack.concat(node.compact_child_nodes)
+        end
+        false
+      end
+
+      # Whether the value names configurations and nothing else: a symbol,
+      # or a hash whose values are.
+      #: (Prism::Node) -> bool
+      def self.names_only?(node)
+        case node
+        when Prism::SymbolNode then true
+        when Prism::HashNode, Prism::KeywordHashNode then node.elements.all? { _1.is_a?(Prism::AssocNode) && names_only?(_1.value) }
+        else false
+        end
+      end
+    end
+
     # What a migration's connection is, where the booted app settles it.
     # A migration answers a name it does not define through method_missing,
     # which sends it to the execution strategy, and Rails's own strategy
@@ -3510,7 +3584,7 @@ def self.check_scripts = @check_scripts
     # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
     #: (Hash[String, Array[Hash[String, String]]]?) -> Array[String]
     def self.expanded_classes(expansions)
-      (expansions || {}).values.flatten.flat_map { _1.values_at("application", "definition", "table", "routes").compact }.uniq - [APPLICATION_OBJECT]
+      (expansions || {}).values.flatten.flat_map { _1.values_at("application", "definition", "table", "routes", "connection").compact }.uniq - [APPLICATION_OBJECT]
     end
 
     # The class each `Path[number]` the checked code writes gives, as an
