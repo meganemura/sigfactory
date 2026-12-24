@@ -6,7 +6,7 @@ require "prism"
 require_relative "facts"
 require_relative "loaders"
 require_relative "specs"
-require_relative "reassigned"
+require_relative "doubts/reassigned"
 
 module Sigfactory
   # The classes and modules a Ruby text defines, read from the text alone,
@@ -891,6 +891,34 @@ module Sigfactory
         when Prism::SymbolNode then found << current.unescaped
         end
         queue.concat(current.compact_child_nodes)
+      end
+      found.uniq
+    end
+
+    # The classes a text makes an object of with allocate, which runs no
+    # initialize and so sets no variable: each as the last part of the
+    # constant it is called on, or nil where the text shows no constant, as
+    # for the name as a symbol. An object made so gives nil for a variable
+    # that every initialize of the library sets.
+    #: (String) -> Array[String?]
+    def self.allocated(text)
+      return [] unless text.include?("allocate")
+
+      result = Prism.parse(text)
+      return [] unless result.success?
+
+      found = [] #: Array[String?]
+      queue = [result.value] #: Array[Prism::Node]
+      while (node = queue.pop)
+        case node
+        when Prism::CallNode
+          if node.name == :allocate
+            on = node.receiver
+            found << (on.is_a?(Prism::ConstantReadNode) || on.is_a?(Prism::ConstantPathNode) ? on.name.to_s : nil)
+          end
+        when Prism::SymbolNode, Prism::StringNode then found << nil if node.unescaped == "allocate"
+        end
+        queue.concat(node.compact_child_nodes)
       end
       found.uniq
     end

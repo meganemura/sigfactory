@@ -4,7 +4,7 @@
 SHOP = {
   "write" => {
     "config/routes.rb" => "Rails.application.routes.draw do\n  resources :boxes, only: :show\nend\n",
-    "app/controllers/boxes_controller.rb" => "class BoxesController < ActionController::Base\n  before_action { Preparer.new(self).run }\n  def show = params[:id]\nend\n",
+    "app/controllers/boxes_controller.rb" => "class BoxesController < ActionController::Base\n  before_action { Preparer.new(self).run }\n  def show = @seen = read_id\n  private\n  def read_id = params[:id]\nend\n",
     "app/models/preparer.rb" => "class Preparer\n  def initialize(controller)\n    @controller = controller\n  end\n\n  def run\n    @controller.params[:id] = 1\n  end\nend\n"
   },
   "insert" => [
@@ -12,5 +12,5 @@ SHOP = {
   ]
 }.freeze
 CASES = [
-  ["a service writes the params of the controller it holds", nil, "1", "BoxesController#show"]
+  ["a service writes the params of the controller it holds", nil, "1", "BoxesController#read_id"]
 ].freeze

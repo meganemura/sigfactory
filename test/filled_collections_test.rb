@@ -4,7 +4,7 @@
 # element reads, while these tests also check the collection's own type.
 require "test_helper"
 require "hegel"
-require "sigfactory/collection_flow"
+require "sigfactory/doubts/collection_flow"
 
 class FilledCollectionsTest < Minitest::Test
   include Hegel::Syntax::Methods

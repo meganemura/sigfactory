@@ -7,7 +7,7 @@ require "rbs"
 require_relative "cache_file"
 require_relative "false_signatures"
 require_relative "inputs"
-require_relative "spread_blocks"
+require_relative "doubts/spread_blocks"
 
 module Sigfactory
   # What the signatures outside sig/sigfactory/ already declare, by class or

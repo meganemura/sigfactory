@@ -23,7 +23,7 @@ module ::Rack::Request::Helpers
   def content_type: () ?{ (untyped) -> untyped } -> untyped
   def cookies: () ?{ (untyped) -> untyped } -> untyped
   private def default_session: () ?{ (untyped) -> untyped } -> untyped
-  def delete?: () ?{ (untyped) -> untyped } -> untyped
+  def delete?: () -> bool
   def delete_param: (untyped k) ?{ (untyped) -> untyped } -> untyped
   private def expand_param_pairs: (untyped pairs, ?untyped query_parser) ?{ (untyped) -> untyped } -> untyped
   def form_data?: () ?{ (untyped) -> untyped } -> untyped
@@ -34,9 +34,9 @@ module ::Rack::Request::Helpers
   private def forwarded_priority: () ?{ (untyped) -> untyped } -> untyped
   private def forwarded_scheme: () ?{ (untyped) -> untyped } -> untyped
   def fullpath: () ?{ (untyped) -> untyped } -> untyped
-  def get?: () ?{ (untyped) -> untyped } -> untyped
+  def get?: () -> bool
   private def get_http_forwarded: (untyped token) ?{ (untyped) -> untyped } -> untyped
-  def head?: () ?{ (untyped) -> untyped } -> untyped
+  def head?: () -> bool
   def host: () ?{ (untyped) -> untyped } -> untyped
   def host_authority: () ?{ (untyped) -> untyped } -> untyped
   def host_with_port: (?untyped authority) ?{ (untyped) -> untyped } -> untyped
@@ -46,19 +46,19 @@ module ::Rack::Request::Helpers
   def logger: () ?{ (untyped) -> untyped } -> untyped
   def media_type: () ?{ (untyped) -> untyped } -> untyped
   def media_type_params: () ?{ (untyped) -> untyped } -> untyped
-  def options?: () ?{ (untyped) -> untyped } -> untyped
+  def options?: () -> bool
   def params: () ?{ (untyped) -> untyped } -> untyped
   private def parse_http_accept_header: (untyped header) ?{ (untyped) -> untyped } -> untyped
   private def parse_multipart: () ?{ (untyped) -> untyped } -> untyped
   private def parse_query: (untyped qs, ?untyped d) ?{ (untyped) -> untyped } -> untyped
   def parseable_data?: () ?{ (untyped) -> untyped } -> untyped
-  def patch?: () ?{ (untyped) -> untyped } -> untyped
+  def patch?: () -> bool
   def path: () ?{ (untyped) -> untyped } -> untyped
   def path_info: () ?{ (untyped) -> untyped } -> untyped
   def path_info=: (untyped s) ?{ (untyped) -> untyped } -> untyped
   def port: () ?{ (untyped) -> untyped } -> untyped
-  def post?: () ?{ (untyped) -> untyped } -> untyped
-  def put?: () ?{ (untyped) -> untyped } -> untyped
+  def post?: () -> bool
+  def put?: () -> bool
   private def query_parser: () ?{ (untyped) -> untyped } -> untyped
   def query_parser=: (untyped) ?{ (untyped) -> untyped } -> untyped
   def query_string: () ?{ (untyped) -> untyped } -> untyped
@@ -76,7 +76,7 @@ module ::Rack::Request::Helpers
   private def split_authority: (untyped authority) ?{ (untyped) -> untyped } -> untyped
   private def split_header: (untyped value) ?{ (untyped) -> untyped } -> untyped
   def ssl?: () ?{ (untyped) -> untyped } -> untyped
-  def trace?: () ?{ (untyped) -> untyped } -> untyped
+  def trace?: () -> bool
   def trusted_proxy?: (untyped ip) ?{ (untyped) -> untyped } -> untyped
   def unlink?: () ?{ (untyped) -> untyped } -> untyped
   def update_param: (untyped k, untyped v) ?{ (untyped) -> untyped } -> untyped

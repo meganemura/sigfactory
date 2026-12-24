@@ -830,19 +830,6 @@ module Sigfactory
       # : (String) -> Array[Hash[String, String]]
       def self.read: (String) -> Array[Hash[String, String]]
 
-      # The app's classes and modules in the ancestors of the dispatched
-      # controllers, where send_file and send_data are Rails' own in each.
-      # @rbs dispatched: Hash[String, Hash[String, untyped]]
-      # : (Hash[String, Hash[String, untyped]]) -> Array[String]
-      def self.senders: (Hash[String, Hash[String, untyped]]) -> Array[String]
-
-      # Whether each handler of a template that RouteReach reads by its
-      # text is the one it takes it for: Action View's own for ERB, with
-      # Erubi, and for the others one that no file of the app defines.
-      # @rbs root: String
-      # : (String) -> bool
-      def self.stock_handlers?: (String) -> bool
-
       # Whether a file is the app's own.
       # @rbs path: String
       # @rbs root: String
@@ -878,12 +865,25 @@ module Sigfactory
       # in the route set of each engine it mounts; whether a route takes
       # its controller or action from the path; and how many run a block,
       # a method, or a controller's action that the routes do not name.
-      # Any other Rack application runs no controller of the app.
+      # Any other Rack application runs no controller of the app. And whether
+      # a constraint takes two arguments, since the first is then the Hash
+      # that the router wrote, which it may change under any name.
       # @rbs set: untyped
       # @rbs seen: Array[untyped]
       # @rbs root: String
       # : (untyped, Array[untyped], String) -> Hash[String, untyped]
       def self.routes: (untyped, Array[untyped], String) -> Hash[String, untyped]
+
+      # The constraints around the endpoint of a route.
+      # @rbs app: untyped
+      # : (untyped) -> Array[untyped]
+      def self.constraints: (untyped) -> Array[untyped]
+
+      # Whether Rails hands the constraint the parameters of the path, as
+      # Constraints#constraint_args does.
+      # @rbs constraint: untyped
+      # : (untyped) -> bool
+      def self.takes_parameters?: (untyped) -> bool
 
       # @rbs mod: untyped
       # @rbs root: String
@@ -1606,10 +1606,25 @@ module Sigfactory
     # either (LibraryCalls, GivenNames.asked). The answers for one name hold
     # the calls of every method asked by it, so the last kind is read apart,
     # and widens no answer of the others.
+    #
+    # Reading the texts took 19 s on the shop, so the answers are kept under
+    # all the texts, the asked methods, and sigfactory's own code. What they
+    # take from the classes of the process stands beside them and is looked up
+    # again: an app gains a class more often than one above an asked class.
     # @rbs asked: Array[String]
     # @rbs files: Array[String]
-    # : (Array[String], Array[String]) -> Hash[String, Array[Array[String?]?]]
-    def self.library_calls: (Array[String], Array[String]) -> Hash[String, Array[Array[String?]?]]
+    # @rbs cache: LibraryCache
+    # : (Array[String], Array[String], ?LibraryCache) -> Hash[String, Array[Array[String?]?]]
+    def self.library_calls: (Array[String], Array[String], ?LibraryCache) -> Hash[String, Array[Array[String?]?]]
+
+    # The same for methods whose answers may widen one another, from the
+    # texts.
+    # @rbs methods: Array[String]
+    # @rbs texts: Enumerable[String]
+    # @rbs selves: Set[String]
+    # @rbs classes: ClassesAbove
+    # : (Array[String], Enumerable[String], Set[String], ClassesAbove) -> Hash[String, Array[Array[String?]?]]
+    def self.calls_among: (Array[String], Enumerable[String], Set[String], ClassesAbove) -> Hash[String, Array[Array[String?]?]]
 
     # The methods of the app's own that take an argument and that code outside
     # the app may run, each as its name and what it takes: the public ones, and

@@ -13,6 +13,7 @@
 # files, or Rails.
 
 require "prism"
+require "set"
 
 module Sigfactory
   module RouteReach
@@ -115,14 +116,16 @@ module Sigfactory
       when Prism::ClassNode
         name = [*nesting, node.constant_path.slice.delete_prefix("::")].join("::")
         entry = classes[name] ||= { "paths" => [], "methods" => {}, "reads" => [], "writes" => [], "filters" => [],
-          "names" => [], "dynamic" => false } #: Hash[String, untyped]
+          "names" => [], "layouts" => [], "dynamic" => false } #: Hash[String, untyped]
         entry["paths"] |= [path]
+        entry["layouts"] |= layouts_in(node.body)
         read_class(node, entry)
         inner(node.body, [*nesting, node.constant_path.slice.delete_prefix("::")], path, classes, modules)
       when Prism::ModuleNode
         name = [*nesting, node.constant_path.slice.delete_prefix("::")].join("::")
-        entry = modules[name] ||= { "paths" => [], "names" => [], "writes" => [], "dynamic" => false } #: Hash[String, untyped]
+        entry = modules[name] ||= { "paths" => [], "names" => [], "layouts" => [], "writes" => [], "dynamic" => false } #: Hash[String, untyped]
         entry["paths"] |= [path]
+        entry["layouts"] |= layouts_in(node.body)
         statements(node.body).each do |statement|
           next if statement.is_a?(Prism::ClassNode) || statement.is_a?(Prism::ModuleNode)
           entry["names"] |= names_in(statement)
@@ -147,6 +150,16 @@ module Sigfactory
     # none, so its class reads as one with no methods.
     #: (Prism::Node?) -> Array[Prism::Node]
     def self.statements(body) = body.is_a?(Prism::StatementsNode) ? body.body : []
+
+    # The names of the methods that a body has Rails call for the name of the
+    # layout, which every render of a view asks, a render with no request
+    # included.
+    #: (Prism::Node?) -> Array[String]
+    def self.layouts_in(body)
+      nodes = [body].compact #: Array[Prism::Node]
+      nodes.each { nodes.concat(_1.compact_child_nodes) }
+      nodes.flat_map { _1.is_a?(Prism::CallNode) && _1.name == :layout ? body_names(_1) : [] }.uniq
+    end
 
     #: (Prism::ClassNode, Hash[String, untyped]) -> void
     def self.read_class(node, entry)
@@ -685,6 +698,7 @@ module Sigfactory
         end
         break unless grown
       end
+      apart = unrouted(summary, observed, views)
       by_action = routes.group_by { [_1.fetch("class"), _1.fetch("action")] }
       everywhere = if direct then "the application's code runs an action outside the router"
                    elsif handed then "the application's code may change the parameters of an object it was handed"
@@ -704,12 +718,43 @@ module Sigfactory
           reason = block ||
             if reachers.empty? then "no route reaches #{read.fetch('method')}"
             elsif missing then "#{missing.fetch('class')}##{missing.fetch('action')} has a route with no :#{key} segment"
+            elsif apart.include?([owner, read.fetch("method")]) then "a view may run #{read.fetch('method')}, and a view can be rendered with no request"
             end
           read.merge("reason" => reason, "cleared" => block.nil?, "routes" => met.map { _1.fetch("required") }.uniq.sort)
         end
       end
       result
     end
+
+    # The methods of the controllers that a view may run, each with its
+    # class: `GoodsController.render(:show)` and a broadcast render a view
+    # with a controller that no route reached, whose parameters are empty.
+    # The view runs what `helper_method` names and what it calls on its
+    # controller, and the render itself asks for the layout and runs the
+    # methods that a library calls by name.
+    #: (Hash[String, Hash[String, Hash[String, untyped]]], Hash[String, untyped], Hash[String, untyped]) -> Set[[String, String]]
+    def self.unrouted(summary, observed, views)
+      classes = summary.fetch("classes")
+      found = Set.new #: Set[[String, String]]
+      none = [] #: Array[String]
+      observed.fetch("classes").each_value do |facts|
+        chain = facts.fetch("ancestors") #: Array[String]
+        hooks = chain.flat_map { observed.fetch("hooks").fetch(_1, nil) || [] } - RUN_BY_REQUEST
+        layouts = chain.flat_map { classes.dig(_1, "layouts") || [] } + facts.fetch("modules").flat_map { summary.dig("modules", _1, "layouts") || [] }
+        names = views.fetch("names") + (facts["helpers"] || none) + layouts + hooks #: Array[String]
+        seen = Set.new #: Set[String]
+        while (name = names.pop)
+          next unless seen.add?(name)
+
+          owners = chain.select { classes.dig(_1, "methods", name) }
+          owners.each { found << [_1, name] }
+          names.concat(owners.flat_map { classes.dig(_1, "methods", name, "calls") || [] })
+        end
+      end
+      found
+    end
+    # What Rails calls by name only for the action of a request.
+    RUN_BY_REQUEST = %w[process process_action dispatch send_action].freeze #: Array[String]
 
     # The reason no read holds in this application, or nil.
     #: (Hash[String, untyped], Hash[String, untyped]) -> String?

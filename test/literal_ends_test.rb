@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/literal_ends"
+require "sigfactory/ends/literal_ends"
 require "hegel"
 
 # Which defs give one of a few symbols or integers written there, and the
