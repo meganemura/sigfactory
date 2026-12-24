@@ -79,7 +79,9 @@ def self.kept(folder, run) = Dir[File.join(folder, "runs", run, "*.json")].sort.
 def self.line(run, documents)
   targets = documents.sort_by { _1.fetch("target") }.to_h do |document|
     kpi = document["kpi"] || Kpi.of(document, renamable: nil, target_dir: nil, trust: nil, finished: ran_at(run))
-    [document.fetch("target"), { "status" => document["status"], "kpi" => short(kpi) }]
+    # The page marks where a target's patch came or changed.
+    patch = document["target_patch"]
+    [document.fetch("target"), { "status" => document["status"], **(patch ? { "patch" => patch } : {}), "kpi" => short(kpi) }]
   end
   { "run" => run, "sigfactory" => documents.first&.fetch("sigfactory", nil), "targets" => targets }
 end
@@ -137,7 +139,7 @@ def self.ran_at(run) = Time.strptime(run[0, 16], "%Y-%m-%dT%H%M%z")
 
   # One target's cell of the index, which wait_numbers.rb prints too.
   def self.row(document)
-    row = document.slice("target_commit", "status", "stage", "errors", "untyped_calls")
+    row = document.slice("target_commit", "target_patch", "status", "stage", "errors", "untyped_calls")
     gem = document["gem"]
     row["gem"] = gem.slice("status", "check_lines", "untyped_calls", "own_results") if gem
     row["renamable"] = document["renamable"].slice("status", "asked", "renamable", "renamable_with_other_assumptions", "fixed_names", "free_renamable", "template_lines") if document["renamable"]
