@@ -368,12 +368,13 @@ class CollectionFlowTest < Minitest::Test
   # A collection that no name of the def holds.
   def test_a_collection_changed_in_the_block_that_has_it
     changed = ["{ a: 1 }.tap { |h| h.default = \"s\" }[:c]", "{ a: 1 }.tap { it.default = \"s\" }[:c]", "[1].tap { |l| l.send(:push, \"s\") }.last",
-               "[1].tap(&method(:fill)).last", "[1].instance_eval { push(\"s\"); self }.last"]
-    kept = ["[1].tap { |l| l.size }.last", "[1].tap(&:size).last"]
+               "[1].tap(&method(:fill)).last", "[1].instance_eval { push(\"s\"); self }.last", "[1, 2].first(limit).tap { it.push(\"s\") }.last"]
+    # An argument that holds no list leads to none.
+    kept = ["[1].tap { |l| l.size }.last", "[1].tap(&:size).last", "(limit if rand > 2)"]
     Dir.mktmpdir do |root|
       FileUtils.mkdir_p(File.join(root, "lib"))
       File.write(File.join(root, "sample.gemspec"), "Gem::Specification.new { |s| s.name = 'sample' }")
-      File.write(File.join(root, "lib/sample.rb"), "class Sample\n#{[*changed, *kept].each_with_index.map { |code, at| "  def at#{at} = #{code}\n" }.join}\n  private\n\n  def fill(list) = list.push(\"s\")\nend\n")
+      File.write(File.join(root, "lib/sample.rb"), "class Sample\n#{[*changed, *kept].each_with_index.map { |code, at| "  def at#{at} = #{code}\n" }.join}\n  def limit = 2\n  private\n\n  def fill(list) = list.push(\"s\")\nend\n")
       status, _, err = Shop.sigfactory(root, "init")
       assert_equal 0, status, err
       File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
