@@ -11,7 +11,7 @@ itself, and a case counts only beside a control that has a type.
 | A def whose text alone says what it gives | plain_cases, `ends` | Nothing in 34 forms. |
 | A local after a test of its class | plain_cases, `tests`; shop_cases, "a length of time ..." | Nothing in plain sight. |
 | Variables that a test's `setup` writes | setup_shop_cases | One: `test_helper.rb` opens `ActiveSupport::TestCase` again and writes the variable there, in `setup { }` or in a def. The type of the class below leaves that write out. |
-| A module mixed in apart from the classes | apart_cases | Two: `append_features` of Ruby's module written by the app, and a class of the app with the name `Class` and a `new` of its own. |
+| A module mixed in apart from the classes | apart_cases | Main with an `include` of its own (`def self.include(one) = Note.include(one)`, then `include Enumerable`), `append_features` of Ruby's module written by the app, and a `Class` or a `Class.new` of the app's own. |
 | An `include` in a spec that is RSpec's matcher | shop_cases, "... in class_eval" | Nothing new: the rule counts more mixins than before. Four forms were missed before it too: an `include` whose value is used, but on a class (`Note.class_eval { puts include(Loud) }`). |
 | A private method called by its own class | plain_cases, `private` | Nothing in 18 forms, in an app or a gem. |
 | Readers of `CurrentAttributes` | shop_cases, "Now ..." | Three: a write in a template, a write in a string that is run, and the Hash that `reset` gives. |
