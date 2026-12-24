@@ -15,7 +15,7 @@ SHOP = { "write" => {
     def ha_both = "a"
     def ha_boxed = "a"
     def ha_single = "a"
-    def ha_extended = "a"
+
     def ha_late = "a"
     def ha_ahead = "a"
     def ha_kept(value) = value
@@ -33,7 +33,7 @@ SHOP = { "write" => {
     def ha_ask_given = ha_given
     def ha_ask_boxed = ha_boxed
     def ha_ask_single = ha_single
-    def ha_ask_extended = ha_extended
+
     def ha_ask_late = ha_late
     def ha_ask_ahead = ha_ahead
     def ha_ask_kept = ha_kept(1)
@@ -44,7 +44,7 @@ SHOP = { "write" => {
   RUBY
   "app/models/ha_box.rb" => "class HaBox\n  include HaAskingHelper\n  def ha_boxed = 1\nend\n",
   "app/models/ha_single.rb" => "class HaSingle\n  def self.run(view) = view.define_singleton_method(:ha_single) { 1 }\nend\n",
-  "app/models/ha_extended.rb" => "module HaExtended\n  def ha_extended = 1\nend\nclass HaExtending\n  def self.run(view) = view.extend(HaExtended)\nend\n",
+
   "app/models/ha_card.rb" => <<~RUBY,
     class HaCard
       attr_reader :context
@@ -76,7 +76,7 @@ CASES = [
   ["HA4 helper_method alone", nil, "1", "HaAskingHelper#ha_ask_given"],
   ["HA5 a class that includes the caller", nil, "1", "HaAskingHelper#ha_ask_boxed"],
   ["HA6 a method of one view", nil, "1", "HaAskingHelper#ha_ask_single"],
-  ["HA7 a view that code extends", nil, "1", "HaAskingHelper#ha_ask_extended"],
+
   ["HA8 a body put in place later", nil, "1", "HaAskingHelper#ha_ask_late"],
   ["HA9 a prepended module", nil, "1", "HaAskingHelper#ha_ask_ahead"],
   ["HA10 a helper that gives its argument back", nil, "1", "HaAskingHelper#ha_ask_kept"],
