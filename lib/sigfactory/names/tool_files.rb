@@ -30,8 +30,10 @@ module Sigfactory
   # It knows Prism and nothing of files, Rails, or Steep.
   module ToolFiles
     # A line of a file of settings: a key and a plain word, a section, a
-    # comment, or nothing.
-    SETTING = /\A\s*(?:[\w.@\/:-]+\s*=\s*[\w.@\/:,+-]*|\[[\w .:"\/-]+\]|[#;].*)?\s*\z/ #: Regexp
+    # comment, or nothing. A `;` opens no comment here: the Ruby that a
+    # Procfile, a Makefile, or a list of jobs hands to a program stands behind
+    # one in the texts.
+    SETTING = /\A\s*(?:[\w.@\/:-]+\s*=\s*[\w.@\/:,+-]*|\[[\w .:"\/-]+\]|\#.*)?\s*\z/ #: Regexp
 
     # The files that Bundler runs, by their names.
     GEMFILE = %r{(?:\A|/)(?:Gemfile|gems\.rb|[\w.-]+\.gemfile)\z} #: Regexp

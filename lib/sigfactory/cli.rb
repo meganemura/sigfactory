@@ -1362,7 +1362,7 @@ module Sigfactory
     #: (Project, ?every: bool) -> Hash[String, String]
     def ruby_texts(project, every: false)
       silent = every ? Set.new : project.only_read #: Set[String]
-      @workspace.by_own_names(project.checked_files.select { Project.ruby?(_1) && !silent.include?(_1) }.to_h { [_1, text_of(_1) || ""] })
+      @workspace.by_own_names(project.checked_files.select { Project.ruby?(_1) && !silent.include?(_1) }.to_h { [_1, text_of(_1) || ""] }, lists: false)
     end
 
     # What the project takes of the notes: by path, each line with the type

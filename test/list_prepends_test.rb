@@ -81,6 +81,19 @@ class ListPrependsTest < Minitest::Test
     end
   end
 
+  # A reader finds a call of the checker by its line and its name.
+  def test_a_call_of_the_checker_gets_the_name_that_the_text_has
+    text = "[1].prepend(item)\nhome.prepend(item)\n[1].prepend(item); home.prepend(item)\n[1]\n  .prepend(item)\n"
+    renamed = Sigfactory::Renamed.new({ "a.rb" => text })
+    read = renamed.plain({ "a.rb" => text }).fetch("a.rb")
+    assert_equal %w[unshift prepend prepend prepend], read.scan(/unshift|prepend/).first(4)
+    call = Sigfactory::Parameters::Call.new(path: "a.rb", line: 1, name: "prepend", kind: "typed", receiver: nil, receiver_type: "::Array[::Integer]", reached: [], arguments: [], keywords: {}, spread: nil, placed: nil, gives: nil)
+    names = renamed.called([call, *[2, 3, 4, 5].map { call.with(line: _1) }, call.with(name: "first"), call.with(path: "b.rb")]).map(&:name)
+    assert_equal %w[unshift prepend prepend unshift unshift first prepend], names
+    # String has no unshift for a checker that reads the text.
+    assert_equal text, renamed.plain({ "a.rb" => text }, lists: false).fetch("a.rb")
+  end
+
   def test_no_place_moves
     text = "def go(item)\n  # é\n  é = [\"é\"].to_a.prepend(item).size; é\nend\n"
     read = Sigfactory::Renamed.new({ "a.rb" => text }).plain({ "a.rb" => text }).fetch("a.rb")

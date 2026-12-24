@@ -675,13 +675,20 @@ module Sigfactory
     # Ruby's own names where the app gives another to one of Ruby's methods
     # that change a class (Renamed), and with a class that a loader hands to
     # a block under its own name (LoadedBlocks), as other_texts are already.
+    # lists is false for a reader that hands the texts to the checker.
     # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> Hash[String, String]
-    def by_own_names(texts)
+    # @rbs lists: bool
+    #: (Hash[String, String], ?lists: bool) -> Hash[String, String]
+    def by_own_names(texts, lists: true)
       other_texts([]) unless @renamed
-      texts = @renamed&.plain(texts) || texts
+      texts = @renamed&.plain(texts, lists:) || texts
       @loaded_blocks ? LoadedBlocks.named(texts) : texts
     end
+
+    # The checker's calls with the names that the texts of by_own_names have.
+    # @rbs calls: Array[Parameters::Call]
+    #: (Array[Parameters::Call]) -> Array[Parameters::Call]
+    def calls_by_own_names(calls) = @renamed&.called(calls) || calls
 
     # Whether a file holds code by its kind.
     # @rbs path: String
@@ -5221,7 +5228,7 @@ module Sigfactory
         literal_exits = Set.new #: Set[String]
         results = project.is_a?(ScarpProject) ? project.results(typed, literal_exits: literal_exits, replaced: displaced) : project.results(typed)
         results = with_known_keys(project, results, sure) unless sure.empty?
-        found_calls = project.calls(typed)
+        found_calls = calls_by_own_names(project.calls(typed))
         keeping = SelfArguments.kept(found_calls, iterators + macros.keys, own_roots)
         observed = found_calls.map do |found|
           of_self = SelfArguments.type(selves[[found.path, found.line, found.name]], found.path, keeping)
@@ -5639,7 +5646,7 @@ module Sigfactory
       if check
         again = lambda do |tried|
           project.reread_signatures(write_wanted(writer.files_for(tried, hypotheses: @hypotheses)))
-          project.calls(typed)
+          calls_by_own_names(project.calls(typed))
         end #: ^(Results::Decisions) -> Array[Parameters::Call]
         decisions = with_answers(decisions, methods, opened, called, texts, apart, writer, declaring, again, &hinted)
       end

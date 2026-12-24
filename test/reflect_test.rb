@@ -280,6 +280,18 @@ class ReflectTest < Minitest::Test
     assert_equal %w[ActiveSupport::TimeWithZone Array Shelf::Label Time], Sigfactory::Reflect.value_classes(models)
   end
 
+  class Row < Struct; end
+  Pair = Row.new(:left, :right)
+  class Named < Struct.new(:name); end
+
+  # A gem may put a class of its own between Struct and the ones it makes.
+  def test_a_class_below_struct_with_no_fields_is_no_record
+    read = Sigfactory::Reflect::Namespaces.allocate
+    assert_nil read.send(:record, Row)
+    assert_equal %w[left right], read.send(:record, Pair)[:fields]
+    assert_equal %w[name], read.send(:record, Named)[:fields]
+  end
+
   # A model in lib/ that extends a library's namespace is the app's; one
   # under vendor/ is a gem's.
   def test_a_model_anywhere_under_the_root_but_vendor_is_the_apps
