@@ -1,6 +1,6 @@
 # Learning pages
 
-Fourteen chats between two people, for someone who has written a little Rails and knows nothing yet about RBS or Lean, and five extra chats for someone who wants more of RBS.
+Fourteen chats between two people, for someone who has written a little Rails and knows nothing yet about RBS or Lean, five extra chats for someone who wants more of RBS, and six for someone who wants to know what sigfactory proves in Lean.
 An article in plain prose, `for-rbs-users.md`, is for someone who already uses RBS and its tools.
 They are at https://meganemura.github.io/sigfactory/learn/ in English, drawn in blue, and at https://meganemura.github.io/sigfactory/learn/ja/ in Japanese, drawn in green.
 
@@ -12,11 +12,12 @@ They are at https://meganemura.github.io/sigfactory/learn/ in English, drawn in 
 | 6 to 9 | Where a type comes from |
 | 10 to 12 | What a proof is, how to read a Lean theorem, and what sigfactory proves |
 | 13 and 14 | How far sigfactory is, and where it goes next |
-| Extras 1 to 5 | More types of RBS: `top`, `bot`, `void`, `boolish`, `interface`, `self`, tuples, and records |
+| More RBS, 1 to 5 | More types of RBS: `top`, `bot`, `void`, `boolish`, `interface`, `self`, tuples, and records |
+| More Lean, 1 to 6 | One contract from its model to the type, taking types back, checking the answers of Ruby, arguments that are only passed on, your own code, and what a proof rests on |
 
 `en/` and `ja/` hold the sources, one Markdown file per chat with the same name in both, in the form that [dialogue](https://github.com/meganemura/dialogue) reads.
 The file names have no number: `dialogue.json` gives the order, so a new chat in the middle changes no address.
-`examples/chats.lean` holds the Lean code that the chats show, in one file that a reader can open in a browser. CI runs Lean on it.
+`examples/chats.lean` holds the Lean code that chats 10 to 12 show, and `examples/proofs.lean` the code of the extra chats on Lean. A reader can open each in a browser, and CI runs Lean on both.
 `docs/learn/build.sh FOLDER` builds both languages, and the Pages workflow runs it. It needs Node 22.18 or later.
 
 ## Write
@@ -24,7 +25,8 @@ The file names have no number: `dialogue.json` gives the order, so a new chat in
 - Start from zero. Explain each word before you use it, and say a theorem in plain words before you show its symbols.
 - Change both languages in the same commit. Each one is written for its own reader, so a line need not match the other word for word, but it must claim the same.
 - Copy output from a real run: of the fixture shop, of Steep on the few lines a chat shows, or of Lean. Where a line is shortened, say so in the chat.
-- The extra chats teach RBS that a person writes by hand. Where sigfactory does not write a form yet, say so there, and change that line when it does.
+- The extra chats on Lean show small copies of the models under `verification/`. When a real theorem changes what it says, change its copy and the chats. Say in each chat what Lean proves, about which model, and what tests or trust carry instead.
+- The extra chats on RBS teach RBS that a person writes by hand. Where sigfactory does not write a form yet, say so there, and change that line when it does.
 - Say what is not done or not proved as clearly as what is. Name the switch when a result needs one that is off by default.
 - Numbers stay in chat 13 (`how-far.md`) and in the article, with the date and the commit they were measured at. Take them from an official run (see [metrics](../metrics.md)), and link to the project's page for newer ones.
 - The pages describe `main`. Chat 4 (`your-app.md`) and the article name the released version and say that it differs: change both when a release goes out.
