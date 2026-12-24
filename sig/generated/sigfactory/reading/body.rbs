@@ -1,0 +1,336 @@
+# Generated from lib/sigfactory/reading/body.rb with RBS::Inline
+
+module Sigfactory
+  module Reading
+    # One body, read for one kind of receiver, arguments, and block: what it
+    # gives. A local holds what all its writes give, in whatever order they
+    # stand, so loops, rescues, blocks, and jumps need no rule of their own,
+    # and it holds nil too where no write surely came before the read. A test
+    # narrows a local only where nothing on the way writes it. Every call and
+    # every variable is the reader's to answer. A body is read again while
+    # what it reaches grows, and keeps what it found before.
+    class Body
+      LOCAL_WRITES: Array[singleton(Prism::Node)]
+
+      JUMPS: Array[singleton(Prism::Node)]
+
+      # Parts whose own parts are read, and that give no value themselves.
+      PARTS: Array[singleton(Prism::Node)]
+
+      # Parts with nothing to read.
+      BARE: Array[singleton(Prism::Node)]
+
+      # The class of a literal, whatever its parts give.
+      LITERALS: Hash[singleton(Prism::Node), String]
+
+      # Calls that reach the locals of the body by name.
+      BINDINGS: Array[Symbol]
+
+      BINDING_WORDS: Array[String]
+
+      # Where an expression stands: the locals that a write surely came to
+      # before it, and what the tests around it say of locals.
+      class Place < Data
+        attr_reader sure(): Set[Symbol]
+
+        attr_reader tested(): Hash[Symbol, Array[Symbol]]
+
+        def self.new: (Set[Symbol] sure, Hash[Symbol, Array[Symbol]] tested) -> instance
+                    | (sure: Set[Symbol], tested: Hash[Symbol, Array[Symbol]]) -> instance
+
+        def self.members: () -> [ :sure, :tested ]
+
+        def members: () -> [ :sure, :tested ]
+      end
+
+      NOWHERE: Hash[Symbol, Array[Symbol]]
+
+      attr_reader value: Unknown | Set[Atom]
+
+      @reader: Reader
+
+      @entry: Entry
+
+      @node: Prism::DefNode
+
+      @nesting: Array[String]
+
+      @on: Set[Atom]
+
+      @self: Set[Atom]?
+
+      @given: Given?
+
+      @block: Block | :any | nil
+
+      @block_name: Symbol?
+
+      @value: Unknown | Set[Atom]
+
+      @returns: Unknown | Set[Atom]
+
+      @locals: Hash[Symbol, Unknown | Set[Atom]]
+
+      @jumps: Hash[Prism::Node, Unknown | Set[Atom]]
+
+      @shared: Set[Symbol]
+
+      @trapped: bool
+
+      # @rbs reader: Reader
+      # @rbs entry: Entry
+      # @rbs found: Sources::Def
+      # @rbs on: Set[Atom]
+      # @rbs given: Given?
+      # @rbs block: Block | :any | nil
+      # : (Reader, Entry, Sources::Def, Set[Atom], Given?, (Block | :any)?) -> void
+      def initialize: (Reader, Entry, Sources::Def, Set[Atom], Given?, (Block | :any)?) -> void
+
+      # Reads the body once, and tells the reader where its value grew. A body
+      # whose value is unknown is read again too, for the variables it writes.
+      # : () -> void
+      def read: () -> void
+
+      # What in the body may write a local by its name, nil where nothing does.
+      # : () -> String?
+      def trapped: () -> String?
+
+      # The locals that a block or a loop writes, which no test narrows.
+      # : () -> Set[Symbol]
+      def shared: () -> Set[Symbol]
+
+      # The locals that the code writes.
+      # @rbs node: Prism::Node?
+      # : (Prism::Node?) -> Array[Symbol]
+      def written: (Prism::Node?) -> Array[Symbol]
+
+      # @rbs name: Symbol
+      # @rbs value: Unknown | Set[Atom]
+      # : (Symbol, Unknown | Set[Atom]) -> void
+      def write: (Symbol, Unknown | Set[Atom]) -> void
+
+      # Writes what the parameters hold, and gives the names of those that
+      # surely hold it.
+      # : () -> Set[Symbol]
+      def parameters: () -> Set[Symbol]
+
+      # Each target of `a, @b = x, y` with what it takes, nil where the values
+      # end before it, or nil where the text does not say what goes where.
+      # @rbs node: Prism::MultiWriteNode
+      # : (Prism::MultiWriteNode) -> Array[[Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode, Prism::Node?]]?
+      def paired: (Prism::MultiWriteNode) -> Array[[ Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode, Prism::Node? ]]?
+
+      # What a call that unpacks a value writes is not known, nor what a
+      # block is given.
+      # : () -> void
+      def targets: () -> void
+
+      # The positional values by the place of the parameter, nil where the
+      # call does not show which value lands where.
+      # @rbs list: Prism::ParametersNode
+      # : (Prism::ParametersNode) -> Array[Unknown | Set[Atom]]?
+      def placed: (Prism::ParametersNode) -> Array[Unknown | Set[Atom]]?
+
+      # @rbs node: Prism::Node
+      # @rbs value: (Unknown | Set[Atom])?
+      # @rbs kind: Symbol
+      # @rbs at: Integer
+      # @rbs &put: (Symbol, Unknown | Set[Atom]) -> void
+      # : (Prism::Node, (Unknown | Set[Atom])?, Symbol, Integer) { (Symbol, Unknown | Set[Atom]) -> void } -> void
+      def required: (Prism::Node, (Unknown | Set[Atom])?, Symbol, Integer) { (Symbol, Unknown | Set[Atom]) -> void } -> void
+
+      # @rbs name: Symbol
+      # : (Symbol) -> Unknown
+      def asked: (Symbol) -> Unknown
+
+      # @rbs list: Prism::ParametersNode
+      # @rbs positional: Array[Unknown | Set[Atom]]?
+      # @rbs sure: Set[Symbol]
+      # @rbs &put: (Symbol, Unknown | Set[Atom]) -> void
+      # : (Prism::ParametersNode, Array[Unknown | Set[Atom]]?, Set[Symbol]) { (Symbol, Unknown | Set[Atom]) -> void } -> void
+      def optional: (Prism::ParametersNode, Array[Unknown | Set[Atom]]?, Set[Symbol]) { (Symbol, Unknown | Set[Atom]) -> void } -> void
+
+      # @rbs list: Prism::ParametersNode
+      # @rbs sure: Set[Symbol]
+      # @rbs &put: (Symbol, Unknown | Set[Atom]) -> void
+      # : (Prism::ParametersNode, Set[Symbol]) { (Symbol, Unknown | Set[Atom]) -> void } -> void
+      def keywords: (Prism::ParametersNode, Set[Symbol]) { (Symbol, Unknown | Set[Atom]) -> void } -> void
+
+      # The locals that the code surely writes before it ends.
+      # @rbs node: Prism::Node?
+      # : (Prism::Node?) -> Array[Symbol]
+      def surely: (Prism::Node?) -> Array[Symbol]
+
+      # What the test says of locals once it has ended, where it holds and
+      # where it does not. Of a local that the test itself writes, it says
+      # something only where that one write is what it asks.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> [Hash[Symbol, Array[Symbol]], Hash[Symbol, Array[Symbol]]]
+      def tests: (Prism::Node) -> [ Hash[Symbol, Array[Symbol]], Hash[Symbol, Array[Symbol]] ]
+
+      # @rbs node: Prism::Node?
+      # : (Prism::Node?) -> [Hash[Symbol, Array[Symbol]], Hash[Symbol, Array[Symbol]]]
+      def says: (Prism::Node?) -> [ Hash[Symbol, Array[Symbol]], Hash[Symbol, Array[Symbol]] ]
+
+      # The one expression in parentheses.
+      # @rbs node: Prism::ParenthesesNode
+      # : (Prism::ParenthesesNode) -> Prism::Node?
+      def alone: (Prism::ParenthesesNode) -> Prism::Node?
+
+      # Whether the call asks a local with Ruby's own `nil?`.
+      # @rbs node: Prism::CallNode
+      # : (Prism::CallNode) -> bool
+      def plain_nil?: (Prism::CallNode) -> bool
+
+      # @rbs node: Prism::Node?
+      # @rbs name: Symbol
+      # : (Prism::Node?, Symbol) -> bool
+      def plain_local?: (Prism::Node?, Symbol) -> bool
+
+      # Whether `!` on what the code gives is Ruby's own.
+      # @rbs node: Prism::Node?
+      # : (Prism::Node?) -> bool
+      def plain_not?: (Prism::Node?) -> bool
+
+      # @rbs one: Hash[Symbol, Array[Symbol]]
+      # @rbs other: Hash[Symbol, Array[Symbol]]
+      # : (Hash[Symbol, Array[Symbol]], Hash[Symbol, Array[Symbol]]) -> Hash[Symbol, Array[Symbol]]
+      def both: (Hash[Symbol, Array[Symbol]], Hash[Symbol, Array[Symbol]]) -> Hash[Symbol, Array[Symbol]]
+
+      # The tests that still hold in the code: of locals that nothing in it
+      # writes, nor any block.
+      # @rbs tested: Hash[Symbol, Array[Symbol]]
+      # @rbs nodes: Array[Prism::Node?]
+      # : (Hash[Symbol, Array[Symbol]], *Prism::Node?) -> Hash[Symbol, Array[Symbol]]
+      def holding: (Hash[Symbol, Array[Symbol]], *Prism::Node?) -> Hash[Symbol, Array[Symbol]]
+
+      # @rbs name: Symbol
+      # @rbs at: Place
+      # : (Symbol, Place) -> (Unknown | Set[Atom])
+      def local: (Symbol, Place) -> (Unknown | Set[Atom])
+
+      # @rbs node: Prism::StatementsNode
+      # @rbs at: Place
+      # : (Prism::StatementsNode, Place) -> (Unknown | Set[Atom])
+      def statements: (Prism::StatementsNode, Place) -> (Unknown | Set[Atom])
+
+      # Whether the code ends with a jump written there.
+      # @rbs node: Prism::StatementsNode?
+      # : (Prism::StatementsNode?) -> bool
+      def jumps?: (Prism::StatementsNode?) -> bool
+
+      # What the expression gives.
+      # @rbs node: Prism::Node?
+      # @rbs at: Place
+      # : (Prism::Node?, Place) -> (Unknown | Set[Atom])
+      def value_of: (Prism::Node?, Place) -> (Unknown | Set[Atom])
+
+      # : () -> (Unknown | Set[Atom])
+      def itself: () -> (Unknown | Set[Atom])
+
+      # : () -> (Unknown | Set[Atom])
+      def yielded: () -> (Unknown | Set[Atom])
+
+      # @rbs name: Symbol
+      # : (Symbol) -> (Unknown | Set[Atom])
+      def variable: (Symbol) -> (Unknown | Set[Atom])
+
+      # Reads parts for what they write and where they jump; what they give
+      # does not count.
+      # @rbs nodes: Array[Prism::Node?]
+      # @rbs at: Place
+      # : (Array[Prism::Node?], Place) -> void
+      def parts: (Array[Prism::Node?], Place) -> void
+
+      # @rbs node: Prism::Node
+      # @rbs at: Place
+      # : (Prism::Node, Place) -> Set[Atom]
+      def literal: (Prism::Node, Place) -> Set[Atom]
+
+      # @rbs node: Prism::LocalVariableWriteNode | Prism::LocalVariableOrWriteNode | Prism::LocalVariableAndWriteNode | Prism::LocalVariableOperatorWriteNode
+      # @rbs at: Place
+      # : (Prism::LocalVariableWriteNode | Prism::LocalVariableOrWriteNode | Prism::LocalVariableAndWriteNode | Prism::LocalVariableOperatorWriteNode, Place) -> (Unknown | Set[Atom])
+      def local_write: (Prism::LocalVariableWriteNode | Prism::LocalVariableOrWriteNode | Prism::LocalVariableAndWriteNode | Prism::LocalVariableOperatorWriteNode, Place) -> (Unknown | Set[Atom])
+
+      # @rbs node: Prism::InstanceVariableWriteNode | Prism::InstanceVariableOrWriteNode | Prism::InstanceVariableAndWriteNode | Prism::InstanceVariableOperatorWriteNode
+      # @rbs at: Place
+      # : (Prism::InstanceVariableWriteNode | Prism::InstanceVariableOrWriteNode | Prism::InstanceVariableAndWriteNode | Prism::InstanceVariableOperatorWriteNode, Place) -> (Unknown | Set[Atom])
+      def variable_write: (Prism::InstanceVariableWriteNode | Prism::InstanceVariableOrWriteNode | Prism::InstanceVariableAndWriteNode | Prism::InstanceVariableOperatorWriteNode, Place) -> (Unknown | Set[Atom])
+
+      # @rbs node: Prism::IfNode | Prism::UnlessNode
+      # @rbs at: Place
+      # : (Prism::IfNode | Prism::UnlessNode, Place) -> (Unknown | Set[Atom])
+      def branch: (Prism::IfNode | Prism::UnlessNode, Place) -> (Unknown | Set[Atom])
+
+      # @rbs node: Prism::AndNode | Prism::OrNode
+      # @rbs at: Place
+      # : (Prism::AndNode | Prism::OrNode, Place) -> (Unknown | Set[Atom])
+      def either: (Prism::AndNode | Prism::OrNode, Place) -> (Unknown | Set[Atom])
+
+      # @rbs node: Prism::CaseNode | Prism::CaseMatchNode
+      # @rbs at: Place
+      # : (Prism::CaseNode | Prism::CaseMatchNode, Place) -> (Unknown | Set[Atom])
+      def cases: (Prism::CaseNode | Prism::CaseMatchNode, Place) -> (Unknown | Set[Atom])
+
+      # @rbs node: Prism::ReturnNode | Prism::BreakNode | Prism::NextNode
+      # @rbs at: Place
+      # : (Prism::ReturnNode | Prism::BreakNode | Prism::NextNode, Place) -> Set[Atom]
+      def jump: (Prism::ReturnNode | Prism::BreakNode | Prism::NextNode, Place) -> Set[Atom]
+
+      # The value with those of the jumps of the kind in the code. One of a
+      # loop inside counts too, which only widens.
+      # @rbs node: Prism::Node?
+      # @rbs kind: singleton(Prism::Node)
+      # @rbs value: Unknown | Set[Atom]
+      # : (Prism::Node?, singleton(Prism::Node), Unknown | Set[Atom]) -> (Unknown | Set[Atom])
+      def jumped: (Prism::Node?, singleton(Prism::Node), Unknown | Set[Atom]) -> (Unknown | Set[Atom])
+
+      # @rbs node: Prism::BeginNode
+      # @rbs at: Place
+      # : (Prism::BeginNode, Place) -> (Unknown | Set[Atom])
+      def rescued: (Prism::BeginNode, Place) -> (Unknown | Set[Atom])
+
+      # @rbs node: Prism::WhileNode | Prism::UntilNode | Prism::ForNode
+      # @rbs at: Place
+      # : (Prism::WhileNode | Prism::UntilNode | Prism::ForNode, Place) -> (Unknown | Set[Atom])
+      def loops: (Prism::WhileNode | Prism::UntilNode | Prism::ForNode, Place) -> (Unknown | Set[Atom])
+
+      # A block's code: its value, with self known only where the caller of
+      # the block surely keeps it. It may run later, so no test around it
+      # need hold any more.
+      # @rbs node: Prism::Node?
+      # @rbs at: Place
+      # @rbs itself: Set[Atom]?
+      # : (Prism::Node?, Place, Set[Atom]?) -> (Unknown | Set[Atom])
+      def closure: (Prism::Node?, Place, Set[Atom]?) -> (Unknown | Set[Atom])
+
+      # The values that a call passes, nil where their number is not known.
+      # @rbs node: Prism::ArgumentsNode?
+      # @rbs at: Place
+      # : (Prism::ArgumentsNode?, Place) -> Given?
+      def arguments: (Prism::ArgumentsNode?, Place) -> Given?
+
+      # @rbs node: Prism::CallNode
+      # @rbs at: Place
+      # : (Prism::CallNode, Place) -> (Unknown | Set[Atom])
+      def call: (Prism::CallNode, Place) -> (Unknown | Set[Atom])
+
+      # @rbs node: Prism::CallNode
+      # @rbs on: Unknown | Set[Atom]
+      # @rbs at: Place
+      # : (Prism::CallNode, Unknown | Set[Atom], Place) -> (Block | :any)?
+      def block_of: (Prism::CallNode, Unknown | Set[Atom], Place) -> (Block | :any)?
+
+      # `a.b ||= c` and its kind.
+      # @rbs node: Prism::CallOrWriteNode | Prism::IndexOrWriteNode | Prism::CallAndWriteNode | Prism::IndexAndWriteNode
+      # @rbs at: Place
+      # : (Prism::CallOrWriteNode | Prism::IndexOrWriteNode | Prism::CallAndWriteNode | Prism::IndexAndWriteNode, Place) -> (Unknown | Set[Atom])
+      def call_write: (Prism::CallOrWriteNode | Prism::IndexOrWriteNode | Prism::CallAndWriteNode | Prism::IndexAndWriteNode, Place) -> (Unknown | Set[Atom])
+
+      # @rbs node: Prism::SuperNode | Prism::ForwardingSuperNode
+      # @rbs at: Place
+      # : (Prism::SuperNode | Prism::ForwardingSuperNode, Place) -> (Unknown | Set[Atom])
+      def above: (Prism::SuperNode | Prism::ForwardingSuperNode, Place) -> (Unknown | Set[Atom])
+    end
+  end
+end

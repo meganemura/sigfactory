@@ -195,14 +195,16 @@ module Sigfactory
     # interfaces those of Interfaces, made after the last round for the
     # parameters that have none, and blocks what the blocks of the methods
     # take (BlockTypes), and answers the methods whose result their argument
-    # decides (ArgumentAnswers), made last.
+    # decides (ArgumentAnswers), made last. library holds the methods of
+    # libraries that no signature types and whose own bodies do (Reading).
     Decisions = Data.define(
       :methods, #: Array[Decision]
       :variables, #: Array[Variable]
       :parameters, #: Array[Parameters::Decision]
       :interfaces, #: Array[Interfaces::Decision]
       :blocks, #: Array[Block]
-      :answers #: Array[ArgumentAnswers::Row]
+      :answers, #: Array[ArgumentAnswers::Row]
+      :library #: Array[Decision]
     )
 
     class Decisions
@@ -212,11 +214,12 @@ module Sigfactory
       # @rbs interfaces: Array[Interfaces::Decision]
       # @rbs blocks: Array[Block]
       # @rbs answers: Array[ArgumentAnswers::Row]
-      #: (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision], ?blocks: Array[Block], ?answers: Array[ArgumentAnswers::Row]) -> void
-      def initialize(methods:, variables:, parameters:, interfaces: [], blocks: [], answers: []) = super
+      # @rbs library: Array[Decision]
+      #: (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision], ?blocks: Array[Block], ?answers: Array[ArgumentAnswers::Row], ?library: Array[Decision]) -> void
+      def initialize(methods:, variables:, parameters:, interfaces: [], blocks: [], answers: [], library: []) = super
     end
 
-    NONE = Decisions.new(methods: [], variables: [], parameters: [], interfaces: [], blocks: [], answers: []) #: Decisions
+    NONE = Decisions.new(methods: [], variables: [], parameters: [], interfaces: [], blocks: [], answers: [], library: []) #: Decisions
 
     # The types a result or a variable may not be. untyped as a whole would
     # say nothing; self, instance, and class mean another type in each

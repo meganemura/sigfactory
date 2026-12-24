@@ -70,6 +70,9 @@ module Sigfactory
     # The methods of Ruby's own collections that give an Array.
     LISTING = %i[to_a map collect flat_map select filter reject sort sort_by uniq compact flatten split keys values chars bytes lines take drop reverse zip pluck ids].freeze #: Array[Symbol]
 
+    # How the reason ends for a call that another method may answer.
+    IN_PLACE = "in place of the method the checker reads" #: String
+
     # What a text in backticks calls on self. The checkers type the text
     # itself and name no method, so a definition on any class counts.
     COMMAND = "`" #: String
@@ -201,7 +204,7 @@ module Sigfactory
       listed = calls.group_by { |call| [call.path, call.line, call.name] } #: Hash[[String, Integer, String], Array[Parameters::Call]]
       confined, told = found.uniq.partition { |path, line, name, _| alone(path, line, name, listed) }
       confined.each { |path, line, name, _| alone(path, line, name, listed)&.each { |each| (each.from..each.to).each { lines << [path, _1] } } }
-      told = told.map { |path, line, name, why| [path, line, "#{why} may answer `#{name}` on line #{line} in place of the method the checker reads"] } #: Array[[String, Integer, String]]
+      told = told.map { |path, line, name, why| [path, line, "#{why} may answer `#{name}` on line #{line} #{IN_PLACE}"] } #: Array[[String, Integer, String]]
       (told + wrong).each do |path, line, why|
         @held.hold(path, line, lines).each { |from| reasons[[path, from]] ||= why }
       end

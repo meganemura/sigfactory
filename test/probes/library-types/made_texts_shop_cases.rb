@@ -61,7 +61,7 @@ CASES = [
   ["compact_blank of a class below Array", nil, "[]", "TextProbe#kept_below"],
   ["compact_blank of a lazy list", nil, "[1].lazy", "TextProbe#kept_lazy"],
   ["compact_blank of a hash", nil, "{ 'b' => 1 }", "TextProbe#kept_pairs"],
-  ["compact_blank of a hash with indifferent access", nil, "Class.new(Hash).new.merge!('a' => 1)", "TextProbe#kept_any"],
+  ["compact_blank of a hash with indifferent access", nil, "Instance[%w[ActiveSupport::HashWithIndifferentAccess Hash Enumerable Object]]", "TextProbe#kept_any"],
   ["generate of a verifier", nil, "'eyJ--ab'", "TextProbe#signed"],
   ["hexdigest", nil, "'0cc175b9c0f1b6a831c399e269772661'", "TextProbe#digest"],
   ["JSON.encode", nil, "'{}'", "TextProbe#written"],
