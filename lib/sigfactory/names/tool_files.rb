@@ -84,6 +84,9 @@ module Sigfactory
       found
     end
 
+    # A recipe of a deploy tool, wherever it lies.
+    RECIPE = %r{(?:\A|/)(?:Capfile\z|deploy\.rb\z|deploy/|capistrano/)} #: Regexp
+
     # A constant's name, in code or in a string.
     CONSTANT = /(?<![A-Za-z0-9_])[A-Z]\w*/n #: Regexp
 
@@ -100,7 +103,8 @@ module Sigfactory
     # @rbs others: Hash[String, String]
     #: (Array[String], Hash[String, String], Hash[String, String]) -> Array[String]
     def self.naming(paths, texts, others)
-      held = paths.to_h { |path| [path, constants(texts.fetch(path))] }
+      # `set :user` of a deploy tool is a setting of its own, in an example too.
+      held = paths.to_h { |path| [path, constants(texts.fetch(path)) | (path.match?(RECIPE) ? [] : spelled(texts.fetch(path)))] }
       asked = held.each_value.reduce(Set.new) { _1 | _2 } #: Set[String]
       return [] if asked.empty?
 
@@ -109,6 +113,23 @@ module Sigfactory
       paths.select { held.fetch(_1).intersect?(defined) }
     end
     private_class_method :naming
+
+    # The constants that a symbol or a whole string may be the lower-case name
+    # of, one or many, as `:line_items.to_s.classify` and `create(:order)`
+    # take it.
+    # @rbs text: String
+    #: (String) -> Set[String]
+    def self.spelled(text)
+      nodes = [Trees.of(text).value] #: Array[Prism::Node]
+      nodes.each_with_object(Set.new) do |node, found|
+        nodes.concat(node.compact_child_nodes)
+        next unless node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
+
+        word = node.unescaped.b[%r{\A\s*([a-z]\w*)(?:/\w+)*\s*\z}n, 1] or next
+        [word, word.delete_suffix("s"), word.delete_suffix("es"), word.sub(/ies\z/, "y")].each { |one| found << one.split("_").map(&:capitalize).join.force_encoding(Encoding::UTF_8) }
+      end
+    end
+    private_class_method :spelled
 
     # The names of constants that a text holds outside its comments.
     # @rbs text: String

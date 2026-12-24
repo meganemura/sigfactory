@@ -53,6 +53,9 @@ module Sigfactory
     # : (Hash[String, String], ?lock: String?, ?commands: Array[String]) -> Set[String]
     def self.of: (Hash[String, String], ?lock: String?, ?commands: Array[String]) -> Set[String]
 
+    # A recipe of a deploy tool, wherever it lies.
+    RECIPE: Regexp
+
     # A constant's name, in code or in a string.
     CONSTANT: Regexp
 
@@ -69,6 +72,13 @@ module Sigfactory
     # @rbs others: Hash[String, String]
     # : (Array[String], Hash[String, String], Hash[String, String]) -> Array[String]
     def self.naming: (Array[String], Hash[String, String], Hash[String, String]) -> Array[String]
+
+    # The constants that a symbol or a whole string may be the lower-case name
+    # of, one or many, as `:line_items.to_s.classify` and `create(:order)`
+    # take it.
+    # @rbs text: String
+    # : (String) -> Set[String]
+    def self.spelled: (String) -> Set[String]
 
     # The names of constants that a text holds outside its comments.
     # @rbs text: String
