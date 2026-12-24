@@ -354,7 +354,10 @@ module Sigfactory
     #: (Project) -> [Declarations, Facts]
     def declared_facts(project)
       known = @workspace.facts
-      read_as(project, known)
+      # A switch that changed since the facts were read changes what the app is
+      # asked. The config's text says so before the boot, which then asks it
+      # all at once. Where the app says otherwise, it is read again below.
+      read_as(project, known&.with(**Plain.written(text_of(Init::CONFIG))))
       declared = declarations(project)
       # The second read says what the texts of the libraries hold: that
       # takes most of the time, and what the first says of it goes unused.
