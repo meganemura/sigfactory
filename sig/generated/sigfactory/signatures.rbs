@@ -4787,6 +4787,18 @@ module Sigfactory
       # : (Symbol) -> Array[String?]
       def query: (Symbol) -> Array[String?]
 
+      # What answers a method of Active Record's in its place for each query
+      # of the receiver, as a sentence, or nil. The queries of a relation run
+      # one another and methods of its own, so one that is replaced leaves
+      # the results of all unknown. A class hands its queries to a relation.
+      # @rbs name: String? -- nil for a relation that no name is asked of
+      # @rbs receiver: Symbol
+      # : (String?, Symbol) -> String?
+      def query_replaced: (String?, Symbol) -> String?
+
+      # The class methods that give the relation a query starts from.
+      CLASS_RELATIONS: Array[String]
+
       # Whether a module that extends the relation may answer the query
       # method on the receiver. A class's query starts from all, which
       # gives the default scope's relation, or the association's while the

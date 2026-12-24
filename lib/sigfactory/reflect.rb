@@ -374,7 +374,7 @@ def self.check_scripts = @check_scripts
       graphql = graphql()
       held = reader.held_constants
       facts = {
-        sigfactory: 141,
+        sigfactory: 142,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -5216,7 +5216,8 @@ def self.check_scripts = @check_scripts
         untyped: untyped,
         supers: supers(klass, root),
         replaced: replaced(klass, dirs),
-        takers: takers(klass)
+        takers: takers(klass),
+        queries: replaced_queries(klass)
       }
     end
 
@@ -5252,6 +5253,50 @@ def self.check_scripts = @check_scripts
 
         [name, definer(method.owner)]
       end.to_h
+    end
+
+    # The methods that Active Record gives a relation, an association's
+    # collection, or a model's class, and that something else answers here:
+    # a module that is mixed into `ActiveRecord::Relation`, say. Each query
+    # runs many of the relation's methods, private ones too, and a replaced
+    # `find_with_ids` changes what `find` gives. A method of the class is
+    # named with `self.` in front. The app's own class methods are left out,
+    # since the model's namespace has them.
+    # @rbs klass: untyped
+    #: (untyped) -> Hash[String, String]
+    def self.replaced_queries(klass)
+      look = Module.instance_method(:instance_method)
+      found = {} #: Hash[String, String]
+      query_names.each do |base, names|
+        relation = base == ActiveRecord::Base ? klass.singleton_class : klass.relation_delegate_class(base)
+        names.each do |name|
+          method = look.bind_call(relation, name)
+          next if records_own?(method) || method.source_location.nil?
+
+          key = base == ActiveRecord::Base ? "self.#{name}" : name.to_s
+          found[key] ||= definer(method.owner) unless key.start_with?("self.") && method.owner.equal?(relation)
+        end
+      end
+      found.sort.to_h
+    end
+
+    # @rbs self.@query_names: Hash[untyped, Array[Symbol]]?
+
+    # The names whose first def on the class is Active Record's, or that
+    # stand on one through super.
+    #: () -> Hash[untyped, Array[Symbol]]
+    def self.query_names
+      @query_names ||= %w[ActiveRecord::Relation ActiveRecord::AssociationRelation ActiveRecord::Associations::CollectionProxy ActiveRecord::Base].to_h do |path|
+        base = Object.const_get(path) #: untyped
+        holder = base == ActiveRecord::Base ? base.singleton_class : base #: untyped
+        names = Module.instance_method(:instance_methods).bind_call(holder) + Module.instance_method(:private_instance_methods).bind_call(holder)
+        ours = names.select do |name|
+          method = Module.instance_method(:instance_method).bind_call(holder, name) #: untyped
+          method = method.super_method until method.nil? || records_own?(method)
+          method
+        end
+        [base, ours]
+      end
     end
 
     # The methods on the way of the attributes a caller gives that are not

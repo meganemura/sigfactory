@@ -9307,8 +9307,11 @@ module Sigfactory
           # Even an enum lambda dispatches where on the current relation.
           # A default extension or a replacement all can change its result.
           scopes = scope_names
-          uncertain = !scopes.empty? && @extended.scope?(@model)
-          if uncertain
+          by = query_replaced(nil, receiver)
+          uncertain = !scopes.empty? && (@extended.scope?(@model) || !by.nil?)
+          if uncertain && by
+            @skeleton.leave_on(owner, "scopes #{scopes.join(", ")}", "#{by}, so a relation may answer another way than Active Record's")
+          elsif uncertain
             @skeleton.leave_on(owner, "scopes #{scopes.join(", ")}", "the default scope or all may extend the relation and replace methods used by a scope")
           elsif !scopes.empty? && %i[class associated proxy].include?(receiver)
             # The association's extension can replace a scope itself or
@@ -9338,7 +9341,9 @@ module Sigfactory
         key = singleton ? "#{owner}#{SINGLETON}" : owner
         answered = @skeleton.answered(key)
         methods += answered.map do |name, type|
-          define(name, registered(key, name, receiver, type) || [type], singleton: singleton, owner: owner)
+          types = registered(key, name, receiver, type) || [type]
+          types = ["(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped"] if query_replaced(name, receiver)
+          define(name, types, singleton: singleton, owner: owner)
         end
         # A relation answers what the model's object does, and a record does not.
         if %i[relation associated proxy].include?(receiver)
@@ -9376,6 +9381,11 @@ module Sigfactory
         unless replaced.empty?
           @skeleton.leave_on(owner, "results of #{replaced.join(", ")}", "a scope or an association may extend the relation, and the extension may answer them in place of Active Record")
         end
+        others = entries.filter_map { |entry| query_replaced(entry.name, receiver)&.then { [entry.name, _1] } }.to_h
+        others.group_by(&:last).each do |by, names|
+          @skeleton.leave_on(owner, "results of #{names.map(&:first).join(", ")}", "#{by}, so what a query gives is not known")
+        end
+        replaced |= others.keys
         # An association scope can reach all four receivers through scoping.
         partial = Signatures.partial_records?(@facts.model_line(@model.name)) ? PARTIAL_READS : [] #: Array[String]
         methods += entries.map do |entry|
@@ -9396,6 +9406,26 @@ module Sigfactory
 
         methods + delegated(receiver, scope_names + entries.map(&:name) + answered.map(&:first) + withheld + ["in_batches"]) + before_enumerable(receiver)
       end
+
+      # What answers a method of Active Record's in its place for each query
+      # of the receiver, as a sentence, or nil. The queries of a relation run
+      # one another and methods of its own, so one that is replaced leaves
+      # the results of all unknown. A class hands its queries to a relation.
+      # @rbs name: String? -- nil for a relation that no name is asked of
+      # @rbs receiver: Symbol
+      #: (String?, Symbol) -> String?
+      def query_replaced(name, receiver)
+        return nil if %i[record where_chain].include?(receiver)
+
+        found = @model.queries.find do |key, _|
+          one = key.delete_prefix("self.")
+          one == key || (receiver == :class && (one == name || CLASS_RELATIONS.include?(one)))
+        end
+        found && "#{found.last} answers #{found.first.delete_prefix("self.")} in place of Active Record"
+      end
+
+      # The class methods that give the relation a query starts from.
+      CLASS_RELATIONS = %w[all relation unscoped default_scoped scope_for_association current_scope build_default_scope].freeze #: Array[String]
 
       # Whether a module that extends the relation may answer the query
       # method on the receiver. A class's query starts from all, which
