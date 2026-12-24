@@ -82,8 +82,10 @@ class TreesTest < Minitest::Test
   end
 
   # The others read Prism itself for a digest of a body, where each byte counts.
+  # data_shapes stands alone, so that it can become a gem of its own.
   def test_no_rule_asks_prism_itself
     raw = Dir.glob("lib/**/*.rb", base: File.expand_path("..", __dir__)).select { File.read(File.expand_path("../#{_1}", __dir__)).match?(/^[^#\n]*\bPrism\.parse\(/) }
+    raw.reject! { _1.start_with?("lib/sigfactory/data_shapes/") }
     assert_equal %w[bodies definitions every_answer trees].map { "lib/sigfactory/#{_1}.rb" }, raw.sort
   end
 end
