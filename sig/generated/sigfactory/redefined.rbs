@@ -1324,73 +1324,73 @@ module Sigfactory
       # The calls whose block runs on a class or a module.
       CLASS_BLOCKS: Array[Symbol]
 
-      @path: String
-
-      @tables: Hash[Symbol, Prism::ArrayNode]
-
-      @found: Array[Definition]
-
-      @at: Prism::Node?
-
-      @objects: Hash[Symbol, Array[Prism::Location]]
-
-      @hierarchy: Hierarchy
-
-      @forwarding: [ Symbol, Symbol?, Symbol? ]?
-
-      @guard: Guard
-
-      @guards: Hash[Symbol, Guard]
-
-      @module_function: bool
-
-      @aliases: Hash[Symbol | Regexp, Symbol]
-
-      @looked_up: Hash[Symbol, [ Symbol?, bool ]]
-
-      @pairs: Array[[ Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String ]]
-
-      @call: Prism::CallNode?
-
-      @prepends: Array[[ Definition, Array[String]? ]]
+      @scopes: Integer
 
       @pathed: Integer
 
-      @scopes: Integer
+      @prepends: Array[[ Definition, Array[String]? ]]
 
-      @body: bool
+      @call: Prism::CallNode?
 
-      @class_blocks: Hash[Prism::Node, bool]
+      @pairs: Array[[ Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String ]]
 
-      @runs_on_class: bool
+      @looked_up: Hash[Symbol, [ Symbol?, bool ]]
 
-      @keys: Set[Integer]
+      @aliases: Hash[Symbol | Regexp, Symbol]
 
-      @root: Prism::Node?
+      @module_function: bool
 
-      @lists: Hash[Prism::SplatNode, Prism::ArrayNode]?
+      @guards: Hash[Symbol, Guard]
 
-      @assigned: Set[Symbol]
+      @guard: Guard
 
-      @new_modules: Hash[Symbol, Array[String]]
+      @forwarding: [ Symbol, Symbol?, Symbol? ]?
 
-      @code: Array[Symbol]
+      @hierarchy: Hierarchy
 
-      @macros: Hash[Symbol, Array[Array[Prism::Node]]]?
+      @objects: Hash[Symbol, Array[Prism::Location]]
 
-      @handed: Hash[Prism::Node, Array[String]]
+      @at: Prism::Node?
 
-      @def: Prism::DefNode?
+      @found: Array[Definition]
 
-      @stubs: Set[Integer]
+      @tables: Hash[Symbol, Prism::ArrayNode]
 
-      @receives: bool
+      @path: String
 
-      @doubles: bool
+      @concern: String?
 
       @doubled: Set[Symbol]?
 
-      @concern: String?
+      @doubles: bool
+
+      @receives: bool
+
+      @stubs: Set[Integer]
+
+      @def: Prism::DefNode?
+
+      @handed: Hash[Prism::Node, Array[String]]
+
+      @macros: Hash[Symbol, Array[Array[Prism::Node]]]?
+
+      @code: Array[Symbol]
+
+      @new_modules: Hash[Symbol, Array[String]]
+
+      @assigned: Set[Symbol]
+
+      @lists: Hash[Prism::SplatNode, Prism::ArrayNode]?
+
+      @root: Prism::Node?
+
+      @keys: Set[Integer]
+
+      @runs_on_class: bool
+
+      @class_blocks: Hash[Prism::Node, bool]
+
+      @body: bool
 
       # at is the call whose string this walk reads, where each definition
       # is placed, none of them a def of the file's.
