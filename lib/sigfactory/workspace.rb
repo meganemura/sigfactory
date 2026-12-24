@@ -11,6 +11,7 @@ require_relative "argument_answers"
 require_relative "assigned"
 require_relative "baseline"
 require_relative "ends/call_shapes"
+require_relative "ends/called_ends"
 require_relative "doubts/collection_flow"
 require_relative "contracts"
 require_relative "declarations"
@@ -21,6 +22,7 @@ require_relative "association_writes"
 require_relative "block_answers"
 require_relative "block_types"
 require_relative "interfaces"
+require_relative "rails/apart_calls"
 require_relative "rails/late_changes"
 require_relative "ledger"
 require_relative "names/loaded_blocks"
@@ -68,6 +70,7 @@ require_relative "literal_constants"
 require_relative "literal_arguments"
 require_relative "picked_values"
 require_relative "placed_arguments"
+require_relative "trees"
 require_relative "unshared_objects"
 require_relative "library_calls"
 require_relative "names/data_names"
@@ -98,6 +101,8 @@ require_relative "spec_loads"
 require_relative "core_ivar"
 require_relative "core_results"
 require_relative "results"
+require_relative "class_named"
+require_relative "value_copies"
 require_relative "route_reach"
 require_relative "signatures"
 require_relative "ends/record_ends"
@@ -692,7 +697,7 @@ module Sigfactory
         read_from: "text", ruby: Inputs::RUBY, rails: "", inputs: Inputs.read(@root, [*Inputs::PLAIN, *Inputs::SIGNATURES]),
         routes: empty, route_extensions: empty, route_helpers: empty, route_overrides: {}, named_route_helpers: empty, namespaces: empty, models: empty, tableless: empty, unloaded: empty, required: empty,
         outside: (empty if declared), referenced: referenced, indexed: {}, lineages: {}, installations: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
-        patches: empty, views: empty, tested_view: nil, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, other_raises: empty, association_targets: {}, stand_ins: empty, other_holders: empty, odd_defaults: empty, library_writes: {}, core_places: nil, nil_answers: nil, class_answers: nil, every_answers: nil, name_definers: empty, answers: empty,
+        patches: empty, views: empty, tested_view: nil, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, other_raises: empty, class_named: empty, association_targets: {}, stand_ins: empty, other_holders: empty, odd_defaults: empty, library_writes: {}, core_places: nil, nil_answers: nil, class_answers: nil, every_answers: nil, name_definers: empty, answers: empty,
         infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_scripts: switches.fetch("check_scripts"),
         untyped_constants: empty, constants: empty, held_constants: {}, beside_constants: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}, library_runs: nil
       )
@@ -1122,7 +1127,7 @@ module Sigfactory
         text = File.read(File.join(@root, path), encoding: "UTF-8")
         next unless text.valid_encoding? && text.scan(named).any? { |feature,| !found.key?(feature.to_s) && !TEST_HELPERS.include?("spec/#{feature}.rb") && !TEST_HELPERS.include?("test/#{feature}.rb") }
 
-        Specs.requires(Prism.parse(text).value).each do |kind, name|
+        Specs.requires(Trees.of(text).value).each do |kind, name|
           found[name] ||= path if kind == :require && %w[spec test].none? { File.file?(File.join(@root, _1, "#{name}.rb")) }
         end
       end
@@ -1249,7 +1254,7 @@ module Sigfactory
         prepended.concat(Outline.prepended(text))
         tags.concat(Outline.tags(text)) if checking.include?(path)
         if checking.include?(path) && text.include?("configure")
-          program = Prism.parse(text).value
+          program = Trees.of(text).value
           included[path] = Specs.included(program)
           others.concat(Specs.other_frameworks(program))
           others << :mock_with if text.include?("mock_with") && Specs.mock_choice(program) == :unknown
@@ -1258,7 +1263,7 @@ module Sigfactory
         derived ||= checking.include?(path) && text.include?("define_derived_metadata")
         if !facts.inputs.autoloaded?(path) || facts.unloaded.include?(path)
           if checking.include?(path) && (path.start_with?("spec/") || text.include?("type"))
-            parsed = Prism.parse(text)
+            parsed = Trees.of(text)
             if parsed.success?
               Specs.groups(parsed.value, path).each do |group|
                 types[group.name] = group.type if group.type
@@ -1746,9 +1751,9 @@ module Sigfactory
       spelled = texts.select { |_, text| text.match?(Loaders::MENTION) }
       return if spelled.empty?
 
-      owned = texts.each_value.map { Loaders.owned(Prism.parse(_1).value) }.reduce(Set.new, :|) #: Set[String?]
+      owned = texts.each_value.map { Loaders.owned(Trees.of(_1).value) }.reduce(Set.new, :|) #: Set[String?]
       spelled.sort.each do |path, text|
-        line = Loaders.unnamed(Prism.parse(text).value, owned)
+        line = Loaders.unnamed(Trees.of(text).value, owned)
         return "#{path}:#{line}" if line
       end
       nil
@@ -2184,7 +2189,7 @@ module Sigfactory
       above = alone.to_h { [_1, Set.new] } #: Hash[String, Set[String]]
       parents = ->(name) { above[name] ||= superclasses_of(name, named, settled, libraries) } #: ^(String) -> Set[String]
       wanted = asked.map(&:first).uniq
-      spelled = Hash.new { |found, path| found[path] = Outline.spelled_names(Prism.parse(texts.fetch(path)).value, wanted).to_set } #: Hash[String, Set[String]]
+      spelled = Hash.new { |found, path| found[path] = Outline.spelled_names(Trees.of(texts.fetch(path)).value, wanted).to_set } #: Hash[String, Set[String]]
       asked.uniq.group_by(&:first).each do |name, rows|
         giving = any | definitions.select { ClosedWorld.gives?(_1, name) }
         next if giving.empty?
@@ -2476,7 +2481,7 @@ module Sigfactory
       own = texts.except(*loaded.keys)
       ours, broken = (loaded.values + templates).partition { Prism.parse_success?(_1) }
       others = by_own_names(outside.others.merge(own).select { |path, text| !path.end_with?(".erb", ".haml", ".slim", ".yml", ".yaml") && Prism.parse_success?(text) })
-      trees = [ours, others.values].map { |list| list.map { Prism.parse(_1).value } }
+      trees = [ours, others.values].map { |list| list.map { Trees.of(_1).value } }
       unread = broken + outside.others.merge(own).except(*others.keys).values
       names = GivenNames.new(trees[0], unread, trees[1], outside.callers)
       # Ruby's own modules are named by the signatures, and by the facts
@@ -2858,7 +2863,7 @@ module Sigfactory
 
         owners.all? { aside.include?(_1.delete_prefix("::")) }
       end
-      spelled = Hash.new { |held, path| held[path] = Outline.spelled_names(Prism.parse(texts.fetch(path)).value, names).to_set } #: Hash[String, Set[String]]
+      spelled = Hash.new { |held, path| held[path] = Outline.spelled_names(Trees.of(texts.fetch(path)).value, names).to_set } #: Hash[String, Set[String]]
       found = {} #: Hash[String, String]
       names.each do |name|
         given = definitions.find { |definition| in_sight ? ClosedWorld.gives_in_sight?(definition, name) { spelled[definition.path] } : ClosedWorld.may_define?(texts, name, definitions: [definition]) }
@@ -3020,7 +3025,7 @@ module Sigfactory
     def halts_replaced(texts, facts)
       others, = other_code(texts.keys, facts)
       every = Assigned.run(others).reject { |path, _| path.end_with?(".yml", ".yaml") }.merge(texts)
-      trees = every.transform_values { Prism.parse(_1).value }
+      trees = every.transform_values { Trees.of(_1).value }
       found = [Set.new, Set.new] #: [Set[String], Set[String]]
       trees.each_value { Redefined.modules_in(_1, nil, found) }
       theirs = library_names(facts) - app_modules(facts)
@@ -4002,7 +4007,7 @@ module Sigfactory
             next false unless name.nil? || (name == variable.name && !unread.include?([owner, name]))
 
             pair = [variable.owner, owner] #: [String, String]
-            lands.fetch(pair) { lands[pair] = Workspace.lands?(hierarchy, variable.owner.delete_prefix("::"), owner.delete_prefix("::")) }
+            lands.fetch(pair) { lands[pair] = Receivers.lands?(hierarchy, variable.owner.delete_prefix("::"), owner.delete_prefix("::")) }
           end
           place = found&.last
           any = !found.nil? && found.first.last.nil?
@@ -4012,36 +4017,6 @@ module Sigfactory
         what = all || any ? "a call at #{place} #{WRITES_ANY}" : "#{by} at #{place} writes #{variable.name}"
         variable.with(type: nil, reason: "#{what} on an object the checker does not follow, so sigfactory leaves it untyped")
       end
-    end
-
-    # Whether a write on self by code of the writer can land on an object
-    # that the reader names. A module's objects are those of its hosts, and
-    # the hierarchy holds each host the booted app shows (patched). A view class is no class of the hierarchy, so
-    # what Receivers says of it is asked here the other way: a view object is
-    # one of the classes above ActionView::Base or what those mix in, or
-    # what the view's own helpers hold.
-    # @rbs hierarchy: Receivers::Hierarchy
-    # @rbs reader: String
-    # @rbs writer: String
-    # @rbs seen: Set[String]
-    #: (Receivers::Hierarchy, String, String, ?Set[String]) -> bool
-    def self.lands?(hierarchy, reader, writer, seen = Set.new)
-      if reader != writer && hierarchy.modules.include?(reader) && !hierarchy.open.include?(reader)
-        hosts = hierarchy.hosts.fetch(reader, []) - [reader]
-        return true if hosts.empty? || !seen.add?("reader #{reader}")
-
-        return hosts.any? { lands?(hierarchy, _1, writer, seen.dup) }
-      end
-      return Receivers.shared?(hierarchy, reader, writer) unless hierarchy.views.include?(reader) && reader != writer
-      if hierarchy.modules.include?(writer)
-        hosts = hierarchy.hosts.fetch(writer, []) - [writer]
-        return true if hosts.empty? || hierarchy.open.include?(writer) || !seen.add?(writer)
-
-        return hosts.any? { lands?(hierarchy, reader, _1, seen.dup) }
-      end
-
-      above, rooted = Receivers.lineage(hierarchy, writer)
-      !hierarchy.parents.key?(writer) || !rooted || above.include?(Receivers::VIEW)
     end
 
     # The attribute writers that no outline shows, as variable_sets gives the
@@ -4387,6 +4362,76 @@ module Sigfactory
       ->(name) { ClosedWorld.may_define?(texts, name.to_s, definitions: reaching) }
     end
 
+    # The variables of each write whose name the method computes from the
+    # name of its object's class (ClassNamed), by the path and the offset:
+    # for each class, the one the booted app gives. None where the booted app
+    # does not hold a class that the texts put below the method's owner, or
+    # where a text may give one of the calls another body after the boot.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs late: Array[Redefined::Definition]
+    # @rbs booted: Set[String]
+    # @rbs hosted: Receivers::Hierarchy -- hierarchy, with each module open that unseen code may take
+    #: (Hash[String, String], Facts, Receivers::Hierarchy, Array[Redefined::Definition], Set[String], Receivers::Hierarchy) -> Hash[[String, Integer], Hash[String, String]]
+    def self.class_named(texts, facts, hierarchy, late, booted, hosted)
+      return {} if facts.class_named.empty?
+
+      kinds = facts.namespaces.to_h { [_1.name, _1.kind] }
+      # A module's def of a call's name may come to a class or a string by a
+      # mixin that runs later.
+      definitions = Redefined.definitions(texts)
+      lent = definitions.select { |each| each.owners&.any? { kinds[_1.delete_prefix("::")] == "module" } }
+      aliases = texts.each_value.map { ClassNamed.aliases(_1) }.reduce(Set.new, :|) #: Set[String]
+      values = association_holders(facts, hosted, definitions)
+      pages = facts.templates.filter_map { |one| [one.path, one.code] if one.code }.to_h #: Hash[String, String]
+      shown = ValueCopies.scan(pages.merge(texts), values) do |name|
+        rows = facts.namespaces.flat_map(&:defined_methods).select { _1.name == name }
+        !rows.empty? && rows.all? { _1.visibility == "private" }
+      end
+      texts.sort.flat_map do |path, text|
+        ClassNamed.writes(text).filter_map do |write|
+          row = facts.class_named.find { _1.owner == write.owner && _1.wording == write.wording }
+          next if row.nil? || !booted.include?(path)
+
+          hosts = row.names.keys
+          below = [write.owner, *hierarchy.hosts.fetch(write.owner, [])].flat_map { [_1, *Receivers.descendants(hierarchy, _1)] }.uniq - [write.owner]
+          next unless (below - hosts).empty?
+
+          last = hosts.to_set { _1.split("::").last.to_s }
+          next if texts.any? { |at, each| ClassNamed.adds?(each, write.owner.split("::").last.to_s, last, booted: booted.include?(at), aliases:, shown: shown.fetch(at, Set.new)) }
+          next if write.calls.intersect?(ClassNamed::INFLECTED) && texts.any? { |at, each| ClassNamed.inflects?(each, booted: booted.include?(at)) }
+
+          names = [*write.calls, "class", *write.through.keys, write.method]
+          near = [*CLASS_NAMING, write.owner, *hosts.flat_map { Receivers.ancestry(hierarchy.parents, _1).first }].to_set
+          next if late.any? { |each| names.any? { |name| ClosedWorld.gives?(each, name) } && (each.owners.nil? || each.owners.any? { near.include?(_1.delete_prefix("::")) }) }
+          next if late.any? { |each| each.names.nil? && each.owners&.any? { near.include?(_1.delete_prefix("::")) } }
+          next if lent.any? { |each| each.owners != [write.owner] && each.owners != ["::#{write.owner}"] && names.any? { |name| ClosedWorld.gives?(each, name) } }
+
+          [[path, write.offset], row.names] #: [[String, Integer], Hash[String, String]]
+        end
+      end.to_h
+    end
+
+    # The classes and modules whose objects all hold an association, by its
+    # name: the models that the booted app shows with it, and the modules that
+    # only those take. A record that an association gives is no class, unless
+    # a text gives the name another method.
+    # @rbs facts: Facts
+    # @rbs hosted: Receivers::Hierarchy
+    # @rbs definitions: Array[Redefined::Definition]
+    #: (Facts, Receivers::Hierarchy, Array[Redefined::Definition]) -> Hash[String, Set[String]]
+    def self.association_holders(facts, hosted, definitions)
+      found = {} #: Hash[String, Set[String]]
+      facts.models.each { |model| model.associations.each { (found[_1.name] ||= Set.new) << model.name.delete_prefix("::") } }
+      found.reject! { |name, _| definitions.any? { ClosedWorld.gives?(_1, name) } }
+      takers = hosted.modules.to_h { [_1, Receivers.takers(hosted, _1)] }.compact #: Hash[String, Array[String]]
+      found.to_h { |name, models| [name, models | takers.select { |_, classes| classes.all? { models.include?(_1) } }.keys] }
+    end
+
+    # What answers the calls that make a name from a class's.
+    CLASS_NAMING = %w[String Symbol Class Module Object Kernel BasicObject Comparable ActiveSupport::Inflector].freeze #: Array[String]
+
     # Each variable the texts write by instance_variable_set, with the first
     # place, and the first place of a call that may write any variable.
     # responders names the controllers whose `respond_to` blocks run on
@@ -4401,8 +4446,11 @@ module Sigfactory
     # @rbs shown: Hash[String, Set[Integer]]
     # @rbs held: Set[[String, String]]
     # @rbs ran: Set[String]
-    #: (Hash[String, String], ?responders: Set[String], ?kept: Hash[String, Set[Integer]], ?shown: Hash[String, Set[Integer]], ?held: Set[[String, String]], ?ran: Set[String]) -> [Hash[String, String], String?, Hash[[String, String?], String]]
-    def self.variable_sets(texts, responders: Set.new, kept: {}, shown: {}, held: Set.new, ran: Set.new)
+    # named gives the variables of the calls whose name the class of the
+    # object settles, by the path and the offset (class_named).
+    # @rbs named: Hash[[String, Integer], Hash[String, String]]
+    #: (Hash[String, String], ?responders: Set[String], ?kept: Hash[String, Set[Integer]], ?shown: Hash[String, Set[Integer]], ?held: Set[[String, String]], ?ran: Set[String], ?named: Hash[[String, Integer], Hash[String, String]]) -> [Hash[String, String], String?, Hash[[String, String?], String]]
+    def self.variable_sets(texts, responders: Set.new, kept: {}, shown: {}, held: Set.new, ran: Set.new, named: {})
       # A format method a text defines by any way may run its block with
       # another self.
       formats = responders.empty? ? Set.new : Outline::RESPONSE_FORMATS.reject { replaces?(texts, _1) }.to_set #: Set[String]
@@ -4412,12 +4460,18 @@ module Sigfactory
       names = {} #: Hash[String, String]
       any = [] #: Array[String]
       own = {} #: Hash[[String, String?], String]
+      settled = {} #: Hash[String, Array[[Hash[String, String], String]]]
       none_kept = Set.new #: Set[Integer]
       unsure = Set.new #: Set[[String, String?]]
-      owned = texts.values.map { Loaders.owned(Prism.parse(_1).value) }.reduce(Set.new, :|) #: Set[String?]
+      owned = texts.values.map { Loaders.owned(Trees.of(_1).value) }.reduce(Set.new, :|) #: Set[String?]
       texts.sort.each do |path, text|
-        Outline.own_variable_sets(text).each do |owner, name, line, _, method|
-          own[[owner, name]] ||= "#{path}:#{line}"
+        Outline.own_variable_sets(text).each do |owner, name, line, offset, method|
+          each_named = named[[path, offset]] if name.nil?
+          if each_named
+            (settled[owner] ||= []) << [each_named, "#{path}:#{line}"]
+          else
+            own[[owner, name]] ||= "#{path}:#{line}"
+          end
           unsure << [owner, name] unless ran.include?(path) && held.include?([owner, method])
         end
         tag = text.lines.index { _1.match?(Loaders::TAG) } if path.end_with?(".yml", ".yaml")
@@ -4436,9 +4490,18 @@ module Sigfactory
       # A module that code mixes in where no static mixin says so may have
       # any host.
       mixed = texts.flat_map { |path, text| Outline.dynamic_mixins(text, known: shown.fetch(path, none_kept)).map(&:first) }.map { _1 && _1.split("::").last }.to_set #: Set[String?]
-      own.reject! do |(owner, name), place|
+      elsewhere = lambda do |owner, name|
         parts = owner.delete_prefix("::").split("::")
-        next false unless redefined || (written.include?(nil) && unsure.include?([owner, name])) || parts.any? { written.include?(_1) } || mixed.include?(nil) || mixed.include?(parts.last)
+        redefined || (written.include?(nil) && unsure.include?([owner, name])) || parts.any? { written.include?(_1) } || mixed.include?(nil) || mixed.include?(parts.last)
+      end #: ^(String, String?) -> bool
+      settled.each do |owner, calls|
+        calls.each do |variables, place|
+          keys = elsewhere.call(owner, nil) ? [[owner, nil]] : variables.map { |host, name| ["::#{host}", name] } #: Array[[String, String?]]
+          keys.each { own[_1] ||= place }
+        end
+      end
+      own.reject! do |(owner, name), place|
+        next false unless elsewhere.call(owner, name)
 
         name ? names[name] ||= place : any << place
         true
@@ -4729,14 +4792,7 @@ module Sigfactory
         holders = method.name.start_with?("self.") ? [] : [method.owner, *method.callers].map { _1.delete_prefix("::") }.uniq #: Array[String]
         [[method.owner, method.name], writer.around(holders)]
       end #: Hash[[String, String], [Array[String], Array[String]]]
-      # Not on yet: a hash may still reach a writer in forms that KeyedWriters does not see.
-      stored_writers = ENV["SIGFACTORY_STORED_WRITERS"] == "1"
-      open_writers = lambda do |methods, calls|
-        next methods unless keyed_writers
-        next keyed_writers.opened(methods, calls, around) if stored_writers
-
-        methods.map { |method| method.open || !method.name.end_with?("=") ? method : method.with(open: "Ruby or a library calls #{method.name} by its form") }
-      end #: ^(Array[Parameters::Method], Array[Parameters::Call]) -> Array[Parameters::Method]
+      open_writers = ->(methods, calls) { keyed_writers ? keyed_writers.opened(methods, calls, around) : methods } #: ^(Array[Parameters::Method], Array[Parameters::Call]) -> Array[Parameters::Method]
       forwards, unforwarded = helper_forwards(facts)
       class_forwards, class_unforwarded = current_forwards(facts)
       delegations = checked.flat_map do |path|
@@ -4939,11 +4995,22 @@ module Sigfactory
       everywhere = Workspace.on_every_object(hierarchy, facts, ->(name) { declared.library?(name) })
       libraries = library_names(facts)
       patched_writes = BlockSelf.library_writes(every_text, ->(name) { declared.library?(name) || libraries.include?(name) || libraries.include?("::#{name}") })
+      mixins = texts.sort.flat_map { |path, text| Outline.dynamic_mixins(text, known: shown.fetch(path, Set.new)).map { |name, line| [name, "#{path}:#{line}"] } } #: Array[[String?, String]]
+      seconds = every_text.each_value.map { Outline.second_names(_1) }.reduce(Set.new) { _1 | _2 } #: Set[String?]
+      stated = facts.namespaces.map { _1.name.split("::").last.to_s }.to_set #: Set[String]
+      renamed = texts.sort.flat_map { |path, text| Outline.renamed_mixins(text, seconds, stated, known: shown.fetch(path, Set.new)).map { |name, line| [name, "#{path}:#{line}"] } } #: Array[[String?, String]]
+      mixins += renamed
+      mixins += page_mixins(facts, hierarchy)
+      # What the booted app says of its classes stands; the rest is as the
+      # texts settle it.
+      placed = Placed.scan(every_text, hierarchy, templates: facts.templates.filter_map { |one| [one.path, one.code] if one.code }.to_h, second: seconds, booted: facts.read_from == "text" ? Set.new : facts.namespaces.to_set(&:name), known: shown)
+      reached_hosts = Placed.loosened(Workspace.patched(hierarchy, facts), placed, mixins)
+      class_named = Workspace.class_named(every_text, facts, hierarchy, late.reject { at_boot.(_1) }, booted, reached_hosts)
       # The blocks that run with the self around them change what a write
       # reaches, and the checker's word on a call may change with a round.
       # @type var sets_of: ^(Hash[String, Set[Integer]]) -> [Hash[String, String], String?, Hash[[String, String?], String]]
       sets_of = lambda do |kept|
-        sets = Workspace.variable_sets(apart.merge(texts), responders: responding, kept:, shown:, held:, ran: booted)
+        sets = Workspace.variable_sets(apart.merge(texts), responders: responding, kept:, shown:, held:, ran: booted, named: class_named)
         sets[0].merge!(overrides.written_anywhere) { |_, first, _| first }
         overrides.written_on.each { |(owner, name), place| sets[2][["::#{owner}", name]] ||= place }
         patched_writes.each { |key, place| sets[2][key] ||= place }
@@ -4959,15 +5026,6 @@ module Sigfactory
       # an instance's variable, as in a def.
       test_writes = texts.transform_values { |text| BlockSelf.test_writes(text).to_h { [_1.line, _1] } }.reject { _2.empty? }
       test_calls = test_writes.flat_map { |path, found| found.each_value.map { [path, _1.call, _1.name] } }.to_set #: Set[[String, Integer, String]]
-      mixins = texts.sort.flat_map { |path, text| Outline.dynamic_mixins(text, known: shown.fetch(path, Set.new)).map { |name, line| [name, "#{path}:#{line}"] } } #: Array[[String?, String]]
-      seconds = every_text.each_value.map { Outline.second_names(_1) }.reduce(Set.new) { _1 | _2 } #: Set[String?]
-      stated = facts.namespaces.map { _1.name.split("::").last.to_s }.to_set #: Set[String]
-      renamed = texts.sort.flat_map { |path, text| Outline.renamed_mixins(text, seconds, stated, known: shown.fetch(path, Set.new)).map { |name, line| [name, "#{path}:#{line}"] } } #: Array[[String?, String]]
-      mixins += renamed
-      # What the booted app says of its classes stands; the rest is as the
-      # texts settle it.
-      placed = Placed.scan(every_text, hierarchy, templates: facts.templates.filter_map { |one| [one.path, one.code] if one.code }.to_h, second: seconds, booted: facts.read_from == "text" ? Set.new : facts.namespaces.to_set(&:name), known: shown)
-      reached_hosts = Placed.loosened(Workspace.patched(hierarchy, facts), placed, mixins)
       # A macro whose names no text gives may make a writer of any variable
       # that a class holds itself, where its methods may run on a class.
       any_writer = Redefined.definitions(every_text).any? do |one|
@@ -5042,6 +5100,13 @@ module Sigfactory
         concerns = concerns.map { |row| row.reason && ahead.reason(row.owner, row.name).nil? ? row.with(reason: nil) : row }
         pairs = code.classes.keys.select { ahead.controller?(_1) }.flat_map { |name| code.written(name).map { [name, _1.to_s] } } #: Array[[String, String]]
         settled += pairs.reject { settled.include?(_1) }.select { |name, variable| ahead.reason(name, variable).nil? }
+        # A module's own defs run on its hosts alone, so what holds on each
+        # of them holds there.
+        code.modules.each do |name, body|
+          written = body.defs.each_value.flat_map { |one| Assigned::Code.writes(one.node).map(&:to_s) }.uniq
+          first = written.select { |variable| ahead.module_reason(name, variable, reached_hosts).nil? }.map { |variable| [name, variable] } #: Array[[String, String]]
+          settled += first
+        end
       end
       shapes = call_shapes(texts, facts, every_text, writes)
       requested, request_closed = request_values(texts, facts, every_text, writes)
@@ -5211,6 +5276,7 @@ module Sigfactory
         given = decisions.parameters.group_by { [_1.method, _1.parameter] }.transform_values { |rows| rows.map { _1.type || "untyped" } } #: Hash[[String, String], Array[String]]
         again = widened.read(collections.doubtful, bases, project.local_writes(typed), observed, given, ->(call) { now.changes?(call) })
         changed_defs, doubts = collections.without { widened.stands?(_1) }
+        result_apart = apart_results(project, results, observed, collections.doubtful.select { |place, _| changed_defs.include?(place) }, given)
         released = collections.lines - doubts #: Set[[String, Integer]]
         wide = ->(type) { type.nil? ? nil : widened.type(type) || "untyped" } #: ^(String?) -> String?
         results = results.map { |row| released.include?([row.path, row.line]) ? row.with(body: wide.(row.body).to_s, returns: row.returns.map { wide.(_1).to_s }) : row }
@@ -5223,7 +5289,12 @@ module Sigfactory
           end
         end
         results = results.map do |row|
-          changed_defs.include?([row.path, row.line]) ? row.with(body: "untyped", input: "mutable array") : row
+          place = [row.path, row.line] #: [String, Integer]
+          if result_apart.include?(place)
+            row.with(body: wide.(row.body).to_s, returns: row.returns.map { wide.(_1).to_s })
+          else
+            changed_defs.include?(place) ? row.with(body: "untyped", input: "mutable array") : row
+          end
         end
         had_notes = local_notes.notes
         unfollowed, unfollowed_lines, loose = unfollowed_locals(project, reassigned, typed, literal_exits, local_notes)
@@ -5644,7 +5715,7 @@ module Sigfactory
     # @rbs text: String
     #: (String) -> Hash[Integer, Prism::DefNode]
     def self.defs_by_line(text)
-      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes = [Trees.of(text).value] #: Array[Prism::Node]
       nodes.each { nodes.concat(_1.compact_child_nodes) }
       defs = nodes.filter_map { _1 if _1.is_a?(Prism::DefNode) }
       shared = defs.map { _1.location.start_line }.tally
@@ -5796,6 +5867,55 @@ module Sigfactory
       decisions.with(methods: decisions.methods.map { |row| dropped.include?([row.owner, row.name, row.singleton]) ? row.with(type: "void", reason: nil) : row })
     end
 
+    # The calls that reach no instance method of the app's controllers,
+    # though their receiver may have no type (ApartCalls), as a rename tool
+    # reads them: every text they were read from with a digest, and the calls
+    # by method name and by the path that calls.json gives the text. A
+    # template is read at its compiled path, whose line 1 starts with what
+    # Templates writes in front.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs writer: Signatures::Writer
+    # @rbs pages: Array[Templates::Read]
+    #: (Hash[String, String], Facts, Signatures::Writer, Array[Templates::Read]) -> Hash[String, untyped]
+    def apart_calls(texts, facts, writer, pages)
+      others = other_texts(texts.keys)
+      # The checker alone runs the Steepfile, and a tool may put the one of the
+      # folder in its place.
+      files = ([*texts.keys, *others.keys].uniq - ["Steepfile"]).sort.select { File.file?(File.join(@root, _1)) }
+      read = files.to_h { [_1, Digest::SHA256.file(File.join(@root, _1)).hexdigest] }
+      controller = ->(name) { writer.held_with?(name.delete_prefix("::"), "ActionController::Metal") }
+      # A view may hold a module of its controller's too.
+      viewed = facts.views.flat_map { |view| view.helpers.map { |name| "::#{name.delete_prefix("::")}" } }
+      owners = facts.namespaces.select { |space| space.defined_methods.any? { !_1.singleton } }.map { "::#{_1.name.delete_prefix("::")}" }.select(&controller) - viewed
+      return { "read" => read, "rows" => [] } if owners.empty?
+
+      code, words = others.except(*facts.templates.map(&:path)).partition { |path, text| !path.end_with?(".erb", ".haml", ".slim", ".yml", ".yaml") && Prism.parse(text).success? }.map(&:to_h) #: [Hash[String, String], Hash[String, String]]
+      ruby = texts.merge(code)
+      compiled = facts.templates.filter_map { |page| (text = page.code) && [page.path, text] }.to_h
+      unread = others.slice(*facts.templates.map(&:path)).except(*compiled.keys)
+      return { "read" => read, "rows" => [] } if ApartCalls.loading(ruby.merge(compiled), words.merge(unread))
+
+      reach = void_reader(texts, writer, facts, {}).reach
+      held = ApartCalls.held(owners, reach.leaks, meeting(writer))
+      names = facts.namespaces.select { held.include?("::#{_1.name.delete_prefix("::")}") }.flat_map { |space| space.defined_methods.reject(&:singleton).map(&:name) }.to_set
+      calls = Hash.new { |hash, key| hash[key] = {} } #: Hash[String, Hash[String, Array[[Integer, Integer]]]]
+      ruby.each do |path, text|
+        # A text with other names in it (by_own_names) has other columns.
+        next unless File.read(File.join(@root, path), encoding: "UTF-8") == text
+
+        ApartCalls.in_text(text, names) { reach.apart?(path, _1) }.each { |name, places| calls[name][path] = places }
+      end
+      pages.each do |page|
+        text = compiled[page.path] or next
+        front = page.text.index(text) or next
+        ApartCalls.in_text(text, names) { reach.apart?(page.path, _1) }.each do |name, places|
+          calls[name][page.checked] = places.map { |line, column| [line, line == 1 ? column + front : column] }
+        end
+      end
+      { "read" => read, "rows" => held.empty? || calls.empty? ? [] : [{ "owners" => held.sort, "assumes" => ControllerReach::PREMISE, "calls" => calls.sort.to_h }] }
+    end
+
     # The reader of the places that name the app's methods.
     # @rbs texts: Hash[String, String]
     # @rbs writer: Signatures::Writer
@@ -5804,7 +5924,7 @@ module Sigfactory
     #: (Hash[String, String], Signatures::Writer, Facts, Hash[[String, Integer, String], Array[String]]) -> VoidResults
     def void_reader(texts, writer, facts, types)
       others = other_texts(texts.keys + facts.templates.map(&:path))
-      ruby, words = others.partition { |path, text| !path.end_with?(".erb", ".haml", ".slim", ".yml", ".yaml") && Prism.parse(text).success? }
+      ruby, words = others.partition { |path, text| !path.end_with?(".erb", ".haml", ".slim", ".yml", ".yaml") && Trees.of(text).success? }
       pages, unread = facts.templates.partition { |page| page.code && Prism.parse(page.code.to_s).success? }
       raw = unread.filter_map { |page| (file = File.join(@root, page.path)) && File.file?(file) ? File.read(file, encoding: "UTF-8").scrub : nil }
       VoidResults.new(texts.merge(ruby.to_h), pages.to_h { [_1.path, _1.code.to_s] }, words.map(&:last) + raw, ->(owner, above) { writer.held_with?(owner.delete_prefix("::"), above) }, types,
@@ -5827,6 +5947,25 @@ module Sigfactory
       end
     end
 
+    # The modules that a page puts on its view, or on an object it reads, as
+    # `<% extend OrderReads %>`, each with its place. A page whose Ruby the
+    # facts do not hold puts every module there that its text names.
+    # @rbs facts: Facts
+    # @rbs hierarchy: Receivers::Hierarchy
+    #: (Facts, Receivers::Hierarchy) -> Array[[String?, String]]
+    def page_mixins(facts, hierarchy)
+      facts.templates.flat_map do |template| #$ [String?, String]
+        code = template.code
+        next Outline.dynamic_mixins(code).map { |name, line| [name, "#{template.path}:#{line}"] } if code
+
+        file = File.join(@root, template.path)
+        next [] unless File.file?(file)
+
+        words = File.read(file, encoding: "UTF-8").scrub.scan(/\b[A-Z]\w*/).to_set
+        hierarchy.modules.select { words.include?(_1.split("::").last.to_s) }.map { [_1, template.path] }
+      end
+    end
+
     # Which reads of a controller's variables come after a write.
     # @rbs code: Assigned::Code
     # @rbs texts: Hash[String, String]
@@ -5837,7 +5976,7 @@ module Sigfactory
     # @rbs mixed: Set[String?] -- the modules that code mixes in while it runs, nil for one it does not name
     #: (Assigned::Code, Hash[String, String], Facts, Signatures::Writer, Receivers::Hierarchy, Set[[String, Integer]], Set[String?]) -> WrittenFirst
     def written_first(code, texts, facts, writer, hierarchy, replaced, mixed)
-      others = Assigned.run(other_texts(texts.keys + facts.templates.map(&:path))).select { |path, text| !path.end_with?(".yml", ".yaml") && Prism.parse(text).success? }
+      others = Assigned.run(other_texts(texts.keys + facts.templates.map(&:path))).select { |path, text| !path.end_with?(".yml", ".yaml") && Trees.of(text).success? }
       hidden = facts.namespaces.flat_map { |space| space.defined_methods.select { _1.visibility == "private" && !_1.singleton }.map { |one| ["::#{space.name.delete_prefix("::")}", one.name] } }.to_set
       bare = mixed.to_set { _1&.delete_prefix("::") }
       # The reader takes a second or two, so it waits until a def is asked for.
@@ -6471,7 +6610,7 @@ module Sigfactory
     def handed_whole(texts, writer)
       definitions = Redefined.definitions(texts)
       gives = lambda do |name|
-        definitions.select { |one| ClosedWorld.gives_in_sight?(one, name) { Outline.spelled_names(Prism.parse(texts.fetch(one.path)).value, [name]).to_set } }
+        definitions.select { |one| ClosedWorld.gives_in_sight?(one, name) { Outline.spelled_names(Trees.of(texts.fetch(one.path)).value, [name]).to_set } }
       end #: ^(String) -> Array[Redefined::Definition]
       # A Struct, a reader, and a forwarder define it by its name, so any
       # text that spells the name counts.
@@ -6850,6 +6989,32 @@ module Sigfactory
       end
     end
 
+    # The defs held for a collection that they change whose result no element
+    # of it decides (CalledEnds), by path and line.
+    # @rbs project: Project | ScarpProject
+    # @rbs results: Array[Results::Result]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs held: Hash[[String, Integer], Widened::Held]
+    # @rbs given: Hash[[String, String], Array[String]]
+    #: (Project | ScarpProject, Array[Results::Result], Array[Parameters::Call], Hash[[String, Integer], Widened::Held], Hash[[String, String], Array[String]]) -> Set[[String, Integer]]
+    def apart_results(project, results, calls, held, given)
+      found = Set.new #: Set[[String, Integer]]
+      return found if held.empty?
+
+      rows = results.group_by { [_1.path, _1.line] } #: Hash[[String, Integer], Array[Results::Result]]
+      by_path = calls.group_by(&:path)
+      declared = project.declared_overloads
+      held.each do |place, row|
+        said = rows.fetch(place, [])
+        next if row.open || said.size != 1
+
+        node = row.entry.node
+        types = given.filter_map { |(method, parameter), each| [parameter, each] if method == node.name.to_s }.to_h
+        found << place if CalledEnds.stands?(node, said.fetch(0), by_path.fetch(place.first, []), types, declared)
+      end
+      found
+    end
+
     # The defs that read a local the checker does not follow, as
     # "path:line", and the lines around its reads, by path: each local of
     # Reassigned's, but those whose writes the checker typed at the type of
@@ -7029,7 +7194,7 @@ module Sigfactory
     # @rbs places: Set[[Integer, Integer]]
     #: (String, Integer, Set[[Integer, Integer]]) -> Array[Symbol]
     def loose_names(text, line, places)
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       found = [] #: Array[Symbol]
@@ -7168,11 +7333,11 @@ module Sigfactory
         [["#{path}:#{memo.line}", memo.method], [memo.name, types.include?("untyped") ? "untyped" : Results.union(types)]]
       end
     end
-    
+
     KEYED_SWITCHES = %w[
       SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS
       SIGFACTORY_IVAR_MEMO SIGFACTORY_LEDGER
-      SIGFACTORY_RESULT_FLOW SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STORED_WRITERS
+      SIGFACTORY_RESULT_FLOW SIGFACTORY_STATIC_HYPOTHESIS
       SIGFACTORY_COLLECTION_WRITES SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_LITERAL_RESULTS
     ].freeze #: Array[String]
 
@@ -7403,7 +7568,7 @@ module Sigfactory
     def answers_permit?(every_text)
       permit = SHAPED_MEMBER.last
       naming = every_text.select { |_, text| text.include?(permit) || text.include?("method_missing") }
-      return true if naming.each_value.any? { |text| text.include?(permit) && Outline.literals([Prism.parse(text).value]).include?(permit) }
+      return true if naming.each_value.any? { |text| text.include?(permit) && Outline.literals([Trees.of(text).value]).include?(permit) }
 
       definitions = Redefined.definitions(naming)
       definitions.any? { _1.names&.include?("method_missing") && !_1.label.start_with?("delegate_missing_to") } ||

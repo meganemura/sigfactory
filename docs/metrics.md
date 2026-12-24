@@ -25,6 +25,8 @@ The share of the application's methods that tydy renames with sigfactory's signa
 | `share_of_free` | `free_renamable / (methods - fixed_names)` |
 | `goal_share_of_free` | The goal for `share_of_free`: 0.9 |
 
+A method that tydy renames only if no gem hands a controller on ([the question](open-questions/controllers-kept-by-gems.md)) is in neither share and counts as not renamed. `summary.json` of the rename and the table of runs give such methods as `renamable_on_gems`.
+
 ## B. Check lines (`check`)
 
 The goal is that every line `sigfactory check` prints is true: false lines are zero.

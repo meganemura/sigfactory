@@ -11,6 +11,7 @@ require_relative "held_lines"
 require_relative "doubts/handed_modules"
 require_relative "other_bodies"
 require_relative "parameters"
+require_relative "trees"
 
 module Sigfactory
   # The calls that a definition of the texts may answer in place of the
@@ -108,7 +109,7 @@ module Sigfactory
       @unwritten = [] #: Array[[String, Integer, String]]
       @passed = [] #: Array[[String, Integer, String]]
       @spread = [] #: Array[[String, Integer]]
-      @inside = OtherBodies.inside(texts.transform_values { Prism.parse(_1).value })
+      @inside = OtherBodies.inside(texts.transform_values { Trees.of(_1).value })
       apart = made_classes(texts)
       @modules = {} #: Hash[String, Array[[Integer, Integer]]]
       @made, @definitions = Redefined.definitions(texts).partition { apart.include?([_1.path, _1.offset]) }
@@ -135,10 +136,10 @@ module Sigfactory
       @around = given | inside if given && inside
       @bare = texts.each_value.any? { _1.match?(/\bBasicObject\b/) }
       @behind = @mixed.empty? ? Set.new : OtherBodies.behind(texts, alone: true)
-      @classes = @behind.empty? ? Set.new : OtherBodies.classes(texts.transform_values { Prism.parse(_1).value })
+      @classes = @behind.empty? ? Set.new : OtherBodies.classes(texts.transform_values { Trees.of(_1).value })
       @by_name = BY_NAME.any? { |name| place(name, []) || named(:made, name, @made).any? }
 
-      roots = checked.transform_values { Prism.parse(_1).value } #: Hash[String, Prism::Node]
+      roots = checked.transform_values { Trees.of(_1).value } #: Hash[String, Prism::Node]
       @checked = !roots.empty?
       @held = HeldLines.new(roots)
       roots.each { |path, root| scan(path, root) }
@@ -324,7 +325,7 @@ module Sigfactory
       texts.each_value do |text|
         next unless text.match?(/\b(?:extend|include|prepend)\b/)
 
-        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes = [Trees.of(text).value] #: Array[Prism::Node]
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
           next unless node.is_a?(Prism::CallNode) && Outline::MIXERS.include?(node.name) && (receiver = node.receiver) && !receiver.is_a?(Prism::SelfNode)
@@ -351,7 +352,7 @@ module Sigfactory
       texts.each_value do |text|
         next unless names.any? { text.include?(_1) } && text.match?(/\b(?:#{ClosedWorld::MIXERS.join("|")})\b/)
 
-        pending = [[Prism.parse(text).value, []]] #: Array[[Prism::Node, Array[String]?]]
+        pending = [[Trees.of(text).value, []]] #: Array[[Prism::Node, Array[String]?]]
         pending.each do |node, nesting|
           inner = nesting
           case node
@@ -409,7 +410,7 @@ module Sigfactory
       texts.each_value do |text|
         next unless text.match?(MADE)
 
-        queue = [[Prism.parse(text).value, nil]] #: Array[[Prism::Node, String?]]
+        queue = [[Trees.of(text).value, nil]] #: Array[[Prism::Node, String?]]
         queue.each do |node, inside|
           case node
           when Prism::ClassNode
@@ -469,7 +470,7 @@ module Sigfactory
       texts.each do |path, text|
         next unless text.match?(/\b(?:Struct|Class)\.new\b|\bData\.define\b/)
 
-        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes = [Trees.of(text).value] #: Array[Prism::Node]
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
           next unless node.is_a?(Prism::CallNode) && (block = node.block).is_a?(Prism::BlockNode) && (body = block.body).is_a?(Prism::StatementsNode)
@@ -494,7 +495,7 @@ module Sigfactory
       names = [] #: Array[String]
       found = Set.new #: Set[String]
       texts.each_value do |text|
-        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes = [Trees.of(text).value] #: Array[Prism::Node]
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
           case node

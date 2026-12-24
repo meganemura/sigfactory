@@ -58,6 +58,7 @@ module Sigfactory
     :load_hooks, #: Array[Facts::LoadHook]
     :binding_writer, #: String?
     :other_raises, #: Array[String]
+    :class_named, #: Array[Facts::ClassNamedWrite]
     :association_targets, #: Hash[String, Hash[String, String]]
     :stand_ins, #: Array[String]
     :core_places, #: Facts::CorePlaces?
@@ -90,7 +91,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 134 #: Integer
+    FORMAT = 136 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -390,6 +391,17 @@ module Sigfactory
     )
 
     BODY_STATES = %w[active displaced missing unloaded unread unsettled unwritten].freeze #: Array[String]
+
+    # The variable that a method writes on an object of each class, where
+    # it makes the variable's name from the name of the class (ClassNamed).
+    # owner is the class or module of the method, and wording says how the
+    # name is made. names holds every class of the booted app that answers
+    # the method and gives a name.
+    ClassNamedWrite = Data.define(
+      :owner, #: String
+      :wording, #: String
+      :names #: Hash[String, String]
+    )
 
     # The public methods of the app's own that have one name and take the
     # same, with the first place where a library may run them with what it
@@ -1254,6 +1266,7 @@ end
         load_hooks: load_hooks.map(&:to_h),
         binding_writer: binding_writer,
         other_raises: other_raises,
+        class_named: class_named.map(&:to_h),
         association_targets: association_targets,
         stand_ins: stand_ins,
         core_places: core_places&.to_h,
@@ -1396,6 +1409,10 @@ end
           load_hooks: each("load_hooks") { LoadHook.new(name: _1.fetch("name", String), base: _1.optional("base", String)) },
           binding_writer: self["binding_writer"].value.nil? ? nil : fetch("binding_writer", String),
           other_raises: each("other_raises") { _1.as(String) },
+          class_named: each("class_named") do |row|
+            ClassNamedWrite.new(owner: row.fetch("owner", String), wording: row.fetch("wording", String),
+                                names: row.fetch("names", Hash).to_h { |name, variable| [name, Reader.new(variable, "#{row.at}.names[#{name.inspect}]").as(String)] })
+          end,
           association_targets: fetch("association_targets", Hash).to_h { |model, _| [model, self["association_targets"].fetch(model, Hash).to_h { |name, target| [name, Reader.new(target, "facts.association_targets.#{model}.#{name}").as(String)] }] },
           stand_ins: each("stand_ins") { _1.as(String) },
           core_places: self["core_places"].value.nil? ? nil : self["core_places"].then { |found| CorePlaces.new(asked: found.fetch("asked", String), replaced: found.fetch("replaced", Hash).to_h { |name, _| [name, found["replaced"].names(name)] }) },

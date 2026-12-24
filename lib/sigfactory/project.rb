@@ -24,6 +24,7 @@ require_relative "signatures"
 require_relative "checker/steepfile"
 require_relative "default_values"
 require_relative "checker/templates"
+require_relative "checker/declared_overloads"
 require_relative "checker/library_files"
 require_relative "checker/rake_files"
 require_relative "raises"
@@ -302,6 +303,8 @@ module Sigfactory
   # sits on. Steep's type check service is not a public API, so this file is
   # the one place that touches it. ScarpProject answers the same from scarp.
   class Project
+    # @rbs @overloads: DeclaredOverloads?
+    # @rbs @library_texts: [untyped, Hash[String, String]]?
     # @rbs @plain_inference: bool
     # @rbs @generic_tails: bool
     # @rbs @picks: Array[Symbol]
@@ -420,6 +423,8 @@ module Sigfactory
 
     # @rbs root: String
     def initialize(root) #: void
+      @overloads = nil
+      @library_texts = nil
       @plain_inference = false
       @generic_tails = false
       @picks = []
@@ -1075,6 +1080,23 @@ module Sigfactory
       Dir.glob("**/*.rbs", base: @root).select { |file| @steep.targets.any? { _1.possible_signature_file?(Pathname(file)) } }.sort
     end
 
+    # What the signatures say of the overloads of a method, as they stand on
+    # disk now.
+    #: () -> DeclaredOverloads
+    def declared_overloads
+      (@overloads ||= DeclaredOverloads.new).read(library_texts.merge(signature_paths.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }))
+    end
+
+    # The library signatures by their paths. Another Steepfile text may name
+    # other libraries (reading).
+    #: () -> Hash[String, String]
+    def library_texts
+      steep, texts = @library_texts
+      return texts if texts && steep.equal?(@steep)
+
+      Declarations.library_files(@steep.targets.map(&:new_env_loader)).to_h { |path, text| [path.to_s, text] }.tap { @library_texts = [@steep, _1] }
+    end
+
     # Every Ruby file some target of the Steepfile type checks, by its path
     # from the root, found as Steep finds them: by the check patterns.
     #: () -> Array[String]
@@ -1655,7 +1677,7 @@ module Sigfactory
 
         overloads = overload_values(types)
         shapes = (block.nil? ? [true, false] : [block]).map do |given|
-          Overloads::Call.new(positionals: call.arguments.size, splat: !call.spread.nil?, keywords: call.keywords.keys, keyword_splat: !call.spread.nil?, block: given)
+          Overloads::Call.new(positionals: call.arguments.size, splat: !call.spread.nil?, keywords: call.keywords.keys, keyword_splat: !call.spread.nil?, block: given, loose: 0)
         end
         shapes.any? do |shape|
           fitting = types.each_index.select { |i| Overloads.reachable?(overloads.fetch(i), shape) && takes?(types.fetch(i), call, subtyping, sure: false) }
@@ -2513,7 +2535,7 @@ module Sigfactory
       kind = CALL_KINDS.fetch(call.class.name.to_s, "unknown")
       # Such a call reached its method, so what may stand in the method's
       # place counts for it as for a call the checker took.
-      kind = "typed" if kind == "error" && nil_refused?(holder, call)
+      kind = "typed" if kind == "error" && nil_refused?(holder, call, typing)
       reached = kind == "typed" ? Parameters.answered(call.method_decls.map { _1.method_name.to_s }.uniq.sort, node.children[1].to_s, call.receiver_type.to_s) : [] #: Array[String]
       receiver = node.children[0]
       arguments = [] #: Array[[String, String]]
@@ -3532,7 +3554,7 @@ module Sigfactory
       # Whoever answers the name, the value has the type (untyped_answers).
       return false if kind == "untyped" && @untyped_answers.key?(call.method_name.to_s)
 
-      return false if kind == "error" && nil_refused?(node, call)
+      return false if kind == "error" && nil_refused?(node, call, typing)
 
       %w[error no_method untyped].include?(kind)
     rescue Steep::Typing::UnknownNodeError
@@ -3543,8 +3565,9 @@ module Sigfactory
     # (NilArguments).
     # @rbs node: untyped
     # @rbs call: untyped
-    #: (untyped, untyped) -> bool
-    def nil_refused?(node, call)
+    # @rbs typing: untyped
+    #: (untyped, untyped, untyped) -> bool
+    def nil_refused?(node, call, typing)
       return false if call.errors.empty? || call.method_decls.empty?
       return false unless call.errors.all? { _1.class.name == "Steep::Diagnostic::Ruby::ArgumentTypeMismatch" && NilArguments.plain?(_1.actual.to_s) }
 
@@ -3552,7 +3575,7 @@ module Sigfactory
       send = block ? node.children[0] : node
       return false unless %i[send csend].include?(send.type)
 
-      shape = call_shape(send.children.drop(2), block)
+      shape = call_shape(send.children.drop(2), block, typing)
       call.method_decls.all? do |decl|
         member = decl.method_def.member
         NilArguments.rubys?(member.location&.buffer&.name.to_s) && NilArguments.settled?(member.name.to_s, overloads_of(member, decl.method_name), [shape])
@@ -3825,8 +3848,8 @@ module Sigfactory
           nil
         end
         decls = call.respond_to?(:method_decls) ? call.method_decls.to_a : [] #: Array[untyped]
-        shape = call_shape(arguments, block)
-        return true if decls.any? { |decl| !Overloads.agree?(overloads_of(decl.method_def.member, decl.method_name), shape) }
+        shape = call_shape(arguments, block, typing)
+        return true if decls.any? { |decl| !Overloads.agree?(overloads_of(decl.method_def.member, decl.method_name), Overloads.taken(decl.method_name.to_s, shape)) }
         # `new` is written as an `initialize` that returns void: only the
         # method the checker makes of it names what the class is made of.
         return true if shape.keyword_splat && decls.any? { |decl| !Overloads.agree?(overload_values([decl.method_type]), shape) }
@@ -3890,8 +3913,9 @@ module Sigfactory
     # What a call passes, as Overloads reads it.
     # @rbs arguments: Array[untyped]
     # @rbs block: bool
-    #: (Array[untyped], bool) -> Overloads::Call
-    def call_shape(arguments, block)
+    # @rbs typing: untyped
+    #: (Array[untyped], bool, untyped) -> Overloads::Call
+    def call_shape(arguments, block, typing)
       named = arguments.select { _1.is_a?(::Parser::AST::Node) && _1.type == :kwargs }
       pairs = named.flat_map(&:children)
       positional = arguments.reject { named.include?(_1) || (_1.is_a?(::Parser::AST::Node) && _1.type == :block_pass) }
@@ -3900,7 +3924,8 @@ module Sigfactory
         splat: positional.any? { _1.is_a?(::Parser::AST::Node) && _1.type == :splat },
         keywords: pairs.filter_map { _1.type == :pair && %i[sym str].include?(_1.children[0].type) ? _1.children[0].children[0].to_s : nil },
         keyword_splat: pairs.any? { _1.type != :pair || !%i[sym str].include?(_1.children[0].type) },
-        block: block || arguments.any? { _1.is_a?(::Parser::AST::Node) && _1.type == :block_pass }
+        block: block || arguments.any? { _1.is_a?(::Parser::AST::Node) && _1.type == :block_pass },
+        loose: positional.reverse.take_while { _1.is_a?(::Parser::AST::Node) && _1.type != :splat && untyped_value?(_1, typing) }.size
       )
     end
 

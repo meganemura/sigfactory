@@ -138,9 +138,26 @@ class WrittenFirstTest < Minitest::Test
     refute_nil reason(replaced: Set[["app/controllers/concerns/order_scoped.rb", line]])
   end
 
+  # The same is asked of the concern itself, whose defs run on what takes it.
+  def test_a_module_that_only_such_controllers_take_holds
+    asked = ->(hosted, **changed) { rules(**changed).module_reason("::OrderScoped", "@order", hosted) }
+    hosts = ->(mixins, modules: Set["OrderScoped"], open: Set.new) { Sigfactory::Receivers.hierarchy(parents: { "ParcelsController" => nil, "Report" => nil }, modules:, mixins:, open:) }
+    alone = { "ParcelsController" => ["OrderScoped"] }
+
+    assert_nil asked.(hosts.(alone))
+    assert_nil asked.(hosts.({ "ParcelsController" => ["Scopes"], "Scopes" => ["OrderScoped"] }, modules: Set["OrderScoped", "Scopes"])), "a module between them"
+    refute_nil asked.(hosts.(alone.merge("Report" => ["OrderScoped"]))), "a class that is no controller"
+    refute_nil asked.(hosts.({})), "a module that nothing takes"
+    refute_nil asked.(hosts.(alone, open: Set["OrderScoped"])), "a module that unseen code may take"
+    refute_nil asked.(hosts.({ "ParcelsController" => ["OrderScoped"], "Late" => ["OrderScoped"] }, modules: Set["OrderScoped", "Late"])), "a module between that nothing takes"
+    refute_nil asked.(hosts.(alone), callbacks: [["set_order", ["show"], [], false]]), "an action with no callback"
+  end
+
   private
 
-  def reason(callbacks: CALLBACKS, actions: %w[show update], replaced: Set.new, **changed)
+  def reason(**given) = rules(**given).reason("::ParcelsController", "@order")
+
+  def rules(callbacks: CALLBACKS, actions: %w[show update], replaced: Set.new, **changed)
     texts = { "app/controllers/concerns/order_scoped.rb" => SCOPED, "app/controllers/parcels_controller.rb" => PARCELS }.merge(changed)
     code = Sigfactory::Assigned::Code.new(texts)
     controller = Sigfactory::Facts::Controller.new(name: "::ParcelsController", actions:, defined: defined_in(texts),
@@ -154,7 +171,7 @@ class WrittenFirstTest < Minitest::Test
       callers: lambda do |on, row, hidden|
         asked = Sigfactory::VoidResults::Asked.new(owner: on.name, name: row.name.to_s, singleton: false, places: [[row.path, row.line]], hidden:, action: true, through: Sigfactory::VoidResults::RUNS_ACTION, arounds: [])
         reader.callers(asked, related)&.map { [_1.path, _1.line] }
-      end).reason("::ParcelsController", "@order")
+      end)
   end
 
   def defined_in(texts)

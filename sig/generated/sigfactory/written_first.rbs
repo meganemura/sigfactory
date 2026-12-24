@@ -296,6 +296,16 @@ module Sigfactory
     # : (String, String) -> String?
     def reason: (String, String) -> String?
 
+    # The same for a module, whose defs run on the classes that take it: nil
+    # where each of them is a controller and none reads the variable before
+    # a write. A module that some unknown class may take, or that a class or
+    # a module extends, has other objects too.
+    # @rbs source: String
+    # @rbs name: String
+    # @rbs hosted: Receivers::Hierarchy
+    # : (String, String, Receivers::Hierarchy) -> String?
+    def module_reason: (String, String, Receivers::Hierarchy) -> String?
+
     # Whether a before_action with no condition writes the variable on the
     # controller before the action starts, or, with none named, before any
     # action does, one that only a template makes included.
