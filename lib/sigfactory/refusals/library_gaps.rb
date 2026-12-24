@@ -41,6 +41,9 @@ module Sigfactory
   # block's key the interface of what a hash asks of a key, `hash` and `eql?`,
   # and says nothing of its class.
   #
+  # `caller_locations(1, 1).first.path`: a place has no path only where no
+  # Ruby code runs below it, and a def is called from some.
+  #
   # It is pure: a text and a diagnostic in. It knows Prism and nothing of
   # Steep or files.
   class LibraryGaps
@@ -118,7 +121,7 @@ module Sigfactory
         call.is_a?(Prism::CallNode) && call.receiver.nil? && !@defines.call(call.name.to_s, nil)
       else
         way = down(program) { |node| node.is_a?(Prism::CallNode) && at?(TestNils.place(node), diagnostic) }
-        !way.nil? && (picked?(way, program) || counted?(way) || (PART.match?(diagnostic.message) && part?(way)))
+        !way.nil? && (picked?(way, program) || counted?(way) || (PART.match?(diagnostic.message) && (part?(way) || caller?(way))))
       end
     end
 
@@ -293,6 +296,17 @@ module Sigfactory
       only = writes.first
       value = only.value if writes.one? && only.is_a?(Prism::ConstantWriteNode)
       value.receiver if value.is_a?(Prism::CallNode) && value.name == :freeze && value.arguments.nil?
+    end
+
+    # Whether the call is on the path of the place that called the method.
+    # @rbs way: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> bool
+    def caller?(way)
+      call = way.last
+      path = call.receiver if call.is_a?(Prism::CallNode)
+      place = path.receiver if path.is_a?(Prism::CallNode) && path.name == :path && path.arguments.nil?
+      list = place.receiver if place.is_a?(Prism::CallNode) && place.name == :first && place.arguments.nil?
+      list.is_a?(Prism::CallNode) && list.name == :caller_locations && list.receiver.nil? && !@defines.call("caller_locations", nil) && !@defines.call("path", "Thread::Backtrace::Location")
     end
 
     # Whether the call is on a part of a URI that a test in front of it rules

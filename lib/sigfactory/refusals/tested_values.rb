@@ -69,6 +69,14 @@ module Sigfactory
     # What gives an element of a list or a pair of a hash, and nil only where
     # it is empty. Each may take a block.
     ENDS = %i[max max_by min min_by].freeze #: Array[Symbol]
+
+    # What gives two elements at once, both nil where the list is empty.
+    PAIRS = %i[minmax minmax_by].freeze #: Array[Symbol]
+
+    BOTH = ".then { |both| [(both[0]||::Kernel.raise), (both[1]||::Kernel.raise)] }" #: String
+
+    # The classes of what holds its elements itself.
+    LISTS = %w[Array Set].freeze #: Array[String]
     RELATION = /\A::(?:[\w:]+::ActiveRecord_(?:Relation|AssociationRelation|Associations_CollectionProxy)#|ActiveRecord::)/ #: Regexp
 
     # The questions that say a relation holds a record, and that it holds
@@ -132,14 +140,16 @@ module Sigfactory
       value = call.receiver if call.is_a?(Prism::CallNode)
       path = written(path, value) or return false if value.is_a?(Prism::LocalVariableReadNode)
       value = path.last if value.is_a?(Prism::LocalVariableReadNode)
-      return false unless value.is_a?(Prism::CallNode)
+      return false unless value.is_a?(Prism::CallNode) && !PAIRS.include?(value.name)
 
       settled?(path, value, diagnostic.path)
     end
 
     # The values of a file that a test in front of them settles, each written
     # with its nil ruled out: the slices of a text or a list, and what is
-    # given as an argument, where no call on the value is refused (`given?`).
+    # given as an argument or taken apart (`word, at = pairs.max`), where no
+    # call on the value is refused (`given?`). The two elements of a `minmax`
+    # are written each, since the pair itself is never nil.
     # Each place is as FilteredLists gives it.
     # @rbs path: String
     #: (String) -> Array[FilteredLists::place]
@@ -149,15 +159,15 @@ module Sigfactory
         value = way.last
         next unless value.is_a?(Prism::CallNode) && settled?(way, value, path)
 
-        found.push(FilteredLists.front(value.location, "("), FilteredLists.behind(value.location, "||::Kernel.raise)"))
+        found.push(*(PAIRS.include?(value.name) ? [FilteredLists.behind(value.location, BOTH)] : [FilteredLists.front(value.location, "("), FilteredLists.behind(value.location, "||::Kernel.raise)")]))
       end
       found
     end
 
     private
 
-    # Each slice and each call that is an argument, with the nodes from the
-    # def around it down to it.
+    # Each slice, each call that is an argument or is taken apart, and each
+    # `minmax`, with the nodes from the def around it down to it.
     # @rbs node: Prism::Node
     # @rbs above: Array[Prism::Node]
     # @rbs handed: bool
@@ -165,8 +175,8 @@ module Sigfactory
     #: (Prism::Node, Array[Prism::Node], bool) { (Array[Prism::Node]) -> void } -> void
     def values(node, above, handed, &block)
       way = node.is_a?(Prism::DefNode) ? [node] : [*above, node]
-      yield way if node.is_a?(Prism::CallNode) && (handed || TestedSlices.slice?(node))
-      inside = node.is_a?(Prism::ArgumentsNode) || (handed && [Prism::KeywordHashNode, Prism::AssocNode].any? { _1 === node })
+      yield way if node.is_a?(Prism::CallNode) && (handed || TestedSlices.slice?(node) || PAIRS.include?(node.name))
+      inside = node.is_a?(Prism::ArgumentsNode) || node.is_a?(Prism::MultiWriteNode) || (handed && [Prism::KeywordHashNode, Prism::AssocNode].any? { _1 === node })
       node.compact_child_nodes.each { values(_1, way, inside, &block) }
     end
 
@@ -190,7 +200,7 @@ module Sigfactory
     def literal?(path, value, file)
       list = source(value.receiver, file)
       case list
-      when Prism::ArrayNode, Prism::HashNode then filled?(list) && picked?(value, file)
+      when Prism::ArrayNode, Prism::HashNode, Prism::CallNode then filled?(list) && picked?(value, file)
       when Prism::LocalVariableReadNode
         given = written(path, list)&.last
         !given.nil? && filled?(given) && picked?(value, file) && between(path, given, value).none? { changes?(_1, value, file) }
@@ -217,6 +227,9 @@ module Sigfactory
     def filled?(node)
       case node
       when Prism::ArrayNode, Prism::HashNode then node.elements.any? { !_1.is_a?(Prism::SplatNode) && !_1.is_a?(Prism::AssocSplatNode) }
+      when Prism::CallNode
+        # `Set[1, 2]`
+        node.name == :[] && node.receiver&.slice&.delete_prefix("::") == "Set" && !@defines.call("[]", "Set") && (node.arguments&.arguments || []).any? { !_1.is_a?(Prism::SplatNode) }
       else false
       end
     end
@@ -339,11 +352,22 @@ module Sigfactory
     #: (Prism::CallNode, String) -> bool
     def picked?(value, path)
       return false unless value.arguments.nil?
-      return value.block.nil? && (relation?(value, path) || whole?(value, path, "Array")) if PICKS.include?(value.name)
+      return value.block.nil? && (relation?(value, path) || listed?(value, path)) if PICKS.include?(value.name)
       return value.block.nil? && whole?(value, path, "Array") if TAKES.include?(value.name)
+      return !leaves?(value.block) && whole?(value, path, *LISTS) if PAIRS.include?(value.name)
       return false unless ENDS.include?(value.name)
 
-      !leaves?(value.block) && (whole?(value, path, "Array") || pair?(value, path))
+      !leaves?(value.block) && (listed?(value, path) || pair?(value, path))
+    end
+
+    # Whether the value is picked from a list, or from the walk of one with
+    # the place of each element, as in `words.each_with_index.max`.
+    # @rbs value: Prism::CallNode
+    # @rbs path: String
+    #: (Prism::CallNode, String) -> bool
+    def listed?(value, path)
+      list = value.receiver
+      whole?(value, path, *LISTS) || (list.is_a?(Prism::CallNode) && [AS_MANY, AS_MANY_WITH].any? { _1.include?(list.name) } && whole?(value, path, "Enumerator"))
     end
 
     # Whether a `break` in the block may give nil on a list that holds
@@ -366,7 +390,7 @@ module Sigfactory
       return node unless node.is_a?(Prism::CallNode) && [AS_MANY, AS_MANY_WITH].any? { _1.include?(node.name) } && node.receiver && (node.arguments.nil? || AS_MANY_WITH.include?(node.name)) && !node.safe_navigation? && !leaves?(node.block)
 
       names = reached(node, path)
-      names.any? && names.all? { _1.match?(/\A::(?:Array|Hash|Enumerable)#/) } && %w[Array Hash Enumerable].none? { @defines.call(node.name.to_s, _1) } ? source(node.receiver, path) : node
+      names.any? && names.all? { _1.match?(/\A::(?:Array|Hash|Set|Enumerable)#/) } && %w[Array Hash Set Enumerable].none? { @defines.call(node.name.to_s, _1) } ? source(node.receiver, path) : node
     end
 
     # Whether the value is picked from a hash, which gives a pair.
@@ -490,13 +514,15 @@ module Sigfactory
     # no nil among its values.
     # @rbs value: Prism::CallNode
     # @rbs path: String
-    # @rbs holder: String
-    #: (Prism::CallNode, String, String) -> bool
-    def whole?(value, path, holder)
+    # @rbs *holders: String
+    #: (Prism::CallNode, String, *String) -> bool
+    def whole?(value, path, *holders)
       rows = calls_of(value, path)
-      rows.any? && [holder, "Enumerable"].none? { @defines.call(value.name.to_s, _1) } && rows.all? do |row|
+      rows.any? && [*holders, "Enumerable"].none? { @defines.call(value.name.to_s, _1) } && rows.all? do |row|
         type = row.receiver_type.to_s
-        inside = Results.arms_of_arguments(type).last if type.start_with?("::#{holder}[") && type.end_with?("]") && Results.arms(type).one?
+        holder = holders.find { type.start_with?("::#{_1}[") } or next false
+        given = Results.arms_of_arguments(type)
+        inside = (holder == "Enumerator" ? given.first : given.last) if type.end_with?("]") && Results.arms(type).one?
         [["::#{holder}##{value.name}"], ["::Enumerable##{value.name}"]].include?(row.reached) && !inside.nil? && Results.arms(inside).none? { %w[nil untyped top bool].include?(_1) || _1.end_with?("?") }
       end
     end
@@ -591,7 +617,7 @@ module Sigfactory
 
       case node
       when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableTargetNode
-        value.slice.match?(/(?<!\w)#{Regexp.escape(node.name.to_s)}(?!\w)/)
+        asked(value).match?(/(?<!\w)#{Regexp.escape(node.name.to_s)}(?!\w)/)
       when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableTargetNode
         !root.is_a?(Prism::LocalVariableReadNode)
       when Prism::IndexOperatorWriteNode, Prism::IndexOrWriteNode, Prism::IndexAndWriteNode, Prism::CallOperatorWriteNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode then true
@@ -617,10 +643,16 @@ module Sigfactory
       return node.name.end_with?("!", "=") || %i[delete destroy].include?(node.name) if same?(receiver, value)
 
       # A block that goes through a relation may delete each record of it.
-      return false if [ENDS, AS_MANY, AS_MANY_WITH, ASKS].any? { _1.include?(node.name) } && !relation?(value, file)
+      return false if [ENDS, PAIRS, AS_MANY, AS_MANY_WITH, ASKS].any? { _1.include?(node.name) } && !relation?(value, file)
 
       !(node.name.end_with?("?") || STEADY.include?(node.name) || PICKS.include?(node.name) || COUNTS.include?(node.name) || parts(value).any? { _1.is_a?(Prism::CallNode) && _1.name == node.name })
     end
+
+    # The value as written, without its blocks, which say nothing of whether
+    # it is there.
+    # @rbs value: Prism::CallNode
+    #: (Prism::CallNode) -> String
+    def asked(value) = parts(value).reduce(value.slice) { |text, part| part.is_a?(Prism::CallNode) && (block = part.block) ? text.sub(block.slice) { "" } : text }
 
     # The value and each value on the way to it.
     # @rbs node: Prism::Node?

@@ -1797,7 +1797,7 @@ module Sigfactory
       writers = writers(facts)
       defines = ->(name) { writers.call(name, nil) } #: ^(String) -> bool
       queries = queries(ruby_texts(project), facts, defines)
-      tested = tested_values(project, facts, calls) { text_of(_1) }
+      tested = tested_values(project, facts, calls) { |path| files[path] || text_of(path) }
       files.to_h { |path, text| [path, LiteralShapes.new(text, found.fetch(path, []), queries, saved, reads.fetch(path, []) + tested.edits(path), defines:)] }
     end
 

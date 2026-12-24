@@ -36,6 +36,9 @@ module Sigfactory
   # block's key the interface of what a hash asks of a key, `hash` and `eql?`,
   # and says nothing of its class.
   #
+  # `caller_locations(1, 1).first.path`: a place has no path only where no
+  # Ruby code runs below it, and a def is called from some.
+  #
   # It is pure: a text and a diagnostic in. It knows Prism and nothing of
   # Steep or files.
   class LibraryGaps
@@ -177,6 +180,11 @@ module Sigfactory
     # @rbs program: Prism::Node
     # : (Symbol, Prism::Node) -> Prism::Node?
     def frozen_list: (Symbol, Prism::Node) -> Prism::Node?
+
+    # Whether the call is on the path of the place that called the method.
+    # @rbs way: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> bool
+    def caller?: (Array[Prism::Node]) -> bool
 
     # Whether the call is on a part of a URI that a test in front of it rules
     # the nil out of.

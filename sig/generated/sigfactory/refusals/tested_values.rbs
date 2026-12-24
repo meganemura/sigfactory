@@ -57,6 +57,14 @@ module Sigfactory
     # it is empty. Each may take a block.
     ENDS: Array[Symbol]
 
+    # What gives two elements at once, both nil where the list is empty.
+    PAIRS: Array[Symbol]
+
+    BOTH: String
+
+    # The classes of what holds its elements itself.
+    LISTS: Array[String]
+
     RELATION: Regexp
 
     # The questions that say a relation holds a record, and that it holds
@@ -114,7 +122,9 @@ module Sigfactory
 
     # The values of a file that a test in front of them settles, each written
     # with its nil ruled out: the slices of a text or a list, and what is
-    # given as an argument, where no call on the value is refused (`given?`).
+    # given as an argument or taken apart (`word, at = pairs.max`), where no
+    # call on the value is refused (`given?`). The two elements of a `minmax`
+    # are written each, since the pair itself is never nil.
     # Each place is as FilteredLists gives it.
     # @rbs path: String
     # : (String) -> Array[FilteredLists::place]
@@ -122,8 +132,8 @@ module Sigfactory
 
     private
 
-    # Each slice and each call that is an argument, with the nodes from the
-    # def around it down to it.
+    # Each slice, each call that is an argument or is taken apart, and each
+    # `minmax`, with the nodes from the def around it down to it.
     # @rbs node: Prism::Node
     # @rbs above: Array[Prism::Node]
     # @rbs handed: bool
@@ -207,6 +217,13 @@ module Sigfactory
     # : (Prism::CallNode, String) -> bool
     def picked?: (Prism::CallNode, String) -> bool
 
+    # Whether the value is picked from a list, or from the walk of one with
+    # the place of each element, as in `words.each_with_index.max`.
+    # @rbs value: Prism::CallNode
+    # @rbs path: String
+    # : (Prism::CallNode, String) -> bool
+    def listed?: (Prism::CallNode, String) -> bool
+
     # Whether a `break` in the block may give nil on a list that holds
     # something.
     # @rbs block: Prism::Node?
@@ -279,9 +296,9 @@ module Sigfactory
     # no nil among its values.
     # @rbs value: Prism::CallNode
     # @rbs path: String
-    # @rbs holder: String
-    # : (Prism::CallNode, String, String) -> bool
-    def whole?: (Prism::CallNode, String, String) -> bool
+    # @rbs *holders: String
+    # : (Prism::CallNode, String, *String) -> bool
+    def whole?: (Prism::CallNode, String, *String) -> bool
 
     # Whether the node, read again, gives what it gave: a local, a constant,
     # self, or an instance variable, and calls on it that only read.
@@ -328,6 +345,12 @@ module Sigfactory
     # @rbs file: String
     # : (Prism::CallNode, Prism::CallNode, Prism::Node?, String) -> bool
     def call_changes?: (Prism::CallNode, Prism::CallNode, Prism::Node?, String) -> bool
+
+    # The value as written, without its blocks, which say nothing of whether
+    # it is there.
+    # @rbs value: Prism::CallNode
+    # : (Prism::CallNode) -> String
+    def asked: (Prism::CallNode) -> String
 
     # The value and each value on the way to it.
     # @rbs node: Prism::Node?

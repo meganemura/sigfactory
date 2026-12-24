@@ -80,6 +80,13 @@ class LibraryGapsTest < Minitest::Test
     refute known?("(1..).each { |n| n «*» 2 }\n", number, defines: true)
   end
 
+  def test_the_path_of_the_caller
+    maybe = "Type `(::String | nil)` does not have method `size`"
+    ["caller_locations(1, 1).first.path.«size»\n", "caller_locations.first.path.«size»\n"].each { assert known?(_1, maybe), _1 }
+    ["caller_locations(1, 1).first.label.«size»\n", "caller_locations(1, 1).first.absolute_path.«size»\n", "error.backtrace_locations.first.path.«size»\n", "tool.caller_locations.first.path.«size»\n"].each { refute known?(_1, maybe), _1 }
+    refute known?("caller_locations(1, 1).first.path.«size»\n", maybe, defines: true)
+  end
+
   def test_the_parts_of_a_uri_with_a_host
     ["uri = URI.parse(url)\nuri.host.present? && uri.path.«size» > 1\n",
      "uri = URI.parse(url)\nif uri.host && go\n  uri.path.«size»\nend\n",
