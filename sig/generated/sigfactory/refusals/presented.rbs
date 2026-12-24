@@ -1,0 +1,151 @@
+# Generated from lib/sigfactory/refusals/presented.rb with RBS::Inline
+
+module Sigfactory
+  # What a refused `present x, with: Entity` in a Grape API means. The
+  # signatures give `present` an overload for each entity, and overloads
+  # cannot say "pass where the entity is not known", so a refusal counts
+  # only where the text of the call names one entity and hides no argument
+  # in a splat. A refusal that counts is said in the entity's words.
+  #
+  # It is pure: diagnostics, a text, and the facts in, diagnostics out. It
+  # knows Prism and nothing of Steep or files.
+  module Presented
+    # The refusals that can come from the overloads of present.
+    IDS: Array[String]
+
+    # The types of an endpoint: Grape's own, and those of its helpers.
+    ENDPOINT: Regexp
+
+    # What the refusal of a value inside an argument of present names, such
+    # as that of the block in `present orders.map { ... }, with: E`.
+    EXPECTED: String
+
+    # The diagnostics of one file, without the refusals of present that do
+    # not count. made gives the names a query of the app may give a record
+    # that its table does not have; it is asked only for a refusal that
+    # stands on such a name, since it reads the app's texts.
+    # @rbs found: Array[[Diagnostic, (Call | Read)?]]
+    # @rbs text: String
+    # @rbs entities: Hash[String, Array[Facts::EntityRead]]
+    # @rbs facts: Facts
+    # @rbs made: ^() -> Set[String]
+    # : (Array[[Diagnostic, (Call | Read)?]], String, Hash[String, Array[Facts::EntityRead]], Facts, ^() -> Set[String]) -> Array[[Diagnostic, (Call | Read)?]]
+    def self.of: (Array[[ Diagnostic, (Call | Read)? ]], String, Hash[String, Array[Facts::EntityRead]], Facts, ^() -> Set[String]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # What a refused call was made on. scarp gives a written `self` as
+    # itself, and says its type in the refusal alone.
+    # @rbs diagnostic: Diagnostic
+    # @rbs call: Call
+    # : (Diagnostic, Call) -> String
+    def self.receiver: (Diagnostic, Call) -> String
+
+    # A call of present: the names its `with:` constant may have, nearest
+    # first, or nil where the text does not settle the entity or the
+    # arguments, and where the call ends.
+    class Present < Data
+      attr_reader names(): Array[String]?
+
+      attr_reader last(): [ Integer, Integer ]
+
+      def self.new: (Array[String]? names, [ Integer, Integer ] last) -> instance
+                  | (names: Array[String]?, last: [ Integer, Integer ]) -> instance
+
+      def self.members: () -> [ :names, :last ]
+
+      def members: () -> [ :names, :last ]
+    end
+
+    # The calls of present in a text by where each starts.
+    # @rbs text: String
+    # : (String) -> Hash[[Integer, Integer], Present]
+    def self.calls: (String) -> Hash[[ Integer, Integer ], Present]
+
+    # The constant a call names its entity with, unless a splat may hold
+    # another argument.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> String?
+    def self.with: (Prism::CallNode) -> String?
+
+    # The refusal in the entity's words: the names a model does not answer,
+    # where the facts show them, else the names the entity reads. It is nil
+    # where the object, or one inside it, may answer a name that its class
+    # does not show.
+    # @rbs diagnostic: Diagnostic
+    # @rbs type: String
+    # @rbs entity: String
+    # @rbs entities: Hash[String, Array[Facts::EntityRead]]
+    # @rbs facts: Facts
+    # @rbs made: ^() -> Set[String]
+    # : (Diagnostic, String, String, Hash[String, Array[Facts::EntityRead]], Facts, ^() -> Set[String]) -> Diagnostic?
+    def self.said: (Diagnostic, String, String, Hash[String, Array[Facts::EntityRead]], Facts, ^() -> Set[String]) -> Diagnostic?
+
+    # The types of the objects a value holds, through unions and lists.
+    # @rbs type: String
+    # : (String) -> Array[String]
+    def self.objects: (String) -> Array[String]
+
+    # Whether a query may give a record the name.
+    # @rbs name: String
+    # @rbs made: ^() -> Set[String]
+    # : (String, ^() -> Set[String]) -> bool
+    def self.made?: (String, ^() -> Set[String]) -> bool
+
+    # One entity that a call presents a model with: the call's own, or, by
+    # the name of an association, the one its `using:` names. It is open where a method of the
+    # model gives a value to another entity, since the facts hold no type of
+    # it.
+    class Step < Data
+      attr_reader entity(): String
+
+      attr_reader model(): Facts::Model
+
+      attr_reader reads(): Array[Facts::EntityRead]
+
+      attr_reader by(): String?
+
+      attr_reader open(): bool
+
+      def self.new: (String entity, Facts::Model model, Array[Facts::EntityRead] reads, String? by, bool open) -> instance
+                  | (entity: String, model: Facts::Model, reads: Array[Facts::EntityRead], by: String?, open: bool) -> instance
+
+      def self.members: () -> [ :entity, :model, :reads, :by, :open ]
+
+      def members: () -> [ :entity, :model, :reads, :by, :open ]
+    end
+
+    # The entities a call reaches, with the model each is given, as far as
+    # associations tell.
+    # @rbs entity: String
+    # @rbs model: Facts::Model
+    # @rbs entities: Hash[String, Array[Facts::EntityRead]]
+    # @rbs facts: Facts
+    # : (String, Facts::Model, Hash[String, Array[Facts::EntityRead]], Facts) -> Array[Step]
+    def self.steps: (String, Facts::Model, Hash[String, Array[Facts::EntityRead]], Facts) -> Array[Step]
+
+    # Whether a record of the model may answer the name, as far as the facts
+    # tell. A name it does not find may come from a library, so the callers
+    # ask it only of a call that the checker refused.
+    # @rbs model: Facts::Model
+    # @rbs read: Facts::EntityRead
+    # @rbs facts: Facts
+    # : (Facts::Model, Facts::EntityRead, Facts) -> bool
+    def self.answers?: (Facts::Model, Facts::EntityRead, Facts) -> bool
+
+    # The first column whose documented type is another than the one it
+    # reads: its name, the documented type, and the read one. A method of
+    # the app's own over the column may give yet another.
+    # @rbs model: Facts::Model
+    # @rbs reads: Array[Facts::EntityRead]
+    # @rbs facts: Facts
+    # : (Facts::Model, Array[Facts::EntityRead], Facts) -> [String, String, String]?
+    def self.documented_otherwise: (Facts::Model, Array[Facts::EntityRead], Facts) -> [ String, String, String ]?
+
+    # @rbs read: Facts::EntityRead
+    # : (Facts::EntityRead) -> String
+    def self.described: (Facts::EntityRead) -> String
+
+    # @rbs names: Array[String]
+    # : (Array[String]) -> String
+    def self.listed: (Array[String]) -> String
+  end
+end
