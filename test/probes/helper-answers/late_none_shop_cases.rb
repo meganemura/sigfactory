@@ -1,0 +1,16 @@
+# frozen_string_literal: true
+
+# As shop_cases, where a class method that runs after the boot gives the
+# views of a mailer another helper, or a method of its own by helper_method; here none does.
+OTHER = ->(key) { { "app/helpers/hl_other#{key}_helper.rb" => "module HlOther#{key}Helper\n  def hl_word#{key} = 1\nend\n" } }
+LATE = lambda do |key, body, more = {}|
+  { "app/helpers/hl_word#{key}_helper.rb" => "module HlWord#{key}Helper\n  def hl_word#{key} = \"a\"\nend\n",
+    "app/helpers/hl_ask#{key}_helper.rb" => "module HlAsk#{key}Helper\n  def hl_ask#{key} = hl_word#{key}\nend\n",
+    "app/mailers/hl_late#{key}_mailer.rb" => "class HlLate#{key}Mailer < ActionMailer::Base\n  helper HlAsk#{key}Helper\n#{body}end\n" }.merge(more)
+end
+SHOP = { "write" => [
+  LATE.(8, "")
+].reduce(:merge) }.freeze
+CASES = [
+  ["HL8 (right) nothing after the boot", nil, "\"a\"", "HlAsk8Helper#hl_ask8"]
+].freeze
