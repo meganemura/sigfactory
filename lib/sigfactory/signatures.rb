@@ -874,6 +874,11 @@ module Sigfactory
     #: (String) -> String
     def self.guard_interface(callback) = "::#{GUARDS}::_#{callback.delete_suffix("!").delete_suffix("?").split("_").map(&:capitalize).join}"
 
+    # What the types of a table's columns take for granted. They say what the
+    # database and an assignment give, and a loader writes past both.
+    COLUMNS_PREMISE = "a record comes from the database or from the app's own code, and none is read back from a text or data that holds " \
+      "objects, as YAML.unsafe_load and Marshal.load read one: a dump that was edited, or that older code wrote, can hold any value in a column" #: String
+
     # What the contracts take for granted where the app gets their types:
     # each sentence of a contract with a member that is written, with the
     # member as `Owner#name`.

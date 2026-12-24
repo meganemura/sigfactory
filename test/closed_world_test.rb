@@ -229,7 +229,11 @@ end
     ["later(:instance_variable_set, :@x, 1)", "later(:send, name, :@x, 1)", "enum_for(:send, name, :@x, 1)", "enum_for(name, :@x, 1)"].each do |call|
       assert_equal [[nil, 1]], Sigfactory::Outline.variable_sets(call).uniq, call
     end
-    ["enum_for(:each_pair, 1)", "respond_to?(:instance_variable_set)", "label(:send)"].each { assert_empty Sigfactory::Outline.variable_sets(_1), _1 }
+    # A list of names, one of which Ruby has a use for.
+    ["later(:method, name)", "later(:method, :instance_variable_set, :@x)", "later(:send, :method, :class_eval, code)", "later(:send, :attr_writer, :x)", "later(:method, *names)", "later(:eval, :x)"].each do |call|
+      assert_equal [[nil, 1]], Sigfactory::Outline.variable_sets(call).uniq, call
+    end
+    ["enum_for(:each_pair, 1)", "respond_to?(:instance_variable_set)", "label(:send)", "params.permit(:method, :amount)", "permit(:method, :send, :total)"].each { assert_empty Sigfactory::Outline.variable_sets(_1), _1 }
   end
 
   # A call and a &:name of a kept name define nothing, so an app that

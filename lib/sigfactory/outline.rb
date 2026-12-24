@@ -1203,10 +1203,24 @@ module Sigfactory
     FORWARDERS = %w[send public_send __send__ method public_method instance_method public_instance_method singleton_method to_proc
                     instance_eval instance_exec class_eval class_exec module_eval module_exec eval].freeze #: Array[String]
 
+    # The ones that take the name of a method and nothing else that runs.
+    NAME_FORWARDERS = (FORWARDERS - %w[to_proc instance_eval instance_exec class_eval class_exec module_eval module_exec eval]).freeze #: Array[String]
+
     # The calls whose first argument variable_sets_in reads as the name of a
     # method or a variable.
     SELECTED_CALLS = %i[instance_variable_set send public_send __send__ enum_for to_enum method public_method instance_method public_instance_method singleton_method
                      respond_to? method_defined?].freeze #: Array[Symbol]
+
+    # Whether a call that is handed these names (nil for one that the text does
+    # not give), the first of them a forwarder's, may come to write a variable
+    # with them. `permit(:method, :amount)` would come to `method(:amount)` at
+    # most, where the text says all that a write by a name needs.
+    # @rbs names: Array[String?]
+    #: (Array[String?]) -> bool
+    def self.forwards_a_write?(names)
+      name = names.find { |each| each.nil? || !NAME_FORWARDERS.include?(each) }
+      name.nil? || name == "instance_variable_set" || FORWARDERS.include?(name) || ATTRIBUTE_WRITERS.include?(Literal.symbol(name))
+    end
 
     # The writes of an instance variable that the checker does not see, or
     # sees on the wrong object, each with the variable's name, or nil when
@@ -1610,7 +1624,7 @@ module Sigfactory
         # `enum_for(:instance_variable_set, :@x, 1)` does.
         if SELECTED_CALLS.include?(node.name)
           named << first if first
-        elsif name && FORWARDERS.include?(name) && args.size > 1
+        elsif name && FORWARDERS.include?(name) && args.size > 1 && forwards_a_write?(args.map { literal.(_1) })
           found << [nil, line]
         end
         case node.name

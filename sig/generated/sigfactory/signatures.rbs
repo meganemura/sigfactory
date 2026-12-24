@@ -698,6 +698,10 @@ module Sigfactory
     # : (String) -> String
     def self.guard_interface: (String) -> String
 
+    # What the types of a table's columns take for granted. They say what the
+    # database and an assignment give, and a loader writes past both.
+    COLUMNS_PREMISE: String
+
     # What the contracts take for granted where the app gets their types:
     # each sentence of a contract with a member that is written, with the
     # member as `Owner#name`.

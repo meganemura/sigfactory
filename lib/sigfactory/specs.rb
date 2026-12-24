@@ -21,6 +21,13 @@ module Sigfactory
     # The module the classes of the groups are written in.
     NAMESPACE = "Sigfactory::Specs" #: String
 
+    # A comment at the end of a line that speaks to RDoc or to a linter alone,
+    # as in `def quote(value) # :nodoc:`, which Rails writes on most of its
+    # internal methods, and `describe Order do # rubocop:disable Metrics/BlockLength`.
+    # A note takes its place, since the checker reads a note only
+    # where the comment starts with it, and the comment tells it nothing.
+    DIRECTIVE = /[ \t]*#[ \t]*(?::(?:nodoc|doc|yields?|args?|notnew)|rubocop|standard):[^#"'`\r\n]*(?=\r?\n?\z)/ #: Regexp
+
     MATCHER = "Sigfactory::Matcher" #: String
     DECLARATION = "RSpec::Matchers::DSL::Matcher#initialize" #: String
 
@@ -152,14 +159,15 @@ module Sigfactory
     end
 
     # The line a block opens on, when it opens with `do` on a line that
-    # ends with its parameters, where a comment can say its self.
+    # ends with its parameters, where a comment can say its self. One for a
+    # linter gives its place to that note (DIRECTIVE).
     # @rbs block: Prism::Node?
     #: (Prism::Node?) -> Integer?
     def self.do_line(block)
       return unless block.is_a?(Prism::BlockNode) && block.opening == "do"
 
       opening = block.opening_loc
-      rest = opening.slice_lines.byteslice((opening.start_column + 2)..).to_s
+      rest = opening.slice_lines.byteslice((opening.start_column + 2)..).to_s.sub(DIRECTIVE, "")
       rest.match?(/\A[ \t]*(\|[^|#\n]*\|)?[ \t]*\r?\n?\z/) ? opening.start_line : nil
     end
 

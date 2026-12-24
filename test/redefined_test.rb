@@ -304,6 +304,9 @@ class RedefinedTest < Minitest::Test
     "result with no template" => "class Box\n  def x = 1\nend\nreport.result\n",
     "load of a gem executable" => "class Box\n  def x = 1\nend\nload Gem.bin_path(\"rake\", \"rake\")\n",
     "load of data" => "class Box\n  def x = 1\nend\nMarshal.load(data)\n",
+    "run beside a heredoc that opens with the word of a template class" => "class Box\n  def x = 1\nend\nerb_template <<~ERB\n  <b></b>\nERB\nRake.application.run\n",
+    "run beside a text for people that names a template class" => "class Box\n  def x = 1\nend\nstep \"Style: ERB\", \"bundle exec erb_lint --lint-all\"\nRake.application.run\n",
+    "run beside a text with a value that names a template class" => "class Box\n  def x = 1\nend\nputs \"ERB files: \#{Dir['*.erb'].size}\"\nRake.application.run\n",
     "run of an example beside a template escape" => "class Box\n  def x = 1\nend\nERB::Util.html_escape(text)\naround { |example| example.run }\n"
   }.freeze
 
@@ -358,6 +361,8 @@ class RedefinedTest < Minitest::Test
     "prepend of a new module whose def defines" => "class Box\n  def x = 1\nend\nfns = Module.new do\n  def y\n    def x = 2\n  end\nend\non_load { prepend fns }\n",
     "eval of an instruction sequence" => "class Box\n  def x = 1\nend\nRubyVM::InstructionSequence.compile(code).eval\n",
     "result of a template" => "class Box\n  def x = 1\nend\nERB.new(code).result\n",
+    "result of a template from a heredoc" => "class Box\n  def x = 1\nend\nt = ERB.new(<<~ERB)\n  <b></b>\nERB\nkeep(t)\nview.result\n",
+    "result where a heredoc names a template class" => "class Box\n  def x = 1\nend\nObject.const_get(<<~ERB.strip).new(code)\n  ERB\nERB\nview.result\n",
     "to_proc of a definer" => "class Box\n  def x = 1\nend\n:define_method.to_proc.call(Box, :x) { 2 }\n",
     "block argument of a template runner" => "class Box\n  def x = 1\nend\n[ERB.new(code)].each(&:result)\n",
     "method object of a definer bound elsewhere" => "class Box\n  def x = 1\nend\nOther.method(:define_method).unbind.bind_call(Box, :x) { 2 }\n",
@@ -385,7 +390,13 @@ class RedefinedTest < Minitest::Test
     "load of a gem executable where a nested Gem answers" => "class Box\n  def x = 1\n  module Gem\n    def self.bin_path(*) = path\n  end\n  load Gem.bin_path(\"rake\", \"rake\")\nend\n",
     "load of a gem executable where a nested Gem is opened" => "class Box\n  def x = 1\n  class Gem < Finder\n  end\n  load Gem.bin_path(\"rake\", \"rake\")\nend\n",
     "result where a template class is a value" => "class Box\n  def x = 1\nend\nk = Erubi::Engine\nrender_with(k).run\n",
-    "result where a string names a template class" => "class Box\n  def x = 1\nend\nObject.const_get(\"ERB\").new(code)\nview.result\n"
+    "result where a string names a template class" => "class Box\n  def x = 1\nend\nObject.const_get(\"ERB\").new(code)\nview.result\n",
+    "result where a string of code makes a template" => "class Box\n  def x = 1\nend\nt = eval(\"ERB.new code\")\nview.result\n",
+    "result where a sent string of code makes a template" => "class Box\n  def x = 1\nend\nt = view.send(:instance_eval, \"ERB.new code\")\nview.result\n",
+    "result where a value in a text makes a template" => "class Box\n  def x = 1\nend\nputs \"ERB files: \#{@t = ERB.new(code)}\"\nview.result\n",
+    "result where a class's name is cut out of a list" => "class Box\n  def x = 1\nend\n\"ERB,Haml\".split(\",\").map { Object.const_get(_1).new(code) }\nview.result\n",
+    "result where a class's name is cut out of a setting" => "class Box\n  def x = 1\nend\nObject.const_get(YAML.load(\"engine: ERB\")[\"engine\"]).new(code)\nview.result\n",
+    "result where a method of the app takes a text with a class's name" => "class Box\n  def x = 1\nend\ndef step(text) = Object.const_get(text.split.last).new(code)\nstep(\"Style: ERB\")\nview.result\n"
   }.freeze
 
   def test_a_receiver_the_text_does_not_name_may_hold_any_class
