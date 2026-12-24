@@ -81,3 +81,11 @@ At 973e31c34 every form of `forms/*.rb` holds or is untyped, with the types of t
 `forms/targets.rb` holds 42 forms of a statement with several targets (`@a, @b = x, y`). None is wrong.
 
 Of 634 library methods typed in the shop, 463 ran, and none of their 164,398 returns falls outside the type. 171 did not run.
+
+## Third round
+
+At 8d3e55ed5 the reader keeps the bodies of an answer that came to an end for the next question. `order_run.rb` asks one reader the methods of each form of `order_forms.rb` in every order and compares each answer with a fresh reader's. Three forms get a wrong answer: a body read in an early round, with an argument that a later round no longer has, is kept with the value it had then, before its own calls had theirs. Kept are to be the bodies that the last round read: `@done.update(@bodies.slice(*@seen))` in `Reader#settle`. With it, every order gives one answer.
+
+In the shop the wrong answer came from the reader, and the rounds after it wrote the right type in the four forms tried. The 635 library methods of the shop, asked in four random orders, gave the same types as a fresh reader, with and without the change.
+
+All the forms of the second round give what they gave. Of 634 library methods typed, 463 ran, and none of 164,932 returns falls outside its type.
