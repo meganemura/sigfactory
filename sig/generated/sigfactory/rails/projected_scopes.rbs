@@ -160,9 +160,13 @@ module Sigfactory
 
     @held: Hash[key, Set[String]]
 
-    @seen: Hash[[ Prism::Node, kind ], Set[String]]
+    @seen: Hash[kind, Hash[Prism::Node, Set[String]]]
 
-    @before: Hash[[ Prism::Node, kind ], Set[String]]
+    @before: Hash[kind, Hash[Prism::Node, Set[String]]]
+
+    @exits: Hash[Integer, Array[Prism::Node]]
+
+    @placed: Hash[Prism::ParametersNode, Hash[Prism::Node, Array[[ Symbol, Prism::Node ]]]]
 
     @reads: Hash[[ String, Symbol ], bool]
 
@@ -185,6 +189,10 @@ module Sigfactory
     def found: () -> Hash[String, String]
 
     private
+
+    # A round reads each node of the app, so a node is found by its identity.
+    # : () -> Hash[kind, Hash[Prism::Node, Set[String]]]
+    def unseen: () -> Hash[kind, Hash[Prism::Node, Set[String]]]
 
     # The models whose records the call may load with some of their columns.
     # @rbs node: Prism::CallNode
