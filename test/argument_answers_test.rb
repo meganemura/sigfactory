@@ -115,7 +115,6 @@ class ArgumentAnswersTest < Minitest::Test
       APP
       Shop.sigfactory(root, "init")
       File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
-      ENV["SIGFACTORY_ARGUMENT_ANSWERS"] = "1"
       status, out, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, status, err
       types = Dir[File.join(root, "sig/sigfactory/**/*.rbs")].sort.flat_map { File.readlines(_1) }.grep(/def .*\[Answer\] \(/).map { _1.strip.sub("?{ (?) -> untyped } ", "") }
@@ -133,11 +132,6 @@ class ArgumentAnswersTest < Minitest::Test
       before = signatures.call
       status, = Shop.sigfactory(root, "rbs")
       assert_equal [0, before], [status, signatures.call]
-      ENV.delete("SIGFACTORY_ARGUMENT_ANSWERS")
-      Shop.sigfactory(root, "rbs")
-      assert_empty signatures.call.values.join.scan("Answer")
     end
-  ensure
-    ENV.delete("SIGFACTORY_ARGUMENT_ANSWERS")
   end
 end

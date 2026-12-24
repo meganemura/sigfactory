@@ -129,6 +129,10 @@ module Sigfactory
     # The calls whose block runs on another self.
     MOVES = %w[instance_eval instance_exec class_eval class_exec module_eval module_exec].freeze #: Array[String]
 
+    # The words of a call or a hook that gives the names of methods.
+    LISTS = /\A(?:(?:public_|private_|protected_)?instance_methods|(?:public_|private_|protected_|singleton_)?methods|(?:singleton_)?method_added)\z/ #: Regexp
+    LOOKS = /\A(?:expect|assert\w*|refute\w*)\z/ #: Regexp
+
     # What the walk is in: the class or module written around it, the line
     # of the def, its name, whether it is directly in a class body, and
     # whether a block is around it in the def.
@@ -149,6 +153,7 @@ module Sigfactory
     # @rbs @remade: Hash[String, bool]
     # @rbs @given: Hash[String, bool]
     # @rbs @spelled: Set[String]?
+    # @rbs @listed: bool -- whether some text asks a class or an object for the names of its methods, or is told each one
     # @rbs @texts: Hash[String, String]
     # @rbs @holds: ^(String, String) -> bool
     # @rbs @types: Hash[[String, Integer, String], Array[String]]
@@ -204,6 +209,7 @@ module Sigfactory
       @definitions = definitions.reject { _1.def || _1.label.start_with?("prepend") }
       @remade = {}
       @given = {}
+      @listed = false
       @reach = ControllerReach.new(texts.merge(pages), code, relations: relations, held: owned, mixed: mixed, made: ->(name) { given?(name) })
       trees = texts.transform_values { Prism.parse(_1).value }
       @defined = Set.new
@@ -372,23 +378,43 @@ module Sigfactory
 
     # Whether the app may give a method that takes a block a body by another
     # way than a def. A name that a text computes may be spelled in any file,
-    # as in a list that a constant holds.
+    # as in a list that a constant holds, as a word of a longer string, or as
+    # the name of a def, and a list of a module's methods may hold any.
     # @rbs name: String
     #: (String) -> bool
-    def given?(name) = @given.fetch(name) { @given[name] = @definitions.any? { |one| ClosedWorld.gives_in_sight?(one, name) { spelled } } }
+    def given?(name)
+      @given.fetch(name) do
+        @given[name] = @definitions.any? { |one| ClosedWorld.gives_in_sight?(one, name) { spelled } || (spelled && @listed && (one.names.nil? || ClosedWorld.gives?(one, name))) }
+      end
+    end
 
     # The names of the calls with a block that some text spells.
     #: () -> Set[String]
     def spelled
       @spelled ||= begin
-        trees = @texts.values.map { Prism.parse(_1).value } #: Array[Prism::Node]
-        nodes = trees.dup
+        nodes = @texts.values.map { Prism.parse(_1).value } #: Array[Prism::Node]
+        trees = nodes.dup
         names = Set.new #: Set[String]
+        words = Set.new #: Set[String]
+        # A test that only looks at such a list hands it to no definition.
+        looked = Set.new.compare_by_identity #: Set[Prism::Node]
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
-          names << node.name.to_s if node.is_a?(Prism::CallNode) && node.block
+          case node
+          when Prism::CallNode
+            names << node.name.to_s if node.block
+            looked.merge(node.arguments&.arguments || []) if node.name.match?(LOOKS)
+            looked << node.receiver if node.receiver && node.name == :include?
+            @listed = true if node.name.match?(LISTS) && !looked.include?(node)
+          when Prism::DefNode
+            words << node.name.to_s
+            @listed = true if node.name.match?(LISTS)
+          when Prism::StringNode, Prism::SymbolNode
+            @listed = true if node.unescaped.scrub.match?(LISTS)
+            node.unescaped.scrub.scan(/[a-zA-Z_]\w*[?!=]?/) { words << $~.to_s }
+          end
         end
-        trees.flat_map { Outline.spelled_names(_1, names.to_a) }.to_set
+        (names & words) | trees.flat_map { Outline.spelled_names(_1, names.to_a) }
       end
     end
 

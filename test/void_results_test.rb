@@ -356,9 +356,10 @@ class VoidResultsTest < Minitest::Test
     {
       "alias capture keep" => "capture", "alias_method :render, :keep" => "render", "alias each keep" => "Setup.each", "send(:alias_method, :map, :keep)" => "Setup.map", "def run = yield\n alias run keep" => "run",
       "send(:define_method, :capture) { |&b| @block = b }" => "capture", "%i[capture tag].each { |n| define_method(n) { |&b| @block = b } }" => "capture", "NAMES.each { |n| alias_method n, :keep }" => "capture",
+      "'capture tag'.split.each { |n| alias_method n, :keep }" => "capture", "def capture = yield\n FOUND.names.each { |n| alias_method n, :keep }" => "capture", "Enumerable.instance_methods.each { |n| define_method(n) { |&b| @block = b } }" => "Setup.map",
       "%w[capture].each { |n| class_eval(\"def \#{n}(&b) = @block = b\") }" => "capture", "delegate :map, to: :store" => "Setup.map", "delegate :by, to: :store, prefix: :index" => "Setup.index_by"
     }.each { |store, call| refute controller("", texts: use.merge("c.rb" => kept[store, call], "d.rb" => "NAMES = %w[capture].freeze\n")), store }
-    ["NAMES.each { |n| alias_method n, :keep }", "alias other keep", "delegate :name, to: :store", "attr_accessor :block"].each { |store| assert controller("", texts: use.merge("c.rb" => kept[store, "capture"], "d.rb" => "NAMES = %w[tag].freeze\n")), store }
+    ["NAMES.each { |n| alias_method n, :keep }", "alias other keep", "delegate :name, to: :store", "attr_accessor :block", "FOUND.names.each { |n| alias_method n, :keep }"].each { |store| assert controller("", texts: use.merge("c.rb" => kept[store, "capture"], "d.rb" => "NAMES = %w[tag].freeze\n")), store }
   end
 
   # A def hands its block to nothing else only where each use of it is one

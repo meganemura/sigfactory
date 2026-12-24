@@ -169,6 +169,11 @@ module Sigfactory
     # The calls whose block runs on another self.
     MOVES: Array[String]
 
+    # The words of a call or a hook that gives the names of methods.
+    LISTS: Regexp
+
+    LOOKS: Regexp
+
     # What the walk is in: the class or module written around it, the line
     # of the def, its name, whether it is directly in a class body, and
     # whether a block is around it in the def.
@@ -206,6 +211,9 @@ module Sigfactory
     @given: Hash[String, bool]
 
     @spelled: Set[String]?
+
+    # whether some text asks a class or an object for the names of its methods, or is told each one
+    @listed: bool
 
     @texts: Hash[String, String]
 
@@ -339,7 +347,8 @@ module Sigfactory
 
     # Whether the app may give a method that takes a block a body by another
     # way than a def. A name that a text computes may be spelled in any file,
-    # as in a list that a constant holds.
+    # as in a list that a constant holds, as a word of a longer string, or as
+    # the name of a def, and a list of a module's methods may hold any.
     # @rbs name: String
     # : (String) -> bool
     def given?: (String) -> bool
