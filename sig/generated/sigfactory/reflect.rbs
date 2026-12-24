@@ -2617,6 +2617,8 @@ module Sigfactory
 
       @root: String
 
+      @beside_constants: Hash[String, Array[String]]?
+
       @read: Hash[String, untyped]
 
       @dirs: Array[String]
@@ -2655,7 +2657,7 @@ module Sigfactory
       # : () -> Array[String]
       def values: () -> Array[String]
 
-      # The classes whose value a literal writes.
+      # The classes whose value a literal, or a call on one, writes.
       PLAIN: Array[Class]
 
       # What the types of a literal stand on: Ruby's own, not a gem's.
@@ -2663,14 +2665,48 @@ module Sigfactory
 
       # The constants the app's files set in the classes and modules read,
       # by path, with the class of the value, where it is one of PLAIN with
-      # no method of its own. A name that any module holds from outside the
-      # app's files is left out, wherever that module is: a read before the
-      # app's assignment runs, or after a later mixin, could find that one.
-      # So is one that holds a value of another class anywhere, and every
-      # name where a class read, or one around it, answers
-      # const_missing itself.
+      # no method of its own. One is left out where a read that can find it
+      # can find a constant of the name from outside the app's files too: a
+      # read before the app's assignment runs, or after a later mixin, could
+      # give that one. So is a name that holds a value of another class in
+      # the app's own files, wherever that is, and every name where a class
+      # read, or one around it, answers const_missing itself.
       # : () -> Hash[String, String]
       def held_constants: () -> Hash[String, String]
+
+      # For each of the held constants whose name a module outside the app's
+      # files holds too, by path, the last names of the modules that bring
+      # one of the two to what mixes them in. No read in a class of the
+      # booted app finds both now, and a mixin that runs after the boot may
+      # change that.
+      # : () -> Hash[String, Array[String]]
+      def beside_constants: () -> Hash[String, Array[String]]
+
+      # The paths, of these with the name each ends with, whose constant some
+      # read finds from a place where it finds a holder of the name too. Ruby
+      # looks for a name in the classes and modules around the read, in the
+      # ancestors of the innermost, which `class << self` makes its singleton
+      # class, and in Object; a read of `Shop::LIMIT` in the ancestors of
+      # Shop. The order does not count, since the app's assignment may not
+      # have run.
+      # @rbs paths: Hash[String, Symbol]
+      # @rbs holders: Hash[Symbol, Array[untyped]]
+      # @rbs every: Array[untyped]
+      # : (Hash[String, Symbol], Hash[Symbol, Array[untyped]], Array[untyped]) -> Set[String]
+      def reached_with: (Hash[String, Symbol], Hash[Symbol, Array[untyped]], Array[untyped]) -> Set[String]
+
+      # The classes and modules that the name of this one stands in, itself
+      # among them.
+      # @rbs mod: untyped
+      # : (untyped) -> Array[untyped]
+      def around: (untyped) -> Array[untyped]
+
+      # The last names of these that a class can mix in, and of the
+      # modules that have one of them among their ancestors.
+      # @rbs holders: Array[untyped]
+      # @rbs every: Array[untyped]
+      # : (Array[untyped], Array[untyped]) -> Array[String]
+      def mixable: (Array[untyped], Array[untyped]) -> Array[String]
 
       # The class of the value the module's own constant holds, "" for one
       # whose autoload has not run.

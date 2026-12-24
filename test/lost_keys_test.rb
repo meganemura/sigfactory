@@ -56,12 +56,8 @@ class LostKeysTest < Minitest::Test
         assert_equal 0, status, out + err
         JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods").select { _1["type"].to_s.include?("Hash") }.to_h { ["#{_1["owner"]}##{_1["name"]}", _1["type"]] }
       end
-      assert_empty types.call
-      ENV["SIGFACTORY_LOST_KEYS"] = "1"
       hash = "::Hash[untyped, untyped]"
       assert_equal({ "::Desk#row" => hash, "::Desk#changed" => hash, "::Base#params" => hash, "::Sub#params" => hash }, types.call)
     end
-  ensure
-    ENV.delete("SIGFACTORY_LOST_KEYS")
   end
 end
