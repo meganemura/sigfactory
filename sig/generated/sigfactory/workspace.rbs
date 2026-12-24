@@ -1026,10 +1026,10 @@ module Sigfactory
     # (SettledSends). A Binding that code apart takes could give a
     # parameter another value, so none stands beside one.
     # @rbs texts: Hash[String, String]
-    # @rbs by_name: (FrameWrites::Place | String)?
+    # @rbs by_name: FrameWrites::Place?
     # @rbs outside: Assigned::Library
-    # : (Hash[String, String], (FrameWrites::Place | String)?, Assigned::Library) -> SettledSends::Found
-    def sends_seen: (Hash[String, String], (FrameWrites::Place | String)?, Assigned::Library) -> SettledSends::Found
+    # : (Hash[String, String], FrameWrites::Place?, Assigned::Library) -> SettledSends::Found
+    def sends_seen: (Hash[String, String], FrameWrites::Place?, Assigned::Library) -> SettledSends::Found
 
     # A text that does not parse, or a template of which no one reads the
     # Ruby, counts as one that may name any class it spells.
@@ -1057,8 +1057,8 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # @rbs unread: Array[String]
     # @rbs facts: Facts
-    # : (Hash[String, String], Array[String], Facts) -> (FrameWrites::Place | String)?
-    def binding_writer: (Hash[String, String], Array[String], Facts) -> (FrameWrites::Place | String)?
+    # : (Hash[String, String], Array[String], Facts) -> FrameWrites::Place?
+    def binding_writer: (Hash[String, String], Array[String], Facts) -> FrameWrites::Place?
 
     # What the changes take away of each model: the methods that Rails makes
     # for each column, association, and scope, and the types that a query

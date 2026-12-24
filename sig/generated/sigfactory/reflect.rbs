@@ -1729,13 +1729,15 @@ module Sigfactory
     # : (String, String?) -> bool
     def self.strings_own?: (String, String?) -> bool
 
-    # The first place in the library files the app has loaded that takes the
-    # Binding of a caller's block and may write a local of the app's through
-    # it (BindingUses), as "gem path:line", or nil. A file that is loaded
-    # later is not asked, and a compiled one cannot be.
+    # The first place in the library files the app has loaded that may write
+    # a local of any frame of the app's through its Binding (BindingUses), as
+    # "gem path:line", and the first that needs a block of the frame, each
+    # nil where there is none. A place of the second kind in a library that
+    # names a TracePoint is of the first. A file that is loaded later is not
+    # asked, and a compiled one cannot be.
     # @rbs root: String
-    # : (String) -> String?
-    def self.binding_writer: (String) -> String?
+    # : (String) -> { binding_writer: String?, block_binding_writer: String? }
+    def self.binding_writers: (String) -> { binding_writer: String?, block_binding_writer: String? }
 
     # What the calls in the files of the libraries pass that may reach each
     # asked method, given as `Box.load`, as `Box#load` for a private one of

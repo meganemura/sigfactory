@@ -18,6 +18,14 @@ class BindingUsesTest < Minitest::Test
     assert_equal 3, Uses.writer("def frame(&block)\n  # The caller's.\n  block.binding\nend\n")
   end
 
+  def test_a_binding_of_a_block_is_told_from_one_of_any_frame
+    assert_equal [nil, 2], Uses.places("def frame(&block)\n  @frames[block] ||= block.binding\nend\n")
+    assert_equal 2, Uses.places("set_trace_func(handler) if block\nkeep(block.binding)\n".sub("set", "\nset")).first
+    assert_equal [1, nil], Uses.places("blocks.map(&:binding)\n")
+    assert_equal [nil, nil], Uses.places("keep(block)\n")
+    assert Uses.traces?("TracePoint.new(:line) { keep(_1) }")
+  end
+
   def test_a_read_and_a_binding_of_the_texts_own_are_quiet
     [
       "block.binding.local_variable_get(:size)", "block.binding.receiver", "block.binding.local_variables.size", "block.binding.eval(\"self\")", "eval(\"__FILE__\", block.binding)",
