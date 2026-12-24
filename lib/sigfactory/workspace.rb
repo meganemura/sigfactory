@@ -5481,7 +5481,9 @@ module Sigfactory
       silent = scopes.values.flatten.select(&:silent).reduce(Set.new) { |all, scope| all | scope.names } #: Set[String]
       open = decisions.methods.select { _1.type.nil? && _1.reason.to_s.match?(EXITS_UNTYPED) }.to_set { [_1.owner, _1.name, _1.singleton] }
       alone = methods.select { _1.family.empty? && _1.library.nil? && _1.replaced.nil? && _1.taken.nil? }.to_set { [_1.owner, _1.name, _1.singleton] }
-      settled = decisions.parameters.select(&:type).to_set { [_1.owner, _1.method, _1.parameter] } | decisions.interfaces.to_set { [_1.owner, _1.method, _1.parameter] }
+      # An interface of what the parameter needs settles nothing here: the one
+      # this rule writes asks for the same call, and says what it gives too.
+      settled = decisions.parameters.select(&:type).to_set { [_1.owner, _1.method, _1.parameter] }
       # A method of the app's that gives back its argument has a type
       # parameter as one of a library's does.
       unsaid = Declarations.unsaid(declaring)
@@ -5526,7 +5528,8 @@ module Sigfactory
           Parameters::Decision.new(owner: row.owner, method: row.singleton ? "self.#{row.name}" : row.name, parameter: row.parameter, type: ArgumentAnswers.type(names.fetch([row.owner, row.name, row.singleton])), reason: nil)
         end
         places = given.to_set { [_1.owner, _1.method, _1.parameter] }
-        tried.with(parameters: tried.parameters.reject { places.include?([_1.owner, _1.method, _1.parameter]) } + given, answers: kept)
+        tried.with(parameters: tried.parameters.reject { places.include?([_1.owner, _1.method, _1.parameter]) } + given,
+                   interfaces: tried.interfaces.reject { places.include?([_1.owner, _1.method, _1.parameter]) }, answers: kept)
       end #: ^(Results::Decisions) -> Results::Decisions
       # A value with no type may get one from this very rule, so the callers
       # are asked again with what it wrote.
