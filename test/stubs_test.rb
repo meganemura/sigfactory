@@ -38,6 +38,23 @@ class StubsTest < Minitest::Test
     NONE.each { assert_empty stubs(_1), _1 }
   end
 
+  def test_a_receive_of_the_app_is_no_stub
+    assert_empty stubs("def receive(name) = @got << name
+  receive(:name)")
+    assert_equal [[["name"], ["Shop"], true]], stubs("def receive(name) = @got << name
+  Shop.stubs(:name).returns(1)")
+  end
+
+  # A test starts after the boot, so what the boot runs is Ruby's own.
+  def test_a_stub_changes_nothing_in_the_boot
+    texts = { "config/initializers/shop.rb" => "ActiveSupport.on_load(:active_record) { prepend Priced }", "test/shop_test.rb" => "Shop.stubs(:on_load).returns(1)
+  Row.stubs(:new).returns(1)
+  rows.stubs(:each).returns(1)" }
+    boot = ->(given) { Sigfactory::ClosedWorld.boot(given, {}, Sigfactory::Redefined.definitions(given)) }
+
+    assert_equal boot.(texts.reject { |path, _| path.start_with?("test") }), boot.(texts)
+  end
+
   private
 
   def stubs(text)

@@ -437,7 +437,8 @@ module Sigfactory
         found = runners(trees, templates, aliases:, procs:) + unnamed
         pairs = [] #: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]]
         prepends = []
-        trees.each { |path, tree| Walk.new(path, tables, found, hierarchy, nil, aliases, pairs, prepends, assigned, code, macros, handed).visit(tree, Scope.new(nesting: [], singleton: false, settled: true, bound: {}, instance: false, own: nil, space: "object", held: false)) }
+        receives = texts.each_value.any? { _1.match?(/\bdef (?:self\.)?receive\b/) }
+        trees.each { |path, tree| Walk.new(path, tables, found, hierarchy, nil, aliases, pairs, prepends, assigned, code, macros, handed, receives:).visit(tree, Scope.new(nesting: [], singleton: false, settled: true, bound: {}, instance: false, own: nil, space: "object", held: false)) }
         seen = alias_map(pairs, procs, code)
         # A walk that takes every call for a runner reads no alias, so the
         # places come from the walk before it.
@@ -2644,6 +2645,7 @@ end
       # @rbs @handed: Hash[Prism::Node, Array[String]]
       # @rbs @def: Prism::DefNode?
       # @rbs @stubs: Set[Integer]
+      # @rbs @receives: bool
 
       # at is the call whose string this walk reads, where each definition
       # is placed, none of them a def of the file's.
@@ -2659,8 +2661,10 @@ end
       # @rbs code: Array[Symbol]
       # @rbs macros: Hash[Symbol, Array[Array[Prism::Node]]]?
       # @rbs handed: Hash[Prism::Node, Array[String]]
-      #: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]], ?Array[[Definition, Array[String]?]], ?Set[Symbol], ?Array[Symbol], ?Hash[Symbol, Array[Array[Prism::Node]]]?, ?Hash[Prism::Node, Array[String]]) -> void
-      def initialize(path, tables, found, hierarchy, at = nil, aliases = {}, pairs = [], prepends = [], assigned = Set.new, code = [], macros = nil, handed = {})
+      # @rbs receives: bool -- whether a def of the app's has the name of RSpec's `receive`
+      #: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]], ?Array[[Definition, Array[String]?]], ?Set[Symbol], ?Array[Symbol], ?Hash[Symbol, Array[Array[Prism::Node]]]?, ?Hash[Prism::Node, Array[String]], ?receives: bool) -> void
+      def initialize(path, tables, found, hierarchy, at = nil, aliases = {}, pairs = [], prepends = [], assigned = Set.new, code = [], macros = nil, handed = {}, receives: false)
+        @receives = receives
         @handed = handed
         @code = code
         @macros = macros
@@ -3725,6 +3729,8 @@ end
       #: (Prism::CallNode, Scope) -> void
       def stubs(node, scope)
         Stubs.of(node, @stubs).each do |stub|
+          next if @receives && stub.receiver.nil? && stub.call.name == :receive
+
           owners = owners_of(stub.receiver, scope) if stub.receiver
           # One on self is on the object of the test, whichever side that is.
           side = stub.receiver.is_a?(Prism::SelfNode) ? nil : !stub.instances

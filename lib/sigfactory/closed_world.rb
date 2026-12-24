@@ -355,6 +355,8 @@ module Sigfactory
     # @rbs definitions: Array[Redefined::Definition]
     #: (Hash[String, String], Hash[String, String?], Array[Redefined::Definition]) -> Boot
     def self.boot(texts, hooks, definitions)
+      # A test starts after the boot, and so does what it stubs.
+      definitions = definitions.reject { _1.label == Redefined::STUB }
       asked = [*BODIES, *BOOT_CALLS, :new, :configure, :on_load, :singleton_class, :each].map(&:to_s)
       own = asked.select { |name| definitions.any? { gives?(_1, name) && (name != "new" || (_1.owners || []).any? { |owner| MAKERS.include?(owner.split("::").last) }) } }
       constants = MAKERS.select { |name| texts.each_value.any? { _1.match?(/\b(?:class|module)\s+(?:\w+::)*#{name}\b|\b#{name}\s*(?:\|\|)?=[^=~]/) } }
