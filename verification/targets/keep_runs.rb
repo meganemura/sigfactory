@@ -142,12 +142,12 @@ def self.ran_at(run) = Time.strptime(run[0, 16], "%Y-%m-%dT%H%M%z")
     row = document.slice("target_commit", "target_patch", "status", "stage", "errors", "untyped_calls")
     gem = document["gem"]
     row["gem"] = gem.slice("status", "check_lines", "untyped_calls", "own_results") if gem
-    row["renamable"] = document["renamable"].slice("status", "asked", "renamable", "renamable_with_other_assumptions", "fixed_names", "free_renamable", "template_lines") if document["renamable"]
+    row["renamable"] = document["renamable"].slice("status", "asked", "renamable", "renamable_with_other_assumptions", "renamable_on_gems", "fixed_names", "free_renamable", "template_lines") if document["renamable"]
     if (tests = document["renamable_tests"])
-      row["renamable_tests"] = tests.slice("status", "asked", "fixed_names", "free_renamable")
+      row["renamable_tests"] = tests.slice("status", "asked", "renamable_on_gems", "fixed_names", "free_renamable")
     end
     if (views = document.dig("comparison", "templates"))
-      row["templates"] = views.slice("asked", "renamable", "renamable_with_other_assumptions", "template_lines", "checked_templates", "compiled_templates")
+      row["templates"] = views.slice("asked", "renamable", "renamable_with_other_assumptions", "renamable_on_gems", "template_lines", "checked_templates", "compiled_templates")
     end
     row["kpi"] = document["kpi"] if document["kpi"]
     row
@@ -184,6 +184,8 @@ def self.ran_at(run) = Time.strptime(run[0, 16], "%Y-%m-%dT%H%M%z")
     total = renamable.fetch("renamable") + renamable.fetch("renamable_with_other_assumptions")
     asked = renamable.fetch("asked")
     cell = "#{cell}; renamable #{total}/#{asked}"
+    # Beside the share and never in it (renamable.rb, ON_GEMS).
+    cell += " and #{renamable["renamable_on_gems"]} if no gem hands a controller on" if renamable.fetch("renamable_on_gems", 0).positive?
     return cell unless renamable.key?("fixed_names")
 
     cell = "#{cell}; free names #{renamable.fetch('free_renamable')}/#{asked - renamable.fetch('fixed_names')}; template refusals #{renamable.fetch('template_lines')}"

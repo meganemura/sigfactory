@@ -7,6 +7,7 @@ require_relative "facts"
 require_relative "loaders"
 require_relative "specs"
 require_relative "doubts/reassigned"
+require_relative "trees"
 
 module Sigfactory
   # The classes and modules a Ruby text defines, read from the text alone,
@@ -112,7 +113,7 @@ module Sigfactory
     # @rbs text: String
     #: (String) -> Array[Reference]
     def self.references(text)
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       referrer = Referrer.new
@@ -128,7 +129,7 @@ module Sigfactory
     def self.tags(text)
       return [] unless text.include?("tag.")
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       found = [] #: Array[String]
@@ -157,7 +158,7 @@ module Sigfactory
     def self.block_defs(text, once: [])
       return [] unless text.include?("def ")
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       found = [] #: Array[Integer]
@@ -189,7 +190,7 @@ module Sigfactory
     def self.opened_in_blocks(text)
       return [] unless text.include?("def ")
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       none = [] #: Array[String]
@@ -236,7 +237,7 @@ module Sigfactory
     def self.after_return(text)
       return [] unless text.match?(/^\s*return\b/)
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       lines = [] #: Array[Integer]
@@ -261,7 +262,7 @@ module Sigfactory
     # @rbs text: String
     #: (String) -> Array[Integer]
     def self.called_early(text)
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       lines = [] #: Array[Integer]
@@ -310,7 +311,7 @@ module Sigfactory
     def self.supers_in(text, kind)
       return [] unless text.match?(/\bsuper\b/)
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       found = Set.new #: Set[Integer]
@@ -346,7 +347,7 @@ module Sigfactory
     # @rbs text: String
     #: (String) -> Array[String?]
     def self.opened(text)
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       found = [] #: Array[String?]
@@ -404,7 +405,7 @@ module Sigfactory
     def self.custom_matchers(text)
       return [] unless text.include?("Matchers")
 
-      parsed = Prism.parse(text)
+      parsed = Trees.of(text)
       return [] unless parsed.success?
 
       parsed.value.statements.body.filter_map do |node|
@@ -431,7 +432,7 @@ module Sigfactory
     def self.matchers(text)
       return [] unless text.match?(/\b(?:be|have)_/)
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       found = [] #: Array[String]
@@ -454,7 +455,7 @@ module Sigfactory
       return [] unless text.match?(/\bRails\s*(?:\.|::)\s*env\b/)
 
       found = [] #: Array[String]
-      queue = [Prism.parse(text).value] #: Array[Prism::Node]
+      queue = [Trees.of(text).value] #: Array[Prism::Node]
       while (node = queue.pop)
         found << node.name.to_s if node.is_a?(Prism::CallNode) && node.name.match?(/\A[a-z_]\w*\?\z/) && environment?(node.receiver)
         queue.concat(node.compact_child_nodes)
@@ -471,7 +472,7 @@ module Sigfactory
       return [] unless text.include?("?")
 
       found = [] #: Array[String]
-      queue = [Prism.parse(text).value] #: Array[Prism::Node]
+      queue = [Trees.of(text).value] #: Array[Prism::Node]
       while (node = queue.pop)
         found << node.name.to_s if node.is_a?(Prism::CallNode) && node.receiver && node.name.match?(/\A[a-z_]\w*\?\z/)
         queue.concat(node.compact_child_nodes)
@@ -517,7 +518,7 @@ module Sigfactory
       wanted = text.include?("\\") || text.match?(SPLIT_LITERAL) || text.match?(WITH) || text.match?(CALLED) ? names : names.select { text.include?(_1.delete_suffix("=")) }
       return [] if wanted.empty?
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       found = [] #: Array[String]
@@ -560,7 +561,7 @@ module Sigfactory
     def self.super_from?(text, name)
       return false unless text.include?("super") && (text.include?(name) || hides_name?(text))
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return true unless result.success?
 
       queue = [[result.value, false]] #: Array[[Prism::Node, bool]]
@@ -857,7 +858,7 @@ module Sigfactory
     def self.module_calls(text)
       return {} unless text.include?("module ")
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return {} unless result.success?
 
       found = {} #: Hash[String, Array[String]?]
@@ -921,7 +922,7 @@ module Sigfactory
     def self.allocated(text)
       return [] unless text.include?("allocate")
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       found = [] #: Array[String?]
@@ -976,7 +977,7 @@ module Sigfactory
       wanted = computed ? names : names.select { text.include?(_1.delete_prefix("@")) || text.include?(_1.delete_prefix("@_")) && (possible || internal) }
       return [] if wanted.empty?
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       found = [] #: Array[[String, String?]]
@@ -1206,7 +1207,7 @@ module Sigfactory
     # @rbs kept: Set[Integer]
     #: (String, ?iterators: Array[String], ?responders: Set[String], ?formats: Set[String], ?owned: Set[String?], ?kept: Set[Integer]) -> Array[[String?, Integer]]
     def self.variable_sets(text, iterators: [], responders: Set.new, formats: Set.new, owned: Set[nil], kept: Set.new)
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       own = own_sets_below(result.value, []).to_set { _1[3] }
@@ -1381,7 +1382,7 @@ module Sigfactory
     # @rbs text: String
     #: (String) -> Array[[String, String?, Integer, Integer, String]]
     def self.own_variable_sets(text)
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       own_sets_below(result.value, [])
@@ -1431,7 +1432,7 @@ module Sigfactory
     # @rbs text: String
     #: (String) -> Array[String?]
     def self.constant_writes(text)
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       found = [] #: Array[String?]
@@ -1693,7 +1694,7 @@ module Sigfactory
     # @rbs known: Set[Integer]
     #: (String, ?known: Set[Integer]) -> Array[[String?, Integer]]
     def self.dynamic_mixins(text, known: Set.new)
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       dynamic_mixins_in(result.value, false, known)
@@ -1711,7 +1712,7 @@ module Sigfactory
     #: (String, Set[String]) -> Set[Integer]
     def self.boot_mixers(text, held)
       found = Set.new #: Set[Integer]
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return found unless result.success?
 
       stands = ->(node) { (node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)) && held.include?(node.name.to_s) } #: ^(Prism::Node?) -> bool
@@ -1775,7 +1776,7 @@ module Sigfactory
     #: (String) -> Set[String?]
     def self.second_names(text)
       found = Set.new #: Set[String?]
-      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes = [Trees.of(text).value] #: Array[Prism::Node]
       while (node = nodes.pop)
         nodes.concat(node.compact_child_nodes)
         case node
@@ -1816,7 +1817,7 @@ module Sigfactory
       return [] if names.empty?
 
       found = [] #: Array[[String?, Integer]]
-      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes = [Trees.of(text).value] #: Array[Prism::Node]
       while (node = nodes.pop)
         nodes.concat(node.compact_child_nodes)
         next unless node.is_a?(Prism::CallNode) && !known.include?(node.location.start_offset)
@@ -1923,7 +1924,7 @@ module Sigfactory
     def self.variable_reads(text)
       return [] unless text.include?("@")
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       found = [] #: Array[[Integer, String, String]]
@@ -1996,7 +1997,7 @@ module Sigfactory
     # @rbs bases: bool
     #: (String, ?bases: bool) -> Array[String]
     def self.mixed(text, bases: true)
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       last = ->(node) { node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode) ? node.slice.split("::").last : nil }
@@ -2052,7 +2053,7 @@ module Sigfactory
     def self.prepended(text)
       return [] unless text.include?("prepend") || text.match?(/_eval|_exec|send/)
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       last = ->(node) { node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode) ? node.slice.split("::").last : nil }
@@ -2108,7 +2109,7 @@ module Sigfactory
     def self.mixed_at_top(text, ways = %w[include extend])
       return [] unless ways.any? { text.include?(_1) }
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       result.value.statements.body.flat_map do |node| #$ [String, String, Reference]
@@ -2259,7 +2260,7 @@ module Sigfactory
     #: (String) -> Hash[Integer, String]
     def self.wrapped(text)
       found = {} #: Hash[Integer, String]
-      waiting = [Prism.parse(text).value] #: Array[Prism::Node]
+      waiting = [Trees.of(text).value] #: Array[Prism::Node]
       while (node = waiting.shift)
         waiting.concat(node.compact_child_nodes)
         taken_defs(node).each { found[_1.location.start_line] = node.name.to_s } if node.is_a?(Prism::CallNode)
@@ -2297,7 +2298,7 @@ module Sigfactory
     # @rbs hooks: Array[String]
     #: (String, ?hooks: Array[String]) -> Array[[Integer, String?, String, String]]
     def self.unsettled(text, hooks: [])
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [[1, nil, "file", "it does not parse, so sigfactory reads no class or module of it"]] unless result.success?
 
       found = [] #: Array[[Integer, String?, String, String]]
@@ -2386,7 +2387,7 @@ module Sigfactory
     # @rbs concerns: bool
     #: (String, ?hooks: Array[String], ?path: String?, ?matchers: bool, ?concerns: bool) -> Array[Namespace]
     def self.of(text, hooks: [], path: nil, matchers: false, concerns: false)
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       spaces = Reader.new(hooks, path, concerns: concerns).read(result.value, matchers: matchers)
@@ -2411,7 +2412,7 @@ module Sigfactory
       return [] unless text.match?(/\b(?:attr_writer|attr_accessor|attr_internal\w*|class_attribute)\b/)
 
       reader = Reader.new(hooks)
-      reader.read(Prism.parse(text).value)
+      reader.read(Trees.of(text).value)
       reader.attribute_writers
     end
 
@@ -2425,7 +2426,7 @@ module Sigfactory
       return [] unless text.match?(/\battr(?:_reader|_accessor)?\b/)
 
       reader = Reader.new(hooks)
-      reader.read(Prism.parse(text).value)
+      reader.read(Trees.of(text).value)
       reader.attribute_readers
     end
 
@@ -2441,7 +2442,7 @@ module Sigfactory
       return [] unless text.include?("alias")
 
       reader = Reader.new(hooks)
-      reader.read(Prism.parse(text).value)
+      reader.read(Trees.of(text).value)
       reader.aliases
     end
 
@@ -2461,7 +2462,7 @@ module Sigfactory
     def self.lets(text, path:, hooks: [])
       return [] unless text.include?("let") || text.include?("subject")
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       reader = Reader.new(hooks, path)
@@ -2845,7 +2846,7 @@ module Sigfactory
     #: (String, path: String) -> String?
     def self.adds_lets(text, path:)
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return nil unless result.success?
 
       # Once the example is held in a value, any code may stub it or
@@ -2901,7 +2902,7 @@ module Sigfactory
     def self.prepends_to_groups?(text)
       return false unless text.include?("prepend")
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       parts = [result.value] #: Array[Prism::Node]
       until parts.empty?
         part = parts.pop || raise
@@ -2963,7 +2964,7 @@ module Sigfactory
       return [] unless text.include?("delegate")
 
       reader = Reader.new(hooks)
-      reader.read(Prism.parse(text).value)
+      reader.read(Trees.of(text).value)
       reader.delegations
     end
 
@@ -2979,7 +2980,7 @@ module Sigfactory
     def self.included_delegations(text)
       return [] unless text.include?("included") && text.include?("delegate")
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [] unless result.success?
 
       found = [] #: Array[[String, String, String, String, bool?]]
@@ -3024,7 +3025,7 @@ module Sigfactory
     # @rbs text: String
     #: (String) -> [Array[String], Hash[String, Array[String]], bool]
     def self.block_names(text)
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return [[], {}, true] unless result.success?
 
       anywhere = [] #: Array[String]

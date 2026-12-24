@@ -716,7 +716,7 @@ class TemplatesTest < Minitest::Test
                      { "default_render" => ["::ReceiptMailer#receipt"], "path" => "app/views/receipt_mailer/receipt.text.broken", "handler" => "broken",
                        "reason" => "its handler (broken) raised ArgumentError: this handler compiles nothing" },
                      { "default_render" => ["::ReceiptMailer#receipt"], "path" => "app/views/receipt_mailer/receipt.text.ruby", "handler" => "ruby", "compiled" => "app/views/receipt_mailer/receipt.text.ruby.rb" }
-                   ] }, listed.except("forwards", "noted", "routes", "unsettled_routes"))
+                   ] }, listed.except("apart", "forwards", "noted", "routes", "unsettled_routes"))
       # helper_method makes the view class declare the mailer's method.
       assert_equal ["::ReceiptMailer#store_name"], listed.fetch("forwards").fetch("::Sigfactory::Views::ReceiptMailer#store_name")
       refute File.exist?(File.join(folder, "app/views/receipt_mailer/receipt.text.broken.rb"))
