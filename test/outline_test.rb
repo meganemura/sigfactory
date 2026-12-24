@@ -1175,4 +1175,16 @@ end
     assert_equal [nil], of.("Order.public_send(:allocate)")
     assert_empty of.("# allocate a blob\nOrder.new")
   end
+
+  def test_a_text_spells_the_same_names_one_at_a_time_as_all_at_once
+    text = "%i[size].each { define_method(_1) }\nset(\"@_req\#{rest}\")\nsend(\"open\")\n"
+    names = %w[size open shut @_request @request]
+    tree = Prism.parse(text).value
+    assert_equal %w[size open @_request], Sigfactory::Outline.spelled_names(tree, names)
+    assert_equal %w[size open @_request], names.flat_map { Sigfactory::Outline.spelled_in(text, [_1]) }
+    changed = +"send(:shut)\n"
+    assert_empty Sigfactory::Outline.spelled_in(changed, ["open"])
+    changed << "send(:open)\n"
+    assert_equal ["open"], Sigfactory::Outline.spelled_in(changed, ["open"])
+  end
 end

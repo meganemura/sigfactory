@@ -1028,6 +1028,12 @@ module Sigfactory
       found
     end
 
+    # @rbs!
+    #   self.@spellings: Hash[String, [Set[String], Array[Regexp]]]
+
+    # The texts whose spellings are kept at most.
+    SPELLINGS = 4_000 #: Integer
+
     # Which names of a library's variables or methods a text spells, for a
     # write or a definition there under a name that it computes: by a symbol
     # or a string of the name, with its @ or without
@@ -1036,7 +1042,25 @@ module Sigfactory
     # @rbs root: Prism::Node
     # @rbs names: Array[String]
     #: (Prism::Node, Array[String]) -> Array[String]
-    def self.spelled_names(root, names)
+    def self.spelled_names(root, names) = spelled_among(spellings(root), names)
+
+    # spelled_names of a text. What the text spells is kept, since a caller
+    # that has one name at a time asks for hundreds of the same text, and
+    # each walked the whole tree.
+    # @rbs text: String
+    # @rbs names: Array[String]
+    #: (String, Array[String]) -> Array[String]
+    def self.spelled_in(text, names)
+      kept = @spellings ||= {} #: Hash[String, [Set[String], Array[Regexp]]]
+      kept.shift if kept.size >= SPELLINGS && !kept.key?(text)
+      spelled_among(kept[text] ||= spellings(Trees.of(text).value), names)
+    end
+
+    # The symbols and the strings of a text, and what fits each of its
+    # interpolations.
+    # @rbs root: Prism::Node
+    #: (Prism::Node) -> [Set[String], Array[Regexp]]
+    def self.spellings(root)
       written = literals([root]).to_set
       patterns = [] #: Array[Regexp]
       nodes = [root] #: Array[Prism::Node]
@@ -1046,6 +1070,15 @@ module Sigfactory
 
         patterns.concat(fitting(node.parts.map { spelled(_1) || GIVEN }.join))
       end
+      [written, patterns]
+    end
+    private_class_method :spellings
+
+    # @rbs spellings: [Set[String], Array[Regexp]]
+    # @rbs names: Array[String]
+    #: ([Set[String], Array[Regexp]], Array[String]) -> Array[String]
+    def self.spelled_among(spellings, names)
+      written, patterns = spellings
       names.select do |name|
         [name, name.delete_prefix("@"), name.delete_prefix("@_")].any? { written.include?(_1) } || patterns.any? { name.match?(_1) }
       end

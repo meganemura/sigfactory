@@ -901,7 +901,7 @@ module Sigfactory
       line.each { |each| (above = facts.namespace(each)&.superclass) && !line.include?(above) && line << above }
       Redefined.definitions(texts).any? do |each|
         next if each.names.nil? && (given = each.label[/\Aprepend of (\S+)/, 1]) && module_text?(texts, given)
-        next unless ClosedWorld.gives_in_sight?(each, name) { Outline.spelled_names(Prism.parse(texts.fetch(each.path, "")).value, [name]).to_set }
+        next unless ClosedWorld.gives_in_sight?(each, name) { Outline.spelled_in(texts.fetch(each.path, ""), [name]).to_set }
 
         each.owners.nil? || each.owners.any? do |owner|
           owner = owner.delete_prefix("::")
@@ -6610,7 +6610,7 @@ module Sigfactory
     def handed_whole(texts, writer)
       definitions = Redefined.definitions(texts)
       gives = lambda do |name|
-        definitions.select { |one| ClosedWorld.gives_in_sight?(one, name) { Outline.spelled_names(Trees.of(texts.fetch(one.path)).value, [name]).to_set } }
+        definitions.select { |one| ClosedWorld.gives_in_sight?(one, name) { Outline.spelled_in(texts.fetch(one.path), [name]).to_set } }
       end #: ^(String) -> Array[Redefined::Definition]
       # A Struct, a reader, and a forwarder define it by its name, so any
       # text that spells the name counts.
