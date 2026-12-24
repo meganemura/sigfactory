@@ -22,3 +22,5 @@
 - With types from bodies on, the text of a page that holds the name of a class of `ActiveSupport::CurrentAttributes`, as `<h2>Current</h2>`, no longer takes the types away from what comes after a read such as `Current.user.books`.
 - With types from bodies on, an instance variable of a module that some code mixes in while it runs, as `extend(kind)` may, keeps its type where every write that can land on the same object is known.
 - `params[:book_id]` in a concern, as `BookScoped` that several controllers include, is a `String` where every route of every controller with the concern gives the segment, only controllers include it, and no view can run the method.
+- `customer.orders.find("12")` is accepted, as `Order.find("12")` was: Rails finds the record by the text of its id in a collection too, loaded or not.
+- With types from bodies on, `Current.session` keeps its class where the code also stores a record that `create!` just made, and a parameter whose default is `Current.user` takes the class of the user in the body.
