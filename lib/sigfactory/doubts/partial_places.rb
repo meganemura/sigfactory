@@ -29,6 +29,7 @@ module Sigfactory
     ROUTES = %r{\Aconfig/routes(?:\.rb\z|/)} #: Regexp
     # The methods that give a view as a value.
     VIEWS = %i[view_context helpers binding itself].to_set.freeze #: Set[Symbol]
+
     # Where the templates are, whose self is a view.
     FOLDER = "app/views/" #: String
 
@@ -37,6 +38,7 @@ module Sigfactory
 
     # @rbs @named: Hash[String, Array[Place]]
     # @rbs @asked: Array[Place] -- the ones that something other than self runs
+    # @rbs @lent: Array[Prism::Node?] -- the views given to one that keeps them nowhere
     # @rbs @handed: Set[String?] -- the modules, and none for a template or a class, that give a view on
 
     # @rbs texts: Hash[String, String]
@@ -47,6 +49,7 @@ module Sigfactory
       @open = []
       @asked = []
       @handed = Set.new
+      @lent = [] #: Array[Prism::Node?]
       texts.sort.each { |path, text| read(Prism.parse(text).value, [], Place.new(path:, owner: nil, def_node: nil, module: false, given: nil)) }
       # A Markdown renderer or a component is asked to `render` too, and runs
       # no template unless it was given a view or a controller.
@@ -125,15 +128,18 @@ module Sigfactory
         place = place.with(owner: nesting.last, def_node: nil, module: node.is_a?(Prism::ModuleNode))
       when Prism::DefNode
         place = place.with(def_node: node)
+        # Rails hands the view to an object that a page renders.
+        @handed << nil if node.name == :render_in
       when Prism::StringNode, Prism::SymbolNode
         text = node.unescaped.scrub
         @open << place if text == "render"
         (@named[PartialPlaces.name(text)] ||= []) << place.with(given: node) if text.include?("/") && !place.path.match?(ROUTES)
       when Prism::CallNode
         read_call(node, place)
-        @handed << nil if VIEWS.include?(node.name) && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
+        @lent << lent(node)
+        @handed << nil if VIEWS.include?(node.name) && @lent.none? { _1.equal?(node) } && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
       when Prism::SelfNode
-        @handed << place.owner if place.module || place.path.start_with?(FOLDER)
+        @handed << place.owner if (place.module || place.path.start_with?(FOLDER)) && @lent.none? { _1.equal?(node) }
       end
       below(node).each { read(_1, nesting, place) }
     end
@@ -145,10 +151,25 @@ module Sigfactory
       passed = case node
                # A key of a hash that says `render:` is an option of another call.
                when Prism::AssocNode then node.key if node.key.is_a?(Prism::SymbolNode)
+
                when Prism::CallNode, Prism::DefNode then node.receiver if node.receiver.is_a?(Prism::SelfNode)
                when Prism::SingletonClassNode then node.expression
                end
       node.compact_child_nodes.reject { _1.equal?(passed) }
+    end
+
+    # The view that a call gives to a library alone: importmap asks
+    # `to_json(resolver: helpers)` for the paths of assets, and Jbuilder's
+    # handler writes `JbuilderTemplate.new(self)` at the top of a template.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> Prism::Node?
+    def lent(call)
+      from = call.receiver
+      given = call.arguments&.arguments || []
+      return given.first if call.name == :new && from.is_a?(Prism::ConstantReadNode) && from.name == :JbuilderTemplate
+      return unless call.name == :to_json && from.is_a?(Prism::CallNode) && from.name == :importmap && from.receiver&.slice == "Rails.application"
+
+      given.flat_map(&:compact_child_nodes).filter_map { _1.value if _1.is_a?(Prism::AssocNode) && _1.key.slice == "resolver:" }.first
     end
 
     # @rbs call: Prism::CallNode

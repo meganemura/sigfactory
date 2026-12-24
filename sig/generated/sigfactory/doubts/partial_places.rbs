@@ -49,6 +49,9 @@ module Sigfactory
     # the modules, and none for a template or a class, that give a view on
     @handed: Set[String?]
 
+    # the views given to one that keeps them nowhere
+    @lent: Array[Prism::Node?]
+
     # the ones that something other than self runs
     @asked: Array[Place]
 
@@ -100,6 +103,13 @@ module Sigfactory
     # @rbs node: Prism::Node
     # : (Prism::Node) -> Array[Prism::Node]
     def below: (Prism::Node) -> Array[Prism::Node]
+
+    # The view that a call gives to a library alone: importmap asks
+    # `to_json(resolver: helpers)` for the paths of assets, and Jbuilder's
+    # handler writes `JbuilderTemplate.new(self)` at the top of a template.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Prism::Node?
+    def lent: (Prism::CallNode) -> Prism::Node?
 
     # @rbs call: Prism::CallNode
     # @rbs place: Place
