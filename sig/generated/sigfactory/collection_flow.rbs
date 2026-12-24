@@ -622,6 +622,13 @@ module Sigfactory
     # : (Prism::CallNode) -> bool
     def mutating_send?: (Prism::CallNode) -> bool
 
+    # Whether a call hands its receiver to a block that gives it no name of
+    # its own: `instance_eval` as self, and `tap` as `it`, to several
+    # parameters, or to a block given by name, whose name says what it does.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def takes_whole?: (Prism::CallNode) -> bool
+
     # @rbs block: Prism::Node
     # : (Prism::Node) -> Symbol?
     def yielded: (Prism::Node) -> Symbol?

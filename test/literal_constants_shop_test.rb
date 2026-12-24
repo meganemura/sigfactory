@@ -27,7 +27,7 @@ class LiteralConstantsShopTest < Minitest::Test
       Shop.copy(root, database: true)
       File.unlink(File.join(root, Sigfactory::Workspace::FACTS))
       FILES.each { |path, text| Probe.write(root, path, text) }
-      assert_equal({ "SHELF_DAYS" => "::Integer", "SHELF_KIND" => "untyped", "SHELF_NAMES" => "::Array[untyped]", "SHELF_ROOM" => "untyped", "VERSION" => "::String" }, constants(root))
+      assert_equal({ "SHELF_DAYS" => "::Integer", "SHELF_KIND" => "untyped", "SHELF_NAMES" => "::Array[untyped]", "SHELF_ROOM" => "::Integer", "VERSION" => "::String" }, constants(root))
       _, out, = Shop.sigfactory(root, "assumed")
       assert_includes out, "written with a literal: #{Sigfactory::LiteralConstants::PREMISE}"
       config = File.join(root, "config/sigfactory.rb")
@@ -135,7 +135,7 @@ class LiteralConstantsShopTest < Minitest::Test
       root = File.join(dir, "app0")
       Probe.write(root, "app/models/crate.rb", "class Crate\n  LIMIT = 90\nend\n")
       yield root if block_given?
-      Sigfactory::Workspace.new(root).send(:literal_constants, { "Crate::LIMIT" => "Integer" })
+      Sigfactory::Workspace.new(root).send(:literal_constants, Shop.facts.with(held_constants: { "Crate::LIMIT" => "Integer" }, beside_constants: {}))
     end
   end
 

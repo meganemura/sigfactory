@@ -960,16 +960,22 @@ module Sigfactory
     # The calls of RSpec's matcher `include` in a spec: the ones with no
     # receiver that stand for a value, as in `expect(names).to include("a")`
     # or `include(1).and include(2)`. As a statement, in a class's body or in
-    # `Class.new { }`, it mixes in, and a spec may open a class of the app.
+    # `Class.new { }`, it mixes in, and a spec may open a class of the app. A
+    # class answers `include` itself, so in its body the value is what the
+    # class gives after it took the module in.
     # @rbs path: String
     # @rbs root: Prism::Node
     #: (String, Prism::Node) -> Set[Prism::Node]
     def self.matchers(path, root)
       found = Set.new.compare_by_identity #: Set[Prism::Node]
-      left = spec?(path) ? [root] : [] #: Array[Prism::Node]
-      while (node = left.pop)
-        left.concat(node.compact_child_nodes)
-        next unless node.is_a?(Prism::CallNode)
+      left = spec?(path) ? [[root, false]] : [] #: Array[[Prism::Node, bool]]
+      while (node, inside = left.pop)
+        case node
+        when Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode then inside = true
+        when Prism::DefNode, Prism::BlockNode, Prism::LambdaNode then inside = false
+        end
+        left.concat(node.compact_child_nodes.map { [_1, inside] })
+        next if inside || !node.is_a?(Prism::CallNode)
 
         [node.receiver, *(node.arguments&.arguments || [])].each { |each| found << each if each.is_a?(Prism::CallNode) && each.name == :include && each.receiver.nil? }
       end

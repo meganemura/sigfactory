@@ -1,0 +1,290 @@
+# Generated from lib/sigfactory/current_attributes.rb with RBS::Inline
+
+module Sigfactory
+  # The reader of an attribute of a subclass of
+  # ActiveSupport::CurrentAttributes, from every write of it in the code
+  # sigfactory reads. It is pure: the attributes, the calls the checker
+  # reached, and the names in the checked text in; a decision for the
+  # reader on the instance and on the class out. It knows no checker, no
+  # file, and no Rails.
+  #
+  # The type it gives is used only in the rounds, as a hidden signature
+  # like NIL_SIGNATURE, never in the file: a direct read of the reader
+  # (`Current.user`, `@u = Current.user`) stays untyped at check time, so
+  # it is no finding where the value can be nil. The win is downstream,
+  # where a read goes on to call a method that nil does not answer
+  # (`Current.user.books`): the rounds resolve it to a type that names
+  # neither the value class nor nil, written to the file and sound because
+  # the line raises if the value is nil. Workspace marks the hidden type
+  # with an interface under Sigfactory (Workspace.current_hidden) so that
+  # every decision whose type still names it is written untyped
+  # (Workspace.clear_current).
+  #
+  # Active Support keeps an attribute in the one instance of the class for
+  # the current execution context, which starts empty and is reset before
+  # each request and each job, so a read gives a value some write stored
+  # in that context, or nil. The writes are the calls of the attribute's
+  # writer, on the instance or on the class, which hands it to the
+  # instance. So the reader gives the union of what every such call
+  # passes, with nil. It stands on the condition of the closed world
+  # (Parameters::CLOSED_WORLD): no code outside the files sigfactory checks
+  # writes the attribute. Every way in that the checker does not resolve
+  # keeps the reader untyped: an attribute that no plain statement of the
+  # class names, since its default is a value too, a reader or a writer
+  # that the app defines itself, a call the checker could not resolve, a
+  # name that something may call, a call of the send family, and
+  # `attributes` and `attributes=`, which write attributes by a key that
+  # is a value. `set` and `with` write the ones that their keywords name.
+  #
+  # A writer of the app's own that hands its value on before anything else
+  # stores what each call of it passes, as Active Support's own does:
+  #
+  #     def session=(value)
+  #       super
+  #       self.user = value.user if value
+  #     end
+  module CurrentAttributes
+    # One attribute: the class, as the checker names it ("::Current"), the
+    # reader's name, and why every write is not seen, nil when it is.
+    class Attribute < Data
+      attr_reader owner(): String
+
+      attr_reader name(): String
+
+      attr_reader open(): String?
+
+      def self.new: (String owner, String name, String? open) -> instance
+                  | (owner: String, name: String, open: String?) -> instance
+
+      def self.members: () -> [ :owner, :name, :open ]
+
+      def members: () -> [ :owner, :name, :open ]
+    end
+
+    # The methods that write attributes by a key that is a value.
+    BY_KEY: Array[String]
+
+    # The methods that write the attributes that their keywords name.
+    BY_KEYWORD: Array[String]
+
+    # What the texts may call on the class besides its attributes and its
+    # own methods. Any other call may hand out the one instance, or define
+    # the reader again.
+    ON_CLASS: Array[String]
+
+    # The statements of the class's own body that write no attribute and
+    # define no reader or writer of one that current_open does not see.
+    IN_BODY: Array[String]
+
+    # What a method of the class may call on itself to reach the store of
+    # its attributes, or to hand itself out.
+    ON_SELF: Array[String]
+
+    # The methods and the callbacks of a test that a framework runs and
+    # whose value it drops.
+    HOOKS: Array[String]
+
+    LEFT: String
+
+    # The methods of a Hash that read it and give another value, never
+    # the hash itself: a value used only so cannot be the store a key
+    # writes into.
+    READS: Array[String]
+
+    # The assertions of Minitest and Active Support that compare what they
+    # are given and keep nothing of it.
+    ASSERTIONS: Array[String]
+
+    # The classes whose methods every object answers, the instance of a
+    # class of attributes too.
+    EVERY_OBJECT: Array[String]
+
+    # What the texts say of a class: the attributes that its plain
+    # statements name, and those whose writer the class defines once, with a
+    # `super` that hands the value on before anything else.
+    class Stated < Data
+      attr_reader names(): Set[String]
+
+      attr_reader handing(): Set[String]
+
+      def self.new: (Set[String] names, Set[String] handing) -> instance
+                  | (names: Set[String], handing: Set[String]) -> instance
+
+      def self.members: () -> [ :names, :handing ]
+
+      def members: () -> [ :names, :handing ]
+    end
+
+    # What the texts say of each class that names an attribute or defines a
+    # writer, by the name that the class statements around it give.
+    # @rbs texts: Array[String]
+    # : (Array[String]) -> Hash[String, Stated]
+    def self.stated: (Array[String]) -> Hash[String, Stated]
+
+    # Where a text does with a class of these attributes something other than
+    # read, write, and call what the class itself defines, by class. The one
+    # instance holds its attributes in a Hash, so code that gets hold of it
+    # may write any of them with no writer, and code that opens the class by
+    # a block may define the reader again or state a default. The class is
+    # known by the last name of its path, as every mention of it ends.
+    # @rbs texts: Hash[String, String]
+    # @rbs known: Hash[String, Set[String]] -- the names of each class's attributes and own methods
+    # @rbs unread: Set[String] -- the paths of the texts whose calls the checker does not show, where a write is more than a mention too
+    # : (Hash[String, String], Hash[String, Set[String]], ?unread: Set[String]) -> Hash[String, String]
+    def self.loose: (Hash[String, String], Hash[String, Set[String]], ?unread: Set[String]) -> Hash[String, String]
+
+    # The calls of a text whose value nothing takes. The last statement of a
+    # def or a block is its value, but where a test's framework runs it, and
+    # one in brackets or in a branch is the value of what holds it.
+    # @rbs root: Prism::Node
+    # : (Prism::Node) -> Set[Prism::Node]
+    def self.dropped: (Prism::Node) -> Set[Prism::Node]
+
+    # Whether a path names another class than the owner at the top, as
+    # `ActiveStorage::Current` does: Ruby looks a path up in what stands
+    # before it, and finds a constant of the top there only through Object.
+    # The names before it may be Object where a text writes one of them.
+    # @rbs node: Prism::ConstantPathNode
+    # @rbs owner: String
+    # @rbs texts: Hash[String, String]
+    # : (Prism::ConstantPathNode, String, Hash[String, String]) -> bool
+    def self.another?: (Prism::ConstantPathNode, String, Hash[String, String]) -> bool
+
+    # Whether a text writes a constant of one of the names.
+    # @rbs text: String
+    # @rbs names: Array[String]
+    # : (String, Array[String]) -> bool
+    def self.writes_constant?: (String, Array[String]) -> bool
+
+    # Whether a mention of the class only names it to read an attribute, to
+    # write one, to call a method of its own, or to open its body. The
+    # checker lists no call of the writer for `Current.user ||= one` or
+    # `Current.user, one = both`, so neither is such a mention.
+    # @rbs node: Prism::Node
+    # @rbs parent: Prism::Node?
+    # @rbs dropped: Set[Prism::Node]
+    # @rbs known: Set[String]
+    # : (Prism::Node, Prism::Node?, Set[Prism::Node], Set[String]) -> bool
+    def self.plain_mention?: (Prism::Node, Prism::Node?, Set[Prism::Node], Set[String]) -> bool
+
+    # The first line of the class's own body that may write an attribute by
+    # a key, hand its object out, or define a method by a call, nil when
+    # none does.
+    # @rbs node: Prism::ClassNode
+    # @rbs dropped: Set[Prism::Node]
+    # : (Prism::ClassNode, Set[Prism::Node]) -> Integer?
+    def self.own_reach: (Prism::ClassNode, Set[Prism::Node]) -> Integer?
+
+    # Whether a writer starts with a `super` that hands its value on, and
+    # has no other.
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> bool
+    def self.hands_on?: (Prism::DefNode) -> bool
+
+    # The lines of the text where every call of a reader
+    # named `attributes` with a receiver and no argument gives a value that
+    # is only read: the receiver of a method of READS, an operand of `||`
+    # or `&&` whose value is so, or a local variable that is written with
+    # it and whose every read in its def is so. Such a call cannot hand
+    # out the attributes of a CurrentAttributes for a key to write, so an
+    # untyped one leaves the readers closed. Neither can a call on self in a
+    # def of some other class, whose self is never the instance; `loose`
+    # reads the class itself. A def that the texts give the name of an
+    # assertion may keep what it is given, so its name is in own.
+    # @rbs path: String
+    # @rbs text: String
+    # @rbs own: Set[String]
+    # : (String, String, ?Set[String]) -> Array[[String, Integer]]
+    def self.read_only_lines: (String, String, ?Set[String]) -> Array[[ String, Integer ]]
+
+    # Each node's parent and the def it is written in, by object id, and
+    # the calls of a reader named `attributes` and of its writer.
+    class Tree < Data
+      attr_reader parents(): Hash[Integer, Prism::Node]
+
+      attr_reader scopes(): Hash[Integer, Prism::Node]
+
+      attr_reader calls(): Array[Prism::CallNode]
+
+      def self.new: (Hash[Integer, Prism::Node] parents, Hash[Integer, Prism::Node] scopes, Array[Prism::CallNode] calls) -> instance
+                  | (parents: Hash[Integer, Prism::Node], scopes: Hash[Integer, Prism::Node], calls: Array[Prism::CallNode]) -> instance
+
+      def self.members: () -> [ :parents, :scopes, :calls ]
+
+      def members: () -> [ :parents, :scopes, :calls ]
+    end
+
+    # @rbs tree: Tree
+    # @rbs node: Prism::Node
+    # @rbs parent: Prism::Node?
+    # @rbs scope: Prism::Node
+    # : (Tree, Prism::Node, Prism::Node?, Prism::Node) -> void
+    def self.index: (Tree, Prism::Node, Prism::Node?, Prism::Node) -> void
+
+    # Whether the call is on the self of a def that stands in a class or
+    # module of its own, with no block around the call that may run on
+    # another object.
+    # @rbs tree: Tree
+    # @rbs node: Prism::CallNode
+    # : (Tree, Prism::CallNode) -> bool
+    def self.on_self?: (Tree, Prism::CallNode) -> bool
+
+    # Whether a def under the node still stands in the body around the node.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.passes_def?: (Prism::Node) -> bool
+
+    # Whether the value of the node is only read. depth bounds the walk
+    # through operands and locals.
+    # @rbs tree: Tree
+    # @rbs node: Prism::Node
+    # @rbs depth: Integer
+    # @rbs own: Set[String]
+    # : (Tree, Prism::Node, Integer, Set[String]) -> bool
+    def self.read?: (Tree, Prism::Node, Integer, Set[String]) -> bool
+
+    # Every node in the scope that reads or writes the local variable,
+    # other than its plain writes.
+    # @rbs at: Prism::Node
+    # @rbs name: Symbol
+    # @rbs uses: Array[Prism::Node]
+    # : (Prism::Node, Symbol, Array[Prism::Node]) -> void
+    def self.local_uses: (Prism::Node, Symbol, Array[Prism::Node]) -> void
+
+    # @rbs attributes: Array[Attribute]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs names: Array[Parameters::Name]
+    # @rbs unchecked: Hash[String, String]
+    # @rbs read_only: Array[[String, Integer]]
+    # @rbs plain: ^(String) -> String -- the type of a value, with none of the names that the rounds alone declare
+    # : (Array[Attribute], Array[Parameters::Call], Array[Parameters::Name], Hash[String, String], ?read_only: Array[[String, Integer]], ?plain: ^(String) -> String) -> Array[Results::Decision]
+    def self.decide: (Array[Attribute], Array[Parameters::Call], Array[Parameters::Name], Hash[String, String], ?read_only: Array[[ String, Integer ]], ?plain: ^(String) -> String) -> Array[Results::Decision]
+
+    # @rbs attribute: Attribute
+    # @rbs by_name: Hash[String, Array[Parameters::Call]]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs names: Array[Parameters::Name]
+    # @rbs unchecked: Hash[String, String]
+    # @rbs read_only: Set[[String, Integer]]
+    # @rbs plain: ^(String) -> String
+    # : (Attribute, Hash[String, Array[Parameters::Call]], Array[Parameters::Call], Array[Parameters::Name], Hash[String, String], Set[[String, Integer]], ^(String) -> String) -> [String?, String?]
+    def self.reader: (Attribute, Hash[String, Array[Parameters::Call]], Array[Parameters::Call], Array[Parameters::Name], Hash[String, String], Set[[ String, Integer ]], ^(String) -> String) -> [ String?, String? ]
+
+    # The first way a write may come in that the checker does not show.
+    # @rbs attribute: Attribute
+    # @rbs by_name: Hash[String, Array[Parameters::Call]]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs names: Array[Parameters::Name]
+    # @rbs unchecked: Hash[String, String]
+    # @rbs read_only: Set[[String, Integer]]
+    # : (Attribute, Hash[String, Array[Parameters::Call]], Array[Parameters::Call], Array[Parameters::Name], Hash[String, String], Set[[String, Integer]]) -> String?
+    def self.opening: (Attribute, Hash[String, Array[Parameters::Call]], Array[Parameters::Call], Array[Parameters::Name], Hash[String, String], Set[[ String, Integer ]]) -> String?
+
+    # Whether the call runs on the class of the attribute, or on its
+    # instance.
+    # @rbs attribute: Attribute
+    # @rbs call: Parameters::Call
+    # : (Attribute, Parameters::Call) -> bool
+    def self.on?: (Attribute, Parameters::Call) -> bool
+  end
+end

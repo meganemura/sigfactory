@@ -21,6 +21,18 @@ class SelfArgumentsTest < Minitest::Test
     assert_equal "singleton(::Order)", types("class Order\n  def self.close = Ledger.note(self)\nend\n").fetch("note")
   end
 
+  # Ruby binds a method of a module to any object, so a text that makes a
+  # method object may carry a module's def to one without the module.
+  def test_the_defs_that_a_text_may_carry_to_another_object
+    carried = ->(*texts) { Sigfactory::SelfArguments.carried(texts.each_with_index.to_h { |text, i| ["#{i}.rb", text] }) }
+    assert_empty carried.("module Part\n  def note = Ledger.note(self)\nend", "request.method == \"GET\"\nform(method: :post)")
+    assert_empty carried.("# Runs the method before each call.\nx = 1 # a method of it", "<p>The method runs <%= note %></p><%# the method of it %>")
+    assert_nil carried.("<p><%= method(name).call %></p>")
+    assert_equal Set["note", "tell!"], carried.("one.method(:note)", "map(&method(\"tell!\"))")
+    ["Part.instance_method(:note)", "one.method(:note).unbind", "one.method(name)", "one.method name", "one.method(@name)", "refine(String) { import_methods Part }",
+     "module Part\n  module_function\nend"].each { |text| assert_nil carried.("x = 1", text), text }
+  end
+
   # A block of each keeps the self around it. Another method, or a lambda,
   # may run the block on another object.
   def test_a_block_keeps_self_only_where_an_iterator_takes_it

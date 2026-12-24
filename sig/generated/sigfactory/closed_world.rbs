@@ -495,7 +495,9 @@ module Sigfactory
     # The calls of RSpec's matcher `include` in a spec: the ones with no
     # receiver that stand for a value, as in `expect(names).to include("a")`
     # or `include(1).and include(2)`. As a statement, in a class's body or in
-    # `Class.new { }`, it mixes in, and a spec may open a class of the app.
+    # `Class.new { }`, it mixes in, and a spec may open a class of the app. A
+    # class answers `include` itself, so in its body the value is what the
+    # class gives after it took the module in.
     # @rbs path: String
     # @rbs root: Prism::Node
     # : (String, Prism::Node) -> Set[Prism::Node]

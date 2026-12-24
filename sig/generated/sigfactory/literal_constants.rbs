@@ -13,6 +13,12 @@ module Sigfactory
   # and when, then does not matter. What a library holds under the name
   # only the booted app can say (Facts#held_constants).
   #
+  # Beside the literals it reads calls whose class the text settles and the
+  # booted app confirms: one on a number, a list, or a table of keys whose
+  # result is of one class whatever it holds, as `5.minutes`, `LIST.to_set`,
+  # and `LIST.index_by(&:name)` are, a path below `Rails.root`, a read of
+  # another such constant, and `Mutex.new`, where `new` is Ruby's own.
+  #
   # A text writes a constant without an assignment through a name and a
   # method that takes one. Both are looked for by their spelling, wherever
   # they stand, so a form this file does not know takes types away in place
@@ -62,6 +68,34 @@ module Sigfactory
     NAMED_METHODS: Array[String]
 
     NUMBERS: Array[String]
+
+    # The classes that answer a call on a text, a list, a table of keys, or a
+    # range.
+    TEXTS: Array[String]
+
+    LISTS: Array[String]
+
+    TABLES: Array[String]
+
+    SPANS: Array[String]
+
+    # What a call on one gives, whatever the values are, first with no block
+    # and then with one.
+    LISTED: Hash[Symbol, String]
+
+    LISTED_BY: Hash[Symbol, String]
+
+    KEYED: Hash[Symbol, String]
+
+    KEYED_BY: Hash[Symbol, String]
+
+    SPANNED: Hash[Symbol, String]
+
+    SPANNED_BY: Hash[Symbol, String]
+
+    # What the type of an object made by a class starts with, before the class
+    # as the text writes it. The booted app says which class that is.
+    MADE: String
 
     EVALS: Array[Symbol]
 
@@ -168,15 +202,20 @@ module Sigfactory
     # skipped are the folders whose files are in none of the three, and
     # linked says that some of the texts are run through a link. readable are
     # the paths whose name the booted app shows in no library, so a value of
-    # another constant may read one.
+    # another constant may read one. held has the class of the value of each
+    # constant that the booted app holds. answered says whether a definition
+    # of the texts may answer a name on an object of one of the classes, or
+    # on the class itself.
     # @rbs texts: Hash[String, String]
     # @rbs templates: Array[String]
     # @rbs others: Array[String]
     # @rbs skipped: Array[String]
     # @rbs linked: bool
     # @rbs readable: Array[String]
-    # : (Hash[String, String], ?Array[String], ?Array[String], ?skipped: Array[String], ?linked: bool, ?readable: Array[String]) -> Hash[String, String]
-    def self.types: (Hash[String, String], ?Array[String], ?Array[String], ?skipped: Array[String], ?linked: bool, ?readable: Array[String]) -> Hash[String, String]
+    # @rbs held: Hash[String, String]
+    # @rbs answered: ^(String, Array[String], bool) -> bool
+    # : (Hash[String, String], ?Array[String], ?Array[String], ?skipped: Array[String], ?linked: bool, ?readable: Array[String], ?held: Hash[String, String], ?answered: ^(String, Array[String], bool) -> bool) -> Hash[String, String]
+    def self.types: (Hash[String, String], ?Array[String], ?Array[String], ?skipped: Array[String], ?linked: bool, ?readable: Array[String], ?held: Hash[String, String], ?answered: ^(String, Array[String], bool) -> bool) -> Hash[String, String]
 
     # Whether Ruby runs the text, whatever its file is called.
     # : (String) -> bool
@@ -243,6 +282,12 @@ module Sigfactory
 
       @settled: Hash[String, String?]
 
+      @held: Hash[String, String]
+
+      @answered: ^(String, Array[String], bool) -> bool
+
+      @around: String?
+
       # unplaced are the trees of the texts whose path says nothing here.
       # handed has the names that a read a send calls by can give
       # (GivenNames.reads), macros the arguments of each method whose calls
@@ -272,8 +317,10 @@ module Sigfactory
       def search: (String) -> void
 
       # @rbs readable: Array[String]
-      # : (Array[String]) -> Hash[String, String]
-      def types: (Array[String]) -> Hash[String, String]
+      # @rbs held: Hash[String, String]
+      # @rbs answered: ^(String, Array[String], bool) -> bool
+      # : (Array[String], Hash[String, String], ^(String, Array[String], bool) -> bool) -> Hash[String, String]
+      def types: (Array[String], Hash[String, String], ^(String, Array[String], bool) -> bool) -> Hash[String, String]
 
       # nesting is the names of the classes and modules around the node, nil
       # where a constant written there has no path the text settles.
@@ -506,12 +553,42 @@ module Sigfactory
       # : (String) -> String?
       def settled: (String) -> String?
 
+      # The class that the booted app held an object of under every write, where
+      # the texts make one with a class of that last name and Ruby's own `new`.
+      # @rbs written: String
+      # @rbs writes: Array[Write]
+      # : (String, Array[Write]) -> String?
+      def named_class: (String, Array[Write]) -> String?
+
       # The name of the constant whose very value a value is.
       # : (Prism::Node?) -> String?
       def shared: (Prism::Node?) -> String?
 
       # : (Prism::CallNode) -> String?
       def called: (Prism::CallNode) -> String?
+
+      # What a call with no block gives, where no text defines a method of the
+      # name.
+      # @rbs node: Prism::CallNode
+      # @rbs receiver: Prism::Node
+      # : (Prism::CallNode, Prism::Node) -> String?
+      def given: (Prism::CallNode, Prism::Node) -> String?
+
+      # What a call on a text, a list, a table of keys, or a range gives, where
+      # that does not turn on the values and no text defines a method of the name
+      # that may answer it. A block that breaks gives another.
+      # @rbs node: Prism::CallNode
+      # @rbs receiver: Prism::Node
+      # : (Prism::CallNode, Prism::Node) -> String?
+      def gathered: (Prism::CallNode, Prism::Node) -> String?
+
+      # : (Prism::Node?) -> bool
+      def breaks?: (Prism::Node?) -> bool
+
+      # The class that a call of `new` makes an object of, as the text writes it,
+      # or with no receiver the one whose body the call stands in.
+      # : (Prism::CallNode) -> String?
+      def made: (Prism::CallNode) -> String?
 
       # : (Prism::Node) -> bool
       def hash?: (Prism::Node) -> bool

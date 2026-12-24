@@ -1009,6 +1009,8 @@ module Sigfactory
               alias_name = yielded(node.block)
               if alias_name
                 receivers.each { edges << [_1, "#{fn.name}:#{alias_name}"] }
+                # A collection that no name holds is one under the block's.
+                [arrays, reads].each { _1 << "#{fn.name}:#{alias_name}" } if receivers.empty? && node.receiver && !says?(entry.path, node, :one)
               else
                 changed.merge(receivers)
               end
@@ -1024,7 +1026,9 @@ module Sigfactory
             # block or an element of another, is changed under each name that
             # the store reaches it by.
             at = [entry.path, node.location.start_line, node.name.to_s] #: [String, Integer, String]
-            stores = @typed.refused.include?(at) || (!node.block.nil? && MAKES.include?(node.name))
+
+            inside = node.receiver && receivers.empty? && takes_whole?(node) && !says?(entry.path, node, :one)
+            stores = @typed.refused.include?(at) || (!node.block.nil? && MAKES.include?(node.name)) || inside
             named = [(node.receiver if stores), (node.arguments if @typed.handed.include?(at))].compact #: Array[Prism::Node]
             if stores || named.any?
               named.each { |part| named.concat(part.compact_child_nodes) }
@@ -1725,6 +1729,19 @@ module Sigfactory
       given = call.arguments&.arguments || []
       literal = CollectionFlow.literal_name(given.first)
       literal.nil? || MUTATORS.include?(literal) || given.size > 1 || !call.block.nil?
+    end
+
+    # Whether a call hands its receiver to a block that gives it no name of
+    # its own: `instance_eval` as self, and `tap` as `it`, to several
+    # parameters, or to a block given by name, whose name says what it does.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def takes_whole?(call)
+      block = call.block or return false
+      return true if %i[instance_eval instance_exec].include?(call.name)
+      return false unless %i[tap then yield_self].include?(call.name) && yielded(block).nil?
+
+      block.is_a?(Prism::BlockArgumentNode) ? !PLACE_READS.include?(CollectionFlow.literal_name(block.expression)) : block_names(block).any?
     end
 
     # @rbs block: Prism::Node

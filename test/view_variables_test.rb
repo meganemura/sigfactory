@@ -470,6 +470,14 @@ end
     assert_match(/renders a template the text does not name, #{LEFT}\z/, found.fetch([VIEW, "@parcel"]).last)
   end
 
+  # The code of a compiled ERB template ends with a read of the buffer that
+  # Action View writes to, which no controller writes.
+  def test_the_buffer_of_action_view_is_no_variable_of_the_app
+    page = template("app/views/parcels/show.html.erb", "@output_buffer.safe_append=(@parcel.to_s);\n@output_buffer\n")
+
+    assert_equal [[VIEW, "@parcel"]], decide([page]).keys
+  end
+
   def test_a_public_send_of_the_helper_stays_untyped
     pages = helper_pages("draw_card(\"index\")\n")
     files = { "app/helpers/parcel_cards.rb" => CARDS }

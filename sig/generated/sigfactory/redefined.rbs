@@ -34,6 +34,10 @@ module Sigfactory
     # : (Array[String]?, bool?) -> bool?
     def self.side: (Array[String]?, bool?) -> bool?
 
+    # What stands among the owners of a method put on one object that is no
+    # module: it answers ahead of the methods of the object's class.
+    OBJECT: String
+
     # Calls an object answers itself that put a method ahead of its class's.
     OBJECT_DEFINERS: Array[Symbol]
 
@@ -350,6 +354,12 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # : (Hash[String, String]) -> [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]
     def self.analyze: (Hash[String, String]) -> [ Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String] ]
+
+    # Whether each line of the text that names class_methods calls it with
+    # a block, so the text gives no other body to Active Support's method.
+    # @rbs text: String
+    # : (String) -> bool
+    def self.concern_blocks?: (String) -> bool
 
     # The statements that give a def of their class another name.
     COPIES: Array[String]
@@ -1027,13 +1037,17 @@ module Sigfactory
       # The calls that run their block on the class they are called on.
       CLASS_BODIES: Array[Symbol]
 
-      @busy: Set[String]
+      @on_objects: Array[String]?
+
+      @handed_makers: Set[String]
 
       @mixing_any: bool
 
       @unknown_into: Set[String]
 
       @mixed_into: Hash[String, Array[Array[String]]]
+
+      @endings: Hash[String, Array[String]]
 
       @defined: Set[String]
 
@@ -1054,6 +1068,8 @@ module Sigfactory
       @modules: Set[String]
 
       @below: Hash[String, Array[String]]
+
+      @busy: Set[String]
 
       @assigned_any: bool
 
@@ -1086,10 +1102,43 @@ module Sigfactory
       # The constants that may stand for a class or module of another name.
       attr_reader held: HeldConstants
 
+      # The classes and modules the texts define whose own name is the last
+      # one of the path. A path of one name from the top, `::Box`, is found
+      # nowhere else.
+      # @rbs path: String
+      # : (String) -> Array[String]
+      def ending: (String) -> Array[String]
+
+      # What a method put on a literal or on a new object of one of MADE
+      # takes the place of: a method of Ruby's classes that the texts open,
+      # or one of any module they define.
+      # : () -> Array[String]
+      def on_objects: () -> Array[String]
+
+      # The classes of the literals that OBJECTS leaves out.
+      LITERAL_CLASSES: Array[String]
+
+      # The classes whose new objects are told from every other one.
+      MADE: Array[String]
+
+      # What a text may do with one of MADE beside a new object: nothing that
+      # gives `new` another answer.
+      ASKS: Array[Symbol]
+
+      # Whether `name.new` gives a plain new object of the class: no text
+      # opens the class, writes a constant of its name, or hands it on.
+      # @rbs name: String
+      # : (String) -> bool
+      def makes_plain?: (String) -> bool
+
+      # Whether the texts leave Active Support's class_methods as it is.
+      attr_reader blocks: bool
+
       # @rbs trees: Array[Prism::Node]
       # @rbs handed: Hash[Prism::Node, Array[String]]
-      # : (Array[Prism::Node], ?Hash[Prism::Node, Array[String]]) -> void
-      def initialize: (Array[Prism::Node], ?Hash[Prism::Node, Array[String]]) -> void
+      # @rbs blocks: bool
+      # : (Array[Prism::Node], ?Hash[Prism::Node, Array[String]], ?blocks: bool) -> void
+      def initialize: (Array[Prism::Node], ?Hash[Prism::Node, Array[String]], ?blocks: bool) -> void
 
       # The classes and modules that extend one of the modules, with the
       # extenders of each module that includes it, or nil where an extend
@@ -1277,7 +1326,7 @@ module Sigfactory
 
       @at: Prism::Node?
 
-      @objects: Set[Symbol]
+      @objects: Hash[Symbol, Array[Prism::Location]]
 
       @hierarchy: Hierarchy
 
@@ -1322,6 +1371,8 @@ module Sigfactory
       @handed: Hash[Prism::Node, Array[String]]
 
       @def: Prism::DefNode?
+
+      @concern: String?
 
       # at is the call whose string this walk reads, where each definition
       # is placed, none of them a def of the file's.
@@ -1496,8 +1547,13 @@ module Sigfactory
       # match), or a def that may write locals by name (binding, eval),
       # holds none.
       # @rbs node: Prism::DefNode
-      # : (Prism::DefNode) -> Set[Symbol]
-      def objects: (Prism::DefNode) -> Set[Symbol]
+      # : (Prism::DefNode) -> Hash[Symbol, Array[Prism::Location]]
+      def objects: (Prism::DefNode) -> Hash[Symbol, Array[Prism::Location]]
+
+      # Whether the value is a plain new object of a class of Ruby's.
+      # @rbs value: Prism::Node
+      # : (Prism::Node) -> bool
+      def made?: (Prism::Node) -> bool
 
       # The nodes that run code: a call, explicit or implicit (an operator
       # write, a `when` or a pattern's `===`, a rescue's match, a range's
@@ -1598,6 +1654,11 @@ module Sigfactory
       # @rbs scope: Scope
       # : (Symbol, Prism::Node?, Scope) -> [Array[String]?, bool?]
       def body_owners: (Symbol, Prism::Node?, Scope) -> [ Array[String]?, bool? ]
+
+      # Whether a statement of the module's body makes it a concern.
+      # @rbs node: Prism::ModuleNode
+      # : (Prism::ModuleNode) -> bool
+      def concern?: (Prism::ModuleNode) -> bool
 
       # The nesting entry for a block that runs on the owners: any, none,
       # or each that a constant may name.

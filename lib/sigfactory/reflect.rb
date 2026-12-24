@@ -371,8 +371,9 @@ def self.check_scripts = @check_scripts
       endpoints = endpoints(root)
       forms = forms(root)
       graphql = graphql()
+      held = reader.held_constants
       facts = {
-        sigfactory: 126,
+        sigfactory: 127,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -383,13 +384,13 @@ def self.check_scripts = @check_scripts
         routes: routes(root),
         namespaces: namespaces,
         constants: reader.values,
-        held_constants: reader.held_constants,
+        held_constants: held,
         beside_constants: reader.beside_constants,
         models: read.map(&:last),
         tableless: tableless.map { { name: _1.name, table: _1.table_name } },
         unloaded: (ignored = unloaded(root, inputs)),
         required: ignored & ran,
-        outside: declared && reader.outside(namespaces, declared, (referenced || []).filter_map { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) } - untyped_constants +
+        outside: declared && reader.outside(namespaces, declared, (held.values.uniq - Namespaces::PLAIN.map(&:name)) + (referenced || []).filter_map { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) } - untyped_constants +
                                                                     patches.flat_map { [*_1[:includes], *_1[:extends]] } +
                                                                     view_classes.flat_map { _1[:helpers] } + value_classes(read.map(&:last)) +
                                                                     library.map { Namespaces::MODULE_NAME.bind_call(_1) } +
@@ -6450,8 +6451,9 @@ def self.check_scripts = @check_scripts
       LITERAL_METHODS = { Array => %i[freeze + -], Hash => %i[freeze merge keys values], String => %i[freeze], Integer => %i[+ - *], Float => %i[+ - *] }.freeze #: Hash[Class, Array[Symbol]]
 
       # The constants the app's files set in the classes and modules read,
-      # by path, with the class of the value, where it is one of PLAIN with
-      # no method of its own. One is left out where a read that can find it
+      # by path, with the class of the value, where it has no method of its
+      # own and is one of PLAIN, a Duration, or of a class that Ruby's own
+      # `new` makes. One is left out where a read that can find it
       # can find a constant of the name from outside the app's files too: a
       # read before the app's assignment runs, or after a later mixin, could
       # give that one. So is a name that holds a value of another class in
@@ -6467,11 +6469,15 @@ def self.check_scripts = @check_scripts
         return none unless around.all? { |mod| (missing = ask.bind_call(mod, :const_missing)).owner.equal?(Module) && missing.source_location.nil? }
 
         duration = lookup("ActiveSupport::Duration")
+        # A module tells no list of its private constants, so the texts give
+        # the names.
+        hidden = Subclasses.texts.flat_map { |text| text.b.scan(/\bprivate_constant\b.*/n).flat_map { |line| line.to_s.scan(/:([A-Z]\w*)/n).flatten.map(&:to_sym) } }.uniq
         found = {} #: Hash[String, [Symbol, String]]
         @read.each do |path, mod|
-          loadable(mod).each do |name, value|
+          loadable(mod, hidden).each do |name, value|
             kind = Kernel.instance_method(:class).bind_call(value)
-            next unless (PLAIN.include?(kind) || kind.equal?(duration)) && Kernel.instance_method(:singleton_methods).bind_call(value).empty?
+            next unless PLAIN.include?(kind) || kind.equal?(duration) || made_plainly?(kind)
+            next unless Kernel.instance_method(:singleton_methods).bind_call(value).empty?
 
             found["#{path}::#{name}"] = [name, kind.name.to_s] if app_constant?(mod, name)
           end
@@ -6495,6 +6501,25 @@ def self.check_scripts = @check_scripts
         kept = kept.reject { |path, _| found_with.include?(path) }.sort.to_h
         @beside_constants = kept.filter_map { |path, (name, _)| (all = holders[name]) && [path, mixable([*all, @read.fetch(path.rpartition("::").first)], every)] }.to_h
         kept.transform_values(&:last)
+      end
+
+      # Whether each object of the class that a call of `new` gives is one of
+      # that very class: `new` is Ruby's own. A text has a `new` of its own, also
+      # Ruby's, and one marked as safe is made by its class too.
+      #
+      # A class with a `coerce` or a `method_missing` of its own is left out:
+      # its object stands in for another, as a Duration does for its number in
+      # `Time.now - 5.minutes`, and signatures have no word for that. Only the
+      # sums of a Duration are known (DurationSums), so it is asked by name.
+      # @rbs kind: untyped
+      #: (untyped) -> bool
+      def made_plainly?(kind)
+        name = MODULE_NAME.bind_call(kind)
+        return false if name.nil? || Reflect.ask(kind, :<=, Module) || !lookup(name).equal?(kind)
+        return false if Reflect.ask(kind, :method_defined?, :coerce) || !Reflect.ask(kind, :instance_method, :method_missing).owner.equal?(BasicObject)
+
+        found = Kernel.instance_method(:method).bind_call(kind, :new)
+        found.owner.equal?(Class) || (name == "ActiveSupport::SafeBuffer" && found.source_location.nil?)
       end
 
       # For each of the held constants whose name a module outside the app's
@@ -7180,11 +7205,13 @@ def self.check_scripts = @check_scripts
       # The constants of the module with their values, sorted by name,
       # leaving out each one that cannot load: a gem's autoload under a
       # namespace the app opens can require a library the bundle does not
-      # hold, and such a constant is the gem's, not the app's.
+      # hold, and such a constant is the gem's, not the app's. hidden are the
+      # names of private constants to ask it for as well.
       # @rbs mod: untyped
-      #: (untyped) -> Array[[Symbol, untyped]]
-      def loadable(mod)
-        Reflect.ask(mod, :constants, false).sort.filter_map do |name|
+      # @rbs hidden: Array[Symbol]
+      #: (untyped, ?Array[Symbol]) -> Array[[Symbol, untyped]]
+      def loadable(mod, hidden = [])
+        (Reflect.ask(mod, :constants, false) | hidden.select { Reflect.ask(mod, :const_defined?, _1, false) }).sort.filter_map do |name|
           [name, Reflect.ask(mod, :const_get, name, false)]
         rescue StandardError, ScriptError
           nil

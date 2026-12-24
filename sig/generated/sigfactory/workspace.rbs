@@ -401,10 +401,29 @@ module Sigfactory
     # Ruby file of the app is read, checked or not, since each may write the
     # constant, as a test that stubs it does. It stands on
     # LiteralConstants::PREMISE.
-    # @rbs held: Hash[String, String]
-    # @rbs beside: Hash[String, Array[String]] -- as Facts#beside_constants
-    # : (Hash[String, String], ?Hash[String, Array[String]]) -> Hash[String, String]
-    def literal_constants: (Hash[String, String], ?Hash[String, Array[String]]) -> Hash[String, String]
+    # @rbs facts: Facts
+    # : (Facts) -> Hash[String, String]
+    def literal_constants: (Facts) -> Hash[String, String]
+
+    # Whether a definition of the texts may answer a method that Ruby or a
+    # library defines, on an object of one of the classes, or with itself on
+    # the class itself. The definition of a module may, as code may mix it
+    # in, and that of a class of the app's own only where the classes descend
+    # from it. A module of the texts that code prepends answers with its own
+    # definitions, which count alone.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs name: String
+    # @rbs owners: Array[String]
+    # @rbs itself: bool
+    # : (Hash[String, String], Facts, String, Array[String], bool) -> bool
+    def answered?: (Hash[String, String], Facts, String, Array[String], bool) -> bool
+
+    # Whether the texts open a module of the name.
+    # @rbs texts: Hash[String, String]
+    # @rbs name: String
+    # : (Hash[String, String], String) -> bool
+    def module_text?: (Hash[String, String], String) -> bool
 
     # The same constants, less each that shares its name with one of a library
     # where a read may give that one: a text reads the name in a place that
@@ -708,6 +727,13 @@ module Sigfactory
     # @rbs templates: Hash[String, String]
     # : (Hash[String, String]) -> Hash[String, String]
     def uncompiled_code: (Hash[String, String]) -> Hash[String, String]
+
+    # Every template as Ruby, by path. One that no handler gave the facts
+    # code of, and that is no ERB, is a string that holds its text.
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    # : (Array[String], Facts) -> Hash[String, String]
+    def page_code: (Array[String], Facts) -> Hash[String, String]
 
     # The variables a template writes, each with the template's path. A write
     # on self is on the view, so it counts only where a view may hold the
@@ -1377,6 +1403,47 @@ module Sigfactory
 
     PICK_SIGNATURE: String
 
+    # The file of the rounds alone that declares the mark of the value that
+    # each CurrentAttributes reader gives (current_hidden).
+    CURRENT_SIGNATURE: String
+
+    # The whole name of a mark begins with this. A type that still names one
+    # after the rounds is written untyped (clear_current).
+    CURRENT_PREFIX: String
+
+    # The arms of a reader's type that are nil, not a value class.
+    CURRENT_NIL: Array[String]
+
+    # An arm that a mark can go with: one plain class.
+    CURRENT_CLASS: Regexp
+
+    # The hidden signature for the CurrentAttributes readers, and the
+    # reader rows marked with it, from the reader decisions
+    # (CurrentAttributes.decide). The mark is an interface that asks for
+    # nothing, beside the class of the value, so the rounds resolve a call on
+    # the value (User#books) to a type that holds no mark, while a direct
+    # read of the reader, whose type still names it, is written untyped
+    # (clear_current). It is no class below the value's: the checker takes an
+    # object of one for no Admin, where `Current.user.is_a?(Admin)` asks.
+    # @rbs readers: Array[Results::Decision]
+    # : (Array[Results::Decision]) -> [Array[Results::Decision], String]
+    def self.current_hidden: (Array[Results::Decision]) -> [ Array[Results::Decision], String ]
+
+    # A type with no mark of the rounds in it: a value read from one
+    # attribute and written to another is of its class.
+    # @rbs type: String
+    # : (String) -> String
+    def self.current_plain: (String) -> String
+
+    # The decisions with every method, variable, and parameter whose type
+    # still names a mark of the rounds written untyped: a reader of such
+    # an attribute, and a value read straight from one (`@u = Current.user`).
+    # A type that reached the value class through a call (`Current.user.books`)
+    # holds no mark and stays, which is the whole point of the rule.
+    # @rbs decisions: Results::Decisions
+    # : (Results::Decisions) -> Results::Decisions
+    def self.clear_current: (Results::Decisions) -> Results::Decisions
+
     # What says which calls raise on nil, nil where nothing does: only the
     # booted app says every method that nil has.
     # @rbs facts: Facts
@@ -1468,8 +1535,9 @@ module Sigfactory
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs iterators: Array[String] -- the ones no text of the app defines
     # @rbs macros: Hash[String, bool] -- the callback macros no text of the app defines
-    # : (Hash[String, String], Hash[String, Array[Needs::Method]], Facts, Declarations, Array[Outline::Namespace], Array[String], Hash[String, bool]) -> Hash[[String, Integer, String], SelfArguments::Passed?]
-    def passed_selves: (Hash[String, String], Hash[String, Array[Needs::Method]], Facts, Declarations, Array[Outline::Namespace], Array[String], Hash[String, bool]) -> Hash[[ String, Integer, String ], SelfArguments::Passed?]
+    # @rbs carried: Set[String]? -- the defs that may run on an object without their module, nil for any
+    # : (Hash[String, String], Hash[String, Array[Needs::Method]], Facts, Declarations, Array[Outline::Namespace], Array[String], Hash[String, bool], Set[String]?) -> Hash[[String, Integer, String], SelfArguments::Passed?]
+    def passed_selves: (Hash[String, String], Hash[String, Array[Needs::Method]], Facts, Declarations, Array[Outline::Namespace], Array[String], Hash[String, bool], Set[String]?) -> Hash[[ String, Integer, String ], SelfArguments::Passed?]
 
     # The signature files that stay when the rounds are over. A class of a
     # file that no check reads, or one of a library that only such files
@@ -1856,6 +1924,16 @@ module Sigfactory
     # @rbs &check: (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] -- what a check says with the signatures of the decisions, or the checker by itself (plain), with its hints too (hints)
     # : (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]]) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
     def settle: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[ String, String ]]) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
+
+    # The writes with each one in a block that Rails runs on the test told as
+    # that of an instance method (BlockSelf.test_writes), where the checker
+    # says that the block's call is Rails' own.
+    # @rbs assigned: Array[Results::Assignment]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs writes: Hash[String, Hash[Integer, BlockSelf::TestWrite]]
+    # @rbs places: Set[[String, Integer, String]]
+    # : (Array[Results::Assignment], Array[Parameters::Call], Hash[String, Hash[Integer, BlockSelf::TestWrite]], Set[[String, Integer, String]]) -> Array[Results::Assignment]
+    def on_tests: (Array[Results::Assignment], Array[Parameters::Call], Hash[String, Hash[Integer, BlockSelf::TestWrite]], Set[[ String, Integer, String ]]) -> Array[Results::Assignment]
 
     # The methods whose type gives a collection that the code may change with
     # no type of sigfactory's own in doubt: the ones a person's signature
