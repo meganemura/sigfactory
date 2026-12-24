@@ -62,8 +62,6 @@ module Sigfactory
     # : (Symbol) -> bool
     def self.rubys?: (Symbol) -> bool
 
-    @parents: Hash[String, Array[String?]]
-
     @looked_up: bool
 
     @unread: Array[String]
@@ -80,13 +78,22 @@ module Sigfactory
 
     @defined: Set[String]
 
-    @words: Array[String]?
+    # the names that quiet takes, and the wraps it has read
+    @quiet: Set[Prism::Node]
+
+    @quieted: Set[String]
+
+    @stands_in: bool
+
+    @parents: Hash[String, Array[String?]]
 
     @supers: Set[Symbol]
 
     @renamed: Set[String]
 
     @handed: Set[String]
+
+    @worded: Set[String]
 
     @spelled: Set[String]
 
@@ -315,6 +322,17 @@ module Sigfactory
     # run public methods alone, `send` and `method` among them.
     HIDDEN_CALLS: Array[Symbol]
 
+    # What a test says of an object it puts a stand-in on, the calls of RSpec
+    # that quiet takes for its own, and the ones by which a stand-in runs the
+    # method with other arguments.
+    TESTED: Array[Symbol]
+
+    STANDS: Array[String]
+
+    RECEIVES: Array[Symbol]
+
+    WRAPS: Array[Symbol]
+
     private
 
     # Whether only a call that a text of the app writes, or one of a library
@@ -372,6 +390,20 @@ module Sigfactory
     # one of its objects.
     # : (Prism::Node, Prism::Node?, String?, Symbol) -> void
     def read: (Prism::Node, Prism::Node?, String?, Symbol) -> void
+
+    # Notes a symbol that runs no private method that takes an argument. A key
+    # does not (`env[:request]`): a method that `[]` runs by the key gets no
+    # argument. Nor does the name of a method that `let` makes for its
+    # examples, nor one that a test puts a stand-in for, which is never run,
+    # or with what its caller passes: `expect(shop).to receive(:request)`.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> void
+    def quiet: (Prism::CallNode) -> void
+
+    # A call with the ones that its receiver is made of, the first last.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Array[Prism::CallNode]
+    def chain: (Prism::Node?) -> Array[Prism::CallNode]
 
     # The calls of a node that may run or show a private method that no text
     # names, each as the most arguments that it passes, nil for any number.

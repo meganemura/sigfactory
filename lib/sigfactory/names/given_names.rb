@@ -77,6 +77,7 @@ module Sigfactory
     # @rbs @apart: Array[[Set[String], Set[String], bool]]
     # @rbs @computes: bool
     # @rbs @spelled: Set[String]
+    # @rbs @worded: Set[String]
     # @rbs @handed: Set[String]
     # @rbs @renamed: Set[String]
     # @rbs @supers: Set[Symbol]
@@ -89,7 +90,9 @@ module Sigfactory
     # @rbs @blocks: Array[Symbol]
     # @rbs @method: Prism::DefNode?
     # @rbs @defined: Set[String]
-    # @rbs @words: Array[String]?
+    # @rbs @quiet: Set[Prism::Node] -- the names that quiet takes, and the wraps it has read
+    # @rbs @quieted: Set[String]
+    # @rbs @stands_in: bool
 
     # The class methods of the texts that call by a name a parameter holds,
     # each as `Box.load`: the ones whose callers in the libraries this class
@@ -297,6 +300,10 @@ module Sigfactory
       @above = Set.new
       @named = Set.new
       @spelled = Set.new
+      @worded = Set.new
+      @quiet = Set.new.compare_by_identity
+      @quieted = Set.new
+      @stands_in = false
       @handed = Set.new
       @renamed = Set.new
       @supers = Set.new
@@ -493,6 +500,14 @@ module Sigfactory
     # run public methods alone, `send` and `method` among them.
     HIDDEN_CALLS = %i[send __send__].freeze #: Array[Symbol]
 
+    # What a test says of an object it puts a stand-in on, the calls of RSpec
+    # that quiet takes for its own, and the ones by which a stand-in runs the
+    # method with other arguments.
+    TESTED = %i[expect allow expect_any_instance_of allow_any_instance_of].freeze #: Array[Symbol]
+    STANDS = [*TESTED, :let, :let!, :to, :not_to, :to_not].map(&:name).freeze #: Array[String]
+    RECEIVES = %i[receive have_received].freeze #: Array[Symbol]
+    WRAPS = %i[and_wrap_original wrap_original].freeze #: Array[Symbol]
+
     private
 
     # Whether only a call that a text of the app writes, or one of a library
@@ -503,9 +518,9 @@ module Sigfactory
     # name that it computes.
     #: (Prism::DefNode, Integer, bool, Set[Holder]?) -> bool
     def hidden?(method, index, blocks, assumed)
-      words = (@words ||= [@spelled, *@apart.map(&:first)].flat_map(&:to_a))
       word = /(?<![a-zA-Z0-9_])#{Regexp.escape(method.name.to_s)}(?![a-zA-Z0-9_])|\A\s*binding\s*\z|\.\s*binding\b|\bdef\s+(?:self\.)?private\b/n
-      return false if words.any? { _1.b.match?(word) } || @defined.include?("private")
+      return false if @worded.any? { _1.b.match?(word) } || @defined.include?("private")
+      return false if @quieted.include?(method.name.to_s) && (@stands_in || STANDS.any? { @defined.include?(_1) } || WRAPS.any? { @worded.include?(_1.name) })
 
       stands = assumed || settled(blocks)
       @open.none? { |passed, by| (passed.nil? || passed > index) && !(by && stands.include?(by)) }
@@ -625,9 +640,11 @@ module Sigfactory
         blocks = LibraryCalls::Held.block(node)
         @supers << node.name if GivenNames.super?(node)
         @defined << node.name.to_s
+        @stands_in ||= RECEIVES.include?(node.name) && !@parents.key?(host.to_s)
       when Prism::AliasMethodNode then node.new_name.then { @defined << _1.unescaped if _1.is_a?(Prism::SymbolNode) }
       when Prism::SymbolNode, Prism::StringNode
         @spelled << node.unescaped
+        (@quiet.include?(node) ? @quieted : @worded) << node.unescaped
       when Prism::SelfNode
         @handed << host if host && place != :instance && !kept?(node, parent)
       when Prism::ConstantReadNode, Prism::ConstantPathNode
@@ -640,6 +657,7 @@ module Sigfactory
       when Prism::CallNode
         (@calls[node.name] ||= []) << node
         partly(node)
+        quiet(node)
         # A macro may give a method any name that it is handed: one of a
         # library takes a symbol, and Ruby's take a string too.
         given = node.arguments&.arguments || []
@@ -667,6 +685,38 @@ module Sigfactory
       node.compact_child_nodes.each { read(_1, node, host, place) }
       @blocks, @method = before, around
     end
+
+    # Notes a symbol that runs no private method that takes an argument. A key
+    # does not (`env[:request]`): a method that `[]` runs by the key gets no
+    # argument. Nor does the name of a method that `let` makes for its
+    # examples, nor one that a test puts a stand-in for, which is never run,
+    # or with what its caller passes: `expect(shop).to receive(:request)`.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> void
+    def quiet(node)
+      given = node.arguments&.arguments || []
+      @stands_in ||= WRAPS.include?(node.name) && !@quiet.include?(node)
+      return unless given.size == 1
+
+      case node.name
+      when :[] then stated = node
+      when :let, :let! then stated = node if node.receiver.nil? && node.block.is_a?(Prism::BlockNode)
+      when :to, :not_to, :to_not
+        return unless (tested = node.receiver).is_a?(Prism::CallNode) && tested.receiver.nil? && TESTED.include?(tested.name)
+
+        calls = chain(given.first)
+        wraps = calls.select { WRAPS.include?(_1.name) }
+        @quiet.merge(wraps)
+        stated = calls.last if wraps.empty? && RECEIVES.include?(calls.last&.name)
+      end
+      name = stated.arguments&.arguments&.first if stated.is_a?(Prism::CallNode)
+      @quiet << name if name.is_a?(Prism::SymbolNode)
+    end
+
+    # A call with the ones that its receiver is made of, the first last.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> Array[Prism::CallNode]
+    def chain(node) = node.is_a?(Prism::CallNode) ? [node, *chain(node.receiver)] : []
 
     # The calls of a node that may run or show a private method that no text
     # names, each as the most arguments that it passes, nil for any number.

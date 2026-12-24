@@ -99,6 +99,19 @@ class GivenNamesTest < Minitest::Test
     end
   end
 
+  # A text that puts a stand-in where the method was, names a method of a
+  # test the same, or looks a key up runs no method with an argument.
+  def test_a_symbol_that_runs_nothing_with_an_argument
+    quiet = ["env[:refused]", "case env[:refused]&.context\nwhen 1 then 2\nend", "let(:refused) { double }", "allow(shelf).to receive(:refused) { raise Full }", "expect(shelf).not_to receive(:refused)", "expect(shelf).to have_received(:refused).with(:last, 1).twice",
+             "allow(shelf).to receive(:refused).and_return(1)\nexpect(shelf).to receive(:sizes).and_wrap_original { |one, *all| one.call(*all) }", "class Agent; def receive(events) = events; end\nallow(shelf).to receive(:refused)"]
+    quiet.each { |line| assert_equal ["shelf_test.rb"], held({ "shelf_test.rb" => SHELF }, { "more.rb" => line }).keys, line }
+    ["env[:refused, name]", "hand(:refused)", "let(:refused)", "let(:refused, name) { 1 }", "shelf.let(:refused) { 1 }", "expect(shelf).to receive(:refused).and_wrap_original { |one, *| one.call(side, 1) }",
+     "allow(shelf).to receive(:refused)\nstood = receive(:sizes)\nstood.and_wrap_original { |one, *| one.call(side, 1) }", "allow(shelf).to receive(:refused)\nstood.send(:and_wrap_original)", "receive(:refused)", "shelf.to receive(:refused)", "allow(shelf).to hand(:refused)",
+     "def receive(name) = shelf.send(name, side, 1)\nallow(shelf).to receive(:refused)", "module Kit; def receive(name) = 1; end\nallow(shelf).to receive(:refused)", "def allow(shelf) = Kit.new(shelf)\nallow(shelf).to receive(:refused)", "class Kit; def let(name) = 1; end\nlet(:refused) { 1 }"].each do |line|
+      assert_empty held({ "shelf_test.rb" => SHELF }, { "more.rb" => line }), line
+    end
+  end
+
   # Each send runs only what the callers of its method name, so none of the
   # two reaches the other method, and one that no caller settles reaches both.
   def test_sends_that_stand_on_each_other
