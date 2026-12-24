@@ -801,6 +801,11 @@ module Sigfactory
       wanted = scope(paths, project, facts) or return 2
       contracts = Signatures.assumed(facts, declared, sources, @workspace.contracts, written: written(project, facts, declared))
       contracts.each { |method, sentence| @out.puts(json ? JSON.generate({ method: method, assumed: sentence }) : "#{method}: #{sentence}") }
+      columns = facts.models.sum { _1.attributes.size }
+      unless columns.zero?
+        method = "#{count(columns, "column")} of the app's tables"
+        @out.puts(json ? JSON.generate({ method:, assumed: Signatures::COLUMNS_PREMISE }) : "#{method}: #{Signatures::COLUMNS_PREMISE}")
+      end
       named_sends(project, facts, declared, decisions, json:) if facts.infer_types
       callers = @workspace.typed_by_callers(facts, decisions)
       unless callers.empty?
