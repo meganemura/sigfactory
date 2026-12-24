@@ -98,6 +98,10 @@ module Sigfactory
     # : (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[String, String]]) -> Array[Note]
     def self.notes: (Hash[String, String], Array[Facts::Controller], Array[[ String, String, String ]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?writes: Array[Results::Assignment], ?truths: Set[[ String, Integer, Integer, String ]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[ String, String ]]) -> Array[Note]
 
+    # The errors of Active Record that only a store of a record raises, so
+    # the call that builds one never does.
+    STORE_ERRORS: Set[String]
+
     # The calls that take the names of before callbacks, or take one away.
     CALLBACKS: Array[Symbol]
 
@@ -496,6 +500,16 @@ module Sigfactory
       # A read of the variable: one that only tests it needs no value.
       # : (Prism::InstanceVariableReadNode, state) -> void
       def read: (Prism::InstanceVariableReadNode, state) -> void
+
+      # Whether a rescue finds the object that the first statement builds:
+      # `@book = Book.new(...)` stores nothing, so an error that only a
+      # store raises comes from a statement after it.
+      # : (Prism::BeginNode) -> bool
+      def made?: (Prism::BeginNode) -> bool
+
+      # Whether each clause names errors that only a store raises.
+      # : (Prism::RescueNode?) -> bool
+      def stores_only?: (Prism::RescueNode?) -> bool
 
       # : (Prism::RescueNode?, state) -> state
       def rescues: (Prism::RescueNode?, state) -> state

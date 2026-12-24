@@ -124,6 +124,10 @@ module Sigfactory
       end
     end
 
+    # The errors of Active Record that only a store of a record raises, so
+    # the call that builds one never does.
+    STORE_ERRORS = %w[RecordNotUnique RecordInvalid RecordNotSaved RecordNotDestroyed StaleObjectError].map { "ActiveRecord::#{_1}" }.to_set.freeze #: Set[String]
+
     # The calls that take the names of before callbacks, or take one away.
     CALLBACKS = %i[before_action prepend_before_action append_before_action skip_before_action].freeze #: Array[Symbol]
 
@@ -1034,7 +1038,7 @@ module Sigfactory
         when Prism::ParenthesesNode then step(node.body, state)
         when Prism::BeginNode
           body = step(node.else_clause, step(node.statements, state))
-          rescued = rescues(node.rescue_clause, state == true && !writes?(node))
+          rescued = rescues(node.rescue_clause, (state == true && !writes?(node)) || made?(node))
           ensured = maybe(node.ensure_clause&.statements, state)
           ensured == :gone ? :gone : meet(body, rescued)
         when Prism::RescueModifierNode then meet(step(node.expression, state), step(node.rescue_expression, false))
@@ -1084,6 +1088,31 @@ module Sigfactory
 
         @needed += 1
         @bare << node.location unless state == true
+      end
+
+      # Whether a rescue finds the object that the first statement builds:
+      # `@book = Book.new(...)` stores nothing, so an error that only a
+      # store raises comes from a statement after it.
+      #: (Prism::BeginNode) -> bool
+      def made?(node)
+        body = node.statements&.body || []
+        first = body.first
+        return false unless first.is_a?(Prism::InstanceVariableWriteNode) && first.name == @name
+
+        value = first.value
+        return false unless value.is_a?(Prism::CallNode) && value.name == :new && value.block.nil?
+        return false unless value.receiver.is_a?(Prism::ConstantReadNode) || value.receiver.is_a?(Prism::ConstantPathNode)
+        return false unless @walk.holds?(@path, first.location.start_line) && body.drop(1).none? { writes?(_1) }
+
+        stores_only?(node.rescue_clause)
+      end
+
+      # Whether each clause names errors that only a store raises.
+      #: (Prism::RescueNode?) -> bool
+      def stores_only?(clause)
+        return true unless clause
+
+        clause.exceptions.any? && clause.exceptions.all? { STORE_ERRORS.include?(_1.slice.delete_prefix("::")) } && stores_only?(clause.subsequent)
       end
 
       #: (Prism::RescueNode?, state) -> state

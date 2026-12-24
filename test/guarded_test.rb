@@ -221,6 +221,32 @@ class GuardedTest < Minitest::Test
     assert_equal ["refuse_heavy"], chained(others: { "config/initializers/a.rb" => "ParcelsController.skip_before_action :refuse_heavy" })
   end
 
+  # `create` builds the object first, so an error of the store finds it.
+  def test_a_rescue_of_a_store_finds_the_object_built_first
+    text = <<~RUBY
+      class ParcelsController < ApplicationController
+        def create
+          @parcel = Parcel.new(parcel_params)
+          @parcel.save
+        rescue ActiveRecord::RecordNotUnique
+          @parcel.errors
+        end
+
+        def parcel_params = params
+      end
+    RUBY
+    lines = ->(source) { Sigfactory::Guarded.notes({ "parcels.rb" => source }, [], VARIABLES.take(1), written: Set[["parcels.rb", 3, "@parcel"]]).map(&:line) }
+    assert_equal [2], lines.(text)
+    # Another error may come from the statement that builds it.
+    ["rescue ActiveRecord::RecordNotUnique, KeyError", "rescue ActiveRecord::RecordNotFound", "rescue"].each do |line|
+      assert_empty lines.(text.sub(/rescue .*/, line)), line
+    end
+    assert_empty lines.(text.sub("Parcel.new(parcel_params)", "Parcel.create!(parcel_params)"))
+    assert_empty lines.(text.sub("Parcel.new(parcel_params)", "Parcel.new { it.save! }"))
+    assert_empty lines.(text.sub("@parcel.save\n", "@parcel.save\n    @parcel = nil\n"))
+    assert_empty lines.(text.sub("@parcel = Parcel", "flash; @parcel = Parcel"))
+  end
+
   # A block callback that ran before the guard cannot take its value away:
   # `allow_browser`, in the ApplicationController of a new application, adds
   # one. One that runs only for the action, after the guard, can.
