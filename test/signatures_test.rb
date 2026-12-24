@@ -228,6 +228,17 @@ class SignaturesTest < Minitest::Test
     assert_includes order, "def merge: (::Sigfactory::Unextended other) -> ::Order::ActiveRecord_Relation"
   end
 
+  def test_merge_stays_untyped_where_an_association_may_do_more_than_add_names
+    written = lambda do |extended|
+      models = Shop.facts.models.map do |model|
+        model.with(associations: model.associations.map { _1.collection && _1.model == "Comment" ? _1.with(extensions: ["OrderListing"], extended: extended) : _1 })
+      end
+      Sigfactory::Signatures.of(Shop.facts.with(models: models), Shop.declarations, Shop.outlines).fetch("comment.rbs")
+    end
+    assert_includes written.(false), "include ::Sigfactory::Unextended"
+    refute_includes written.(true), "include ::Sigfactory::Unextended"
+  end
+
   def test_the_committed_signatures_are_what_the_facts_give
     Shop.ruby!(self)
     committed = Dir.glob("**/*.rbs", base: File.join(Shop::DIR, "sig/sigfactory")).sort.to_h do |path|
