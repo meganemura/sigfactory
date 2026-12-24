@@ -103,6 +103,8 @@ module Sigfactory
     # whether some collection may hand a block several values
     @several: bool
 
+    @idle: Set[Prism::Node]?
+
     # whether the block asked about takes one value
     @alone: bool
 
@@ -110,6 +112,17 @@ module Sigfactory
     # another by name.
     # : (Array[[String, Prism::Node]]) { (String) -> bool } -> void
     def initialize: (Array[[ String, Prism::Node ]]) { (String) -> bool } -> void
+
+    # The calls that run code with no argument: an instruction sequence's
+    # eval, and what runs a template.
+    BARE: Array[Symbol]
+
+    # The block arguments that name a method which defines others or runs one
+    # by name, in a call that hands its block one value: `requests.map(&:method)`
+    # asks each request for its `method` with no argument, where Ruby's own
+    # raises.
+    # : () -> Set[Prism::Node]
+    def idle: () -> Set[Prism::Node]
 
     # Each place, with its path.
     # : () -> Array[[String, Prism::Node]]
@@ -138,6 +151,11 @@ module Sigfactory
     # of the texts hands on is asked in several?.
     # : (Prism::CallNode?) -> bool
     def alone?: (Prism::CallNode?) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs value: Prism::SymbolNode
+    # : (Prism::Node, Prism::SymbolNode) -> bool
+    def idle?: (Prism::Node, Prism::SymbolNode) -> bool
 
     # The text that a name put together starts with, and the one it ends with.
     # : (Prism::Node?) -> [String, String]

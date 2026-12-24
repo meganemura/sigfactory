@@ -32,6 +32,16 @@ class RequestKeysTest < Minitest::Test
     end
   end
 
+  # Most apps read the request in a template, which gives a controller nothing.
+  def test_a_template_that_reads_the_params
+    { "a.html.erb" => "<% if params[:q].present? %>\n  <p><%= params[:q] %></p>\n<% end %>", "a.html.slim" => "p = params[:q]\n- if params[:page]\n  a href=\"x\" more", "a.md" => "Send `params` along." }.each do |path, text|
+      assert_equal ["params[:include]"], reads(READ, text, path), text
+    end
+    { "a.html.erb" => "<% controller.class_eval { def params = HOW } %>", "a.html.slim" => "- controller.define_singleton_method(:params) { HOW }\n  a href=\"x\" more <", "b.html.slim" => "- controller.class.attr_reader :size,\n  :params\n<a" }.each do |path, text|
+      assert_empty reads(READ, text, path), text
+    end
+  end
+
   def test_the_other_reads_open_their_text
     open = ->(text) { Sigfactory::Renamed.new({ "a.rb" => text }).plain({ "a.rb" => text }).fetch("a.rb") != text }
     refute open.(READ)
@@ -40,5 +50,5 @@ class RequestKeysTest < Minitest::Test
 
   private
 
-  def reads(text, other = "") = Sigfactory::RequestKeys.new({ "a.rb" => text, "b.rb" => other }).reads(Prism.parse(text).value).map(&:slice)
+  def reads(text, other = "", at = "b.rb") = Sigfactory::RequestKeys.new({ "a.rb" => text, at => other }).reads(Prism.parse(text).value).map(&:slice)
 end

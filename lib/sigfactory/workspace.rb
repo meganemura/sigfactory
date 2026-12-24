@@ -66,6 +66,7 @@ require_relative "closed_world"
 require_relative "controller_tests"
 require_relative "redefined"
 require_relative "inline_templates"
+require_relative "names/carried_macros"
 require_relative "names/renamed"
 require_relative "names/tool_files"
 require_relative "literal_constants"
@@ -3726,7 +3727,7 @@ module Sigfactory
       compiled = (facts.templates || []).filter_map { |page| [page.path, page.code] if page.code && page.handler != "erb" }.to_h #: Hash[String, String]
       # The strings that a class ran as code are in no file (StringBodies).
       every = unseen.merge(ruby, templates, rest, compiled)
-      kept, = UnsharedObjects.new(every, spelled, writer.hidden_methods, writer.stood_on, answered: facts.class_answers&.to_set, mixed: writer.own_lineages, settled:).of(writer.kept_families)
+      kept, = UnsharedObjects.new(every, spelled, writer.hidden_methods, writer.stood_on, answered: facts.class_answers&.to_set, mixed: writer.own_lineages, settled:, carried: CarriedMacros.any?(every)).of(writer.kept_families)
       kept.flat_map do |family, found|
         family.names.flat_map { |name| (found.objects ? [true, false] : [true]).map { |own| [["::#{name}", own], found] } }
       end.to_h
@@ -5040,7 +5041,8 @@ module Sigfactory
       every, unread = framed(texts, apart, facts)
       by_name = binding_writer(every, unread, facts)
       seen_sends = sends_seen(every.merge(unseen), by_name, outside)
-      names = Parameters.held_by_anyone(Parameters.settled(names, seen_sends), held_unseen)
+      carried = CarriedMacros.any?(every.merge(unseen))
+      names = Parameters.held_by_anyone(Parameters.settled(names, seen_sends), carried ? ->(_) { true } : held_unseen)
       page_names = page_names.flat_map { |name| seen_sends.names.key?([name.path, name.line]) && %w[dynamic public].include?(name.how) ? page_names.take(0) : [name] }
       all = every.merge(unseen)
       renamed = Elsewhere.renamed(all)

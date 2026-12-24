@@ -3,6 +3,7 @@
 
 require "prism"
 require_relative "asked_methods"
+require_relative "block_symbols"
 require_relative "../closed_world"
 require_relative "computed_names"
 require_relative "folds"
@@ -75,6 +76,9 @@ module Sigfactory
     # The calls that ask about a name and run nothing by it.
     ASKS = %i[== != === eql? equal? include? member? key? has_key? respond_to? method_defined? instance_methods].freeze #: Array[Symbol]
 
+    # A block argument of one of the names.
+    BLOCKED = /&\s*:["']?(?:#{WATCHED.join("|")})\b/ #: Regexp
+
     # Any text that may hand a name to a call that runs it.
     HANDS = /:["']?(?:#{WATCHED.join("|")})\b|\b(?:#{RUNS.join("|")})\b|\btry!?[\s(]+["']/ #: Regexp
 
@@ -88,6 +92,7 @@ module Sigfactory
     # @rbs @asked: AskedMethods
     # @rbs @keys: RequestKeys
     # @rbs @bodies: StringBodies
+    # @rbs @idle: Set[Prism::Node]
 
     # evaluations is what the booted app says of the strings (Facts).
     # @rbs texts: Hash[String, String]
@@ -113,7 +118,8 @@ module Sigfactory
           read(path, Prism.parse(text).value) if text.match?(HINT) && gives?(text)
         end
       end
-      texts.each { |path, text| handed(path, Prism.parse(text).value) if text.valid_encoding? && text.match?(HANDS) }
+      @idle, trees = idle(texts)
+      texts.each { |path, text| handed(path, trees[path] || Prism.parse(text).value) if text.valid_encoding? && text.match?(HANDS) }
     end
 
     # The texts with Ruby's names in place of the app's. The same object
@@ -135,6 +141,17 @@ module Sigfactory
     def called(calls) = @lists.called(calls)
 
     private
+
+    # The block arguments that name one of Ruby's methods and run nothing
+    # (BlockSymbols), with the trees they stand in.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> [Set[Prism::Node], Hash[String, Prism::Node]]
+    def idle(texts)
+      return [Set.new, {}] if texts.none? { |_, text| text.valid_encoding? && text.match?(BLOCKED) }
+
+      trees = texts.filter_map { |path, text| [path, Prism.parse(text).value] if text.valid_encoding? } #: Array[[String, Prism::Node]]
+      [BlockSymbols.new(trees) { WATCHED.include?(Literal.symbol(_1)) }.idle, trees.to_h]
+    end
 
     # The texts with each of Ruby's names written out.
     # @rbs texts: Hash[String, String]
@@ -368,13 +385,18 @@ module Sigfactory
         # The readers know a send of a mixer's name, and none by a try.
         return true if sent && ClosedWorld::TRIES.include?(name) && ClosedWorld::MIXERS.include?(sent)
 
+        # `Shelf.send(loud ? :include : :extend, Loud)` picks one. A name in
+        # parentheses is one that this class has written out.
+        alone = first.body.body.first if first.is_a?(Prism::ParenthesesNode) && first.body.is_a?(Prism::StatementsNode) && first.body.body.one?
+        return true if first && sent.nil? && !(alone && literal(alone)) && spelled(first).any? { ClosedWorld::MIXERS.include?(_1) }
+
         name = sent if sent
         arguments = arguments.drop(1)
       end
       if block.is_a?(Prism::BlockArgumentNode)
         value = block.expression
         given = value && literal(value)
-        return true if given ? WATCHED.include?(given) : PAIRED.include?(name) && !callables.callable?(value, within)
+        return true if given ? WATCHED.include?(given) && !@idle.include?(block) : PAIRED.include?(name) && !callables.callable?(value, within)
       end
       return true if Folds::NAMES.include?(name) && Folds.names(arguments, block).any? { |each| (given = literal(each)).nil? || WATCHED.include?(given) }
 

@@ -54,6 +54,15 @@ module Sigfactory
     # The calls that take the name of a library.
     LOADERS: Array[Symbol]
 
+    # The names of the routes that a block draws: `resources :delegate`.
+    # @rbs block: Prism::Node?
+    # @rbs &named: (Prism::Node) -> void
+    # : (Prism::Node?) { (Prism::Node) -> void } -> void
+    def self.routed: (Prism::Node?) { (Prism::Node) -> void } -> void
+
+    # The calls that draw a route.
+    ROUTED: Array[Symbol]
+
     # The calls that give a callable, where no text defines one of the name.
     CALLABLES: Array[Symbol]
 

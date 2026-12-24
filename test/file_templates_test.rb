@@ -18,6 +18,7 @@ class FileTemplatesTest < Minitest::Test
     "ERB.new(File.read(\"config/shop.yml\")).result", "::ERB.new(::File.read(\"./config/shop.yml\")).result", "ERB.new(IO.read(\"config/shop.yml\"), trim_mode: \"-\").result",
     "ERB.new(Rails.root.join(\"config/shop.yml\").read).result", "ERB.new(File.read(Rails.root.join(\"config\", \"shop.yml\"), encoding: \"UTF-8\")).result",
     "erb = ERB.new(File.read(\"config/shop.yml\")); erb.result", "path = \"config/shop.yml\"; ERB.new(File.read(path)).result", "text = File.read(\"config/shop.yml\"); ERB.new(text).result",
+    "path = \"config/shop.yml\"; ERB.new(File.read(path)).result if File.exist?(path)", "path = Rails.root.join(\"config/shop.yml\"); ERB.new(path.read).result", "ERB.new(File.read(\"config/env/../shop.yml\")).result",
     "ERB.new(LABEL.read).result(binding)", "ERB.new(LABEL.read).result_with_hash(title: name)", "ERB.new(File.read(\"config/other.yml\")).result", "ERB.new(File.read(\"app/views/total.erb\")).result",
     "YAML.safe_load(ERB.new(Rails.root.join(\"config/shop.yml\").read).result, aliases: true)"
   ].freeze
@@ -26,6 +27,8 @@ class FileTemplatesTest < Minitest::Test
   LOUD = [
     "ERB.new(text).result", "ERB.new(File.read(path)).result", "ERB.new(File.read(\"config/\#{name}.yml\")).result", "ERB.new(File.read(\"/etc/shop.yml\")).result",
     "ERB.new(File.read(\"../shop.yml\")).result", "ERB.new(File.read(\"lib/shop.txt\")).result", "ERB.new(File.read(\"tmp/shop.yml\")).result", "ERB.new(params[:label]).result",
+    "path = \"config/shop.yml\"; path << \".erb\"; ERB.new(File.read(path)).result", "path = \"config/shop.yml\"; path.replace(name) if name; ERB.new(File.read(path)).result", "path = \"config/shop.yml\"; keep(path); ERB.new(File.read(path)).result",
+    "text = File.read(\"config/shop.yml\"); text.gsub!(\"a\", name); ERB.new(text).result", "text = File.read(\"config/shop.yml\"); all << text; ERB.new(text).result", "ERB.new(File.read(\"config/../tmp/shop.yml\")).result", "ERB.new(File.read(\"config/../../shop.yml\")).result",
     "ERB.new(File.read(\"config/shop.yml\").sub(\"a\", name)).result", "ERB.new(File.read(\"config/shop.yml\") + text).result", "path = \"config/shop.yml\"; path = name; ERB.new(File.read(path)).result",
     "erb = ERB.new(File.read(\"config/shop.yml\")); erb.src << name; erb.result", "erb = ERB.new(File.read(\"config/shop.yml\")); keep(erb); erb.result", "erb = ERB.new(name); erb.result",
     "ERB.new(File.read(\"config/shop.yml\"), trim_mode: \"%\").result", "ERB.new(File.read(\"config/shop.yml\"), **options).result", "ERB.new(File.read(\"app/views/total.erb\")).result(binding)",

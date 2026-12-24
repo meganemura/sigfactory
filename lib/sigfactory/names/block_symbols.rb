@@ -90,6 +90,7 @@ module Sigfactory
     # @rbs @given: Hash[Prism::Node, Prism::CallNode] -- the call that each block argument stands in
     # @rbs @taken: Set[Prism::Node] -- the enumerators that a call with a block of its own takes at once
     # @rbs @several: bool -- whether some collection may hand a block several values
+    # @rbs @idle: Set[Prism::Node]?
     # @rbs @alone: bool -- whether the block asked about takes one value
 
     # Runs says of a name whether the method of it defines methods or runs
@@ -117,13 +118,24 @@ module Sigfactory
       trees.each { |path, tree| index(path, tree) }
     end
 
+    # The calls that run code with no argument: an instruction sequence's
+    # eval, and what runs a template.
+    BARE = %i[eval load result run result_with_hash def_method def_class def_module].freeze #: Array[Symbol]
+
+    # The block arguments that name a method which defines others or runs one
+    # by name, in a call that hands its block one value: `requests.map(&:method)`
+    # asks each request for its `method` with no argument, where Ruby's own
+    # raises.
+    #: () -> Set[Prism::Node]
+    def idle = @idle ||= @found.filter_map { |_, node, _, value| node if value.is_a?(Prism::SymbolNode) && idle?(node, value) }.to_set.compare_by_identity
+
     # Each place, with its path.
     #: () -> Array[[String, Prism::Node]]
     def places
       passed = probes
       @found.filter_map do |path, node, within, value|
         @alone = alone?(@given[node])
-        [path, node] unless value && (passed.include?(node) || settled?(value, within, Set.new))
+        [path, node] unless value && (passed.include?(node) || idle.include?(node) || settled?(value, within, Set.new))
       end
     end
 
@@ -221,6 +233,14 @@ module Sigfactory
     # of the texts hands on is asked in several?.
     #: (Prism::CallNode?) -> bool
     def alone?(call) = !call.nil? && ALONE.include?(call.name) && !@several && (call.name == :each || !@defs.key?(call.name))
+
+    # @rbs node: Prism::Node
+    # @rbs value: Prism::SymbolNode
+    #: (Prism::Node, Prism::SymbolNode) -> bool
+    def idle?(node, value)
+      name = Literal.symbol(value.unescaped)
+      node.is_a?(Prism::BlockArgumentNode) && !BARE.include?(name) && !@defs.key?(name) && alone?(@given[node])
+    end
 
     # The text that a name put together starts with, and the one it ends with.
     #: (Prism::Node?) -> [String, String]

@@ -35,6 +35,11 @@ module Sigfactory
                define_method define_singleton_method alias_method delegate def_delegator def_delegators def_instance_delegator def_instance_delegators instance_delegate alias_attribute attribute
                memoize send public_send __send__ class_eval module_eval instance_eval eval].to_set.freeze #: Set[Symbol]
 
+    # The same in a text that no one parses, such as a template of Slim, whose
+    # lines read `params` far more often than they define it. A list of names
+    # may go on after a comma.
+    WRITTEN = /\bdef\s+[\w.:]*\bparams\b|\b(?:alias|#{MAKES.map(&:to_s).join("|")})\b(?:[^\n]|,\s*\n)*\bparams\b|\bclass\s+\w*Controller\b/ #: Regexp
+
     # The calls whose block is the body of an example group, a class that no
     # controller comes from.
     GROUPS = %i[describe context feature shared_examples shared_examples_for shared_context].freeze #: Array[Symbol]
@@ -85,19 +90,20 @@ module Sigfactory
     #: () -> bool
     def own?
       own = @own
-      own = @own = @texts.each_value.any? { |text| !text.valid_encoding? || text.match?(OTHER) || (text.match?(/#{WORD}|#{CONTROLLER.source.delete_suffix("\\z")}\b/) && gives?(text)) } if own.nil?
+      own = @own = @texts.any? { |path, text| !text.valid_encoding? || text.match?(OTHER) || (text.match?(/#{WORD}|#{CONTROLLER.source.delete_suffix("\\z")}\b/) && gives?(path, text)) } if own.nil?
       own
     end
 
     # A class that is no controller, and that none comes from, has a `params`
     # of its own (apart).
+    # @rbs path: String
     # @rbs text: String
-    #: (String) -> bool
-    def gives?(text)
-      result = Prism.parse(text)
-      return text.match?(WORD) unless result.success?
+    #: (String, String) -> bool
+    def gives?(path, text)
+      trees = Elsewhere.trees(path, text)
+      return text.match?(WRITTEN) if trees.empty?
 
-      nodes = [[result.value, false]] #: Array[[Prism::Node, bool]]
+      nodes = trees.map { [_1, false] } #: Array[[Prism::Node, bool]]
       nodes.each do |node, apart|
         case node
         when Prism::ClassNode
@@ -131,3 +137,7 @@ module Sigfactory
     end
   end
 end
+
+# Below, since each of them reads the ones above it.
+require_relative "../closed_world"
+require_relative "elsewhere"

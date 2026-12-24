@@ -32,6 +32,11 @@ module Sigfactory
     # string.
     MAKES: Set[Symbol]
 
+    # The same in a text that no one parses, such as a template of Slim, whose
+    # lines read `params` far more often than they define it. A list of names
+    # may go on after a comma.
+    WRITTEN: Regexp
+
     # The calls whose block is the body of an example group, a class that no
     # controller comes from.
     GROUPS: Array[Symbol]
@@ -65,9 +70,10 @@ module Sigfactory
 
     # A class that is no controller, and that none comes from, has a `params`
     # of its own (apart).
+    # @rbs path: String
     # @rbs text: String
-    # : (String) -> bool
-    def gives?: (String) -> bool
+    # : (String, String) -> bool
+    def gives?: (String, String) -> bool
 
     # Whether a value holds the name, or code that does.
     # @rbs node: Prism::Node?

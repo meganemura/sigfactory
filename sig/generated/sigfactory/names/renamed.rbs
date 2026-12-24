@@ -61,10 +61,15 @@ module Sigfactory
     # The calls that ask about a name and run nothing by it.
     ASKS: Array[Symbol]
 
+    # A block argument of one of the names.
+    BLOCKED: Regexp
+
     # Any text that may hand a name to a call that runs it.
     HANDS: Regexp
 
     ANY_MIXIN: String
+
+    @idle: Set[Prism::Node]
 
     @bodies: StringBodies
 
@@ -103,6 +108,12 @@ module Sigfactory
     def called: (Array[Parameters::Call]) -> Array[Parameters::Call]
 
     private
+
+    # The block arguments that name one of Ruby's methods and run nothing
+    # (BlockSymbols), with the trees they stand in.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> [Set[Prism::Node], Hash[String, Prism::Node]]
+    def idle: (Hash[String, String]) -> [ Set[Prism::Node], Hash[String, Prism::Node] ]
 
     # The texts with each of Ruby's names written out.
     # @rbs texts: Hash[String, String]

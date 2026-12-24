@@ -43,6 +43,13 @@ class BlockSymbolsTest < Minitest::Test
     assert_equal 0, places("#{body}attr_accessor :run\nk.public_send(\"set_\#{a}\", 1)")
   end
 
+  # `method`, `send`, and the like raise with no argument.
+  def test_a_name_that_needs_an_argument_and_gets_none
+    assert_equal 0, places("requests.map(&:define_method).uniq\nboxes.each(&:define_method)\nlist.sort_by(&:send)")
+    { "two values" => "pairs.each_with_index.map(&:define_method)\npairs.each_with_object([], &:define_method)", "a def of the name" => "class Box\n  def define_method = self.class\nend\nboxes.map(&:define_method)",
+      "a map of its own" => "class Rows\n  def map = yield(Box, :x)\nend\nrows.map(&:define_method)", "a call that runs with none" => "codes.map(&:eval)", "a method object" => "list.public_send(:map, &:define_method)" }.each { |why, text| assert_operator places(text), :>, 0, why }
+  end
+
   def test_a_block_run_on_one_value_defines_nothing
     assert_equal 0, places("k.instance_eval(&name)\nk.instance_exec(1, &name)")
     assert_equal 1, places("k.instance_exec(1, 2, &name)")
@@ -92,6 +99,6 @@ class BlockSymbolsTest < Minitest::Test
   private
 
   def places(text)
-    Sigfactory::BlockSymbols.new([["a.rb", Prism.parse(text).value]]) { _1 == "define_method" }.places.size
+    Sigfactory::BlockSymbols.new([["a.rb", Prism.parse(text).value]]) { %w[define_method eval].include?(_1) }.places.size
   end
 end

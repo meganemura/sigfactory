@@ -27,6 +27,8 @@ module Sigfactory
     # The calls that a name may be given to and leave its method as it is.
     HARMLESS: Array[Symbol]
 
+    SENDS: Array[Symbol]
+
     # A call of load, with the class around it by its full name, the names
     # of the superclass that the class statement writes, and the side its def
     # is on.
@@ -49,13 +51,15 @@ module Sigfactory
     # : (Array[Prism::Node]) -> void
     def initialize: (Array[Prism::Node]) -> void
 
-    @places: Array[Place]
+    @named: Hash[Prism::ClassNode, String]
 
-    @classes: Hash[String, Array[Prism::ClassNode]]
+    @removed: bool
 
     @said: Set[Prism::Node]
 
-    @removed: bool
+    @classes: Hash[String, Array[Prism::ClassNode]]
+
+    @places: Array[Place]
 
     # The calls that reach a def of the app.
     # : () -> Set[Prism::Node]
@@ -67,8 +71,9 @@ module Sigfactory
     # @rbs body: Prism::ClassNode? -- the class statement around it, nil where self is unknown
     # @rbs side: bool? -- whether the def around it is on the class itself, nil outside one
     # @rbs own: bool? -- whether the node is in `class << self` of the class
-    # : (Prism::Node, Prism::ClassNode?, bool?, bool?) -> void
-    def read: (Prism::Node, Prism::ClassNode?, bool?, bool?) -> void
+    # @rbs around: String -- the name of the class or module around it, with `::` at its end
+    # : (Prism::Node, Prism::ClassNode?, bool?, bool?, String) -> void
+    def read: (Prism::Node, Prism::ClassNode?, bool?, bool?, String) -> void
 
     # Whether the class, or one above it, defines the name for the side.
     # @rbs body: Prism::ClassNode
@@ -76,6 +81,15 @@ module Sigfactory
     # @rbs seen: Array[String]
     # : (Prism::ClassNode, bool, ?Array[String]) -> bool
     def answers?: (Prism::ClassNode, bool, ?Array[String]) -> bool
+
+    # Whether one of the candidates is what the name gives in the body's
+    # nesting: `Base` in Shop is Shop::Base, and `ActiveRecord::Base` is no
+    # class of the texts.
+    # @rbs body: Prism::ClassNode
+    # @rbs written: String
+    # @rbs candidates: Array[Prism::ClassNode]
+    # : (Prism::ClassNode, String, Array[Prism::ClassNode]) -> bool
+    def held?: (Prism::ClassNode, String, Array[Prism::ClassNode]) -> bool
 
     # Whether a class body has a def of the name that calls no super, as a
     # statement of its own or handed to a call that says who may call it.

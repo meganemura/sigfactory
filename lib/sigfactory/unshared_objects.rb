@@ -369,6 +369,7 @@ module Sigfactory
     # @rbs @sources: Hash[String, Array[Source]]
     # @rbs @unparsed: Hash[String, String]
     # @rbs @spelled: Set[String]
+    # @rbs @carried: bool
     # @rbs @hidden: Set[[String, String]]
     # @rbs @above: Set[String]
     # @rbs @enumerators: Symbol?
@@ -407,8 +408,10 @@ module Sigfactory
     # @rbs answered: Set[String]?
     # @rbs mixed: Hash[String, Set[String]]
     # @rbs settled: Hash[[String, Integer], Array[String]]
-    #: (Hash[String, String], Set[String], Set[[String, String]], Set[String], ?answered: Set[String]?, ?mixed: Hash[String, Set[String]], ?settled: Hash[[String, Integer], Array[String]]) -> void
-    def initialize(texts, spelled, hidden, above, answered: nil, mixed: {}, settled: {})
+    # @rbs carried: bool -- whether a text may run a macro on a class that nothing shows to have it (CarriedMacros)
+    #: (Hash[String, String], Set[String], Set[[String, String]], Set[String], ?answered: Set[String]?, ?mixed: Hash[String, Set[String]], ?settled: Hash[[String, Integer], Array[String]], ?carried: bool) -> void
+    def initialize(texts, spelled, hidden, above, answered: nil, mixed: {}, settled: {}, carried: false)
+      @carried = carried
       @mixed = mixed
       @settled = settled
       @answered = answered && (answered | STRUCTS)
@@ -1289,7 +1292,7 @@ module Sigfactory
         when Prism::ClassNode then return !EVERYONE.include?(source.name_of(up)) && !@family.names.include?(source.name_of(up))
         when Prism::ModuleNode
           name = source.name_of(up)
-          return !EVERYONE.include?(name) && !@family.names.include?(name) && !mixes?(name) && (made.nil? || !mixes?("#{name}::ClassMethods"))
+          return !EVERYONE.include?(name) && !@family.names.include?(name) && !mixes?(name) && (made.nil? || !(@carried || mixes?("#{name}::ClassMethods")))
         when Prism::BlockNode
           run = source.parent(up)
           return false unless run.is_a?(Prism::CallNode)

@@ -1,0 +1,41 @@
+# Generated from lib/sigfactory/names/carried_macros.rb with RBS::Inline
+
+module Sigfactory
+  # Whether some text may run a macro of a module on a class that no text and
+  # no booted app shows to have it:
+  #
+  #     Shelf.method(:priced).unbind.bind_call(Crate, name)
+  #     Crate.class_eval("include Priced; priced :total")
+  #
+  # A send in the methods that a macro makes counts for the classes that have
+  # the macro (Parameters, UnsharedObjects). With such a text it counts for
+  # every class.
+  #
+  # It is pure: texts in, an answer out. It knows Prism and nothing of Steep or
+  # files.
+  module CarriedMacros
+    BINDS: Set[Symbol]
+
+    HINT: Regexp
+
+    # What gives an object the methods of a module, in a string of code.
+    MIXES: Regexp
+
+    # Every text of the app counts, checked or not.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> bool
+    def self.any?: (Hash[String, String]) -> bool
+
+    # Whether a tree binds a method object to another one, or names a method
+    # that does, or runs a string that holds a mixin.
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.in_tree?: (Prism::Node) -> bool
+
+    # Whether a bind is one of another object, such as a socket's, which takes
+    # a text or a number. Neither of those is a class.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def self.apart?: (Prism::CallNode) -> bool
+  end
+end

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require "pathname"
 require "prism"
 require "set"
 require_relative "app_paths"
@@ -171,7 +172,7 @@ module Sigfactory
     # @rbs program: Prism::Node
     #: (Prism::Node?, Prism::Node, String, Prism::Node) -> Array[String]?
     def files_of(node, scope, path, program)
-      node = written(node.name, scope) if node.is_a?(Prism::LocalVariableReadNode)
+      node = kept(node.name, scope) if node.is_a?(Prism::LocalVariableReadNode)
       file(node, scope, path, program) if node.is_a?(Prism::CallNode)
     end
 
@@ -217,13 +218,13 @@ module Sigfactory
     # @rbs program: Prism::Node
     #: (Prism::Node?, Prism::Node, String, Prism::Node) -> Array[String]?
     def placed(value, scope, path, program)
-      value = written(value.name, scope) if value.is_a?(Prism::LocalVariableReadNode)
+      value = kept(value.name, scope) if value.is_a?(Prism::LocalVariableReadNode)
       # The locals around a constant's value stand in another text.
       away = value.is_a?(Prism::ConstantReadNode)
       path, value = constant(value.name) || [path, nil] if value.is_a?(Prism::ConstantReadNode)
-      paths = AppPaths.new(path, program, linked: true, own: ->(name) { own?(name) }, locals: ->(name) { away ? [] : [written(name, scope)].compact }, gems: ->(name) { gem_folder(name) })
+      paths = AppPaths.new(path, program, linked: true, own: ->(name) { own?(name) }, locals: ->(name) { away ? [] : [kept(name, scope)].compact }, gems: ->(name) { gem_folder(name) })
       found = ends(value).map do |each|
-        if each.is_a?(Prism::StringNode) then each.unescaped.delete_prefix("./") unless each.unescaped.start_with?("/", "~", "../")
+        if each.is_a?(Prism::StringNode) then clean(each.unescaped)
         elsif each.is_a?(Prism::CallNode) then paths.placed(each)
         end
       end
@@ -332,6 +333,45 @@ module Sigfactory
       nodes = [scope] #: Array[Prism::Node]
       nodes.each { nodes.concat(_1.compact_child_nodes) }
       write.value if nodes.none? { _1.is_a?(Prism::CallNode) && %i[binding local_variable_set].include?(_1.name) && !(_1.name == :binding && _1.receiver.nil?) }
+    end
+
+    # The same for a string or a path, which a call may change in place: each
+    # read of the local is handed to a class that only reads it, or asked
+    # for what changes nothing.
+    # @rbs name: Symbol
+    # @rbs scope: Prism::Node
+    #: (Symbol, Prism::Node) -> Prism::Node?
+    def kept(name, scope)
+      value = written(name, scope) or return
+      nodes = [[scope, nil]] #: Array[[Prism::Node, Prism::CallNode?]]
+      nodes.each do |node, call|
+        node.compact_child_nodes.each do |child|
+          if child.is_a?(Prism::LocalVariableReadNode) && child.name == name
+            asked = node.is_a?(Prism::CallNode) && child.equal?(node.receiver) && KEEPS.include?(node.name)
+            given = node.is_a?(Prism::ArgumentsNode) && call && (TAKERS.include?(call.receiver&.slice) || (call.name == :join && call.receiver))
+            return unless asked || given || node.is_a?(Prism::EmbeddedStatementsNode)
+          end
+          nodes << [child, node.is_a?(Prism::CallNode) ? node : nil]
+        end
+      end
+      value
+    end
+
+    # The classes that read a path or a text they are given.
+    TAKERS = %w[File ::File IO ::IO Pathname ::Pathname ERB ::ERB].freeze #: Array[String]
+
+    # What leaves a string or a path as it is.
+    KEEPS = %i[read join to_s to_path exist? file? readable? basename dirname extname end_with? start_with? include? empty? == != + / sub gsub].freeze #: Array[Symbol]
+
+    # A path from the app's root with no way back in it, nil for one that
+    # leaves the root or starts elsewhere.
+    # @rbs path: String
+    #: (String) -> String?
+    def clean(path)
+      return if path.start_with?("/", "~") || path.include?("\0")
+
+      plain = Pathname(path).cleanpath.to_s
+      plain unless plain == ".." || plain.start_with?("../")
     end
 
     # The call that each read of a local is the receiver of, nil for any

@@ -170,6 +170,26 @@ module Sigfactory
     # : (Symbol, Prism::Node) -> Prism::Node?
     def written: (Symbol, Prism::Node) -> Prism::Node?
 
+    # The same for a string or a path, which a call may change in place: each
+    # read of the local is handed to a class that only reads it, or asked
+    # for what changes nothing.
+    # @rbs name: Symbol
+    # @rbs scope: Prism::Node
+    # : (Symbol, Prism::Node) -> Prism::Node?
+    def kept: (Symbol, Prism::Node) -> Prism::Node?
+
+    # The classes that read a path or a text they are given.
+    TAKERS: Array[String]
+
+    # What leaves a string or a path as it is.
+    KEEPS: Array[Symbol]
+
+    # A path from the app's root with no way back in it, nil for one that
+    # leaves the root or starts elsewhere.
+    # @rbs path: String
+    # : (String) -> String?
+    def clean: (String) -> String?
+
     # The call that each read of a local is the receiver of, nil for any
     # other read.
     # @rbs name: Symbol

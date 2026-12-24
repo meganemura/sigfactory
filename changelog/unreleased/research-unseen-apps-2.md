@@ -14,3 +14,5 @@
 - With types from bodies on, `sigfactory check` takes `render :new and return` in a controller for the end of the action where a test or a string only names a `render` of its own, so what a guard above it holds stays known below.
 - With types from bodies on, a method of Ruby's that hands an argument back (`Shop.yaml_tag(name)`, `CGI.escape_element(text)`) gives no type where the argument has none, since it may be nil.
 - With types from bodies on, a reader of Ruby's that may give nil against its signature gives no type: `Net::HTTP#address`, `Net::HTTP#local_port`, `StringIO#string`, and 40 more, found by a run of every reader.
+- With types from bodies on, `requests.map(&:method)` asks each request for its `method` and no longer takes the types of the app's methods away, and neither do `resources :delegate` in the routes nor a template that reads `params`.
+- With types from bodies on, `Shop.send(how, Loud)` with a name from a literal hash, a list, or a choice counts as the `prepend`, `include`, or `extend` that it is, and leaves what the module may replace untyped.

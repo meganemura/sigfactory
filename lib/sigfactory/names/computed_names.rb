@@ -70,6 +70,8 @@ module Sigfactory
           # `require "delegate"`, or `library "delegate"` in a Steepfile, names
           # a library of Ruby. One that ran the name would compute it.
           given.each { keys << _1 if _1.is_a?(Prism::StringNode) } if node.receiver.nil? && LOADERS.include?(node.name)
+          # The router keeps the name of a route.
+          routed(node.block) { keys << _1 } if node.name == :draw && (on = node.receiver).is_a?(Prism::CallNode) && on.name == :routes
           at = ENUMERATORS.include?(node.name) ? 0 : SENDERS.fetch(node.name, nil)
           if at
             rest = given.drop(at)
@@ -95,6 +97,25 @@ module Sigfactory
 
     # The calls that take the name of a library.
     LOADERS = %i[require library].freeze #: Array[Symbol]
+
+    # The names of the routes that a block draws: `resources :delegate`.
+    # @rbs block: Prism::Node?
+    # @rbs &named: (Prism::Node) -> void
+    #: (Prism::Node?) { (Prism::Node) -> void } -> void
+    def self.routed(block, &named)
+      return unless block.is_a?(Prism::BlockNode)
+
+      nodes = [block] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        name = node.arguments&.arguments&.first if node.is_a?(Prism::CallNode) && node.receiver.nil? && ROUTED.include?(node.name)
+        named.call(name) if name
+      end
+    end
+    private_class_method :routed
+
+    # The calls that draw a route.
+    ROUTED = %i[resources resource namespace get post put patch delete head match].freeze #: Array[Symbol]
 
     # The calls that give a callable, where no text defines one of the name.
     CALLABLES = %i[proc lambda].freeze #: Array[Symbol]

@@ -488,7 +488,7 @@ module Sigfactory
       # a walk finds no new one.
       aliases = {} #: Hash[Symbol | Regexp, Symbol]
       procs = runner_objects?(trees.map(&:last))
-      unnamed = unnamed_procs(trees, templates)
+      unnamed, idle = unnamed_procs(trees, templates)
       found = [] #: Array[Definition]
       hierarchy = Hierarchy.new(trees.map(&:last), handed, blocks: texts.each_value.all? { concern_blocks?(_1) })
       prepends = [] #: Array[[Definition, Array[String]?]]
@@ -497,7 +497,7 @@ module Sigfactory
       walks = 0
       loop do
         walks += 1
-        found = runners(trees, templates, aliases:, procs:) + unnamed
+        found = runners(trees, templates, aliases:, procs:, idle:) + unnamed
         pairs = [] #: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]]
         prepends = []
         trees.each { |path, tree| Walk.new(path, tables, found, hierarchy, nil, aliases, pairs, prepends, assigned, code, macros, handed).visit(tree, Scope.new(nesting: [], singleton: false, settled: true, bound: {}, instance: false, own: nil, space: "module", held: false)) }
@@ -517,7 +517,7 @@ module Sigfactory
       named = handed_blocks(found, prepends, hierarchy, trees)
       if gem_bin_reopened?(named, trees)
         places = found.to_set { [_1.path, _1.offset] }
-        found.concat(runners(trees, templates, aliases:, procs:, gem_bin: false).reject { places.include?([_1.path, _1.offset]) })
+        found.concat(runners(trees, templates, aliases:, procs:, idle:, gem_bin: false).reject { places.include?([_1.path, _1.offset]) })
         named = handed_blocks(found, prepends, hierarchy, trees)
       end
       [named, aliases, wild]
@@ -884,8 +884,9 @@ module Sigfactory
     # @rbs aliases: Hash[Symbol | Regexp, Symbol]?
     # @rbs procs: bool
     # @rbs gem_bin: bool
-    #: (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?, ?aliases: Hash[Symbol | Regexp, Symbol]?, ?procs: bool, ?gem_bin: bool) -> Array[Definition]
-    def self.runners(trees, templates, aliases: nil, procs: true, gem_bin: true)
+    # @rbs idle: Set[Prism::Node] -- the block arguments that run nothing (BlockSymbols)
+    #: (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?, ?aliases: Hash[Symbol | Regexp, Symbol]?, ?procs: bool, ?gem_bin: bool, ?idle: Set[Prism::Node]) -> Array[Definition]
+    def self.runners(trees, templates, aliases: nil, procs: true, gem_bin: true, idle: Set.new)
       found = [] #: Array[Definition]
       paths = trees.map { |path, _| File.expand_path(path, "/") }
       code = RUNNERS + CODE_RUNNERS + (templates.nil? || !templates.empty? ? TEMPLATE_RUNNERS : [])
@@ -899,6 +900,8 @@ module Sigfactory
           # `:define_method.to_proc.call(Box, :x) { }`) runs it on whatever
           # the proc is called with, any name on any owner.
           if (symbol = proc_symbol(node)) && code.include?(symbol)
+            next if idle.include?(node)
+
             found << Definition.new(path:, offset: node.location.start_offset, line: node.location.start_line, owners: nil, singleton: nil,
                                     names: nil, label: "to_proc of #{symbol}", settled: false, def: false)
             next
@@ -938,16 +941,19 @@ module Sigfactory
 
     # The places that make a proc of a value whose name the texts do not
     # show (BlockSymbols), each a definition of any name on any owner, since
-    # the name may be one of the runners.
+    # the name may be one of the runners. With them, the block arguments that
+    # name a runner and run nothing.
     # @rbs trees: Array[[String, Prism::Node]]
     # @rbs templates: Hash[String, Array[Symbol]]?
-    #: (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?) -> Array[Definition]
+    #: (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?) -> [Array[Definition], Set[Prism::Node]]
     def self.unnamed_procs(trees, templates)
       code = CODE_RUNNERS + (templates.nil? || !templates.empty? ? TEMPLATE_RUNNERS : [])
-      BlockSymbols.new(trees) { |name| runs?(name) || code.include?(Literal.symbol(name)) }.places.map do |path, node|
+      symbols = BlockSymbols.new(trees) { |name| runs?(name) || code.include?(Literal.symbol(name)) }
+      found = symbols.places.map do |path, node|
         Definition.new(path:, offset: node.location.start_offset, line: node.location.start_line, owners: nil, singleton: nil,
                        names: nil, label: "a proc of a name the text does not give", settled: false, def: false)
       end
+      [found, symbols.idle]
     end
     private_class_method :unnamed_procs
 
@@ -3416,6 +3422,13 @@ end
             unbound = sent.any? { |each| %w[instance_method public_instance_method].any? { each.is_a?(Regexp) ? each.match?(_1) : each == _1 } }
             owners = Redefined.code?(arguments.drop(1)) || unbound ? nil : owners_of(receiver, scope)
             add(node, scope, owners, nil, nil, "#{name} of an eval or a send")
+            return
+          end
+          # A name that a table, a list, or a choice gives may mix any module
+          # in, and the readers of a mixin look for the call by its own name.
+          mixers = (ClosedWorld::MIXERS + Redefined::PREPENDERS).map(&:to_s)
+          if sent && !literal && !arguments.drop(1).all? { |each| LITERALS.any? { each.is_a?(_1) } } && sent.any? { |each| each.is_a?(Regexp) ? mixers.any? { each.match?(_1) } : mixers.include?(each) }
+            add(node, scope, nil, nil, nil, "#{name} of a name that may mix a module in")
             return
           end
           definers = Redefined::NAMED_DEFINERS.map(&:to_s)
