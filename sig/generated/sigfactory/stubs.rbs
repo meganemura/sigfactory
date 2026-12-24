@@ -1,0 +1,104 @@
+# Generated from lib/sigfactory/stubs.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: a call in, the methods that it puts another body in place of for a
+  # while, as a test does with Minitest's `stub`, Mocha's `stubs` and
+  # `expects`, or RSpec's `receive`, out. `GitHubBub.stub(:get, answer)`
+  # makes `GitHubBub.get` give the answer, and every method that calls it
+  # runs on that value, so a type of the method must hold for it too. Every
+  # rule asks Redefined, which reads each stub as one more definition of the
+  # name, so none reads the calls of a test library itself.
+  #
+  # A stub that can only raise gives no value and is none: `raises(Error)`,
+  # `and_raise`, `never`, `not_to receive(:get)`, or a block that raises. So
+  # is one that calls the method it stands for (`and_call_original`).
+  #
+  # It knows Prism and nothing of files, Steep, or Rails.
+  module Stubs
+    # A stub: the object or class it is for as the text writes it (nil where
+    # it writes none), whether it is on the instances of that class, the
+    # names, nil where the text does not spell one, and the call of a test
+    # library that makes it.
+    class Stub < Data
+      attr_reader receiver(): Prism::Node?
+
+      attr_reader instances(): bool
+
+      attr_reader names(): Array[String]?
+
+      attr_reader call(): Prism::CallNode
+
+      def self.new: (Prism::Node? receiver, bool instances, Array[String]? names, Prism::CallNode call) -> instance
+                  | (receiver: Prism::Node?, instances: bool, names: Array[String]?, call: Prism::CallNode) -> instance
+
+      def self.members: () -> [ :receiver, :instances, :names, :call ]
+
+      def members: () -> [ :receiver, :instances, :names, :call ]
+    end
+
+    ON_OBJECT: Array[Symbol]
+
+    RECEIVES: Array[Symbol]
+
+    # What RSpec puts in front of a `receive`, by whether it is on the
+    # object itself or on every instance of a class.
+    FOR: Hash[Symbol, bool]
+
+    SAYS: Array[Symbol]
+
+    # The calls behind a stub that leave it with no value of its own. One
+    # behind them, such as `raises(Error).then.returns(1)`, may add one.
+    VALUELESS: Array[Symbol]
+
+    # The calls behind a stub that say how often it runs, and with what.
+    COUNTS: Array[Symbol]
+
+    # The stubs that the call makes. seen holds the calls that an earlier
+    # answer spoke for, since a stub's own call stands inside the ones that
+    # say what it gives: the caller asks from the outside in.
+    # @rbs node: Prism::CallNode
+    # @rbs seen: Set[Integer]
+    # : (Prism::CallNode, Set[Integer]) -> Array[Stub]
+    def self.of: (Prism::CallNode, Set[Integer]) -> Array[Stub]
+
+    # `allow(Shop).to receive(:name).and_return("a")`.
+    # @rbs node: Prism::CallNode
+    # @rbs seen: Set[Integer]
+    # : (Prism::CallNode, Set[Integer]) -> Array[Stub]
+    def self.said: (Prism::CallNode, Set[Integer]) -> Array[Stub]
+
+    # The call that makes a stub at the start of a chain of calls, with the
+    # calls behind it, the last one first.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> [Array[Prism::CallNode], Prism::CallNode?]
+    def self.chain: (Prism::CallNode) -> [ Array[Prism::CallNode], Prism::CallNode? ]
+
+    # @rbs behind: Array[Prism::CallNode]
+    # @rbs stub: Prism::CallNode
+    # : (Array[Prism::CallNode], Prism::CallNode) -> bool
+    def self.valueless?: (Array[Prism::CallNode], Prism::CallNode) -> bool
+
+    # Whether the block or lambda does nothing but raise.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.raises?: (Prism::Node?) -> bool
+
+    # @rbs stub: Prism::CallNode
+    # : (Prism::CallNode) -> Stub
+    def self.on_object: (Prism::CallNode) -> Stub
+
+    # A chain such as `receive_message_chain(:orders, :first)` replaces the
+    # first name on the object, and the others on what the one before gives.
+    # @rbs stub: Prism::CallNode
+    # @rbs receiver: Prism::Node?
+    # @rbs instances: bool
+    # : (Prism::CallNode, Prism::Node?, bool) -> Array[Stub]
+    def self.received: (Prism::CallNode, Prism::Node?, bool) -> Array[Stub]
+
+    # The names that the argument spells: one, or the keys of a hash
+    # (`stubs(name: "a", total: 1)`).
+    # @rbs argument: Prism::Node?
+    # : (Prism::Node?) -> Array[String]?
+    def self.names: (Prism::Node?) -> Array[String]?
+  end
+end

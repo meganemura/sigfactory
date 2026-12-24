@@ -10,6 +10,7 @@ require_relative "folds"
 require_relative "held_constants"
 require_relative "outline"
 require_relative "ruby_calls"
+require_relative "stubs"
 require "set"
 
 module Sigfactory
@@ -1794,6 +1795,9 @@ module Sigfactory
     # The label of an extend of an object that the text does not name.
     EXTENDED = "extend on an object" #: String
 
+    # The label of a stub of a test.
+    STUB = "a stub" #: String
+
     # The definitions of any name that a caller which holds every text of
     # the app reads in another way.
     READ_APART = [COMPUTED_LOAD, EXTENDED].freeze #: Array[String]
@@ -2639,6 +2643,7 @@ end
       # @rbs @macros: Hash[Symbol, Array[Array[Prism::Node]]]?
       # @rbs @handed: Hash[Prism::Node, Array[String]]
       # @rbs @def: Prism::DefNode?
+      # @rbs @stubs: Set[Integer]
 
       # at is the call whose string this walk reads, where each definition
       # is placed, none of them a def of the file's.
@@ -2660,6 +2665,7 @@ end
         @code = code
         @macros = macros
         @def = nil
+        @stubs = Set.new
         @assigned = assigned
         @prepends = prepends
         @pathed = 0
@@ -2933,6 +2939,7 @@ end
       # @rbs scope: Scope
       #: (Prism::CallNode, Scope) -> void
       def call(node, scope)
+        stubs(node, scope)
         # A send of a name the text gives is read as the call it makes, so
         # every reader below sees one form.
         name, arguments = sent(node)
@@ -3709,6 +3716,20 @@ end
           given.map { |each| owners_of(each, scope) if named && (each.is_a?(Prism::ConstantReadNode) || each.is_a?(Prism::ConstantPathNode)) }
         end
         owners.empty? || owners.any?(&:nil?) ? Redefined::ANY : entry(owners.compact.flatten.uniq)
+      end
+
+      # What a test puts in place of a method for a while (Stubs), on the
+      # object that the text names or, where it names none, on any.
+      # @rbs node: Prism::CallNode
+      # @rbs scope: Scope
+      #: (Prism::CallNode, Scope) -> void
+      def stubs(node, scope)
+        Stubs.of(node, @stubs).each do |stub|
+          owners = owners_of(stub.receiver, scope) if stub.receiver
+          # One on self is on the object of the test, whichever side that is.
+          side = stub.receiver.is_a?(Prism::SelfNode) ? nil : !stub.instances
+          add(stub.call, scope, owners, side, stub.names, Redefined::STUB)
+        end
       end
 
       # @rbs receiver: Prism::Node?

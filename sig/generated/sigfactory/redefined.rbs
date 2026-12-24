@@ -902,6 +902,9 @@ module Sigfactory
     # The label of an extend of an object that the text does not name.
     EXTENDED: String
 
+    # The label of a stub of a test.
+    STUB: String
+
     # The definitions of any name that a caller which holds every text of
     # the app reads in another way.
     READ_APART: Array[String]
@@ -1279,6 +1282,8 @@ module Sigfactory
 
       @def: Prism::DefNode?
 
+      @stubs: Set[Integer]
+
       # at is the call whose string this walk reads, where each definition
       # is placed, none of them a def of the file's.
       # @rbs path: String
@@ -1532,6 +1537,13 @@ module Sigfactory
       # @rbs scope: Scope
       # : (Prism::CallNode, Scope) -> String
       def mixed_entry: (Prism::CallNode, Scope) -> String
+
+      # What a test puts in place of a method for a while (Stubs), on the
+      # object that the text names or, where it names none, on any.
+      # @rbs node: Prism::CallNode
+      # @rbs scope: Scope
+      # : (Prism::CallNode, Scope) -> void
+      def stubs: (Prism::CallNode, Scope) -> void
 
       # @rbs receiver: Prism::Node?
       # @rbs scope: Scope
