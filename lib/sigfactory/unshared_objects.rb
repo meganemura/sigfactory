@@ -5,9 +5,9 @@ require "fileutils"
 require "prism"
 require "set"
 require_relative "closed_world"
-require_relative "computed_names"
-require_relative "elsewhere"
-require_relative "loaded_files"
+require_relative "names/computed_names"
+require_relative "names/elsewhere"
+require_relative "names/loaded_files"
 require_relative "loaders"
 
 module Sigfactory

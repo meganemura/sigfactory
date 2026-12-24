@@ -4,7 +4,7 @@
 require "prism"
 require "set"
 require_relative "closed_world"
-require_relative "given_names"
+require_relative "names/given_names"
 
 module Sigfactory
   # Pure: the texts of an app and the classes whose objects answer `is_a?`

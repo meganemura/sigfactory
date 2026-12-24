@@ -1035,5 +1035,5 @@ module Sigfactory
 end
 
 # Redefined reads these lists at load, so it comes after them.
-require_relative "loaded_blocks"
+require_relative "names/loaded_blocks"
 require_relative "redefined"

@@ -4,7 +4,7 @@
 require "prism"
 require "set"
 require_relative "closed_world"
-require_relative "conversions"
+require_relative "rails/conversions"
 
 require_relative "literal"
 require_relative "outline"
