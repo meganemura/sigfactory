@@ -64,6 +64,10 @@ class PerformedLateTest < Minitest::Test
     ["any.send(:define_method, any) { 1 }", []],
     ["any.send(:remove_method, :deserialize)", []],
     ["class << any\n      def find(*) = 1\n    end", []],
+    ["class << any\n      def go = @arguments = [\"wide\"]\n    end\n    any.perform_now", []],
+    ["class << any\n      def go = arguments.replace([\"wide\"])\n    end\n    any.perform_now", []],
+    ["def any.go = @arguments = [\"wide\"]\n    any.perform_now", []],
+    ["def any.go = arguments.replace([\"wide\"])\n    any.perform_now", []],
     ["class << any\n      include Unknown\n    end", []],
     ["class << any\n      def weigh = 1\n      alias find weigh\n    end", []],
     ["Object.const_set(:PackJob, any)", []],
@@ -195,6 +199,27 @@ class PerformedLateTest < Minitest::Test
     ["load Rails.root.join(\"db/seeds/crates.rb\")", "load File.expand_path(\"../../script/crates\", __dir__)", "any.load", "YAML.load(any)", "ActiveSupport.run_load_hooks(:parcel, any)"].each do |line|
       assert_equal TYPED, types(boot.merge("app/models/sender.rb" => format(SENDER, line))).compact, line
     end
+  end
+
+  # What Bundler writes into bin/ runs a file of a gem.
+  def test_a_script_that_runs_a_gem
+    texts = { "app/models/sender.rb" => format(SENDER, ""), "config/initializers/odd.rb" => "ActiveJob::Base.prepend(Wide) if $late\n" }
+    script = "stub = File.expand_path(\"bundle\", __dir__)\nload(stub) if File.file?(stub)\nload Gem.bin_path(\"rake\", \"rake\")\n"
+    assert_equal TYPED, types(texts.merge("bin/rake" => script)).compact
+    ["stub = any\n", "stub.replace(any)\n", "other = stub\nother.replace(any)\n", "run { |stub| load(stub) }\n", "binding.local_variable_set(:stub, any)\n", "eval(any)\n", "stub += any\n",
+     "load Gem.bin_path(any, any)\n", "def Gem.bin_path(*) = any\n", "Gem = any\n"].each do |line|
+      assert_empty types(texts.merge("bin/rake" => script.sub("load(stub)", "#{line}load(stub)"))).compact, line
+    end
+  end
+
+  # A setup of the app may name a method as Rails names one of a job.
+  def test_the_object_of_the_app
+    texts = { "app/models/sender.rb" => format(SENDER, "") }
+    assert_equal TYPED, types(texts.merge("script/setup.rb" => "class << Rails.application\n  def name = \"Crates\"\nend\n")).compact
+    ["def any = arguments.clear", "include Wide", "alias name to_s"].each do |line|
+      refute_equal TYPED, types(texts.merge("script/setup.rb" => "class << Rails.application\n  #{line}\nend\n")).compact, line
+    end
+    refute_equal TYPED, types(texts.merge("script/setup.rb" => "class << any\n  def name = \"Crates\"\nend\n")).compact
   end
 
   def test_a_file_that_the_boot_itself_loads

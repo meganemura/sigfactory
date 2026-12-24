@@ -268,10 +268,10 @@ module Sigfactory
 
       attr_reader defines(): Set[Symbol]
 
-      attr_reader reruns(): Array[String?]
+      attr_reader reruns(): Array[String | Prism::Node | nil]
 
-      def self.new: (Hash[[ Integer, String ], Array[Site]] sites, Array[[ String, Integer ]] handed, Array[Use] uses, Array[[ Integer, String ]] quiet, Array[[ String, Integer, Symbol ]] helped, Array[[ Integer, String, Symbol ]] stubbed, Array[[ String, Integer ]] strings, Array[[ String, Integer ]] codes, Array[Integer] performs, Array[[ String, Integer ]] opened, Array[[ String, String ]] held, Array[[ Array[String], Array[String]? ]] mixed, Array[[ String, Array[String], Integer ]] added, Array[[ String, String ]] module_defs, Array[Integer] loose, Array[[ String, Integer, String, String ]] aimed, Array[[ String, Integer ]] lent, Set[String] built, Array[[ [ Integer, Symbol ], Integer ]] kept, Set[[ Integer, Symbol ]] passed, Array[String] valued, Array[[ String, String? ]] made, Set[Symbol] defines, Array[String?] reruns) -> instance
-                  | (sites: Hash[[ Integer, String ], Array[Site]], handed: Array[[ String, Integer ]], uses: Array[Use], quiet: Array[[ Integer, String ]], helped: Array[[ String, Integer, Symbol ]], stubbed: Array[[ Integer, String, Symbol ]], strings: Array[[ String, Integer ]], codes: Array[[ String, Integer ]], performs: Array[Integer], opened: Array[[ String, Integer ]], held: Array[[ String, String ]], mixed: Array[[ Array[String], Array[String]? ]], added: Array[[ String, Array[String], Integer ]], module_defs: Array[[ String, String ]], loose: Array[Integer], aimed: Array[[ String, Integer, String, String ]], lent: Array[[ String, Integer ]], built: Set[String], kept: Array[[ [ Integer, Symbol ], Integer ]], passed: Set[[ Integer, Symbol ]], valued: Array[String], made: Array[[ String, String? ]], defines: Set[Symbol], reruns: Array[String?]) -> instance
+      def self.new: (Hash[[ Integer, String ], Array[Site]] sites, Array[[ String, Integer ]] handed, Array[Use] uses, Array[[ Integer, String ]] quiet, Array[[ String, Integer, Symbol ]] helped, Array[[ Integer, String, Symbol ]] stubbed, Array[[ String, Integer ]] strings, Array[[ String, Integer ]] codes, Array[Integer] performs, Array[[ String, Integer ]] opened, Array[[ String, String ]] held, Array[[ Array[String], Array[String]? ]] mixed, Array[[ String, Array[String], Integer ]] added, Array[[ String, String ]] module_defs, Array[Integer] loose, Array[[ String, Integer, String, String ]] aimed, Array[[ String, Integer ]] lent, Set[String] built, Array[[ [ Integer, Symbol ], Integer ]] kept, Set[[ Integer, Symbol ]] passed, Array[String] valued, Array[[ String, String? ]] made, Set[Symbol] defines, Array[String | Prism::Node | nil] reruns) -> instance
+                  | (sites: Hash[[ Integer, String ], Array[Site]], handed: Array[[ String, Integer ]], uses: Array[Use], quiet: Array[[ Integer, String ]], helped: Array[[ String, Integer, Symbol ]], stubbed: Array[[ Integer, String, Symbol ]], strings: Array[[ String, Integer ]], codes: Array[[ String, Integer ]], performs: Array[Integer], opened: Array[[ String, Integer ]], held: Array[[ String, String ]], mixed: Array[[ Array[String], Array[String]? ]], added: Array[[ String, Array[String], Integer ]], module_defs: Array[[ String, String ]], loose: Array[Integer], aimed: Array[[ String, Integer, String, String ]], lent: Array[[ String, Integer ]], built: Set[String], kept: Array[[ [ Integer, Symbol ], Integer ]], passed: Set[[ Integer, Symbol ]], valued: Array[String], made: Array[[ String, String? ]], defines: Set[Symbol], reruns: Array[String | Prism::Node | nil]) -> instance
 
       def self.members: () -> [ :sites, :handed, :uses, :quiet, :helped, :stubbed, :strings, :codes, :performs, :opened, :held, :mixed, :added, :module_defs, :loose, :aimed, :lent, :built, :kept, :passed, :valued, :made, :defines, :reruns ]
 
@@ -289,6 +289,8 @@ module Sigfactory
     @loose: String?
 
     @defines: Set[Symbol]
+
+    @gem_paths: bool
 
     @booted: Set[String]
 
@@ -628,6 +630,21 @@ module Sigfactory
     # @rbs tree: Prism::ProgramNode
     # : (Prism::ProgramNode) -> bool
     def schema?: (Prism::ProgramNode) -> bool
+
+    # A def that code gives to one object, as a row of the changes. The object
+    # may be a job, and such a def then runs on the arguments that the job
+    # hands on.
+    # @rbs node: Prism::DefNode
+    # @rbs line: Integer
+    # : (Prism::DefNode, Integer) -> [String, Array[String], Integer]
+    def on_object: (Prism::DefNode, Integer) -> [ String, Array[String], Integer ]
+
+    # The one value that a text gives a local which it then hands to File and
+    # to `load` alone, as Bundler's scripts do with the path of their own.
+    # @rbs tree: Prism::Node
+    # @rbs read: Prism::LocalVariableReadNode
+    # : (Prism::Node, Prism::LocalVariableReadNode) -> Prism::Node?
+    def only_value: (Prism::Node, Prism::LocalVariableReadNode) -> Prism::Node?
 
     # @rbs node: Prism::Node
     # @rbs parent: Prism::Node?

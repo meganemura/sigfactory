@@ -6,6 +6,7 @@ require "prism"
 require "set"
 require_relative "facts"
 require_relative "parameters"
+require_relative "redefined"
 require_relative "results"
 
 module Sigfactory
@@ -233,7 +234,7 @@ module Sigfactory
       :valued, #: Array[String] -- the last name of a module that is more than mixed in where it is named
       :made, #: Array[[String, String?]] -- an instance variable, with the constant whose new it is written from
       :defines, #: Set[Symbol]
-      :reruns #: Array[String?] -- the file that a later call may run again, nil for any
+      :reruns #: Array[String | Prism::Node | nil] -- the file that a later call may run again, or the local that holds its path, nil for any
     )
 
     # @rbs @jobs: Array[Parameters::Method]
@@ -244,6 +245,7 @@ module Sigfactory
     # @rbs @lent: Hash[[String, String], String]
     # @rbs @others: Hash[String, Text]
     # @rbs @booted: Set[String]
+    # @rbs @gem_paths: bool
     # @rbs @defines: Set[Symbol]
     # @rbs @loose: String?
     # @rbs @run: String?
@@ -304,6 +306,9 @@ module Sigfactory
       unread = unread.except(*pages.keys)
       spoken = spoken.merge(pages)
       @booted = booted(texts.merge(unread)) #: Set[String]
+      # `Gem.bin_path` leads to a file of a gem, unless the app may give Gem
+      # another one.
+      @gem_paths = texts.merge(unread).values.none? { _1.scrub.gsub(/\bload\b[ (]*Gem\.bin_path\(/, "").match?(/\bbin_path\b|\bGem\s*(?:\|\||&&)?=(?![=~>])|:Gem\b/) } #: bool
       loop do
         @texts = texts.to_h { |path, text| [path, scan(path, text)] }
         @others = unread.to_h { |path, text| [path, scan(path, text)] } #: Hash[String, Text]
@@ -962,6 +967,7 @@ module Sigfactory
       return found if schema?(tree)
 
       walk(tree, nil, Frame.new(nesting: [], kind: "top", me: false, body: true, block: false, own: false, late: false, fresh: false, setup: nil, jobs: [], call: nil, to: nil, scopes: []), path, text.include?("and_wrap_original"), found)
+      found.reruns.map! { _1.is_a?(Prism::LocalVariableReadNode) ? file_of(only_value(tree, _1)) : _1 }
       found.kept.each { |local, line| found.loose << line if found.passed.include?(local) }
       found
     end
@@ -983,6 +989,31 @@ module Sigfactory
         else !constant?(node) && !node.is_a?(Prism::DefNode) && !node.is_a?(Prism::SingletonClassNode) && !node.is_a?(Prism::ClassNode) && !node.is_a?(Prism::ModuleNode)
         end
       end
+    end
+
+    # A def that code gives to one object, as a row of the changes. The object
+    # may be a job, and such a def then runs on the arguments that the job
+    # hands on.
+    # @rbs node: Prism::DefNode
+    # @rbs line: Integer
+    #: (Prism::DefNode, Integer) -> [String, Array[String], Integer]
+    def on_object(node, line) = node.slice.include?("arguments") ? ["other", [], line] : ["method", [node.name.to_s], line]
+
+    # The one value that a text gives a local which it then hands to File and
+    # to `load` alone, as Bundler's scripts do with the path of their own.
+    # @rbs tree: Prism::Node
+    # @rbs read: Prism::LocalVariableReadNode
+    #: (Prism::Node, Prism::LocalVariableReadNode) -> Prism::Node?
+    def only_value(tree, read)
+      nodes = [tree] #: Array[Prism::Node]
+      nodes.each { nodes.concat(_1.compact_child_nodes) }
+      every = nodes #: Array[untyped]
+      named = every.select { _1.respond_to?(:name) && _1.name == read.name }
+      writes, reads = named.partition { !_1.is_a?(Prism::LocalVariableReadNode) }
+      calls = nodes.grep(Prism::CallNode) #: Array[Prism::CallNode]
+      given = calls.select { _1.receiver.nil? ? _1.name == :load : _1.receiver&.slice == "File" }.flat_map { _1.arguments&.arguments.to_a }
+      plain = calls.none? { _1.name == :binding || _1.name.end_with?("eval") } && reads.all? { |each| given.any? { _1.equal?(each) } }
+      writes.first.value if plain && writes.size == 1 && writes.first.is_a?(Prism::LocalVariableWriteNode)
     end
 
     # @rbs node: Prism::Node
@@ -1012,7 +1043,9 @@ module Sigfactory
       when Prism::SingletonClassNode
         unless constant?(node.expression) || node.expression.is_a?(Prism::SelfNode) || boot?(path, frame)
           inside = node.body.is_a?(Prism::StatementsNode) ? node.body.body : [node.body]
-          inside.each { |each| found.added << (each.is_a?(Prism::DefNode) && each.receiver.nil? ? ["method", [each.name.to_s], line] : ["other", [], line]) }
+          # The object of the app itself is no job, whatever its methods are called.
+          inside = inside.reject { _1.is_a?(Prism::DefNode) && !_1.slice.include?("arguments") } if node.expression.slice.delete_prefix("::") == "Rails.application"
+          inside.each { |each| found.added << (each.is_a?(Prism::DefNode) && each.receiver.nil? ? on_object(each, line) : ["other", [], line]) }
         end
         frame = frame.with(me: false, body: false)
       when Prism::DefNode
@@ -1022,7 +1055,7 @@ module Sigfactory
         held = held.body if held.is_a?(Prism::ParenthesesNode)
         held = held.body.first if held.is_a?(Prism::StatementsNode)
         found.opened << [opened_name(held, frame), line] if constant?(held) && !boot?(path, frame)
-        found.added << ["method", [node.name.to_s], line] if held && !constant?(held) && !held.is_a?(Prism::SelfNode) && !boot?(path, frame)
+        found.added << on_object(node, line) if held && !constant?(held) && !held.is_a?(Prism::SelfNode) && !boot?(path, frame)
         frame = frame.with(late: true, fresh: false, me: frame.kind != "top" && frame.body && node.receiver.nil?, body: false, block: frame.block, jobs: [], call: nil)
       when Prism::ConstantWriteNode, Prism::ConstantPathWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantPathOrWriteNode
         to = node.is_a?(Prism::ConstantPathWriteNode) || node.is_a?(Prism::ConstantPathOrWriteNode) ? last(node.target.slice) : node.name.to_s
@@ -1355,6 +1388,7 @@ module Sigfactory
       when Prism::CallNode
         case node.name
         when :to_s, :to_path then file_of(node.receiver)
+        when :bin_path then node.arguments&.arguments&.last&.slice if @gem_paths && Redefined.gem_bin?(node)
         when :join then file_of(node.arguments&.arguments&.last)
         when :expand_path then file_of(node.arguments&.arguments&.first)
         end
@@ -1541,7 +1575,7 @@ module Sigfactory
       end
       again = (sent ? rest : given).to_a
       # The scripts of a browser read as Ruby too.
-      found.reruns << file_of(again.first) if !boot?(path, frame) && reruns?(node, run.to_s, again) && !path.match?(/\.[mc]?[jt]sx?\z/)
+      found.reruns << (again.first.is_a?(Prism::LocalVariableReadNode) ? again.first : file_of(again.first)) if !boot?(path, frame) && reruns?(node, run.to_s, again) && !path.match?(/\.[mc]?[jt]sx?\z/)
       # A class below one of the app's that no name shows may hand on another
       # value with super.
       if run == :new && node.receiver&.slice.to_s.delete_prefix("::") == "Class" && (above = (sent ? rest : given).to_a.first)
