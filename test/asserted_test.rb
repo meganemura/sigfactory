@@ -2,7 +2,7 @@
 
 require "test_helper"
 require "hegel"
-require "sigfactory/asserted"
+require "sigfactory/checker/asserted"
 
 # A plain project's type comments are its author's claims: body inference
 # reads the text without them.

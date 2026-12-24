@@ -1,4 +1,4 @@
-# Generated from lib/sigfactory/self_notes.rb with RBS::Inline
+# Generated from lib/sigfactory/checker/self_notes.rb with RBS::Inline
 
 module Sigfactory
   # Pure: a Ruby text in, the text the checker reads out, with a note that

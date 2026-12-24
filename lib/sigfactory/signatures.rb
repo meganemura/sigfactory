@@ -9,7 +9,7 @@ require_relative "contracts"
 require_relative "declarations"
 require_relative "extended_relations"
 require_relative "facts"
-require_relative "rake_files"
+require_relative "checker/rake_files"
 require_relative "graphql_uses"
 require_relative "grouped_scopes"
 require_relative "guards"
@@ -27,7 +27,7 @@ require_relative "registry"
 require_relative "ruby_calls"
 require_relative "results"
 require_relative "scope_bodies"
-require_relative "templates"
+require_relative "checker/templates"
 
 module Sigfactory
   # Writes the facts as RBS: one file per class or module the app defines,

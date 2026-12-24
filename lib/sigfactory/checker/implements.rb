@@ -2,7 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
-require_relative "specs"
+require_relative "../specs"
 
 module Sigfactory
   # Tells the type checker which class or module the defs of a block

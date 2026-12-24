@@ -3,7 +3,7 @@
 
 require "digest"
 require "prism"
-require_relative "contracts"
+require_relative "../contracts"
 
 module Sigfactory
   # The app's templates as the checker reads them. Each template the booted

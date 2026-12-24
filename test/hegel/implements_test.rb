@@ -2,7 +2,7 @@
 
 require "test_helper"
 require "hegel"
-require "sigfactory/implements"
+require "sigfactory/checker/implements"
 
 # A text drawn from the blocks Implements notes and the ones it leaves:
 # whatever it adds is comments, so every token but a line end keeps its kind,

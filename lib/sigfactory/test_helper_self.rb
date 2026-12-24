@@ -7,7 +7,7 @@ require_relative "assigned"
 require_relative "closed_world"
 require_relative "computed_names"
 require_relative "facts"
-require_relative "implements"
+require_relative "checker/implements"
 require_relative "specs"
 
 module Sigfactory

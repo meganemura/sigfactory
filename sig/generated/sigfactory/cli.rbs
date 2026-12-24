@@ -73,6 +73,13 @@ module Sigfactory
     # : (json: bool) -> Integer
     def facts: (json: bool) -> Integer
 
+    # Reads the app, whatever the facts on disk say.
+    # @rbs project: Project
+    # @rbs declared: Declarations
+    # @rbs brief: bool
+    # : (Project, Declarations, ?brief: bool) -> Facts
+    def read_app: (Project, Declarations, ?brief: bool) -> Facts
+
     # : () -> Integer
     def rbs: () -> Integer
 
@@ -132,11 +139,15 @@ module Sigfactory
     # : (Facts?) -> Array[String]
     def loaded_libraries: (Facts?) -> Array[String]
 
+    # What the workspace asks the app about, by the project as it is read now.
+    # @rbs project: Project
+    # : (Project) -> { libraries: bool, checked: Array[String], reading: Array[String] }
+    def asked_of: (Project) -> { libraries: bool, checked: Array[String], reading: Array[String] }
+
     # @rbs project: Project
     # @rbs declared: Declarations
-    # @rbs brief: bool
-    # : (Project, Declarations, ?brief: bool) -> Facts
-    def fresh_facts: (Project, Declarations, ?brief: bool) -> Facts
+    # : (Project, Declarations) -> Facts
+    def fresh_facts: (Project, Declarations) -> Facts
 
     # The standard libraries of RBS's whose signatures the project reads.
     # @rbs project: Project

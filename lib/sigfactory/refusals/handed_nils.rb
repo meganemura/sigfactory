@@ -6,7 +6,7 @@ require "set"
 require_relative "../diagnosis"
 require_relative "../facts"
 require_relative "../filtered_lists"
-require_relative "../implements"
+require_relative "../checker/implements"
 require_relative "../parameters"
 require_relative "../results"
 
