@@ -97,6 +97,7 @@ Shapes that gave real gains before:
 - A part of a checker's run that nobody reads. The rounds use what scarp says of the Ruby files, and the check of 1,400 signature files (`--validate=skip` leaves it out) was half of each run on Campfire: 6.4 s to 3.2 s, about 20 times. `SCARP_TIMING=1` prints when each worker of scarp is done, and one that ends long after the others names such a part.
 - A question whose inputs did not change, asked after `reread`. `reread` says that the signatures may have changed, and the key of a run says whether they did: the last document answers where it is the same (2 of 11 runs of scarp on the shop).
 - The same signature texts parsed for one question after another (`Declarations.kept`), and the members of the contracts related anew in every round of `contracted` (`Contracts.leaning`). With the two runs of scarp, `rbs` with types from bodies went from 31.4 s to 26.1 s on the shop.
+- The checks after the rounds (interfaces, answers, blocks), about 400 s of 995 s on Campfire. Each step began by asking what a check says of the decisions the step before had just checked, so the last answer is kept (3 of 13 pairs of checks). The two checks of a pair run side by side, since one run of scarp uses about one core. The project that asks Steep about the other overloads stays, and is given only the signature files that changed: 1.3 s in place of 4.5 s a question.
 
 Measure each change alone. Drop one that does not move the number, even if it looks faster.
 
