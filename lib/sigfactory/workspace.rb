@@ -982,14 +982,15 @@ module Sigfactory
       decisions.parameters.select { _1.type && !hidden.include?([_1.owner, _1.method]) }
     end
 
-    # The public methods of the checked files that take an argument, as
+    # The methods of the checked files that take an argument and that code
+    # outside the app may run, public ones and a class's own private ones, as
     # Reflect is asked about them (Facts::LibraryRun). It knows by itself
     # the ones that a boot loads.
     # @rbs checked: Array[String]
     #: (Array[String]) -> Array[Facts::LibraryRun]
     def taking(checked)
       found = checked.select { Project.ruby?(_1) && File.file?(File.join(@root, _1)) }.flat_map { Outline.of(File.read(File.join(@root, _1), encoding: "UTF-8"), hooks: HOOKS, path: _1) }
-      methods = found.flat_map(&:defined_methods).select { _1.visibility == "public" && !_1.parameters.empty? }
+      methods = found.flat_map(&:defined_methods).select { (_1.visibility == "public" || (_1.visibility == "private" && _1.singleton)) && !_1.parameters.empty? }
       methods.map { Facts::LibraryRun.new(name: _1.name, parameters: _1.parameters, place: nil) }.uniq
     end
 

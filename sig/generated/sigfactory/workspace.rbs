@@ -463,7 +463,8 @@ module Sigfactory
     # : (Facts, Results::Decisions) -> Array[Parameters::Decision]
     def typed_by_callers: (Facts, Results::Decisions) -> Array[Parameters::Decision]
 
-    # The public methods of the checked files that take an argument, as
+    # The methods of the checked files that take an argument and that code
+    # outside the app may run, public ones and a class's own private ones, as
     # Reflect is asked about them (Facts::LibraryRun). It knows by itself
     # the ones that a boot loads.
     # @rbs checked: Array[String]
