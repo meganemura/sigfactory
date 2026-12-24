@@ -14,6 +14,13 @@ module Sigfactory
   # view. A stub of a method that the view has changes no name, so a stub counts
   # only where the same file calls the stubbed name on the view.
   #
+  # A module that answers a name nearer than the booted app shows gives another
+  # value, so those are read in every text. A spec that makes ApplicationHelper
+  # gives RSpec one to put on the view. A spec that hands a class a helper hands
+  # it to the view where the class is a base of the view's controller. And the
+  # app may choose the helpers of the test process alone, in the file of an
+  # environment or under a condition.
+  #
   # Pure: texts in, the first such place out. It knows Prism and nothing of
   # files, Rails, or Steep.
   module TestedViews
@@ -25,8 +32,20 @@ module Sigfactory
     OPENS: Array[Symbol]
 
     # The calls of Action View's test class that add to the helpers of every
-    # view of the group.
+    # view of the group, or of a controller's class that add to its views.
     ADDS: Array[Symbol]
+
+    # The calls that change which helpers the views of a class have, with no
+    # argument or with one.
+    CHOOSES: Array[Symbol]
+
+    CHOICES: Regexp
+
+    # The helper that RSpec puts on the view where a constant of the name is.
+    APPLICATION: Symbol
+
+    # What runs its parts, or leaves them out, by a value.
+    CONDITIONS: Array[Class]
 
     # What takes the view to stub a method of it.
     STUBS: Array[Symbol]
@@ -44,12 +63,33 @@ module Sigfactory
     # : (Prism::Node) -> Integer?
     def self.line: (Prism::Node) -> Integer?
 
+    # The last name of the constant that a node makes.
+    # @rbs node: Prism::ModuleNode | Prism::ConstantWriteNode | Prism::ConstantOrWriteNode | Prism::ConstantPathWriteNode
+    # : (Prism::ModuleNode | Prism::ConstantWriteNode | Prism::ConstantOrWriteNode | Prism::ConstantPathWriteNode) -> Symbol?
+    def self.made: (Prism::ModuleNode | Prism::ConstantWriteNode | Prism::ConstantOrWriteNode | Prism::ConstantPathWriteNode) -> Symbol?
+
+    # The line where a text of the app chooses the helpers of a class by a
+    # value, which may be another one in the process of the tests. A call that
+    # every run makes is in what the booted app shows. A body of a method runs
+    # when something calls it, and what the app calls while it boots is in the
+    # app too.
+    # @rbs node: Prism::Node
+    # @rbs held: bool
+    # : (Prism::Node, bool) -> Integer?
+    def self.chosen: (Prism::Node, bool) -> Integer?
+
+    # Whether a statement may end the text or the block it stands in.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.leaves?: (Prism::Node) -> bool
+
     # Whether a node is a bare call that gives the view.
     # @rbs node: Prism::Node?
     # : (Prism::Node?) -> bool
     def self.view?: (Prism::Node?) -> bool
 
-    # `helper Badges` in the body of a group. The word alone is the view.
+    # `helper Badges` in the body of a group, or on a class. The word alone is
+    # the view, or a class's.
     # @rbs node: Prism::CallNode
     # : (Prism::CallNode) -> bool
     def self.adds?: (Prism::CallNode) -> bool
