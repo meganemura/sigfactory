@@ -13,8 +13,10 @@ module Sigfactory
   # nothing of files or the booted app. A write by the variable's name
   # (`instance_variable_set`) is another rule's question.
   class ViewWriters
-    # One method that a view may answer: its name and its def.
+    # One method that a view may answer: its name, its def, and the module it
+    # stands in, none for a block given to `helper`.
     Entry = Data.define(
+      :owner, #: String?
       :name, #: String
       :node, #: Prism::DefNode
       :words, #: Set[String]
@@ -34,22 +36,31 @@ module Sigfactory
     WORD = /[a-z_][A-Za-z0-9_]*[?!]?/ #: Regexp
 
     # @rbs @entries: Array[Entry]
-    # @rbs @loose: Set[String]
+    # @rbs @loose: Hash[String, Set[String?]] -- a variable written outside a def, with the modules that do
+    # @rbs @on_view: ^(String) -> bool
     # @rbs @called: Set[String]
     # @rbs @named: Set[String]
     # @rbs @found: Hash[String, Array[String]?]
 
     # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> void
-    def initialize(texts)
+    # @rbs &on_view: (String) -> bool -- whether a view may have the module in it
+    #: (Hash[String, String]) { (String) -> bool } -> void
+    def initialize(texts, &on_view)
       @entries = []
-      @loose = Set.new
+      @loose = {}
+      @on_view = on_view
       @called = Set.new
       @named = Set.new
       @found = {}
       texts.each_value do |text|
-        read(Prism.parse(text).value, module_of: false, passes: text.scrub.match?(PASSES_ON), told: false)
+        read(Prism.parse(text).value, around: [], module_of: false, passes: text.scrub.match?(PASSES_ON), told: false)
       end
+      owners = [*@entries.map(&:owner), *@loose.values.flat_map(&:to_a)].compact.uniq
+      apart = owners.reject(&on_view).to_set
+      # A module that no view has, such as a concern of the controllers, writes
+      # on another object.
+      @entries.reject! { apart.include?(_1.owner) }
+      @loose.each_value { |modules| modules.reject! { apart.include?(_1) } }
     end
 
     # The names of the methods that may write the variable, however far, none
@@ -102,7 +113,7 @@ module Sigfactory
     # @rbs variable: String
     #: (String) -> Array[String]?
     def names_of(variable)
-      return if @loose.include?(variable)
+      return if @loose.fetch(variable, nil)&.any?
 
       found = @entries.select { Assigned::Code.writes(_1.node).include?(variable.to_sym) }.map(&:name).uniq
       return found if found.empty?
@@ -121,31 +132,39 @@ module Sigfactory
     # Reads the defs that a view may answer, those of a module and of a block
     # given to `helper`, and what else could run one or write a variable.
     # @rbs node: Prism::Node
+    # @rbs around: Array[String] -- the classes and modules around the node, or none inside a module with no name
     # @rbs module_of: bool
     # @rbs passes: bool -- whether a call on self may go to another object
     # @rbs told: bool -- whether the node is in a def whose words count
-    #: (Prism::Node, module_of: bool, passes: bool, told: bool) -> void
-    def read(node, module_of:, passes:, told:)
+    #: (Prism::Node, around: Array[String], module_of: bool, passes: bool, told: bool) -> void
+    def read(node, around:, module_of:, passes:, told:)
+      owner = "::#{around.join("::")}" if module_of && around.any?
       case node
-      when Prism::ModuleNode then module_of = true
-      when Prism::ClassNode then module_of = told = false
+      when Prism::ModuleNode, Prism::ClassNode
+        module_of = node.is_a?(Prism::ModuleNode)
+        told = false unless module_of
+        around += [node.constant_path.slice.delete_prefix("::")]
       when Prism::SymbolNode, Prism::StringNode then @named << node.unescaped
       when Prism::DefNode
         words = node.slice.scan(WORD).filter_map { |one| one if one.is_a?(String) }.to_set
-        @entries << Entry.new(name: node.name.to_s, node:, words:, computed: node.slice.match?(COMPUTING) && ViewWriters.computed?(node)) if module_of
+        @entries << Entry.new(owner:, name: node.name.to_s, node:, words:, computed: node.slice.match?(COMPUTING) && ViewWriters.computed?(node)) if module_of
       when Prism::CallNode
         # An object that holds the view may run its methods.
         @called << node.name.to_s if !told && (passes || !(node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)))
-        module_of = true if node.name == :helper && node.block
-        (node.arguments&.arguments || []).each { @loose << "@#{_1.unescaped}" if _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) } if module_of && WRITERS.include?(node.name)
+        if node.block && (node.name == :helper || (node.name == :new && node.receiver&.slice&.delete_prefix("::") == "Module"))
+          module_of = true
+          around = [] #: Array[String]
+          owner = nil
+        end
+        (node.arguments&.arguments || []).each { (@loose["@#{_1.unescaped}"] ||= Set.new) << owner if _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) } if module_of && WRITERS.include?(node.name)
       else
-        Assigned::Code.written_names([node]).each { @loose << _1.to_s } if module_of
+        Assigned::Code.written_names([node]).each { (@loose[_1.to_s] ||= Set.new) << owner } if module_of
       end
       if module_of && node.is_a?(Prism::DefNode)
         module_of = false
         told = true
       end
-      node.compact_child_nodes.each { |child| read(child, module_of:, passes:, told:) }
+      node.compact_child_nodes.each { |child| read(child, around:, module_of:, passes:, told:) }
     end
   end
 end

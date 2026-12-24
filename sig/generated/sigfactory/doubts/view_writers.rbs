@@ -9,8 +9,11 @@ module Sigfactory
   # nothing of files or the booted app. A write by the variable's name
   # (`instance_variable_set`) is another rule's question.
   class ViewWriters
-    # One method that a view may answer: its name and its def.
+    # One method that a view may answer: its name, its def, and the module it
+    # stands in, none for a block given to `helper`.
     class Entry < Data
+      attr_reader owner(): String?
+
       attr_reader name(): String
 
       attr_reader node(): Prism::DefNode
@@ -19,12 +22,12 @@ module Sigfactory
 
       attr_reader computed(): bool
 
-      def self.new: (String name, Prism::DefNode node, Set[String] words, bool computed) -> instance
-                  | (name: String, node: Prism::DefNode, words: Set[String], computed: bool) -> instance
+      def self.new: (String? owner, String name, Prism::DefNode node, Set[String] words, bool computed) -> instance
+                  | (owner: String?, name: String, node: Prism::DefNode, words: Set[String], computed: bool) -> instance
 
-      def self.members: () -> [ :name, :node, :words, :computed ]
+      def self.members: () -> [ :owner, :name, :node, :words, :computed ]
 
-      def members: () -> [ :name, :node, :words, :computed ]
+      def members: () -> [ :owner, :name, :node, :words, :computed ]
     end
 
     # The calls that run a method by a name they are given.
@@ -50,13 +53,17 @@ module Sigfactory
 
     @called: Set[String]
 
-    @loose: Set[String]
+    @on_view: ^(String) -> bool
+
+    # a variable written outside a def, with the modules that do
+    @loose: Hash[String, Set[String?]]
 
     @entries: Array[Entry]
 
     # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> void
-    def initialize: (Hash[String, String]) -> void
+    # @rbs &on_view: (String) -> bool -- whether a view may have the module in it
+    # : (Hash[String, String]) { (String) -> bool } -> void
+    def initialize: (Hash[String, String]) { (String) -> bool } -> void
 
     # The names of the methods that may write the variable, however far, none
     # where nothing does, and nil where a write has no name to look for.
@@ -90,10 +97,11 @@ module Sigfactory
     # Reads the defs that a view may answer, those of a module and of a block
     # given to `helper`, and what else could run one or write a variable.
     # @rbs node: Prism::Node
+    # @rbs around: Array[String] -- the classes and modules around the node, or none inside a module with no name
     # @rbs module_of: bool
     # @rbs passes: bool -- whether a call on self may go to another object
     # @rbs told: bool -- whether the node is in a def whose words count
-    # : (Prism::Node, module_of: bool, passes: bool, told: bool) -> void
-    def read: (Prism::Node, module_of: bool, passes: bool, told: bool) -> void
+    # : (Prism::Node, around: Array[String], module_of: bool, passes: bool, told: bool) -> void
+    def read: (Prism::Node, around: Array[String], module_of: bool, passes: bool, told: bool) -> void
   end
 end

@@ -648,6 +648,15 @@ module Sigfactory
         [given, nil]
       end
 
+      # Whether one of the views may have the module in it.
+      # @rbs one: String
+      #: (String) -> bool
+      def on_view?(one)
+        lands = @lands or return true
+        classes = @templates.map { Templates.view_class(_1.owners, @facts.views) }.uniq - [Templates::ANY]
+        classes.any? { |view| lands.call(view, one) }
+      end
+
       # Why the checker would not see a test of the variable in the members,
       # or nil: a template that no local can stand in for it in, or one of the
       # same views that calls a helper which writes the variable meanwhile.
@@ -658,7 +667,7 @@ module Sigfactory
         odd = members.find { |one| (@locals[[one.path, name]] ||= [Templates.local_of(one.code.to_s, name)]).first.nil? }
         return "the checker does not narrow it after a test in #{odd.path}" if odd
 
-        writers = @writers ||= ViewWriters.new(@texts)
+        writers = @writers ||= ViewWriters.new(@texts) { |one| on_view?(one) }
         names = writers.names(name) or return "a method of the app that writes it may run after a test"
         return if names.empty?
 

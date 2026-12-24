@@ -6,7 +6,9 @@ require "test_helper"
 class ViewWritersTest < Minitest::Test
   DROP = "module ShownHelper\n  def drop_shown = @shown = nil\nend\n"
 
-  def names(*texts, variable: "@shown") = Sigfactory::ViewWriters.new(texts.each_with_index.to_h { |text, at| ["app/#{at}.rb", text] }).names(variable)
+  def names(*texts, variable: "@shown", &on_view)
+    Sigfactory::ViewWriters.new(texts.each_with_index.to_h { |text, at| ["app/#{at}.rb", text] }, &on_view || proc { true }).names(variable)
+  end
 
   def test_a_helper_that_writes_it_and_the_ones_that_call_that
     more = "module OtherHelper\n  def twice\n    2.times { drop_shown }\n  end\n\n  def deeper = twice\n\n  def apart = 1\nend\n"
@@ -15,6 +17,17 @@ class ViewWritersTest < Minitest::Test
     assert_equal [], names(DROP, more, variable: "@other")
     assert_equal %w[drop_shown], names("class ShownController\n  helper do\n    def drop_shown = @shown ||= 1\n  end\n\n  def show = @shown = 1\nend\n")
     assert_equal [], names("class ShownController\n  def show = @shown = 1\nend\n"), "a controller's write is on the controller"
+  end
+
+  def test_a_module_that_no_view_has_writes_elsewhere
+    concern = "module Shop\n  module Guarded\n    included { before_action :load_shown }\n\n    def load_shown = @shown = 1\n\n    attr_writer :shown\n  end\nend\n"
+    asked = [] #: Array[String]
+    on_view = ->(one) { (asked << one) && one != "::Shop::Guarded" }
+
+    assert_equal %w[drop_shown], names(DROP, concern, &on_view)
+    assert_equal %w[::Shop::Guarded ::ShownHelper], asked.sort
+    assert_nil names(DROP, concern)
+    assert_equal %w[drop], names("class ShownController\n  helper Module.new { def drop = @shown = nil }\nend\n") { false }, "a module with no name"
   end
 
   def test_a_method_that_computes_a_name_may_run_it

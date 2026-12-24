@@ -344,6 +344,11 @@ module Sigfactory
       # : (Array[Facts::Template], String) -> [Array[String], String?]
       def given_by_helpers: (Array[Facts::Template], String) -> [ Array[String], String? ]
 
+      # Whether one of the views may have the module in it.
+      # @rbs one: String
+      # : (String) -> bool
+      def on_view?: (String) -> bool
+
       # Why the checker would not see a test of the variable in the members,
       # or nil: a template that no local can stand in for it in, or one of the
       # same views that calls a helper which writes the variable meanwhile.
