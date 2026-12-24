@@ -16,6 +16,8 @@ module Sigfactory
   # It knows Prism through the rules it asks, and nothing of Steep, Rails, or
   # files.
   class PageHolds
+    # A mark of the rounds alone (Workspace.current_hidden) names no such
+    # class: what a page passes with one is a value of the class beside it.
     UNFOLLOWED: Regexp
 
     @texts: Hash[String, String]

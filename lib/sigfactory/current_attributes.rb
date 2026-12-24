@@ -167,17 +167,22 @@ module Sigfactory
       # alone gives the class at most, and a call on that has no type.
       hooks = hooks(texts)
       coded = /(?!\A(?:::)?\w+\z)\b(#{Regexp.union("CurrentAttributes", *last.keys)})\b(?! +(?!(?:if|unless|and|or|then|while|until|do|rescue|in)\b)\w)/
+      # The text that a template writes out runs only where code takes the page
+      # for code again, and there a write has a call on the class.
+      paged = /\b(#{Regexp.union("CurrentAttributes", *last.keys)})\b(?=\s*(?:&?\.|::)\s*\w)/
       texts.each do |path, text|
         next unless text.match?(mention)
 
         root = Prism.parse(text).value
         dropped = dropped(root, TESTS.match?(path) ? hooks : hooks & ON_INSTANCE)
+        written = Set.new.compare_by_identity #: Set[Prism::Node]
         pending = [[root, nil]] #: Array[[Prism::Node, Prism::Node?]]
         pending.each do |node, parent|
+          written << written_out(node) if node.is_a?(Prism::CallNode) && node.name == :safe_append=
           name = node.name.to_s if node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
           at = "line #{node.location.start_line} of #{path}"
           if node.is_a?(Prism::StringNode) || node.is_a?(Prism::XStringNode)
-            node.unescaped.scrub.scan(coded).flatten.uniq.each do |said|
+            node.unescaped.scrub.scan(written.include?(node) ? paged : coded).flatten.uniq.each do |said|
               last.fetch(said.to_s, known.keys).each { found[_1] ||= "the string at #{at} names #{said}, and may be run as code" }
             end
           end
@@ -198,6 +203,18 @@ module Sigfactory
         end
       end
       found
+    end
+
+    # The string that a compiled template appends to its page, as
+    # `@output_buffer.safe_append='<p>'.freeze` does, or the call itself.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> Prism::Node
+    def self.written_out(node)
+      return node unless node.receiver.is_a?(Prism::InstanceVariableReadNode) && node.receiver.slice == "@output_buffer"
+
+      value = node.arguments&.arguments&.first || node
+      value = value.receiver || value if value.is_a?(Prism::CallNode) && value.name == :freeze
+      value
     end
 
     # The calls of a text whose value nothing takes. The last statement of a

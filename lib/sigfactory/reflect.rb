@@ -2396,13 +2396,21 @@ def self.check_scripts = @check_scripts
         # run, key by key (RequestWrites), so it is not asked here.
         none = [] #: Array[String]
         summary = summary.transform_values { |rows| rows.transform_values { _1.merge("writes" => none) } }
+        # Whether a text hands a shared module to another object is asked of
+        # every text of the app on each run (Workspace#handed_concerns), since
+        # tests and pages are no input of the facts.
+        observed = observed.merge("shared" => shared(dispatched, root))
         reads = RouteReach.held(summary, observed, calls.merge("writes" => false), direct:)
         reads = reads.transform_values { |list| list.map { (_1.fetch("key") || "").match?(KEY) || _1["reason"] ? _1 : _1.merge("reason" => "the key is no plain name") } }
         parents = owners.to_h { [_1, parent(_1, root)] } #: Hash[String, String?]
         classes = summary.fetch("classes")
         # A class that defines params itself keeps its own.
         writable = parents.keys.reject { classes.dig(_1, "methods")&.key?("params") || classes.dig(_1, "methods")&.key?("params=") }
-        RouteReach.typed(reads, parents, writable).sort.map do |owner, keys|
+        # Any controller may hold a shared module, so one controller or one
+        # module with params of its own keeps them all as they are.
+        own = [*classes.slice(*parents.keys).values, *summary.fetch("modules").values].any? { |entry| %w[params params=].any? { entry.fetch("methods").key?(_1) } }
+        writable += observed.fetch("shared").keys unless own
+        RouteReach.typed(reads, parents, writable, above: above(owners, observed.fetch("shared").keys)).sort.map do |owner, keys|
           { "controller" => owner, "names" => keys.sort.flat_map { [":#{_1}", "\"#{_1}\""] }.join(" | "),
             "parameters" => "#{PARAMETERS}::#{owner.gsub("::", "_")}" }
         end
@@ -2570,6 +2578,49 @@ def self.check_scripts = @check_scripts
         wrapper = options && options.format.any? ? options.name&.to_s : nil
         helpers = klass.respond_to?(:_helper_methods) ? klass._helper_methods : [] #: untyped
         { "ancestors" => ancestors, "modules" => modules, "wrapper" => wrapper, "helpers" => helpers.map(&:to_s) }
+      end
+
+      # The modules of the app that the dispatched controllers include and
+      # that nothing but a controller holds, each with the methods of it that
+      # a library ancestor of a controller defines too, which a library may
+      # call by name.
+      # @rbs dispatched: Hash[String, Hash[String, untyped]]
+      # @rbs root: String
+      #: (Hash[String, Hash[String, untyped]], String) -> Hash[String, Array[String]]
+      def self.shared(dispatched, root)
+        metal = Object.const_get("ActionController::Metal") #: untyped
+        everything = ObjectSpace.each_object(Class).to_a #: Array[untyped]
+        owners = dispatched.values.flat_map { _1.fetch("ancestors") }.to_set
+        dispatched.values.flat_map { _1.fetch("modules") }.uniq.sort.filter_map do |name|
+          mod = Object.const_get(name) #: untyped
+          holders = everything.select { |klass| Reflect.ancestors_of(klass).include?(mod) }
+          # A controller that no route names has reads that no route settles.
+          next unless holders.all? { |klass| Reflect.ancestors_of(klass).include?(metal) && (!own?(klass, root) || owners.include?(Reflect.ask(klass, :name))) }
+
+          defined = Reflect.ask(mod, :instance_methods, false) + Reflect.ask(mod, :private_instance_methods, false)
+          library = holders.flat_map { Reflect.ancestors_of(_1) }.uniq.reject { own?(_1, root) }
+          [name, defined.select { |method| library.any? { Reflect.ask(_1, :method_defined?, method, false) || Reflect.ask(_1, :private_method_defined?, method, false) } }.map(&:to_s).sort]
+        end.to_h
+      end
+
+      # Where Ruby looks for a method after each of the app's controllers and
+      # of the modules they share, among those. A module's code runs on a
+      # controller, so the classes that all of its controllers have stand
+      # above it.
+      # @rbs owners: Array[String]
+      # @rbs shared: Array[String]
+      #: (Array[String], Array[String]) -> Hash[String, Array[String]]
+      def self.above(owners, shared)
+        known = owners.to_set | shared
+        lines = owners.to_h do |name|
+          klass = Object.const_get(name) #: untyped
+          [name, Reflect.ancestors_of(klass).filter_map { |one| Reflect.ask(one, :name) if known.include?(Reflect.ask(one, :name)) }]
+        end #: Hash[String, Array[String]]
+        modules = shared.to_h do |name|
+          after = lines.values.select { _1.include?(name) }.map { |line| line.drop(line.index(name).to_i + 1) }
+          [name, after.reduce { |common, line| common & line } || []]
+        end
+        lines.transform_values { _1.drop(1) }.merge(modules)
       end
 
       # The methods each class of the app defines that a library ancestor
