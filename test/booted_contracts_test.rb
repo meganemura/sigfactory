@@ -918,7 +918,7 @@ end
     assert_empty %w[hour zone advance no_such_thing] & forwarded
     # A length of time hands its number what it does not define itself.
     numbers = expansions.fetch("forwarded_number_methods").map { _1.fetch("statement") }
-    assert_empty %w[round positive?] - numbers
+    assert_empty %w[round floor] - numbers
     assert_empty %w[ago from_now to_i no_such_thing] & numbers
     # The tag builder makes a method for each HTML element: one that takes
     # content, and one for an element that holds none.
