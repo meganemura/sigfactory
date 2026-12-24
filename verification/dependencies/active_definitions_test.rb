@@ -93,6 +93,20 @@ class ActiveDefinitionsTest < Minitest::Test
     assert_equal %w[crease fold tear], summary.fetch("displaced").keys.map { _1[/#(\w+)@/, 1] }.sort
   end
 
+  # A process holds one arm of an `if`, so a contract that reads both arms
+  # stands on the one that answers. A def that the file writes again below
+  # is displaced all the same.
+  def test_the_other_arm_of_an_if_displaces_nothing_where_both_are_reached
+    reached = @lock.to_h { |key, entry| [key, entry.fetch("reviewed").keys.first] }
+    asked = ->(given) { ActiveDefinitions.findings(@lock, roots: @roots, reached: given).to_h { [_1.key.split(" ", 3).last, _1.state] }.values_at("PaperTrial::Sheet#weigh@0", "PaperTrial::Sheet#weigh@1") }
+    assert_equal %w[active inactive], asked.(reached)
+    assert_equal %w[unreached displaced], asked.(reached.reject { |key, _| key.end_with?("weigh@0") })
+
+    source = "class Sheet\n  if A\n    def weigh = 1\n  else\n    def weigh = 2\n  end\n  def weigh = 3\nend\n"
+    assert ActiveDefinitions.other_arm?(source, "Sheet#weigh@1", "Sheet#weigh@0")
+    refute ActiveDefinitions.other_arm?(source, "Sheet#weigh@0", "Sheet#weigh@2")
+  end
+
   # A gem that prepends a module of its own to its class, as Active Support
   # prepends LocalCache to MemoryStore, leaves the class's def standing
   # where the module's def is a reached method of the lock with a reviewed

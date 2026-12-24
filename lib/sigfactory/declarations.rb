@@ -27,6 +27,7 @@ module Sigfactory
     # @rbs @interface_names: Hash[String, Array[String]]?
     # @rbs @method_names: Set[String]?
     # @rbs @library: Set[String]
+    # @rbs @answers: Hash[[String, Symbol, String], bool]?
 
     # A signature file that does not parse. Writing past it would declare
     # what it may already declare a second time.
@@ -420,6 +421,7 @@ module Sigfactory
     def absorb(others)
       @method_names = nil
       @interface_names = nil
+      @answers = nil
       @library.merge(others.keys)
       others.each do |name, other|
         params = [] #: Array[String]
@@ -444,6 +446,7 @@ module Sigfactory
     def add(decls, app: false, directives: false)
       @method_names = nil
       @interface_names = nil
+      @answers = nil
       decls.each { walk(_1, RBS::Namespace.root) }
       return self unless app
 
@@ -618,25 +621,16 @@ module Sigfactory
     # module or an interface it includes, for an :instance method, or
     # extends, for a :singleton one, declares it as an instance method. A
     # written name is tried in the namespaces of the owner's name, innermost
-    # first, then at the top.
+    # first, then at the top. The answer is kept until another declaration
+    # comes, since the writer asks the same again for every class below.
     # @rbs name: String
     # @rbs kind: Symbol
     # @rbs method: String
-    # @rbs seen: Set[String]
-    #: (String, Symbol, String, ?Set[String]) -> bool
-    def answers?(name, kind, method, seen = Set.new)
-      name = real_name(name)
-      return false unless seen.add?("#{kind} #{name}")
-      return true if member?(name, kind, method)
-
-      how = kind == :singleton ? :extend : :include
-      members = @entries.dig(name, :members) || Set.new #: Set[[Symbol, String]]
-      members.any? do |member_kind, written|
-        next false unless member_kind == how
-
-        mixin = mixin_name(name, written) or next false
-        answers?(mixin, :instance, method, seen)
-      end
+    #: (String, Symbol, String) -> bool
+    def answers?(name, kind, method)
+      kept = @answers ||= {} #: Hash[[String, Symbol, String], bool]
+      key = [name, kind, method] #: [String, Symbol, String]
+      kept.fetch(key) { kept[key] = declares?(name, kind, method, Set.new) }
     end
 
     # Whether one of the classes or modules mixes the module in the way
@@ -663,6 +657,28 @@ module Sigfactory
     end
 
     private
+
+    # answers?, with the ones already looked in, since a module may include
+    # one that includes it.
+    # @rbs name: String
+    # @rbs kind: Symbol
+    # @rbs method: String
+    # @rbs seen: Set[String]
+    #: (String, Symbol, String, Set[String]) -> bool
+    def declares?(name, kind, method, seen)
+      name = real_name(name)
+      return false unless seen.add?("#{kind} #{name}")
+      return true if member?(name, kind, method)
+
+      how = kind == :singleton ? :extend : :include
+      members = @entries.dig(name, :members) || Set.new #: Set[[Symbol, String]]
+      members.any? do |member_kind, written|
+        next false unless member_kind == how
+
+        mixin = mixin_name(name, written) or next false
+        declares?(mixin, :instance, method, seen)
+      end
+    end
 
     # @rbs owner: String
     # @rbs written: String

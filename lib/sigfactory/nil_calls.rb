@@ -231,7 +231,7 @@ module Sigfactory
     # @rbs path: String
     # @rbs name: String
     #: (String, String) -> Set[String]
-    def spelled(path, name) = Outline.spelled_names(Prism.parse(@texts.fetch(path)).value, [name]).to_set
+    def spelled(path, name) = Outline.spelled_in(@texts.fetch(path), [name]).to_set
 
     # The paths of the texts that use a module no text makes.
     #: () -> Set[String]

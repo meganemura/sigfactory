@@ -394,4 +394,15 @@ class DeclarationsClaimsTest < Minitest::Test
     assert_equal Set[:stop!, :halt, :fail, :quit], Sigfactory::Declarations.stopping(texts)
     assert_empty Sigfactory::Declarations.stopping(["class Box\n  def go: () -> void\nend\n"])
   end
+
+  def test_an_answer_is_asked_again_once_another_declaration_comes
+    read = Sigfactory::Declarations.new
+    read.add(Sigfactory::Declarations.kept("sig/a.rbs", "class Crate\n  include Lids\nend\nmodule Lids\nend\n"))
+    refute read.answers?("Crate", :instance, "seal")
+    read.add(Sigfactory::Declarations.kept("sig/b.rbs", "module Lids\n  def seal: () -> void\nend\n"))
+    assert read.answers?("Crate", :instance, "seal")
+    refute read.answers?("Crate", :instance, "open")
+    read.absorb(Sigfactory::Declarations.new.add(Sigfactory::Declarations.kept("sig/c.rbs", "module Lids\n  def open: () -> void\nend\n")).entries)
+    assert read.answers?("Crate", :instance, "open")
+  end
 end

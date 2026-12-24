@@ -106,6 +106,21 @@ class ClassesAboveTest < Minitest::Test
     end
   end
 
+  # Several processes read a long list of files, and what any of them asked
+  # about the classes of the process stands beside the answers, or the next
+  # boot would take them for good though such a class came to stand above.
+  def test_what_every_process_looked_up_is_kept
+    Dir.mktmpdir do |dir|
+      names = Array.new(Sigfactory::SideBySide::SHORT) { "Visitor#{_1}" }
+      files = { "Kit" => KIT, **names.to_h { [_1, VISITOR.sub("Visitor", _1)] } }.map { |name, text| File.join(dir, "#{name}.rb").tap { |path| File.write(path, text) } }
+      path = File.join(dir, "cache/libraries.json")
+      asked = "Kit::TestCase?<ShelfTest#refused"
+      assert_equal({ asked => [] }, Sigfactory::Reflect.library_calls([asked], files, Sigfactory::LibraryCache.new(path)))
+      looked_up, = JSON.parse(File.read(path)).fetch("library_calls").fetch("value")
+      assert_empty names - looked_up.keys
+    end
+  end
+
   private
 
   # Runs the block with these classes in the process, and says when the texts

@@ -179,4 +179,15 @@ class LibraryValuesTest < Minitest::Test
     ["app/models/order.rb", "app/models/late.rb"].zip([false, true]) { |path, counts| assert_equal counts, gone.("class CardsController\n  helper Loud\nend", path), path }
     ["def mark = CardsController.helpers.mark", "def helpers = CardsController.helpers"].each { |text| refute gone.(text), text }
   end
+
+  # A constant may take a name from any text, before or after its own.
+  def test_the_order_of_the_texts_does_not_matter
+    texts = ["FIRST = :load\n", "SECOND = FIRST\n", "THIRD = [SECOND]\n", "Object.const_set(name, FIRST)\n", "FOURTH = OTHER\n"]
+    found = texts.permutation.map do |order|
+      values = Sigfactory::LibraryValues.of(order, ["load"])
+      [values.held, values.any]
+    end
+    assert_equal 1, found.uniq.size
+    assert_equal Set["load"], found.first.first[:THIRD]
+  end
 end
