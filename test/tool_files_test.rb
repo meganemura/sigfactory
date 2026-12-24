@@ -15,6 +15,8 @@ class ToolFilesTest < Minitest::Test
 
   def test_a_file_of_settings_is_no_code
     assert_equal [".npmrc"], apart(".npmrc" => "# wait a week\nmin-release-age=3\n\n[scope]\nregistry=https://npm.example/\n")
+    # The Ruby that a Procfile hands to a program, as the texts hold it.
+    assert_empty apart("config/jobs.yml" => "\n;Order.new.instance_eval { self.total = :odd }; Order.new(:odd);\n")
     assert_empty apart("bin/setup" => "name=send(which)\n")
     assert_empty apart("bin/setup" => "name=other\nreset!\n")
     assert_empty apart("lib/setup.rb" => "limit=3\n")

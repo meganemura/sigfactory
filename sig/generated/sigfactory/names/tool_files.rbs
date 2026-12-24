@@ -24,7 +24,9 @@ module Sigfactory
   # It knows Prism and nothing of files, Rails, or Steep.
   module ToolFiles
     # A line of a file of settings: a key and a plain word, a section, a
-    # comment, or nothing.
+    # comment, or nothing. A `;` opens no comment here: the Ruby that a
+    # Procfile, a Makefile, or a list of jobs hands to a program stands behind
+    # one in the texts.
     SETTING: Regexp
 
     # The files that Bundler runs, by their names.
