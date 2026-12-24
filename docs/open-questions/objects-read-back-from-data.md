@@ -1,4 +1,4 @@
-# May an instance variable keep its type where the app reads objects back from YAML or Marshal?
+# May an instance variable keep its type where Rails or the app reads objects back with Marshal?
 
 ## What is unsure
 
@@ -10,7 +10,7 @@ class Order
   def quantity = @quantity
 end
 
-YAML.load_stream(File.read(path)) # may hold `!ruby/object:Order { quantity: "one" }`
+Marshal.load(File.binread(path)) # may hold an Order whose @quantity is "one"
 ```
 
 Every write in the code gives `@quantity` an Integer, and one line of data can give it a String.
@@ -23,12 +23,16 @@ It counts. One call that may build an object of the app's classes leaves every i
 `YAML.safe_load`, and a call whose permitted classes name none of the app's, do not count.
 There is no premise and no setting for it.
 
+For YAML this is decided, and stays so: a file that holds objects is a use of YAML that Psych documents, so sigfactory never takes it that a file holds none.
+Where such a load holds the variables back, `sigfactory untyped` and `sigfactory untyped --roots` name the load that builds no class it is not given, as `YAML.safe_load_stream` for `YAML.load_stream` (`Loaders.safer`), and the types are there once the line is changed.
+Marshal has no such load. Its data would have to be written in another form first, so sigfactory gives no advice there.
+
 A cookie or a session that Rails reads with Marshal is not counted: `cookies_serializer = :marshal` and `:hybrid` load objects in Rails' own code, which this rule does not read.
 CodeTriage uses `:hybrid`. The two cases should end with one answer.
 
 ## Size
 
-Measured on Lobsters, on 2026-12-23, by a run without the one line that loads (`YAML.load_stream` in `lib/tasks/migrate.rake`), in variables outside view classes, of 231:
+None of the four target applications calls `Marshal.load`. The size of such a line is known from YAML. Measured on Lobsters, on 2026-12-23, by a run without the one line that loads (`YAML.load_stream` in `lib/tasks/migrate.rake`), in variables outside view classes, of 231:
 
 - with that line: 0 have a type.
 - without it: 73 have a type (49 before the rule of [which objects a write can land on](../research/2026-12/23-variable-writes.md)).

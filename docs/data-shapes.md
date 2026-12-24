@@ -41,7 +41,7 @@ A type is of the loaded value of the text that was read, at the time of the load
 - Several documents, no document, and an alias inside the value that it names.
 - A file that is not there. A schema alone is a claim that nothing was held to.
 
-The first of these is about the type of the data. It does not say that a loader such as `YAML.load_stream` builds no object of the application: that stays [an open question](open-questions/objects-read-back-from-data.md).
+The first of these is about the type of the data. It does not say that a loader such as `YAML.load_stream` builds no object of the application, and sigfactory never takes that for granted. The instance variables stay `untyped`, and `sigfactory untyped` names the load to write instead, `YAML.safe_load_stream`.
 
 ## Records and other keys
 

@@ -4,7 +4,7 @@ title: "The road · Chat 13: How far is it today?"
 
 ::: summary In this chat
 This chat shows in numbers how far sigfactory is today.
-Unless it says otherwise, a number was measured on 24 December 2026 (Japan time), at sigfactory's commit [57c7707](https://github.com/meganemura/sigfactory/commit/57c7707ba926fb898979832a2bbf21dfd584af6e).
+Unless it says otherwise, a number was measured on 24 December 2026 (Japan time), at sigfactory's commit [ae938c0](https://github.com/meganemura/sigfactory/commit/ae938c034504386a4ea21ea0b55dc65823feaaad).
 :::
 
 ::: note
@@ -70,17 +70,17 @@ These numbers are with four switches on: types for your own code (`infer_types`)
 ::: pin
 | | CodeTriage | Lobsters | Writebook |
 | --- | ---: | ---: | ---: |
-| Names you can rename | 70% | 62% | 75% |
-| True findings | 40 | 44 | 14 |
-| False findings (outside tests) | 13 | 31 | 11 |
+| Names you can rename | 73% | 62% | 75% |
+| True findings | 38 | 44 | 14 |
+| False findings (outside tests) | 12 | 31 | 11 |
 | False findings (in tests) | 0 | 5 | 4 |
-| Findings with no verdict yet | 23 | 43 | 9 |
+| Findings with no verdict yet | 29 | 49 | 9 |
 :::
 
 **Haru**: The percentage counts only names that you are free to change. Names that Ruby or Rails decides, such as `initialize`, are not in it.
 
 ::: note
-Some of the names you can rename still leave something for a person to look at, such as "the same word is in a string here". On Lobsters, that is 159 of the 394 names.
+Some of the names you can rename still leave something for a person to look at, such as "the same word is in a string here". On Lobsters, that is 159 of the 396 names.
 :::
 
 **Sora**: That is a lot of false findings. On Writebook there are more of them than true ones.
@@ -92,7 +92,7 @@ Some of the names you can rename still leave something for a person to look at, 
 **Haru**: Either we read it and could not decide, or we have not read it yet. If we counted those as true, the numbers would look better than they are.
 
 ::: note
-There are also findings that ask you to write a type somewhere: 28 on CodeTriage, 60 on Lobsters, and 10 on Writebook.
+There are also findings that ask you to write a type somewhere: 26 on CodeTriage, 60 on Lobsters, and 10 on Writebook.
 :::
 
 **Sora**: What do the true ones look like?
@@ -109,24 +109,24 @@ There are also findings that ask you to write a type somewhere: 28 on CodeTriage
 ::: pin
 | | CodeTriage | Lobsters | Writebook |
 | --- | ---: | ---: | ---: |
-| **With a type** | **49%** | **51%** | **51%** |
-| A class or the like | 205 | 481 | 292 |
-| Only an `interface` | 65 | 207 | 76 |
-| `void` | 63 | 133 | 85 |
-| All places | 675 | 1,623 | 882 |
+| **With a type** | **55%** | **53%** | **58%** |
+| A class or the like | 253 | 535 | 350 |
+| Only an `interface` | 47 | 192 | 76 |
+| `void` | 66 | 139 | 89 |
+| All places | 670 | 1,621 | 882 |
 :::
 
-**Sora**: So about half of them have a type.
+**Sora**: So a little more than half of them have a type.
 
 **Haru**: Yes. The nearer to 100%, the better. The rest is still `untyped`.
 
-**Haru**: The `interface` ones come from the experiment of chat 9. They do not tell us a class, so the table has a line for them.
+**Haru**: The `interface` ones are from chat 9. They do not tell us a class, so the table has a line for them.
 `void` marks a method whose result nobody uses ([extra 2 on RBS](anything.md)). It has a line of its own too.
 
 **Haru**: We aim for 100%, but only with types that are true. Types written only to raise the number would mean nothing.
 
 ::: note
-This table was measured on the same day, at sigfactory's commit [1ef7875](https://github.com/meganemura/sigfactory/commit/1ef7875cca9005ea90a678c79975d5f69a7f7aa0), with `infer_types` and the experiment of chat 9 on. Methods that Rails makes, such as the ones for columns, are not in it.
+This table was measured on the same day, at sigfactory's commit [bdd2cb8](https://github.com/meganemura/sigfactory/commit/bdd2cb8041c666bdfcfacd61af28f6ce195792a9), with `infer_types` and the types of chat 9 on, which had a switch of their own then. "A class or the like" also counts an argument that can be anything (`top`). Methods that Rails makes, such as the ones for columns, are not in it.
 :::
 
 ::: unpin

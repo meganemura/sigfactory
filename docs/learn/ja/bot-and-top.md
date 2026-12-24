@@ -208,7 +208,7 @@ as an argument of type `bot`
 :::
 
 ::: note
-発展編の書き方は、自分の `sig/` に書くためのもの。sigfactory が自分のコードを読んで書く型には、まだ `bot` は出てこない。上の `fail!` も、sigfactory が書くと `void` になる。`top` は、何でも渡せる引数につく。これは実験中の機能([第9話](what-it-needs.md))。
+発展編の書き方は、自分の `sig/` に書くためのもの。sigfactory が自分のコードを読んで書く型には、まだ `bot` は出てこない。上の `fail!` も、sigfactory が書くと `void` になる。`top` は、何でも渡せる引数につく。くわしくは[第9話](what-it-needs.md)。
 :::
 
 ::: summary ソラのまとめ

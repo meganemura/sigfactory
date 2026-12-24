@@ -1739,6 +1739,20 @@ module Sigfactory
     # : (Array[Results::Variable]) -> Hash[[String, String], String]
     def self.held_by: (Array[Results::Variable]) -> Hash[[ String, String ], String]
 
+    # What to change in each line that lets YAML build any class
+    # (Loaders.safer), where the rounds count such a line.
+    # @rbs checked: Array[String]
+    # : (Array[String]) -> Hash[String, String]
+    def safer_loads: (Array[String]) -> Hash[String, String]
+
+    # What to do at a place that holds variables back, nil where no change of
+    # the line alone would free them. Every such line has to go, so the fix
+    # names the others.
+    # @rbs place: String
+    # @rbs safer: Hash[String, String]
+    # : (String, Hash[String, String]) -> String?
+    def self.freed_by: (String, Hash[String, String]) -> String?
+
     # The models whose records Active Job gives back as a record of their
     # class: the Global ID locator asks the class for them, so a model with
     # one of those methods of the app's own, on itself, on a superclass of
