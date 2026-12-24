@@ -36,6 +36,8 @@ module Sigfactory
 
     @said_anew: Hash[String, String]
 
+    @read_as: Hash[String, String]
+
     @held: Hash[String, Hash[Integer, [ String, String ]]]?
 
     @held_with_reads: Hash[String, Hash[Integer, [ String, String ]]]?
@@ -550,13 +552,52 @@ module Sigfactory
     # a value whose type the checker never found (UnsolvedValues), and of a
     # nil that a test of the app rules out where the checker does not follow
     # the test: it reads the files again with what the test says of the reader
-    # written out in front of it (ReaderTests).
+    # written out in front of it (ReaderTests). Nor a nil that a parameter
+    # holds by its type alone, where each caller's test rules it out
+    # (HandedNils).
     # @rbs project: Project
     # @rbs facts: Facts
     # @rbs paths: Array[String]
     # @rbs untyped: bool
     # : (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def checked: (Project, Facts, Array[String], untyped: bool) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # The same, but for a nil that a caller hands on.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs paths: Array[String]
+    # @rbs untyped: bool
+    # : (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
+    def checked_alone: (Project, Facts, Array[String], untyped: bool) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # The diagnostics without the refusals of a nil that a parameter holds by
+    # its type alone (HandedNils). The refused call is written at each caller
+    # on what the caller hands on, and the whole check reads that text. The
+    # next round takes the parameters it settled for no nil, so a value that
+    # goes through two methods is followed too.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_handed_nils: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # The parameters among the ones waiting that no caller hands a nil the
+    # check would name there, once the settled ones hold none.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs files: Hash[String, String]
+    # @rbs waiting: Array[HandedNils::Taken]
+    # @rbs settled: Array[HandedNils::Taken]
+    # : (Project, Facts, Hash[String, String], Array[HandedNils::Taken], Array[HandedNils::Taken]) -> Array[HandedNils::Taken]
+    def settled_at_callers: (Project, Facts, Hash[String, String], Array[HandedNils::Taken], Array[HandedNils::Taken]) -> Array[HandedNils::Taken]
+
+    # The text with the places written in it, nil where that is no Ruby. Two
+    # places that hold each other, as a call in the arguments of another
+    # does, are more than one text can take.
+    # @rbs text: String
+    # @rbs places: Array[FilteredLists::place]
+    # : (String, Array[FilteredLists::place]) -> String?
+    def written_in: (String, Array[FilteredLists::place]) -> String?
 
     # What the checker says of the files once the texts stand in their place,
     # without what an earlier pass settled: the texts do not hold that pass's

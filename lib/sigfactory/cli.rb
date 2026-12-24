@@ -13,6 +13,7 @@ require_relative "condition_self"
 require_relative "given_paths"
 require_relative "guarded"
 require_relative "guards"
+require_relative "handed_nils"
 require_relative "module_self"
 require_relative "unnamed_class"
 require_relative "open_splats"
@@ -88,6 +89,7 @@ module Sigfactory
     # @rbs @left_to_tests: Array[Diagnostic]
     # @rbs @said: Array[[Diagnostic, (Call | Read)?]]
     # @rbs @said_anew: Hash[String, String]
+    # @rbs @read_as: Hash[String, String]
     # @rbs @held: Hash[String, Hash[Integer, [String, String]]]?
     # @rbs @held_with_reads: Hash[String, Hash[Integer, [String, String]]]?
     # @rbs @own_reads: Hash[String, Array[FilteredLists::place]]?
@@ -108,6 +110,7 @@ module Sigfactory
       @left_to_tests = []
       @said = []
       @said_anew = {}
+      @read_as = {}
       @project = nil
     end
 
@@ -1362,13 +1365,23 @@ module Sigfactory
     # a value whose type the checker never found (UnsolvedValues), and of a
     # nil that a test of the app rules out where the checker does not follow
     # the test: it reads the files again with what the test says of the reader
-    # written out in front of it (ReaderTests).
+    # written out in front of it (ReaderTests). Nor a nil that a parameter
+    # holds by its type alone, where each caller's test rules it out
+    # (HandedNils).
     # @rbs project: Project
     # @rbs facts: Facts
     # @rbs paths: Array[String]
     # @rbs untyped: bool
     #: (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
-    def checked(project, facts, paths, untyped:)
+    def checked(project, facts, paths, untyped:) = without_handed_nils(project, facts, checked_alone(project, facts, paths, untyped:))
+
+    # The same, but for a nil that a caller hands on.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs paths: Array[String]
+    # @rbs untyped: bool
+    #: (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
+    def checked_alone(project, facts, paths, untyped:)
       declared = nil #: Declarations?
       signed = ->(owner, kind, name) { (declared ||= declarations(project)).member?(owner, kind, name) } #: ^(String, Symbol, String) -> bool
       splats = OpenSplats.new(signed) { text_of(_1) }
@@ -1448,6 +1461,103 @@ module Sigfactory
       behind.empty? ? kept : (kept + behind.uniq(&:first)).each_with_index.sort_by { |(row, _), at| [row.path, row.line, row.column, at] }.map(&:first)
     end
 
+    # The diagnostics without the refusals of a nil that a parameter holds by
+    # its type alone (HandedNils). The refused call is written at each caller
+    # on what the caller hands on, and the whole check reads that text. The
+    # next round takes the parameters it settled for no nil, so a value that
+    # goes through two methods is followed too.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    #: (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_handed_nils(project, facts, checked)
+      decided = @decisions&.parameters or return checked
+      rows = checked.map(&:first).select { HandedNils.may?(_1) }
+      return checked if rows.empty?
+
+      files = ruby_texts(project)
+      models = facts.models.to_set(&:name)
+      waiting = HandedNils.new(files, decided, rows, models).taken
+      return checked if waiting.empty?
+
+      kept = [@said, @said_anew, @left_to_tests] #: [Array[[Diagnostic, (Call | Read)?]], Hash[String, String], Array[Diagnostic]]
+      settled = [] #: Array[HandedNils::Taken]
+      # The type holds the nil of an `Array#first` whatever the Steepfile says.
+      project.returning_nil(true)
+      NILS_BEHIND.times do
+        now = settled_at_callers(project, facts, files, waiting, settled)
+        settled += now
+        waiting -= now
+        break if now.empty? || waiting.none?(&:refused)
+      end
+      project.returning_nil(false)
+      @said, @said_anew, @left_to_tests = kept
+      project.saying_anew(@said_anew)
+      settled = settled.select(&:refused)
+      return checked if settled.empty?
+
+      read = settled.group_by(&:path).to_h { |path, taken| [path, LiteralShapes.new(files.fetch(path), [], Set.new, Set.new, taken.flat_map { HandedNils.edits(_1) })] }
+      texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
+      texts, after = read_again(project, texts, checked)
+      gone = texts.keys.flat_map { |path| read.fetch(path).gone(checked.map(&:first).select { _1.path == path }, after.select { _1.path == path }) }.select { HandedNils.may?(_1) }.to_set
+      checked.reject { |row, _| gone.include?(row) }
+    end
+
+    # The parameters among the ones waiting that no caller hands a nil the
+    # check would name there, once the settled ones hold none.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs files: Hash[String, String]
+    # @rbs waiting: Array[HandedNils::Taken]
+    # @rbs settled: Array[HandedNils::Taken]
+    #: (Project, Facts, Hash[String, String], Array[HandedNils::Taken], Array[HandedNils::Taken]) -> Array[HandedNils::Taken]
+    def settled_at_callers(project, facts, files, waiting, settled)
+      base = settled.group_by(&:path).to_h { |path, taken| [path, written_in(files.fetch(path), taken.flat_map { HandedNils.edits(_1) }) || files.fetch(path)] }
+      base = @said_anew.merge(base)
+      project.saying_anew(base)
+      callers = HandedNils.new(files.merge(base), [], [], Set.new)
+      calls = calls_named(project, facts, files.keys)
+      asked = waiting.filter_map { |one| (found = callers.asked(one, calls)) && [one, *found] } #: Array[[HandedNils::Taken, Hash[String, Array[FilteredLists::place]], Array[HandedNils::Probe]]]
+      # No nil at any caller, though the type holds one: it comes from
+      # elsewhere, unless an earlier round took it away.
+      asked = asked.reject { |_, _, probes| probes.empty? } if settled.empty?
+      return [] if asked.empty?
+
+      places = asked.flat_map { |_, found, _| found.to_a }.group_by(&:first).transform_values { |rows| rows.flat_map(&:last) }
+      texts = places.filter_map { |path, found| (text = written_in(files.merge(base).fetch(path), found)) && [path, text] }.to_h
+      before = [] #: Array[Diagnostic]
+      after = [] #: Array[Diagnostic]
+      unless texts.empty?
+        @read_as = base.merge(texts)
+        after = checked_alone(project, facts, texts.keys, untyped: false).map(&:first)
+        before = @said.map(&:first)
+        @read_as = {}
+      end
+      asked.filter_map do |one, found, probes|
+        next if found.keys.any? { !texts.key?(_1) || project.failed.key?(_1) }
+
+        one if probes.all? { HandedNils.refused?(_1, before) && !HandedNils.refused?(_1, after) }
+      end
+    ensure
+      @read_as = {}
+    end
+
+    # The text with the places written in it, nil where that is no Ruby. Two
+    # places that hold each other, as a call in the arguments of another
+    # does, are more than one text can take.
+    # @rbs text: String
+    # @rbs places: Array[FilteredLists::place]
+    #: (String, Array[FilteredLists::place]) -> String?
+    def written_in(text, places)
+      bytes = text.b
+      sorted = places.uniq.sort_by { -_1[3] }
+      return if sorted.each_with_index.any? { |place, at| (later = sorted[at - 1]) && at.positive? && place[4] > later[3] }
+
+      sorted.each { |_, _, _, from, to, put| bytes[from...to] = put.b }
+      written = bytes.force_encoding(text.encoding)
+      written if Prism.parse_success?(written)
+    end
+
     # What the checker says of the files once the texts stand in their place,
     # without what an earlier pass settled: the texts do not hold that pass's
     # edits, so the checker says it again, and the pass that reads them would
@@ -1490,20 +1600,20 @@ module Sigfactory
     # @rbs paths: Array[String]
     #: (Project, bool, Array[String]) -> Array[[Diagnostic, (Call | Read)?]]
     def in_other_forms(project, untyped, paths)
-      project.saying_anew(@said_anew = {}) if @said_anew.any?
+      project.saying_anew(@said_anew = @read_as) unless @said_anew == @read_as
       checked = project.diagnostics(paths, untyped: untyped)
       texts = other_forms(project, checked.map(&:first), paths)
       return checked if texts.empty?
 
-      project.saying_anew(texts)
+      project.saying_anew(@read_as.merge(texts))
       after = project.diagnostics(texts.keys, untyped: untyped)
       # A file the checker fails on says nothing of the new text.
       failed = project.failed.keys & texts.keys
       unless failed.empty?
         texts = texts.except(*failed)
-        project.saying_anew(texts)
+        project.saying_anew(@read_as.merge(texts))
       end
-      @said_anew = texts
+      @said_anew = @read_as.merge(texts)
       rows = checked.reject { |row, _| texts.key?(row.path) } + after.select { |row, _| texts.key?(row.path) }
       rows.each_with_index.sort_by { |row, at| [row.first.path, at] }.map(&:first)
     end

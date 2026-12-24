@@ -5,6 +5,7 @@ require "prism"
 require_relative "conditions"
 require_relative "diagnosis"
 require_relative "parameters"
+require_relative "results"
 
 module Sigfactory
   # The refusals of a nil on a value that the code tested right before:
@@ -22,7 +23,7 @@ module Sigfactory
   # `queue.shift.size if queue.shift` stays. A column's own question, `placed_at?`,
   # which is true for no nil. And a question of how many records a
   # relation holds, for `first`, `last`, and the like on it: a relation holds no
-  # nil, as a list may.
+  # nil. A list may, so its type has to say that it does not.
   #
   # What runs between the test and the call may change the answer. So the
   # text between may not write what the value is read from, hand it on, or
@@ -135,7 +136,7 @@ module Sigfactory
       return held.truth && question?(test, value, path) if test.name.to_s == "#{value.name}?"
       return held.truth && key?(test, value) if KEYS.include?(test.name)
 
-      PICKS.include?(value.name) && value.arguments.nil? && value.block.nil? && relation?(value, path) && steady?(value.receiver, path) && some?(held, value, path)
+      PICKS.include?(value.name) && value.arguments.nil? && value.block.nil? && (relation?(value, path) || list?(value, path)) && steady?(value.receiver, path) && some?(held, value, path)
     end
 
     # @rbs one: Prism::Node?
@@ -203,6 +204,18 @@ module Sigfactory
       names.any? && names.all? { RELATION.match?(_1) }
     end
 
+    # Whether the value is picked from an array whose type holds no nil.
+    # @rbs value: Prism::CallNode
+    # @rbs path: String
+    #: (Prism::CallNode, String) -> bool
+    def list?(value, path)
+      rows = calls_of(value, path)
+      rows.any? && !@defines.call(value.name.to_s, "Array") && rows.all? do |row|
+        element = row.receiver_type.to_s[/\A::Array\[(.+)\]\z/, 1]
+        row.reached == ["::Array##{value.name}"] && !element.nil? && Results.arms(element).none? { %w[nil untyped top bool].include?(_1) || _1.end_with?("?") }
+      end
+    end
+
     # Whether the node, read again, gives what it gave: a local, a constant,
     # self, or an instance variable, and calls on it that only read.
     # @rbs node: Prism::Node?
@@ -238,9 +251,18 @@ module Sigfactory
     # @rbs path: String
     #: (Prism::CallNode, String) -> Array[String]
     def reached(node, path)
-      line = node.message_loc&.start_line || node.location.start_line
-      rows = @calls.fetch([path, line, node.name.to_s], []) + (line == node.location.start_line ? [] : @calls.fetch([path, node.location.start_line, node.name.to_s], []))
+      rows = calls_of(node, path)
       rows.any? { _1.reached.empty? } ? [] : rows.flat_map(&:reached)
+    end
+
+    # What the checker found of the calls of the name where the node stands.
+    # A call has no column, so all of a line's have to agree.
+    # @rbs node: Prism::CallNode
+    # @rbs path: String
+    #: (Prism::CallNode, String) -> Array[Parameters::Call]
+    def calls_of(node, path)
+      line = node.message_loc&.start_line || node.location.start_line
+      @calls.fetch([path, line, node.name.to_s], []) + (line == node.location.start_line ? [] : @calls.fetch([path, node.location.start_line, node.name.to_s], []))
     end
 
     # The code that may run after the test and before the value is read: what
