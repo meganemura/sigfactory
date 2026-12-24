@@ -1062,7 +1062,8 @@ module Sigfactory
     # @rbs written: Set[[String, Integer, String]]
     #: (Facts, Hash[String, String], Array[[String, String, String]], Set[[String, Integer, String]]) -> Set[[String, String]]
     def built(facts, files, variables, written)
-      maybe = variables.filter_map { |owner, name, type| [owner, name] if Results.arms(type).include?("nil") } #: Array[[String, String]]
+      # A false is a value that the read would leave out with the nil.
+      maybe = variables.filter_map { |owner, name, type| [owner, name] if (arms = Results.arms(type)).include?("nil") && !arms.intersect?(%w[bool false untyped]) } #: Array[[String, String]]
       return Set.new if maybe.empty?
 
       writers = files.each_value.flat_map { Outline.attribute_writers(_1, hooks: Workspace::HOOKS) }
@@ -1534,7 +1535,10 @@ module Sigfactory
     def without_literal_shapes(project, facts, checked)
       refused = checked.map(&:first).select { LiteralShapes.may?(_1) }.group_by(&:path)
       all = ruby_texts(project)
-      reads = @own_reads || {} #: Hash[String, Array[FilteredLists::place]]
+      return checked if refused.empty?
+
+      built = built_values(project, facts)
+      reads = refused.keys.to_h { |path| [path, (@own_reads || {}).fetch(path, []) + built.edits(path, all.fetch(path, ""))] }.reject { |_, places| places.empty? } #: Hash[String, Array[FilteredLists::place]]
       files = all.slice(*refused.keys).select { |path, text| LiteralShapes::CALLED.match?(text) || SavedRecords::CALLED.match?(text) || reads.key?(path) }
       return checked if files.empty?
 
@@ -1785,7 +1789,7 @@ module Sigfactory
 
     # The diagnostics without the calls that are refused for a nil alone, in
     # a test (TestNils) or behind lines that rule the nil out (SettledLocals,
-    # LibraryGaps, TestedValues, BuiltValues). The checker reads the files
+    # LibraryGaps, TestedValues). The checker reads the files
     # that hold one again, with the nil ruled out of each such receiver, so a
     # misspelled call stays. What goes only because a test makes the call is
     # kept in @left_to_tests, since nothing shows that the value is there.
@@ -1797,10 +1801,8 @@ module Sigfactory
       rows = checked.map(&:first).group_by(&:path)
       settled = SettledLocals.new(writers(facts)) { text_of(_1) }
       gaps = LibraryGaps.new(writers(facts)) { text_of(_1) }
-      defines = writers(facts)
-      built = built_values(project, facts)
       tested = tested_values(project, facts, checked.map(&:first).select { TestNils.nil?(_1) }.map(&:path).uniq)
-      shown = ->(row) { TestNils.nil?(row) && (settled.settled?(row) || gaps.known?(row) || tested.given?(row) || built.given?(row)) } #: ^(Diagnostic) -> bool
+      shown = ->(row) { TestNils.nil?(row) && (settled.settled?(row) || gaps.known?(row) || tested.given?(row)) } #: ^(Diagnostic) -> bool
       refused = checked.map(&:first).select { TestNils.may?(_1) || shown.call(_1) }.group_by(&:path)
       return checked if refused.empty?
 
@@ -1826,13 +1828,13 @@ module Sigfactory
       checked.reject { |row, _| gone.include?(row) }
     end
 
-    # What says whether a call is on a value that initialize wrote.
+    # What says which reads are of a value that initialize wrote.
     # @rbs project: Project
     # @rbs facts: Facts
     #: (Project, Facts) -> BuiltValues
     def built_values(project, facts)
       built = @built || Set.new
-      return BuiltValues.new(Set.new, {}, []) { nil } if built.empty?
+      return BuiltValues.new(Set.new, {}, []) if built.empty?
 
       files = ruby_texts(project)
       readers = files.each_value.flat_map { Outline.attribute_readers(_1, hooks: Workspace::HOOKS) }.to_h { |owner, name, variable| ["#{owner}##{name}", [owner, variable]] } #: Hash[String, [String, String]]
@@ -1840,7 +1842,7 @@ module Sigfactory
         variable = BuiltValues.read_in(node)
         readers[name] ||= [name.split("#").first.to_s, variable] if variable
       end
-      BuiltValues.new(built, readers, project.calls(files.keys)) { text_of(_1) }
+      BuiltValues.new(built, readers, project.calls(files.keys))
     end
 
     # What says whether a test in front of a call rules its nil out.

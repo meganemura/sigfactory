@@ -150,7 +150,7 @@ module Sigfactory
       found = {} #: Hash[[String, String], Array[[String, Integer]]]
       code.classes.each_key do |owner|
         code.written(owner).each do |name|
-          next unless Verdict.new(code, [], owner, name).built?(records)
+          next unless Verdict.new(code, [], owner, name, in_sight: true).built?(records)
 
           by_name = /instance_variable_set\b[^\n]*#{name}\b/
           next if texts.any? { by_name.match?(_1) } || run(library.others).each_value.any? { _1.match?(/#{name}\s*(?:[-+*\/|&]*=(?![=~])|,)/) }
@@ -399,13 +399,15 @@ module Sigfactory
 
       # Whether any definition of the texts, on any owner, by any way
       # ClosedWorld reads (a def, an alias, a definer, a send of one, a
-      # string of code), may give a method the name.
-      #: (Symbol) -> bool
-      def may_define?(name)
-        return true if defines?(name)
+      # string of code), may give a method the name. With in_sight, one whose
+      # name the text does not say counts for none, such as the code of a
+      # template that ERB runs.
+      #: (Symbol, ?in_sight: bool) -> bool
+      def may_define?(name, in_sight: false)
+        return true if in_sight ? @defined.include?(name) : defines?(name)
 
         definitions = (@definitions ||= Redefined.definitions(@files))
-        ClosedWorld.may_define?(@files, name.to_s, definitions:)
+        in_sight ? definitions.any? { ClosedWorld.gives?(_1, name.to_s) } : ClosedWorld.may_define?(@files, name.to_s, definitions:)
       end
 
       # What defined_names gives for a method defined under a name the text
@@ -1630,10 +1632,15 @@ module Sigfactory
       # @rbs @name: Symbol
       # @rbs @memo: Hash[[String, Symbol, bool], bool]
       # @rbs @calls: Hash[[String, Symbol], Array[bool]]
+      # @rbs @in_sight: bool
 
-      #: (Code, Array[Facts::Controller], String, Symbol) -> void
-      def initialize(code, controllers, owner, name)
+      # With in_sight, only a text that spells the name gives a method of
+      # Kernel's another body. The check asks so, since a finding has to be
+      # true, while a type may not be wrong.
+      #: (Code, Array[Facts::Controller], String, Symbol, ?in_sight: bool) -> void
+      def initialize(code, controllers, owner, name, in_sight: false)
         @code = code
+        @in_sight = in_sight
         @controllers = controllers
         @owner = owner
         @name = name
@@ -1781,7 +1788,11 @@ module Sigfactory
       def module_read? = @code.module_reads.include?(@name)
 
       #: (Symbol) -> bool
-      def may_define?(name) = @code.may_define?(name)
+      def may_define?(name) = @code.may_define?(name, in_sight: @in_sight)
+
+      # Whether an object of the class may answer a name that nothing defines.
+      #: (String) -> bool
+      def takes_missing?(klass) = @in_sight ? !reached(klass, :method_missing).empty? : may_define?(:method_missing)
 
       # Each def a call on self of the name may reach from an object of the
       # class or of a class the texts derive from it.
@@ -2079,7 +2090,7 @@ module Sigfactory
         return :gone if node.receiver.nil? && @verdict.ends?(node.name, @halts)
 
         # A helper can call the reader before the first write.
-        @unsettled << node.location if !at && @verdict.reader?
+        @unsettled << node.location if !at && @verdict.reader? && !still?(node)
         inline_call(node) if !at && @inline
         key = @verdict.target(@klass, node.name) or return at
         @verdict.called(key, at == true)
@@ -2107,19 +2118,33 @@ module Sigfactory
         reached = @verdict.reached(@klass, node.name)
         # A method the texts do not define may yield self or return it, as
         # tap, then, and itself do, and the read comes first through it.
-        # Only the methods of Kernel known to do neither keep the variable,
-        # and only while no text gives the name a method of its own.
-        unresolved = reached.empty? && !(NEITHER_YIELD_NOR_RETURN_SELF.include?(node.name) && !@verdict.may_define?(node.name))
+        unresolved = reached.empty? && !still?(node)
         @unsettled << node.location if unresolved && @verdict.read_anywhere?
         @unsettled << node.location if reached.empty? && @verdict.module_read?
         reached.each { |klass, found| inline_def(klass, found.node, inline) }
       end
 
+      # Whether the call runs a method of Kernel known neither to hand self to
+      # a block nor to return it, so nothing reads the object through it. No
+      # text may give the name a method of its own. One that a library adds
+      # to Kernel goes through a method_missing of the class where the library
+      # is not there.
+      #: (Prism::CallNode) -> bool
+      def still?(node)
+        return false unless NEITHER_YIELD_NOR_RETURN_SELF.include?(node.name) || (ADDED_TO_KERNEL.include?(node.name) && !@verdict.takes_missing?(@klass))
+
+        @verdict.reached(@klass, node.name).empty? && !@verdict.may_define?(node.name) && !node.block.is_a?(Prism::BlockArgumentNode)
+      end
+
       # Kernel's methods that hand self to no block and do not return it.
       NEITHER_YIELD_NOR_RETURN_SELF = %i[
-        raise fail puts print warn format sprintf Integer Float String Array Hash Rational Complex
-        require require_relative rand srand sleep lambda proc loop block_given? caller abort exit at_exit
+        raise fail puts print putc printf p warn format sprintf Integer Float String Array Hash Rational Complex
+        require require_relative rand srand sleep lambda proc loop block_given? caller caller_locations abort exit exit! at_exit
+        __method__ __dir__ gets readline readlines select system spawn trap catch throw global_variables
       ].to_set.freeze #: Set[Symbol]
+
+      # The methods of the kind that Ruby's own libraries add to Kernel.
+      ADDED_TO_KERNEL = %i[Pathname URI BigDecimal pp].to_set.freeze #: Set[Symbol]
 
       # super in the constructor, or in a def the constructor runs, reaches
       # the def of the same name above the class that holds it.

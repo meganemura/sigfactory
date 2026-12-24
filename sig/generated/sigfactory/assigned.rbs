@@ -297,9 +297,11 @@ module Sigfactory
 
       # Whether any definition of the texts, on any owner, by any way
       # ClosedWorld reads (a def, an alias, a definer, a send of one, a
-      # string of code), may give a method the name.
-      # : (Symbol) -> bool
-      def may_define?: (Symbol) -> bool
+      # string of code), may give a method the name. With in_sight, one whose
+      # name the text does not say counts for none, such as the code of a
+      # template that ERB runs.
+      # : (Symbol, ?in_sight: bool) -> bool
+      def may_define?: (Symbol, ?in_sight: bool) -> bool
 
       # What defined_names gives for a method defined under a name the text
       # does not spell, which may be any name.
@@ -835,6 +837,8 @@ module Sigfactory
     # The reads of one variable of one class and its subclasses, and
     # whether each is settled.
     class Verdict
+      @in_sight: bool
+
       @calls: Hash[[ String, Symbol ], Array[bool]]
 
       @memo: Hash[[ String, Symbol, bool ], bool]
@@ -847,8 +851,11 @@ module Sigfactory
 
       @code: Code
 
-      # : (Code, Array[Facts::Controller], String, Symbol) -> void
-      def initialize: (Code, Array[Facts::Controller], String, Symbol) -> void
+      # With in_sight, only a text that spells the name gives a method of
+      # Kernel's another body. The check asks so, since a finding has to be
+      # true, while a type may not be wrong.
+      # : (Code, Array[Facts::Controller], String, Symbol, ?in_sight: bool) -> void
+      def initialize: (Code, Array[Facts::Controller], String, Symbol, ?in_sight: bool) -> void
 
       # A plain gem can have callers outside the checked files. Only its
       # constructor can establish a value for all those callers.
@@ -912,6 +919,10 @@ module Sigfactory
 
       # : (Symbol) -> bool
       def may_define?: (Symbol) -> bool
+
+      # Whether an object of the class may answer a name that nothing defines.
+      # : (String) -> bool
+      def takes_missing?: (String) -> bool
 
       # Each def a call on self of the name may reach from an object of the
       # class or of a class the texts derive from it.
@@ -1043,8 +1054,19 @@ module Sigfactory
       # : (Prism::CallNode) -> void
       def inline_call: (Prism::CallNode) -> void
 
+      # Whether the call runs a method of Kernel known neither to hand self to
+      # a block nor to return it, so nothing reads the object through it. No
+      # text may give the name a method of its own. One that a library adds
+      # to Kernel goes through a method_missing of the class where the library
+      # is not there.
+      # : (Prism::CallNode) -> bool
+      def still?: (Prism::CallNode) -> bool
+
       # Kernel's methods that hand self to no block and do not return it.
       NEITHER_YIELD_NOR_RETURN_SELF: Set[Symbol]
+
+      # The methods of the kind that Ruby's own libraries add to Kernel.
+      ADDED_TO_KERNEL: Set[Symbol]
 
       # super in the constructor, or in a def the constructor runs, reaches
       # the def of the same name above the class that holds it.

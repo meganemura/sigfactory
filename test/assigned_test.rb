@@ -465,7 +465,25 @@ end
       refute x.(format(box, expr)).settled?, expr
     end
     # Kernel methods that neither yield self nor return it keep it settled.
-    ["2", "puts 1", "raise ArgumentError if $stop", "format(\"%d\", 1)"].each { assert x.(format(box, _1)).settled?, _1 }
+    ["2", "puts 1", "raise ArgumentError if $stop", "format(\"%d\", 1)", "Pathname(\"a\")", "URI(\"http://shop.test\")", "p(1)", "catch(:done) { 1 }", "__dir__"].each { assert x.(format(box, _1)).settled?, _1 }
+    # Self handed to one goes on, and what a library adds to Kernel is looked
+    # up in method_missing where the library is not there.
+    ["p(self).peek", "pp(self).peek", "catch(self) { _1.peek }", "Pathname(self)"].each { refute x.(format(box, _1)).settled?, _1 }
+    # A generated reader reads through none of them either.
+    made = "class Box\n  attr_reader :x\n  def initialize(size)\n    @x = %s\n  end\n  def peek = x\nend\n"
+    ["Integer(size)", "Pathname(size)", "rand(size)", "Integer(size) || raise(\"no\")"].each { assert x.(format(made, _1)).settled?, _1 }
+    ["Whole(size)", "p(self)", "tap { _1.x }", "Integer(x)", "puts(&HOOK)"].each { refute x.(format(made, _1)).settled?, _1 }
+    refute x.(format(made, "Integer(size)") + "module Kernel\n  def Integer(_) = then { _1.x }\nend\n").settled?
+    # Code whose text nothing shows may give Kernel's name another body. A
+    # type counts with it, and a finding does not.
+    unseen = format(made, "Integer(size)") + "ERB.new(File.read(\"a.erb\")).result\n"
+    refute x.(unseen).settled?
+    assert_equal [["::Box", "@x"]], Sigfactory::Assigned.built({ "box.rb" => unseen }).keys
+    assert_empty Sigfactory::Assigned.built({ "box.rb" => format(made, "Integer(size)") + "module Kernel\n  def Integer(_) = then { _1.x }\nend\n" })
+    missing = "class Box\n  def method_missing(*) = peek\nend\n"
+    refute x.(format(box, "Pathname(\"a\")") + missing).settled?
+    assert x.(format(box, "puts(\"a\")") + missing).settled?
+    refute x.(format(box, "Pathname(\"a\")") + "def Pathname(_) = peek\n").settled?
     assert x.(box.sub("@x\n", "@y\n").then { format(_1, "peek") }).settled?
     sub = "class Base\n  def initialize\n    @y = peek\n  end\nend\nclass Box < Base\n  def initialize\n    super\n    @x = 1\n  end\n  def peek = @x\nend\n"
     refute x.(sub).settled?
