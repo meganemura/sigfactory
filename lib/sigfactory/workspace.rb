@@ -72,7 +72,6 @@ require_relative "library_calls"
 require_relative "data_names"
 require_relative "default_values"
 require_relative "handed_classes"
-require_relative "named_constants"
 require_relative "self_arguments"
 require_relative "same_named"
 require_relative "settled_sends"
@@ -4587,7 +4586,7 @@ module Sigfactory
       page_names = page_names.flat_map { |name| seen_sends.names.key?([name.path, name.line]) && %w[dynamic public].include?(name.how) ? page_names.take(0) : [name] }
       all = every.merge(unseen)
       renamed = Elsewhere.renamed(all)
-      constants = NamedConstants.new(every, all, renamed, (facts.namespaces + outlines).map(&:name))
+
       unless plain? && unseen.empty?
         unread_calls = Elsewhere.new(unseen, settled: seen_sends.reads, own_new: all.any? { |path, text| Elsewhere.own_new?(path, text) }, renamed: renamed)
       end
@@ -4763,7 +4762,7 @@ module Sigfactory
         keeping = SelfArguments.kept(found_calls, iterators + macros.keys, own_roots)
         observed = found_calls.map do |found|
           of_self = SelfArguments.type(selves[[found.path, found.line, found.name]], found.path, keeping)
-          call = LibraryObjects.building(constants.building(SelfArguments.building(SelfArguments.named(found, of_self), of_self)), built)
+          call = LibraryObjects.building(SelfArguments.building(SelfArguments.named(found, of_self), of_self), built)
           # An if keeps the block one value, as below.
           if call.spread
             call.with(placed: (placed_there[call.path] ||= PlacedArguments.of(texts.fetch(call.path, "")))[[call.line, call.name]])
