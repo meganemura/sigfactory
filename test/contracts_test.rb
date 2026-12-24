@@ -332,6 +332,8 @@ class ContractsTest < Minitest::Test
       actiontext/rich_text_fragments: ActionText::Fragment::<<self#from_html
       actiontext/rich_text_fragments: ActionText::Fragment::<<self#wrap
       actiontext/rich_text_texts: ActionText::RichText#to_plain_text
+      actionview/captured_html: ActionView::Helpers::CaptureHelper#capture
+      actionview/captured_html: ActionView::Helpers::SanitizeHelper#sanitize
       actionview/html_results: ActionView::Helpers::AssetTagHelper#image_tag
       actionview/html_results: ActionView::Helpers::FormHelper#form_with
       actionview/html_results: ActionView::Helpers::NavigationHelper#button_to
