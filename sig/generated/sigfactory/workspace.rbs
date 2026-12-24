@@ -1763,19 +1763,6 @@ module Sigfactory
     # : (Array[Results::Variable], [Hash[String, String], String?, Hash[[String, String?], String]], ?Hash[String, Array[String]], ?by: String, ?hierarchy: Receivers::Hierarchy?, ?unread: Set[[String, String]]) -> Array[Results::Variable]
     def self.set_writes: (Array[Results::Variable], [ Hash[String, String], String?, Hash[[ String, String? ], String] ], ?Hash[String, Array[String]], ?by: String, ?hierarchy: Receivers::Hierarchy?, ?unread: Set[[ String, String ]]) -> Array[Results::Variable]
 
-    # Whether a write on self by code of the writer can land on an object
-    # that the reader names. A module's objects are those of its hosts, and
-    # the hierarchy holds each host the booted app shows (patched). A view class is no class of the hierarchy, so
-    # what Receivers says of it is asked here the other way: a view object is
-    # one of the classes above ActionView::Base or what those mix in, or
-    # what the view's own helpers hold.
-    # @rbs hierarchy: Receivers::Hierarchy
-    # @rbs reader: String
-    # @rbs writer: String
-    # @rbs seen: Set[String]
-    # : (Receivers::Hierarchy, String, String, ?Set[String]) -> bool
-    def self.lands?: (Receivers::Hierarchy, String, String, ?Set[String]) -> bool
-
     # The attribute writers that no outline shows, as variable_sets gives the
     # writes by a name: `attr_accessor(*FIELDS)` may make a writer of any
     # variable of its class, and `Order.attr_writer :note` stands outside the
@@ -1958,6 +1945,33 @@ module Sigfactory
     # : (Hash[String, String], Facts, Array[Redefined::Definition], Array[Redefined::Definition]) -> (^(Symbol) -> bool)?
     def displaced_arms: (Hash[String, String], Facts, Array[Redefined::Definition], Array[Redefined::Definition]) -> (^(Symbol) -> bool)?
 
+    # The variables of each write whose name the method computes from the
+    # name of its object's class (ClassNamed), by the path and the offset:
+    # for each class, the one the booted app gives. None where the booted app
+    # does not hold a class that the texts put below the method's owner, or
+    # where a text may give one of the calls another body after the boot.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs late: Array[Redefined::Definition]
+    # @rbs booted: Set[String]
+    # @rbs hosted: Receivers::Hierarchy -- hierarchy, with each module open that unseen code may take
+    # : (Hash[String, String], Facts, Receivers::Hierarchy, Array[Redefined::Definition], Set[String], Receivers::Hierarchy) -> Hash[[String, Integer], Hash[String, String]]
+    def self.class_named: (Hash[String, String], Facts, Receivers::Hierarchy, Array[Redefined::Definition], Set[String], Receivers::Hierarchy) -> Hash[[ String, Integer ], Hash[String, String]]
+
+    # The classes and modules whose objects all hold an association, by its
+    # name: the models that the booted app shows with it, and the modules that
+    # only those take. A record that an association gives is no class, unless
+    # a text gives the name another method.
+    # @rbs facts: Facts
+    # @rbs hosted: Receivers::Hierarchy
+    # @rbs definitions: Array[Redefined::Definition]
+    # : (Facts, Receivers::Hierarchy, Array[Redefined::Definition]) -> Hash[String, Set[String]]
+    def self.association_holders: (Facts, Receivers::Hierarchy, Array[Redefined::Definition]) -> Hash[String, Set[String]]
+
+    # What answers the calls that make a name from a class's.
+    CLASS_NAMING: Array[String]
+
     # Each variable the texts write by instance_variable_set, with the first
     # place, and the first place of a call that may write any variable.
     # responders names the controllers whose `respond_to` blocks run on
@@ -1972,8 +1986,11 @@ module Sigfactory
     # @rbs shown: Hash[String, Set[Integer]]
     # @rbs held: Set[[String, String]]
     # @rbs ran: Set[String]
-    # : (Hash[String, String], ?responders: Set[String], ?kept: Hash[String, Set[Integer]], ?shown: Hash[String, Set[Integer]], ?held: Set[[String, String]], ?ran: Set[String]) -> [Hash[String, String], String?, Hash[[String, String?], String]]
-    def self.variable_sets: (Hash[String, String], ?responders: Set[String], ?kept: Hash[String, Set[Integer]], ?shown: Hash[String, Set[Integer]], ?held: Set[[ String, String ]], ?ran: Set[String]) -> [ Hash[String, String], String?, Hash[[ String, String? ], String] ]
+    # named gives the variables of the calls whose name the class of the
+    # object settles, by the path and the offset (class_named).
+    # @rbs named: Hash[[String, Integer], Hash[String, String]]
+    # : (Hash[String, String], ?responders: Set[String], ?kept: Hash[String, Set[Integer]], ?shown: Hash[String, Set[Integer]], ?held: Set[[String, String]], ?ran: Set[String], ?named: Hash[[String, Integer], Hash[String, String]]) -> [Hash[String, String], String?, Hash[[String, String?], String]]
+    def self.variable_sets: (Hash[String, String], ?responders: Set[String], ?kept: Hash[String, Set[Integer]], ?shown: Hash[String, Set[Integer]], ?held: Set[[ String, String ]], ?ran: Set[String], ?named: Hash[[ String, Integer ], Hash[String, String]]) -> [ Hash[String, String], String?, Hash[[ String, String? ], String] ]
 
     # The name of the value that a writer made by attr_writer takes, which
     # Ruby leaves unnamed.
@@ -2183,6 +2200,14 @@ module Sigfactory
     # @rbs writer: Signatures::Writer
     # : (Signatures::Writer) -> ^(String?, String) -> bool
     def meeting: (Signatures::Writer) -> ^(String?, String) -> bool
+
+    # The modules that a page puts on its view, or on an object it reads, as
+    # `<% extend OrderReads %>`, each with its place. A page whose Ruby the
+    # facts do not hold puts every module there that its text names.
+    # @rbs facts: Facts
+    # @rbs hierarchy: Receivers::Hierarchy
+    # : (Facts, Receivers::Hierarchy) -> Array[[String?, String]]
+    def page_mixins: (Facts, Receivers::Hierarchy) -> Array[[ String?, String ]]
 
     # Which reads of a controller's variables come after a write.
     # @rbs code: Assigned::Code
@@ -2600,6 +2625,16 @@ module Sigfactory
     # @rbs diagnostics: Array[Diagnostic]
     # : (Array[Diagnostic]) -> Hash[[String, Integer, Integer, String], Interfaces::Line]
     def said: (Array[Diagnostic]) -> Hash[[ String, Integer, Integer, String ], Interfaces::Line]
+
+    # The defs held for a collection that they change whose result no element
+    # of it decides (CalledEnds), by path and line.
+    # @rbs project: Project | ScarpProject
+    # @rbs results: Array[Results::Result]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs held: Hash[[String, Integer], Widened::Held]
+    # @rbs given: Hash[[String, String], Array[String]]
+    # : (Project | ScarpProject, Array[Results::Result], Array[Parameters::Call], Hash[[String, Integer], Widened::Held], Hash[[String, String], Array[String]]) -> Set[[String, Integer]]
+    def apart_results: (Project | ScarpProject, Array[Results::Result], Array[Parameters::Call], Hash[[ String, Integer ], Widened::Held], Hash[[ String, String ], Array[String]]) -> Set[[ String, Integer ]]
 
     # The defs that read a local the checker does not follow, as
     # "path:line", and the lines around its reads, by path: each local of

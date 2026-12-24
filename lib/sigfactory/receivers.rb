@@ -89,6 +89,26 @@ module Sigfactory
       pending.drop(1)
     end
 
+    # The classes that take a module, by way of other modules too, nil where
+    # code that the hierarchy does not hold may take it, or where nothing does.
+    # One that a class or a module extends is taken by that object's own class,
+    # under the name that ends in SINGLETON.
+    # @rbs hierarchy: Hierarchy
+    # @rbs source: String
+    #: (Hierarchy, String) -> Array[String]?
+    def self.takers(hierarchy, source)
+      seen = Set[source]
+      queue = [source]
+      found = [] #: Array[String]
+      queue.each do |at|
+        hosts = hierarchy.hosts.fetch(at, []) - [at]
+        return if hierarchy.open.include?(at) || hosts.empty?
+
+        hosts.each { |host| hierarchy.modules.include?(host) ? (queue << host if seen.add?(host)) : found << host }
+      end
+      found.uniq.sort
+    end
+
     # A class and its ancestors as far as they are known, the first unknown
     # one included, and whether the walk ended above a known root.
     # @rbs parents: Hash[String, String?]
@@ -159,6 +179,39 @@ module Sigfactory
 
       family = [writer, *descendants(hierarchy, writer)]
       !family.all? { hierarchy.closed.include?(_1) && clear?(hierarchy, _1, reader) }
+    end
+
+    # Whether a write on self by code of the writer can land on an object
+    # that the reader names. A module's objects are those of its hosts, and
+    # the hierarchy has to hold each host that the booted app shows and to name
+    # as open what a text may mix in unseen. A module that a class or a module
+    # extends runs on that object itself, which has the methods of Class and of
+    # Module too. A view class is no class of the hierarchy, so what shared?
+    # says of it is asked here the other way: a view object is
+    # one of the classes above ActionView::Base or what those mix in, or
+    # what the view's own helpers hold.
+    # @rbs hierarchy: Hierarchy
+    # @rbs reader: String
+    # @rbs writer: String
+    # @rbs seen: Set[String]
+    #: (Hierarchy, String, String, ?Set[String]) -> bool
+    def self.lands?(hierarchy, reader, writer, seen = Set.new)
+      if reader != writer && hierarchy.modules.include?(reader) && !hierarchy.open.include?(reader)
+        hosts = hierarchy.hosts.fetch(reader, []) - [reader]
+        return true if OF_CLASSES.intersect?(lineage(hierarchy, writer).first) || hosts.empty? || !seen.add?("reader #{reader}")
+
+        return hosts.any? { lands?(hierarchy, _1, writer, seen.dup) }
+      end
+      return shared?(hierarchy, reader, writer) unless hierarchy.views.include?(reader) && reader != writer
+      if hierarchy.modules.include?(writer)
+        hosts = hierarchy.hosts.fetch(writer, []) - [writer]
+        return true if hosts.empty? || hierarchy.open.include?(writer) || !seen.add?(writer)
+
+        return hosts.any? { lands?(hierarchy, reader, _1, seen.dup) }
+      end
+
+      above, rooted = lineage(hierarchy, writer)
+      !hierarchy.parents.key?(writer) || !rooted || above.include?(VIEW)
     end
 
     # Whether one class inherits from the other, or a link between them is
