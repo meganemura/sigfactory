@@ -58,6 +58,9 @@ module Sigfactory
 
     LETTER: Regexp
 
+    # The nodes that give a local a value.
+    LOCAL: Regexp
+
     WRITER: Regexp
 
     NO_OVERLOAD: Regexp
@@ -70,6 +73,23 @@ module Sigfactory
     # @rbs given: Set[String] -- the readers that may give a Duration (given)
     # : (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool, ?given: Set[String]) -> NextValues::Found
     def self.scan: (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool, ?given: Set[String]) -> NextValues::Found
+
+    # Adds the lines of a class body or of a file that may carry the value of
+    # the node. A statement there with no local of its own, as most tests are,
+    # hands a value on only through what stands around the node: the calls it
+    # is given to, and the write that keeps the last of them. Any other body
+    # is held whole.
+    # @rbs scope: Prism::Node
+    # @rbs node: Prism::Node
+    # @rbs lines: Set[Integer]
+    # : (Prism::Node, Prism::Node, Set[Integer]) -> void
+    def self.carried: (Prism::Node, Prism::Node, Set[Integer]) -> void
+
+    # Whether the statement writes a local, or holds a block that takes a
+    # value.
+    # @rbs statement: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.locals?: (Prism::Node) -> bool
 
     # Whether the node adds to a variable or a reader that may hold a Date
     # what may be a Duration.

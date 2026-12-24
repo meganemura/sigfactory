@@ -14,3 +14,6 @@
   - A method with two ways out, each a record or a hash with a value of no known type where the other has one, has the type of either, as `{ title: untyped, body: String } | { title: String, body: untyped }`. It was untyped as a whole. This needs scarp 0.4.5 where scarp checks.
   - `lists.inject(first) { ... }` is untyped where a part of what the block gives has no known type and the first value's type says otherwise. The type left that value out.
   - A `retry` no longer takes the type of a method away for a reader of a `URI` that is read again outside of the `begin` that runs again, or that only a writer of another `URI` gets.
+  - A length of time that a class body hands to a call (`retry_on Timeout::Error, wait: 5.seconds`) keeps only the lines of that statement untyped, not every line of the class.
+  - A method that raises where a value is nil (`if token.nil? then raise ... else token end`) keeps the type of its other branch, also where the test is of a parameter.
+  - A variable that a module of the app writes has a type where a text mixes the module into a library's class while the app starts (`controller.include Authentication` in an initializer). What any class writes to a variable of that name joins the type.

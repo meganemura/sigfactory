@@ -149,6 +149,12 @@ module Sigfactory
     # : (Prism::CallNode, Prism::Node, Array[Prism::Node]) -> Array[Prism::Node]
     def where_nil: (Prism::CallNode, Prism::Node, Array[Prism::Node]) -> Array[Prism::Node]
 
+    # The largest parts of the scope that hold nothing of the node.
+    # @rbs scope: Prism::Node
+    # @rbs node: Prism::Node
+    # : (Prism::Node, Prism::Node) -> Array[Prism::Node]
+    def beside: (Prism::Node, Prism::Node) -> Array[Prism::Node]
+
     # @rbs node: Prism::Node
     # : (Prism::Node) -> bool
     def leaves?: (Prism::Node) -> bool

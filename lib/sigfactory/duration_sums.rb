@@ -127,7 +127,8 @@ module Sigfactory
     #: (Prism::Node, Prism::Node, Set[Integer]) -> void
     def self.carried(scope, node, lines)
       around = [node] #: Array[Prism::Node]
-      parents = {}.compare_by_identity #: Hash[Prism::Node, Prism::Node]
+      parents = {} #: Hash[Prism::Node, Prism::Node]
+      parents.compare_by_identity
       inside = [scope] #: Array[Prism::Node]
       inside.each do |each|
         each.compact_child_nodes.each do |child|
