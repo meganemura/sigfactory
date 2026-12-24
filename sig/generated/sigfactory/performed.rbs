@@ -632,8 +632,9 @@ module Sigfactory
     def schema?: (Prism::ProgramNode) -> bool
 
     # A def that code gives to one object, as a row of the changes. The object
-    # may be a job, and such a def then runs on the arguments that the job
-    # hands on.
+    # may be a job or the class of one, and a call on self in such a def is
+    # then one of the calls between it and its arguments. A call on a constant
+    # is read as anywhere else.
     # @rbs node: Prism::DefNode
     # @rbs line: Integer
     # : (Prism::DefNode, Integer) -> [String, Array[String], Integer]

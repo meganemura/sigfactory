@@ -994,12 +994,16 @@ module Sigfactory
     end
 
     # A def that code gives to one object, as a row of the changes. The object
-    # may be a job, and such a def then runs on the arguments that the job
-    # hands on.
+    # may be a job or the class of one, and a call on self in such a def is
+    # then one of the calls between it and its arguments. A call on a constant
+    # is read as anywhere else.
     # @rbs node: Prism::DefNode
     # @rbs line: Integer
     #: (Prism::DefNode, Integer) -> [String, Array[String], Integer]
-    def on_object(node, line) = node.slice.include?("arguments") ? ["other", [], line] : ["method", [node.name.to_s], line]
+    def on_object(node, line)
+      own = node.slice.gsub(/(?<![\w.])[A-Z][\w:]*\.\w+/, "")
+      own.match?(/arguments|\b(?:#{Regexp.union(ROAD + REVIVES)})\b/) || node.slice.include?("arguments") ? ["other", [], line] : ["method", [node.name.to_s], line]
+    end
 
     # The one value that a text gives a local which it then hands to File and
     # to `load` alone, as Bundler's scripts do with the path of their own.
@@ -1046,7 +1050,7 @@ module Sigfactory
         unless constant?(node.expression) || node.expression.is_a?(Prism::SelfNode) || boot?(path, frame)
           inside = node.body.is_a?(Prism::StatementsNode) ? node.body.body : [node.body]
           # The object of the app itself is no job, whatever its methods are called.
-          inside = inside.reject { _1.is_a?(Prism::DefNode) && !_1.slice.include?("arguments") } if node.expression.slice.delete_prefix("::") == "Rails.application"
+          inside = inside.reject { _1.is_a?(Prism::DefNode) && on_object(_1, line).first == "method" } if node.expression.slice.delete_prefix("::") == "Rails.application"
           inside.each { |each| found.added << (each.is_a?(Prism::DefNode) && each.receiver.nil? ? on_object(each, line) : ["other", [], line]) }
         end
         frame = frame.with(me: false, body: false)
