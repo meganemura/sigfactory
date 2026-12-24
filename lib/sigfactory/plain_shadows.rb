@@ -240,6 +240,9 @@ module Sigfactory
       # A name built with a literal start or end that no runner has, as
       # `"#{name}="`, reaches a method the texts define or a library's,
       # never one that defines, evaluates, mixes in, or sends on.
+      # So does one that chooses among names the text writes whole.
+      return [node.name, args] if first && Outline.choices(first)&.none? { RUNNERS.include?(_1) || runner(Literal.symbol(_1)) != Literal.symbol(_1) }
+
       pattern = affixes(first)
       return [node.name, args] if pattern && RUNNERS.none? { |each| each.length >= pattern.sum(&:length) && each.start_with?(pattern[0]) && each.end_with?(pattern[1]) }
 

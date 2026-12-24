@@ -381,6 +381,19 @@ module Sigfactory
     # : (Prism::Node?) -> String?
     def self.spelled: (Prism::Node?) -> String?
 
+    # Every name that a node which chooses among names gives, where the text
+    # writes each of them whole: sub and gsub of `first? ? :sub : :gsub`. An
+    # arm that gives nil names nothing, since a call by nil raises. A list or
+    # a hash written out is no name either. nil where an arm gives anything
+    # else.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Array[String]?
+    def self.choices: (Prism::Node?) -> Array[String]?
+
+    # @rbs arms: Array[Prism::Node?]
+    # : (Array[Prism::Node?]) -> Array[String]?
+    def self.chosen: (Array[Prism::Node?]) -> Array[String]?
+
     # Whether a text may give a name that a search of it does not find, by
     # an escape (`"to_\x69"`) or in parts. A reader that looks for a word
     # before it parses a text parses this one too.

@@ -3170,6 +3170,24 @@ end
         # A send of a name the text gives is read as the call it makes, so
         # every reader below sees one form.
         name, arguments = sent(node)
+        reach(node, scope, name, arguments)
+      end
+
+      # What the call does by one of the names it may take. A send that chooses
+      # among names the text writes, as `x.send(first? ? :sub : :gsub, y)`, is
+      # read as a call by each of them, so each does what it does alone. One
+      # that may run a string or a body on another self is left whole, since
+      # the walk reads the body of such a call by the name that stands there.
+      # @rbs node: Prism::CallNode
+      # @rbs scope: Scope
+      # @rbs name: Symbol
+      # @rbs arguments: Array[Prism::Node]
+      #: (Prism::CallNode, Scope, Symbol, Array[Prism::Node]) -> void
+      def reach(node, scope, name, arguments)
+        if sends?(name, arguments) && (first = arguments.first) && (chosen = Outline.choices(first)) && chosen.none? { (Redefined::BODIES + Redefined::EVALS).include?(Literal.symbol(_1)) }
+          chosen.each { reach(node, scope, Literal.symbol(_1), arguments.drop(1)) }
+          return
+        end
         # A single expansion can carry both an eval selector and source
         # reopening any owner, even through instance_eval on an object.
         first_argument = arguments.first

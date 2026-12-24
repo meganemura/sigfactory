@@ -1,0 +1,1 @@
+- With types from bodies on, one line of an app holds fewer types of the others: `names.map(&normalize)` where `normalize` is a method of the class that gives a lambda or a proc, `expect { |b| lock.with_lock(&b) }.to yield_control` of RSpec, and `text.send(first? ? :sub : :gsub, pattern)`, which counts for the names it is written with.

@@ -774,6 +774,35 @@ module Sigfactory
       end
     end
 
+    # Every name that a node which chooses among names gives, where the text
+    # writes each of them whole: sub and gsub of `first? ? :sub : :gsub`. An
+    # arm that gives nil names nothing, since a call by nil raises. A list or
+    # a hash written out is no name either. nil where an arm gives anything
+    # else.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> Array[String]?
+    def self.choices(node)
+      case node
+      when nil, Prism::NilNode, Prism::HashNode, Prism::KeywordHashNode, Prism::ArrayNode then []
+      when Prism::SymbolNode, Prism::StringNode then [node.unescaped]
+      when Prism::ParenthesesNode then choices(node.body)
+      when Prism::StatementsNode then choices(node.body.last)
+      when Prism::ElseNode then choices(node.statements)
+      when Prism::IfNode then chosen([node.statements, node.subsequent])
+      when Prism::UnlessNode then chosen([node.statements, node.else_clause])
+      when Prism::CaseNode
+        chosen([*node.conditions.grep(Prism::WhenNode).map(&:statements), node.else_clause])
+      end
+    end
+
+    # @rbs arms: Array[Prism::Node?]
+    #: (Array[Prism::Node?]) -> Array[String]?
+    def self.chosen(arms)
+      found = arms.map { choices(_1) }
+      found.compact.flatten.uniq if found.all?
+    end
+    private_class_method :chosen
+
     # Whether a text may give a name that a search of it does not find, by
     # an escape (`"to_\x69"`) or in parts. A reader that looks for a word
     # before it parses a text parses this one too.

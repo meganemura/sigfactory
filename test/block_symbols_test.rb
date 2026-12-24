@@ -48,6 +48,37 @@ class BlockSymbolsTest < Minitest::Test
     assert_equal 1, places("k.instance_exec(1, 2, &name)")
   end
 
+  NORM = "class A\n  def go(list) = list.each(&norm)\n  def norm\n    %s\n  end\nend\n"
+
+  def test_a_method_whose_every_way_out_is_a_proc_gives_no_name
+    { "a choice" => "case @style\n    when nil then ->(x) { x }\n    when 1 then :downcase.to_proc\n    else raise ArgumentError\n    end",
+      "a rescue" => "proc { 1 }\n  rescue KeyError\n    nil\n  ensure\n    puts 1", "an early return" => "return :to_s if @a\n    ->(x) { x }" }.each { |why, body| assert_equal 0, places(format(NORM, body)), why }
+    { "a symbol" => ":define_method", "a return in a block" => "[1].each { return pick }\n    nil", "a rescue" => "proc { 1 }\n  rescue KeyError\n    pick", "a break" => "[1].each { break pick }",
+      "a yield" => "yield", "a parameter" => "@a" + "\n  end\n  def set(a) = @a = a\n  def run\n    A.new.set(pick)" }.each { |why, body| assert_equal 1, places(format(NORM, body)), why }
+  end
+
+  def test_a_method_that_something_else_may_answer_may_give_a_name
+    text = format(NORM, "->(x) { x }")
+    { "a second name" => "class B < A\n  alias norm pick\nend", "an accessor" => "class B < A\n  attr_reader :norm\nend", "a def below" => "class B < A\n  def norm = pick\nend", "a name spelled" => "B.define_method(:norm) { pick }",
+      "a definer handed on" => "KINDS = [:define_method]", "a definer in a string" => "B.class_eval(code + \"rm = :define_method\")" }.each { |why, more| assert_equal 1, places(text + more), why }
+    { "a definer sent" => "B.send(:define_method, :x) { 1 }", "a key" => "go(define_method: 1)", "a key read" => "params[:define_method]", "a permitted key" => "params.permit(:define_method)" }.each { |why, more| assert_equal 0, places(text + more), why }
+    assert_equal 1, places("class A < Top\n  def go(list) = list.each(&norm)\nend\nclass B\n  def norm = ->(x) { x }\nend"), "a def of another class"
+    assert_equal 1, places("class A\n  def self.go(list) = list.each(&norm)\n  def norm = ->(x) { x }\nend"), "a def of the other side"
+  end
+
+  def test_the_probe_of_an_expectation_is_no_name
+    probe = "it { expect { |b| lock.with(&b) }.%s }"
+    ["to yield_control", "not_to yield_control", "to yield_control.exactly(2).times", "to(yield_with_args(1))"].each { assert_equal 0, places(format(probe, _1)), _1 }
+    ["to custom", "to yield_control.and(custom)", "to(custom, yield_control)"].each { assert_equal 1, places(format(probe, _1)), _1 }
+    assert_equal 1, places("it { expect { |b| list.each { |b| lock.with(&b) } }.to yield_control }")
+    assert_equal 1, places("def yield_control = custom\n#{format(probe, "to yield_control")}")
+  end
+
+  def test_a_method_object_beside_a_method_named_method
+    assert_equal 0, places("def method = option.to_s\ngo(&method(:run))")
+    assert_equal 1, places("def method(name) = name\ngo(&method(:run))")
+  end
+
   private
 
   def places(text)
