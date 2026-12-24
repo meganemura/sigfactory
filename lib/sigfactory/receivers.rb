@@ -154,6 +154,13 @@ module Sigfactory
       end
 
       parents = hierarchy.parents
+      # A write on whatever view it is, as a spec's `assign` makes, lands on
+      # no object of a class that is known to have no view above it, such as
+      # a controller.
+      if writer == VIEW && parents.key?(reader)
+        above, rooted = lineage(hierarchy, reader)
+        return !rooted || above.include?(VIEW) || ancestry(parents, VIEW).first.include?(reader)
+      end
       # A view object is an instance of its view class, which nothing
       # inherits from, so it is a class of the app's only where that class
       # is ActionView::Base or one of its ancestors. Those are the

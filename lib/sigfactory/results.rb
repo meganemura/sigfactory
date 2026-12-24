@@ -1005,9 +1005,7 @@ module Sigfactory
           !writer || Receivers.shared?(hierarchy, owner.delete_prefix("::"), writer.delete_prefix("::"))
         end
         missing = callbacks.find do |callback|
-          writes.none? do |write|
-            write.owner == callback.source && write.path == callback.path && write.line == callback.line && write.within == callback.method_name
-          end
+          writes.none? { |write| callback.wrote?(write) }
         end
         # A callback cannot rule out a later write the checker never saw.
         writer = attributes.find do |klass, variable|
@@ -1019,12 +1017,12 @@ module Sigfactory
                  elsif writer
                    "an attribute writer on #{writer.first} can store other values in #{name}, so sigfactory leaves it untyped"
                  end
-        reason ||= callbacks.find { _1.reason }&.reason
         reason ||= "the checker gave no write at #{missing.path}:#{missing.line}, so sigfactory leaves it untyped" if missing
         # Keep the location of an untyped write even when a filter
         # would also prevent us from relying on the callback.
         later = waiting(writes, [owner], reading, cycles, last)
-        type, why = writes.empty? ? [nil, reason] : variable(writes, false, true, later: later)
+        # A read that can come before the callback's write gives nil.
+        type, why = writes.empty? ? [nil, reason] : variable(writes, false, callbacks.none?(&:reason), later: later)
         if reason
           type = nil
           why ||= reason
@@ -1184,10 +1182,7 @@ module Sigfactory
         next row unless writes.any? { write_reason(_1) == row.reason }
 
         reasons = writes.filter_map do |write|
-          next unless write.owner == row.owner || callbacks.any? do |callback|
-            callback.source == write.owner && callback.method_name == write.within &&
-              callback.path == write.path && callback.line == write.line
-          end
+          next unless write.owner == row.owner || callbacks.any? { _1.wrote?(write) }
 
           write_reason(write)
         end.uniq

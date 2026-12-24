@@ -194,6 +194,17 @@ module Sigfactory
       :reason #: String?
     )
 
+    class Concern
+      # Whether a write that the checker typed is the callback's own. The one
+      # that comes first has a line of its own; where none does, any write of
+      # the method may be the one that ran.
+      # @rbs write: Results::Assignment
+      #: (Results::Assignment) -> bool
+      def wrote?(write)
+        write.owner == source && write.path == path && write.within == method_name && (!reason.nil? || write.line == line)
+      end
+    end
+
     # @rbs code: Code
     # @rbs controllers: Array[Facts::Controller]
     # @rbs hierarchy: Receivers::Hierarchy

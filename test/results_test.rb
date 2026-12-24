@@ -434,6 +434,16 @@ def test_a_concern_callback_declares_its_variable_on_the_topmost_class
   assert_equal [OWNER, "::Letter"].sort, rows.map(&:owner).sort
 end
 
+  # `@signer = user if user` in a callback leaves nil for a later read.
+  def test_a_read_that_can_come_before_the_callbacks_write_gives_nil
+    hierarchy = Sigfactory::Receivers.hierarchy(parents: { "Parcel" => nil }, modules: Set["Signed"], mixins: { "Parcel" => ["Signed"] })
+    early = Sigfactory::Assigned::Concern.new(owner: OWNER, name: "@signer", source: "::Signed", method_name: "sign", path: "app/models/parcel.rb", line: 2, reason: "a read of @signer can come before")
+    decided = ->(*writes) { R.with_concerns([], writes, [early], hierarchy, []).map { [_1.type, _1.reason] } }
+
+    assert_equal [["::String | nil", nil]], decided.(write("@signer", "::String", within: "sign", owner: "::Signed"))
+    assert_equal [[nil, "the checker gave no write at app/models/parcel.rb:2, so sigfactory leaves it untyped"]], decided.(write("@signer", "::String", within: "stamp", owner: "::Signed"))
+  end
+
   def test_a_callback_explains_only_its_own_receivers_write
     wrong = write("@signer", "untyped", owner: "::Box").with(path: "app/models/box.rb", input: "@label")
     actual = write("@signer", "untyped", owner: "::Signed", within: "sign").with(input: "current_customer")

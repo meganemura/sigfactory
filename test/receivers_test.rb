@@ -7,8 +7,8 @@ require "sigfactory/receivers"
 # of another one reads, from what the caller knows of the hierarchy. A
 # write is left out only where the hierarchy shows it lands elsewhere.
 class ReceiversTest < Minitest::Test
-  def hierarchy(parents: {}, modules: [], mixins: {}, closed: [], open: [], views: [])
-    Sigfactory::Receivers.hierarchy(parents:, modules: modules.to_set, mixins:, closed: closed.to_set, open: open.to_set, views: views.to_set)
+  def hierarchy(parents: {}, modules: [], mixins: {}, closed: [], open: [], views: [], lineages: {})
+    Sigfactory::Receivers.hierarchy(parents:, modules: modules.to_set, mixins:, closed: closed.to_set, open: open.to_set, views: views.to_set, lineages:)
   end
 
   def shared?(hierarchy, reader, writer) = Sigfactory::Receivers.shared?(hierarchy, reader, writer)
@@ -81,6 +81,17 @@ class ReceiversTest < Minitest::Test
   # no controller of the app's, even where the controller's ancestry above
   # the app is unknown. A module reader, and ActionView::Base where the app
   # opens it, still share.
+  # A spec's `assign` writes on a view that no class of the texts names.
+  def test_a_write_on_any_view_reaches_no_controller
+    lineages = { "ActionController::Base" => %w[ActionController::Metal Object BasicObject] }
+    shop = hierarchy(parents: { "ShopController" => "ActionController::Base", "Page" => "ActionView::Base", "Odd" => "Unknown" }, modules: %w[Tagging TagHelper],
+                     mixins: { "ShopController" => ["Tagging"], "Views::ShopController" => ["TagHelper"] }, views: ["Views::ShopController"], lineages:)
+    lands = ->(reader) { Sigfactory::Receivers.lands?(shop, reader, "ActionView::Base") }
+
+    assert_equal [false, false], [lands.("ShopController"), lands.("Tagging")]
+    assert_equal [true, true, true, true], [lands.("Page"), lands.("Odd"), lands.("TagHelper"), lands.("Views::ShopController")]
+  end
+
   def test_a_helper_of_the_views_alone_writes_on_no_controller
     views = hierarchy(parents: { "ShopController" => "ActionController::Base", "LabelHelper" => nil }, modules: %w[TagHelper Tagging],
                       mixins: { "Views::ShopController" => ["TagHelper"] }, views: ["Views::ShopController"])
