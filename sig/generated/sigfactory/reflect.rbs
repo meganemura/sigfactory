@@ -2373,7 +2373,8 @@ module Sigfactory
     # registered format, and its method_missing raises for any other name.
     # The tag builder has a method for each HTML element, and any other name
     # the app calls on `tag` is declared from its text (Outline.tags); a
-    # refusal of one more is left out (AnsweringClasses).
+    # refusal of one more is left out (AnsweringClasses). The keys a text
+    # writes with Jbuilder are declared the same way (BuilderKeys).
     NAMED_CALLS: Array[String]
 
     # Whether the class or module of the name answers a call it does not
