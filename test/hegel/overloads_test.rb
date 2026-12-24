@@ -50,7 +50,7 @@ class OverloadsPropertyTest < Minitest::Test
   def test_an_overload_reaches_the_smallest_call_it_takes
     Hegel.test(**SETTINGS) do |tc|
       found = overload(tc)
-      smallest = O::Call.new(positionals: found.required, splat: false, keywords: found.required_keywords, keyword_splat: false,
+      smallest = O::Call.new(positionals: found.required, splat: false, keywords: found.required_keywords, keyword_splat: false, loose: 0,
                              block: found.block == "required")
       assert O.reachable?(found, smallest)
       assert O.agree?([found, found.with(returns: found.returns)], smallest)

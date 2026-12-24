@@ -114,9 +114,15 @@ module Sigfactory
       # : (Prism::Node, Array[String?]) -> bool
       def holds?: (Prism::Node, Array[String?]) -> bool
 
-      # The ways to read what the call passes: `&block` may pass none.
+      # The ways to read what the call passes: `&block` may pass none, and
+      # `max(nil)` runs as `max` does, so each argument at the end that no
+      # literal shows, and each such keyword, may be none too.
       # : (Prism::CallNode) -> Array[Overloads::Call]
       def shapes: (Prism::CallNode) -> Array[Overloads::Call]
+
+      # Whether the text shows that an argument is not nil.
+      # : (Prism::Node) -> bool
+      def shown?: (Prism::Node) -> bool
     end
   end
 end

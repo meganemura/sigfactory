@@ -1758,8 +1758,9 @@ module Sigfactory
     # What a call passes, as Overloads reads it.
     # @rbs arguments: Array[untyped]
     # @rbs block: bool
-    # : (Array[untyped], bool) -> Overloads::Call
-    def call_shape: (Array[untyped], bool) -> Overloads::Call
+    # @rbs typing: untyped
+    # : (Array[untyped], bool, untyped) -> Overloads::Call
+    def call_shape: (Array[untyped], bool, untyped) -> Overloads::Call
 
     # Each overload of a method as Overloads reads it. An overload that uses
     # type parameters of its own returns what each call makes of them, so

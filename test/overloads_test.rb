@@ -13,7 +13,7 @@ class OverloadsTest < Minitest::Test
   end
 
   def call(positionals = 0, splat: false, keywords: [], keyword_splat: false, block: false)
-    O::Call.new(positionals:, splat:, keywords:, keyword_splat:, block:)
+    O::Call.new(positionals:, splat:, keywords:, keyword_splat:, block:, loose: 0)
   end
 
   # Model.where: one form takes nothing, the others the conditions.

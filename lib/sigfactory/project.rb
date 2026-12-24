@@ -1658,7 +1658,7 @@ module Sigfactory
 
         overloads = overload_values(types)
         shapes = (block.nil? ? [true, false] : [block]).map do |given|
-          Overloads::Call.new(positionals: call.arguments.size, splat: !call.spread.nil?, keywords: call.keywords.keys, keyword_splat: !call.spread.nil?, block: given)
+          Overloads::Call.new(positionals: call.arguments.size, splat: !call.spread.nil?, keywords: call.keywords.keys, keyword_splat: !call.spread.nil?, block: given, loose: 0)
         end
         shapes.any? do |shape|
           fitting = types.each_index.select { |i| Overloads.reachable?(overloads.fetch(i), shape) && takes?(types.fetch(i), call, subtyping, sure: false) }
@@ -3801,7 +3801,7 @@ module Sigfactory
           nil
         end
         decls = call.respond_to?(:method_decls) ? call.method_decls.to_a : [] #: Array[untyped]
-        shape = call_shape(arguments, block)
+        shape = call_shape(arguments, block, typing)
         return true if decls.any? { |decl| !Overloads.agree?(overloads_of(decl.method_def.member, decl.method_name), shape) }
         # `new` is written as an `initialize` that returns void: only the
         # method the checker makes of it names what the class is made of.
@@ -3866,8 +3866,9 @@ module Sigfactory
     # What a call passes, as Overloads reads it.
     # @rbs arguments: Array[untyped]
     # @rbs block: bool
-    #: (Array[untyped], bool) -> Overloads::Call
-    def call_shape(arguments, block)
+    # @rbs typing: untyped
+    #: (Array[untyped], bool, untyped) -> Overloads::Call
+    def call_shape(arguments, block, typing)
       named = arguments.select { _1.is_a?(::Parser::AST::Node) && _1.type == :kwargs }
       pairs = named.flat_map(&:children)
       positional = arguments.reject { named.include?(_1) || (_1.is_a?(::Parser::AST::Node) && _1.type == :block_pass) }
@@ -3876,7 +3877,8 @@ module Sigfactory
         splat: positional.any? { _1.is_a?(::Parser::AST::Node) && _1.type == :splat },
         keywords: pairs.filter_map { _1.type == :pair && %i[sym str].include?(_1.children[0].type) ? _1.children[0].children[0].to_s : nil },
         keyword_splat: pairs.any? { _1.type != :pair || !%i[sym str].include?(_1.children[0].type) },
-        block: block || arguments.any? { _1.is_a?(::Parser::AST::Node) && _1.type == :block_pass }
+        block: block || arguments.any? { _1.is_a?(::Parser::AST::Node) && _1.type == :block_pass },
+        loose: positional.reverse.take_while { _1.is_a?(::Parser::AST::Node) && _1.type != :splat && untyped_value?(_1, typing) }.size
       )
     end
 

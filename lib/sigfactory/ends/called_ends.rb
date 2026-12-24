@@ -235,18 +235,32 @@ module Sigfactory
         end
       end
 
-      # The ways to read what the call passes: `&block` may pass none.
+      # The ways to read what the call passes: `&block` may pass none, and
+      # `max(nil)` runs as `max` does, so each argument at the end that no
+      # literal shows, and each such keyword, may be none too.
       #: (Prism::CallNode) -> Array[Overloads::Call]
       def shapes(node)
         given = node.arguments&.arguments || []
         hashes = given.grep(Prism::KeywordHashNode) #: Array[Prism::KeywordHashNode]
         pairs = hashes.flat_map(&:elements)
         names = pairs.map { |pair| pair.key.unescaped if pair.is_a?(Prism::AssocNode) && pair.key.is_a?(Prism::SymbolNode) }
+        sure = pairs.filter_map { |pair| pair.key.unescaped if pair.is_a?(Prism::AssocNode) && pair.key.is_a?(Prism::SymbolNode) && shown?(pair.value) }
         forwards = given.any?(Prism::ForwardingArgumentsNode)
         blocks = node.block.is_a?(Prism::BlockNode) ? [true] : (node.block || forwards ? [true, false] : [false])
-        blocks.map do |block|
-          Overloads::Call.new(positionals: given.count { ![Prism::KeywordHashNode, Prism::SplatNode, Prism::ForwardingArgumentsNode].include?(_1.class) },
-                              splat: forwards || given.any?(Prism::SplatNode), keywords: names.compact, keyword_splat: forwards || names.include?(nil), block:)
+        positional = given.reject { [Prism::KeywordHashNode, Prism::SplatNode, Prism::ForwardingArgumentsNode].include?(_1.class) }
+        loose = positional.reverse.take_while { !shown?(_1) }.size
+        blocks.product([names.compact, sure].uniq).map do |block, keywords|
+          Overloads::Call.new(positionals: positional.size, splat: forwards || given.any?(Prism::SplatNode), keywords:, keyword_splat: forwards || names.include?(nil), block:, loose:)
+        end
+      end
+
+      # Whether the text shows that an argument is not nil.
+      #: (Prism::Node) -> bool
+      def shown?(node)
+        case node
+        when Prism::StringNode, Prism::InterpolatedStringNode, Prism::SymbolNode, Prism::InterpolatedSymbolNode, Prism::IntegerNode, Prism::FloatNode,
+             Prism::ArrayNode, Prism::HashNode, Prism::RangeNode, Prism::RegularExpressionNode, Prism::TrueNode, Prism::FalseNode, Prism::LambdaNode then true
+        else false
         end
       end
     end

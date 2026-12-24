@@ -51,7 +51,9 @@ module Sigfactory
 
     # What a call passes: positional arguments, with whether one is a
     # splat (so the count is only a floor), the keywords it names, whether
-    # it splats a hash into keywords, and whether it passes a block.
+    # it splats a hash into keywords, and whether it passes a block. loose
+    # counts the positional arguments at the end that may be nil: `max(nil)`
+    # runs as `max` does, so each of them may be no argument at all.
     class Call < Data
       attr_reader positionals(): Integer
 
@@ -63,12 +65,14 @@ module Sigfactory
 
       attr_reader block(): bool
 
-      def self.new: (Integer positionals, bool splat, Array[String] keywords, bool keyword_splat, bool block) -> instance
-                  | (positionals: Integer, splat: bool, keywords: Array[String], keyword_splat: bool, block: bool) -> instance
+      attr_reader loose(): Integer
 
-      def self.members: () -> [ :positionals, :splat, :keywords, :keyword_splat, :block ]
+      def self.new: (Integer positionals, bool splat, Array[String] keywords, bool keyword_splat, bool block, Integer loose) -> instance
+                  | (positionals: Integer, splat: bool, keywords: Array[String], keyword_splat: bool, block: bool, loose: Integer) -> instance
 
-      def members: () -> [ :positionals, :splat, :keywords, :keyword_splat, :block ]
+      def self.members: () -> [ :positionals, :splat, :keywords, :keyword_splat, :block, :loose ]
+
+      def members: () -> [ :positionals, :splat, :keywords, :keyword_splat, :block, :loose ]
     end
 
     # What the return type of an overload with type parameters of its own

@@ -819,9 +819,10 @@ module Sigfactory
       nodes = (entry["arguments"] || []).map { _1["node"] }
       spread, single = nodes.partition { SPREADS.include?(_1) }
       blocks = entry.key?("block_pass") || BLOCK_CALLS.include?(entry["node"]) ? [true] : [true, false]
+      loose = loose_arguments(entry)
       blocks.map do |block|
         Overloads::Call.new(positionals: single.size, splat: !spread.empty?, keywords: (entry["keywords"] || {}).keys,
-                            keyword_splat: !(entry["keyword_splats"] || []).empty?, block: block)
+                            keyword_splat: !(entry["keyword_splats"] || []).empty?, block: block, loose: loose)
       end
     end
 
@@ -1148,7 +1149,53 @@ module Sigfactory
       end
       @with_results = results
       @checked_key = key
-      @files = document.fetch("files").to_h { [_1.fetch("path"), _1] } #: Hash[String, Hash[String, untyped]]
+      files = document.fetch("files").to_h { [_1.fetch("path"), _1] } #: Hash[String, Hash[String, untyped]]
+      @files = files
+      files.each { |path, file| mark_none_passed(path, file) } if results
+      files
+    end
+
+    # What a write of a variable is in the parser's tree.
+    WRITES = %i[ivasgn lvasgn optarg kwoptarg op_asgn or_asgn and_asgn masgn].freeze #: Array[Symbol]
+
+    # Marks each value of the document that holds a call whose last arguments
+    # may be nil and count as none, as `[3, 1].max(x)`: scarp weighs the
+    # overloads that take the arguments as they stand, and not the ones that
+    # take fewer. The mark is scarp's own, of a value whose type one overload
+    # of several gave.
+    # @rbs path: String
+    # @rbs file: Hash[String, untyped]
+    #: (String, Hash[String, untyped]) -> void
+    def mark_none_passed(path, file)
+      return unless file["kind"] == "ruby" && file["status"] == "typed"
+
+      places = (file["calls"] || []).filter_map do |entry| #$ [Integer, Integer]
+        next unless entry["kind"] == "typed" && entry["return_type"] != "untyped" && loose_arguments(entry).positive?
+        next if declared_overloads.agree?(entry["method_decls"] || [], shapes_of(entry))
+
+        [entry.dig("start", "line").to_i, entry.dig("start", "column").to_i]
+      end
+      return if places.empty?
+
+      root, parents = tree(path)
+      nodes = root ? [root, *parents.keys].select { _1.location.expression }.group_by { [_1.location.line, _1.location.column] } : {} #: Hash[[Integer, Integer], Array[untyped]]
+      { "results" => %i[def defs], "blocks" => %i[block numblock itblock], "assignments" => WRITES, "locals" => WRITES }.each do |list, kinds|
+        (file[list] || []).each do |entry|
+          around = nodes.fetch([entry.dig("start", "line"), entry.dig("start", "column")], []).select { kinds.include?(_1.type) }.max_by { _1.location.expression.size }
+          around = parents[around] while around && parents[around] && %i[mlhs masgn].include?(parents[around].type)
+          next if around && places.none? { |line, column| holds_place?(around, line, column) }
+
+          [entry, *entry["returns"]].each { _1["chosen_by_untyped"] = true }
+        end
+      end
+    end
+
+    # How many of a call's positional arguments at the end have no known type,
+    # so that each may be nil.
+    # @rbs entry: Hash[String, untyped]
+    #: (Hash[String, untyped]) -> Integer
+    def loose_arguments(entry)
+      (entry["arguments"] || []).reverse.take_while { !SPREADS.include?(_1["node"]) && Results.arms(_1["type"] || "untyped").include?("untyped") }.size
     end
 
     # The Ruby files scarp is to read other than they are on disk, and a
