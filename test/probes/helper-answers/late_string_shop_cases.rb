@@ -9,6 +9,7 @@ LATE = lambda do |key, body, more = {}|
     "app/mailers/hl_late#{key}_mailer.rb" => "class HlLate#{key}Mailer < ActionMailer::Base\n  helper :hl_ask#{key}\n#{body}end\n" }.merge(more)
 end
 SHOP = { "write" => [
+  { "app/controllers/hl_pages_controller.rb" => "class HlPagesController < ActionController::Base\nend\n" },
   LATE.(3, "", OTHER.(3).merge("app/models/hl_opener.rb" => "class HlOpener\n  def self.run(mailer) = mailer.helper(\"hl_other3\")\nend\n")),
   LATE.(8, "")
 ].reduce(:merge) }.freeze
