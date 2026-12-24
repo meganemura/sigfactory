@@ -1,0 +1,43 @@
+# Generated from lib/sigfactory/names/ruby_calls.rb with RBS::Inline
+
+module Sigfactory
+  # The names Ruby itself may call a method by, so that a rule which counts
+  # the calls of a method knows of the ones no text shows. It is pure: a
+  # name in, whether Ruby's own code may call it out. It knows no app and
+  # no library outside Ruby.
+  #
+  # Ruby's C code calls a method by its name with rb_funcall and its kin,
+  # and does not ask whether the method is private: `1 + cart` runs a
+  # private Cart#coerce, `raise cart` a private Cart#exception, and a
+  # finalizer a private call. Which of its names it calls on any object is
+  # a question for a reader of C, and a list of the ones met so far is
+  # always one short. So every name those sources hold as an ID counts,
+  # which costs a type of a few methods that Ruby never calls.
+  #
+  # verification/dependencies/ruby_calls.rb writes NAMES. The sources of Ruby 3.4.10 and 4.0.6 give it.
+  # initialize is left out: each rule reads the calls of new on its own.
+  module RubyCalls
+    NAMES: Set[String]
+
+    # The names that Ruby's sources may hand a keyword, by a call that says
+    # so (rb_funcallv_kw and its kin, a call of super, a send of the
+    # standard library). Every other call from C hands places alone. A
+    # method object, an enumerator, and a symbol made a block pass on what
+    # they get, under a name that some text spells. Pathname#write hands
+    # its keywords to File, which is no object of an app.
+    KEYWORDED: Set[String]
+
+    # Whether Ruby may call a method of the name with no text that says so.
+    # It calls an operator through the C function of its form.
+    # @rbs name: String | Symbol
+    # : (String | Symbol) -> bool
+    def self.may_call?: (String | Symbol) -> bool
+
+    # Whether such a call may get past the parameters of the method. Ruby
+    # refuses one that misses a required keyword before the body runs.
+    # @rbs name: String | Symbol
+    # @rbs kinds: Array[String] -- the kinds of the method's parameters, as Method#parameters gives them
+    # : (String | Symbol, Array[String]) -> bool
+    def self.may_run?: (String | Symbol, Array[String]) -> bool
+  end
+end

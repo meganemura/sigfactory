@@ -43,6 +43,9 @@ module Sigfactory
 
     TABLE: String
 
+    # A list or a table whose elements have a type (holding).
+    HOLDING: Regexp
+
     SET: String
 
     PATH: String

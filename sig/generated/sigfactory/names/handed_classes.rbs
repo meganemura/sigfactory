@@ -1,0 +1,133 @@
+# Generated from lib/sigfactory/names/handed_classes.rb with RBS::Inline
+
+module Sigfactory
+  # Which classes of the app a text gives away as a value, so that code which
+  # no text shows may build one: `config.middleware.use Guard` has Rack call
+  # `Guard.new(app)`. The calls of `new` in the texts then do not say what
+  # initialize takes.
+  #
+  # A class stays where the text calls a method on it, derives from it, looks
+  # a constant up in it, or only compares it. It stays too as an element of a
+  # list that the text runs a block over at once, where the block does no more
+  # than that with it. Everywhere else it goes on, an assignment and the value
+  # of a def included, since the place that reads it may be anywhere. `self` in
+  # the body of a class and in its class methods is the class, and so is
+  # `self.class` in its other methods.
+  #
+  # `box.class` handed on may be any class, so it opens each one. One made
+  # into a String (`"\#{error.class}"`) gives no class away.
+  #
+  # What it leaves out: the class of what a library's own constant gives, as
+  # `ActionText::ContentHelper.sanitizer.class`, which is the library's, and a
+  # name of one word in a string, which a library may look a class up by.
+  #
+  # Pure: texts in, the last name of each such class with the first place out.
+  # It knows Prism, and nothing of the checker, files, or Rails.
+  class HandedClasses
+    # What asks about a class, or raises it, and keeps none. Ruby and the test
+    # libraries give each of these names one meaning.
+    ASKS: Set[Symbol]
+
+    # The checks of Minitest and Active Support, by the start of the name.
+    CHECKS: Regexp
+
+    # The calls on a class that give it back or something that holds it, and
+    # `extend`, whose module may build one by `new`.
+    GIVES: Set[Symbol]
+
+    # The calls that give the class of an object.
+    CLASSES: Set[Symbol]
+
+    # What runs a block over a list and gives only what the block gives.
+    RUNS: Set[Symbol]
+
+    # A string that is the path of a constant. One word alone is a title or a
+    # label as often as the name of a class.
+    PATH: Regexp
+
+    # The nodes in which a class does no more than name something.
+    NAMES: Array[singleton(Prism::Node)]
+
+    # Where a node stands: the nodes around it from the outside in, the class
+    # or module it is written in, and whether self is that class there.
+    class Place < Data
+      attr_reader around(): Array[Prism::Node]
+
+      attr_reader host(): String?
+
+      attr_reader itself(): bool
+
+      def self.new: (Array[Prism::Node] around, String? host, bool itself) -> instance
+                  | (around: Array[Prism::Node], host: String?, itself: bool) -> instance
+
+      def self.members: () -> [ :around, :host, :itself ]
+
+      def members: () -> [ :around, :host, :itself ]
+    end
+
+    @unnamed: Array[[ String, String? ]]
+
+    @written: Set[String]
+
+    @found: Hash[String, String]
+
+    # The place each class is handed on at first, by its last name.
+    attr_reader found: Hash[String, String]
+
+    # @rbs texts: Hash[String, String] -- by path, a template as the Ruby its handler wrote
+    # : (Hash[String, String]) -> void
+    def initialize: (Hash[String, String]) -> void
+
+    # The method, open where one of the classes whose `new` runs it is handed
+    # on. Only an initialize is asked about.
+    # @rbs method: Parameters::Method
+    # : (Parameters::Method) -> Parameters::Method
+    def opening: (Parameters::Method) -> Parameters::Method
+
+    # The first place that hands on a class which the text does not name.
+    # : () -> String?
+    def unnamed: () -> String?
+
+    private
+
+    # @rbs path: String
+    # @rbs node: Prism::Node
+    # @rbs place: Place
+    # : (String, Prism::Node, Place) -> void
+    def read: (String, Prism::Node, Place) -> void
+
+    # The last name of the class that the node gives, nil where it gives none
+    # that the text shows.
+    # @rbs node: Prism::Node
+    # @rbs place: Place
+    # : (Prism::Node, Place) -> String?
+    def named: (Prism::Node, Place) -> String?
+
+    # The last name of the constant that a chain of calls starts at, nil
+    # where it starts at another value.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> String?
+    def root: (Prism::Node) -> String?
+
+    # Whether the value goes into a String.
+    # @rbs around: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> bool
+    def spelled?: (Array[Prism::Node]) -> bool
+
+    # Whether the place leaves the class with the code around it.
+    # @rbs node: Prism::Node
+    # @rbs around: Array[Prism::Node]
+    # : (Prism::Node, Array[Prism::Node]) -> bool
+    def kept?: (Prism::Node, Array[Prism::Node]) -> bool
+
+    # @rbs call: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def asked?: (Prism::Node?) -> bool
+
+    # Whether a block with one parameter does no more with it than call its
+    # methods.
+    # @rbs block: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def called_on?: (Prism::Node?) -> bool
+  end
+end

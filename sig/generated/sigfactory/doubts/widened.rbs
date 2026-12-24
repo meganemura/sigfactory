@@ -20,6 +20,8 @@ module Sigfactory
   class Widened
     @apart: ^(String) -> bool
 
+    @kept: Set[Symbol]
+
     @constants: Set[Symbol]
 
     @lines: Hash[String, Hash[Integer, [ String, String ]]]
@@ -101,9 +103,10 @@ module Sigfactory
     TESTED: Regexp
 
     # @rbs constants: Set[Symbol] -- the constants whose name, on any owner, is a class or a module
+    # @rbs kept: Set[Symbol] -- the constants whose list or table the texts leave as it is written (ConstantElements)
     # @rbs apart: ^(String) -> bool -- whether an object of the class is no collection and gives none unasked
-    # : (?constants: Set[Symbol], ?apart: ^(String) -> bool) -> void
-    def initialize: (?constants: Set[Symbol], ?apart: ^(String) -> bool) -> void
+    # : (?constants: Set[Symbol], ?kept: Set[Symbol], ?apart: ^(String) -> bool) -> void
+    def initialize: (?constants: Set[Symbol], ?kept: Set[Symbol], ?apart: ^(String) -> bool) -> void
 
     # The notes the checker is to read the next time: by path and line, the
     # local's name and type.
@@ -264,7 +267,8 @@ module Sigfactory
     # Whether a node gives a value that something outside the def may hold:
     # a constant, a global, what a block or a method above gives, or a call
     # that is not one of Ruby's own. What Ruby's own give comes from their
-    # receiver and arguments, which are nodes of their own here.
+    # receiver and arguments, which are nodes of their own here. A constant
+    # whose list no code changes or hands on is no changed collection.
     # @rbs node: Prism::Node
     # @rbs above: Hash[Prism::Node, Prism::Node]
     # @rbs rows: Hash[[Integer, String], Array[Parameters::Call]]

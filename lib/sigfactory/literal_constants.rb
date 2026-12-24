@@ -5,12 +5,12 @@ require "pathname"
 require "prism"
 require_relative "closed_world"
 require_relative "constant_elements"
-require_relative "folds"
-require_relative "given_names"
+require_relative "names/folds"
+require_relative "names/given_names"
 require_relative "literal"
 require_relative "outline"
-require_relative "app_paths"
-require_relative "own_scripts"
+require_relative "names/app_paths"
+require_relative "names/own_scripts"
 require_relative "redefined"
 
 module Sigfactory
@@ -54,6 +54,8 @@ module Sigfactory
     DURATION = "::ActiveSupport::Duration" #: String
     LIST = "::Array[untyped]" #: String
     TABLE = "::Hash[untyped, untyped]" #: String
+    # A list or a table whose elements have a type (holding).
+    HOLDING = /\A::(?:Array\[|Hash\[untyped, )(?!untyped\])/ #: Regexp
     SET = "::Set[untyped]" #: String
     PATH = "::Pathname" #: String
     # Active Support's names on every number, the ones on Integer alone, and

@@ -24,7 +24,7 @@ class WidenedTest < Minitest::Test
 
   # The notes and whether the def stands once the checker read them, for a
   # def whose unsafe names are given and whose writes have the given types.
-  def read(body, unsafe, types, calls = [], given: {}, constants: Set.new, apart: ->(_) { false })
+  def read(body, unsafe, types, calls = [], given: {}, constants: Set.new, kept: Set.new, apart: ->(_) { false })
     text = "class Q\n  def go(f)\n#{body.gsub(/^(?=.)/, "    ")}\n  end\nend\n"
     fn = Prism.parse(text).value.breadth_first_search { _1.is_a?(Prism::DefNode) }
     entry = Struct.new(:node, :path).new(fn, "a.rb")
@@ -34,7 +34,7 @@ class WidenedTest < Minitest::Test
     writes = nodes.grep(Prism::LocalVariableWriteNode).map do |node|
       Sigfactory::Reassigned::LocalWrite.new(path: "a.rb", name: node.name.to_s, line: node.location.start_line, column: node.location.start_character_column, type: types.fetch(node.name))
     end
-    widened = W.new(constants:, apart:)
+    widened = W.new(constants:, kept:, apart:)
     turns = Array.new(2) { widened.read(held, { "a.rb" => text }, writes, calls, given, ->(call) { call.name == "<<" }) }
     [widened.lines.fetch("a.rb", {}).values, widened.stands?(["a.rb", 2]), turns]
   end
@@ -109,6 +109,16 @@ class WidenedTest < Minitest::Test
 
     refute read(body, ["go:x"], INTS, calls)[1]
     assert read(body, ["go:x"], INTS, calls, constants: Set[:Sizes])[1]
+  end
+
+  # No code changes the list of such a constant or hands it on, so its typed
+  # elements say nothing of the list that the def changes.
+  def test_a_constant_whose_list_stays_as_written_is_no_second_source
+    body = "x = f.list\nx << 1\nSIZES.include?(1)\nf.push(1)"
+    calls = [call(4, "<<", "::Array[untyped]", gives: "::Array[untyped]"), call(5, "include?", "::Array[::Integer]", gives: "bool")]
+
+    refute read(body, ["go:x"], INTS, calls)[1]
+    assert read(body, ["go:x"], INTS, calls, kept: Set[:SIZES])[1]
   end
 
   # The literal's own type has the elements' type, so what is asked of the

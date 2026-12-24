@@ -100,6 +100,9 @@ class InterfacesShopTest < Minitest::Test
       def self.kept = Greeting.new.kept(Customer.first!)
 
       def self.unlike = Greeting.new.guess(Order.new)
+
+      # A library that holds one may call it, so its calls here are not all of them.
+      def self.shelved = Rails.cache.write("greeting", Greeting.new)
     end
   RUBY
 
@@ -139,6 +142,9 @@ class InterfacesShopTest < Minitest::Test
       def self.none = Basket.new.drop(nil)
 
       def self.wrong = Basket.new.swap(Coupon.new)
+
+      # A library that holds one may call it, so its calls here are not all of them.
+      def self.shelved = Rails.cache.write("basket", Basket.new)
     end
   RUBY
 

@@ -5,7 +5,7 @@ require "prism"
 require "set"
 require_relative "../assigned"
 require_relative "../binding_uses"
-require_relative "../given_names"
+require_relative "../names/given_names"
 require_relative "../outline"
 
 module Sigfactory
