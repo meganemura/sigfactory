@@ -3,7 +3,8 @@
 # What an initializer is handed where a controller reads the parameters of a
 # request: each value is what Action Pack 8.1 gives for a query, a form, a
 # JSON body, or a file. Nothing here writes them, so each parameter has the
-# classes of the contract request_values.
+# classes of the contract request_values. Each call has a line of its own, since
+# calls of one name on one line are typed only where they hand on the same.
 # [name, nil, run-time value, target]
 ALONE = %w[Text Whole Part Yes Nothing Several Nested File].freeze
 SHOP = {
@@ -13,7 +14,7 @@ SHOP = {
     "app/controllers/crates_controller.rb" => <<~RUBY
       class CratesController < ActionController::Base
         def show
-          @told = [#{ALONE.map { "Held#{_1.downcase}.new(params[:#{_1.downcase}]).told" }.join(", ")}]
+          #{ALONE.map { "@#{_1.downcase} = Held#{_1.downcase}.new(params[:#{_1.downcase}]).told" }.join("\n    ")}
           @named = Heldnamed.new(item: params[:named].presence).told
           @both = Heldboth.new(params[:both]).told
         end
