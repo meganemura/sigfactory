@@ -16,7 +16,7 @@ These changes no text shows, and the reading takes for granted that none of them
 
 ## What the code does now
 
-The reading is off unless `SIGFACTORY_READ_BODIES=1` is set.
+The reading runs with `Sigfactory.infer_types = true`, in an application that sigfactory boots.
 It reads a method of a library with nothing known of what a call passes, so its type holds for every caller, and it reads a method of the application once the rounds have settled what they can.
 Everything that a text does not settle is unknown, and one unknown value leaves the whole result untyped: no way through a body is dropped as one that no run takes.
 A method that another rule holds back is held back here too.

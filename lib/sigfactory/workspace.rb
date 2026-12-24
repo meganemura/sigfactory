@@ -411,7 +411,7 @@ module Sigfactory
                                             requires: requires, library_calls: sent, library_runs: (taking(checked).map { |each| [each.name, each.parameters.map { [_1.kind, _1.name] }] } if closed), outside: sent.empty? && !closed ? sent : outside_requires,
                                             rake_files: ({ feature: RakeFiles::FEATURE } if declared && rake),
                                             library_files: (LibraryFiles.among(checked) if declared),
-                                            lookup: (lookup if read_bodies? && !brief),
+                                            lookup: (lookup unless brief),
                                             core_places: { asked: LibraryPlaces::ASKED, methods: LibraryPlaces::METHODS } }),
                    encoding: "UTF-8")
         output, status = unbundled { Open3.capture2e(RbConfig.ruby, "-r", BOOT, rails, "runner", RUNNER, scratch, request, chdir: @root) }
@@ -452,12 +452,8 @@ module Sigfactory
       end
     end
 
-    # Whether a type may be read from the bodies that the booted app runs
-    # (Reading), which needs its answers.
-    #: () -> bool
-    def read_bodies? = ENV["SIGFACTORY_READ_BODIES"] == "1"
-
-    # Where those answers lie.
+    # Where the booted app's answers lie that a type is read by from the
+    # bodies it runs (Reading).
     #: () -> String
     def lookup = File.join(@root, Reading::LOOKUP)
 
@@ -776,7 +772,7 @@ module Sigfactory
       uncalled = current && (unworded || !(sent - current.library_calls.keys).empty? || (!sent.empty? && !(outside_requires - current.inputs.files.keys).empty?))
       # And of each file a library runs, which object it runs on.
       unrun = libraries && LibraryFiles.among(checked) != (current&.library_files&.files || []).map(&:path)
-      return reflect(claims, names, referenced, reading, checked: checked, helpers: helpers, rake: rake, requires: requires, brief: brief && current.nil?) if current.nil? || unbrought || uncalled || other_ruby?(current) || (libraries && current.outside.nil?) || unasked || unread || unrequired || unraked || unrun || (libraries && read_bodies? && !File.file?(lookup)) || current.core_places&.asked != LibraryPlaces::ASKED || claims.unanswered(current.answers) || Contracts.unanswered?(@contracts, current.bodies, current.typed_methods, current.expansions)
+      return reflect(claims, names, referenced, reading, checked: checked, helpers: helpers, rake: rake, requires: requires, brief: brief && current.nil?) if current.nil? || unbrought || uncalled || other_ruby?(current) || (libraries && current.outside.nil?) || unasked || unread || unrequired || unraked || unrun || (libraries && current.infer_types && !File.file?(lookup)) || current.core_places&.asked != LibraryPlaces::ASKED || claims.unanswered(current.answers) || Contracts.unanswered?(@contracts, current.bodies, current.typed_methods, current.expansions)
 
       inputs = current.inputs.reread(@root)
       changes = inputs.changes_since(current.inputs)
@@ -5044,7 +5040,7 @@ module Sigfactory
       @program = nil
       bodied = [] #: Array[NewLines::Written]
       unbodied = nil #: Results::Decisions?
-      asking = !check.nil? && !plain? && read_bodies?
+      asking = !check.nil? && !plain?
       decisions = decisions.with(library: library_types(texts, apart, writer, project, facts, late.reject { at_boot.(_1) })) if asking
       opened = [] #: Array[Results::Result]
       called = [] #: Array[Parameters::Call]
@@ -6680,11 +6676,14 @@ module Sigfactory
         )
       end #: ^(Array[Array[String | bool]]) -> Results::Decisions
       place = ->(line) { [line.path, line.line, line.column, line.id] } #: ^(Diagnostic) -> [String, Integer, Integer, String]
+      # The step before ended with these decisions, so their lines are kept
+      # still: they are asked for ahead of the ones that are not.
+      lines = check.call(decisions)
       known = check.call(with.call([])).to_set(&place)
       kept = left
       until kept.empty?
         tried = with.call(kept)
-        more = check.call(tried).reject { NewLines::UNREACHED.include?(_1.id) || known.include?(place.call(_1)) }
+        more = (tried == decisions ? lines : check.call(tried)).reject { NewLines::UNREACHED.include?(_1.id) || known.include?(place.call(_1)) }
         return tried if more.empty?
 
         gone = more.flat_map do |line|
@@ -7331,7 +7330,6 @@ module Sigfactory
       SIGFACTORY_IVAR_MEMO SIGFACTORY_LEDGER
       SIGFACTORY_RESULT_FLOW SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STORED_WRITERS
       SIGFACTORY_COLLECTION_WRITES SIGFACTORY_UNSHARED_OBJECTS SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_LITERAL_RESULTS
-      SIGFACTORY_READ_BODIES
     ].freeze #: Array[String]
 
     # The switches whose value names a file the rounds read.

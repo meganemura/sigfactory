@@ -3,7 +3,7 @@
 require_relative "test_helper"
 
 # The types that the bodies of the booted app's gems give, in the signatures
-# of an app: only where SIGFACTORY_READ_BODIES=1 asks for them.
+# of an app that asks for types from the code.
 class ReadingShopTest < Minitest::Test
   APP = <<~RUBY
     class Slip
@@ -14,8 +14,6 @@ class ReadingShopTest < Minitest::Test
   RUBY
 
   def test_a_method_that_ends_in_a_call_of_a_gem
-    before = ENV["SIGFACTORY_READ_BODIES"]
-    ENV["SIGFACTORY_READ_BODIES"] = "1"
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
@@ -27,12 +25,6 @@ class ReadingShopTest < Minitest::Test
       results = JSON.parse(File.read(File.join(dir, Sigfactory::Workspace::RESULTS)))
       typed = results.fetch("library").map { "#{_1["owner"]}##{_1["name"]} #{_1["type"]}" }
       assert_includes typed, "::ActionDispatch::Flash::FlashHash#delete ::ActionDispatch::Flash::FlashHash"
-      ENV.delete("SIGFACTORY_READ_BODIES")
-      status, out, err = Shop.sigfactory(dir, "rbs")
-      assert_equal 0, status, out + err
-      assert_match(/def stamp: .* -> untyped$/, File.read(File.join(dir, "sig/sigfactory/slip.rbs")))
     end
-  ensure
-    ENV["SIGFACTORY_READ_BODIES"] = before
   end
 end

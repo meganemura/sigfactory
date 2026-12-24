@@ -189,12 +189,8 @@ module Sigfactory
     # : (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[String, String]], ?rake: bool, ?requires: Array[String], ?brief: bool) -> Facts
     def reflect: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[ String, String ]], ?rake: bool, ?requires: Array[String], ?brief: bool) -> Facts
 
-    # Whether a type may be read from the bodies that the booted app runs
-    # (Reading), which needs its answers.
-    # : () -> bool
-    def read_bodies?: () -> bool
-
-    # Where those answers lie.
+    # Where the booted app's answers lie that a type is read by from the
+    # bodies it runs (Reading).
     # : () -> String
     def lookup: () -> String
 

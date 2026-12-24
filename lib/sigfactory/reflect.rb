@@ -432,7 +432,8 @@ def self.check_scripts = @check_scripts
       # load the owner, and the rest describes the app as it was booted.
       facts[:bodies] = bodies(asked["bodies"], root)
       facts[:typed_methods] = typed_methods(filled(asked["typed_methods"], expansions), root)
-      if asked["lookup"]
+      # Only the types from the code read these answers.
+      if asked["lookup"] && Sigfactory.infer_types
         require_relative "booted/lookup"
         FileUtils.mkdir_p(File.dirname(asked["lookup"]))
         Lookup.write(asked["lookup"])
