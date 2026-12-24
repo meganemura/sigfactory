@@ -148,6 +148,8 @@ module Sigfactory
       stored&.places&.each do |spot, (defs, name)|
         found = defs.map { read(_1, name, name.to_s) }
         reads[spot] = found.include?(nil) ? nil : found.compact.reduce(Set.new, :|)
+        # What a reader of the variable does with it is done with the value.
+        [@told, @refusing].each { |marked| marked << spot if defs.any? { marked.include?([_1.key, name.to_s]) } }
       end
       @held = reads.to_h { |spot, handed| [spot, !handed.nil? && reached(spot, reads).none? { |each| @refusing.include?(each) && reached(each, reads).any? { @told.include?(_1) } }] }
       loop do

@@ -86,6 +86,14 @@ class StoredTest < Minitest::Test
 
   def klass(body) = "class Q\n#{body.gsub(/^/, "  ")}\nend\n"
 
+  # A method that reads the variable and ends the run for the class of what it
+  # holds refuses values, as one that gets the value does.
+  def test_a_reader_of_the_variable_that_refuses_a_class
+    body = "def initialize(x) = (@x = x)\ndef go\n  END\n  1\nend"
+    ["raise \"no\" unless @x.is_a?(String)", "raise \"no\" if @x.nil?"].each { |each| assert_nil asked(klass(body.sub("END", each)), "Q#initialize x"), each }
+    ["raise \"no\" if rand > 2\n  @x.to_s", "@x.nil? ? 1 : 2"].each { |each| assert_equal [Interfaces::TOP], asked(klass(body.sub("END", each)), "Q#initialize x"), each }
+  end
+
   # One run stores the value and asks it.
   def test_a_run_that_stores_and_asks
     {
