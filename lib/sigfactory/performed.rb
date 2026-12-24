@@ -96,6 +96,11 @@ module Sigfactory
     # What Active Job gives back as it was: Results.union sorts the rest.
     KEPT = %w[nil bool true false ::Integer ::Float ::String ::Symbol].freeze #: Array[String]
 
+    # A list comes back as a list and a hash as a hash, whatever is in them:
+    # Active Job takes each value in them on its own, and raises for one that
+    # it cannot pack.
+    HASH = "::Hash[untyped, untyped]" #: String
+
     # A record that is not saved yet, as a type says it.
     UNSAVED = /\A(::[\w:]+) & \1::_Unsaved\z/ #: Regexp
 
@@ -646,8 +651,9 @@ module Sigfactory
         elsif arm == "::ActiveSupport::SafeBuffer" then "::String"
         elsif (record = arm[UNSAVED, 1]) then record if @records.include?(record)
         elsif (inner = arm[/\A::Array\[(.*)\]\z/m, 1])
-          element = given_back(inner)
-          "::Array[#{element}]" if element
+          "::Array[#{given_back(inner) || "untyped"}]"
+        elsif arm.match?(/\A\[.*\]\z/m) then "::Array[untyped]"
+        elsif arm.match?(/\A(?:::Hash\[.*\]|\{.*\})\z/m) then HASH
         end
       end
       Results.union(back.compact) if back.all?

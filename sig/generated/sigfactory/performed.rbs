@@ -84,6 +84,11 @@ module Sigfactory
     # What Active Job gives back as it was: Results.union sorts the rest.
     KEPT: Array[String]
 
+    # A list comes back as a list and a hash as a hash, whatever is in them:
+    # Active Job takes each value in them on its own, and raises for one that
+    # it cannot pack.
+    HASH: String
+
     # A record that is not saved yet, as a type says it.
     UNSAVED: Regexp
 

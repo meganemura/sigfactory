@@ -40,3 +40,4 @@
 - `sigfactory check` reads a class's own `attr_reader :repo` as `@repo`, so a call of `repo` behind a write or a test of `@repo` is not refused for `nil`.
 - With `Sigfactory.infer_types = true`, a value written or passed on in the block of a test's helper, as `assert_enqueued_with` or `Time.stub`, counts as what it is outside the block.
 - With `Sigfactory.infer_types = true`, a value of a request that the code converts on the spot has a type: `@page = params[:page].to_i` makes `@page` an `::Integer`, `params[:q].to_s` is a `::String`, and `params[:lat]&.to_f` a `::Float` or `nil`. `params[:page]` itself stays untyped.
+- With `Sigfactory.infer_types = true`, a list or a hash that goes through `perform_later` or `deliver_later` gives the parameter a type also where nothing is known of its elements: `ReminderMailer.weekly(ids: customer.orders.pluck(:id)).deliver_later` makes `ids` an `::Array[untyped]`.
