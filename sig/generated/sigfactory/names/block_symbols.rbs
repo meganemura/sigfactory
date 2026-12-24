@@ -40,6 +40,25 @@ module Sigfactory
     # The calls that give a method object, a proc, or nil for any name.
     OBJECTS: Array[Symbol]
 
+    # The calls whose first argument is the name of a method that they run,
+    # hold, or ask for, or a key, or that a test stands in for, and that keep
+    # it to themselves.
+    ASKED: Array[Symbol]
+
+    # A symbol in a string, which may be code that runs.
+    NAMED_IN: Regexp
+
+    # The calls that end a def with no value.
+    RAISES: Array[Symbol]
+
+    # What RSpec's matchers that hand the block of `expect` a probe, which is
+    # an object of RSpec's own, take after them.
+    PROBED: Array[Symbol]
+
+    PROBES: Array[Symbol]
+
+    EXPECTS: Array[Symbol]
+
     @trees: Array[[ String, Prism::Node ]]
 
     @runs: ^(String) -> bool
@@ -65,6 +84,20 @@ module Sigfactory
     @open: Set[Symbol]
 
     @found: Array[[ String, Prism::Node, Prism::Node, Prism::Node? ]]
+
+    # the class or module that each def is written in
+    @bodies: Hash[Prism::DefNode, Prism::Node]
+
+    @probed: Array[Prism::CallNode]
+
+    # the names that a call takes as its own first argument
+    @asked: Set[Prism::Node]
+
+    # as DataNames gives it, for every text
+    @data: Hash[Prism::Node, Array[String]]
+
+    # the symbols of a method that defines others which stand as a value
+    @kept: Array[Prism::Node]
 
     # Runs says of a name whether the method of it defines methods or runs
     # another by name.
@@ -128,6 +161,41 @@ module Sigfactory
     # place, or a reader of the object's own that `attr_reader` made.
     # : (Prism::CallNode, Prism::Node, Set[untyped]) -> bool
     def given?: (Prism::CallNode, Prism::Node, Set[untyped]) -> bool
+
+    # Whether a call on self gives a settled value by every def of its name in
+    # the texts: each way out of each of them, a return in a block included. A
+    # def of the class or the module around the call has to be one of them,
+    # else a method of a library may answer. A name that a text spells may be
+    # defined by other means. A method that no text shows, as one of a class
+    # below made by a computed name, gives such a symbol only where a text
+    # writes it as a value, so one that does holds all of these.
+    # : (Prism::CallNode, Prism::Node, Set[untyped]) -> bool
+    def results?: (Prism::CallNode, Prism::Node, Set[untyped]) -> bool
+
+    # Whether a text writes the symbol of a method that defines others as a
+    # value, which a method of no text may give back. A key, the name that a
+    # send takes, and what a call takes as plain data (DataNames) are none,
+    # unless a text has a method of that call's name. A symbol made of a string
+    # or of data is not seen, here or in any other text.
+    # : () -> bool
+    def handed?: () -> bool
+
+    # The returns that leave a def: not the ones of a lambda or of a def in it.
+    # : (Prism::Node?) -> Array[Prism::ReturnNode]
+    def exits: (Prism::Node?) -> Array[Prism::ReturnNode]
+
+    # : (Prism::BeginNode) -> Array[Prism::RescueNode]
+    def rescues: (Prism::BeginNode) -> Array[Prism::RescueNode]
+
+    # The block arguments that pass on the probe which RSpec hands the block of
+    # `expect { |b| lock.with_lock(&b) }.to yield_control`. None where a text
+    # defines one of the names on the way.
+    # : () -> Set[Prism::Node]
+    def probes: () -> Set[Prism::Node]
+
+    # Whether an expectation is one matcher that hands on a probe.
+    # : (Array[Prism::Node]) -> bool
+    def probe?: (Array[Prism::Node]) -> bool
 
     # The lambdas that a local may hold, where each binding of it is one that
     # no `next` or `return` leaves early with another value, or nil.

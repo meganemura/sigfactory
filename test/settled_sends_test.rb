@@ -27,6 +27,15 @@ class SettledSendsTest < Minitest::Test
     assert_equal({ ["box.rb", 2] => %w[size] }, keyword.names)
   end
 
+  def test_a_send_that_chooses_among_written_names
+    at = ->(name) { of({ "more.rb" => "x.send(#{name}, y)\n" }).names.fetch(["more.rb", 1], nil) }
+    assert_equal %w[sub gsub], at.("first ? :sub : :gsub")
+    assert_equal %w[sub gsub], at.("(case a when 1 then :sub else \"gsub\" end)")
+    assert_equal [], at.("{ event: \"stop\" }")
+    assert_nil at.("first ? :sub : other")
+    assert_nil at.("first ? :sub : :send")
+  end
+
   def test_a_caller_that_the_texts_do_not_show_settles_nothing
     { "a string, which can grow" => "Box.new.relay(\"size\")", "a computed name" => "Box.new.relay(name)", "a splat" => "Box.new.relay(*names)", "a block" => "Box.new.relay(:size) { 1 }",
       "a computed send" => "Box.new.send(name, value)", "a method object" => "Box.new.method(name).call(value)", "a second name" => "class Box\n  alias other relay\nend",

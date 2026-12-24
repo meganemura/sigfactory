@@ -1504,6 +1504,18 @@ module Sigfactory
       # : (Prism::CallNode, Scope) -> void
       def call: (Prism::CallNode, Scope) -> void
 
+      # What the call does by one of the names it may take. A send that chooses
+      # among names the text writes, as `x.send(first? ? :sub : :gsub, y)`, is
+      # read as a call by each of them, so each does what it does alone. One
+      # that may run a string or a body on another self is left whole, since
+      # the walk reads the body of such a call by the name that stands there.
+      # @rbs node: Prism::CallNode
+      # @rbs scope: Scope
+      # @rbs name: Symbol
+      # @rbs arguments: Array[Prism::Node]
+      # : (Prism::CallNode, Scope, Symbol, Array[Prism::Node]) -> void
+      def reach: (Prism::CallNode, Scope, Symbol, Array[Prism::Node]) -> void
+
       # Whether a call sends a name it is given. `try` with no argument
       # runs its block.
       # @rbs name: Symbol

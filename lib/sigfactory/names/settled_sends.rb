@@ -9,6 +9,7 @@ require_relative "elsewhere"
 require_relative "given_names"
 require_relative "../literal"
 require_relative "loaded_files"
+require_relative "../outline"
 require_relative "../redefined"
 
 module Sigfactory
@@ -242,7 +243,7 @@ module Sigfactory
           end
           next if first.nil? || first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
 
-          sent = known[first]
+          sent = known[first] || Outline.choices(first)&.then { _1 unless takes?(_1) }
           (reads[path] ||= {})[first.location.start_offset] = sent if sent && !twice.key?(path)
           # A read is a local, so a name with ends has no names of its own.
           place = [path, node.location.start_line] #: [String, Integer]
