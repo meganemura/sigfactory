@@ -764,6 +764,35 @@ module Sigfactory
     # they change no name the module answers.
     VISIBILITY = %i[private public protected].freeze #: Array[Symbol]
 
+    # Whether no library holds a module of the last name, so one that the
+    # texts define is what the constant names, wherever it is read. A library's
+    # class above, or one that holds a module, may give a constant of its own.
+    # @rbs written: String
+    #: (String) -> bool
+    def self.sole?(written)
+      last = written.split("::").last
+      GivenNames.known.libraries.none? { _1.split("::").last == last }
+    end
+
+    # The names a value may be, where every value it ends with is a literal.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> Array[String]?
+    def self.literal_values(node)
+      case node
+      when Prism::SymbolNode then [node.unescaped]
+      when Prism::ParenthesesNode
+        body = node.body
+        body.is_a?(Prism::StatementsNode) && body.body.one? ? literal_values(body.body.first) : nil
+      when Prism::IfNode, Prism::UnlessNode
+        arms = [node.statements, node.is_a?(Prism::IfNode) ? node.subsequent : node.else_clause]
+        values = arms.map do |arm|
+          arm = arm.statements if arm.is_a?(Prism::ElseNode)
+          arm.is_a?(Prism::StatementsNode) && arm.body.one? ? literal_values(arm.body.first) : (arm.is_a?(Prism::IfNode) ? literal_values(arm) : nil)
+        end
+        values.all? ? values.flatten.uniq : nil
+      end
+    end
+
     # The locals of a text that hold a module `Module.new` made from a
     # block of plain defs, each with the names of those defs. A prepend of
     # one puts only those names ahead, wherever it runs. A local counts
@@ -1750,11 +1779,11 @@ module Sigfactory
        Prism::LambdaNode, Prism::RangeNode, Prism::RegularExpressionNode, Prism::InterpolatedRegularExpressionNode].any? { node.is_a?(_1) }
     end
 
-    # Whether a def writes the local anywhere, the defaults of its
+    # Whether a def or a block writes the local anywhere, the defaults of its
     # parameters included, which run before its first statement.
-    # @rbs definition: Prism::DefNode
+    # @rbs definition: Prism::DefNode | Prism::BlockNode
     # @rbs name: Symbol
-    #: (Prism::DefNode, Symbol) -> bool
+    #: (Prism::DefNode | Prism::BlockNode, Symbol) -> bool
     def self.writes?(definition, name)
       nodes = [definition.parameters, definition.body].compact #: Array[Prism::Node]
       nodes.each do |node|
@@ -2352,6 +2381,7 @@ end
       # @rbs @bodies: Hash[Prism::Node, String]
       # The constants that the receiver of a call in a block holds.
       # @rbs @listed: Hash[Prism::Node, Array[String]]
+      # @rbs @grouped: Set[Prism::Node]
       # The classes the texts open, and what each may inherit from.
       # @rbs @classes: Set[String]
       # @rbs @supers: Hash[String, Array[String]]
@@ -2436,6 +2466,7 @@ end
         @class_blocks = {}
         (@bodies = {}).compare_by_identity
         (@listed = {}).compare_by_identity
+        (@grouped = Set.new).compare_by_identity
         defined = Set.new #: Set[String]
         trees.each { read(_1, [], supers, answering, mixing) }
         trees.each { defined_modules(_1, [], defined) }
@@ -2598,6 +2629,16 @@ end
         blocks.include?(nil) ? nil : blocks.compact.flatten.uniq
       end
 
+      # The names a constant may resolve to from where it is written.
+      # @rbs written: String
+      # @rbs nesting: Array[String]
+      #: (String, Array[String]) -> Array[String]
+      def candidates(written, nesting)
+        return [written.delete_prefix("::")] if written.start_with?("::")
+
+        ([""] + nesting.reject { Redefined::MARKS.include?(_1) }).map { _1.empty? ? written : "#{_1}::#{written}" }
+      end
+
       # The modules of the texts that a constant may be, given the names it
       # may have from where it is written. In a class it may be one that a
       # superclass holds, so each module of the last name counts.
@@ -2668,6 +2709,10 @@ end
         found
       end
 
+      # What asks an expectation of RSpec's.
+      EXPECTED = %i[to not_to to_not].freeze #: Array[Symbol]
+      MIXES_IN = %i[include extend prepend].freeze #: Array[Symbol]
+
       # The classes and modules whose instance methods every module answers,
       # as a class is an Object too: a macro written there defines on
       # whatever class or module calls it.
@@ -2696,7 +2741,7 @@ end
         arguments = node.arguments&.arguments || []
         if Redefined::SENDS.include?(name) || Redefined::METHOD_OBJECTS.include?(name)
           first = arguments.first
-          sent = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? [first.unescaped] : (@handed[first] if first)
+          sent = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? [first.unescaped] : (@handed[first] || Redefined.literal_values(first) if first)
           if sent
             literals = sent.map { Literal.symbol(_1) }
             # extend reaches only singleton classes, never the instance
@@ -2727,6 +2772,7 @@ end
           factory = Outline.written(receiver.receiver) if receiver.is_a?(Prism::CallNode) && receiver.name == :new && receiver.receiver
           made = factory == "::Class" || (factory == "Class" && nesting.empty?)
           rooted = !arguments.empty? && arguments.all? { (each = module_name(_1)) && (nesting.empty? || each.start_with?("::")) }
+          known = rooted || (!arguments.empty? && arguments.all? { (each = module_name(_1)) && Redefined.sole?(each) })
           # What the call gives a method to on its own side: `M.extend_object(Box)`
           # names it as the argument.
           into, lent = if singleton_of then [[singleton_of.to_s], arguments]
@@ -2737,7 +2783,7 @@ end
             lent.each { @given << candidates(module_name(_1) || Redefined::NONE, nesting) } if into.any? { _1.nil? || FACTORY.include?(_1.delete_prefix("::")) }
           elsif made && MIXES.include?(name)
             rooted ? arguments.each { @made << candidates(Outline.written(_1).to_s, nesting) } : @made << nil
-          elsif !written && MIXES.include?(name) && GivenNames.whole? && rooted
+          elsif !written && MIXES.include?(name) && GivenNames.whole? && known
             gained = arguments.map { candidates(Outline.written(_1).to_s, nesting) }
             listed = @listed.fetch(node, nil)
             if listed
@@ -2866,16 +2912,6 @@ end
         node.compact_child_nodes.each { defined_modules(_1, nesting, found) }
       end
 
-      # The names a constant may resolve to from where it is written.
-      # @rbs written: String
-      # @rbs nesting: Array[String]
-      #: (String, Array[String]) -> Array[String]
-      def candidates(written, nesting)
-        return [written.delete_prefix("::")] if written.start_with?("::")
-
-        ([""] + nesting.reject { Redefined::MARKS.include?(_1) }).map { _1.empty? ? written : "#{_1}::#{written}" }
-      end
-
       # @rbs node: Prism::Node
       # @rbs nesting: Array[String]
       # @rbs supers: Hash[String, Array[String]]
@@ -2942,7 +2978,8 @@ end
           own = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
           (node.arguments&.arguments || []).each { @bodies[_1] = nesting.last.to_s } if own && @depth.zero? && @singleton.zero? && !nesting.empty? && !@renamed
           list(node)
-          mix(node, nesting)
+          group(node, nesting)
+          mix(node, nesting) unless @grouped.include?(node)
         end
         node.compact_child_nodes.each { read(_1, nesting, supers, answering, mixing) }
       end
@@ -2957,6 +2994,34 @@ end
         return [written.delete_prefix("::")] if written.start_with?("::")
 
         ([""] + nesting).map { _1.empty? ? written : "#{_1}::#{written}" }
+      end
+
+      # Notes the calls of RSpec's that mix a module into an example group,
+      # whose class is no module and none of the app's: `include Priced`
+      # right in `describe`, and `config.include Priced` right in
+      # `RSpec.configure`. In `expect(kinds).to include(Priced)` the call is a
+      # matcher, and mixes nothing in.
+      # @rbs node: Prism::CallNode
+      # @rbs nesting: Array[String]
+      #: (Prism::CallNode, Array[String]) -> void
+      def group(node, nesting)
+        block = node.block
+        if EXPECTED.include?(node.name)
+          asked = node.receiver
+          @grouped.merge((node.arguments&.arguments || []).select { _1.is_a?(Prism::CallNode) && _1.name == :include && _1.receiver.nil? }) if asked.is_a?(Prism::CallNode) && ClosedWorld::EXPECTING.include?(asked.name) && asked.receiver.nil?
+        elsif block.is_a?(Prism::BlockNode) && (body = block.body).is_a?(Prism::StatementsNode)
+          calls = body.body.filter_map { _1 if _1.is_a?(Prism::CallNode) }
+          if Specs.configure?(node)
+            parameters = block.parameters
+            inner = parameters.parameters if parameters.is_a?(Prism::BlockParametersNode)
+            config = inner&.requireds&.first
+            return unless config.is_a?(Prism::RequiredParameterNode) && !Redefined.writes?(block, config.name)
+
+            @grouped.merge(calls.select { |each| MIXES_IN.include?(each.name) && (on = each.receiver).is_a?(Prism::LocalVariableReadNode) && on.name == config.name })
+          elsif ClosedWorld::SPEC_GROUPS.include?(node.name) && (@grouped.include?(node) || (@depth.zero? && nesting.empty? && (node.receiver.nil? || node.receiver&.slice&.match?(/\A(?:::)?RSpec\z/))))
+            @grouped.merge(calls.select { |each| each.receiver.nil? && (MIXES_IN.include?(each.name) || ClosedWorld::SPEC_GROUPS.include?(each.name)) })
+          end
+        end
       end
 
       # Notes what the receiver of a call that stands right in a block
@@ -3755,6 +3820,12 @@ end
                       # the receiver is.
                       open = true
                       [written.delete_prefix("::")]
+                    elsif GivenNames.whole? && !hidden.(written) && @at.nil? && @pathed.zero? && nesting.none? { _1.include?("|") } && Redefined.sole?(written)
+                      # `included { prepend Priced }` in a concern: any class
+                      # may run the block, which still reads the constant
+                      # where it is written.
+                      open = true
+                      @hierarchy.candidates(written, nesting)
                     end
           definition = Definition.new(path: @path, offset: place.location.start_offset, line: place.location.start_line, owners:,
                                       singleton:, names: nil, label: "prepend of #{written || "a module"}#{TO_ANY if open}", settled: false, def: false)
@@ -3846,7 +3917,7 @@ end
           case each
           when Prism::DefNode then next
           when Prism::LocalVariableWriteNode
-            values = literal_values(each.value)
+            values = Redefined.literal_values(each.value)
             values ? (bound[each.name] = (bound[each.name] || []) | values) : unsettled << each.name
           when Prism::LocalVariableTargetNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableOrWriteNode,
                Prism::LocalVariableAndWriteNode, Prism::RequiredParameterNode, Prism::OptionalParameterNode,
@@ -3859,25 +3930,6 @@ end
           nodes.concat(each.compact_child_nodes)
         end
         bound.reject { unsettled.include?(_1) }
-      end
-
-      # The names a value may be, where every value it ends with is a literal.
-      # @rbs node: Prism::Node?
-      #: (Prism::Node?) -> Array[String]?
-      def literal_values(node)
-        case node
-        when Prism::SymbolNode then [node.unescaped]
-        when Prism::ParenthesesNode
-          body = node.body
-          body.is_a?(Prism::StatementsNode) && body.body.one? ? literal_values(body.body.first) : nil
-        when Prism::IfNode, Prism::UnlessNode
-          arms = [node.statements, node.is_a?(Prism::IfNode) ? node.subsequent : node.else_clause]
-          values = arms.map do |arm|
-            arm = arm.statements if arm.is_a?(Prism::ElseNode)
-            arm.is_a?(Prism::StatementsNode) && arm.body.one? ? literal_values(arm.body.first) : (arm.is_a?(Prism::IfNode) ? literal_values(arm) : nil)
-          end
-          values.all? ? values.flatten.uniq : nil
-        end
       end
 
       # The scope of a def's body. A class method's self is the class or a
@@ -4320,3 +4372,4 @@ require_relative "names/elsewhere"
 require_relative "names/given_names"
 require_relative "names/own_loads"
 require_relative "plain_shadows"
+require_relative "specs"
