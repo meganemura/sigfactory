@@ -3084,10 +3084,19 @@ module Sigfactory
       def stores?(method) = namespace_of(method.owner.delete_prefix("::")).defined_methods.any? { !_1.singleton && _1.name == method.name && _1.attribute_writer }
 
       # What stands above the classes and modules: the ones outside the app's
-      # code, and the app's own with the ones asked about.
+      # code, and the app's own with the ones asked about and the modules that
+      # give those their class methods.
       # @rbs names: Array[String]
       #: (Array[String]) -> [Array[String], Array[String]]
-      def around(names) = lineage(names).uniq.partition { outside?(_1) || namespace_named(_1).nil? }
+      def around(names)
+        outside, own = lineage(names).uniq.partition { outside?(_1) || namespace_named(_1).nil? }
+        [outside, own | lineage(own.flat_map { namespace_named(_1)&.extends || [] })]
+      end
+
+      # Each module that the booted app mixes into a class or a module, or into
+      # the class itself.
+      #: () -> Set[String]
+      def mixed = [*@facts.namespaces, *@facts.patches].flat_map { [*_1.includes, *_1.prepends, *_1.extends] }.to_set
 
       # Why something outside the app's text may call the method on any
       # object: Ruby does, a signature of a library declares one of the

@@ -42,9 +42,11 @@ module Sigfactory
 
     type place = [ String, Integer, String ]
 
-    @builds: bool
-
     @permits: String?
+
+    @mixed: Set[String]
+
+    @modules: Set[String]
 
     @around: String?
 
@@ -59,9 +61,14 @@ module Sigfactory
 
     @words: Hash[String, String]
 
+    @builds: bool
+
+    # mixed names each module that the booted app mixes into something. A
+    # module that is not one of them may still be put into any class.
     # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> void
-    def initialize: (Hash[String, String]) -> void
+    # @rbs mixed: Set[String]
+    # : (Hash[String, String], ?mixed: Set[String]) -> void
+    def initialize: (Hash[String, String], ?mixed: Set[String]) -> void
 
     # The methods with a reason where one is a writer that a call the checker
     # does not show may run. around gives, for each writer, what

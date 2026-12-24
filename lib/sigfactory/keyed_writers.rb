@@ -57,12 +57,19 @@ module Sigfactory
     # @rbs @fills: Hash[place, String?] -- with the class the call stands in, nil where the text does not say one
     # @rbs @nesting: Array[String]
     # @rbs @around: String?
+    # @rbs @modules: Set[String]
+    # @rbs @mixed: Set[String]
     # @rbs @permits: String?
     # @rbs @builds: bool
 
+    # mixed names each module that the booted app mixes into something. A
+    # module that is not one of them may still be put into any class.
     # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> void
-    def initialize(texts)
+    # @rbs mixed: Set[String]
+    #: (Hash[String, String], ?mixed: Set[String]) -> void
+    def initialize(texts, mixed: Set.new)
+      @mixed = mixed
+      @modules = Set.new
       @words = {}
       @swapped = {}
       @written = {}
@@ -144,7 +151,9 @@ module Sigfactory
     # @rbs family: Array[String]
     #: (Parameters::Call, String?, Array[String]) -> bool
     def on?(call, around, family)
-      return around.nil? || family.include?(around) if [nil, "self"].include?(call.receiver)
+      if [nil, "self"].include?(call.receiver)
+        return around.nil? || family.include?(around) || (@modules.include?(around) && !@mixed.include?(around))
+      end
 
       type = call.receiver_type.to_s
       type.empty? || type.match?(/\buntyped\b/) || family.any? { type.match?(/::#{Regexp.escape(_1)}(?!\w)/) }
@@ -190,11 +199,19 @@ module Sigfactory
       case node
       when Prism::ClassNode, Prism::ModuleNode
         written = node.constant_path.slice
-        sure = node.is_a?(Prism::ClassNode) && (@nesting.empty? || !written.include?("::"))
+        sure = @nesting.empty? || !written.include?("::")
         @nesting += [written.delete_prefix("::")]
         @around = sure ? @nesting.join("::") : nil
+        @modules << @nesting.join("::") if node.is_a?(Prism::ModuleNode)
       when Prism::SingletonClassNode then @around = nil unless node.expression.is_a?(Prism::SelfNode)
-      when Prism::CallNode then @around = nil if ELSEWHERE.include?(node.name)
+      when Prism::CallNode
+        # Active Support makes the block of a concern its module ClassMethods.
+        if node.name == :class_methods && node.receiver.nil? && @around
+          @nesting += ["ClassMethods"]
+          @modules << (@around = @nesting.join("::"))
+        elsif ELSEWHERE.include?(node.name)
+          @around = nil
+        end
       end
     end
 

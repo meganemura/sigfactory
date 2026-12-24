@@ -9,13 +9,13 @@ class WriterCallsTest < Minitest::Test
   RECORD = %w[ActiveRecord::Base Object].freeze
 
   # @param rows [path, line, name, receiver, receiver type, argument types]
-  def why(text, writer: "size=", above: RECORD, family: ["Box"], rows: [])
+  def why(text, writer: "size=", above: RECORD, family: ["Box"], rows: [], mixed: Set.new)
     calls = rows.map do |line, name, receiver, type, *given|
       Sigfactory::Parameters::Call.new(path: "a.rb", line:, name:, kind: type == "untyped" ? "untyped" : "typed", receiver:, receiver_type: type, reached: [],
                                        arguments: given.map { ["lvar", _1] }, keywords: {}, spread: nil, placed: nil)
     end
     method = Sigfactory::Parameters::Method.new(owner: "::Box", name: writer, parameters: [], callers: [], open: nil, forwarders: [], above: [], unfollowed: {})
-    Keyed.new({ "a.rb" => text }).opened([method], calls, { ["::Box", writer] => [above, family] }).first.open
+    Keyed.new({ "a.rb" => text }, mixed:).opened([method], calls, { ["::Box", writer] => [above, family] }).first.open
   end
 
   def test_a_key_that_a_text_spells_opens_the_writer_of_a_record
@@ -52,6 +52,10 @@ class WriterCallsTest < Minitest::Test
     assert_nil why("Lid.new(row)", rows: [[1, "new", "const", "singleton(::Lid)", "untyped"]])
     assert_nil why("Box.new(row)", rows: [[1, "new", "const", "singleton(::Box)", "::ActionController::Parameters"]])
     assert_nil why("class Lid; def self.load(row) = create!(row); end", rows: [[1, "create!", nil, nil, "untyped"]])
+    assert_nil why("module Loads; def load(row) = create!(row); end", rows: [[1, "create!", nil, nil, "untyped"]], mixed: Set["Loads"])
+    concern = "module Loads; class_methods do; def load(row) = create!(row); end; end"
+    assert_nil why(concern, rows: [[1, "create!", nil, nil, "untyped"]], mixed: Set["Loads::ClassMethods"])
+    assert_equal format(reason, "create!"), why(concern, rows: [[1, "create!", nil, nil, "untyped"]], mixed: Set["Loads::ClassMethods"], family: %w[Box Loads::ClassMethods])
     assert_nil why("Box.new(row)", above: ["Object"])
     assert_nil why("Box.new(colour: 1, lids_attributes: [{ depth: 1 }])")
   end

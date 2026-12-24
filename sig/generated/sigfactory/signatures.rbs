@@ -1847,10 +1847,16 @@ module Sigfactory
       def stores?: (Parameters::Method) -> bool
 
       # What stands above the classes and modules: the ones outside the app's
-      # code, and the app's own with the ones asked about.
+      # code, and the app's own with the ones asked about and the modules that
+      # give those their class methods.
       # @rbs names: Array[String]
       # : (Array[String]) -> [Array[String], Array[String]]
       def around: (Array[String]) -> [ Array[String], Array[String] ]
+
+      # Each module that the booted app mixes into a class or a module, or into
+      # the class itself.
+      # : () -> Set[String]
+      def mixed: () -> Set[String]
 
       # Why something outside the app's text may call the method on any
       # object: Ruby does, a signature of a library declares one of the
