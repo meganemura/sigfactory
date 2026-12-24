@@ -13,12 +13,13 @@ FORMS = {
   "a value of Rails" => ["Rails.application", "Rails.stubs(:application).returns(3)", "", "3"],
   "a column" => ["Coupon.new.code", "Coupon.any_instance.stubs(:code).returns(3)", "", "3"],
   "a method of Ruby's own" => ["Date.today", "Date.stubs(:today).returns(3)", "", "3"],
-  "an object that a constant holds" => ["STORE.read8", "Span8::STORE.stubs(:read8).returns(3)", "STORE = Span8.new\n  def read8 = \"a\"", "3"],
+  "a class under a second name" => ["self.class.own8", "Span8::STORE.stubs(:own8).returns(3)", "STORE = self\n  def self.own8 = \"a\"", "3"],
   "many at once" => ["own9", "Span9.any_instance.stubs(own9: 3)", "def own9 = \"a\"", "3"],
   "another class of the name (right)" => ["own10", "Coupon.stubs(:own10).returns(3)", "def own10 = \"a\"", "\"a\""],
   "one that is never called (right)" => ["own11", "Span11.any_instance.expects(:own11).never", "def own11 = \"a\"", "\"a\""],
   "no stub (right)" => ["own12", "Span12.new.own12", "def own12 = \"a\"", "\"a\""],
-  "a value of a library with no stub (right)" => ["1.day.ago.year", "Span13.new", "", "2026"]
+  "a length from the stubbed time" => ["1.day.ago", "Span13.new", "", "3"],
+  "a value of a library with no stub (right)" => ["Time.at(0)", "Span14.new", "", "Time.at(0)"]
 }.freeze
 SHOP = {
   "write" => FORMS.values.each_with_index.flat_map do |(body, test, beside, _), at|
