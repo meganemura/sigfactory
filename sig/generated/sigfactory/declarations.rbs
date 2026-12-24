@@ -25,6 +25,8 @@ module Sigfactory
 
     @library: Set[String]
 
+    @answers: Hash[[ String, Symbol, String ], bool]?
+
     # A signature file that does not parse. Writing past it would declare
     # what it may already declare a second time.
     class Invalid < StandardError
@@ -340,13 +342,13 @@ module Sigfactory
     # module or an interface it includes, for an :instance method, or
     # extends, for a :singleton one, declares it as an instance method. A
     # written name is tried in the namespaces of the owner's name, innermost
-    # first, then at the top.
+    # first, then at the top. The answer is kept until another declaration
+    # comes, since the writer asks the same again for every class below.
     # @rbs name: String
     # @rbs kind: Symbol
     # @rbs method: String
-    # @rbs seen: Set[String]
-    # : (String, Symbol, String, ?Set[String]) -> bool
-    def answers?: (String, Symbol, String, ?Set[String]) -> bool
+    # : (String, Symbol, String) -> bool
+    def answers?: (String, Symbol, String) -> bool
 
     # Whether one of the classes or modules mixes the module in the way
     # given (:include, :extend, or :prepend), as a signature writes it, or
@@ -359,6 +361,15 @@ module Sigfactory
     def mixes?: (Array[String], Symbol, String, ?Set[String]) -> bool
 
     private
+
+    # answers?, with the ones already looked in, since a module may include
+    # one that includes it.
+    # @rbs name: String
+    # @rbs kind: Symbol
+    # @rbs method: String
+    # @rbs seen: Set[String]
+    # : (String, Symbol, String, Set[String]) -> bool
+    def declares?: (String, Symbol, String, Set[String]) -> bool
 
     # @rbs owner: String
     # @rbs written: String

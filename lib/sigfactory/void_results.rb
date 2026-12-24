@@ -429,7 +429,7 @@ module Sigfactory
     #: (String) -> bool
     def remade?(name)
       @remade.fetch(name) do
-        @remade[name] = @definitions.any? { |one| ClosedWorld.gives_in_sight?(one, name) { Outline.spelled_names(Prism.parse(@texts.fetch(one.path)).value, [name]).to_set } }
+        @remade[name] = @definitions.any? { |one| ClosedWorld.gives_in_sight?(one, name) { Outline.spelled_in(@texts.fetch(one.path), [name]).to_set } }
       end
     end
 
