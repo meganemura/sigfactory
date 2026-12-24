@@ -894,6 +894,34 @@ module Sigfactory
       found.uniq
     end
 
+    # The classes a text makes an object of with allocate, which runs no
+    # initialize and so sets no variable: each as the last part of the
+    # constant it is called on, or nil where the text shows no constant, as
+    # for the name as a symbol. An object made so gives nil for a variable
+    # that every initialize of the library sets.
+    #: (String) -> Array[String?]
+    def self.allocated(text)
+      return [] unless text.include?("allocate")
+
+      result = Prism.parse(text)
+      return [] unless result.success?
+
+      found = [] #: Array[String?]
+      queue = [result.value] #: Array[Prism::Node]
+      while (node = queue.pop)
+        case node
+        when Prism::CallNode
+          if node.name == :allocate
+            on = node.receiver
+            found << (on.is_a?(Prism::ConstantReadNode) || on.is_a?(Prism::ConstantPathNode) ? on.name.to_s : nil)
+          end
+        when Prism::SymbolNode, Prism::StringNode then found << nil if node.unescaped == "allocate"
+        end
+        queue.concat(node.compact_child_nodes)
+      end
+      found.uniq
+    end
+
     # Where the text writes the instance variables named, as `writes`
     # sees them, each with the plain class whose own object the write is
     # on, or nil. A write is on a plain class's object when it sits in

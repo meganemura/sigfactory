@@ -4,7 +4,7 @@ class ::ActiveSupport::EnvironmentInquirer < ::ActiveSupport::StringInquirer
   LOCAL_ENVIRONMENTS: untyped
   def development?: () -> bool
   def initialize: (untyped env) ?{ (untyped) -> untyped } -> void
-  def local?: () -> bool
+  def local?: () ?{ (untyped) -> untyped } -> untyped
   def production?: () -> bool
   def test?: () -> bool
 end

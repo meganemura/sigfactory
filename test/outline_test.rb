@@ -1100,4 +1100,15 @@ end
     assert_equal [2, 4], Sigfactory::Outline.class_supers(text)
     assert_equal [7], Sigfactory::Outline.module_supers(text)
   end
+
+  # allocate runs no initialize, so a variable the library sets there is nil.
+  def test_a_text_that_allocates_names_the_class_where_it_shows_one
+    of = ->(text) { Sigfactory::Outline.allocated(text) }
+    assert_equal ["Order"], of.("Order.allocate.new_record?")
+    assert_equal ["Order"], of.("Shop::Order.allocate")
+    assert_equal [nil], of.("def self.bare = allocate")
+    assert_equal [nil], of.("kind.allocate")
+    assert_equal [nil], of.("Order.public_send(:allocate)")
+    assert_empty of.("# allocate a blob\nOrder.new")
+  end
 end

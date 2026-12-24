@@ -1596,6 +1596,8 @@ module Sigfactory
       # neither inherits from the other, a library's class like the app's.
       related = hierarchy&.with(parents:)
       apart = ->(reader, writer) { parents.key?(reader) && parents.key?(writer) && !related.nil? && !Receivers.related?(related, reader, writer) }
+      # Whether a write on an object of owner can be read by a reader of name.
+      lands = ->(name, owner) { owner.nil? || hierarchy.nil? || readers.fetch(name).any? { !apart.(_1, owner) && Receivers.shared?(hierarchy, _1, owner) } } #: ^(String, String?) -> bool
       # A writer that only objects answer is not the method a call on a
       # class runs: `Current.request = request` writes no controller.
       on_objects = typed.reject { _1.owner.include?(Signatures::SINGLETON) }.flat_map(&:writers) -
@@ -1608,8 +1610,16 @@ module Sigfactory
         written.each do |name, owner|
           next if found.key?(name)
 
-          lands = owner.nil? || hierarchy.nil? || readers.fetch(name).any? { !apart.(_1, owner) && Receivers.shared?(hierarchy, _1, owner) }
-          found[name] = path if lands
+          found[name] = path if lands.(name, owner)
+        end
+        # An object that allocate makes holds none of its variables, so a
+        # reader gives nil there. A constant is each class of its name.
+        Outline.allocated(text).each do |last|
+          owners = last && hierarchy ? hierarchy.parents.keys.select { _1 == last || _1.end_with?("::#{last}") } : [] #: Array[String?]
+          owners = [nil] if owners.empty?
+          readers.each_key do |name|
+            found[name] ||= "#{path}, which makes an object with allocate, where no variable is set" if owners.any? { lands.(name, _1) }
+          end
         end
         # In a test file, a call with no receiver outside every class body
         # runs on the test, so it does not reach a library writer of a
