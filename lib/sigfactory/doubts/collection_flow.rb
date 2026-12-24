@@ -6,6 +6,7 @@ require_relative "../closed_world"
 require_relative "places"
 require_relative "../results"
 require_relative "widened"
+require_relative "../trees"
 require "set"
 
 module Sigfactory
@@ -378,7 +379,7 @@ module Sigfactory
     def self.moved(texts)
       found = Set.new #: Set[String]
       texts.each_value do |text|
-        pending = [[Prism.parse(text).value, false]] #: Array[[Prism::Node, bool]]
+        pending = [[Trees.of(text).value, false]] #: Array[[Prism::Node, bool]]
         pending.each do |node, inside|
           case node
           when Prism::InstanceVariableReadNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode
@@ -413,7 +414,7 @@ module Sigfactory
       known = listed.to_set { [_1.path, _1.node.location.start_offset] } #: Set[[String, Integer]]
       found = {} #: Hash[[String, bool], Array[Assigned::Def]]
       texts.each do |path, text|
-        pending = [[Prism.parse(text).value, "", false]] #: Array[[Prism::Node, String, bool]]
+        pending = [[Trees.of(text).value, "", false]] #: Array[[Prism::Node, String, bool]]
         pending.each do |node, owner, own_object|
           case node
           when Prism::ClassNode, Prism::ModuleNode then owner, own_object = "#{owner}::#{node.constant_path.slice}", false
@@ -515,7 +516,7 @@ module Sigfactory
     def self.named(texts)
       found = Set.new #: Set[String]
       texts.each do |text|
-        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes = [Trees.of(text).value] #: Array[Prism::Node]
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
           case node
@@ -567,7 +568,7 @@ module Sigfactory
           end
         end
       end
-      texts.each { |text| module_calls(Prism.parse(text).value, false, found) }
+      texts.each { |text| module_calls(Trees.of(text).value, false, found) }
       found
     end
 
@@ -623,7 +624,7 @@ module Sigfactory
         end
       end
       texts.each do |text|
-        result = Prism.parse(text)
+        result = Trees.of(text)
         next loud = true unless result.success?
 
         stack = [[result.value, nil]] #: Array[[Prism::Node, Prism::Node?]]
@@ -687,7 +688,7 @@ module Sigfactory
       texts.each do |text|
         next unless text.include?("instance_variable_get") || text.match?(/\b(?:send|__send__|method)\b/)
 
-        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes = [Trees.of(text).value] #: Array[Prism::Node]
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
           if node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)

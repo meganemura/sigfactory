@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "trees"
 
 module Sigfactory
   # The types of the arguments that a text writes as a literal. A rule that
@@ -19,7 +20,7 @@ module Sigfactory
     #: (String) -> Hash[[Integer, String], [Hash[Integer, String], Hash[String, String]]]
     def self.of(text)
       found = {} #: Hash[[Integer, String], Array[[Hash[Integer, String], Hash[String, String]]]]
-      pending = [Prism.parse(text).value] #: Array[Prism::Node]
+      pending = [Trees.of(text).value] #: Array[Prism::Node]
       while (node = pending.pop)
         (found[[node.location.start_line, node.name.to_s]] ||= []) << passed(node) if node.is_a?(Prism::CallNode)
         pending.concat(node.compact_child_nodes)
@@ -59,7 +60,7 @@ module Sigfactory
       found = Set.new #: Set[[Integer, String]]
       return found unless text.match?(/=>|#\{/)
 
-      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes = [Trees.of(text).value] #: Array[Prism::Node]
       nodes.each do |node|
         nodes.concat(node.compact_child_nodes)
         last = node.arguments&.arguments&.last if node.is_a?(Prism::CallNode)

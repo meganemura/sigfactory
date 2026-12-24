@@ -409,7 +409,8 @@ module Sigfactory
 
     # Whether a Binding of the frame of a def may come from a computed name
     # there or from a Proc: the def holds such a call, or a block. A `for`
-    # and an `END` are blocks to Ruby.
+    # and an `END` are blocks to Ruby, and a string of code that runs there
+    # may hold one.
     # @rbs body: Prism::DefNode | Prism::BlockNode
     # @rbs known: Hash[Integer, Array[String]]
     #: (Prism::DefNode | Prism::BlockNode, Hash[Integer, Array[String]]) -> bool
@@ -420,7 +421,10 @@ module Sigfactory
       while (node = queue.shift)
         next if SCOPES.any? { node.is_a?(_1) }
         return true if [Prism::BlockNode, Prism::LambdaNode, Prism::ForNode, Prism::PostExecutionNode].any? { node.is_a?(_1) }
-        return true if node.is_a?(Prism::CallNode) && BY_NAME.include?(node.name) && computed?(node.arguments&.arguments&.first, known)
+        if node.is_a?(Prism::CallNode) && (first = node.arguments&.arguments&.first)
+          return true if EVALS.include?(node.name)
+          return true if BY_NAME.include?(node.name) && computed?(first, known)
+        end
 
         queue.concat(node.compact_child_nodes)
       end

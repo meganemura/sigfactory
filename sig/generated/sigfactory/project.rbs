@@ -204,13 +204,13 @@ module Sigfactory
 
     @said_anew: Hash[String, String]
 
+    @read_texts: Hash[String, String]
+
     @written_out: Hash[String, String]
 
     @mixed_at: Hash[String, Hash[Integer, String]]
 
     @modules_at: Hash[String, Hash[Integer, String]]
-
-    @raking: bool
 
     @library_texts: [ untyped, Hash[String, String] ]?
 
@@ -243,6 +243,8 @@ module Sigfactory
     @db: bool
 
     @scripts: bool
+
+    @raking: bool
 
     @file_owners: Hash[String, String]
 

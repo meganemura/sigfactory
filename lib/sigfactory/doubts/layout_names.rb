@@ -3,6 +3,7 @@
 
 require "prism"
 require_relative "../closed_world"
+require_relative "../trees"
 
 module Sigfactory
   # The layouts that the texts name. A mailer and a controller look a layout
@@ -25,7 +26,7 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> Array[Found]
     def self.read(texts)
-      texts.each_value.flat_map { |text| text.scrub.match?(/layout/) ? walk(Prism.parse(text).value, [], true) : [] }.uniq
+      texts.each_value.flat_map { |text| text.scrub.match?(/layout/) ? walk(Trees.of(text).value, [], true) : [] }.uniq
     end
 
     # The name of a layout's file without its folder.

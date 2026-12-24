@@ -16,6 +16,7 @@ require_relative "assigned"
 require_relative "declarations"
 require_relative "checker/declared_overloads"
 require_relative "checker/nil_arguments"
+require_relative "trees"
 
 module Sigfactory
   # A project that scarp type checks: a checker that reports what Steep
@@ -192,7 +193,7 @@ module Sigfactory
                      .to_set { [_1.line, _1.name] }
       return found if untyped.empty?
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return found unless result.success?
 
       queue = [result.value] #: Array[Prism::Node]
@@ -233,7 +234,7 @@ module Sigfactory
     def self.unread_hashes(text, calls)
       return calls unless text.include?("{") || text.include?("=>") || text.include?(":") || text.include?("**")
 
-      result = Prism.parse(text)
+      result = Trees.of(text)
       return calls unless result.success?
 
       # Per line and name, the positions of the positional arguments and the

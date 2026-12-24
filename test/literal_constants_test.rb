@@ -31,7 +31,7 @@ class LiteralConstantsTest < Minitest::Test
 
     '"<b>".html_safe' => ["ActiveSupport::SafeBuffer", "::ActiveSupport::SafeBuffer"],
     "Mutex.new" => ["Thread::Mutex", "::Thread::Mutex"], "new" => ["Shop", "::Shop"], "Rate.new(1)" => ["Shop::Rate", "::Shop::Rate"],
-    "[1] + build" => ["Array", "::Array[untyped]"], "[1].index_by(&:name)" => ["Hash", "::Hash[untyped, untyped]"],
+    "[1] + build" => ["Array", "::Array[untyped]"], "[1].index_by(&:name)" => ["Hash", "::Hash[untyped, ::Integer]"],
     "{ a: 1 }.invert" => ["Hash", "::Hash[untyped, untyped]"], "{ a: 1 }.map { |k, v| k }" => ["Array", "::Array[untyped]"], '("a".."c").to_a' => ["Array", "::Array[untyped]"]
   }.freeze
 

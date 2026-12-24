@@ -1,0 +1,1 @@
+- A frozen table or list of classes knows its elements: `PARSERS = { "ruby" => RubyParser }.freeze` gives `PARSERS["ruby"]` the class, and `new` on it an object of the class. A list of objects that `new` makes knows theirs. All of them have to be of one class. `INDEX = ALL.index_by(&:name)` knows its values the same way.

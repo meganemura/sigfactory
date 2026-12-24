@@ -1368,6 +1368,12 @@ module Sigfactory
       # : (String) -> String
       def constant_type: (String) -> String
 
+      # A list or a table with the type of its elements, or with none where one
+      # is of a class that no signature declares. An element's class has its
+      # own type parameters untyped; those of a list or a table are there.
+      # : (String) -> String
+      def elements_known: (String) -> String
+
       # The helper module Rails includes in a test of Action View
       # (Signatures.helpers_under_test), nil for any other class.
       # @rbs name: String

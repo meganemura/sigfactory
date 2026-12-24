@@ -867,7 +867,7 @@ module Sigfactory
           next false unless text.include?(name.delete_prefix("@"))
           next true if text.scrub.match?(/\battr(?:_accessor|_writer)?\b[^\n]*\b#{bare}\b/)
 
-          text.include?(name) && read_elsewhere?(Prism.parse(text).value, name.to_sym)
+          text.include?(name) && read_elsewhere?(Trees.of(text).value, name.to_sym)
         end
       end
 
