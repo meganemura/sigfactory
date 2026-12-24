@@ -1005,9 +1005,7 @@ module Sigfactory
           !writer || Receivers.shared?(hierarchy, owner.delete_prefix("::"), writer.delete_prefix("::"))
         end
         missing = callbacks.find do |callback|
-          writes.none? do |write|
-            write.owner == callback.source && write.path == callback.path && write.line == callback.line && write.within == callback.method_name
-          end
+          writes.none? { |write| callback.wrote?(write) }
         end
         # A callback cannot rule out a later write the checker never saw.
         writer = attributes.find do |klass, variable|
@@ -1019,12 +1017,12 @@ module Sigfactory
                  elsif writer
                    "an attribute writer on #{writer.first} can store other values in #{name}, so sigfactory leaves it untyped"
                  end
-        reason ||= callbacks.find { _1.reason }&.reason
         reason ||= "the checker gave no write at #{missing.path}:#{missing.line}, so sigfactory leaves it untyped" if missing
         # Keep the location of an untyped write even when a filter
         # would also prevent us from relying on the callback.
         later = waiting(writes, [owner], reading, cycles, last)
-        type, why = writes.empty? ? [nil, reason] : variable(writes, false, true, later: later)
+        # A read that can come before the callback's write gives nil.
+        type, why = writes.empty? ? [nil, reason] : variable(writes, false, callbacks.none?(&:reason), later: later)
         if reason
           type = nil
           why ||= reason
@@ -1060,6 +1058,41 @@ module Sigfactory
           row = [*owners, write.owner.to_s].filter_map { decisions[[_1, read]] }.first
           row.nil? || (row.type.nil? && row.reason == NO_WRITE_TYPED)
         end
+      end
+    end
+
+    # The rows of a cycle that lost their type for another reason than the
+    # wait for the cycle's own variables, though a write of the variable has
+    # a type. A write that reads something an earlier round had no type for
+    # yet, such as the result of a method, keeps its variable untyped, and
+    # the rest of the cycle then reads an untyped value for good. Once all
+    # else has settled, the rounds may look for the cycle's fixpoint again
+    # without these rows, as if no write had been read.
+    # @rbs assignments: Array[Assignment]
+    # @rbs reads: Array[[String, Integer, String, String]]
+    # @rbs variables: Array[Variable]
+    #: (Array[Assignment], Array[[String, Integer, String, String]], Array[Variable]) -> Array[Variable]
+    def self.stuck(assignments, reads, variables)
+      cycles = cycles_of(assignments, reading_of(reads)).reject { |_, names| names.empty? }
+      return [] if cycles.empty?
+
+      typed = assignments.select { cycles.key?(_1.name) && _1.type != "untyped" }.to_set(&:name)
+      names = cycles.select { |_, each| each.intersect?(typed) }.keys.to_set
+      variables.select { _1.type.nil? && _1.reason != NO_WRITE_TYPED && names.include?(_1.name) }
+    end
+
+    # The variables that have a type in one of two rounds and none in the
+    # other, each with its type.
+    # @rbs before: Array[Variable]
+    # @rbs after: Array[Variable]
+    #: (Array[Variable], Array[Variable]) -> Array[Variable]
+    def self.taking_turns(before, after)
+      rows = before.to_h { [[_1.owner, _1.name], _1] }
+      after.filter_map do |row|
+        other = rows.fetch([row.owner, row.name], nil)
+        next if other.nil? || row.type.nil? == other.type.nil?
+
+        row.type.nil? ? other : row
       end
     end
 
@@ -1149,10 +1182,7 @@ module Sigfactory
         next row unless writes.any? { write_reason(_1) == row.reason }
 
         reasons = writes.filter_map do |write|
-          next unless write.owner == row.owner || callbacks.any? do |callback|
-            callback.source == write.owner && callback.method_name == write.within &&
-              callback.path == write.path && callback.line == write.line
-          end
+          next unless write.owner == row.owner || callbacks.any? { _1.wrote?(write) }
 
           write_reason(write)
         end.uniq
@@ -1171,6 +1201,23 @@ module Sigfactory
     def self.settled?(before, after)
       before.methods.to_set == after.methods.to_set && before.variables.to_set == after.variables.to_set &&
         before.parameters.to_set == after.parameters.to_set
+    end
+
+    # Whether a round only gave types to rows that had none, or more classes
+    # to rows that had one: a chain of methods that read each other gains one
+    # link a round. Such rounds end by themselves, but for a list that is
+    # built in itself (`@rows = [@rows]`), so the caller holds their number.
+    # @rbs before: Decisions
+    # @rbs after: Decisions
+    #: (Decisions, Decisions) -> bool
+    def self.grown?(before, after)
+      pairs = [
+        [before.methods.to_h { [[_1.owner, _1.name, _1.singleton], _1.type] }, after.methods.to_h { [[_1.owner, _1.name, _1.singleton], _1.type] }],
+        [before.variables.to_h { [[_1.owner, _1.name], _1.type] }, after.variables.to_h { [[_1.owner, _1.name], _1.type] }],
+        [before.parameters.to_h { [[_1.owner, _1.method, _1.parameter], _1.type] }, after.parameters.to_h { [[_1.owner, _1.method, _1.parameter], _1.type] }]
+      ] #: Array[[Hash[Array[untyped], String?], Hash[Array[untyped], String?]]]
+      pairs.all? { |old, new| old.all? { |key, type| type.nil? || type == new[key] || (new[key] && (arms(type) - arms(new[key].to_s)).empty?) } } &&
+        pairs.any? { |old, new| new.any? { |key, type| type && !(arms(type) - arms(old[key].to_s)).empty? } }
     end
 
     # The type, or nil and the reason when RBS cannot read it: the checker

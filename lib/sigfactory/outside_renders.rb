@@ -156,6 +156,16 @@ module Sigfactory
       end
     end
 
+    # Whether the words around the receiver of a call say that it may render
+    # a page of the app, and nil for a call on self.
+    # @rbs call: Prism::CallNode
+    # @rbs around: String
+    #: (Prism::CallNode, String) -> bool?
+    def self.on_page?(call, around)
+      receiver = call.receiver
+      named?(receiver, around) unless receiver.nil? || receiver.is_a?(Prism::SelfNode)
+    end
+
     # The render that a call runs on something other than self, if any.
     # @rbs call: Prism::CallNode
     # @rbs around: String

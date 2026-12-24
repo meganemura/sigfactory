@@ -1575,6 +1575,12 @@ module Sigfactory
       # : (String) -> Model
       def model_of: (String) -> Model
 
+      # The method of a module that each copy of it on a model's interface
+      # stands for (Model#copied), as the checkers name both. The checker
+      # names the copy as reached, which says nothing of whose def runs.
+      # : () -> Hash[String, String]
+      def module_copies: () -> Hash[String, String]
+
       # The instance methods a record of the model answers from an ancestor
       # whose result can be the record itself, each with :returns_self where
       # it is always the receiver and :mentions_self where it may be. A
@@ -1953,7 +1959,8 @@ module Sigfactory
 
       # The overloads of a method that one signature does not describe, as
       # its parameters are written and the block each takes. A parameter
-      # that has a class by its callers has it in each.
+      # that has a class by its callers has it in each, and so does a flag
+      # in the one that takes any flag.
       # @rbs owner: String
       # @rbs method: Facts::Method
       # @rbs block: String
@@ -3598,6 +3605,18 @@ module Sigfactory
       # : () -> bool
       def record_host?: () -> bool
 
+      # The line a module that the model includes writes for one of its
+      # methods.
+      # @rbs mod: Facts::Namespace
+      # @rbs method: Facts::Method
+      # : (Facts::Namespace, Facts::Method) -> String?
+      def line_on: (Facts::Namespace, Facts::Method) -> String?
+
+      # The line this class or module writes for one of its methods.
+      # @rbs method: Facts::Method
+      # : (Facts::Method) -> String?
+      def line_of: (Facts::Method) -> String?
+
       # (Writer#record_implementers)
       # : () -> Array[String]?
       def record_implementers: () -> Array[String]?
@@ -3945,6 +3964,12 @@ module Sigfactory
 
       # : () -> Array[String]
       def defined_methods: () -> Array[String]
+
+      # The line of one of them, or nil where a signature declares it
+      # already or RBS cannot spell its name.
+      # @rbs method: Facts::Method
+      # : (Facts::Method) -> String?
+      def defined_method: (Facts::Method) -> String?
 
       # The overloads of a class macro of Rails that runs what it takes on an
       # instance (INSTANCE_MACROS), where this is the class or module of
@@ -4470,6 +4495,8 @@ module Sigfactory
 
       @parts: [ Array[String], Array[String], Array[String], Array[String] ]?
 
+      @copied: Hash[String, String]
+
       # @rbs model: Facts::Model
       # @rbs facts: Facts
       # @rbs skeleton: Skeleton
@@ -4515,6 +4542,11 @@ module Sigfactory
       # with disable_joins, whose relation is not one the types name.
       # : () -> bool
       def unextended?: () -> bool
+
+      # The module whose method each copy on the interface stands for, by the
+      # method's name.
+      # : () -> Hash[String, String]
+      def copied: () -> Hash[String, String]
 
       private
 
@@ -4579,10 +4611,13 @@ module Sigfactory
       # : () -> [Array[String], Array[String], Array[String], Array[String]]
       def parts: () -> [ Array[String], Array[String], Array[String], Array[String] ]
 
-      # The public instance methods of the app's modules the model includes
-      # that sigfactory writes untyped, so one module of the model's can call
-      # another's. The interface's copy stands for the module's on the
-      # model, so a method a signature types, or makes private, stays out.
+      # The public instance methods of the app's modules the model includes,
+      # so one module of the model's can call another's. The interface's copy
+      # stands for the module's on the model, for each call of it too, so it
+      # is the module's own line, with the type the rounds gave it. Where two
+      # of the modules define the name, the one Ruby reaches is not read
+      # here, and the copy is untyped. A method a signature types, or makes
+      # private, stays out.
       # @rbs written: Array[String]
       # : (Array[String]) -> Array[String]
       def module_methods: (Array[String]) -> Array[String]

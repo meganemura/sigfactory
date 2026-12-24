@@ -2524,6 +2524,16 @@ module Sigfactory
         @models[name] ||= Model.new(@facts.model(name) || raise(ArgumentError, name), @facts, Skeleton.new(namespace_of(name), self))
       end
 
+      # The method of a module that each copy of it on a model's interface
+      # stands for (Model#copied), as the checkers name both. The checker
+      # names the copy as reached, which says nothing of whose def runs.
+      #: () -> Hash[String, String]
+      def module_copies
+        @facts.models.map(&:name).select { record_host?(_1) }.flat_map do |name|
+          model_of(name).copied.map { |method, mod| ["#{Signatures.record_interface(name)}##{method}", "::#{mod}##{method}"] } #: Array[[String, String]]
+        end.to_h
+      end
+
       # The instance methods a record of the model answers from an ancestor
       # whose result can be the record itself, each with :returns_self where
       # it is always the receiver and :mentions_self where it may be. A
@@ -3178,7 +3188,8 @@ module Sigfactory
 
       # The overloads of a method that one signature does not describe, as
       # its parameters are written and the block each takes. A parameter
-      # that has a class by its callers has it in each.
+      # that has a class by its callers has it in each, and so does a flag
+      # in the one that takes any flag.
       # @rbs owner: String
       # @rbs method: Facts::Method
       # @rbs block: String
@@ -3186,7 +3197,7 @@ module Sigfactory
       def overloads(owner, method, block)
         none = [] #: Array[Interfaces::Overload]
         all = @overloads.fetch(["::#{owner}", method.singleton ? "self.#{method.name}" : method.name], none)
-        asked = all.flat_map { _1.types.keys }.uniq
+        asked = all.flat_map { |each| each.types.reject { |_, type| Interfaces::FLAGS.value?(type) }.keys }.uniq
         all.map do |overload|
           parameters = method.parameters.map { _1.name == overload.passed ? _1.with(kind: { "opt" => "req", "key" => "keyreq" }.fetch(_1.kind, _1.kind)) : _1 }
           "#{Signatures.parameters(parameters, types: parameter_types(owner, method).except(*asked).merge(overload.types))} #{overload.alone ? Interfaces::OPEN : block}"
@@ -6949,6 +6960,18 @@ module Sigfactory
       #: () -> bool
       def record_host? = @writer.record_host?(@name)
 
+      # The line a module that the model includes writes for one of its
+      # methods.
+      # @rbs mod: Facts::Namespace
+      # @rbs method: Facts::Method
+      #: (Facts::Namespace, Facts::Method) -> String?
+      def line_on(mod, method) = Skeleton.new(mod, @writer).line_of(method)
+
+      # The line this class or module writes for one of its methods.
+      # @rbs method: Facts::Method
+      #: (Facts::Method) -> String?
+      def line_of(method) = defined_method(method)
+
       # (Writer#record_implementers)
       #: () -> Array[String]?
       def record_implementers = @writer.record_implementers(@name)
@@ -7481,53 +7504,59 @@ module Sigfactory
           leave("methods from its library", "the app opens #{@name}, and its library defines #{@namespace.gem_methods.size} of its methods, which sigfactory writes untyped, as the booted app reports them",
                 "declare them in a signature file under sig/")
         end
-        @namespace.defined_methods.filter_map do |method|
-          next if declared?(method.singleton ? :singleton : :instance, method.name)
+        @namespace.defined_methods.filter_map { defined_method(_1) }
+      end
 
-          name = spell(method.name) or next
-          initialize = method.name == "initialize" && !method.singleton
-          if method.visibility == "protected"
-            @writer.leave(@name, "method #{method.name}", "it is protected, which RBS cannot say, so it is written public")
-          end
-          # RBS makes initialize private whatever it says.
-          visibility = method.visibility == "private" && !initialize ? "private " : ""
-          head = "#{visibility}def #{"self." if method.singleton}#{name}: "
-          if (overloads = instance_macro(method))
-            next "#{head}#{overloads.join("\n#{" " * (head.size - 2)}| ")}"
-          end
+      # The line of one of them, or nil where a signature declares it
+      # already or RBS cannot spell its name.
+      # @rbs method: Facts::Method
+      #: (Facts::Method) -> String?
+      def defined_method(method)
+        return if declared?(method.singleton ? :singleton : :instance, method.name)
 
-          handing = @writer.handing_shapes(@name, method)
-          next "#{head}#{handing}" if handing
-
-          contracted = @writer.contract_type(@name, method)
-          next Signatures.pure("#{head}#{contracted}") if contracted && visibility.empty? && @writer.pure_reader?(@name, method)
-          next "#{head}#{contracted}" if contracted
-
-          block = @writer.library_method?(@name, method.singleton, method.name) ? LIBRARY_BLOCK : BLOCK
-          block = @writer.graphql_block(@name, method) || block
-          # The gem's own methods of a module the app opens are no app's
-          # methods to decide, though the skeleton declares them.
-          own = !@writer.outside?(@name) && !@namespace.gem_method?(method)
-          block = @writer.block_type(@name, method) || block if own && block == BLOCK
-          # The rounds decide such a writer like any method, and only its
-          # shape says what "the argument" is.
-          given = @writer.given_type(@name, method) if own
-          if given == KeptArguments::TYPE && method.name.end_with?("=") && method.parameters.one? && method.parameters.first&.kind == "req"
-            @writer.from_body(@name, method)
-            next "#{head}[#{KeptArguments::TYPE}] (#{KeptArguments::TYPE}) #{block} -> #{KeptArguments::TYPE}"
-          end
-          block = BlockAnswers.block(block) if given&.delete_suffix("?") == BlockAnswers::TYPE
-          @writer.from_body(@name, method) if own && !initialize
-          @writer.from_calls(@name, method) if own
-          result = initialize ? "void" : given || @writer.result_type(@name, method) || "untyped"
-          head = "#{head}[#{given.delete_suffix("?")}] " if given
-          from, taking = @writer.taken(@name, method)
-          shapes = @writer.overloads(from, taking, block)
-          shapes = ["#{Signatures.parameters(taking.parameters, types: @writer.parameter_types(from, taking))} #{block}"] if shapes.empty?
-          written = "#{head}#{shapes.map { "#{_1} -> #{result}" }.join("\n#{" " * (head.size - 2)}| ")}"
-          written = Signatures.pure(written) if @writer.pure_result?(@name, method)
-          own ? "#{@writer.hypotheses_of(@name, method)}#{written}" : written
+        name = spell(method.name) or return
+        initialize = method.name == "initialize" && !method.singleton
+        if method.visibility == "protected"
+          @writer.leave(@name, "method #{method.name}", "it is protected, which RBS cannot say, so it is written public")
         end
+        # RBS makes initialize private whatever it says.
+        visibility = method.visibility == "private" && !initialize ? "private " : ""
+        head = "#{visibility}def #{"self." if method.singleton}#{name}: "
+        if (overloads = instance_macro(method))
+          return "#{head}#{overloads.join("\n#{" " * (head.size - 2)}| ")}"
+        end
+
+        handing = @writer.handing_shapes(@name, method)
+        return "#{head}#{handing}" if handing
+
+        contracted = @writer.contract_type(@name, method)
+        return Signatures.pure("#{head}#{contracted}") if contracted && visibility.empty? && @writer.pure_reader?(@name, method)
+        return "#{head}#{contracted}" if contracted
+
+        block = @writer.library_method?(@name, method.singleton, method.name) ? LIBRARY_BLOCK : BLOCK
+        block = @writer.graphql_block(@name, method) || block
+        # The gem's own methods of a module the app opens are no app's
+        # methods to decide, though the skeleton declares them.
+        own = !@writer.outside?(@name) && !@namespace.gem_method?(method)
+        block = @writer.block_type(@name, method) || block if own && block == BLOCK
+        # The rounds decide such a writer like any method, and only its
+        # shape says what "the argument" is.
+        given = @writer.given_type(@name, method) if own
+        if given == KeptArguments::TYPE && method.name.end_with?("=") && method.parameters.one? && method.parameters.first&.kind == "req"
+          @writer.from_body(@name, method)
+          return "#{head}[#{KeptArguments::TYPE}] (#{KeptArguments::TYPE}) #{block} -> #{KeptArguments::TYPE}"
+        end
+        block = BlockAnswers.block(block) if given&.delete_suffix("?") == BlockAnswers::TYPE
+        @writer.from_body(@name, method) if own && !initialize
+        @writer.from_calls(@name, method) if own
+        result = initialize ? "void" : given || @writer.result_type(@name, method) || "untyped"
+        head = "#{head}[#{given.delete_suffix("?")}] " if given
+        from, taking = @writer.taken(@name, method)
+        shapes = @writer.overloads(from, taking, block)
+        shapes = ["#{Signatures.parameters(taking.parameters, types: @writer.parameter_types(from, taking))} #{block}"] if shapes.empty?
+        written = "#{head}#{shapes.map { "#{_1} -> #{result}" }.join("\n#{" " * (head.size - 2)}| ")}"
+        written = Signatures.pure(written) if @writer.pure_result?(@name, method)
+        own ? "#{@writer.hypotheses_of(@name, method)}#{written}" : written
       end
 
       # The overloads of a class macro of Rails that runs what it takes on an
@@ -8404,6 +8433,7 @@ module Sigfactory
       # @rbs @supered: Hash[String, Array[String]]
       # @rbs @supered_unsaved: Array[String]
       # @rbs @parts: [Array[String], Array[String], Array[String], Array[String]]?
+      # @rbs @copied: Hash[String, String]
 
 
       # @rbs model: Facts::Model
@@ -8570,6 +8600,14 @@ module Sigfactory
             association.collection && association.model == @model.name && association.extended
           end
         end
+      end
+
+      # The module whose method each copy on the interface stands for, by the
+      # method's name.
+      #: () -> Hash[String, String]
+      def copied
+        parts
+        @copied
       end
 
       private
@@ -8751,23 +8789,33 @@ module Sigfactory
         end
       end
 
-      # The public instance methods of the app's modules the model includes
-      # that sigfactory writes untyped, so one module of the model's can call
-      # another's. The interface's copy stands for the module's on the
-      # model, so a method a signature types, or makes private, stays out.
+      # The public instance methods of the app's modules the model includes,
+      # so one module of the model's can call another's. The interface's copy
+      # stands for the module's on the model, for each call of it too, so it
+      # is the module's own line, with the type the rounds gave it. Where two
+      # of the modules define the name, the one Ruby reaches is not read
+      # here, and the copy is untyped. A method a signature types, or makes
+      # private, stays out.
       # @rbs written: Array[String]
       #: (Array[String]) -> Array[String]
       def module_methods(written)
+        @copied = {}
         names = written.filter_map { _1[DECLARED, 1] }.to_set
         own = @facts.namespace(@model.name) or return []
-        own.includes.filter_map { @facts.namespace(_1) }.select { _1.kind == "module" }.flat_map do |mod|
+        modules = own.includes.filter_map { @facts.namespace(_1) }.select { _1.kind == "module" }
+        givers = modules.flat_map { |mod| mod.defined_methods.reject(&:singleton).map(&:name) }.tally
+        modules.flat_map do |mod|
           mod.defined_methods.filter_map do |method|
             next if method.singleton || method.visibility != "public" || method.name.include?("`") || @skeleton.declared_on?(mod.name, method.name)
             # The model's own def of the name is the one Ruby reaches.
             next if own.defined_methods.any? { !_1.singleton && _1.name == method.name }
 
             name = Signatures.method_name(method.name)
-            "def #{name}: #{Signatures.parameters(method.parameters)} #{BLOCK} -> untyped" if names.add?(name)
+            next unless names.add?(name)
+
+            line = @skeleton.line_on(mod, method) if givers.fetch(method.name) == 1
+            @copied[method.name] = mod.name if line
+            line || "def #{name}: #{Signatures.parameters(method.parameters)} #{BLOCK} -> untyped"
           end
         end
       end

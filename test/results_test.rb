@@ -434,6 +434,16 @@ def test_a_concern_callback_declares_its_variable_on_the_topmost_class
   assert_equal [OWNER, "::Letter"].sort, rows.map(&:owner).sort
 end
 
+  # `@signer = user if user` in a callback leaves nil for a later read.
+  def test_a_read_that_can_come_before_the_callbacks_write_gives_nil
+    hierarchy = Sigfactory::Receivers.hierarchy(parents: { "Parcel" => nil }, modules: Set["Signed"], mixins: { "Parcel" => ["Signed"] })
+    early = Sigfactory::Assigned::Concern.new(owner: OWNER, name: "@signer", source: "::Signed", method_name: "sign", path: "app/models/parcel.rb", line: 2, reason: "a read of @signer can come before")
+    decided = ->(*writes) { R.with_concerns([], writes, [early], hierarchy, []).map { [_1.type, _1.reason] } }
+
+    assert_equal [["::String | nil", nil]], decided.(write("@signer", "::String", within: "sign", owner: "::Signed"))
+    assert_equal [[nil, "the checker gave no write at app/models/parcel.rb:2, so sigfactory leaves it untyped"]], decided.(write("@signer", "::String", within: "stamp", owner: "::Signed"))
+  end
+
   def test_a_callback_explains_only_its_own_receivers_write
     wrong = write("@signer", "untyped", owner: "::Box").with(path: "app/models/box.rb", input: "@label")
     actual = write("@signer", "untyped", owner: "::Signed", within: "sign").with(input: "current_customer")
@@ -561,6 +571,33 @@ end
     assert_equal loop, R.variables([write("@x", "untyped", line: 9)], reads: [["app/models/parcel.rb", 9, "@x", "@x"]], before: loop)
   end
 
+  # Of a cycle, the rows to look at again are the untyped ones that a typed
+  # write could start; one with none has nothing to start from.
+  def test_a_cycle_that_lost_its_type_to_a_late_value_is_stuck
+    reads = [["app/models/parcel.rb", 6, "@copy", "@user"], ["app/models/parcel.rb", 7, "@user", "@copy"], ["app/models/parcel.rb", 9, "@x", "@x"]]
+    writes = [write("@user", "::User", line: 5), write("@copy", "untyped", line: 6), write("@user", "untyped", line: 7), write("@x", "untyped", line: 9), write("@name", "untyped", line: 10)]
+    lost = %w[@copy @user @x @name].map { R::Variable.new(owner: OWNER, name: _1, type: nil, reason: "why") }
+    assert_equal %w[@copy @user], R.stuck(writes, reads, lost).map(&:name)
+    assert_empty R.stuck(writes, reads, lost.map { _1.with(type: "::User") })
+    assert_empty R.stuck(writes, reads, lost.map { _1.with(reason: R::NO_WRITE_TYPED) })
+    assert_empty R.stuck(writes.map { _1.with(type: "untyped") }, reads, lost)
+  end
+
+  def test_a_round_that_only_adds_types_has_grown
+    typed = R::Decision.new(owner: "::Order", name: "total", singleton: false, type: "::Integer", reason: nil, pure: false)
+    open = typed.with(name: "label", type: nil, reason: "not yet")
+    round = ->(*methods) { R::Decisions.new(methods:, variables: [], parameters: []) }
+
+    assert R.grown?(round.(typed, open), round.(typed, open.with(type: "::String", reason: nil)))
+    refute R.grown?(round.(typed, open), round.(typed, open)), "nothing new"
+    refute R.grown?(round.(typed, open), round.(typed, open.with(reason: "another"))), "a reason is no type"
+    refute R.grown?(round.(typed, open), round.(typed.with(type: "::Float"), open.with(type: "::String", reason: nil))), "a type that changed"
+    refute R.grown?(round.(typed, open), round.(open.with(type: "::String", reason: nil))), "a type that went"
+    assert R.grown?(round.(typed), round.(typed.with(type: "::Float | ::Integer"))), "a type that holds more"
+    refute R.grown?(round.(typed.with(type: "::Float | ::Integer")), round.(typed)), "a type that holds less"
+    refute R.grown?(round.(typed.with(type: "::Float | ::Integer")), round.(typed.with(type: "::Integer | ::Float"))), "the same type"
+  end
+
   def test_a_round_that_changes_nothing_is_settled
     one = R::Decision.new(owner: OWNER, name: "weight", singleton: false, type: "::Integer", reason: nil, pure: false)
     two = R::Decision.new(owner: OWNER, name: "label", singleton: false, type: nil, reason: "why", pure: false)
@@ -613,6 +650,19 @@ end
     files = writer.files_for(decisions)
     assert_equal ["def badge: () ?{ (?) -> untyped } -> ::Integer"], badge.(files.fetch("labelled.rbs"))
     assert_equal Sigfactory::Signatures.of(Shop.facts, Shop.declarations, outlines, [], decisions), files
+  end
+
+  # The interface that stands for a model's own methods is how a module of
+  # the model's reaches another's, so its copy of a module's method has the
+  # module's type, also when only the module's decision moved.
+  def test_the_models_interface_gives_a_modules_method_the_modules_type
+    copies = ->(files) { files.fetch("order.rbs")[/^interface ::Order::_Record\n.*?^end\n/m].to_s.lines.grep(/ def heading:/).map(&:strip) }
+    writer = Sigfactory::Signatures::Writer.new(Shop.facts, Shop.declarations, Shop.outlines, [])
+    assert_equal ["def heading: () ?{ (?) -> untyped } -> untyped"], copies.(writer.files)
+    decisions = R::Decisions.new(methods: [R::Decision.new(owner: "::Order::Printable", name: "heading", singleton: false, type: "::String", reason: nil, pure: false)], variables: [], parameters: [])
+    files = writer.files_for(decisions)
+    assert_equal ["def heading: () ?{ (?) -> untyped } -> ::String"], copies.(files)
+    assert_equal Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines, [], decisions), files
   end
 
   def test_a_variable_a_file_the_checker_gave_no_answer_for_names_stays_untyped

@@ -1747,8 +1747,12 @@ module Sigfactory
     def put_back: (Hash[String, String]) -> void
 
     # The most rounds of writing and checking before sigfactory stops
-    # looking for types that no longer change.
+    # looking for types that no longer change. Rounds that only add types
+    # go on.
     ROUNDS: Integer
+
+    # The most rounds that run while each only adds types.
+    LONGEST: Integer
 
     # The calls whose block Ruby runs once, in the module that the call
     # names: ActiveSupport::Concern#class_methods evaluates its block one
@@ -1975,7 +1979,8 @@ module Sigfactory
     # The mixers of each text that the booted app ran and shows the hosts of,
     # by path (Outline.boot_mixers). One in a file the boot did not load, or
     # in a part of one that it may have left out, may run later. With them,
-    # where the name stands that a send which mixes in nothing takes.
+    # where the name stands that a send which mixes in nothing takes, and
+    # RSpec's matchers of the name, `expect(page).to include(title)`.
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
     # : (Hash[String, String], Facts) -> Hash[String, Set[Integer]]
@@ -2583,16 +2588,18 @@ module Sigfactory
     # @rbs facts: Facts
     # @rbs methods: Array[Results::Method]
     # @rbs texts: Hash[String, String]
+    # @rbs pages: Array[Templates::Read] -- the templates that the checker reads
     # @rbs apart: Hash[String, String] -- the app's other code
     # @rbs calls: Array[Parameters::Call]
+    # @rbs paged: Array[Parameters::Call] -- those in the pages
     # @rbs doubted: Set[[String, Integer]]
     # @rbs moved: Set[[String, Integer]] -- see Interfaces.targets
     # @rbs replaceable: Hash[[String, Integer], String]
     # @rbs keeping: Keeping?
     # @rbs silent: Set[String] -- the files that no check reads (Project#only_read), where an interface asks nobody for anything
     # @rbs &check: (Results::Decisions) -> [Array[Diagnostic], Array[Diagnostic]]
-    # : (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[String, Integer]], Set[[String, Integer]], Hash[[String, Integer], String], Keeping?, Set[String]) { (Results::Decisions) -> [Array[Diagnostic], Array[Diagnostic]] } -> Array[Interfaces::Decision]
-    def interfaces: (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[ String, Integer ]], Set[[ String, Integer ]], Hash[[ String, Integer ], String], Keeping?, Set[String]) { (Results::Decisions) -> [ Array[Diagnostic], Array[Diagnostic] ] } -> Array[Interfaces::Decision]
+    # : (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Array[Templates::Read], Hash[String, String], Array[Parameters::Call], Array[Parameters::Call], Set[[String, Integer]], Set[[String, Integer]], Hash[[String, Integer], String], Keeping?, Set[String]) { (Results::Decisions) -> [Array[Diagnostic], Array[Diagnostic]] } -> Array[Interfaces::Decision]
+    def interfaces: (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Array[Templates::Read], Hash[String, String], Array[Parameters::Call], Array[Parameters::Call], Set[[ String, Integer ]], Set[[ String, Integer ]], Hash[[ String, Integer ], String], Keeping?, Set[String]) { (Results::Decisions) -> [ Array[Diagnostic], Array[Diagnostic] ] } -> Array[Interfaces::Decision]
 
     # The overloads of each method in signatures, by its name as the checker
     # spells it.
@@ -2693,6 +2700,16 @@ module Sigfactory
     # @rbs given: Hash[[String, String], Array[String]]
     # : (Project | ScarpProject, Array[Results::Result], Array[Parameters::Call], Hash[[String, Integer], Widened::Held], Hash[[String, String], Array[String]]) -> Set[[String, Integer]]
     def apart_results: (Project | ScarpProject, Array[Results::Result], Array[Parameters::Call], Hash[[ String, Integer ], Widened::Held], Hash[[ String, String ], Array[String]]) -> Set[[ String, Integer ]]
+
+    # The writes of instance variables in such defs whose value no element of
+    # a collection decides, by path, line, and name.
+    # @rbs project: Project | ScarpProject
+    # @rbs assigned: Array[Results::Assignment]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs held: Hash[[String, Integer], Widened::Held]
+    # @rbs given: Hash[[String, String], Array[String]]
+    # : (Project | ScarpProject, Array[Results::Assignment], Array[Parameters::Call], Hash[[String, Integer], Widened::Held], Hash[[String, String], Array[String]]) -> Set[[String, Integer, String]]
+    def apart_writes_of: (Project | ScarpProject, Array[Results::Assignment], Array[Parameters::Call], Hash[[ String, Integer ], Widened::Held], Hash[[ String, String ], Array[String]]) -> Set[[ String, Integer, String ]]
 
     # The defs that read a local the checker does not follow, as
     # "path:line", and the lines around its reads, by path: each local of
@@ -2976,7 +2993,7 @@ module Sigfactory
     # The switch is keyed, so a kept result is read back only where a run
     # with it on wrote the ledger beside it.
     # @rbs decisions: Results::Decisions
-    # @rbs seen: [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]]
+    # @rbs seen: [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment], Array[Parameters::Call]]
     # @rbs texts: Hash[String, String]
     # @rbs readers: Hash[[String, String], String]
     # @rbs delegations: Array[Results::Delegation]
@@ -2984,8 +3001,8 @@ module Sigfactory
     # @rbs methods: Array[Results::Method]
     # @rbs shipped: Hash[String, Array[String]]
     # @rbs core_hypotheses: Hash[String, Array[String]]
-    # : (Results::Decisions, [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]], Hash[String, String], Hash[[String, String], String], Array[Results::Delegation], Hash[[String, String, bool], String], Array[Results::Method], Hash[String, Array[String]], Hash[String, Array[String]]) -> void
-    def write_ledger: (Results::Decisions, [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ], Hash[String, String], Hash[[ String, String ], String], Array[Results::Delegation], Hash[[ String, String, bool ], String], Array[Results::Method], Hash[String, Array[String]], Hash[String, Array[String]]) -> void
+    # : (Results::Decisions, [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment], Array[Parameters::Call]], Hash[String, String], Hash[[String, String], String], Array[Results::Delegation], Hash[[String, String, bool], String], Array[Results::Method], Hash[String, Array[String]], Hash[String, Array[String]]) -> void
+    def write_ledger: (Results::Decisions, [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment], Array[Parameters::Call] ], Hash[String, String], Hash[[ String, String ], String], Array[Results::Delegation], Hash[[ String, String, bool ], String], Array[Results::Method], Hash[String, Array[String]], Hash[String, Array[String]]) -> void
 
     # The decisions two rounds agree on; each other one stays untyped,
     # with the reason.

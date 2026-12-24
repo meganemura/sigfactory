@@ -339,6 +339,8 @@ module Sigfactory
     # @rbs @raking: bool
     # @rbs @file_owners: Hash[String, String]
     # @rbs @templates: Hash[String, Templates::Read]
+    # @rbs @pages: Array[Templates::Read]
+    # @rbs @view_locals: Hash[String, Array[String]]
     # @rbs @loaded: bool
     # @rbs @checked: Hash[Pathname, untyped]
     # @rbs @failed: Hash[String, String]
@@ -466,6 +468,8 @@ module Sigfactory
       @raking = false
       @file_owners = {}
       @templates = {}
+      @pages = []
+      @view_locals = {}
       @loaded = false
       @checked = {}
       @failed = {}
@@ -777,7 +781,27 @@ module Sigfactory
     # @rbs reads: Array[Templates::Read]
     #: (Array[Templates::Read]) -> void
     def templating(reads)
-      @templates = reads.to_h { [_1.checked, _1] }
+      @pages = reads
+      @templates = reads.to_h { [_1.checked, Templates.with_locals(_1, @view_locals.fetch(_1.view.to_s, []))] }
+    end
+
+    # The text the checker reads for a template, by the path it reads it at.
+    # @rbs checked: String
+    #: (String) -> String
+    def template_text(checked) = @templates.fetch(checked).text
+
+    # Names the instance variables that may hold nil in a view, by the view
+    # class, which no code writes while a page renders. The templates then
+    # read each through a local (Templates.with_locals). Gives whether that
+    # changed what the checker reads.
+    # @rbs names: Hash[String, Array[String]]
+    #: (Hash[String, Array[String]]) -> bool
+    def view_locals(names)
+      return false if @view_locals == names
+
+      @view_locals = names
+      templating(@pages)
+      !@pages.empty?
     end
 
     # Has the checker read the top level of each Rake file with self as
@@ -1213,6 +1237,7 @@ module Sigfactory
         when :handler then next
         when :file then placed = placed.with(line: 0, message: "#{placed.message} #{Templates::MOVED}")
         end
+        placed = placed.with(message: placed.message.gsub(/\w+/) { template.named.fetch(_1, _1) }) unless template.named.empty?
         [placed, call]
       end
     end

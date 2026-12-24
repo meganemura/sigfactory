@@ -1022,7 +1022,7 @@ module Sigfactory
           named = rows.select { asked.call(_1, taken) }
           next named.each { found[_1] ||= "the checker does not say what the call at #{place} reaches" } if (named & here).empty?
 
-          sure = (named & here).all? { _1.flag.nil? } && !line.plain && !around.guarded && !line.path.match?(TESTS) && around.starts.none? { doubted.include?([line.path, _1]) } &&
+          sure = !line.column.zero? && (named & here).all? { _1.flag.nil? } && !line.plain && !around.guarded && !line.path.match?(TESTS) && around.starts.none? { doubted.include?([line.path, _1]) } &&
                  around.settled?(&given) &&
                  (named & here).all? { !_1.later && refuses?(_1.decision.asks, _1.first, passed.to_s, may) }
           (named & here).each { |row| let(row, passed) ? looser[row] = LET : found[row] ||= "the value passed at #{place} may have what the body asks for, though its type does not show it" } unless sure
@@ -1030,7 +1030,7 @@ module Sigfactory
           node = around.called(name)
           called = name == "new" ? %w[new initialize] : [name]
           group = by_line.fetch([line.path, (node&.message_loc || node&.location)&.start_line.to_i], []).select { called.include?(_1.name) }
-          sure = !line.plain && !around.guarded && !line.path.match?(TESTS) && !node.nil? && group.one? && around.starts.none? { doubted.include?([line.path, _1]) } &&
+          sure = !line.column.zero? && !line.plain && !around.guarded && !line.path.match?(TESTS) && !node.nil? && group.one? && around.starts.none? { doubted.include?([line.path, _1]) } &&
                  named.all? { |row| !row.later && raises?(row, node, group.fetch(0), may) { |value| around.value?(value, &given) } }
           unless sure
             types = named.to_h { |row| [row, node && group.one? ? passed(row, node, group.fetch(0)) : nil] }
@@ -1224,7 +1224,9 @@ module Sigfactory
           end
           queue.concat(node.compact_child_nodes)
         end
-        @starts << line if @starts.empty?
+        # In a template, whose lines come with no column, each call that
+        # starts on the line may be the one.
+        @starts << line if @starts.empty? || column.zero?
         @starts.uniq!
       end
 

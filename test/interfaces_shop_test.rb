@@ -378,6 +378,30 @@ class InterfacesShopTest < Minitest::Test
     end
   end
 
+  # The checker reads the template as a method of its view, and gives a line
+  # of it with no column.
+  def test_a_template_that_passes_nil_takes_away_only_the_interface_it_reaches
+    shop do |dir|
+      File.write(File.join(dir, Sigfactory::Init::CONFIG), "Sigfactory.check_templates = true\n", mode: "a")
+      Probe.write(dir, "app/models/row_text.rb", "class RowText\n  def one(row) = row.id.to_s\n\n  def two(row) = row.id.to_s\nend\n")
+      Probe.write(dir, "app/controllers/rows_controller.rb", <<~CODE)
+        class RowsController < ActionController::Base
+          def show
+            @given = Customer.first if params[:a]
+          end
+
+          def other = (RowText.new.one(JSON.parse("1")); RowText.new.two(JSON.parse("1")); head(:ok))
+        end
+      CODE
+      Probe.write(dir, "app/views/rows/show.html.erb", "<p>\n<%= RowText.new.one(@given) %></p>\n")
+      status, _out, err = Shop.sigfactory(dir, "rbs")
+      assert_equal 0, status, err
+      written = File.read(File.join(dir, "sig/sigfactory/row_text.rbs"))
+      assert_match(/def two: \(::Sigfactory::_Needs\w+ row\)/, written)
+      refute_match(/def one: \(::Sigfactory::_Needs\w+ row\)/, written)
+    end
+  end
+
   # The models whose parameter has the class of the association.
   def given(dir)
     status, _out, err = Shop.sigfactory(dir, "rbs")
