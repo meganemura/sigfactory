@@ -2180,7 +2180,7 @@ module Sigfactory
     def self.taken_defs(call)
       return [] if !call.receiver.nil? || PLAIN_TAKERS.include?(call.name)
 
-      waiting = [*call.arguments&.arguments] #: Array[Prism::Node]
+      waiting = (call.arguments&.arguments || []).dup #: Array[Prism::Node]
       found = [] #: Array[Prism::DefNode]
       while (node = waiting.shift)
         case node
@@ -3626,7 +3626,7 @@ module Sigfactory
         else
           # `memoize def total = 1`: Ruby makes the method before the call
           # gets its name, whatever the call then does with it.
-          return arguments.flat_map { _1.is_a?(Prism::DefNode) || _1.is_a?(Prism::CallNode) ? named(_1, frame, frame.singleton) : [] }
+          return arguments.select { _1.is_a?(Prism::DefNode) || _1.is_a?(Prism::CallNode) }.flat_map { named(_1, frame, frame.singleton) }
         end
         []
       end
