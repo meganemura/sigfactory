@@ -24,6 +24,8 @@ class BindingUsesTest < Minitest::Test
     assert_equal [1, nil], Uses.places("blocks.map(&:binding)\n")
     assert_equal [nil, nil], Uses.places("keep(block)\n")
     assert Uses.traces?("TracePoint.new(:line) { keep(_1) }")
+    assert Uses.traces?("RubyVM::DebugInspector.open { |frames| keep(frames.frame_binding(2)) }")
+    assert Uses.traces?("keep(binding.of_caller(1))")
   end
 
   def test_a_read_and_a_binding_of_the_texts_own_are_quiet

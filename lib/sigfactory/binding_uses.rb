@@ -125,11 +125,15 @@ module Sigfactory
       [nil, by_block]
     end
 
+    # What gives the Binding of any frame: a trace, and the inspector of
+    # frames that the gem debug_inspector writes in C, as binding_of_caller uses.
+    ANY_FRAME = /TracePoint|DebugInspector|debug_inspector|binding_of_caller|\bof_caller\b/n #: Regexp
+
     # Whether a text names what gives the Binding of a frame that holds no
-    # block. A comment counts too: the word is rare.
+    # block. A comment counts too: the words are rare.
     # @rbs text: String
     #: (String) -> bool
-    def self.traces?(text) = text.b.include?("TracePoint")
+    def self.traces?(text) = text.b.match?(ANY_FRAME)
 
     # The locals of a method that hold the block it takes: its parameter,
     # and each one that another of them is written to.

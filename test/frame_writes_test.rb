@@ -206,6 +206,25 @@ class FrameWritesTest < Minitest::Test
     assert_equal [1], Sigfactory::FrameWrites.scan(text, nil, known.(%w[load eval])["app/models/a.rb"][1]).defs.keys
   end
 
+  # A library writes a local through the Binding of a block it takes. Ruby
+  # runs each def, and says whether the block reached the def's frame.
+  def test_a_string_of_code_may_hold_a_block_that_a_library_takes
+    library = Sigfactory::FrameWrites::Place.new(label: "a library", blocks: true)
+    { 'eval("reach { 1 }")' => true, 'eval("take(-> { 1 })")' => true, 'instance_eval("reach { 1 }")' => true, 'Kernel.eval("$box.reach { 1 }")' => true,
+      'singleton_class.class_eval("$box.reach { 1 }")' => true, "reach { 1 }" => true, "take(1)" => false, "instance_eval(&:hash)" => false }.each do |line, held|
+      text = "def total\n  size = 1\n  #{line}\n  size\nend\n"
+      $box = box = Object.new # rubocop:disable Style/GlobalVars
+      box.instance_eval(<<~CODE)
+        def write(kept) = kept.binding.then { |frame| frame.local_variable_set(:size, nil) if frame.local_variable_defined?(:size) }
+        def reach(&kept) = write(kept)
+        def take(kept) = (write(kept) if kept.is_a?(Proc))
+        #{text}
+      CODE
+      assert_equal held, box.total.nil?, line
+      assert_equal held, Sigfactory::FrameWrites.scan(text, library).defs.any?, line
+    end
+  end
+
   def test_the_block_of_a_memoized_helper_is_a_method
     text = "RSpec.describe Box do\n  let(:a) do\n    x = 1\n    x\n  end\n  let(:b) { 1 }\n  subject { |x = 1| x }\nend\n"
     assert_equal [2, 7], scan(text, "app/models/b.rb:3").defs.keys.sort
