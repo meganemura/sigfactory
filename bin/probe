@@ -596,7 +596,9 @@ module ProbeTool
       File.write(full, before.sub(anchor) { text + anchor })
     end
     lines = [*spec["config"], *input["config"]].map { "#{_1}\n" }
-    lines.unshift(INFERRING) unless ready
+    # A case may write a config of its own over the one that has the switch.
+    config = File.read(File.join(root, Sigfactory::Init::CONFIG))
+    lines.unshift(INFERRING) unless config.include?(INFERRING)
     File.write(File.join(root, Sigfactory::Init::CONFIG), lines.join, mode: "a") unless lines.empty?
     status, out, err = Shop.sigfactory(root, "rbs")
     abort "sigfactory rbs failed: #{(out + err).lines.last(3).join}" unless status.zero?
