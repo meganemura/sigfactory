@@ -6608,6 +6608,9 @@ def self.check_scripts = @check_scripts
 
         found = Kernel.instance_method(:method).bind_call(kind, :new)
         found.owner.equal?(Class) || (name == "ActiveSupport::SafeBuffer" && found.source_location.nil?)
+      rescue NameError
+        # Ruby takes `new` away from the classes of `nil` and `Encoding::UTF_8`.
+        false
       end
 
       # For each of the held constants whose name a module outside the app's

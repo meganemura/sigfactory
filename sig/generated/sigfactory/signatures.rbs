@@ -1900,6 +1900,23 @@ module Sigfactory
       # : (?every: bool, ?templates: bool, ?kept: Set[[String, bool]]) -> Array[Parameters::Method]
       def own_publics: (?every: bool, ?templates: bool, ?kept: Set[[ String, bool ]]) -> Array[Parameters::Method]
 
+      # Whether Ruby itself wrote the writer, which stores what it is given.
+      # @rbs method: Parameters::Method
+      # : (Parameters::Method) -> bool
+      def stores?: (Parameters::Method) -> bool
+
+      # What stands above the classes and modules: the ones outside the app's
+      # code, and the app's own with the ones asked about and the modules that
+      # give those their class methods.
+      # @rbs names: Array[String]
+      # : (Array[String]) -> [Array[String], Array[String]]
+      def around: (Array[String]) -> [ Array[String], Array[String] ]
+
+      # Each module that the booted app mixes into a class or a module, or into
+      # the class itself.
+      # : () -> Set[String]
+      def mixed: () -> Set[String]
+
       # Why something outside the app's text may call the method on any
       # object: Ruby does, a signature of a library declares one of the
       # name, or, which only every asks and which answers for the
@@ -2012,7 +2029,9 @@ module Sigfactory
 
       # Why a private method's calls cannot decide its parameters because
       # another method of the name stands above or below it, nil when none
-      # does: an override shares its callers.
+      # does: an override shares its callers. A def at the top of a file is
+      # one of Object, which stands among its own ancestors, and is no
+      # override of itself; a method that a signature gives Object is one.
       # @rbs owner: String
       # @rbs name: String
       # @rbs callers: Array[String]
@@ -2326,12 +2345,13 @@ module Sigfactory
       # other, only where the texts settle its line of them (settled_line?).
       # Of a class that the booted app holds, the app says whose raise it
       # answers (Facts#other_raises), as of one whose Struct makes a member of
-      # the name.
+      # the name. asked are those that it was asked about.
+      # @rbs asked: Set[String]
       # @rbs booted: Set[String]
       # @rbs lines: Raises::Lines
       # @rbs lent: Set[String]?
-      # : (Set[String], Raises::Lines, Set[String]?) -> Set[[String, Symbol]]
-      def raising_owners: (Set[String], Raises::Lines, Set[String]?) -> Set[[ String, Symbol ]]
+      # : (Set[String], Raises::Lines, Set[String]?, ?asked: Set[String]) -> Set[[String, Symbol]]
+      def raising_owners: (Set[String], Raises::Lines, Set[String]?, ?asked: Set[String]) -> Set[[ String, Symbol ]]
 
       # Whether the superclasses and mixins the facts give for the class or
       # module are the ones Ruby gives it. Where the booted app did not load

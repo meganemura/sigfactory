@@ -118,7 +118,9 @@ module Sigfactory
     # method: the word is a value of many a hash and comparison, so no other
     # string of it counts. An "again" name is a call of initialize written
     # out, which runs it on an object that new has built already. A "taker"
-    # is a call that takes `new` as the name of an action (ACTION_TAKERS), and
+    # is a call that takes `new` as the name of an action (ACTION_TAKERS), a
+    # "builder" one a computed send on a self that may be a class, in owner or,
+    # where it is nil, anywhere, and
     # a "given" name is one that an alias or a delegator makes a method of.
     #
     # passes is, for a call of the send family, how many positional
@@ -433,6 +435,12 @@ module Sigfactory
     # : (Array[Method], Array[Call], Array[Name], Hash[String, String], ?defaults: Hash[[String, String, String], String], ?kept: Hash[[String, bool], UnsharedObjects::Kept]) -> Array[Decision]
     def self.decide_public: (Array[Method], Array[Call], Array[Name], Hash[String, String], ?defaults: Hash[[ String, String, String ], String], ?kept: Hash[[ String, bool ], UnsharedObjects::Kept]) -> Array[Decision]
 
+    # The method with the first of what runs it with no argument.
+    # @rbs method: Method
+    # @rbs empty: Array[String]
+    # : (Method, Array[String]) -> Method
+    def self.run_with: (Method, Array[String]) -> Method
+
     # The parameters of a method whose object, or whose class for a method of
     # its own, no library holds (UnsharedObjects). Only the calls on a value that
     # the texts show to be one run it, so a name that some text spells, a send
@@ -467,6 +475,21 @@ module Sigfactory
     # : (Method, Integer?) -> bool
     def self.accepts?: (Method, Integer?) -> bool
 
+    # Where the text runs a method by its name, for a reason.
+    # @rbs sent: Name | Call
+    # : (Name | Call) -> String
+    def self.run_at: (Name | Call) -> String
+
+    # Whether a send that hands on count arguments may hand the method a
+    # value. One that passes nothing and can run it leaves each parameter to
+    # its default, and a rest empty: where notes it as such a run.
+    # @rbs method: Method
+    # @rbs count: Integer?
+    # @rbs empty: Array[String] -- what runs the method with no argument, filled here
+    # @rbs where: String
+    # : (Method, Integer?, Array[String], String) -> bool
+    def self.hands?: (Method, Integer?, Array[String], String) -> bool
+
     # Whether a call written with these arguments can run the method, as
     # Ruby 3 binds them: the positional count fits the required, optional,
     # and rest parameters, each keyword written is one the method names or
@@ -487,6 +510,9 @@ module Sigfactory
     # : (Method, Integer, Array[String]) -> bool
     def self.binds?: (Method, Integer, Array[String]) -> bool
 
+    # How the reason of a method starts that no call may reach.
+    UNREACHED: String
+
     # The first reason a call the checker did not resolve may reach the
     # public method, nil when every call of its name is resolved and one
     # reaches it.
@@ -494,25 +520,28 @@ module Sigfactory
     # @rbs by_name: Hash[String, Array[Call]]
     # @rbs sends: Array[Call] -- as by_value gives them
     # @rbs names: Names
-    # : (Method, Hash[String, Array[Call]], Array[Call], Names) -> String?
-    def self.public_opening: (Method, Hash[String, Array[Call]], Array[Call], Names) -> String?
+    # @rbs empty: Array[String] -- as hands? fills it
+    # : (Method, Hash[String, Array[Call]], Array[Call], Names, ?Array[String]) -> String?
+    def self.public_opening: (Method, Hash[String, Array[Call]], Array[Call], Names, ?Array[String]) -> String?
 
     # Why a library may run the method by a name that it joins, so that no
     # text holds the name (Elsewhere.joined). open says that the method is
     # public: the calls of a route's name, of NESTED, and of SECRET reach no
-    # other.
+    # other, and KeyedWriters answers for a public writer.
     # @rbs method: Method
     # @rbs names: Names
+    # @rbs empty: Array[String] -- as hands? fills it
     # @rbs open: bool
-    # : (Method, Names, ?open: bool) -> String?
-    def self.joined: (Method, Names, ?open: bool) -> String?
+    # : (Method, Names, Array[String], ?open: bool) -> String?
+    def self.joined: (Method, Names, Array[String], ?open: bool) -> String?
 
     # Why a call by a name that the text gives in part may run the method.
     # Such a name is never `send`, so the method takes just what is passed.
     # @rbs method: Method
     # @rbs names: Names
-    # : (Method, Names) -> String?
-    def self.in_part: (Method, Names) -> String?
+    # @rbs empty: Array[String] -- as hands? fills it
+    # : (Method, Names, ?Array[String]) -> String?
+    def self.in_part: (Method, Names, ?Array[String]) -> String?
 
     # The calls of the name that may reach the method, though the checker
     # does not say what they reach: the receiver has no type, or one that
@@ -561,8 +590,9 @@ module Sigfactory
     # @rbs method: Method
     # @rbs elsewhere: Elsewhere?
     # @rbs spelled: bool
-    # : (Method, Elsewhere?, ?spelled: bool) -> String?
-    def self.outside: (Method, Elsewhere?, ?spelled: bool) -> String?
+    # @rbs empty: Array[String] -- as hands? fills it
+    # : (Method, Elsewhere?, ?spelled: bool, ?empty: Array[String]) -> String?
+    def self.outside: (Method, Elsewhere?, ?spelled: bool, ?empty: Array[String]) -> String?
 
     # Why a file the checker gave no answer for may call the method, nil
     # when none names it. unchecked holds each word of such a file with
@@ -609,8 +639,9 @@ module Sigfactory
     # @rbs names: Names
     # @rbs any_receiver: bool
     # @rbs weighed: Array[Call]? -- the unresolved calls that may reach it, where the caller of this method weighs what they pass
-    # : (Method, Hash[String, Array[Call]], Array[Call], Names, ?any_receiver: bool, ?weighed: Array[Call]?) -> String?
-    def self.opening: (Method, Hash[String, Array[Call]], Array[Call], Names, ?any_receiver: bool, ?weighed: Array[Call]?) -> String?
+    # @rbs empty: Array[String] -- as hands? fills it
+    # : (Method, Hash[String, Array[Call]], Array[Call], Names, ?any_receiver: bool, ?weighed: Array[Call]?, ?empty: Array[String]) -> String?
+    def self.opening: (Method, Hash[String, Array[Call]], Array[Call], Names, ?any_receiver: bool, ?weighed: Array[Call]?, ?empty: Array[String]) -> String?
 
     # Why a call on any receiver may reach a private method: some class, a
     # subclass of the owner for one, makes the name public again. The
@@ -627,8 +658,9 @@ module Sigfactory
     # @rbs method: Method
     # @rbs callers: Set[String]
     # @rbs names: Names
-    # : (Method, Set[String], Names) -> String?
-    def self.in_a_block: (Method, Set[String], Names) -> String?
+    # @rbs empty: Array[String] -- as hands? fills it
+    # : (Method, Set[String], Names, Array[String]) -> String?
+    def self.in_a_block: (Method, Set[String], Names, Array[String]) -> String?
 
     # Why a super may hand the method arguments no call of it shows: a def
     # of the name in a prepended module, a class made at run time, or a
@@ -721,12 +753,27 @@ module Sigfactory
     def self.types: (Method, Array[Call], ?loose: Array[Call], ?defaults: Hash[[ String, String, String ], String], ?public: bool) -> Array[[ String, [ String?, String? ] ]]
 
     # The call as a method with no keyword parameter gets it: Ruby hands it the
-    # keywords as one hash behind the other arguments. The type of a hash with
-    # its keys written out is none the checker surely has, as for a literal.
+    # keywords as one hash behind the other arguments. What that hash holds
+    # is left open (fresh), as for a literal.
     # @rbs parameters: Array[Facts::Parameter]
     # @rbs call: Call
     # : (Array[Facts::Parameter], Call) -> Call
     def self.folded: (Array[Facts::Parameter], Call) -> Call
+
+    # What a list or a hash written at the call is, whatever is in it.
+    LITERALS: Hash[String, String]
+
+    # The call with the class of each list and hash that it writes out and
+    # the checker gives no type, as it gives one that holds an untyped value.
+    # @rbs call: Call
+    # : (Call) -> Call
+    def self.fresh: (Call) -> Call
+
+    # The types without each list or hash type beside one that says nothing
+    # of its elements, since the checker reads an element of both by both.
+    # @rbs types: Array[String]
+    # : (Array[String]) -> Array[String]
+    def self.absorbed: (Array[String]) -> Array[String]
 
     # The types that a call with a splat surely passes, by the parameter:
     # those in front of every splat, and the keywords behind the last one.

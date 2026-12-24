@@ -44,6 +44,8 @@ module Sigfactory
     # What gives a method of a module to an object or a class that does not
     # have the module: Ruby binds a module's method to any object. A method
     # object of a name that the text computes may be of any def.
+    # `module_function` does so too, and only for the defs that it names or that
+    # follow it in its body (functions).
     CARRIERS: Regexp
 
     class Passed < Data
@@ -72,6 +74,22 @@ module Sigfactory
     # @rbs texts: Hash[String, String] -- every text of the app
     # : (Hash[String, String]) -> Set[String]?
     def self.carried: (Hash[String, String]) -> Set[String]?
+
+    # The names that the calls of `module_function` in a text may give to the
+    # module itself, nil where the text does not settle one. A call with no
+    # argument, as in the `bin/bundle` that Bundler writes, is for the defs
+    # below it in the same body, so each def of such a text counts.
+    # @rbs text: String
+    # : (String) -> Set[String]?
+    def self.functions: (String) -> Set[String]?
+
+    # The names with those of the defs that they are aliases of, in any text,
+    # since `module_function :far` copies the def that `alias far handed` names.
+    # nil where an alias names its def by a value.
+    # @rbs names: Set[String]
+    # @rbs texts: Hash[String, String]
+    # : (Set[String], Hash[String, String]) -> Set[String]?
+    def self.renamed: (Set[String], Hash[String, String]) -> Set[String]?
 
     # The names that the calls of a text make method objects of, nil where one
     # may be of any name: a call with anything but one literal, a name of such a
