@@ -4,6 +4,8 @@
 # SIGFACTORY_READ_BODIES=1 and without. APP is a copy of test/fixture/shop with its bundle settings and a database.
 #
 #   APP=<shop> CHECKOUT=<sigfactory> bundle exec ruby shop_run.rb [--only WORD]
+#
+# FORMS names another file of forms.
 require "json"
 require "tmpdir"
 require "fileutils"
@@ -11,7 +13,7 @@ require "open3"
 checkout, app = ENV.fetch("CHECKOUT"), ENV.fetch("APP")
 only = ARGV.include?("--only") ? ARGV[ARGV.index("--only") + 1] : nil
 queue = Queue.new
-eval(File.read("#{__dir__}/shop_forms.rb")).each { queue << _1 if only.nil? || _1[0].match?(only) } # rubocop:disable Security/Eval
+eval(File.read(ENV.fetch("FORMS", "#{__dir__}/shop_forms.rb"))).each { queue << _1 if only.nil? || _1[0].match?(only) } # rubocop:disable Security/Eval
 queue.close
 plain = ENV.keys.grep(/\ABUNDLE|RUBYOPT|RUBYLIB/).to_h { [_1, nil] }.merge("RAILS_ENV" => "development")
 type = lambda do |dir, target, on|
