@@ -2187,7 +2187,7 @@ module Sigfactory
 
         on_self = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
         return at unless on_self
-        return :gone if node.receiver.nil? && @verdict.ends?(node.name, @halts)
+        return :gone if node.receiver.nil? && @verdict.ends?(node.name, @halts) && !@verdict.kernel_covered?(@klass)
 
         # A helper can call the reader before the first write.
         @unsettled << node.location if !at && @verdict.reader? && !still?(node)
