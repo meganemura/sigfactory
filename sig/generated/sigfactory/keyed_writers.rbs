@@ -25,6 +25,26 @@ module Sigfactory
     # `create_with` fills what it makes later. A Hash answers them too.
     MERGES: Array[Symbol]
 
+    # The parts of a relation that such a hash may name, whose value fills it.
+    PARTS: Array[String]
+
+    # The calls that hand each value on to the method whose name they take.
+    FOLDS: Array[Symbol]
+
+    # The calls that may put a key into the parameters of a request that no
+    # `permit` spells, and the ones of them that change their receiver, which
+    # another name may still give as parameters.
+    ADDS: Array[Symbol]
+
+    CHANGES: Array[String]
+
+    REQUEST: String
+
+    # The classes and modules of Active Record and Active Model that a record,
+    # its class, or a relation may be known by. The ones left out are no part
+    # of any.
+    LIBRARY: Regexp
+
     # What Active Support gives to every call of its block on the object that
     # it yields, the ones of FILLS included.
     OPTIONED: Symbol
@@ -160,6 +180,9 @@ module Sigfactory
     # the classes, each with a module that it mixes in
     @mixes: Array[[ String, String ]]
 
+    # a place that hands on the name of a call of FILLS
+    @handed: String?
+
     # what the keys that a call joins from parts look like, where it has no other unspelled key
     @shaped: Hash[place, Array[Regexp]]
 
@@ -255,14 +278,16 @@ module Sigfactory
 
     @over: Hash[Array[String], Set[String]]
 
+    @open_requests: String?
+
+    # the calls of ADDS with keys no text spells
+    @added: Array[place]
+
     # the calls of MERGES with keys no text spells, each with the class it stands in
     @merged: Array[[ place, String? ]]
 
     # a call of Object#with whose keys no text spells
     @swaps: String?
-
-    # a place that hands on the name of a call of FILLS
-    @handed: String?
 
     # mixed names each module that the booted app mixes into something. A
     # module that is not one of them may still be put into any class.
@@ -293,6 +318,14 @@ module Sigfactory
     def why: (String, Array[String], Array[String], Hash[place, Array[Parameters::Call]]) -> String?
 
     private
+
+    # Whether the call may put a key that no text spells into the parameters of
+    # a request. A call that gives new ones on a value of no known type gives
+    # another such value, which holds its keys in doubt already.
+    # @rbs place: place
+    # @rbs calls: Hash[place, Array[Parameters::Call]]
+    # : (place, Hash[place, Array[Parameters::Call]]) -> bool
+    def adds?: (place, Hash[place, Array[Parameters::Call]]) -> bool
 
     # Whether the text may give Ruby's reader of a command line an object to
     # write to: a call spells the keyword, or one that may run a method of the
@@ -332,28 +365,31 @@ module Sigfactory
     # Whether the call may give a hash of unknown keys to an object of the
     # family. A call with no answer of the checker may.
     # @rbs place: place
+    # @rbs above: Array[String]
     # @rbs family: Array[String]
     # @rbs calls: Hash[place, Array[Parameters::Call]]
-    # : (place, Array[String], Hash[place, Array[Parameters::Call]]) -> bool
-    def fills?: (place, Array[String], Hash[place, Array[Parameters::Call]]) -> bool
+    # : (place, Array[String], Array[String], Hash[place, Array[Parameters::Call]]) -> bool
+    def fills?: (place, Array[String], Array[String], Hash[place, Array[Parameters::Call]]) -> bool
 
     # Whether the call may put a hash of unknown keys into a relation of the
     # family. A receiver that the checker gives another class is a Hash or the
     # like, which keeps what it takes to itself.
     # @rbs place: place
     # @rbs around: String?
+    # @rbs above: Array[String]
     # @rbs family: Array[String]
     # @rbs calls: Hash[place, Array[Parameters::Call]]
-    # : (place, String?, Array[String], Hash[place, Array[Parameters::Call]]) -> bool
-    def merges?: (place, String?, Array[String], Hash[place, Array[Parameters::Call]]) -> bool
+    # : (place, String?, Array[String], Array[String], Hash[place, Array[Parameters::Call]]) -> bool
+    def merges?: (place, String?, Array[String], Array[String], Hash[place, Array[Parameters::Call]]) -> bool
 
     # Whether the receiver may be of the family. A call with no receiver is on
     # the class around it, or on an object of it.
     # @rbs call: Parameters::Call
     # @rbs around: String?
+    # @rbs above: Array[String]
     # @rbs family: Array[String]
-    # : (Parameters::Call, String?, Array[String]) -> bool
-    def on?: (Parameters::Call, String?, Array[String]) -> bool
+    # : (Parameters::Call, String?, Array[String], Array[String]) -> bool
+    def on?: (Parameters::Call, String?, Array[String], Array[String]) -> bool
 
     # The names of the classes above the family, whose own value may be one of
     # the classes below, as each of `ApplicationRecord.subclasses` is.
@@ -521,6 +557,26 @@ module Sigfactory
     # @rbs path: String
     # : (Prism::CallNode, String) -> void
     def called: (Prism::CallNode, String) -> void
+
+    # Keeps a call of MERGES that may hand a relation a hash of its parts with
+    # a key that no text spells: a hash of no known keys, or one written out
+    # whose part is such a hash.
+    # @rbs place: place
+    # @rbs given: Array[Prism::Node]
+    # : (place, Array[Prism::Node]) -> void
+    def merged: (place, Array[Prism::Node]) -> void
+
+    # Whether a call of ADDS may add a key that no text spells.
+    # @rbs node: Prism::CallNode
+    # @rbs given: Array[Prism::Node]
+    # : (Prism::CallNode, Array[Prism::Node]) -> bool
+    def adds_unspelt?: (Prism::CallNode, Array[Prism::Node]) -> bool
+
+    # Whether the node spells the name of a call that hands a hash on to a
+    # relation, or to every call of a block.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def merges_name?: (Prism::Node?) -> bool
 
     # Keeps the words of a text that a call runs as code, since each may be a
     # key there. One that is not written out may hold any.

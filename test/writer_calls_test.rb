@@ -63,6 +63,41 @@ class WriterCallsTest < Minitest::Test
     ["params.permit(*names)", "params.permit(names)", "params.expect(box: names)", "params.permit(box: {})", "params.public_send(:permit, *names)"].each { |text| refute_nil given.(text), text }
   end
 
+  # A key that no text spells may join the parameters after `permit`, also
+  # through another name of them, whose type the checker may not know.
+  def test_a_key_added_to_permitted_parameters_opens_them
+    request = "::ActionController::Parameters"
+    given = ->(text, *rows) { why("#{BASE}#{text}; Box.new(kept)", rows: [[1, "new", "Box", "singleton(::Box)", request], *rows]) }
+
+    refute_nil given.("kept = held.merge(data)", [1, "merge", "held", request, "untyped"])
+    assert_nil given.("kept = held.merge(label: 1)", [1, "merge", "held", request, "::Hash[::Symbol, ::Integer]"])
+    assert_nil given.("rows.merge(data)", [1, "merge", "rows", "::Hash[::String, untyped]", "untyped"]), "a hash"
+    refute_nil given.("rows.merge!(data)", [1, "merge!", "rows", "untyped", "untyped"])
+    refute_nil given.("held[name] = 1", [1, "[]=", "held", request, "untyped"])
+    refute_nil given.("held[name] ||= 1", [1, "[]=", "held", request, "untyped"])
+    assert_nil given.("held[:label] = 1", [1, "[]=", "held", request, ":label"])
+    refute_nil given.("held.transform_keys { name }", [1, "transform_keys", "held", request, nil])
+  end
+
+  def test_a_record_known_by_a_module_of_rails
+    data = "::Hash[::String, untyped]"
+    held = ->(type, name = "update") { why("one.#{name}(data)", rows: [[1, name, "one", type, data]]) }
+
+    %w[::ActiveRecord::Persistence ::ActiveModel::AttributeAssignment ::ActiveRecord::Relation ::ActiveRecord::Persistence::ClassMethods].each { |type| refute_nil held.(type), type }
+    refute_nil held.("::ActiveRecord::Relation", "merge")
+    %w[::Redis ::ActiveRecord::ConnectionAdapters::AbstractAdapter ::ActiveRecord::Result].each { |type| assert_nil held.(type), type }
+  end
+
+  def test_merge_and_with_options_by_another_way
+    data = "::Hash[::String, untyped]"
+    refute_nil why("Box.all.public_send(:merge, data)", rows: [[1, "public_send", "Box.all", "::Box::ActiveRecord_Relation", data]])
+    refute_nil why("list.map(&Box.all.method(:merge))")
+    refute_nil why("Box.public_send(:with_options, data) { |one| one.new }")
+    refute_nil why("Box.all.merge({ create_with: data })", rows: [[1, "merge", "Box.all", "::Box::ActiveRecord_Relation", "::Hash[::Symbol, untyped]"]])
+    refute_nil why("list.reduce(:merge)", rows: [[1, "reduce", "list", "::Array[untyped]", ":merge"]])
+    assert_nil why("list.reduce(:merge)", rows: [[1, "reduce", "list", "::Array[::Hash[::Symbol, ::Integer]]", ":merge"]])
+  end
+
   def test_with_and_a_factory_write_to_an_object_of_any_class
     # What the libraries mix into every object writes no attribute, and another module may.
     every = %w[Object PP::ObjectMixin ActiveSupport::Tryable ActiveSupport::ToJsonWithActiveSupportEncoder JSON::GeneratorMethods Kernel BasicObject]

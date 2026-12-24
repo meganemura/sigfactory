@@ -33,6 +33,25 @@ module Sigfactory
     # `create_with` fills what it makes later. A Hash answers them too.
     MERGES = %i[merge merge!].freeze #: Array[Symbol]
 
+    # The parts of a relation that such a hash may name, whose value fills it.
+    PARTS = %w[create_with where].freeze #: Array[String]
+
+    # The calls that hand each value on to the method whose name they take.
+    FOLDS = %i[reduce inject].freeze #: Array[Symbol]
+
+    # The calls that may put a key into the parameters of a request that no
+    # `permit` spells, and the ones of them that change their receiver, which
+    # another name may still give as parameters.
+    ADDS = %i[merge merge! reverse_merge reverse_merge! with_defaults with_defaults! deep_merge deep_merge! []= store
+              transform_keys transform_keys! deep_transform_keys deep_transform_keys!].freeze #: Array[Symbol]
+    CHANGES = %w[merge! reverse_merge! with_defaults! deep_merge! []= store transform_keys! deep_transform_keys!].freeze #: Array[String]
+    REQUEST = "::ActionController::Parameters" #: String
+
+    # The classes and modules of Active Record and Active Model that a record,
+    # its class, or a relation may be known by. The ones left out are no part
+    # of any.
+    LIBRARY = /::Active(?:Record|Model)::(?!ConnectionAdapters|Result\b|Migration|Schema|Errors?\b|\w+Error\b)\w/ #: Regexp
+
     # What Active Support gives to every call of its block on the object that
     # it yields, the ones of FILLS included.
     OPTIONED = :with_options #: Symbol
@@ -194,6 +213,8 @@ module Sigfactory
     # @rbs @handed: String? -- a place that hands on the name of a call of FILLS
     # @rbs @swaps: String? -- a call of Object#with whose keys no text spells
     # @rbs @merged: Array[[place, String?]] -- the calls of MERGES with keys no text spells, each with the class it stands in
+    # @rbs @added: Array[place] -- the calls of ADDS with keys no text spells
+    # @rbs @open_requests: String?
     # @rbs @over: Hash[Array[String], Set[String]]
     # @rbs @shells: Set[String] -- the scripts of a shell, which Ruby cannot read, so that `set -e` there is no call
     # @rbs @linked: Set[String] -- the associations that give one record, and that no text defines a method for
@@ -231,6 +252,8 @@ module Sigfactory
       @swaps = nil
       @fills = {}
       @merged = []
+      @added = []
+      @open_requests = nil
       @over = {}
       @nesting = []
       @around = nil
@@ -298,6 +321,7 @@ module Sigfactory
       return methods if methods.none? { _1.open.nil? && _1.name.end_with?("=") }
 
       places = calls.group_by { |call| [call.path, call.line, call.name] } #: Hash[place, Array[Parameters::Call]]
+      @open_requests = @permits || @added.find { |at| adds?(at, places) }&.first
       methods.map do |method|
         next method if method.open || !method.name.end_with?("=")
 
@@ -329,12 +353,27 @@ module Sigfactory
       return unless keyed
       return "#{@handed} hands on the name of a method that fills an object from a hash" if @handed
 
-      filled = @fills.each_key.find { |at| @shaped.fetch(at, nil)&.none? { _1.match?(word) } ? false : fills?(at, family, calls) }
-      filled ||= @merged.find { |at, around| record && merges?(at, around, family, calls) }&.first
+      filled = @fills.each_key.find { |at| @shaped.fetch(at, nil)&.none? { _1.match?(word) } ? false : fills?(at, above, family, calls) }
+      filled ||= @merged.find { |at, around| record && merges?(at, around, above, family, calls) }&.first
       "the call of #{filled[2]} at #{filled[0]}:#{filled[1]} may hand it a hash whose keys no text spells" if filled
     end
 
     private
+
+    # Whether the call may put a key that no text spells into the parameters of
+    # a request. A call that gives new ones on a value of no known type gives
+    # another such value, which holds its keys in doubt already.
+    # @rbs place: place
+    # @rbs calls: Hash[place, Array[Parameters::Call]]
+    #: (place, Hash[place, Array[Parameters::Call]]) -> bool
+    def adds?(place, calls)
+      changes = CHANGES.include?(place[2])
+      rows = calls.fetch(place) { return changes }
+      rows.any? do |call|
+        type = call.receiver_type.to_s
+        type.include?(REQUEST) || (changes && (type.empty? || type.match?(/\buntyped\b/) || type.match?(LOOSE_TYPE)))
+      end
+    end
 
     # Whether the text may give Ruby's reader of a command line an object to
     # write to: a call spells the keyword, or one that may run a method of the
@@ -412,16 +451,17 @@ module Sigfactory
     # Whether the call may give a hash of unknown keys to an object of the
     # family. A call with no answer of the checker may.
     # @rbs place: place
+    # @rbs above: Array[String]
     # @rbs family: Array[String]
     # @rbs calls: Hash[place, Array[Parameters::Call]]
-    #: (place, Array[String], Hash[place, Array[Parameters::Call]]) -> bool
-    def fills?(place, family, calls)
+    #: (place, Array[String], Array[String], Hash[place, Array[Parameters::Call]]) -> bool
+    def fills?(place, above, family, calls)
       asked = @asked[place]
       return own?(@fills[place], family) if place[2] == "super"
       return false if asked && own_new?(asked) && !nested?(asked.split("::").last.to_s) && family.none? { _1.split("::").last == asked.split("::").last }
 
       calls.fetch(place) { return true }.any? do |call|
-        next false unless call.kind != "typed" || on?(call, @fills[place], family)
+        next false unless call.kind != "typed" || on?(call, @fills[place], above, family)
 
         next true if @sure.include?(place)
 
@@ -435,12 +475,14 @@ module Sigfactory
     # like, which keeps what it takes to itself.
     # @rbs place: place
     # @rbs around: String?
+    # @rbs above: Array[String]
     # @rbs family: Array[String]
     # @rbs calls: Hash[place, Array[Parameters::Call]]
-    #: (place, String?, Array[String], Hash[place, Array[Parameters::Call]]) -> bool
-    def merges?(place, around, family, calls)
+    #: (place, String?, Array[String], Array[String], Hash[place, Array[Parameters::Call]]) -> bool
+    def merges?(place, around, above, family, calls)
       calls.fetch(place) { return true }.any? do |call|
-        next false if call.kind == "typed" && (Results.arms(call.receiver_type.to_s).all? { _1.match?(/\A(?:::Hash\[|\{)/) } || !on?(call, around, family))
+        next false if call.kind == "typed" && (Results.arms(call.receiver_type.to_s).all? { _1.match?(/\A(?:::Hash\[|\{)/) } || !on?(call, around, above, family))
+        next true if @sure.include?(place)
 
         [*call.arguments.map(&:last), *call.keywords.values_at("**").compact, call.spread].compact.any? { hash?(_1) }
       end
@@ -450,15 +492,18 @@ module Sigfactory
     # the class around it, or on an object of it.
     # @rbs call: Parameters::Call
     # @rbs around: String?
+    # @rbs above: Array[String]
     # @rbs family: Array[String]
-    #: (Parameters::Call, String?, Array[String]) -> bool
-    def on?(call, around, family)
+    #: (Parameters::Call, String?, Array[String], Array[String]) -> bool
+    def on?(call, around, above, family)
       return own?(around, family) if [nil, "self"].include?(call.receiver)
 
       type = call.receiver_type.to_s
-      return true if type.empty? || type.match?(/\buntyped\b/) || type.match?(LOOSE_TYPE) || type.scan(/[\w:]+/).any? { over(family).include?(_1.to_s.delete_prefix("::")[/\A(.+?)(?:::ActiveRecord_\w+)?\z/, 1].to_s) }
+      return true if type.empty? || type.match?(/\buntyped\b/) || type.match?(LOOSE_TYPE) || type.match?(LIBRARY)
 
-      type.scan(/\w+/).any? { nested?(_1.to_s) } || family.any? { type.match?(/::#{Regexp.escape(_1)}(?!\w)/) }
+      names = type.scan(/[\w:]+/).map { _1.to_s.delete_prefix("::")[/\A(.+?)(?:::(?:ActiveRecord_\w+|ClassMethods))?\z/, 1].to_s }
+      names.any? { over(family).include?(_1) || above.include?(_1) } ||
+        type.scan(/\w+/).any? { nested?(_1.to_s) } || family.any? { type.match?(/::#{Regexp.escape(_1)}(?!\w)/) }
     end
 
     # The names of the classes above the family, whose own value may be one of
@@ -531,7 +576,7 @@ module Sigfactory
     # @rbs type: String
     #: (String) -> bool
     def hash?(type)
-      return true if @permits && type.include?("::ActionController::Parameters")
+      return true if @open_requests && type.include?(REQUEST)
 
       Results.arms(type).any? { !_1.match?(PLAIN_TYPE) && !keyless?(_1) }
     end
@@ -541,7 +586,7 @@ module Sigfactory
     # @rbs type: String
     #: (String) -> bool
     def keyless?(type)
-      return true if type == "::ActionController::Parameters"
+      return true if type == REQUEST
       return !hash?(type.delete_prefix("::Array[").delete_suffix("]")) if type.match?(/\A::Array\[[^\[\]]*\]\z/)
 
       name = type[/\A::([A-Z][\w:]*)\z/, 1] or return false
@@ -576,6 +621,8 @@ module Sigfactory
         expression = node.expression
         @handed ||= "the block at #{place}" if expression.is_a?(Prism::SymbolNode) && fills_name?(expression) && !@iterated.equal?(node)
       when Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode then written(node.write_name, path, line)
+      when Prism::IndexOrWriteNode, Prism::IndexAndWriteNode, Prism::IndexOperatorWriteNode, Prism::IndexTargetNode
+        @added << [path, line, "[]="] unless (node.arguments&.arguments || []).all? { name?(_1) }
       when Prism::ConstantWriteNode then @assigned << [*@nesting, node.name].join("::") unless data?(node.value) || struct?(node.value)
       when Prism::ConstantPathWriteNode then @assigned << node.target.slice.delete_prefix("::")
       when Prism::ConstantReadNode, Prism::ConstantPathNode
@@ -895,7 +942,14 @@ module Sigfactory
         @given[node.arguments] = node if node.arguments
         @open << [[path, line, node.name.to_s], @around, node, @scope]
       end
-      @merged << [[path, line, node.name.to_s], @around] if MERGES.include?(node.name) && !given.all? { spelled?(_1) }
+      merged([path, line, node.name.to_s], given) if MERGES.include?(node.name)
+      folded = given.last || node.block
+      folded = folded.expression if folded.is_a?(Prism::BlockArgumentNode)
+      if FOLDS.include?(node.name) && (folded.is_a?(Prism::SymbolNode) || folded.is_a?(Prism::StringNode)) && MERGES.include?(folded.unescaped.to_sym)
+        @merged << [[path, line, node.name.to_s], @around]
+        @sure << [path, line, node.name.to_s]
+      end
+      @added << [path, line, node.name.to_s] if ADDS.include?(node.name) && adds_unspelt?(node, given)
       @handed ||= "the call of with_options at #{path}:#{line}" if node.name == OPTIONED && !given.all? { spelled?(_1) }
       runs_text(node, given, "#{path}:#{line}") if EVALS.include?(node.name)
       # A chain that permits names of its own choosing gives them to all that
@@ -908,10 +962,43 @@ module Sigfactory
       elsif HANDS.include?(node.name)
         named = given.reject { _1.is_a?(Prism::KeywordHashNode) }
         unspelt = ClosedWorld::METHOD_OBJECTS.include?(node.name) && named.size == 1 && !name?(named.first)
-        @handed ||= "the call of #{node.name} at #{path}:#{line}" if unspelt || named.any? { fills_name?(_1) }
+        @handed ||= "the call of #{node.name} at #{path}:#{line}" if unspelt || named.any? { fills_name?(_1) || (!FOLDS.include?(node.name) && merges_name?(_1)) }
       end
       swapping(given, "#{path}:#{line}") if %i[with set].include?(node.name) && !mock?(node.receiver)
     end
+
+    # Keeps a call of MERGES that may hand a relation a hash of its parts with
+    # a key that no text spells: a hash of no known keys, or one written out
+    # whose part is such a hash.
+    # @rbs place: place
+    # @rbs given: Array[Prism::Node]
+    #: (place, Array[Prism::Node]) -> void
+    def merged(place, given)
+      hashes = given.select { _1.is_a?(Prism::KeywordHashNode) || _1.is_a?(Prism::HashNode) }
+      part = hashes.flat_map(&:compact_child_nodes).any? { |pair| pair.is_a?(Prism::AssocNode) && (!name?(pair.key) || (PARTS.any? { |name| pair.key.slice.include?(name) } && !(pair.value.is_a?(Prism::HashNode) && spelled?(pair.value)))) }
+      return if !part && given.all? { spelled?(_1) }
+
+      @merged << [place, @around]
+      @sure << place if part
+    end
+
+    # Whether a call of ADDS may add a key that no text spells.
+    # @rbs node: Prism::CallNode
+    # @rbs given: Array[Prism::Node]
+    #: (Prism::CallNode, Array[Prism::Node]) -> bool
+    def adds_unspelt?(node, given)
+      case node.name
+      when :[]=, :store then !(given.size == 2 && name?(given.first))
+      when /transform_keys/ then !node.block.nil? || !given.all? { listed?(_1) }
+      else !given.all? { spelled?(_1) }
+      end
+    end
+
+    # Whether the node spells the name of a call that hands a hash on to a
+    # relation, or to every call of a block.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def merges_name?(node) = (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && (MERGES + [OPTIONED]).include?(node.unescaped.to_sym)
 
     # Keeps the words of a text that a call runs as code, since each may be a
     # key there. One that is not written out may hold any.
@@ -939,6 +1026,10 @@ module Sigfactory
       first = given.first or return
       line = node.location.start_line
       spelt = name?(first)
+      if spelt && merges_name?(first)
+        merged([path, line, node.name.to_s], given.drop(1)) unless first.slice.include?(OPTIONED.to_s)
+        @handed ||= "the call of #{node.name} at #{path}:#{line}" if first.slice.include?(OPTIONED.to_s) && !given.drop(1).all? { spelled?(_1) }
+      end
       return if spelt && !fills_name?(first)
 
       word = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped : nil
