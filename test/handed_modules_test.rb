@@ -88,4 +88,20 @@ class HandedModulesTest < Minitest::Test
       assert_equal Set.new, read("#{LOUD}#{code}\n").names, code
     end
   end
+
+  # What a text mixes in where no static mixin says so takes the types of
+  # the variables that the module writes. An expectation mixes nothing in.
+  def test_an_expectation_of_a_spec_mixes_in_no_module
+    kept = "expect(shelf.names).to include(shelf.first)"
+    mixed = lambda do |line, path = "spec/shelf_spec.rb"|
+      files = { path => "describe Shelf do\n  it(\"has a name\") { #{line} }\nend\n" }
+      known = Sigfactory::Workspace.new(".").send(:shown_mixers, files, Shop.facts)
+      Sigfactory::Outline.dynamic_mixins(files.fetch(path), known: known.fetch(path)).map(&:first)
+    end
+    assert_empty mixed.(kept)
+    assert_equal [nil], mixed.("include(shelf.first)")
+    assert_equal [nil], mixed.("expect(shelf).to satisfy { include(shelf.first) }")
+    assert_equal [nil], mixed.(kept, "app/models/shelf.rb")
+    assert_equal [nil], mixed.("#{kept} }\n  def expect(any) = any.tap {")
+  end
 end
