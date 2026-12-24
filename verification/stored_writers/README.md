@@ -46,3 +46,20 @@ Ways out, in the same order:
 - Count `where!`, `merge`, `merge!`, and `with_options` among the calls that fill, or ask which calls of a relation surely keep no hash.
 - Let a receiver typed as a class above the writer's count as one that may be the writer's class.
 - Read the words of a string that runs as code as names.
+
+## The head 7a8f60f88, where the rule acts without a switch
+
+The ten forms above have no type any more. `later_shop_cases.rb` has 25 further forms, two of them right.
+Thirteen were typed `::String | nil` and held 1 in Rails 8.1, each in a shop of its own:
+
+| Cause | Forms |
+| --- | --- |
+| Parameters that `permit` gave with names spelled out take keys of data after it: `merge(data)`, `merge!(data)`, `given[name] = 1`, also through a local | wyac, wyad, wyaf, wyah |
+| the receiver is known by a class or a module of Rails: `is_a?(ActiveRecord::Relation)`, `ActiveRecord::Persistence`, `ActiveModel::AttributeAssignment`, `ActiveRecord::Persistence::ClassMethods` | wyak, wyal, wyan, wyao, wyap |
+| `merge` and `with_options` by a send or a method object, and `merge({ create_with: data })` | wyaq, wyar, wyas, wyat |
+
+Ways out:
+
+- Type alone does not say that parameters hold spelled names. Once some call on a value of that type takes a hash or a key that no text spells, take them for a hash of unknown keys, as after `permit!`.
+- A receiver typed as a class or a module that no text of the app opens may be the record, unless it is one that surely is none, such as `::Hash` or `::Array`.
+- Ask for `merge`, `merge!`, and `with_options` where the rule asks for the names of FILLS in a send and in a method object, and look into a hash for a value whose keys no text spells.
