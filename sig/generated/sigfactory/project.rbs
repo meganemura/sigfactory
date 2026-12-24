@@ -1615,6 +1615,23 @@ module Sigfactory
     # : (untyped, untyped, ?block: bool, ?holder: untyped) -> bool
     def overload_by_untyped?: (untyped, untyped, ?block: bool, ?holder: untyped) -> bool
 
+    # Whether Steep solved a type parameter of the result and left out a value
+    # of no known type that may fill it too (FilledParameters). Where that
+    # value counted, the result holds untyped, and nothing was left out.
+    # @rbs arguments: Array[untyped]
+    # @rbs typing: untyped
+    # @rbs holder: untyped -- the call, or the block node around it
+    # : (Array[untyped], untyped, untyped) -> bool
+    def solved_without?: (Array[untyped], untyped, untyped) -> bool
+
+    # The places of a call whose value is not known, as FilledParameters reads
+    # them. An anonymous `*`, `**`, or `&` has no type of its own to read.
+    # @rbs arguments: Array[untyped]
+    # @rbs typing: untyped
+    # @rbs holder: untyped
+    # : (Array[untyped], untyped, untyped) -> FilledParameters::Open
+    def open_places: (Array[untyped], untyped, untyped) -> FilledParameters::Open
+
     # What a call passes, as Overloads reads it.
     # @rbs arguments: Array[untyped]
     # @rbs block: bool
