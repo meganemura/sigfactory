@@ -2081,6 +2081,40 @@ module Sigfactory
     # : (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Facts) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
     def with_same: (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Facts) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
 
+    # The decisions with the caller's own type for each method that is a
+    # chain of calls on its argument (ArgumentAnswers) and that nothing else
+    # types. A name of the chain that code of the app may answer in place of
+    # a library's method, or whose signature does not say all it gives,
+    # keeps the method untyped. It comes after the rounds, so no other type
+    # stands on it, and `without_new_lines` asks the checker about the callers.
+    # @rbs decisions: Results::Decisions
+    # @rbs methods: Array[Results::Method]
+    # @rbs results: Array[Results::Result]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs texts: Hash[String, String]
+    # @rbs apart: Hash[String, String] -- the app's other code
+    # @rbs writer: Signatures::Writer
+    # @rbs declaring: Array[String] -- the signatures' texts
+    # @rbs again: ^(Results::Decisions) -> Array[Parameters::Call] -- the calls with those decisions written
+    # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
+    # : (Results::Decisions, Array[Results::Method], Array[Results::Result], Array[Parameters::Call], Hash[String, String], Hash[String, String], Signatures::Writer, Array[String], ^(Results::Decisions) -> Array[Parameters::Call]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+    def with_answers: (Results::Decisions, Array[Results::Method], Array[Results::Result], Array[Parameters::Call], Hash[String, String], Hash[String, String], Signatures::Writer, Array[String], ^(Results::Decisions) -> Array[Parameters::Call]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+
+    # The methods that a call hands a value of more than one class, or one
+    # that the text does not spell.
+    # @rbs calls: Array[Parameters::Call]
+    # : (Array[Parameters::Call]) -> Set[String]
+    def mixed_callers: (Array[Parameters::Call]) -> Set[String]
+
+    # Whether a definition of the app's may answer a method of the name
+    # where the signatures speak of a library's: any but a def on a class of
+    # the app's own that no library's method of the name stands above.
+    # @rbs definition: Redefined::Definition
+    # @rbs name: String
+    # @rbs writer: Signatures::Writer
+    # : (Redefined::Definition, String, Signatures::Writer) -> bool
+    def answers_ahead?: (Redefined::Definition, String, Signatures::Writer) -> bool
+
     # The decisions with what each method hands its block (BlockTypes), as
     # the checker types it once the rounds are done. A method that another
     # may answer for has no such row, and only those stay that no line of a
