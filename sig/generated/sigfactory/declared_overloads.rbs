@@ -17,15 +17,27 @@ module Sigfactory
   # texts under their names, and one whose text did not change is not read
   # again, since the rounds ask after each time they write.
   class DeclaredOverloads
-    @read: Hash[String, [ String, Hash[String, Array[untyped]] ]]
-
-    @members: Hash[String, Array[untyped]]
+    # A declaration's keyword and the name behind it, which RBS lets a
+    # comment or a line come before. The name is looked at and not taken,
+    # since a comment above a declaration may end with one of the words.
+    DECLARED: Regexp
 
     @overloads: Hash[String, Array[Overloads::Overload]?]
+
+    @read: Hash[String, [ String, Hash[String, Array[untyped]] ]]
+
+    @files: Hash[String, Array[String]]
+
+    @named: Hash[String, [ String, Set[String] ]]
+
+    @texts: Hash[String, String]
 
     # : () -> void
     def initialize: () -> void
 
+    # A run asks about a few classes and the libraries' signatures hold
+    # thousands, so a text is parsed once a call names a class that the text
+    # writes behind a keyword.
     # @rbs texts: Hash[String, String]
     # : (Hash[String, String]) -> self
     def read: (Hash[String, String]) -> self
@@ -54,6 +66,21 @@ module Sigfactory
     # @rbs index: Integer
     # : (untyped, Integer) -> Overloads::Overload
     def value: (untyped, Integer) -> Overloads::Overload
+
+    # Every member that the texts give a method, nil for none.
+    # @rbs name: String
+    # : (String) -> Array[untyped]?
+    def members: (String) -> Array[untyped]?
+
+    # @rbs file: String
+    # : (String) -> Hash[String, Array[untyped]]
+    def parsed: (String) -> Hash[String, Array[untyped]]
+
+    # The last part of each name that a keyword of a declaration stands in
+    # front of. One in a comment counts too, and costs a parse alone.
+    # @rbs text: String
+    # : (String) -> Set[String]
+    def names_in: (String) -> Set[String]
 
     # Each method that a text declares, under the name a call gives it.
     # @rbs name: String

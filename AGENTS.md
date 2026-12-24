@@ -290,7 +290,7 @@ A file of `lib/sigfactory/` goes into the folder of its job, and its constant ke
 
 This repository is intended for public release.
 Write all committed text in English: code, comments, docs, commit messages.
-Japanese is for two places. The chats of `docs/learn/ja/` follow `docs/learn/en/` in the same commit (`docs/learn/README.md`). `README.ja.md` follows `README.md` in the same commit, in natural Japanese, one sentence per line, with no em dash.
+Japanese is for three places. The chats of `docs/learn/ja/` follow `docs/learn/en/` in the same commit (`docs/learn/README.md`). `README.ja.md` follows `README.md` in the same commit, in natural Japanese, one sentence per line, with no em dash. `verification/metrics/page.ja.txt` holds the Japanese of the project page, and a change to an English sentence of the page changes it in the same commit; `verification/metrics/japanese_test.rb` names each sentence that has none.
 Do not reference private tools, private repositories, or internal working documents in committed content. Fixtures use the invented shop, never a real app's names, code, or schema.
 
 ## Rules
@@ -318,7 +318,7 @@ Do not reference private tools, private repositories, or internal working docume
 
 ## What to run where
 
-The whole suite takes about 24 minutes on 4 cores, and a full round of CI about 10, with both Rubies and every probe.
+The whole suite takes about 40 minutes on 4 cores, and a full round of CI about 15, with both Rubies and every probe.
 
 - While you edit `lib/`: `bundle exec scarp check --severity-level=hint` reads the same types as Steep in about 4 seconds, where `steep check` takes about 40. Run `steep check` once, before you hand the change on.
 - Here: the test files and the probe topics a change touches (`bundle exec bin/test test/x_test.rb`, `bundle exec bin/probe --checker scarp test/probes/TOPIC`), `rbs-inline`, and `steep check`. Then push, and CI runs the rest.
@@ -329,7 +329,7 @@ The whole suite takes about 24 minutes on 4 cores, and a full round of CI about 
 
 ## Commands
 
-- `bundle exec bin/test` runs every test, dealt out to one process a processor (`SIGFACTORY_TEST_PROCESSES` sets how many). It keeps each test's time in `tmp/test-times.json` and deals the next run by it; a fresh checkout deals by `test/times.json`. A test runs the command through `Shop.sigfactory`, in a fork of the test process; `Shop.exe` runs `exe/sigfactory` itself. `bundle exec bin/test test/check_test.rb` runs one file.
+- `bundle exec bin/test` runs every test, or the files given, in one process a processor, which take them from one queue (`test/spread.rb`; `SIGFACTORY_TEST_PROCESSES` sets how many, and with 1 a debugger works). A run of every test keeps each test's time in `tmp/test-times.json`, and the next one starts with the slow ones; a fresh checkout reads `test/times.json`. A test runs the command through `Shop.sigfactory`, in a fork of the test process; `Shop.exe` runs `exe/sigfactory` itself. `bundle exec bin/test test/check_test.rb` runs one file.
 - The fixture tests boot the shop, which has no RBS collection. They skip until its bundle is installed: `bundle install` in `test/fixture/shop`. Git ignores `test/fixture/shop/.bundle/`, so each checkout and each worktree writes its own settings there: `bundle config set --local path <folder>` and `bundle config set --local frozen true` in `test/fixture/shop`, with the folder that holds the shop's bundle. Without them, the tests and the regeneration of the fixture fail with "Could not find rails". `SIGFACTORY_FIXTURE=required` turns the skip into a failure. The tests of an app that keeps a collection lay `test/fixture/collection` over a copy of the shop, and the ones that type check against the collection skip until it is installed: `BUNDLE_GEMFILE=../../../Gemfile bundle exec rbs collection install --frozen` in `test/fixture/collection`. `SIGFACTORY_COLLECTION=required` turns that skip into a failure. `bundle exec bin/test --collection` runs only the files whose code names `Shop::Collection` or a `collection:` argument (`test/collection_readers.rb`), as CI's collection job does; a test that reaches the installed collection from another file raises.
 - `bundle exec bin/typediff --base main --head BRANCH DIR` runs `sigfactory rbs` with types from bodies on two refs over copies of a plain project and lists the method results, instance variables, and parameters that gained, lost, or changed a type, with the reasons the lost ones are untyped counted by rule. `bin/typediff BEFORE AFTER` compares two `results.json` files (or folders that hold one), as an app's own harness writes them, and `--reasons RESULTS` counts one run's untyped by rule.
 - `bin/stages run SCRIPT` runs a long bash measurement split by `## stage NAME` lines and keeps a mark per finished stage, so the same command after a cut-off run starts at the first stage with no mark. A stage counts only on the boot that ran it unless its line ends in `keep`; `--budget SECONDS` stops before a stage that would run past it, `--detach` runs it in a new session, and `status` and `reset` read and clear the marks. The head of `bin/stages` has the form.
@@ -343,5 +343,5 @@ The whole suite takes about 24 minutes on 4 cores, and a full round of CI about 
 - `bin/gem-src Gemfile.lock --into DIR` unpacks the source of every gem a lock pins (or of each `NAME-VERSION` given) into DIR, one folder with a gemspec per gem, so `bin/typediff` and `sigfactory rbs` read each as a plain project; a gem already there is not fetched again.
 - `bin/lean-run verification/lean/FILE.lean ARGS` compiles the files of `verification/lean/` that FILE imports, in order, into a cache keyed by their texts and the Lean version, and runs FILE with ARGS; `--check` only elaborates it.
 - `bundle exec rbs-inline --output=sig/generated lib` writes `sig/generated/` from the comments in `lib/`.
-- `bundle exec steep check` checks `lib/` against `sig/` and `sig-deps/`.
+- `bundle exec steep check` checks `lib/` against `sig/` and `sig-deps/`. `bundle exec scarp check --severity-level=hint` is the check of another CI job: it takes 3 s where Steep takes 40, and it also refuses an instance variable that no type names, so run it first.
 - `bundle exec ruby -I<checkout>/lib <checkout>/exe/sigfactory <command>`, from an app's root and in its bundle, runs the command from the checkout.
