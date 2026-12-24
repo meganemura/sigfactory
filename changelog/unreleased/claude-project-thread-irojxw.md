@@ -30,3 +30,5 @@
 - With `Sigfactory.infer_types = true`, a parameter that is only looked for in a hash of an instance variable, as `id` in `@users[id]` where the class writes `@users` as a hash alone, takes any value that can be a key.
 - With `Sigfactory.infer_types = true`, a def of the same name in a class above, or in a module that a script includes at its top, no longer holds back the interface of a parameter: no call that names the method runs it.
 - `sigfactory untyped` lists each parameter that has an interface and no class after the untyped ones, on a line of its own, with the interface and the reason no class is known. `--json` prints these last, with `interface`.
+- With `Sigfactory.infer_types = true`, a page that holds the word `Current` on a line of its own no longer keeps what the app reads from its `Current` class untyped.
+- With `Sigfactory.infer_types = true`, an initializer that mixes a module into classes it lists, as `[OrdersController, CartsController].each { |controller| controller.include Discounts }`, no longer keeps the instance variables of other modules untyped.
