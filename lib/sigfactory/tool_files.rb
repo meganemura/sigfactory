@@ -88,7 +88,7 @@ module Sigfactory
       return false unless folder == "capistrano" || paths.first.to_s.include?("/")
 
       word = %r{(?<![\w.-])(?:#{folder == "capistrano" ? "lib/capistrano|config/deploy" : "#{folder}/"})}n
-      texts.any? { |path, text| holds?(folder, paths, path, text) } || commands.any? { _1.b.gsub(/^\s*#.*$/n, "").match?(word) }
+      texts.any? { |path, text| holds?(folder, paths, path, text) } || commands.any? { _1.b.gsub(%r{^\s*#.*$|\w+://\S*}n, "").match?(word) }
     end
     private_class_method :handed?
 

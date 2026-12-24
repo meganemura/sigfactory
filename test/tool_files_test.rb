@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "tmpdir"
+require "sigfactory/workspace"
 
 # Which files of an app run apart from it, so that they hold no code that may
 # replace or call what the app defines.
@@ -68,6 +70,23 @@ class ToolFilesTest < Minitest::Test
     assert_equal DEPLOY.keys, apart(DEPLOY.merge("Rakefile" => "gem 'capistrano'\ntask 'deploy'\n"))
     assert_empty apart(DEPLOY.merge("Rakefile" => "Rake.add_rakelib(File.join('lib', 'capistrano'))\n"))
     assert_empty apart(DEPLOY.merge("lib/capistrano/sync.rb" => "Capistrano::Sync = Module.new\n"))
+  end
+
+  # A shell script gives the texts only the Ruby in it, and names the folder
+  # all the same.
+  def test_a_shell_script_of_the_app_names_a_folder
+    apart = lambda do |script|
+      Dir.mktmpdir do |root|
+        { "docs/late/patch.rb" => "Order.define_method(:total) { 1 }\n", "bin/examples" => script }.each do |path, text|
+          FileUtils.mkdir_p(File.join(root, File.dirname(path)))
+          File.write(File.join(root, path), text)
+        end
+        Sigfactory::Workspace.new(root).tool_files.to_a
+      end
+    end
+    assert_empty apart.("#!/bin/sh\nfor f in docs/late/*.rb; do bin/rails runner \"$f\"; done\n")
+    assert_empty apart.("#!/bin/sh\nls docs/late | xargs -n 1 bin/run\n")
+    assert_equal ["docs/late/patch.rb"], apart.("#!/bin/sh\n# reads docs/late\nbin/rails runner \"Order.count\"\n")
   end
 
   def test_a_tool_that_starts_the_app_by_another_file_runs_beside_it

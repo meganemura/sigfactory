@@ -575,7 +575,8 @@ module Sigfactory
           added = paths.filter_map { |path| (text = code_of(path)) && [path, text] }.to_h
           found.merge!(added)
         end
-        commands = files.select { _1.match?(ToolFiles::COMMANDS) && !found.key?(_1) && File.file?(File.join(@root, _1)) }.map { File.binread(File.join(@root, _1)) }
+        # What the texts hold of a shell script is only the Ruby in it.
+        commands = files.select { _1.match?(ToolFiles::COMMANDS) && File.file?(File.join(@root, _1)) }.filter_map { |path| (text = File.binread(File.join(@root, path))) if text != found[path]&.b }
         [found, ToolFiles.of(found, lock: bundled, commands:)] #: [Hash[String, String], Set[String]]
       end
     end
