@@ -401,7 +401,7 @@ class ParametersTest < Minitest::Test
     typed = { "item" => "::Integer" }
     ["def a(name) = to_enum(name, 5).each { 1 }", "alias_method :twin, NAME", "rescue_from Lost, with: NAME", "validates :size, with: name", "OPTS = { with: [:st, :ow].join }", "OPTS[:with] = name", "has_many :rows, before_add: name", "accepts_nested_attributes_for :rows, \"reject_if\" => name", "def self.relay(name, with:) = send(name, with:)", "send(:public, *NAMES)", "def self.private(*) = nil",
      "def a = `bin/rails runner 'Crate.new.send(:stow, 5)'`", "def a = system(\"bin/rails runner 'Crate.new.send(:stow, 5)'\")", "def a = spawn(\"ruby -Ilib -e 'Crate.new.send(:stow, 5)'\")"].each { |text| refute_equal typed, inside.(text), text }
-    ["def a = to_enum(:each, 5)", "alias_method :twin, :size", "rescue_from Lost, with: :lost", "validates :size, format: { with: PATTERN }", "normalizes :size, with: -> { it }", "validates :size, with: /a/", "def a = fill_in(\"size\", with: text)", "send(:public, :size)", "def a = \"Ruby and Rails stow it\"", "def a = \"stow it\""].each { |text| assert_equal typed, inside.(text), text }
+    ["def a = to_enum(:each, 5)", "alias_method :twin, :size", "rescue_from Lost, with: :lost", "validates :size, format: { with: PATTERN }", "validates_format_of :size, :with => PATTERN, :allow_nil => true", "normalizes :size, with: -> { it }", "validates :size, with: /a/", "def a = fill_in(\"size\", with: text)", "send(:public, :size)", "def a = \"Ruby and Rails stow it\"", "def a = \"stow it\""].each { |text| assert_equal typed, inside.(text), text }
   end
 
   # A call in a block that the checker reads on the class around, which has a
@@ -472,6 +472,7 @@ class ParametersTest < Minitest::Test
   # call is unknown, so the name alone decides.
   def test_a_visibility_call_that_may_publish_the_name_opens_a_private_method
     names = ->(line) { P.names_in(PATH, "class Case < Crate\n  #{line}\nend") }
+    method = method(callers: ["::Crate", "::Case"])
     reason = { "item" => "a visibility call at app/models/crate.rb:2 may make it public, so sigfactory leaves its parameters untyped" }
     ["public :stow", "public \"stow\"", "protected :stow", "public(*private_instance_methods)", "public list", "Case.public(name)"].each do |line|
       assert_equal reason, decide(method, [call], names.(line)), line
@@ -479,6 +480,20 @@ class ParametersTest < Minitest::Test
     ["public :size", "private :stow", "public", "public def size = 1", "public attr_reader(:size)", "public memoize(def size = 1)"].each do |line|
       assert_equal({ "item" => "::Integer" }, decide(method, [call], names.(line)), line)
     end
+  end
+
+  # `public` in the body of a class that is none of the method's own reaches
+  # another method. Elsewhere it may be any class.
+  def test_a_visibility_call_in_another_class_publishes_nothing_of_this_one
+    decided = ->(text, method = method()) { decide(method, [call], P.names_in(PATH, text)).fetch("item") }
+    ["class Shelf\n  public(*NAMES)\nend", "module Shelf\n  public :stow\nend", "module Shop\n  class Crate\n    public(*NAMES)\n  end\nend"].each do |text|
+      assert_equal "::Integer", decided.(text), text
+    end
+    ["class Crate\n  public(*NAMES)\nend", "class Shelf\n  NAMES.each { public _1 }\nend", "class Shelf\n  def self.open(*names) = public(*names)\nend", "class Shelf\n  class << self\n    public(*NAMES)\n  end\nend",
+     "class Shelf\n  Crate.send(:public, *NAMES)\nend", "module Shop\n  class ::Crate\n    public(*NAMES)\n  end\nend", "module Shelf\n  extend ActiveSupport::Concern\n  included { public(*NAMES) }\nend"].each do |text|
+      assert_match(/may make it public/, decided.(text), text)
+    end
+    assert_match(/may make it public/, decided.("class Shelf\n  public(*NAMES)\nend", method(owner: "::Object", callers: ["::Object"])))
   end
 
   def test_a_call_with_no_argument_in_a_block_opens_only_a_method_that_takes_none

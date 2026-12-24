@@ -646,9 +646,13 @@ module Sigfactory
     # : (Method, Hash[String, Array[Call]], Array[Call], Names, ?any_receiver: bool, ?weighed: Array[Call]?, ?empty: Array[String]) -> String?
     def self.opening: (Method, Hash[String, Array[Call]], Array[Call], Names, ?any_receiver: bool, ?weighed: Array[Call]?, ?empty: Array[String]) -> String?
 
+    # The owners whose methods every class and module answers.
+    EVERYONES: Array[String]
+
     # Why a call on any receiver may reach a private method: some class, a
     # subclass of the owner for one, makes the name public again. The
-    # receiver of an unresolved call is unknown, so only the name counts.
+    # receiver of an unresolved call is unknown, so the name counts wherever
+    # the class that makes it public runs the method.
     # @rbs method: Method
     # @rbs names: Names
     # : (Method, Names) -> String?

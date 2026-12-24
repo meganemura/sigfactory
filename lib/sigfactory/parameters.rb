@@ -958,16 +958,24 @@ module Sigfactory
       nil
     end
 
+    # The owners whose methods every class and module answers.
+    EVERYONES = %w[::Object ::Kernel ::BasicObject].freeze #: Array[String]
+
     # Why a call on any receiver may reach a private method: some class, a
     # subclass of the owner for one, makes the name public again. The
-    # receiver of an unresolved call is unknown, so only the name counts.
+    # receiver of an unresolved call is unknown, so the name counts wherever
+    # the class that makes it public runs the method.
     # @rbs method: Method
     # @rbs names: Names
     #: (Method, Names) -> String?
     def self.published(method, names)
       return if method.name == "initialize"
 
-      name = names.spelled(%w[published], [nil, method.name]).first or return
+      name = names.spelled(["published", "published here"], [nil, method.name]).find do |each|
+        each.how == "published" || EVERYONES.include?(method.owner) || method.callers.include?(each.owner.to_s)
+      end
+      return unless name
+
       "a visibility call at #{name.path}:#{name.line} may make it public"
     end
 
@@ -1554,7 +1562,10 @@ module Sigfactory
         # A super in an initialize is no such call: the class above gets
         # its values from it, and `through_super` reads it.
         note.("initialize", "again") if node.name == :initialize
-        publishes(node).each { note.(_1, "published") }
+        # Straight in the body of a class or a module, the call publishes for
+        # the objects of that one and of the ones below it.
+        here = own && !blocked && frame.sure && frame.name.nil? && %w[class module].include?(frame.kind)
+        publishes(node).each { note.(_1, here ? "published here" : "published") }
         note.("new", "builds") if (node.receiver.nil? ? !ACTION_TAKERS.include?(node.name.to_s) : HANDS_ON.include?(node.name.to_s)) && node.arguments&.arguments&.any? { _1.is_a?(Prism::StringNode) && _1.unescaped == "new" && !frame.data.key?(_1) }
         run_words(node).each { note.(_1, "run") }
         page_words(node).each { note.(_1, "run") }
