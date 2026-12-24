@@ -1,0 +1,100 @@
+# Generated from lib/sigfactory/refusals/open_splats.rb with RBS::Inline
+
+module Sigfactory
+  # The refusals of a call that hands on a list or a hash of a size its text
+  # does not show:
+  #
+  #     def path_of(order, *options) = title_path(order, *options)
+  #     entries.map { |attributes| new(**attributes) }
+  #
+  # The checker refuses the first where `title_path` takes one argument, as if
+  # the list held something, and the second where `new` requires a keyword, as
+  # if the hash held none. Whether the call raises depends on what they hold,
+  # which nothing says here.
+  #
+  # `def self.call(...) = new(...)` is one more: it hands on what its callers
+  # give, and where no signature of the app says what that is, the checker sees
+  # any number of arguments and refuses each method that takes a fixed one.
+  #
+  # Where the text shows it, the finding stays: a list written out, also in a
+  # local with one write, and a hash whose keys leave out a required one. So
+  # does each argument in front of the list that the method does not take.
+  #
+  # It is pure: a text, a diagnostic, and whether the app's signatures declare
+  # a method in. It knows Prism and nothing of
+  # Steep or files.
+  class OpenSplats
+    REFUSED: Array[String]
+
+    FORWARDED: String
+
+    REQUIRED: Regexp
+
+    @signed: ^(String, Symbol, String) -> bool
+
+    @trees: Hash[String, Prism::Node]
+
+    @text: ^(String) -> String?
+
+    # signed says whether a signature of the app declares the method of a
+    # class, by its kind and name.
+    # @rbs signed: ^(String, Symbol, String) -> bool
+    # @rbs &text: (String) -> String?
+    # : (^(String, Symbol, String) -> bool) { (String) -> String? } -> void
+    def initialize: (^(String, Symbol, String) -> bool) { (String) -> String? } -> void
+
+    # Whether the refusal stands only on what such a list or hash holds.
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> bool
+    def unknown?: (Diagnostic) -> bool
+
+    private
+
+    # Whether the place is in a def that takes `...` and that no signature of
+    # the app declares.
+    # @rbs node: Prism::Node
+    # @rbs diagnostic: Diagnostic
+    # @rbs nesting: Array[String]
+    # : (Prism::Node, Diagnostic, Array[String]) -> bool
+    def forwarded?: (Prism::Node, Diagnostic, Array[String]) -> bool
+
+    # Whether a hash that the call takes apart may hold each keyword that the
+    # call does not spell.
+    # @rbs program: Prism::Node
+    # @rbs diagnostic: Diagnostic
+    # : (Prism::Node, Diagnostic) -> bool
+    def keywords?: (Prism::Node, Diagnostic) -> bool
+
+    # @rbs hash: Prism::Node?
+    # : (Prism::Node?) -> Array[String]
+    def keys: (Prism::Node?) -> Array[String]
+
+    # The value itself, or what the one write of the local gives it. A list or
+    # a hash that takes another one apart shows nothing.
+    # @rbs value: Prism::Node?
+    # @rbs program: Prism::Node
+    # : (Prism::Node?, Prism::Node) -> Prism::Node?
+    def shown: (Prism::Node?, Prism::Node) -> Prism::Node?
+
+    # Whether the node may give the local a value or change the one it has.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> bool
+    def named?: (Prism::Node, Symbol) -> bool
+
+    # @rbs inner: Prism::Node
+    # @rbs outer: Prism::Node
+    # : (Prism::Node, Prism::Node) -> bool
+    def within?: (Prism::Node, Prism::Node) -> bool
+
+    # @rbs place: Prism::Location?
+    # @rbs diagnostic: Diagnostic
+    # : (Prism::Location?, Diagnostic) -> bool
+    def at?: (Prism::Location?, Diagnostic) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs &block: (Prism::Node) -> void
+    # : (Prism::Node) { (Prism::Node) -> void } -> void
+    def each: (Prism::Node) { (Prism::Node) -> void } -> void
+  end
+end

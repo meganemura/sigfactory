@@ -1,0 +1,91 @@
+# Generated from lib/sigfactory/refusals/given_paths.rb with RBS::Inline
+
+module Sigfactory
+  # The refusals of a Pathname that Ruby takes:
+  #
+  #     Rails.root.glob("spec/support/**/*.rb").each { |file| require file }
+  #
+  # Ruby asks the path of what it is given (`to_path`), and the signatures of
+  # some of its methods name a String alone. Rails answers its paths as
+  # Pathnames, so the line above is in the test helper of many applications.
+  #
+  # A refusal goes only where the call reaches one of the methods below and
+  # the Pathname is the argument that was seen to work, on Ruby 3.4 and 4.0.
+  # The rest stays: `system(path)` raises, while `system("ls", chdir: path)`
+  # does not. A method of the application under the same name is another
+  # method, so its refusals stay as well.
+  #
+  # The checker names no method for a call it refused. So `written` gives the
+  # text with `.to_s` behind each such argument, and the calls the checker
+  # finds in that text say which method each one reaches.
+  #
+  # It is pure: a text, the diagnostics, and the calls the checker found in.
+  # It knows Prism and nothing of Steep or files.
+  class GivenPaths
+    REFUSED: Regexp
+
+    # The place of the argument that may be a Pathname, by method: how many
+    # stand in front of it, or its keyword. A module function goes by either
+    # sign.
+    TAKEN: Hash[String, Integer | Symbol]
+
+    # A refused argument: the diagnostic, the call it is handed to, its place
+    # there, and the node itself.
+    class Given < Data
+      attr_reader row(): Diagnostic
+
+      attr_reader call(): Prism::CallNode
+
+      attr_reader place(): Integer | Symbol
+
+      attr_reader node(): Prism::Node
+
+      def self.new: (Diagnostic row, Prism::CallNode call, Integer | Symbol place, Prism::Node node) -> instance
+                  | (row: Diagnostic, call: Prism::CallNode, place: Integer | Symbol, node: Prism::Node) -> instance
+
+      def self.members: () -> [ :row, :call, :place, :node ]
+
+      def members: () -> [ :row, :call, :place, :node ]
+    end
+
+    @text: String
+
+    @given: Array[Given]
+
+    # Whether the checker refused a Pathname as an argument.
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> bool
+    def self.may?: (Diagnostic) -> bool
+
+    # The text of a file, and what the checker refused in it.
+    # @rbs text: String
+    # @rbs refused: Array[Diagnostic]
+    # : (String, Array[Diagnostic]) -> void
+    def initialize: (String, Array[Diagnostic]) -> void
+
+    # The text the checker is to read, or nil where no such argument stands
+    # at a place that may take a path.
+    # : () -> String?
+    def written: () -> String?
+
+    # The refusals of a path that Ruby takes, by the calls of the written
+    # text.
+    # @rbs calls: Array[Parameters::Call]
+    # : (Array[Parameters::Call]) -> Array[Diagnostic]
+    def gone: (Array[Parameters::Call]) -> Array[Diagnostic]
+
+    private
+
+    # Each refused argument that stands where some method may take a path.
+    # @rbs tree: Prism::Node
+    # @rbs refused: Array[Diagnostic]
+    # : (Prism::Node, Array[Diagnostic]) -> Array[Given]
+    def given: (Prism::Node, Array[Diagnostic]) -> Array[Given]
+
+    # The arguments of a call by their place. What stands behind a splat has
+    # none that the text settles, and `chdir:` alone has no text to write to.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Hash[Integer | Symbol, Prism::Node]
+    def placed: (Prism::CallNode) -> Hash[Integer | Symbol, Prism::Node]
+  end
+end
