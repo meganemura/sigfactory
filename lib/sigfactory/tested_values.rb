@@ -5,6 +5,7 @@ require "prism"
 require_relative "conditions"
 require_relative "diagnosis"
 require_relative "parameters"
+require_relative "filled_texts"
 require_relative "filtered_lists"
 require_relative "results"
 require_relative "test_nils"
@@ -82,6 +83,11 @@ module Sigfactory
 
     KEYS = %i[key? has_key? include? member?].freeze #: Array[Symbol]
     PLAIN = [Prism::SymbolNode, Prism::StringNode, Prism::IntegerNode, Prism::RegularExpressionNode, Prism::TrueNode, Prism::FalseNode, Prism::NilNode].freeze #: Array[Class]
+
+    # What gives its block each element of a list, ahead of all else.
+    EACH = %i[
+      all? any? collect count detect each each_with_index each_with_object filter filter_map find flat_map group_by map max_by min_by none? partition reject select sort_by sum to_h uniq
+    ].freeze #: Array[Symbol]
 
     # The nodes whose body may run again after its end.
     AGAIN = [Prism::WhileNode, Prism::UntilNode, Prism::ForNode].freeze #: Array[Class]
@@ -171,7 +177,30 @@ module Sigfactory
     # @rbs file: String
     #: (Array[Prism::Node], Prism::CallNode, String) -> bool
     def settled?(path, value, file)
-      Conditions.holding(path).any? { |held| !held.outside && settles?(held, value, file) && !between(path, held.test, value).any? { changes?(_1, value, file) } } || found?(path, value, file) || chosen?(path, value, file)
+      Conditions.holding(path).any? { |held| !held.outside && settles?(held, value, file) && !between(path, held.test, value).any? { changes?(_1, value, file) } } || found?(path, value, file) || chosen?(path, value, file) || drawn?(path, value, file)
+    end
+
+    # Whether the value is a slice of what a block is given, from a list whose
+    # texts are all long enough: `line.split.map { |word| word[0].upcase }`.
+    # @rbs path: Array[Prism::Node]
+    # @rbs value: Prism::CallNode
+    # @rbs file: String
+    #: (Array[Prism::Node], Prism::CallNode, String) -> bool
+    def drawn?(path, value, file)
+      read = value.receiver
+      return false unless TestedSlices.slice?(value) && (need = TestedSlices.needs(value))
+
+      at = path.rindex { _1.is_a?(Prism::BlockNode) } or return false
+      call = path[at - 1] if at.positive?
+      block = path[at]
+      return false unless call.is_a?(Prism::CallNode) && block.is_a?(Prism::BlockNode) && EACH.include?(call.name) && FilledTexts.given?(block, read) && (list = call.receiver)
+
+      least = FilledTexts.least(list) or return false
+      ours = [call, *FilledTexts.chain(list)].all? do |node|
+        names = reached(node, file)
+        names.any? && names.all? { _1.match?(/\A::(?:Array|Enumerable|String|Kernel)#/) } && %w[Array Enumerable String].none? { @defines.call(node.name.to_s, _1) }
+      end
+      least >= need && ours && reached(value, file).all? { _1.start_with?("::String#") } && between(path, list, value).none? { changes?(_1, value, file) }
     end
 
     # Whether the value is a slice in the branch of a `case` that asks for
@@ -438,7 +467,7 @@ module Sigfactory
     #: (Prism::Node?, String) -> bool
     def steady?(node, path)
       case node
-      when Prism::LocalVariableReadNode, Prism::ConstantReadNode, Prism::ConstantPathNode, Prism::InstanceVariableReadNode, Prism::SelfNode then true
+      when Prism::LocalVariableReadNode, Prism::ItLocalVariableReadNode, Prism::ConstantReadNode, Prism::ConstantPathNode, Prism::InstanceVariableReadNode, Prism::SelfNode then true
       when Prism::CallNode
         given = node.arguments&.arguments || [] #: Array[Prism::Node]
         return false unless node.block.nil? && given.all? { plain?(_1) } && (node.receiver.nil? || steady?(node.receiver, path))

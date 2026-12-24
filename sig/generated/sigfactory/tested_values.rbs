@@ -76,6 +76,9 @@ module Sigfactory
 
     PLAIN: Array[Class]
 
+    # What gives its block each element of a list, ahead of all else.
+    EACH: Array[Symbol]
+
     # The nodes whose body may run again after its end.
     AGAIN: Array[Class]
 
@@ -135,6 +138,14 @@ module Sigfactory
     # @rbs file: String
     # : (Array[Prism::Node], Prism::CallNode, String) -> bool
     def settled?: (Array[Prism::Node], Prism::CallNode, String) -> bool
+
+    # Whether the value is a slice of what a block is given, from a list whose
+    # texts are all long enough: `line.split.map { |word| word[0].upcase }`.
+    # @rbs path: Array[Prism::Node]
+    # @rbs value: Prism::CallNode
+    # @rbs file: String
+    # : (Array[Prism::Node], Prism::CallNode, String) -> bool
+    def drawn?: (Array[Prism::Node], Prism::CallNode, String) -> bool
 
     # Whether the value is a slice in the branch of a `case` that asks for
     # another slice of the same text.

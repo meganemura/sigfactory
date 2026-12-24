@@ -449,6 +449,92 @@ class TestedSlicesTest < Minitest::Test
         words.partition { |w| w.size > 2 }.first.size
         words.uniq.pop.upcase if words.any?
       end
+
+      def drawn_a(text) = "#{text}".split.map { |w| w[0].upcase + w[1..].downcase }.join
+      def drawn_b(text) = "#{text}".split.map { _1[0].upcase + _1[1..].downcase }.join
+      def drawn_c(text) = "#{text}".split.map { it[0].upcase + it[1..].downcase }.join
+      def drawn_d(text) = "#{text}".split(",").map { |w| w[0].upcase }.join # wrong
+      def drawn_e(text) = "#{text}".split(",").reject(&:empty?).sort.each_with_index { |w, i| puts w[0].upcase }
+      def drawn_f(text) = "#{text}".split.map { |w| w[2..].upcase }.join # wrong
+      def drawn_g(text) = "#{text}".split(" ").map { |w| w.clear; w[0].upcase }.join # wrong
+      def drawn_h(text) = "#{text}".split.map { |w| w = "#{w}a".strip; w[0].upcase }.join # wrong
+      def drawn_i(text) = "#{text}".split(" ", 2).map { |w| w[0].upcase }.join # wrong
+      def drawn_j(text) = %w[red blue].map { |w| w[0].upcase + w[3..].upcase + w[-1].upcase }
+      def drawn_k(text) = %w[red blue].map { |w| w[4..].upcase } # wrong
+      def drawn_l(text) = "#{text}".split.map(&:strip).map { |w| w[0].upcase } # wrong
+      def drawn_m(text) = "#{text}".split.each_with_object([]) { |w, all| all << w[0].upcase }
+      def drawn_n(text) = "#{text}".split.each_with_object("a".dup) { |w, all| all[0].upcase } # wrong
+      def drawn_o(text) = "#{text}".split.map { |w| w[0].upcsae } # wrong
+      def drawn_p(text) = "#{text}".split.map { |w| [1].map { |w| w[0].upcase } } # wrong
+      def drawn_q(text) = "#{text}".split.sum { |w| File.basename(w[1..]).size }
+      def drawn_r(text)
+        "#{text}".split.each do |w|
+          next if w.size < 3
+          puts w[2].upcase
+        end
+      end
+
+      def found_a(text)
+        found = "#{text}".match(/(\d+)-(\d+)/)
+        return unless found
+        a, b = found.captures
+        a.upcase + b.upcase
+      end
+
+      def found_b(text)
+        found = /(?<year>\d+)-(?<month>\d+)/.match("#{text}") or return
+        year, month = found.captures
+        year.upcase + month.upcase + found[:year].upcase
+      end
+
+      def found_c(text)
+        found = "#{text}".match(/(\d+)-(\d+)?/)
+        return unless found
+        a, b = found.captures
+        b.upcase # wrong
+      end
+
+      def found_d(text)
+        found = "#{text}".match(/(\d+)-(\d+)/)
+        a, b = found.captures # wrong
+      end
+
+      def found_e(text)
+        if (found = "#{text}".match(/(\d+)-(\d+)/))
+          _, a, b = found.to_a
+          a.upcase + b.upcase + found.captures.map(&:to_i).sum.to_s + found.captures.last.upcase
+        end
+      end
+
+      def found_f(text)
+        if (found = "#{text}".match(/(\d+)-(\d+)/))
+          a, b, c = found.captures
+          a.upcase
+          c.upcase # wrong
+        end
+      end
+
+      def found_g(text)
+        if (found = "#{text}".match(/(\d+)-(\d+)/))
+          found.captures.frist # wrong
+        end
+      end
+
+      def found_h(text)
+        if (found = "#{text}".match(/(\d+)-(\d+)/))
+          found.captures.each { |a| a.upcase }
+          found.captures.map { |a| a.upcsae } # wrong
+        end
+      end
+
+      def found_i(text)
+        if (found = "#{text}".match(/(\d+)-(\d+)/))
+          a, b = found.captures.map(&:to_i)
+          a.succ + b.succ
+          x, y = found.captures.map(&:strip)
+          x.upcase + y.upcase
+        end
+      end
     end
   RUBY
 
@@ -487,6 +573,15 @@ class TestedSlicesTest < Minitest::Test
       refute there?(test, "a[0]"), test
     end
     ["a.size > n", "a.size < 9", "a.size.even?", "a.any? { _1 }", "a&.size", "a.start_with?(b)", "a.start_with?", "a", "a == b", "a.bytesize > 9"].each { refute there?(_1, "a[1..]"), _1 }
+  end
+
+  def test_how_long_the_texts_of_a_list_are
+    { "line.split" => 1, 'line.split(" ")' => 1, "line.chars.uniq" => 1, "line.lines.sort_by(&:size).first(3)" => 1, 'line.split(",").reject(&:empty?)' => 1, 'line.split(",").select(&:present?).reverse' => 1, 'rows.reject(&:blank?).compact' => 1,
+      "%w[red blue]" => 3, '["red", color]' => 0, 'line.split(",")' => nil, 'line.split(" ", 2)' => nil, "line.split.map(&:strip)" => nil, "line.split { _1 }" => nil, 'line.split(",").reject(&:nil?)' => nil, "rows.select(&:empty?)" => nil, "rows" => nil,
+      "line&.split" => nil, "line.lines(chomp: true)" => nil }.each do |list, least|
+      found = Sigfactory::FilledTexts.least(Prism.parse(list).value.statements.body.first)
+      least ? assert_equal(least, found, list) : assert_nil(found, list)
+    end
   end
 
   # An element may be a long text in a short list.
