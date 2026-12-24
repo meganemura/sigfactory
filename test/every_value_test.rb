@@ -39,6 +39,8 @@ class EveryValueTest < Minitest::Test
     "a string that takes a method away" => "Order.class_eval(\"undef to_s\")\n",
     "an undefined method by its name" => "class Order\n  undef_method :nil?\nend\n",
     "an undef" => "class Order\n  undef nil?\nend\n",
+    "a struct in the place of ENV" => "Object::ENV = OpenStruct.new(a: 1)\nENV[key] = 1\n",
+    "a struct that a stub puts in the place of ENV" => "stub_const(\"ENV\", OpenStruct.new(a: 1))\nENV[key] = 1\n",
     "a struct written by send" => "row = OpenStruct.new(a: 1)\nrow.send(:[]=, key, 1)\n",
     "a struct written by a list" => "row = OpenStruct.new(a: 1)\nrow.public_send(*list)\n",
     "a struct written by a method object" => "row = OpenStruct.new(a: 1)\nrow.method(:[]=).call(key, 1)\n",
@@ -76,6 +78,7 @@ class EveryValueTest < Minitest::Test
     "a string of code with a name written elsewhere" => "class Order\n  def self.make(name) = class_eval(\"def \#{name} = 3\")\n  make :size\nend\n",
     "a call by a name written elsewhere" => "def call(name, given) = Order.public_send(name, given)\ncall(:sum, 1)\n",
     "a struct with its names" => "OpenStruct.new(a: 1)\ncounts = Hash.new { |hash, key| hash[key] = 0 }\ncounts[key] = 1\n",
+    "a struct, and ENV by a name in hand" => "OpenStruct.new(a: 1)\nENV[key] ||= \"a\"\nENV[key] = \"b\"\n",
     "a factory" => "FactoryBot.define do\n  factory :order do\n    number { nil }\n    sequence(:name) { |n| n }\n    after(:create) { |order, held| order.save if held.nil? }\n    trait(:paid) { paid { true } }\n  end\nend\n"
   }.freeze
 

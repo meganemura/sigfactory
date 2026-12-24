@@ -293,5 +293,9 @@ class ReplacedCallsTest < Minitest::Test
 
       assert_equal [["a.rb", 2]], affected(source).first.keys, code
     end
+    ["`ls`", "%x(ls \#{n})"].each do |code|
+      assert_equal [["a.rb", 2]], affected("class Box\n  def go(n)\n    #{code}\n  end\n  def `(text) = 7\nend\n").first.keys, code
+      assert_empty affected("class Box\n  def go(n)\n    #{code}\n  end\nend\n").first, code
+    end
   end
 end

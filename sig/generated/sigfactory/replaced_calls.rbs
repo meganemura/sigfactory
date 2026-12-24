@@ -69,6 +69,10 @@ module Sigfactory
     # method_missing gives the answer.
     BY_NAME: Array[String]
 
+    # What a text in backticks calls on self. The checkers type the text
+    # itself and name no method, so a definition on any class counts.
+    COMMAND: String
+
     # The last names of the modules whose methods may run on an object that
     # no class of the texts and no fact shows to hold them, or nil for any
     # module: one that code run after the boot mixes in, and one that is

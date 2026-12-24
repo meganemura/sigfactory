@@ -67,6 +67,11 @@ module Sigfactory
     # : () -> Set[Symbol]
     def collections: () -> Set[Symbol]
 
+    # Whether every text leaves `ENV` as Ruby made it, by a write of the
+    # constant or by its name, as `stub_const("ENV", double)` spells it.
+    # : () -> bool
+    def ruby?: () -> bool
+
     # @rbs node: Prism::Node
     # : (Prism::Node) -> bool
     def collection?: (Prism::Node) -> bool
@@ -84,7 +89,8 @@ module Sigfactory
     def key?: (Prism::ArgumentsNode?) -> bool
 
     # Whether an object is a Hash or an Array for sure: a variable that is
-    # given nothing else, or the hash that the block of Hash.new is given.
+    # given nothing else, or the hash that the block of Hash.new is given. So
+    # is `ENV`, unless a text gives the name another object.
     # @rbs node: Prism::Node?
     # @rbs nodes: Array[Prism::Node]
     # : (Prism::Node?, Array[Prism::Node]) -> bool
