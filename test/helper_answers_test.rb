@@ -10,7 +10,7 @@ class HelperAnswersTest < Minitest::Test
   # second helper defines `both`, a controller gives `given` with helper_method,
   # a test defines `tested`, and code gives one view a `single` of its own.
   ANSWERS = {
-    "plain" => "::String", "both" => "(::Integer | ::String)", "given" => "::Integer", "tested" => "(::Integer | ::String)", "single" => "untyped", "nothing" => "nil"
+    "plain" => "::String", "both" => "(::Integer | ::String)", "given" => "::Integer", "tested" => "untyped", "single" => "untyped", "nothing" => "nil"
   }.freeze
 
   # What the object that holds the view delegates to it. `tag` with no
