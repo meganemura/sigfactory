@@ -20,7 +20,7 @@ class CoverageScriptTest < Minitest::Test
       failure = '{"measured":false,"failure":"specific failure"}'
       ['{"measured":true}', "{", failure].each do |evidence|
         env = { "PATH" => "#{dir}:#{ENV.fetch("PATH")}", "EVIDENCE" => evidence, "METHODS" => methods }
-        output, status = Open3.capture2e(env, "bash", "verification/metrics/coverage.sh", path)
+        output, status = Open3.capture2e(env, "bash", File.join(__dir__, "coverage.sh"), path)
         assert status.success?, output
         assert_equal "failed", JSON.parse(File.read(path)).fetch("status")
         report = JSON.parse(File.read(methods))
