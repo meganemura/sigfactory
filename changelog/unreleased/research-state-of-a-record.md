@@ -1,0 +1,3 @@
+- `new_record?`, `persisted?`, `destroyed?`, `previously_new_record?`, `previously_persisted?`, `readonly?`, and `marked_for_destruction?` of a record give `bool`. A file of the app that writes the variable behind one, makes a record with `allocate`, or gives a model its own `initialize` takes the type away.
+- `get?`, `post?`, `put?`, `patch?`, `delete?`, `head?`, `options?`, and `trace?` of a request give `bool`.
+- `presence` and `presence_in` give the value they are called on, or nil. `in?` gives `bool` for an Array, a Range, a Hash, a Set, or a String.

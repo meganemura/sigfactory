@@ -1596,7 +1596,7 @@ module Sigfactory
         # `def self.day` of the app takes no type from the day of a time.
         reached.group_by { !_1.first.to_s.include?(Signatures::SINGLETON) }.each do |instance, pairs|
           names = pairs.map { _1.last.to_s }.uniq
-          answered_ahead(texts, names, apart, inventory, late[in_sight], in_sight:, instance:, plain:).each { |name, place| found[name] ||= place }
+          answered_ahead(texts, names, apart, inventory, late[in_sight], in_sight:, instance:, plain:).each { |name, place| found[Signatures.call_key(member, name)] ||= place }
         end
       end
       found.merge!(replaced_readers(typed, resting, whole, facts, definitions, boot, mixed, alone)) unless typed.empty? && facts.forms.nil? && facts.graphql.nil? && !Signatures.rich_texts?(facts)
@@ -1605,6 +1605,11 @@ module Sigfactory
       found.merge!(ahead_of_routes(whole, facts), controller_tests(whole, facts))
       graphql_uses(every, uncompiled, facts, boot, mixed).each { |name, place| found[name] ||= place }
       ClosedWorld.defined_names(definitions, whole, typed.flat_map(&:kept_names).uniq).each { |name, place| found["def #{name}"] = place }
+      # What a record holds comes from its builder, or from data that a text
+      # loads into an object of any class.
+      if typed.any? { _1.kept_names.include?(RECORD_BUILDER) } && (place = filled_unnamed(every.merge(uncompiled)))
+        found["def #{RECORD_BUILDER}"] ||= place
+      end
       makers = typed.reject { _1.makes.empty? }
       sources = every.merge(uncompiled)
       # A line of a class's body that hands a method on by its name made it
@@ -1658,6 +1663,8 @@ module Sigfactory
       # neither inherits from the other, a library's class like the app's.
       related = hierarchy&.with(parents:)
       apart = ->(reader, writer) { parents.key?(reader) && parents.key?(writer) && !related.nil? && !Receivers.related?(related, reader, writer) }
+      # Whether a write on an object of owner can be read by a reader of name.
+      lands = ->(name, owner) { owner.nil? || hierarchy.nil? || readers.fetch(name).any? { !apart.(_1, owner) && Receivers.shared?(hierarchy, _1, owner) } } #: ^(String, String?) -> bool
       # A writer that only objects answer is not the method a call on a
       # class runs: `Current.request = request` writes no controller.
       on_objects = typed.reject { _1.owner.include?(Signatures::SINGLETON) }.flat_map(&:writers) -
@@ -1670,8 +1677,18 @@ module Sigfactory
         written.each do |name, owner|
           next if found.key?(name)
 
-          lands = owner.nil? || hierarchy.nil? || readers.fetch(name).any? { !apart.(_1, owner) && Receivers.shared?(hierarchy, _1, owner) }
-          found[name] = path if lands
+          found[name] = path if lands.(name, owner)
+        end
+        # An object that allocate makes holds none of its variables, so a
+        # reader gives nil there. A constant is each class of its name, or
+        # any class where a text gives the name a value itself.
+        Outline.allocated(text).each do |last|
+          own = last && hierarchy && sources.none? { |_, one| one.match?(/\b#{last}\s*(?:\|\|)?=(?![=~>])|[:"']#{last}\b/) }
+          owners = own && hierarchy ? hierarchy.parents.keys.select { _1 == last || _1.end_with?("::#{last}") } : [] #: Array[String?]
+          owners = [nil] if owners.empty?
+          readers.each_key do |name|
+            found[name] ||= "#{path}, which makes an object with allocate, where no variable is set" if owners.any? { lands.(name, _1) }
+          end
         end
         # In a test file, a call with no receiver outside every class body
         # runs on the test, so it does not reach a library writer of a
@@ -1682,6 +1699,25 @@ module Sigfactory
       end
       uncompiled.each { |path, text| Outline.template_calls(text, writers + readers.keys).each { found[_1] ||= path } }
       found
+    end
+
+    # The method that builds a record from data (contract record_states).
+    RECORD_BUILDER = "init_with" #: String
+
+    # The first place of the texts that may fill an object's variables with no
+    # text to name them (Loaders.unnamed).
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> String?
+    def filled_unnamed(texts)
+      spelled = texts.select { |_, text| text.match?(Loaders::MENTION) }
+      return if spelled.empty?
+
+      owned = texts.each_value.map { Loaders.owned(Prism.parse(_1).value) }.reduce(Set.new, :|) #: Set[String?]
+      spelled.sort.each do |path, text|
+        line = Loaders.unnamed(Prism.parse(text).value, owned)
+        return "#{path}:#{line}" if line
+      end
+      nil
     end
 
     # The variables of a view that code may write through the values a view
@@ -1931,8 +1967,8 @@ module Sigfactory
     # member's value (makes) is such a method too, which Ruby's Class
     # answers. A method that a typed one calls by name
     # (Contracts::Member#calls) is asked for the same way, for the typed one
-    # and keyed by "#" and its name, as answered_ahead keys it, and so is one
-    # of Ruby's own that it calls (#core), by that key. resting names the methods whose
+    # and keyed by both (Signatures.call_key), and so is one of Ruby's own
+    # that it calls (#core). resting names the methods whose
     # type takes it for granted that no code hides what it replaces: a
     # definition of a computed name that its text does not spell counts for
     # every other. alone names the classes of the texts with nothing between
@@ -1976,17 +2012,22 @@ module Sigfactory
       # Asked of every definition below, and an Array compares each by value.
       of_any_name = any.to_set.compare_by_identity
       found = {} #: Hash[String, String]
-      asked = typed.map { [_1.name, _1.owner, _1.method_name] } + typed.flat_map(&:makes).uniq.map { ["new", Contracts.factory(_1), "#{Contracts.factory(_1)}#new"] } #: Array[[String, String, String]]
+      asked = typed.map { [_1.name, _1.owner, _1.method_name, resting.include?(_1.method_name)] } #: Array[[String, String, String, bool]]
+      typed.flat_map(&:makes).uniq.each do |made|
+        key = "#{Contracts.factory(made)}#new"
+        asked << ["new", Contracts.factory(made), key, resting.include?(key)]
+      end
       # What a typed method calls on self is the body its type was read from,
       # so a definition of that name takes the type away as one of its own does.
       typed.each do |member|
+        in_sight = resting.include?(member.method_name)
         member.calls.each do |call|
           owner, _, name = call.partition("#")
-          asked << [name, owner, "##{name}"] << [name, owner, member.method_name]
+          asked << [name, owner, Signatures.call_key(member, name), in_sight] << [name, owner, member.method_name, in_sight]
         end
         member.core.each do |call|
           owner, _, name = call.partition("#")
-          asked << [name, owner, "##{name}"]
+          asked << [name, owner, Signatures.call_key(member, name), in_sight]
         end
       end
       # A form's reader stands on the bodies of Active Model between it and
@@ -1994,17 +2035,17 @@ module Sigfactory
       standing = @contracts.select { !facts.forms.nil? && _1.forwards.include?(Signatures::FORM_READER) }
       standing.flat_map(&:premises).map { _1.key.sub(/@\d+\z/, "") }.uniq.each do |body|
         owner, _, name = body.rpartition("#")
-        asked << [name, owner, Signatures::FORM_READER]
+        asked << [name, owner, Signatures::FORM_READER, false]
       end
       # A resolver's `resolve` stands on the bodies of graphql-ruby the same
       # way (Signatures::GRAPHQL).
       resolving = @contracts.select { !facts.graphql.nil? && _1.forwards.include?(Signatures::GRAPHQL) }
       resolving.flat_map(&:premises).map { _1.key.sub(/@\d+\z/, "") }.uniq.each do |body|
         owner, name = body.split(/[#.]/, 2)
-        asked << [name.to_s, "#{owner}#{Signatures::SINGLETON unless body.include?("#")}", Signatures::GRAPHQL]
+        asked << [name.to_s, "#{owner}#{Signatures::SINGLETON unless body.include?("#")}", Signatures::GRAPHQL, false]
       end
       # The content of a rich text comes from what its coder runs.
-      Signatures::CONTENT_LOADS.each { |name, owner| asked << [name, owner, Signatures::CONTENT_LOADER] } if Signatures.rich_texts?(facts)
+      Signatures::CONTENT_LOADS.each { |name, owner| asked << [name, owner, Signatures::CONTENT_LOADER, false] } if Signatures.rich_texts?(facts)
       made = facts.models.flat_map { |model| Signatures.made_classes(model.name) } + (facts.forms || []).map(&:name) +
         (facts.graphql&.family || []).flat_map { [_1, "#{_1}#{Signatures::SINGLETON}"] }
       above = alone.to_h { [_1, Set.new] } #: Hash[String, Set[String]]
@@ -2017,8 +2058,10 @@ module Sigfactory
 
         shown = giving.select { |definition| ClosedWorld.gives_in_sight?(definition, name) { spelled[definition.path] } }
 
-        rows.each do |_, owner, key|
-          place = (resting.include?(key) ? shown : giving).find { anywhere.include?(_1) || replaces?(_1, owner, chains, kinds, parents, boot: at_boot.(_1), ran: booted.include?(_1.path)) || (name == "new" && makes?(_1, owner, chains)) }
+        # Many members call one method of one class.
+        replacing = {} #: Hash[[String, bool], [Redefined::Definition?]]
+        rows.each do |_, owner, key, in_sight|
+          place = (replacing[[owner, in_sight]] ||= [(in_sight ? shown : giving).find { anywhere.include?(_1) || replaces?(_1, owner, chains, kinds, parents, boot: at_boot.(_1), ran: booted.include?(_1.path)) || (name == "new" && makes?(_1, owner, chains)) }]).first
           found[key] ||= "#{place.path}:#{place.line}" if place
         end
       end
@@ -2618,15 +2661,14 @@ module Sigfactory
     end
 
     # The methods whose type rests on the premise of a library's values, and
-    # those that every such type alone calls on self, as replaced_readers
-    # and answered_ahead key them. A method that a type off the premise
-    # needs too is not among them.
+    # the makers of what such types alone make. A method that a type off the
+    # premise needs too is not among them.
     # @rbs contracts: Array[Contracts::Contract]
     #: (Array[Contracts::Contract]) -> Set[String]
     def resting_members(contracts)
       on, off = contracts.partition { _1.assumed.include?(Contracts::LIBRARY_VALUES) }.map { |each| each.flat_map(&:typed) }
       keys = lambda do |members|
-        members.flat_map { [_1.method_name, *(_1.calls + _1.core).map { |call| "##{call.split("#", 2).last}" }, *_1.makes.map { |made| "#{Contracts.factory(made)}#new" }] }.to_set
+        members.flat_map { [_1.method_name, *_1.makes.map { |made| "#{Contracts.factory(made)}#new" }] }.to_set
       end
       keys.(on) - keys.(off)
     end
@@ -2636,8 +2678,7 @@ module Sigfactory
 
     # For each name a closed member stands on (Contracts::Member#closed)
     # that the checked code may answer ahead of the library after the boot
-    # (ClosedWorld.may_answer_ahead?), keyed by "#" and the name, so no
-    # variable or writer meets it, the place that may: the first mixin
+    # (ClosedWorld.may_answer_ahead?), the place that may: the first mixin
     # that may run late, or the first definition that may give the name a
     # body. The closed members are a controller's, so a definition whose
     # every owner is a class aside from them (Workspace#aside) answers no
@@ -2678,7 +2719,7 @@ module Sigfactory
       names.each do |name|
         given = definitions.find { |definition| in_sight ? ClosedWorld.gives_in_sight?(definition, name) { spelled[definition.path] } : ClosedWorld.may_define?(texts, name, definitions: [definition]) }
         place = late || ("#{given.path}:#{given.line}" if given)
-        found["##{name}"] = place if place
+        found[name] = place if place
       end
       found
     end

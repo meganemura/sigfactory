@@ -144,6 +144,38 @@ module Sigfactory
       (node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)) && YAMLS.include?(node.slice.delete_prefix("::"))
     end
 
+    # The first line of a tree where an object of a class of the app may come
+    # to hold variables that no text names: a load of data that builds any
+    # class, or an instance_variable_set of a computed name.
+    # @rbs tree: Prism::Node
+    # @rbs owned: Set[String?]
+    #: (Prism::Node, Set[String?]) -> Integer?
+    def self.unnamed(tree, owned)
+      loaders = new(owned)
+      nodes = [tree] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        return node.location.start_line if loaders.builds?(node) || computed?(node)
+      end
+      nil
+    end
+
+    SETTER = "instance_variable_set" #: String
+
+    # A text with none of these words fills no object so.
+    MENTION = Regexp.union([SETTER, *REVIVERS, *YAMLS, *WORDS.map(&:to_s)]) #: Regexp
+
+    # A name that the text spells is read where it stands, and the setter as
+    # a value may be sent with any name.
+    #: (Prism::Node) -> bool
+    def self.computed?(node)
+      return node.unescaped == SETTER if node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
+      return false unless node.is_a?(Prism::CallNode) && node.name.to_s == SETTER
+
+      name = node.arguments&.arguments&.first
+      !(name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode))
+    end
+
     # Whether the call writes data with Marshal, which builds no object. The
     # load that reads the data is another call.
     #: (Prism::CallNode) -> bool
