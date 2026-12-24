@@ -157,6 +157,8 @@ module Sigfactory
     # @rbs @spelled: Set[String]?
     # @rbs @listed: bool -- whether some text asks a class or an object for the names of its methods, or is told each one
     # @rbs @texts: Hash[String, String]
+    # @rbs @pages: Hash[String, String]
+    # @rbs @open_calls: Array[[String, Prism::Node?, String]]?
     # @rbs @holds: ^(String, String) -> bool
     # @rbs @types: Hash[[String, Integer, String], Array[String]]
     # @rbs @shapes: Hash[[String, Integer], Range[Integer]]
@@ -191,6 +193,7 @@ module Sigfactory
     #: (Hash[String, String], Hash[String, String], Array[String], ^(String, String) -> bool, ?Hash[[String, Integer, String], Array[String]], ?definitions: Array[Redefined::Definition], ?relations: Set[String], ?code: Array[String], ?owned: (^(String) -> String?)?, ?mixed: ^(String, String) -> bool) -> void
     def initialize(texts, pages, words, holds, types = {}, definitions: Redefined.definitions(texts), relations: Set.new, code: words, owned: nil, mixed: ->(_, _) { true })
       @texts = texts
+      @pages = pages
       @holds = holds
       @types = types
       @shapes = {}
@@ -259,7 +262,59 @@ module Sigfactory
       end
     end
 
+    # The places that may call a method on a controller, but for Rails' own
+    # dispatch, or nil where the texts do not show them all: a controller is
+    # handed on, or a name that the text computes may be called on one. A
+    # symbol that no call takes for a method is no place, and neither is one
+    # that a callback macro takes.
+    # @rbs method: Asked
+    # @rbs related: ^(String?, String) -> bool
+    #: (Asked, ^(String?, String) -> bool) -> Array[Place]?
+    def callers(method, related)
+      return nil if @forwards || @reach.leaks.any? { reaches?(_1, method.owner, related) }
+      return nil if open_calls.any? { |path, receiver, on| !(receiver && @reach.apart?(path, receiver)) && reaches?(on, method.owner, related) }
+
+      places(method, related).reject { |place| place.how == "symbol" || (place.how == "dropped" && place.line.nil?) }
+    end
+
     private
+
+    # The calls that run a method or a text that is not spelled there, each
+    # with its receiver, where it has one, and the class that self or the
+    # receiver is of.
+    #: () -> Array[[String, Prism::Node?, String]]
+    def open_calls
+      @open_calls ||= (@texts.to_a + @pages.to_a).flat_map do |path, text|
+        found = [] #: Array[[String, Prism::Node?, String]]
+        queue = [[Prism.parse(text).value, nil]] #: Array[[Prism::Node, String?]]
+        while (pair = queue.pop)
+          node, owner = pair
+          owner = inside(node, owner) if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
+          node.compact_child_nodes.each { queue << [_1, owner] }
+          next unless node.is_a?(Prism::CallNode) && open?(node)
+
+          receiver = node.receiver
+          # A bare `new` makes one of the class around it.
+          own = receiver.nil? || receiver.is_a?(Prism::SelfNode) || (receiver.is_a?(Prism::CallNode) && receiver.name == :new && receiver.receiver.nil?) #: bool
+          # A template's self is its view.
+          next if own && @pages.key?(path)
+
+          found << [path, own ? nil : receiver, own ? owner || ANY : ANY]
+        end
+        found
+      end
+    end
+
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def open?(node)
+      name = node.name.to_s
+      first = node.arguments&.arguments&.first
+      return !first.nil? && !first.is_a?(Prism::SymbolNode) && !first.is_a?(Prism::StringNode) if SENDS.include?(name)
+      return false unless EVALS.include?(name) || MOVES.include?(name)
+
+      node.block.is_a?(Prism::BlockArgumentNode) || (EVALS.include?(name) && !first.nil? && !first.is_a?(Prism::StringNode))
+    end
 
     # Whether every place but those at the end of a def drops the value.
     # @rbs method: Asked

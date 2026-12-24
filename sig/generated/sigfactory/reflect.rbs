@@ -1580,8 +1580,10 @@ module Sigfactory
     # : (Array[String], Array[String]) -> Hash[String, Array[Array[String?]?]]
     def self.library_calls: (Array[String], Array[String]) -> Hash[String, Array[Array[String?]?]]
 
-    # The public methods of the app's own that take an argument, each as its
-    # name and what it takes.
+    # The methods of the app's own that take an argument and that code outside
+    # the app may run, each as its name and what it takes: the public ones, and
+    # a class's own private ones, since a library's module that goes into the
+    # class, or its block of `included`, calls them on self.
     # @rbs namespaces: Array[Hash[Symbol, untyped]]
     # : (Array[Hash[Symbol, untyped]]) -> Array[[String, Array[[String, String?]]]]
     def self.taking: (Array[Hash[Symbol, untyped]]) -> Array[[ String, Array[[ String, String? ]] ]]
@@ -2683,8 +2685,9 @@ module Sigfactory
       LITERAL_METHODS: Hash[Class, Array[Symbol]]
 
       # The constants the app's files set in the classes and modules read,
-      # by path, with the class of the value, where it is one of PLAIN with
-      # no method of its own. One is left out where a read that can find it
+      # by path, with the class of the value, where it has no method of its
+      # own and is one of PLAIN, a Duration, or of a class that Ruby's own
+      # `new` makes. One is left out where a read that can find it
       # can find a constant of the name from outside the app's files too: a
       # read before the app's assignment runs, or after a later mixin, could
       # give that one. So is a name that holds a value of another class in
@@ -2692,6 +2695,18 @@ module Sigfactory
       # read, or one around it, answers const_missing itself.
       # : () -> Hash[String, String]
       def held_constants: () -> Hash[String, String]
+
+      # Whether each object of the class that a call of `new` gives is one of
+      # that very class: `new` is Ruby's own. A text has a `new` of its own, also
+      # Ruby's, and one marked as safe is made by its class too.
+      #
+      # A class with a `coerce` or a `method_missing` of its own is left out:
+      # its object stands in for another, as a Duration does for its number in
+      # `Time.now - 5.minutes`, and signatures have no word for that. Only the
+      # sums of a Duration are known (DurationSums), so it is asked by name.
+      # @rbs kind: untyped
+      # : (untyped) -> bool
+      def made_plainly?: (untyped) -> bool
 
       # For each of the held constants whose name a module outside the app's
       # files holds too, by path, the last names of the modules that bring
@@ -2990,10 +3005,12 @@ module Sigfactory
       # The constants of the module with their values, sorted by name,
       # leaving out each one that cannot load: a gem's autoload under a
       # namespace the app opens can require a library the bundle does not
-      # hold, and such a constant is the gem's, not the app's.
+      # hold, and such a constant is the gem's, not the app's. hidden are the
+      # names of private constants to ask it for as well.
       # @rbs mod: untyped
-      # : (untyped) -> Array[[Symbol, untyped]]
-      def loadable: (untyped) -> Array[[ Symbol, untyped ]]
+      # @rbs hidden: Array[Symbol]
+      # : (untyped, ?Array[Symbol]) -> Array[[Symbol, untyped]]
+      def loadable: (untyped, ?Array[Symbol]) -> Array[[ Symbol, untyped ]]
 
       # The value when it is a class or module whose name is the path: not an
       # alias of one named elsewhere. A constant can hold any object, one

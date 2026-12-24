@@ -579,7 +579,9 @@ class RedefinedTest < Minitest::Test
     text = "class Box\n  def self.x = 1\nend\nmodule Kit\n  def x = 2\nend\nmodule M\n  extend ActiveSupport::Concern\n  class_methods do\n    def y = 2\n  end\nend\nBox.prepend(M)\n"
     assert_empty whole { places(text) }
     ["M::ClassMethods.include(Kit)", "def go = ::M::ClassMethods.include(::Kit)", "M::ClassMethods.prepend(Lib)", "module M\n  ClassMethods.include(Kit)\nend"].each do |code|
-      assert_equal [[PATH, 2]], whole { places("#{text}#{code}\n") }.keys, code
+      # A module that no text defines may put any name ahead of the block's def.
+      expected = code.include?("prepend(Lib)") ? [[PATH, 2], [PATH, 10]] : [[PATH, 2]]
+      assert_equal expected, whole { places("#{text}#{code}\n") }.keys, code
     end
   end
 

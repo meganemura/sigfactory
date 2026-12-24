@@ -451,8 +451,9 @@ module Sigfactory
     # const_set of a name that the text does not spell may give each.
     # @rbs texts: Array[String]
     # @rbs names: Array[String]
-    # : (Array[String], Array[String]) -> Array[String]
-    def self.constants_given: (Array[String], Array[String]) -> Array[String]
+    # @rbs beside: bool -- whether a word counts only in a text that holds const_set
+    # : (Array[String], Array[String], ?beside: bool) -> Array[String]
+    def self.constants_given: (Array[String], Array[String], ?beside: bool) -> Array[String]
 
     # Whether a text may give classes a `delegate` of the app's own: it
     # defines one, or it spells the name where a call may write it. The name
@@ -495,7 +496,9 @@ module Sigfactory
     # The calls of RSpec's matcher `include` in a spec: the ones with no
     # receiver that stand for a value, as in `expect(names).to include("a")`
     # or `include(1).and include(2)`. As a statement, in a class's body or in
-    # `Class.new { }`, it mixes in, and a spec may open a class of the app.
+    # `Class.new { }`, it mixes in, and a spec may open a class of the app. A
+    # class answers `include` itself, so in its body the value is what the
+    # class gives after it took the module in.
     # @rbs path: String
     # @rbs root: Prism::Node
     # : (String, Prism::Node) -> Set[Prism::Node]

@@ -1708,7 +1708,8 @@ module Sigfactory
     end
 
     # The diagnostics without the refusals of a nil that a test cannot read,
-    # since its class's `setup` writes the variable first (SetUp). The checker
+    # since its class's `setup` or the test itself writes the variable first
+    # (SetUp). The checker
     # reads the files that may hold one again, with a local that has no nil in
     # place of each such read.
     # @rbs project: Project
@@ -1731,7 +1732,8 @@ module Sigfactory
         typed.include?([owner, name]) && rows.any? && rows.all? { holds_value?(_1.type) } && above.intersect?(SetUp::CASES) &&
           code.values.sum { |text| text.scan(/\b#{Regexp.escape(owner.split("::").last.to_s)}\b/).size } == 1 && !written_above?(code, above - [owner], name)
       end #: ^(String, String) -> bool
-      read = files.transform_values { SetUp.new(_1, known) }
+      blocks = code.none? { |path, text| TestHelperSelf.test?(path) && text.include?(":abort") }
+      read = files.transform_values { SetUp.new(_1, known, blocks:) }
       texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
       return checked if texts.empty?
 

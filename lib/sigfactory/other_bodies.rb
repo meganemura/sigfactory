@@ -164,6 +164,17 @@ module Sigfactory
     # @rbs mixed: Set[String]
     #: (Hash[String, Prism::Node], Set[String]) -> Set[String]?
     def self.held(trees, mixed)
+      inside = inside(trees)
+      found = mixed.to_a
+      found.each { |name| found.concat(inside.fetch(name, Set.new).to_a - found) }
+      found.include?(ANY) ? nil : found.to_set
+    end
+
+    # The last names of what the texts mix into each class or module, by its
+    # last name, with ANY for what no constant names.
+    # @rbs trees: Hash[String, Prism::Node]
+    #: (Hash[String, Prism::Node]) -> Hash[String, Set[String]]
+    def self.inside(trees)
       inside = {} #: Hash[String, Set[String]]
       trees.each_value do |tree|
         pending = [[tree, nil]] #: Array[[Prism::Node, String?]]
@@ -177,9 +188,7 @@ module Sigfactory
           node.compact_child_nodes.each { pending << [_1, name] }
         end
       end
-      found = mixed.to_a
-      found.each { |name| found.concat(inside.fetch(name, Set.new).to_a - found) }
-      found.include?(ANY) ? nil : found.to_set
+      inside
     end
 
     # @rbs node: Prism::Node?

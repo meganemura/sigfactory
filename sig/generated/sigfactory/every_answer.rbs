@@ -50,7 +50,8 @@ module Sigfactory
     # classes of what they are called on: a class below one may answer with
     # something else. "File." is the class itself. And the bodies of them that
     # a person read, which give true or false too, or for `send` what the
-    # method gives.
+    # method gives. RubyGems holds a copy of Resolv under Gem, which its own
+    # installer loads.
     LEANED: Hash[String, Array[String]]
 
     KNOWN: Array[String]
@@ -292,6 +293,12 @@ module Sigfactory
     # @rbs &give: (String, Later) -> void
     # : (Prism::CallNode, String, [String, Integer], Prism::ParseResult, bool) { (String, Later) -> void } -> void
     def made: (Prism::CallNode, String, [ String, Integer ], Prism::ParseResult, bool) { (String, Later) -> void } -> void
+
+    # The names that a loop over a list written in place hands to what makes a
+    # method, as `[:==, :<].each { |name| define_method(name) { ... } }`.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Array[String]
+    def listed: (Prism::CallNode) -> Array[String]
 
     # @rbs made: Prism::Node?
     # @rbs from: Prism::Node?

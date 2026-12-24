@@ -50,6 +50,7 @@ module Sigfactory
     # @rbs @confined: Hash[String, ConfinedCalls]
     # @rbs @stops: Set[Symbol]
     # @rbs @behind: Set[String]
+    # @rbs @inside: Hash[String, Set[String]]
     # @rbs @classes: Set[String]
     # @rbs @readers: Set[String]
 
@@ -63,6 +64,10 @@ module Sigfactory
     # of its own is on. A class below BasicObject has none of them, so its
     # method_missing gives the answer.
     BY_NAME = %w[is_a? kind_of? instance_of? nil? ! ===].freeze #: Array[String]
+
+    # What a text in backticks calls on self. The checkers type the text
+    # itself and name no method, so a definition on any class counts.
+    COMMAND = "`" #: String
 
     # The last names of the modules whose methods may run on an object that
     # no class of the texts and no fact shows to hold them, or nil for any
@@ -98,6 +103,7 @@ module Sigfactory
       @places = {} #: Hash[[Symbol, String], Array[Redefined::Definition]]
       @unwritten = [] #: Array[[String, Integer, String]]
       @passed = [] #: Array[[String, Integer, String]]
+      @inside = OtherBodies.inside(texts.transform_values { Prism.parse(_1).value })
       apart = made_classes(texts)
       @modules = {} #: Hash[String, Array[[Integer, Integer]]]
       @made, @definitions = Redefined.definitions(texts).partition { apart.include?([_1.path, _1.offset]) }
@@ -183,7 +189,7 @@ module Sigfactory
       written.concat(written.uniq.flat_map { |path, line, name, reached| asked(name, reached).map { [path, line, _1, reached] } })
       unwritten = (@unwritten + (@passed - kept.to_a)).map { |path, line, name| [path, line, name, UNNAMED] } #: Array[[String, Integer, String, Array[String]]]
       found = below.dup
-      (written.uniq + unwritten).each { |path, line, name, reached| (why = place(name, reached)) && found << [path, line, name, why] } unless @giving.empty? && @mixed.empty? && !@by_name
+      (written.uniq + unwritten).each { |path, line, name, reached| (why = place(name, reached)) && found << [path, line, name, why] } unless @giving.empty? && @mixed.empty? && !@by_name && named(:any, COMMAND, @definitions).empty?
       @made.empty? || written.uniq.each { |path, line, name, _| (made = held(path, line, name)) && found << [path, line, name, made] }
       listed = calls.group_by { |call| [call.path, call.line, call.name] } #: Hash[[String, Integer, String], Array[Parameters::Call]]
       confined, told = found.uniq.partition { |path, line, name, _| alone(path, line, name, listed) }
@@ -279,13 +285,21 @@ module Sigfactory
       holding(found, hierarchy)
     end
 
-    # The last names of modules, with those of the modules that they hold.
+    # The last names of modules, with those of the modules that they hold, or
+    # nil for any. A concern that includes a concern does not hold it: Active
+    # Support puts both into the class later. So the texts say it too.
     # @rbs found: Set[String]
     # @rbs hierarchy: Receivers::Hierarchy
-    #: (Set[String], Receivers::Hierarchy) -> Set[String]
+    #: (Set[String], Receivers::Hierarchy) -> Set[String]?
     def holding(found, hierarchy)
       names = found.to_a
-      names.each { |name| hierarchy.mixins.each { |host, held_there| names.concat(held_there.map { last(_1) } - names) if last(host) == name } }
+      names.each do |name|
+        written = @inside.fetch(name, []).to_a
+        return if written.include?(OtherBodies::ANY)
+
+        names.concat(written - names)
+        hierarchy.mixins.each { |host, held_there| names.concat(held_there.map { last(_1) } - names) if last(host) == name }
+      end
       names.to_set
     end
 
@@ -553,6 +567,7 @@ module Sigfactory
         when Prism::SplatNode then @unwritten << [path, line, "to_a"]
         when Prism::MultiWriteNode then @unwritten << [path, line, "to_ary"]
         when Prism::ForNode then @unwritten << [path, line, "each"]
+        when Prism::XStringNode, Prism::InterpolatedXStringNode then @unwritten << [path, line, COMMAND]
         when Prism::WhenNode, Prism::InNode, Prism::MatchRequiredNode, Prism::MatchPredicateNode, Prism::RescueNode
           @unwritten << [path, line, "==="]
         when Prism::BlockArgumentNode
@@ -573,7 +588,7 @@ module Sigfactory
     #: (String, Array[String]) -> String?
     def place(name, reached)
       owners = reached.map { _1[/\A(?:::)?((?:[A-Z]\w*::)*_?[A-Z]\w*)[#.]/, 1] }
-      found = named(:any, name, @definitions).first || (@bare && named(:any, "method_missing", @definitions).first) || nil if BY_NAME.include?(name)
+      found = named(:any, name, @definitions).first || (@bare && named(:any, "method_missing", @definitions).first) || nil if BY_NAME.include?(name) || name == COMMAND
       # An interface has no object of its own, and the ones the checker
       # names are mostly sigfactory's, so it is no library's.
       found ||= named(:library, name, @giving).first if owners.any? { |owner| owner.nil? || @library.(owner) }

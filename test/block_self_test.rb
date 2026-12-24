@@ -139,4 +139,41 @@ class BlockSelfTest < Minitest::Test
     refute lands?("Views::Orders", "Box", **known)
     assert lands?("Views::Orders", "Form", **known)
   end
+  def test_the_writes_of_blocks_that_run_on_the_test
+    writes = lambda do |body|
+      Sigfactory::BlockSelf.test_writes("class OrderTest < Base\n#{body}\nend\n").map { [_1.line, _1.call, _1.name] }
+    end
+    assert_equal [[2, 2, "setup"]], writes.("setup { @a = 1 }")
+    assert_equal [[3, 2, "setup"], [4, 2, "setup"]], writes.("setup do\n@a, b = 1, 2\n[1].each { @c ||= _1 }\nend")
+    assert_equal [[3, 2, "test"], [5, 4, "teardown"]], writes.("test \"a\" do\n@a = 1 end\nteardown do\n@a = nil end")
+    # Each of these runs on another object, or may.
+    ["Order.setup { @a = 1 }", "build { @a = 1 }", "if odd?\nsetup { @a = 1 }\nend", "included do\nsetup { @a = 1 }\nend", "def go\nsetup { @a = 1 }\nend",
+     "setup(@a = 1) { }", "setup do\ndef go = @a = 1\nend", "setup(&block)", "class << self\nsetup { @a = 1 }\nend"].each { |body| assert_empty writes.(body), body }
+    assert_empty Sigfactory::BlockSelf.test_writes("setup { @a = 1 }\nmodule Shared\nsetup { @a = 1 }\nend\n")
+    # The checker gives a write by its line, and the block's others go with it.
+    assert_empty writes.("setup do\n@a = 1\n@b = 2 end; build { @c = 1 }")
+  end
+
+  def test_a_block_runs_on_the_test_where_each_call_reached_rails
+    call = Sigfactory::Parameters::Call.new(path: "a.rb", line: 2, name: "setup", kind: "typed", reached: ["::ActiveSupport::TestCase.setup"], receiver: nil, receiver_type: nil, arguments: [], keywords: {}, spread: nil)
+    assert Sigfactory::BlockSelf.on_test?([call, call])
+    [[], [call.with(kind: "untyped")], [call.with(reached: [])], [call, call.with(reached: ["::LoudTest.setup"])], [call.with(reached: [*call.reached, "::Object.setup"])]].each { refute Sigfactory::BlockSelf.on_test?(_1) }
+    sites = { "a.rb" => Sigfactory::BlockSelf.sites("class A\n  setup { @a = 1 }\nend\n") }
+    place = Set[["a.rb", 2, "setup"]]
+    assert_equal({ "a.rb" => Set[16] }, Sigfactory::BlockSelf.kept(sites, [call], Set.new, Set.new, tests: place))
+    assert_empty Sigfactory::BlockSelf.kept(sites, [call], Set.new, Set.new)
+    assert_empty Sigfactory::BlockSelf.kept(sites, [call], Set.new, Set[["a.rb", 2]], tests: place)
+  end
+
+  # What a text writes in the body of a library's class is on each class of
+  # the project below it.
+  def test_the_variables_that_the_texts_write_in_a_librarys_class
+    library = ->(name) { %w[ActiveSupport ActiveSupport::TestCase].include?(name) }
+    writes = ->(text) { Sigfactory::BlockSelf.library_writes({ "a.rb" => text }, library).keys }
+    one = [["::ActiveSupport::TestCase", "@one"]]
+
+    ["class ActiveSupport::TestCase\n  setup { @one = 1 }\nend", "class ::ActiveSupport::TestCase\n  def go = @one ||= 1\nend", "module ActiveSupport\n  class TestCase\n    setup { @one, two = 1, 2 }\n  end\nend",
+     "module Shop\n  class ActiveSupport::TestCase\n    setup { @one = 1 }\n  end\nend", "ActiveSupport::TestCase.class_eval { setup { @one = 1 } }", "module ActiveSupport\n  TestCase.class_exec(1) { @one += _1 }\nend"].each { |text| assert_equal one, writes.(text), text }
+    ["class Card\n  def go = @one = 1\nend", "class CardTest < ActiveSupport::TestCase\n  setup { @one = 1 }\nend", "module Shop\n  class ActiveSupport\n    def go = @one = 1\n  end\nend", "class ActiveSupport::TestCase\n  def go = @one\nend"].each { |text| assert_empty writes.(text), text }
+  end
 end

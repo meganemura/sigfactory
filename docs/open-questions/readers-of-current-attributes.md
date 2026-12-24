@@ -17,9 +17,12 @@ The goals ask for both: as few `untyped` places as possible, and no false findin
 
 ## What the code does now
 
-The readers are `untyped`, and so are the writers that Active Support generates (`lib/sigfactory/signatures.rb`).
-A trial that typed the readers from their writes was taken out again, because it had no way to say where the value is not nil.
-It also missed three ways to write: a file that the check does not read, such as a test, `Current.set` and `Current.with` with the value under a key, and a writer of the app's own that hands its argument to `super`.
+In the signature files the readers are `untyped`, and so are the writers that Active Support generates.
+
+While sigfactory infers types, a reader has the class of what the code writes, or nil (`lib/sigfactory/current_attributes.rb`).
+So `Current.user.books` has the type of `books`, and so does a method that returns it: the line raises where the user is nil, so what follows it holds without one.
+A value that is `Current.user` itself, such as `def viewer = Current.user`, stays `untyped`, and `sigfactory untyped` lists it.
+The reader has no type either where something may write the attribute that no call shows: a default, the attributes by a key, a value that the checker does not know, or code that takes the class or its one object for anything but reading and writing an attribute.
 
 ## Size
 

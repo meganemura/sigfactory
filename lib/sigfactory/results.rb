@@ -908,13 +908,17 @@ module Sigfactory
       !hierarchy.hosts.key?(writer) && !hierarchy.modules.include?(reader) && Receivers.ancestry(hierarchy.parents, reader).last
     end
 
-    # The modules the classes mix in, and the modules those mix in.
+    # The modules the classes mix in, those that a class of a library above
+    # them does because the project's code told it to, and the modules those
+    # mix in.
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs classes: Array[String]
     #: (Receivers::Hierarchy, Array[String]) -> Set[String]
     def self.mixed_modules(hierarchy, classes)
       found = Set.new #: Set[String]
       queue = classes.flat_map { hierarchy.mixins.fetch(_1, []) }
+      above = classes.flat_map { Receivers.lineage(hierarchy, _1).first }.uniq - classes
+      hierarchy.hosts.each { |name, hosts| queue << name if hosts.intersect?(above) && hierarchy.modules.include?(name) } unless above.empty?
       while (name = queue.pop)
         queue.concat(hierarchy.mixins.fetch(name, [])) if found.add?(name)
       end

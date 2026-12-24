@@ -11,8 +11,10 @@ module Sigfactory
   # with the iterators whose blocks stand around it. A lambda or a block that
   # the body of a class hands to a callback macro of Rails, as
   # `after_create -> { Ledger.note(self) }` does, runs on an object of the
-  # class too. In a module's def, in a def or a block that may run on another
-  # object, and elsewhere outside of a def, it says nothing.
+  # class too. In a module's def it is an object that has the module, unless
+  # a text may carry the def to another one (carried?). In a def or a block
+  # that may run on another object, and elsewhere outside of a def, it says
+  # nothing.
   #
   # An iterator's name alone does not show that the block keeps its self: a
   # builder that answers any name runs `xml.count { ... }` on itself. So the
@@ -39,6 +41,11 @@ module Sigfactory
     # methods that give them: code that names one may run a lambda itself.
     CALLBACK_LISTS: Regexp
 
+    # What gives a method of a module to an object or a class that does not
+    # have the module: Ruby binds a module's method to any object. A method
+    # object of a name that the text computes may be of any def.
+    CARRIERS: Regexp
+
     class Passed < Data
       attr_reader type(): String
 
@@ -59,6 +66,25 @@ module Sigfactory
     # @rbs macros: Hash[String, bool] -- the callback macros of Rails, each with whether it runs a lambda it is handed by place, and its block, on the object
     # : (Hash[String, String], Hash[[String, Integer], String], Array[String], ?classes: Set[String], ?macros: Hash[String, bool]) -> Hash[[String, Integer, String], Passed?]
     def self.of: (Hash[String, String], Hash[[ String, Integer ], String], Array[String], ?classes: Set[String], ?macros: Hash[String, bool]) -> Hash[[ String, Integer, String ], Passed?]
+
+    # The names that may be carried to an object without their module, nil
+    # for every name: those that a method object of the texts is made of.
+    # @rbs texts: Hash[String, String] -- every text of the app
+    # : (Hash[String, String]) -> Set[String]?
+    def self.carried: (Hash[String, String]) -> Set[String]?
+
+    # The names that the calls of a text make method objects of, nil where one
+    # may be of any name: a call with anything but one literal, a name of such a
+    # call handed to a send, or a method object of the call itself.
+    # @rbs text: String
+    # : (String) -> Array[String]?
+    def self.objects: (String) -> Array[String]?
+
+    # A text without its comments, where "the method of a line" is no call,
+    # and a template's Ruby without what it prints.
+    # @rbs text: String
+    # : (String) -> String
+    def self.code: (String) -> String
 
     # Whether Rails alone runs the lambdas that the app hands to a callback
     # macro.

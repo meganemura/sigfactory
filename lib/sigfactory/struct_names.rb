@@ -150,6 +150,23 @@ module Sigfactory
       plain - other
     end
 
+    # Whether every text leaves `ENV` as Ruby made it, by a write of the
+    # constant or by its name, as `stub_const("ENV", double)` spells it.
+    #: () -> bool
+    def ruby?
+      @trees.each_value.none? do |nodes|
+        nodes.any? do |node|
+          case node
+          when Prism::StringNode, Prism::SymbolNode then node.unescaped == "ENV"
+          when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantOperatorWriteNode,
+               Prism::ConstantTargetNode, Prism::ConstantPathTargetNode, Prism::ConstantPathNode, Prism::ClassNode, Prism::ModuleNode
+            node.name == :ENV
+          else false
+          end
+        end
+      end
+    end
+
     # @rbs node: Prism::Node
     #: (Prism::Node) -> bool
     def collection?(node)
@@ -191,13 +208,15 @@ module Sigfactory
     end
 
     # Whether an object is a Hash or an Array for sure: a variable that is
-    # given nothing else, or the hash that the block of Hash.new is given.
+    # given nothing else, or the hash that the block of Hash.new is given. So
+    # is `ENV`, unless a text gives the name another object.
     # @rbs node: Prism::Node?
     # @rbs nodes: Array[Prism::Node]
     #: (Prism::Node?, Array[Prism::Node]) -> bool
     def own?(node, nodes)
       case node
-      when Prism::InstanceVariableReadNode, Prism::ConstantReadNode then @names.include?(node.name)
+      when Prism::ConstantReadNode then @names.include?(node.name) || (node.name == :ENV && ruby?)
+      when Prism::InstanceVariableReadNode then @names.include?(node.name)
       when Prism::LocalVariableReadNode
         return true if @names.include?(node.name)
 

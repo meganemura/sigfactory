@@ -16,7 +16,8 @@ module Sigfactory
   # whose code sigfactory reads and never runs, where the parts that only a
   # booted Rails app answers are empty.
   # held_constants are the constants of the app's classes that hold a plain
-  # value, each with the value's class, where no read that finds it can find
+  # value, or an object that Ruby's own `new` made, each with the value's
+  # class, where no read that finds it can find
   # a library's constant of the name. beside_constants names, for each, the
   # modules that would bring one with a later mixin. The class is no type yet: Workspace#with_checked puts the type
   # the texts settle in its place for a run (LiteralConstants), and drops
@@ -84,7 +85,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 126 #: Integer
+    FORMAT = 127 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
