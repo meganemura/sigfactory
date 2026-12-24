@@ -19,7 +19,10 @@ module Sigfactory
   # value, or an object that Ruby's own `new` made, each with the value's
   # class, where no read that finds it can find
   # a library's constant of the name. beside_constants names, for each, the
-  # modules that would bring one with a later mixin. The class is no type yet: Workspace#with_checked puts the type
+  # modules that would bring one with a later mixin. held_elements has the
+  # classes of the objects in each list and table among them that hold any,
+  # and each class or module that is an element itself, as `singleton(Shop)`.
+  # The class is no type yet: Workspace#with_checked puts the type
   # the texts settle in its place for a run (LiteralConstants), and drops
   # the rest.
   Facts = Data.define(
@@ -36,6 +39,7 @@ module Sigfactory
     :constants, #: Array[String]
     :held_constants, #: Hash[String, String]
     :beside_constants, #: Hash[String, Array[String]]
+    :held_elements, #: Hash[String, Array[String]]
     :models, #: Array[Facts::Model]
     :tableless, #: Array[Facts::Tableless]
     :unloaded, #: Array[String]
@@ -51,12 +55,12 @@ module Sigfactory
     :expansions, #: Hash[String, Array[Hash[String, String]]]?
     :patches, #: Array[Facts::Patch]
     :views, #: Array[Facts::View]
+    :tested_view, #: Facts::View?
     :controllers, #: Array[Facts::Controller]
     :templates, #: Array[Facts::Template]
     :config_options, #: Array[String]
     :load_hooks, #: Array[Facts::LoadHook]
     :binding_writer, #: String?
-    :block_binding_writer, #: String?
     :other_raises, #: Array[String]
     :class_named, #: Array[Facts::ClassNamedWrite]
     :association_targets, #: Hash[String, Hash[String, String]]
@@ -95,7 +99,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 141 #: Integer
+    FORMAT = 140 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -901,11 +905,19 @@ end
     # the app's helper modules they mix in, by name, nearest first, and the
     # methods helper_method hands them from the controller. owner is the
     # controller or the mailer, as "::Name".
+    # The tested view of the facts is the one that Action View makes for a
+    # test, whose controller is ActionView::TestCase::TestController: nil
+    # where a method that makes it is not Rails's own.
     View = Data.define(
       :owner, #: String
       :helpers, #: Array[String]
       :helper_methods #: Array[Method]
     )
+
+    class View
+      #: () -> Hash[Symbol, untyped]
+      def to_json_value = { owner: owner, helpers: helpers, helper_methods: helper_methods.map(&:to_json_value) }
+    end
 
     # Something sigfactory leaves untyped, why, and what the app can do about
     # it. A class or module of a library that no signature the app reads
@@ -1230,6 +1242,7 @@ end
         constants: constants,
         held_constants: held_constants,
         beside_constants: beside_constants,
+        held_elements: held_elements,
         models: models.map do |model|
           model.to_h.merge(
             attributes: model.attributes.map { _1.to_h.compact.merge(reads: _1.reads, writes: _1.writes) },
@@ -1261,7 +1274,6 @@ end
         config_options: config_options,
         load_hooks: load_hooks.map(&:to_h),
         binding_writer: binding_writer,
-        block_binding_writer: block_binding_writer,
         other_raises: other_raises,
         class_named: class_named.map(&:to_h),
         association_targets: association_targets,
@@ -1275,7 +1287,8 @@ end
         other_holders: other_holders,
         odd_defaults: odd_defaults,
         library_writes: library_writes,
-        views: views.map { { owner: _1.owner, helpers: _1.helpers, helper_methods: _1.helper_methods.map(&:to_json_value) } },
+        views: views.map(&:to_json_value),
+        tested_view: tested_view&.to_json_value,
         controllers: controllers.map { _1.to_h.merge(callbacks: _1.callbacks.map(&:to_h), arounds: _1.arounds.map(&:to_h), defined: _1.defined.transform_values(&:to_h)) },
         templates: templates.map(&:to_h),
         answers: answers.map(&:to_json_value),
@@ -1387,6 +1400,7 @@ end
           constants: names("constants"),
           held_constants: fetch("held_constants", Hash).to_h { |path, name| [path, Reader.new(name, "facts.held_constants[#{path.inspect}]").as(String)] },
           beside_constants: fetch("beside_constants", Hash).to_h { |path, names| [path, Reader.new(names, "facts.beside_constants[#{path.inspect}]").as(Array).map { |name| Reader.new(name, "facts.beside_constants[#{path.inspect}]").as(String) }] },
+          held_elements: fetch("held_elements", Hash).to_h { |path, names| [path, Reader.new(names, "facts.held_elements[#{path.inspect}]").as(Array).map { |name| Reader.new(name, "facts.held_elements[#{path.inspect}]").as(String) }] },
           models: each("models") { _1.model },
           tableless: each("tableless") { Tableless.new(name: _1.fetch("name", String), table: _1.fetch("table", String)) },
           unloaded: each("unloaded") { _1.as(String) },
@@ -1405,7 +1419,6 @@ end
           config_options: each("config_options") { _1.as(String) },
           load_hooks: each("load_hooks") { LoadHook.new(name: _1.fetch("name", String), base: _1.optional("base", String)) },
           binding_writer: self["binding_writer"].value.nil? ? nil : fetch("binding_writer", String),
-          block_binding_writer: self["block_binding_writer"].value.nil? ? nil : fetch("block_binding_writer", String),
           other_raises: each("other_raises") { _1.as(String) },
           class_named: each("class_named") do |row|
             ClassNamedWrite.new(owner: row.fetch("owner", String), wording: row.fetch("wording", String),
@@ -1422,7 +1435,8 @@ end
           other_holders: each("other_holders") { _1.as(String) },
           odd_defaults: self["odd_defaults"].value.nil? ? nil : each("odd_defaults") { _1.as(String) },
           library_writes: self["library_writes"].value.nil? ? nil : self["library_writes"].then { |found| fetch("library_writes", Hash).keys.to_h { [_1, found.fetch(_1, String)] } },
-          views: each("views") { View.new(owner: _1.fetch("owner", String), helpers: _1.each("helpers") { |name| name.as(String) }, helper_methods: _1.each("helper_methods") { |method| method.defined_method }) },
+          views: each("views") { _1.view },
+          tested_view: self["tested_view"].value.nil? ? nil : self["tested_view"].view,
           controllers: each("controllers") { _1.controller },
           templates: each("templates") { _1.template },
           answers: each("answers") { _1.answer },
@@ -1542,6 +1556,11 @@ end
           gem_methods: each("gem_methods") { _1.as(String) },
           delivered_later: optional("delivered_later", String)
         )
+      end
+
+      #: () -> View
+      def view
+        View.new(owner: fetch("owner", String), helpers: each("helpers") { _1.as(String) }, helper_methods: each("helper_methods", &:defined_method))
       end
 
       #: () -> Method

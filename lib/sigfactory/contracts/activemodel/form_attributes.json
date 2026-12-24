@@ -132,7 +132,8 @@
           "key": "ActiveModel::Attribute#value@0",
           "bodies": [
             "5fe565bdaacea4db4a067eff19c621199062d2b6db35b737866d286e98f6f509",
-            "7301d8259d7b12ecde4668c63a12530923a9be8f0a4b9a1da14f75b1626f7834"
+            "7301d8259d7b12ecde4668c63a12530923a9be8f0a4b9a1da14f75b1626f7834",
+            "a483247269faa648d6e545569253b506be55cf6667e9d65a21d83734475eb545"
           ],
           "where_loaded": false,
           "where_written": false
@@ -352,6 +353,7 @@
           "path": "lib/active_model/type/integer.rb",
           "key": "ActiveModel::Type::Integer#cast_value@0",
           "bodies": [
+            "38db5da87f59c09ccfec290c39bb2f96b9e5f0091bbc88371f463a8185f287ac",
             "c38718e8109fd3ba8e72560f88bf8028d82744c024b7ea3c7080e1100aaac0cc",
             "e1991121b7557c4580b6e618e96764da4d0ed4d275155d18cbac0466a8e6d861"
           ],
@@ -373,6 +375,7 @@
           "path": "lib/active_model/type/integer.rb",
           "key": "ActiveModel::Type::Integer#serialize@0",
           "bodies": [
+            "31837a0e9e34cc46247ae293e3899cd6db9cd603ac217422296f83f29b1e61a0",
             "fe8cd3fb89c07f6face485a8602aa38b0f4b0bc878823aa9ebad6bfb7a1d2729"
           ],
           "where_loaded": false,

@@ -21,6 +21,7 @@
           "path": "lib/active_job/core.rb",
           "key": "ActiveJob::Core::ClassMethods#deserialize@0",
           "bodies": [
+            "081b8f30fcfb6129e0a2a9e0834c636fdaefa25a4ec2f65970f0ff6bf3519571",
             "84d5be96294960180254c9641219bdd7ac1bb7da606d4833aac5a18876e56846"
           ],
           "where_loaded": false,
@@ -52,6 +53,7 @@
           "path": "lib/active_job/core.rb",
           "key": "ActiveJob::Core#serialize@0",
           "bodies": [
+            "2cfb56a165d8f49b4956f223fac782f513a29b48cc4e80629f07c5d460e7f32b",
             "33b412c6130bf1631e5befe976c5f114e2de50dea3d3677064d73a1333560053",
             "d5f1424cb13d44c5f719800d284abf0f5d1993fe1805b9933bcc7eed3fb506ff"
           ],
@@ -64,7 +66,8 @@
           "key": "ActiveJob::Core#deserialize@0",
           "bodies": [
             "19d75bf8b0335298043ed2b30a0b239b7cd71c5dc6fced4e6307673834577fc6",
-            "447c3678b7e553a2fb093f5daac81a078b7c04ddb1ec6c681e42f1fe627ce0e4"
+            "447c3678b7e553a2fb093f5daac81a078b7c04ddb1ec6c681e42f1fe627ce0e4",
+            "fc14399ee21aa7c3e8b7da697cbd2eabf3f0a7e31e27af09115da71e86b3d71f"
           ],
           "where_loaded": false,
           "where_written": false
@@ -156,6 +159,7 @@
           "key": "ActiveJob::Enqueuing::ClassMethods#job_or_instantiate@0",
           "bodies": [
             "2d96107dd0669f68b19408ba338db461efea70d4b24196fe0349b55cf91ecfd3",
+            "994f2aff2dc71cb7860595dd58d009eabda5573717f21c426ec2660b5f3bdf42",
             "e32e8578a9812a21d200e04d257f4aa361ec67cbad9e2749a0ede9bea1d970d7"
           ],
           "where_loaded": false,
@@ -176,7 +180,8 @@
           "path": "lib/active_job/configured_job.rb",
           "key": "ActiveJob::ConfiguredJob#perform_later@0",
           "bodies": [
-            "05d6436c08c9ca8017a3e3deff498fec6f57787f3797460ab21ebab0b627fa8b"
+            "05d6436c08c9ca8017a3e3deff498fec6f57787f3797460ab21ebab0b627fa8b",
+            "64526058a18f0f1ad40ebe813581796857182e6c49d030fe49c9687b53e7a539"
           ],
           "where_loaded": false,
           "where_written": false
@@ -207,7 +212,8 @@
           "path": "lib/active_job/arguments.rb",
           "key": "ActiveJob::Arguments#serialize_argument@0",
           "bodies": [
-            "4d2e9fb4a31778f8137596cb2fac4ee4a703aca6c49151751635c0cc4816c219"
+            "4d2e9fb4a31778f8137596cb2fac4ee4a703aca6c49151751635c0cc4816c219",
+            "7a40aa82ec5f5c1a153ca2faa4ba6de28e83c5c295a39de205a92c421624898b"
           ],
           "where_loaded": false,
           "where_written": false
@@ -321,6 +327,7 @@
           "path": "lib/global_id/locator.rb",
           "key": "GlobalID::Locator::<<self#locate@0",
           "bodies": [
+            "69816d690a93af182937dfddb4f7be4ae07c30e90489d9c4eecfec524d74974d",
             "75ab72d4a005ff0fe6e57c67d280a1b8d891d7049eb67e61133c3dd63fcc5e83"
           ],
           "where_loaded": false,
@@ -331,6 +338,7 @@
           "path": "lib/global_id/locator.rb",
           "key": "GlobalID::Locator::<<self#locator_for@0",
           "bodies": [
+            "25e998aaddf363e6d6ffb944f49636a38ad44ecf9dc5771616fe9eb6b1b0d6ad",
             "9bf207400bd9ce1fc0df8da50aec066d59f26d6b9e402b783f5c8e2965b1ca00"
           ],
           "where_loaded": false,

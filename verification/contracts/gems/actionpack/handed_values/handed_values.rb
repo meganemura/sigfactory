@@ -99,7 +99,8 @@ module Contracts
       ]
     stands_on "activerecord",
       "lib/active_record/signed_id.rb" => [
-        "ActiveRecord::SignedId::ClassMethods#find_signed!: if id = signed_id_verifier.verify(signed_id, purpose: combine_signed_id_purposes(purpose), **options)"
+        ["ActiveRecord::SignedId::ClassMethods#find_signed!: if id = signed_id_verifier.verify(signed_id, purpose: combine_signed_id_purposes(purpose), **options)",
+         "ActiveRecord::SignedId::ClassMethods#find_signed!: if id = signed_id_verifier.verify(signed_id, purpose: combine_signed_id_purposes(purpose))"]
       ]
     stands_on "activesupport", "lib/active_support/core_ext/erb/util.rb" => [
       "ActiveSupport::CoreExt::ERBUtil#html_escape: s = s.to_s"

@@ -1729,15 +1729,13 @@ module Sigfactory
     # : (String, String?) -> bool
     def self.strings_own?: (String, String?) -> bool
 
-    # The first place in the library files the app has loaded that may write
-    # a local of any frame of the app's through its Binding (BindingUses), as
-    # "gem path:line", and the first that needs a block of the frame, each
-    # nil where there is none. A place of the second kind in a library that
-    # names a TracePoint is of the first. A file that is loaded later is not
-    # asked, and a compiled one cannot be.
+    # The first place in the library files the app has loaded that takes the
+    # Binding of a caller's block and may write a local of the app's through
+    # it (BindingUses), as "gem path:line", or nil. A file that is loaded
+    # later is not asked, and a compiled one cannot be.
     # @rbs root: String
-    # : (String) -> { binding_writer: String?, block_binding_writer: String? }
-    def self.binding_writers: (String) -> { binding_writer: String?, block_binding_writer: String? }
+    # : (String) -> String?
+    def self.binding_writer: (String) -> String?
 
     # What the calls in the files of the libraries pass that may reach each
     # asked method, given as `Box.load`, as `Box#load` for a private one of
@@ -2889,6 +2887,8 @@ module Sigfactory
 
       @root: String
 
+      @held_elements: Hash[String, Array[String]]?
+
       @beside_constants: Hash[String, Array[String]]?
 
       @read: Hash[String, untyped]
@@ -2949,6 +2949,14 @@ module Sigfactory
       # : () -> Hash[String, String]
       def held_constants: () -> Hash[String, String]
 
+      # The classes of the objects that a list or a table holds, where Ruby's
+      # own `new` makes such an object, and each class or module it holds, as
+      # `singleton(Shop)`. A plain value is left out: the text says its class.
+      # @rbs value: untyped
+      # @rbs kind: untyped
+      # : (untyped, untyped) -> Array[String]
+      def element_classes: (untyped, untyped) -> Array[String]
+
       # Whether each object of the class that a call of `new` gives is one of
       # that very class: `new` is Ruby's own. A text has a `new` of its own, also
       # Ruby's, and one marked as safe is made by its class too.
@@ -2968,6 +2976,10 @@ module Sigfactory
       # change that.
       # : () -> Hash[String, Array[String]]
       def beside_constants: () -> Hash[String, Array[String]]
+
+      # What element_classes gives for each of the held constants, by path.
+      # : () -> Hash[String, Array[String]]
+      def held_elements: () -> Hash[String, Array[String]]
 
       # The paths, of these with the name each ends with, whose constant some
       # read finds from a place where it finds a holder of the name too. Ruby
@@ -3188,6 +3200,29 @@ module Sigfactory
       # @rbs declared: Set[String]?
       # : (Set[String], Set[String], Set[String]?) -> Array[Hash[Symbol, untyped]]
       def views: (Set[String], Set[String], Set[String]?) -> Array[Hash[Symbol, untyped]]
+
+      # The view Action View makes for a test. Its controller stands right
+      # below Action Controller's base, so it holds what Rails gives every such
+      # class: the helpers of the base and, where the app includes all of them,
+      # each helper of its folders (ActionController::Railties::Helpers). The
+      # test class may not be loaded here, so the modules are put together as
+      # that hook does, on a module of our own. RSpec puts ApplicationHelper on
+      # the view where there is one. nil where another def than Rails' own
+      # makes the view of the base.
+      # @rbs helpers: Set[String]
+      # @rbs own: Set[String]
+      # @rbs declared: Set[String]?
+      # : (Set[String], Set[String], Set[String]?) -> Hash[Symbol, untyped]?
+      def tested_view: (Set[String], Set[String], Set[String]?) -> Hash[Symbol, untyped]?
+
+      # What a view answers whose helper module has these ancestors.
+      # @rbs owner: String
+      # @rbs ancestors: Array[untyped]
+      # @rbs helpers: Set[String]
+      # @rbs own: Set[String]
+      # @rbs declared: Set[String]?
+      # : (String, Array[untyped], Set[String], Set[String], Set[String]?) -> Hash[Symbol, untyped]
+      def view_row: (String, Array[untyped], Set[String], Set[String], Set[String]?) -> Hash[Symbol, untyped]
 
       # Whether the name is a class or module the process holds by it.
       # @rbs name: String

@@ -1,0 +1,344 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "activestorage/filenames: ActiveStorage::Blob#filename",
+      "premises": [
+        {
+          "gem": "activestorage",
+          "path": "app/models/active_storage/blob.rb",
+          "key": "ActiveStorage::Blob#filename@0",
+          "bodies": [
+            "7f9721345ee90d058e1b92b240cc1dd2b7b357f8ae304b1de66c7b45d9393d08"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveStorage::Blob",
+          "name": "filename",
+          "gem": "activestorage",
+          "path": "app/models/active_storage/blob.rb",
+          "shape": "()",
+          "type": "() -> ::ActiveStorage::Filename",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveStorage::Blob#filename"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false,
+          "makes": [
+            "ActiveStorage::Filename"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "a value handed to ActiveStorage::Filename.new that is no String has no encode",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activestorage/filenames: ActiveStorage::Filename#base",
+      "premises": [
+        {
+          "gem": "activestorage",
+          "path": "app/models/active_storage/filename.rb",
+          "key": "ActiveStorage::Filename#base@0",
+          "bodies": [
+            "181784acc2c16688011efc22da41894964827c686e112fde84d5a152aaa5df88",
+            "fc12d358bb8a53b26ad209ed400bb2971b38325411592322cbdd63bb9f248f8f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveStorage::Filename",
+          "name": "base",
+          "gem": "activestorage",
+          "path": "app/models/active_storage/filename.rb",
+          "shape": "()",
+          "type": "() -> ::String",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveStorage::Filename#base"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false,
+          "core": [
+            "File::<<self#basename"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "a value handed to ActiveStorage::Filename.new that is no String has no encode"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activestorage/filenames: ActiveStorage::Filename#extension_with_delimiter",
+      "premises": [
+        {
+          "gem": "activestorage",
+          "path": "app/models/active_storage/filename.rb",
+          "key": "ActiveStorage::Filename#extension_with_delimiter@0",
+          "bodies": [
+            "01dc4c36a3012f0a6bcece4e25cb3a81df315f02cbb04f766f7dcf683fd2dca9",
+            "c53bf3ee5bfed6254bcea6bb23c8c954d6b9b06a43d481d48777e8b1515702db"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveStorage::Filename",
+          "name": "extension_with_delimiter",
+          "gem": "activestorage",
+          "path": "app/models/active_storage/filename.rb",
+          "shape": "()",
+          "type": "() -> ::String",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveStorage::Filename#extension_with_delimiter"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false,
+          "core": [
+            "File::<<self#extname"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "a value handed to ActiveStorage::Filename.new that is no String has no encode"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activestorage/filenames: ActiveStorage::Filename#sanitized",
+      "premises": [
+        {
+          "gem": "activestorage",
+          "path": "app/models/active_storage/filename.rb",
+          "key": "ActiveStorage::Filename#initialize@0",
+          "bodies": [
+            "337886a222cb7ae08ac9073c51681cf5d71d2a1f8623cfefc6176d1b08457eb7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activestorage",
+          "path": "app/models/active_storage/filename.rb",
+          "key": "ActiveStorage::Filename#sanitized@0",
+          "bodies": [
+            "434b84fd8cc23f4c2d9dd744dd7a88a1e166a4e643037459f98f321862016145",
+            "5e60fb2e58cd1974c8db264f35cbf63b05b4d4f6e68e7300ed49b412dea75e56",
+            "749f4037010b69d8c61cf4f65a862bb949efabf8b1113394274da48778f785da"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveStorage::Filename",
+          "name": "sanitized",
+          "gem": "activestorage",
+          "path": "app/models/active_storage/filename.rb",
+          "shape": "()",
+          "type": "() -> ::String",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveStorage::Filename#initialize",
+            "ActiveStorage::Filename#sanitized"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false,
+          "core": [
+            "String#encode",
+            "String#strip",
+            "String#tr"
+          ],
+          "variables": [
+            "@filename"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "a value handed to ActiveStorage::Filename.new that is no String has no encode"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activestorage/filenames: ActiveStorage::Filename#to_s",
+      "premises": [
+        {
+          "gem": "activestorage",
+          "path": "app/models/active_storage/filename.rb",
+          "key": "ActiveStorage::Filename#to_s@0",
+          "bodies": [
+            "4553a29fbc88a9d49e0e1aef88cf7b83c1366514eb9c7c384d21b06fc1069226"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activestorage",
+          "path": "app/models/active_storage/filename.rb",
+          "key": "ActiveStorage::Filename#initialize@0",
+          "bodies": [
+            "337886a222cb7ae08ac9073c51681cf5d71d2a1f8623cfefc6176d1b08457eb7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activestorage",
+          "path": "app/models/active_storage/filename.rb",
+          "key": "ActiveStorage::Filename#sanitized@0",
+          "bodies": [
+            "434b84fd8cc23f4c2d9dd744dd7a88a1e166a4e643037459f98f321862016145",
+            "5e60fb2e58cd1974c8db264f35cbf63b05b4d4f6e68e7300ed49b412dea75e56",
+            "749f4037010b69d8c61cf4f65a862bb949efabf8b1113394274da48778f785da"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveStorage::Filename",
+          "name": "to_s",
+          "gem": "activestorage",
+          "path": "app/models/active_storage/filename.rb",
+          "shape": "()",
+          "type": "() -> ::String",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveStorage::Filename#to_s",
+            "ActiveStorage::Filename#initialize",
+            "ActiveStorage::Filename#sanitized"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveStorage::Filename#sanitized"
+          ],
+          "closed": false,
+          "core": [
+            "String#encode",
+            "String#strip",
+            "String#tr",
+            "String#to_s"
+          ],
+          "variables": [
+            "@filename"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "a value handed to ActiveStorage::Filename.new that is no String has no encode"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

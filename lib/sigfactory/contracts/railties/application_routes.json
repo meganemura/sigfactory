@@ -11,7 +11,8 @@
           "key": "Rails::Engine#routes@0",
           "bodies": [
             "3d96d1aa8579d17eb934743e71c50ffe8f301c2407550755144fd5e012ebe0f7",
-            "a9802c4547fd80cbdad8212197e5c3a0607f59c153ec5bd37195ab6a688372bd"
+            "a9802c4547fd80cbdad8212197e5c3a0607f59c153ec5bd37195ab6a688372bd",
+            "bb33e6278541462ac343821a6268eb4d779a43eecd73f169598c3dfd2de5fcda"
           ],
           "where_loaded": false,
           "where_written": false

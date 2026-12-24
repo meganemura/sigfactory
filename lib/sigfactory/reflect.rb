@@ -348,6 +348,7 @@ def self.check_scripts = @check_scripts
       # routes load, as Devise's `user_signed_in?`.
       helpers_of_routes = route_helpers
       view_classes = reader.views(helpers, namespaces.to_set { _1[:name] }, declared)
+      tested_view = reader.tested_view(helpers, namespaces.to_set { _1[:name] }, declared)
       compiled = templates(root, views)
       # The checker reads the templates only where the app turns them on,
       # and only then does a class a template alone names need a skeleton.
@@ -373,7 +374,7 @@ def self.check_scripts = @check_scripts
       graphql = graphql()
       held = reader.held_constants
       facts = {
-        sigfactory: 141,
+        sigfactory: 140,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -387,13 +388,14 @@ def self.check_scripts = @check_scripts
         constants: reader.values,
         held_constants: held,
         beside_constants: reader.beside_constants,
+        held_elements: (elements = reader.held_elements),
         models: read.map(&:last),
         tableless: tableless.map { { name: _1.name, table: _1.table_name } },
         unloaded: (ignored = unloaded(root, inputs)),
         required: ignored & ran,
-        outside: declared && reader.outside(namespaces, declared, (held.values.uniq - Namespaces::PLAIN.map(&:name)) + (referenced || []).filter_map { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) } - untyped_constants +
+        outside: declared && reader.outside(namespaces, declared, (held.values.uniq - Namespaces::PLAIN.map(&:name)) + elements.values.flatten.uniq.map { _1[/\Asingleton\((.+)\)\z/, 1] || _1 } + (referenced || []).filter_map { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) } - untyped_constants +
                                                                     patches.flat_map { [*_1[:includes], *_1[:extends]] } +
-                                                                    view_classes.flat_map { _1[:helpers] } + value_classes(read.map(&:last)) +
+                                                                    [*view_classes, tested_view].compact.flat_map { _1[:helpers] } + value_classes(read.map(&:last)) +
                                                                     library.map { Namespaces::MODULE_NAME.bind_call(_1) } +
                                                                     typed + enclosing + expanded_classes(expansions) + named_classes(asked["named_classes"]) + [*object&.fetch(:superclass)] + endpoint_classes(endpoints) +
                                                                     value_classes([{ attributes: (forms || []).flat_map { _1.fetch(:attributes) }, virtual_attributes: [] }]) + graphql_values(graphql) + graphql_definitions),
@@ -409,11 +411,12 @@ def self.check_scripts = @check_scripts
         patches: patches,
         config_options: config_options,
         load_hooks: load_hooks,
-        **binding_writers(root),
+        binding_writer: binding_writer(root),
         other_raises: other_raises(namespaces),
         class_named: class_named(root),
         association_targets: association_targets(models),
         views: view_classes,
+        tested_view: tested_view,
         controllers: controllers(root),
         templates: compiled,
         answers: answers,
@@ -4261,15 +4264,13 @@ def self.check_scripts = @check_scripts
       false
     end
 
-    # The first place in the library files the app has loaded that may write
-    # a local of any frame of the app's through its Binding (BindingUses), as
-    # "gem path:line", and the first that needs a block of the frame, each
-    # nil where there is none. A place of the second kind in a library that
-    # names a TracePoint is of the first. A file that is loaded later is not
-    # asked, and a compiled one cannot be.
+    # The first place in the library files the app has loaded that takes the
+    # Binding of a caller's block and may write a local of the app's through
+    # it (BindingUses), as "gem path:line", or nil. A file that is loaded
+    # later is not asked, and a compiled one cannot be.
     # @rbs root: String
-    #: (String) -> { binding_writer: String?, block_binding_writer: String? }
-    def self.binding_writers(root)
+    #: (String) -> String?
+    def self.binding_writer(root)
       require_relative "binding_uses"
       gems = Gem.loaded_specs.values.filter_map { |spec| (dir = real(spec.full_gem_path)) && ["#{dir}/", spec.name] }
       ruby = RbConfig::CONFIG.values_at("rubylibdir", "rubyarchdir").compact.filter_map { real(_1) }.map { "#{_1}/" }
@@ -4288,32 +4289,21 @@ def self.check_scripts = @check_scripts
         end
         "#{name} #{file.delete_prefix(dir)}" unless BindingUses::PROMPTS.include?(name)
       end
-      by_block = {} #: Hash[String, String]
-      traced = Set.new #: Set[String]
       $LOADED_FEATURES.sort.each do |feature|
         next unless feature.end_with?(".rb") && (file = real(feature)) && (at = placed.call(file))
 
-        text = File.read(file, encoding: "UTF-8")
-        library = at.split.first.to_s
-        traced << library if BindingUses.traces?(text)
-        any, block = BindingUses.places(text, asserts: at == BindingUses::ASSERTIONS_FILE)
-        return { binding_writer: "#{at}:#{any}", block_binding_writer: nil } if any
-
-        by_block[library] ||= "#{at}:#{block}" if block
+        line = BindingUses.writer(File.read(file, encoding: "UTF-8"), asserts: at == BindingUses::ASSERTIONS_FILE) or next
+        return "#{at}:#{line}"
       end
-      if (library, = by_block.find { |name, _| traced.include?(name) })
-        return { binding_writer: by_block[library], block_binding_writer: nil }
-      end
-
       proc_methods.each do |name, file, line|
         # A method of a string that names no file shows no text to read, so
         # it counts, unless the text that ran the string is not asked.
         ran = file[/\A\(eval at (.+):\d+\)\z/, 1]
-        path = real(ran || file) or return { binding_writer: "#{name} #{file}", block_binding_writer: nil }
+        path = real(ran || file) or return "#{name} #{file}"
         at = placed.call(path) or next
-        by_block[at] ||= "#{at}:#{line}" if ran || BindingUses.own?(File.read(path, encoding: "UTF-8"), line)
+        return "#{at}:#{line}" if ran || BindingUses.own?(File.read(path, encoding: "UTF-8"), line)
       end
-      { binding_writer: nil, block_binding_writer: by_block.values.first }
+      nil
     end
 
     # What the calls in the files of the libraries pass that may reach each
@@ -4895,7 +4885,7 @@ def self.check_scripts = @check_scripts
       # locations off outside development. Redraw only in that case.
       mapper = ActionDispatch::Routing::Mapper
       if mapper.route_source_locations
-        app.reload_routes_unless_loaded
+        app.reload_routes_unless_loaded if app.respond_to?(:reload_routes_unless_loaded)
       else
         mapper.route_source_locations = true
         app.reload_routes!
@@ -7043,6 +7033,7 @@ def self.check_scripts = @check_scripts
       # @rbs @dirs: Array[String]
       # @rbs @read: Hash[String, untyped]
       # @rbs @beside_constants: Hash[String, Array[String]]?
+      # @rbs @held_elements: Hash[String, Array[String]]?
       # @rbs @root: String
       # @rbs @real: Hash[String, String?]
       # @rbs @classes: Array[untyped]
@@ -7154,13 +7145,17 @@ def self.check_scripts = @check_scripts
         # the names.
         hidden = Subclasses.texts.flat_map { |text| text.b.scan(/\bprivate_constant\b.*/n).flat_map { |line| line.to_s.scan(/:([A-Z]\w*)/n).flatten.map(&:to_sym) } }.uniq
         found = {} #: Hash[String, [Symbol, String]]
+        inside = {} #: Hash[String, Array[String]]
         @read.each do |path, mod|
           loadable(mod, hidden).each do |name, value|
             kind = Kernel.instance_method(:class).bind_call(value)
             next unless PLAIN.include?(kind) || kind.equal?(duration) || made_plainly?(kind)
             next unless Kernel.instance_method(:singleton_methods).bind_call(value).empty?
 
-            found["#{path}::#{name}"] = [name, kind.name.to_s] if app_constant?(mod, name)
+            next unless app_constant?(mod, name)
+
+            found["#{path}::#{name}"] = [name, kind.name.to_s]
+            inside["#{path}::#{name}"] = element_classes(value, kind)
           end
         end
         kinds = found.values.group_by(&:first).transform_values { |all| all.map(&:last).uniq }
@@ -7181,7 +7176,31 @@ def self.check_scripts = @check_scripts
         found_with = reached_with(kept.transform_values(&:first), holders, every)
         kept = kept.reject { |path, _| found_with.include?(path) }.sort.to_h
         @beside_constants = kept.filter_map { |path, (name, _)| (all = holders[name]) && [path, mixable([*all, @read.fetch(path.rpartition("::").first)], every)] }.to_h
+        @held_elements = inside.slice(*kept.keys).reject { |_, classes| classes.empty? }
         kept.transform_values(&:last)
+      end
+
+      # The classes of the objects that a list or a table holds, where Ruby's
+      # own `new` makes such an object, and each class or module it holds, as
+      # `singleton(Shop)`. A plain value is left out: the text says its class.
+      # @rbs value: untyped
+      # @rbs kind: untyped
+      #: (untyped, untyped) -> Array[String]
+      def element_classes(value, kind)
+        none = [] #: Array[String]
+        return none unless kind.equal?(Array) || kind.equal?(Hash)
+
+        given = kind.equal?(Hash) ? Hash.instance_method(:values).bind_call(value) : value
+        ask = Kernel.instance_method(:class)
+        given.filter_map do |each|
+          of = ask.bind_call(each)
+          if Module === each
+            name = MODULE_NAME.bind_call(each)
+            "singleton(#{name})" if name && lookup(name).equal?(each)
+          elsif !PLAIN.include?(of) && made_plainly?(of)
+            MODULE_NAME.bind_call(of).to_s
+          end
+        end.uniq.sort
       end
 
       # Whether each object of the class that a call of `new` gives is one of
@@ -7215,6 +7234,13 @@ def self.check_scripts = @check_scripts
       def beside_constants
         held_constants unless @beside_constants
         @beside_constants || {}
+      end
+
+      # What element_classes gives for each of the held constants, by path.
+      #: () -> Hash[String, Array[String]]
+      def held_elements
+        held_constants unless @held_elements
+        @held_elements || {}
       end
 
       # The paths, of these with the name each ends with, whose constant some
@@ -7732,30 +7758,70 @@ def self.check_scripts = @check_scripts
       #: (Set[String], Set[String], Set[String]?) -> Array[Hash[Symbol, untyped]]
       def views(helpers, own, declared)
         holders = helped
-        generated = Set.new.compare_by_identity #: Set[untyped]
-        holders.each { generated << _1._helpers }
-        gem = ->(name) { declared && !own.include?(name) && !declared.include?(name) && !name.start_with?("Sigfactory::") }
         # Rails mixes the app's helpers into a gem's controller too, as
         # into any class that inherits from ActionController::Base, but the
         # gem's templates call none of them, so only the app's own classes
         # say what a helper's views answer.
         holders.filter_map { (name = MODULE_NAME.bind_call(_1)) && app_module?(name) ? [name, _1] : nil }.map do |owner, klass|
-          ancestors = klass._helpers.ancestors
-          # The helper modules Rails makes for helper_method are told by
-          # their methods below, not as a gem's. The helpers keep the order
-          # Ruby looks them up in, nearest first: where two define a name,
-          # the view answers the nearer one's.
-          names = ancestors.filter_map do |mod|
-            name = MODULE_NAME.bind_call(mod)
-            name if name && (helpers.include?(name) || (!generated.include?(mod) && gem.(name)))
-          end.uniq
-          methods = ancestors.select { generated.include?(_1) }.flat_map do |mod|
-            Reflect.ask(mod, :public_instance_methods, false).map { Reflect.method_fact(_1, false, "public", Reflect.ask(mod, :instance_method, _1)) }
-          end
-          { owner: "::#{owner}", helpers: names, helper_methods: methods.uniq { _1[:name] }.sort_by { _1[:name] } }
+          view_row("::#{owner}", klass._helpers.ancestors, helpers, own, declared)
         end.sort_by { _1[:owner] }
       rescue StandardError, ScriptError
         []
+      end
+
+      # The view Action View makes for a test. Its controller stands right
+      # below Action Controller's base, so it holds what Rails gives every such
+      # class: the helpers of the base and, where the app includes all of them,
+      # each helper of its folders (ActionController::Railties::Helpers). The
+      # test class may not be loaded here, so the modules are put together as
+      # that hook does, on a module of our own. RSpec puts ApplicationHelper on
+      # the view where there is one. nil where another def than Rails' own
+      # makes the view of the base.
+      # @rbs helpers: Set[String]
+      # @rbs own: Set[String]
+      # @rbs declared: Set[String]?
+      #: (Set[String], Set[String], Set[String]?) -> Hash[Symbol, untyped]?
+      def tested_view(helpers, own, declared)
+        return nil unless Object.const_defined?(:ActionController) && Object.const_defined?(:ActionView)
+
+        base = Object.const_get(:ActionController).const_get(:Base) #: untyped
+        return nil unless ControllerHelpers.plain?(base)
+
+        paths = Object.const_get(:ActionController).const_get(:Helpers).helpers_path #: untyped
+        mixed = base.include_all_helpers ? base.modules_for_helpers(base.all_helpers_from_path(paths)) : [] #: Array[untyped]
+        mixed += [Object.const_get(:ApplicationHelper)] if Object.const_defined?(:ApplicationHelper)
+        held = Module.new
+        [base._helpers, *mixed].each { held.include(_1) unless held.include?(_1) }
+        # Each module of the app's own that is there, also one that no view of
+        # a controller or a mailer of the app holds.
+        view_row("::ActionView::TestCase::TestController", held.ancestors, helpers | own, own, declared)
+      rescue StandardError, ScriptError
+        nil
+      end
+
+      # What a view answers whose helper module has these ancestors.
+      # @rbs owner: String
+      # @rbs ancestors: Array[untyped]
+      # @rbs helpers: Set[String]
+      # @rbs own: Set[String]
+      # @rbs declared: Set[String]?
+      #: (String, Array[untyped], Set[String], Set[String], Set[String]?) -> Hash[Symbol, untyped]
+      def view_row(owner, ancestors, helpers, own, declared)
+        generated = Set.new.compare_by_identity #: Set[untyped]
+        helped.each { generated << _1._helpers }
+        gem = ->(name) { declared && !own.include?(name) && !declared.include?(name) && !name.start_with?("Sigfactory::") }
+        # The helper modules Rails makes for helper_method are told by
+        # their methods below, not as a gem's. The helpers keep the order
+        # Ruby looks them up in, nearest first: where two define a name,
+        # the view answers the nearer one's.
+        names = ancestors.filter_map do |mod|
+          name = MODULE_NAME.bind_call(mod)
+          name if name && (helpers.include?(name) || (!generated.include?(mod) && gem.(name)))
+        end.uniq
+        methods = ancestors.select { generated.include?(_1) }.flat_map do |mod|
+          Reflect.ask(mod, :public_instance_methods, false).map { Reflect.method_fact(_1, false, "public", Reflect.ask(mod, :instance_method, _1)) }
+        end
+        { owner: owner, helpers: names, helper_methods: methods.uniq { _1[:name] }.sort_by { _1[:name] } }
       end
 
       # Whether the name is a class or module the process holds by it.
@@ -8226,9 +8292,8 @@ def self.check_scripts = @check_scripts
       def displacing(method, gems, wrapped: true)
         require_relative "hands_on"
         # Psych is Ruby's own YAML also where the bundle holds a newer one. It
-        # gives every class a `yaml_tag`. Singleton is another: Active Job's
-        # serializers are singletons, which have a `dup` and a `clone` from it.
-        folders = [*[*gems, "psych", "singleton"].filter_map { gem_folder(_1) }, "#{Reflect.real(RbConfig::CONFIG.fetch("rubylibdir"))}/"]
+        # gives every class a `yaml_tag`.
+        folders = [*[*gems, "psych"].filter_map { gem_folder(_1) }, "#{Reflect.real(RbConfig::CONFIG.fetch("rubylibdir"))}/"]
         name = method.name.to_s
         while method
           file, line = method.source_location

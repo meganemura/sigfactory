@@ -20,7 +20,8 @@
           "path": "lib/rspec/rails/configuration.rb",
           "key": "RSpec::Rails.initialize_configuration@0",
           "bodies": [
-            "5746eb0a3169c5d672862312fec8f1a2bfbf86ea4bd6b3c091a281cc018d4e15"
+            "5746eb0a3169c5d672862312fec8f1a2bfbf86ea4bd6b3c091a281cc018d4e15",
+            "978c3c92f7d2e2d3519b7daa5e14b0df83fe09d21573077309c3867c1d2639ac"
           ],
           "where_loaded": false,
           "where_written": false
@@ -271,6 +272,7 @@
           "path": "lib/action_view/test_case.rb",
           "key": "ActionView::TestCase::Behavior#setup_with_controller@0",
           "bodies": [
+            "87aa5c2975f13d9a41701a50c72890bf5946b3d815cfadf2d233e847cd36be97",
             "bae6de8e07daadf0449a79efd0d2aafe142503bc5df8227647f94da6c15bc8b2"
           ],
           "where_loaded": false,
@@ -305,6 +307,134 @@
       "spec_folders": {},
       "helper_tests": [],
       "routed_tests": [
+        "RSpec::Rails::HelperExampleGroup"
+      ]
+    },
+    {
+      "name": "rspec-rails/spec_groups: tested views RSpec::Rails::HelperExampleGroup",
+      "premises": [
+        {
+          "gem": "rspec-rails",
+          "path": "lib/rspec/rails/example/helper_example_group.rb",
+          "key": "RSpec::Rails::HelperExampleGroup#helper@0",
+          "bodies": [
+            "2b6cb320b37fee6cbbd0cf82f210f49c5f949289bf0e7ec5af256c06d4631745"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/test_case.rb",
+          "key": "ActionView::TestCase::Behavior#view@0",
+          "bodies": [
+            "9183a173c7d54ce4efd2722e1bea00dee65d8b15069099f6539df79413cdcf18"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/test_case.rb",
+          "key": "ActionView::TestCase::Behavior#setup_with_controller@0",
+          "bodies": [
+            "87aa5c2975f13d9a41701a50c72890bf5946b3d815cfadf2d233e847cd36be97",
+            "bae6de8e07daadf0449a79efd0d2aafe142503bc5df8227647f94da6c15bc8b2"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/rendering.rb",
+          "key": "ActionView::Rendering#view_context@0",
+          "bodies": [
+            "7448c859a60b86920203b9e54f152d27b832999d58bcb28ce65f51d4087ec769"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/rendering.rb",
+          "key": "ActionView::Rendering#view_context_class@0",
+          "bodies": [
+            "96d2f60e1003a61a4c8e3862fb6d9e669858715ee6e5bec7c72d454865afde3f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/rendering.rb",
+          "key": "ActionView::Rendering::ClassMethods#view_context_class@0",
+          "bodies": [
+            "5f2b9ff20570c32999914bce805daef4198de12e673383842e1b99d1761d5676",
+            "94e66cd90e3e9961f885c583a0df487aceba781209c25228425d9306d35d3c52"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/rendering.rb",
+          "key": "ActionView::Rendering::ClassMethods#build_view_context_class@0",
+          "bodies": [
+            "060c092df4e011d5ad7cab39d1a5b87a8cce9a643d23dcdb2ab802ac48df0bc9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/railties/helpers.rb",
+          "key": "ActionController::Railties::Helpers#inherited@0",
+          "bodies": [
+            "f6ea71e0370e566be5836294a05ca957d29c62e0406f7f0c812fdd56b81977aa"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/helpers.rb",
+          "key": "ActionController::Helpers::ClassMethods#modules_for_helpers@0",
+          "bodies": [
+            "d684dc188983cc40d5be3bfb1537da0ca077519023586d51dcfc922bbf8219b6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/helpers.rb",
+          "key": "ActionController::Helpers::ClassMethods#all_application_helpers@0",
+          "bodies": [
+            "9378f41bcc804e91553e362d54b2ca87b08885b80d5f581e450e75022b7037bd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "the test controller uses the routes of the application",
+        "the group does not replace its described class or helper class and runs the controller setup before it calls a route",
+        "the adapter still calls define_assertion_delegators on inclusion and the delegator includes the same assertion module",
+        "the application does not replace RSpec's configuration or change the module filters after the helper loads"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": [],
+      "tested_views": [
         "RSpec::Rails::HelperExampleGroup"
       ]
     }

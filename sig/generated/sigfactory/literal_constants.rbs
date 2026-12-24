@@ -43,6 +43,9 @@ module Sigfactory
 
     TABLE: String
 
+    # A list or a table whose elements have a type (holding).
+    HOLDING: Regexp
+
     SET: String
 
     PATH: String
@@ -89,6 +92,10 @@ module Sigfactory
 
     KEYED_BY: Hash[Symbol, String]
 
+    # Those of the calls on a list and on a table that give nothing but
+    # elements of it, or values of the table.
+    HANDING: Hash[String, Array[Symbol]]
+
     SPANNED: Hash[Symbol, String]
 
     SPANNED_BY: Hash[Symbol, String]
@@ -96,6 +103,9 @@ module Sigfactory
     # What the type of an object made by a class starts with, before the class
     # as the text writes it. The booted app says which class that is.
     MADE: String
+
+    # The same for a class or a module that is an element itself.
+    OF: String
 
     EVALS: Array[Symbol]
 
@@ -209,7 +219,8 @@ module Sigfactory
     # linked says that some of the texts are run through a link. readable are
     # the paths whose name the booted app shows in no library, so a value of
     # another constant may read one. held has the class of the value of each
-    # constant that the booted app holds. answered says whether a definition
+    # constant that the booted app holds, and elements the classes in each
+    # list and table of those (Facts#held_elements). answered says whether a definition
     # of the texts may answer a name on an object of one of the classes, or
     # on the class itself.
     # @rbs texts: Hash[String, String]
@@ -219,9 +230,10 @@ module Sigfactory
     # @rbs linked: bool
     # @rbs readable: Array[String]
     # @rbs held: Hash[String, String]
+    # @rbs elements: Hash[String, Array[String]]
     # @rbs answered: ^(String, Array[String], bool) -> bool
-    # : (Hash[String, String], ?Array[String], ?Array[String], ?skipped: Array[String], ?linked: bool, ?readable: Array[String], ?held: Hash[String, String], ?answered: ^(String, Array[String], bool) -> bool) -> Hash[String, String]
-    def self.types: (Hash[String, String], ?Array[String], ?Array[String], ?skipped: Array[String], ?linked: bool, ?readable: Array[String], ?held: Hash[String, String], ?answered: ^(String, Array[String], bool) -> bool) -> Hash[String, String]
+    # : (Hash[String, String], ?Array[String], ?Array[String], ?skipped: Array[String], ?linked: bool, ?readable: Array[String], ?held: Hash[String, String], ?elements: Hash[String, Array[String]], ?answered: ^(String, Array[String], bool) -> bool) -> Hash[String, String]
+    def self.types: (Hash[String, String], ?Array[String], ?Array[String], ?skipped: Array[String], ?linked: bool, ?readable: Array[String], ?held: Hash[String, String], ?elements: Hash[String, Array[String]], ?answered: ^(String, Array[String], bool) -> bool) -> Hash[String, String]
 
     # Whether Ruby runs the text, whatever its file is called.
     # : (String) -> bool
@@ -290,9 +302,17 @@ module Sigfactory
 
       @held: Hash[String, String]
 
+      @elements: Hash[String, Array[String]]
+
+      @classes: Set[String]
+
       @answered: ^(String, Array[String], bool) -> bool
 
       @around: String?
+
+      @kept: Set[String]
+
+      @asked: Set[String]
 
       # unplaced are the trees of the texts whose path says nothing here.
       # handed has the names that a read a send calls by can give
@@ -324,9 +344,11 @@ module Sigfactory
 
       # @rbs readable: Array[String]
       # @rbs held: Hash[String, String]
+      # @rbs elements: Hash[String, Array[String]]
       # @rbs answered: ^(String, Array[String], bool) -> bool
-      # : (Array[String], Hash[String, String], ^(String, Array[String], bool) -> bool) -> Hash[String, String]
-      def types: (Array[String], Hash[String, String], ^(String, Array[String], bool) -> bool) -> Hash[String, String]
+      # @rbs unparsed: Array[String]
+      # : (Array[String], Hash[String, String], Hash[String, Array[String]], ^(String, Array[String], bool) -> bool, Array[String]) -> Hash[String, String]
+      def types: (Array[String], Hash[String, String], Hash[String, Array[String]], ^(String, Array[String], bool) -> bool, Array[String]) -> Hash[String, String]
 
       # nesting is the names of the classes and modules around the node, nil
       # where a constant written there has no path the text settles.
@@ -559,6 +581,41 @@ module Sigfactory
       # its own name has none.
       # : (String) -> String?
       def settled: (String) -> String?
+
+      # The type of a list or a table with that of its elements, where the texts
+      # show every element and leave the constant's value where it is
+      # (ConstantElements). The keys stay untyped: a read by a key of another
+      # class is no mistake, and gives nil.
+      # @rbs name: String
+      # @rbs type: String
+      # : (String, String) -> String
+      def holding: (String, String) -> String
+
+      # The types of the elements under a name, over every write of it, nil
+      # where one is not known. A constant that reads its own name has none.
+      # : (String) -> Array[String]?
+      def elements_under: (String) -> Array[String]?
+
+      # : (Prism::Node?) -> Array[String]?
+      def elements: (Prism::Node?) -> Array[String]?
+
+      # The type of one element. What a class is, and the class of an object
+      # that `new` makes, is what the booted app holds (of_class): here it is
+      # the name that the text writes, after OF or MADE.
+      # : (Prism::Node) -> String?
+      def element: (Prism::Node) -> String?
+
+      # The type of an element whose class the text only names, by the one
+      # class of that name that the booted app holds in the list or the table,
+      # nil where it holds none or two, or where the texts have another class
+      # that the name may stand for in a boot that loads them in another order.
+      # @rbs element: String
+      # @rbs path: String?
+      # : (String, String?) -> String?
+      def of_class: (String, String?) -> String?
+
+      # : (Prism::Node?) -> bool
+      def frozen?: (Prism::Node?) -> bool
 
       # The class that the booted app held an object of under every write, where
       # the texts make one with a class of that last name and Ruby's own `new`.

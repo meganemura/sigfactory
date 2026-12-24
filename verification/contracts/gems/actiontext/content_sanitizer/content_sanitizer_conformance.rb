@@ -9,6 +9,8 @@
 require_relative "../../../conformance"
 
 Contracts::Conformance.run("content_sanitizer", application: false, plan: :required) do |check|
+  # Action View 7.2 names URI and does not require it.
+  require "uri"
   require "action_view"
   require "action_text"
   require File.join(Gem.loaded_specs.fetch("actiontext").full_gem_path, "app/helpers/action_text/content_helper") unless ActionText.const_defined?(:ContentHelper)
