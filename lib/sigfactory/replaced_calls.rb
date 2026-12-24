@@ -123,7 +123,7 @@ module Sigfactory
       given = @given
       @around = given | inside if given && inside
       @bare = texts.each_value.any? { _1.match?(/\bBasicObject\b/) }
-      @behind = @mixed.empty? ? Set.new : OtherBodies.behind(texts)
+      @behind = @mixed.empty? ? Set.new : OtherBodies.behind(texts, alone: true)
       @classes = @behind.empty? ? Set.new : OtherBodies.classes(texts.transform_values { Prism.parse(_1).value })
       @by_name = BY_NAME.any? { |name| place(name, []) || named(:made, name, @made).any? }
 

@@ -88,15 +88,19 @@ module Sigfactory
     end
 
     # The last names of the modules that the texts read only to mix them into
-    # a class that stands there, or into Object at the top of a text.
+    # a class that stands there, or into Object at the top of a text. alone
+    # asks for the ones that go into Object and nowhere else: a class that a
+    # test opens to mix one in finds it ahead of what it inherits, and the
+    # booted app does not show it there.
     # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> Set[String]
-    def self.behind(texts)
+    # @rbs alone: bool
+    #: (Hash[String, String], ?alone: bool) -> Set[String]
+    def self.behind(texts, alone: false)
       return Set.new if texts.each_value.any? { Redefined.runs_text?(_1) }
 
       trees = texts.transform_values { Prism.parse(_1).value }
       given, any = given(texts)
-      placed(trees, given.keys + trees.each_value.flat_map { Redefined.modules_in(_1).first.map { |name| last(name) } }, any, root: true)
+      placed(trees, given.keys + trees.each_value.flat_map { Redefined.modules_in(_1).first.map { |name| last(name) } }, any, root: true, stand: !alone)
     end
 
     # The name that the text writes for the class or module around each def,
@@ -187,13 +191,15 @@ module Sigfactory
     # no text gives another class or a module, or the one whose body holds the call. The
     # call is a statement of that body, or of the top of a text: one in a def
     # runs after the signatures are read. root asks for the ones that the top
-    # of a text mixes into Object by an include or an extend with no receiver.
+    # of a text mixes into Object by an include or an extend with no receiver,
+    # and stand for the ones of a class.
     # @rbs trees: Hash[String, Prism::Node]
     # @rbs renamed: Array[String]
     # @rbs any: Set[String]?
     # @rbs root: bool
-    #: (Hash[String, Prism::Node], Array[String], Set[String]?, ?root: bool) -> Set[String]
-    def self.placed(trees, renamed, any, root: false)
+    # @rbs stand: bool
+    #: (Hash[String, Prism::Node], Array[String], Set[String]?, ?root: bool, ?stand: bool) -> Set[String]
+    def self.placed(trees, renamed, any, root: false, stand: true)
       found = Set.new #: Set[String]
       elsewhere = Set.new #: Set[String]
       trees.each_value do |tree|
@@ -207,7 +213,7 @@ module Sigfactory
             pending << [node.body, node.is_a?(Prism::ClassNode) ? :body : nil, false] if node.body
             next
           end
-          here = node.is_a?(Prism::CallNode) && MIXES.include?(node.name) && (stands?(node.receiver, place, renamed, any) || (root && place == :top && node.name != :prepend && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))))
+          here = node.is_a?(Prism::CallNode) && MIXES.include?(node.name) && ((stand && stands?(node.receiver, place, renamed, any)) || (root && place == :top && node.name != :prepend && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))))
           inside = node.is_a?(Prism::StatementsNode) || node.is_a?(Prism::ProgramNode) ? place : nil
           node.compact_child_nodes.each do |child|
             pending << [child, inside, node.is_a?(Prism::ArgumentsNode) ? mixed : here && child.is_a?(Prism::ArgumentsNode)]
