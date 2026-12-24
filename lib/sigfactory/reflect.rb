@@ -4127,8 +4127,9 @@ def self.check_scripts = @check_scripts
     end
 
     # Whether Rails' own code alone makes the values of a request: the one
-    # parser of a body is the one of Rails for JSON, which gives no times and
-    # stands on the json gem, and the builder of the parameters is Rails'.
+    # parser of a body, where the app left it, is the one of Rails for JSON,
+    # which gives no times and stands on the json gem, and the builder of the
+    # parameters is Rails'.
     #: () -> bool
     def self.plain_requests?
       dispatch = Object.const_get(:ActionDispatch) #: untyped
@@ -4138,7 +4139,7 @@ def self.check_scripts = @check_scripts
       parsers = dispatch::Request.parameter_parsers
       builder = dispatch::ParamBuilder
       json = ::JSON.method(:parse)
-      request_kinds.all? { _1.instance_method(:presence).owner.equal?(::Object) } && parsers.keys == [:json] && !own.nil? && parsers[:json].source_location&.first == own && !support.parse_json_times &&
+      request_kinds.all? { _1.instance_method(:presence).owner.equal?(::Object) } && !own.nil? && parsers.all? { |kind, one| kind == :json && one.source_location&.first == own } && !support.parse_json_times &&
         builder.default.instance_of?(builder) && builder.default.singleton_methods.empty? &&
         json.owner.equal?(::JSON.singleton_class) && json.source_location&.first.to_s.end_with?("/json/common.rb") && parser.name.to_s.start_with?("JSON::Ext::")
     rescue StandardError, LoadError
