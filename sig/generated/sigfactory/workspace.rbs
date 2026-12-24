@@ -722,6 +722,14 @@ module Sigfactory
     # : (Array[String], Facts) -> [Hash[String, String], Hash[String, String], Hash[String, String]]
     def other_code: (Array[String], Facts) -> [ Hash[String, String], Hash[String, String], Hash[String, String] ]
 
+    # The controllers whose params may hold another value than the String of
+    # the path, with the place that may write it (RequestWrites).
+    # @rbs typed: Array[Contracts::Member]
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Array[Contracts::Member], Hash[String, String], Facts) -> Hash[String, String]
+    def written_keys: (Array[Contracts::Member], Hash[String, String], Facts) -> Hash[String, String]
+
     # The Ruby in the tags of each ERB template that the facts hold no code
     # of, as where the app loads no Action View. It stands in a method of a
     # class with no name, so it defines nothing on a class of the app.

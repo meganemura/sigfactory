@@ -19,6 +19,9 @@ module Sigfactory
   # with a method ends guarded on each path that reaches the action, at
   # least one without a condition, no around_action can write the variable,
   # and no call on self runs the action where the variable is not guarded;
+  # or when it is a before_action itself, which no other code names, and the
+  # callbacks that run ahead of it for each of its actions leave the variable
+  # guarded in the same way;
   # or when it is private or protected,
   # or public with every call the caller can see (seen), no symbol names
   # it, and the class calls it only where the variable is guarded. A
@@ -94,6 +97,25 @@ module Sigfactory
     # @rbs built: Set[[String, String]]
     # : (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[String, String]]) -> Array[Note]
     def self.notes: (Hash[String, String], Array[Facts::Controller], Array[[ String, String, String ]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?writes: Array[Results::Assignment], ?truths: Set[[ String, Integer, Integer, String ]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[ String, String ]]) -> Array[Note]
+
+    # The errors of Active Record that only a store of a record raises, so
+    # the call that builds one never does.
+    STORE_ERRORS: Set[String]
+
+    # The calls that take the names of before callbacks, or take one away.
+    CALLBACKS: Array[Symbol]
+
+    # The names that the texts spell as a before callback and in no other
+    # place, so nothing but the chain of an action runs a def by the name.
+    # @rbs texts: Array[String]
+    # : (Array[String]) -> Set[Symbol]
+    def self.callback_names: (Array[String]) -> Set[Symbol]
+
+    # @rbs node: Prism::Node
+    # @rbs given: Set[Symbol]
+    # @rbs beside: Set[Symbol]
+    # : (Prism::Node, Set[Symbol], Set[Symbol]) -> void
+    def self.spelled: (Prism::Node, Set[Symbol], Set[Symbol]) -> void
 
     # The defs of the app's modules, by name: a class that includes a
     # module runs them as its own, so a call on self that no class
@@ -228,6 +250,8 @@ module Sigfactory
     # The defs of one variable of one class and its subclasses, and which
     # of them read it only where it is guarded.
     class Walk
+      @callbacks: Set[Symbol]
+
       @sent: Set[Symbol?]
 
       @unwalked: Set[Symbol?]
@@ -254,8 +278,8 @@ module Sigfactory
 
       @code: Assigned::Code
 
-      # : (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?]) -> void
-      def initialize: (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Array[Facts::Controller], String, Symbol, ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?truths: Set[[ String, Integer, Integer, String ]], ?unwalked: Set[Symbol?]) -> void
+      # : (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol]) -> void
+      def initialize: (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Array[Facts::Controller], String, Symbol, ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?truths: Set[[ String, Integer, Integer, String ]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol]) -> void
 
       # The defs that read the variable where it needs a value, each read
       # guarded.
@@ -364,6 +388,12 @@ module Sigfactory
       # : (String, Symbol, Assigned::Def) -> bool?
       def action?: (String, Symbol, Assigned::Def) -> bool?
 
+      # Whether each chain that runs the def as a before callback has left
+      # the variable guarded where the def's turn comes. nil when nothing but
+      # a chain is not sure to run it, or no chain does.
+      # : (String, Symbol) -> bool?
+      def callback?: (String, Symbol) -> bool?
+
       # Whether the before_actions that run for the action leave the
       # variable guarded: one without a condition ends guarded, whatever ran
       # before it did, and each one after it that can write the variable
@@ -371,9 +401,10 @@ module Sigfactory
       # not read here; the one of `allow_browser`, which a new application
       # calls, runs ahead of what its controllers add. An around callback can
       # write it on its way to the action too, wherever it stands in the
-      # chain.
-      # : (Facts::Controller, String) -> bool
-      def guards?: (Facts::Controller, String) -> bool
+      # chain. With a name, only the callbacks ahead of the one of that name
+      # are asked.
+      # : (Facts::Controller, String, ?ahead: String?) -> bool
+      def guards?: (Facts::Controller, String, ?ahead: String?) -> bool
 
       # Whether an around callback of the action can write the variable
       # beside what its yield runs.
@@ -469,6 +500,16 @@ module Sigfactory
       # A read of the variable: one that only tests it needs no value.
       # : (Prism::InstanceVariableReadNode, state) -> void
       def read: (Prism::InstanceVariableReadNode, state) -> void
+
+      # Whether a rescue finds the object that the first statement builds:
+      # `@book = Book.new(...)` stores nothing, so an error that only a
+      # store raises comes from a statement after it.
+      # : (Prism::BeginNode) -> bool
+      def made?: (Prism::BeginNode) -> bool
+
+      # Whether each clause names errors that only a store raises.
+      # : (Prism::RescueNode?) -> bool
+      def stores_only?: (Prism::RescueNode?) -> bool
 
       # : (Prism::RescueNode?, state) -> state
       def rescues: (Prism::RescueNode?, state) -> state
