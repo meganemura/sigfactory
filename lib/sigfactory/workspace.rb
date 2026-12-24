@@ -544,6 +544,28 @@ module Sigfactory
       texts.reject { |path, _| taken.include?(path) }
     end
 
+    # What each helper module of the app gives for the names that delegates
+    # ask of it (ViewAnswers).
+    # @rbs facts: Facts
+    # @rbs writer: Signatures::Writer
+    # @rbs delegations: Array[Results::Delegation]
+    # @rbs texts: Hash[String, String]
+    #: (Facts, Signatures::Writer, Array[Results::Delegation], Hash[String, String]) -> Hash[[String, String], ViewAnswers::Answer]
+    def view_answers(facts, writer, delegations, texts)
+      return {} if delegations.empty? || facts.views.empty?
+
+      pages = facts.templates.flat_map { [_1.code, (code_text(_1.path) if File.file?(File.join(@root, _1.path)))] }.compact
+      held = ViewAnswers.held(writer.view_modules, texts.values + pages)
+      names = delegations.map(&:method).uniq
+      # Any other definition of a name takes its answer away, wherever it
+      # stands: Rails mixes a helper into a test by the name of the test's
+      # class, so no text says that the class holds the helper. A class's own
+      # delegate is where the call starts.
+      others = Redefined.definitions(texts).reject { _1.label == "delegate" && _1.settled } #: Array[Redefined::Definition]
+      replaced = ClosedWorld.defined_names(others, texts, names)
+      names.reject { replaced.key?(_1) }.flat_map { writer.view_answers(_1, held).to_a }.to_h
+    end
+
     # The files of other_texts whose code runs with the checked files. The
     # tests, scripts, and examples of a plain project run apart from what a
     # user of the gem loads, and a user's own code can do the same things
@@ -4705,6 +4727,7 @@ module Sigfactory
       # A class below may override a library's method that the checker reads
       # from the type above it (OverriddenCalls).
       every_text = apart.merge(texts)
+      viewed = view_answers(facts, writer, delegations, every_text)
       at_boot = plain? ? ->(_) { false } : at_boot(every_text, ClosedWorld.boot(every_text, hooks(facts), Redefined.definitions(every_text)), ran(facts)) #: ^(Redefined::Definition) -> bool
       ahead = writer.answering_first(overrides, at_boot, given: elsewhere.given)
       overridden = OverriddenCalls.new(texts, methods.to_set { "#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}" }, ahead,
@@ -5201,7 +5224,7 @@ module Sigfactory
         found = Results::Decisions.new(
           methods: Results.decide(methods, results, away: away, in_blocks: in_blocks, raising: ending, supers: module_supers, under: under, early: called_early, unfollowed: unfollowed, loose: loose, memos: Workspace.memos(memo_ends, assignments), readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
                                    class_forwards: class_forwards, class_unforwarded: class_unforwarded,
-                                   delegations: delegations, undelegated: undelegated, nil_answers: nil_methods, written: readers_written, aliases: aliases,
+                                   delegations: delegations, undelegated: undelegated, nil_answers: nil_methods, written: readers_written, viewed:, aliases: aliases,
                                    writers: kept_arguments) + current_rows,
           variables: variables,
           parameters: Parameters.decide(takers, reached + paged, names + page_names, elsewhere: unread_calls, unchecked: unchecked,
@@ -6898,7 +6921,7 @@ module Sigfactory
       @hypotheses = found.fetch("hypotheses", []).map(&:to_s)
       Results::Decisions.new(
         methods: found.fetch("methods").map do
-          Results::Decision.new(owner: _1.fetch("owner"), name: _1.fetch("name"), singleton: _1.fetch("singleton"), type: _1["type"], reason: _1["reason"], pure: _1["pure"] == true, steady: _1["steady"] == true, takes: _1["takes"])
+          Results::Decision.new(owner: _1.fetch("owner"), name: _1.fetch("name"), singleton: _1.fetch("singleton"), type: _1["type"], reason: _1["reason"], pure: _1["pure"] == true, steady: _1["steady"] == true, takes: _1["takes"], bare: _1["bare"])
         end,
         variables: found.fetch("variables").map { Results::Variable.new(owner: _1.fetch("owner"), name: _1.fetch("name"), type: _1["type"], reason: _1["reason"]) },
         parameters: found.fetch("parameters").map do

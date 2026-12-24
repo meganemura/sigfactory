@@ -238,6 +238,15 @@ module Sigfactory
     # : (Array[String]) -> Hash[String, String]
     def other_texts: (Array[String]) -> Hash[String, String]
 
+    # What each helper module of the app gives for the names that delegates
+    # ask of it (ViewAnswers).
+    # @rbs facts: Facts
+    # @rbs writer: Signatures::Writer
+    # @rbs delegations: Array[Results::Delegation]
+    # @rbs texts: Hash[String, String]
+    # : (Facts, Signatures::Writer, Array[Results::Delegation], Hash[String, String]) -> Hash[[String, String], ViewAnswers::Answer]
+    def view_answers: (Facts, Signatures::Writer, Array[Results::Delegation], Hash[String, String]) -> Hash[[ String, String ], ViewAnswers::Answer]
+
     # The files of other_texts whose code runs with the checked files. The
     # tests, scripts, and examples of a plain project run apart from what a
     # user of the gem loads, and a user's own code can do the same things
