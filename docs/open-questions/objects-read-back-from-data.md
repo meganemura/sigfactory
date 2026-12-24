@@ -35,6 +35,16 @@ Measured on Lobsters, on 2026-12-23, by a run without the one line that loads (`
 
 Campfire, Writebook, and CodeTriage have no such line.
 
+## What was tried
+
+A loaded object matters only where a method of the app runs on it.
+So the rule could keep the types where nothing calls such a method: Psych and Active Record ask a value a fixed list of names, and the app's methods of other names would never run on it.
+
+The list has no end.
+A load may build an object of a library's class too, and some of those call a method by a name that they hold in an instance variable.
+Active Support's deprecation proxy does `@instance.__send__(@method)`, and the loader fills both variables from the file.
+No such file has been seen, and nothing in the code excludes one.
+
 ## What would settle it
 
 - Which classes a load can build. The file behind that line, `dump.yml`, is written by another task of the same Rake file, from plain hashes of columns. A rule that follows a file from the code that writes it to the code that loads it would show that no object is in it, as long as nothing else writes the file.
