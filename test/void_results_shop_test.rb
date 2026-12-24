@@ -94,6 +94,25 @@ class VoidResultsShopTest < Minitest::Test
     # Below, a body that gives a type. The one above it is void beside it,
     # unless the one below reads what it gives.
     "app/controllers/boxes_controller.rb" => "class BoxesController < CratesController\n  def destroy = 1\n\n  private\n\n  def packed = 1\n  def weighed = super.nil?\nend\n",
+    # What the queue runs of a job, and Action Cable of a channel: the
+    # value of the second job, and of `asked`, is read.
+    "app/jobs/pack_job.rb" => "class PackJob < ActiveJob::Base\n  def perform(id) = Rails.logger.info(id)\n  def self.go = CountJob.perform_now(1).to_s\nend\n",
+    "app/jobs/count_job.rb" => "class CountJob < ActiveJob::Base\n  def perform(id) = Rails.logger.info(id)\nend\n",
+    "app/channels/pack_channel.rb" => <<~SRC,
+      class PackChannel < ActionCable::Channel::Base
+        on_subscribe :present
+        def subscribed = Rails.logger.info("a")
+        def shout(data) = Rails.logger.info(data)
+        def asked = Rails.logger.info("b")
+        def read = asked.to_s
+
+        private
+
+        def present = Rails.logger.info("c")
+        def aside = Rails.logger.info("d")
+      end
+    SRC
+    "app/channels/pack_connection.rb" => "class PackConnection < ActionCable::Connection::Base\n  def connect = Rails.logger.info(\"a\")\n  def disconnect = Rails.logger.info(\"b\")\n  def again = disconnect.to_s\nend\n",
     "app/models/crate.rb" => <<~SRC
       class Crate < ApplicationRecord
         self.table_name = "orders"
@@ -114,7 +133,8 @@ class VoidResultsShopTest < Minitest::Test
     SRC
   }.freeze
   VOID = {
-    "crates_controller" => %w[create destroy kept load_crate packed refuse show timed], "barrels_controller" => %w[create destroy note_it refused slow_down stopped], "crate" => %w[right tell], "pallets_controller" => [], "boxes_controller" => [], "keyed" => %w[aside], "parcel_text" => []
+    "crates_controller" => %w[create destroy kept load_crate packed refuse show timed], "barrels_controller" => %w[create destroy note_it refused slow_down stopped], "crate" => %w[right tell], "pallets_controller" => [], "boxes_controller" => [], "keyed" => %w[aside], "parcel_text" => [],
+    "pack_job" => %w[perform], "count_job" => [], "pack_channel" => %w[present shout subscribed], "pack_connection" => %w[connect]
   }.freeze
 
   def test_the_methods_whose_value_nobody_reads_are_void
@@ -122,7 +142,7 @@ class VoidResultsShopTest < Minitest::Test
       Shop.copy(root, database: true)
       File.write(File.join(root, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
       config = File.join(root, "config/application.rb")
-      File.write(config, File.read(config).sub('require "rails"', "require \"rails\"\nrequire \"action_controller/railtie\""))
+      File.write(config, File.read(config).sub('require "rails"', "require \"rails\"\nrequire \"action_controller/railtie\"\nrequire \"active_job/railtie\"\nrequire \"action_cable/engine\""))
       FILES.each { |path, text| Probe.write(root, path, text) }
       out = +""
       assert_equal VOID, voids(root, out)

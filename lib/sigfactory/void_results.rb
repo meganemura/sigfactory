@@ -38,7 +38,9 @@ module Sigfactory
   # of its name is one of those places only where it names a method to a call
   # (send, delegate, &:show, a macro of its class), or where code sends to
   # self a name it computes, since `kind: :create` is data. What Active
-  # Record runs of a migration is dropped the same way. It asks the caller
+  # Record runs of a migration is dropped the same way. So is what the queue
+  # runs of a job, where only `perform_now` hands the value of `perform` on,
+  # and what Action Cable runs of a channel. It asks the caller
   # for the methods and for which owners share an object, and knows Prism and nothing of Steep or files.
   class VoidResults
     # A place that names a method. how is "dropped", "read", "given" (it is
@@ -82,13 +84,15 @@ module Sigfactory
     ACTION = "AbstractController::Callbacks" #: String
     RECORD = "ActiveRecord::Callbacks" #: String
     JOB = "ActiveJob::Callbacks" #: String
+    CHANNEL = "ActionCable::Channel::Callbacks" #: String
     MACROS = {
       ACTION => %w[before_action after_action around_action prepend_before_action prepend_after_action prepend_around_action
                    append_before_action append_after_action append_around_action],
       RECORD => %w[before_validation after_validation before_save around_save after_save before_create around_create after_create
                    before_update around_update after_update before_destroy around_destroy after_destroy after_initialize after_find after_touch
                    before_commit after_commit after_create_commit after_update_commit after_destroy_commit after_save_commit after_rollback validate],
-      JOB => %w[before_enqueue around_enqueue after_enqueue before_perform around_perform after_perform]
+      JOB => %w[before_enqueue around_enqueue after_enqueue before_perform around_perform after_perform],
+      CHANNEL => %w[before_subscribe on_subscribe after_subscribe before_unsubscribe on_unsubscribe after_unsubscribe]
     }.freeze #: Hash[String, Array[String]]
     HOSTS = MACROS.flat_map { |host, names| names.map { [_1, host] } }.to_h.freeze #: Hash[String, String]
 
@@ -116,6 +120,32 @@ module Sigfactory
     # the app may read what they give.
     RUNS_ACTION = %w[process_action send_action].freeze #: Array[String]
     RUNS_MIGRATION = %w[exec_migration migrate revert].freeze #: Array[String]
+    # Those that run a job's perform, and a channel's methods.
+    RUNS_JOB = %w[perform_now _perform_job execute].freeze #: Array[String]
+    RUNS_CHANNEL = %w[perform_action dispatch_action subscribe_to_channel unsubscribe_from_channel].freeze #: Array[String]
+    # Those of them that code runs by a name, as `map(&:perform_now)`. The
+    # text of such a name may read what they give.
+    GIVES = { RUNS_JOB => %w[perform_now _perform_job], RUNS_CHANNEL => RUNS_CHANNEL }.freeze #: Hash[Array[String], Array[String]]
+    RUNS_CONNECTION = %w[handle_open handle_close].freeze #: Array[String]
+    # What Action Cable runs of a connection, each time as a statement.
+    CONNECTION = "ActionCable::Connection::Base" #: String
+    CONNECTS = %w[connect disconnect].freeze #: Array[String]
+    RUNS = [*RUNS_ACTION, *RUNS_MIGRATION, *RUNS_JOB, *RUNS_CHANNEL, *RUNS_CONNECTION].freeze #: Array[String]
+    # What it runs of a channel beside its actions.
+    SUBSCRIBES = %w[subscribed unsubscribed].freeze #: Array[String]
+    # The calls that hand the value of a channel's method on: Action Cable's
+    # own on any object, with the name of an action in the data, and by
+    # each, that of its test case on self, with the name as an argument.
+    HANDS_ON = { "perform_action" => "perform", "dispatch_action" => "perform", "unsubscribe_from_channel" => "unsubscribe" }.freeze #: Hash[String, String]
+    EVERY = "*every" #: String
+    # The calls that run their block and give what it gives, or drop it:
+    # Active Record's on a class, and those of a Rails test. None looks at
+    # the value.
+    WRAPS = %w[transaction uncached].freeze #: Array[String]
+    CHECKS = %w[assert_difference assert_no_difference assert_changes assert_no_changes assert_nothing_raised assert_raises assert_raise
+                assert_enqueued_jobs assert_no_enqueued_jobs assert_enqueued_with assert_performed_jobs assert_no_performed_jobs assert_performed_with
+                assert_enqueued_emails assert_no_enqueued_emails assert_emails assert_no_emails assert_broadcasts assert_no_broadcasts assert_broadcast_on
+                assert_queries_count assert_no_queries perform_enqueued_jobs].freeze #: Array[String]
     # The calls that take the name of a method.
     NAMED = %w[send public_send __send__ try try! method public_method instance_method public_instance_method alias_method
                to_enum enum_for layout delegate def_delegator def_delegators def_instance_delegator def_instance_delegators helper_method reduce inject].freeze #: Array[String]
@@ -165,7 +195,10 @@ module Sigfactory
     # @rbs @assigned: Set[String]
     # @rbs @keyed: Set[[String, Integer]]
     # @rbs @opened: Hash[[String, Integer], Integer]
-    # @rbs @jobs: Array[String]
+    # @rbs @jobs: Array[[String?, String]] -- the class and the name of each around callback of a job, "" for one that may read the value
+    # @rbs @runner: String? -- the name of the block that the around callback read now was handed
+    # @rbs @ran: Integer -- how often its value was dropped
+    # @rbs @classes: Hash[String, Array[String]]
     # @rbs @overrides: Hash[String, Array[[String?, bool]]]
     # @rbs @computing: Hash[String, Array[String]]
     # @rbs @senders: Hash[String, Array[String]]
@@ -190,8 +223,9 @@ module Sigfactory
     # @rbs code: Array[String] -- the parts of words that are code and no data
     # @rbs owned: (^(String) -> String?)? -- "class" or "module" for a name of the app's own that the booted app holds
     # @rbs mixed: ^(String, String) -> bool -- whether the booted app shows a module on what holds another
-    #: (Hash[String, String], Hash[String, String], Array[String], ^(String, String) -> bool, ?Hash[[String, Integer, String], Array[String]], ?definitions: Array[Redefined::Definition], ?relations: Set[String], ?code: Array[String], ?owned: (^(String) -> String?)?, ?mixed: ^(String, String) -> bool) -> void
-    def initialize(texts, pages, words, holds, types = {}, definitions: Redefined.definitions(texts), relations: Set.new, code: words, owned: nil, mixed: ->(_, _) { true })
+    # @rbs classes: Array[String] -- the full name of each class and module of the app's own
+    #: (Hash[String, String], Hash[String, String], Array[String], ^(String, String) -> bool, ?Hash[[String, Integer, String], Array[String]], ?definitions: Array[Redefined::Definition], ?relations: Set[String], ?code: Array[String], ?owned: (^(String) -> String?)?, ?mixed: ^(String, String) -> bool, ?classes: Array[String]) -> void
+    def initialize(texts, pages, words, holds, types = {}, definitions: Redefined.definitions(texts), relations: Set.new, code: words, owned: nil, mixed: ->(_, _) { true }, classes: [])
       @texts = texts
       @pages = pages
       @holds = holds
@@ -201,6 +235,9 @@ module Sigfactory
       @assigned = Set.new
       @opened = Hash.new(0)
       @jobs = []
+      @runner = nil
+      @ran = 0
+      @classes = classes.map { "::#{_1.delete_prefix("::")}" }.group_by { _1.split("::").last.to_s }
       @overrides = {}
       @computing = {}
       @senders = {}
@@ -322,7 +359,9 @@ module Sigfactory
     #: (Asked, ^(String?, String) -> bool) -> bool
     def candidate?(method, related)
       return false if method.places.empty? || method.places.any? { @opened[_1] > 1 }
-      return false if method.name == "perform" && !@jobs.all? { handed?(_1) }
+      return false if method.through == RUNS_CHANNEL && @named.key?(EVERY)
+      return false if GIVES.fetch(method.through, []).any? { |name| @named.fetch(name, []).any? { _1.line.nil? && _1.counts.nil? && _1.how != "dropped" } }
+      return false if method.name == "perform" && !@jobs.all? { |owner, around| handed?(around) || !reaches?(owner, method.owner, related) }
       return false if method.action && !(method.arounds.all? { handed?(_1) } && method.through.all? { |name| passed?(name, method, related) })
 
       found = places(method, related)
@@ -382,7 +421,7 @@ module Sigfactory
       # A receiver that names no controller is none, where no code hands
       # one on. That says nothing of a migration.
       apart = !@forwards && method.through == RUNS_ACTION && @reach.leaks.none? { reaches?(_1, method.owner, related) }
-      found.select { |place| place.owner != UNKNOWN && !(apart && place.apart) && at_home?(place) && (place.owner != LOOSE || method.through == RUNS_ACTION) && (@forwards || !place.owner.to_s.start_with?("singleton(")) && reaches?(place.owner, method.owner, related) }
+      found.select { |place| place.owner != UNKNOWN && !(apart && place.apart) && at_home?(place) && (place.owner != LOOSE || method.through != RUNS_MIGRATION) && (@forwards || !place.owner.to_s.start_with?("singleton(")) && reaches?(place.owner, method.owner, related) }
     end
 
     # Whether self may be a controller at the place: outside every class and
@@ -587,7 +626,7 @@ module Sigfactory
         body(node.body, frame.with(line: nil, name: nil, body: false, block: false))
       when Prism::DefNode
         inner = frame.with(line: node.location.start_line, name: node.name.to_s, body: false, block: false)
-        (@overrides[node.name.to_s] ||= []) << [frame.owner, passes?(node.body)] if RUNS_ACTION.include?(node.name.to_s) || RUNS_MIGRATION.include?(node.name.to_s)
+        (@overrides[node.name.to_s] ||= []) << [frame.owner, passes?(node.body)] if RUNS.include?(node.name.to_s)
         walk(node.receiver, "read", frame)
         # A block with a name can be called, kept, and handed on.
         (@yields[node.name.to_s] ||= []) << "read" if node.parameters&.block
@@ -719,14 +758,13 @@ module Sigfactory
       apart = !receiver.nil? && !@types.key?([@path, node.location.start_line, name]) && @reach.apart?(@path, receiver)
       on.each do |place|
         note(name, how, frame.line, place, counts: counts, keys: keys, open: !node.receiver.nil? && !node.receiver.is_a?(Prism::SelfNode), apart: apart)
-        # perform_now gives what perform gives.
-        note("perform", how, frame.line, place) if name == "perform_now"
       end
+      hands_on(node, name, given, how, on, frame)
       walk(node.receiver, "read", frame)
       # `memoize def total` hands the name on, as `memoize :total` does.
       given.each { note(_1.name.to_s, "read", nil, frame) if _1.is_a?(Prism::DefNode) } unless VISIBILITY.include?(name)
       run(given.first) if EVALS.include?(name) || (name == "new" && node.receiver&.slice.to_s.delete_prefix("::") == "ERB")
-      @jobs.concat(node.block ? [""] : given.grep_v(Prism::KeywordHashNode).map { _1.is_a?(Prism::SymbolNode) ? _1.unescaped : "" }) if name == "around_perform"
+
       given.each { handed(_1, frame.with(owner: ANY)) } if NAMED.include?(name)
       @senders.fetch(name, []).uniq.each { |one| given.each { |part| handed(part, frame.with(owner: one)) } }
       handed(node.receiver, frame.with(owner: ANY)) if name == "to_proc" && node.receiver
@@ -768,6 +806,11 @@ module Sigfactory
       block = node.block
       if own && name == "included" && given.empty? && frame.body && block.is_a?(Prism::BlockNode) && block.parameters.nil? && !replaced?(name)
         body(block.body, frame)
+      elsif name == "around_perform"
+        around(given, block, frame)
+      elsif block.is_a?(Prism::BlockNode) && wraps?(node, name, own, frame)
+        walk(block.parameters, "read", frame)
+        walk(block.body, name == "times" ? "dropped" : how, elsewhere(frame).with(body: false, block: true))
       elsif runs && block.is_a?(Prism::BlockNode)
         ran(block, frame)
       elsif own && name == "respond_to" && given.empty? && !replaced?(name) && holds?(frame, RESPONDS) && (formats = formats(block))
@@ -778,6 +821,91 @@ module Sigfactory
       else
         walk(block, "read", MOVES.include?(name) ? frame.with(owner: ANY, body: false) : frame.with(body: false))
       end
+    end
+
+    # Notes the methods of a job or a channel whose value a call gives on:
+    # perform_now and execute that of a job's perform, and the calls that run
+    # an action of a channel that of the one they name, or of each one.
+    # @rbs node: Prism::CallNode
+    # @rbs name: String
+    # @rbs given: Array[Prism::Node]
+    # @rbs how: String
+    # @rbs on: Array[Frame]
+    # @rbs frame: Frame
+    #: (Prism::CallNode, String, Array[Prism::Node], String, Array[Frame], Frame) -> void
+    def hands_on(node, name, given, how, on, frame)
+      receiver = node.receiver
+      constant = !receiver.nil? && constant?(receiver)
+      if name == "perform_now" || (name == "execute" && constant)
+        named = constant && receiver ? named(receiver) : on.map { _1.owner&.delete_prefix("singleton(")&.delete_suffix(")") }
+        named.each { |owner| note("perform", how, frame.line, frame.with(owner: owner)) }
+      elsif name == "call" && @runner && receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name.to_s == @runner && given.empty? && how == "dropped"
+        @ran += 1
+      elsif how != "dropped" && (HANDS_ON.key?(name) || (HANDS_ON.value?(name) && (receiver.nil? || receiver.is_a?(Prism::SelfNode))))
+        first = given.first
+        asked = "unsubscribed" if name.start_with?("unsubscribe")
+        asked ||= first.unescaped.scrub if name == "perform" && (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode))
+        note(asked || EVERY, "read", nil, frame.with(owner: ANY))
+      end
+    end
+
+    # The classes of the app that a constant may be, by the last part of its
+    # name, or ANY where the app has none of the name.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Array[String]
+    def named(node)
+      written = "::#{node.slice.delete_prefix("::")}"
+      found = (@classes[written.split("::").last.to_s] || []).select { _1.end_with?(written) }
+      found.empty? ? [ANY] : found
+    end
+
+    # Reads an around callback of a job: one that calls the block it is
+    # handed, and drops what that gives, drops what perform gives.
+    # @rbs given: Array[Prism::Node]
+    # @rbs block: Prism::Node?
+    # @rbs frame: Frame
+    #: (Array[Prism::Node], Prism::Node?, Frame) -> void
+    def around(given, block, frame)
+      given.each { |node| @jobs << [frame.owner, node.is_a?(Prism::SymbolNode) ? node.unescaped : ""] unless node.is_a?(Prism::KeywordHashNode) }
+      return if block.nil?
+
+      parameters = block.is_a?(Prism::BlockNode) ? block.parameters : nil
+      second = parameters.is_a?(Prism::BlockParametersNode) ? parameters.parameters&.requireds&.at(1) : nil
+      unless block.is_a?(Prism::BlockNode) && second.is_a?(Prism::RequiredParameterNode)
+        @jobs << [frame.owner, ""]
+        return walk(block, "read", frame.with(body: false))
+      end
+
+      name = second.name.to_s
+      @runner = name
+      @ran = 0
+      ran(block, frame)
+      @runner = nil
+      queue = [block] #: Array[Prism::Node]
+      spelled = 0
+      while (part = queue.shift)
+        queue.concat(part.compact_child_nodes)
+        spelled += 1 if part.location.slice.match?(/\A#{Regexp.escape(name)}\b/) && part.compact_child_nodes.empty?
+      end
+      # One is the parameter itself. Any other place that spells it may read
+      # or keep the block.
+      @jobs << [frame.owner, ""] unless spelled == @ran + 1 && !block.slice.match?(/\b(?:binding|yield|eval|_2)\b/)
+    end
+
+    # Whether a call runs its block in place and does nothing with the value
+    # but to give it.
+    # @rbs node: Prism::CallNode
+    # @rbs name: String
+    # @rbs own: bool
+    # @rbs frame: Frame
+    #: (Prism::CallNode, String, bool, Frame) -> bool
+    def wraps?(node, name, own, frame)
+      receiver = node.receiver
+      return name == "times" && !replaced?(name) if receiver.is_a?(Prism::IntegerNode)
+      return own && CHECKS.include?(name) && !replaced?(name) unless WRAPS.include?(name) && !replaced?(name)
+      return holds?(frame, RECORD) if own
+
+      !receiver.nil? && constant?(receiver) && (receiver.slice.delete_prefix("::") == "ActiveRecord::Base" || named(receiver).all? { @holds.call(_1, RECORD) })
     end
 
     # The frames that say whose method a call by the name may run: self's,

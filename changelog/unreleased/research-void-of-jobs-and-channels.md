@@ -1,0 +1,2 @@
+- `perform` of a job returns `void` where no code reads what `perform_now` gives, also where only the queue runs the job. Before, a job that no code called by name stayed untyped, and one read of `perform_now` of any job kept every other one untyped.
+- The public methods, `subscribed`, and `unsubscribed` of an Action Cable channel return `void` where only Action Cable runs them, and so do the methods that `on_subscribe` and the other callbacks of a channel name. `connect` and `disconnect` of a connection do the same.

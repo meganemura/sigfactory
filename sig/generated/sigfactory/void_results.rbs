@@ -31,7 +31,9 @@ module Sigfactory
   # of its name is one of those places only where it names a method to a call
   # (send, delegate, &:show, a macro of its class), or where code sends to
   # self a name it computes, since `kind: :create` is data. What Active
-  # Record runs of a migration is dropped the same way. It asks the caller
+  # Record runs of a migration is dropped the same way. So is what the queue
+  # runs of a job, where only `perform_now` hands the value of `perform` on,
+  # and what Action Cable runs of a channel. It asks the caller
   # for the methods and for which owners share an object, and knows Prism and nothing of Steep or files.
   class VoidResults
     # A place that names a method. how is "dropped", "read", "given" (it is
@@ -107,6 +109,8 @@ module Sigfactory
 
     JOB: String
 
+    CHANNEL: String
+
     MACROS: Hash[String, Array[String]]
 
     HOSTS: Hash[String, String]
@@ -148,6 +152,41 @@ module Sigfactory
     RUNS_ACTION: Array[String]
 
     RUNS_MIGRATION: Array[String]
+
+    # Those that run a job's perform, and a channel's methods.
+    RUNS_JOB: Array[String]
+
+    RUNS_CHANNEL: Array[String]
+
+    # Those of them that code runs by a name, as `map(&:perform_now)`. The
+    # text of such a name may read what they give.
+    GIVES: Hash[Array[String], Array[String]]
+
+    RUNS_CONNECTION: Array[String]
+
+    # What Action Cable runs of a connection, each time as a statement.
+    CONNECTION: String
+
+    CONNECTS: Array[String]
+
+    RUNS: Array[String]
+
+    # What it runs of a channel beside its actions.
+    SUBSCRIBES: Array[String]
+
+    # The calls that hand the value of a channel's method on: Action Cable's
+    # own on any object, with the name of an action in the data, and by
+    # each, that of its test case on self, with the name as an argument.
+    HANDS_ON: Hash[String, String]
+
+    EVERY: String
+
+    # The calls that run their block and give what it gives, or drop it:
+    # Active Record's on a class, and those of a Rails test. None looks at
+    # the value.
+    WRAPS: Array[String]
+
+    CHECKS: Array[String]
 
     # The calls that take the name of a method.
     NAMED: Array[String]
@@ -198,42 +237,51 @@ module Sigfactory
 
     TOP: Frame
 
-    @path: String
+    @keyed: Set[[ String, Integer ]]
 
-    @found: Array[Place]
+    @assigned: Set[String]
 
-    @defined: Set[String]
+    @shapes: Hash[[ String, Integer ], Range[Integer]]
 
-    @definitions: Array[Redefined::Definition]
+    @types: Hash[[ String, Integer, String ], Array[String]]
 
-    @remade: Hash[String, bool]
+    @holds: ^(String, String) -> bool
 
-    @given: Hash[String, bool]
+    @open_calls: Array[[ String, Prism::Node?, String ]]?
 
-    @spelled: Set[String]?
+    @pages: Hash[String, String]
+
+    @texts: Hash[String, String]
 
     # whether some text asks a class or an object for the names of its methods, or is told each one
     @listed: bool
 
-    @texts: Hash[String, String]
+    @spelled: Set[String]?
 
-    @pages: Hash[String, String]
+    @given: Hash[String, bool]
 
-    @open_calls: Array[[ String, Prism::Node?, String ]]?
+    @remade: Hash[String, bool]
 
-    @holds: ^(String, String) -> bool
+    @definitions: Array[Redefined::Definition]
 
-    @types: Hash[[ String, Integer, String ], Array[String]]
+    @defined: Set[String]
 
-    @shapes: Hash[[ String, Integer ], Range[Integer]]
+    @found: Array[Place]
 
-    @assigned: Set[String]
-
-    @keyed: Set[[ String, Integer ]]
+    @path: String
 
     @opened: Hash[[ String, Integer ], Integer]
 
-    @jobs: Array[String]
+    # the class and the name of each around callback of a job, "" for one that may read the value
+    @jobs: Array[[ String?, String ]]
+
+    # the name of the block that the around callback read now was handed
+    @runner: String?
+
+    # how often its value was dropped
+    @ran: Integer
+
+    @classes: Hash[String, Array[String]]
 
     @overrides: Hash[String, Array[[ String?, bool ]]]
 
@@ -268,8 +316,9 @@ module Sigfactory
     # @rbs code: Array[String] -- the parts of words that are code and no data
     # @rbs owned: (^(String) -> String?)? -- "class" or "module" for a name of the app's own that the booted app holds
     # @rbs mixed: ^(String, String) -> bool -- whether the booted app shows a module on what holds another
-    # : (Hash[String, String], Hash[String, String], Array[String], ^(String, String) -> bool, ?Hash[[String, Integer, String], Array[String]], ?definitions: Array[Redefined::Definition], ?relations: Set[String], ?code: Array[String], ?owned: (^(String) -> String?)?, ?mixed: ^(String, String) -> bool) -> void
-    def initialize: (Hash[String, String], Hash[String, String], Array[String], ^(String, String) -> bool, ?Hash[[ String, Integer, String ], Array[String]], ?definitions: Array[Redefined::Definition], ?relations: Set[String], ?code: Array[String], ?owned: (^(String) -> String?)?, ?mixed: ^(String, String) -> bool) -> void
+    # @rbs classes: Array[String] -- the full name of each class and module of the app's own
+    # : (Hash[String, String], Hash[String, String], Array[String], ^(String, String) -> bool, ?Hash[[String, Integer, String], Array[String]], ?definitions: Array[Redefined::Definition], ?relations: Set[String], ?code: Array[String], ?owned: (^(String) -> String?)?, ?mixed: ^(String, String) -> bool, ?classes: Array[String]) -> void
+    def initialize: (Hash[String, String], Hash[String, String], Array[String], ^(String, String) -> bool, ?Hash[[ String, Integer, String ], Array[String]], ?definitions: Array[Redefined::Definition], ?relations: Set[String], ?code: Array[String], ?owned: (^(String) -> String?)?, ?mixed: ^(String, String) -> bool, ?classes: Array[String]) -> void
 
     # The methods whose value nobody reads: the largest set in which each
     # one is only read by another of the set, since a ring of methods that
@@ -467,6 +516,41 @@ module Sigfactory
     # @rbs frame: Frame
     # : (Prism::CallNode, String, Frame) -> void
     def call: (Prism::CallNode, String, Frame) -> void
+
+    # Notes the methods of a job or a channel whose value a call gives on:
+    # perform_now and execute that of a job's perform, and the calls that run
+    # an action of a channel that of the one they name, or of each one.
+    # @rbs node: Prism::CallNode
+    # @rbs name: String
+    # @rbs given: Array[Prism::Node]
+    # @rbs how: String
+    # @rbs on: Array[Frame]
+    # @rbs frame: Frame
+    # : (Prism::CallNode, String, Array[Prism::Node], String, Array[Frame], Frame) -> void
+    def hands_on: (Prism::CallNode, String, Array[Prism::Node], String, Array[Frame], Frame) -> void
+
+    # The classes of the app that a constant may be, by the last part of its
+    # name, or ANY where the app has none of the name.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[String]
+    def named: (Prism::Node) -> Array[String]
+
+    # Reads an around callback of a job: one that calls the block it is
+    # handed, and drops what that gives, drops what perform gives.
+    # @rbs given: Array[Prism::Node]
+    # @rbs block: Prism::Node?
+    # @rbs frame: Frame
+    # : (Array[Prism::Node], Prism::Node?, Frame) -> void
+    def around: (Array[Prism::Node], Prism::Node?, Frame) -> void
+
+    # Whether a call runs its block in place and does nothing with the value
+    # but to give it.
+    # @rbs node: Prism::CallNode
+    # @rbs name: String
+    # @rbs own: bool
+    # @rbs frame: Frame
+    # : (Prism::CallNode, String, bool, Frame) -> bool
+    def wraps?: (Prism::CallNode, String, bool, Frame) -> bool
 
     # The frames that say whose method a call by the name may run: self's,
     # one for each class the checker gave the receivers of that name on the

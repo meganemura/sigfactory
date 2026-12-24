@@ -3,7 +3,8 @@
 ## What is unsure
 
 `-> void` says that no call by name reads what a method gives.
-For an action, a callback, a job's `perform`, and a migration's `change`, that rests on Rails: `ActionController` runs an action as a statement, and `ActiveRecord::Migration#exec_migration` runs `change` as one.
+For an action, a callback, a job's `perform`, a channel's action, and a migration's `change`, that rests on Rails: `ActionController` runs an action as a statement, and `ActiveRecord::Migration#exec_migration` runs `change` as one.
+`ActiveJob::Base.execute` and `ActionCable::Channel::Base#perform_action` do give the value on, to the adapter of the queue and to the connection, which drop it.
 A gem may put a body of its own in front, as one that prepends to `exec_migration` and keeps what `super` gives.
 A shipped contract states such a premise as a digest of the body, and stops standing where the app holds another one.
 

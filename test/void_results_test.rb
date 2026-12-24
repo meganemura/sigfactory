@@ -9,14 +9,14 @@ class VoidResultsTest < Minitest::Test
   include Hegel::Syntax::Methods
   V = Sigfactory::VoidResults
   HOLDS = {
-    "::Shop" => [V::RECORD], "::ShopsController" => [V::ACTION, V::LIMITS, V::RESPONDS], "::Found" => [V::ACTION], "::ShopJob" => [V::JOB], "::AddShops" => []
+    "::Shop" => [V::RECORD], "::ShopsController" => [V::ACTION, V::LIMITS, V::RESPONDS], "::Found" => [V::ACTION], "::ShopJob" => [V::JOB], "::Shop::OtherJob" => [V::JOB], "::ShopChannel" => [V::CHANNEL], "::AddShops" => []
   }.freeze
 
   # The names of the methods of the owner that are void, of those asked.
   def dropped(text, *names, owner: "::Shop", action: false, arounds: [], related: nil, hidden: false, through: V::RUNS_ACTION, **others)
     line = 0
     asked = names.map { |name| V::Asked.new(owner: owner, name: name, singleton: false, places: [["a.rb", text.lines.index { _1.match?(/def #{Regexp.escape(name)}(?!\w)/) }.to_i + 1]], hidden: hidden, action: action, through: through, arounds: arounds) }
-    reader = V.new({ "a.rb" => text }.merge(others.fetch(:texts, {})), others.fetch(:pages, {}), others.fetch(:words, []), ->(name, above) { HOLDS.fetch(name, []).include?(above) }, others.fetch(:types, {}), **others.slice(:owned, :mixed))
+    reader = V.new({ "a.rb" => text }.merge(others.fetch(:texts, {})), others.fetch(:pages, {}), others.fetch(:words, []), ->(name, above) { HOLDS.fetch(name, []).include?(above) }, others.fetch(:types, {}), **others.slice(:owned, :mixed, :classes))
     reader.dropped(asked, related || ->(one, other) { one == other && HOLDS.key?(one) }).map(&:name)
   end
 
@@ -440,6 +440,50 @@ class VoidResultsTest < Minitest::Test
     refute controller("", arounds: ["gem_wrap"]), "a def that no text shows"
     assert controller("def process_action(...)\n super\nend")
     refute controller("def process_action(...)\n a = super\n 1\nend")
+  end
+
+  # The queue runs perform and drops what it gives, so a job needs no
+  # caller, and perform_now of one job says nothing of another.
+  def test_what_the_queue_runs_of_a_job_is_dropped
+    job = lambda do |body, inside = "", texts: {}|
+      dropped("class ShopJob\n  def perform = tick\n#{inside}\nend\n#{body}\n", "perform", owner: "::ShopJob", action: true, through: V::RUNS_JOB,
+        classes: %w[ShopJob Shop::OtherJob], texts:) == ["perform"]
+    end
+    [
+      "", "def go = ShopJob.perform_later(1)", "def go\n ShopJob.perform_now(1)\n 1\nend", "class Go\n def go = OtherJob.perform_now(1).to_s\nend",
+      "def go = shop.save(kind: :perform)", "class GoTest\n def go\n assert_difference(\"1\") { ShopJob.perform_now }\n 1\n end\nend", "2.times { ShopJob.perform_now }",
+      "def go\n ActiveRecord::Base.transaction { ShopJob.perform_now }\n 1\nend"
+    ].each { assert job.(_1), _1 }
+    [
+      "def go\n a = ShopJob.perform_now(1)\n 1\nend", "def go = UnknownJob.perform_now(1).to_s", "def go = [ShopJob, 1].first.perform_now.to_s", "def go = ShopJob.new.perform.to_s",
+      "def go = ActiveJob::Base.execute(data).to_s", "def go = jobs.map(&:perform_now)", "def go = ShopJob.public_send(:perform_now).to_s", "def go = ShopJob.method(:perform_now).call.to_s",
+      "def go = list.map { ShopJob.perform_now }", "def go = store.transaction { ShopJob.perform_now }.to_s",
+      "class GoTest\n def go = assert_equal(1, assert_nothing_raised { ShopJob.perform_now })\nend",
+      "class GoTest\n def assert_difference(_) = say(yield)\n def go\n assert_difference(\"1\") { ShopJob.perform_now }\n 1\n end\nend",
+      "class Integer\n def times = say(yield)\nend\n2.times { ShopJob.perform_now }"
+    ].each { refute job.(_1), _1 }
+    ["around_perform { |job, block| tick\n block.call }", "around_perform do |_, block|\n block.call\n 1\n end", "around_perform do |_, block|\n ActiveRecord::Base.uncached { block.call }\n end",
+     "def perform_now = super"].each { assert job.("", _1), _1 }
+    ["around_perform { |job, block| say(block.call) }", "around_perform { |job, block| run(&block) }", "around_perform { |job, block| a = block\n a.call }", "around_perform { |job, block| 1.then { |block| block.call } }",
+     "around_perform { |job, *rest| rest.first.call }", "around_perform { |job, block| say(binding)\n block.call }", "around_perform(&WRAP)", "around_perform :timed",
+     "def perform_now = say(super)", "def _perform_job = 1", "def rescue_it = say(perform)", "def self.go = new.perform_now.to_s"].each { refute job.("", _1), _1 }
+  end
+
+  # Action Cable runs the public methods of a channel by their name and
+  # drops what they give, and so do its callbacks.
+  def test_what_action_cable_runs_of_a_channel_is_dropped
+    channel = lambda do |body, inside = "", name = "present", **others|
+      dropped("class ShopChannel\n  def #{name} = tick\n#{inside}\nend\n#{body}\n", name, owner: "::ShopChannel", action: true, through: V::RUNS_CHANNEL, **others) == [name]
+    end
+    ["", "class GoTest\n def go\n perform :present\n 1\n end\nend", "class GoTest\n def go = say(perform(:absent))\nend", "def go = job.perform(1).to_s"].each { assert channel.(_1), _1 }
+    assert channel.("", "", words: ["this.perform(\"present\")"])
+    assert channel.("", "on_subscribe :present, unless: :subscription_rejected?")
+    ["class GoTest\n def go = say(perform(:present))\nend", "class GoTest\n def go = say(perform(name))\nend", "def go = subscription.perform_action(\"action\" => \"present\").to_s",
+     "def go = subscription.public_send(:perform_action, data).to_s", "def go = subscription.present.to_s"].each { refute channel.(_1), _1 }
+    ["def absent = say(present)", "on_subscribe :absent, if: :present", "def perform_action(data) = say(super)", "def dispatch_action(action, data) = 1", "def absent(name) = say(send(name, :present))"].each { refute channel.("", _1), _1 }
+    assert channel.("class GoTest\n def go\n unsubscribe\n 1\n end\nend", "", "unsubscribed")
+    refute channel.("class GoTest\n def go = say(unsubscribe)\nend", "", "unsubscribed")
+    refute channel.("def go = subscription.unsubscribe_from_channel.to_s", "", "unsubscribed")
   end
 
   def test_perform_now_gives_what_perform_gives
