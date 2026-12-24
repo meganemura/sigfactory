@@ -4635,14 +4635,7 @@ module Sigfactory
         holders = method.name.start_with?("self.") ? [] : [method.owner, *method.callers].map { _1.delete_prefix("::") }.uniq #: Array[String]
         [[method.owner, method.name], writer.around(holders)]
       end #: Hash[[String, String], [Array[String], Array[String]]]
-      # Not on yet: a hash may still reach a writer in forms that KeyedWriters does not see.
-      stored_writers = ENV["SIGFACTORY_STORED_WRITERS"] == "1"
-      open_writers = lambda do |methods, calls|
-        next methods unless keyed_writers
-        next keyed_writers.opened(methods, calls, around) if stored_writers
-
-        methods.map { |method| method.open || !method.name.end_with?("=") ? method : method.with(open: "Ruby or a library calls #{method.name} by its form") }
-      end #: ^(Array[Parameters::Method], Array[Parameters::Call]) -> Array[Parameters::Method]
+      open_writers = ->(methods, calls) { keyed_writers ? keyed_writers.opened(methods, calls, around) : methods } #: ^(Array[Parameters::Method], Array[Parameters::Call]) -> Array[Parameters::Method]
       forwards, unforwarded = helper_forwards(facts)
       class_forwards, class_unforwarded = current_forwards(facts)
       delegations = checked.flat_map do |path|
@@ -7067,11 +7060,11 @@ module Sigfactory
         [["#{path}:#{memo.line}", memo.method], [memo.name, types.include?("untyped") ? "untyped" : Results.union(types)]]
       end
     end
-    
+
     KEYED_SWITCHES = %w[
       SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS
       SIGFACTORY_IVAR_MEMO SIGFACTORY_LEDGER
-      SIGFACTORY_RESULT_FLOW SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STORED_WRITERS
+      SIGFACTORY_RESULT_FLOW SIGFACTORY_STATIC_HYPOTHESIS
       SIGFACTORY_COLLECTION_WRITES SIGFACTORY_UNSHARED_OBJECTS SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_LITERAL_RESULTS
     ].freeze #: Array[String]
 

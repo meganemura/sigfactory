@@ -29,6 +29,40 @@ class WriterCallsTest < Minitest::Test
     assert_nil why("class Box\n  attr_accessor :size\n  validates :size, presence: true\nend")
   end
 
+  # Each way by which a hash whose keys no text spells reaches a record later,
+  # through another name, or through the class above.
+  def test_the_ways_of_a_hash_beside_the_calls_that_fill
+    data = "::Hash[::String, untyped]"
+    held = ->(text, *rows) { why("#{BASE}#{text}", rows:) }
+
+    refute_nil held.("Box.all.where!(data)", [1, "where!", "Box.all", "::Box::ActiveRecord_Relation", data])
+    refute_nil held.("Box.all.merge(data)", [1, "merge", "Box.all", "::Box::ActiveRecord_Relation", data])
+    refute_nil held.("all.merge(data)", [1, "merge", "all", "untyped", data])
+    assert_nil held.("rows.merge(data)", [1, "merge", "rows", "::Hash[::String, untyped]", data]), "a merge of two hashes"
+    assert_nil held.("Box.all.merge(Lid.all)", [1, "merge", "Box.all", "::Box::ActiveRecord_Relation", "::Lid::ActiveRecord_Relation"]), "a merge of two relations"
+    refute_nil held.("Box.with_options(data) { |one| one.new }")
+    assert_nil held.("with_options(on: :go) { validates :label }")
+    refute_nil held.("kinds.each { |kind| kind.new(data) }", [1, "new", "kind", "singleton(::ApplicationRecord)", data])
+    refute_nil held.("kinds.each { |kind| kind.new(data) }", [1, "new", "kind", "::Class", data])
+    assert_nil held.("kinds.each { |kind| kind.new(data) }", [1, "new", "kind", "singleton(::Lid)", data]), "a class beside it"
+  end
+
+  def test_a_string_that_runs_as_code_spells_its_words
+    assert_equal "a hash may hand it to size= by the name at a.rb:1", why("eval(\"Box.new(size: 1)\")")
+    assert_equal "the code that instance_eval runs at a.rb:1 hands on the name of a method that fills an object from a hash", why("box.instance_eval(\"go(\#{name})\")")
+    assert_nil why("puts(\"the size of it\")")
+    assert_nil why("box.instance_eval { go }")
+  end
+
+  # The parameters of a request hold only what a text permits by name.
+  def test_a_name_that_is_permitted_and_not_spelled_opens_the_parameters
+    given = ->(text) { why("#{BASE}#{text}; Box.new(kept)", rows: [[1, "new", "Box", "singleton(::Box)", "::ActionController::Parameters"]]) }
+
+    assert_nil given.("kept = params.permit(:label)")
+    assert_nil given.("expect(box).to be")
+    ["params.permit(*names)", "params.permit(names)", "params.expect(box: names)", "params.permit(box: {})", "params.public_send(:permit, *names)"].each { |text| refute_nil given.(text), text }
+  end
+
   def test_with_and_a_factory_write_to_an_object_of_any_class
     # What the libraries mix into every object writes no attribute, and another module may.
     every = %w[Object PP::ObjectMixin ActiveSupport::Tryable ActiveSupport::ToJsonWithActiveSupportEncoder JSON::GeneratorMethods Kernel BasicObject]

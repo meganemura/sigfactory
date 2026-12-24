@@ -27,7 +27,22 @@ module Sigfactory
   class KeyedWriters
     # The methods of Active Record and Active Model that write each key of the
     # hash they are given, on the object or on one that they make.
-    FILLS = /\A(?:new|create!?|create_or_find_by!?|find_or_(?:create|initialize)_by!?|first_or_(?:create|initialize)!?|update!?|build|(?:build|create)_\w+!?|assign_attributes|attributes=|from_json|authenticate_by|where|rewhere|create_with|with|set|\w+_attributes=)\z/ #: Regexp
+    FILLS = /\A(?:new|create!?|create_or_find_by!?|find_or_(?:create|initialize)_by!?|first_or_(?:create|initialize)!?|update!?|build|(?:build|create)_\w+!?|assign_attributes|attributes=|from_json|authenticate_by|where!?|rewhere|create_with!?|with|set|\w+_attributes=)\z/ #: Regexp
+
+    # The calls by which a relation takes in a hash of its own parts, whose
+    # `create_with` fills what it makes later. A Hash answers them too.
+    MERGES = %i[merge merge!].freeze #: Array[Symbol]
+
+    # What Active Support gives to every call of its block on the object that
+    # it yields, the ones of FILLS included.
+    OPTIONED = :with_options #: Symbol
+
+    # The calls that run a string as code.
+    EVALS = %i[eval instance_eval class_eval module_eval].freeze #: Array[Symbol]
+
+    # The classes above every class, and the types that may stand for any.
+    ABOVE_ALL = %w[Object BasicObject Module Class].freeze #: Array[String]
+    LOOSE_TYPE = /(?<![\w:])(?:self|instance|class|module|top)(?!\w)|::_\w+/ #: Regexp
 
     # The calls that run at once the method that they are given the name of.
     RUNS = (ClosedWorld::SENDS + ClosedWorld::TRIES + ComputedNames::SENDERS.keys).to_set.freeze #: Set[Symbol]
@@ -178,6 +193,8 @@ module Sigfactory
     # @rbs @shaped: Hash[place, Array[Regexp]] -- what the keys that a call joins from parts look like, where it has no other unspelled key
     # @rbs @handed: String? -- a place that hands on the name of a call of FILLS
     # @rbs @swaps: String? -- a call of Object#with whose keys no text spells
+    # @rbs @merged: Array[[place, String?]] -- the calls of MERGES with keys no text spells, each with the class it stands in
+    # @rbs @over: Hash[Array[String], Set[String]]
     # @rbs @shells: Set[String] -- the scripts of a shell, which Ruby cannot read, so that `set -e` there is no call
     # @rbs @linked: Set[String] -- the associations that give one record, and that no text defines a method for
     # @rbs @asked: Hash[place, String] -- the constant that the call is written on
@@ -213,6 +230,8 @@ module Sigfactory
       @handed = nil
       @swaps = nil
       @fills = {}
+      @merged = []
+      @over = {}
       @nesting = []
       @around = nil
       @permits = texts.find { |_, text| text.match?(PERMITS_ANY) }&.first
@@ -311,6 +330,7 @@ module Sigfactory
       return "#{@handed} hands on the name of a method that fills an object from a hash" if @handed
 
       filled = @fills.each_key.find { |at| @shaped.fetch(at, nil)&.none? { _1.match?(word) } ? false : fills?(at, family, calls) }
+      filled ||= @merged.find { |at, around| record && merges?(at, around, family, calls) }&.first
       "the call of #{filled[2]} at #{filled[0]}:#{filled[1]} may hand it a hash whose keys no text spells" if filled
     end
 
@@ -410,6 +430,22 @@ module Sigfactory
       end
     end
 
+    # Whether the call may put a hash of unknown keys into a relation of the
+    # family. A receiver that the checker gives another class is a Hash or the
+    # like, which keeps what it takes to itself.
+    # @rbs place: place
+    # @rbs around: String?
+    # @rbs family: Array[String]
+    # @rbs calls: Hash[place, Array[Parameters::Call]]
+    #: (place, String?, Array[String], Hash[place, Array[Parameters::Call]]) -> bool
+    def merges?(place, around, family, calls)
+      calls.fetch(place) { return true }.any? do |call|
+        next false if call.kind == "typed" && (Results.arms(call.receiver_type.to_s).all? { _1.match?(/\A(?:::Hash\[|\{)/) } || !on?(call, around, family))
+
+        [*call.arguments.map(&:last), *call.keywords.values_at("**").compact, call.spread].compact.any? { hash?(_1) }
+      end
+    end
+
     # Whether the receiver may be of the family. A call with no receiver is on
     # the class around it, or on an object of it.
     # @rbs call: Parameters::Call
@@ -420,7 +456,23 @@ module Sigfactory
       return own?(around, family) if [nil, "self"].include?(call.receiver)
 
       type = call.receiver_type.to_s
-      type.empty? || type.match?(/\buntyped\b/) || type.scan(/\w+/).any? { nested?(_1.to_s) } || family.any? { type.match?(/::#{Regexp.escape(_1)}(?!\w)/) }
+      return true if type.empty? || type.match?(/\buntyped\b/) || type.match?(LOOSE_TYPE) || type.scan(/[\w:]+/).any? { over(family).include?(_1.to_s.delete_prefix("::")[/\A(.+?)(?:::ActiveRecord_\w+)?\z/, 1].to_s) }
+
+      type.scan(/\w+/).any? { nested?(_1.to_s) } || family.any? { type.match?(/::#{Regexp.escape(_1)}(?!\w)/) }
+    end
+
+    # The names of the classes above the family, whose own value may be one of
+    # the classes below, as each of `ApplicationRecord.subclasses` is.
+    # @rbs family: Array[String]
+    #: (Array[String]) -> Set[String]
+    def over(family)
+      @over[family] ||= begin
+        found = Set.new(ABOVE_ALL + [RECORD])
+        queue = family.map { _1.split("::").last.to_s }
+        queue.each { |name| @supers.fetch(name, []).each { |above| queue << above.split("::").last.to_s if found.add?(above) } }
+        names = found.flat_map { |name| [name, *@stated.fetch(name, [])] } #: Array[String]
+        names.to_set
+      end
     end
 
     # Whether self in the class may be of the family.
@@ -511,6 +563,7 @@ module Sigfactory
         # Active Record puts the parts `size(1i)` and `size(2i)` together.
         @words[text[/\A[^(]*/].to_s] ||= place if text.include?("(")
         @spells[text] += 1
+        @permits ||= path if text == "permit"
         @nested = nil if LENDS_ALL.any? { text.include?(_1) }
       when Prism::AssocNode
         key = node.key
@@ -842,6 +895,14 @@ module Sigfactory
         @given[node.arguments] = node if node.arguments
         @open << [[path, line, node.name.to_s], @around, node, @scope]
       end
+      @merged << [[path, line, node.name.to_s], @around] if MERGES.include?(node.name) && !given.all? { spelled?(_1) }
+      @handed ||= "the call of with_options at #{path}:#{line}" if node.name == OPTIONED && !given.all? { spelled?(_1) }
+      runs_text(node, given, "#{path}:#{line}") if EVALS.include?(node.name)
+      # A chain that permits names of its own choosing gives them to all that
+      # take its type. RSpec's `expect` has no receiver.
+      if !node.receiver.nil? && !given.all? { listed?(_1) } && %i[permit expect].include?(node.name)
+        @permits ||= path
+      end
       if RUNS.include?(node.name)
         sent(node, given.drop(ComputedNames::SENDERS.fetch(node.name, 0)), path)
       elsif HANDS.include?(node.name)
@@ -850,6 +911,22 @@ module Sigfactory
         @handed ||= "the call of #{node.name} at #{path}:#{line}" if unspelt || named.any? { fills_name?(_1) }
       end
       swapping(given, "#{path}:#{line}") if %i[with set].include?(node.name) && !mock?(node.receiver)
+    end
+
+    # Keeps the words of a text that a call runs as code, since each may be a
+    # key there. One that is not written out may hold any.
+    # @rbs node: Prism::CallNode
+    # @rbs given: Array[Prism::Node]
+    # @rbs place: String
+    #: (Prism::CallNode, Array[Prism::Node], String) -> void
+    def runs_text(node, given, place)
+      text = given.first or return
+      parts = text.is_a?(Prism::InterpolatedStringNode) ? text.parts : [text]
+      parts.each do |part|
+        if part.is_a?(Prism::StringNode) then part.unescaped.scan(/\w+/) { |word| @words[word.to_s] ||= place }
+        else @handed ||= "the code that #{node.name} runs at #{place}"
+        end
+      end
     end
 
     # Keeps a send that may run a call of FILLS. A name that the text does not
