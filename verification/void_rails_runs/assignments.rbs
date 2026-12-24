@@ -1,0 +1,38 @@
+class Shop
+  def name=: (untyped) -> void
+  def []=: (untyped, untyped) -> void
+  def size=: (untyped) -> void
+  def kind=: (untyped) -> void
+  def self.mode=: (untyped) -> void
+  def unseen: (untyped) -> untyped
+  def self.unseen: (untyped) -> untyped
+  def say: [V] (V) -> V
+  def six: (Array[Integer]) -> Array[Integer]
+  def one: () -> Integer
+  def two: () -> Integer
+  def three: () -> Integer
+  def four: () -> Integer
+  def five: () -> Integer
+  def seven: () -> String
+  def eight: () -> Integer
+  def nine: () -> String
+  def ten: () -> Integer?
+  def eleven: () -> Array[Integer]
+  def twelve: () -> Array[Integer]
+  def thirteen: () -> Integer
+  def fourteen: () -> Integer
+  def fifteen: (Shop?) -> Integer?
+  def sixteen: () -> Integer
+  def seventeen: () -> Integer
+  def eighteen: () -> Array[Integer]
+  def nineteen: () -> Integer
+  def twenty: () -> Integer
+  def twentyone: () -> Integer
+  def twentytwo: () -> Integer
+  def twentythree: () -> Integer
+  def twentyfour: () -> Integer
+  def twentyfive: () -> Integer
+  def twentysix: () -> Integer
+  def twentyseven: () -> Integer
+  def twentyeight: () -> Integer
+end
