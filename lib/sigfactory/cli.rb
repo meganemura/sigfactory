@@ -1347,12 +1347,7 @@ module Sigfactory
       found = without_first_values(project, without_unnamed_class(project, found))
       found = without_module_self(project, facts, without_condition_self(project, facts, without_rake_self(project, facts, found)))
       found = without_ruled_nils(project, facts, without_nil_given(project, facts, without_set_up(project, found)))
-      if found.any? { |diagnostic,| WrappedLists.speaks?(diagnostic) }
-        # Tests that the check leaves out run in no process of the app.
-        files = ruby_texts(project)
-        lists = WrappedLists.new(project.calls(paths), Assigned.run(@workspace.other_texts(files.keys)).merge(files)) { text_of(_1) }
-        found = found.reject { |diagnostic,| lists.element?(diagnostic) }
-      end
+      found = without_wrapped_lists(project, found)
       rows = found.map(&:first)
       return found if rows.none? { ReaderTests.nil?(_1) }
 
@@ -1496,6 +1491,32 @@ module Sigfactory
         again
       end
       gone = texts.keys.flat_map { |path| drawn.fetch(path).gone(checked.map(&:first).select { _1.path == path }, after.select { _1.path == path }) }.to_set
+      checked.reject { |row, _| gone.include?(row) }
+    end
+
+    # The diagnostics without the refusals of a call on an element of an
+    # `Array(value)` with an untyped value (WrappedLists). The checker reads
+    # the files that hold one again, with the list written another way.
+    # @rbs project: Project
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    #: (Project, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_wrapped_lists(project, checked)
+      refused = checked.map(&:first).select { WrappedLists.speaks?(_1) }.group_by(&:path)
+      return checked if refused.empty?
+
+      files = ruby_texts(project).slice(*refused.keys)
+      calls = project.calls(files.keys).group_by(&:path)
+      lists = files.to_h { |path, text| [path, WrappedLists.new(text, calls.fetch(path, []))] }
+      texts = lists.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
+      return checked if texts.empty?
+
+      after = project.telling({}, in_place: texts) do
+        again = project.diagnostics(texts.keys).map(&:first)
+        # A file the checker fails on has no refusal left, and shows none gone.
+        texts = texts.except(*project.failed.keys)
+        again
+      end
+      gone = texts.keys.flat_map { |path| lists.fetch(path).gone(refused.fetch(path), after.select { _1.path == path }) }.to_set
       checked.reject { |row, _| gone.include?(row) }
     end
 
@@ -1797,7 +1818,6 @@ module Sigfactory
       rows = checked.map(&:first).group_by(&:path)
       settled = SettledLocals.new(writers(facts)) { text_of(_1) }
       gaps = LibraryGaps.new(writers(facts)) { text_of(_1) }
-      defines = writers(facts)
       built = built_values(project, facts)
       tested = tested_values(project, facts, checked.map(&:first).select { TestNils.nil?(_1) }.map(&:path).uniq)
       shown = ->(row) { TestNils.nil?(row) && (settled.settled?(row) || gaps.known?(row) || tested.given?(row) || built.given?(row)) } #: ^(Diagnostic) -> bool

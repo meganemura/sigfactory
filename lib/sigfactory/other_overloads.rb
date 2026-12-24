@@ -283,7 +283,7 @@ module Sigfactory
 
       # The checker takes `Array(value)` for the empty list. What code put
       # in there since it does not say, and no overload does: WrappedLists
-      # reads that from the text.
+      # has it read the list in another form.
       return false if type_of(call.children[0]).to_s.match?(/\bbot\b|\[\]/)
 
       block = @parents[call]
