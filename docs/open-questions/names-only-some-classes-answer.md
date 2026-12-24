@@ -25,6 +25,14 @@ A call by any other name on a value with no type gives no type.
 With some thirty more names taken as if they always gave the class one expects (`gsub`, `strip`, `to_s`, `join`, `size`, `start_with?`, `include?`, and the like), about 50 more places of Campfire, 28 of Writebook, and 5 of CodeTriage had a type.
 One of them was wrong: `count` of a grouped relation gives a Hash.
 
+Measured on 2026-12-25 for two names: with every `to_s` taken as a String, and every `to_i` as an Integer, about 38 more results of methods and 5 more parameters of Campfire had a type, more than half of them in the classes of the views.
+Among them are the readers of a request that end in `to_s` (`path`, `fullpath`, `remote_ip`).
+How often the feared case is there: the 1,300 gems of 16 apps write `to_s` in 3,427 different ways.
+78 of them end, on some way, with an instance variable whose class the text does not show, and 6 give nil on a way that the text shows (`return nil if empty?`).
+None of those 6 is in Rails.
+So "an object's `to_s` gives a String" would be a premise and no fact, and a wrong one is silent.
+This one is the owner's to take or to leave.
+
 ## What would settle it
 
 A proof for each `method_missing` that the name goes on to an object of a class that answers it, or that no object of the library is a value there, as `EveryAnswer::APART` holds for the names of today.
