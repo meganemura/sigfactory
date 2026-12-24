@@ -1918,11 +1918,11 @@ module Sigfactory
     # @rbs paths: Array[String]
     #: (Project, Facts, Array[String]) -> Array[Diagnostic]
     def changed_reads(project, facts, paths)
-      files = ruby_texts(project)
-      files = files.slice(*paths) unless paths.empty?
+      texts = ruby_texts(project)
+      files = paths.empty? ? texts : texts.slice(*paths)
       pure, read_only, writes = readers(facts)
       calls = calls_named(project, facts, paths)
-      found = ChangedReads.of(files, calls, pure, read_only, writes, keys: Signatures.association_keys(facts))
+      found = ChangedReads.of(files, calls, pure, read_only, writes, keys: Signatures.association_keys(facts), named: NamedWrites.new(texts, ChangedReads.places(calls)))
       found.concat(RepeatedReads.unsure(files, calls, (@steady_results || {}).filter_map { |name, pure| name if pure }.to_set, read_only)).map(&:diagnostic)
     end
 

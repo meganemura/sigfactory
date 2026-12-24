@@ -14,7 +14,10 @@ module Sigfactory
   # A variable stands as it is written (`@note`, `@@count`, `$out`, `LIST`),
   # and what it holds stands with a `~` after it: `@lines.clear` writes
   # `@lines~`, which `def last = @lines.last` reads and `def lines = @lines`
-  # does not. `~` alone is what an argument holds, and `*` is anything.
+  # does not. `~` alone is what an argument holds, and `*` is anything. An
+  # attribute whose writer no text defines, as a column's, is `.note`:
+  # `self.note = nil`, `update!(note: nil)`, and `self[:note] = nil` write it,
+  # and `save!` writes what the callbacks that the texts name do.
   #
   # Methods go by their name alone, on whatever class defines them, but where
   # the checker says that a call reached a library. So a write that belongs to
@@ -36,6 +39,17 @@ module Sigfactory
     SETS = %i[instance_variable_set remove_instance_variable class_variable_set remove_class_variable].to_set.freeze #: Set[Symbol]
 
     DEFINERS = %i[alias_method define_method].freeze #: Array[Symbol]
+
+    # Active Record's writers of the attributes that their keywords, or their
+    # first argument, name, and what saves a row, which runs the callbacks.
+    ASSIGNS = %i[assign_attributes attributes= update update! update_columns update_attribute update_attribute! update_column write_attribute
+                 toggle toggle! increment increment! decrement decrement!].to_set.freeze #: Set[Symbol]
+    SAVES = %i[save save! update update! update_attribute update_attribute! toggle! touch valid? invalid? validate validate! destroy destroy!].to_set.freeze #: Set[Symbol]
+    # What reads the row again, or takes back what was assigned.
+    READS_AGAIN = %i[reload restore_attributes rollback! clear_attribute_changes].to_set.freeze #: Set[Symbol]
+    CALLBACK = /\A(?:before|after|around)_(?:validation|save|create|update|destroy|commit|rollback|touch|(?:create|update|save|destroy)_commit)\z|\Avalidate\z/ #: Regexp
+    # The name that every callback of the texts goes by.
+    CALLBACKS = :"(callbacks)" #: Symbol
 
     ANYTHING = "*" #: String
     HELD = "~" #: String
@@ -62,7 +76,7 @@ module Sigfactory
       @calls = calls
       @bodies = {}
       @owned = Set.new
-      @names = Set.new
+      @names = Set[CALLBACKS]
       @writes = {}
       @reads = {}
       roots = texts.to_h { |path, text| [path, Prism.parse(text).value] } #: Hash[String, Prism::Node]
@@ -73,6 +87,15 @@ module Sigfactory
     # Whether a def, or a reader or writer that Ruby makes, has the name.
     #: (Symbol) -> bool
     def defines?(name) = @names.include?(name)
+
+    # Whether the declaration is of a method that a text defines.
+    #: (String) -> bool
+    def own?(declaration) = @owned.include?(declaration)
+
+    # Whether the call assigns attributes or saves the row, which writes what
+    # it names and what the callbacks do.
+    #: (Prism::CallNode) -> bool
+    def saves?(node) = ASSIGNS.include?(node.name) || SAVES.include?(node.name)
 
     # The variables that a call of the name may write.
     #: (Symbol) -> Set[String]
@@ -89,7 +112,7 @@ module Sigfactory
     # @rbs locals: Hash[Symbol, Set[String]]
     #: (Prism::Node, String, ?Hash[Symbol, Set[String]]) -> Set[String]
     def written(node, path, locals = {})
-      found = settled(own_writes(node, path, locals))
+      found = settled(own_writes(node, path, locals, direct: true))
       called(node, path).each { found |= given(node, writes(_1), locals) }
       found
     end
@@ -112,7 +135,7 @@ module Sigfactory
     #: (Prism::Node, String) -> Array[Symbol]
     def called(node, path)
       names = case node
-              when Prism::CallNode then [node.name, *sent(node)]
+              when Prism::CallNode then run_by(node)
               when Prism::CallTargetNode then [node.name]
               when Prism::CallOperatorWriteNode, Prism::CallAndWriteNode then [node.read_name, node.write_name]
               when Prism::CallOrWriteNode then [node.read_name]
@@ -128,6 +151,16 @@ module Sigfactory
     def sent(node)
       first = node.arguments&.arguments&.first
       SENDS.include?(node.name) && (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)) ? [first.unescaped.to_sym] : []
+    end
+
+    # The names of the defs that a call may run: its own, the one it sends, the
+    # writers of the attributes it names, and the callbacks where it saves.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> Array[Symbol]
+    def run_by(node)
+      names = [node.name, *sent(node), *assigned(node).keys.map { :"#{_1}=" }] #: Array[Symbol]
+      names << CALLBACKS if SAVES.include?(node.name)
+      names
     end
 
     # Whether the call reached methods of a library alone.
@@ -157,14 +190,19 @@ module Sigfactory
     # @rbs node: Prism::Node
     # @rbs path: String
     # @rbs locals: Hash[Symbol, Set[String]]
-    #: (Prism::Node, String, Hash[Symbol, Set[String]]) -> Set[String]
-    def own_writes(node, path, locals)
+    # @rbs direct: bool -- whether the caller asks about the node itself, and not about a def that holds it
+    #: (Prism::Node, String, Hash[Symbol, Set[String]], ?direct: bool) -> Set[String]
+    def own_writes(node, path, locals, direct: false)
       case node
       when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableTargetNode,
            Prism::ClassVariableWriteNode, Prism::ClassVariableOperatorWriteNode, Prism::ClassVariableAndWriteNode, Prism::ClassVariableTargetNode,
            Prism::GlobalVariableWriteNode, Prism::GlobalVariableOperatorWriteNode, Prism::GlobalVariableAndWriteNode, Prism::GlobalVariableTargetNode,
            Prism::ConstantWriteNode, Prism::ConstantOperatorWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantTargetNode
-        Set[node.name.to_s, "#{node.name}#{HELD}"]
+        # A text or a number is a new value, and not nil.
+        NamedWrites.given?(node) ? Set["#{node.name}#{HELD}"] : Set[node.name.to_s, "#{node.name}#{HELD}"]
+      when Prism::CallTargetNode, Prism::CallOperatorWriteNode, Prism::CallAndWriteNode
+        name = node.is_a?(Prism::CallTargetNode) ? node.name : node.write_name
+        reaches?(node.receiver, locals, direct) ? Set[".#{name.to_s.delete_suffix("=")}"] : Set.new
       when Prism::IndexTargetNode, Prism::IndexOperatorWriteNode, Prism::IndexAndWriteNode then held(node.receiver, locals)
       when Prism::CallNode
         if SETS.include?(node.name)
@@ -173,11 +211,53 @@ module Sigfactory
         end
         return Set[ANYTHING] if SENDS.include?(node.name) && sent(node).empty? && node.arguments
         return Set[ANYTHING] if EVALS.include?(node.name) && !node.block && node.arguments
+        if reaches?(node.receiver, locals, direct)
+          return Set[ANYTHING] if READS_AGAIN.include?(node.name) && node.arguments.nil?
+
+          named = assigned(node)
+          return Set[ANYTHING] if named.empty? && ASSIGNS.include?(node.name) && node.arguments
+          return named.filter_map { |name, value| ".#{name}" unless NamedWrites.literal?(value) }.to_set unless named.empty?
+        end
         return held(node.receiver, locals) if changes_receiver?(node) && called(node, path).empty?
 
         Set.new
       else Set.new
       end
+    end
+
+    # Whether an attribute written on the receiver may be the object's own:
+    # on self, on an argument, or on any receiver of a node that the caller
+    # asks about. In a def, `customer.note = nil` is the customer's note.
+    # @rbs receiver: Prism::Node?
+    # @rbs locals: Hash[Symbol, Set[String]]
+    # @rbs direct: bool
+    #: (Prism::Node?, Hash[Symbol, Set[String]], bool) -> bool
+    def reaches?(receiver, locals, direct)
+      direct || receiver.nil? || receiver.is_a?(Prism::SelfNode) || (receiver.is_a?(Prism::LocalVariableReadNode) && locals.fetch(receiver.name, Set.new).include?(HELD))
+    end
+
+    # The attributes that a call of a writer names, each with its new value.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> Hash[String, Prism::Node?]
+    def assigned(node)
+      given = node.arguments&.arguments || []
+      first = given.first
+      found = {} #: Hash[String, Prism::Node?]
+      if node.attribute_write? && node.name != :[]= then found[node.name.to_s.delete_suffix("=")] = first
+      elsif node.name == :[]= || ASSIGNS.include?(node.name)
+        case first
+        when Prism::SymbolNode, Prism::StringNode then found[first.unescaped] = given[1]
+        when Prism::KeywordHashNode, Prism::HashNode
+          first.elements.each do |each|
+            key = each.key if each.is_a?(Prism::AssocNode)
+            # A key that the text does not give may be any.
+            return {} unless each.is_a?(Prism::AssocNode) && (key.is_a?(Prism::SymbolNode) || key.is_a?(Prism::StringNode))
+
+            found[key.unescaped] = each.value
+          end
+        end
+      end
+      found
     end
 
     # @rbs node: Prism::CallNode
@@ -267,6 +347,13 @@ module Sigfactory
           add(name, Body.new(writes: writer ? Set[variable, "#{variable}#{HELD}"] : Set.new, reads: writer ? Set.new : Set[variable], calls: Set.new))
         end
         given = node.arguments&.arguments || []
+        if node.receiver.nil? && CALLBACK.match?(node.name.to_s)
+          add(CALLBACKS, Body.new(writes: Set.new, reads: Set.new, calls: given.filter_map { _1.unescaped.to_sym if _1.is_a?(Prism::SymbolNode) }.to_set))
+          [node.block, *given].each { |each| add(CALLBACKS, body(each, path)) if each.is_a?(Prism::BlockNode) || each.is_a?(Prism::LambdaNode) }
+        elsif node.receiver.nil? && node.name == :normalizes
+          names = given.filter_map { ".#{_1.unescaped}" if _1.is_a?(Prism::SymbolNode) }
+          add(CALLBACKS, Body.new(writes: names.to_set, reads: Set.new, calls: Set.new))
+        end
         if DEFINERS.include?(node.name) && (first = given.first).is_a?(Prism::SymbolNode)
           second = given[1]
           if second.is_a?(Prism::SymbolNode) then add(first.unescaped.to_sym, Body.new(writes: Set.new, reads: Set.new, calls: Set[second.unescaped.to_sym]))
@@ -284,9 +371,9 @@ module Sigfactory
       (@bodies[name] ||= []) << body
     end
 
-    # @rbs node: Prism::DefNode | Prism::BlockNode
+    # @rbs node: Prism::DefNode | Prism::BlockNode | Prism::LambdaNode
     # @rbs path: String
-    #: (Prism::DefNode | Prism::BlockNode, String) -> Body
+    #: (Prism::DefNode | Prism::BlockNode | Prism::LambdaNode, String) -> Body
     def body(node, path)
       nodes = [node.body].compact #: Array[Prism::Node]
       nodes.each { |each| nodes.concat(each.compact_child_nodes) unless each.is_a?(Prism::DefNode) }
@@ -314,7 +401,7 @@ module Sigfactory
     #: (Prism::Node, String) -> Array[Symbol]
     def candidates(node, path)
       names = case node
-              when Prism::CallNode then [node.name, *sent(node)]
+              when Prism::CallNode then run_by(node)
               when Prism::CallTargetNode then [node.name]
               when Prism::CallOperatorWriteNode, Prism::CallAndWriteNode then [node.read_name, node.write_name]
               when Prism::CallOrWriteNode then [node.read_name]
@@ -352,6 +439,22 @@ module Sigfactory
       found
     end
 
+    # Whether a write gives a value that is not nil for sure.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.given?(node)
+      case node
+      when Prism::InstanceVariableWriteNode, Prism::ClassVariableWriteNode, Prism::GlobalVariableWriteNode then literal?(node.value)
+      else false
+      end
+    end
+
+    LITERALS = [Prism::StringNode, Prism::InterpolatedStringNode, Prism::SymbolNode, Prism::IntegerNode, Prism::FloatNode, Prism::TrueNode, Prism::ArrayNode, Prism::HashNode,
+                Prism::SelfNode].freeze #: Array[singleton(Prism::Node)]
+
+    #: (Prism::Node?) -> bool
+    def self.literal?(value) = LITERALS.include?(value.class)
+
     # @rbs node: Prism::Node
     #: (Prism::Node) -> Prism::Node?
     def self.receiver(node)
@@ -384,7 +487,7 @@ module Sigfactory
     #: (Prism::Node, Array[Prism::Node]) -> Hash[Symbol, Set[String]]
     def self.locals(node, nodes)
       found = Hash.new { |hash, name| hash[name] = Set.new } #: Hash[Symbol, Set[String]]
-      parameters = node.parameters if node.is_a?(Prism::DefNode) || node.is_a?(Prism::BlockNode)
+      parameters = node.parameters if node.is_a?(Prism::DefNode) || node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode)
       parameters = parameters.parameters if parameters.is_a?(Prism::BlockParametersNode)
       if parameters.is_a?(Prism::ParametersNode)
         [*parameters.requireds, *parameters.optionals, *parameters.keywords].each { |each| found[each.name] << HELD unless each.is_a?(Prism::MultiTargetNode) }

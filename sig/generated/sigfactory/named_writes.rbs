@@ -10,7 +10,10 @@ module Sigfactory
   # A variable stands as it is written (`@note`, `@@count`, `$out`, `LIST`),
   # and what it holds stands with a `~` after it: `@lines.clear` writes
   # `@lines~`, which `def last = @lines.last` reads and `def lines = @lines`
-  # does not. `~` alone is what an argument holds, and `*` is anything.
+  # does not. `~` alone is what an argument holds, and `*` is anything. An
+  # attribute whose writer no text defines, as a column's, is `.note`:
+  # `self.note = nil`, `update!(note: nil)`, and `self[:note] = nil` write it,
+  # and `save!` writes what the callbacks that the texts name do.
   #
   # Methods go by their name alone, on whatever class defines them, but where
   # the checker says that a call reached a library. So a write that belongs to
@@ -33,6 +36,20 @@ module Sigfactory
     SETS: Set[Symbol]
 
     DEFINERS: Array[Symbol]
+
+    # Active Record's writers of the attributes that their keywords, or their
+    # first argument, name, and what saves a row, which runs the callbacks.
+    ASSIGNS: Set[Symbol]
+
+    SAVES: Set[Symbol]
+
+    # What reads the row again, or takes back what was assigned.
+    READS_AGAIN: Set[Symbol]
+
+    CALLBACK: Regexp
+
+    # The name that every callback of the texts goes by.
+    CALLBACKS: Symbol
 
     ANYTHING: String
 
@@ -76,6 +93,15 @@ module Sigfactory
     # : (Symbol) -> bool
     def defines?: (Symbol) -> bool
 
+    # Whether the declaration is of a method that a text defines.
+    # : (String) -> bool
+    def own?: (String) -> bool
+
+    # Whether the call assigns attributes or saves the row, which writes what
+    # it names and what the callbacks do.
+    # : (Prism::CallNode) -> bool
+    def saves?: (Prism::CallNode) -> bool
+
     # The variables that a call of the name may write.
     # : (Symbol) -> Set[String]
     def writes: (Symbol) -> Set[String]
@@ -111,6 +137,12 @@ module Sigfactory
     # : (Prism::CallNode) -> Array[Symbol]
     def sent: (Prism::CallNode) -> Array[Symbol]
 
+    # The names of the defs that a call may run: its own, the one it sends, the
+    # writers of the attributes it names, and the callbacks where it saves.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Array[Symbol]
+    def run_by: (Prism::CallNode) -> Array[Symbol]
+
     # Whether the call reached methods of a library alone.
     # @rbs node: Prism::Node
     # @rbs name: Symbol
@@ -130,8 +162,23 @@ module Sigfactory
     # @rbs node: Prism::Node
     # @rbs path: String
     # @rbs locals: Hash[Symbol, Set[String]]
-    # : (Prism::Node, String, Hash[Symbol, Set[String]]) -> Set[String]
-    def own_writes: (Prism::Node, String, Hash[Symbol, Set[String]]) -> Set[String]
+    # @rbs direct: bool -- whether the caller asks about the node itself, and not about a def that holds it
+    # : (Prism::Node, String, Hash[Symbol, Set[String]], ?direct: bool) -> Set[String]
+    def own_writes: (Prism::Node, String, Hash[Symbol, Set[String]], ?direct: bool) -> Set[String]
+
+    # Whether an attribute written on the receiver may be the object's own:
+    # on self, on an argument, or on any receiver of a node that the caller
+    # asks about. In a def, `customer.note = nil` is the customer's note.
+    # @rbs receiver: Prism::Node?
+    # @rbs locals: Hash[Symbol, Set[String]]
+    # @rbs direct: bool
+    # : (Prism::Node?, Hash[Symbol, Set[String]], bool) -> bool
+    def reaches?: (Prism::Node?, Hash[Symbol, Set[String]], bool) -> bool
+
+    # The attributes that a call of a writer names, each with its new value.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Hash[String, Prism::Node?]
+    def assigned: (Prism::CallNode) -> Hash[String, Prism::Node?]
 
     # @rbs node: Prism::CallNode
     # : (Prism::CallNode) -> bool
@@ -170,10 +217,10 @@ module Sigfactory
     # : (Symbol, Body) -> void
     def add: (Symbol, Body) -> void
 
-    # @rbs node: Prism::DefNode | Prism::BlockNode
+    # @rbs node: Prism::DefNode | Prism::BlockNode | Prism::LambdaNode
     # @rbs path: String
-    # : (Prism::DefNode | Prism::BlockNode, String) -> Body
-    def body: (Prism::DefNode | Prism::BlockNode, String) -> Body
+    # : (Prism::DefNode | Prism::BlockNode | Prism::LambdaNode, String) -> Body
+    def body: (Prism::DefNode | Prism::BlockNode | Prism::LambdaNode, String) -> Body
 
     # The names of any call in a def but one that reached a library. A write
     # of a new object's own (`one = Item.new; one.note = 1`) is no one else's.
@@ -191,6 +238,16 @@ module Sigfactory
     # @rbs &part: (Body) -> Set[String]
     # : (Symbol) { (Body) -> Set[String] } -> Set[String]
     def reach: (Symbol) { (Body) -> Set[String] } -> Set[String]
+
+    # Whether a write gives a value that is not nil for sure.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.given?: (Prism::Node) -> bool
+
+    LITERALS: Array[singleton(Prism::Node)]
+
+    # : (Prism::Node?) -> bool
+    def self.literal?: (Prism::Node?) -> bool
 
     # @rbs node: Prism::Node
     # : (Prism::Node) -> Prism::Node?
