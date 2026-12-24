@@ -3465,7 +3465,10 @@ module Sigfactory
       ruby, templates, rest = code_files
       other = unseen.flat_map { |path, text| Parameters.names_in(path, text) }
       spelled = (names + other).filter_map { _1.name if %w[symbol string run made].include?(_1.how) }.to_set
-      kept, = UnsharedObjects.new(ruby.merge(templates).merge(rest), spelled, writer.hidden_methods, writer.stood_on, answered: facts.class_answers&.to_set).of(writer.kept_families)
+      # A page of another language than plain ERB is read as what its handler makes
+      # of it.
+      compiled = (facts.templates || []).filter_map { |page| [page.path, page.code] if page.code && page.handler != "erb" }.to_h #: Hash[String, String]
+      kept, = UnsharedObjects.new(ruby.merge(templates).merge(rest).merge(compiled), spelled, writer.hidden_methods, writer.stood_on, answered: facts.class_answers&.to_set, mixed: writer.own_lineages).of(writer.kept_families)
       kept.flat_map do |family, found|
         family.names.flat_map { |name| (found.objects ? [true, false] : [true]).map { |own| [["::#{name}", own], found] } }
       end.to_h
@@ -4461,7 +4464,7 @@ module Sigfactory
         page_names = DataNames.settled(page_names, lost)
       end
       unshared = @closed_world && ENV["SIGFACTORY_UNSHARED_OBJECTS"] == "1" ? unshared_objects(writer, facts, names + page_names, unseen) : {} #: Hash[[String, bool], UnsharedObjects::Kept]
-      publics = writer.own_publics(every: true, templates: project.reads_templates?, kept: unshared.keys.to_set { |owner, own| [owner.delete_prefix("::"), own] }).reject { _1.parameters.equal?(TAG_PARAMETERS) } unless unshared.empty?
+      publics = writer.own_publics(every: true, templates: project.reads_templates?, kept: unshared.reject { |_, held| held.thrown }.keys.to_set { |owner, own| [owner.delete_prefix("::"), own] }).reject { _1.parameters.equal?(TAG_PARAMETERS) } unless unshared.empty?
       modules = writer.own_modules
       related = writer.related_classes(overrides.loose, overrides.unread)
       ancestors = writer.ancestor_classes

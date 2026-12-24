@@ -5,13 +5,16 @@ require_relative "test_helper"
 class UnsharedObjectsTest < Minitest::Test
   CART = "class Cart\n  def put(item) = item\n  def self.pick(id) = id\nend\n"
 
+  # What Ruby gives every class and object, as the booted app says it.
+  ANSWERED = Class.instance_methods.map(&:to_s).freeze
+
   # What the texts do with Cart: the lines that may run a method of it, or
   # the reason it is not kept.
-  def cart(*texts, spelled: [], hidden: [], above: [], body: CART, objects: %w[put], classes: %w[pick], names: ["Cart"], answered: %w[name new instance_methods])
+  def cart(*texts, spelled: [], hidden: [], above: [], body: CART, objects: %w[put], classes: %w[pick], names: ["Cart"], answered: ANSWERED, thrown: false, mixed: {})
     all = { "cart.rb" => body }
     texts.each_with_index { |text, at| text.is_a?(Hash) ? all.merge!(text) : all["#{at}.rb"] = text }
-    family = Sigfactory::UnsharedObjects::Family.new(names: names, objects: objects.to_set, classes: classes.to_set, module: body.start_with?("module"))
-    kept, lost = Sigfactory::UnsharedObjects.new(all, spelled.to_set, hidden.to_set, above.to_set, answered: answered&.to_set).of([family])
+    family = Sigfactory::UnsharedObjects::Family.new(names: names, objects: objects.to_set, classes: classes.to_set, module: body.start_with?("module"), alone: true, thrown: thrown)
+    kept, lost = Sigfactory::UnsharedObjects.new(all, spelled.to_set, hidden.to_set, above.to_set, answered: answered&.to_set, mixed: mixed).of([family])
     kept[family] || lost.fetch(family)
   end
 
@@ -88,13 +91,22 @@ class UnsharedObjectsTest < Minitest::Test
     assert handed?(row, answered: nil)
     assert handed?(row, answered: %w[instantiate])
     assert handed?(row, answered: %w[method_missing])
-    assert handed?(row, "module Finders\n  def instantiate(row) = Registry.add(self)\nend")
-    assert handed?(row, "module Finders\n  def method_missing(name) = Registry.add(self)\nend")
-    assert handed?(row, spelled: %w[instantiate])
-    ["def Shop.instantiate(row) = Registry.add(self)", "Finders = Module.new do\n  def instantiate(row) = Registry.add(self)\nend", "class Object\n  def instantiate(row) = Registry.add(self)\nend"].each { assert handed?(row, _1), _1 }
+    # A module answers for the class where a text, or the booted app, mixes it in.
+    ["module Finders\n  def instantiate(row) = Registry.add(self)\nend", "module Finders\n  def method_missing(name) = Registry.add(self)\nend"].each do |finders|
+      refute handed?(row, finders), finders
+      assert handed?(row, finders, mixed: { "Cart" => Set["Finders"] }), finders
+      ["Cart.extend(Finders)", "row.extend(Finders)", "Class.include(Finders)", "Cart.singleton_class.include(Finders)", "class Cart\n  class << self\n    include Finders\n  end\nend"].each { assert handed?(row, finders, _1), _1 }
+    end
+    # A macro may give Cart a method of a name that it takes. On another class, or on a value, it gives Cart none.
+    ["class Cart\n  attribute :instantiate\nend", "class Cart\n  attribute(*[\"instantiate\"])\nend", "attribute :instantiate", "NAMES = %i[instantiate]", "Object.attribute(:instantiate)"].each { assert handed?(row, _1, spelled: %w[instantiate]), _1 }
+    ["class Shop\n  attribute :instantiate\nend", "Shop.attribute(:instantiate)", "row.attribute(:instantiate)", "class Shop\n  def run = attribute(:instantiate)\nend"].each { refute handed?(row, _1, spelled: %w[instantiate]), _1 }
+    refute handed?(row, "def Shop.instantiate(row) = Registry.add(self)")
+    ["Finders = Module.new do\n  def instantiate(row) = Registry.add(self)\nend", "class Object\n  def instantiate(row) = Registry.add(self)\nend"].each { assert handed?(row, _1), _1 }
     refute handed?(row, "class Shop\n  def self.instantiate(row) = Registry.add(self)\n  class << self\n    def method_missing(name) = super\n  end\nend")
-    # What the text names is Cart for sure, so the app gives it the method.
-    assert handed?("Registry.add(Cart.instantiate(row))")
+    # So does one on the class itself, unless a text may give it the method.
+    given = "Registry.add(Cart.instantiate(row))"
+    refute handed?(given)
+    ["Cart.define_singleton_method(name) { self }", "Cart.define_singleton_method(:instantiate) { self }", "Cart.extend(Finders)", "Object.include(Finders)", "Cart.singleton_class.alias_method(new_name, :new)"].each { assert handed?(given, _1), _1 }
     assert handed?("found = row.constantize\nRegistry.add(found)\nfound.instantiate(row)")
   end
 
@@ -244,5 +256,34 @@ class UnsharedObjectsTest < Minitest::Test
     body = "class Cart\n  include Comparable\n  def <=>(other) = 0\nend\n"
     found = cart("Cart.new > 1", body: body, objects: %w[<=>], classes: [])
     assert found.is_a?(String) || found.named.include?("<=>"), found.inspect
+  end
+
+  # An exception is held by whoever rescues it, so only the class is kept.
+  def test_an_exception_keeps_its_class_methods_alone
+    body = "class Cart < StandardError\n  def self.pick(id) = new(id)\n  def put(item) = item\nend\n"
+    thrown = ->(*texts) { cart(*texts, body: body, thrown: true) }
+    found = thrown.("raise Cart.pick(2)\n", "begin\n  run\nrescue Cart => error\n  Registry.add(error)\nend", "raise Cart, \"empty\"", "class Shop\n  rescue_from Cart do |error| Registry.add(error) end\nend",
+                    "FAULTS = [Cart, Shop]\nbegin\n  run\nrescue *FAULTS\nend", "assert_raises(Cart) { run }")
+    refute_kind_of String, found
+    refute found.objects
+    assert_includes found.calls, ["0.rb", 1, "pick"]
+    ["Registry.add(Cart)", "rescue_from(name)\nRegistry.add(name.constantize)", "begin\n  run\nrescue => error\n  Registry.add(error.class)\nend", "found = error.class\nRegistry.add(found)", "Registry.add(error.singleton_class)",
+     "Registry.add(Exception.subclasses)", "names.map(&:class).each { Registry.add(_1) }", "Registry.add(error.method(:put).owner)"].each { assert_kind_of String, thrown.(_1), _1 }
+    refute_kind_of String, thrown.("begin\n  run\nrescue => error\n  puts error.class.name\nend")
+  end
+
+  # A rest holds what the calls hand it, as a list.
+  def test_a_rest_parameter_holds_a_list_of_the_values
+    ["class Shop\n  def self.fill(*carts)\n    carts.each { |cart| cart.put(1) }\n    nil\n  end\nend\nShop.fill(Cart.new, Cart.new)",
+     "class Shop\n  def self.fill(*carts) = carts.reduce(1) { |sum, cart| cart.put(sum) }\nend\nShop.fill(Cart.new)"].each { |text| assert_includes held(text).map(&:last), "put", text }
+    ["class Shop\n  def self.fill(*carts) = Registry.add(carts)\nend\nShop.fill(Cart.new)", "class Shop\n  def self.fill(*carts) = Registry.add(*carts)\nend\nShop.fill(Cart.new)",
+     "class Shop\n  def self.fill(*carts) = carts.each { |cart| Registry.add(cart) }\nend\nShop.fill(Cart.new)", "class Shop\n  def self.fill(*carts) = Registry.add(carts.reduce { |one, two| two })\nend\nShop.fill(Cart.new)",
+     "class Shop\n  def self.fill(*) = Registry.add(*)\nend\nShop.fill(Cart.new)"].each { assert handed?(_1), _1 }
+  end
+
+  # A string in front of a string is no module.
+  def test_a_string_that_goes_in_front_of_another_is_no_module
+    refute handed?("path.prepend(\"/\")\nCart.new.put(1)")
+    assert handed?("Cart.prepend(Registry)")
   end
 end

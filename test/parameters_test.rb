@@ -640,7 +640,7 @@ end
   # elsewhere and a call on an unknown value say nothing.
   def test_a_method_of_a_kept_object_takes_what_its_own_calls_pass
     left = "so sigfactory leaves its parameters untyped"
-    held = ->(*calls, named: []) { { ["::Crate", false] => Sigfactory::UnsharedObjects::Kept.new(calls: calls.to_set, named: named.to_set, needs: Set.new, objects: true) } }
+    held = ->(*calls, named: []) { { ["::Crate", false] => Sigfactory::UnsharedObjects::Kept.new(calls: calls.to_set, named: named.to_set, needs: Set.new, objects: true, thrown: false) } }
     decide = lambda do |calls, kept, names = [], **options|
       P.decide_public([method(callers: nil, **options)], calls, names, { "stow" => "bin/run" }, kept: kept).to_h { [_1.parameter, _1.type || _1.reason] }
     end
