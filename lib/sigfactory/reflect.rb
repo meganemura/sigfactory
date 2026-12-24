@@ -6537,8 +6537,7 @@ def self.check_scripts = @check_scripts
     #: (untyped, Array[untyped]) -> bool
     def self.adds_names?(mod, models)
       own = Object.instance_method(:singleton_class).bind_call(mod) #: untyped
-      return false unless ancestors_of(mod) == [mod] && ancestors_of(own).first(2) == [own, Module]
-      return false unless ask(own, :instance_methods, false).empty? && ask(own, :private_instance_methods, false).empty?
+      return false unless ancestors_of(mod) == [mod] && %i[extended extend_object].all? { ask(own, :instance_method, _1).owner == Module }
 
       relations = %w[ActiveRecord::Relation ActiveRecord::AssociationRelation ActiveRecord::Associations::CollectionProxy].map { Object.const_get(_1) }
       answering = relations + models.map { Object.instance_method(:singleton_class).bind_call(_1) }
