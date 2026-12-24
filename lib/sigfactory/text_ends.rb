@@ -74,7 +74,7 @@ module Sigfactory
       def initialize(node, defined)
         @def = node
         @defined = defined
-        @nodes = below(node.body) { !_1.is_a?(Prism::DefNode) }
+        @nodes = below(node.body) { true }
         @asked = Set.new
       end
 
@@ -85,7 +85,7 @@ module Sigfactory
         return if @nodes.any? { _1.is_a?(Prism::CallNode) && (unseen?(_1) || (BODIES.include?(_1.name) && _1.block)) }
 
         types = of(@def.body)
-        below(@def.body) { !_1.is_a?(Prism::DefNode) && !_1.is_a?(Prism::LambdaNode) }.each do |node|
+        below(@def.body) { !_1.is_a?(Prism::LambdaNode) }.each do |node|
           next unless node.is_a?(Prism::ReturnNode)
 
           given = node.arguments&.arguments || []
@@ -101,12 +101,13 @@ module Sigfactory
       private
 
       # A node and what is below it, but for what is below one that the block
-      # passes over.
+      # passes over. The body of a def is not run here, and its receiver is:
+      # `def (count = given).label = 1` writes the local.
       # @rbs node: Prism::Node?
       #: (Prism::Node?) { (Prism::Node) -> boolish } -> Array[Prism::Node]
       def below(node, &)
         nodes = [node].compact
-        nodes.each { nodes.concat(_1.compact_child_nodes) if yield(_1) }
+        nodes.each { |each| nodes.concat(each.is_a?(Prism::DefNode) ? [each.receiver].compact : each.compact_child_nodes) if yield(each) }
         nodes
       end
 
