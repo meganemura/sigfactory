@@ -363,7 +363,7 @@ def place: (::Customer customer) ?{ (?) -> untyped } -> (::Order & ::Order::_Uns
 - `customer=` の実装は起動したアプリに問い合わせます。モデル自身とそのすべてのサブモデルで、同じクラスの `belongs_to` に対して Active Record が生成したメソッドでなければなりません。サブモデルは `belongs_to :customer, class_name: "Coupon"` のように再宣言でき、`composed_of :customer` は独自のライターに置き換えるためです。テスト内のクラスのようにソース上にだけ現れるサブクラスがある場合も対象外です。
 - ほかのクラスのふりをするプロキシオブジェクトを作るクラスを、アプリのコードが参照していないことも条件です。Ruby 標準の `is_a?` を持たないクラス一覧は起動したアプリから取得します（`ActiveSupport::Deprecation::DeprecatedObjectProxy` など）。
 - 呼び出しからライターまでの間にある Rails のメソッドは、sigfactory が確認済みのバージョンでなければなりません。アプリ自身のコードがその間に入る場合も対象外です（モデル自身の `customer=` や `initialize`、それを持ち込み得るモジュール、アプリ内クラスが定義した `is_a?` など）。
-- `def place(customer) = Order.create!(customer: customer)` のように本体が `nil` と `false` も受け入れる場合、型は `(::Customer | false)?` になります。RBS の `create!` は `false` を受け入れないため、このメソッドには [本体のためのオーバーロード](#ある道でだけ多くを求める本体) も付きます。
+- `def place(customer) = Order.create!(customer: customer)` のように本体が `nil` と `false` も受け入れる場合、型は `(::Customer | false)?` になります。RBS の `create!` は `false` を受け入れないため、このメソッドには [本体のためのオーバーロード](#ある道でだけ多くを求める本体) も付きます。すべての呼び出しがわかっていて `false` を渡すものが無ければ、型は `::Customer?` になり、オーバーロードは要りません。
 - 本体がほかにも必要とするメソッドのうち、クラスのシグネチャに宣言されていないものは、`(::Customer & ::Sigfactory::_Needs_shoe_size)` のように交差型で併記します。
 - 呼び出し側の条件によりクラスの付与を取り下げる場合は、本体が呼ぶメソッドの interface を改めて確認します。
 - クラスが付いた引数なので、その引数への呼び出しは型付きの呼び出しとして集計されます。`sigfactory rbs` はこうした引数の件数も出力します。
