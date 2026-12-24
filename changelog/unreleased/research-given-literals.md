@@ -1,7 +1,7 @@
 - With types from bodies on, more places have a type:
   - A parameter that gets a list or a hash written out in the call (`redirect_to_client(code: code)`) is an `Array` or a `Hash`, also where the elements have no type.
   - A parameter that gets `self` from a helper (`Card.new(message, context: self)`) keeps the helper's type where a `module_function` stands in another file, as in the `bin/bundle` that Bundler writes.
-  - A method of a module, or in a `class_methods` block, whose branch ends with `raise` has the type of its other branches, also where a sentence of the app reads as code (`"include all the files"`).
+  - A method of a module, or in a `class_methods` block, whose branch ends with `raise` has the type of its other branches.
   - A variable that `attr_accessor` or `attr_writer` opens has the types that the calls of the writer pass, with nil where a read can come first, and a public writer that the app defines (`def note=(value)`) has the type of its argument. A hash that may hold the attribute's name keeps both untyped.
   - A method that `helper_method` names has the type of the concern's method where a concern defines it.
   - A call of `new` on a class of a gem that no signature describes, as each jbuilder template and `RuboCop::RakeTask.new` make one, no longer keeps the parameters of the app's own `initialize` methods untyped.
