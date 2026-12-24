@@ -63,4 +63,9 @@ CASES = [
   ["RS51 a def in code held first", "class Q\n  def self.given(name) = define_method(name) { |*| 5 }\n  code = \"def raise(*) = 5\"\n  class_eval code\n  #{RAISING}\nend\n", "Q.new.get", "Q#get"],
   ["RS52 a nested class set by a call in code", "class Worker\nend\nmodule Jobs\n  module_eval \"const_set(:Worker, Thread)\"\n  class Q < Worker\n    #{RAISING}\n  end\nend\n", "Jobs::Q.new {}.tap(&:join).get", "Jobs::Q#get"],
   ["RS53 a message that says raise", "class Q\n  HELP = \"To raise an issue: write to us, or fail\"\n  #{RAISING}\nend\n", "Q.new.get(true)", "Q#get"],
+  ["RS54 a word of sentences", "words = %w[tip raise]\ns = words.sample(2).join(\" \")\nSTDERR.sync = \"say \#{s}\".empty?\nclass Q\n  #{RAISING}\nend\n", "Q.new.get(true)", "Q#get"],
+  ["RS55 a word taken from a sentence", "class Q\n  def self.given(name) = define_method(name) { |*| 5 }\n  words = %w[raise]\n  s = words.join(\" \")\n  STDERR.sync = \"a \#{s}\".empty?\n  given s\n  #{RAISING}\nend\n", "Q.new.get", "Q#get"],
+  ["RS56 a list of words handed on", "class Q\n  def self.given(name) = define_method(name) { |*| 5 }\n  words = %w[tip raise]\n  STDERR.sync = \"a \#{words.join}\".empty?\n  words.each { given(_1) }\n  #{RAISING}\nend\n", "Q.new.get", "Q#get"],
+  ["RS57 a word that a format gives alone", "class Q\n  def self.given(name) = define_method(name) { |*| 5 }\n  words = %w[raise]\n  s = words.join\n  given(\"%s\#{s}\" % \"\")\n  #{RAISING}\nend\n", "Q.new.get", "Q#get"],
+  ["RS58 a list read through a binding", "class Q\n  def self.given(name) = define_method(name) { |*| 5 }\n  words = %w[raise]\n  STDERR.sync = \"a \#{words.join}\".empty?\n  binding.local_variable_get(:words).each { given(_1) }\n  #{RAISING}\nend\n", "Q.new.get", "Q#get"],
 ].freeze

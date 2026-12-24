@@ -27,6 +27,8 @@ SHOP = {
         def equal(x) = x == 1
         def alike(x, y) = x.eql?(y)
         def text(x) = x.to_s
+        def record(x) = Order.new == x
+        def relation(x) = Order.all == x
         def given(x) = x.nil? { 1 }
         def handed(x) = x.nil? || x
       end
@@ -52,5 +54,7 @@ CASES = [
   ["the equality of a hash's keys", nil, "true", "EveryShop#alike"],
   ["a text", nil, '""', "EveryShop#text"],
   ["a block", nil, "true", "EveryShop#given"],
-  ["the value itself", nil, '"a"', "EveryShop#handed"]
+  ["the value itself", nil, '"a"', "EveryShop#handed"],
+  ["a record and any value", nil, "false", "EveryShop#record"],
+  ["a relation and any value", nil, "nil", "EveryShop#relation"]
 ].freeze
