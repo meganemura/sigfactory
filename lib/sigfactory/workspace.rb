@@ -5060,7 +5060,7 @@ module Sigfactory
       defined = RepeatedReads::Names.of(apart.merge(texts))
       decisions = Results::NONE
       # What the last round saw, which the ledger reads its deps from.
-      seen = nil #: [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]]?
+      seen = nil #: [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment], Array[Parameters::Call]]?
       # The lines whose types the last round did not take from the checker.
       doubted = Set.new #: Set[[String, Integer]]
       # Those of them where the call itself is in doubt, and not only what
@@ -5375,7 +5375,7 @@ module Sigfactory
         end
         opened = results
         called = reached
-        seen = [results, reached, assignments]
+        seen = [results, reached, assignments, paged]
         doubted = unfollowed_lines
         moved = repeat_lines | on_lines
         moved.merge(affected) if affected
@@ -5400,7 +5400,7 @@ module Sigfactory
         stores = generated.empty? ? [] : Parameters.decide_public(open_writers.(generated, reached + paged), reached + paged, names + page_names, unread_words.merge(unchecked)) #: Array[Parameters::Decision]
         attributes, stored = Workspace.stored(stores, attribute_places)
         assignments += stored
-        seen = [results, reached, assignments]
+        seen = [results, reached, assignments, paged]
         variables = Results.variables(assignments, declared: known, modules: modules, settled: settled, related: related, attributes: attributes, reads: reads, before: decisions.variables, unchecked: unchecked,
                                       ancestors: ancestors, hosted: reached_hosts, mixins: hierarchy)
         variables = Results.with_concerns(variables, assignments, concerns, hierarchy, known, attributes:, unchecked:, ancestors:, reads:, before: decisions.variables)
@@ -5620,7 +5620,7 @@ module Sigfactory
         end #: ^(Array[Results::Assignment]) -> Array[Results::Variable]
         keeping = (Keeping.new(assignments: seen[2], readers:, decide:) if project.failed.empty?)
         project.untyped_answers({})
-        decisions = decisions.with(interfaces: interfaces(decisions, writer, facts, methods, texts, apart, seen[1], doubted, moved, open, keeping, project.only_read) do |tried|
+        decisions = decisions.with(interfaces: interfaces(decisions, writer, facts, methods, texts, read_pages, apart, seen[1], seen[3], doubted, moved, open, keeping, project.only_read) do |tried|
           project.returning_nil(false)
           write_wanted(current_marked.call(writer.files_for(tried, hypotheses: @hypotheses)))
           [check.call(tried, false), check.call(tried, true)]
@@ -6666,16 +6666,18 @@ module Sigfactory
     # @rbs facts: Facts
     # @rbs methods: Array[Results::Method]
     # @rbs texts: Hash[String, String]
+    # @rbs pages: Array[Templates::Read] -- the templates that the checker reads
     # @rbs apart: Hash[String, String] -- the app's other code
     # @rbs calls: Array[Parameters::Call]
+    # @rbs paged: Array[Parameters::Call] -- those in the pages
     # @rbs doubted: Set[[String, Integer]]
     # @rbs moved: Set[[String, Integer]] -- see Interfaces.targets
     # @rbs replaceable: Hash[[String, Integer], String]
     # @rbs keeping: Keeping?
     # @rbs silent: Set[String] -- the files that no check reads (Project#only_read), where an interface asks nobody for anything
     # @rbs &check: (Results::Decisions) -> [Array[Diagnostic], Array[Diagnostic]]
-    #: (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[String, Integer]], Set[[String, Integer]], Hash[[String, Integer], String], Keeping?, Set[String]) { (Results::Decisions) -> [Array[Diagnostic], Array[Diagnostic]] } -> Array[Interfaces::Decision]
-    def interfaces(decisions, writer, facts, methods, texts, apart, calls, doubted, moved, replaceable, keeping, silent, &check)
+    #: (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Array[Templates::Read], Hash[String, String], Array[Parameters::Call], Array[Parameters::Call], Set[[String, Integer]], Set[[String, Integer]], Hash[[String, Integer], String], Keeping?, Set[String]) { (Results::Decisions) -> [Array[Diagnostic], Array[Diagnostic]] } -> Array[Interfaces::Decision]
+    def interfaces(decisions, writer, facts, methods, texts, pages, apart, calls, paged, doubted, moved, replaceable, keeping, silent, &check)
       known = writer.asked(methods, decisions)
       methods_of = Needs.new(texts, ->(_, _) { [] }).methods
       methods_of.each do |key, found|
@@ -6742,6 +6744,11 @@ module Sigfactory
         plain? || (blocks.include?(name) && !Interfaces::VALUES.include?(arm)) || given.call(name, writer.lineage_of(arm)) || queried.any? { _1 == name || (_1.include?(QueryNames::ANY) && File.fnmatch?(_1, name)) } || writer.may_answer?(arm, name)
       end #: ^(String, String) -> bool
       without = check.call(decisions).map { said(_1) }
+      # The checker gives a call of a template by the file it read, and a
+      # line of one by the template.
+      page_paths = pages.to_h { [_1.checked, _1.path] }
+      placed = calls + paged.map { |call| call.with(path: page_paths.fetch(call.path, call.path)) }
+      written = texts.merge(pages.to_h { [_1.path, _1.text] })
       until rows.empty?
         with = check.call(decisions.with(interfaces: rows.map(&:decision))).map { said(_1) }
         lines, plain = [0, 1].map do |way|
@@ -6751,7 +6758,7 @@ module Sigfactory
         # Where sigfactory's check says nothing, it knows more of the code.
         places = lines.to_a.to_set { [_1.path, _1.line, _1.column] }
         lines = lines.to_a + plain.to_a.reject { places.include?([_1.path, _1.line, _1.column]) }.map { _1.with(plain: true) }
-        gone, looser = Interfaces.refuted(rows, lines, calls:, doubted:, texts:, makes: known.makes, everyone: known.everyone, may:, own: ->(name) { writer.own?(name) })
+        gone, looser = Interfaces.refuted(rows, lines, calls: placed, doubted:, texts: written, makes: known.makes, everyone: known.everyone, may:, own: ->(name) { writer.own?(name) })
         break if gone.empty? && looser.empty?
 
         rows, taken = Interfaces.settle(rows, gone, looser)
@@ -7686,7 +7693,7 @@ module Sigfactory
     # The switch is keyed, so a kept result is read back only where a run
     # with it on wrote the ledger beside it.
     # @rbs decisions: Results::Decisions
-    # @rbs seen: [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]]
+    # @rbs seen: [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment], Array[Parameters::Call]]
     # @rbs texts: Hash[String, String]
     # @rbs readers: Hash[[String, String], String]
     # @rbs delegations: Array[Results::Delegation]
@@ -7694,7 +7701,7 @@ module Sigfactory
     # @rbs methods: Array[Results::Method]
     # @rbs shipped: Hash[String, Array[String]]
     # @rbs core_hypotheses: Hash[String, Array[String]]
-    #: (Results::Decisions, [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]], Hash[String, String], Hash[[String, String], String], Array[Results::Delegation], Hash[[String, String, bool], String], Array[Results::Method], Hash[String, Array[String]], Hash[String, Array[String]]) -> void
+    #: (Results::Decisions, [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment], Array[Parameters::Call]], Hash[String, String], Hash[[String, String], String], Array[Results::Delegation], Hash[[String, String, bool], String], Array[Results::Method], Hash[String, Array[String]], Hash[String, Array[String]]) -> void
     def write_ledger(decisions, seen, texts, readers, delegations, aliases, methods, shipped, core_hypotheses)
       hypotheses = shipped.merge(core_hypotheses) { |_, ours, theirs| ours | theirs }
       results, calls, assignments = seen

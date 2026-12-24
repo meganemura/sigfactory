@@ -139,7 +139,9 @@ module Sigfactory
         @lent << lent(node)
         @handed << nil if VIEWS.include?(node.name) && @lent.none? { _1.equal?(node) } && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
       when Prism::SelfNode
-        @handed << place.owner if (place.module || place.path.start_with?(FOLDER)) && @lent.none? { _1.equal?(node) }
+        # In a module, self is a view in the defs that a view mixes in alone.
+        a_view = place.module ? place.def_node && !place.def_node.receiver : place.path.start_with?(FOLDER)
+        @handed << place.owner if a_view && @lent.none? { _1.equal?(node) }
       end
       below(node).each { read(_1, nesting, place) }
     end

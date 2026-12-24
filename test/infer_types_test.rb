@@ -417,7 +417,7 @@ end
 
   # A mailer that writes a variable before `mail` hands it to the
   # template `mail` renders, so the view of the mailer reads the type the
-  # rounds decide for it; one written after `mail` stays untyped there.
+  # rounds decide for it; one written after `mail` may still be nil there.
   MAILER = <<~MAIL
     # frozen_string_literal: true
 
@@ -451,11 +451,11 @@ end
       assert_equal 0, status, err
       views = section_of(File.read(File.join(dir, "sig/sigfactory/_views.rbs")), "class ::Sigfactory::Views::ReceiptMailer")
       assert_includes views, "  @copies: ::Integer\n"
-      refute_includes views, "@note"
+      assert_includes views, "  @note: ::String | nil\n"
 
       status, out, err = Shop.sigfactory(dir, "untyped")
       assert_equal 0, status, err
-      assert_includes out, "Sigfactory::Views::ReceiptMailer instance variable @note: app/mailers/receipt_mailer.rb:11 renders before ReceiptMailer#receipt writes @note, so sigfactory leaves it untyped"
+      refute_includes out, "Sigfactory::Views::ReceiptMailer instance variable @note"
     end
   end
 

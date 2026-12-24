@@ -666,8 +666,9 @@ module Sigfactory
       #: (String) -> bool
       def on_view?(one)
         lands = @lands or return true
-        classes = @templates.map { Templates.view_class(_1.owners, @facts.views) }.uniq - [Templates::ANY]
-        classes.any? { |view| lands.call(view, one) }
+        # The one class of a template that several controllers render is in
+        # RBS alone: at run time it is the view of each of them.
+        @facts.views.any? { |view| lands.call("#{Templates::VIEWS}#{view.owner}", one) }
       end
 
       # Why the checker would not see a test of the variable in the members,
