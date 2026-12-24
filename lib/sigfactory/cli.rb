@@ -330,6 +330,7 @@ module Sigfactory
       before = @project
       project = Project.open(@workspace.root, refusals: File.join(@workspace.root, Workspace::REFUSALS))
       @project = project
+      project.picks(@workspace.picks)
       left = project.unshipped_libraries
       unless left.empty? || left == before&.unshipped_libraries
         @err.puts "sigfactory: rbs #{RBS::VERSION} ships no signatures for #{left.map(&:inspect).join(", ")}, which #{Init::STEEPFILE} names as a library; " \

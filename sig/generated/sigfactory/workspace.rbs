@@ -215,6 +215,11 @@ module Sigfactory
     # a library's code, where the rest of vendor/ is the app's to load.
     INSTALLED_GEMS: Regexp
 
+    # The picks from a list written out whose value is one of its elements
+    # (PickedValues): the ones that no text of the app gives another body.
+    # : () -> Array[Symbol]
+    def picks: () -> Array[Symbol]
+
     # The endings of the files that hold the app's code by their kind.
     CODE_KINDS: Array[String]
 
@@ -1325,6 +1330,8 @@ module Sigfactory
 
     # The file of the rounds alone that declares what raises on nil.
     NIL_SIGNATURE: String
+
+    PICK_SIGNATURE: String
 
     # What says which calls raise on nil, nil where nothing does: only the
     # booted app says every method that nil has.

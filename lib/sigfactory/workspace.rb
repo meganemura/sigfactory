@@ -58,6 +58,7 @@ require_relative "redefined"
 require_relative "renamed"
 require_relative "literal_constants"
 require_relative "literal_arguments"
+require_relative "picked_values"
 require_relative "placed_arguments"
 require_relative "unshared_objects"
 require_relative "library_calls"
@@ -477,6 +478,15 @@ module Sigfactory
     # A file of a bundle installed inside the app, as under vendor/bundle:
     # a library's code, where the rest of vendor/ is the app's to load.
     INSTALLED_GEMS = %r{(?:\A|/)ruby/\d+\.\d+\.\d+/(?:bin|build_info|bundler|cache|doc|extensions|gems|plugins|specifications)/} #: Regexp
+
+    # The picks from a list written out whose value is one of its elements
+    # (PickedValues): the ones that no text of the app gives another body.
+    #: () -> Array[Symbol]
+    def picks
+      texts = other_texts([])
+      own = ClosedWorld.defined_names(Redefined.definitions(texts), texts, PickedValues::NAMES.map(&:to_s))
+      PickedValues::NAMES.reject { own.key?(_1.to_s) }
+    end
 
     # The endings of the files that hold the app's code by their kind.
     CODE_KINDS = %w[.rb .erb .rake .haml .slim .jbuilder .builder .ru .rabl].freeze #: Array[String]
@@ -3038,6 +3048,7 @@ module Sigfactory
 
     # The file of the rounds alone that declares what raises on nil.
     NIL_SIGNATURE = "_nil.rbs" #: String
+    PICK_SIGNATURE = "_picks.rbs" #: String
 
     # What says which calls raise on nil, nil where nothing does: only the
     # booted app says every method that nil has.
@@ -4397,6 +4408,7 @@ module Sigfactory
       taken = Set.new #: Set[String]
       read = lambda do |found|
         files = found.transform_values { Signatures.unmarked(_1) }
+        files = files.merge(PICK_SIGNATURE => Signatures::HEADER + PickedValues::SIGNATURE) unless project.picked.empty?
         raising.empty? ? files : files.merge(NIL_SIGNATURE => Signatures::HEADER + NilCalls.signature(raising))
       end
       loop do
