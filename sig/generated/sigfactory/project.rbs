@@ -1251,6 +1251,12 @@ module Sigfactory
     # : (Pathname, untyped: bool, every: bool, ?hints: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def source_diagnostics: (Pathname, untyped: bool, every: bool, ?hints: bool) -> Array[[ Diagnostic, (Call | Read)? ]]
 
+    # The diagnostics without the refusals of a Proc in the place of a block
+    # (PassedBlocks).
+    # @rbs found: Array[[Diagnostic, (Call | Read)?]]
+    # : (Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_procs: (Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
     # @rbs path: Pathname
     # @rbs target: untyped
     # @rbs file: untyped

@@ -369,7 +369,7 @@ module Sigfactory
         refused = refusals_by_choice(asked, files.keys)
         found.reject! { |row, _| refused[row.path]&.include?([row.line, row.column, row.id]) }
       end
-      in_templates(found)
+      in_templates(every ? found : without_procs(found))
     end
 
     # The document of the files as they are is kept for the next question.

@@ -10,6 +10,7 @@ require_relative "generic_tails"
 require_relative "implements"
 require_relative "interfaces"
 require_relative "parameters"
+require_relative "passed_blocks"
 require_relative "diagnosis"
 require_relative "registry"
 require_relative "results"
@@ -917,7 +918,7 @@ module Sigfactory
           found.concat(source_diagnostics(path, untyped: untyped, every: every, hints: hints))
         end
       end
-      in_templates(found)
+      in_templates(every ? found : without_procs(found))
     end
 
     # Where in the files the checker refused a call only because of the
@@ -2627,6 +2628,16 @@ module Sigfactory
       found
     end
     
+    # The diagnostics without the refusals of a Proc in the place of a block
+    # (PassedBlocks).
+    # @rbs found: Array[[Diagnostic, (Call | Read)?]]
+    #: (Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_procs(found)
+      rows = found.map(&:first).select { _1.path.end_with?(".rb") }.group_by(&:path)
+      gone = rows.flat_map { |path, some| PassedBlocks.procs(some) { source(path) } }.to_set
+      gone.empty? ? found : found.reject { |row, _| gone.include?(row) }
+    end
+
     # @rbs path: Pathname
     # @rbs target: untyped
     # @rbs file: untyped

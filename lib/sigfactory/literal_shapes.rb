@@ -8,6 +8,7 @@ require_relative "filtered_lists"
 require_relative "filtered_readers"
 require_relative "match_values"
 require_relative "parameters"
+require_relative "passed_blocks"
 require_relative "rescued_locals"
 require_relative "saved_records"
 
@@ -37,7 +38,8 @@ module Sigfactory
   # and so does what it asked of their readers (FilteredReaders). A call that
   # saves a record says that its columns are filled (SavedRecords), and the
   # first lines of a body what a `rescue` finds (RescuedLocals). So do the
-  # tests that ask for a nil in other words (AskedNils).
+  # tests that ask for a nil in other words (AskedNils), and a block that is
+  # handed on where there may be none (PassedBlocks).
   #
   # `written` gives the text with another chain of Ruby's own methods in
   # place of each such call, one that the checker gives the exact type:
@@ -50,7 +52,7 @@ module Sigfactory
     # What the checker says of a value whose class is another one.
     REFUSALS = %w[Ruby::NoMethod Ruby::ArgumentTypeMismatch Ruby::BlockTypeMismatch Ruby::UnresolvedOverloading].freeze #: Array[String]
 
-    CALLED = /\b(?:scan|each_cons|each_slice|combination|permutation|step|CSV|not|unpack1|rescue|ensure|#{FilteredLists::NAMES.join("|")})\b|#{AskedNils::CALLED}/ #: Regexp
+    CALLED = /\b(?:scan|each_cons|each_slice|combination|permutation|step|CSV|not|unpack1|rescue|ensure|#{FilteredLists::NAMES.join("|")})\b|#{AskedNils::CALLED}|#{PassedBlocks::CALLED}/ #: Regexp
 
     # Ruby's own methods, as the checker names them.
     OWN = {
@@ -186,6 +188,7 @@ module Sigfactory
         SavedRecords.edits(node, @saved) { reached_by(_1, reached) }.each { found << placed(_1) } unless @saved.empty?
         RescuedLocals.edits(node, scope_of(@program, node.location.start_line)).each { found << placed(_1) } if node.is_a?(Prism::BeginNode)
         AskedNils.edits(node).each { found << placed(_1) } if node.is_a?(Prism::CallNode)
+        PassedBlocks.edits(node).each { found << placed(_1) }
         next unless node.is_a?(Prism::CallNode) && node.receiver && (selector = node.message_loc)
 
         names = reached_by(node, reached)
