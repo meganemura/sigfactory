@@ -2,15 +2,14 @@
 # rbs_inline: enabled
 
 require "prism"
-require_relative "diagnosis"
+require_relative "filtered_lists"
 
 module Sigfactory
-  # The refusals of a nil on what a match gave, where the code runs only
-  # behind the match:
+  # What a match gave, where the code runs only behind the match:
   #
   #     return unless line =~ /\A(\w+): /
   #     name, rest = $1, $'
-  #     name.upcase
+  #     File.exist?(name)
   #
   # The checker knows `$1` and `$'` as a String or nil wherever they stand.
   # Behind a match that held, the text in front of it, the matched one, and
@@ -26,11 +25,14 @@ module Sigfactory
   #
   # A later match in the same method gives the variables new values, and many
   # methods match, so no call may run between the match and the read of the
-  # variable, but for a few that match nothing (STILL). A local that is
-  # written once, from such a variable, holds what the variable gave.
+  # variable, but for those that match nothing: a few of Ruby's own (STILL),
+  # and a method of the project's, whose variables of a match are its own.
   #
-  # It is pure: a text and a diagnostic in. It knows Prism and nothing of
-  # Steep or files.
+  # `edits` writes `($1||::Kernel.raise)` in place of such a read, and the
+  # checker says what is left of its refusals (LiteralShapes).
+  #
+  # It is pure: a tree in, the places of its text and what to write there out.
+  # It knows Prism and nothing of Steep or files.
   class MatchValues
     # The variables of a match that hold no group.
     WHOLE = %i[$` $& $'].freeze #: Array[Symbol]
@@ -45,13 +47,16 @@ module Sigfactory
     # match of its own.
     STILL = %i[
       upcase downcase capitalize swapcase to_s to_str to_i to_f to_r to_c to_sym strip lstrip rstrip chomp chop reverse length size empty? hex oct ord ljust rjust center
-      + - * / % == != < > <= >= ! succ next
+      + - * / % == != < > <= >= ! succ next << push include? key? fetch join dup freeze nil? first last new puts print p warn format sprintf raise Integer Float
     ].freeze #: Array[Symbol]
+
+    # What a list or a hash is asked with where `[]` matches nothing.
+    KEYS = [Prism::SymbolNode, Prism::IntegerNode, Prism::StringNode, Prism::RangeNode].freeze #: Array[Class]
 
     # What may be asked of the match itself, which matches nothing either.
     ASKED = %i[[] pre_match post_match begin end offset captures named_captures names to_a values_at].freeze #: Array[Symbol]
 
-    REFUSED = /\AType `\((?:::(?:String|MatchData) \| nil|nil \| ::(?:String|MatchData))\)` does not have method/ #: Regexp
+    CALLED = /\$(?:[1-9~&'`])|\blast_match\b/ #: Regexp
 
     LEAVES = [Prism::ReturnNode, Prism::NextNode, Prism::BreakNode].freeze #: Array[Class]
 
@@ -59,9 +64,8 @@ module Sigfactory
     # conditions change how groups count, and a comment may hold a bracket.
     UNREAD = /\(\?(?:<[a-z_]|'|\(|#)|\\[gkKQE]|\(\?[a-z]*x/i #: Regexp
 
-    # @rbs @text: ^(String) -> String?
     # @rbs @defines: ^(String) -> bool
-    # @rbs @trees: Hash[String, Prism::ProgramNode]
+    # @rbs @closures: bool
 
     # What stands in a source for the value of an `#{}`.
     FILLED = "\0" #: String
@@ -159,55 +163,38 @@ module Sigfactory
 
     # matches says whether the app may define a method that matches (`=~` or
     # `match`) itself.
-    # Whether a file of the app defines a method of the name, and the text of
-    # a file by its path.
+    # defines says whether a file of the app defines a method of the name.
     # @rbs defines: ^(String) -> bool
-    # @rbs &text: (String) -> String?
-    #: (^(String) -> bool) { (String) -> String? } -> void
-    def initialize(defines, &text)
+    #: (^(String) -> bool) -> void
+    def initialize(defines)
       @defines = defines
-      @text = text
-      @trees = {}
+      @closures = false
     end
 
-    # @rbs diagnostic: Diagnostic
-    #: (Diagnostic) -> bool
-    def given?(diagnostic)
-      return false unless REFUSED.match?(diagnostic.message)
-
-      program = @trees[diagnostic.path] ||= Prism.parse(@text.call(diagnostic.path) || "").value
-      way = down(program) { |node| node.is_a?(Prism::CallNode) && at?(node.message_loc, diagnostic) } or return false
-
-      call = way.last
-      read = call.receiver if call.is_a?(Prism::CallNode)
-      if read.is_a?(Prism::LocalVariableReadNode)
-        value = value_of(read.name, way) or return false
-        way = down(program) { _1.equal?(value) } or return false
-        read = value
+    # Each place is as FilteredLists gives it.
+    # @rbs program: Prism::Node
+    #: (Prism::Node) -> Array[FilteredLists::place]
+    def edits(program)
+      found = [] #: Array[FilteredLists::place]
+      reads(program, []).each do |way|
+        read = way.last or next
+        @closures = closures?(way)
+        found.push(FilteredLists.front(read.location, "("), FilteredLists.behind(read.location, "||::Kernel.raise)")) if behind?(way, read, program)
       end
-      !read.nil? && variable?(read) && behind?(way, read, program)
+      found
     end
 
     private
 
+    # The reads of what a match gave, each with the nodes around it.
     # @rbs node: Prism::Node
-    # @rbs &block: (Prism::Node) -> bool
-    #: (Prism::Node) { (Prism::Node) -> bool } -> Array[Prism::Node]?
-    def down(node, &block)
-      return [node] if yield node
+    # @rbs above: Array[Prism::Node]
+    #: (Prism::Node, Array[Prism::Node]) -> Array[Array[Prism::Node]]
+    def reads(node, above)
+      way = [*above, node]
+      return [way] if variable?(node)
 
-      node.compact_child_nodes.each do |child|
-        found = down(child, &block)
-        return [node, *found] if found
-      end
-      nil
-    end
-
-    # @rbs place: Prism::Location?
-    # @rbs diagnostic: Diagnostic
-    #: (Prism::Location?, Diagnostic) -> bool
-    def at?(place, diagnostic)
-      !place.nil? && place.start_line == diagnostic.line && place.start_character_column == diagnostic.column
+      node.compact_child_nodes.flat_map { reads(_1, way) }
     end
 
     # @rbs node: Prism::Node?
@@ -235,45 +222,6 @@ module Sigfactory
       number.value if given.one? && number.is_a?(Prism::IntegerNode) && !number.value.negative?
     end
 
-    # What the one write of a local gives it, where the write is a statement
-    # above the read.
-    # @rbs name: Symbol
-    # @rbs way: Array[Prism::Node]
-    #: (Symbol, Array[Prism::Node]) -> Prism::Node?
-    def value_of(name, way)
-      around = way.reverse.find { _1.is_a?(Prism::DefNode) } || way.first or return
-      writes = 0
-      each(around) { writes += 1 if writes?(_1, name) }
-      return unless writes == 1
-
-      way.each_cons(2) do |list, child|
-        next unless list.is_a?(Prism::StatementsNode)
-
-        list.body.take_while { !_1.equal?(child) }.each do |statement|
-          case statement
-          when Prism::LocalVariableWriteNode then return statement.value if statement.name == name
-          when Prism::MultiWriteNode
-            values = statement.value
-            place = statement.lefts.index { writes?(_1, name) }
-            return values.elements[place] if place && values.is_a?(Prism::ArrayNode) && values.elements.none?(Prism::SplatNode)
-          end
-        end
-      end
-      nil
-    end
-
-    # @rbs node: Prism::Node
-    # @rbs name: Symbol
-    #: (Prism::Node, Symbol) -> bool
-    def writes?(node, name)
-      case node
-      when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableTargetNode,
-           Prism::RequiredParameterNode, Prism::OptionalParameterNode, Prism::RestParameterNode, Prism::BlockParameterNode, Prism::RequiredKeywordParameterNode, Prism::OptionalKeywordParameterNode, Prism::BlockLocalVariableNode
-        node.name == name
-      else false
-      end
-    end
-
     # Whether a match that gives the variable stands right in front of its
     # read: the condition around it, or a statement above it that leaves
     # where nothing matched.
@@ -282,26 +230,33 @@ module Sigfactory
     # @rbs program: Prism::Node
     #: (Array[Prism::Node], Prism::Node, Prism::Node) -> bool
     def behind?(way, read, program)
-      way.each_cons(2).reverse_each do |around, child|
+      child = read
+      (way[0...-1] || []).reverse_each do |around|
+        inside = child
+        child = around
         case around
         when Prism::StatementsNode
-          before = around.body.take_while { !_1.equal?(child) }.reverse
-          left = before.take_while { !calls?(_1) }.size
-          test = before[left]
-          return matched(test, read, program) if test
-        when Prism::IfNode
-          return child.equal?(around.statements) && matches?(around.predicate, read, program)
-        when Prism::AndNode
-          return matches?(around.left, read, program) if child.equal?(around.right)
+          test = around.body.take_while { !_1.equal?(inside) }.reverse.find { calls?(_1) }
+          return matched?(test, read, program) if test
+        when Prism::IfNode, Prism::UnlessNode
+          next if inside.equal?(around.predicate)
+          return true if inside.equal?(around.statements) && (around.is_a?(Prism::IfNode) ? matches?(around.predicate, read, program) : misses?(around.predicate, read, program))
+          return false if calls?(around.predicate)
+        when Prism::AndNode, Prism::OrNode
+          next if inside.equal?(around.left)
+          return true if around.is_a?(Prism::AndNode) ? matches?(around.left, read, program) : misses?(around.left, read, program)
+          return false if calls?(around.left)
         when Prism::WhenNode
-          return child.equal?(around.statements) && !@defines.call("===") && around.conditions.all? { pattern?(_1, read, program) }
+          return inside.equal?(around.statements) && !@defines.call("===") && around.conditions.all? { pattern?(_1, read, program) }
         when Prism::BlockNode
-          return false unless child.equal?(around.body)
-        when Prism::CallNode, Prism::ArgumentsNode, Prism::MultiWriteNode, Prism::ArrayNode, Prism::LocalVariableWriteNode, Prism::ParenthesesNode, Prism::EmbeddedStatementsNode, Prism::InterpolatedStringNode
+          return false unless inside.equal?(around.body)
+        when Prism::BeginNode
+          return false if around.rescue_clause || around.ensure_clause
+        else
+          return false unless THROUGH.include?(around.class)
           # A block runs when the call says so.
-          return each_match?(around, read, program) if around.is_a?(Prism::CallNode) && child.equal?(around.block)
-          return false if around.compact_child_nodes.take_while { !_1.equal?(child) }.any? { calls?(_1) }
-        else return false
+          return each_match?(around, read, program) if around.is_a?(Prism::CallNode) && inside.equal?(around.block)
+          return false if around.compact_child_nodes.take_while { !_1.equal?(inside) }.any? { calls?(_1) }
         end
       end
       false
@@ -317,30 +272,79 @@ module Sigfactory
       EACH.include?(call.name) && !call.receiver.nil? && given.one? && !@defines.call(call.name.to_s) && pattern?(given.first, read, program)
     end
 
+    # Whether a statement leaves where nothing matched.
     # @rbs statement: Prism::Node
     # @rbs read: Prism::Node
     # @rbs program: Prism::Node
     #: (Prism::Node, Prism::Node, Prism::Node) -> bool
-    def matched(statement, read, program)
-      return false unless statement.is_a?(Prism::UnlessNode) && statement.else_clause.nil?
-
-      last = statement.statements&.body&.last
-      leaves = LEAVES.include?(last.class) || (last.is_a?(Prism::CallNode) && last.name == :raise && last.receiver.nil?)
-      leaves && matches?(statement.predicate, read, program)
+    def matched?(statement, read, program)
+      case statement
+      when Prism::UnlessNode then statement.else_clause.nil? && leaves?(statement.statements&.body&.last) && matches?(statement.predicate, read, program)
+      when Prism::IfNode then statement.subsequent.nil? && leaves?(statement.statements&.body&.last) && misses?(statement.predicate, read, program)
+      when Prism::OrNode then leaves?(statement.right) && matches?(statement.left, read, program)
+      else false
+      end
     end
 
-    # Whether the last thing a condition that holds did is such a match.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def leaves?(node) = LEAVES.include?(node.class) || (node.is_a?(Prism::CallNode) && node.name == :raise && node.receiver.nil?)
+
+    # Whether the last match of a condition that holds is such a one.
     # @rbs test: Prism::Node
     # @rbs read: Prism::Node
     # @rbs program: Prism::Node
     #: (Prism::Node, Prism::Node, Prism::Node) -> bool
     def matches?(test, read, program)
-      return matches?(test.right, read, program) if test.is_a?(Prism::AndNode)
-      return false unless test.is_a?(Prism::CallNode) && ASK.include?(test.name) && test.block.nil? && !@defines.call(test.name.to_s)
+      test = inner(test)
+      return matches?(test.right, read, program) || (!calls?(test.right) && matches?(test.left, read, program)) if test.is_a?(Prism::AndNode)
+      return false unless test.is_a?(Prism::CallNode) && test.block.nil? && !@defines.call(test.name.to_s)
+      return misses?(test.receiver, read, program) if test.name == :! && test.receiver
+      return false unless ASK.include?(test.name)
 
       # `"(a)" === line` compares two texts.
       sides = test.name == :=== ? [test.receiver] : [test.receiver, test.arguments&.arguments&.first]
       sides.any? { pattern?(_1, read, program) }
+    end
+
+    # Whether a condition that does not hold has such a match for its last
+    # one: `line !~ /a/`, `!(line =~ /a/)`, or `line.empty? || line !~ /a/`.
+    # @rbs test: Prism::Node
+    # @rbs read: Prism::Node
+    # @rbs program: Prism::Node
+    #: (Prism::Node, Prism::Node, Prism::Node) -> bool
+    def misses?(test, read, program)
+      test = inner(test)
+      return misses?(test.right, read, program) || (!calls?(test.right) && misses?(test.left, read, program)) if test.is_a?(Prism::OrNode)
+      return false unless test.is_a?(Prism::CallNode) && test.block.nil? && !@defines.call(test.name.to_s)
+      return matches?(test.receiver, read, program) if test.name == :! && test.receiver
+
+      # Ruby asks `=~` for the answer.
+      test.name == :!~ && !@defines.call("=~") && [test.receiver, test.arguments&.arguments&.first].any? { pattern?(_1, read, program) }
+    end
+
+    # Whether the method around a read holds a block or a lambda beside it
+    # that may match. Such a one shares the variables of the match, and may be
+    # what a method of the project's or a `[]` runs.
+    # @rbs way: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> bool
+    def closures?(way)
+      around = way.reverse.find { _1.is_a?(Prism::DefNode) } || way.fetch(0)
+      each(around) do |one|
+        next unless (one.is_a?(Prism::BlockNode) || one.is_a?(Prism::LambdaNode)) && way.none? { _1.equal?(one) }
+
+        each(one) { return true if MATCHERS.include?(_1.class) || (_1.is_a?(Prism::CallNode) && MATCHING.include?(_1.name)) }
+      end
+      false
+    end
+
+    # What stands in brackets.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Prism::Node
+    def inner(node)
+      body = node.body if node.is_a?(Prism::ParenthesesNode)
+      only = body.body.first if body.is_a?(Prism::StatementsNode) && body.body.one?
+      only ? inner(only) : node
     end
 
     # Whether the node is a pattern whose every match gives what is read.
@@ -383,22 +387,41 @@ module Sigfactory
     # @rbs node: Prism::Node
     #: (Prism::Node) -> bool
     def calls?(node)
-      each(node) do |one|
-        next if QUIET.include?(one.class) || (one.is_a?(Prism::CallNode) && one.block.nil? && STILL.include?(one.name)) || variable?(one)
-        next if one.is_a?(Prism::CallNode) && ASKED.include?(one.name) && one.block.nil? && match?(one.receiver)
-        # `Regexp` in front of `last_match`, and what such a call is given.
-        next if one.is_a?(Prism::ArgumentsNode) || (one.is_a?(Prism::ConstantReadNode) && one.name == :Regexp) || one.is_a?(Prism::EmbeddedStatementsNode) || one.is_a?(Prism::StatementsNode)
-
-        return true
-      end
+      each(node) { return true unless QUIET.include?(_1.class) || (_1.is_a?(Prism::CallNode) && _1.block.nil? && still?(_1)) || variable?(_1) }
       false
     end
 
-    # The code that runs no method.
+    # Whether the call itself leaves the variables of the last match alone.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def still?(call)
+      return true if STILL.include?(call.name) || (ASKED.include?(call.name) && match?(call.receiver))
+      return false if @closures
+      return KEYS.include?(call.arguments&.arguments&.first.class) if %i[[] []=].include?(call.name)
+
+      # A method of the project's, unless Ruby has one of the name that
+      # matches.
+      call.receiver.nil? && !MATCHING.include?(call.name) && @defines.call(call.name.to_s)
+    end
+
+    # Ruby's own methods that match on an object of any class.
+    MATCHING = %i[=~ !~ === match gsub gsub! sub sub! scan slice slice! index rindex byteindex byterindex partition rpartition split start_with? grep grep_v any? all? none? one?
+      send __send__ public_send instance_eval instance_exec class_eval class_exec module_eval module_exec eval].freeze #: Array[Symbol]
+
+    MATCHERS = [Prism::CaseNode, Prism::CaseMatchNode, Prism::MatchWriteNode, Prism::MatchLastLineNode, Prism::InterpolatedMatchLastLineNode].freeze #: Array[Class]
+
+    # The code that runs no method, but for what stands in it.
     QUIET = [
       Prism::LocalVariableWriteNode, Prism::LocalVariableReadNode, Prism::LocalVariableTargetNode, Prism::MultiWriteNode, Prism::ArrayNode, Prism::NumberedReferenceReadNode,
       Prism::BackReferenceReadNode, Prism::StringNode, Prism::SymbolNode, Prism::IntegerNode, Prism::NilNode, Prism::TrueNode, Prism::FalseNode, Prism::SelfNode, Prism::InstanceVariableReadNode,
-      Prism::InstanceVariableWriteNode
+      Prism::InstanceVariableWriteNode, Prism::ArgumentsNode, Prism::StatementsNode, Prism::ParenthesesNode, Prism::EmbeddedStatementsNode, Prism::InterpolatedStringNode, Prism::ConstantReadNode,
+      Prism::ConstantPathNode, Prism::RangeNode, Prism::HashNode, Prism::KeywordHashNode, Prism::AssocNode, Prism::IfNode, Prism::UnlessNode, Prism::ElseNode, Prism::AndNode, Prism::OrNode
+    ].freeze #: Array[Class]
+
+    # The code that runs what stands in it once, from left to right.
+    THROUGH = [
+      Prism::CallNode, Prism::ArgumentsNode, Prism::MultiWriteNode, Prism::ArrayNode, Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode, Prism::ParenthesesNode,
+      Prism::EmbeddedStatementsNode, Prism::InterpolatedStringNode, Prism::HashNode, Prism::KeywordHashNode, Prism::AssocNode, Prism::ElseNode, Prism::ReturnNode, Prism::YieldNode
     ].freeze #: Array[Class]
 
     # @rbs node: Prism::Node

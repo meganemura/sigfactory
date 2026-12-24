@@ -1541,7 +1541,9 @@ module Sigfactory
       saved = files.any? { |_, text| SavedRecords::CALLED.match?(text) } ? saved_models(all, facts) : Set.new #: Set[String]
       calls = project.calls(files.keys).group_by(&:path)
       associations = facts.models.flat_map { |model| model.associations.map(&:name) }.to_set
-      read = files.to_h { |path, text| [path, LiteralShapes.new(text, calls.fetch(path, []), associations, saved, reads.fetch(path, []))] }
+      writers = writers(facts)
+      defines = ->(name) { writers.call(name, nil) } #: ^(String) -> bool
+      read = files.to_h { |path, text| [path, LiteralShapes.new(text, calls.fetch(path, []), associations, saved, reads.fetch(path, []), defines:)] }
       texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
       return checked if texts.empty?
 
@@ -1783,7 +1785,7 @@ module Sigfactory
 
     # The diagnostics without the calls that are refused for a nil alone, in
     # a test (TestNils) or behind lines that rule the nil out (SettledLocals,
-    # LibraryGaps, MatchValues, TestedValues, BuiltValues). The checker reads the files
+    # LibraryGaps, TestedValues, BuiltValues). The checker reads the files
     # that hold one again, with the nil ruled out of each such receiver, so a
     # misspelled call stays. What goes only because a test makes the call is
     # kept in @left_to_tests, since nothing shows that the value is there.
@@ -1796,10 +1798,9 @@ module Sigfactory
       settled = SettledLocals.new(writers(facts)) { text_of(_1) }
       gaps = LibraryGaps.new(writers(facts)) { text_of(_1) }
       defines = writers(facts)
-      matched = MatchValues.new(->(name) { defines.call(name, nil) }) { text_of(_1) }
       built = built_values(project, facts)
       tested = tested_values(project, facts, checked.map(&:first).select { TestNils.nil?(_1) }.map(&:path).uniq)
-      shown = ->(row) { TestNils.nil?(row) && (settled.settled?(row) || gaps.known?(row) || matched.given?(row) || tested.given?(row) || built.given?(row)) } #: ^(Diagnostic) -> bool
+      shown = ->(row) { TestNils.nil?(row) && (settled.settled?(row) || gaps.known?(row) || tested.given?(row) || built.given?(row)) } #: ^(Diagnostic) -> bool
       refused = checked.map(&:first).select { TestNils.may?(_1) || shown.call(_1) }.group_by(&:path)
       return checked if refused.empty?
 

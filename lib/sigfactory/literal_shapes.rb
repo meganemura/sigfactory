@@ -39,7 +39,8 @@ module Sigfactory
   # saves a record says that its columns are filled (SavedRecords), and the
   # first lines of a body what a `rescue` finds (RescuedLocals). So do the
   # tests that ask for a nil in other words (AskedNils), and a block that is
-  # handed on where there may be none (PassedBlocks).
+  # handed on where there may be none (PassedBlocks), and what a match gave
+  # behind that match (MatchValues).
   #
   # `written` gives the text with another chain of Ruby's own methods in
   # place of each such call, one that the checker gives the exact type:
@@ -52,7 +53,7 @@ module Sigfactory
     # What the checker says of a value whose class is another one.
     REFUSALS = %w[Ruby::NoMethod Ruby::ArgumentTypeMismatch Ruby::BlockTypeMismatch Ruby::UnresolvedOverloading].freeze #: Array[String]
 
-    CALLED = /\b(?:scan|each_cons|each_slice|combination|permutation|step|CSV|not|unpack1|rescue|ensure|#{FilteredLists::NAMES.join("|")})\b|#{AskedNils::CALLED}|#{PassedBlocks::CALLED}/ #: Regexp
+    CALLED = /\b(?:scan|each_cons|each_slice|combination|permutation|step|CSV|not|unpack1|rescue|ensure|#{FilteredLists::NAMES.join("|")})\b|#{AskedNils::CALLED}|#{PassedBlocks::CALLED}|#{MatchValues::CALLED}/ #: Regexp
 
     # Ruby's own methods, as the checker names them.
     OWN = {
@@ -103,14 +104,16 @@ module Sigfactory
 
     # The text of a file, and the calls the checker found in it, with the
     # names of the associations and the models that SavedRecords may follow,
-    # and what else is to be written in it.
+    # and what else is to be written in it. defines says whether a file of the
+    # project defines a method of a name.
     # @rbs text: String
     # @rbs calls: Array[Parameters::Call]
     # @rbs associations: Set[String]
     # @rbs saved: Set[String]
     # @rbs more: Array[FilteredLists::place]
-    #: (String, Array[Parameters::Call], ?Set[String], ?Set[String], ?Array[FilteredLists::place]) -> void
-    def initialize(text, calls, associations = Set.new, saved = Set.new, more = [])
+    # @rbs defines: ^(String) -> bool
+    #: (String, Array[Parameters::Call], ?Set[String], ?Set[String], ?Array[FilteredLists::place], ?defines: ^(String) -> bool) -> void
+    def initialize(text, calls, associations = Set.new, saved = Set.new, more = [], defines: ->(_) { false })
       @text = text
       @associations = associations
       @saved = saved
@@ -121,7 +124,7 @@ module Sigfactory
         name = call.name.to_sym
         (reached[[call.line, name]] ||= []).concat(call.reached) if NAMES.include?(name) || (!saved.empty? && SavedRecords.name?(name))
       end
-      @edits = edits(reached, more)
+      @edits = edits(reached, [*more, *MatchValues.new(defines).edits(@program)])
     end
 
     # The text the checker is to read, or nil where it holds no such call.
