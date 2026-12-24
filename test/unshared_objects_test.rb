@@ -10,11 +10,11 @@ class UnsharedObjectsTest < Minitest::Test
 
   # What the texts do with Cart: the lines that may run a method of it, or
   # the reason it is not kept.
-  def cart(*texts, spelled: [], hidden: [], above: [], body: CART, objects: %w[put], classes: %w[pick], names: ["Cart"], answered: ANSWERED, thrown: false, mixed: {})
+  def cart(*texts, spelled: [], hidden: [], above: [], body: CART, objects: %w[put], classes: %w[pick], names: ["Cart"], answered: ANSWERED, thrown: false, mixed: {}, settled: {})
     all = { "cart.rb" => body }
     texts.each_with_index { |text, at| text.is_a?(Hash) ? all.merge!(text) : all["#{at}.rb"] = text }
     family = Sigfactory::UnsharedObjects::Family.new(names: names, objects: objects.to_set, classes: classes.to_set, module: body.start_with?("module"), alone: true, thrown: thrown)
-    kept, lost = Sigfactory::UnsharedObjects.new(all, spelled.to_set, hidden.to_set, above.to_set, answered: answered&.to_set, mixed: mixed).of([family])
+    kept, lost = Sigfactory::UnsharedObjects.new(all, spelled.to_set, hidden.to_set, above.to_set, answered: answered&.to_set, mixed: mixed, settled: settled).of([family])
     kept[family] || lost.fetch(family)
   end
 
@@ -384,5 +384,45 @@ class UnsharedObjectsTest < Minitest::Test
   def test_a_string_that_goes_in_front_of_another_is_no_module
     refute handed?("path.prepend(\"/\")\nCart.new.put(1)")
     assert handed?("Cart.prepend(Registry)")
+  end
+
+  # A library may do with the class what no text shows, so each way to find
+  # one gives everything up, whatever is done with it then.
+  def test_the_ways_to_a_class_that_another_form_than_a_call_spells
+    ["names.map(&:constantize)", "name.try(:safe_constantize)", "name.then(&Object.method(:const_get))", "Object.public_send(:const_get, name)", "ActiveSupport::Inflector.public_send(\"constantize\", name)",
+     "class String\n  alias_method :to_k, :constantize\nend", "class String\n  alias to_k constantize\nend", "Registry.add(Order.polymorphic_class_for(name))", "Registry.add(Order.sti_class_for(name))",
+     "list.flat_map(&:subclasses)", "list.map(&:class).map(&:superclass)", "taker.class.superclass", "list.map(&:module_parent)", "[error].map(&:receiver)", "error.public_send(:receiver)", "Kernel.public_send(:eval, name)",
+     "Rails.autoloaders.main.on_load { |path, value, _| FOUND << value }", "Rails.autoloaders.main.on_load(\"Cart\", &block)", "Rails.autoloaders.main.on_load(:any, &block)", "ERB.new(text).result",
+     "Marshal.load(bytes)", "YAML.unsafe_load(text)", "Oj.load(text)", "YAML.load(text, permitted_classes: names)"].each do |text|
+      assert handed?("Cart.new.put(1)", text), text
+    end
+  end
+
+  def test_what_only_looks_like_one_of_them
+    ["row = { receiver: 1, superclass: 2 }", "Rails.autoloaders.main.on_load(\"Order\") { |order| order.include Priced }", "row[:nesting]", "ActiveSupport.on_load(:active_record) { |base| base.include Priced }", "YAML.safe_load(text)", "YAML.load_file(\"config/x.yml\")", "ERB::Util.h(text)", "Order.superclass",
+     "list.map(&:classify)"].each do |text|
+      refute handed?("Cart.new.put(1)", text), text
+    end
+  end
+
+  # Ruby hands these the class, or the object, with no call in sight.
+  def test_the_hooks_that_ruby_runs
+    ["class Upper\n  def self.inherited(below)\n    super\n    (@@seen ||= []) << below\n  end\nend", "module Noted\n  def inherited(below) = SEEN << below\nend\nClass.prepend(Noted)", "class Upper\n  class << self\n    def inherited(*) = super\n  end\nend",
+     "Upper.define_singleton_method(:inherited) { |below| SEEN << below }", "class Object\n  def initialize = SEEN << self\nend", "module Noted\n  def initialize(*) = (super(); SEEN << self)\nend\nObject.prepend(Noted)",
+     "module Noted\n  def new(*) = super.tap { SEEN << _1 }\nend\nClass.prepend(Noted)"].each do |text|
+      assert handed?("Cart.new.put(1)", text), text
+    end
+    refute handed?("Cart.new.put(1)", "class Upper\n  def self.inherited(below) = below.name\nend\nmodule Noted\n  def initialize(size) = @size = size\nend\nOrder.include(Noted)")
+  end
+
+  def named(*texts, **) = cart("Cart.new.put(1)", *texts, **).named.to_a.sort
+
+  # The way to the value need not show, so such a send counts wherever it is.
+  def test_a_send_by_a_name_that_a_value_gives
+    ["box.public_send(*row)", "box.public_send(name, :odd)", "box.send(name, 1)", "box.try(name, 1)", "box.method(name).call(1)", "[[box, 1]].each(&:public_send)", "box.public_send(:public_send, *row)", "class Object\n  alias run public_send\nend"].each do |text|
+      assert_equal %w[pick put], named(text) & %w[pick put], text
+    end
+    ["box.public_send(name)", "box.try(name)", "box.public_send(:other, 1)", "order = Order\nOrder.public_send(name, 1)", "row = { send: 1 }", "click_on \"send\""].each { |text| assert_empty named(text), text }
+    assert_equal %w[put], named("\nbox.public_send(name, 1)", settled: { ["1.rb", 2] => %w[put other] })
   end
 end

@@ -1567,6 +1567,18 @@ module Sigfactory
     # : () -> Array[String]
     def self.other_holders: () -> Array[String]
 
+    # The keys that a route gives a default of a class that no request holds,
+    # as `format: :json` does: the router puts it among the parameters as it
+    # is. Nil where a constraint takes the parameters of the path and may
+    # change them, or where a route cannot be read.
+    # : () -> Array[String]?
+    def self.odd_defaults: () -> Array[String]?
+
+    # Whether a default of a route is of a class that a request can hold.
+    # @rbs value: untyped
+    # : (untyped) -> bool
+    def self.plain_default?: (untyped) -> bool
+
     # Whether Rails' own code alone makes the values of a request: the one
     # parser of a body is the one of Rails for JSON, which gives no times and
     # stands on the json gem, and the builder of the parameters is Rails'.

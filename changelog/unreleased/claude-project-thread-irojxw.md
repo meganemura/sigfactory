@@ -9,7 +9,7 @@
 - A symbol or a string that its call takes as plain data, as `:status` in `params[:status]`, no longer counts as a call of a method of that name, so it holds no parameter's type back.
 - `sigfactory rbs` stops once the types it reads from bodies only go back and forth between two rounds, and keeps out the ones that do. It ran all 12 rounds before.
 - With `Sigfactory.infer_types = true`, a parameter of a method that Rails calls by a name it makes stays untyped: `before_ship(order)` of an object given to `before_ship STAMP`, and the methods of `attribute_method_prefix`, `attribute_method_suffix`, and `attribute_method_affix`.
-- With `SIGFACTORY_UNSHARED_OBJECTS=1`, a public method of a class whose objects no text of the app hands to a library takes the types that its own calls pass, whatever other code calls a method of the same name.
+- With `Sigfactory.infer_types = true`, a public method of a class whose objects no text of the app hands to a library takes the types that its own calls pass, whatever other code calls a method of the same name.
 - A call with a key that the text computes, such as `stow(label: 1, key => :s)`, types no keyword parameter, since the key may be `label` too.
 - Code in the block of `test`, `setup`, or `teardown` in the body of a class counts as run by an object of that class.
 - An untyped argument no longer takes the type of the other arguments of the same call away. With scarp, a value keeps its type where the signatures show that every overload the call can reach gives the same one.
@@ -32,3 +32,4 @@
 - `sigfactory untyped` lists each parameter that has an interface and no class after the untyped ones, on a line of its own, with the interface and the reason no class is known. `--json` prints these last, with `interface`.
 - With `Sigfactory.infer_types = true`, a page that holds the word `Current` on a line of its own no longer keeps what the app reads from its `Current` class untyped.
 - With `Sigfactory.infer_types = true`, an initializer that mixes a module into classes it lists, as `[OrdersController, CartsController].each { |controller| controller.include Discounts }`, no longer keeps the instance variables of other modules untyped.
+- With `Sigfactory.infer_types = true`, a parameter that a controller hands a value of the request, as `Redemption.new(params[:code])` does, takes the classes such a value can have: a text, a number, `true` or `false`, a list, `ActionController::Parameters`, an uploaded file, or `nil`. It stays untyped where some code may put another value under the key, and where the checker refuses the body of the method for one of these classes. The read `params[:code]` itself stays untyped.

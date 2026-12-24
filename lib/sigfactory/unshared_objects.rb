@@ -7,6 +7,7 @@ require "set"
 require_relative "closed_world"
 require_relative "elsewhere"
 require_relative "loaded_files"
+require_relative "loaders"
 
 module Sigfactory
   # The classes and modules of the app that stay in the app's own hands: no
@@ -150,7 +151,9 @@ module Sigfactory
     ITERATORS = (EACH | %i[to_h index_by group_by sort_by min_by max_by sum each_slice each_cons each_pair each_key each_value transform_values times upto downto loop tap then fetch find_each]).freeze #: Set[Symbol]
 
     # The calls that find a class by a name that the text may not show.
-    LOOKUPS = %i[constantize safe_constantize const_get].freeze #: Array[Symbol]
+    LOOKUPS = %i[constantize safe_constantize const_get polymorphic_class_for sti_class_for find_sti_class compute_type].freeze #: Array[Symbol]
+    # The ones of them that run on the name itself.
+    ON_NAMES = %i[constantize safe_constantize].freeze #: Array[Symbol]
 
     # What a name starts with that holds no path, as finds_by? is told.
     ONE_WORD = "a word with no path" #: String
@@ -162,6 +165,12 @@ module Sigfactory
     # The calls that hand out constants, objects, or what an object holds, all
     # at once.
     ALL_AT_ONCE = %i[constants each_object _id2ref nesting module_parent module_parents attached_object instance_values const_source_location].freeze #: Array[Symbol]
+    # What gives a class, or what something stands on, to whoever asks. A text
+    # that writes the name of one of them, or of the calls above, in another
+    # form than a call (`names.map(&:constantize)`) may ask anything for it.
+    ASKED_FOR = (LOOKUPS + ALL_AT_ONCE + ClosedWorld::STRING_EVALS + %i[receiver subclasses descendants superclass]).uniq.freeze #: Array[Symbol]
+    # What runs the method that its first argument names.
+    BY_NAME = (ClosedWorld::SENDS + ClosedWorld::TRIES + ClosedWorld::METHOD_OBJECTS).uniq.freeze #: Array[Symbol]
 
     # The macros that give a method of the app another name, another object to
     # run on, or a body that no def shows.
@@ -364,6 +373,7 @@ module Sigfactory
     # @rbs @looked: Array[[Source, Prism::Node, [String?, String?]]]
     # @rbs @answered: Set[String]?
     # @rbs @mixed: Hash[String, Set[String]]
+    # @rbs @settled: Hash[[String, Integer], Array[String]]
     # @rbs @brought: Set[String?]?
     # @rbs @makers: Set[String?]?
     # @rbs @sent_modules: Set[String?]?
@@ -393,9 +403,11 @@ module Sigfactory
     # name.
     # @rbs answered: Set[String]?
     # @rbs mixed: Hash[String, Set[String]]
-    #: (Hash[String, String], Set[String], Set[[String, String]], Set[String], ?answered: Set[String]?, ?mixed: Hash[String, Set[String]]) -> void
-    def initialize(texts, spelled, hidden, above, answered: nil, mixed: {})
+    # @rbs settled: Hash[[String, Integer], Array[String]]
+    #: (Hash[String, String], Set[String], Set[[String, String]], Set[String], ?answered: Set[String]?, ?mixed: Hash[String, Set[String]], ?settled: Hash[[String, Integer], Array[String]]) -> void
+    def initialize(texts, spelled, hidden, above, answered: nil, mixed: {}, settled: {})
       @mixed = mixed
+      @settled = settled
       @answered = answered && (answered | STRUCTS)
       @looked = []
       @above = above
@@ -431,7 +443,7 @@ module Sigfactory
       kept = {} #: Hash[Family, Kept]
       families.each do |family|
         found = follow(family)
-        found.is_a?(Kept) ? kept[family] = found.with(named: found.named | renamed | sent, maybe: unknown) : lost[family] = found
+        found.is_a?(Kept) ? kept[family] = found.with(named: found.named | renamed | sent | sent_by_value, maybe: unknown) : lost[family] = found
       end
       loop do
         names = kept.keys.flat_map(&:names).to_set
@@ -515,6 +527,54 @@ module Sigfactory
       end.to_set
     end
 
+    # The names of the family's methods that a send may run on a value the text
+    # does not show, by a name that it computes: all of them, or the ones that
+    # every caller gives the send (SettledSends). It passes no parameter a value
+    # where it hands on the name alone. The way to the value need not show: a
+    # library may look the class up.
+    #: () -> Set[String]
+    def sent_by_value
+      all = @family.objects | @family.classes
+      return all if BY_NAME.any? { |name| renamed.include?(name.to_s) || holding(name.to_s).any? { |source| literals(source.tree, name.to_s).any? { runs?(source, _1) } } }
+
+      BY_NAME.flat_map do |name|
+        holding(name.to_s).flat_map do |source|
+          source.calls.fetch(name, []).flat_map do |call|
+            first, *given = arguments(call)
+            next all.to_a.take(0) if first.nil? || first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+            next all.to_a.take(0) if given.empty? && !first.is_a?(Prism::SplatNode) && !ClosedWorld::METHOD_OBJECTS.include?(name)
+            next all.to_a.take(0) if shows?(source, call)
+
+            all.to_a & @settled.fetch([source.path, call.location.start_line]) { all.to_a }
+          end
+        end
+      end.to_set
+    end
+
+    # Whether a call may run what a literal names: a send, a fold, or a block
+    # made of the word. The name of a send alone stands in many other places,
+    # as in `click_on "send"`.
+    #: (Source, Prism::Node) -> bool
+    def runs?(source, word)
+      up = source.parent(word)
+      return true if up.is_a?(Prism::BlockArgumentNode)
+
+      call = source.parent(up) if up.is_a?(Prism::ArgumentsNode)
+      call.is_a?(Prism::CallNode) && (BY_NAME.include?(call.name) || FOLDS.include?(call.name) || ENUMERATORS.include?(call.name))
+    end
+
+    # Where a text names a method in another form than a call, or gives it
+    # another name: as a symbol or a string that is no key of a hash.
+    #: (String) -> String?
+    def spelled_apart(name)
+      return "an alias" if renamed.include?(name)
+
+      holding(name).each do |source|
+        literals(source.tree, name).each { |word| return "#{source.path}:#{word.location.start_line}" unless key?(source, word) }
+      end
+      nil
+    end
+
     # Whether some text runs a block that it was handed on a value that it does
     # not show, which may be of the family: what any block calls on self may then
     # run on that. One that writes the block out runs that block alone
@@ -588,6 +648,8 @@ module Sigfactory
     def start
       classes_of_any if @family.thrown
       @looked.each { |source, call, shown| push(source, call, :class) if finds_by?(shown, call) }
+      # Ruby hands the hook of a class above each class that is made below it.
+      holding("inherited").each { |source| source.defs.fetch(:inherited, []).each { |hook| parameter(source, hook, 0, nil, :class) } }
       if (path, = @unparsed.find { |file, text| tells?(file, text) })
         raise Handed, "#{path} names it, and no one reads that file"
       end
@@ -663,9 +725,9 @@ module Sigfactory
       end
     end
 
-    # Whether a symbol is the key of a hash: written in one, or asked of one.
+    # Whether a symbol or a string is the key of a hash: written in one, or asked of one.
     # A method object of `send` takes it in brackets too.
-    #: (Source, Prism::SymbolNode) -> bool
+    #: (Source, Prism::Node) -> bool
     def key?(source, word)
       up = source.parent(word)
       return up.key.equal?(word) if up.is_a?(Prism::AssocNode)
@@ -808,11 +870,38 @@ module Sigfactory
       ALL_AT_ONCE.each do |name|
         holding(name.to_s).each { |source| source.calls.fetch(name, []).each { |call| return "#{source.path}:#{call.location.start_line} asks for #{name}" } }
       end
+      ASKED_FOR.each { |name| (at = spelled_apart(name.to_s)) && (return "#{at} names the method #{name}") }
+      hooks = holding("inherited")
+      return "inherited may be a method that a macro makes" if hooks.any? { |source| !literals(source.tree, "inherited").empty? } || renamed.include?("inherited")
+
+      if (at = loads)
+        return "#{at} loads objects of any class from data"
+      end
+      # Zeitwerk hands a block each constant that it loads, or the one whose
+      # name it is given. Active Support's call of the name hands one what a
+      # text gave its hook.
+      holding("on_load").each do |source|
+        source.calls.fetch(:on_load, []).each do |call|
+          next if (call.is_a?(Prism::CallNode) && call.receiver&.slice.to_s.delete_prefix("::") == "ActiveSupport") || arguments(call).first.is_a?(Prism::StringNode)
+
+          return "#{source.path}:#{call.location.start_line} asks for each class that is loaded"
+        end
+      end
+      if (body = runs_for_all)
+        return "#{body} runs for each object that is made"
+      end
+      holding("ERB").each do |source|
+        source.calls.fetch(:new, []).each do |call|
+          next unless call.is_a?(Prism::CallNode) && call.receiver&.slice.to_s.delete_prefix("::") == "ERB"
+
+          return "#{source.path}:#{call.location.start_line} runs a text that a value gives"
+        end
+      end
       # What a method object, a Binding, or an error stands on.
       %i[receiver binding].each do |name|
         holding(name.to_s).each { |source| source.calls.fetch(name, []).each { |call| return "#{source.path}:#{call.location.start_line} asks for the #{name} of something" if call.is_a?(Prism::CallNode) && call.receiver } }
       end
-      %i[subclasses descendants].each do |name|
+      %i[subclasses descendants superclass].each do |name|
         holding(name.to_s).each do |source|
           source.calls.fetch(name, []).each do |call|
             on = call.receiver if call.is_a?(Prism::CallNode)
@@ -837,6 +926,59 @@ module Sigfactory
       nil
     end
 
+    # The first def of a method that Ruby runs for each object of every class:
+    # one that a text writes in Object, or in a module that it mixes into it.
+    #: () -> String?
+    def runs_for_all
+      places = %i[include prepend extend].flat_map do |name|
+        holding(name.to_s).flat_map do |source|
+          source.calls.fetch(name, []).flat_map do |call|
+            all = into_all?(source, call) && call.is_a?(Prism::CallNode)
+            modules(call).filter_map { |mixed| mixed.slice.delete_prefix("::").split("::").last if all }
+          end
+        end
+      end.to_set
+      %i[initialize new allocate].each do |name|
+        holding(name.to_s).each do |source|
+          source.defs.fetch(name, []).each do |method|
+            owner = source.class_of(method)
+            return "#{source.path}:#{method.location.start_line}" if !owner.empty? && (EVERYONE.include?(owner) || places.include?(owner.split("::").last))
+          end
+        end
+      end
+      nil
+    end
+
+    # Whether a call mixes a module into every object.
+    #: (Source, Prism::Node) -> bool
+    def into_all?(source, call)
+      return false unless call.is_a?(Prism::CallNode)
+
+      on = call.receiver
+      return source.block(call).nil? && EVERYONE.include?(source.class_of(call)) if on.nil? || on.is_a?(Prism::SelfNode)
+
+      constant?(on) && EVERYONE.include?(on.slice.delete_prefix("::"))
+    end
+
+    # The first place where a loader may build an object of any class from data
+    # (Loaders), as `Marshal.load(bytes)`.
+    #: () -> String?
+    def loads
+      texts = [*Loaders::REVIVERS, *Loaders::YAMLS, *Loaders::WORDS.map(&:to_s)].flat_map { holding(_1) }.uniq
+      return if texts.empty?
+
+      loaders = Loaders.new(Set[nil])
+      texts.each do |source|
+        nodes = [source.tree] #: Array[Prism::Node]
+        nodes.each do |node|
+          return "#{source.path}:#{node.location.start_line}" if loaders.builds?(node)
+
+          nodes.concat(node.compact_child_nodes)
+        end
+      end
+      nil
+    end
+
     # The calls that find a class by a name that no text writes, each with
     # what the text shows of the name: what it starts with and what it ends in.
     #: () -> Array[[Source, Prism::Node, [String?, String?]]]
@@ -844,7 +986,7 @@ module Sigfactory
       LOOKUPS.flat_map do |name|
         holding(name.to_s).flat_map do |source|
           source.calls.fetch(name, []).filter_map do |call|
-            written = call.is_a?(Prism::CallNode) ? (name == :const_get ? call.arguments&.arguments&.first : call.receiver) : nil
+            written = call.is_a?(Prism::CallNode) ? (ON_NAMES.include?(name) ? call.receiver : call.arguments&.arguments&.first) : nil
             next if written.is_a?(Prism::StringNode) || written.is_a?(Prism::SymbolNode)
 
             found = [source, call, one_word?(source, written) ? [ONE_WORD, nil] : shown(source, written)] #: [Source, Prism::Node, [String?, String?]]
@@ -1168,13 +1310,7 @@ module Sigfactory
       @mixed_into_all ||= %i[include prepend extend].flat_map do |name|
         holding(name.to_s).flat_map do |source|
           source.calls.fetch(name, []).flat_map do |call|
-            next no_name unless call.is_a?(Prism::CallNode)
-
-            on = call.receiver
-            all = if on.nil? || on.is_a?(Prism::SelfNode) then source.block(call).nil? && EVERYONE.include?(source.class_of(call))
-                  else constant?(on) && EVERYONE.include?(on.slice.delete_prefix("::"))
-                  end
-            next no_name if !all || (name == :extend && source.class_of(call).empty? && on.nil?) || source.calls.key?(:gemfile)
+            next no_name if !into_all?(source, call) || !call.is_a?(Prism::CallNode) || (name == :extend && source.class_of(call).empty? && call.receiver.nil?) || source.calls.key?(:gemfile)
 
             modules(call).flat_map do |mixed|
               written = mixed.slice.delete_prefix("::")

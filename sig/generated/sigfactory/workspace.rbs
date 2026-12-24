@@ -1567,8 +1567,9 @@ module Sigfactory
     # @rbs writer: Signatures::Writer
     # @rbs names: Array[Parameters::Name] -- what the checked files and the pages spell
     # @rbs unseen: Hash[String, String]
-    # : (Signatures::Writer, Facts, Array[Parameters::Name], Hash[String, String]) -> Hash[[String, bool], UnsharedObjects::Kept]
-    def unshared_objects: (Signatures::Writer, Facts, Array[Parameters::Name], Hash[String, String]) -> Hash[[ String, bool ], UnsharedObjects::Kept]
+    # @rbs settled: Hash[[String, Integer], Array[String]] -- what the computed sends of a line can call (SettledSends)
+    # : (Signatures::Writer, Facts, Array[Parameters::Name], Hash[String, String], Hash[[String, Integer], Array[String]]) -> Hash[[String, bool], UnsharedObjects::Kept]
+    def unshared_objects: (Signatures::Writer, Facts, Array[Parameters::Name], Hash[String, String], Hash[[ String, Integer ], Array[String]]) -> Hash[[ String, bool ], UnsharedObjects::Kept]
 
     # The class that `self` is where a method of the app passes it on
     # (SelfArguments).
@@ -2737,17 +2738,17 @@ module Sigfactory
     # @rbs facts: Facts
     # @rbs every_text: Hash[String, String]
     # @rbs written: Hash[String, String]
-    # : (Hash[String, String], Facts, Hash[String, String], Hash[String, String]) -> [Hash[String, Hash[[Integer, String], RequestValues::Handed]], RequestValues::Closed?]
-    def request_values: (Hash[String, String], Facts, Hash[String, String], Hash[String, String]) -> [ Hash[String, Hash[[ Integer, String ], RequestValues::Handed]], RequestValues::Closed? ]
+    # : (Hash[String, String], Facts, Hash[String, String], Hash[String, String]) -> [Hash[String, Hash[[Integer, String], RequestValues::Handed]], Hash[String, String]]
+    def request_values: (Hash[String, String], Facts, Hash[String, String], Hash[String, String]) -> [ Hash[String, Hash[[ Integer, String ], RequestValues::Handed]], Hash[String, String] ]
 
     # The calls with the type of what they hand on from the parameters of a
     # request, where the checker read `params` there as Parameters.
     # @rbs reached: Array[Parameters::Call]
     # @rbs found: Array[Parameters::Call]
     # @rbs requested: Hash[String, Hash[[Integer, String], RequestValues::Handed]]
-    # @rbs closed: RequestValues::Closed?
-    # : (Array[Parameters::Call], Array[Parameters::Call], Hash[String, Hash[[Integer, String], RequestValues::Handed]], RequestValues::Closed?) -> Array[Parameters::Call]
-    def requesting: (Array[Parameters::Call], Array[Parameters::Call], Hash[String, Hash[[ Integer, String ], RequestValues::Handed]], RequestValues::Closed?) -> Array[Parameters::Call]
+    # @rbs closed: Hash[String, String]
+    # : (Array[Parameters::Call], Array[Parameters::Call], Hash[String, Hash[[Integer, String], RequestValues::Handed]], Hash[String, String]) -> Array[Parameters::Call]
+    def requesting: (Array[Parameters::Call], Array[Parameters::Call], Hash[String, Hash[[ Integer, String ], RequestValues::Handed]], Hash[String, String]) -> Array[Parameters::Call]
 
     # The decisions without the type of a request's value for the parameters
     # of each method whose body the checker then refuses: a body may take it

@@ -39,20 +39,18 @@ module Sigfactory
                rack.request.query_hash create_additions].to_set.freeze #: Set[String]
     # What makes a text worth a parse.
     HINT = /query_parameters|request_parameters|\bGET\b|\bPOST\b|parameter_parsers|param_parsers|parse_json_times|param_encoding|rack\.request|create_additions/ #: Regexp
-    # The calls on one of those hashes that change nothing in it. What the
-    # ones after ASKS give may hold a hash of the request, which can be changed.
-    ASKS = %i[key? has_key? include? member? value? has_value? present? blank? empty? any? none? keys inspect to_s to_query to_param
-              size length count == != eql? hash to_json].to_set.freeze #: Set[Symbol]
-    READS = (ASKS + %i[[] fetch dig values values_at slice except merge deep_dup dup clone as_json with_indifferent_access symbolize_keys
-                       deep_symbolize_keys transform_values transform_keys select reject filter_map map]).freeze #: Set[Symbol]
+    # The calls on one of those hashes that change nothing in it. What some of
+    # them give may be a hash under a key, which stays a hash whatever is done
+    # to it.
+    READS = %i[key? has_key? include? member? value? has_value? present? blank? empty? any? none? keys inspect to_s to_query to_param
+              size length count == != eql? hash to_json [] fetch dig values values_at slice except merge deep_dup dup clone as_json with_indifferent_access symbolize_keys
+                       deep_symbolize_keys transform_values transform_keys select reject filter_map map].to_set.freeze #: Set[Symbol]
 
-    # A value of the parameters: the key it is under, whether it is under a
-    # key of what stands there, and the line of the read of `params`, whose
-    # receiver the checker must type as Parameters: a mailer's and a channel's
-    # `params` hold whatever they were given.
+    # A value of the parameters: the key it is under, and the line of the read
+    # of `params`, whose receiver the checker must type as Parameters: a
+    # mailer's and a channel's `params` hold whatever they were given.
     Value = Data.define(
       :key, #: String
-      :inner, #: bool
       :line #: Integer
     )
 
@@ -64,18 +62,6 @@ module Sigfactory
     class Handed
       #: () -> Array[Value]
       def values = places.values + keywords.values
-    end
-
-    # Why a value may be of another class: a place for some keys, and one for
-    # what is under a key of what stands there.
-    Closed = Data.define(
-      :keys, #: Hash[String, String]
-      :inner #: String?
-    )
-    class Closed
-      # @rbs value: Value
-      #: (Value) -> String?
-      def reason(value) = keys[value.key] || (inner if value.inner)
     end
 
     # @rbs text: String
@@ -118,10 +104,9 @@ module Sigfactory
     end
 
     # The value of the parameters that an expression reads, or nil where it is
-    # no such read: `params[:token]`, `params[:repo][:name]`, whose key is
-    # repo, and either with `.presence`, which gives the value or nil. What
-    # stands under a key and answers `[:name]` is the parameters under it, as
-    # a String, an Integer, and an Array raise for a symbol.
+    # no such read: `params[:token]`, and that with `.presence`, which gives
+    # the value or nil. `params[:repo][:name]` is none: what stands under repo
+    # is an object that any code which holds it may write.
     # @rbs node: Prism::Node
     #: (Prism::Node) -> Value?
     def self.value_of(node)
@@ -129,13 +114,10 @@ module Sigfactory
 
       receiver = node.receiver or return
       return value_of(receiver) if node.name == :presence && node.arguments.nil?
-      return unless node.name == :[]
-
       key = node.arguments&.arguments
-      return unless key&.one? && (name = key.first)
-      return name.is_a?(Prism::SymbolNode) ? value_of(receiver)&.with(inner: true) : nil unless params?(receiver)
+      return unless node.name == :[] && params?(receiver) && key&.one? && (name = key.first)
 
-      Value.new(key: name.unescaped, inner: false, line: node.location.start_line) if name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode)
+      Value.new(key: name.unescaped, line: node.location.start_line) if name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode)
     end
 
     # @rbs node: Prism::Node
@@ -192,12 +174,10 @@ module Sigfactory
     end
 
     # The first place that may put another value into the query or the body of
-    # a request, or read them another way, and the first that may change what
-    # is under a key of them.
+    # a request, or read them another way.
     # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> [String?, String?]
+    #: (Hash[String, String]) -> String?
     def self.opened(texts)
-      inner = nil #: String?
       texts.sort.each do |path, text|
         next unless text.match?(HINT)
 
@@ -219,19 +199,15 @@ module Sigfactory
               quiet << receiver
               # A copy of both joined leaves each as it is.
               node.arguments&.arguments&.each { quiet << _1 } if node.name == :merge && SOURCES.include?(name_of(receiver))
-              inner ||= "#{path}:#{node.location.start_line}" if SOURCES.include?(name_of(receiver)) && !ASKS.include?(node.name)
             end
             late << node if controls && SOURCES.include?(node.name) && node.arguments.nil? && name_of(receiver) == :request && receiver.is_a?(Prism::CallNode) && receiver.receiver.nil?
           end
           next unless opens?(node, quiet)
 
-          place = "#{path}:#{node.location.start_line}"
-          return [place, place] unless late.include?(node)
-
-          inner ||= place
+          return "#{path}:#{node.location.start_line}" unless late.include?(node)
         end
       end
-      [nil, inner]
+      nil
     end
 
     # The methods of a controller that run before Rails has joined the query,

@@ -170,6 +170,9 @@ module Sigfactory
     # The calls that find a class by a name that the text may not show.
     LOOKUPS: Array[Symbol]
 
+    # The ones of them that run on the name itself.
+    ON_NAMES: Array[Symbol]
+
     # What a name starts with that holds no path, as finds_by? is told.
     ONE_WORD: String
 
@@ -182,6 +185,14 @@ module Sigfactory
     # The calls that hand out constants, objects, or what an object holds, all
     # at once.
     ALL_AT_ONCE: Array[Symbol]
+
+    # What gives a class, or what something stands on, to whoever asks. A text
+    # that writes the name of one of them, or of the calls above, in another
+    # form than a call (`names.map(&:constantize)`) may ask anything for it.
+    ASKED_FOR: Array[Symbol]
+
+    # What runs the method that its first argument names.
+    BY_NAME: Array[Symbol]
 
     # The macros that give a method of the app another name, another object to
     # run on, or a body that no def shows.
@@ -294,6 +305,8 @@ module Sigfactory
 
     @brought: Set[String?]?
 
+    @settled: Hash[[ String, Integer ], Array[String]]
+
     @mixed: Hash[String, Set[String]]
 
     @answered: Set[String]?
@@ -352,8 +365,9 @@ module Sigfactory
     # name.
     # @rbs answered: Set[String]?
     # @rbs mixed: Hash[String, Set[String]]
-    # : (Hash[String, String], Set[String], Set[[String, String]], Set[String], ?answered: Set[String]?, ?mixed: Hash[String, Set[String]]) -> void
-    def initialize: (Hash[String, String], Set[String], Set[[ String, String ]], Set[String], ?answered: Set[String]?, ?mixed: Hash[String, Set[String]]) -> void
+    # @rbs settled: Hash[[String, Integer], Array[String]]
+    # : (Hash[String, String], Set[String], Set[[String, String]], Set[String], ?answered: Set[String]?, ?mixed: Hash[String, Set[String]], ?settled: Hash[[String, Integer], Array[String]]) -> void
+    def initialize: (Hash[String, String], Set[String], Set[[ String, String ]], Set[String], ?answered: Set[String]?, ?mixed: Hash[String, Set[String]], ?settled: Hash[[ String, Integer ], Array[String]]) -> void
 
     # The families that stay in the app's hands, each with what the texts do
     # with it, and the reason for each other one. A result of a public method
@@ -375,6 +389,25 @@ module Sigfactory
     # operator that writes (`total += line`), which is no call of the text.
     # : () -> Set[String]
     def sent: () -> Set[String]
+
+    # The names of the family's methods that a send may run on a value the text
+    # does not show, by a name that it computes: all of them, or the ones that
+    # every caller gives the send (SettledSends). It passes no parameter a value
+    # where it hands on the name alone. The way to the value need not show: a
+    # library may look the class up.
+    # : () -> Set[String]
+    def sent_by_value: () -> Set[String]
+
+    # Whether a call may run what a literal names: a send, a fold, or a block
+    # made of the word. The name of a send alone stands in many other places,
+    # as in `click_on "send"`.
+    # : (Source, Prism::Node) -> bool
+    def runs?: (Source, Prism::Node) -> bool
+
+    # Where a text names a method in another form than a call, or gives it
+    # another name: as a symbol or a string that is no key of a hash.
+    # : (String) -> String?
+    def spelled_apart: (String) -> String?
 
     # Whether some text runs a block that it was handed on a value that it does
     # not show, which may be of the family: what any block calls on self may then
@@ -425,10 +458,10 @@ module Sigfactory
     # : () -> void
     def classes_of_any: () -> void
 
-    # Whether a symbol is the key of a hash: written in one, or asked of one.
+    # Whether a symbol or a string is the key of a hash: written in one, or asked of one.
     # A method object of `send` takes it in brackets too.
-    # : (Source, Prism::SymbolNode) -> bool
-    def key?: (Source, Prism::SymbolNode) -> bool
+    # : (Source, Prism::Node) -> bool
+    def key?: (Source, Prism::Node) -> bool
 
     # Whether a call is made on self in a method of a class outside the family,
     # or of a module that nothing of the family mixes in.
@@ -482,6 +515,20 @@ module Sigfactory
     # gives them all at once, or a text that a value gives. Nil where none may.
     # : () -> String?
     def everywhere: () -> String?
+
+    # The first def of a method that Ruby runs for each object of every class:
+    # one that a text writes in Object, or in a module that it mixes into it.
+    # : () -> String?
+    def runs_for_all: () -> String?
+
+    # Whether a call mixes a module into every object.
+    # : (Source, Prism::Node) -> bool
+    def into_all?: (Source, Prism::Node) -> bool
+
+    # The first place where a loader may build an object of any class from data
+    # (Loaders), as `Marshal.load(bytes)`.
+    # : () -> String?
+    def loads: () -> String?
 
     # The calls that find a class by a name that no text writes, each with
     # what the text shows of the name: what it starts with and what it ends in.

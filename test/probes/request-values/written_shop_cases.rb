@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-# Code of the app that puts another value under a key of the parameters, one
 # way a controller, before an initializer is handed what stands there.
 # :odd is no value of a request, so a type that names only a request's classes
 # does not hold it.
@@ -17,11 +16,6 @@ FORMS = {
   "through a local" => ["given = params\n    given[:KEY] = :odd", "params[:KEY]"],
   "through a public send" => ["params.public_send(:[]=, :KEY, :odd)", "params[:KEY]"],
   "a key of text" => ["params[\"KEY\"] = :odd", "params[:KEY]"],
-  "under a key" => ["params[:KEY][:inner] = :odd", "params[:KEY][:inner]"],
-  "under a key by merge!" => ["params[:KEY].merge!(inner: :odd)", "params[:KEY][:inner]"],
-  "under a required key" => ["params.require(:KEY)[:inner] = :odd", "params[:KEY][:inner]"],
-  "under a key through a local" => ["given = params[:KEY]\n    given[:inner] = :odd", "params[:KEY][:inner]"],
-  "a hash under a key" => ["params[:KEY] = { inner: :odd }", "params[:KEY][:inner]"]
 }.freeze
 SHOP = {
   "write" => FORMS.values.each_with_index.flat_map do |(filter, read), at|

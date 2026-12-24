@@ -39,29 +39,25 @@ module Sigfactory
     # What makes a text worth a parse.
     HINT: Regexp
 
-    # The calls on one of those hashes that change nothing in it. What the
-    # ones after ASKS give may hold a hash of the request, which can be changed.
-    ASKS: Set[Symbol]
-
+    # The calls on one of those hashes that change nothing in it. What some of
+    # them give may be a hash under a key, which stays a hash whatever is done
+    # to it.
     READS: Set[Symbol]
 
-    # A value of the parameters: the key it is under, whether it is under a
-    # key of what stands there, and the line of the read of `params`, whose
-    # receiver the checker must type as Parameters: a mailer's and a channel's
-    # `params` hold whatever they were given.
+    # A value of the parameters: the key it is under, and the line of the read
+    # of `params`, whose receiver the checker must type as Parameters: a
+    # mailer's and a channel's `params` hold whatever they were given.
     class Value < Data
       attr_reader key(): String
 
-      attr_reader inner(): bool
-
       attr_reader line(): Integer
 
-      def self.new: (String key, bool inner, Integer line) -> instance
-                  | (key: String, inner: bool, line: Integer) -> instance
+      def self.new: (String key, Integer line) -> instance
+                  | (key: String, line: Integer) -> instance
 
-      def self.members: () -> [ :key, :inner, :line ]
+      def self.members: () -> [ :key, :line ]
 
-      def members: () -> [ :key, :inner, :line ]
+      def members: () -> [ :key, :line ]
     end
 
     # What the calls of one name on one line hand on, by place and by keyword.
@@ -83,27 +79,6 @@ module Sigfactory
       def values: () -> Array[Value]
     end
 
-    # Why a value may be of another class: a place for some keys, and one for
-    # what is under a key of what stands there.
-    class Closed < Data
-      attr_reader keys(): Hash[String, String]
-
-      attr_reader inner(): String?
-
-      def self.new: (Hash[String, String] keys, String? inner) -> instance
-                  | (keys: Hash[String, String], inner: String?) -> instance
-
-      def self.members: () -> [ :keys, :inner ]
-
-      def members: () -> [ :keys, :inner ]
-    end
-
-    class Closed
-      # @rbs value: Value
-      # : (Value) -> String?
-      def reason: (Value) -> String?
-    end
-
     # @rbs text: String
     # : (String) -> Hash[[Integer, String], Handed]
     def self.of: (String) -> Hash[[ Integer, String ], Handed]
@@ -113,10 +88,9 @@ module Sigfactory
     def self.handed: (Prism::CallNode) -> Handed
 
     # The value of the parameters that an expression reads, or nil where it is
-    # no such read: `params[:token]`, `params[:repo][:name]`, whose key is
-    # repo, and either with `.presence`, which gives the value or nil. What
-    # stands under a key and answers `[:name]` is the parameters under it, as
-    # a String, an Integer, and an Array raise for a symbol.
+    # no such read: `params[:token]`, and that with `.presence`, which gives
+    # the value or nil. `params[:repo][:name]` is none: what stands under repo
+    # is an object that any code which holds it may write.
     # @rbs node: Prism::Node
     # : (Prism::Node) -> Value?
     def self.value_of: (Prism::Node) -> Value?
@@ -151,11 +125,10 @@ module Sigfactory
     def self.closed: (Set[String]) { (Set[String]) -> Hash[String, String] } -> Hash[String, String]
 
     # The first place that may put another value into the query or the body of
-    # a request, or read them another way, and the first that may change what
-    # is under a key of them.
+    # a request, or read them another way.
     # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> [String?, String?]
-    def self.opened: (Hash[String, String]) -> [ String?, String? ]
+    # : (Hash[String, String]) -> String?
+    def self.opened: (Hash[String, String]) -> String?
 
     # The methods of a controller that run before Rails has joined the query,
     # the body, and the path, which its instrumentation does ahead of every
