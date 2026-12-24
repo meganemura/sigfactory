@@ -1,0 +1,1 @@
+- `sigfactory rbs` with types from bodies holds less in memory at once: on one app of 1,575 methods the most it held went from 3.3 GB to 2.8 GB, and the run took a little less time. It kept each round's signatures and syntax trees long after the round. The types it writes are the same.

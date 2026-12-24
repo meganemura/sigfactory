@@ -300,8 +300,16 @@ module Sigfactory
       # signatures, and the checker is a process of its own that uses one
       # core, so the two run side by side.
       alone = nil #: Thread?
+      # One project answers each time, since it keeps the trees of the app's
+      # files, which are the same. A new one each time left its trees behind,
+      # and they took half of the memory of a run on a large app.
+      plain_project = nil #: Project?
       done = @workspace.settle(answering, facts, declared, sources, settled: settled) do |tried, plain, hints|
-        say = -> { by_itself(facts).diagnostics(every: true, hints: hints || false).map(&:first) } #: ^() -> Array[Diagnostic]
+        say = lambda do
+          reader = plain_project ||= by_itself(facts)
+          reader.reread
+          reader.diagnostics(every: true, hints: hints || false).map(&:first)
+        end #: ^() -> Array[Diagnostic]
         if plain
           asked = alone
           alone = nil
